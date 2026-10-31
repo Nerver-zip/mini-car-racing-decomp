@@ -1,0 +1,22 @@
+# Local, copyrighted input: never commit the original game or extracted assets.
+/original/
+/extracted/
+/private/
+/analysis/snapshots/
+/analysis/raw/
+
+# Builds and generated tooling reports.
+/build/
+/build-*/
+/out/
+/dist/
+/coverage/
+/.cache/
+*.gcda
+*.gcno
+*.profraw
+*.profdata
+__pycache__/
+*.py[cod]
+.DS_Store
+

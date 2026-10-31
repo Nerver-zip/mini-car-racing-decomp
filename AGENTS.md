@@ -1,0 +1,31 @@
+# Agent instructions — Mini Car Racing reconstruction
+
+This is an evidence-driven reverse-engineering and source-port project. Work
+one testable milestone at a time; distinguish **observed**, **inferred**, and
+**unverified** statements. Never label speculative code as faithful decompilation.
+
+## Invariants
+
+1. Treat REA/Ghidra pseudocode as a hypothesis, not truth. Cite binary SHA-256,
+   function RVA, instruction/reference, and, when possible, a reference trace.
+2. Keep original executables and extracted resources under ignored local
+   directories (`original/`, `extracted/`, `private/`, `analysis/raw/`). Do not
+   commit or publish them, or import code/resources from third-party downloads.
+3. Compare versions (eGames Mini Car Racing, Asphalt Duell) explicitly; never
+   silently transfer offsets, signatures, or assumptions across binary hashes.
+4. Make portable game logic independent of SDL, graphics and the filesystem.
+   Implement platform services behind small interfaces after evidence exists.
+5. New reverse-engineered functions require evidence and regression tests.
+   Numerical precision, fixed-point behavior, frame timing and RNG order matter.
+6. Tests and CLI builds must work headlessly on Linux without the original game.
+   Asset-dependent tests should skip clearly when local game data is missing.
+7. Do not modify or bypass copy protection, distribute proprietary material,
+   execute untrusted installers or fetch game binaries without user approval.
+8. Keep findings in `analysis/evidence/`, decisions in `docs/`, specs in
+   `formats/`, and engine source under `src/` and `include/mcr/`.
+9. Provide a PR/goal report with reproducible commands, evidence references,
+   tests, limitations, and unresolved questions. A compile pass is not proof
+   of behavioral compatibility.
+
+**Start here:** `docs/goal-00.md` and `docs/workflow.md`.
+
