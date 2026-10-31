@@ -1,25 +1,42 @@
-# Architecture proposal (subject to reverse-engineering evidence)
+# Architecture assessment after the first static baseline
+
+The architecture remains a proposal. The Asphalt Duell build confirms a
+Win32/DirectDraw/DirectSound platform boundary and a separate 425-entry
+`datfile.dat` index. It does not yet establish vehicle simulation, track data,
+the full frame-render path, or Direct3D usage. See the
+[startup/platform map](../analysis/evidence/startup-and-platform.md) and
+[datfile specification](../formats/datfile.md).
+
+## Canonical reference
+
+**Asphalt Duell** is the sole reference build for reconstruction and Linux
+porting, pinned by `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+The project does not require comparison or compatibility with the eGames Mini
+Car Racing edition. Their relationship is unverified; no cross-edition claims
+may be inferred from Asphalt Duell findings. See
+[ADR-0001](decisions/0001-asphalt-duell-reference.md).
 
 ```text
-Application / menus / config / saves
+Application / state processing (candidate)
     |
-    +-- Game rules: modes, races, AI, combat
-    |      |
-    |      +-- Simulation: deterministic time, cars, physics, collision
-    |      +-- Content model: tracks, vehicles, items
+    +-- Game state / rules (not yet mapped)
+    |      +-- Simulation: vehicle state, physics, collision (unknown)
+    |      +-- Content model: tracks, vehicles, items (unknown)
     |
-    +-- Content service: base assets -> validated mod overrides
-    |      |
-    |      +-- Legacy resource readers / local conversion
+    +-- Content service
+    |      +-- Asphalt Duell datfile index reader (first bounded slice)
+    |      +-- Payload decoders / local conversion (future, unknown formats)
     |
-    +-- Platform abstraction
-           +-- SDL3 window / input / audio (proposed)
-           +-- Rendering backend (TBD from PE/API evidence)
-           +-- Native filesystem / timing
+    +-- Platform interfaces
+           +-- Window / input / timing / audio adapters
+           +-- Replaceable rendering backend
+           +-- Native filesystem
 ```
 
-Only the foundational `mcr_core` version stub exists so far. Do **not** infer
-that the folders imply finished implementations or discovered original systems.
+The portable archive-index parser is the only new reconstructed behavior in
+this milestone. It decodes and validates a verified table layout; it does not
+load original assets or claim game compatibility.
 
 ## Implementation boundaries
 
@@ -34,14 +51,68 @@ that the folders imply finished implementations or discovered original systems.
 5. `tests/`: compare recovered functions against fixtures, golden traces or
    captured original behavior; distinguish unit from compatibility tests.
 
-## Design decisions and questions
+## Confirmed constraints
 
-- **Chosen:** C++20 and CMake for a native, cross-platform codebase.
-- **Tentative:** SDL3 for input/window/audio. It is not integrated yet.
-- **Open:** 2D DirectDraw blits vs Direct3D rendering or a combination.
-- **Open:** original physics precision and frame-rate dependence.
-- **Open:** track geometry, archive formats, model/sprite representation.
-- **Open:** source redistribution permissions and future license.
+- The game is a 32-bit x86 GUI PE. Its main executable imports DirectDraw,
+  DirectInput and DirectSound. The DirectDraw path queries an
+  `IDirectDraw4` interface and creates/configures display surfaces.
+- The game uses an indexed `datfile.dat` reader with 425 file-relative extents
+  in the tested Asphalt Duell build. The table can be decoded without SDL or
+  filesystem access.
+- The DirectDraw path creates 640x480 surfaces, queries surface pixel masks,
+  and calls Blt, BltFast and Flip. Entry 139 has a 16-by-32-row packed-color
+  consumer that converts 5:6:5 source values for the selected display format;
+  its exact image role remains unknown.
+- The launcher and game executable are separate. The disc autorun names
+  `StartUp.exe`; the launcher calls `CreateProcessA` for `AsphaltDuell.exe`.
+- Direct3D interface GUID constants are present but have no Ghidra xrefs in
+  the observed image. This does not eliminate all dynamic or indirect use.
+- No runtime timing, fixed-step behavior, physics precision, track schema,
+  car schema, or render operation order is known.
+
+## Recommended design
+
+- Keep format parsing in platform-independent `mcr::formats` code. Pass the
+  index bytes and archive size explicitly; use fixed-width types, bounded
+  arithmetic and caller-owned I/O.
+- Preserve an interface between state/game logic and platform services.
+  SDL3 remains a provisional option for window, input, audio and timing; it is
+  not integrated by this milestone.
+- Keep rendering behind its own interface. A small SDL3 2D renderer trial is
+  now the best first native experiment because DirectDraw surface copies,
+  flips and display-mask conversion are observed. Retain a replaceable backend
+  until clipping, palette, locking and presentation behavior are mapped.
+- Normalize resources after local decoding. Keep the original numeric archive
+  ID as source metadata; assign human-readable track/car identities only
+  after their payloads are identified.
+- Treat deterministic simulation as a goal for the reconstruction, not as an
+  observed property of the original. Recover time/update order before fixing a
+  compatibility timestep.
+- Keep original assets local. A future import/conversion tool should not
+  require proprietary bytes in source or CI.
+
+## Alternatives and open decisions
+
+- Direct3D use is not confirmed: the executable has dormant, unreferenced
+  Direct3D IID constants but no Direct3D imports or observed interface calls.
+  DirectDraw surfaces are confirmed with Blt, BltFast and Flip, though the full
+  frame path is not mapped.
+- Directly loading some original assets may be possible. One WAVE file is
+  signature-validated; entry 139 has an inferred image-like packed-color path,
+  but its type and role remain unknown. Tracks, vehicles, palettes and
+  geometry remain unresolved. A local conversion stage may be needed for
+  other content.
+- No SDL3 adapter, renderer, mod API or game rules are implemented.
+
+## Next design gate
+
+1. Trace the frame-level DirectDraw path, clipping, palettes and lock behavior;
+   continue searching for constructed or indirect Direct3D interfaces.
+2. Identify one track and one car resource through callers and payload
+   decoders before creating normalized content types.
+3. Establish an isolated, authorized runtime reference only when the user
+   changes the no-execution boundary.
+4. Choose the first native vertical slice after those facts are available.
 
 ## Fidelity policy
 

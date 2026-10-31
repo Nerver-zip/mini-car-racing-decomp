@@ -1,12 +1,13 @@
 # Mini Car Racing — decompilation & native Linux port
 
 > **Research scaffold — not a playable game yet.** This is an independent,
-> evidence-driven reconstruction project for the 2000 Windows game **Mini Car
-> Racing** (AEON Design / eGames), also released as **Asphalt Duell**.
+> evidence-driven reconstruction of **Asphalt Duell**, the project's canonical
+> reference game. Compatibility with the eGames **Mini Car Racing** edition is
+> outside the initial scope; equivalence between editions is unverified.
 
 ## Goal
 
-Recover and verify the original behavior, reimplement it in maintainable
+Recover and verify Asphalt Duell's behavior, reimplement it in maintainable
 **C++20**, and run natively on **Linux**, with future support for user-authored
 tracks, vehicles, and mods. The project does **not** include the commercial game,
 its executable, textures, sounds, or other proprietary assets.
@@ -16,9 +17,9 @@ its executable, textures, sounds, or other proprietary assets.
 | Milestone | Status |
 | --- | --- |
 | Research scaffold, CMake and tests | Ready |
-| Original binary fingerprint and file inventory | Waiting for legally obtained game files |
-| REA/Ghidra investigation and reference traces | Not started |
-| Asset format decoders | Not started |
+| Asphalt Duell artifact identity | Verified locally; canonical reference build |
+| REA/Ghidra investigation | Static startup, archive, DirectDraw and DirectSound paths mapped |
+| `datfile.dat` index | Initial 425-entry specification and bounded parser; payloads mostly unknown |
 | Native window/renderer/input/audio | Not started |
 | Gameplay-compatible vertical slice | Not started |
 | Full campaign and mod tooling | Not started |
@@ -40,20 +41,26 @@ does not pretend to run the original game.
 
 ## Begin the reverse engineering research
 
-1. Obtain your **own authorized copy** of Mini Car Racing or Asphalt Duell. Do
-   not commit it, upload it to issues, or share extracted assets.
-2. Place the installed game files in `original/` (gitignored). Keep each
-   edition in its own subdirectory, e.g. `original/minicar-egames/` and
-   `original/asphalt-duell/`. Avoid executing unknown installers on your main OS.
-3. Inventory each edition without running its executable:
+1. Obtain your **own authorized copy** of Asphalt Duell. Do not commit it,
+   upload it to issues, or share extracted assets.
+2. Place the game files under `original/asphalt-duell/` (gitignored). Avoid
+   executing unknown installers on your main OS.
+3. Inventory the reference copy without running its executable:
 
    ```sh
-   python3 tools/inventory.py original/minicar-egames --out analysis/minicar-inventory.json
    python3 tools/inventory.py original/asphalt-duell --out analysis/asphalt-inventory.json
    ```
 
-4. Follow [the first agent goal](docs/goal-00.md) and
-   [the evidence workflow](docs/workflow.md).
+4. Read the [canonical-edition decision](docs/decisions/0001-asphalt-duell-reference.md),
+   [historical MCR-00 goal](docs/goal-00.md), and
+   [evidence workflow](docs/workflow.md).
+
+The current static baseline covers one Asphalt Duell image only. Start with
+the [artifact inventory](analysis/evidence/asphalt-duell-artifacts.md),
+[reader evidence](analysis/evidence/datfile-reader.md),
+[format specification](formats/datfile.md), and
+[platform map](analysis/evidence/startup-and-platform.md). The original game
+has not been executed, and this repository does not claim a playable port.
 
 `analysis/*.json` inventories contain filenames and hashes, not original bytes.
 Review their contents before deciding whether to publish them.
@@ -66,7 +73,8 @@ Review their contents before deciding whether to publish them.
   rendering backend only after inspecting DirectDraw/Direct3D calls and content.
 - Data-driven content and versioned mod manifests **after** we understand the
   game's resource formats and loading behavior.
-- Linux-first builds; Windows may remain a comparison target.
+- Linux-first builds; an isolated Windows or Wine runtime may later serve as a
+  behavioral reference, with separate authorization.
 
 ## Project layout
 

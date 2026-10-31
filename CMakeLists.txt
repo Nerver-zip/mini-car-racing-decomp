@@ -9,7 +9,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(mcr_core STATIC src/core/version.cpp)
+add_library(mcr_core STATIC
+  src/core/version.cpp
+  src/formats/datfile_index.cpp
+)
 target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_features(mcr_core PUBLIC cxx_std_20)
 
@@ -32,6 +35,17 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_core_tests tests/version_test.cpp)
     target_link_libraries(mcr_core_tests PRIVATE mcr_core)
     add_test(NAME core-version COMMAND mcr_core_tests)
+
+    add_executable(mcr_datfile_index_tests tests/datfile_index_test.cpp)
+    target_link_libraries(mcr_datfile_index_tests PRIVATE mcr_core)
+    add_test(NAME datfile-index COMMAND mcr_datfile_index_tests)
+
+    add_executable(mcr_datfile_asset_tests tests/datfile_asset_test.cpp)
+    target_link_libraries(mcr_datfile_asset_tests PRIVATE mcr_core)
+    add_test(NAME datfile-index-local-asset
+      COMMAND mcr_datfile_asset_tests
+              "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
+    set_tests_properties(datfile-index-local-asset PROPERTIES SKIP_RETURN_CODE 77)
 
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
