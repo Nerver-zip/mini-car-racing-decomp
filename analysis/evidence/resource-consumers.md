@@ -21,14 +21,18 @@ consumed by more than one function.
 The short helper `FUN_0043fd70` (RVA `0x3fd70`, 47-byte body) is called from
 `FUN_0043ab10` and `FUN_004481f0`. Its observed code reads a count at
 `param_1 + 4`, writes pointer values into slots starting at `param_1 + 8`, and
-advances through records using a word at offset `+0xc` from each target. Calling
-this pointer-table adjustment is an inference; the exact object schema and the
-meaning of that step value remain unknown. Decompilation:
-`ev_f5a0bad137b96f0a3740d8c1b6682ae6767322fa3963bc30a790187aab07c953`;
-incoming call references:
-`ev_0c8281a27b56043030e1e972bc3c59d88618f4dfc05106efdfb39c6b8f6cea42`.
-Direct call sites include VA `0x43b0a0` in `FUN_0043ab10` and VA
-`0x4484c0` in `FUN_004481f0`.
+advances through records using the 32-bit dword at offset `+0xc` from each
+record. Calling this pointer-table adjustment is an interpretation of the
+observed writes; the exact object schema and the meaning of that step value
+remain unknown. Ghidra pseudocode and assembly are
+`ev_3f3d3751ef030417ca72587f651b90b84558fd9570f2cf3056f0eb9d6fb23c98` and
+`ev_e0571a85d4fc79902f335eecbcddd452777dddf82aa908598fb5cfd49aab65ff`;
+direct caller references are
+`ev_0ecdb59d26cf7fa61f3e88c7538098bd2c56b2a9dadd52bfac47e37c1a98a37f`.
+The call sites include VA `0x43b0a0` (RVA `0x3b0a0`) in
+`FUN_0043ab10` and VA `0x4484c0` (RVA `0x484c0`) in `FUN_004481f0`. See the
+[MCR-02 structured-resource map](mcr-02-structured-resource-map.md) for the
+complete loader paths, indexed extents, candidate ranking, and limitations.
 
 Evidence for IDs 218–252: `FUN_0043ab10` pseudocode
 `ev_6d2c752daa9a55e1d62c95294ac4e5e2045c78a8bdaece2a867d996511236978`,

@@ -26,7 +26,8 @@ Application / state processing (candidate)
     |
     +-- Content service
     |      +-- Asphalt Duell datfile index reader and bounded catalog
-    |      +-- Resource-139 structural view; other payload formats unknown
+    |      +-- Resource-139 structural view and variable-step record-chain view
+    |          (the latter has no confirmed game-object role)
     |
     +-- Platform interfaces
            +-- Window / input / timing / audio adapters
@@ -34,10 +35,11 @@ Application / state processing (candidate)
            +-- Native filesystem
 ```
 
-The portable archive-index parser and resource-139 structural decoder are the
-first reconstructed content readers. The latter validates one observed
-payload shape and exposes source record fields; it does not produce pixels,
-load the whole archive, or claim game compatibility.
+The portable archive-index parser, resource-139 structural decoder, and
+variable-step record-chain view are the current reconstructed content
+readers. The two resource views validate observed payload shapes and preserve
+unknown fields. The chain view does not rebase pointer values, produce a game
+object, load the whole archive, or claim game compatibility.
 
 ## Implementation boundaries
 
@@ -67,6 +69,16 @@ load the whole archive, or claim game compatibility.
   consumer and a bounded C++ structure decoder; it converts 5:6:5 source
   values for the selected display format, but its exact resource role remains
   unknown.
+- `FUN_0043fd70` (RVA `0x3fd70`) rewrites `count` slots at `+0x08`, then
+  walks records from `+0x08 + count * 4` using the dword at each record's
+  `+0x0c`. A bounded C++ view validates that chain for 28 local resources
+  without changing serialized slots into process pointers. The resources'
+  semantic role and the meaning of the step field remain unknown.
+- Priority-A resources 218–252 flow through mode-specific consumers and
+  coordinate/color transforms. Priority-B resources 158–189 and 120–124 are
+  loaded through descriptor and surface operations; an interface/setup role
+  is an inference. Current static evidence does not identify a track,
+  vehicle, checkpoint, collision structure, or vehicle-physics record.
 - The launcher and game executable are separate. The disc autorun names
   `StartUp.exe`; the launcher calls `CreateProcessA` for `AsphaltDuell.exe`.
 - Direct3D interface GUID constants are present but have no Ghidra xrefs in
@@ -103,16 +115,18 @@ load the whole archive, or claim game compatibility.
   frame path is not mapped.
 - Directly loading some original assets may be possible. One WAVE file is
   signature-validated; entry 139 has an inferred image-like packed-color path,
-  but its type and role remain unknown. Tracks, vehicles, palettes and
-  geometry remain unresolved. A local conversion stage may be needed for
-  other content.
+  but its type and role remain unknown. The variable-step chain is another
+  neutral layout with no established semantic type. Tracks, vehicles,
+  checkpoints, collision data, palettes and geometry remain unresolved. A
+  local conversion stage may be needed for other content.
 - No SDL3 adapter, renderer, mod API or game rules are implemented.
 
 ## Next design gate
 
 1. Trace the frame-level DirectDraw path, clipping, palettes and lock behavior;
    continue searching for constructed or indirect Direct3D interfaces.
-2. Identify one track and one car resource through callers and payload
+2. Trace 108-byte record fields and pointer-chain targets to individual
+   resource starts, then identify a track and car through callers and payload
    decoders before creating normalized content types.
 3. Establish an isolated, authorized runtime reference only when the user
    changes the no-execution boundary.

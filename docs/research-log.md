@@ -55,3 +55,62 @@ Validation: `cmake --preset dev`, `cmake --build --preset dev`, and
 `ctest --preset dev` passed; all 7 tests passed, including synthetic malformed
 payload/index cases and the bounded local archive check. The original EXE was
 not executed and no payload bytes, screenshots, or previews were committed.
+
+## MCR-02 structured resource consumers (2026-10-31)
+
+Reference identity remains the Asphalt Duell executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and
+archive SHA-256
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+Static REA/Ghidra inspection traced `FUN_0041ac40`'s mode path through
+`FUN_0041eca0` (RVA `0x1eca0`) into `FUN_0043ab10` (RVA `0x3ab10`), which
+loads IDs 198–232 and one mutually exclusive set, 233–242 or 243–252. It
+also traced `FUN_004481f0` (RVA `0x481f0`) and the state/setup path through
+`FUN_0041cd70` (RVA `0x1cd70`) for IDs 120–124 and table-selected IDs
+158–189. The detailed ID extents, branch condition, caller/consumer RVAs,
+and evidence references are in
+[`mcr-02-structured-resource-map.md`](../analysis/evidence/mcr-02-structured-resource-map.md).
+
+`FUN_0043fd70` (RVA `0x3fd70`) reads a signed-positive count at `+4`,
+overwrites `count` slots starting at `+8`, begins records at `+8 + count * 4`,
+and advances by the dword at each record's `+0x0c`. Its instruction listing
+confirms the slot write and step load at VAs `0x43fd86` and `0x43fd88` (RVAs
+`0x3fd86` and `0x3fd88`). `FUN_0043f710` (RVA `0x3f710`) adds the resource
+base to each dword in a signed-16-bit-counted table starting at `+12`; it
+overwrites header fields with table start/end pointers and packed values.
+Neither helper allocates or performs bounds checks. Some `FUN_0043f710`
+targets land in later aligned resources, so its transformed table is not
+modeled as an independent file-relative format.
+
+The `FUN_0043fd70` layout is specified neutrally in
+[`asphalt-duell-record-chain.md`](../formats/asphalt-duell-record-chain.md)
+and exposed by `decode_asphalt_duell_record_chain()` as a borrowed, bounded
+span view. Twenty-eight local resources (IDs 138, 158–178, 180, 228–232)
+consume exactly their indexed extents under this parser: 620 total records,
+4–42 per resource, with `step_bytes` from 36 to 5,832. These results are
+specific to the pinned archive and do not give the records semantic names.
+
+The current candidate ranking is IDs 218–252 first, the shared-object group
+158–180 (with observed selections 165/166 and 174/175) second, and IDs
+228–232 third. The first group reaches mode-specific consumers, 108-byte
+repeated entries, three-slot subrecords, and transform
+helpers; the second group reaches descriptor attachments and a 640-by-480
+surface path. These observations make the families worth following but do
+not identify a track, vehicle, checkpoint, collision mesh, surface type, or
+vehicle-physics structure. No track or vehicle resource is confirmed.
+
+Added a C++20 parser with explicit little-endian reads, typed errors, count and
+step bounds, overflow-safe extent checks, no allocation or pointer rebasing,
+and exact-end validation for the observed local sample. Synthetic tests cover
+valid and empty chains, malformed/truncated headers and records, signed and
+oversized counts, bad steps, an invalid next record, and trailing bytes. The
+optional local-asset test reads 28 indexed resources and parses 620 records;
+it returns CTest skip code 77 if the local archive is missing.
+
+Validation on this tree: `cmake --preset dev` and
+`cmake --build --preset dev` succeeded; `ctest --preset dev` passed all 9
+tests, including the local asset checks. The original executable was not run,
+no original files were modified, and no proprietary payload bytes were added
+to Git. M1 remains open. The next experiment is to map the fields read from
+the 108-byte entries to individual resource starts and continue into scene,
+collision, surface/checkpoint, and vehicle-motion consumers.

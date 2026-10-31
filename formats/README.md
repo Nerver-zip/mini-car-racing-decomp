@@ -11,3 +11,8 @@ This confirmation is build-specific. No eGames Mini Car Racing executable is
 currently available for comparison. Keep later format support versioned and
 add only fields and decoders supported by evidence and synthetic tests.
 
+The [Asphalt Duell variable-step record-chain specification](asphalt-duell-record-chain.md)
+describes the structure rewritten by `FUN_0043fd70` (RVA `0x3fd70`). Its
+resource role and record fields remain unknown; the C++ view preserves opaque
+bytes and does not rebase file values into pointers.
+

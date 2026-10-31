@@ -28,17 +28,31 @@ comparison is not required.
 
 - [x] Catalog all 425 archive entries and add a bounded structural decoder for
       resource 139; its semantic type remains unknown.
+- [x] MCR-02: trace the prioritized ID 218–252 and Priority-B state-resource
+      load paths through the deepest consumers established by static evidence;
+      keep game roles unassigned where usage does not identify them.
+- [x] Document the `FUN_0043fd70` variable-step chain and add a bounded
+      platform-independent view with synthetic and optional local-archive tests.
 - [ ] Identify more archive payload formats via signatures, references and
       consumer behavior; map IDs to track/car/menu resources.
-- [ ] Trace readers/decompressors and coordinate transforms using REA/Ghidra.
-- [ ] Write format specifications in `formats/`, with field offsets and samples.
-- [ ] Write parsers/readers with size checks, fuzz-friendly interfaces and
-      tests; compare extracted counts/hashes against original resources.
+- [ ] Identify remaining readers/decompressors and trace additional coordinate
+      transforms using REA/Ghidra; MCR-02 covers only selected loader paths.
+- [x] Write initial evidence-supported specs and bounded parsers for the
+      archive index, resource 139, and the variable-step record chain.
+- [ ] Recover and test additional payload formats, including count/hash
+      comparisons against their local original resources.
 - [ ] Decide whether original files can be loaded directly on Linux or require
       a **local-only** conversion step.
 
 **Exit:** at least one track and one car, plus required textures/audio, can be
 parsed and inspected without rendering. No proprietary bytes are included in Git.
+
+The MCR-02 results are recorded in the
+[structured-resource consumer map](../analysis/evidence/mcr-02-structured-resource-map.md)
+and [record-chain specification](../formats/asphalt-duell-record-chain.md).
+The record structure is reproducible, but its semantic role is unresolved;
+no track or vehicle resource is confirmed. M1 remains open until track and car
+payloads are tied to their consumers.
 
 ## M2 — Native vertical slice (weeks)
 
