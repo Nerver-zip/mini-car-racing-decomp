@@ -64,8 +64,11 @@ to their consumers.
 ## M2 — Native vertical slice (weeks)
 
 - [ ] Establish an isolated Asphalt Duell runtime reference for graphics,
-      timing and controls. The bounded MCR-03 launch stopped at the original-CD
-      data check; report behavioral fidelity as unverified.
+      timing and controls. A bounded Wine replay with `Y:` registered as a
+      CD-ROM opened and read `datfile.dat`; the user reports reaching the intro
+      trailer and expects the main menu after skipping it. Controlled menu,
+      input, timing, and gameplay evidence is still missing, so behavioral
+      fidelity remains unverified.
 - [ ] Add SDL3 platform services for window, input, timing and audio.
 - [ ] Choose rendering based on original evidence, not marketing labels:
       SDL renderer, OpenGL, or a Vulkan backend if justified.

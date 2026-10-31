@@ -55,15 +55,75 @@ which resource the object field was populated. This does not rule out an
 indirect relationship to resources elsewhere in the state setup.
 
 The caller inventory identifies `FUN_00419580` (RVA `0x19580`) as the only
-resolved caller of `FUN_0041ac40`. Its instruction listing calls
+resolved direct caller of `FUN_0041ac40`. Its instruction listing calls
 `FUN_0041d020` (RVA `0x1d020`) at VA `0x4195f9`,
 `FUN_0041cd70` (RVA `0x1cd70`) at VA `0x4196e4`, and
 `FUN_0041ac40` at VA `0x419a66`. `FUN_0041cd70` walks eight 0x6c-stride
 descriptors and checks sentinel values at offsets `+4` and `+0x0c` before
-indirect dispatch. The available call and decompiler evidence does not identify
-a writer for the active `+0x33a0` records. `FUN_0044fc10` (RVA `0x4fc10`),
-called during dispatcher setup, returns the constant `0xd00000`; it supplies
-a size value, not a record writer.
+indirect dispatch.
+
+### Record writers and state origin
+
+Further instruction and caller tracing found several confirmed writers and
+partial writers for the eight slots. This replaces the earlier unresolved
+writer status; it does not establish that every state reaching the dispatcher
+has the same origin.
+
+`FUN_00450040` (VA `0x450040`, RVA `0x50040`) sets up a stack-backed state
+object in its approximately `0x372c`-byte frame. At VA `0x45018d` it passes
+`ESP + 0x30` to `FUN_00418c10` (RVA `0x18c10`), then calls
+`FUN_00418da0` (RVA `0x18da0`) with that state object and separate arguments
+at VA `0x4501c3–0x4501cd`. Although this caller also allocates a distinct
+`0xd00000`-byte heap buffer, the `this + 0x33a0` records addressed by these
+helpers lie inside the stack-backed state object, not in that heap buffer.
+
+`FUN_00418c10` initializes eight `0x6c`-byte slots beginning at
+`this + 0x33a0`, including zero and sentinel defaults. `FUN_00418da0` then
+walks an input array of IDs and populates part of each slot: it writes the
+input ID at `+4`, an index at `+0x10`, the `-1` sentinel at `+8`, and
+the active byte at `+0`; for non-sentinel IDs it calls `FUN_004401b0` (RVA
+`0x401b0`) and copies a descriptor string to `+0x58`. The corresponding
+instruction sites include VAs `0x418eb8`, `0x418edc–0x418efb`, and the slot
+initialization loop at `0x418cbd–0x418d52`.
+
+The descriptor lookup is executable-resident. `FUN_004401b0` rejects IDs
+above 7 and copies `0xb9` dwords from the descriptor returned by
+`FUN_0044ed40` (RVA `0x4ed40`). That helper indexes a fixed table at
+`0x46f528 + id * 0x2e4`; `objdump -h` places `0x46f528` in the PE `.data`
+section. This is a direct EXE-table input to the observed setup path, not a
+demonstrated read from the DAT staging buffer.
+
+`FUN_00419000` (RVA `0x19000`) is another state transition. Its loop resets
+each slot's `+4`, `+0`, `+0x10`, and `+0x58` fields at VAs
+`0x4190eb–0x419104`, then sets `+8` to `-1` at `0x419113–0x41912e`.
+It calls `FUN_0042e2b0` (RVA `0x2e2b0`), which resolves and writes `+0x10`
+from the descriptor table, including a duplicate-resolution path. Depending
+on object state, `FUN_00419000` also reaches the record constructor and bulk
+update below.
+
+`FUN_0041bfa0` (RVA `0x1bfa0`) is a direct record constructor used by
+`FUN_00419000` and `FUN_00419580`. Its assembly computes each slot as
+`base + slot * 0x6c` and writes multiple fields: defaults at `+0` and `+4`,
+the candidate at `+8`, values including `+0x0c`, `+0x3c`, and `+0x40`,
+sentinels/defaults through `+0x54`, an optional table index at `+0x10`, and a
+static descriptor string at `+0x58`. It then calls `FUN_0041b4a0` (RVA
+`0x1b4a0`) to postprocess record fields. Instruction anchors include
+`0x41bfc2–0x41c00d` and `0x41c013–0x41c08a`.
+
+`FUN_0041c220` (RVA `0x1c220`) is reached from `FUN_00419000` when the state
+field at `+0x3034` is 2. It copies record data across the eight slots and
+rebuilds their strings; the bulk copy is at VA `0x41c2c0–0x41c2d2`.
+`FUN_00419580` also clears record bytes at VAs `0x41a283` and `0x41a297`
+and calls `FUN_0041bfa0` at `0x4198c7`, `0x41a119`, and `0x41a4ee`. Ghidra's
+decompiler restart warning limits pseudocode coverage for this large routine;
+the instruction listing remains available. Direct caller results do not rule
+out indirect call paths.
+
+These writer paths establish concrete in-memory initialization and update
+behavior. They do not show a direct copy from the staged loader area at
+`this + 0x4107c` to the repeated `+0x33a0` array. The EXE table explains some
+IDs and strings, but other state and indirect transitions remain unresolved;
+an indirect resource relationship is not excluded.
 
 ### Consumer layout and field accesses
 
@@ -119,20 +179,53 @@ serialized string bound.
   `FUN_0041fce0`. It is not evidence that mode 3 parses the same eight-record
   array in the same way.
 
-### Runtime boundary
+### Wine CD-ROM guard and data-file access
 
-With separate authorization for this MCR-03 experiment, the exact hash-pinned
-executable was started in Wine 11.21 inside a dedicated prefix and a
-network-isolated bubblewrap environment. The window appeared, then displayed
-the German original-CD/data-not-found message. The bounded filtered trace
-shows the EXE opened and mapped at `0x00400000`; it shows no open of the staged
-`datfile.dat` before the dialog. Execution stopped at that check. No disc
-mapping, check bypass, menu interaction, or gameplay observation was attempted.
+Static analysis of `FUN_00425a10` (RVA `0x25a10`) shows the startup check.
+When no command-line directory is supplied, it reads the current directory;
+it then calls `GetDriveTypeA(NULL)`. If the result is not 5 (`DRIVE_CDROM`)
+and the relevant state flag is clear, it displays string resource `0x15f`
+and returns before calling the DAT opener. On the passing path,
+`FUN_0042c5f0` (RVA `0x2c5f0`) appends `datfile.dat`, opens it for read with
+`OPEN_EXISTING`, and reads archive entries. A loader failure mapped to code
+`0x65` reaches the same string resource through `FUN_004266d0` (RVA
+`0x266d0`).
 
-The Wine evidence is retained locally under the ignored
-`analysis/raw/runtime-traces/mcr03/session/` directory. It is not part of the
-repository diff. This run provides a startup stopping point only; it does not
-validate the record fields or a resource-to-track/car relationship.
+**User-reported working procedure:** update a dedicated Wine prefix, expose
+the game directory as `Y:`, register `Y:` as a CD-ROM drive, then launch the
+launcher from that directory:
+
+```sh
+WINEPREFIX="$HOME/.wine-asphalt-duell" wineboot -u
+ln -s "$HOME/Games/asphalt-duell" "$HOME/.wine-asphalt-duell/dosdevices/y:"
+WINEPREFIX="$HOME/.wine-asphalt-duell" wine reg add 'HKLM\Software\Wine\Drives' \
+  /v 'y:' /t REG_SZ /d cdrom /f
+cd "$HOME/Games/asphalt-duell"
+WINEPREFIX="$HOME/.wine-asphalt-duell" wine ./StartUp.exe
+```
+
+You report that this launches through the intro trailer; skipping the trailer
+is expected to expose the main menu. This is user-reported runtime evidence,
+not a screen captured in the controlled replay. Mapping the game directory as
+a CD-ROM drive satisfies the observed drive-type check; it does not patch the
+binary or skip the check.
+
+In a separately authorized controlled replay, Wine 11.21 used a dedicated
+prefix, a read-only ISO9660 bind, network isolation, and a 15-second timeout.
+The runner mapped that read-only disc as `Y:`, registered its type as
+`cdrom`, and launched `AsphaltDuell.exe` directly. Wine resolved the working
+directory as `Y:\`; its trace shows `CreateFileW("Y:\\datfile.dat",
+GENERIC_READ, OPEN_EXISTING)` obtaining a handle, followed by successful
+`ReadFile` operations. This confirms progress past the CD-ROM gate and into
+archive reads for that isolated direct launch. The process remained alive
+until the timeout (`124`) and was then stopped with the dedicated prefix.
+
+The controlled replay did not click through `StartUp.exe`, capture the game
+window, or verify a menu, controls, or gameplay. Wine logged DirectPlay
+service-provider initialization failures, separate from the successful DAT
+reads. Its local logs are ignored under
+`analysis/raw/runtime-traces/mcr03/followup/20261031T231800Z-610595/`; no
+proprietary data or runtime trace is part of the repository diff.
 
 ## Hypothesis / uncertainties
 
@@ -142,14 +235,15 @@ strings, and large output records. That is an inference from its consumers.
 The trace does not establish a track, car, checkpoint, collision, surface,
 vehicle-physics, or race-feature meaning for any record or resource ID.
 
-The origin of the active `+0x33a0` array remains unknown. The loader stages
-IDs 198–252 through `FUN_0043ab10`, but no direct alias or copy from that
-staging range to the repeated records was observed. The next useful static
-step is to find a concrete writer to `+0x33a0` and connect its source values to
-specific resource starts; only then should a resource format or gameplay
-meaning be proposed. `FUN_00419580` has a Ghidra decompiler restart warning,
-and some indirect state calls remain unresolved, so this bounded trace does
-not prove that no other writer exists.
+The writer paths now show initialization, selected descriptor setup, reset,
+record construction, and bulk updates. Some setup values and strings come
+from a fixed table in the executable's `.data` section. They do not establish
+whether other object state was previously populated from a DAT resource, and
+no direct copy from the `FUN_0043ab10` staging area into `+0x33a0` was
+observed. `FUN_00419580` has a Ghidra decompiler restart warning, and indirect
+state calls remain unresolved; the writer inventory is therefore bounded,
+not exhaustive. Track, vehicle, checkpoint, collision, surface, and physics
+meanings remain unverified.
 
 ## REA/Ghidra status
 
@@ -162,10 +256,12 @@ to source or resolve every indirect call. The machine-level copies and field
 accesses above are cross-checked against
 instruction evidence rather than treated as faithful source decompilation.
 The existing [startup/platform report](startup-and-platform.md) records the
-imported library inventory. After exporting the evidence, REA reported the
-target closed, no cleanup pending, and Ghidra 12.1.2 available with its
-installation, headless, native decompiler, and JDK checks passing. The Wine
-startup prompt is independent of the static-analysis integration.
+imported library inventory. The 59-record evidence bundle (zero unknowns) was
+exported locally to the ignored
+`analysis/raw/rea/mcr-03-evidence-20261031.json`. REA then reported the target
+closed with no cleanup pending; Ghidra 12.1.2's installation, headless,
+native decompiler, and JDK checks passed. The Wine startup prompt is
+independent of the static-analysis integration.
 
 ## Reproduction
 
@@ -179,18 +275,27 @@ ctest --preset dev
 ```
 
 For the static trace, open the exact executable hash with REA's Ghidra
-provider, then inspect RVAs `0x1ac40`, `0x19580`, `0x21f10`, `0x22290`,
-`0x229f0`, `0x1fce0`, and `0x3bc50`; compare the dispatcher call/copy sites at
-VAs `0x41ad55–0x41ad7b`, `0x41af0a–0x41af25`, and `0x41af69–0x41af94`.
-Evidence IDs are listed below. The Wine run used a dedicated ignored prefix,
-read-only repository bind mounts, writable access only to the prefix and
-runtime directory, disabled network access, and a bounded timeout. Its logs
-and screenshots remain local under `analysis/raw/`.
+provider. In addition to the dispatcher and consumer RVAs listed above,
+inspect `0x50040`, `0x18c10`, `0x18da0`, `0x401b0`, `0x4ed40`, `0x19000`,
+`0x2e2b0`, `0x1bfa0`, `0x1b4a0`, and `0x1c220`. Compare the call and write
+sites at VAs `0x45018d`, `0x4501c3–0x4501cd`, `0x418cbd–0x418d52`,
+`0x418eb8–0x418efb`, `0x4190eb–0x419150`, `0x41bfc2–0x41c08a`, and
+`0x41c2c0–0x41c2d2`. `objdump -h original/asphalt-duell/AsphaltDuell.exe`
+independently confirms the section containing `0x46f528`. Evidence IDs are
+listed below.
+
+To repeat the controlled Wine check, mount the pinned ISO as read-only and
+pass its mount directory to `analysis/scripts/run-mcr03-wine.sh`. The script
+checks the hashes and ISO mount options, initializes only its dedicated
+ignored prefix, maps `Y:` as CD-ROM, disables network access, runs directly
+from the read-only ISO, records file and Wine traces, and stops at a bounded
+timeout. Screenshots are disabled by default; set `MCR03_CAPTURE_SCREEN=1`
+only when a local screen capture is needed.
 
 ## Implementation / tests
 
-No parser or game logic was added. The serialized source and writer for these
-records are not known well enough to define a safe format or expected output.
+No parser or game logic was added. The observed in-memory writers are not
+enough to define the serialized format, resource origin, or expected output.
 Existing CMake and CTest gates were run for repository regression coverage;
 results are recorded in `docs/research-log.md`.
 
@@ -204,4 +309,7 @@ results are recorded in `docs/research-log.md`.
 | Three-slot and four-field writers; static lookup bases | `ev_cd7471e98364e0a0df4c1fc1d62ac3f10c81a799d583db18909c6bd1ff430cd1`, `ev_e63fce0cf1630032cfb704a13aa2db1b929510435a7ee2578776f2f7fc18c851`, `ev_84e9cb7218ded23c946da8c349adfd36984ea4cdb55b1ff9ac905487163d6d5c`, `ev_d5d1541dac6c8feb8dd2a98c8575507467fef563620239ab68cb4c3ddf1b7908`, `ev_a0ca81182fe24eef6e42dd06ecd68f9663572b3db621d2e8d29d243faed25576`, `ev_12390a5011706fa171535b18f4836329a97c7c2c77b7b1d6008df17d1012af6b` |
 | Mode 3 and modes 7–9 consumers | `ev_3897835b65077dd84e842ad5d1d36d320545854dff0d19c766430c7ddc14a2c4`, `ev_f46c61e67cab886ad74f994bb312cac871aeb484f51a2130e7074abb89b04fa4`, `ev_3c4e0bb69c5ce2e3f0807956e13ccd0ab5bbbba1738d0d9377e5b2f60fc1e82d`, `ev_60057c6b805c98d4d36fa1bfb60e85ce66f591dfef2c89907e3e47ffe74959b4` |
 | Trigonometric transform and nested consumer | `ev_3dc359a1b8a38292e6bcb2639cd5d956d90a30125ac7b47a385156e6792f427b`, `ev_d6e3836852031f6db6889682f70241b73e9688eb30ac8ea2c557e2138e76e341`, `ev_9fda75e1e9756ed6c8edeb8c5c9fe56fd02cea87ce586d2e0c50fc29249b6a32`, `ev_2aec267ad533e3c1b0c08d79839f445da374ba8b035f668211e946e9afb6a312` |
-| Upstream state path and size helper | `ev_fa047b19220224e21e806c29f4076e53dc6e0f4083746b1feffed65a3177d372`, `ev_b412d8afa4b967f77d502e09160115dc00dfd0dfe94e0b706901bdc44aa4c4c7`, `ev_10d1ffc2f651eb77f829bcf3ccd72e99a56384252ee3a0e7f80a0dfe346c12e9`, `ev_c521dd34051e36810c859921648bc23670d764e9239d8340e34b5336351537e7`, `ev_7bcd870d20867a1549ded2d4b568fa174b66384daaceb76950c8b8161d58af68`, `ev_2ae1c4a3430dc6cdd119bdd7942d2f8bc97d06f7d45667741dd4e31e73eec809` |
+| Caller setup, slot initialization, and input-ID record population | `ev_1a2274ce6b8097610024c7a2d6b3159baebf81625eab1bbf9dd4c0e55babbaef`, `ev_97816c28053e900c815a7218f3e684dd04747b3a00b7ba053f6857b476929820`, `ev_a2e7bb75fe51a9f33df5d7b2d6bdea7841bf0fe8361722e300b6e312c70d6d29`, `ev_e92e87b0badc3083ffb4bea7ba469d5d5fc78471b66226ceed9c57e23e0915be`, `ev_2af7bd631c59295bf185821308fa9beb9270940a101d23d6832399d806885fc7`, `ev_91ffe124b71afb7c752475d6b1986ce50b3f7333377a1c0edd021f553a1cbbe2`, `ev_afafb402a78e6b4267e5875580d7905621004cdd3401ed784ecc5852e463b20b` |
+| Static descriptor table source, reset and index writer | `ev_008f0dabc312ae2a576270c2b51de173a1ae48a0ee51e10950fca3a582e4b020`, `ev_750971dd3ea1def274b4f71e87bac4ebf297586076ac5489faf6c3780993ad64`, `ev_a527c5a243ce3b7e8dae5a910105a759acd8dea459c26d8bae8551932ee78714`, `ev_65c741ed591dea138904e7ba4358e6b764ef44d5a810c56cfc16552a61c4d46c`, `ev_70d03e7c8b3b45907052564db8545aa22747a0c82feca85b40d86b2faff257ad`, `ev_69ffa4cefa34d0d4d270f453fb22b22d8e1475adf9de821dac876b91a2be9b9a`, `ev_d58dc84f5e46bd80ccf0435beea56848fad82693c89c5cc20fb09ee483355e37`, `ev_08ac543b924496bfe377a40434fce1b7526ee0a699faaa40b0abfba36e2f0333`, `ev_3d9b1bcc62383a48a973a9e7caddde6d21a51b745c27b1ce515a467fea59ad84` |
+| Direct constructor, postprocessor, bulk record update, and state callers | `ev_d53abeda1f1c3af370011aefb8a38a8a69b7b9055ee74ea23bcbcaa777e4ce09`, `ev_f0b32acff21931b7dddfb8ac122e56facad2910a676adb069f7e542d7bfb2b3c`, `ev_64b1aa2aceb63051f0c0af47a5b66946250908275fa337df4bd443a3e6a89da5`, `ev_81d09350974e0be33cb8413c16df09c3ecbca6b92f76d5e40fff95bc9f03a3c2`, `ev_18635eb3c756383fd164bcab8dcee670f684f8901ba6258faaac9b06149f2cf5`, `ev_6df4efb33ea0505583e95bda4054f4f7efb6ba7b0c9db0cb8118a8c4515c0e07`, `ev_e441d00196ff1be35c9d53a22f09ee3033ea6a7fe238055215da28d3d862da21`, `ev_8087b646e915b04dbfd85e690a92d4c32ab4bc32b3a7a983eb900a4e6ae302ab`, `ev_a475f1c10df215a6461c5f7c37d668be18cbcd1de3a1f4862fe2acdf5d68e335`, `ev_4cc1f9816f2e82d954a80fe3991058bc058b6dc74b705767421dbf503418e1ae` |
+| CD-ROM guard, DAT opener, and prompt mapping | `ev_365d9c54544fd80619dd6a20e9c4a5992a806827f73c500a66d0a74fa5c0e510`, `ev_c38ee9982edcfe66bf92ce252510589e1d015686c7cf4006c867bb6a6db11397`, `ev_9f3e3beebdcd85880333773d49a0111ed89f220e0e2c281d0977b10b8b48e2c0`, `ev_1b327f50085d0b8d355630c6ec39f08809b010b7a82e74069bc41c9fac143ac7`, `ev_98ee786cddc89562f548fbb6e9f7d8d6225c45a0ffce33fbd168ac16cdfdb537`, `ev_15a27034dbcb0dcda2efbb0ac3ea6cff69e29b31f18fd97c08d6e7d1b5232de4`, `ev_cf13656925d052f33142933bb0cb992ff69cf8212f68ce60b374ccd46a407742` |

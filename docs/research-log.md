@@ -20,8 +20,11 @@ not required, and no equivalence to the eGames edition is asserted.
 ### Limits and next checks
 
 - The initial static baseline did not execute the binary. A later, separately
-  authorized bounded Wine launch for MCR-03 stopped at the original-CD/data
-  check before a menu or gameplay observation; details are in
+  authorized Wine run first stopped at the original-CD/data check. With the
+  `Y:` drive registered as a CD-ROM, a bounded replay opened and read
+  `datfile.dat`; the user reports reaching the intro trailer and expects the
+  main menu after skipping it. The controlled replay did not inspect that
+  screen or gameplay; details are in
   `analysis/evidence/mcr-03-record-lineage.md`.
 - Five sampled archive windows had moderate-to-high entropy, but this does
   not identify compression. One PCM WAVE payload is validated; entry 139 has
@@ -128,19 +131,31 @@ indices, flag values, two copied dwords, sidecar transform indices, and a
 null-terminated string. `FUN_0041fce0` applies sine/cosine transforms and
 passes output records to `FUN_0043bc50`.
 
-The observed 108-byte record source is not a direct pointer into the DAT
-staging buffer, and no upstream writer or exact resource ID was established.
-The table indices in two helper paths resolve into static executable tables;
-they are not shown to be archive IDs. A render/object descriptor role is an
-inference only. No track, vehicle, checkpoint, collision, surface, or physics
-semantics are confirmed. No parser or game logic was added.
+The dispatcher consumes a copy of the object's `+0x33a0` array, not a direct
+pointer into the DAT staging buffer. Follow-up tracing found initialization,
+selected-ID population, reset, record-construction, and bulk-update writers.
+Some selected descriptors and strings come from a fixed table in the
+executable's `.data` section; no direct copy from the loader's staging area to
+`+0x33a0`, nor an exact DAT resource ID for these records, was established.
+The table indices in two consumer paths resolve into static executable
+tables; they are not shown to be archive IDs. A render/object descriptor role
+is an inference only. No track, vehicle, checkpoint, collision, surface, or
+physics semantics are confirmed. No parser or game logic was added.
 
-A separately authorized Wine 11.21 launch used a dedicated prefix and
-network-isolated bubblewrap sandbox. The exact executable opened and mapped at
-`0x00400000`, then displayed its original-CD/data-not-found prompt. The
-filtered file-access trace showed no `datfile.dat` open before that prompt; the
-run stopped there without attempting to bypass it. Local logs/screenshots are
-under the ignored `analysis/raw/runtime-traces/mcr03/session/` directory.
+A separately authorized Wine 11.21 launch initially showed the original-CD/
+data-not-found prompt because the current drive was not registered as a
+CD-ROM. A follow-up used a dedicated prefix, network-isolated bubblewrap, and
+a read-only ISO mapped to `Y:` with the Wine drive type set to `cdrom`. The
+direct `AsphaltDuell.exe` run resolved `Y:\` as its current directory, opened
+`Y:\datfile.dat`, and completed repeated `ReadFile` calls before the 15-second
+timeout. Hash checks before and after matched the pinned EXE and DAT.
+
+The user reports that their `StartUp.exe` launch with this mapping reaches the
+intro trailer; the main menu is expected after skipping it. The controlled
+follow-up did not click the launcher, capture the application window, or
+verify menu/gameplay behavior. Wine logged DirectPlay provider failures after
+the DAT reads. Local runtime traces remain under the ignored
+`analysis/raw/runtime-traces/mcr03/followup/` directory.
 
 Validation after the documentation update: `cmake --preset dev` and
 `cmake --build --preset dev` succeeded; `ctest --preset dev` passed all 9
