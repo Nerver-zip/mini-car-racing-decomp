@@ -7,6 +7,16 @@ the full frame-render path, or Direct3D usage. See the
 [startup/platform map](../analysis/evidence/startup-and-platform.md) and
 [datfile specification](../formats/datfile.md).
 
+## Canonical reference
+
+**Asphalt Duell** is the sole reference build for reconstruction and Linux
+porting, pinned by `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+The project does not require comparison or compatibility with the eGames Mini
+Car Racing edition. Their relationship is unverified; no cross-edition claims
+may be inferred from Asphalt Duell findings. See
+[ADR-0001](decisions/0001-asphalt-duell-reference.md).
+
 ```text
 Application / state processing (candidate)
     |

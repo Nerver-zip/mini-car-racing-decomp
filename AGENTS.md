@@ -1,4 +1,4 @@
-# Agent instructions — Mini Car Racing reconstruction
+# Agent instructions — Asphalt Duell reconstruction
 
 This is an evidence-driven reverse-engineering and source-port project. Work
 one testable milestone at a time; distinguish **observed**, **inferred**, and
@@ -11,8 +11,10 @@ one testable milestone at a time; distinguish **observed**, **inferred**, and
 2. Keep original executables and extracted resources under ignored local
    directories (`original/`, `extracted/`, `private/`, `analysis/raw/`). Do not
    commit or publish them, or import code/resources from third-party downloads.
-3. Compare versions (eGames Mini Car Racing, Asphalt Duell) explicitly; never
-   silently transfer offsets, signatures, or assumptions across binary hashes.
+3. Use the hash-pinned Asphalt Duell build as the canonical reference. Never
+   transfer offsets, signatures or assumptions between different binary hashes
+   without verification. eGames Mini Car Racing compatibility is out of scope
+   unless the owner explicitly changes the project scope.
 4. Make portable game logic independent of SDL, graphics and the filesystem.
    Implement platform services behind small interfaces after evidence exists.
 5. New reverse-engineered functions require evidence and regression tests.
@@ -27,5 +29,7 @@ one testable milestone at a time; distinguish **observed**, **inferred**, and
    tests, limitations, and unresolved questions. A compile pass is not proof
    of behavioral compatibility.
 
-**Start here:** `docs/goal-00.md` and `docs/workflow.md`.
+**Start here:** `docs/decisions/0001-asphalt-duell-reference.md`,
+`docs/roadmap.md` and `docs/workflow.md`. `docs/goal-00.md` is the historical
+initial research brief.
 

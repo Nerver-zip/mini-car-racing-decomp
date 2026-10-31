@@ -1,5 +1,12 @@
 # /goal — MCR-00: Establish a reproducible reverse-engineering baseline
 
+> **Historical research brief.** This document records the original MCR-00
+> instructions, written before selecting a canonical edition. The current
+> project scope is **Asphalt Duell only** per
+> [ADR-0001](decisions/0001-asphalt-duell-reference.md). Cross-edition
+> comparison is not required, and runtime observation is deferred until
+> separately authorized. Follow `docs/roadmap.md` for active milestone gates.
+
 ## Objective
 
 Identify the exact Mini Car Racing / Asphalt Duell binary builds, understand

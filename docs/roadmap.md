@@ -4,7 +4,11 @@ These are **gated milestones**, not promises of automatic decompilation.
 Advance only with artifacts that a second developer can reproduce. Estimates
 below are ranges for one committed developer/agent workflow, not commitments.
 
-## M0 — Preserve and identify (static baseline in review)
+**Canonical target:** Asphalt Duell, using the SHA-256-pinned reference build.
+Compatibility with the eGames Mini Car Racing edition is not a milestone gate.
+See [ADR-0001](decisions/0001-asphalt-duell-reference.md).
+
+## M0 — Preserve and identify (static baseline)
 
 - [x] Identify the Asphalt Duell ISO, game executable, launcher and archive;
       keep all original/extracted bytes under ignored paths.
@@ -14,13 +18,11 @@ below are ranges for one committed developer/agent workflow, not commitments.
       archive, DirectDraw and DirectSound setup paths.
 - [x] Confirm and document the 425-entry `datfile.dat` index; add a bounded
       C++ decoder and synthetic tests.
-- [ ] Compare the eGames Mini Car Racing executable if an authorized copy is
-      supplied.
-- [ ] Establish an isolated runtime baseline. Not attempted under the current
-      no-execution boundary.
 
-**Exit:** static findings, a subsystem map and the initial parser are ready for
-review. The runtime and cross-edition checks remain open.
+**Exit:** the Asphalt Duell static baseline, subsystem map, and bounded archive
+index parser are ready for review. Runtime observation is deferred to a later
+fidelity milestone and requires separate authorization; cross-edition
+comparison is not required.
 
 ## M1 — Content archaeology (several sessions to weeks)
 
@@ -38,6 +40,9 @@ parsed and inspected without rendering. No proprietary bytes are included in Git
 
 ## M2 — Native vertical slice (weeks)
 
+- [ ] When separately authorized, establish an isolated Asphalt Duell runtime
+      reference for graphics, timing and controls. Until then, report behavioral
+      fidelity as unverified.
 - [ ] Add SDL3 platform services for window, input, timing and audio.
 - [ ] Choose rendering based on original evidence, not marketing labels:
       SDL renderer, OpenGL, or a Vulkan backend if justified.
@@ -84,7 +89,7 @@ finishes a lap, and produces comparable reference traces.
 | Decompiler inference is wrong | Instruction/RVA evidence + observable cross-check |
 | Old frame-based/fixed-point mechanics | Preserve precision, tick order, RNG, and golden tests |
 | Renderer mismatch | Decide after original API import/runtime inspection |
-| Launcher/installer no longer runs | Use owned installed files and compare alternate edition |
+| Original runtime cannot start in Wine/VM | Preserve the static baseline; investigate the canonical build in an isolated environment if authorized |
 | Intellectual-property concerns | Separate local assets from redistributable code/tools |
 
 **Prioritize M0 → M1 → one thin M2 slice.** Do not simultaneously rewrite all

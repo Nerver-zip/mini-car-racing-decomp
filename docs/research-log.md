@@ -5,7 +5,9 @@
 The local Asphalt Duell ISO and loose game executable match the identities in
 [`asphalt-duell-artifacts.md`](../analysis/evidence/asphalt-duell-artifacts.md).
 The separate eGames build is not present. No original executable or resource
-bytes are tracked.
+bytes are tracked. Per [ADR-0001](decisions/0001-asphalt-duell-reference.md),
+Asphalt Duell is the canonical project target; cross-edition comparisons are
+not required, and no equivalence to the eGames edition is asserted.
 
 | Date | Build SHA-256 | Finding | Evidence | Confidence | Next test |
 | --- | --- | --- | --- | --- | --- |

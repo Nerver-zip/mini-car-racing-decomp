@@ -29,10 +29,11 @@ https://github.com/morluto/rea/blob/main/docs/installation.md .
 
 ## 1. Artifact admission
 
-Collect a local `original/<edition>/` inventory and record the SHA-256 and
-exact path of the **actual game executable**, separate from installers and the
-eGames launcher. Never assume the launcher *is* the game. Compare editions by
-hash and layout before reusing an RVA or a decompiler snapshot.
+Inventory the canonical `original/asphalt-duell/` build and record the SHA-256
+and exact path of **AsphaltDuell.exe**, separately from `StartUp.exe` and
+installers. Never assume the launcher *is* the game. Bind every RVA and
+Ghidra/REA snapshot to its executable hash. Other editions are out of scope;
+if a different hash is later investigated, verify its offsets and layout anew.
 
 ## 2. Static analysis
 
@@ -65,9 +66,9 @@ reconstruction results diverge, log the delta; do not hide it.
 
 ## 5. Suggested first questions to ask an REA-enabled agent
 
-> Analyze the exact SHA-256-pinned Mini Car Racing PE in my local game directory.
+> Analyze the exact SHA-256-pinned Asphalt Duell PE in my local game directory.
 > First report platform/architecture, import APIs and entry points, with RVA
-> evidence. Identify the primary game executable versus the eGames launcher.
+> evidence. Identify `AsphaltDuell.exe` separately from `StartUp.exe`.
 > Do not generate a full replacement game yet. Next trace the resource loading
 > path and propose a small function with independently testable behavior.
 
