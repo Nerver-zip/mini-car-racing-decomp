@@ -1,5 +1,7 @@
+#include "mcr/formats/asphalt_duell_resource139.hpp"
 #include "mcr/formats/datfile_index.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -7,6 +9,7 @@
 #include <iostream>
 #include <span>
 #include <variant>
+#include <vector>
 
 namespace {
 
@@ -75,6 +78,61 @@ int main(int argc, char** argv) {
         return fail("known archive extent landmarks did not match");
     }
 
+    const auto resource_extent = index->entry(139);
+    if (!resource_extent) {
+        return fail("resource 139 is missing from the validated index");
+    }
+    std::vector<std::byte> resource_payload(resource_extent->length);
+    stream.clear();
+    stream.seekg(static_cast<std::streamoff>(resource_extent->offset), std::ios::beg);
+    if (!stream) {
+        return fail("could not seek to resource 139");
+    }
+    stream.read(reinterpret_cast<char*>(resource_payload.data()),
+                static_cast<std::streamsize>(resource_payload.size()));
+    if (stream.gcount() != static_cast<std::streamsize>(resource_payload.size())) {
+        return fail("could not read the bounded resource 139 payload");
+    }
+
+    const auto decoded_resource =
+        mcr::formats::decode_asphalt_duell_resource139(resource_payload);
+    const auto* resource =
+        std::get_if<mcr::formats::Resource139View>(&decoded_resource);
+    constexpr std::array<std::uint32_t, 6> expected_header{16, 32, 32, 0, 0, 10};
+    if (resource == nullptr || resource->encoded_size != resource_payload.size() ||
+        resource->header_words != expected_header) {
+        return fail("resource 139 did not match its documented structure");
+    }
+
+    std::size_t total_records = 0;
+    std::size_t zero_count_rows = 0;
+    std::uint8_t minimum_count = 0xff;
+    std::uint8_t maximum_count = 0;
+    for (std::size_t group = 0;
+         group < mcr::formats::resource139_group_count; ++group) {
+        for (std::size_t row_index = 0;
+             row_index < mcr::formats::resource139_rows_per_group; ++row_index) {
+            const auto row = resource->row(group, row_index);
+            if (!row) {
+                return fail("resource 139 row access was outside its decoded bounds");
+            }
+            minimum_count = std::min(minimum_count, row->record_count);
+            maximum_count = std::max(maximum_count, row->record_count);
+            total_records += row->record_count;
+            zero_count_rows += row->record_count == 0 ? 1U : 0U;
+            for (std::size_t record_index = 0;
+                 record_index < row->record_count; ++record_index) {
+                if (!resource->record(group, row_index, record_index)) {
+                    return fail("resource 139 record access was outside its decoded bounds");
+                }
+            }
+        }
+    }
+    if (total_records != 2'719 || zero_count_rows != 167 ||
+        minimum_count != 0 || maximum_count != 14) {
+        return fail("resource 139 row-count totals did not match the local reference");
+    }
+
     for (std::size_t id = 0; id + 1 < mcr::formats::datfile_entry_count; ++id) {
         const auto current = index->entry(id);
         const auto next = index->entry(id + 1);
@@ -89,6 +147,7 @@ int main(int argc, char** argv) {
         return fail("the final extent does not end at the archive boundary");
     }
 
-    std::cout << "validated 425 local archive extents; only the 3,400-byte index was read\n";
+    std::cout << "validated 425 local archive extents and the bounded 8,757-byte "
+                 "resource 139 structure\n";
     return 0;
 }

@@ -31,3 +31,27 @@ not required, and no equivalence to the eGames edition is asserted.
 - The current C++ experiment decodes and bounds-checks only the archive index;
   it is not a game implementation or runtime compatibility claim.
 
+
+## feat: catalog Asphalt Duell resources and parse entry 139 structure
+
+Date: 2026-10-31.
+
+Added a C++20 catalog that reuses the bounded index parser and samples each of
+425 entries by seek, with a 256-byte default and 4,096-byte maximum. The checked
+metadata-only JSON contains offsets, lengths, signature classifications,
+sample entropy, size buckets, ID windows, and repeated-prefix ID groups. Its
+SHA-256 is `2ae34bbe975ab438a92df7c873b975f15a8f6b6ef57833902589bf8ef35f1201`.
+The largest repeated eight-byte sample-prefix cluster is IDs 253–356; the
+prefix bytes are not recorded.
+
+For resource 139, REA/Ghidra analysis plus exact-entry bounds checks support a
+16-group × 32-row structure. Rows contain a count and three-byte records; the
+last two bytes are 5:6:5 color inputs, while the first byte and coordinate
+semantics remain unknown. The structural decoder consumes the full 8,757-byte
+specimen but does not export pixels or identify an image, track, or vehicle.
+Evidence and the MCR-02 consumer shortlist are in `analysis/evidence/`.
+
+Validation: `cmake --preset dev`, `cmake --build --preset dev`, and
+`ctest --preset dev` passed; all 7 tests passed, including synthetic malformed
+payload/index cases and the bounded local archive check. The original EXE was
+not executed and no payload bytes, screenshots, or previews were committed.

@@ -26,6 +26,8 @@ comparison is not required.
 
 ## M1 — Content archaeology (several sessions to weeks)
 
+- [x] Catalog all 425 archive entries and add a bounded structural decoder for
+      resource 139; its semantic type remains unknown.
 - [ ] Identify more archive payload formats via signatures, references and
       consumer behavior; map IDs to track/car/menu resources.
 - [ ] Trace readers/decompressors and coordinate transforms using REA/Ghidra.
