@@ -19,13 +19,15 @@ not required, and no equivalence to the eGames edition is asserted.
 
 ### Limits and next checks
 
-- No original-game runtime run was attempted. The requested boundary forbids
-  executing the binary, and no isolated Windows VM or dedicated Wine prefix
-  was established.
+- The initial static baseline did not execute the binary. A later, separately
+  authorized bounded Wine launch for MCR-03 stopped at the original-CD/data
+  check before a menu or gameplay observation; details are in
+  `analysis/evidence/mcr-03-record-lineage.md`.
 - Five sampled archive windows had moderate-to-high entropy, but this does
   not identify compression. One PCM WAVE payload is validated; entry 139 has
   a color-conversion path but its image role is unknown.
-- Next static work: map IDs to track/car/menu consumers, resolve entry 139's
+- Next static work: identify the upstream writer and resource origin of the
+  108-byte records, map IDs to track/car/menu consumers, resolve entry 139's
   row-byte semantics, trace frame-level DirectDraw operations and DirectInput
   calls, and keep testing for a Direct3D interface path.
 - The current C++ experiment decodes and bounds-checks only the archive index;
@@ -114,3 +116,33 @@ no original files were modified, and no proprietary payload bytes were added
 to Git. M1 remains open. The next experiment is to map the fields read from
 the 108-byte entries to individual resource starts and continue into scene,
 collision, surface/checkpoint, and vehicle-motion consumers.
+
+## MCR-03 record lineage and gameplay consumer tracing (2026-10-31)
+
+Static REA/Ghidra evidence traces the repeated 108-byte records from the
+existing object field at `+0x33a0` into the mode handlers. The dispatcher
+copies eight records (864 bytes) to a stack descriptor and copies changes back
+after the mode 1/5/6 and 7–9 handlers. Mode 3 uses a separate one-off stack
+descriptor. The handlers consume static-table indices, per-object table
+indices, flag values, two copied dwords, sidecar transform indices, and a
+null-terminated string. `FUN_0041fce0` applies sine/cosine transforms and
+passes output records to `FUN_0043bc50`.
+
+The observed 108-byte record source is not a direct pointer into the DAT
+staging buffer, and no upstream writer or exact resource ID was established.
+The table indices in two helper paths resolve into static executable tables;
+they are not shown to be archive IDs. A render/object descriptor role is an
+inference only. No track, vehicle, checkpoint, collision, surface, or physics
+semantics are confirmed. No parser or game logic was added.
+
+A separately authorized Wine 11.21 launch used a dedicated prefix and
+network-isolated bubblewrap sandbox. The exact executable opened and mapped at
+`0x00400000`, then displayed its original-CD/data-not-found prompt. The
+filtered file-access trace showed no `datfile.dat` open before that prompt; the
+run stopped there without attempting to bypass it. Local logs/screenshots are
+under the ignored `analysis/raw/runtime-traces/mcr03/session/` directory.
+
+Validation after the documentation update: `cmake --preset dev` and
+`cmake --build --preset dev` succeeded; `ctest --preset dev` passed all 9
+tests, including both local-asset checks. The evidence report is
+[`mcr-03-record-lineage.md`](../analysis/evidence/mcr-03-record-lineage.md).
