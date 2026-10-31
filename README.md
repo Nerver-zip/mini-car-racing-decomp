@@ -1,8 +1,9 @@
 # Mini Car Racing — decompilation & native Linux port
 
 > **Research scaffold — not a playable game yet.** This is an independent,
-> evidence-driven reconstruction project for the 2000 Windows game **Mini Car
-> Racing** (AEON Design / eGames), also released as **Asphalt Duell**.
+> evidence-driven reconstruction project for **Mini Car Racing / Asphalt
+> Duell**. The release year and relationship between editions have not been
+> independently verified from local artifacts.
 
 ## Goal
 
@@ -16,9 +17,9 @@ its executable, textures, sounds, or other proprietary assets.
 | Milestone | Status |
 | --- | --- |
 | Research scaffold, CMake and tests | Ready |
-| Original binary fingerprint and file inventory | Waiting for legally obtained game files |
-| REA/Ghidra investigation and reference traces | Not started |
-| Asset format decoders | Not started |
+| Asphalt Duell artifact identity | Verified locally; eGames edition unavailable |
+| REA/Ghidra investigation | Static startup, archive, DirectDraw and DirectSound paths mapped |
+| `datfile.dat` index | Initial 425-entry specification and bounded parser; payloads mostly unknown |
 | Native window/renderer/input/audio | Not started |
 | Gameplay-compatible vertical slice | Not started |
 | Full campaign and mod tooling | Not started |
@@ -54,6 +55,13 @@ does not pretend to run the original game.
 
 4. Follow [the first agent goal](docs/goal-00.md) and
    [the evidence workflow](docs/workflow.md).
+
+The current static baseline covers one Asphalt Duell image only. Start with
+the [artifact inventory](analysis/evidence/asphalt-duell-artifacts.md),
+[reader evidence](analysis/evidence/datfile-reader.md),
+[format specification](formats/datfile.md), and
+[platform map](analysis/evidence/startup-and-platform.md). The original game
+has not been executed, and this repository does not claim a playable port.
 
 `analysis/*.json` inventories contain filenames and hashes, not original bytes.
 Review their contents before deciding whether to publish them.

@@ -4,24 +4,28 @@ These are **gated milestones**, not promises of automatic decompilation.
 Advance only with artifacts that a second developer can reproduce. Estimates
 below are ranges for one committed developer/agent workflow, not commitments.
 
-## M0 — Preserve and identify (1–3 sessions)
+## M0 — Preserve and identify (static baseline in review)
 
-- [ ] Obtain one authorized installed copy of eGames Mini Car Racing and,
-      if available, Asphalt Duell. Keep installers and the installed game apart.
-- [ ] Inventory files, SHA-256, PE type and size with `tools/inventory.py`.
-- [ ] Examine PE imports and dependencies via Ghidra / `llvm-readobj` /
-      `objdump -p`; resolve the DirectDraw vs Direct3D question.
-- [ ] Identify executable versions, packed/unpacked state, external DLLs,
-      archives, configuration and saves. Record what is *not* known.
-- [ ] Establish a reproducible Windows or Wine reference run in an isolated
-      environment; record menus, settings, video, inputs and runtime traces.
+- [x] Identify the Asphalt Duell ISO, game executable, launcher and archive;
+      keep all original/extracted bytes under ignored paths.
+- [x] Inventory the local edition, PE type, hashes, file sizes, launcher path
+      and disc-level DirectX/Manual payloads.
+- [x] Demonstrate REA/Ghidra static analysis and trace startup into the
+      archive, DirectDraw and DirectSound setup paths.
+- [x] Confirm and document the 425-entry `datfile.dat` index; add a bounded
+      C++ decoder and synthetic tests.
+- [ ] Compare the eGames Mini Car Racing executable if an authorized copy is
+      supplied.
+- [ ] Establish an isolated runtime baseline. Not attempted under the current
+      no-execution boundary.
 
-**Exit:** `analysis/evidence/` contains binary identities, verified API claims,
-one baseline recording, and a prioritized subsystem/function map.
+**Exit:** static findings, a subsystem map and the initial parser are ready for
+review. The runtime and cross-edition checks remain open.
 
 ## M1 — Content archaeology (several sessions to weeks)
 
-- [ ] Identify file formats and archives via magic bytes, references and usage.
+- [ ] Identify more archive payload formats via signatures, references and
+      consumer behavior; map IDs to track/car/menu resources.
 - [ ] Trace readers/decompressors and coordinate transforms using REA/Ghidra.
 - [ ] Write format specifications in `formats/`, with field offsets and samples.
 - [ ] Write parsers/readers with size checks, fuzz-friendly interfaces and
@@ -29,8 +33,8 @@ one baseline recording, and a prioritized subsystem/function map.
 - [ ] Decide whether original files can be loaded directly on Linux or require
       a **local-only** conversion step.
 
-**Exit:** at least one track, one car and needed textures/audio can be parsed
-and inspected without rendering. No proprietary bytes are included in Git.
+**Exit:** at least one track and one car, plus required textures/audio, can be
+parsed and inspected without rendering. No proprietary bytes are included in Git.
 
 ## M2 — Native vertical slice (weeks)
 
