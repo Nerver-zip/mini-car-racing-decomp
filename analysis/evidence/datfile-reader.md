@@ -7,7 +7,7 @@
 - Tool: REA 6.8.0 / Ghidra 12.1.2; local bounded Python reads
 - Relevant RVAs: `0x2c5f0`, `0x2c800`, `0x2c870`, `0x2c990`, `0x2c9b0`,
   `0x3f2b0`, `0x40fd0`, `0x41650`, `0x41b60`, `0x41de0`, `0x4256f0`,
-  `0x425710`, `0x43e6f0`, `0x43ea50`, `0x43eb60`, `0x100040`
+  `0x425710`, `0x43e6f0`, `0x43ea50`, `0x43eb60`, `0x50040`
 - Classification: index layout observed; resource meanings mostly unknown
 
 ## Question

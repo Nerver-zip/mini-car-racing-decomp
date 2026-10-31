@@ -56,7 +56,8 @@ fields.
 - `FUN_0042c990` (RVA `0x2c990`) returns the active entry length, or
   `0xffffffff` when the reader handle is invalid.
 
-The index has no observed filenames. `FUN_00450040` (RVA `0x100040`) selects
+The index has no observed filenames. `FUN_00450040` (VA `0x450040`, RVA
+`0x50040`) selects
 entry `0x8b` (139), reads it in full and passes it to `FUN_0043f2b0`. That
 consumer parses fixed-width fields and nested arrays, but its resource type is
 not identified. Separately, `FUN_00442d00`/`FUN_00442e50` select an indexed
@@ -65,30 +66,34 @@ establish that index 366 is the resource it consumes.
 
 ## Confirmed and unresolved content
 
-An entry-start scan of common signatures found one RIFF/WAVE record (index 366)
-and no ZIP, PNG, Ogg, ID3, JPEG or DDS signature at any other indexed entry
-start. Five 64-KiB samples had Shannon entropy from 6.4434 to 6.7864 bits per
-byte. These bounded checks do not identify a compression codec or prove that
-other entries are uncompressed. The index itself contains only offsets and
-lengths; track and vehicle payloads remain unresolved. Entry 139's image-like
-interpretation is described below and remains a hypothesis about its role.
+The bounded catalog samples up to 256 bytes from every entry. It found one
+recognized signature, RIFF/WAVE at entry 366; the other 424 entry starts are
+`unknown` among the signatures checked. Sample entropy ranges from 0.965202 to
+7.116328 bits per byte, with a mean of 4.660824. These features do not identify
+a compression codec or prove that other entries are uncompressed. The index
+itself contains only offsets and lengths; track and vehicle payloads remain
+unresolved. See the [catalog evidence](../analysis/evidence/datfile-catalog.md)
+for exact methodology and per-entry metadata.
 
-One entry has a stronger but still preliminary consumer trace. Entry 139 is
-8,757 bytes at file offset `0x11a27619`. Its first six little-endian 32-bit
-values are `(16, 32, 32, 0, 0, 10)`. `FUN_00450040` reads it and calls
-`FUN_0043f2b0` with one top-level record. The decompiled loop walks 16 groups,
-each containing 32 row records. Each row starts with a byte count followed by
-that many three-byte records; the parser transforms the final two bytes as a
-16-bit color and leaves the first byte untouched. The exact meaning of those
-count bytes is unknown.
+Entry 139 has a verified bounded structure for this exact specimen: 8,757
+bytes at file offset `0x11a27619`. Its six little-endian header words are
+`(16, 32, 32, 0, 0, 10)`. `FUN_00450040` (RVA `0x50040`) selects ID `0x8b`,
+reads its payload, and calls `FUN_0043f2b0` (RVA `0x3f2b0`). That consumer
+processes 16 groups of 32 rows; each row has a byte count followed by that
+many three-byte records. It converts the final two bytes as a source 5:6:5
+color and leaves the first byte unchanged. On the local specimen, 512 rows
+contain 2,719 records, including 167 zero-count rows, and the parser consumes
+all 8,757 bytes. Row-count semantics beyond the number of records are unknown.
+See the [resource-139 specification](resource139.md) and
+[evidence note](../analysis/evidence/resource-139.md).
 
 The color path is more specific: `FUN_00440fd0` obtains the DirectDraw
 surface's pixel format, and `FUN_00450040` passes the three masks into
 `FUN_0043ea50`. `FUN_0043eb60` converts source values using masks `0xf800`,
 `0x07e0` and `0x001f` (5:6:5 RGB) into the configured display-channel masks.
-This supports an image-like packed-color interpretation for entry 139. It
-does not establish whether it is a menu element, sprite, or another image, and
-it does not identify any track or vehicle data.
+This supports a packed-color interpretation for the record's 16-bit value.
+The entry's semantic type and use as an image, sprite, texture, palette or
+other resource remain unverified; it does not identify track or vehicle data.
 
 ## Safe parser contract
 
@@ -103,7 +108,18 @@ first 3,400 bytes and checks known landmarks and the contiguous partition. It
 returns CTest's skip code 77, with a clear message, if
 `extracted/asphalt-duell/datfile.dat` is absent. The asset check is tied to the
 documented archive size and landmarks and does not establish compatibility
-with other editions.
+with other editions. The `mcr_datfile_catalog` executable reuses the index
+parser, samples each entry with a caller-selected limit (1–4,096 bytes), and
+prints deterministic JSON metadata only. It does not emit sampled payload
+bytes or load the archive into memory.
+
+Recreate the checked-in catalog from the same local archive:
+
+```sh
+cmake --preset dev
+cmake --build --preset dev
+./build/dev/mcr_datfile_catalog extracted/asphalt-duell/datfile.dat --sample-bytes 256 > analysis/evidence/datfile-catalog.json
+```
 
 To reproduce the local index checks without writing a report file:
 

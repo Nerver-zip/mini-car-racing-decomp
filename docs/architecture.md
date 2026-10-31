@@ -25,8 +25,8 @@ Application / state processing (candidate)
     |      +-- Content model: tracks, vehicles, items (unknown)
     |
     +-- Content service
-    |      +-- Asphalt Duell datfile index reader (first bounded slice)
-    |      +-- Payload decoders / local conversion (future, unknown formats)
+    |      +-- Asphalt Duell datfile index reader and bounded catalog
+    |      +-- Resource-139 structural view; other payload formats unknown
     |
     +-- Platform interfaces
            +-- Window / input / timing / audio adapters
@@ -34,9 +34,10 @@ Application / state processing (candidate)
            +-- Native filesystem
 ```
 
-The portable archive-index parser is the only new reconstructed behavior in
-this milestone. It decodes and validates a verified table layout; it does not
-load original assets or claim game compatibility.
+The portable archive-index parser and resource-139 structural decoder are the
+first reconstructed content readers. The latter validates one observed
+payload shape and exposes source record fields; it does not produce pixels,
+load the whole archive, or claim game compatibility.
 
 ## Implementation boundaries
 
@@ -59,10 +60,13 @@ load original assets or claim game compatibility.
 - The game uses an indexed `datfile.dat` reader with 425 file-relative extents
   in the tested Asphalt Duell build. The table can be decoded without SDL or
   filesystem access.
+- A read-only catalog samples each indexed extent with a bounded limit and
+  reports metadata without copying payload bytes into the repository.
 - The DirectDraw path creates 640x480 surfaces, queries surface pixel masks,
   and calls Blt, BltFast and Flip. Entry 139 has a 16-by-32-row packed-color
-  consumer that converts 5:6:5 source values for the selected display format;
-  its exact image role remains unknown.
+  consumer and a bounded C++ structure decoder; it converts 5:6:5 source
+  values for the selected display format, but its exact resource role remains
+  unknown.
 - The launcher and game executable are separate. The disc autorun names
   `StartUp.exe`; the launcher calls `CreateProcessA` for `AsphaltDuell.exe`.
 - Direct3D interface GUID constants are present but have no Ghidra xrefs in
@@ -73,8 +77,8 @@ load original assets or claim game compatibility.
 ## Recommended design
 
 - Keep format parsing in platform-independent `mcr::formats` code. Pass the
-  index bytes and archive size explicitly; use fixed-width types, bounded
-  arithmetic and caller-owned I/O.
+  index/payload spans and archive size explicitly; use fixed-width types,
+  bounded arithmetic and caller-owned I/O.
 - Preserve an interface between state/game logic and platform services.
   SDL3 remains a provisional option for window, input, audio and timing; it is
   not integrated by this milestone.

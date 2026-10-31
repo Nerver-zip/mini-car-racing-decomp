@@ -11,6 +11,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(mcr_core STATIC
   src/core/version.cpp
+  src/formats/asphalt_duell_resource139.cpp
+  src/formats/datfile_catalog.cpp
   src/formats/datfile_index.cpp
 )
 target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -24,6 +26,14 @@ endif()
 
 add_executable(mini-car-racing src/app/main.cpp)
 target_link_libraries(mini-car-racing PRIVATE mcr_core)
+
+add_executable(mcr_datfile_catalog tools/datfile_catalog.cpp)
+target_link_libraries(mcr_datfile_catalog PRIVATE mcr_core)
+if(MSVC)
+  target_compile_options(mcr_datfile_catalog PRIVATE /W4)
+else()
+  target_compile_options(mcr_datfile_catalog PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
 if(MCR_ENABLE_SDL3)
   message(FATAL_ERROR "SDL3 adapter is intentionally not implemented yet; complete the graphics/API audit first")
@@ -40,6 +50,14 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_datfile_index_tests PRIVATE mcr_core)
     add_test(NAME datfile-index COMMAND mcr_datfile_index_tests)
 
+    add_executable(mcr_datfile_catalog_tests tests/datfile_catalog_test.cpp)
+    target_link_libraries(mcr_datfile_catalog_tests PRIVATE mcr_core)
+    add_test(NAME datfile-catalog-analysis COMMAND mcr_datfile_catalog_tests)
+
+    add_executable(mcr_resource139_tests tests/resource139_test.cpp)
+    target_link_libraries(mcr_resource139_tests PRIVATE mcr_core)
+    add_test(NAME resource139-decoder COMMAND mcr_resource139_tests)
+
     add_executable(mcr_datfile_asset_tests tests/datfile_asset_test.cpp)
     target_link_libraries(mcr_datfile_asset_tests PRIVATE mcr_core)
     add_test(NAME datfile-index-local-asset
@@ -52,6 +70,10 @@ if(MCR_BUILD_TESTS)
       add_test(NAME inventory-tool
         COMMAND "${Python3_EXECUTABLE}" -m unittest discover
                 -s "${CMAKE_CURRENT_SOURCE_DIR}/tests" -p "test_inventory.py")
+      add_test(NAME datfile-catalog-cli
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/datfile_catalog_cli_test.py"
+                "$<TARGET_FILE:mcr_datfile_catalog>")
     endif()
   endif()
 endif()

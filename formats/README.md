@@ -1,9 +1,11 @@
 # File format archaeology
 
 The Asphalt Duell build under investigation has a confirmed fixed-size
-`datfile.dat` index: 425 little-endian 32-bit offset/length pairs. The payload
-types remain mostly unknown. See [the initial specification](datfile.md) and
-its [evidence note](../analysis/evidence/datfile-reader.md).
+`datfile.dat` index: 425 little-endian 32-bit offset/length pairs. A bounded
+catalog is available, and resource 139 has a structural decoder whose image or
+other semantic role remains unknown. See the [index and catalog
+specification](datfile.md), the [resource-139 specification](resource139.md),
+and their [evidence notes](../analysis/evidence/).
 
 This confirmation is build-specific. No eGames Mini Car Racing executable is
 currently available for comparison. Keep later format support versioned and

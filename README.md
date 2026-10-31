@@ -19,7 +19,7 @@ its executable, textures, sounds, or other proprietary assets.
 | Research scaffold, CMake and tests | Ready |
 | Asphalt Duell artifact identity | Verified locally; canonical reference build |
 | REA/Ghidra investigation | Static startup, archive, DirectDraw and DirectSound paths mapped |
-| `datfile.dat` index | Initial 425-entry specification and bounded parser; payloads mostly unknown |
+| `datfile.dat` content | 425-entry catalog and bounded resource-139 structure decoder; other payloads mostly unknown |
 | Native window/renderer/input/audio | Not started |
 | Gameplay-compatible vertical slice | Not started |
 | Full campaign and mod tooling | Not started |
@@ -38,6 +38,17 @@ ctest --preset dev
 
 The CLI currently only identifies the reconstruction project; it deliberately
 does not pretend to run the original game.
+
+To regenerate the metadata-only catalog from your local extracted archive:
+
+```sh
+./build/dev/mcr_datfile_catalog extracted/asphalt-duell/datfile.dat --sample-bytes 256 > analysis/evidence/datfile-catalog.json
+```
+
+The catalog reports resource IDs, extents, recognized signatures, bounded
+sample entropy and repeated-prefix ID groups. It does not include payload
+bytes. Resource 139 is structurally decoded in C++ but is not yet identified
+as an image, track or vehicle format.
 
 ## Begin the reverse engineering research
 
@@ -62,8 +73,9 @@ the [artifact inventory](analysis/evidence/asphalt-duell-artifacts.md),
 [platform map](analysis/evidence/startup-and-platform.md). The original game
 has not been executed, and this repository does not claim a playable port.
 
-`analysis/*.json` inventories contain filenames and hashes, not original bytes.
-Review their contents before deciding whether to publish them.
+Analysis JSON reports contain derived metadata such as filenames, hashes,
+resource extents, and bounded sample statistics; they do not contain the
+original payload bytes. Review report contents before publication.
 
 ## Intended technology
 

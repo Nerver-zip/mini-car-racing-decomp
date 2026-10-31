@@ -22,9 +22,9 @@ The ephemeral analysis session was closed without a project snapshot.
 ## Startup and resource-loading path
 
 The game's PE entry function at VA `0x45326e` (RVA `0x5326e`) calls
-`FUN_0044fdf0` (RVA `0x10fdf0`). That function calls
+`FUN_0044fdf0` (VA `0x44fdf0`, RVA `0x4fdf0`). That function calls
 `FUN_00425a10` (RVA `0x25a10`) for setup and then
-`FUN_00450040` (RVA `0x100040`), which contains a repeated state-processing
+`FUN_00450040` (VA `0x450040`, RVA `0x50040`), which contains a repeated state-processing
 loop. `FUN_00425a10` calls the `datfile.dat` opener at RVA `0x2c5f0`, the
 DirectSound initializer at RVA `0x42b50`, and the DirectDraw initializer at
 RVA `0x40ef0`. Names remain Ghidra defaults unless supported by their observed
