@@ -125,6 +125,14 @@ then creates selector-specific mesh objects through `FUN_004166f0` (RVA
 is observed component extraction. It does not identify any selector or
 embedded mesh as a wheel.
 
+`FUN_00424a70` copies the six base handles into its per-model component list
+with multiplicities `[1, 1, 1, 2, 3, 3]`, then appends selector-extracted
+meshes. Since `FUN_00424900` stores the procedural cylinder as base handle 5,
+the component list references that handle three times. This is a concrete
+reference to the cylinder in a per-model component list, but those records
+have not been joined to the `+0x7cd4` transform records or the queued ID at
+`+0x23240`. The three references do not establish wheel identity or placement.
+
 The projected-object consumer is now traced. `FUN_004102a0` (RVA `0x102a0`,
 Evidence `ev_a2fe0a2fd0848266cf5800431a275f1526a3de86fd0e34032c731b2e7166f53b`)
 is called by `FUN_0041fce0` (RVA `0x1fce0`; call-site VA `0x41ff30`, Evidence
@@ -141,6 +149,30 @@ the type-0 scene-list branch transforms an object, projects it through
 `ev_9065f79b66af3563cb09b00da04f9bc9b756b299bc4c87bc54da523bb6796b36`).
 This establishes a scene-object draw route, but does not assign the
 procedural type-3 mesh handle to a wheel or any of those list entries.
+
+The main vehicle path also reaches a separate object-submission queue. In
+`FUN_0041fce0` (RVA `0x1fce0`, body Evidence
+`ev_3305b345b0ba4ecb090b9940b629f9ebbd3dee9af0baa21b611ae0f6aeb7b108`), a
+signed short at `this + 0x23240` is copied to `this + 0x41070`; the ID is
+disabled when `this + 0x7cd0` is less than one. `FUN_00421170` (RVA `0x21170`,
+Evidence `ev_ddae40271a7a0d7bfb1a16015edb2c195c3850081a578f7f72631edb12f4be51`)
+iterates that count and submits the selected ID at transform records beginning
+at `this + 0x7cd4`, with a `0x24`-byte stride and status-dependent extra
+submissions at offsets `+0x0c` and `+0x18`. `FUN_00424540` (RVA `0x24540`,
+Evidence `ev_a8cf9c55a13faf8c3fcfc7784e5b00746b7a50186834d922f3ccaff3b1d046d3`)
+resolves the ID through the renderer object table at `+0x1aa6c` and records the
+object pointer, transform pointer, and flags in the renderer queue.
+
+This proves a native mesh-submission consumer, but not a wheel assignment.
+`FUN_00424900` stores the procedural cylinder handle in the sixth base-handle
+slot after the five embedded meshes, while the queued ID is read from
+`this + 0x23240`; no observed write or equality connects that field to the
+cylinder handle. `FUN_00424a70` creates selector-specific objects and fills a
+per-model component list, but does not establish that the queued ID is one of
+those selector meshes. The `+0x7cd4` transform producer and its relation to
+the separately traced rolling/trail samples also remain unresolved. Keep the
+native wheel stage unverified until the ID and transforms are tied to the
+cylinder or another identified wheel mesh.
 
 The four animated points are separately traced through `FUN_0040b460` (RVA
 `0x0b460`, Evidence
@@ -296,8 +328,8 @@ texture decode, pixel conversion, UV addressing, material binding, texture
 application, GPU draw, and visible geometry. Four viewer-only wheel candidates
 were rendered for each resource; that stage is `inferred` for all 104, while
 native mesh binding remains unverified. Reference comparison remains
-`not_compared` for all 104. The local report is
-`analysis/raw/mcr06-stage-matrix-textured-v5.json`. It records the RGB565 masks
+`not_compared` for all 104. The refreshed v6 run report is
+`analysis/raw/mcr06-stage-matrix-textured-v6.json`. It records the RGB565 masks
 observed in the isolated Wine run, inferred lighting and candidate wheel
 dimensions, and unresolved native wheel, quad, and matched-image behavior; it
 does not claim parity.
@@ -313,23 +345,24 @@ python3 analysis/scripts/verify_vehicle_resources.py \
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v5.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v5
+  --report analysis/raw/mcr06-stage-matrix-textured-v6.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v6
 ```
 
-Dev CTest passed 18/18, including the synthetic renderer smoke,
-local-asset decoder checks, and canonical matrix. The resource verifier checked
-the pinned EXE and DAT hashes, all 104 resources, and zero high-nibble tail
-flags. The direct batch run reported 104 resources, 104 visible, and 0 failed
-under Mesa llvmpipe. It recorded 104 passes for geometry, decode, pixel
-conversion, UV addressing, material binding, texture application, GPU draw,
-and visible geometry; wheel candidates are `inferred` for all 104 and reference
-comparison is not compared for all 104. Fresh PPM previews for all 104 pairs
-and the updated preview catalog/comparison sheets remain ignored local files.
+Dev CTest passed 18/18 and core CTest passed 16/16, including the synthetic
+renderer smoke, local-asset decoder checks, and canonical matrix. The resource
+verifier checked the pinned EXE and DAT hashes, all 104 resources, and zero
+high-nibble tail flags. The direct batch run reported 104 resources, 104
+visible, and 0 failed under Mesa llvmpipe. It recorded 104 passes for geometry,
+decode, pixel conversion, UV addressing, material binding, texture application,
+GPU draw, and visible geometry; wheel candidates are `inferred` for all 104 and
+reference comparison is not compared for all 104. Fresh PPM previews for all
+104 pairs and the updated preview catalog/comparison sheets remain ignored
+local files.
 
-The public `ci.yml` remains asset-free. The updated `main` intentionally skips
-CI for Draft PRs, and PR #8's public `linux` check is skipped. The protected
-workflow is manually dispatched from `main`, but currently exists only on the
+The public `ci.yml` remains asset-free. Updated `main` intentionally skips CI
+for Draft PRs, so PR #8's public `linux` check is expected to be skipped. The
+protected workflow is manually dispatched from `main`, but currently exists only on the
 feature branch; the repository has no self-hosted runner, and the PR remains
 Draft. The protected canonical workflow has not run, so no remote protected
 pass is claimed. It requires the documented environment approval, runner
@@ -342,8 +375,10 @@ setup and reproducible commands.
 - Capture and validate the actual `GetPixelFormat` return structure across
   supported modes, and trace the transformed light inputs. The current RGB565
   masks are observed from one isolated Wine run's primary-surface log.
-- Establish the procedural cylinder's mesh-to-wheel draw binding and native
-  transforms before replacing the viewer-only inferred candidates.
+- Resolve the native object submission from `FUN_0041fce0` through
+  `FUN_00421170` and `FUN_00424540` to a specific mesh handle and transform
+  producer. The queued ID at `this + 0x23240` is not yet tied to the procedural
+  type-3 cylinder or a selector-extracted vehicle part.
 - Match the original picker camera and variant state to the native preview.
   Current Micro and Kleinwagen comparisons show shape differences; row 6,
   variant 8 remains only a checker-livery candidate.

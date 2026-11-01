@@ -60,18 +60,24 @@ traced through the projected-face consumer; camera/light inputs and exact
 native quad edge rules remain open. Four viewer-only wheel candidates render
 for every resource and are reported as `inferred`; their source contact points
 are traced, while tire dimensions and mesh binding remain unverified.
+Static tracing now reaches the native submission queue: `FUN_0041fce0` reads
+the queued mesh ID from `this + 0x23240`, `FUN_00421170` supplies transforms at
+`this + 0x7cd4`, and `FUN_00424540` resolves the ID to a renderer object.
+`FUN_00424900` places the procedural cylinder in base-handle slot 5, which
+`FUN_00424a70` references three times in a component list, but the evidence
+does not connect that handle or list to the queued ID and transforms.
 Reference comparison stays `not_compared` for every resource because the
 captures are not matched in camera and scale.
 
-The latest direct canonical render produced a schema-5 report and all 104
+The latest direct canonical render produced a schema-5 report from run v6 and all 104
 native captures under ignored `analysis/raw/`. To reproduce it, run:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v5.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v5
+  --report analysis/raw/mcr06-stage-matrix-textured-v6.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v6
 ```
 
 The renderer applies textures using the traced signed selector, descriptor
@@ -93,7 +99,7 @@ screenshots and 104 PPM captures remain local and ignored.
 
 The local validation completed `ctest --preset dev --output-on-failure` with
 18/18 passing and `ctest --preset core --output-on-failure` with 16/16 passing.
-The direct batch command above regenerated the schema-5 report and all 104
+The direct batch command above regenerated the schema-5 report from run v6 and all 104
 captures under ignored `analysis/raw/`. The protected GitHub workflow remains
 unrun because its self-hosted runner is not provisioned. The two curated
 qualitative sheets are attached to the private Draft PR. See the

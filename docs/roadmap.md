@@ -143,9 +143,10 @@ quad rasterization, and matched visual parity remain open.
       Meloreas and Hengst row associations remain inferred from picker steps.
       The qualitative review found shape and camera mismatches; it does not
       establish model/variant identity or pixel parity.
-- [x] Render all 104 resources with textured faces and candidate wheels; write
-      the schema-5 stage matrix and refreshed catalog/comparison sheets. The
-      wheel stage is `inferred` and reference comparison remains `not_compared`.
+- [x] Render all 104 resources with textured faces and candidate wheels;
+      refresh the schema-5 stage matrix (latest run v6) and
+      catalog/comparison sheets. Wheel status stays `inferred`; reference
+      comparison stays `not_compared`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
       public `linux` check is skipped. The protected workflow is main-only and
@@ -160,7 +161,7 @@ Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-5 batch report records 104/104 passes for geometry, texture decode,
+schema-5 report from run v6 records 104/104 passes for geometry, texture decode,
 pixel-format conversion, UV addressing, material binding, texture application,
 GPU draw, and visible geometry. It records four viewer-only candidate wheels
 as `inferred` for all resources and reference comparison as not compared for
@@ -170,10 +171,12 @@ pipeline passes do not establish appearance parity.
 
 ### Remaining MCR-06 review gates
 
-- [ ] Trace the procedural type-3 mesh to a wheel draw instance and recover
-      its native transforms/placement before claiming a native assembly pass.
-      The four-point path feeds rolling samples and a screen-space
-      line/pattern recorder, not a wheel draw.
+- [ ] Resolve the native object submission from `FUN_0041fce0` through
+      `FUN_00421170` and `FUN_00424540` to a specific mesh handle and transform
+      producer. The queued ID at `this + 0x23240` is not yet tied to the
+      procedural type-3 cylinder or a selector-extracted vehicle part. The
+      separately traced four-point path feeds rolling samples and a
+      screen-space line/pattern recorder.
 - [ ] Capture the actual DirectDraw pixel-format return for relevant display
       modes and reconstruct the transformed lighting inputs; current RGB565
       masks are from one Wine primary-surface log.
