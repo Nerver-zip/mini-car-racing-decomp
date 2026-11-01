@@ -34,8 +34,9 @@ not required, and no equivalence to the eGames edition is asserted.
   consumers, resolve entry 139's row-byte semantics, trace frame-level
   DirectDraw operations and DirectInput calls, and keep testing for a
   Direct3D interface path.
-- The current C++ experiment decodes and bounds-checks only the archive index;
-  it is not a game implementation or runtime compatibility claim.
+- At the end of this baseline, the C++ experiment decoded and bounds-checked
+  only the archive index; it was not a game implementation or runtime
+  compatibility claim.
 
 
 ## feat: catalog Asphalt Duell resources and parse entry 139 structure
@@ -180,3 +181,39 @@ host mode was checked against a separate isolated virtual X server. Vulkan and
 DirectPlay diagnostics remain unresolved, and menu/gameplay behavior was not
 validated. Added asset-free fail-closed and log-cap regression checks. See
 [`mcr-03-headless-wine.md`](../analysis/evidence/mcr-03-headless-wine.md).
+
+## MCR-03 post-trailer screen follow-up (2026-11-01)
+
+The isolated Xvfb runner sent one virtual Return to the focused game window at
+15 seconds and captured the screen at 20 seconds. The capture shows the
+driver setup panel and a driver-creation prompt over a rendered track scene.
+The user identifies the post-trailer state as the game's main menu; the
+capture independently confirms this immediate screen, while further menu
+navigation and gameplay remain unverified. A second bounded capture shows
+substantial black rendering areas. Both runs used the pinned EXE/DAT hashes
+and timed out at the configured deadline. Screenshots and logs remain under
+ignored `analysis/raw/runtime-traces/`; see
+[`mcr-03-headless-wine.md`](../analysis/evidence/mcr-03-headless-wine.md).
+
+## MCR-04 candidate payload decoder (2026-11-01)
+
+REA/Ghidra decompilation of `FUN_00417ae0` (VA `0x417ae0`, RVA `0x17ae0`)
+established a bounded mode-0/mode-1 cursor layout containing vertex records,
+32-byte face records, 32-bit palette values, and byte-sampled textures. The
+portable parser and format specification preserve opaque fields and tail
+bytes. All 104 local entries 253–356 parse in eight 13-entry structural
+families; no track, car, or menu role has been proven. Details and evidence
+references are in
+[`mcr-04-semantic-resource-reconstruction.md`](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md).
+
+`cmake --preset dev`, `cmake --build --preset dev`, and
+`ctest --preset dev --output-on-failure` passed on the current tree (12/12).
+The local-archive regression directly validated 104 candidate payloads and
+their within-family pre-palette prefix behavior. The isolated MCR-03 runner
+smoke check also passed with the Return helper enabled.
+
+The controlled runtime transition and the static parser evidence are
+independent: the captured driver setup screen does not identify any of these
+DAT IDs. REA/Ghidra's required static-analysis operations continue to work on
+the exact SHA-pinned x86 PE. The Ghidra provider does not implement the
+optional generic `current_document` operation.

@@ -29,18 +29,30 @@ case "${1:-}" in
     seconds="${2:?}"
     capture="${3:?}"
     delay="${4:?}"
+    skip_after="${5:-0}"
+    [[ "$skip_after" == 0 || "$skip_after" =~ ^[1-9][0-9]*$ ]]
     check_x11 >"$MCR03_RUN_DIR/game-display-check.log" 2>&1
     exec {trace_fd}> >(bounded_log "$MCR03_RUN_DIR/file-access.log")
     trace_logger=$!
     exec {wine_fd}> >(bounded_log "$MCR03_RUN_DIR/wine.log")
     wine_logger=$!
     timeout --verbose --signal=TERM --kill-after=3s "$seconds" \
-      strace -f -tt -s 200 -e trace=open,openat -o "/proc/self/fd/$trace_fd" \
+      strace -f -tt -yy -s 200 \
+      -e trace=open,openat \
+      -o "/proc/self/fd/$trace_fd" \
       env WINEDEBUG=+file,+process,+ddraw wine explorer /desktop=mcr03,640x480 'Y:\AsphaltDuell.exe' >&"$wine_fd" 2>&1 &
     game_pid=$!
     ( sleep "$seconds"; printf 'deadline reached\n' >"$MCR03_RUN_DIR/timeout-triggered" ) &
     watchdog_pid=$!
-    trap 'kill "$game_pid" "$watchdog_pid" 2>/dev/null || true; wait "$game_pid" "$watchdog_pid" 2>/dev/null || true' EXIT INT TERM
+    input_pid=
+    if (( skip_after > 0 )); then
+      (
+        sleep "$skip_after"
+        python3 "$(dirname "$0")/mcr03-x11-key.py" Return
+      ) >"$MCR03_RUN_DIR/trailer-input.log" 2>&1 &
+      input_pid=$!
+    fi
+    trap 'kill "$game_pid" "$watchdog_pid" ${input_pid:+"$input_pid"} 2>/dev/null || true; wait "$game_pid" "$watchdog_pid" ${input_pid:+"$input_pid"} 2>/dev/null || true' EXIT INT TERM
     if [[ "$capture" == 1 ]]; then
       sleep "$delay"
       if kill -0 "$game_pid" 2>/dev/null; then
@@ -54,6 +66,9 @@ case "${1:-}" in
     set -e
     kill "$watchdog_pid" 2>/dev/null || true
     wait "$watchdog_pid" 2>/dev/null || true
+    if [[ -n "$input_pid" ]]; then
+      wait "$input_pid" || status=1
+    fi
     timeout --signal=TERM --kill-after=1s 5s wineserver -k >/dev/null 2>&1 || true
     exec {trace_fd}>&- {wine_fd}>&-
     for logger in "$trace_logger" "$wine_logger"; do

@@ -14,7 +14,7 @@ readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a301
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -40,13 +40,30 @@ done
 
 DISPLAY_MODE=headless
 SMOKE_ONLY=0
-if [[ "${1:-}" == --display-mode ]]; then
-  [[ $# -ge 3 ]] || { usage; exit 2; }
-  DISPLAY_MODE="$2"
-  shift 2
-fi
-if [[ "${1:-}" == --smoke-only ]]; then SMOKE_ONLY=1; shift; fi
+SKIP_TRAILER_AFTER=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --display-mode)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      DISPLAY_MODE="$2"
+      shift 2
+      ;;
+    --smoke-only)
+      SMOKE_ONLY=1
+      shift
+      ;;
+    --skip-trailer-after)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      SKIP_TRAILER_AFTER="$2"
+      shift 2
+      ;;
+    *) break ;;
+  esac
+done
 [[ $# -eq 1 && ( "$DISPLAY_MODE" == headless || "$DISPLAY_MODE" == host ) ]] || { usage; exit 2; }
+[[ "$SKIP_TRAILER_AFTER" == 0 || "$SKIP_TRAILER_AFTER" =~ ^[1-9][0-9]*$ ]] || fail '--skip-trailer-after must be 0 or a positive integer'
+[[ ${#SKIP_TRAILER_AFTER} -le 3 ]] || fail '--skip-trailer-after must be at most 120 seconds'
+(( SKIP_TRAILER_AFTER <= 120 )) || fail '--skip-trailer-after must be at most 120 seconds'
 if [[ "$DISPLAY_MODE" == headless ]]; then
   DISPLAY_BACKEND=headless
   if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
@@ -109,6 +126,12 @@ if [[ "$CAPTURE_SCREEN" == 1 ]]; then
 fi
 [[ "$DISPLAY_MODE" == headless || "$CAPTURE_SCREEN" == 0 ]] || fail 'screen capture is available only in headless mode'
 [[ "$DISPLAY_MODE" == headless || "$SMOKE_ONLY" == 0 ]] || fail 'smoke-only requires headless mode'
+if (( SKIP_TRAILER_AFTER > 0 )); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail 'trailer input is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail 'trailer input requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail 'trailer input requires MCR03_CAPTURE_SCREEN=1'
+  (( SKIP_TRAILER_AFTER < CAPTURE_DELAY )) || fail 'trailer input must occur before screen capture'
+fi
 
 RUN_ID="$(date -u '+%Y%m%dT%H%M%SZ')-$$"
 RUN_DIR="$RUN_ROOT/$RUN_ID"
@@ -236,7 +259,7 @@ cleanup_prefix
 
 set +e
 if [[ "$DISPLAY_MODE" == headless ]]; then
-  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" game "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" \
+  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" game "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" "$SKIP_TRAILER_AFTER" \
     >"$RUN_DIR/session.log" 2>&1
   RUN_STATUS=$?
 else

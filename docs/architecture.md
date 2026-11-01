@@ -26,8 +26,8 @@ Application / state processing (candidate)
     |
     +-- Content service
     |      +-- Asphalt Duell datfile index reader and bounded catalog
-    |      +-- Resource-139 structural view and variable-step record-chain view
-    |          (the latter has no confirmed game-object role)
+    |      +-- Resource-139, variable-step record-chain, and MCR-04 mode-
+    |          payload views (resource roles remain unresolved)
     |
     +-- Platform interfaces
            +-- Window / input / timing / audio adapters
@@ -35,11 +35,12 @@ Application / state processing (candidate)
            +-- Native filesystem
 ```
 
-The portable archive-index parser, resource-139 structural decoder, and
-variable-step record-chain view are the current reconstructed content
-readers. The two resource views validate observed payload shapes and preserve
-unknown fields. The chain view does not rebase pointer values, produce a game
-object, load the whole archive, or claim game compatibility.
+The portable archive-index parser, resource-139 structural decoder,
+variable-step record-chain view, and mode-resource payload view are the
+current reconstructed content readers. They validate observed payload shapes
+and preserve unknown fields. The record-chain view does not rebase pointer
+values; the mode-resource view does not identify a game object, load the whole
+archive, or claim game compatibility.
 
 ## Implementation boundaries
 
@@ -64,6 +65,10 @@ object, load the whole archive, or claim game compatibility.
   filesystem access.
 - A read-only catalog samples each indexed extent with a bounded limit and
   reports metadata without copying payload bytes into the repository.
+- REA/Ghidra's `FUN_00417ae0` (RVA `0x17ae0`) cursor sequence is represented by
+  a bounded mode-0/mode-1 payload parser. All 104 local IDs 253–356 fit the
+  tested vertex/face/palette/texture layout; this makes a geometry-like role
+  plausible but does not identify any ID as a track, car, or menu object.
 - The DirectDraw path creates 640x480 surfaces, queries surface pixel masks,
   and calls Blt, BltFast and Flip. Entry 139 has a 16-by-32-row packed-color
   consumer and a bounded C++ structure decoder; it converts 5:6:5 source
@@ -124,10 +129,11 @@ object, load the whole archive, or claim game compatibility.
   frame path is not mapped.
 - Directly loading some original assets may be possible. One WAVE file is
   signature-validated; entry 139 has an inferred image-like packed-color path,
-  but its type and role remain unknown. The variable-step chain is another
-  neutral layout with no established semantic type. Tracks, vehicles,
-  checkpoints, collision data, palettes and geometry remain unresolved. A
-  local conversion stage may be needed for other content.
+  but its type and role remain unknown. The variable-step chain has no
+  established semantic type; IDs 253–356 have a geometry/texture-like payload
+  layout but no established game role. Tracks, vehicles, checkpoints and
+  collision data remain unresolved. A local conversion stage may be needed
+  for other content.
 - No SDL3 adapter, renderer, mod API or game rules are implemented.
 
 ## Next design gate
@@ -139,10 +145,10 @@ object, load the whole archive, or claim game compatibility.
    through callers and payload decoders before creating normalized content
    types.
 3. Continue runtime observation only within authorized isolated runs. The
-   bounded MCR-03 replay passed the CD-ROM check and read `datfile.dat`; the
-   user reports seeing the intro trailer and says skipping it would show the
-   main menu. The controlled replay did not capture either screen, so a
-   repeatable menu/game reference is still unavailable.
+   bounded replay captured the trailer; a follow-up Return reached a driver
+   setup panel with a creation dialog, which the user identifies as the
+   post-trailer main-menu state. Further menu navigation and gameplay remain
+   unverified.
 4. Choose the first native vertical slice after those facts are available.
 
 ## Fidelity policy

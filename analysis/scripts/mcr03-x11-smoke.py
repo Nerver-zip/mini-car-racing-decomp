@@ -3,6 +3,8 @@
 import ctypes
 import ctypes.util
 import os
+import subprocess
+import sys
 import time
 
 x11_path = ctypes.util.find_library("X11")
@@ -46,6 +48,7 @@ if tk and xtst_path:
     events = []
     root.bind("<ButtonPress-1>", lambda event: events.append("button"))
     root.bind("<KeyPress-a>", lambda event: events.append("key"))
+    root.bind("<KeyPress-Return>", lambda event: events.append("return"))
     root.update()
     root.focus_force()
     root.update()
@@ -57,14 +60,22 @@ if tk and xtst_path:
     assert xtst.XTestFakeKeyEvent(connection, keycode, 1, 0)
     assert xtst.XTestFakeKeyEvent(connection, keycode, 0, 0)
     x11.XFlush(connection)
+    subprocess.run(
+        [sys.executable, os.path.join(os.path.dirname(__file__), "mcr03-x11-key.py"), "Return"],
+        check=True,
+        timeout=5,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
     deadline = time.monotonic() + 2
-    while time.monotonic() < deadline and set(events) != {"button", "key"}:
+    while time.monotonic() < deadline and set(events) != {"button", "key", "return"}:
         root.update()
         time.sleep(0.01)
     root.destroy()
-    if set(events) != {"button", "key"}:
+    if set(events) != {"button", "key", "return"}:
         raise SystemExit(f"virtual XTEST events not received: {events}")
-    print("virtual keyboard and mouse events received by test window")
+    print("virtual keyboard, mouse and Return-helper events received by test window")
 else:
     print("virtual input smoke skipped: Tk or libXtst unavailable")
 x11.XCloseDisplay(connection)

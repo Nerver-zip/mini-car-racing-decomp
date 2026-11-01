@@ -41,7 +41,11 @@ comparison is not required.
 - [ ] Identify remaining readers/decompressors and trace additional coordinate
       transforms using REA/Ghidra; MCR-02 covers only selected loader paths.
 - [x] Write initial evidence-supported specs and bounded parsers for the
-      archive index, resource 139, and the variable-step record chain.
+      archive index, resource 139, the variable-step record chain, and the
+      MCR-04 mode payload layout found in IDs 253–356.
+- [x] MCR-04: decode all 104 mode-1 candidates in eight 13-entry structural
+      families as bounded vertex/face/palette/texture payloads; retain opaque
+      fields and leave their game role unresolved.
 - [ ] Recover and test additional payload formats, including count/hash
       comparisons against their local original resources.
 - [ ] Decide whether original files can be loaded directly on Linux or require
@@ -55,12 +59,17 @@ The MCR-02 results are recorded in the
 and [record-chain specification](../formats/asphalt-duell-record-chain.md).
 The MCR-03 record lineage and consumer trace is recorded in
 [mcr-03-record-lineage.md](../analysis/evidence/mcr-03-record-lineage.md).
+The MCR-04 candidate payload layout and tests are recorded in
+[mcr-04-semantic-resource-reconstruction.md](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md)
+and [its format specification](../formats/asphalt-duell-mesh-payload.md).
 The variable-step record-chain structure is reproducible, but its semantic
 role is unresolved. Initialization, selected-ID population, reset,
 construction, and bulk-update writers for the MCR-03 108-byte records are
 identified, but their DAT origin remains unresolved. No track or vehicle
-resource is confirmed. M1 remains open until track and car payloads are tied
-to their consumers.
+resource is confirmed. MCR-04 establishes a geometry/texture-like layout for
+IDs 253–356 but does not tie those entries to the dynamic ID field or a
+specific game object. M1 remains open until track and car payloads are tied to
+their consumers.
 
 ## M2 — Native vertical slice (weeks)
 
@@ -71,9 +80,10 @@ to their consumers.
       initialized DirectDraw at 640×480×16, read `datfile.dat`, and captured
       the introductory trailer from the virtual display; see
       [the runtime evidence](../analysis/evidence/mcr-03-headless-wine.md).
-      The maintainer reports that skipping the trailer reaches the main menu;
-      the PR #5 run sent no game input and did not capture the menu, so this
-      transition remains user-reported. Automated navigation, gameplay,
+      A controlled follow-up sent one Return at 15 seconds and captured the
+      driver setup panel/dialog at 20 seconds. The maintainer identifies this
+      post-trailer destination as the main menu. The captured screen confirms
+      the driver setup/menu state, while further navigation, gameplay,
       controls, audio, timing, and full graphical compatibility remain
       unverified; behavioral fidelity is not yet established.
 - [ ] Add SDL3 platform services for window, input, timing and audio.

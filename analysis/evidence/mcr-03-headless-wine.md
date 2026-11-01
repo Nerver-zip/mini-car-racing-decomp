@@ -45,12 +45,27 @@ The 40-second run used a Wine virtual desktop of 640×480 inside Xvfb. The
 trace recorded `CreateFileW` opening `Y:\\datfile.dat`, successful reads,
 DirectDraw enumeration including 640×480×16, `SetDisplayMode`, and surface
 creation. A screenshot taken at 25 seconds shows the trailer in the virtual
-display. The maintainer reports that skipping the trailer reaches the main
-menu; this automated run did not send input to the game or capture that menu,
-so the transition is user-reported rather than independently verified. The
-process reached the deadline and required the configured
-kill escalation; the runner reported timeout status `124`. No experiment
-Xvfb process remained. EXE and DAT hashes matched before and after.
+display. That run sent no input to the game.
+
+A follow-up run at
+`analysis/raw/runtime-traces/mcr03/followup/20261101T032701Z-656941/` sent one
+virtual `Return` to the focused game window at 15 seconds and captured the
+virtual display at 20 seconds. The screenshot shows a rendered track scene,
+the `Fahrer` driver panel, and a `Bitte einen Fahrer erstellen!` dialog. The
+maintainer identifies the post-trailer destination as the game's main menu;
+the captured state independently confirms the driver setup/menu screen after
+the keypress, but does not establish the rest of the menu flow or gameplay.
+No driver was created. The run reached the deadline and returned timeout
+status `124`; EXE and DAT hashes matched before and after. An additional
+bounded capture at
+`analysis/raw/runtime-traces/mcr03/followup/20261101T033814Z-663822/` showed
+the same driver panel with substantial black rendering areas. That broader
+syscall trace reached its 16 MiB cap before useful DAT read details, so its
+truncated `file-access.log` is not used to identify resource IDs.
+
+After these runs, the isolated runner smoke test passed again at
+`analysis/raw/runtime-traces/mcr03/followup/20261101T034504Z-666540/`,
+including the Return-helper event against its own Tk test window.
 
 Local ignored evidence is under
 `analysis/raw/runtime-traces/mcr03/followup/20261101T021730Z-639460/`,
@@ -73,6 +88,8 @@ See [the workflow](../../docs/workflow.md#3-dynamic-reference-observation-isolat
 for smoke, headless capture, and explicit host-mode commands. The headless
 runner caps each diagnostic stream at 16 MiB while continuing to drain it.
 Its screenshot client connects only to the private X server. XTEST and Xlib
-can support future virtual input and window inspection; `xdotool`, `xwininfo`,
-and `xdpyinfo` were unavailable on this host. Reproducible menu navigation is
-not implemented or verified. No additional tools were installed.
+support the bounded `--skip-trailer-after SECONDS` Return input used by the
+follow-up run; the smoke test verifies that the helper delivers Return to its
+own virtual test window. This demonstrates one post-trailer transition, not
+complete menu navigation. `xdotool`, `xwininfo`, and `xdpyinfo` were
+unavailable on this host. No additional tools were installed.

@@ -16,3 +16,8 @@ describes the structure rewritten by `FUN_0043fd70` (RVA `0x3fd70`). Its
 resource role and record fields remain unknown; the C++ view preserves opaque
 bytes and does not rebase file values into pointers.
 
+The [mode-resource payload specification](asphalt-duell-mesh-payload.md)
+documents the bounded cursor layout consumed by `FUN_00417ae0` (RVA
+`0x17ae0`). It parses the 104 candidates in IDs 253–356 while preserving
+opaque fields; their semantic roles remain unresolved.
+

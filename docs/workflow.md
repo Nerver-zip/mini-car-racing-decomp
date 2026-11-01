@@ -68,7 +68,8 @@ MCR03_TIMEOUT_SECONDS=40 MCR03_CAPTURE_DELAY_SECONDS=25 MCR03_CAPTURE_SCREEN=1 \
 The smoke test checks the private Xauthority cookie, X11 connection, display
 geometry, and Wine's `DISPLAY` before game execution. When Tk and libXtst are
 available it also sends keyboard and mouse events to its own virtual test
-window. Screenshots and traces are saved only in the ignored run directory.
+window, including a Return event sent by the trailer-input helper. Screenshots
+and traces are saved only in the ignored run directory.
 The display check always captures `smoke.png` from the private Xvfb display,
 including before a game launch; this smoke capture is independent of
 `MCR03_CAPTURE_SCREEN` and never captures the host desktop. Optional gameplay
@@ -79,6 +80,19 @@ The runner creates Xvfb and its cookie inside bubblewrap, masks host graphical
 sockets, and never falls back to a host display. See the
 [headless runtime evidence](../analysis/evidence/mcr-03-headless-wine.md) for
 the measured startup and limitations.
+
+To capture the screen after sending one Return to the focused game window
+(for example, to skip the introductory trailer), opt in explicitly:
+
+```sh
+MCR03_TIMEOUT_SECONDS=30 MCR03_CAPTURE_DELAY_SECONDS=20 MCR03_CAPTURE_SCREEN=1 \
+  bash analysis/scripts/run-mcr03-wine.sh --skip-trailer-after 15 '/path/to/ISO mount'
+```
+
+Input is sent only to the private headless Xvfb window. The current capture
+shows the driver setup panel/dialog after the trailer; the user identifies
+that state as the main menu. Further navigation and gameplay are unverified.
+See the [runtime evidence](../analysis/evidence/mcr-03-headless-wine.md).
 
 For user-authorized manual debugging on the host display, select it explicitly:
 

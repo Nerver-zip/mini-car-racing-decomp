@@ -13,6 +13,7 @@ add_library(mcr_core STATIC
   src/core/version.cpp
   src/formats/asphalt_duell_record_chain.cpp
   src/formats/asphalt_duell_resource139.cpp
+  src/formats/asphalt_duell_mesh_payload.cpp
   src/formats/datfile_catalog.cpp
   src/formats/datfile_index.cpp
 )
@@ -59,6 +60,10 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_resource139_tests PRIVATE mcr_core)
     add_test(NAME resource139-decoder COMMAND mcr_resource139_tests)
 
+    add_executable(mcr_mesh_payload_tests tests/mesh_payload_test.cpp)
+    target_link_libraries(mcr_mesh_payload_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-mesh-payload COMMAND mcr_mesh_payload_tests)
+
     add_executable(mcr_record_chain_tests tests/record_chain_test.cpp)
     target_link_libraries(mcr_record_chain_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-record-chain COMMAND mcr_record_chain_tests)
@@ -76,6 +81,13 @@ if(MCR_BUILD_TESTS)
       COMMAND mcr_record_chain_asset_tests
               "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
     set_tests_properties(record-chain-local-asset PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(mcr_mesh_payload_asset_tests tests/mesh_payload_asset_test.cpp)
+    target_link_libraries(mcr_mesh_payload_asset_tests PRIVATE mcr_core)
+    add_test(NAME mesh-payload-local-asset
+      COMMAND mcr_mesh_payload_asset_tests
+              "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
+    set_tests_properties(mesh-payload-local-asset PROPERTIES SKIP_RETURN_CODE 77)
 
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
