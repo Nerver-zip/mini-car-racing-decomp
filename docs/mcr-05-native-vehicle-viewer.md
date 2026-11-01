@@ -152,13 +152,13 @@ comparisons for the four picker captures, two candidate variants, and the full
 or pixel-level parity.
 
 At the picker scale, the original cars show colored bodies, windows, and
-wheels. All 104 native variants have local previews. The later `Meloreas` and
-`Hengst` captures were compared against model 6 and 7, variant 8 candidates;
-row identity remains inferred from the picker step count. Model 6 has a
-taller, boxier body than Meloreas, while model 7 is a closer low-profile
-candidate for Hengst. The picker does not expose the selected DAT ID or
-variant, and the native previews have no assembled wheels. These are not
-matched or pixel-level comparisons. The selector-to-texture binding is now
-traced and implemented. Remaining fidelity work is to identify the selected
-variants, match picker cameras and scale, reconstruct lighting and exact quad
-rasterization, and establish wheel placement from a traced draw binding.
+wheels. All 104 native variants have local previews. The MCR-06 v9 crop sheet
+compares all four picker thumbnails against row 0, 1, 6, and 7 variant-8 visual
+candidates. `Meloreas` and `Hengst` row identity remains inferred from picker
+steps; the picker does not expose the selected DAT ID or variant. The images
+show livery and shape resemblance but do not match camera, lighting, scale, or
+rasterization, and the viewer-only wheels remain inferred. The
+selector-to-texture binding is traced and implemented. Remaining fidelity work
+is to read the selected runtime model/variant, match the picker camera, recover
+lighting and exact quad rasterization, and establish wheel placement from a
+traced draw binding. See the current [MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).

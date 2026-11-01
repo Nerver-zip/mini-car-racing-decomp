@@ -95,21 +95,21 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
 ```
 
 The renderer applies textures using the traced signed selector, descriptor
-address mask, UV scales, nearest indexed reads, and 32-level palette ramp. The
-original picker captures map `Micro` to model 0 / DAT 266 and `Kleinwagen`
-to model 1 / DAT 279. Side-by-side review shows body and presentation
-mismatches; the native previews include explicitly inferred candidate wheels.
-Later captures show `Meloreas` after six right-arrow steps and `Hengst` after
-seven. Their row 6 and row 7
-associations remain inferred from the step count and lookup order. The
-yellow/black livery of `Meloreas` resembles model 6, variant 8 / DAT 326, but
-its native body is taller and boxier. Model 7, variant 8 / DAT 339 has a closer
-low-profile silhouette and racing livery to `Hengst`; the candidate wheels,
-unmatched camera, and inferred row mapping still prevent an identity claim.
-These are candidates, not matches. The matrix keeps
-`reference_comparison_status` as `not_compared`. Refreshed visual sheets are
-attached to the private Draft PR as qualitative evidence; full-resolution
-screenshots and 104 PPM captures remain local and ignored.
+address mask, UV scales, nearest indexed reads, and 32-level palette ramp. A
+review of all 13 viewer variants against cropped original picker thumbnails
+finds variant 8 as the strongest visible livery candidate for all four
+captures: Micro (model 0 / DAT 274), Kleinwagen (model 1 / DAT 287), Meloreas
+(model 6 / DAT 326), and Hengst (model 7 / DAT 339). The `Micro` and
+`Kleinwagen` labels map to rows 0 and 1 through MCR-04's text lookup; the
+Meloreas and Hengst rows follow six and seven picker steps and remain inferred.
+The picker does not expose the selected DAT ID or variant, so all four are
+visual candidates rather than confirmed runtime selections. Their body
+thumbnails resemble the candidate geometry and livery, but camera, lighting,
+scale, and rasterization are unmatched. Candidate wheels remain inferred.
+Every matrix row therefore keeps `reference_comparison_status` as
+`not_compared`. The v9 thumbnail comparison sheet and 104-vehicle catalog are
+attached to the private Draft PR; full-resolution screenshots and 104 PPM
+captures remain local and ignored.
 
 The current canonical appearance CTest passed 1/1 against the pinned local
 assets. The earlier full dev and core suites passed 18/18 and 16/16. The direct

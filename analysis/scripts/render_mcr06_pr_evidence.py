@@ -6,20 +6,21 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 
 MODELS = (
-    ("Micro", "Model 0 / Variant 0 / DAT 266", 0, 0, 266, "catalog mapping"),
-    ("Kleinwagen", "Model 1 / Variant 0 / DAT 279", 1, 0, 279, "catalog mapping"),
-    ("Meloreas", "Model 6 / Variant 8 / DAT 326", 6, 8, 326, "row mapping inferred"),
-    ("Hengst", "Model 7 / Variant 8 / DAT 339", 7, 8, 339, "row mapping inferred"),
+    ("Micro", "Model 0 / Variant 8 / DAT 274", 0, 8, 274, "visual candidate"),
+    ("Kleinwagen", "Model 1 / Variant 8 / DAT 287", 1, 8, 287, "visual candidate"),
+    ("Meloreas", "Model 6 / Variant 8 / DAT 326", 6, 8, 326, "visual candidate"),
+    ("Hengst", "Model 7 / Variant 8 / DAT 339", 7, 8, 339, "visual candidate"),
 )
 
-CANVAS = (2240, 1530)
+CANVAS = (2240, 1360)
 CARD_WIDTH = 1056
-CARD_HEIGHT = 640
-IMAGE_SIZE = (470, 352)
+CARD_HEIGHT = 560
+IMAGE_SIZE = (470, 230)
+PICKER_CROP = (416, 242, 584, 326)
 BACKGROUND = (17, 24, 39)
 CARD = (31, 41, 55)
 BORDER = (71, 85, 105)
@@ -43,29 +44,51 @@ def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFo
     return ImageFont.load_default()
 
 
-def open_picker_capture(path: Path) -> Image.Image:
+def open_picker_vehicle(path: Path) -> Image.Image:
     with Image.open(path) as image:
         image = image.convert("RGB")
         if image.width < 640 or image.height < 480:
             raise ValueError(f"picker capture is smaller than 640x480: {path}")
         # The isolated runner places the verified 640x480 Wine desktop at the
-        # top-left of its private 1024x768 Xvfb screen.
-        return image.crop((0, 0, 640, 480))
+        # top-left of its private 1024x768 Xvfb screen. Keep the actual car
+        # preview and its black background, excluding menu controls and scene.
+        return image.crop(PICKER_CROP)
 
 
-def open_viewer_capture(path: Path) -> Image.Image:
+def fit_black(image: Image.Image, size: tuple[int, int]) -> Image.Image:
+    canvas = Image.new("RGB", size, (0, 0, 0))
+    scale = min(size[0] / image.width, size[1] / image.height)
+    fitted = image.resize(
+        (max(1, round(image.width * scale)), max(1, round(image.height * scale))),
+        Image.Resampling.LANCZOS,
+    )
+    canvas.paste(fitted, ((size[0] - fitted.width) // 2, (size[1] - fitted.height) // 2))
+    return canvas
+
+
+def open_viewer_vehicle(path: Path) -> Image.Image:
     with Image.open(path) as image:
         image = image.convert("RGB")
         if image.width < 600 or image.height < 600:
             raise ValueError(f"viewer capture is smaller than the 600x600 vehicle viewport: {path}")
-        viewport = image.crop((0, 0, 600, 600)).resize((IMAGE_SIZE[1], IMAGE_SIZE[1]), Image.Resampling.LANCZOS)
-        panel = Image.new("RGB", IMAGE_SIZE, (64, 73, 86))
-        panel.paste(viewport, ((IMAGE_SIZE[0] - viewport.width) // 2, 0))
+        viewport = image.crop((0, 0, 600, 600))
+        background = Image.new("RGB", viewport.size, viewport.getpixel((0, 0)))
+        difference = ImageChops.difference(viewport, background).convert("L")
+        mask = difference.point(lambda value: 255 if value > 20 else 0)
+        bounds = mask.getbbox()
+        if bounds is None:
+            raise ValueError(f"viewer capture contains no visible vehicle: {path}")
+        isolated = Image.new("RGB", viewport.size, (0, 0, 0))
+        isolated.paste(viewport, mask=mask)
+        vehicle = isolated.crop(bounds)
+        # The original UI leaves substantial black margin around its thumbnail.
+        # Normalize only the framing to that window; this is not a camera or
+        # pixel-scale match.
+        fitted = fit_black(vehicle, (220, 120))
+        panel = Image.new("RGB", IMAGE_SIZE, (0, 0, 0))
+        panel.paste(fitted, ((IMAGE_SIZE[0] - fitted.width) // 2,
+                             (IMAGE_SIZE[1] - fitted.height) // 2))
         return panel
-
-
-def fit(image: Image.Image) -> Image.Image:
-    return image.resize(IMAGE_SIZE, Image.Resampling.LANCZOS)
 
 
 def compose(args: argparse.Namespace) -> Path:
@@ -83,10 +106,10 @@ def compose(args: argparse.Namespace) -> Path:
     label_font = load_font(17, bold=True)
     note_font = load_font(17)
 
-    draw.text((48, 34), "Isolated picker review | textured vehicle previews", fill=TEXT, font=title_font)
+    draw.text((48, 34), "Isolated picker review | vehicle preview candidates", fill=TEXT, font=title_font)
     draw.text(
         (50, 91),
-        "Fresh pinned-build Micro capture plus representative variants | qualitative comparison only",
+        "Native menu thumbnails cropped from pinned-build captures | DAT rows and livery are visual candidates",
         fill=MUTED,
         font=subtitle_font,
     )
@@ -111,9 +134,9 @@ def compose(args: argparse.Namespace) -> Path:
             font=subtitle_font,
         )
 
-        source = fit(open_picker_capture(captures[name]))
+        source = fit_black(open_picker_vehicle(captures[name]), IMAGE_SIZE)
         preview_path = args.viewer_dir / f"model-{model}-variant-{variant}-dat-{dat_id}.ppm"
-        preview = open_viewer_capture(preview_path)
+        preview = open_viewer_vehicle(preview_path)
         image_top = top + 103
         original_left = left + 28
         preview_left = left + 528
@@ -124,18 +147,18 @@ def compose(args: argparse.Namespace) -> Path:
                 outline=BORDER,
                 width=2,
             )
-        draw.text((original_left + 2, image_top + 358), "Original isolated picker", fill=MUTED, font=label_font)
-        draw.text((preview_left + 2, image_top + 358), "Viewer preview | candidate wheels inferred", fill=MUTED, font=label_font)
+        draw.text((original_left + 2, image_top + 236), "Native picker thumbnail", fill=MUTED, font=label_font)
+        draw.text((preview_left + 2, image_top + 236), "Viewer DAT candidate | viewer camera", fill=MUTED, font=label_font)
         draw.text(
             (left + 28, top + 540),
-            "Body, camera, and scale differ; this does not establish pixel parity.",
+            "Selected DAT ID was not read. Camera and raster output are unmatched; wheels remain inferred.",
             fill=WARNING,
             font=note_font,
         )
 
     draw.text(
-        (50, 1492),
-        "The viewer-only wheel geometry remains inferred. Matrix reference status stays NOT_COMPARED for all 104 resources.",
+        (50, 1315),
+        "Shape and variant labels are qualitative. The matrix reference status remains NOT_COMPARED for all 104 resources.",
         fill=MUTED,
         font=note_font,
     )

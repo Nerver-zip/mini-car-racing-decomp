@@ -141,12 +141,12 @@ visual parity remain open.
       positions. The source points are traced; primitive binding and tire
       dimensions remain inferred. The V toggle preserves access to the body
       diagnostics.
-- [x] Compare isolated picker captures for Micro and Kleinwagen with their
-      catalog-mapped default resources, and compare the yellow/black livery
-      in Meloreas/Hengst captures with row 6/7, variant 8 candidates. The
-      Meloreas and Hengst row associations remain inferred from picker steps.
-      The qualitative review found shape and camera mismatches; it does not
-      establish model/variant identity or pixel parity.
+- [x] Compare isolated picker thumbnails for Micro, Kleinwagen, Meloreas, and
+      Hengst with visual variant-8 candidates from rows 0, 1, 6, and 7. The
+      thumbnail livery and body support these candidates; selected DAT IDs
+      and variants remain unread. Meloreas/Hengst row associations remain
+      inferred from picker steps, and the cameras/raster output are unmatched.
+      This does not establish runtime model/variant identity or pixel parity.
 - [x] Render all 104 resources with textured faces and candidate wheels;
       refresh the schema-5 stage matrix (latest run v7) and
       catalog/comparison sheets. See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
@@ -195,8 +195,9 @@ open. These pipeline passes do not establish appearance parity.
       orientation; face-normal and intensity arithmetic is traced, but current
       RGB565 masks are from one Wine primary-surface log.
 - [ ] Match original picker model, variant, camera, and scale for a
-      representative parity comparison. Meloreas/Hengst row assignments and
-      variant-8 candidates remain qualitative/inferred.
+      representative parity comparison. The four thumbnails suggest
+      variant-8 candidates, but selected DAT IDs/variants are unread and
+      Meloreas/Hengst row assignments remain inferred.
 - [ ] Recover the native quad edge/span rounding behavior and validate it
       against matched original pixels.
 - [ ] Provision the protected workflow's main-branch runner/environment and

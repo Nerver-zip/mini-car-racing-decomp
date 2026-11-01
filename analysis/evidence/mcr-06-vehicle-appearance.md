@@ -124,11 +124,22 @@ transforms that normal, computes a weighted fixed-point intensity, clamps it
 to 0..26, and adds 5. `FUN_00413450` (RVA `0x13450`, Evidence
 `ev_43469902f136b381b74d3f0bc772b92a97f3349bf992a17180c18c1fdba27b43`)
 builds the light coefficients from renderer configuration. `FUN_0041ed10`
-supplies zero and pi/4 for two angles in this picker setup (Evidence
-`ev_7bd42043ce5fd6d2f9d955bddb972284352893fc44257252abe73e1967c9af93`).
-Scene-derived coefficient values and per-vehicle orientation still need a
-matched runtime capture, so the viewer's current light remains an appearance
-approximation.
+supplies zero and pi/4 among the values copied into that renderer setup
+(Evidence `ev_7bd42043ce5fd6d2f9d955bddb972284352893fc44257252abe73e1967c9af93`).
+Fresh call-graph evidence shows `FUN_0041ed10` is called by the mode render
+setups `FUN_00421f10`, `FUN_00422290`, and `FUN_004229f0`
+(`ev_2c06a8b0df61b39b5d924c15f047d190858c53d9a4c375c939e70a0aab9f0eed`);
+the state dispatcher at `FUN_0041ac40` selects those functions for state
+groups 1/5/6, 3, and 7/8/9
+(`ev_fd9e91a2ea90679ee6b4349bf052c46030d578d20b914a8abc5f02ea065e0c73`).
+`FUN_0041ed10` also selects full or split viewport rectangles from the active
+view count. This identifies the shared scene-view setup, but not the inset car
+thumbnail shown by the picker. Its callee `FUN_004234f0` (RVA `0x234f0`,
+Evidence `ev_31ac81965d4a4a95350cd4816a88a9675ea2db0a404a021cf4511eceb85b2e6e`)
+copies thirteen configuration dwords, rotates the matrix by -45° and -70°,
+and scales it by 281.6. No call/data trace ties these values to the thumbnail,
+so the picker camera and lighting inputs and per-vehicle orientation remain
+unverified; the viewer's light remains an appearance approximation.
 
 `FUN_004153d0` Evidence `ev_333ac2dd8564e08e32aa696c1ed01c46143ede88d5bb642706fd4822e5efb149`
 confirms palette ramp arithmetic and channel-byte order. `FUN_00415550`
@@ -420,11 +431,12 @@ It is a false lead for vehicle wheel geometry. Wheel geometry, resource
 sharing, placement, orientation, and runtime assembly remain unresolved.
 
 The latest follow-up Ghidra export at
-`analysis/raw/mcr06-research-evidence-followup-20261101-v2.json` contains 144
-records and zero unknowns, including the projected-face, face-intensity,
-DirectDraw lock/unlock/flip, and queue-projection evidence. The records are
-bound to the executable hash above. Ghidra output is evidence to inspect, not
-recovered source code.
+`analysis/raw/mcr06-research-evidence-followup-20261101-v3.json` contains 210
+records and zero unknowns, including the prior projected-face,
+face-intensity, DirectDraw lock/unlock/flip, and queue-projection evidence,
+plus the active-view-count camera setup and its state-render callers. The
+records are bound to the executable hash above. Ghidra output is evidence to
+inspect, not recovered source code.
 
 ## Representative visual review
 
@@ -440,26 +452,32 @@ The 104-capture catalog sheet and isolated Wine picker captures were reviewed
 side by side. Fresh run `20261101T211102Z-814519` passed the headless display
 smoke and canonical ISO/EXE/DAT hash checks; its 45-second screenshot shows the
 picker label `Micro`. The screenshot does not read live selection memory or
-prove a selected DAT variant.
+prove a selected DAT variant. Cropping the actual car thumbnail and reviewing
+all 13 viewer variants changes the best visual candidate for every capture to
+variant 8: each picker thumbnail has the yellow racing livery visible on the
+variant-8 DAT renders. This is a livery/shape match candidate, not direct
+evidence of the selected DAT ID.
 
 | Original picker capture | Catalog resource reviewed | Qualitative result |
 | --- | --- | --- |
-| `Micro`, run `20261101T211102Z-814519` | Model 0, variant 0, DAT 266 | The four viewer-only cylinders are present, but the beige wagon-like body and presentation differ from the small yellow car. |
-| `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 0, DAT 279 | Viewer-only wheel candidates are visible; the body and presentation differ, and mesh binding remains inferred. |
-| `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 candidate | The yellow/black graphics resemble the candidate livery, but the native body is taller and boxier than the low coupe in the picker. The row mapping follows six picker steps and remains inferred. |
-| `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 candidate | The low body and yellow racing graphics are a closer qualitative resemblance. Viewer-only candidate wheels are shown; row mapping follows seven picker steps and remains inferred. |
+| `Micro`, run `20261101T211102Z-814519` | Model 0, variant 8, DAT 274 visual candidate | The captured label is `Micro`; row 0 is supported by MCR-04's label-to-row trace. The thumbnail livery and box body resemble this variant. |
+| `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 8, DAT 287 visual candidate | The captured label is `Kleinwagen`; row 1 is supported by MCR-04's label-to-row trace. The thumbnail livery and low body resemble this variant. |
+| `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 visual candidate | The yellow/black livery resembles this candidate. Row 6 follows six picker steps and remains inferred. |
+| `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 visual candidate | The low body and yellow racing livery resemble this candidate. Row 7 follows seven picker steps and remains inferred. |
 
-The captures use different cameras and scales. This is visual review only, not
-a matched-angle or pixel-level parity result. The names-to-row associations
-for `Meloreas` and `Hengst` are inferred from the number of picker steps and
-the recovered lookup order; the picker does not expose the selected DAT ID or
-variant. Every row therefore keeps `reference_comparison_status` as
-`not_compared`. The viewer retains neutral numeric variant labels. Curated
-comparison sheets and the 104-preview catalog sheet are attached to the
-private PR; full-resolution captures remain under ignored `analysis/raw/`.
+The cropped thumbnails and viewer renders use different cameras, lighting,
+raster paths, and display sizes. No selected DAT ID or variant was read at
+runtime. The Micro/Kleinwagen names map to rows 0/1 through the MCR-04 UI text
+lookup, while the Meloreas/Hengst row assignments still follow six/seven
+picker steps and remain inferred. The visual candidates do not establish
+matched-angle or pixel-level parity, so every matrix row keeps
+`reference_comparison_status` as `not_compared`. The viewer retains neutral
+numeric variant labels. The updated thumbnail comparison and 104-preview
+catalog sheet are attached to the private Draft PR; full-resolution captures
+remain under ignored `analysis/raw/`.
 
-The v8 comparison sheet uses that fresh Micro screenshot, the three other
-isolated picker captures above, and the v7 viewer renders. Reproduce it with:
+The v9 comparison sheet uses the four isolated picker captures above and the
+v7 viewer renders at variant 8. Reproduce it with:
 
 ```sh
 python3 analysis/scripts/render_mcr06_pr_evidence.py \
@@ -468,12 +486,13 @@ python3 analysis/scripts/render_mcr06_pr_evidence.py \
   --meloreas-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
   --hengst-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
   --viewer-dir analysis/raw/mcr06-native-all-variants-v7 \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v8.png
+  --output analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v9.png
 ```
 
-The script crops only the game's 640×480 region from each private-display
-capture and crops the viewer to its vehicle viewport, leaving the comparison
-qualitative; the native and viewer cameras remain unmatched.
+The script crops the native menu thumbnail from the game's 640×480 private
+display and isolates the rendered vehicle from each viewer PPM. It normalizes
+thumbnail framing for inspection; it does not match camera projection, lighting,
+or rasterization. The sheet is qualitative evidence only.
 
 ## Current implementation and validation
 
@@ -550,8 +569,9 @@ setup and reproducible commands.
   producer. The queued ID at `this + 0x23240` is not yet tied to the procedural
   type-3 cylinder or a selector-extracted vehicle part.
 - Match the original picker camera and variant state to the native preview.
-  Current Micro and Kleinwagen comparisons show shape differences; row 6,
-  variant 8 remains only a checker-livery candidate.
+  All four cropped picker thumbnails have a variant-8 livery candidate, but
+  the selected DAT ID/variant remains unread and camera/scale/raster parity is
+  unverified.
 - Determine original quad edge and span rounding before claiming pixel-level
   UV interpolation parity.
 - Provision the main-only protected workflow environment and read-only runner,
