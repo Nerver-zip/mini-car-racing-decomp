@@ -31,10 +31,12 @@ external DAT path. It runs the normal dev CTest suite, including the
 only per-stage counts are printed, and no proprietary artifact is uploaded.
 There are no asset credentials in the job.
 
-The workflow has not been exercised on GitHub yet; environment approval,
-runner provisioning, read-only mounts, and the protected job result remain
-maintainer setup requirements. A skipped protected test is not a 104-resource
-pass.
+The workflow has not been exercised on GitHub. `gh api` currently reports no
+self-hosted runners, and this manual workflow is restricted to `main`; the
+current MCR-06 PR remains Draft. Provision the environment, runner, and
+read-only mounts before treating a remote protected job as available. Updated
+`main` intentionally skips public CI for Draft PRs, so the PR's `linux` check
+is skipped. A skipped protected or public check is not a 104-resource pass.
 
 ## Local canonical-asset run
 
@@ -46,47 +48,55 @@ cmake --build --preset dev --parallel 4
 ctest --preset dev --output-on-failure -R mcr06-canonical-appearance-validation
 ```
 
-The test hashes the DAT, runs `mcr_vehicle_viewer --validate-all` under Xvfb
-and software OpenGL, parses schema version 3, and checks the exact 8 × 13
-model/variant matrix plus each stage field. It requires the geometry, texture
-decode, UV application, selector binding, textured draw, GPU draw, and visible
-geometry stages to pass for all 104 resources. These are viewer pipeline
-stages, not appearance-compatibility passes. The native draw wrapper chooses
-textured versus flat rendering from a processed face-color word; the viewer's
-use of a non-`255` face selector as a texture layer remains an interpretation
-until confirmed against original pixels. Wheel assembly remains `unverified`,
-and the batch report records no automated reference comparison. The validator
-also requires those unresolved statuses to stay `unverified` and
-`not_compared`. The report records inferred RGB565 masks and lighting, plus
-the unresolved quad interpolation difference.
+The test checks the pinned DAT hash, runs `mcr_vehicle_viewer --validate-all`
+under Xvfb and software OpenGL, parses schema version 4, and checks the exact
+8 × 13 model/variant matrix plus each stage field. It also binds the report to
+the pinned executable hash and RGB565 masks captured in the isolated Wine run.
+Geometry, texture decode, pixel conversion, UV addressing, material binding,
+texture application, GPU draw, and visible geometry pass for all 104 resources
+in the local canonical run. These are viewer pipeline stages, not appearance-
+compatibility passes. The signed selector and texture-descriptor binding are
+traced through the projected-face consumer; camera/light inputs and exact
+native quad edge rules remain open. Wheel assembly stays `unverified`, and
+reference comparison stays `not_compared` for every resource because the
+captures are not matched in camera and scale.
 
-For a persistent local report, run the viewer directly and keep its output in
-ignored `analysis/raw/`:
-
-```sh
-LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
-  xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
-  build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-vehicle-appearance-validation.json
-```
-
-The renderer previews indexed textures on vehicle faces using the traced UV
-address formula and 32-level palette ramp. Selector binding, RGB565 masks, and
-face lighting remain inferred. A qualitative review of all 104 native
-captures identified model row 6, variant 8 (DAT ID 326) as the closest visible
-candidate for the yellow checkerboard picker car, but the picker screenshot
-does not reveal its model/variant index, and no matched-angle or pixel
-comparison was run. Wheel placement and exact quad scan conversion also remain
-open. To capture all 104 native previews locally, run:
+The latest direct canonical render produced a schema-4 report and all 104
+native captures under ignored `analysis/raw/`. To reproduce it, run:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix.json \
-  --capture-all analysis/raw/mcr06-all-previews
+  --report analysis/raw/mcr06-stage-matrix-textured-v4.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v4
 ```
 
-All screenshots remain under ignored `analysis/raw/`. See the
+The renderer applies textures using the traced signed selector, descriptor
+address mask, UV scales, nearest indexed reads, and 32-level palette ramp. The
+original picker captures map `Micro` to model 0 / DAT 266 and `Kleinwagen` to
+model 1 / DAT 279. Side-by-side review shows body and presentation mismatches;
+the native previews have no assembled wheels. The yellow checkerboard livery
+resembles model 6, variant 8 / DAT 326, but the shape differs and that asset is
+only a candidate. Camera and scale are not matched, so the matrix keeps
+`reference_comparison_status` as `not_compared`. Two curated visual sheets are
+attached to the private Draft PR as qualitative evidence; the full-resolution
+screenshots and 104 PPM captures remain local and ignored.
+
+The local validation completed `ctest --preset dev --output-on-failure` with
+18/18 passing, including the canonical 104-resource test. The protected GitHub
+workflow remains unrun because its self-hosted runner is not provisioned. To
+capture all 104 native previews locally, run:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
+  xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
+  build/dev/mcr_vehicle_viewer --validate-all \
+  --report analysis/raw/mcr06-stage-matrix-textured-v4.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v4
+```
+
+The full-resolution captures remain under ignored `analysis/raw/`; only the
+two curated qualitative sheets are attached to the private PR. See the
 [evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) for the
 static trace and current parity limits.

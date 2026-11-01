@@ -27,9 +27,9 @@ float-bit interpretation was incorrect.
 | Face count | 1 dword | 1 dword | Number of following fixed-size face records |
 | Face bytes `+0..+7` | 8 bytes | 8 bytes | Four signed 16-bit vertex indices; byte `+27` gives the number of active corners |
 | Face bytes `+8..+23` | 16 bytes | 16 bytes | Four packed dwords holding signed 16-bit coordinate pairs. In the textured scanline path, low halves supply U at 1/256 texel and high halves supply V at 1/64 texel. |
-| Face bytes `+24..+26` | 3 bytes | 3 bytes | Three source color components passed to a DirectDraw-mask conversion path; exact mask-channel mapping remains open |
+| Face bytes `+24..+26` | 3 bytes | 3 bytes | Red, green, and blue source bytes are truncated to DirectDraw channel widths before flat-face shading; the light level remains separate |
 | Face byte `+27` | 1 byte | 1 byte | Corner count: observed values are 3 or 4 across all 104 mapped assets |
-| Face byte `+28` | 1 byte | 1 byte | Selector copied to the internal face. Non-`255` values fall within canonical texture-table bounds and `255` occurs as a sentinel; direct binding to the native textured branch remains unverified. |
+| Face byte `+28` | 1 byte | 1 byte | Copied to the internal face and interpreted as signed; nonnegative values select a texture descriptor and negative values take the flat-color branch. `255` is the canonical flat sentinel. |
 | Face bytes `+29..+30` | 2 bytes | 2 bytes | Copied as a 16-bit field; meaning unknown |
 | Face byte `+31` | 1 byte | 1 byte | Preserved in the source view; not copied by `FUN_00417ae0` |
 | Palette count | 1 dword | 1 dword | Number of following 32-bit palette entries |
@@ -113,14 +113,16 @@ bounds; no arbitrary coordinate adjustment is baked into the format parser.
 words and texture samples. The canonical executable's `FUN_00417ae0` loader
 confirms that each one-byte texture sample indexes a four-byte palette entry.
 `FUN_004153d0` confirms high/middle/low palette-byte order as red/green/blue
-and constructs 32 intensity levels. The preview emulates this ramp with an
-inferred RGB565 mask layout because the captured DirectDraw call trace recorded
-16-bit mode but not the returned mask values. `FUN_004142e0` supplies the
-per-face UV coordinate scales and indexed-address mask. The viewer applies
-these to faces whose selector is not `255`; this selector-to-textured-branch
-association remains an interpretation because `FUN_00413df0` dispatches using
-a prepared packed face-color word. Exact native quad span rounding,
-transformed light values, DirectDraw masks, and face-color channel mapping
-remain unresolved.
+and constructs 32 intensity levels. The preview uses native integer conversion
+with RGB565 masks recorded by the isolated Wine run at 640×480×16.
+`FUN_00440fd0` calls `GetPixelFormat`, and that run's primary-surface trace
+reports R=`0xf800`, G=`0x07e0`, and B=`0x001f`. These masks describe the
+captured mode and driver; they are not a universal format guarantee.
+`FUN_004142e0` supplies the per-face UV scales, descriptor binding, and
+indexed-address mask. Nonnegative signed selectors index the descriptor table;
+negative selectors follow the flat-color path through the prepared face-color
+word. The viewer implements this traced binding and retains its wireframe,
+atlas, grayscale, and raw-palette diagnostic modes. Exact native quad span
+rounding and transformed light inputs remain unresolved.
 See the [MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md)
 for the current investigation, render results, and remaining questions.

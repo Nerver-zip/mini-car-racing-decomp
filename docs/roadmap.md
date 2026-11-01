@@ -109,8 +109,9 @@ The implementation and current evidence are documented in
 [MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md).
 
 MCR-05 PR #7 merged into `main` on 2026-11-01. Its diagnostic vehicle viewer
-is the baseline for MCR-06; mapping parsed face selectors to the native draw
-branch, original lighting, and wheel assembly remain appearance-fidelity work.
+is the baseline for MCR-06. MCR-06 has since traced and implemented selector
+binding and the indexed texture path; original lighting, wheel assembly, exact
+quad rasterization, and matched visual parity remain open.
 
 ## MCR-06 — Original vehicle appearance reconstruction (active)
 
@@ -119,39 +120,47 @@ branch, original lighting, and wheel assembly remain appearance-fidelity work.
 - [x] Add palette-index bounds validation and an explicit per-stage
       `--validate-all` schema for the 104 model/variant combinations.
 - [x] Trace face selectors, paired corner fields, palette conversion, and the
-      original textured scanline consumer in the pinned executable.
-- [ ] Resolve the exact DirectDraw RGB masks and original lighting transform;
-      the current preview uses an inferred RGB565 layout and light direction.
-- [x] Add a per-face indexed-texture preview with signed UV scales, the
-      descriptor address mask, nearest indexed sampling, and the 32-level
-      palette ramp. The non-`255` selector-to-texture binding remains an
-      interpretation pending original-pixel comparison.
+      original projected-face and DirectDraw scanline consumers in the pinned
+      executable. Implement the signed-selector descriptor lookup and UV path.
+- [x] Reconstruct mask-width pixel conversion and record RGB565 masks observed
+      on the primary surface in the isolated 640×480×16 Wine run. The viewer
+      applies those masks; other modes and the light transform remain open.
+- [x] Add a per-face indexed-texture preview with signed UV scales, traced
+      selector binding, nearest indexed sampling, and the 32-level palette
+      ramp while retaining wireframe, atlas, grayscale, and raw-palette modes.
 - [x] Keep all 13 authentic DAT variants selectable by numeric catalog index;
       do not assign shared skin names without visual evidence.
-- [x] Trace the embedded object and procedural low-poly cylinder candidates;
-      document that wheel placement and four-corner assembly remain unproven.
-- [ ] Identify the model and variant shown in the original picker frame, then
-      compare at matched camera angles. A qualitative review found catalog row
-      6, variant 8 (DAT ID 326) closest to the yellow checkerboard livery, but
-      the screenshot exposes no index and the native preview has no wheels.
-      Capture the other picker rows and compare representative variants too.
-- [x] Pass all 104 resources through the textured render path and produce the
-      stage matrix without claiming parity for unresolved stages.
+- [x] Trace embedded meshes, selector-extracted components, the projected
+      object draw path, and four animated points. No mesh-to-wheel draw binding
+      was established, so wheel assembly remains unverified.
+- [x] Compare isolated picker captures for Micro and Kleinwagen with their
+      catalog-mapped default resources, and compare the yellow/black livery
+      with the row 6, variant 8 candidate. The qualitative review found shape
+      and camera mismatches; it does not establish a model/variant match or
+      pixel parity.
+- [x] Render all 104 resources and generate the schema-4 stage matrix and
+      complete native preview contact sheet without claiming parity for open
+      stages.
 - [x] Keep public synthetic CI separate from protected canonical-asset
-      validation. The protected workflow still requires runner/environment
-      provisioning before it can be exercised.
-- [x] Maintain the existing MCR-06 Draft PR; keep it Draft while wheel and
-      visual parity evidence remain open.
+      validation. Updated `main` intentionally skips CI for Draft PRs; its
+      public `linux` check is skipped. The protected workflow is main-only and
+      cannot run until merged and provisioned; GitHub reports no self-hosted
+      runners for this repository.
+- [x] Maintain the MCR-06 Draft PR and attach the private qualitative
+      comparison sheet and 104-vehicle contact sheet through `gh --attach`.
+      Keep it Draft while wheel assembly, lighting, quad rasterization, and
+      matched visual parity remain open.
 
 Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
-[MCR-06 validation guide](mcr-06-appearance-validation.md). The schema-3
-batch report records 104/104 successful viewer decode, selector-binding,
-textured-draw, GPU-draw, and visibility stages. These do not establish
-appearance parity. Wheel assembly and automated reference comparison remain
-unverified; selector semantics, RGB565 masks, light direction, and exact quad
-interpolation remain inferred or open.
+[MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
+schema-4 batch report records 104/104 passes for geometry, texture decode,
+pixel-format conversion, UV addressing, material binding, texture application,
+GPU draw, and visible geometry. It keeps wheel assembly unverified and
+reference comparison not compared for all 104 resources. The masks are
+observed for one isolated Wine mode; lighting and exact quad interpolation
+remain open. These pipeline passes do not establish appearance parity.
 
 MCR-05 does not complete M2: the vehicle viewer has no track, race loop,
 physics, audio, or compatibility claim. Continue the full native game vertical

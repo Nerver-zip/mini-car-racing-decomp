@@ -329,3 +329,41 @@ Dev CTest reported 18/18, including the canonical 104-resource Xvfb/llvmpipe
 matrix; core CTest passed 16/16. The protected
 canonical-asset GitHub workflow remains unexercised. Keep PR #8 in Draft while
 wheel placement and original appearance parity remain open.
+
+## MCR-06 continuation: trace material consumers and review all variants
+
+Date: 2026-11-01.
+
+Continued from the Draft PR after `main` changed to skip Draft checks. Traced
+the signed face selector through `FUN_00413e40`, the descriptor lookup and
+masked indexed UV read in `FUN_004142e0`, the projected-face dispatch, and the
+DirectDraw palette ramp. The isolated 640×480×16 Wine primary-surface log
+reports RGB565 masks; the portable renderer now applies the corresponding
+mask-width integer conversion while preserving wireframe, texture-atlas,
+grayscale-index, and raw-palette diagnostics. Lighting and exact quad edge
+rounding remain open.
+
+Extended the embedded-mesh trace through per-vehicle selector component tables
+and the projected-object draw. Four animated points reach a transform/update
+path and physics helper, but no evidence binds them or the procedural cylinder
+to a wheel draw slot. Wheel assembly remains unverified rather than guessed.
+Compared the isolated Micro and Kleinwagen captures against their mapped
+default DAT resources and reviewed the row-6/variant-8 livery candidate. The
+native body shapes differ, camera and scale are unmatched, and the candidate
+does not establish model identity. The schema-4 matrix therefore leaves all
+104 reference comparisons `not_compared`.
+
+The fresh canonical run rendered all 104 combinations with 104 visible and 0
+failures. Geometry, decode, pixel conversion, UV addressing, material binding,
+texture application, GPU draw, and visibility each passed 104/104; wheel
+assembly remained unverified 104/104. A 104-preview catalog sheet and a
+three-pair qualitative comparison sheet were attached to private PR #8 using
+GitHub CLI attachments. Full-resolution captures remain ignored locally.
+
+Validation: dev CTest passed 18/18, graphics-free core CTest passed 16/16,
+and the resource verifier checked the pinned EXE/DAT hashes and all 104 mesh
+tails. The public `linux` check is skipped because PR #8 remains Draft. The
+protected workflow is main-only and GitHub currently reports no self-hosted
+runners, so no remote protected pass is available. Keep PR #8 Draft; wheel
+binding, lighting, matched-camera comparison, quad rasterization, and
+protected CI remain follow-up work.

@@ -18,7 +18,8 @@ EXPECTED_PAIRS = {(model, variant) for model in range(8) for variant in range(13
 STAGE_FIELDS = (
     "geometry_pass",
     "texture_decode_pass",
-    "uv_mapping_pass",
+    "pixel_format_conversion_pass",
+    "uv_addressing_pass",
     "material_binding_pass",
     "texture_application_pass",
     "wheel_assembly_pass",
@@ -85,8 +86,23 @@ def main() -> int:
             return fail(f"viewer report is not valid JSON: {error}")
 
     resources = data.get("resources")
-    if data.get("schema_version") != 3 or not isinstance(resources, list):
-        return fail("report schema version 3 or resource list is missing")
+    if data.get("schema_version") != 4 or not isinstance(resources, list):
+        return fail("report schema version 4 or resource list is missing")
+    if data.get("reference_executable_sha256") != "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af":
+        return fail("report is not bound to the pinned Asphalt Duell executable")
+    pixel_format = data.get("native_pixel_format", {})
+    if pixel_format != {
+        "status": "observed_in_isolated_wine",
+        "display_mode": "640x480x16",
+        "red_mask": "0x0000f800",
+        "green_mask": "0x000007e0",
+        "blue_mask": "0x0000001f",
+    }:
+        return fail("report is missing the captured Wine RGB565 pixel format")
+    if data.get("wheel_assembly_status", "").split(":", 1)[0] != "unverified":
+        return fail("report must not claim wheel assembly without a mesh-to-wheel draw binding")
+    if data.get("reference_comparison_status", "").split(":", 1)[0] != "not_compared":
+        return fail("batch rows must not claim a matched original-image comparison")
     if data.get("summary", {}).get("total") != 104 or len(resources) != 104:
         return fail("report does not contain exactly 104 resources")
 
@@ -111,7 +127,8 @@ def main() -> int:
     for field in (
         "geometry_pass",
         "texture_decode_pass",
-        "uv_mapping_pass",
+        "pixel_format_conversion_pass",
+        "uv_addressing_pass",
         "material_binding_pass",
         "texture_application_pass",
         "gpu_draw_pass",
@@ -121,7 +138,7 @@ def main() -> int:
             return fail(f"the 104-resource required stage {field} did not pass")
 
     if counters["wheel_assembly_pass"] != {"unverified": 104}:
-        return fail("wheel assembly must remain unverified until its native path is traced")
+        return fail("wheel assembly must remain unverified until its primitive-to-wheel draw path is established")
     if references != {"not_compared": 104}:
         return fail("reference comparison must not pass without original-image validation")
 

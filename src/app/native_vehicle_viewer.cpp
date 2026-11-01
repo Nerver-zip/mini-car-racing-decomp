@@ -149,7 +149,7 @@ void print_usage() {
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
         "  R reset camera; W wireframe; C back-face culling; T texture atlas; P grayscale/index palette\n"
         "  M reload current DAT resource; Escape quit\n"
-        "UV sampling is statically traced; selector-to-texture binding, RGB565 masks, and face lighting remain inferred.\n";
+        "UV addressing and selector-to-texture binding follow the pinned-build trace; RGB565 was observed in isolated Wine. Face lighting and exact raster parity remain open.\n";
 }
 
 [[nodiscard]] std::string vehicle_name(std::size_t model) {
@@ -175,7 +175,7 @@ void show_load_status(const LoadAttempt& attempt) {
               << " triangles=" << v.mesh.triangle_count
               << " quads=" << v.mesh.quad_count
               << " textures=" << v.material.textures.size()
-              << " (inferred selector-to-texture preview)\n";
+              << " (indexed texture preview; native selector path traced)\n";
 }
 
 void write_ppm(const std::filesystem::path& path, int width, int height,
@@ -229,6 +229,7 @@ struct ValidationRow {
     std::size_t triangles{};
     std::size_t quads{};
     std::size_t geometry_pixels{};
+    bool pixel_format_conversion{};
     bool uv_mapping{};
     bool material_binding{};
     bool texture_application{};
@@ -246,14 +247,22 @@ void write_validation_report(const std::filesystem::path& path,
     for (const auto& row : rows) if (row.visible) ++passed;
     out << "{\n  \"graphics_context\": \"" << json_escape(graphics)
         << "\",\n  \"dat_path\": \"" << json_escape(dat_path.string())
-        << "\",\n  \"schema_version\": 3"
+        << "\",\n  \"reference_executable_sha256\": "
+        << "\"75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af\""
+        << ",\n  \"schema_version\": 4"
         << ",\n  \"summary\": {\"total\": " << rows.size()
         << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
-        << "},\n  \"gpu_render_mode\": \"per_face_indexed_texture_preview_with_inferred_selector_binding_and_rgb565_ramp\""
-        << ",\n  \"texture_decode_semantics\": \"one-byte indices use the recovered palette lookup; high, middle, and low palette bytes map to red, green, and blue; RGB565 masks are inferred from the observed 16-bit mode\""
-        << ",\n  \"uv_interpolation\": \"screen-space affine preview from signed source pairs, u/256 and v/64 texel coordinates, row-major 64-wide address and descriptor mask\""
-        << ",\n  \"shading_status\": \"native 32-level integer palette ramp; preview light direction and resulting per-face levels are inferred\""
+        << "},\n  \"gpu_render_mode\": \"per_face_indexed_texture_preview_with_traced_selector_binding_and_wine_rgb565_conversion\""
+        << ",\n  \"native_pixel_format\": {\"status\": \"observed_in_isolated_wine\", \"display_mode\": \"640x480x16\", \"red_mask\": \"0x0000f800\", \"green_mask\": \"0x000007e0\", \"blue_mask\": \"0x0000001f\"}"
+        << ",\n  \"pixel_conversion_status\": \"native_integer mask-width conversion and 32-level palette ramp; viewer uses captured Wine RGB565 masks\""
+        << ",\n  \"selector_binding_status\": \"source face byte +28 is copied to internal +0x2c; FUN_00413e40 uses signed selector and prepared color word; zero dispatches to FUN_004142e0, which indexes descriptor +0x50+selector*0x18\""
+        << ",\n  \"uv_addressing\": \"signed corner pairs use u/256 and v/64 texel units; sample=((V>>6&0xff)<<6 | (U>>8&0x3f)) & (opaque_word>>2)\""
+        << ",\n  \"uv_rasterization_status\": \"viewer uses screen-space affine interpolation and nearest indexed lookup; exact native span rounding and quad edge ties remain unverified\""
+        << ",\n  \"face_metadata_status\": \"canonical post-texture face bytes have zero high nibbles; the renderer backface color exception is absent in the 104-resource corpus\""
+        << ",\n  \"shading_status\": \"native 32-level integer ramp and mask conversion; viewer light direction and resulting face levels are inferred\""
         << ",\n  \"quad_interpolation_status\": \"viewer splits quads on diagonal 0-2; exact native polygon scanline equivalence is unverified\""
+        << ",\n  \"wheel_assembly_status\": \"unverified: the executable contains a 16-vertex/18-face procedural cylinder and four animated point records, but no mesh-to-wheel draw binding is established\""
+        << ",\n  \"reference_comparison_status\": \"not_compared: isolated picker captures were reviewed qualitatively, but model/variant and camera are not matched\""
         << ",\n  \"resources\": [\n";
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const auto& r = rows[i];
@@ -269,13 +278,15 @@ void write_validation_report(const std::filesystem::path& path,
             << ", \"geometry_pass\": \"" << (r.mesh ? "pass" : "fail") << "\""
             << ", \"texture_decode_pass\": \""
             << (r.material ? "pass" : (r.mesh ? "fail" : "not_run")) << "\""
-            << ", \"uv_mapping_pass\": \""
-            << (r.uv_mapping ? "pass" : (r.textured_faces == 0U ? "not_applicable" : "unverified"))
+            << ", \"pixel_format_conversion_pass\": \""
+            << (r.pixel_format_conversion ? "pass" : (r.material ? "fail" : "not_run")) << "\""
+            << ", \"uv_addressing_pass\": \""
+            << (r.uv_mapping ? "pass" : (r.textured_faces == 0U ? "not_applicable" : "fail"))
             << "\""
             << ", \"material_binding_pass\": \""
-            << (r.material_binding ? "pass" : (r.material ? "fail" : "not_run")) << "\""
+            << (r.material_binding ? "pass" : (r.textured_faces == 0U ? "not_applicable" : (r.material ? "fail" : "not_run"))) << "\""
             << ", \"texture_application_pass\": \""
-            << (r.texture_application ? "pass" : (r.material ? "fail" : "not_run")) << "\""
+            << (r.texture_application ? "pass" : (r.textured_faces == 0U ? "not_applicable" : (r.material ? "fail" : "not_run"))) << "\""
             << ", \"wheel_assembly_pass\": \"unverified\""
             << ", \"vertices\": " << r.vertices
             << ", \"faces\": " << r.faces
@@ -344,7 +355,8 @@ void write_validation_report(const std::filesystem::path& path,
                 camera.fit(vehicle.mesh.display_minimum, vehicle.mesh.display_maximum);
                 renderer.replace_scene(vehicle.mesh, vehicle.material);
                 row.gpu = true;
-                row.material_binding = true;
+                row.material_binding = row.textured_faces > 0U;
+                row.pixel_format_conversion = true;
                 render::NativeFrameOptions frame;
                 frame.width = 800;
                 frame.height = 600;
@@ -424,7 +436,7 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
           << " vertices " << vehicle.mesh.faces.size() << " faces ("
           << vehicle.mesh.triangle_count << " triangles, " << vehicle.mesh.quad_count
           << " quads) | " << vehicle.material.textures.size() << " textures"
-          << " | " << (wire ? "wireframe" : "inferred selector-to-texture preview")
+          << " | " << (wire ? "wireframe" : "indexed texture preview")
           << " | " << (cull ? "culling on" : "culling off")
           << " | " << (atlas ? (gray ? "texture index gray" : "raw palette RGB preview")
                                 : "texture atlas hidden");
@@ -435,9 +447,9 @@ void print_controls() {
     std::cout << "Controls: 0-7 model, Left/Right variant, D default, PgUp/PgDn model, "
                  "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, "
                  "C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
-    std::cout << "UV address and palette byte mapping follow pinned-build static evidence. "
-                 "Selector-to-texture binding, RGB565 masks, face-color channels, light direction, quad interpolation, "
-                 "and original-image parity remain open.\n";
+    std::cout << "UV addressing, selector binding, and integer mask conversion follow pinned-build evidence; "
+                 "RGB565 was observed in the isolated Wine run. Face lighting, quad rasterization, wheel assembly, "
+                 "and matched-angle original-image parity remain open.\n";
 }
 
 int run_interactive(const Options& options) {

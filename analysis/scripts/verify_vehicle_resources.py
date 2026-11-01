@@ -297,6 +297,11 @@ def _verify_mapped_data(exe: bytes, dat: mmap.mmap, repo_root: Path) -> tuple[Pe
         for variant_index, resource_id in enumerate(row):
             offset, length = extents[resource_id]
             mesh = parse_mode1_mesh(dat[offset : offset + length])
+            if any(face_flag & 0xF0 for face_flag in mesh.tail):
+                raise VerificationError(
+                    f"model row {model_index} variant {variant_index} has a nonzero "
+                    "high-nibble backface flag in its per-face tail"
+                )
             family_facts.append(mesh)
             if variant_index == 0:
                 base_prefix = mesh.shape_signature
@@ -386,6 +391,10 @@ def main(argv: list[str]) -> int:
         print(
             "all 104 DAT meshes: 22,815 triangles, 130 quads, 39 nonzero fourth "
             "indices, 8,190 texture-selector sentinels"
+        )
+        print(
+            "all 104 DAT meshes: per-face tail bytes are 0..4 with high nibble "
+            "zero (the conditional backface flat-color exception is absent)"
         )
     except (OSError, ValueError, VerificationError, struct.error) as error:
         print(f"error: {error}", file=sys.stderr)

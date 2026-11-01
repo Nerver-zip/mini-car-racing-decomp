@@ -163,11 +163,9 @@ void main() {
 constexpr const char* mesh_fragment_shader = R"glsl(
 #version 330 core
 in vec3 vColor;
-in vec3 vNormal;
 noperspective in vec2 vTexelCoordinate;
 flat in int vTextureLayer;
 flat in int vShadeLevel;
-flat in int vLighting;
 uniform sampler2DArray uIndexedTextures;
 uniform sampler2D uPalette;
 uniform int uTextureMasks[8];
@@ -186,11 +184,7 @@ void main() {
         outColor = vec4(texelFetch(uPalette, ivec2(paletteIndex, level), 0).rgb, 1.0);
         return;
     }
-    float shade = 1.0;
-    if (vLighting != 0) {
-        shade = float(clamp(vShadeLevel, 5, 31)) / 32.0;
-    }
-    outColor = vec4(vColor * shade, 1.0);
+    outColor = vec4(vColor, 1.0);
 }
 )glsl";
 
@@ -375,10 +369,6 @@ struct NativeRenderer::Impl {
             }
             const auto texture_layer = is_textured
                 ? static_cast<std::int32_t>(face.texture_selector) : -1;
-            const std::array<float, 3> color =
-                (raw[0] == 0U && raw[1] == 0U && raw[2] == 0U)
-                ? std::array<float, 3>{0.02F, 0.02F, 0.02F}
-                : std::array<float, 3>{raw[0] / 255.0F, raw[1] / 255.0F, raw[2] / 255.0F};
             const auto triangles = face.corner_count == 3U ? 1U : 2U;
             std::array<std::array<float, 3>, 3> face_positions{};
             for (std::size_t corner = 0; corner < 3U; ++corner) {
@@ -398,6 +388,13 @@ struct NativeRenderer::Impl {
             const auto brightness = 0.30F + 0.70F * diffuse;
             const auto shade_level = static_cast<std::int32_t>(std::clamp(
                 std::lround(brightness * 36.0F - 5.0F), 5L, 31L));
+            const auto flat_rgb = expand_native_face_color(
+                observed_wine_rgb565_pixel_format(), raw,
+                static_cast<std::uint32_t>(shade_level));
+            const std::array<float, 3> color{
+                flat_rgb[0] / 255.0F, flat_rgb[1] / 255.0F,
+                flat_rgb[2] / 255.0F,
+            };
             for (std::size_t t = 0; t < triangles; ++t) {
                 std::array<std::array<float, 3>, 3> positions{};
                 for (std::size_t corner = 0; corner < 3; ++corner) {
@@ -516,7 +513,8 @@ struct NativeRenderer::Impl {
         }
         if (palette_words.size() > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()))
             throw std::runtime_error("vehicle palette exceeds OpenGL texture limits");
-        const auto palette = expand_native_rgb565_intensity_ramp(palette_words);
+        const auto palette = expand_native_intensity_ramp(
+            palette_words, observed_wine_rgb565_pixel_format());
         glGenTextures(1, &gpu->palette_texture);
         glBindTexture(GL_TEXTURE_2D, gpu->palette_texture);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);

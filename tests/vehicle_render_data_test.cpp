@@ -214,17 +214,36 @@ int main() {
     ok &= check(!mcr::render::native_texture_sample_index(
                     0x3200ff00U, 0xffffffffU, 64U * 128U),
                 "native sample addressing rejects a descriptor mask outside the sample data");
+    const auto wine_rgb565 = mcr::render::native_pixel_format_from_masks(
+        16U, 0x0000f800U, 0x000007e0U, 0x0000001fU);
+    ok &= check(wine_rgb565 && wine_rgb565->red_shift == 11U &&
+                    wine_rgb565->green_shift == 5U &&
+                    wine_rgb565->blue_shift == 0U &&
+                    wine_rgb565->red_width == 5U &&
+                    wine_rgb565->green_width == 6U &&
+                    wine_rgb565->blue_width == 5U,
+                "captured DirectDraw RGB565 masks resolve to their native shifts and widths");
+    ok &= check(!mcr::render::native_pixel_format_from_masks(
+                    16U, 0x0000f800U, 0x0000f800U, 0x0000001fU) &&
+                    !mcr::render::native_pixel_format_from_masks(
+                    16U, 0x0000a800U, 0x000007e0U, 0x0000001fU) &&
+                    !mcr::render::native_pixel_format_from_masks(
+                    24U, 0x00ff0000U, 0x0000ff00U, 0x000000ffU),
+                "native pixel-format decoding rejects overlapping, non-contiguous, and over-16-bit masks");
     mcr::render::VehicleFace textured_face;
     textured_face.texture_selector = 0;
     ok &= check(mcr::render::native_face_uses_texture(textured_face),
-                "the viewer maps non-sentinel selectors to texture layers");
+                "a nonnegative source selector reaches the native textured branch");
     textured_face.texture_selector = 0xffU;
     ok &= check(!mcr::render::native_face_uses_texture(textured_face),
-                "the viewer leaves the 0xff selector untextured");
+                "the signed negative 0xff sentinel follows the native flat-color branch");
+    textured_face.texture_selector = 0x80U;
+    ok &= check(!mcr::render::native_face_uses_texture(textured_face),
+                "other signed negative selector bytes also follow the native flat-color branch");
     textured_face.raw_color_components = {1, 0, 0};
     textured_face.texture_selector = 0;
     ok &= check(mcr::render::native_face_uses_texture(textured_face),
-                "viewer selector mapping is independent of raw face-color bytes");
+                "positive source selector binding is independent of the three color bytes");
 
     auto material_encoded = make_material_payload();
     const auto material_decoded =
@@ -273,6 +292,40 @@ int main() {
                 channel_ramp[last_level + 10U] == 0U &&
                 channel_ramp[last_level + 11U] == 255U,
                 "native palette word high, middle, and low bytes map to RGB channels");
+    const auto rgb555 = mcr::render::native_pixel_format_from_masks(
+        16U, 0x00007c00U, 0x000003e0U, 0x0000001fU);
+    if (rgb555) {
+        const std::array<std::uint32_t, 3> generic_palette{
+            0x00ff0000U, 0x0000ff00U, 0x000000ffU};
+        const auto generic_ramp = mcr::render::expand_native_intensity_ramp(
+            generic_palette, *rgb555);
+        constexpr std::size_t last_level = 31U * 3U * 3U;
+        ok &= check(generic_ramp.size() == 32U * 3U * 3U &&
+                        generic_ramp[last_level] == 255U &&
+                        generic_ramp[last_level + 1U] == 0U &&
+                        generic_ramp[last_level + 2U] == 0U &&
+                        generic_ramp[last_level + 3U] == 0U &&
+                        generic_ramp[last_level + 4U] == 255U &&
+                        generic_ramp[last_level + 5U] == 0U &&
+                        generic_ramp[last_level + 6U] == 0U &&
+                        generic_ramp[last_level + 7U] == 0U &&
+                        generic_ramp[last_level + 8U] == 255U,
+                    "native palette conversion follows caller-supplied contiguous RGB masks");
+    } else {
+        ok &= check(false, "RGB555 test mask layout is accepted");
+    }
+    const auto native_flat = mcr::render::expand_native_face_color(
+        mcr::render::observed_wine_rgb565_pixel_format(), {255U, 0U, 0U}, 31U);
+    ok &= check(native_flat == std::array<std::uint8_t, 3>{247U, 0U, 0U},
+                "flat-face channel reduction and level/32 packing match native integer order");
+    material_encoded[120] = std::byte{0x80};
+    const auto negative_selector_decoded =
+        mcr::formats::decode_asphalt_duell_mesh_payload(material_encoded);
+    const auto negative_selector = mcr::render::prepare_material_diagnostic(
+        std::get<mcr::formats::AsphaltDuellMeshPayloadView>(negative_selector_decoded));
+    ok &= check(std::holds_alternative<mcr::render::DiagnosticMaterial>(negative_selector),
+                "signed-negative selector bypasses texture-table validation like the native flat branch");
+
     material_encoded[120] = std::byte{4};
     const auto bad_selector_decoded =
         mcr::formats::decode_asphalt_duell_mesh_payload(material_encoded);

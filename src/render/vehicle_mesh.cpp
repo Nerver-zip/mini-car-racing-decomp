@@ -62,7 +62,12 @@ std::optional<std::size_t> native_texture_sample_index(
 }
 
 bool native_face_uses_texture(const VehicleFace& face) noexcept {
-    return face.texture_selector != 0xffU;
+    // FUN_00417ae0 copies source byte +28 into internal face byte +44. The
+    // visible-face path uses a signed-char selector in FUN_00413e40; negative
+    // values take the flat-color path, while nonnegative selectors index the
+    // texture descriptor table in FUN_004142e0. Compare the byte directly so
+    // the signed-byte meaning does not depend on implementation-defined casts.
+    return face.texture_selector < 0x80U;
 }
 
 VehicleMeshResult prepare_vehicle_mesh(
