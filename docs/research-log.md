@@ -34,8 +34,9 @@ not required, and no equivalence to the eGames edition is asserted.
   consumers, resolve entry 139's row-byte semantics, trace frame-level
   DirectDraw operations and DirectInput calls, and keep testing for a
   Direct3D interface path.
-- The current C++ experiment decodes and bounds-checks only the archive index;
-  it is not a game implementation or runtime compatibility claim.
+- At the end of this baseline, the C++ experiment decoded and bounds-checked
+  only the archive index; it was not a game implementation or runtime
+  compatibility claim.
 
 
 ## feat: catalog Asphalt Duell resources and parse entry 139 structure
@@ -180,3 +181,81 @@ host mode was checked against a separate isolated virtual X server. Vulkan and
 DirectPlay diagnostics remain unresolved, and menu/gameplay behavior was not
 validated. Added asset-free fail-closed and log-cap regression checks. See
 [`mcr-03-headless-wine.md`](../analysis/evidence/mcr-03-headless-wine.md).
+
+## MCR-03 post-trailer screen follow-up (2026-11-01)
+
+The isolated Xvfb runner sent one virtual Return to the focused game window at
+15 seconds and captured the screen at 20 seconds. The capture shows the
+driver setup panel and a driver-creation prompt over a rendered track scene.
+The user identifies the post-trailer state as the game's main menu; the
+capture independently confirms this immediate screen, while further menu
+navigation and gameplay remain unverified. A second bounded capture shows
+substantial black rendering areas. Both runs used the pinned EXE/DAT hashes
+and timed out at the configured deadline. Screenshots and logs remain under
+ignored `analysis/raw/runtime-traces/`; see
+[`mcr-03-headless-wine.md`](../analysis/evidence/mcr-03-headless-wine.md).
+
+## MCR-04 candidate payload decoder (2026-11-01)
+
+REA/Ghidra decompilation of `FUN_00417ae0` (VA `0x417ae0`, RVA `0x17ae0`)
+established a bounded mode-0/mode-1 cursor layout containing vertex records,
+32-byte face records, 32-bit palette values, and byte-sampled textures. The
+portable parser and format specification preserve opaque fields and tail
+bytes. All 104 local entries 253–356 parse in eight 13-entry structural
+families; no track, car, or menu role has been proven. Details and evidence
+references are in
+[`mcr-04-semantic-resource-reconstruction.md`](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md).
+
+`cmake --preset dev`, `cmake --build --preset dev`, and
+`ctest --preset dev --output-on-failure` passed on the current tree (12/12).
+The local-archive regression directly validated 104 candidate payloads and
+their within-family pre-palette prefix behavior. The isolated MCR-03 runner
+smoke check also passed with the Return helper enabled.
+
+The controlled runtime transition and the static parser evidence are
+independent: the captured driver setup screen does not identify any of these
+DAT IDs. REA/Ghidra's required static-analysis operations continue to work on
+the exact SHA-pinned x86 PE. The Ghidra provider does not implement the
+optional generic `current_document` operation.
+
+## feat: map per-driver vehicle model resources
+
+Date: 2026-11-01.
+
+The static family is now tied to the pinned executable's per-driver selection
+and consumer path. `FUN_0044ee10` maps an 8×13 model/variant table in
+`DAT_0046c9c4` to IDs 253–356; `DAT_0046c990` supplies the offsets 0–12, and
+variant `-1` selects the first ID in a row. `FUN_00407ce0` stores the selected
+ID at `+0xb00` in each 3,000-byte driver record. `FUN_0041dd00` selects that
+DAT entry, sends it through `FUN_00424f20` and `FUN_00417ae0`, then stores the
+returned parser slot at record offset `+0x7ec`. `FUN_0041fce0` reads the same
+field, looks up the parsed object in the same slot table, and passes its
+geometric bounds through `FUN_00417950` and `FUN_00408110` before
+`FUN_0040c100` initializes coordinate/vector fields. Function and table
+Evidence IDs, resource extents, and the arithmetic joining the two slot-table
+addresses are in
+[`mcr-04-semantic-resource-reconstruction.md`](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md).
+
+The C++20 addition `asphalt_duell_vehicle_model_resource_id()` reproduces the
+bounded selection table. A synthetic test checks all 104 outputs, default
+variant behavior, and invalid inputs. The optional local-DAT test now uses
+that lookup to resolve each model/variant ID through the archive index before
+checking payload lengths, counts, bounds, and within-row differences.
+
+An earlier controlled private-Xvfb Wine capture showed the trailer. A single
+virtual Return in the follow-up skipped it and exposed the post-trailer main
+menu at the driver setup panel, with a creation dialog and a rendered track
+scene. This independently establishes the application context, but does not
+identify the selected row or resource ID. Seven resource rows
+preserve geometry through the face records while palettes differ; row 331–343
+also diverges before its palette, so the 13 variants are not labeled
+color-only. No named vehicle, track resource, or render-complete port is
+claimed. The implementation and tests remain pinned to the EXE and DAT hashes
+recorded at the top of the MCR-04 evidence note.
+
+Validation after the code changes: `git diff --check`, `cmake --preset dev`,
+`cmake --build --preset dev`, and `ctest --preset dev --output-on-failure`
+passed; CTest reported 13/13, including the synthetic mapping test and all
+local-asset checks. The canonical EXE/DAT SHA-256 values matched before and
+after the checks. The original executable was not launched during this
+follow-up.

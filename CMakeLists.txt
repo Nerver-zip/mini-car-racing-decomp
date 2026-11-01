@@ -13,6 +13,8 @@ add_library(mcr_core STATIC
   src/core/version.cpp
   src/formats/asphalt_duell_record_chain.cpp
   src/formats/asphalt_duell_resource139.cpp
+  src/formats/asphalt_duell_mesh_payload.cpp
+  src/formats/asphalt_duell_vehicle_resource_map.cpp
   src/formats/datfile_catalog.cpp
   src/formats/datfile_index.cpp
 )
@@ -36,13 +38,30 @@ else()
   target_compile_options(mcr_datfile_catalog PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+add_executable(mcr_vehicle_mesh_inspect tools/vehicle_mesh_inspect.cpp)
+add_library(mcr_vehicle_mesh_obj_export STATIC tools/vehicle_mesh_obj_export.cpp)
+target_include_directories(mcr_vehicle_mesh_obj_export
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_vehicle_mesh_obj_export PUBLIC mcr_core)
+target_link_libraries(mcr_vehicle_mesh_inspect PRIVATE mcr_vehicle_mesh_obj_export)
+if(MSVC)
+  target_compile_options(mcr_vehicle_mesh_inspect PRIVATE /W4)
+  target_compile_options(mcr_vehicle_mesh_obj_export PRIVATE /W4)
+else()
+  target_compile_options(mcr_vehicle_mesh_inspect PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_options(mcr_vehicle_mesh_obj_export PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
 if(MCR_ENABLE_SDL3)
   message(FATAL_ERROR "SDL3 adapter is intentionally not implemented yet; complete the graphics/API audit first")
 endif()
 
 if(MCR_BUILD_TESTS)
   include(CTest)
+  find_package(Python3 COMPONENTS Interpreter QUIET)
   if(BUILD_TESTING)
+    find_package(Threads REQUIRED)
+
     add_executable(mcr_core_tests tests/version_test.cpp)
     target_link_libraries(mcr_core_tests PRIVATE mcr_core)
     add_test(NAME core-version COMMAND mcr_core_tests)
@@ -59,29 +78,63 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_resource139_tests PRIVATE mcr_core)
     add_test(NAME resource139-decoder COMMAND mcr_resource139_tests)
 
+    add_executable(mcr_mesh_payload_tests tests/mesh_payload_test.cpp)
+    target_link_libraries(mcr_mesh_payload_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-mesh-payload COMMAND mcr_mesh_payload_tests)
+
+    add_executable(mcr_vehicle_resource_map_tests tests/vehicle_resource_map_test.cpp)
+    target_link_libraries(mcr_vehicle_resource_map_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-vehicle-resource-map
+      COMMAND mcr_vehicle_resource_map_tests)
+
+    add_executable(mcr_vehicle_mesh_obj_export_tests
+      tests/vehicle_mesh_obj_export_test.cpp)
+    target_link_libraries(mcr_vehicle_mesh_obj_export_tests
+      PRIVATE mcr_vehicle_mesh_obj_export Threads::Threads)
+    if(MSVC)
+      target_compile_options(mcr_vehicle_mesh_obj_export_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_vehicle_mesh_obj_export_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME vehicle-mesh-obj-export
+      COMMAND mcr_vehicle_mesh_obj_export_tests)
+
     add_executable(mcr_record_chain_tests tests/record_chain_test.cpp)
     target_link_libraries(mcr_record_chain_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-record-chain COMMAND mcr_record_chain_tests)
 
     add_executable(mcr_datfile_asset_tests tests/datfile_asset_test.cpp)
     target_link_libraries(mcr_datfile_asset_tests PRIVATE mcr_core)
-    add_test(NAME datfile-index-local-asset
-      COMMAND mcr_datfile_asset_tests
-              "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
-    set_tests_properties(datfile-index-local-asset PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(mcr_record_chain_asset_tests tests/record_chain_asset_test.cpp)
     target_link_libraries(mcr_record_chain_asset_tests PRIVATE mcr_core)
-    add_test(NAME record-chain-local-asset
-      COMMAND mcr_record_chain_asset_tests
-              "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
-    set_tests_properties(record-chain-local-asset PROPERTIES SKIP_RETURN_CODE 77)
 
-    find_package(Python3 COMPONENTS Interpreter QUIET)
+    add_executable(mcr_mesh_payload_asset_tests tests/mesh_payload_asset_test.cpp)
+    target_link_libraries(mcr_mesh_payload_asset_tests PRIVATE mcr_core)
+
     if(Python3_Interpreter_FOUND)
+      set(MCR_DAT_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
+      set(MCR_DAT_ASSET_GATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_canonical_dat_asset_test.py")
+      add_test(NAME datfile-index-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_datfile_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME record-chain-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_record_chain_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME mesh-payload-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_mesh_payload_asset_tests>" "${MCR_DAT_ASSET}")
+      set_tests_properties(datfile-index-local-asset record-chain-local-asset
+        mesh-payload-local-asset PROPERTIES SKIP_RETURN_CODE 77)
+
       add_test(NAME inventory-tool
         COMMAND "${Python3_EXECUTABLE}" -m unittest discover
                 -s "${CMAKE_CURRENT_SOURCE_DIR}/tests" -p "test_inventory.py")
+      add_test(NAME vehicle-resource-map-verifier
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vehicle_resource_verifier.py")
       add_test(NAME datfile-catalog-cli
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/datfile_catalog_cli_test.py"

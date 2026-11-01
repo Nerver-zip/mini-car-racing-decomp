@@ -48,6 +48,8 @@ and is rounded to six decimal places.
 Signature matching checks only the start of the bounded sample against common
 container and media signatures. `unknown` means no supported signature was
 recognized there. Entropy and shared prefixes are descriptive features only;
-they do not establish compression, a resource type, or shared semantics.
-Further ID-to-consumer mapping is recorded in
+they do not establish compression, a resource type, or shared semantics. The
+mapping of IDs 253–356 to per-driver model selections is established
+separately in the [MCR-04 evidence note](mcr-04-semantic-resource-reconstruction.md);
+other prioritized consumer paths are recorded in
 [`resource-consumers.md`](resource-consumers.md).

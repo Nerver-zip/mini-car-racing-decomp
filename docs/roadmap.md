@@ -36,12 +36,20 @@ comparison is not required.
       evidence does not identify them.
 - [x] Document the `FUN_0043fd70` variable-step chain and add a bounded
       platform-independent view with synthetic and optional local-archive tests.
-- [ ] Identify more archive payload formats via signatures, references and
-      consumer behavior; map IDs to track/car/menu resources.
+- [x] MCR-04: map IDs 253–356 to the executable's per-driver model/variant
+      lookup, trace them through the native loader, and add a bounded portable
+      C++ lookup linked to the payload parser.
+- [ ] Identify track and menu resources through additional signatures,
+      references, and consumer behavior.
 - [ ] Identify remaining readers/decompressors and trace additional coordinate
       transforms using REA/Ghidra; MCR-02 covers only selected loader paths.
 - [x] Write initial evidence-supported specs and bounded parsers for the
-      archive index, resource 139, and the variable-step record chain.
+      archive index, resource 139, the variable-step record chain, and the
+      MCR-04 mode payload layout found in IDs 253–356.
+- [x] MCR-04: decode all 104 mode-1 resources in eight 13-entry per-driver
+      model rows as bounded vertex/face/palette/texture payloads; retain
+      opaque fields and keep individual model names and variant semantics
+      unresolved.
 - [ ] Recover and test additional payload formats, including count/hash
       comparisons against their local original resources.
 - [ ] Decide whether original files can be loaded directly on Linux or require
@@ -55,12 +63,19 @@ The MCR-02 results are recorded in the
 and [record-chain specification](../formats/asphalt-duell-record-chain.md).
 The MCR-03 record lineage and consumer trace is recorded in
 [mcr-03-record-lineage.md](../analysis/evidence/mcr-03-record-lineage.md).
+The MCR-04 vehicle-model resource mapping, candidate payload layout, and tests
+are recorded in
+[mcr-04-semantic-resource-reconstruction.md](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md),
+[the mode-payload specification](../formats/asphalt-duell-mesh-payload.md),
+and [the model/variant map](../formats/asphalt-duell-vehicle-resource-map.md).
 The variable-step record-chain structure is reproducible, but its semantic
 role is unresolved. Initialization, selected-ID population, reset,
 construction, and bulk-update writers for the MCR-03 108-byte records are
-identified, but their DAT origin remains unresolved. No track or vehicle
-resource is confirmed. M1 remains open until track and car payloads are tied
-to their consumers.
+identified, but their DAT origin remains unresolved. MCR-04 ties IDs 253–356
+to an 8-by-13 per-driver vehicle-model lookup and its structured-payload
+loader. Individual vehicle names, exact runtime selection, and track-resource
+identity remain unknown. M1 remains open until track data and required
+textures/audio are identified and inspected.
 
 ## M2 — Native vertical slice (weeks)
 
@@ -71,9 +86,10 @@ to their consumers.
       initialized DirectDraw at 640×480×16, read `datfile.dat`, and captured
       the introductory trailer from the virtual display; see
       [the runtime evidence](../analysis/evidence/mcr-03-headless-wine.md).
-      The maintainer reports that skipping the trailer reaches the main menu;
-      the PR #5 run sent no game input and did not capture the menu, so this
-      transition remains user-reported. Automated navigation, gameplay,
+      A controlled follow-up sent one Return at 15 seconds and captured the
+      driver setup panel/dialog at 20 seconds. The maintainer identifies this
+      post-trailer destination as the main menu. The captured screen confirms
+      the driver setup/menu state, while further navigation, gameplay,
       controls, audio, timing, and full graphical compatibility remain
       unverified; behavioral fidelity is not yet established.
 - [ ] Add SDL3 platform services for window, input, timing and audio.

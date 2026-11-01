@@ -68,7 +68,8 @@ MCR03_TIMEOUT_SECONDS=40 MCR03_CAPTURE_DELAY_SECONDS=25 MCR03_CAPTURE_SCREEN=1 \
 The smoke test checks the private Xauthority cookie, X11 connection, display
 geometry, and Wine's `DISPLAY` before game execution. When Tk and libXtst are
 available it also sends keyboard and mouse events to its own virtual test
-window. Screenshots and traces are saved only in the ignored run directory.
+window, including a Return event sent by the trailer-input helper. Screenshots
+and traces are saved only in the ignored run directory.
 The display check always captures `smoke.png` from the private Xvfb display,
 including before a game launch; this smoke capture is independent of
 `MCR03_CAPTURE_SCREEN` and never captures the host desktop. Optional gameplay
@@ -79,6 +80,25 @@ The runner creates Xvfb and its cookie inside bubblewrap, masks host graphical
 sockets, and never falls back to a host display. See the
 [headless runtime evidence](../analysis/evidence/mcr-03-headless-wine.md) for
 the measured startup and limitations.
+
+The startup trailer precedes the game's main menu. Skipping the trailer takes
+the game to that menu; the initial menu state may show the driver setup panel
+and a prompt to create a driver. To capture that transition after sending a
+Return to the game window under `(320, 240)`, opt in explicitly:
+
+```sh
+MCR03_TIMEOUT_SECONDS=30 MCR03_CAPTURE_DELAY_SECONDS=20 MCR03_CAPTURE_SCREEN=1 \
+  bash analysis/scripts/run-mcr03-wine.sh --skip-trailer-after 15 '/path/to/ISO mount'
+```
+
+Input is sent only to the private headless Xvfb window. Later controlled
+captures reached the driver list, single-player setup, and car picker. The
+car picker showed `Micro`, then changed to `Kleinwagen` after one right-arrow
+click at `(530, 373)`. The MCR-04 static UI/dataflow analysis maps these
+captured descriptions to model rows 0 and 1 and default DAT IDs 266 and 279.
+The variant `-1` is inferred from new-driver initialization; no live selection
+memory or committed purchase was read. See the [runtime evidence](../analysis/evidence/mcr-03-headless-wine.md)
+and [MCR-04 correlation](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md#visible-vehicle-choice-to-model-row).
 
 For user-authorized manual debugging on the host display, select it explicitly:
 
