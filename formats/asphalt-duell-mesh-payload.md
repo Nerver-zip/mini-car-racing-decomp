@@ -11,24 +11,41 @@ for Ghidra references, local archive checks, and unresolved semantics.
 All integers are little-endian. The parser accepts mode words 0 and 1. It
 retains the fixed header words, records, palette values, texture sample spans,
 and any bytes left after the last texture without assigning names to unknown
-fields.
+fields. Coordinate words are exposed as signed 32-bit integers: native code
+subtracts loaded vertex words and feeds those integer differences through
+x86 `FILD` instructions in `FUN_004155b0`; the generated-vertex path stores
+integer results from `__ftol`. The three field names in C++ preserve tuple
+order, while world-axis orientation and units remain unknown. The earlier
+float-bit interpretation was incorrect.
 
 ## Layout consumed by the observed function
 
 | Region | Mode 0 | Mode 1 | Interpretation |
 | --- | ---: | ---: | --- |
 | Header | 9 dwords | 10 dwords | Last dword is the vertex count; other header words are preserved opaque |
-| Vertices | `count × 12` bytes | `count × 12` bytes | Three 32-bit values per vertex, interpreted as IEEE-754 floats |
+| Vertices | `count × 12` bytes | `count × 12` bytes | Three signed 32-bit coordinate words per vertex |
 | Face count | 1 dword | 1 dword | Number of following fixed-size face records |
-| Face records | `count × 32` bytes | `count × 32` bytes | Four signed 16-bit vertex indices followed by 24 opaque bytes |
+| Face bytes `+0..+7` | 8 bytes | 8 bytes | Four signed 16-bit vertex indices; byte `+27` gives the number of active corners |
+| Face bytes `+8..+23` | 16 bytes | 16 bytes | Four packed dwords; likely corner UV pairs, inferred from generated-face writes |
+| Face bytes `+24..+26` | 3 bytes | 3 bytes | Three color components passed to a DirectDraw-mask conversion path; channel order is not assigned here |
+| Face byte `+27` | 1 byte | 1 byte | Corner count: observed values are 3 or 4 across all 104 mapped assets |
+| Face byte `+28` | 1 byte | 1 byte | Texture selector: observed valid texture indexes or `255` sentinel |
+| Face bytes `+29..+30` | 2 bytes | 2 bytes | Copied as a 16-bit field; meaning unknown |
+| Face byte `+31` | 1 byte | 1 byte | Preserved in the source view; not copied by `FUN_00417ae0` |
 | Palette count | 1 dword | 1 dword | Number of following 32-bit palette entries |
 | Palette entries | `count × 4` bytes | `count × 4` bytes | Values passed to a color-conversion helper downstream |
 | Texture count | 1 dword | 1 dword | Number of following texture records |
 | Each texture | 12-byte header + `width × height` bytes | Same | Width, height, one opaque dword, then one byte per sample |
 | Remaining bytes | preserved | preserved | Cursor remainder; semantic role unknown |
 
-The layout records the cursor progression observed in `FUN_00417ae0`. A
-successful parse means only that these bounds fit inside the supplied span. It
+The layout records the cursor progression observed in `FUN_00417ae0`. Its
+32-byte face record is exposed as a bounded view with named raw fields and the
+full source byte span. Only the first three or four indices, according to the
+observed corner-count byte, define the face. The fourth index is not globally
+unused: 39 quad records in the 104 canonical assets use it. The
+texture-coordinate interpretation for bytes `+8..+23` remains an inference;
+the parser preserves them as packed words. A successful parse means only that
+these bounds fit inside the supplied span. It
 does not prove that the payload is a renderable mesh, that vertex indices have
 the same meaning in every consumer, or that a palette entry is a display-ready
 color.
@@ -41,10 +58,35 @@ color.
 - Each table and texture sample span is checked against the input size before
   it is exposed.
 - Accessors return no value when the requested index is out of bounds.
-- Texture sample spans and record opaque fields borrow the input storage; keep
+- Texture sample spans and face source-byte spans borrow the input storage; keep
   the original payload alive while using the parsed view.
 - The parser preserves trailing bytes and does not attempt pointer rebasing,
   decompression, color conversion, or rendering.
+
+In the 104 mapped canonical assets, the post-texture remainder is one byte per
+face. No consumer of that remainder was identified in the bounded parser,
+resource-slot, and selected per-driver path review; this is not an
+executable-wide negative claim. The reviewed functions and their RVAs are
+listed in the [MCR-04 evidence note](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md#geometry-and-native-bounds-correlation).
+`AsphaltDuellMeshPayloadView::vertex_bounds()` computes min/max
+from the three signed coordinate words in the source payload. Native
+preparation copies them to 28-byte records, then the mode-1 path recenters
+coordinate words 1 and 2 before `FUN_00417830` scans the first two words for
+object bounds. `FUN_00417950` returns those bounds multiplied by
+`0.000390625`, and `FUN_00408110` uses the results to derive per-driver
+extents. Since the mode-1 adjustment leaves word 0 unchanged, the raw first
+axis bounds for resource 266 (`-191..192`) predict the native first pair
+`-0.074609375..0.075`. The second pair is shifted and cannot be compared to
+the raw bound without the object-specific recentering input. The C++ parser
+does not reproduce that native transform or write the native object fields.
+Evidence and the exact function path are recorded in the
+[MCR-04 evidence note](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md#geometry-and-native-bounds-correlation).
+
+Within each 13-resource family, all nondefault variants change the palette
+and texture sample bytes while keeping texture headers and trailing bytes
+identical. Rows 0–6 also keep face records identical. In row 7, only face
+bytes `+24..+26` vary within those records. These are observed byte-level
+differences; the game meaning of the variants is not established.
 
 The constants are defensive parser limits, not limits attributed to the
 original executable.

@@ -81,18 +81,24 @@ sockets, and never falls back to a host display. See the
 [headless runtime evidence](../analysis/evidence/mcr-03-headless-wine.md) for
 the measured startup and limitations.
 
-To capture the screen after sending one Return to the focused game window
-(for example, to skip the introductory trailer), opt in explicitly:
+The startup trailer precedes the game's main menu. Skipping the trailer takes
+the game to that menu; the initial menu state may show the driver setup panel
+and a prompt to create a driver. To capture that transition after sending a
+Return to the game window under `(320, 240)`, opt in explicitly:
 
 ```sh
 MCR03_TIMEOUT_SECONDS=30 MCR03_CAPTURE_DELAY_SECONDS=20 MCR03_CAPTURE_SCREEN=1 \
   bash analysis/scripts/run-mcr03-wine.sh --skip-trailer-after 15 '/path/to/ISO mount'
 ```
 
-Input is sent only to the private headless Xvfb window. The current capture
-shows the driver setup panel/dialog after the trailer; the user identifies
-that state as the main menu. Further navigation and gameplay are unverified.
-See the [runtime evidence](../analysis/evidence/mcr-03-headless-wine.md).
+Input is sent only to the private headless Xvfb window. Later controlled
+captures reached the driver list, single-player setup, and car picker. The
+car picker showed `Micro`, then changed to `Kleinwagen` after one right-arrow
+click at `(530, 373)`. The MCR-04 static UI/dataflow analysis maps these
+captured descriptions to model rows 0 and 1 and default DAT IDs 266 and 279.
+The variant `-1` is inferred from new-driver initialization; no live selection
+memory or committed purchase was read. See the [runtime evidence](../analysis/evidence/mcr-03-headless-wine.md)
+and [MCR-04 correlation](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md#visible-vehicle-choice-to-model-row).
 
 For user-authorized manual debugging on the host display, select it explicitly:
 

@@ -31,6 +31,7 @@ case "${1:-}" in
     delay="${4:?}"
     skip_after="${5:-0}"
     [[ "$skip_after" == 0 || "$skip_after" =~ ^[1-9][0-9]*$ ]]
+    shift 5
     check_x11 >"$MCR03_RUN_DIR/game-display-check.log" 2>&1
     exec {trace_fd}> >(bounded_log "$MCR03_RUN_DIR/file-access.log")
     trace_logger=$!
@@ -44,15 +45,25 @@ case "${1:-}" in
     game_pid=$!
     ( sleep "$seconds"; printf 'deadline reached\n' >"$MCR03_RUN_DIR/timeout-triggered" ) &
     watchdog_pid=$!
-    input_pid=
+    input_pids=()
     if (( skip_after > 0 )); then
       (
         sleep "$skip_after"
-        python3 "$(dirname "$0")/mcr03-x11-key.py" Return
+        python3 "$(dirname "$0")/mcr03-x11-key.py" Return 320 240
       ) >"$MCR03_RUN_DIR/trailer-input.log" 2>&1 &
-      input_pid=$!
+      input_pids+=("$!")
     fi
-    trap 'kill "$game_pid" "$watchdog_pid" ${input_pid:+"$input_pid"} 2>/dev/null || true; wait "$game_pid" "$watchdog_pid" ${input_pid:+"$input_pid"} 2>/dev/null || true' EXIT INT TERM
+    click_index=0
+    for action in "$@"; do
+      IFS=: read -r click_after click_x click_y <<<"$action"
+      (
+        sleep "$click_after"
+        python3 "$(dirname "$0")/mcr03-x11-click.py" "$click_x" "$click_y"
+      ) >"$MCR03_RUN_DIR/click-input-$click_index.log" 2>&1 &
+      input_pids+=("$!")
+      ((click_index += 1))
+    done
+    trap 'kill "$game_pid" "$watchdog_pid" "${input_pids[@]}" 2>/dev/null || true; wait "$game_pid" "$watchdog_pid" "${input_pids[@]}" 2>/dev/null || true' EXIT INT TERM
     if [[ "$capture" == 1 ]]; then
       sleep "$delay"
       if kill -0 "$game_pid" 2>/dev/null; then
@@ -66,9 +77,9 @@ case "${1:-}" in
     set -e
     kill "$watchdog_pid" 2>/dev/null || true
     wait "$watchdog_pid" 2>/dev/null || true
-    if [[ -n "$input_pid" ]]; then
+    for input_pid in "${input_pids[@]}"; do
       wait "$input_pid" || status=1
-    fi
+    done
     timeout --signal=TERM --kill-after=1s 5s wineserver -k >/dev/null 2>&1 || true
     exec {trace_fd}>&- {wine_fd}>&-
     for logger in "$trace_logger" "$wine_logger"; do

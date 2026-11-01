@@ -14,7 +14,7 @@ readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a301
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -41,6 +41,7 @@ done
 DISPLAY_MODE=headless
 SMOKE_ONLY=0
 SKIP_TRAILER_AFTER=0
+declare -a CLICK_ACTIONS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --display-mode)
@@ -56,6 +57,18 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 ]] || { usage; exit 2; }
       SKIP_TRAILER_AFTER="$2"
       shift 2
+      ;;
+    --click-after)
+      [[ $# -ge 4 ]] || { usage; exit 2; }
+      click_after="$2"
+      click_x="$3"
+      click_y="$4"
+      [[ "$click_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--click-after delay must be a positive integer'
+      [[ "$click_x" =~ ^(0|[1-9][0-9]{0,3})$ && "$click_y" =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail '--click-after coordinates must be nonnegative integers'
+      (( click_after <= 120 )) || fail '--click-after delay must be at most 120 seconds'
+      (( click_x < 1024 && click_y < 768 )) || fail '--click-after coordinates must fit the 1024x768 private display'
+      CLICK_ACTIONS+=("$click_after:$click_x:$click_y")
+      shift 4
       ;;
     *) break ;;
   esac
@@ -132,6 +145,16 @@ if (( SKIP_TRAILER_AFTER > 0 )); then
   [[ "$CAPTURE_SCREEN" == 1 ]] || fail 'trailer input requires MCR03_CAPTURE_SCREEN=1'
   (( SKIP_TRAILER_AFTER < CAPTURE_DELAY )) || fail 'trailer input must occur before screen capture'
 fi
+if ((${#CLICK_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail 'mouse input is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail 'mouse input requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail 'mouse input requires MCR03_CAPTURE_SCREEN=1'
+  for action in "${CLICK_ACTIONS[@]}"; do
+    IFS=: read -r click_after _ _ <<<"$action"
+    (( click_after < CAPTURE_DELAY )) || fail 'mouse input must occur before screen capture'
+    (( click_after < TIMEOUT_SECONDS )) || fail 'mouse input must occur before runtime timeout'
+  done
+fi
 
 RUN_ID="$(date -u '+%Y%m%dT%H%M%SZ')-$$"
 RUN_DIR="$RUN_ROOT/$RUN_ID"
@@ -139,8 +162,8 @@ CD_VIEW="$RUN_DIR/cd"
 mkdir -p "$WINE_PREFIX/dosdevices" "$RUN_DIR/home" "$RUN_DIR/tmp/.X11-unix" \
   "$RUN_DIR/x11/.X11-unix" "$CD_VIEW"
 mkdir -p "$RUN_DIR/xdg-data" "$RUN_DIR/xdg-config" "$RUN_DIR/xdg-cache"
-mkdir -p "$RUN_DIR/xdg-runtime"
-chmod 700 "$RUN_DIR" "$RUN_DIR/xdg-runtime"
+mkdir -p "$RUN_DIR/tmp/xdg-runtime"
+chmod 700 "$RUN_DIR" "$RUN_DIR/tmp/xdg-runtime"
 exec {MCR03_LOCK_FD}>"$WINE_PREFIX/.mcr03-runner.lock"
 flock -n "$MCR03_LOCK_FD" || fail 'another MCR-03 runner holds the dedicated prefix lock'
 
@@ -165,7 +188,7 @@ if [[ "$DISPLAY_MODE" == headless ]]; then
   # Xvfb runs inside this namespace. Neither host X11 nor /run/user sockets
   # are mounted; Xvfb creates its own socket and authority in this namespace.
   X11_BIND_ARGS=(--unshare-pid --unshare-ipc --tmpfs /run/user --bind "$RUN_DIR/tmp" /tmp)
-  ENV_ARGS=(--clearenv --setenv PATH /usr/bin:/bin --setenv XDG_RUNTIME_DIR "$RUN_DIR/xdg-runtime")
+  ENV_ARGS=(--clearenv --setenv PATH /usr/bin:/bin --setenv XDG_RUNTIME_DIR /tmp/xdg-runtime)
 elif [[ -d /tmp/.X11-unix ]]; then
   X11_BIND_ARGS=(
     --bind "$RUN_DIR/tmp" /tmp
@@ -246,6 +269,15 @@ else
     >"$RUN_DIR/prefix-init.log" 2>&1 || fail 'dedicated Wine prefix update failed; see prefix-init.log'
 fi
 
+# Wine can auto-map the ISO to D: as well as this task's explicit Y: drive.
+# If both names resolve to the same mounted image, winepath -w . may choose
+# D:\\ and defeat the Y: current-directory check. Remove only that duplicate
+# link from this dedicated, ignored prefix after wineboot has refreshed it.
+if [[ -L "$WINE_PREFIX/dosdevices/d:" ]] &&
+   [[ "$(readlink -f -- "$WINE_PREFIX/dosdevices/d:")" == "$CD_ROOT" ]]; then
+  rm -f -- "$WINE_PREFIX/dosdevices/d:"
+fi
+
 run_isolated timeout --signal=TERM --kill-after=2s 30s \
   wine reg add 'HKLM\Software\Wine\Drives' /v 'y:' /t REG_SZ /d cdrom /f \
   >"$RUN_DIR/drive-setup.log" 2>&1 || fail 'Wine CD-ROM drive registration failed; see drive-setup.log'
@@ -259,7 +291,7 @@ cleanup_prefix
 
 set +e
 if [[ "$DISPLAY_MODE" == headless ]]; then
-  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" game "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" "$SKIP_TRAILER_AFTER" \
+  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" game "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" "$SKIP_TRAILER_AFTER" "${CLICK_ACTIONS[@]}" \
     >"$RUN_DIR/session.log" 2>&1
   RUN_STATUS=$?
 else

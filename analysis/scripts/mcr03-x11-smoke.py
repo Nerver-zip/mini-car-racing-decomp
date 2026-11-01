@@ -54,14 +54,19 @@ if tk and xtst_path:
     root.update()
     keycode = x11.XKeysymToKeycode(connection, ord("a"))
     assert keycode
-    assert xtst.XTestFakeMotionEvent(connection, screen, 50, 50, 0)
-    assert xtst.XTestFakeButtonEvent(connection, 1, 1, 0)
-    assert xtst.XTestFakeButtonEvent(connection, 1, 0, 0)
     assert xtst.XTestFakeKeyEvent(connection, keycode, 1, 0)
     assert xtst.XTestFakeKeyEvent(connection, keycode, 0, 0)
     x11.XFlush(connection)
     subprocess.run(
-        [sys.executable, os.path.join(os.path.dirname(__file__), "mcr03-x11-key.py"), "Return"],
+        [sys.executable, os.path.join(os.path.dirname(__file__), "mcr03-x11-click.py"), "50", "50"],
+        check=True,
+        timeout=5,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    subprocess.run(
+        [sys.executable, os.path.join(os.path.dirname(__file__), "mcr03-x11-key.py"), "Return", "50", "50"],
         check=True,
         timeout=5,
         stdout=subprocess.PIPE,

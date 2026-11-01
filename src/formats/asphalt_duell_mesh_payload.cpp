@@ -1,5 +1,6 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 
+#include <algorithm>
 #include <bit>
 
 namespace mcr::formats {
@@ -51,10 +52,35 @@ std::optional<AsphaltDuellMeshVertex> AsphaltDuellMeshPayloadView::vertex(
     }
     const auto offset = vertices_offset + index * vertex_size;
     return AsphaltDuellMeshVertex{
-        std::bit_cast<float>(read_u32_le(encoded, offset)),
-        std::bit_cast<float>(read_u32_le(encoded, offset + 4U)),
-        std::bit_cast<float>(read_u32_le(encoded, offset + 8U)),
+        std::bit_cast<std::int32_t>(read_u32_le(encoded, offset)),
+        std::bit_cast<std::int32_t>(read_u32_le(encoded, offset + 4U)),
+        std::bit_cast<std::int32_t>(read_u32_le(encoded, offset + 8U)),
     };
+}
+
+std::optional<AsphaltDuellMeshBounds>
+AsphaltDuellMeshPayloadView::vertex_bounds() const noexcept {
+    if (vertex_count == 0) {
+        return std::nullopt;
+    }
+    const auto first = vertex(0);
+    if (!first) {
+        return std::nullopt;
+    }
+    AsphaltDuellMeshBounds bounds{*first, *first};
+    for (std::size_t index = 1; index < vertex_count; ++index) {
+        const auto point = vertex(index);
+        if (!point) {
+            return std::nullopt;
+        }
+        bounds.minimum.x = std::min(bounds.minimum.x, point->x);
+        bounds.minimum.y = std::min(bounds.minimum.y, point->y);
+        bounds.minimum.z = std::min(bounds.minimum.z, point->z);
+        bounds.maximum.x = std::max(bounds.maximum.x, point->x);
+        bounds.maximum.y = std::max(bounds.maximum.y, point->y);
+        bounds.maximum.z = std::max(bounds.maximum.z, point->z);
+    }
+    return bounds;
 }
 
 std::optional<AsphaltDuellMeshFaceView> AsphaltDuellMeshPayloadView::face(
@@ -69,8 +95,22 @@ std::optional<AsphaltDuellMeshFaceView> AsphaltDuellMeshPayloadView::face(
     for (std::size_t i = 0; i < indices.size(); ++i) {
         indices[i] = std::bit_cast<std::int16_t>(read_u16_le(encoded, offset + i * 2U));
     }
+    std::array<std::uint32_t, 4> packed_corner_words{};
+    for (std::size_t i = 0; i < packed_corner_words.size(); ++i) {
+        packed_corner_words[i] = read_u32_le(encoded, offset + 8U + i * 4U);
+    }
+    std::array<std::uint8_t, 3> color_components{};
+    for (std::size_t i = 0; i < color_components.size(); ++i) {
+        color_components[i] = std::to_integer<std::uint8_t>(encoded[offset + 24U + i]);
+    }
     return AsphaltDuellMeshFaceView{
         indices,
+        packed_corner_words,
+        color_components,
+        std::to_integer<std::uint8_t>(encoded[offset + 27U]),
+        std::to_integer<std::uint8_t>(encoded[offset + 28U]),
+        read_u16_le(encoded, offset + 29U),
+        std::to_integer<std::uint8_t>(encoded[offset + 31U]),
         encoded.subspan(offset + 8U, asphalt_duell_mesh_face_record_size - 8U),
     };
 }

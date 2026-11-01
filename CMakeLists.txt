@@ -38,12 +38,21 @@ else()
   target_compile_options(mcr_datfile_catalog PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+add_executable(mcr_vehicle_mesh_inspect tools/vehicle_mesh_inspect.cpp)
+target_link_libraries(mcr_vehicle_mesh_inspect PRIVATE mcr_core)
+if(MSVC)
+  target_compile_options(mcr_vehicle_mesh_inspect PRIVATE /W4)
+else()
+  target_compile_options(mcr_vehicle_mesh_inspect PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
 if(MCR_ENABLE_SDL3)
   message(FATAL_ERROR "SDL3 adapter is intentionally not implemented yet; complete the graphics/API audit first")
 endif()
 
 if(MCR_BUILD_TESTS)
   include(CTest)
+  find_package(Python3 COMPONENTS Interpreter QUIET)
   if(BUILD_TESTING)
     add_executable(mcr_core_tests tests/version_test.cpp)
     target_link_libraries(mcr_core_tests PRIVATE mcr_core)
@@ -76,30 +85,35 @@ if(MCR_BUILD_TESTS)
 
     add_executable(mcr_datfile_asset_tests tests/datfile_asset_test.cpp)
     target_link_libraries(mcr_datfile_asset_tests PRIVATE mcr_core)
-    add_test(NAME datfile-index-local-asset
-      COMMAND mcr_datfile_asset_tests
-              "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
-    set_tests_properties(datfile-index-local-asset PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(mcr_record_chain_asset_tests tests/record_chain_asset_test.cpp)
     target_link_libraries(mcr_record_chain_asset_tests PRIVATE mcr_core)
-    add_test(NAME record-chain-local-asset
-      COMMAND mcr_record_chain_asset_tests
-              "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
-    set_tests_properties(record-chain-local-asset PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(mcr_mesh_payload_asset_tests tests/mesh_payload_asset_test.cpp)
     target_link_libraries(mcr_mesh_payload_asset_tests PRIVATE mcr_core)
-    add_test(NAME mesh-payload-local-asset
-      COMMAND mcr_mesh_payload_asset_tests
-              "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
-    set_tests_properties(mesh-payload-local-asset PROPERTIES SKIP_RETURN_CODE 77)
 
-    find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
+      set(MCR_DAT_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
+      set(MCR_DAT_ASSET_GATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_canonical_dat_asset_test.py")
+      add_test(NAME datfile-index-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_datfile_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME record-chain-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_record_chain_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME mesh-payload-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_mesh_payload_asset_tests>" "${MCR_DAT_ASSET}")
+      set_tests_properties(datfile-index-local-asset record-chain-local-asset
+        mesh-payload-local-asset PROPERTIES SKIP_RETURN_CODE 77)
+
       add_test(NAME inventory-tool
         COMMAND "${Python3_EXECUTABLE}" -m unittest discover
                 -s "${CMAKE_CURRENT_SOURCE_DIR}/tests" -p "test_inventory.py")
+      add_test(NAME vehicle-resource-map-verifier
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vehicle_resource_verifier.py")
       add_test(NAME datfile-catalog-cli
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/datfile_catalog_cli_test.py"

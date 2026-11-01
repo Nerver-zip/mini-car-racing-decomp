@@ -1,7 +1,6 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 
 #include <array>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -43,16 +42,24 @@ void write_u32(std::vector<std::byte>& bytes, std::size_t offset,
     write_u32(bytes, sizeof(std::uint32_t), 1);
     write_u32(bytes, (header_words - 1U) * sizeof(std::uint32_t), 1);
 
-    append_u32(bytes, std::bit_cast<std::uint32_t>(1.25F));
-    append_u32(bytes, std::bit_cast<std::uint32_t>(-2.5F));
-    append_u32(bytes, std::bit_cast<std::uint32_t>(3.75F));
+    append_u32(bytes, 1);
+    append_u32(bytes, static_cast<std::uint32_t>(-2));
+    append_u32(bytes, 3);
     append_u32(bytes, 1); // face count
     for (std::size_t i = 0; i < 4; ++i) {
         append_u16(bytes, 0);
     }
-    for (std::uint8_t i = 0; i < 24; ++i) {
-        bytes.push_back(static_cast<std::byte>(0x80U + i));
-    }
+    append_u32(bytes, 0x01020304U);
+    append_u32(bytes, 0x11121314U);
+    append_u32(bytes, 0x21222324U);
+    append_u32(bytes, 0x31323334U);
+    bytes.push_back(std::byte{0x11}); // three raw color components
+    bytes.push_back(std::byte{0x22});
+    bytes.push_back(std::byte{0x33});
+    bytes.push_back(std::byte{3}); // corner count
+    bytes.push_back(std::byte{0}); // texture selector
+    append_u16(bytes, 0x1234U); // unknown 16-bit field
+    bytes.push_back(std::byte{0xaa}); // not copied by FUN_00417ae0
     append_u32(bytes, 2); // palette entry count
     append_u32(bytes, 0x00112233U);
     append_u32(bytes, 0x00445566U);
@@ -94,14 +101,25 @@ int main() {
     }
 
     const auto vertex = mesh->vertex(0);
-    if (!vertex || vertex->x != 1.25F || vertex->y != -2.5F ||
-        vertex->z != 3.75F || mesh->vertex(1)) {
+    if (!vertex || vertex->x != 1 || vertex->y != -2 ||
+        vertex->z != 3 || mesh->vertex(1)) {
         return 2;
+    }
+    const auto bounds = mesh->vertex_bounds();
+    if (!bounds || bounds->minimum.x != 1 || bounds->minimum.y != -2 ||
+        bounds->minimum.z != 3 || bounds->maximum.x != 1 ||
+        bounds->maximum.y != -2 || bounds->maximum.z != 3) {
+        return 21;
     }
     const auto face = mesh->face(0);
     if (!face || face->vertex_indices != std::array<std::int16_t, 4>{0, 0, 0, 0} ||
-        face->opaque_fields.size() != 24 ||
-        face->opaque_fields.front() != std::byte{0x80} || mesh->face(1)) {
+        face->packed_corner_words != std::array<std::uint32_t, 4>{
+            0x01020304U, 0x11121314U, 0x21222324U, 0x31323334U} ||
+        face->color_components != std::array<std::uint8_t, 3>{0x11, 0x22, 0x33} ||
+        face->corner_count != 3 || face->texture_selector != 0 ||
+        face->unknown_word != 0x1234 || face->source_byte_31 != 0xaa ||
+        face->raw_fields.size() != 24 || face->raw_fields.front() != std::byte{0x04} ||
+        mesh->face(1)) {
         return 3;
     }
     if (mesh->palette_entry(0) != 0x00112233U ||
@@ -123,7 +141,7 @@ int main() {
         std::get_if<AsphaltDuellMeshPayloadView>(&mode_zero_result);
     if (mode_zero_mesh == nullptr || mode_zero_mesh->mode != 0 ||
         mode_zero_mesh->header_word_count != 9 ||
-        mode_zero_mesh->vertices_offset != 36 || mode_zero_mesh->vertex(0)->x != 1.25F) {
+        mode_zero_mesh->vertices_offset != 36 || mode_zero_mesh->vertex(0)->x != 1) {
         return 6;
     }
 

@@ -4,8 +4,8 @@ This specification records the bounded model/variant lookup used by the
 hash-pinned Asphalt Duell executable. It links the executable's per-driver
 selection data to indexed `datfile.dat` resources and to the structured
 payload parsed by `FUN_00417ae0`. The terms *model index* and *variant* name
-the two lookup inputs; individual model identities and variant meanings are
-not recovered.
+the two lookup inputs. The picker statically links two visible descriptions
+to rows 0 and 1; the other model labels and variant meanings are not recovered.
 
 ## Observed lookup
 
@@ -64,32 +64,52 @@ uninterpreted.
 The call site and table layout establish that these IDs are used as per-driver
 model resources. Calling them *vehicle models* is a strong static
 interpretation: the lookup is set during per-player initialization, alongside
-per-model numeric parameters, and the game presents a `Fahrer` (driver) setup
-screen. No car make, model name, or official meaning for the 13 variants is
-known. Seven families have identical bytes through their face records and
-different palettes; the eighth family first diverges before the palette at
-offset 1,940. This is consistent with appearance variants, but that label is
-still an analyst interpretation.
+per-model numeric parameters, and the game presents a car picker. Its visible
+descriptions map two choices to rows 0 and 1, as detailed below. No
+manufacturer names or official meaning for the 13 variants is known. Within
+every family, header and vertex bytes, texture-record headers,
+and trailing bytes are identical across variants. Every nondefault variant
+changes both the palette and texture sample bytes. Face records stay identical
+in rows 0–6; row 7 first differs at payload offset 1,940, within the three
+face color bytes at offsets `+24..+26`. The remaining face bytes match after
+those three bytes are normalized. These byte differences do not establish
+what the variants mean in the game.
 
 ## Runtime boundary
 
-The isolated Wine run at
+The user confirms that the startup trailer precedes the game's main menu and
+that skipping the trailer reaches that menu. The isolated Wine capture at
 `analysis/raw/runtime-traces/mcr03/followup/20261101T033814Z-663822/screen.png`
-shows the post-trailer main menu's driver panel, a driver-creation dialog, and
-a rendered track scene. A single Return key sent after startup skipped the
-trailer. The capture confirms that the game reached its driver setup/menu
-state; it does not reveal which model index or DAT resource was selected, nor
-does it establish later menu navigation or gameplay compatibility.
+shows its initial driver-setup state with a driver-creation dialog and a
+rendered track scene. A separate screenshot at
+`analysis/raw/runtime-traces/mcr03/followup/20261101T135443Z-718628/screen.png`
+shows the title screen with `Einzelspieler`, `Mehrspieler`, `Fahrer`,
+`Optionen`, `Info`, and `Beenden`.
+
+Further isolated navigation reaches the car picker. One capture shows a
+description beginning `Micro`; one private-display right-arrow click at
+`(530, 373)` changes it to `Kleinwagen`. `FUN_00402590` uses the current
+picker value at `+0x1820` to request localized string ID `0xb0 + value` and
+places that string in UI element `0x53a`. The initialized string rows map
+`0xb0` to `Micro` and `0xb1` to `Kleinwagen`, so the captured choices derive
+model indices 0 and 1. The same index feeds the per-driver model field, the
+8×13 table, and the parser/slot path described above. Their default
+`variant == -1` resources are IDs 266 and 279. The captures did not read live
+selection memory or commit the purchase; `variant == -1` is inferred from the
+new-driver initialization path. These UI observations do not establish full
+rendering or gameplay compatibility.
 
 ## Evidence and reproducibility
 
 - Executable SHA-256: `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
 - DAT SHA-256: `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
 - Ghidra code evidence: `FUN_00421f10` `ev_7e07bd33cddd71dafa4eca4b318220676bc0db7a85157f0568250bf9d88d6ee`; `FUN_00407ce0` `ev_8466ce9f4a8cf0e8954104b735553651350d3377cfa17607d221c7e8f1c72bd5`; `FUN_0044edf0` `ev_f95118dfeb31d74bc168c35187c101eafb67641adfe1be4cef986dd9194111e2`; `FUN_0044ee10` `ev_42595f8b4e83779a493d884add243dce604d31df0f16c1c1ad33af250ceb0cc4`.
-- Ghidra data evidence: variant offsets at `0x46c990`, `ev_6d403eadd4f390bcca495a4775254b1173e05eebd61fab87b3213336327e143e`; resource IDs beginning at `0x46c9c4`, `ev_8227edc26da00cd116dedb396c625381485908496a4644c5df469f201e8ce094`.
+- Ghidra data evidence: variant offsets at `0x46c990`, `ev_6d403eadd4f390bcca495a4775254b1173e05eebd61fab87b3213336327e143e`; resource IDs beginning at `0x46c9c4`, `ev_8227edc26da00cd116dedb396c625381485908496a4644c5df469f201e8ce094`; picker label dispatch and strings at `0x402590`/`0x469bd8`, `ev_12ffe2dbeb2018a8920da22d45167a7f01da512cef0d61627402470e25018188`, `ev_7207036503ad02168b99c809d0f82f73bedffaf91eb906ca1e2e4bd27ade34ec`, `ev_7a05cce2452560382f6b01e7e9d1ed0f01be4245f676981111adc7bf122fb675`, and `ev_8a48c8e19aef0a6eae00fd56769c9e2633efea3d55886408c5bf4b3281903d78`.
 - Loader/consumer evidence: `FUN_0041dd00` `ev_f901d4ef038b45213a410f81da89e398744e52771a1f3c619f62f3f51e0cf57a`; `FUN_00424f20` `ev_f6f4dfc1bc3f46a93abc0cc0f188d9ae6e1d6bac82cfc122fb2e914bad022ffc`; slot allocator `FUN_004237c0` `ev_13b290f3dac7912c83e0c67a1af619ca10b86156c719ffa410c8ad239fdd82b0`; parser `FUN_00417ae0` `ev_44dd17e8b39b83030956646b00c61f64e66db15ae37e7b01103d7670ab1daafb`; consumer `FUN_0041fce0` `ev_40f72955d210e5b95245edc24a0bce82d621f93eae8f290e02c366eadf5a450e`; bounds reader `FUN_00417950` `ev_c58ae1f05db6fc96ee2474734989ff9c8b9c8e8b9cf5a6bd212ad8bc96c76968`; extent initializer `FUN_00408110` `ev_b2cf93dca761ebe7021ce7a6a186526a88aa625d4597c319fa0968f1f56b2c6f`; record initializer `FUN_0040c100` `ev_53ed41510131c3ace90fd27d2a6b4265abcb1c68e201d3e654fb73c55a348e79`.
 - The synthetic `asphalt-duell-vehicle-resource-map` test checks all 104 lookups and invalid bounds. The optional `mesh-payload-local-asset` test resolves all 104 IDs through the local DAT index and validates the corresponding payload layouts and family anchors.
 
-These facts are specific to the two hashes above. The runtime screen supports
-the menu context, not the exact ID selection. The parser and mapping do not yet
-render a vehicle or prove full behavioral compatibility.
+These facts are specific to the two hashes above. Runtime screens establish
+the menu flow and visible label change; the model row and default DAT ID are
+derived by correlating those labels with static UI and loader dataflow, not by
+reading live process memory. The parser and mapping do not render a faithful
+vehicle or prove full behavioral compatibility.

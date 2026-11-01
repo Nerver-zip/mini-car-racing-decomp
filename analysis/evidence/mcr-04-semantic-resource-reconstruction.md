@@ -134,7 +134,138 @@ color conversion, or rendering.
 This is strong static evidence that IDs 253–356 are per-driver model
 resources, and a strong interpretation that they are vehicle models. The
 `Fahrer` driver setup screen supports that interpretation at the application
-level. No model names or official semantics for the 13 variants are known.
+level. The picker correlation below identifies two visible choices; the other
+model rows and official semantics for the 13 variants remain unknown.
+
+## Visible vehicle choice to model row
+
+The isolated Xvfb capture at
+`analysis/raw/runtime-traces/mcr03/followup/20261101T135829Z-720630/screen.png`
+shows the car picker with the description beginning `Micro`. In the later
+capture at
+`analysis/raw/runtime-traces/mcr03/followup/20261101T140149Z-721594/screen.png`,
+one private-display XTEST click at `(530, 373)` on the right arrow changes the
+description to `Kleinwagen`. The corresponding `click-input-8.log` records the
+focused X11 window and coordinates. These are observed UI states; the original
+screens remain ignored local artifacts.
+
+`FUN_00402590` (VA `0x402590`, RVA `0x2590`) reads the picker value at
+`param_1 + 0x1820`, adds `0xb0`, resolves that localized text ID with
+`FUN_00426c70`, and places the resulting string in UI element `0x53a`
+(`ev_12ffe2dbeb2018a8920da22d45167a7f01da512cef0d61627402470e25018188`).
+The resolver searches localized rows by numeric ID and selects the active
+language (`ev_98ee786cddc89562f548fbb6e9f7d8d6225c45a0ffce33fbd168ac16cdfdb537`).
+The initialized string table associates IDs `0xb0` and `0xb1` with these
+visible descriptions:
+
+| Screenshot description | Text ID | German string address | Derived model index | Default DAT ID | DAT extent (offset, length) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Micro` | `0xb0` | `0x46b17c` | 0 | 266 | 305,859,398; 37,064 |
+| `Kleinwagen` | `0xb1` | `0x46b12c` | 1 | 279 | 306,341,230; 45,651 |
+
+The rows are resolved from initialized data at `0x469bd8` (`0xb0`,
+English/German pointers `0x46b1b8`/`0x46b17c`) and `0x469be4` (`0xb1`,
+English/German pointers `0x46b158`/`0x46b12c`). Evidence is
+`ev_7207036503ad02168b99c809d0f82f73bedffaf91eb906ca1e2e4bd27ade34ec`
+for the row bytes, `ev_7a05cce2452560382f6b01e7e9d1ed0f01be4245f676981111adc7bf122fb675`
+for the `Micro` German string, and
+`ev_8a48c8e19aef0a6eae00fd56769c9e2633efea3d55886408c5bf4b3281903d78`
+for `Kleinwagen`. Therefore the visible descriptions identify model rows by
+`text_id - 0xb0`: `Micro` is row 0 and `Kleinwagen` is row 1. This is a
+verified static mapping of actual captured UI choices; it is not a value read
+from live process memory.
+
+A bounded read-only WineDbg/GDB attempt in
+`analysis/raw/runtime-traces/mcr03/followup/20261101T142927Z-730469/` did not
+provide valid selection state. The Wine log reports an unhandled read fault at
+`0xffbc11b0` and starts its debugger; the capture shows a debugger overlay.
+The GDB expressions also used an incorrect presumed object offset and read
+zeros/unrelated UTF-16 text, so none of those values are evidence. The
+experiment did not write process memory or change game files. The experimental
+snapshot helper was removed and the attach was not repeated.
+
+`FUN_00401f40` (`ev_92b003c8aeb16340af3b5a7d99b8f0b42bb31c967707cab569ff630c306c2433`)
+copies the picker field at `+0x1820` into the selected driver record at `+0x0c`
+when the purchase action commits the choice. `FUN_00421f10` then passes record
+fields `+0x0c` and `+0x10` as model index and variant to `FUN_00407ce0`
+(`ev_d07fe1249f09bc566cb7167c847e2f8df5d70fc235055fa1721b8cec20a686b0`).
+The latter stores the resolved DAT resource ID at `+0xb00`
+(`ev_d1e122c53dbc8928617e9eff56d4248a08d3c82c8e1e1caa1c92b9a8e7e1295d`),
+using `FUN_0044ee10` and the executable-resident table
+(`ev_cf842f2023fad28e21b4f235ed8203cbf2cd5449f53d49523db4109ea395cd3d`).
+For `variant == -1`, that function selects the first ID in the row, so the
+two visible choices map to default IDs 266 and 279 and to the extents shown
+above. `FUN_0041dd00` resolves that ID to archive bytes, passes them through
+`FUN_00424f20` to `FUN_00417ae0`, and stores the parser-slot index at driver
+record `+0x7ec`, as described above.
+
+The screenshots were captured before clicking `Auto kaufen`; no driver record,
+variant field, resource slot, or runtime pointer was read from memory. A new
+driver record is initialized with model and variant values `-1` by
+`FUN_00418da0` (`ev_2af7bd631c59295bf185821308fa9beb9270940a101d23d6832399d806885fc7`).
+Because the picker shows no variant control and `FUN_0044ee10(-1)` selects the
+row's first resource, `variant == -1` is the default-path inference for a new
+driver, not a runtime observation of either screenshot.
+
+## Geometry and native bounds correlation
+
+`FUN_00417ae0` copies each payload's three 32-bit coordinate words into an
+internal 28-byte vertex record. `FUN_004237c0` creates the object in the same
+resource-slot table used by `FUN_00424f20` and sets its `+0x18` flag to `2`
+when called with a nonzero flag
+(`ev_d84d845b543a9c8e838cde986bf4b869ffb40cfaef5052d0be6ed1cc58994dd1`).
+At the start of per-driver setup, `FUN_0041fce0` calls `FUN_00423590` on the
+resource manager, then reads each selected parser slot and calls
+`FUN_00417950` before `FUN_00408110`
+(`ev_3dc359a1b8a38292e6bcb2639cd5d956d90a30125ac7b47a385156e6792f427b`).
+`FUN_00423590` walks the same slot table at manager offset `+0x1a9a4`
+(`undefined2* + 0xd4d2`) and calls `FUN_00417690` on each object
+(`ev_fadd04d9a9b8af99f7bed46105647cd22507b9f6aa506777d1efd01bfcf5ee5f`).
+That method performs the mode-1 coordinate adjustment in `FUN_004176d0`
+(`ev_1239811d938c85a0d3ca10e3fbbd32d864e02255a2a4fd4bc88175c13df6b4e5`)
+and calls `FUN_00417830` to calculate bounds
+(`ev_5e8c4db014612cecfe35d44fe6644245a58d99117ceefd22330d74bfd0b4b24e`).
+
+For the enabled flag, `FUN_00417830` scans the first two words of each
+28-byte vertex record, stores their minima at `+0x5c`/`+0x60` and maxima at
+`+0x94`/`+0x7c`
+(`ev_401cfbc1578182c6d7274ecd2b99a51ea3f09b977e8575ae65f6cdced58cf68d`).
+`FUN_00417950` returns those four integer bounds multiplied by `0.000390625`,
+then `FUN_00408110` derives per-driver extents from them
+(`ev_0a19b1d46255bbfbddd62a1da2c687588f6597d85e4f2456c50fc4cc4ff6d028`,
+`ev_e5ade0d7ea46a59e8cb3cf96b52b004e564c7ea7ec053a7047aba0ce62440e88`).
+`FUN_004176d0` leaves coordinate word 0 unchanged but recenters words 1 and
+2; therefore the first native bound pair can be checked directly against the
+raw C++ vertex bounds, while the second pair is translated by native header
+and object state before the consumer reads it.
+
+For `Micro`/ID 266, the C++ inspector reports 68 vertices and raw bounds
+`x=-191..192`, `y=-371..384`, `z=0..314`. The native bounds routine scans the
+same first coordinate without changing it, so its corresponding first pair
+is `[-191/2560, 192/2560]`, or `[-0.074609375, 0.075]`, after the
+`FUN_00417950` scale. This is an independent static-consumer check of the
+stored vertex interpretation. The second coordinate is shifted before native
+bounds are stored; the exact live-object shift was not read. The OBJ exporter
+therefore emits the original signed coordinate words and indexed faces, not
+the fully transformed native render object. Axis orientation, world units, UV
+interpretation, normals, and rendered fidelity remain unresolved.
+
+The Ghidra parser copies each 32-byte face record into an internal array. The
+native face path uses the four signed indices, corner-count byte, and texture
+selector; observed assets contain only 3- and 4-corner records, and all
+active indices resolve within the vertex table. The three bytes at `+24..+26`
+go through a color-mask conversion path. The packed words at `+8..+23` remain
+a UV interpretation inferred from the generated-face writer, not a confirmed
+texture-coordinate format. The post-texture remainder still equals one byte
+per face in all 104 assets, but no consumer of that remainder was confirmed
+in the selected per-driver path. The negative result is bounded: review
+covered the cursor/return in `FUN_00417ae0` (RVA `0x177ae0`) and the
+resource-read, slot-dispatch, and selected per-driver preparation path through
+`FUN_00424ca0` (RVA `0x24ca0`), `FUN_00424f20` (`0x24f20`), `FUN_0041dd00`
+(`0x1dd00`), `FUN_0041fce0` (`0x1fce0`), and `FUN_00423590` (`0x23590`).
+No use of the returned remainder was identified in those bodies. This was not
+an executable-wide cross-reference proof; other callers or object paths remain
+possible.
 
 ## Local archive observations
 
@@ -158,28 +289,39 @@ and the decoded vertex, face, and texture counts match the following values:
 
 Every candidate has 256 palette entries, face indices within the decoded
 vertex table, texture dimensions no larger than 128×128, and a trailing byte
-count equal to its face count. In seven families, the 13 pre-palette prefixes
-(header, vertices, face count and face records) are byte-identical; for IDs
-331–343, each later variant first differs from ID 331 at byte offset 1,940.
-The regression test checks this exact pattern. It also confirms each later
-variant's palette differs from the first variant in its family. The trailing
-bytes and the full meaning of within-family variation remain unknown.
+count equal to its face count. Within every family, header and vertex bytes,
+texture-record headers, and trailing bytes are identical across variants.
+Each of the 12 nondefault variants changes both palette entries and texture
+sample bytes. For model rows 0–6, face records are identical; in row 7, the
+first difference is at payload offset 1,940, face byte `+24`, and only the
+three face color bytes per record vary. Zeroing those color bytes makes the
+row's geometry/face prefixes identical. These are byte-level observations;
+the visible effect and intended meaning of the palette, texture, and color
+changes remain unknown.
 
 The payload shapes and loader path establish structured model data selected
-per driver. Seven model rows have byte-identical header/vertex/face prefixes
-across their 13 variants, with palette changes; the eighth first diverges
-before the palette at byte offset 1,940. This supports an appearance-variant
-interpretation, but does not prove that variants are color-only or identify
-any individual vehicle. No track resource has been tied to a consumer.
+per driver. The variant data is not palette-only: all rows change texture
+samples, and the 331–343 row also changes face color components. This rules
+out describing all variants as simple palette swaps, but does not identify
+their UI semantics or any individual vehicle. No track resource has been tied
+to a consumer.
 
-The controlled Wine capture at
+The user confirms the startup sequence: the game shows its trailer, and
+skipping it reaches the game's main menu. A controlled Wine capture at
 `analysis/raw/runtime-traces/mcr03/followup/20261101T033814Z-663822/screen.png`
-follows the earlier capture of the game's trailer. One virtual Return skipped
-the trailer and reached the main menu's driver setup panel, where the capture
-shows a driver-creation dialog and a rendered track scene. This confirms the
-post-trailer destination; it does not expose the selected model index or DAT
-ID and does not establish gameplay compatibility. See [the runtime note](mcr-03-headless-wine.md)
-for isolation and hash-integrity details.
+shows the initial driver-setup state with a driver-creation dialog and a
+rendered track scene. A separate capture at
+`analysis/raw/runtime-traces/mcr03/followup/20261101T135443Z-718628/screen.png`
+shows the title screen and its `Einzelspieler`, `Mehrspieler`, `Fahrer`,
+`Optionen`, `Info`, and `Beenden` buttons. Later captures reach the driver
+list, single-player setup, and car picker. The picker initially displays
+`Micro`; one right-arrow click changes it to `Kleinwagen`. The static
+selection-to-text mapping above identifies these as model rows 0 and 1 and
+connects their default variants to DAT IDs 266 and 279. In the latest
+focus-helper experiment, Return was sent at 15 seconds but the 22-second
+capture still showed a trailer scene, so that run is not counted as a
+successful skip. See [the runtime note](mcr-03-headless-wine.md) for isolated
+runner details and artifact hashes.
 
 ## Classification and remaining uncertainty
 
@@ -193,9 +335,9 @@ and pass the bounded parser checks.
 **Strong inference:** these are vehicle-model resources. The selection is
 made during per-driver initialization, is adjacent to per-model numeric
 parameters, and its parsed geometry bounds feed the per-driver setup path.
-The driver setup screen provides separate application-level context. An
-alternate interpretation as another kind of per-driver visual object is not
-strictly excluded by the available labels.
+The car picker and the two localized descriptions provide direct application
+context for rows 0 and 1. The other six rows have no recovered localized car
+descriptions or official make/model names.
 
 **Weak hypothesis:** the 13 variants are paint or appearance variants. Seven
 rows preserve the bytes through face records and change palettes, but the
@@ -206,10 +348,22 @@ as color-only.
 geometry. The local archive test finds a pre-palette divergence at byte 1,940
 within IDs 331–343.
 
-**Unresolved:** individual vehicle names, the mapping from row numbers to
-named cars, the exact runtime selection shown after the trailer, the full
-renderer path, the track resource behind the menu scene, and gameplay
-compatibility. The menu screenshot does not identify a resource ID.
+**Observed:** the isolated picker shows `Micro`; one right-arrow click changes
+the localized description to `Kleinwagen`.
+
+**Derived from static UI and loader dataflow:** `Micro` selects model row 0 and
+`Kleinwagen` selects row 1, whose default table IDs are 266 and 279. The IDs
+resolve to canonical DAT extents and parser objects consumed by per-driver
+setup. This uses the actual visible descriptions plus verified Ghidra data
+flow; neither field values nor pointers were read from the running process.
+
+**Inferred:** a newly initialized driver's variant is `-1`, which selects
+variant 0. The screenshots do not establish the runtime record contents or
+whether the picker selection was committed.
+
+**Unresolved:** the exact live variant and parser-slot values for either
+screenshot, the native second-coordinate recentering input, full renderer
+behavior, the track resource behind the menu scene, and gameplay compatibility.
 
 ## Implementation and validation
 
@@ -231,14 +385,41 @@ variant, and rejected bounds. The optional archive test resolves each table
 entry through `DatfileIndex::entry()` before parsing the corresponding local
 payload.
 
-`tests/mesh_payload_test.cpp` covers modes 0 and 1, accessor bounds, and
-truncated/oversized inputs. The optional local archive test
-`tests/mesh_payload_asset_test.cpp` verifies the documented archive size and
-family extent anchors, all 104 candidate payloads, face-index bounds, texture
-sample bounds, pre-palette prefix relationships, and palette variation. It
-uses only ignored local game data and returns CTest skip code 77 if that data
-is absent. The test does not recompute the DAT SHA-256; the canonical hash is
-recorded above and in the artifact/catalog evidence.
+`tests/mesh_payload_test.cpp` covers modes 0 and 1, integer vertex access,
+face fields, bounds, and truncated/oversized inputs. The optional local
+archive test `tests/mesh_payload_asset_test.cpp` verifies all 104 candidate
+payloads, signed-coordinate bounds, face-index bounds, triangle/quad shape,
+texture selectors and samples, pre-palette family differences, and palette
+variation. CTest invokes asset tests through
+`analysis/scripts/run_canonical_dat_asset_test.py`, which checks the pinned
+DAT SHA-256 before reading it and returns skip code 77 when local data is
+absent.
+
+`analysis/scripts/verify_vehicle_resources.py` independently parses the
+hash-pinned PE32 tables using VA-to-RVA-to-file translation, compares all 104
+IDs against the C++ source table, and checks all 104 local DAT records. It
+reports family bounds and aggregate face-field counts. The C++
+`mcr_vehicle_mesh_inspect` utility reads one mapped model/variant and can
+write a local OBJ containing signed-int vertices and indexed triangles or
+quads. This is a diagnostic geometry view; confirmed units, axes, texture
+coordinates, normals, and renderer behavior remain unresolved.
+
+For the pinned local inputs, reproduce the independent verification and the
+two captured default-model inspections with:
+
+```sh
+python3 analysis/scripts/verify_vehicle_resources.py \
+  original/asphalt-duell/AsphaltDuell.exe extracted/asphalt-duell/datfile.dat
+build/dev/mcr_vehicle_mesh_inspect extracted/asphalt-duell/datfile.dat 0 -1
+build/dev/mcr_vehicle_mesh_inspect extracted/asphalt-duell/datfile.dat 1 -1
+```
+
+OBJ export writes only to ignored local analysis storage, for example:
+
+```sh
+build/dev/mcr_vehicle_mesh_inspect extracted/asphalt-duell/datfile.dat \
+  0 -1 --obj analysis/raw/vehicle-preview/model-0.obj
+```
 
 Reproduce the headless checks with:
 
@@ -248,20 +429,19 @@ cmake --build --preset dev
 ctest --preset dev --output-on-failure
 ```
 
-The archive-dependent check is `mesh-payload-local-asset`; the synthetic
-checks are `asphalt-duell-mesh-payload` and
-`asphalt-duell-vehicle-resource-map`. Passing these checks establishes
-bounded parsing and the recovered model/variant ID lookup for the pinned
-artifacts, not vehicle rendering or full behavioral compatibility.
+The archive-dependent checks are `datfile-index-local-asset`,
+`record-chain-local-asset`, and `mesh-payload-local-asset`; each hashes the
+canonical DAT before running. The independent verifier also checks the
+executable hash and PE table translation. The synthetic checks include
+`asphalt-duell-mesh-payload` and `asphalt-duell-vehicle-resource-map`.
+Together with the independent verifier, they check the recovered lookup
+against the pinned executable and all mapped DAT extents. Static UI mapping
+connects the two visible descriptions to rows 0 and 1; these checks do not
+prove the full renderer or gameplay fidelity.
 
-The synthetic and local-archive checks are the reproducible semantic
-cross-check: every selected ID resolves to its expected index extent and all
-104 payloads pass the bounded layout and relationship assertions. The Wine
-main-menu screenshot is an independent application-level observation, but
-does not independently identify a selected ID or model variant.
-
-On the current tree, `cmake --preset dev`, `cmake --build --preset dev`, and
-`ctest --preset dev --output-on-failure` passed; CTest reported 13/13. Running
-`./build/dev/mcr_mesh_payload_asset_tests extracted/asphalt-duell/datfile.dat`
-printed `validated 104 mapped vehicle-model resources in eight 13-variant
-rows`. The original EXE and DAT hashes remained unchanged.
+The independent PE/DAT verifier and local-archive tests cross-check every
+table entry against its indexed resource extent. The UI captures show the menu
+flow and visible change from `Micro` to `Kleinwagen`; static text lookup and
+loader dataflow derive rows 0/1 and default IDs 266/279. The exact live variant
+and resource-slot values remain unobserved. The build and test results for the
+current tree are recorded with the PR update.

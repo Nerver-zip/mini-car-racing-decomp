@@ -51,11 +51,12 @@ A follow-up run at
 `analysis/raw/runtime-traces/mcr03/followup/20261101T032701Z-656941/` sent one
 virtual `Return` to the focused game window at 15 seconds to skip the trailer,
 then captured the virtual display at 20 seconds. The screenshot shows the
-post-trailer main menu's driver setup panel (`Fahrer`), a rendered track scene,
-and a `Bitte einen Fahrer erstellen!` dialog. This confirms the destination
-after skipping the trailer, but does not establish the rest of the menu flow
-or gameplay. No driver was created. The run reached the deadline and returned
-timeout status `124`; EXE and DAT hashes matched before and after. An additional
+game's main menu in its initial driver-setup state (`Fahrer`), a rendered track
+scene, and a `Bitte einen Fahrer erstellen!` dialog. The maintainer confirms
+that the startup trailer precedes the main menu and skipping it reaches that
+menu. This capture does not establish the rest of the menu flow or gameplay.
+No driver was created. The run reached the deadline and returned timeout
+status `124`; EXE and DAT hashes matched before and after. An additional
 bounded capture at
 `analysis/raw/runtime-traces/mcr03/followup/20261101T033814Z-663822/` showed
 the same driver panel with substantial black rendering areas. That broader
@@ -76,6 +77,53 @@ Wine also logged Vulkan device enumeration and DirectPlay provider errors;
 their impact is unverified. The trailer capture does not establish controls,
 sound, timing, or gameplay compatibility.
 
+A later isolated menu capture at
+`analysis/raw/runtime-traces/mcr03/followup/20261101T135443Z-718628/screen.png`
+shows the Asphalt Duell title screen with `Einzelspieler`, `Mehrspieler`,
+`Fahrer`, `Optionen`, `Info`, and `Beenden`. Its scheduled trailer key was not
+delivered because no window had focus, so that image confirms the main-menu
+appearance but does not independently verify the skip input.
+
+Subsequent private Xvfb captures record the driver list, the single-player
+setup, and the car picker. `20261101T135829Z-720630/screen.png` shows the
+picker description `Micro`; `20261101T140149Z-721594/screen.png` follows one
+right-arrow click at `(530, 373)` and shows `Kleinwagen`. The click helper
+reports the focused X11 window and coordinates. Static Ghidra analysis in the
+[MCR-04 evidence note](mcr-04-semantic-resource-reconstruction.md#visible-vehicle-choice-to-model-row)
+maps these descriptions to model rows 0 and 1 and default DAT IDs 266 and
+279. The screenshots do not read live selection memory or establish the exact
+variant stored for either choice.
+
+The captured timed sequence can be reproduced from a read-only ISO mount with
+the runner below. The first eight clicks reach the picker; the later capture
+adds one right-arrow click. Delays are seconds from launching the game, and
+the duplicate clicks allow each menu transition to settle. This sequence was
+observed in the 640×480 Wine desktop inside the private 1024×768 Xvfb display;
+different startup timing may require adjusting the delays.
+
+```sh
+MCR03_TIMEOUT_SECONDS=60 MCR03_CAPTURE_DELAY_SECONDS=42 MCR03_CAPTURE_SCREEN=1 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --click-after 5 82 110 --click-after 7 82 110 \
+    --click-after 13 82 398 --click-after 15 82 398 \
+    --click-after 22 530 410 --click-after 24 530 410 \
+    --click-after 27 443 449 --click-after 29 443 449 \
+    --click-after 37 530 373 '/path/to/read-only/ISO mount'
+```
+
+The first eight actions were also captured separately with
+`MCR03_CAPTURE_DELAY_SECONDS=35`, producing the `Micro` state. The nine-action
+sequence above produced `Kleinwagen`. The per-action click logs and screenshots
+are local ignored artifacts under their run directories.
+
+The focus-targeted Return helper passed its Xvfb/Tk smoke test in
+`20261101T141226Z-723211/`. A later game run
+`20261101T141231Z-723336/` logged a focused window and a Return at 15 seconds,
+but the 22-second capture still shows a trailer scene. That run is not used
+as evidence that this particular input skipped the trailer. Runtime timing
+and input delivery can vary; the earlier 15-to-20-second run above is the
+captured transition used here.
+
 A previous direct Xvfb run exposed only 1024×768 DirectDraw modes and yielded
 a black frame. Wine's virtual desktop supplied 640×480 modes and produced the
 observed intro image. This is an environment-specific observation, not a claim
@@ -87,8 +135,13 @@ See [the workflow](../../docs/workflow.md#3-dynamic-reference-observation-isolat
 for smoke, headless capture, and explicit host-mode commands. The headless
 runner caps each diagnostic stream at 16 MiB while continuing to drain it.
 Its screenshot client connects only to the private X server. XTEST and Xlib
-support the bounded `--skip-trailer-after SECONDS` Return input used by the
-follow-up run; the smoke test verifies that the helper delivers Return to its
-own virtual test window. This demonstrates one post-trailer transition, not
-complete menu navigation. `xdotool`, `xwininfo`, and `xdpyinfo` were
-unavailable on this host. No additional tools were installed.
+support the bounded `--skip-trailer-after SECONDS` Return input and
+`--click-after SECONDS X Y` pointer actions. The input smoke test verifies
+keyboard, Return, and mouse events against its own virtual test window.
+Multiple `--click-after` actions can be scheduled in one run. The recorded
+input logs show the menu navigation, and the final click at `(530, 373)` on the
+private display changes the visible description from `Micro` to
+`Kleinwagen`. The static label-to-row and row-to-ID correlation is documented
+in the [MCR-04 evidence note](mcr-04-semantic-resource-reconstruction.md#visible-vehicle-choice-to-model-row).
+`xdotool`, `xwininfo`, and `xdpyinfo` were unavailable on this host. No
+additional tools were installed.
