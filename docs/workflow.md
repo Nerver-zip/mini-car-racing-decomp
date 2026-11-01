@@ -56,6 +56,39 @@ specific car and track, keystrokes with frame/time positions, 30–60 seconds of
 video or screenshots, save/config changes, and failures. These private assets
 belong under `analysis/raw/`, not Git.
 
+The MCR-03 runner defaults to an isolated Xvfb display. Mount the pinned ISO
+read-only, then run the smoke test or a bounded game observation:
+
+```sh
+bash analysis/scripts/run-mcr03-wine.sh --smoke-only '/path/to/ISO mount'
+MCR03_TIMEOUT_SECONDS=40 MCR03_CAPTURE_DELAY_SECONDS=25 MCR03_CAPTURE_SCREEN=1 \
+  bash analysis/scripts/run-mcr03-wine.sh '/path/to/ISO mount'
+```
+
+The smoke test checks the private Xauthority cookie, X11 connection, display
+geometry, and Wine's `DISPLAY` before game execution. When Tk and libXtst are
+available it also sends keyboard and mouse events to its own virtual test
+window. Screenshots and traces are saved only in the ignored run directory.
+The display check always captures `smoke.png` from the private Xvfb display,
+including before a game launch; this smoke capture is independent of
+`MCR03_CAPTURE_SCREEN` and never captures the host desktop. Optional gameplay
+capture writes `screen.png` from that same virtual display only when
+`MCR03_CAPTURE_SCREEN=1`; it is disabled by default. Both images stay under the
+ignored per-run directory. Runtime is limited to 120 seconds.
+The runner creates Xvfb and its cookie inside bubblewrap, masks host graphical
+sockets, and never falls back to a host display. See the
+[headless runtime evidence](../analysis/evidence/mcr-03-headless-wine.md) for
+the measured startup and limitations.
+
+For user-authorized manual debugging on the host display, select it explicitly:
+
+```sh
+bash analysis/scripts/run-mcr03-wine.sh --display-mode host '/path/to/ISO mount'
+```
+
+The runner does not capture host screenshots. Host mode exposes the selected
+graphical session and should be used only on explicit request.
+
 ## 4. Evidence -> implementation -> tests
 
 For each recovered behavior, add one file based on

@@ -167,3 +167,16 @@ the home masking/read-write mounts passed. The 15-second Wine replay opened
 status 124; the pinned executable and DAT hashes matched after the run. The
 evidence report is
 [`mcr-03-record-lineage.md`](../analysis/evidence/mcr-03-record-lineage.md).
+
+## feat: isolate Wine runtime in a virtual display
+
+Date: 2026-10-31.
+
+The Wine runner now defaults to a private Xvfb display with a pre-created
+Xauthority cookie, namespace isolation, a mandatory connection smoke test,
+and bounded logs. A Wine virtual desktop exposed the game's 640×480 mode;
+the controlled run read the archive and captured an intro frame. Explicit
+host mode was checked against a separate isolated virtual X server. Vulkan and
+DirectPlay diagnostics remain unresolved, and menu/gameplay behavior was not
+validated. Added asset-free fail-closed and log-cap regression checks. See
+[`mcr-03-headless-wine.md`](../analysis/evidence/mcr-03-headless-wine.md).

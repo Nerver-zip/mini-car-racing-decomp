@@ -1,0 +1,61 @@
+"""Asset-free safety checks for the Wine runner entry point."""
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+RUNNER = ROOT / "analysis/scripts/run-mcr03-wine.sh"
+LOGGER = ROOT / "analysis/scripts/mcr03-bounded-log.py"
+
+
+@unittest.skipUnless(os.name == "posix" and shutil.which("bash"), "requires POSIX bash")
+class RunnerSafetyTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="mcr-runner-test-")
+        self.addCleanup(self.temp.cleanup)
+        self.bin = pathlib.Path(self.temp.name)
+        (self.bin / "dirname").symlink_to(shutil.which("dirname"))
+        (self.bin / "readlink").symlink_to(shutil.which("readlink"))
+        self.marker = self.bin / "executed"
+        for name in ("bwrap", "env", "findmnt", "flock", "python3", "rg", "sha256sum", "strace", "timeout", "wine", "wineboot", "wineserver", "winepath"):
+            stub = self.bin / name
+            stub.write_text("#!/bin/sh\nprintf invoked > \"$MCR_TEST_MARKER\"\nexit 99\n")
+            stub.chmod(0o755)
+        self.env = {"PATH": str(self.bin), "HOME": self.temp.name, "MCR_TEST_MARKER": str(self.marker)}
+
+    def run_runner(self, *args, **env):
+        return subprocess.run([shutil.which("bash"), str(RUNNER), *args], env={**self.env, **env}, text=True, capture_output=True, timeout=10)
+
+    def test_missing_xvfb_fails_without_host_fallback_or_execution(self):
+        result = self.run_runner("/not-a-disc", DISPLAY=":0", WAYLAND_DISPLAY="wayland-0", XDG_RUNTIME_DIR="/run/user/1000")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("headless dependency not found: Xvfb", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_explicit_host_mode_requires_a_display(self):
+        result = self.run_runner("--display-mode", "host", "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("neither a usable Wayland socket nor an X11 display", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_wayland_path_cannot_escape_the_masked_runtime(self):
+        result = self.run_runner("/not-a-disc", WAYLAND_DISPLAY="../../host.sock", XDG_RUNTIME_DIR="/run/user/1000")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cannot safely mask the host Wayland socket", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_log_sink_caps_and_drains_output(self):
+        output = self.bin / "log"
+        data = b"x" * (17 * 1024 * 1024)
+        subprocess.run([sys.executable, str(LOGGER), str(output)], input=data, check=True, timeout=15)
+        written = output.read_bytes()
+        self.assertTrue(written.endswith(b"[diagnostic output truncated]\n"))
+        self.assertLess(len(written), len(data))
+
+
+if __name__ == "__main__":
+    unittest.main()

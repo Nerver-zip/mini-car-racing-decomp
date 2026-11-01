@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Check the private X server; exercise XTEST only when Tk and libXtst exist."""
+import ctypes
+import ctypes.util
+import os
+import time
+
+x11_path = ctypes.util.find_library("X11")
+if not x11_path:
+    raise SystemExit("libX11 unavailable")
+x11 = ctypes.CDLL(x11_path)
+x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+x11.XOpenDisplay.restype = ctypes.c_void_p
+x11.XDefaultScreen.argtypes = [ctypes.c_void_p]
+x11.XDefaultScreen.restype = ctypes.c_int
+for name in ("XDisplayWidth", "XDisplayHeight", "XDefaultDepth"):
+    fn = getattr(x11, name)
+    fn.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    fn.restype = ctypes.c_int
+x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+x11.XFlush.argtypes = [ctypes.c_void_p]
+x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+x11.XKeysymToKeycode.restype = ctypes.c_ubyte
+connection = x11.XOpenDisplay(None)
+if not connection:
+    raise SystemExit("XOpenDisplay failed")
+screen = x11.XDefaultScreen(connection)
+geometry = (x11.XDisplayWidth(connection, screen), x11.XDisplayHeight(connection, screen), x11.XDefaultDepth(connection, screen))
+if geometry != (1024, 768, 24):
+    raise SystemExit(f"unexpected virtual display geometry: {geometry}")
+print(f"{os.environ['DISPLAY']}: {geometry[0]}x{geometry[1]}x{geometry[2]}")
+try:
+    import tkinter as tk
+except ImportError:
+    tk = None
+xtst_path = ctypes.util.find_library("Xtst")
+if tk and xtst_path:
+    xtst = ctypes.CDLL(xtst_path)
+    for name in ("XTestFakeMotionEvent", "XTestFakeButtonEvent", "XTestFakeKeyEvent"):
+        getattr(xtst, name).restype = ctypes.c_int
+    xtst.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
+    for name in ("XTestFakeButtonEvent", "XTestFakeKeyEvent"):
+        getattr(xtst, name).argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+    root = tk.Tk()
+    root.geometry("200x100+10+10")
+    events = []
+    root.bind("<ButtonPress-1>", lambda event: events.append("button"))
+    root.bind("<KeyPress-a>", lambda event: events.append("key"))
+    root.update()
+    root.focus_force()
+    root.update()
+    keycode = x11.XKeysymToKeycode(connection, ord("a"))
+    assert keycode
+    assert xtst.XTestFakeMotionEvent(connection, screen, 50, 50, 0)
+    assert xtst.XTestFakeButtonEvent(connection, 1, 1, 0)
+    assert xtst.XTestFakeButtonEvent(connection, 1, 0, 0)
+    assert xtst.XTestFakeKeyEvent(connection, keycode, 1, 0)
+    assert xtst.XTestFakeKeyEvent(connection, keycode, 0, 0)
+    x11.XFlush(connection)
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline and set(events) != {"button", "key"}:
+        root.update()
+        time.sleep(0.01)
+    root.destroy()
+    if set(events) != {"button", "key"}:
+        raise SystemExit(f"virtual XTEST events not received: {events}")
+    print("virtual keyboard and mouse events received by test window")
+else:
+    print("virtual input smoke skipped: Tk or libXtst unavailable")
+x11.XCloseDisplay(connection)

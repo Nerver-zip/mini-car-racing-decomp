@@ -86,6 +86,11 @@ if(MCR_BUILD_TESTS)
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/datfile_catalog_cli_test.py"
                 "$<TARGET_FILE:mcr_datfile_catalog>")
+      if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        add_test(NAME headless-runner-safety
+          COMMAND "${Python3_EXECUTABLE}"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_headless_runner.py")
+      endif()
     endif()
   endif()
 endif()
