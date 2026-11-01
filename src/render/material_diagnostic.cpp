@@ -88,4 +88,30 @@ std::vector<std::uint8_t> expand_texture_indices_grayscale(
     return result;
 }
 
+std::vector<std::uint8_t> expand_native_rgb565_intensity_ramp(
+    std::span<const std::uint32_t> palette_words) {
+    std::vector<std::uint8_t> result;
+    result.reserve(palette_words.size() * 32U * 3U);
+    const auto expand5 = [](std::uint32_t value) {
+        return static_cast<std::uint8_t>((value << 3U) | (value >> 2U));
+    };
+    const auto expand6 = [](std::uint32_t value) {
+        return static_cast<std::uint8_t>((value << 2U) | (value >> 4U));
+    };
+    for (std::uint32_t level = 0; level < 32U; ++level) {
+        for (const auto word : palette_words) {
+            const auto factor = level + 5U;
+            const auto red = (((word >> 16U) & 0xffU) * factor / 36U) >> 3U;
+            const auto green = (((word >> 8U) & 0xffU) * factor / 36U) >> 2U;
+            const auto blue = ((word & 0xffU) * factor / 36U) >> 3U;
+            auto packed = (red << 11U) | (green << 5U) | blue;
+            if (packed == 0U) packed = 0x0821U;
+            result.push_back(expand5((packed >> 11U) & 0x1fU));
+            result.push_back(expand6((packed >> 5U) & 0x3fU));
+            result.push_back(expand5(packed & 0x1fU));
+        }
+    }
+    return result;
+}
+
 } // namespace mcr::render

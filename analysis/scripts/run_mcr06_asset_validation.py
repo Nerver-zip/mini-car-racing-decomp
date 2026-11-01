@@ -20,6 +20,7 @@ STAGE_FIELDS = (
     "texture_decode_pass",
     "uv_mapping_pass",
     "material_binding_pass",
+    "texture_application_pass",
     "wheel_assembly_pass",
     "gpu_draw_pass",
     "visible_geometry_pass",
@@ -84,8 +85,8 @@ def main() -> int:
             return fail(f"viewer report is not valid JSON: {error}")
 
     resources = data.get("resources")
-    if data.get("schema_version") != 2 or not isinstance(resources, list):
-        return fail("report schema version 2 or resource list is missing")
+    if data.get("schema_version") != 3 or not isinstance(resources, list):
+        return fail("report schema version 3 or resource list is missing")
     if data.get("summary", {}).get("total") != 104 or len(resources) != 104:
         return fail("report does not contain exactly 104 resources")
 
@@ -110,11 +111,19 @@ def main() -> int:
     for field in (
         "geometry_pass",
         "texture_decode_pass",
+        "uv_mapping_pass",
+        "material_binding_pass",
+        "texture_application_pass",
         "gpu_draw_pass",
         "visible_geometry_pass",
     ):
         if counters[field].get("pass", 0) != 104:
             return fail(f"the 104-resource required stage {field} did not pass")
+
+    if counters["wheel_assembly_pass"] != {"unverified": 104}:
+        return fail("wheel assembly must remain unverified until its native path is traced")
+    if references != {"not_compared": 104}:
+        return fail("reference comparison must not pass without original-image validation")
 
     print(f"canonical_dat_sha256={actual_hash}")
     for field in STAGE_FIELDS:

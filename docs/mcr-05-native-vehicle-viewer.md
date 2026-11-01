@@ -62,8 +62,8 @@ the model map must only be used with the canonical DAT identified in
   the wheel to zoom. `R` restores automatic bounds framing.
 - `W` toggles solid/wireframe; `C` toggles back-face culling; culling starts
   disabled because original winding behavior is not established.
-- `T` toggles the texture atlas. `P` toggles grayscale sample bytes and the
-  raw-palette-byte preview.
+- `T` toggles the texture atlas. `P` toggles the atlas between grayscale
+  sample indexes and raw palette bytes shown in stored order.
 - `M` reloads the selected DAT resource; Escape closes the viewer; `H` prints
   the controls to stdout.
 
@@ -84,23 +84,23 @@ coordinates remain unchanged; GPU positions use a separately recorded viewer
 transform that subtracts the bounds center and scales the largest bounds
 extent to one.
 
-Solid shading uses the three face-color bytes in stored order as an RGB
-diagnostic value, with neutral gray for an all-zero face color. This byte
-ordering is not established as the game's channel order. Ghidra analysis of
-the canonical executable confirms that the original loader uses each texture
-sample byte to index a four-byte palette word. The texture atlas follows that
-index relationship, then displays the low three bytes in stored order as a
-diagnostic. The fourth palette byte is retained by the CPU material view but
-is not displayed. The grayscale mode shows sample-byte magnitudes without
-assigning palette-channel semantics.
+The main panel applies indexed textures per face. The viewer binds non-`255`
+face selectors to texture-array layers, uses the recovered signed coordinate
+scales and row-major address mask, samples nearest texels, and applies the
+32-level palette ramp. The original wrapper dispatches on a processed
+packed-color word, so the viewer's selector-to-textured-face association still
+needs reference-image confirmation. The atlas remains a separate diagnostic:
+it displays palette bytes in stored order, while grayscale mode displays
+sample indexes. The fourth palette byte is retained by the CPU material view
+but is not shown in the atlas.
 
-The atlas is a separate inspection panel: its thumbnails are not mapped onto
-vehicle faces. UV scale/origin, face-to-texture sampling, palette channel
-mapping to DirectDraw masks, row orientation, transparency, filtering,
-wrapping, and original lighting remain unverified. The original loader also
-builds 32-step palette ramps and reduces face-color components to its
-pixel-format channel widths; the viewer does not yet reproduce that native
-rendering path. See the [MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md).
+The palette ramp's high/middle/low bytes map to red/green/blue in the traced
+helper. The RGB565 mask layout used by the preview is inferred from the
+captured 16-bit DirectDraw mode; the returned masks were not recorded. Face
+color channel order, the transformed lighting direction, exact quad-edge
+rounding, row orientation relative to the picker, wheel assembly, and original
+pixel parity remain unresolved. See the
+[MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 
 ## Repeatable local catalog validation
 
@@ -119,13 +119,17 @@ The JSON report has one record per model/variant with DAT extent, geometry
 parse, mesh/material preparation, vertex/face/palette/texture counts, GPU
 buffer creation, draw result, depth-pixel coverage, and any failure reason.
 The MCR-06 schema additionally reports geometry, indexed-texture decode, UV,
-material-binding, wheel, GPU-draw, visible-geometry, and reference-comparison
-statuses separately. At present the renderer mode is still diagnostic face
-colors with a separate atlas; `unverified` and `not_compared` do not count as
-appearance passes. See the [MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
-Default-variant PPM captures are written for all eight rows. These reports and
-captures remain under ignored `analysis/raw/`; they contain derivatives of
-the proprietary vehicle assets and must not be committed or published.
+material-binding, texture application, wheel, GPU-draw, visible-geometry, and
+reference-comparison statuses separately. It records completed preview
+pipeline stages without treating them as a compatibility pass. RGB565 masks,
+light direction, selector-to-texture binding, exact quad interpolation, wheel
+assembly, and original pixel comparison remain open; `unverified` and
+`not_compared` do not count as appearance passes. See the
+[MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
+`--capture-defaults` writes the eight default-variant PPMs; `--capture-all`
+writes captures for all 104 pairs. These reports and captures remain under
+ignored `analysis/raw/`; they contain derivatives of the proprietary vehicle
+assets and must not be committed or published.
 
 The batch validator counts a vehicle as visibly rendered only when the depth
 buffer has at least 250 covered pixels in the vehicle viewport. This provides
@@ -142,10 +146,12 @@ and recovered lookup order; neither was read from live process memory. These
 screenshots are local-only under `analysis/raw/runtime-traces/mcr03/`.
 
 At the picker scale, the original cars show colored bodies, windows, and
-wheels. The native raw-geometry views expose the body silhouette and wheel
-openings, but the diagnostic materials do not reproduce the original colors
-or texture placement; the comparison cameras and scene backgrounds also
-differ. Do not treat the thumbnails or solid shader colors as a faithful
-reconstruction. The next fidelity work is to trace the palette and face-color
-helpers through the DirectDraw draw calls, recover UV and sampling behavior,
-and determine whether wheel geometry is assembled outside these DAT meshes.
+wheels. All 104 native variants have local previews. A qualitative review
+found model row 6, variant 8 (DAT ID 326) to be the closest livery candidate
+for the yellow-and-black checkerboard car in the picker capture, but the
+capture does not expose its model/variant index and the camera angles differ.
+Native body meshes have wheel openings and no wheels; the assembly path remains
+unresolved.
+This is not a matched or pixel-level comparison. The next fidelity work is to
+identify the selected variant, match the picker camera, confirm selector-to-
+texture binding and exact quad rasterization, and trace wheel placement.

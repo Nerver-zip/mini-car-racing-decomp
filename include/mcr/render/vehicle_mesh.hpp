@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -19,6 +20,28 @@ struct VehicleFace {
     std::uint16_t unknown_word{};
     std::uint8_t source_byte_31{};
 };
+
+// The pinned game's scanline sampler treats the low UV halfword as a
+// 1/256-texel horizontal coordinate and the high halfword as a 1/64-texel
+// vertical coordinate. Keep these values unwrapped for screen-space
+// interpolation; native_texture_sample_index() applies the descriptor mask.
+struct NativeTextureCoordinate {
+    float u{};
+    float v{};
+};
+
+[[nodiscard]] NativeTextureCoordinate native_texture_coordinate(
+    std::uint32_t packed_corner_word) noexcept;
+
+// Reproduces FUN_004142e0's address expression. The caller supplies the
+// descriptor's opaque word and sample count so malformed headers are rejected.
+[[nodiscard]] std::optional<std::size_t> native_texture_sample_index(
+    std::uint32_t packed_corner_word, std::uint32_t opaque_word,
+    std::size_t sample_count) noexcept;
+
+// Viewer interpretation: canonical non-0xff selectors map to texture layers.
+// The original wrapper dispatches by a prepared packed face-color word.
+[[nodiscard]] bool native_face_uses_texture(const VehicleFace& face) noexcept;
 
 struct VehicleMesh {
     // Source coordinates and face fields are retained without normalization.
@@ -62,7 +85,7 @@ using VehicleMeshResult = std::variant<VehicleMesh, VehicleMeshError>;
 
 // Converts the parser's borrowed view into owned geometry suitable for
 // inspection/rendering. It validates all active source indices and retains
-// raw material/UV fields without assigning unverified semantics.
+// the original material/UV words alongside the decoded mesh.
 [[nodiscard]] VehicleMeshResult prepare_vehicle_mesh(
     const formats::AsphaltDuellMeshPayloadView& payload);
 

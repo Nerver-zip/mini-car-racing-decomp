@@ -200,6 +200,32 @@ int main() {
     ok &= check(std::abs(camera.distance() - initial_distance) < 1e-6,
                 "camera reset restores automatic framing");
 
+    const auto native_uv = mcr::render::native_texture_coordinate(0x18002300U);
+    ok &= check(native_uv.u == 35.0F && native_uv.v == 96.0F,
+                "native UV fixed-point scales resolve to texel coordinates");
+    const auto native_index = mcr::render::native_texture_sample_index(
+        0x18002300U, 4U * 64U * 128U - 1U, 64U * 128U);
+    ok &= check(native_index && *native_index == 96U * 64U + 35U,
+                "native scanline address places the second coordinate in rows and wraps by the descriptor mask");
+    const auto wrapped_index = mcr::render::native_texture_sample_index(
+        0xffc0ff00U, 4U * 64U * 128U - 1U, 64U * 128U);
+    ok &= check(wrapped_index && *wrapped_index == 64U * 128U - 1U,
+                "negative signed UV coordinates retain native power-of-two wrapping");
+    ok &= check(!mcr::render::native_texture_sample_index(
+                    0x3200ff00U, 0xffffffffU, 64U * 128U),
+                "native sample addressing rejects a descriptor mask outside the sample data");
+    mcr::render::VehicleFace textured_face;
+    textured_face.texture_selector = 0;
+    ok &= check(mcr::render::native_face_uses_texture(textured_face),
+                "the viewer maps non-sentinel selectors to texture layers");
+    textured_face.texture_selector = 0xffU;
+    ok &= check(!mcr::render::native_face_uses_texture(textured_face),
+                "the viewer leaves the 0xff selector untextured");
+    textured_face.raw_color_components = {1, 0, 0};
+    textured_face.texture_selector = 0;
+    ok &= check(mcr::render::native_face_uses_texture(textured_face),
+                "viewer selector mapping is independent of raw face-color bytes");
+
     auto material_encoded = make_material_payload();
     const auto material_decoded =
         mcr::formats::decode_asphalt_duell_mesh_payload(material_encoded);
@@ -222,8 +248,31 @@ int main() {
                         "grayscale diagnostic exposes sample-index bytes");
             ok &= check(material.textures[0].opaque_word == 0x12345678U,
                         "opaque texture header word is retained");
+            const auto ramp = mcr::render::expand_native_rgb565_intensity_ramp(
+                material.raw_palette_words);
+            ok &= check(ramp.size() == 32U * 256U * 3U,
+                        "native intensity ramp contains 32 RGB rows for every palette entry");
         }
     }
+    const std::array<std::uint32_t, 4> channel_palette{
+        0U, 0x00ff0000U, 0x0000ff00U, 0x000000ffU};
+    const auto channel_ramp =
+        mcr::render::expand_native_rgb565_intensity_ramp(channel_palette);
+    ok &= check(channel_ramp.size() == 32U * channel_palette.size() * 3U &&
+                channel_ramp[0] == 8U && channel_ramp[1] == 4U &&
+                channel_ramp[2] == 8U,
+                "all-zero native palette entries use the channel-low-bit fallback");
+    const auto last_level = 31U * channel_palette.size() * 3U;
+    ok &= check(channel_ramp[last_level + 3U] == 255U &&
+                channel_ramp[last_level + 4U] == 0U &&
+                channel_ramp[last_level + 5U] == 0U &&
+                channel_ramp[last_level + 6U] == 0U &&
+                channel_ramp[last_level + 7U] == 255U &&
+                channel_ramp[last_level + 8U] == 0U &&
+                channel_ramp[last_level + 9U] == 0U &&
+                channel_ramp[last_level + 10U] == 0U &&
+                channel_ramp[last_level + 11U] == 255U,
+                "native palette word high, middle, and low bytes map to RGB channels");
     material_encoded[120] = std::byte{4};
     const auto bad_selector_decoded =
         mcr::formats::decode_asphalt_duell_mesh_payload(material_encoded);

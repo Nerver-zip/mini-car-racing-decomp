@@ -109,8 +109,8 @@ The implementation and current evidence are documented in
 [MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md).
 
 MCR-05 PR #7 merged into `main` on 2026-11-01. Its diagnostic vehicle viewer
-is the baseline for MCR-06; texture binding, UV interpretation, and wheel
-assembly remain appearance-fidelity work rather than verified MCR-05 behavior.
+is the baseline for MCR-06; mapping parsed face selectors to the native draw
+branch, original lighting, and wheel assembly remain appearance-fidelity work.
 
 ## MCR-06 — Original vehicle appearance reconstruction (active)
 
@@ -118,31 +118,40 @@ assembly remain appearance-fidelity work rather than verified MCR-05 behavior.
       branch and verify the pinned local EXE/DAT hashes.
 - [x] Add palette-index bounds validation and an explicit per-stage
       `--validate-all` schema for the 104 model/variant combinations.
-- [ ] Trace face selectors, paired corner fields, palette conversion, and
-      projected geometry through the original drawing consumers.
-- [ ] Implement verified palette/color conversion and UV interpretation in
-      portable material data; keep unknown semantics explicit.
-- [ ] Apply indexed textures directly to vehicle faces while retaining the
-      MCR-05 diagnostic modes.
-- [ ] Establish all 13 authentic DAT variants as a user-selectable catalog
-      index; do not assign shared skin names without visual evidence.
-- [ ] Identify the embedded-mesh consumers and recover wheel origin and
-      placement, or document the evidence-supported limit.
-- [ ] Compare representative models and variants with private isolated
-      original-game captures.
-- [ ] Pass all 104 resources through the implemented textured renderer and
-      produce the stage matrix without claiming parity for unresolved stages.
-- [ ] Separate public synthetic CI from protected canonical-asset validation;
-      exercise the protected path only with authorized private assets.
-- [ ] Open and maintain one Draft PR; keep it Draft until the definition of
-      done and fidelity evidence are reviewed.
+- [x] Trace face selectors, paired corner fields, palette conversion, and the
+      original textured scanline consumer in the pinned executable.
+- [ ] Resolve the exact DirectDraw RGB masks and original lighting transform;
+      the current preview uses an inferred RGB565 layout and light direction.
+- [x] Add a per-face indexed-texture preview with signed UV scales, the
+      descriptor address mask, nearest indexed sampling, and the 32-level
+      palette ramp. The non-`255` selector-to-texture binding remains an
+      interpretation pending original-pixel comparison.
+- [x] Keep all 13 authentic DAT variants selectable by numeric catalog index;
+      do not assign shared skin names without visual evidence.
+- [x] Trace the embedded object and procedural low-poly cylinder candidates;
+      document that wheel placement and four-corner assembly remain unproven.
+- [ ] Identify the model and variant shown in the original picker frame, then
+      compare at matched camera angles. A qualitative review found catalog row
+      6, variant 8 (DAT ID 326) closest to the yellow checkerboard livery, but
+      the screenshot exposes no index and the native preview has no wheels.
+      Capture the other picker rows and compare representative variants too.
+- [x] Pass all 104 resources through the textured render path and produce the
+      stage matrix without claiming parity for unresolved stages.
+- [x] Keep public synthetic CI separate from protected canonical-asset
+      validation. The protected workflow still requires runner/environment
+      provisioning before it can be exercised.
+- [x] Maintain the existing MCR-06 Draft PR; keep it Draft while wheel and
+      visual parity evidence remain open.
 
 Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
-[MCR-06 validation guide](mcr-06-appearance-validation.md).
-As of this initial slice, UV/material binding, wheels, and visual comparison
-remain explicitly unresolved; the schema-2 batch report is diagnostic-only.
+[MCR-06 validation guide](mcr-06-appearance-validation.md). The schema-3
+batch report records 104/104 successful viewer decode, selector-binding,
+textured-draw, GPU-draw, and visibility stages. These do not establish
+appearance parity. Wheel assembly and automated reference comparison remain
+unverified; selector semantics, RGB565 masks, light direction, and exact quad
+interpolation remain inferred or open.
 
 MCR-05 does not complete M2: the vehicle viewer has no track, race loop,
 physics, audio, or compatibility claim. Continue the full native game vertical

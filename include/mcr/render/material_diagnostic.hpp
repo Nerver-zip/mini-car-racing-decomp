@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <variant>
 #include <vector>
 
@@ -18,9 +19,9 @@ struct DiagnosticTexture {
 };
 
 struct DiagnosticMaterial {
-    // Palette values and texture samples are copied verbatim. The original
-    // loader's sample-to-palette lookup is confirmed; the 4-byte palette
-    // channel order is deliberately left unnamed.
+    // Palette values and texture samples are copied verbatim. Static evidence
+    // confirms sample-to-palette lookup and high/middle/low byte order as
+    // red/green/blue; the RGB565 mask layout used by the preview is inferred.
     std::vector<std::uint32_t> raw_palette_words;
     std::vector<DiagnosticTexture> textures;
 };
@@ -43,21 +44,24 @@ struct MaterialDiagnosticError {
 using MaterialDiagnosticResult =
     std::variant<DiagnosticMaterial, MaterialDiagnosticError>;
 
-// Copies source palette/texture bytes without claiming their original
-// display semantics. Every indexed sample must address the retained palette;
-// non-sentinel face texture selectors must resolve.
+// Copies and bounds-checks source palette/texture data. Every indexed sample
+// must address the retained palette; non-sentinel face selectors must resolve.
 [[nodiscard]] MaterialDiagnosticResult prepare_material_diagnostic(
     const formats::AsphaltDuellMeshPayloadView& payload);
 
-// Diagnostic-only expansion: the sample-index relationship is confirmed by
-// the original loader, but the first three palette bytes are emitted in
-// stored order because their display-channel meaning remains unresolved.
+// Diagnostic-only byte-order view; unlike the native palette ramp, it displays
+// the first three palette bytes in their source storage order.
 [[nodiscard]] std::vector<std::uint8_t> expand_indexed_texture_raw_byte_order(
     const DiagnosticMaterial& material, std::size_t texture_index);
 
-// Alternative diagnostic view that shows sample magnitudes as grayscale,
-// independent of the unresolved palette channel order.
+// Alternative diagnostic view that shows sample magnitudes as grayscale.
 [[nodiscard]] std::vector<std::uint8_t> expand_texture_indices_grayscale(
     const DiagnosticMaterial& material, std::size_t texture_index);
+
+// Builds the 32-level palette used by FUN_004153d0 for the observed 16-bit
+// DirectDraw mode, using the inferred common RGB565 masks. Output is tightly
+// packed RGB8, row-major by intensity level then palette index.
+[[nodiscard]] std::vector<std::uint8_t> expand_native_rgb565_intensity_ramp(
+    std::span<const std::uint32_t> palette_words);
 
 } // namespace mcr::render

@@ -39,6 +39,32 @@ namespace {
 
 } // namespace
 
+NativeTextureCoordinate native_texture_coordinate(
+    std::uint32_t packed_corner_word) noexcept {
+    const auto u = static_cast<std::int16_t>(packed_corner_word & 0xffffU);
+    const auto v = static_cast<std::int16_t>(packed_corner_word >> 16U);
+    return {static_cast<float>(u) / 256.0F,
+            static_cast<float>(v) / 64.0F};
+}
+
+std::optional<std::size_t> native_texture_sample_index(
+    std::uint32_t packed_corner_word, std::uint32_t opaque_word,
+    std::size_t sample_count) noexcept {
+    if (sample_count == 0U) return std::nullopt;
+    const auto u = static_cast<std::uint16_t>(packed_corner_word & 0xffffU);
+    const auto v = static_cast<std::uint16_t>(packed_corner_word >> 16U);
+    const auto address =
+        ((static_cast<std::uint32_t>(v >> 6U) & 0xffU) << 6U) |
+        (static_cast<std::uint32_t>(u >> 8U) & 0x3fU);
+    const auto index = static_cast<std::size_t>(address & (opaque_word >> 2U));
+    if (index >= sample_count) return std::nullopt;
+    return index;
+}
+
+bool native_face_uses_texture(const VehicleFace& face) noexcept {
+    return face.texture_selector != 0xffU;
+}
+
 VehicleMeshResult prepare_vehicle_mesh(
     const formats::AsphaltDuellMeshPayloadView& payload) {
     if (payload.vertex_count == 0U) {

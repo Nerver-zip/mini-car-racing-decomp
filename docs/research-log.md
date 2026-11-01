@@ -290,3 +290,42 @@ label warning ignored. These results do not establish textured appearance
 parity. See
 [`mcr-06-vehicle-appearance.md`](../analysis/evidence/mcr-06-vehicle-appearance.md)
 and [`mcr-06-appearance-validation.md`](mcr-06-appearance-validation.md).
+
+## feat(mcr-06): add indexed texture preview with explicit limits
+
+Date: 2026-11-01.
+
+Static Ghidra evidence for the pinned executable confirms that
+`FUN_004142e0` (RVA `0x142e0`) reads signed face-corner pairs as U/256 and V/64,
+then masks the row-major 64-wide sample address with `opaque_word >> 2`. It
+also confirms a nearest indexed sample followed by a 32-level palette lookup;
+`FUN_004153d0` derives the integer ramp and channel byte order. The wrapper
+`FUN_00413df0` dispatches by a prepared packed face-color word, so the preview's
+non-`255` selector-to-texture binding remains an interpretation until
+reference-image parity is checked. RGB565 masks, lighting, exact quad spans,
+and wheel assembly remain unresolved.
+
+The native viewer now applies a per-face indexed-texture preview, records each
+pipeline stage in schema 3, and can capture all 104 model/variant combinations.
+Regression checks cover signed coordinate scales, masked addresses, selector
+preview policy, and the palette ramp. A qualitative review found row 6,
+variant 8 (DAT 326) visually closest to the yellow checkerboard car in the
+original picker capture; this does not identify the original variant or prove
+pixel parity. Static analysis also found four scene-record allocations and a
+procedural cylinder candidate, but no placement link to vehicle wheels.
+
+Validation on this tree:
+
+```sh
+cmake --preset dev
+cmake --build --preset dev --parallel 4
+ctest --preset dev --output-on-failure
+cmake --preset core
+cmake --build --preset core --parallel 4
+ctest --preset core --output-on-failure
+```
+
+Dev CTest reported 18/18, including the canonical 104-resource Xvfb/llvmpipe
+matrix; core CTest passed 16/16. The protected
+canonical-asset GitHub workflow remains unexercised. Keep PR #8 in Draft while
+wheel placement and original appearance parity remain open.

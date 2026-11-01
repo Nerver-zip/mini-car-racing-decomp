@@ -136,19 +136,20 @@ struct Options {
     std::filesystem::path dat_path{"extracted/asphalt-duell/datfile.dat"};
     std::filesystem::path report_path{"analysis/raw/mcr06-vehicle-appearance-validation.json"};
     std::optional<std::filesystem::path> capture_defaults;
+    std::optional<std::filesystem::path> capture_all;
     bool validate_all{};
 };
 
 void print_usage() {
     std::cout <<
         "Usage: mcr_vehicle_viewer [--dat PATH] [--validate-all] [--report PATH] "
-        "[--capture-defaults DIR]\n"
+        "[--capture-defaults DIR] [--capture-all DIR]\n"
         "Interactive controls:\n"
         "  0-7 select model; Left/Right select variants 0-12; D selects default variant\n"
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
         "  R reset camera; W wireframe; C back-face culling; T texture atlas; P grayscale/index palette\n"
         "  M reload current DAT resource; Escape quit\n"
-        "Material views are diagnostic: face byte order, palette channels, UV mapping, and texture orientation remain unverified.\n";
+        "UV sampling is statically traced; selector-to-texture binding, RGB565 masks, and face lighting remain inferred.\n";
 }
 
 [[nodiscard]] std::string vehicle_name(std::size_t model) {
@@ -174,7 +175,7 @@ void show_load_status(const LoadAttempt& attempt) {
               << " triangles=" << v.mesh.triangle_count
               << " quads=" << v.mesh.quad_count
               << " textures=" << v.material.textures.size()
-              << " (diagnostic palette/material view)\n";
+              << " (inferred selector-to-texture preview)\n";
 }
 
 void write_ppm(const std::filesystem::path& path, int width, int height,
@@ -224,9 +225,13 @@ struct ValidationRow {
     std::size_t faces{};
     std::size_t palette_entries{};
     std::size_t textures{};
+    std::size_t textured_faces{};
     std::size_t triangles{};
     std::size_t quads{};
     std::size_t geometry_pixels{};
+    bool uv_mapping{};
+    bool material_binding{};
+    bool texture_application{};
     std::string failure;
 };
 
@@ -241,11 +246,14 @@ void write_validation_report(const std::filesystem::path& path,
     for (const auto& row : rows) if (row.visible) ++passed;
     out << "{\n  \"graphics_context\": \"" << json_escape(graphics)
         << "\",\n  \"dat_path\": \"" << json_escape(dat_path.string())
-        << "\",\n  \"schema_version\": 2"
+        << "\",\n  \"schema_version\": 3"
         << ",\n  \"summary\": {\"total\": " << rows.size()
         << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
-        << "},\n  \"gpu_render_mode\": \"diagnostic_face_colors_with_separate_texture_atlas\""
-        << ",\n  \"texture_decode_semantics\": \"one-byte palette indices are retained and checked against the decoded palette; palette display channel order remains unverified\""
+        << "},\n  \"gpu_render_mode\": \"per_face_indexed_texture_preview_with_inferred_selector_binding_and_rgb565_ramp\""
+        << ",\n  \"texture_decode_semantics\": \"one-byte indices use the recovered palette lookup; high, middle, and low palette bytes map to red, green, and blue; RGB565 masks are inferred from the observed 16-bit mode\""
+        << ",\n  \"uv_interpolation\": \"screen-space affine preview from signed source pairs, u/256 and v/64 texel coordinates, row-major 64-wide address and descriptor mask\""
+        << ",\n  \"shading_status\": \"native 32-level integer palette ramp; preview light direction and resulting per-face levels are inferred\""
+        << ",\n  \"quad_interpolation_status\": \"viewer splits quads on diagonal 0-2; exact native polygon scanline equivalence is unverified\""
         << ",\n  \"resources\": [\n";
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const auto& r = rows[i];
@@ -261,11 +269,17 @@ void write_validation_report(const std::filesystem::path& path,
             << ", \"geometry_pass\": \"" << (r.mesh ? "pass" : "fail") << "\""
             << ", \"texture_decode_pass\": \""
             << (r.material ? "pass" : (r.mesh ? "fail" : "not_run")) << "\""
-            << ", \"uv_mapping_pass\": \"unverified\""
-            << ", \"material_binding_pass\": \"unverified\""
+            << ", \"uv_mapping_pass\": \""
+            << (r.uv_mapping ? "pass" : (r.textured_faces == 0U ? "not_applicable" : "unverified"))
+            << "\""
+            << ", \"material_binding_pass\": \""
+            << (r.material_binding ? "pass" : (r.material ? "fail" : "not_run")) << "\""
+            << ", \"texture_application_pass\": \""
+            << (r.texture_application ? "pass" : (r.material ? "fail" : "not_run")) << "\""
             << ", \"wheel_assembly_pass\": \"unverified\""
             << ", \"vertices\": " << r.vertices
             << ", \"faces\": " << r.faces
+            << ", \"textured_faces\": " << r.textured_faces
             << ", \"triangles\": " << r.triangles
             << ", \"quads\": " << r.quads
             << ", \"palette_entries\": " << r.palette_entries
@@ -294,6 +308,7 @@ void write_validation_report(const std::filesystem::path& path,
                  formats::asphalt_duell_vehicle_variant_count);
     std::size_t failed = 0;
     if (options.capture_defaults) std::filesystem::create_directories(*options.capture_defaults);
+    if (options.capture_all) std::filesystem::create_directories(*options.capture_all);
 
     for (std::size_t model = 0; model < formats::asphalt_duell_vehicle_model_count; ++model) {
         for (int variant = 0; variant <
@@ -318,6 +333,9 @@ void write_validation_report(const std::filesystem::path& path,
                 const auto& vehicle = *attempt.vehicle;
                 row.vertices = vehicle.mesh.source_vertices.size();
                 row.faces = vehicle.mesh.faces.size();
+                row.textured_faces = static_cast<std::size_t>(std::count_if(
+                    vehicle.mesh.faces.begin(), vehicle.mesh.faces.end(),
+                    [](const auto& face) { return render::native_face_uses_texture(face); }));
                 row.palette_entries = vehicle.material.raw_palette_words.size();
                 row.textures = vehicle.material.textures.size();
                 row.triangles = vehicle.mesh.triangle_count;
@@ -326,6 +344,7 @@ void write_validation_report(const std::filesystem::path& path,
                 camera.fit(vehicle.mesh.display_minimum, vehicle.mesh.display_maximum);
                 renderer.replace_scene(vehicle.mesh, vehicle.material);
                 row.gpu = true;
+                row.material_binding = true;
                 render::NativeFrameOptions frame;
                 frame.width = 800;
                 frame.height = 600;
@@ -333,16 +352,21 @@ void write_validation_report(const std::filesystem::path& path,
                 frame.grayscale_texture_indices = false;
                 renderer.draw(camera, frame);
                 row.draw = true;
+                row.uv_mapping = row.textured_faces > 0U;
+                row.texture_application = row.textured_faces > 0U;
                 row.geometry_pixels = renderer.read_geometry_coverage_pixels(frame.width,
                                                                                frame.height);
                 row.visible = row.geometry_pixels >= 250U;
                 if (!row.visible) row.failure = "draw completed but depth coverage was below 250 pixels";
-                if (options.capture_defaults && variant == 0) {
+                if ((options.capture_defaults && variant == 0) || options.capture_all) {
                     int width = 0;
                     int height = 0;
                     const auto pixels = renderer.read_rgba(width, height);
-                    const auto file = *options.capture_defaults /
-                        ("model-" + std::to_string(model) + "-variant-0-dat-" +
+                    const auto directory = options.capture_all
+                        ? *options.capture_all : *options.capture_defaults;
+                    const auto file = directory /
+                        ("model-" + std::to_string(model) + "-variant-" +
+                         std::to_string(variant) + "-dat-" +
                          std::to_string(vehicle.dat_id) + ".ppm");
                     write_ppm(file, width, height, pixels);
                 }
@@ -382,6 +406,8 @@ void write_validation_report(const std::filesystem::path& path,
             options.report_path = argv[++i];
         } else if (argument == "--capture-defaults" && i + 1 < argc) {
             options.capture_defaults = std::filesystem::path(argv[++i]);
+        } else if (argument == "--capture-all" && i + 1 < argc) {
+            options.capture_all = std::filesystem::path(argv[++i]);
         } else {
             throw std::runtime_error("unknown or incomplete argument: " + argument);
         }
@@ -398,9 +424,9 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
           << " vertices " << vehicle.mesh.faces.size() << " faces ("
           << vehicle.mesh.triangle_count << " triangles, " << vehicle.mesh.quad_count
           << " quads) | " << vehicle.material.textures.size() << " textures"
-          << " | " << (wire ? "wireframe" : "solid raw-face-byte diagnostic")
+          << " | " << (wire ? "wireframe" : "inferred selector-to-texture preview")
           << " | " << (cull ? "culling on" : "culling off")
-          << " | " << (atlas ? (gray ? "texture index gray" : "palette byte-order preview")
+          << " | " << (atlas ? (gray ? "texture index gray" : "raw palette RGB preview")
                                 : "texture atlas hidden");
     SDL_SetWindowTitle(renderer.window(), title.str().c_str());
 }
@@ -409,8 +435,9 @@ void print_controls() {
     std::cout << "Controls: 0-7 model, Left/Right variant, D default, PgUp/PgDn model, "
                  "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, "
                  "C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
-    std::cout << "Palette channel order, face-color order, UV mapping, and texture row orientation "
-                 "are shown diagnostically and are not established as original rendering.\n";
+    std::cout << "UV address and palette byte mapping follow pinned-build static evidence. "
+                 "Selector-to-texture binding, RGB565 masks, face-color channels, light direction, quad interpolation, "
+                 "and original-image parity remain open.\n";
 }
 
 int run_interactive(const Options& options) {

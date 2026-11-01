@@ -47,11 +47,18 @@ ctest --preset dev --output-on-failure -R mcr06-canonical-appearance-validation
 ```
 
 The test hashes the DAT, runs `mcr_vehicle_viewer --validate-all` under Xvfb
-and software OpenGL, parses schema version 2, and checks the exact 8 × 13
-model/variant matrix plus every required status field. It does not promote
-`unverified` or `not_compared` to passing states. The current draw mode is
-still diagnostic face colors with a separate texture atlas, so successful GPU
-draw and visible-geometry stages are not texture fidelity.
+and software OpenGL, parses schema version 3, and checks the exact 8 × 13
+model/variant matrix plus each stage field. It requires the geometry, texture
+decode, UV application, selector binding, textured draw, GPU draw, and visible
+geometry stages to pass for all 104 resources. These are viewer pipeline
+stages, not appearance-compatibility passes. The native draw wrapper chooses
+textured versus flat rendering from a processed face-color word; the viewer's
+use of a non-`255` face selector as a texture layer remains an interpretation
+until confirmed against original pixels. Wheel assembly remains `unverified`,
+and the batch report records no automated reference comparison. The validator
+also requires those unresolved statuses to stay `unverified` and
+`not_compared`. The report records inferred RGB565 masks and lighting, plus
+the unresolved quad interpolation difference.
 
 For a persistent local report, run the viewer directly and keep its output in
 ignored `analysis/raw/`:
@@ -63,6 +70,23 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   --report analysis/raw/mcr06-vehicle-appearance-validation.json
 ```
 
-Texture application to vehicle faces, verified UV mapping, wheel assembly,
-and original-game comparison remain open stages. See the
-[evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md).
+The renderer previews indexed textures on vehicle faces using the traced UV
+address formula and 32-level palette ramp. Selector binding, RGB565 masks, and
+face lighting remain inferred. A qualitative review of all 104 native
+captures identified model row 6, variant 8 (DAT ID 326) as the closest visible
+candidate for the yellow checkerboard picker car, but the picker screenshot
+does not reveal its model/variant index, and no matched-angle or pixel
+comparison was run. Wheel placement and exact quad scan conversion also remain
+open. To capture all 104 native previews locally, run:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
+  xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
+  build/dev/mcr_vehicle_viewer --validate-all \
+  --report analysis/raw/mcr06-stage-matrix.json \
+  --capture-all analysis/raw/mcr06-all-previews
+```
+
+All screenshots remain under ignored `analysis/raw/`. See the
+[evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) for the
+static trace and current parity limits.
