@@ -147,9 +147,9 @@ void print_usage() {
         "Interactive controls:\n"
         "  0-7 select model; Left/Right select variants 0-12; D selects default variant\n"
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
-        "  R reset camera; W wireframe; C back-face culling; T texture atlas; P grayscale/index palette\n"
+        "  R reset camera; W wireframe; V candidate wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
         "  M reload current DAT resource; Escape quit\n"
-        "UV addressing and selector-to-texture binding follow the pinned-build trace; RGB565 was observed in isolated Wine. Face lighting and exact raster parity remain open.\n";
+        "UV/material paths follow the pinned-build trace; RGB565 was observed in isolated Wine. Candidate wheel size/binding, face lighting, and exact raster parity remain open.\n";
 }
 
 [[nodiscard]] std::string vehicle_name(std::size_t model) {
@@ -229,10 +229,12 @@ struct ValidationRow {
     std::size_t triangles{};
     std::size_t quads{};
     std::size_t geometry_pixels{};
+    std::size_t wheel_instances{};
     bool pixel_format_conversion{};
     bool uv_mapping{};
     bool material_binding{};
     bool texture_application{};
+    bool wheel_candidate_rendered{};
     std::string failure;
 };
 
@@ -249,7 +251,7 @@ void write_validation_report(const std::filesystem::path& path,
         << "\",\n  \"dat_path\": \"" << json_escape(dat_path.string())
         << "\",\n  \"reference_executable_sha256\": "
         << "\"75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af\""
-        << ",\n  \"schema_version\": 4"
+        << ",\n  \"schema_version\": 5"
         << ",\n  \"summary\": {\"total\": " << rows.size()
         << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
         << "},\n  \"gpu_render_mode\": \"per_face_indexed_texture_preview_with_traced_selector_binding_and_wine_rgb565_conversion\""
@@ -261,7 +263,7 @@ void write_validation_report(const std::filesystem::path& path,
         << ",\n  \"face_metadata_status\": \"canonical post-texture face bytes have zero high nibbles; the renderer backface color exception is absent in the 104-resource corpus\""
         << ",\n  \"shading_status\": \"native 32-level integer ramp and mask conversion; viewer light direction and resulting face levels are inferred\""
         << ",\n  \"quad_interpolation_status\": \"viewer splits quads on diagonal 0-2; exact native polygon scanline equivalence is unverified\""
-        << ",\n  \"wheel_assembly_status\": \"unverified: the executable contains a 16-vertex/18-face procedural cylinder and four animated point records, but no mesh-to-wheel draw binding is established\""
+        << ",\n  \"wheel_assembly_status\": \"inferred: four observed tire-contact locations are drawn as viewer-only low-poly cylinders; radius and width are heuristics, and the executable's procedural cylinder is not bound to the contact points\""
         << ",\n  \"reference_comparison_status\": \"not_compared: isolated picker captures were reviewed qualitatively, but model/variant and camera are not matched\""
         << ",\n  \"resources\": [\n";
     for (std::size_t i = 0; i < rows.size(); ++i) {
@@ -287,7 +289,9 @@ void write_validation_report(const std::filesystem::path& path,
             << (r.material_binding ? "pass" : (r.textured_faces == 0U ? "not_applicable" : (r.material ? "fail" : "not_run"))) << "\""
             << ", \"texture_application_pass\": \""
             << (r.texture_application ? "pass" : (r.textured_faces == 0U ? "not_applicable" : (r.material ? "fail" : "not_run"))) << "\""
-            << ", \"wheel_assembly_pass\": \"unverified\""
+            << ", \"wheel_assembly_pass\": \""
+            << (r.wheel_candidate_rendered ? "inferred" : "unverified") << "\""
+            << ", \"wheel_instance_count\": " << r.wheel_instances
             << ", \"vertices\": " << r.vertices
             << ", \"faces\": " << r.faces
             << ", \"textured_faces\": " << r.textured_faces
@@ -351,6 +355,8 @@ void write_validation_report(const std::filesystem::path& path,
                 row.textures = vehicle.material.textures.size();
                 row.triangles = vehicle.mesh.triangle_count;
                 row.quads = vehicle.mesh.quad_count;
+                row.wheel_instances = vehicle.mesh.candidate_wheels
+                    ? vehicle.mesh.candidate_wheels->wheels.size() : 0U;
                 render::OrbitCamera camera;
                 camera.fit(vehicle.mesh.display_minimum, vehicle.mesh.display_maximum);
                 renderer.replace_scene(vehicle.mesh, vehicle.material);
@@ -362,8 +368,10 @@ void write_validation_report(const std::filesystem::path& path,
                 frame.height = 600;
                 frame.show_texture_atlas = true;
                 frame.grayscale_texture_indices = false;
+                frame.show_candidate_wheels = true;
                 renderer.draw(camera, frame);
                 row.draw = true;
+                row.wheel_candidate_rendered = row.wheel_instances == 4U;
                 row.uv_mapping = row.textured_faces > 0U;
                 row.texture_application = row.textured_faces > 0U;
                 row.geometry_pixels = renderer.read_geometry_coverage_pixels(frame.width,
@@ -428,7 +436,7 @@ void write_validation_report(const std::filesystem::path& path,
 }
 
 void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
-               bool wire, bool cull, bool atlas, bool gray) {
+               bool wire, bool wheels, bool cull, bool atlas, bool gray) {
     std::ostringstream title;
     title << "Native Vehicle Viewer | " << vehicle_name(vehicle.model_index)
           << " M" << vehicle.model_index << ' ' << variant_name(vehicle.requested_variant)
@@ -436,7 +444,9 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
           << " vertices " << vehicle.mesh.faces.size() << " faces ("
           << vehicle.mesh.triangle_count << " triangles, " << vehicle.mesh.quad_count
           << " quads) | " << vehicle.material.textures.size() << " textures"
-          << " | " << (wire ? "wireframe" : "indexed texture preview")
+          << " | " << (wire ? (wheels ? "wireframe (wheel overlay hidden)" : "wireframe")
+                              : "indexed texture preview")
+          << " | " << (wheels ? "candidate wheels on" : "candidate wheels off")
           << " | " << (cull ? "culling on" : "culling off")
           << " | " << (atlas ? (gray ? "texture index gray" : "raw palette RGB preview")
                                 : "texture atlas hidden");
@@ -445,11 +455,12 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
 
 void print_controls() {
     std::cout << "Controls: 0-7 model, Left/Right variant, D default, PgUp/PgDn model, "
-                 "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, "
+                 "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, V candidate wheels, "
                  "C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
     std::cout << "UV addressing, selector binding, and integer mask conversion follow pinned-build evidence; "
-                 "RGB565 was observed in the isolated Wine run. Face lighting, quad rasterization, wheel assembly, "
-                 "and matched-angle original-image parity remain open.\n";
+                 "RGB565 was observed in the isolated Wine run. Face lighting, quad rasterization, native wheel binding, "
+                 "and matched-angle original-image parity remain open. Visible low-poly candidates use observed contact "
+                 "positions with inferred dimensions and primitive binding.\n";
 }
 
 int run_interactive(const Options& options) {
@@ -457,6 +468,7 @@ int run_interactive(const Options& options) {
     render::NativeRenderer renderer;
     render::VehicleCatalogSelection selection;
     bool wire = false;
+    bool wheels = true;
     bool cull = false;
     bool atlas = true;
     bool gray = false;
@@ -476,7 +488,7 @@ int run_interactive(const Options& options) {
         camera.fit(attempt.vehicle->mesh.display_minimum,
                    attempt.vehicle->mesh.display_maximum);
         current = std::move(attempt.vehicle);
-        set_title(renderer, *current, wire, cull, atlas, gray);
+        set_title(renderer, *current, wire, wheels, cull, atlas, gray);
     };
     load_current();
     print_controls();
@@ -504,13 +516,14 @@ int run_interactive(const Options& options) {
                     reload = true;
                 } else if (key == SDLK_R) camera.reset();
                 else if (key == SDLK_W) wire = !wire;
+                else if (key == SDLK_V) wheels = !wheels;
                 else if (key == SDLK_C) cull = !cull;
                 else if (key == SDLK_T) atlas = !atlas;
                 else if (key == SDLK_P) gray = !gray;
                 else if (key == SDLK_M) reload = true;
                 else if (key == SDLK_H) print_controls();
                 if (reload) load_current();
-                else if (current) set_title(renderer, *current, wire, cull, atlas, gray);
+                else if (current) set_title(renderer, *current, wire, wheels, cull, atlas, gray);
             } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
                 camera.zoom(event.wheel.y);
             } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
@@ -535,6 +548,7 @@ int run_interactive(const Options& options) {
         frame.backface_culling = cull;
         frame.show_texture_atlas = atlas;
         frame.grayscale_texture_indices = gray;
+        frame.show_candidate_wheels = wheels;
         renderer.draw(camera, frame);
         renderer.present();
     }

@@ -49,7 +49,7 @@ ctest --preset dev --output-on-failure -R mcr06-canonical-appearance-validation
 ```
 
 The test checks the pinned DAT hash, runs `mcr_vehicle_viewer --validate-all`
-under Xvfb and software OpenGL, parses schema version 4, and checks the exact
+under Xvfb and software OpenGL, parses schema version 5, and checks the exact
 8 × 13 model/variant matrix plus each stage field. It also binds the report to
 the pinned executable hash and RGB565 masks captured in the isolated Wine run.
 Geometry, texture decode, pixel conversion, UV addressing, material binding,
@@ -57,51 +57,45 @@ texture application, GPU draw, and visible geometry pass for all 104 resources
 in the local canonical run. These are viewer pipeline stages, not appearance-
 compatibility passes. The signed selector and texture-descriptor binding are
 traced through the projected-face consumer; camera/light inputs and exact
-native quad edge rules remain open. Wheel assembly stays `unverified`, and
-reference comparison stays `not_compared` for every resource because the
+native quad edge rules remain open. Four viewer-only wheel candidates render
+for every resource and are reported as `inferred`; their source contact points
+are traced, while tire dimensions and mesh binding remain unverified.
+Reference comparison stays `not_compared` for every resource because the
 captures are not matched in camera and scale.
 
-The latest direct canonical render produced a schema-4 report and all 104
+The latest direct canonical render produced a schema-5 report and all 104
 native captures under ignored `analysis/raw/`. To reproduce it, run:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v4.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v4
+  --report analysis/raw/mcr06-stage-matrix-textured-v5.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v5
 ```
 
 The renderer applies textures using the traced signed selector, descriptor
 address mask, UV scales, nearest indexed reads, and 32-level palette ramp. The
-original picker captures map `Micro` to model 0 / DAT 266 and `Kleinwagen` to
-model 1 / DAT 279. Side-by-side review shows body and presentation mismatches;
-the native previews have no assembled wheels. Later captures show `Meloreas`
-after six right-arrow steps and `Hengst` after seven. Their row 6 and row 7
+original picker captures map `Micro` to model 0 / DAT 266 and `Kleinwagen`
+to model 1 / DAT 279. Side-by-side review shows body and presentation
+mismatches; the native previews include explicitly inferred candidate wheels.
+Later captures show `Meloreas` after six right-arrow steps and `Hengst` after
+seven. Their row 6 and row 7
 associations remain inferred from the step count and lookup order. The
 yellow/black livery of `Meloreas` resembles model 6, variant 8 / DAT 326, but
 its native body is taller and boxier. Model 7, variant 8 / DAT 339 has a closer
-low-profile silhouette and racing livery to `Hengst`; the missing wheels and
-unmatched camera still prevent an identity claim. These are candidates, not
-matches. The matrix keeps `reference_comparison_status` as `not_compared`.
-Curated visual sheets are attached to the private Draft PR as qualitative
-evidence; full-resolution screenshots and 104 PPM captures remain local and
-ignored.
+low-profile silhouette and racing livery to `Hengst`; the candidate wheels,
+unmatched camera, and inferred row mapping still prevent an identity claim.
+These are candidates, not matches. The matrix keeps
+`reference_comparison_status` as `not_compared`. Refreshed visual sheets are
+attached to the private Draft PR as qualitative evidence; full-resolution
+screenshots and 104 PPM captures remain local and ignored.
 
 The local validation completed `ctest --preset dev --output-on-failure` with
-18/18 passing, including the canonical 104-resource test. The protected GitHub
-workflow remains unrun because its self-hosted runner is not provisioned. To
-capture all 104 native previews locally, run:
-
-```sh
-LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
-  xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
-  build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v4.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v4
-```
-
-The full-resolution captures remain under ignored `analysis/raw/`; only the
-two curated qualitative sheets are attached to the private PR. See the
+18/18 passing and `ctest --preset core --output-on-failure` with 16/16 passing.
+The direct batch command above regenerated the schema-5 report and all 104
+captures under ignored `analysis/raw/`. The protected GitHub workflow remains
+unrun because its self-hosted runner is not provisioned. The two curated
+qualitative sheets are attached to the private Draft PR. See the
 [evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) for the
 static trace and current parity limits.

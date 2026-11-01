@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -231,6 +232,11 @@ struct NativeRenderer::Impl {
         GLuint wire_vbo{};
         GLuint wire_ebo{};
         GLsizei wire_count{};
+        GLuint wheel_vao{};
+        GLuint wheel_vbo{};
+        GLuint wheel_ebo{};
+        GLsizei wheel_count{};
+        std::size_t wheel_instance_count{};
         GLuint palette_texture{};
         GLuint indexed_texture_array{};
         std::vector<GLuint> index_textures;
@@ -248,6 +254,9 @@ struct NativeRenderer::Impl {
             if (wire_ebo != 0U) glDeleteBuffers(1, &wire_ebo);
             if (wire_vbo != 0U) glDeleteBuffers(1, &wire_vbo);
             if (wire_vao != 0U) glDeleteVertexArrays(1, &wire_vao);
+            if (wheel_ebo != 0U) glDeleteBuffers(1, &wheel_ebo);
+            if (wheel_vbo != 0U) glDeleteBuffers(1, &wheel_vbo);
+            if (wheel_vao != 0U) glDeleteVertexArrays(1, &wheel_vao);
         }
     };
 
@@ -502,6 +511,99 @@ struct NativeRenderer::Impl {
         glEnableVertexAttribArray(5);
         glBindVertexArray(0);
 
+        if (mesh.candidate_wheels) {
+            std::vector<GpuVertex> wheels;
+            std::vector<std::uint32_t> wheel_indices;
+            constexpr std::size_t slices = 8U;
+            constexpr std::array<float, 3> tire_color{0.012F, 0.013F, 0.014F};
+            wheels.reserve(mesh.candidate_wheels->wheels.size() * (slices * 2U + 2U));
+            wheel_indices.reserve(mesh.candidate_wheels->wheels.size() * slices * 12U);
+            for (const auto& wheel : mesh.candidate_wheels->wheels) {
+                const auto base = static_cast<std::uint32_t>(wheels.size());
+                for (std::size_t side = 0; side < 2U; ++side) {
+                    const auto x_offset = (side == 0U ? -0.5F : 0.5F) * wheel.width;
+                    for (std::size_t slice = 0; slice < slices; ++slice) {
+                        const auto angle = static_cast<float>(slice) *
+                            (2.0F * std::numbers::pi_v<float> / static_cast<float>(slices));
+                        const auto radial_y = std::cos(angle) * wheel.radius;
+                        const auto radial_z = std::sin(angle) * wheel.radius;
+                        GpuVertex vertex;
+                        vertex.position[0] = wheel.center[0] + x_offset;
+                        vertex.position[1] = wheel.center[1] + radial_y;
+                        vertex.position[2] = wheel.center[2] + radial_z;
+                        std::copy(tire_color.begin(), tire_color.end(), vertex.color);
+                        vertex.normal[1] = std::cos(angle);
+                        vertex.normal[2] = std::sin(angle);
+                        vertex.texture_layer = -1;
+                        vertex.shade_level = 31;
+                        wheels.push_back(vertex);
+                    }
+                }
+                const auto first_cap_center = static_cast<std::uint32_t>(wheels.size());
+                for (const auto side : {-1.0F, 1.0F}) {
+                    GpuVertex cap_center;
+                    cap_center.position[0] = wheel.center[0] + side * 0.5F * wheel.width;
+                    cap_center.position[1] = wheel.center[1];
+                    cap_center.position[2] = wheel.center[2];
+                    std::copy(tire_color.begin(), tire_color.end(), cap_center.color);
+                    cap_center.normal[0] = side;
+                    cap_center.texture_layer = -1;
+                    cap_center.shade_level = 31;
+                    wheels.push_back(cap_center);
+                }
+                for (std::size_t slice = 0; slice < slices; ++slice) {
+                    const auto next = (slice + 1U) % slices;
+                    const auto left = base + static_cast<std::uint32_t>(slice);
+                    const auto left_next = base + static_cast<std::uint32_t>(next);
+                    const auto right = base + static_cast<std::uint32_t>(slices + slice);
+                    const auto right_next = base + static_cast<std::uint32_t>(slices + next);
+                    wheel_indices.insert(wheel_indices.end(),
+                        {left, left_next, right_next, left, right_next, right});
+                    // Cap centers follow the two eight-vertex rings.
+                    wheel_indices.insert(wheel_indices.end(),
+                        {first_cap_center, left_next, left,
+                         first_cap_center + 1U, right, right_next});
+                }
+            }
+            if (wheel_indices.size() >
+                static_cast<std::size_t>(std::numeric_limits<GLsizei>::max())) {
+                throw std::runtime_error("candidate wheel geometry exceeds OpenGL draw limits");
+            }
+            gpu->wheel_count = static_cast<GLsizei>(wheel_indices.size());
+            gpu->wheel_instance_count = mesh.candidate_wheels->wheels.size();
+            glGenVertexArrays(1, &gpu->wheel_vao);
+            glGenBuffers(1, &gpu->wheel_vbo);
+            glGenBuffers(1, &gpu->wheel_ebo);
+            glBindVertexArray(gpu->wheel_vao);
+            glBindBuffer(GL_ARRAY_BUFFER, gpu->wheel_vbo);
+            glBufferData(GL_ARRAY_BUFFER,
+                static_cast<GLsizeiptr>(wheels.size() * sizeof(GpuVertex)),
+                wheels.data(), GL_STATIC_DRAW);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu->wheel_ebo);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                static_cast<GLsizeiptr>(wheel_indices.size() * sizeof(std::uint32_t)),
+                wheel_indices.data(), GL_STATIC_DRAW);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, position)));
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, color)));
+            glEnableVertexAttribArray(1);
+            glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, normal)));
+            glEnableVertexAttribArray(2);
+            glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, texel_coordinate)));
+            glEnableVertexAttribArray(3);
+            glVertexAttribIPointer(4, 1, GL_INT, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, texture_layer)));
+            glEnableVertexAttribArray(4);
+            glVertexAttribIPointer(5, 1, GL_INT, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, shade_level)));
+            glEnableVertexAttribArray(5);
+            glBindVertexArray(0);
+        }
+
         if (material.textures.size() > 8U) {
             throw std::runtime_error("vehicle exceeds the renderer's eight texture layers");
         }
@@ -700,6 +802,11 @@ void NativeRenderer::draw(const OrbitCamera& camera,
     } else {
         glBindVertexArray(impl_->scene->solid_vao);
         glDrawElements(GL_TRIANGLES, impl_->scene->solid_count, GL_UNSIGNED_INT, nullptr);
+        if (options.show_candidate_wheels && impl_->scene->wheel_count > 0) {
+            glBindVertexArray(impl_->scene->wheel_vao);
+            glDrawElements(GL_TRIANGLES, impl_->scene->wheel_count,
+                           GL_UNSIGNED_INT, nullptr);
+        }
     }
     glBindVertexArray(0);
     glUseProgram(0);

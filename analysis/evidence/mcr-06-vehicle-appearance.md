@@ -7,8 +7,9 @@ UV address, and palette lookup traced through the final projected-face and
 DirectDraw scanline consumers in the pinned executable. Native integer pixel
 conversion is implemented for the RGB565 masks observed in the isolated Wine
 run. The preview's light direction and per-face levels remain inferred.
-Wheel assembly, exact quad scan conversion, and matched original-image parity
-remain open.
+Native wheel assembly, exact quad scan conversion, and matched original-image
+parity remain open. The viewer now displays a separately labeled inferred
+candidate from traced contact points.
 
 Canonical inputs:
 
@@ -164,9 +165,70 @@ record matching coordinates and pattern bits. Its incoming-reference Evidence
 record path, not evidence that the points select or place wheel meshes.
 
 No traced reference joins the type-3 mesh slot to these points or to the
-projected scene-list draw. Wheel dimensions, mesh identity, orientation,
-placement, and assembly therefore remain unverified; no wheel geometry is
-added to the preview.
+projected scene-list draw. Native wheel dimensions, mesh identity, orientation,
+placement, and assembly therefore remain unverified.
+
+### Traced footprint and viewer-only candidate assembly
+
+`FUN_00417950` (RVA `0x17950`, Evidence
+`ev_c4edd9d99118398cda980a50fdd6eb454ee0bc56fe58e6254895ce06f1e2cc58`) returns
+the vehicle's first two coordinate extrema divided by 2560, header floats
+`+0x2b8/+0x2b4` multiplied by 0.1, and a third dimension from
+`(+0x2c8 + +0x2c4) * 0.05`. Its caller `FUN_0041fce0` (RVA `0x1fce0`, Evidence
+`ev_6bf03818481de857aedd76fc748d3644f764ba545c8081deaea2ffbf174055e1`) passes
+those values and scale `(17.6 / 25.6) * 0.88 = 0.605` to `FUN_00408110` (RVA
+`0x08110`, Evidence
+`ev_27ed9b50e2dcedd9aaa37f6003ffe5a462c3e11356a066c7f9aaa0382e26f736`).
+`FUN_00408230` (RVA `0x08230`, Evidence
+`ev_3acce1641f21a9a6b4af11ab188f4d41f75cb987e976867655245d1388201508`)
+constructs four local points, rotates them by the actor transform, then adds
+the actor position:
+
+```text
+P0 = (+0x7d0 - +0x7dc, -+0x7d4, 0)
+P1 = (+0x7d0 - +0x7dc, -+0x7d8, 0)
+P2 = (+0x7cc - +0x7dc, -+0x7d8, 0)
+P3 = (+0x7cc - +0x7dc, -+0x7d4, 0)
+```
+
+`FUN_0040b460` (RVA `0x0b460`, Evidence
+`ev_f0d044cf5261c1523f99a0f8e39b63032de08a5e90d111793cc88922478848a6`)
+loops over these records. It passes each to `FUN_00413060` (RVA `0x13060`,
+Evidence `ev_b071230896d01e07e4e849cb6ea82bb3fe058cb280b7b01af91e40667c58debf`)
+for rolling samples. It also sends point pairs through `FUN_00425010` to
+`FUN_00439590` (RVA `0x39590`, Evidence
+`ev_35086075e51b1b80ee613a1d609b7556e0f4fe3e15123abdd1ed1a59698b5ca7`), the
+screen-space line/pattern rasterizer, and `FUN_00439850` (RVA `0x39850`,
+Evidence `ev_e377acd2511ebebec31b6e7f8ae2c9beb8e7189621addbf9eaf39dc707fa2ae9`)
+to record raster coordinates and pattern bits. This traces four vehicle
+contact/trail locations, not 3D wheel submissions.
+
+The detached-component path is separate. `FUN_00410460` (RVA `0x10460`,
+Evidence `ev_82c5808299607164db3c45b3c9ead0a4990c04d822aa6d0c6ca71916deb970a2`)
+activates randomized detached parts. `FUN_004106e0` (RVA `0x106e0`, Evidence
+`ev_902913e0168c7ce0f501fa6ff46f2c8f98c5efe884e42302809991c8221a4a4e`)
+queues active parts, and `FUN_00420e80` (RVA `0x20e80`, Evidence
+`ev_8786acefa6567ff741d8e08bbcb00b2d61c487b270ebb080ee34d84a91b11c3f`)
+invokes that path beside the primary vehicle draw. No call or data relation
+connects those components to the four contact points.
+
+The viewer now draws an optional four-cylinder candidate at the traced
+positions. It maps the header axle values back to source units and chooses a
+radius of 13.5% of body height and thickness of 4% of track width. The
+eight-sided primitive, dimensions, center lift, and dark tire material are
+viewer heuristics. The generated type-3 cylinder is not reused or bound to the
+points. The matrix labels this stage `inferred`, never a native assembly pass;
+the V control toggles the candidates while wireframe, atlas, grayscale-index,
+and raw-palette diagnostics remain available.
+
+`FUN_00424900` (RVA `0x24900`, Evidence
+`ev_2f5480c2c353df3f68dfbef133e3995613aa3cf4d4048b26018d5089d3bf42e9`) creates
+the type-3 procedural object through `FUN_00416930` (RVA `0x16930`, Evidence
+`ev_4b739940bee1910444c4cadaf9fd82dbbb35139b57314f7b49f8db8ede136a8a`).
+`FUN_00415d20` (RVA `0x15d20`, Evidence
+`ev_562bb9f0f8090fdbc4d4a9dc74b7e6ed7ff977319f18c3bfae13f6d54f3b5a5a`)
+writes 16 vertices over eight angular steps. This is consistent with a short
+cylinder but does not establish its use as a tire.
 
 The string `Wheel %d` at VA `0x463f80` (RVA `0x63f80`) has an observed xref
 at VA `0x42ae95` (RVA `0x2ae95`) inside `FUN_0042ad40` (RVA `0x2ad40`). The
@@ -198,10 +260,10 @@ side by side:
 
 | Original picker capture | Catalog resource reviewed | Qualitative result |
 | --- | --- | --- |
-| `Micro`, run `20261101T135829Z-720630` | Model 0, variant 0, DAT 266 | The game shows a small yellow car with wheels; the native render is a beige wagon-like body with empty wheel openings. Visible shape mismatch. |
-| `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 0, DAT 279 | Body and presentation differ; the native render has no assembled wheels. |
+| `Micro`, run `20261101T135829Z-720630` | Model 0, variant 0, DAT 266 | Four viewer-only candidate tires fill visible wheel positions, but the beige wagon-like body and presentation differ from the small yellow car. |
+| `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 0, DAT 279 | Candidate wheels are visible; body and presentation differ, and the wheel mesh binding remains inferred. |
 | `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 candidate | The yellow/black graphics resemble the candidate livery, but the native body is taller and boxier than the low coupe in the picker. The row mapping follows six picker steps and remains inferred. |
-| `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 candidate | The low body and yellow racing graphics are a closer qualitative resemblance. Wheels are absent in the native preview, and the row mapping follows seven picker steps and remains inferred. |
+| `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 candidate | The low body and yellow racing graphics are a closer qualitative resemblance. Viewer-only candidate wheels are shown; row mapping follows seven picker steps and remains inferred. |
 
 The captures use different cameras and scales. This is visual review only, not
 a matched-angle or pixel-level parity result. The names-to-row associations
@@ -226,17 +288,19 @@ ramp. Its shader uses nearest sample reads and screen-affine UV interpolation.
 The atlas retains raw palette-byte diagnostics; grayscale-index and wireframe
 modes remain available.
 
-The schema-version-4 `--validate-all` report records geometry, texture decode,
+The schema-version-5 `--validate-all` report records geometry, texture decode,
 pixel-format conversion, UV addressing, material binding, texture application,
-wheel assembly, GPU draw, visible geometry, and reference comparison
+candidate wheel assembly, GPU draw, visible geometry, and reference comparison
 independently. The latest canonical run reports 104/104 passes for geometry,
 texture decode, pixel conversion, UV addressing, material binding, texture
-application, GPU draw, and visible geometry. Wheel assembly remains
-`unverified` for all 104; reference comparison remains `not_compared` for all
-104. The local report is
-`analysis/raw/mcr06-stage-matrix-textured-v4.json`. It records the RGB565 masks
-observed in the isolated Wine run, inferred lighting, and unresolved quad,
-wheel, and matched-image behavior; it does not claim parity.
+application, GPU draw, and visible geometry. Four viewer-only wheel candidates
+were rendered for each resource; that stage is `inferred` for all 104, while
+native mesh binding remains unverified. Reference comparison remains
+`not_compared` for all 104. The local report is
+`analysis/raw/mcr06-stage-matrix-textured-v5.json`. It records the RGB565 masks
+observed in the isolated Wine run, inferred lighting and candidate wheel
+dimensions, and unresolved native wheel, quad, and matched-image behavior; it
+does not claim parity.
 
 Commands run:
 
@@ -249,8 +313,8 @@ python3 analysis/scripts/verify_vehicle_resources.py \
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v4.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v4
+  --report analysis/raw/mcr06-stage-matrix-textured-v5.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v5
 ```
 
 Dev CTest passed 18/18, including the synthetic renderer smoke,
@@ -259,9 +323,9 @@ the pinned EXE and DAT hashes, all 104 resources, and zero high-nibble tail
 flags. The direct batch run reported 104 resources, 104 visible, and 0 failed
 under Mesa llvmpipe. It recorded 104 passes for geometry, decode, pixel
 conversion, UV addressing, material binding, texture application, GPU draw,
-and visible geometry; wheel assembly is unverified and reference comparison
-is not compared for all 104. Fresh PPM previews for all 104 pairs remain
-ignored local files.
+and visible geometry; wheel candidates are `inferred` for all 104 and reference
+comparison is not compared for all 104. Fresh PPM previews for all 104 pairs
+and the updated preview catalog/comparison sheets remain ignored local files.
 
 The public `ci.yml` remains asset-free. The updated `main` intentionally skips
 CI for Draft PRs, and PR #8's public `linux` check is skipped. The protected
@@ -278,8 +342,8 @@ setup and reproducible commands.
 - Capture and validate the actual `GetPixelFormat` return structure across
   supported modes, and trace the transformed light inputs. The current RGB565
   masks are observed from one isolated Wine run's primary-surface log.
-- Establish the procedural cylinder's mesh-to-wheel draw binding and connect
-  the four animated points to wheel placement before implementing assembly.
+- Establish the procedural cylinder's mesh-to-wheel draw binding and native
+  transforms before replacing the viewer-only inferred candidates.
 - Match the original picker camera and variant state to the native preview.
   Current Micro and Kleinwagen comparisons show shape differences; row 6,
   variant 8 remains only a checker-livery candidate.

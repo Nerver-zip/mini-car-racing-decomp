@@ -26,7 +26,7 @@ STAGE_FIELDS = (
     "gpu_draw_pass",
     "visible_geometry_pass",
 )
-STAGE_STATUSES = {"pass", "fail", "not_run", "unverified", "not_applicable"}
+STAGE_STATUSES = {"pass", "fail", "not_run", "unverified", "inferred", "not_applicable"}
 
 
 def fail(message: str) -> int:
@@ -86,8 +86,8 @@ def main() -> int:
             return fail(f"viewer report is not valid JSON: {error}")
 
     resources = data.get("resources")
-    if data.get("schema_version") != 4 or not isinstance(resources, list):
-        return fail("report schema version 4 or resource list is missing")
+    if data.get("schema_version") != 5 or not isinstance(resources, list):
+        return fail("report schema version 5 or resource list is missing")
     if data.get("reference_executable_sha256") != "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af":
         return fail("report is not bound to the pinned Asphalt Duell executable")
     pixel_format = data.get("native_pixel_format", {})
@@ -99,8 +99,8 @@ def main() -> int:
         "blue_mask": "0x0000001f",
     }:
         return fail("report is missing the captured Wine RGB565 pixel format")
-    if data.get("wheel_assembly_status", "").split(":", 1)[0] != "unverified":
-        return fail("report must not claim wheel assembly without a mesh-to-wheel draw binding")
+    if data.get("wheel_assembly_status", "").split(":", 1)[0] != "inferred":
+        return fail("report must label the viewer-only wheel geometry as inferred")
     if data.get("reference_comparison_status", "").split(":", 1)[0] != "not_compared":
         return fail("batch rows must not claim a matched original-image comparison")
     if data.get("summary", {}).get("total") != 104 or len(resources) != 104:
@@ -112,6 +112,8 @@ def main() -> int:
     for row in resources:
         pair = (row.get("model_index"), row.get("variant_index"))
         pairs.add(pair)
+        if row.get("wheel_assembly_pass") == "inferred" and row.get("wheel_instance_count") != 4:
+            return fail(f"candidate wheel count is not four for resource {pair}")
         for field in STAGE_FIELDS:
             status = row.get(field)
             if status not in STAGE_STATUSES:
@@ -137,8 +139,8 @@ def main() -> int:
         if counters[field].get("pass", 0) != 104:
             return fail(f"the 104-resource required stage {field} did not pass")
 
-    if counters["wheel_assembly_pass"] != {"unverified": 104}:
-        return fail("wheel assembly must remain unverified until its primitive-to-wheel draw path is established")
+    if counters["wheel_assembly_pass"] != {"inferred": 104}:
+        return fail("all canonical resources must render four viewer-only wheel candidates as inferred")
     if references != {"not_compared": 104}:
         return fail("reference comparison must not pass without original-image validation")
 
@@ -146,7 +148,7 @@ def main() -> int:
     for field in STAGE_FIELDS:
         print(f"{field}={json.dumps(counters[field], sort_keys=True)}")
     print(f"reference_comparison_status={json.dumps(references, sort_keys=True)}")
-    print("The report validates observed stages only; unverified stages are not passes.")
+    print("The report validates observed stages separately; inferred wheel geometry is not a native binding pass.")
     return 0
 
 

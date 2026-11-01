@@ -55,7 +55,14 @@ std::vector<std::byte> make_payload(std::array<std::int16_t, 4> quad,
                                     bool invalid_index = false) {
     std::vector<std::byte> bytes;
     append_u32(bytes, 1);
-    for (unsigned i = 0; i < 8; ++i) append_u32(bytes, 0);
+    append_u32(bytes, 1);
+    append_u32(bytes, std::bit_cast<std::uint32_t>(0.05F));
+    append_u32(bytes, std::bit_cast<std::uint32_t>(-0.05F));
+    append_u32(bytes, 0);
+    append_u32(bytes, 0);
+    append_u32(bytes, std::bit_cast<std::uint32_t>(0.02F));
+    append_u32(bytes, std::bit_cast<std::uint32_t>(0.02F));
+    append_u32(bytes, std::bit_cast<std::uint32_t>(0.1F));
     append_u32(bytes, 4);
     append_vertex(bytes, -10, -20, 0);
     append_vertex(bytes, 10, -20, 0);
@@ -136,6 +143,18 @@ int main() {
     ok &= check(std::abs(minimum[1] + 0.5F) < 1e-6F &&
                 std::abs(maximum[1] - 0.5F) < 1e-6F,
                 "viewer transform centers and normalizes without changing source integers");
+    ok &= check(mesh.candidate_wheels.has_value(),
+                "mode-1 vehicle headers produce an explicitly inferred four-wheel candidate");
+    if (mesh.candidate_wheels) {
+        const auto& wheels = mesh.candidate_wheels->wheels;
+        ok &= check(wheels.size() == 4U &&
+                    std::abs(wheels[0].center[0] - 0.25F) < 1e-6F &&
+                    std::abs(wheels[0].center[1] - 0.32F) < 1e-6F,
+                    "candidate wheel locations use the four traced footprint positions");
+        ok &= check(std::abs(wheels[0].radius - 0.016875F) < 1e-6F &&
+                    std::abs(wheels[0].width - 0.02F) < 1e-6F,
+                    "candidate wheel radius and width use documented viewer-only proportions");
+    }
 
     auto invalid_encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0}, true);
     const auto invalid_decoded = mcr::formats::decode_asphalt_duell_mesh_payload(invalid_encoded);

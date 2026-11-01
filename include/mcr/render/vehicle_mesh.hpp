@@ -30,6 +30,19 @@ struct NativeTextureCoordinate {
     float v{};
 };
 
+struct CandidateWheelInstance {
+    // Viewer-normalized center and dimensions. This is an appearance aid built
+    // from traced tire-contact positions; radius, width, and primitive binding
+    // remain analyst inference rather than recovered game geometry.
+    std::array<float, 3> center{};
+    float radius{};
+    float width{};
+};
+
+struct CandidateWheelAssembly {
+    std::array<CandidateWheelInstance, 4> wheels{};
+};
+
 [[nodiscard]] NativeTextureCoordinate native_texture_coordinate(
     std::uint32_t packed_corner_word) noexcept;
 
@@ -61,6 +74,7 @@ struct VehicleMesh {
     double display_scale{1.0};
     std::array<double, 3> display_minimum{};
     std::array<double, 3> display_maximum{};
+    std::optional<CandidateWheelAssembly> candidate_wheels;
     std::size_t triangle_count{};
     std::size_t quad_count{};
     std::size_t degenerate_triangle_count{};

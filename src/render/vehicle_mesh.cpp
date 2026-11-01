@@ -1,6 +1,7 @@
 #include "mcr/render/vehicle_mesh.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <set>
@@ -114,6 +115,58 @@ VehicleMeshResult prepare_vehicle_mesh(
         (static_cast<double>(bounds->maximum.y) - result.display_center[1]) * result.display_scale,
         (static_cast<double>(bounds->maximum.z) - result.display_center[2]) * result.display_scale,
     };
+
+    // FUN_00417950 returns the two axle coordinates from header words +2b4/+2b8
+    // at 1/10 scale. FUN_00408110 applies 0.605 and centers them on the model's
+    // longitudinal bounds; mapping back into source units yields header * 256.
+    // FUN_00408230 combines those two positions with the negated lateral bounds
+    // and z=0 to make four rolling/tire-contact points. The cylinder association
+    // is not present in the traced draw path, so only the point locations are
+    // evidence-based. Tire radius, width, and render style below are viewer
+    // heuristics and are reported as inferred.
+    if (payload.mode == 1U && payload.header_word_count >= 10U &&
+        payload.header_words[1] == 1U) {
+        const auto axle_front = std::bit_cast<float>(payload.header_words[2]);
+        const auto axle_rear = std::bit_cast<float>(payload.header_words[3]);
+        const auto width = static_cast<double>(bounds->maximum.x) - bounds->minimum.x;
+        const auto length = static_cast<double>(bounds->maximum.y) - bounds->minimum.y;
+        const auto height = static_cast<double>(bounds->maximum.z) - bounds->minimum.z;
+        if (std::isfinite(axle_front) && std::isfinite(axle_rear) &&
+            width > 0.0 && length > 0.0 && height > 0.0) {
+            constexpr double wheel_radius_height_ratio = 0.135;
+            constexpr double wheel_width_track_ratio = 0.04;
+            const auto radius_source = height * wheel_radius_height_ratio;
+            const auto wheel_width_source = width * wheel_width_track_ratio;
+            const std::array<double, 2> lateral_positions{
+                -static_cast<double>(bounds->minimum.x),
+                -static_cast<double>(bounds->maximum.x),
+            };
+            const std::array<double, 2> longitudinal_positions{
+                static_cast<double>(axle_front) * 256.0,
+                static_cast<double>(axle_rear) * 256.0,
+            };
+            CandidateWheelAssembly candidate;
+            std::size_t wheel_index = 0;
+            for (const auto longitudinal : longitudinal_positions) {
+                for (const auto lateral : lateral_positions) {
+                    const std::array<double, 3> source_center{
+                        lateral,
+                        longitudinal,
+                        static_cast<double>(bounds->minimum.z) + radius_source,
+                    };
+                    auto& wheel = candidate.wheels[wheel_index++];
+                    for (std::size_t axis = 0; axis < source_center.size(); ++axis) {
+                        wheel.center[axis] = static_cast<float>(
+                            (source_center[axis] - result.display_center[axis]) *
+                            result.display_scale);
+                    }
+                    wheel.radius = static_cast<float>(radius_source * result.display_scale);
+                    wheel.width = static_cast<float>(wheel_width_source * result.display_scale);
+                }
+            }
+            result.candidate_wheels = candidate;
+        }
+    }
 
     result.faces.reserve(payload.face_count);
     result.triangle_indices.reserve(static_cast<std::size_t>(payload.face_count) * 6U);

@@ -376,3 +376,44 @@ protected workflow is main-only and GitHub currently reports no self-hosted
 runners, so no remote protected pass is available. Keep PR #8 Draft; wheel
 binding, lighting, matched-camera comparison, quad rasterization, and
 protected CI remain follow-up work.
+
+## feat(mcr-06): render inferred contact-point wheel candidates
+
+Date: 2026-11-01.
+
+Continued the MCR-06 Draft follow-up. The mesh/corner trace and textured face
+path now feed the native preview using the signed selector, descriptor table,
+signed U/256 and V/64 coordinates, nearest indexed reads, and the recovered
+32-level palette ramp. Pixel channel quantization and mask packing follow the
+observed 640x480x16 Wine RGB565 masks. Other display formats, the native light
+transform, and exact quad span rounding remain unverified.
+
+The embedded-mesh and projected-object trace did not reveal a native
+mesh-to-wheel binding. The four positions from `FUN_00408230` are updated by
+`FUN_0040b460` and feed rolling samples plus the clipped screen-space
+line/pattern recorder; they do not reach the projected 3D draw as wheel
+instances. Added a separate viewer-only low-poly cylinder at those contact
+positions, using inferred dimensions and material. The V toggle controls the
+overlay, and wireframe, atlas, grayscale-index, and raw-palette diagnostics
+remain available. The schema-5 matrix reports this stage as `inferred` for all
+104 resources, with four candidate instances each; it does not claim native
+wheel assembly.
+
+Regenerated all 104 textured views after the renderer change and refreshed the
+contact catalog plus four qualitative original-picker comparisons (Micro,
+Kleinwagen, Meloreas, and Hengst). The first two IDs follow catalog lookup;
+the latter row and variant candidates remain inferred from picker navigation
+and visual resemblance. Cameras and scales do not match, so the matrix keeps
+reference comparison `not_compared`.
+
+Validation: dev CTest passed 18/18, including a native-renderer smoke check
+that candidate cylinder sides remain visible with back-face culling enabled;
+core CTest passed 16/16. The resource verifier confirmed the pinned EXE and
+DAT SHA-256 values and all 104 records.
+The final Xvfb/llvmpipe batch rendered 104/104 visible with 0 failures; geometry,
+texture decode, RGB565 conversion, UV addressing, material binding, texture
+application, GPU draw, and visible geometry each passed 104/104. Candidate
+wheel geometry is inferred 104/104. The public `linux` check is skipped by
+`main`'s Draft policy. The protected workflow is main-only, is not present on
+`main`, and has no configured self-hosted runner, so there is no remote
+protected result. PR #8 remains Draft with NEEDS FOLLOW-UP recommendation.

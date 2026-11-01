@@ -132,42 +132,48 @@ quad rasterization, and matched visual parity remain open.
       do not assign shared skin names without visual evidence.
 - [x] Trace embedded meshes, selector-extracted components, the projected
       object draw path, and four animated points. No mesh-to-wheel draw binding
-      was established, so wheel assembly remains unverified.
+      was established, so native wheel assembly remains unverified.
+- [x] Add an optional viewer-only four-wheel candidate from the traced contact
+      positions. The source points are traced; primitive binding and tire
+      dimensions remain inferred. The V toggle preserves access to the body
+      diagnostics.
 - [x] Compare isolated picker captures for Micro and Kleinwagen with their
       catalog-mapped default resources, and compare the yellow/black livery
       in Meloreas/Hengst captures with row 6/7, variant 8 candidates. The
       Meloreas and Hengst row associations remain inferred from picker steps.
       The qualitative review found shape and camera mismatches; it does not
       establish model/variant identity or pixel parity.
-- [x] Render all 104 resources and generate the schema-4 stage matrix and
-      complete native preview contact sheet without claiming parity for open
-      stages.
+- [x] Render all 104 resources with textured faces and candidate wheels; write
+      the schema-5 stage matrix and refreshed catalog/comparison sheets. The
+      wheel stage is `inferred` and reference comparison remains `not_compared`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
       public `linux` check is skipped. The protected workflow is main-only and
       cannot run until merged and provisioned; GitHub reports no self-hosted
       runners for this repository.
-- [x] Maintain the MCR-06 Draft PR and attach the private qualitative
+- [x] Maintain the MCR-06 Draft PR and attach the refreshed private qualitative
       comparison sheet and 104-vehicle contact sheet through `gh --attach`.
-      Keep it Draft while wheel assembly, lighting, quad rasterization, and
-      matched visual parity remain open.
+      Keep it Draft while native wheel binding, lighting, quad rasterization,
+      and matched visual parity remain open.
 
 Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-4 batch report records 104/104 passes for geometry, texture decode,
+schema-5 batch report records 104/104 passes for geometry, texture decode,
 pixel-format conversion, UV addressing, material binding, texture application,
-GPU draw, and visible geometry. It keeps wheel assembly unverified and
-reference comparison not compared for all 104 resources. The masks are
-observed for one isolated Wine mode; lighting and exact quad interpolation
-remain open. These pipeline passes do not establish appearance parity.
+GPU draw, and visible geometry. It records four viewer-only candidate wheels
+as `inferred` for all resources and reference comparison as not compared for
+all 104. Native mesh binding remains unverified. The masks are observed for one
+isolated Wine mode; lighting and exact quad interpolation remain open. These
+pipeline passes do not establish appearance parity.
 
 ### Remaining MCR-06 review gates
 
 - [ ] Trace the procedural type-3 mesh to a wheel draw instance and recover
-      its transforms/placement before implementing assembly. The traced
-      four-point path is a screen-space line/pattern recorder, not a wheel draw.
+      its native transforms/placement before claiming a native assembly pass.
+      The four-point path feeds rolling samples and a screen-space
+      line/pattern recorder, not a wheel draw.
 - [ ] Capture the actual DirectDraw pixel-format return for relevant display
       modes and reconstruct the transformed lighting inputs; current RGB565
       masks are from one Wine primary-surface log.
