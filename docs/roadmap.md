@@ -77,6 +77,41 @@ loader. Individual vehicle names, exact runtime selection, and track-resource
 identity remain unknown. M1 remains open until track data and required
 textures/audio are identified and inspected.
 
+## MCR-05 — Native vehicle rendering and catalog viewer (active)
+
+- [x] Start from updated `main` after MCR-04 PR #6 merged.
+- [x] Select SDL3 plus OpenGL 3.3 Core and isolate graphics behind a renderer
+      library; preserve a graphics-free core preset.
+- [x] Load original DAT resources through the existing index/map/payload
+      readers and preserve source integer coordinates and face fields.
+- [x] Add reusable camera, interactive model/variant selection, solid and
+      wireframe display, and a diagnostic texture/palette gallery.
+- [x] Render all 104 mapped resources through GPU upload and draw under Mesa
+      llvmpipe; the local depth-coverage report records visible geometry for
+      every resource.
+- [x] Add synthetic geometry/material/camera/selection tests, a real graphics
+      context smoke test, and a local JSON batch-validation command.
+- [x] Trace original texture-sample palette indexing, palette-ramp generation,
+      face-channel width reduction, and generated face normals in the loader
+      helpers; their final DirectDraw submission remains unresolved.
+- [x] Attempt visual comparisons for representative model families; original
+      picker captures directly confirm rows 0/1, and six-/seven-step captures
+      show `Meloreas`/`Hengst`. Associations of those later choices with
+      rows 6/7 remain inferred from picker steps and lookup order.
+- [ ] Trace the helper outputs through the final DirectDraw texture/face
+      submission path; UV sampling and channel-to-mask mapping remain unknown.
+- [ ] Run clean Linux CI and keep the single MCR-05 PR Draft until all target
+      work and limitations have been reviewed.
+
+The implementation and current evidence are documented in
+[ADR-0002](decisions/0002-native-vehicle-renderer.md), the
+[viewer guide](mcr-05-native-vehicle-viewer.md), and the
+[MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md).
+
+MCR-05 does not complete M2: the vehicle viewer has no track, race loop,
+physics, audio, or compatibility claim. Continue the full native game vertical
+slice under M2 after the vehicle-rendering milestone is reviewed.
+
 ## M2 — Native vertical slice (weeks)
 
 - [ ] Establish an isolated Asphalt Duell runtime reference for graphics,
@@ -92,10 +127,12 @@ textures/audio are identified and inspected.
       the driver setup/menu state, while further navigation, gameplay,
       controls, audio, timing, and full graphical compatibility remain
       unverified; behavioral fidelity is not yet established.
-- [ ] Add SDL3 platform services for window, input, timing and audio.
-- [ ] Choose rendering based on original evidence, not marketing labels:
-      SDL renderer, OpenGL, or a Vulkan backend if justified.
-- [ ] Port camera/projection, scene and basic asset display.
+- [x] Add SDL3 window, event, keyboard, and mouse handling for the MCR-05
+      vehicle viewer. Game timing and audio services remain open.
+- [x] Select OpenGL 3.3 Core for the MCR-05 viewer in ADR-0002; full native
+      frame-render parity remains unverified.
+- [x] Add viewer camera/projection and direct DAT vehicle display. Game scene
+      reconstruction and track rendering remain open.
 - [ ] Reconstruct car controls, collision, steering and track boundaries.
 - [ ] Build deterministic, fixed-timestep replays for matching reference runs.
 

@@ -90,3 +90,29 @@ differences; the game meaning of the variants is not established.
 
 The constants are defensive parser limits, not limits attributed to the
 original executable.
+
+## MCR-05 renderer boundary
+
+`mcr::render::prepare_vehicle_mesh()` copies the signed source vertices and
+active face fields into an owned CPU mesh, validates triangle/quad corner
+counts and active indices, and constructs a stable triangle index list. Quads
+use diagonal 0–2, producing `(0,1,2)` then `(0,2,3)`. A separate boundary-edge
+list omits this triangulation diagonal. These are native-viewer preparation
+rules; they are not asserted as the original renderer's internal submission
+order.
+
+The renderer applies a reversible viewer transform after parsing: subtract
+the source bounds center and scale the largest extent to one. It keeps the
+original signed integers alongside that transform. The camera fits transformed
+bounds; no arbitrary coordinate adjustment is baked into the format parser.
+
+`mcr::render::prepare_material_diagnostic()` owns copies of the raw palette
+words and texture samples. The canonical executable's FUN_00417ae0 loader
+confirms that each one-byte texture sample indexes a four-byte palette entry.
+The viewer thumbnail path follows that relationship, then emits the low three
+palette bytes in stored order; their display-channel mapping remains
+unverified. The solid mesh path displays face bytes `+24..+26` in stored
+order as a diagnostic. The thumbnail gallery does not apply the candidate UV
+fields to vehicle faces.
+See the [MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md)
+for the current investigation, render results, and remaining questions.

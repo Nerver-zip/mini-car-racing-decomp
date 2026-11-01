@@ -1,0 +1,503 @@
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
+#include "mcr/formats/datfile_index.hpp"
+#include "mcr/render/catalog_selection.hpp"
+#include "mcr/render/material_diagnostic.hpp"
+#include "mcr/render/native_renderer.hpp"
+#include "mcr/render/orbit_camera.hpp"
+#include "mcr/render/vehicle_mesh.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace {
+
+using namespace mcr;
+
+struct LoadedVehicle {
+    std::size_t model_index{};
+    int requested_variant{};
+    std::size_t dat_id{};
+    std::size_t resource_length{};
+    render::VehicleMesh mesh;
+    render::DiagnosticMaterial material;
+};
+
+struct LoadAttempt {
+    std::size_t dat_id{};
+    std::size_t resource_length{};
+    bool extent_resolved{};
+    bool geometry_parse{};
+    bool mesh_preparation{};
+    bool material_preparation{};
+    std::optional<LoadedVehicle> vehicle;
+    std::string error;
+};
+
+class DatVehicleSource {
+public:
+    explicit DatVehicleSource(const std::filesystem::path& path) : path_(path) {
+        const auto size = std::filesystem::file_size(path_);
+        if (size < formats::datfile_index_size) {
+            throw std::runtime_error("DAT file is smaller than its index table");
+        }
+        file_.open(path_, std::ios::binary);
+        if (!file_) throw std::runtime_error("could not open DAT file: " + path_.string());
+        std::array<std::byte, formats::datfile_index_size> index_bytes{};
+        file_.read(reinterpret_cast<char*>(index_bytes.data()),
+                   static_cast<std::streamsize>(index_bytes.size()));
+        if (file_.gcount() != static_cast<std::streamsize>(index_bytes.size())) {
+            throw std::runtime_error("could not read DAT index table");
+        }
+        const auto parsed = formats::parse_datfile_index(index_bytes, size);
+        const auto* index = std::get_if<formats::DatfileIndex>(&parsed);
+        if (index == nullptr) throw std::runtime_error("DAT index failed bounds validation");
+        index_ = *index;
+    }
+
+    [[nodiscard]] LoadAttempt load(std::size_t model, int variant) {
+        LoadAttempt attempt;
+        const auto resource = formats::asphalt_duell_vehicle_model_resource_id(model, variant);
+        if (!resource) {
+            attempt.error = "model or variant is outside the verified lookup table";
+            return attempt;
+        }
+        attempt.dat_id = *resource;
+        const auto extent = index_.entry(*resource);
+        if (!extent) {
+            attempt.error = "DAT resource index is outside the parsed archive table";
+            return attempt;
+        }
+        attempt.extent_resolved = true;
+        attempt.resource_length = extent->length;
+        if (extent->length > formats::asphalt_duell_mesh_max_payload_size) {
+            attempt.error = "resource extent exceeds the bounded mesh parser limit";
+            return attempt;
+        }
+
+        std::vector<std::byte> bytes(extent->length);
+        file_.clear();
+        file_.seekg(static_cast<std::streamoff>(extent->offset), std::ios::beg);
+        file_.read(reinterpret_cast<char*>(bytes.data()),
+                   static_cast<std::streamsize>(bytes.size()));
+        if (file_.gcount() != static_cast<std::streamsize>(bytes.size())) {
+            attempt.error = "could not read the indexed resource extent";
+            return attempt;
+        }
+
+        const auto decoded = formats::decode_asphalt_duell_mesh_payload(bytes);
+        const auto* view = std::get_if<formats::AsphaltDuellMeshPayloadView>(&decoded);
+        if (view == nullptr) {
+            attempt.error = "mesh payload parser rejected the indexed resource";
+            return attempt;
+        }
+        attempt.geometry_parse = true;
+
+        auto prepared = render::prepare_vehicle_mesh(*view);
+        auto* mesh = std::get_if<render::VehicleMesh>(&prepared);
+        if (mesh == nullptr) {
+            attempt.error = "mesh preparation rejected invalid topology or indices";
+            return attempt;
+        }
+        attempt.mesh_preparation = true;
+
+        auto material_result = render::prepare_material_diagnostic(*view);
+        auto* material = std::get_if<render::DiagnosticMaterial>(&material_result);
+        if (material == nullptr) {
+            attempt.error = "material diagnostics rejected a face selector or source field";
+            return attempt;
+        }
+        attempt.material_preparation = true;
+        attempt.vehicle = LoadedVehicle{model, variant, *resource, extent->length,
+                                        std::move(*mesh), std::move(*material)};
+        return attempt;
+    }
+
+    [[nodiscard]] const std::filesystem::path& path() const noexcept { return path_; }
+
+private:
+    std::filesystem::path path_;
+    std::ifstream file_;
+    formats::DatfileIndex index_{};
+};
+
+struct Options {
+    std::filesystem::path dat_path{"extracted/asphalt-duell/datfile.dat"};
+    std::filesystem::path report_path{"analysis/raw/mcr05-catalog-validation.json"};
+    std::optional<std::filesystem::path> capture_defaults;
+    bool validate_all{};
+};
+
+void print_usage() {
+    std::cout <<
+        "Usage: mcr_vehicle_viewer [--dat PATH] [--validate-all] [--report PATH] "
+        "[--capture-defaults DIR]\n"
+        "Interactive controls:\n"
+        "  0-7 select model; Left/Right select variants 0-12; D selects default variant\n"
+        "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
+        "  R reset camera; W wireframe; C back-face culling; T texture atlas; P grayscale/index palette\n"
+        "  M reload current DAT resource; Escape quit\n"
+        "Material views are diagnostic: face byte order, palette channels, UV mapping, and texture orientation remain unverified.\n";
+}
+
+[[nodiscard]] std::string vehicle_name(std::size_t model) {
+    if (model == 0) return "Micro";
+    if (model == 1) return "Kleinwagen";
+    return "Model " + std::to_string(model);
+}
+
+[[nodiscard]] std::string variant_name(int variant) {
+    return variant < 0 ? "Default (variant 0)" : "Variant " + std::to_string(variant);
+}
+
+void show_load_status(const LoadAttempt& attempt) {
+    if (!attempt.vehicle) {
+        std::cerr << "load failed: " << attempt.error << '\n';
+        return;
+    }
+    const auto& v = *attempt.vehicle;
+    std::cout << "model=" << v.model_index << " name=" << vehicle_name(v.model_index)
+              << " " << variant_name(v.requested_variant) << " DAT=" << v.dat_id
+              << " vertices=" << v.mesh.source_vertices.size()
+              << " faces=" << v.mesh.faces.size()
+              << " triangles=" << v.mesh.triangle_count
+              << " quads=" << v.mesh.quad_count
+              << " textures=" << v.material.textures.size()
+              << " (diagnostic palette/material view)\n";
+}
+
+void write_ppm(const std::filesystem::path& path, int width, int height,
+               const std::vector<std::uint8_t>& rgba) {
+    if (rgba.size() != static_cast<std::size_t>(width) * height * 4U) {
+        throw std::runtime_error("pixel buffer size does not match capture dimensions");
+    }
+    std::ofstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("could not create screenshot: " + path.string());
+    file << "P6\n" << width << ' ' << height << "\n255\n";
+    for (std::size_t i = 0; i < rgba.size(); i += 4U) {
+        file.put(static_cast<char>(rgba[i]));
+        file.put(static_cast<char>(rgba[i + 1U]));
+        file.put(static_cast<char>(rgba[i + 2U]));
+    }
+    if (!file) throw std::runtime_error("failed while writing screenshot: " + path.string());
+}
+
+[[nodiscard]] std::string json_escape(const std::string& value) {
+    std::string result;
+    for (const auto c : value) {
+        switch (c) {
+        case '"': result += "\\\""; break;
+        case '\\': result += "\\\\"; break;
+        case '\n': result += "\\n"; break;
+        case '\r': result += "\\r"; break;
+        case '\t': result += "\\t"; break;
+        default: result += c; break;
+        }
+    }
+    return result;
+}
+
+struct ValidationRow {
+    std::size_t model{};
+    int variant{};
+    std::size_t dat_id{};
+    bool extent{};
+    bool parse{};
+    bool mesh{};
+    bool material{};
+    bool gpu{};
+    bool draw{};
+    bool visible{};
+    std::size_t resource_length{};
+    std::size_t vertices{};
+    std::size_t faces{};
+    std::size_t palette_entries{};
+    std::size_t textures{};
+    std::size_t triangles{};
+    std::size_t quads{};
+    std::size_t geometry_pixels{};
+    std::string failure;
+};
+
+void write_validation_report(const std::filesystem::path& path,
+                             const std::string& graphics,
+                             const std::filesystem::path& dat_path,
+                             const std::vector<ValidationRow>& rows) {
+    if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path());
+    std::ofstream out(path);
+    if (!out) throw std::runtime_error("could not create validation report: " + path.string());
+    std::size_t passed = 0;
+    for (const auto& row : rows) if (row.visible) ++passed;
+    out << "{\n  \"graphics_context\": \"" << json_escape(graphics)
+        << "\",\n  \"dat_path\": \"" << json_escape(dat_path.string())
+        << "\",\n  \"summary\": {\"total\": " << rows.size()
+        << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
+        << "},\n  \"material_mode\": \"indexed samples expanded through low three palette bytes in stored order; channel order, UV mapping, texture orientation, and filtering are diagnostic/unverified\",\n  \"resources\": [\n";
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const auto& r = rows[i];
+        out << "    {\"model_index\": " << r.model
+            << ", \"model_name\": \"" << json_escape(vehicle_name(r.model))
+            << "\", \"variant_index\": " << r.variant
+            << ", \"dat_id\": " << r.dat_id
+            << ", \"resource_length\": " << r.resource_length
+            << ", \"extent_resolved\": " << (r.extent ? "true" : "false")
+            << ", \"geometry_parse\": " << (r.parse ? "true" : "false")
+            << ", \"mesh_preparation\": " << (r.mesh ? "true" : "false")
+            << ", \"material_preparation\": " << (r.material ? "true" : "false")
+            << ", \"vertices\": " << r.vertices
+            << ", \"faces\": " << r.faces
+            << ", \"triangles\": " << r.triangles
+            << ", \"quads\": " << r.quads
+            << ", \"palette_entries\": " << r.palette_entries
+            << ", \"textures\": " << r.textures
+            << ", \"gpu_buffer_creation\": " << (r.gpu ? "true" : "false")
+            << ", \"draw\": " << (r.draw ? "true" : "false")
+            << ", \"visible_geometry\": " << (r.visible ? "true" : "false")
+            << ", \"geometry_pixels\": " << r.geometry_pixels
+            << ", \"material_status\": \"diagnostic only; exact game semantics unverified\""
+            << ", \"failure_reason\": \"" << json_escape(r.failure) << "\"}"
+            << (i + 1U == rows.size() ? "\n" : ",\n");
+    }
+    out << "  ]\n}\n";
+    if (!out) throw std::runtime_error("failed while writing validation report");
+}
+
+[[nodiscard]] bool run_validation(const Options& options) {
+    DatVehicleSource source(options.dat_path);
+    render::NativeRenderer renderer({"MCR-05 batch validation", 800, 600, true});
+    std::vector<ValidationRow> rows;
+    rows.reserve(formats::asphalt_duell_vehicle_model_count *
+                 formats::asphalt_duell_vehicle_variant_count);
+    std::size_t failed = 0;
+    if (options.capture_defaults) std::filesystem::create_directories(*options.capture_defaults);
+
+    for (std::size_t model = 0; model < formats::asphalt_duell_vehicle_model_count; ++model) {
+        for (int variant = 0; variant <
+             static_cast<int>(formats::asphalt_duell_vehicle_variant_count); ++variant) {
+            ValidationRow row;
+            row.model = model;
+            row.variant = variant;
+            try {
+                auto attempt = source.load(model, variant);
+                row.dat_id = attempt.dat_id;
+                row.resource_length = attempt.resource_length;
+                row.extent = attempt.extent_resolved;
+                row.parse = attempt.geometry_parse;
+                row.mesh = attempt.mesh_preparation;
+                row.material = attempt.material_preparation;
+                if (!attempt.vehicle) {
+                    row.failure = attempt.error;
+                    rows.push_back(std::move(row));
+                    ++failed;
+                    continue;
+                }
+                const auto& vehicle = *attempt.vehicle;
+                row.vertices = vehicle.mesh.source_vertices.size();
+                row.faces = vehicle.mesh.faces.size();
+                row.palette_entries = vehicle.material.raw_palette_words.size();
+                row.textures = vehicle.material.textures.size();
+                row.triangles = vehicle.mesh.triangle_count;
+                row.quads = vehicle.mesh.quad_count;
+                render::OrbitCamera camera;
+                camera.fit(vehicle.mesh.display_minimum, vehicle.mesh.display_maximum);
+                renderer.replace_scene(vehicle.mesh, vehicle.material);
+                row.gpu = true;
+                render::NativeFrameOptions frame;
+                frame.width = 800;
+                frame.height = 600;
+                frame.show_texture_atlas = true;
+                frame.grayscale_texture_indices = false;
+                renderer.draw(camera, frame);
+                row.draw = true;
+                row.geometry_pixels = renderer.read_geometry_coverage_pixels(frame.width,
+                                                                               frame.height);
+                row.visible = row.geometry_pixels >= 250U;
+                if (!row.visible) row.failure = "draw completed but depth coverage was below 250 pixels";
+                if (options.capture_defaults && variant == 0) {
+                    int width = 0;
+                    int height = 0;
+                    const auto pixels = renderer.read_rgba(width, height);
+                    const auto file = *options.capture_defaults /
+                        ("model-" + std::to_string(model) + "-variant-0-dat-" +
+                         std::to_string(vehicle.dat_id) + ".ppm");
+                    write_ppm(file, width, height, pixels);
+                }
+                if (!row.visible) ++failed;
+            } catch (const std::exception& error) {
+                row.failure = error.what();
+                ++failed;
+            }
+            if ((rows.size() + 1U) % 13U == 0U) {
+                std::cout << "validated " << rows.size() + 1U << "/104 resources\r"
+                          << std::flush;
+            }
+            rows.push_back(std::move(row));
+        }
+    }
+    std::cout << "\n";
+    write_validation_report(options.report_path, renderer.graphics_description(),
+                            source.path(), rows);
+    std::cout << "graphics=" << renderer.graphics_description()
+              << " resources=" << rows.size() << " visible=" << rows.size() - failed
+              << " failed=" << failed << " report=" << options.report_path << '\n';
+    return failed == 0 && rows.size() == 104U;
+}
+
+[[nodiscard]] Options parse_options(int argc, char** argv) {
+    Options options;
+    for (int i = 1; i < argc; ++i) {
+        const std::string argument = argv[i];
+        if (argument == "--help" || argument == "-h") {
+            print_usage();
+            std::exit(0);
+        } else if (argument == "--dat" && i + 1 < argc) {
+            options.dat_path = argv[++i];
+        } else if (argument == "--validate-all") {
+            options.validate_all = true;
+        } else if (argument == "--report" && i + 1 < argc) {
+            options.report_path = argv[++i];
+        } else if (argument == "--capture-defaults" && i + 1 < argc) {
+            options.capture_defaults = std::filesystem::path(argv[++i]);
+        } else {
+            throw std::runtime_error("unknown or incomplete argument: " + argument);
+        }
+    }
+    return options;
+}
+
+void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
+               bool wire, bool cull, bool atlas, bool gray) {
+    std::ostringstream title;
+    title << "Native Vehicle Viewer | " << vehicle_name(vehicle.model_index)
+          << " M" << vehicle.model_index << ' ' << variant_name(vehicle.requested_variant)
+          << " DAT " << vehicle.dat_id << " | " << vehicle.mesh.source_vertices.size()
+          << " vertices " << vehicle.mesh.faces.size() << " faces ("
+          << vehicle.mesh.triangle_count << " triangles, " << vehicle.mesh.quad_count
+          << " quads) | " << vehicle.material.textures.size() << " textures"
+          << " | " << (wire ? "wireframe" : "solid raw-face-byte diagnostic")
+          << " | " << (cull ? "culling on" : "culling off")
+          << " | " << (atlas ? (gray ? "texture index gray" : "palette byte-order preview")
+                                : "texture atlas hidden");
+    SDL_SetWindowTitle(renderer.window(), title.str().c_str());
+}
+
+void print_controls() {
+    std::cout << "Controls: 0-7 model, Left/Right variant, D default, PgUp/PgDn model, "
+                 "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, "
+                 "C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
+    std::cout << "Palette channel order, face-color order, UV mapping, and texture row orientation "
+                 "are shown diagnostically and are not established as original rendering.\n";
+}
+
+int run_interactive(const Options& options) {
+    DatVehicleSource source(options.dat_path);
+    render::NativeRenderer renderer;
+    render::VehicleCatalogSelection selection;
+    bool wire = false;
+    bool cull = false;
+    bool atlas = true;
+    bool gray = false;
+    bool running = true;
+    render::OrbitCamera camera;
+    std::optional<LoadedVehicle> current;
+
+    auto load_current = [&] {
+        auto attempt = source.load(selection.model_index(), selection.variant());
+        show_load_status(attempt);
+        if (!attempt.vehicle) {
+            SDL_SetWindowTitle(renderer.window(),
+                ("Vehicle load error: " + attempt.error).c_str());
+            return;
+        }
+        renderer.replace_scene(attempt.vehicle->mesh, attempt.vehicle->material);
+        camera.fit(attempt.vehicle->mesh.display_minimum,
+                   attempt.vehicle->mesh.display_maximum);
+        current = std::move(attempt.vehicle);
+        set_title(renderer, *current, wire, cull, atlas, gray);
+    };
+    load_current();
+    print_controls();
+
+    while (running) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_EVENT_QUIT) running = false;
+            else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+                const auto key = event.key.key;
+                bool reload = false;
+                if (key == SDLK_ESCAPE) running = false;
+                else if (key >= SDLK_0 && key <= SDLK_7) {
+                    (void)selection.select_model(static_cast<std::size_t>(key - SDLK_0));
+                    reload = true;
+                } else if (key == SDLK_LEFT || key == SDLK_RIGHT) {
+                    selection.cycle_variant(key == SDLK_RIGHT ? 1 : -1);
+                    reload = true;
+                } else if (key == SDLK_D) {
+                    (void)selection.select_variant(
+                        formats::asphalt_duell_default_vehicle_variant);
+                    reload = true;
+                } else if (key == SDLK_PAGEUP || key == SDLK_PAGEDOWN) {
+                    selection.cycle_model(key == SDLK_PAGEUP ? 1 : -1);
+                    reload = true;
+                } else if (key == SDLK_R) camera.reset();
+                else if (key == SDLK_W) wire = !wire;
+                else if (key == SDLK_C) cull = !cull;
+                else if (key == SDLK_T) atlas = !atlas;
+                else if (key == SDLK_P) gray = !gray;
+                else if (key == SDLK_M) reload = true;
+                else if (key == SDLK_H) print_controls();
+                if (reload) load_current();
+                else if (current) set_title(renderer, *current, wire, cull, atlas, gray);
+            } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+                camera.zoom(event.wheel.y);
+            } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+                if ((event.motion.state & SDL_BUTTON_LMASK) != 0U)
+                    camera.orbit(event.motion.xrel, event.motion.yrel);
+                if ((event.motion.state & SDL_BUTTON_RMASK) != 0U)
+                    camera.pan(event.motion.xrel, event.motion.yrel);
+            }
+        }
+        if (!current) {
+            SDL_Delay(50);
+            continue;
+        }
+        int width = 0;
+        int height = 0;
+        if (!SDL_GetWindowSizeInPixels(renderer.window(), &width, &height))
+            throw std::runtime_error(std::string("could not query window size: ") + SDL_GetError());
+        render::NativeFrameOptions frame;
+        frame.width = width;
+        frame.height = height;
+        frame.wireframe = wire;
+        frame.backface_culling = cull;
+        frame.show_texture_atlas = atlas;
+        frame.grayscale_texture_indices = gray;
+        renderer.draw(camera, frame);
+        renderer.present();
+    }
+    return 0;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    try {
+        const auto options = parse_options(argc, argv);
+        if (options.validate_all) return run_validation(options) ? 0 : 1;
+        return run_interactive(options);
+    } catch (const std::exception& error) {
+        std::cerr << "mcr_vehicle_viewer: " << error.what() << '\n';
+        return 1;
+    }
+}
