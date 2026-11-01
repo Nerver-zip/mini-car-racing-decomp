@@ -68,7 +68,10 @@ entries as queue type 1; `FUN_00423c50` routes type 1 through the clipped
 pointer is not read by that branch. Separately, the type-3 cylinder is base
 handle 5 and appears three times in component data; active detached parts use
 the type-0 projected-face path, but no evidence identifies those components
-as wheels or places them at the four contact points.
+as wheels or places them at the four contact points. Complete direct-offset
+searches confine the component-list fields to construction, activation,
+detached queueing, and reset functions; computed or aliased accesses remain
+outside that search.
 Reference comparison stays `not_compared` for every resource because the
 captures are not matched in camera and scale.
 

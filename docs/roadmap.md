@@ -175,9 +175,10 @@ pipeline passes do not establish appearance parity.
       `this + 0x23240` follows queue type 1 through the clipped 16-bit raster
       path, and its stored `+0x7cd4` pointer is not read by that branch. The
       procedural cylinder appears three times in component data used by the
-      separate detached-part path, but its identity and locations as wheels
-      remain unverified. The four-point path feeds rolling samples and a
-      screen-space line/pattern recorder.
+      separate detached-part path; complete direct-offset searches of those
+      component-list fields found no normal wheel transform or draw link. Its
+      identity and locations as wheels remain unverified. The four-point path
+      feeds rolling samples and a screen-space line/pattern recorder.
 - [ ] Capture the actual DirectDraw pixel-format return for relevant display
       modes and reconstruct the transformed lighting inputs; current RGB565
       masks are from one Wine primary-surface log.

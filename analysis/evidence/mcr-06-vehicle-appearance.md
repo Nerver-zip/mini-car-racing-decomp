@@ -191,6 +191,21 @@ component renderer when activated, but does not establish that it is a tire or
 place it at a wheel location. Keep native wheel identity and assembly
 unverified.
 
+To bound direct component-table references, complete Ghidra byte searches for
+the little-endian offsets `+0x1a60`, `+0x1a80`, and `+0x1a88` covered 524,856
+initialized bytes across six memory blocks. Their matches are confined to
+`FUN_004102a0`, `FUN_004103a0`, `FUN_00410460`, and `FUN_004106e0`:
+`ev_6f66425ab2fa5eb2015222a75ecab7d337d6d37a8593579c2694064b191a2156`,
+`ev_71218dbef803ab0dc31a0f6aa64ad12ca11c972cb18cca35ef597a95a32b0cac`, and
+`ev_7ba8525e53908e47ca5fc30fc1cc795e42fc361de2f450ce5c55291d97efc336`.
+`FUN_004103a0` (RVA `0x103a0`, pseudocode Evidence
+`ev_5660effd2f03b851140c98009456f7ccdc67e8f1a956719b0efc89e8ce45fa90`)
+calls `FUN_00410620` and `FUN_004106a0`, then clears the component active byte
+when the latter succeeds. Together, these direct accesses describe component
+construction, activation, queueing, and reset. The search does not rule out
+aliased or computed accesses, and it adds no link from the cylinder to a
+normal wheel transform or draw.
+
 The four animated points are separately traced through `FUN_0040b460` (RVA
 `0x0b460`, Evidence
 `ev_c2f9505dc53961aea6d7210f089094fc249f31e51d3a10a3d73e9d2547f25073`). Under
