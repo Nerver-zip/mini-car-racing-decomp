@@ -56,8 +56,9 @@ and [record-chain specification](../formats/asphalt-duell-record-chain.md).
 The MCR-03 record lineage and consumer trace is recorded in
 [mcr-03-record-lineage.md](../analysis/evidence/mcr-03-record-lineage.md).
 The variable-step record-chain structure is reproducible, but its semantic
-role is unresolved. The MCR-03 108-byte records remain an in-memory
-observation without an established resource origin. No track or vehicle
+role is unresolved. Initialization, selected-ID population, reset,
+construction, and bulk-update writers for the MCR-03 108-byte records are
+identified, but their DAT origin remains unresolved. No track or vehicle
 resource is confirmed. M1 remains open until track and car payloads are tied
 to their consumers.
 
@@ -65,10 +66,11 @@ to their consumers.
 
 - [ ] Establish an isolated Asphalt Duell runtime reference for graphics,
       timing and controls. A bounded Wine replay with `Y:` registered as a
-      CD-ROM opened and read `datfile.dat`; the user reports reaching the intro
-      trailer and expects the main menu after skipping it. Controlled menu,
-      input, timing, and gameplay evidence is still missing, so behavioral
-      fidelity remains unverified.
+      CD-ROM opened and read `datfile.dat`; the user reports seeing the intro
+      trailer and says skipping it would show the main menu. The controlled
+      replay did not capture either screen. Controlled input, timing, and
+      gameplay evidence is still missing, so behavioral fidelity remains
+      unverified.
 - [ ] Add SDL3 platform services for window, input, timing and audio.
 - [ ] Choose rendering based on original evidence, not marketing labels:
       SDL renderer, OpenGL, or a Vulkan backend if justified.

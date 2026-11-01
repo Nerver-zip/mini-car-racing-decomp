@@ -22,17 +22,18 @@ not required, and no equivalence to the eGames edition is asserted.
 - The initial static baseline did not execute the binary. A later, separately
   authorized Wine run first stopped at the original-CD/data check. With the
   `Y:` drive registered as a CD-ROM, a bounded replay opened and read
-  `datfile.dat`; the user reports reaching the intro trailer and expects the
-  main menu after skipping it. The controlled replay did not inspect that
-  screen or gameplay; details are in
+  `datfile.dat`. The user reports seeing the intro trailer and says skipping
+  it would show the main menu. The controlled replay did not capture either
+  screen or inspect gameplay; details are in
   `analysis/evidence/mcr-03-record-lineage.md`.
 - Five sampled archive windows had moderate-to-high entropy, but this does
   not identify compression. One PCM WAVE payload is validated; entry 139 has
   a color-conversion path but its image role is unknown.
-- Next static work: identify the upstream writer and resource origin of the
-  108-byte records, map IDs to track/car/menu consumers, resolve entry 139's
-  row-byte semantics, trace frame-level DirectDraw operations and DirectInput
-  calls, and keep testing for a Direct3D interface path.
+- Next static work: trace remaining indirect writer/consumer paths and the
+  resource origin of the 108-byte records; map IDs to track/car/menu
+  consumers, resolve entry 139's row-byte semantics, trace frame-level
+  DirectDraw operations and DirectInput calls, and keep testing for a
+  Direct3D interface path.
 - The current C++ experiment decodes and bounds-checks only the archive index;
   it is not a game implementation or runtime compatibility claim.
 
@@ -150,14 +151,19 @@ direct `AsphaltDuell.exe` run resolved `Y:\` as its current directory, opened
 `Y:\datfile.dat`, and completed repeated `ReadFile` calls before the 15-second
 timeout. Hash checks before and after matched the pinned EXE and DAT.
 
-The user reports that their `StartUp.exe` launch with this mapping reaches the
-intro trailer; the main menu is expected after skipping it. The controlled
-follow-up did not click the launcher, capture the application window, or
-verify menu/gameplay behavior. Wine logged DirectPlay provider failures after
-the DAT reads. Local runtime traces remain under the ignored
-`analysis/raw/runtime-traces/mcr03/followup/` directory.
+You report seeing the intro trailer from your `StartUp.exe` launch and say
+skipping it would show the game's main menu. The controlled follow-up did not
+click the launcher or capture either screen, so the trailer/menu report remains
+user-reported and is not evidence from that replay. It did not verify
+controls or gameplay. Wine logged DirectPlay provider failures after the DAT
+reads. The latest runner trace is under the ignored
+`analysis/raw/runtime-traces/mcr03/followup/20261101T011356Z-619651/` directory.
 
-Validation after the documentation update: `cmake --preset dev` and
-`cmake --build --preset dev` succeeded; `ctest --preset dev` passed all 9
-tests, including both local-asset checks. The evidence report is
+Validation after the final documentation and runner updates passed:
+`cmake --preset dev`, `cmake --build --preset dev`, and `ctest --preset dev`
+(9/9, including both local-asset checks). `bash -n` and a Bubblewrap check of
+the home masking/read-write mounts passed. The 15-second Wine replay opened
+`Y:\datfile.dat`, completed repeated successful reads, and timed out with
+status 124; the pinned executable and DAT hashes matched after the run. The
+evidence report is
 [`mcr-03-record-lineage.md`](../analysis/evidence/mcr-03-record-lineage.md).

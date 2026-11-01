@@ -81,11 +81,13 @@ object, load the whole archive, or claim game compatibility.
   vehicle, checkpoint, collision structure, or vehicle-physics record.
 - The mode consumers receive a stack descriptor around an 864-byte copy of
   eight 108-byte records from object offset `+0x33a0`; the DAT staging buffer
-  is a separate pointer. The record writer and any relationship to a specific
-  resource remain unresolved. Their consumers reach static lookup tables,
-  per-object tables, trigonometric transforms, strings, and output records,
-  without establishing a track or vehicle role; see the
-  [MCR-03 trace](../analysis/evidence/mcr-03-record-lineage.md).
+  is a separate pointer. Initialization, selected-ID population, reset,
+  construction, and bulk-update writers for these records are now identified.
+  Some setup values come from a fixed executable table. A direct copy from the
+  DAT staging area, the records' exact resource origin, and their gameplay
+  roles remain unresolved. Their consumers reach static lookup tables,
+  per-object tables, trigonometric transforms, strings, and output records;
+  see the [MCR-03 trace](../analysis/evidence/mcr-03-record-lineage.md).
 - The launcher and game executable are separate. The disc autorun names
   `StartUp.exe`; the launcher calls `CreateProcessA` for `AsphaltDuell.exe`.
 - Direct3D interface GUID constants are present but have no Ghidra xrefs in
@@ -132,12 +134,15 @@ object, load the whole archive, or claim game compatibility.
 
 1. Trace the frame-level DirectDraw path, clipping, palettes and lock behavior;
    continue searching for constructed or indirect Direct3D interfaces.
-2. Find the upstream writer for the 108-byte records and connect its values
-   to individual resource starts; identify a track and car through callers
-   and payload decoders before creating normalized content types.
-3. Continue runtime observation only within authorized isolated runs; a
-   repeatable menu/game reference is still unavailable after the MCR-03
-   startup check stopped at the original-CD/data prompt.
+2. Continue tracing remaining indirect writer and consumer paths; connect the
+   108-byte records to individual resource starts and identify a track and car
+   through callers and payload decoders before creating normalized content
+   types.
+3. Continue runtime observation only within authorized isolated runs. The
+   bounded MCR-03 replay passed the CD-ROM check and read `datfile.dat`; the
+   user reports seeing the intro trailer and says skipping it would show the
+   main menu. The controlled replay did not capture either screen, so a
+   repeatable menu/game reference is still unavailable.
 4. Choose the first native vertical slice after those facts are available.
 
 ## Fidelity policy

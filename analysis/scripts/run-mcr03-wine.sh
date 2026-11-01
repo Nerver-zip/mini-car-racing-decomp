@@ -74,8 +74,24 @@ CAPTURE_SCREEN="${MCR03_CAPTURE_SCREEN:-0}"
 RUN_ID="$(date -u '+%Y%m%dT%H%M%SZ')-$$"
 RUN_DIR="$RUN_ROOT/$RUN_ID"
 CD_VIEW="$RUN_DIR/cd"
-mkdir -p "$WINE_PREFIX" "$RUN_DIR/tmp/.X11-unix" "$RUN_DIR/x11/.X11-unix" "$CD_VIEW"
+mkdir -p "$WINE_PREFIX" "$RUN_DIR/home" "$RUN_DIR/tmp/.X11-unix" \
+  "$RUN_DIR/x11/.X11-unix" "$CD_VIEW"
 mkdir -p "$RUN_DIR/xdg-data" "$RUN_DIR/xdg-config" "$RUN_DIR/xdg-cache"
+
+# Hide host home directories, then expose this repository read-only. When the
+# checkout is under /home, recreate only its path so the read-only bind works.
+HOME_ISOLATION_ARGS=(--tmpfs /home)
+if [[ "$REPO_ROOT" == /home/* ]]; then
+  REPO_RELATIVE="${REPO_ROOT#/home/}"
+  REPO_COMPONENTS=()
+  IFS=/ read -r -a REPO_COMPONENTS <<<"$REPO_RELATIVE"
+  REPO_PATH=/home
+  for REPO_COMPONENT in "${REPO_COMPONENTS[@]}"; do
+    REPO_PATH="$REPO_PATH/$REPO_COMPONENT"
+    HOME_ISOLATION_ARGS+=(--dir "$REPO_PATH")
+  done
+fi
+HOME_ISOLATION_ARGS+=(--ro-bind "$REPO_ROOT" "$REPO_ROOT")
 
 X11_BIND_ARGS=()
 if [[ -d /tmp/.X11-unix ]]; then
@@ -99,6 +115,7 @@ run_isolated() {
     --new-session \
     --unshare-net \
     --ro-bind / / \
+    "${HOME_ISOLATION_ARGS[@]}" \
     --dev /dev \
     --proc /proc \
     --bind "$WINE_PREFIX" "$WINE_PREFIX" \
@@ -108,6 +125,7 @@ run_isolated() {
     --chdir "$CD_VIEW" \
     --setenv WINEPREFIX "$WINE_PREFIX" \
     --setenv WINEDEBUG -all \
+    --setenv HOME "$RUN_DIR/home" \
     --setenv XDG_DATA_HOME "$RUN_DIR/xdg-data" \
     --setenv XDG_CONFIG_HOME "$RUN_DIR/xdg-config" \
     --setenv XDG_CACHE_HOME "$RUN_DIR/xdg-cache" \
@@ -120,7 +138,8 @@ run_isolated() {
 cleanup_prefix() {
   # WINE_PREFIX is fixed to this task's ignored prefix; this cannot address
   # Wine processes using the user's ordinary ~/.wine or another prefix.
-  run_isolated wineserver -k >/dev/null 2>&1 || true
+  run_isolated timeout --signal=TERM --kill-after=2s 10s wineserver -k \
+    >/dev/null 2>&1 || true
 }
 trap cleanup_prefix EXIT
 trap 'exit 130' INT
@@ -138,7 +157,8 @@ run_isolated timeout --signal=TERM --kill-after=2s 30s \
   wine reg add 'HKLM\Software\Wine\Drives' /v 'y:' /t REG_SZ /d cdrom /f \
   >"$RUN_DIR/drive-setup.log" 2>&1 || fail 'Wine CD-ROM drive registration failed; see drive-setup.log'
 
-run_isolated winepath -w . >"$RUN_DIR/current-directory.txt" 2>&1
+run_isolated timeout --signal=TERM --kill-after=2s 10s winepath -w . \
+  >"$RUN_DIR/current-directory.txt" 2>&1 || fail 'Wine current-directory check timed out or failed'
 if ! rg -qi '^Y:' "$RUN_DIR/current-directory.txt"; then
   fail 'Wine did not resolve the current directory to Y:; see current-directory.txt'
 fi
@@ -150,6 +170,8 @@ run_isolated timeout --signal=TERM --kill-after=3s "$TIMEOUT_SECONDS" \
 WINE_RUN_PID=$!
 sleep 6
 if kill -0 "$WINE_RUN_PID" 2>/dev/null; then
+  # Screen capture tools need the host graphical session and run outside bwrap.
+  # Capture is opt-in, bounded, and saved only in this ignored per-run directory.
   if [[ "$CAPTURE_SCREEN" == 1 && "$DISPLAY_BACKEND" == wayland ]] && command -v grim >/dev/null 2>&1; then
     timeout --signal=TERM --kill-after=1s 5s grim "$RUN_DIR/screen.png" \
       >"$RUN_DIR/screenshot.log" 2>&1 || true

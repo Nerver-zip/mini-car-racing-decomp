@@ -37,7 +37,8 @@ area, so the initializer does not explain the active records' origin.
 The small decompilation of `FUN_0041b0f0` (VA `0x41b0f0`, RVA `0x1b0f0`)
 shows default sentinel and zero writes through offset `+0x54`, then clears a
 byte at `+0x58`. This identifies an initializer shape only; it does not give
-those fields semantic names or prove a serialized layout.
+those fields semantic names or prove a serialized layout. Its REA evidence ID
+is `ev_70a3e0fa311046d86f87f589f573f9a1577968b31ef7e5f3706d58629e4d82a8`.
 
 For the mode 1/5/6 path, `FUN_00421f10` is called at VA `0x41af0a`; the
 864-byte record array is copied back to `EBP + 0x33a0` at
@@ -204,11 +205,11 @@ cd "$HOME/Games/asphalt-duell"
 WINEPREFIX="$HOME/.wine-asphalt-duell" wine ./StartUp.exe
 ```
 
-You report that this launches through the intro trailer; skipping the trailer
-is expected to expose the main menu. This is user-reported runtime evidence,
-not a screen captured in the controlled replay. Mapping the game directory as
-a CD-ROM drive satisfies the observed drive-type check; it does not patch the
-binary or skip the check.
+You report seeing the intro trailer after this launch and say skipping it
+would show the game's main menu. This is user-reported runtime evidence; the
+controlled replay did not capture either screen. Mapping the game directory
+as a CD-ROM drive satisfies the observed drive-type check; it does not patch
+the binary or skip the check.
 
 In a separately authorized controlled replay, Wine 11.21 used a dedicated
 prefix, a read-only ISO9660 bind, network isolation, and a 15-second timeout.
@@ -222,9 +223,14 @@ until the timeout (`124`) and was then stopped with the dedicated prefix.
 
 The controlled replay did not click through `StartUp.exe`, capture the game
 window, or verify a menu, controls, or gameplay. Wine logged DirectPlay
-service-provider initialization failures, separate from the successful DAT
-reads. Its local logs are ignored under
-`analysis/raw/runtime-traces/mcr03/followup/20261031T231800Z-610595/`; no
+service-provider initialization failures, as well as Wayland, Vulkan, and
+exception-handler diagnostics whose impact was not determined. These are
+separate from the successful DAT reads. The updated runner replay's `wine.log`
+records `CreateFileW("Y:\\datfile.dat")`, a returned file handle, and repeated
+`ReadFile` calls with `NtReadFile = SUCCESS`; it exited with timeout status
+`124`. Post-run EXE and DAT hashes matched the pinned values. Its local logs
+are ignored under
+`analysis/raw/runtime-traces/mcr03/followup/20261101T011356Z-619651/`; no
 proprietary data or runtime trace is part of the repository diff.
 
 ## Hypothesis / uncertainties
@@ -247,21 +253,23 @@ meanings remain unverified.
 
 ## REA/Ghidra status
 
-For the requested static work, the REA/Ghidra integration is fully operational:
-the pinned PE32/x86 image opened successfully in Ghidra 12.1.2, and REA
-returned its architecture,
-decompiler output, instruction listings, and caller relationships. This covers
-the requested static workflow; it does not make Ghidra's pseudocode equivalent
-to source or resolve every indirect call. The machine-level copies and field
-accesses above are cross-checked against
-instruction evidence rather than treated as faithful source decompilation.
-The existing [startup/platform report](startup-and-platform.md) records the
-imported library inventory. The 59-record evidence bundle (zero unknowns) was
-exported locally to the ignored
-`analysis/raw/rea/mcr-03-evidence-20261031.json`. REA then reported the target
-closed with no cleanup pending; Ghidra 12.1.2's installation, headless,
-native decompiler, and JDK checks passed. The Wine startup prompt is
-independent of the static-analysis integration.
+The REA/Ghidra integration is **not fully operational across all provider
+features**, but it is operational for the requested static analysis. The
+pinned PE32/x86 image opened successfully in Ghidra 12.1.2, and REA returned
+architecture details, decompiler output, instruction listings, and caller
+relationships. The selected provider did not expose REA's generic
+`current_document` navigation operation. That capability gap did not block
+the requested decompilation or the instruction/caller analysis recorded here.
+Ghidra pseudocode remains a hypothesis: the machine-level copies and field
+accesses above are cross-checked against instruction evidence rather than
+treated as faithful source decompilation. The existing
+[startup/platform report](startup-and-platform.md) records the imported
+library inventory. The 59-record evidence bundle (zero unknowns) was exported
+locally to the ignored `analysis/raw/rea/mcr-03-evidence-20261031.json`. REA
+reported the target closed with no cleanup pending; Ghidra 12.1.2's
+installation, headless, native decompiler, and JDK checks passed. The fresh
+single-function export is ignored at
+`analysis/raw/rea/mcr-03-function-20261101.json`.
 
 ## Reproduction
 
@@ -292,6 +300,33 @@ from the read-only ISO, records file and Wine traces, and stops at a bounded
 timeout. Screenshots are disabled by default; set `MCR03_CAPTURE_SCREEN=1`
 only when a local screen capture is needed.
 
+### Runner isolation boundaries
+
+The runner uses bubblewrap with `--unshare-net` and binds the host root
+read-only. It overlays `/home` with a temporary filesystem, then exposes only
+this checkout read-only; Wine's `HOME` points to the per-run directory. The
+only writable host-backed paths inside the sandbox are the dedicated ignored
+Wine prefix at `analysis/raw/wine-mcr03/` and that run's ignored evidence
+directory under `analysis/raw/runtime-traces/mcr03/followup/`. `/tmp` maps to
+a subdirectory of that run directory. The ordinary `~/.wine-asphalt-duell`
+prefix and other host home files are not exposed. Original/extracted files
+remain read-only, and the mounted ISO is checked for `iso9660` and `ro`, then
+bound read-only at `Y:`. Input hashes are checked before the replay; the
+executable and DAT hashes are checked again afterward. Prefix initialization,
+drive registration, current-directory lookup, the game, and prefix shutdown
+all have time bounds. `HOME` is redirected to a fresh directory inside the
+writable run area, rather than the host user's home.
+
+This is a bounded development sandbox, not a complete host filesystem
+container: system files and paths outside `/home`, including mounted-media
+paths, remain visible read-only through the root bind. The current Wayland
+socket under `/run/user` is reachable so the game can open a window; this
+shares the host graphical session. Optional screenshot capture is disabled by
+default and calls `grim` or `import` **outside bubblewrap**, with a five-second
+timeout. Enabling it grants the capture utility access to the host display and
+can capture unrelated visible applications; the resulting image stays in the
+ignored per-run directory.
+
 ## Implementation / tests
 
 No parser or game logic was added. The observed in-memory writers are not
@@ -303,6 +338,7 @@ results are recorded in `docs/research-log.md`.
 
 | Finding | Evidence IDs |
 | --- | --- |
+| Small `FUN_0041b0f0` initializer decompilation | `ev_70a3e0fa311046d86f87f589f573f9a1577968b31ef7e5f3706d58629e4d82a8` |
 | Dispatcher copies, mode call sites, and exact instructions | `ev_246edc1b2c7d07e5412e73153592854d2081c8bd1eab36cd65fdc5e4b9499e28`, `ev_fe3eb5091a856426bc02a81d76b28038f2b9d23e50aad5506f333b98da3a7cce`, `ev_70a3e0fa311046d86f87f589f573f9a1577968b31ef7e5f3706d58629e4d82a8` |
 | Loader staging wrapper and callers | `ev_1e2d8149f11c81c3d66374aaaa1c3a782bec286fe908a8f2a41d95b0ed52e290`; MCR-02 loader evidence in [the structured resource map](mcr-02-structured-resource-map.md) |
 | `FUN_00421f10` fields and helpers | `ev_d07fe1249f09bc566cb7167c847e2f8df5d70fc235055fa1721b8cec20a686b0`, `ev_cd3cb9e2a4e145f150e2c13c9d3cd473e1ced55ea1fd54cb9653b6bbf1bfaa91`, `ev_bff03ce619ae8318fae09d0ac4874b74c8c9e7143e85e3a0c8022b95ec0a6520`, `ev_d1e122c53dbc8928617e9eff56d4248a08d3c82c8e1e1caa1c92b9a8e7e1295b` |
