@@ -242,6 +242,39 @@ int main() {
                     wine_rgb565->green_width == 6U &&
                     wine_rgb565->blue_width == 5U,
                 "captured DirectDraw RGB565 masks resolve to their native shifts and widths");
+    if (wine_rgb565) {
+        const std::array<std::uint16_t, 4> supersamples{
+            0xf800U, 0x07e0U, 0x001fU, 0xffffU,
+        };
+        std::array<std::uint16_t, 8> destination{};
+        const auto resolved = mcr::render::resolve_native_2x_rgb16(
+            supersamples, 2U, 2U, destination, 4U, 1U, 1U, *wine_rgb565);
+        ok &= check(resolved && destination[5] == 0x7befU,
+                    "native 2x compositor averages four masked RGB565 samples into the target rectangle");
+
+        const std::array<std::uint16_t, 4> covered_samples{
+            0xf800U, 0U, 0xf800U, 0U,
+        };
+        std::array<std::uint16_t, 1> underlay{0x001fU};
+        const auto blended = mcr::render::resolve_native_2x_rgb16(
+            covered_samples, 2U, 2U, underlay, 1U, 0U, 0U, *wine_rgb565);
+        ok &= check(blended && underlay[0] == 0x780fU,
+                    "native zero subsamples retain the DirectDraw underlay before mask averaging");
+
+        const std::array<std::uint16_t, 4> empty_samples{};
+        std::array<std::uint16_t, 1> untouched{0x1234U};
+        const auto empty_resolve = mcr::render::resolve_native_2x_rgb16(
+            empty_samples, 2U, 2U, untouched, 1U, 0U, 0U, *wine_rgb565);
+        ok &= check(empty_resolve && untouched[0] == 0x1234U,
+                    "native empty spans leave the locked target unchanged");
+        ok &= check(!mcr::render::resolve_native_2x_rgb16(
+                        supersamples, 3U, 2U, destination, 4U, 0U, 0U,
+                        *wine_rgb565) &&
+                        !mcr::render::resolve_native_2x_rgb16(
+                            supersamples, 2U, 2U, destination, 4U, 4U, 0U,
+                            *wine_rgb565),
+                    "native 2x resolve rejects odd source dimensions and clipped target overflow");
+    }
     ok &= check(!mcr::render::native_pixel_format_from_masks(
                     16U, 0x0000f800U, 0x0000f800U, 0x0000001fU) &&
                     !mcr::render::native_pixel_format_from_masks(

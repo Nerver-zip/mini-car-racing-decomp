@@ -2,16 +2,19 @@
 
 ## Scope and artifact identity
 
-The viewer now applies decoded indexed textures per face using the selector,
-UV address, and palette lookup traced through the projected-face and 16-bit
-scanline consumers in the pinned executable. Native integer pixel conversion
-is implemented for the RGB565 masks observed in the isolated Wine run. Native
-face-normal and intensity arithmetic is traced. The picker-specific selection,
-thumbnail draw path, and initial camera parameters are now traced; live DAT
-variant, lighting inputs, exact projection match, native wheel assembly, exact
-quad scan conversion, and matched original-image parity remain open. The viewer
-now displays a separately labeled inferred candidate from traced contact
-points.
+The viewer applies decoded indexed textures per face using the selector,
+projected geometry, UV address, and palette lookup traced through the pinned
+executable. The picker path now traces its 2x software buffer through the
+mask-aware resolve into a locked DirectDraw surface; a platform-independent
+RGB16 resolver and regression vectors cover that composition step. RGB565
+masks are observed in one isolated Wine run. The main view's mode-0 renderer
+path is joined conditionally from a per-view DirectDraw lock to its projected
+scanline writer, and its state-dependent mode source is now traced. Native
+face-normal and intensity arithmetic is traced. The live DAT variant, actual
+mode used by the normal vehicle pass, lighting inputs, exact projection match,
+native wheel assembly, exact face-edge scan conversion, and matched
+original-image parity remain open. The viewer still labels its contact-point
+wheels as inferred candidates.
 
 Canonical inputs:
 
@@ -93,26 +96,107 @@ used to seed and step the span. The signed selector at face `+0x2c` selects the
 The sampler writes 16-bit palette-ramp values to the renderer's scanline
 buffer; it does not expose the final DirectDraw surface pointer by itself.
 
+The picker consumer path now closes that gap. Its setup at VA `0x401c28`
+loads the buffer pointer from picker `this + 0x1844`; at `0x401c3f` it sets
+projection mode 2. `FUN_00413450` stores that mode at preview `+0x174` and,
+for a nonzero mode, stores its buffer argument at preview `+0x14c`
+(`ev_8ebbdeff2b4a759a2e943b52179f728bc312e9a9c7e1c85ce88d5c6fb90689e7`,
+`ev_0e08458c92f864deb04351b3e9c9a7c62c6dc39b75ebc5d3839ec5ba211b1eeb`,
+`ev_43469902f136b381b74d3f0bc772b92a97f3349bf992a17180c18c1fdba27b43`).
+`FUN_004137a0` doubles projected coordinates for mode 2, renders the faces,
+then calls `FUN_00414d00` when the final flag is zero
+(`ev_41e6790e25c3d7ece81405a1c68511b861baaa292d201abafa26c69844193f19`).
+
+At VA `0x40229f`–`0x4022a5`, the picker callback calls
+`FUN_00441470` on the DirectDraw context. The lock wrapper returns the pixel
+pointer and half-pitch. The callback computes the destination inside the
+locked surface and stores it in the selected preview object at `+0`, with the
+half-pitch at `+0x14`
+(`ev_c1b6baff2e54b86340903fba1a3a07e0c94968ae90564dcf6ab49bc0a5c995dc`,
+`ev_1821b504910e80a75dd8a10cbfe61aeeae5652e4bc4d1feb05da350e2567b4c8`,
+`ev_e2fe2ef46fdf4449cfb31446f065a2f2857beb1881e6dcce5bb7497838fdfa51`).
+At `0x402329` and `0x40235e`, it calls `FUN_00413700` and `FUN_004137a0`
+with that same selected preview object
+(`ev_53945ecaab341d265477e2718ff4ff143b9dd30bb04409e5adc00317fb9a8a94`,
+`ev_83cd40be99e39d9a1574d178570ad4b5f816b93f18a5c8cffffa42814c935d73`).
+The conditional write at `0x4022fd` does not replace `+0x14c` for this
+mode-2 preview; the projected faces go to the configured intermediate buffer.
+
+`FUN_00414d00` then reads source words from preview `+0x14c` and writes to the
+locked target at preview `+0`. For mode 2 it reduces the source width and
+height by two, averages each 2x2 group in the DirectDraw RGB masks, substitutes
+the existing destination pixel for any zero subsample, and leaves a pixel
+untouched when all four source samples are zero
+(`ev_5fdc3fa7108670b2ec9ee9d6b1fe5fa243253e726a2d13cac7bdf18125fea2bd`).
+This establishes a separate supersampled buffer and its resolve into the
+locked surface for the picker path; it disproves a direct alias for that path.
+The platform-independent `resolve_native_2x_rgb16()` implements the bounded
+mask average and zero-sample behavior. It is covered by `vehicle-render-data`
+regressions; the OpenGL viewer does not yet use this helper as its draw target,
+so the helper does not imply output parity. The new hash-bound Ghidra export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-main-view-directdraw-20261102-v3.json`
+(117 records, zero unknowns), including the main-view buffer binding and
+component activation follow-up.
+
 The frame coordinator `FUN_004215c0` (RVA `0x215c0`, fresh Evidence
 `ev_63c8594e41163f1e4dc8c6ea4e86cfb0e507bd5bcbf8ad67172750f0e1ffa434`)
 prepares render queues and calls `FUN_00423c50` for each view. After those
 passes it calls `FUN_0043c390` (RVA `0x3c390`, Evidence
 `ev_437bf2bd72aacd8acdea14f90a027111e98871ed94ed19dc603d51614006fff8`), then
-`FUN_00441650` to present the frame. The surface-composition path is explicit:
-`FUN_0043c390` calls `FUN_00441470` (`ev_4724a8b96f5dc08173d9f857bc161e1e8bd0805bc680e4f46e85d9ec7524a8b0`),
+`FUN_00441650` to present the frame. `FUN_0043c390` is a separate post-view
+surface-composition pass: it calls `FUN_00441470`
+(`ev_4724a8b96f5dc08173d9f857bc161e1e8bd0805bc680e4f46e85d9ec7524a8b0`),
 which reaches `FUN_004413a0` (RVA `0x413a0`, Evidence
 `ev_8c2b8b10ff83b30e2f45810b300e00caed4b7146d58e98a02e034dfcfb672f39`).
 That function calls the surface vtable slot `+0x64` with a `0x7c`-byte
 surface descriptor and flags `0x801`, then returns the locked pixel pointer
-and half-pitch. `FUN_00441680` (Evidence
+and half-pitch. `FUN_0043c390` dispatches additional surface draws through
+that pointer (fresh pcode Evidence
+`ev_a9925cbd6dc54ee5a2a26b3121ef8fb6baf30907af7e1e5f46538ee52664eb31`;
+`FUN_00441470` body Evidence
+`ev_8d7f1d447a158dee205df7840603beadd641bfee57598940a63b52557b29f208`).
+`FUN_00441680` (Evidence
 `ev_0566c19f93480c8982b035c91478137539ce95c63ab6791e3d475ff014ffc3e8`)
-calls vtable slot `+0x80` to unlock; the DirectDraw surface layout identifies
-these as `Lock` and `Unlock`. `FUN_00441650` calls slot `+0x2c` with
-`(NULL, 1)`, the `Flip` method. This confirms surface composition and flip
-after the view-render calls. It does not establish that the face sampler's
-scanline pointer aliases the locked surface pointer or reveal a separate copy
-between them. Queue type 0 uses projected meshes; queue type 1 uses a separate
-clipped 16-bit bitmap path.
+calls vtable slot `+0x80` to unlock; `FUN_00441650` calls slot `+0x2c` with
+`(NULL, 1)` to flip. The post-view composition lock is distinct from the
+per-view projected-mesh lock described below. The picker-specific mode-2
+callback and its
+`FUN_00414d00` resolve are described above. The main-view lock target is now
+joined to the projected pixel consumer for renderer entries in mode 0:
+`FUN_004215c0` calls `FUN_00441710` at VA `0x4217df` and passes its per-view
+outputs to `FUN_00423c50` at VA `0x421880`; the same frame then unlocks at
+`0x4218c8` and flips at `0x42190e` (body Evidence
+`ev_14d228ca4e6502b423204254e9ebddbcdd7bb34a503dcb32bcc2cdcba72eb735`,
+call-reference Evidence `ev_45c4fa763784fcf113ac3b40273e7398f50130c7b9d5fa72cdb5cc0f826f7933`).
+`FUN_00441710` calls `FUN_004413a0` at VA `0x44172d` (body Evidence
+`ev_9fe633a7b6322b8a0f2d3c9c4ec8fbdfc8969b51a4bbe0b464bd17b907823614`,
+call-reference Evidence `ev_33392ed91e2e614df64adabf582341523c72dae950a66c90101d8f92572cb52e`).
+The wrapper
+`FUN_004413a0` calls the surface method at vtable slot `+0x64` with the
+`0x7c`-byte descriptor and `0x801` flags, then returns the locked pixel
+pointer and half-pitch (`ev_1785941200998ff58f507cdf1c11533c40206099c93472be3072cd1157764dbd`).
+In the projected scene-list path, `FUN_00423c50` stores these values at
+renderer `+0` and `+0x14`; when renderer mode `+0x174` is zero, it also binds
+the pixel pointer at `+0x14c`
+(`ev_a5d1542ea6379b03fbe0a6afd25b4990e25d13bbc8040e9fcae64c5a8eb2d59c`).
+That projected-face branch calls `FUN_004137a0` at VA `0x424083`
+(`ev_a4c7f916cbf64a51288b95078b075ced7a2dc5613b7ac02aa9529807e855f169`).
+`FUN_004156c0` sets row pitch `+0x28c` from `+0x14` in mode 0, while nonzero
+modes use the intermediate buffer width
+(`ev_ab870f64d5a957c8e0b731528bf9b64949a6221713a63a54d568565b9e97d3bf`).
+The textured scanline routine `FUN_004142e0` addresses rows from
+`+0x14c + y * +0x28c * 2` and applies the face's texture descriptor, signed
+UV pairs, and selector (`ev_d1ba01b1ad233fa83443007be7004f6765e6fb366d29e3ffe45245a7a7fc896f`).
+`FUN_00413df0` dispatches textured faces to it at VA `0x413e24`
+(`ev_06eaef5b638a9be608c50aa28b3f1bd109995ea9f59e91fe5790f59ad4c4ab10`).
+`FUN_004137a0` (RVA `0x137a0`) calls `FUN_00414d00` at VA `0x4138bd` only
+for nonzero modes; mode 0 therefore writes projected spans directly to the
+locked surface (body Evidence
+`ev_3e40e28df15466e61bc8a4331153ae95a4e7d64a83db0ee0ce407d12e491aa85`,
+call-reference Evidence `ev_5d8342d6f841045c9f7601d324e6f1e1ecd3620e24de21a4abf4cf0a4c1ebaf3`). This establishes the
+mode-0 composition path, but the normal vehicle pass's runtime mode value is
+not independently observed. Queue type 0 uses projected meshes; queue type 1
+uses a separate clipped 16-bit bitmap path.
 
 ### Picker selection and thumbnail draw path
 
@@ -213,9 +297,13 @@ and `ev_50dbfacf455921d97b5a67b17732cf621ba11493662bf118968a8ab9a3d638d4`.
 The callback then calls `FUN_00441680` (Unlock wrapper Evidence
 `ev_0566c19f93480c8982b035c91478137539ce95c63ab6791e3d475ff014ffc3e8`) on
 the same DirectDraw context and updates the picker controls. This establishes
-the selector-to-preview-to-face render chain. `FUN_004142e0` writes 16-bit
-scanline values, but the alias between its span buffer and the locked
-DirectDraw pointer is still unproven.
+the selector-to-preview-to-face render chain. The callback locks the display
+surface, stores the selected rectangle's target pointer and half-pitch in the
+preview object, then renders through that same object. For picker projection
+mode 2, `FUN_00413450` keeps the configured intermediate buffer at `+0x14c`;
+`FUN_004142e0` writes scanline samples there. After face rendering,
+`FUN_00414d00` resolves that buffer into the locked surface at object `+0`.
+This is a separate-buffer composition path, not a direct pointer alias.
 
 These observations establish the model row, a rotating thumbnail renderer,
 the static source of the variant argument, and a separate conditional variant-8
@@ -254,6 +342,39 @@ are not substituted for the distinct picker parameters. The picker rotation
 and initial configuration are traced above; its full projection, lighting,
 and per-vehicle transform are not yet matched to output pixels. The viewer's
 light remains an appearance approximation.
+
+### Main-view renderer mode source
+
+`FUN_00423490` (RVA `0x23490`, Evidence
+`ev_412eb536c64ca1cbbf765fe1361db26351dbe153ade14ebfe65282aa099500ac`)
+initializes renderer field `+0x40c` to zero. `FUN_0041ed10` (RVA `0x1ed10`,
+Evidence `ev_2e9ab0c9c9eaaaf62070a14fae662323cae41312a3022c44c9381ba75e2bc976`)
+reads the first word returned by `FUN_0044ed20` (RVA `0x4ed20`, Evidence
+`ev_28e4f3746900fe0a648ca53d4830f4f2fd7081429b83e40908ac911f2a7c4610`) and
+copies it to the embedded renderer at game `+0x8848` (renderer `+0x40c`). The
+word at VA `0x46f1f8` is zero in the pinned file image
+(`ev_4ed5ac659c9b830a23fbe12e9a5fdf94e9788be568f49c05249814a266d53a17`).
+The exact-address xref query returns the getter at `0x44ed20`
+(`ev_c3dab1ef69336a671a2ab77b5b8a42c54df5c62d3a2af589f540e502080d615e`);
+because the getter returns the global's address, this direct-xref result does
+not rule out writes through an alias.
+When game state `+0x16d8` equals 1 and that word is zero, `FUN_0041ed10`
+changes the renderer mode to 1 before storing it. `FUN_00424500` (RVA
+`0x24500`, Evidence
+`ev_5be8a2f3b33d2ab6bf212337db3077525f9f54c6674eb9274de3b183799c1044`)
+sets viewport-related fields but does not set `+0x40c`.
+
+`FUN_004237c0` copies the shared `+0x40c` value into each allocated render
+object's `+0x174`; the object flag at `+0x18` is separate. The main vehicle
+initialization route reaches this allocator from `FUN_0041fce0` through
+`FUN_004102a0`, `FUN_00424900`, and `FUN_00424a70`; those calls pass a zero
+flag, while the alternate `FUN_00424f20` route passes a nonzero flag. The
+supporting records are in ignored bundles
+`analysis/raw/evidence-bundles/mcr06/mcr06-view-mode-source-20261102-v2.json`
+and `analysis/raw/evidence-bundles/mcr06/mcr06-vehicle-mode-components-20261102-v1.json`.
+This traces the mode source and state-dependent override, but does not observe
+the state or option value in the vehicle capture. Keep the main-view mode-0
+pixel path conditional and the normal vehicle pass's live mode open.
 
 `FUN_004153d0` Evidence `ev_333ac2dd8564e08e32aa696c1ed01c46143ede88d5bb642706fd4822e5efb149`
 confirms palette ramp arithmetic and channel-byte order. `FUN_00415550`
@@ -320,6 +441,17 @@ reference to the cylinder in a per-model component list, but those records
 have not been joined to the `+0x7cd4` transform records or the queued ID at
 `+0x23240`. The three references do not establish wheel identity or placement.
 
+The component activation path was followed further. `FUN_00410460` marks a
+model's component group active and uses PRNG results to select and initialize
+component records with positions and motion fields
+(`ev_f273e97a271de31f9aa185cb1e7324c5ba7318fc6914928af503d98ef2957fe5`).
+`FUN_004103a0` advances active records and clears them after the boundary test
+(`ev_4c90dcad11ea90cc25d5c732eb995f129fcaf4a8e6858c2a55898f1a4da29461`).
+`FUN_004106e0` places only active component records into the type-0 scene list
+(`ev_f4181d2cfca032116e08556c5ab99e3f72bd542a2ca4efc91617a1582635f74d`).
+This is consistent with a temporary component or debris path; it does not
+identify the repeated cylinder as a normal wheel or establish four placements.
+
 The projected-object consumer is now traced. `FUN_004102a0` (RVA `0x102a0`,
 Evidence `ev_a2fe0a2fd0848266cf5800431a275f1526a3de86fd0e34032c731b2e7166f53b`)
 is called by `FUN_0041fce0` (RVA `0x1fce0`; call-site VA `0x41feee`, function
@@ -337,6 +469,15 @@ the type-0 scene-list branch transforms an object, projects it through
 This establishes a scene-object draw route, but does not assign the
 procedural type-3 mesh handle to a wheel or any of those list entries.
 
+The new builder trace ties this object construction to the active vehicle path:
+`FUN_0041fce0` calls `FUN_004102a0`, which calls `FUN_00424900` and
+`FUN_00424a70`; both create component render objects through `FUN_004237c0`
+with a zero flag. `FUN_004237c0` copies the shared renderer mode into
+`+0x174`, while its nonzero-flag branch separately writes 2 to object `+0x18`.
+This confirms how vehicle components enter the shared projected renderer, but
+the cylinder remains unbound to the four contact points or a normal wheel slot.
+Evidence IDs and the two hash-bound bundles are listed above.
+
 The main vehicle path also reaches a separate object-submission queue. In
 `FUN_0041fce0` (RVA `0x1fce0`, body Evidence
 `ev_3305b345b0ba4ecb090b9940b629f9ebbd3dee9af0baa21b611ae0f6aeb7b108`), a
@@ -349,6 +490,18 @@ submissions at offsets `+0x0c` and `+0x18`. `FUN_00424540` (RVA `0x24540`,
 Evidence `ev_a8cf9c55a13faf8c3fcfc7784e5b00746b7a50186834d922f3ccaff3b1d046d3`)
 resolves the ID through the renderer object table at `+0x1aa6c` and records the
 object pointer, transform pointer, and flags in the renderer queue.
+
+Fresh Ghidra call references pin this handoff at VAs `0x4211c1`, `0x4211ee`,
+and `0x42121b` (RVAs `0x211c1`, `0x211ee`, and `0x2121b`) from
+`FUN_00421170` to `FUN_00424540` (reference Evidence
+`ev_057964cab0a0c1d6ceaf5c46cc6cbd4ea6ce3980ec2251a4f57c6f8b35bdbcb9`).
+Fresh bodies confirm the selected ID and strided record arguments
+(`ev_a45b23c5cd0211f4b18abf0cc6edc94c163c824e123c768dfed2eaa7f8f9ea4b`,
+`ev_8a16b08816b098ddaa150fae54782fbed0a147d41896f89d73a15bafcd4407e8`);
+the queue call still does not identify which mapped object-table handle is a
+vehicle wheel or show that the `+0x7cd4` records are the four contact points.
+The new 16-record, hash-bound export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-wheel-queue-followup-20261102-v1.json`.
 
 `FUN_00423a20` (RVA `0x23a20`, Evidence
 `ev_9d603bc4d31f60cc74ddd7b9591e117ec0f4b8789465cef02ee740d59da9956a`)
@@ -619,8 +772,11 @@ nonnegative values leave the prepared color word zero and dispatch to
 0x18`. Negative values use the flat-color path. The renderer applies this
 selector binding to an indexed texture array and uses the 32-level palette
 ramp. Its shader uses nearest sample reads and screen-affine UV interpolation.
-The atlas retains raw palette-byte diagnostics; grayscale-index and wireframe
-modes remain available.
+`resolve_native_2x_rgb16()` implements the picker compositor's mask average and
+zero-sample underlay rule; unit tests cover the RGB565 vectors and bounds. The
+standard OpenGL draw path has not yet been routed through this helper. The atlas
+retains raw palette-byte diagnostics; grayscale-index and wireframe modes
+remain available.
 
 The schema-version-5 `--validate-all` report records geometry, texture decode,
 pixel-format conversion, UV addressing, material binding, texture application,
@@ -631,11 +787,13 @@ application, GPU draw, and visible geometry. Four viewer-only wheel candidates
 were rendered for each resource; that stage is `inferred` for all 104, while
 native mesh binding remains unverified. Reference comparison remains
 `not_compared` for all 104. The tracked [full 104-row stage matrix](mcr-06-stage-matrix.md)
-lists each resource and its pipeline outcomes. The refreshed v7 run report is
-`analysis/raw/mcr06-stage-matrix-textured-v7.json`. Face-normal and intensity
+lists each resource and its pipeline outcomes. The refreshed v8 run report is
+`analysis/raw/mcr06-stage-matrix-textured-v8.json`. Face-normal and intensity
 arithmetic are traced; picker coefficients/orientation, other pixel formats,
 native wheel binding, quad edge behavior, and matched-image parity remain open.
-The report does not claim parity.
+The picker-specific DirectDraw resolve is implemented as a separately tested
+core helper, but is not part of the OpenGL draw path. The report does not claim
+parity.
 
 Commands run:
 
@@ -648,20 +806,23 @@ python3 analysis/scripts/verify_vehicle_resources.py \
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v7.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v7
+  --report analysis/raw/mcr06-stage-matrix-textured-v8.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v8
 ```
 
-Dev CTest passed 18/18 and core CTest passed 16/16, including the synthetic
-renderer smoke, local-asset decoder checks, and canonical matrix. The resource
+The latest dev CTest run passed 18/18, including the synthetic renderer smoke,
+local-asset decoder checks, the new 2x resolver regressions, and the canonical
+104-resource matrix test. The prior core preset passed 16/16. The resource
 verifier checked the pinned EXE and DAT hashes, all 104 resources, and zero
 high-nibble tail flags. The direct batch run reported 104 resources, 104
 visible, and 0 failed under Mesa llvmpipe. It recorded 104 passes for geometry,
 decode, pixel conversion, UV addressing, material binding, texture application,
 GPU draw, and visible geometry; wheel candidates are `inferred` for all 104 and
 reference comparison is not compared for all 104. Fresh PPM previews for all
-104 pairs and the updated preview catalog/comparison sheets remain ignored
-local files.
+104 pairs are in `analysis/raw/mcr06-native-all-variants-v8/`. Their per-row
+stage values match v7 exactly, so the already attached v11 qualitative sheet
+and v7 all-vehicle sheet still represent these same renderer outputs; no
+duplicate media upload was needed.
 
 The public `ci.yml` remains asset-free. Updated `main` intentionally skips CI
 for Draft PRs, so PR #8's public `linux` check is expected to be skipped. The
@@ -677,11 +838,19 @@ setup and reproducible commands.
 
 - Capture and validate the actual `GetPixelFormat` return structure across
   supported modes, and trace the transformed light inputs. The current RGB565
-  masks are observed from one isolated Wine run's primary-surface log.
-- Resolve the native object submission from `FUN_0041fce0` through
-  `FUN_00421170` and `FUN_00424540` to a specific mesh handle and transform
-  producer. The queued ID at `this + 0x23240` is not yet tied to the procedural
-  type-3 cylinder or a selector-extracted vehicle part.
+  masks are observed from one isolated Wine run's primary-surface log. The
+  picker mode-2 surface resolve and the main view's conditional mode-0 direct
+  surface path are traced. The renderer starts at mode 0 and its setup can
+  change zero to mode 1 for game state `+0x16d8 == 1`; the captured live state
+  and option value remain unknown. Confirm the normal vehicle pass's actual
+  mode and other display formats. The new core resolver is still not used as
+  the GL draw target.
+- Identify the mesh handle selected by the now-traced
+  `+0x23240` -> `+0x41070` -> `FUN_00424540` submission and identify the
+  producer of the `+0x7cd4` transform records. The three queue calls are
+  observed, but the queued ID and transform records are not yet tied to the
+  procedural type-3 cylinder, a selector-extracted vehicle part, or the four
+  contact points.
 - Read the selected DAT variant from runtime state and match the recovered
   picker projection/rotation and lighting to the viewer. All four cropped
   thumbnails have a variant-8 livery candidate, but the selected DAT ID/variant

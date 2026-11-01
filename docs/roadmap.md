@@ -125,8 +125,13 @@ visual parity remain open.
 - [x] Trace face selectors, paired corner fields, palette conversion, and the
       original projected-face, DirectDraw surface Lock/Unlock and Flip path in
       the pinned executable. Implement the signed-selector descriptor lookup
-      and UV path; the face-span buffer's alias to the locked surface remains
-      unresolved.
+      and UV path. The picker mode-2 path uses a separate supersample buffer
+      and resolve; the main view's mode-0 path binds the per-view locked pointer
+      and pitch directly to the projected scanline writer. The normal vehicle
+      renderer starts at mode 0, but `FUN_0041ed10` copies its configured value
+      from a global and can switch zero to mode 1 when game state
+      `+0x16d8 == 1`. The captured live state and option value remain unknown,
+      so the mode used by the normal vehicle pass is still unobserved.
 - [x] Reconstruct mask-width pixel conversion and record RGB565 masks observed
       on the primary surface in the isolated 640×480×16 Wine run. The viewer
       applies those masks. Other display modes and the full picker-light path
@@ -152,7 +157,7 @@ visual parity remain open.
       runtime value remains unread; projection, lighting, scale, and raster
       output are unmatched. This does not establish pixel parity.
 - [x] Render all 104 resources with textured faces and candidate wheels;
-      refresh the schema-5 stage matrix (latest run v7) and
+      refresh the schema-5 stage matrix (latest run v8) and
       catalog/comparison sheets. See the
       [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
       Wheel status stays `inferred`; reference comparison stays `not_compared`.
@@ -170,7 +175,7 @@ Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-5 report from run v7 records 104/104 passes for geometry, texture decode,
+schema-5 report from run v8 records 104/104 passes for geometry, texture decode,
 pixel-format conversion, UV addressing, material binding, texture application,
 GPU draw, and visible geometry. It records four viewer-only candidate wheels
 as `inferred` for all resources and reference comparison as not compared for
@@ -197,10 +202,13 @@ parity.
       metadata of DAT entry 366. That strongly suggests sound scheduling; the
       ID-to-entry consumer link and wheel assembly remain unverified.
 - [ ] Capture the actual DirectDraw pixel-format return for relevant display
-      modes and complete the picker projection/light and vehicle-transform
-      match. The picker draw path, initial angle, and projection parameters are
-      traced; face-normal/intensity arithmetic is traced, but current RGB565
-      masks are from one Wine primary-surface log.
+      modes, capture the normal vehicle pass's live mode, and complete the
+      picker projection/light and vehicle-transform match. The mode source is
+      traced through the shared view setup, but its game-state branch and global
+      option were not read during the capture. The picker draw path, initial
+      angle, and projection parameters are traced;
+      face-normal/intensity arithmetic is traced, but current RGB565 masks are
+      from one Wine primary-surface log.
 - [ ] Match the original picker variant, camera, and scale for a
       representative parity comparison. The four labels trace to rows 0, 1, 6,
       and 7 and the thumbnails suggest variant 8. The setup's variant argument

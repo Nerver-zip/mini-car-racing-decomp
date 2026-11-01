@@ -586,3 +586,177 @@ viewer-only wheel assembly is `inferred` 104/104, and comparison stays
 `not_compared` 104/104. PR #8 remains Draft; fetched `main` intentionally
 skips Draft checks, and the protected workflow still has no self-hosted
 runner result.
+
+## feat(mcr-06): resolve picker supersampling into DirectDraw
+
+Date: 2026-11-02.
+
+On the pinned Asphalt Duell executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, the
+picker setup selects renderer mode 2 and loads its intermediate buffer from
+picker `this + 0x1844`. `FUN_00413450` stores that mode at preview `+0x174` and
+the buffer at `+0x14c`; the projected-face scanline writer stores 16-bit
+samples there. In the picker callback, `FUN_00441470` returns the DirectDraw
+lock pointer and half-pitch, the callback stores a selected target address at
+preview `+0` and pitch at `+0x14`, then calls `FUN_004137a0` on that same
+preview object. Mode 2 doubles projected coordinates. `FUN_00414d00` resolves
+its 2x2 source groups into the locked target using the DirectDraw masks,
+substituting existing destination pixels for zero samples and leaving all-zero
+groups unchanged. This proves a separate supersampled buffer plus resolve for
+the picker path; it replaces the earlier open alias question for that path.
+Evidence IDs: `ev_8ebbdeff2b4a759a2e943b52179f728bc312e9a9c7e1c85ce88d5c6fb90689e7`,
+`ev_0e08458c92f864deb04351b3e9c9a7c62c6dc39b75ebc5d3839ec5ba211b1eeb`,
+`ev_43469902f136b381b74d3f0bc772b92a97f3349bf992a17180c18c1fdba27b43`,
+`ev_41e6790e25c3d7ece81405a1c68511b861baaa292d201abafa26c69844193f19`,
+`ev_c1b6baff2e54b86340903fba1a3a07e0c94968ae90564dcf6ab49bc0a5c995dc`,
+`ev_e2fe2ef46fdf4449cfb31446f065a2f2857beb1881e6dcce5bb7497838fdfa51`,
+`ev_83cd40be99e39d9a1574d178570ad4b5f816b93f18a5c8cffffa42814c935d73`, and
+`ev_5fdc3fa7108670b2ec9ee9d6b1fe5fa243253e726a2d13cac7bdf18125fea2bd`.
+
+Added the platform-independent `resolve_native_2x_rgb16()` helper and
+regressions for RGB565 masked averaging, zero-sample underlay composition,
+empty spans, invalid dimensions, and target bounds. `cmake --build --preset dev
+--parallel 4` succeeded and `ctest --preset dev --output-on-failure` passed
+18/18, including the canonical 104-resource matrix test. The tracked v7 row
+statuses remain unchanged: viewer pipeline stages pass 104/104, wheel
+candidates are `inferred` 104/104, and reference comparisons are
+`not_compared` 104/104. The OpenGL viewer does not yet use this helper as its
+draw target; main-scene buffer flow, exact face-edge coverage, native wheel
+binding, the live variant value, and matched image parity remain unresolved.
+
+## feat(mcr-06): trace main-view DirectDraw pixel path
+
+Date: 2026-11-02.
+
+On the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+the mode-0 projected pixel path is joined conditionally from the per-view
+DirectDraw lock to the textured scanline writer. In `FUN_004215c0` (RVA
+`0x215c0`), the call at VA `0x4217df` invokes `FUN_00441710`, and `0x421880`
+passes its output to `FUN_00423c50`; the frame later unlocks at `0x4218c8` and
+flips at `0x42190e`. `FUN_00441710` calls `FUN_004413a0` at `0x44172d` to
+obtain the locked surface pointer and half-pitch. In the projected queue,
+`FUN_00423c50` binds these at renderer `+0` and `+0x14`, and binds the target
+at `+0x14c` when mode `+0x174` is zero. `FUN_004156c0` sets scanline pitch
+`+0x28c` from `+0x14` in that mode; `FUN_00413df0` dispatches textured faces
+to `FUN_004142e0` at `0x413e24`, whose rows start at
+`+0x14c + y * +0x28c * 2`. `FUN_004137a0` calls `FUN_00414d00` only for
+nonzero modes. This proves the direct mode-0 composition branch, while the
+normal vehicle pass's configured runtime mode remains unobserved. Evidence
+includes `ev_14d228ca4e6502b423204254e9ebddbcdd7bb34a503dcb32bcc2cdcba72eb735`,
+`ev_45c4fa763784fcf113ac3b40273e7398f50130c7b9d5fa72cdb5cc0f826f7933`,
+`ev_33392ed91e2e614df64adabf582341523c72dae950a66c90101d8f92572cb52e`,
+`ev_1785941200998ff58f507cdf1c11533c40206099c93472be3072cd1157764dbd`,
+`ev_a5d1542ea6379b03fbe0a6afd25b4990e25d13bbc8040e9fcae64c5a8eb2d59c`,
+`ev_ab870f64d5a957c8e0b731528bf9b64949a6221713a63a54d568565b9e97d3bf`,
+`ev_d1ba01b1ad233fa83443007be7004f6765e6fb366d29e3ffe45245a7a7fc896f`,
+`ev_06eaef5b638a9be608c50aa28b3f1bd109995ea9f59e91fe5790f59ad4c4ab10`,
+`ev_3e40e28df15466e61bc8a4331153ae95a4e7d64a83db0ee0ce407d12e491aa85`, and
+`ev_5d8342d6f841045c9f7601d324e6f1e1ecd3620e24de21a4abf4cf0a4c1ebaf3`.
+The post-view composition trace uses
+`ev_a9925cbd6dc54ee5a2a26b3121ef8fb6baf30907af7e1e5f46538ee52664eb31` and
+`ev_8d7f1d447a158dee205df7840603beadd641bfee57598940a63b52557b29f208`.
+
+Wheel follow-up on the same target shows `FUN_00410460` initializes active
+component records with PRNG-selected positions/motion, `FUN_004103a0` advances
+and retires them, and `FUN_004106e0` sends active records through the type-0
+scene queue. This is consistent with a temporary component/debris path; it
+does not bind the repeated procedural cylinder to normal wheel positions.
+Native wheel identity and assembly remain unverified. Evidence IDs are
+`ev_f273e97a271de31f9aa185cb1e7324c5ba7318fc6914928af503d98ef2957fe5`,
+`ev_4c90dcad11ea90cc25d5c732eb995f129fcaf4a8e6858c2a55898f1a4da29461`, and
+`ev_f4181d2cfca032116e08556c5ab99e3f72bd542a2ca4efc91617a1582635f74d`.
+The updated hash-bound REA export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-main-view-directdraw-20261102-v3.json`
+(117 records, zero unknowns).
+
+`cmake --build --preset dev --parallel 4` succeeded with no work remaining;
+`ctest --preset dev --output-on-failure` passed 18/18, including the canonical
+104-resource validation. A fresh headless llvmpipe `--validate-all` plus
+`--capture-all` run recorded 104 visible and 0 failed in the schema-5 v8
+report. All stage statuses and all 104 PPM captures are byte-identical to v7;
+the tracked matrix now points to v8 and retains the same pass/inferred/not-
+compared results. Existing PR visual attachments remain current and were
+reused without duplicate upload. `origin/main` is
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`; PR #8 stays Draft, its public
+`linux` check is expected `SKIPPED`, and GitHub reports zero self-hosted
+runners for the protected workflow. The recommendation remains NEEDS
+FOLLOW-UP; no matched parity or protected remote result is claimed.
+
+## feat(mcr-06): trace view-mode configuration and vehicle components
+
+Date: 2026-11-02.
+
+On the pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, traced
+the configured renderer mode beyond the conditional mode-0 pixel path.
+`FUN_00423490` (RVA `0x23490`) initializes renderer `+0x40c` to zero.
+`FUN_0041ed10` (RVA `0x1ed10`) reads a two-word configuration returned by
+`FUN_0044ed20` and copies its first word to the embedded renderer's `+0x40c`.
+If game state `+0x16d8` is 1 while that first word is zero, it selects mode 1.
+`FUN_004237c0` copies this shared value to each render object's `+0x174`, while
+its separate nonzero flag writes 2 to object `+0x18`. The word at VA `0x46f1f8`
+is zero in the pinned file image; this is static initialization evidence, not
+a live value. The normal vehicle frame's state and option value remain
+unobserved, so the direct mode-0 path stays conditional. `FUN_00424500` sets
+viewport-related fields but not `+0x40c`.
+
+The vehicle instance path calls `FUN_004102a0` from `FUN_0041fce0`; that
+builder creates per-model components through `FUN_00424900` and `FUN_00424a70`,
+which allocate render objects with the separate flag set to zero. This joins
+normal vehicle components to the shared projected renderer, but it does not
+join the procedural cylinder to the four contact points or a wheel draw slot.
+The component evidence remains an investigation result, not a tire identity.
+The two ignored hash-bound exports are
+`analysis/raw/evidence-bundles/mcr06/mcr06-view-mode-source-20261102-v2.json`
+(15 records, zero unknowns) and
+`analysis/raw/evidence-bundles/mcr06/mcr06-vehicle-mode-components-20261102-v1.json`
+(17 records, zero unknowns). Key Evidence IDs include
+`ev_412eb536c64ca1cbbf765fe1361db26351dbe153ade14ebfe65282aa099500ac`,
+`ev_2e9ab0c9c9eaaaf62070a14fae662323cae41312a3022c44c9381ba75e2bc976`,
+`ev_4ed5ac659c9b830a23fbe12e9a5fdf94e9788be568f49c05249814a266d53a17`,
+`ev_28e4f3746900fe0a648ca53d4830f4f2fd7081429b83e40908ac911f2a7c4610`,
+`ev_5be8a2f3b33d2ab6bf212337db3077525f9f54c6674eb9274de3b183799c1044`,
+`ev_93eaa25ed44672dd270e7b6a26b80a66e7277c754d733e7cec92d30e1cf2748a`, and
+`ev_d84d845b543a9c8e838cde986bf4b869ffb40cfaef5052d0be6ed1cc58994dd1`.
+
+The schema-5 v8 pipeline report remains 104/104 pass for geometry, decode,
+pixel conversion, UV addressing, material binding, texture application, GPU
+draw, and visibility; viewer-only wheel candidates remain `inferred` and all
+reference comparisons remain `not_compared`. The v8 captures match v7 byte for
+byte, so PR #8's existing visual attachments remain current. Fetched `main`
+contains the Draft-PR skip condition; PR #8 is open and Draft with its public
+`linux` check `SKIPPED` as expected. GitHub still reports zero self-hosted
+runners, so no protected canonical-asset result is available. Keep the PR Draft
+with NEEDS FOLLOW-UP while wheel binding, runtime mode/variant, matched visual
+parity, exact quad spans, other pixel formats, and protected CI remain open.
+
+Validation in this continuation: `git diff --check` passed;
+`cmake --build --preset dev --parallel 4` reported no work; dev CTest passed
+18/18 including the canonical 104-resource appearance test. The graphics-free
+core preset configured and built successfully, then passed 16/16 tests.
+
+## feat(mcr-06): pin component queue call references
+
+Fresh Ghidra queries against `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+confirmed the selected object ID handoff at `FUN_0041fce0` (RVA `0x1fce0`),
+then the strided component submission in `FUN_00421170` (RVA `0x21170`) to
+`FUN_00424540` (RVA `0x24540`). Direct call references are VAs `0x4211c1`,
+`0x4211ee`, and `0x42121b`. The target resolves the ID through renderer table
+`+0x1aa6c` and queues the corresponding handle with each transform pointer.
+This narrows the native submission path but does not identify the selected
+handle as the procedural cylinder or a wheel mesh, nor prove the transform
+records match the four contact points. The 16-record export is ignored at
+`analysis/raw/evidence-bundles/mcr06/mcr06-wheel-queue-followup-20261102-v1.json`;
+the Evidence IDs and remaining binding question are recorded in the
+[MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
+
+A one-off `winedbg --gdb` probe tried to read the picker table at the
+instruction that loads its variant. The official runner's headless Xvfb smoke,
+read-only ISO check, and canonical hashes passed, but WineDbg then reported
+`Unknown exception code 0x000006ba` and aborted before any click found a game
+window. Run artifacts are ignored under
+`analysis/raw/runtime-traces/mcr03/followup/20261101T235635Z-851746/`.
+This is a debugger-launch failure, not evidence of game behavior; no runtime
+variant or normal-view mode value was captured, so both review gates remain
+open.

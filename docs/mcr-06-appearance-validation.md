@@ -59,17 +59,27 @@ compatibility passes. The signed selector, texture-descriptor binding,
 projected corners, UV inputs, and native face-normal/intensity arithmetic are
 traced through the projected-face and scanline consumers. The picker selector
 now traces from label IDs through the selected preview object to that same
-projected-face renderer. The setup also reads the mapper's variant argument
-through the state pointer at `this + 0x16c8` and index at `this + 0x16cc`; the
+projected-face renderer. Its mode-2 path renders into a separate 2x buffer and
+`FUN_00414d00` resolves 2x2 masked samples into the locked DirectDraw target;
+the trace does not show a direct alias. A tested core helper models this
+resolve, but the OpenGL draw path does not yet use it. The setup also reads the
+mapper's variant argument through the state pointer at `this + 0x16c8` and
+index at `this + 0x16cc`; the
 captured runtime value is unknown. A separate profile/config setup stores
 variant 8 when an active model descriptor's copied byte at `+0x81` is `-1`;
 pointer identity with the table used by this picker has not been established.
 Its initial angle and projection block are also recovered; exact lighting,
-full projection matching, and native quad edge rules remain open. The frame
-trace reaches DirectDraw surface Lock/Unlock and Flip; the face-span buffer's alias to the
-locked pointer remains unverified. Four viewer-only wheel candidates render for
-every resource and are reported as `inferred`; their source contact points are
-traced, while tire dimensions and mesh binding remain unverified.
+full projection matching, and native quad edge rules remain open. The main
+view's mode-0 path is joined from the per-view DirectDraw lock to the projected
+scanline writer: the frame supplies the locked pointer and half-pitch to the
+scene queue, which binds the pointer at renderer `+0x14c` and uses that pitch
+for scanline rows. The normal vehicle pass's configured mode is still
+unobserved at runtime. Its renderer starts with mode 0; the shared view setup
+copies the first word from the view-mode global and can change zero to mode 1
+when game state `+0x16d8` equals 1. The captured state and option value are not
+read. Four viewer-only wheel candidates render for every resource and are
+reported as `inferred`; their source contact points are traced, while tire
+dimensions and mesh binding remain unverified.
 Static tracing reaches the native object queue: `FUN_0041fce0` reads an ID
 from `this + 0x23240`, `FUN_00421170` stores pointers from `this + 0x7cd4`,
 and `FUN_00424540` resolves the ID to an object. `FUN_00423a20` tags these
@@ -90,15 +100,15 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced a schema-5 report from run v7 and
+The latest direct canonical render produced a schema-5 report from run v8 and
 104 viewer PPM captures under ignored `analysis/raw/`. To reproduce it, run:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v7.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v7
+  --report analysis/raw/mcr06-stage-matrix-textured-v8.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v8
 ```
 
 The renderer applies textures using the traced signed selector, descriptor
@@ -121,11 +131,15 @@ Every matrix row therefore keeps `reference_comparison_status` as
 attached to the private Draft PR; full-resolution screenshots and 104 PPM
 captures remain local and ignored.
 
-The current canonical appearance CTest passed 1/1 against the pinned local
-assets. The earlier full dev and core suites passed 18/18 and 16/16. The direct
-batch command above generated the schema-5 report from run v7 and all 104
-captures under ignored `analysis/raw/`. The protected GitHub workflow remains
-unrun because its self-hosted runner is not provisioned. The two curated
-qualitative sheets are attached to the private Draft PR. See the
+The fresh direct batch and full dev CTest passed all 104 local resources. The
+dev suite passed 18/18; the earlier graphics-free core suite passed 16/16.
+The v8 per-resource report statuses and all 104 PPM files are byte-identical
+to v7. The two attached visual sheets therefore remain current, and no
+duplicate media upload was made. On `main` at
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`, PR #8's public `linux` check is
+expected to be `SKIPPED` because the PR is Draft. The protected workflow is
+not present on `main`, GitHub reports zero self-hosted runners, and no protected
+result is available. The two curated qualitative sheets remain attached to the
+private Draft PR. See the
 [evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) for the
 static trace and current parity limits.

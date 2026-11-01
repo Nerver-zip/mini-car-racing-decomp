@@ -61,6 +61,18 @@ struct NativePixelFormat {
     const std::array<std::uint8_t, 3>& source_rgb,
     std::uint32_t level) noexcept;
 
+// Resolves the picker's 2x software-rendered buffer into its locked 16-bit
+// DirectDraw target. FUN_00414d00 averages each 2x2 sample group using the
+// channel masks; zero samples retain the destination pixel for span coverage.
+// This models the observed compositor stage, not projection or edge coverage.
+[[nodiscard]] bool resolve_native_2x_rgb16(
+    std::span<const std::uint16_t> source,
+    std::size_t source_width, std::size_t source_height,
+    std::span<std::uint16_t> destination,
+    std::size_t destination_pitch_pixels,
+    std::size_t destination_x, std::size_t destination_y,
+    const NativePixelFormat& format) noexcept;
+
 enum class MaterialDiagnosticErrorCode {
     missing_palette_entry,
     missing_texture_face,

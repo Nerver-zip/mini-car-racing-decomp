@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <limits>
 #include <utility>
 
 namespace mcr::render {
@@ -120,6 +121,83 @@ std::array<std::uint8_t, 3> expand_native_face_color(
     const auto blue_lit = (blue * level) >> 5U;
     return unpack_native_rgb(format,
         pack_quantized_rgb(format, red_lit, green_lit, blue_lit));
+}
+
+bool resolve_native_2x_rgb16(
+    std::span<const std::uint16_t> source,
+    std::size_t source_width, std::size_t source_height,
+    std::span<std::uint16_t> destination,
+    std::size_t destination_pitch_pixels,
+    std::size_t destination_x, std::size_t destination_y,
+    const NativePixelFormat& format) noexcept {
+    const auto validated_format = native_pixel_format_from_masks(
+        16U, format.red_mask, format.green_mask, format.blue_mask);
+    if (!validated_format || (source_width & 1U) != 0U ||
+        (source_height & 1U) != 0U) {
+        return false;
+    }
+    if (source_width == 0U || source_height == 0U) return true;
+
+    const auto max_size = std::numeric_limits<std::size_t>::max();
+    if (source_width > max_size / source_height ||
+        source.size() < source_width * source_height) {
+        return false;
+    }
+    const auto output_width = source_width / 2U;
+    const auto output_height = source_height / 2U;
+    if (destination_x > max_size - output_width ||
+        destination_x + output_width > destination_pitch_pixels ||
+        destination_y > max_size - output_height) {
+        return false;
+    }
+    const auto destination_rows = destination_y + output_height;
+    if (destination_pitch_pixels != 0U &&
+        destination_rows > max_size / destination_pitch_pixels) {
+        return false;
+    }
+    if (destination_rows * destination_pitch_pixels > destination.size()) {
+        return false;
+    }
+
+    const auto red_mask = static_cast<std::uint16_t>(format.red_mask);
+    const auto green_mask = static_cast<std::uint16_t>(format.green_mask);
+    const auto blue_mask = static_cast<std::uint16_t>(format.blue_mask);
+    for (std::size_t y = 0; y < output_height; ++y) {
+        for (std::size_t x = 0; x < output_width; ++x) {
+            const auto source_index = (y * 2U) * source_width + (x * 2U);
+            std::array<std::uint16_t, 4> samples{
+                source[source_index], source[source_index + 1U],
+                source[source_index + source_width],
+                source[source_index + source_width + 1U],
+            };
+            if (samples[0] == 0U && samples[1] == 0U &&
+                samples[2] == 0U && samples[3] == 0U) {
+                continue;
+            }
+
+            const auto destination_index =
+                (destination_y + y) * destination_pitch_pixels +
+                destination_x + x;
+            const auto underlay = destination[destination_index];
+            for (auto& sample : samples) {
+                if (sample == 0U) sample = underlay;
+            }
+
+            std::uint32_t red_sum = 0U;
+            std::uint32_t green_sum = 0U;
+            std::uint32_t blue_sum = 0U;
+            for (const auto sample : samples) {
+                red_sum += sample & red_mask;
+                green_sum += sample & green_mask;
+                blue_sum += sample & blue_mask;
+            }
+            destination[destination_index] = static_cast<std::uint16_t>(
+                ((red_sum >> 2U) & red_mask) |
+                ((green_sum >> 2U) & green_mask) |
+                ((blue_sum >> 2U) & blue_mask));
+        }
+    }
+    return true;
 }
 
 MaterialDiagnosticResult prepare_material_diagnostic(
