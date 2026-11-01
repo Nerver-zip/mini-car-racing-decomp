@@ -146,17 +146,19 @@ The isolated Wine workflow directly confirms the picker choices `Micro` and
 `Hengst`. Their associations with model rows 6 and 7 follow the click count
 and recovered lookup order; neither was read from live process memory. The
 full-resolution picker screenshots remain local-only under
-`analysis/raw/runtime-traces/mcr03/`. The private MCR-06 review PR now has two
-curated comparison sheets attached by explicit request; they are qualitative
-and do not claim matched-camera or pixel-level parity.
+`analysis/raw/runtime-traces/mcr03/`. The private MCR-06 review PR has curated
+comparisons for the four picker captures, two candidate variants, and the full
+104-resource catalog. These are qualitative and do not claim matched-camera
+or pixel-level parity.
 
 At the picker scale, the original cars show colored bodies, windows, and
-wheels. All 104 native variants have local previews. A qualitative review
-found model row 6, variant 8 (DAT ID 326) to be the closest livery candidate
-for the yellow-and-black checkerboard car in the picker capture, but the
-capture does not expose its model/variant index and the camera angles differ.
-Native body meshes have wheel openings and no wheels; the assembly path remains
-unresolved.
-This is not a matched or pixel-level comparison. The next fidelity work is to
-identify the selected variant, match the picker camera, confirm selector-to-
-texture binding and exact quad rasterization, and trace wheel placement.
+wheels. All 104 native variants have local previews. The later `Meloreas` and
+`Hengst` captures were compared against model 6 and 7, variant 8 candidates;
+row identity remains inferred from the picker step count. Model 6 has a
+taller, boxier body than Meloreas, while model 7 is a closer low-profile
+candidate for Hengst. The picker does not expose the selected DAT ID or
+variant, and the native previews have no assembled wheels. These are not
+matched or pixel-level comparisons. The selector-to-texture binding is now
+traced and implemented. Remaining fidelity work is to identify the selected
+variants, match picker cameras and scale, reconstruct lighting and exact quad
+rasterization, and establish wheel placement from a traced draw binding.

@@ -344,21 +344,30 @@ grayscale-index, and raw-palette diagnostics. Lighting and exact quad edge
 rounding remain open.
 
 Extended the embedded-mesh trace through per-vehicle selector component tables
-and the projected-object draw. Four animated points reach a transform/update
-path and physics helper, but no evidence binds them or the procedural cylinder
-to a wheel draw slot. Wheel assembly remains unverified rather than guessed.
+and the projected-object draw. Refined the four-point trail: `FUN_0040b460`
+updates four coordinate records and conditionally sends point pairs through
+`FUN_00425010` to the clipped screen-space line/pattern path in `FUN_00439590`
+and its event recorder `FUN_00439850`. This route does not bind the procedural
+cylinder to a wheel draw slot. Wheel assembly remains unverified rather than
+guessed; the evidence note records the new function RVAs and Evidence IDs.
 Compared the isolated Micro and Kleinwagen captures against their mapped
-default DAT resources and reviewed the row-6/variant-8 livery candidate. The
-native body shapes differ, camera and scale are unmatched, and the candidate
-does not establish model identity. The schema-4 matrix therefore leaves all
-104 reference comparisons `not_compared`.
+default DAT resources. Added qualitative comparisons for the later `Meloreas`
+and `Hengst` picker captures against row-6/row-7 variant-8 candidates. The
+Meloreas/Hengst row associations follow six/seven navigation steps and remain
+inferred. Model 6's livery resembles Meloreas but its body is taller and
+boxier; model 7's low silhouette and yellow graphics are a closer Hengst
+candidate, but camera, scale, missing wheels, and inferred mapping prevent an
+identity claim. The schema-4 matrix therefore leaves all 104 reference
+comparisons `not_compared`.
 
 The fresh canonical run rendered all 104 combinations with 104 visible and 0
 failures. Geometry, decode, pixel conversion, UV addressing, material binding,
 texture application, GPU draw, and visibility each passed 104/104; wheel
-assembly remained unverified 104/104. A 104-preview catalog sheet and a
-three-pair qualitative comparison sheet were attached to private PR #8 using
-GitHub CLI attachments. Full-resolution captures remain ignored locally.
+assembly remained unverified 104/104. The 104-preview catalog and two
+qualitative comparison sheets (the original three-pair review plus Meloreas
+and Hengst candidate rows) are attached to private PR #8 with GitHub CLI
+attachments. The later row assignments are explicitly labeled as inferred.
+Full-resolution captures remain ignored locally.
 
 Validation: dev CTest passed 18/18, graphics-free core CTest passed 16/16,
 and the resource verifier checked the pinned EXE/DAT hashes and all 104 mesh

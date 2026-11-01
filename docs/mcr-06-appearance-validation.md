@@ -76,12 +76,17 @@ The renderer applies textures using the traced signed selector, descriptor
 address mask, UV scales, nearest indexed reads, and 32-level palette ramp. The
 original picker captures map `Micro` to model 0 / DAT 266 and `Kleinwagen` to
 model 1 / DAT 279. Side-by-side review shows body and presentation mismatches;
-the native previews have no assembled wheels. The yellow checkerboard livery
-resembles model 6, variant 8 / DAT 326, but the shape differs and that asset is
-only a candidate. Camera and scale are not matched, so the matrix keeps
-`reference_comparison_status` as `not_compared`. Two curated visual sheets are
-attached to the private Draft PR as qualitative evidence; the full-resolution
-screenshots and 104 PPM captures remain local and ignored.
+the native previews have no assembled wheels. Later captures show `Meloreas`
+after six right-arrow steps and `Hengst` after seven. Their row 6 and row 7
+associations remain inferred from the step count and lookup order. The
+yellow/black livery of `Meloreas` resembles model 6, variant 8 / DAT 326, but
+its native body is taller and boxier. Model 7, variant 8 / DAT 339 has a closer
+low-profile silhouette and racing livery to `Hengst`; the missing wheels and
+unmatched camera still prevent an identity claim. These are candidates, not
+matches. The matrix keeps `reference_comparison_status` as `not_compared`.
+Curated visual sheets are attached to the private Draft PR as qualitative
+evidence; full-resolution screenshots and 104 PPM captures remain local and
+ignored.
 
 The local validation completed `ctest --preset dev --output-on-failure` with
 18/18 passing, including the canonical 104-resource test. The protected GitHub

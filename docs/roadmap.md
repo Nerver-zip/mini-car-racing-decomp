@@ -135,9 +135,10 @@ quad rasterization, and matched visual parity remain open.
       was established, so wheel assembly remains unverified.
 - [x] Compare isolated picker captures for Micro and Kleinwagen with their
       catalog-mapped default resources, and compare the yellow/black livery
-      with the row 6, variant 8 candidate. The qualitative review found shape
-      and camera mismatches; it does not establish a model/variant match or
-      pixel parity.
+      in Meloreas/Hengst captures with row 6/7, variant 8 candidates. The
+      Meloreas and Hengst row associations remain inferred from picker steps.
+      The qualitative review found shape and camera mismatches; it does not
+      establish model/variant identity or pixel parity.
 - [x] Render all 104 resources and generate the schema-4 stage matrix and
       complete native preview contact sheet without claiming parity for open
       stages.
@@ -161,6 +162,23 @@ GPU draw, and visible geometry. It keeps wheel assembly unverified and
 reference comparison not compared for all 104 resources. The masks are
 observed for one isolated Wine mode; lighting and exact quad interpolation
 remain open. These pipeline passes do not establish appearance parity.
+
+### Remaining MCR-06 review gates
+
+- [ ] Trace the procedural type-3 mesh to a wheel draw instance and recover
+      its transforms/placement before implementing assembly. The traced
+      four-point path is a screen-space line/pattern recorder, not a wheel draw.
+- [ ] Capture the actual DirectDraw pixel-format return for relevant display
+      modes and reconstruct the transformed lighting inputs; current RGB565
+      masks are from one Wine primary-surface log.
+- [ ] Match original picker model, variant, camera, and scale for a
+      representative parity comparison. Meloreas/Hengst row assignments and
+      variant-8 candidates remain qualitative/inferred.
+- [ ] Recover the native quad edge/span rounding behavior and validate it
+      against matched original pixels.
+- [ ] Provision the protected workflow's main-branch runner/environment and
+      record a remote protected result when that gate can be run without
+      changing the Draft review boundary.
 
 MCR-05 does not complete M2: the vehicle viewer has no track, race loop,
 physics, audio, or compatibility claim. Continue the full native game vertical

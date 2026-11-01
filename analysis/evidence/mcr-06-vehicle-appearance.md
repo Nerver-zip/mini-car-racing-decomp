@@ -143,15 +143,30 @@ procedural type-3 mesh handle to a wheel or any of those list entries.
 
 The four animated points are separately traced through `FUN_0040b460` (RVA
 `0x0b460`, Evidence
-`ev_eda7f1e115cf1c80eb433e35deb2d6ebc005ef0970d4475fa064f3c4268299d7`). It
-loops over four coordinates, passes each to `FUN_00413060` (RVA `0x13060`,
-Evidence `ev_b071230896d01e07e4e849cb6ea82bb3fe058cb280b7b01af91e40667c58debf`),
-and later forwards the point set to `FUN_00425010` (RVA `0x25010`) for the
-physics/collision path. These are observed four-point updates, not proof that
-they select or place wheel meshes. No traced reference joins the type-3 mesh
-slot to these points or to the projected scene-list draw. Wheel dimensions,
-mesh identity, orientation, placement, and assembly therefore remain
-unverified; no wheel geometry is added to the preview.
+`ev_c2f9505dc53961aea6d7210f089094fc249f31e51d3a10a3d73e9d2547f25073`). Under
+its speed/state branches it loops over four coordinate records and passes each
+to `FUN_00413060` (RVA `0x13060`, decompile Evidence
+`ev_b071230896d01e07e4e849cb6ea82bb3fe058cb280b7b01af91e40667c58debf`,
+incoming-reference Evidence
+`ev_1927233d9fdee4c7412f08c83b925494731016d9c2265873f0f659eb6518d126`). That
+helper writes rolling coordinate and orientation samples. `FUN_0040b460` also
+calls `FUN_00425010` (RVA `0x25010`, incoming-reference Evidence
+`ev_1d9cec736dce966d7cc6833912432f7db2d003641ccde2c23d19e60ccc8aa483`), which
+converts a point pair to integer coordinates and calls `FUN_00439590` (RVA
+`0x39590`, decompile Evidence
+`ev_35086075e51b1b80ee613a1d609b7556e0f4fe3e15123abdd1ed1a59698b5ca7`).
+`FUN_00439590` clips and steps a screen-space line, alternates its pattern
+state, and calls `FUN_00439850` (RVA `0x39850`, decompile Evidence
+`ev_e377acd2511ebebec31b6e7f8ae2c9beb8e7189621addbf9eaf39dc707fa2ae9`) to
+record matching coordinates and pattern bits. Its incoming-reference Evidence
+`ev_cc0c1fe0064410f2b1234891ea5696e0d259cd710e35a1e09e2c09b98774abb4` names
+`FUN_00425010` as the only observed caller. This is a screen-space raster and
+record path, not evidence that the points select or place wheel meshes.
+
+No traced reference joins the type-3 mesh slot to these points or to the
+projected scene-list draw. Wheel dimensions, mesh identity, orientation,
+placement, and assembly therefore remain unverified; no wheel geometry is
+added to the preview.
 
 The string `Wheel %d` at VA `0x463f80` (RVA `0x63f80`) has an observed xref
 at VA `0x42ae95` (RVA `0x2ae95`) inside `FUN_0042ad40` (RVA `0x2ad40`). The
@@ -185,14 +200,17 @@ side by side:
 | --- | --- | --- |
 | `Micro`, run `20261101T135829Z-720630` | Model 0, variant 0, DAT 266 | The game shows a small yellow car with wheels; the native render is a beige wagon-like body with empty wheel openings. Visible shape mismatch. |
 | `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 0, DAT 279 | Body and presentation differ; the native render has no assembled wheels. |
-| Yellow/black livery in the `Micro` frame | Model 6, variant 8, DAT 326 | The checker pattern is a qualitative livery resemblance, but body shape differs and model/variant identity is not established. |
+| `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 candidate | The yellow/black graphics resemble the candidate livery, but the native body is taller and boxier than the low coupe in the picker. The row mapping follows six picker steps and remains inferred. |
+| `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 candidate | The low body and yellow racing graphics are a closer qualitative resemblance. Wheels are absent in the native preview, and the row mapping follows seven picker steps and remains inferred. |
 
 The captures use different cameras and scales. This is visual review only, not
-a matched-angle or pixel-level parity result. Every row therefore keeps
-`reference_comparison_status` as `not_compared`. The viewer retains neutral
-numeric variant labels. A curated comparison sheet and the 104-preview catalog
-sheet are attached to the private PR; full-resolution captures remain under
-ignored `analysis/raw/`.
+a matched-angle or pixel-level parity result. The names-to-row associations
+for `Meloreas` and `Hengst` are inferred from the number of picker steps and
+the recovered lookup order; the picker does not expose the selected DAT ID or
+variant. Every row therefore keeps `reference_comparison_status` as
+`not_compared`. The viewer retains neutral numeric variant labels. Curated
+comparison sheets and the 104-preview catalog sheet are attached to the
+private PR; full-resolution captures remain under ignored `analysis/raw/`.
 
 ## Current implementation and validation
 
