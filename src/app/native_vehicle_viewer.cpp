@@ -134,7 +134,7 @@ private:
 
 struct Options {
     std::filesystem::path dat_path{"extracted/asphalt-duell/datfile.dat"};
-    std::filesystem::path report_path{"analysis/raw/mcr05-catalog-validation.json"};
+    std::filesystem::path report_path{"analysis/raw/mcr06-vehicle-appearance-validation.json"};
     std::optional<std::filesystem::path> capture_defaults;
     bool validate_all{};
 };
@@ -241,9 +241,12 @@ void write_validation_report(const std::filesystem::path& path,
     for (const auto& row : rows) if (row.visible) ++passed;
     out << "{\n  \"graphics_context\": \"" << json_escape(graphics)
         << "\",\n  \"dat_path\": \"" << json_escape(dat_path.string())
-        << "\",\n  \"summary\": {\"total\": " << rows.size()
+        << "\",\n  \"schema_version\": 2"
+        << ",\n  \"summary\": {\"total\": " << rows.size()
         << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
-        << "},\n  \"material_mode\": \"indexed samples expanded through low three palette bytes in stored order; channel order, UV mapping, texture orientation, and filtering are diagnostic/unverified\",\n  \"resources\": [\n";
+        << "},\n  \"gpu_render_mode\": \"diagnostic_face_colors_with_separate_texture_atlas\""
+        << ",\n  \"texture_decode_semantics\": \"one-byte palette indices are retained and checked against the decoded palette; palette display channel order remains unverified\""
+        << ",\n  \"resources\": [\n";
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const auto& r = rows[i];
         out << "    {\"model_index\": " << r.model
@@ -255,6 +258,12 @@ void write_validation_report(const std::filesystem::path& path,
             << ", \"geometry_parse\": " << (r.parse ? "true" : "false")
             << ", \"mesh_preparation\": " << (r.mesh ? "true" : "false")
             << ", \"material_preparation\": " << (r.material ? "true" : "false")
+            << ", \"geometry_pass\": \"" << (r.mesh ? "pass" : "fail") << "\""
+            << ", \"texture_decode_pass\": \""
+            << (r.material ? "pass" : (r.mesh ? "fail" : "not_run")) << "\""
+            << ", \"uv_mapping_pass\": \"unverified\""
+            << ", \"material_binding_pass\": \"unverified\""
+            << ", \"wheel_assembly_pass\": \"unverified\""
             << ", \"vertices\": " << r.vertices
             << ", \"faces\": " << r.faces
             << ", \"triangles\": " << r.triangles
@@ -263,9 +272,13 @@ void write_validation_report(const std::filesystem::path& path,
             << ", \"textures\": " << r.textures
             << ", \"gpu_buffer_creation\": " << (r.gpu ? "true" : "false")
             << ", \"draw\": " << (r.draw ? "true" : "false")
+            << ", \"gpu_draw_pass\": \""
+            << (r.draw ? "pass" : (r.material ? "fail" : "not_run")) << "\""
             << ", \"visible_geometry\": " << (r.visible ? "true" : "false")
+            << ", \"visible_geometry_pass\": \""
+            << (r.visible ? "pass" : (r.draw ? "fail" : "not_run")) << "\""
             << ", \"geometry_pixels\": " << r.geometry_pixels
-            << ", \"material_status\": \"diagnostic only; exact game semantics unverified\""
+            << ", \"reference_comparison_status\": \"not_compared\""
             << ", \"failure_reason\": \"" << json_escape(r.failure) << "\"}"
             << (i + 1U == rows.size() ? "\n" : ",\n");
     }

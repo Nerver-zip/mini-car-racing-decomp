@@ -70,7 +70,7 @@ std::vector<std::byte> make_payload(std::array<std::int16_t, 4> quad,
     return bytes;
 }
 
-std::vector<std::byte> make_material_payload() {
+std::vector<std::byte> make_material_payload(bool invalid_sample = false) {
     std::vector<std::byte> bytes;
     append_u32(bytes, 1);
     for (unsigned i = 0; i < 8; ++i) append_u32(bytes, 0);
@@ -81,8 +81,9 @@ std::vector<std::byte> make_material_payload() {
     append_vertex(bytes, 1, 1, 0);
     append_u32(bytes, 1);
     append_face(bytes, {0, 1, 2, 0}, 3, 0);
-    append_u32(bytes, 256);
-    for (std::uint32_t i = 0; i < 256; ++i) {
+    const std::uint32_t palette_count = invalid_sample ? 1U : 256U;
+    append_u32(bytes, palette_count);
+    for (std::uint32_t i = 0; i < palette_count; ++i) {
         append_u32(bytes, (0x7fU << 16U) | (i << 8U) | i);
     }
     append_u32(bytes, 1);
@@ -232,6 +233,21 @@ int main() {
                 std::get<mcr::render::MaterialDiagnosticError>(bad_selector).code ==
                     mcr::render::MaterialDiagnosticErrorCode::invalid_texture_selector,
                 "material diagnostic rejects an invalid texture selector");
+
+    auto invalid_sample_encoded = make_material_payload(true);
+    const auto invalid_sample_decoded =
+        mcr::formats::decode_asphalt_duell_mesh_payload(invalid_sample_encoded);
+    const auto invalid_sample = mcr::render::prepare_material_diagnostic(
+        std::get<mcr::formats::AsphaltDuellMeshPayloadView>(invalid_sample_decoded));
+    ok &= check(std::holds_alternative<mcr::render::MaterialDiagnosticError>(invalid_sample) &&
+                std::get<mcr::render::MaterialDiagnosticError>(invalid_sample).code ==
+                    mcr::render::MaterialDiagnosticErrorCode::palette_index_out_of_range,
+                "material preparation rejects a sample outside the decoded palette");
+    if (std::holds_alternative<mcr::render::MaterialDiagnosticError>(invalid_sample)) {
+        const auto& error = std::get<mcr::render::MaterialDiagnosticError>(invalid_sample);
+        ok &= check(error.index == 0 && error.sample_index == 1,
+                    "out-of-range palette error identifies its texture and sample offset");
+    }
 
     mcr::render::VehicleCatalogSelection selection;
     std::size_t catalog_pairs = 0;

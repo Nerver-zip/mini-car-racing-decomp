@@ -18,14 +18,24 @@ MaterialDiagnosticResult prepare_material_diagnostic(
     }
 
     result.textures.reserve(payload.textures.size());
-    for (const auto& texture : payload.textures) {
+    for (std::size_t texture_index = 0;
+         texture_index < payload.textures.size(); ++texture_index) {
+        const auto& texture = payload.textures[texture_index];
         DiagnosticTexture copied;
         copied.width = texture.width;
         copied.height = texture.height;
         copied.opaque_word = texture.opaque_word;
         copied.sample_bytes.reserve(texture.samples.size());
-        for (const auto sample : texture.samples) {
-            copied.sample_bytes.push_back(std::to_integer<std::uint8_t>(sample));
+        for (std::size_t sample_index = 0;
+             sample_index < texture.samples.size(); ++sample_index) {
+            const auto index = std::to_integer<std::uint8_t>(
+                texture.samples[sample_index]);
+            if (index >= result.raw_palette_words.size()) {
+                return MaterialDiagnosticError{
+                    MaterialDiagnosticErrorCode::palette_index_out_of_range,
+                    texture_index, sample_index};
+            }
+            copied.sample_bytes.push_back(index);
         }
         result.textures.push_back(std::move(copied));
     }

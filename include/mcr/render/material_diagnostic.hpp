@@ -29,18 +29,23 @@ enum class MaterialDiagnosticErrorCode {
     missing_palette_entry,
     missing_texture_face,
     invalid_texture_selector,
+    palette_index_out_of_range,
 };
 
 struct MaterialDiagnosticError {
     MaterialDiagnosticErrorCode code{};
+    // Associated palette, face, or texture index, depending on code.
     std::size_t index{};
+    // Texture sample offset for palette_index_out_of_range errors.
+    std::size_t sample_index{};
 };
 
 using MaterialDiagnosticResult =
     std::variant<DiagnosticMaterial, MaterialDiagnosticError>;
 
 // Copies source palette/texture bytes without claiming their original
-// display semantics. Non-sentinel face texture selectors must resolve.
+// display semantics. Every indexed sample must address the retained palette;
+// non-sentinel face texture selectors must resolve.
 [[nodiscard]] MaterialDiagnosticResult prepare_material_diagnostic(
     const formats::AsphaltDuellMeshPayloadView& payload);
 

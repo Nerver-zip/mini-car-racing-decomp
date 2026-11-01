@@ -111,13 +111,18 @@ xvfb-run -a -s '-screen 0 800x600x24 +extension GLX +render -noreset' env LIBGL_
   build/dev/mcr_vehicle_viewer \
   --validate-all \
   --dat extracted/asphalt-duell/datfile.dat \
-  --report analysis/raw/mcr05-catalog-validation.json \
+  --report analysis/raw/mcr06-vehicle-appearance-validation.json \
   --capture-defaults analysis/raw/mcr05-default-captures
 ```
 
 The JSON report has one record per model/variant with DAT extent, geometry
 parse, mesh/material preparation, vertex/face/palette/texture counts, GPU
 buffer creation, draw result, depth-pixel coverage, and any failure reason.
+The MCR-06 schema additionally reports geometry, indexed-texture decode, UV,
+material-binding, wheel, GPU-draw, visible-geometry, and reference-comparison
+statuses separately. At present the renderer mode is still diagnostic face
+colors with a separate atlas; `unverified` and `not_compared` do not count as
+appearance passes. See the [MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Default-variant PPM captures are written for all eight rows. These reports and
 captures remain under ignored `analysis/raw/`; they contain derivatives of
 the proprietary vehicle assets and must not be committed or published.

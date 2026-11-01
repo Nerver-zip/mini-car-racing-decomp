@@ -259,3 +259,34 @@ passed; CTest reported 13/13, including the synthetic mapping test and all
 local-asset checks. The canonical EXE/DAT SHA-256 values matched before and
 after the checks. The original executable was not launched during this
 follow-up.
+
+## feat: add MCR-06 staged vehicle appearance validation
+
+Date: 2026-11-01.
+
+Started MCR-06 from clean `main` after MCR-05 PR #7 merged. The portable
+material-preparation path now rejects any texture sample outside the decoded
+palette and reports the texture index and sample offset. The native
+`--validate-all` JSON uses schema version 2 and records geometry parsing,
+indexed-texture decoding, UV mapping, material binding, wheel assembly, GPU
+draw, visible geometry, and reference-comparison status separately. Current
+runs retain diagnostic face-color rendering and explicitly leave UV/material
+binding, wheels, and reference comparison unresolved.
+
+Added an optional canonical-asset CTest and a manual `main`-only protected
+workflow. It requires a reviewed GitHub environment and a dedicated Linux
+runner with read-only canonical files outside the checkout. It prints stage
+counts and does not upload proprietary outputs. The public CI remains
+asset-free. The initial Ghidra evidence note records paired face-corner fields,
+palette lookup and color-ramp behavior, selector-based mesh extraction, and
+five embedded mesh templates without attributing them to wheels.
+
+Validation: dev CTest passed 18/18, including all 104 canonical resource
+records under Mesa llvmpipe; graphics-free core CTest passed 16/16. The new
+protected workflow passes `actionlint`. The repository's existing
+`ubuntu-26.04` hosted-runner label is not in the installed actionlint 1.7.12
+label list, so the combined lint command was checked with that one existing
+label warning ignored. These results do not establish textured appearance
+parity. See
+[`mcr-06-vehicle-appearance.md`](../analysis/evidence/mcr-06-vehicle-appearance.md)
+and [`mcr-06-appearance-validation.md`](mcr-06-appearance-validation.md).

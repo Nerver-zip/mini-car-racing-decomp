@@ -180,7 +180,8 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_mesh_payload_asset_tests PRIVATE mcr_core)
 
     if(Python3_Interpreter_FOUND)
-      set(MCR_DAT_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
+      set(MCR_DAT_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat"
+        CACHE FILEPATH "Optional canonical Asphalt Duell DAT used by local asset tests")
       set(MCR_DAT_ASSET_GATE
         "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_canonical_dat_asset_test.py")
       add_test(NAME datfile-index-local-asset
@@ -194,6 +195,17 @@ if(MCR_BUILD_TESTS)
                 "$<TARGET_FILE:mcr_mesh_payload_asset_tests>" "${MCR_DAT_ASSET}")
       set_tests_properties(datfile-index-local-asset record-chain-local-asset
         mesh-payload-local-asset PROPERTIES SKIP_RETURN_CODE 77)
+
+      if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)
+        add_test(NAME mcr06-canonical-appearance-validation
+          COMMAND "${Python3_EXECUTABLE}"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_mcr06_asset_validation.py"
+                  --viewer "$<TARGET_FILE:mcr_vehicle_viewer>"
+                  --dat "${MCR_DAT_ASSET}"
+                  --xvfb-run "${MCR_XVFB_RUN}")
+        set_tests_properties(mcr06-canonical-appearance-validation
+          PROPERTIES SKIP_RETURN_CODE 77)
+      endif()
 
       add_test(NAME inventory-tool
         COMMAND "${Python3_EXECUTABLE}" -m unittest discover
