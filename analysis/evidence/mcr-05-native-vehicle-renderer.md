@@ -254,6 +254,29 @@ representative view of the structurally distinct model-6 family, though its
 row association remains inferred. All cited runtime images and native captures
 are ignored local artifacts; none are committed.
 
+## Hosted GLX smoke diagnosis
+
+**Observed:** On the pinned Ubuntu 26.04 runner, Mesa `glxinfo -B` reported
+GLX 1.4 and OpenGL 4.5 Core through llvmpipe, while the SDL 3.4.2 smoke
+window still failed visual selection (`[failed run](https://github.com/Nerver-zip/mini-car-racing-decomp/actions/runs/41325275582)`).
+The printed GLX table included RGBA 8/8/8/8, double-buffered, depth-24
+configurations.
+
+**Source-backed explanation:** SDL 3.4.2 initializes
+`framebuffer_srgb_capable` to `-1` ([SDL video defaults](https://github.com/libsdl-org/SDL/blob/release-3.4.2/src/video/SDL_video.c#L4584-L4633)).
+Its X11 GLX backend treats that nonzero default as an sRGB requirement and
+adds `GLX_FRAMEBUFFER_SRGB_CAPABLE_ARB=True`; the documented `skip` hint omits
+that attribute ([SDL GLX visual selection](https://github.com/libsdl-org/SDL/blob/release-3.4.2/src/video/x11/SDL_x11opengl.c#L537-L549),
+[SDL hint reference](https://wiki.libsdl.org/SDL3/SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER)).
+This explains the mismatch between available GLX contexts and SDL's requested
+window visual.
+
+**Confirmed by change:** Setting the hint to `skip` before video
+initialization cleared the smoke failure; the pinned hosted run then passed
+both graphical and graphics-free builds ([passing run](https://github.com/Nerver-zip/mini-car-racing-decomp/actions/runs/41325522488)).
+The same renderer change was followed by a local 104-resource batch: 104 draws,
+104 visible resources, and 0 failures under llvmpipe.
+
 ## Automated tests
 
 The full `dev` configuration passed 17 CTests, including synthetic quad
@@ -275,5 +298,6 @@ The separate graphics-free `core` configuration passed 16 CTests with
   picker label associations are inferred from navigation steps.
 - Review the diagnostic RGB and palette-byte hypotheses against consumer
   evidence before calling them original rendering behavior.
-- Run the CI workflow on the clean pinned Ubuntu runner and retain the PR in
-  Draft until the MCR-05 target set has been reviewed.
+- Review the documented material, wheel-geometry, and picker-mapping gaps
+  before changing the PR from Draft; hosted CI passes on the pinned Ubuntu
+  runner.
