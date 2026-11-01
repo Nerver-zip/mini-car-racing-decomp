@@ -36,7 +36,7 @@ match [ADR-0001](../../docs/decisions/0001-asphalt-duell-reference.md).
 | Post-texture remainder | The canonical payload has one byte per face. `FUN_00413e40` reads its high nibble when deciding whether a backface may enter the flat-color path. | The 104-resource corpus uses values 0–4 only, so every high nibble is zero and this backface exception is absent in the canonical assets. This was independently checked by `verify_vehicle_resources.py`. |
 
 `FUN_00413df0` (RVA `0x13df0`, Evidence
-`ev_b966b91514eb2bfd05ff3eebd1fccd63772898fef4e0ff3e668f9d02f34e6c6215`)
+`ev_b966b91514eb2bfd05ffb2d1fccd63772898fef4e0ff3e668f9d02f34e6c6215`)
 preprocesses faces through `FUN_00413e40` and dispatches on the resulting
 16-bit face color at internal `face +0x24`: zero calls the textured scanline
 path `FUN_004142e0`, and nonzero calls the flat-color path `FUN_004148e0`.
@@ -65,8 +65,8 @@ so the mask wraps the linear row-major sample index. The sample byte selects a
 palette entry in the 32-level ramp. Texture filtering is a direct indexed
 point read; no transparency operation is visible in this path. Addressing and
 selector binding are implemented; exact scanline edge/span rounding remains
-unverified. See Evidence
-`ev_6df32328dca6a09215fea1ff9d5682dfd4d6886e9de25e2b6488c7a0ec6f6318`.
+unverified. See the `FUN_004142e0` pseudocode Evidence
+`ev_e92a9094d4aa52faaa60c36abe9e7e741eb8e387c3809643a9306549c9fc316e`.
 
 `FUN_004153d0` Evidence `ev_333ac2dd8564e08e32aa696c1ed01c46143ede88d5bb642706fd4822e5efb149`
 confirms palette ramp arithmetic and channel-byte order. `FUN_00415550`
@@ -121,7 +121,7 @@ scans face bytes held at object offset `+0x4c` for values 1 through 9 using
 `ev_f57d54c605459a95d0883a5ce4504a559459b6968b88458741c4459003b6c147`),
 then creates selector-specific mesh objects through `FUN_004166f0` (RVA
 `0x166f0`, body Evidence
-`ev_e1b81fe977403d657b975e18f0c320437386637f179b2cdd01c5d19d4f8b53`). This
+`ev_e1b81fe977403d657b975e18f8f0c320437386637f179b2cdd01c5d19d4f8b53`). This
 is observed component extraction. It does not identify any selector or
 embedded mesh as a wheel.
 
@@ -135,8 +135,8 @@ have not been joined to the `+0x7cd4` transform records or the queued ID at
 
 The projected-object consumer is now traced. `FUN_004102a0` (RVA `0x102a0`,
 Evidence `ev_a2fe0a2fd0848266cf5800431a275f1526a3de86fd0e34032c731b2e7166f53b`)
-is called by `FUN_0041fce0` (RVA `0x1fce0`; call-site VA `0x41ff30`, Evidence
-`ev_e5adf6b89502a5cfdde724b65851a1e70879edee43566922623eaafecc93a3e0`). It
+is called by `FUN_0041fce0` (RVA `0x1fce0`; call-site VA `0x41feee`, function
+Evidence `ev_6bf03818481de857aedd76fc748d3644f764ba545c8081deaea2ffbf174055e1`). It
 builds per-vehicle component ID tables from mesh selectors. `FUN_004237c0`
 (RVA `0x237c0`, Evidence
 `ev_0a086244610ae093ac905de0fa62ccdf1cd0bf2fa52396b9b7d95dfec9307e67`)
@@ -228,6 +228,46 @@ record matching coordinates and pattern bits. Its incoming-reference Evidence
 `FUN_00425010` as the only observed caller. This is a screen-space raster and
 record path, not evidence that the points select or place wheel meshes.
 
+### Reused offsets in per-vehicle event paths
+
+The direct-offset search also found these offsets in other per-vehicle
+procedures; those matches do not share the four-point routine's demonstrated
+meaning. The following observations use the same pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+`FUN_004201b0` calls `FUN_0040aef0` at VA `0x4203c9` (RVA `0x203c9`) and
+`FUN_0040e960` at VA `0x420bba` (RVA `0x20bba`); its outgoing-reference
+Evidence is `ev_6679cfd5bdec8a699841c7030ad7bbfb69a00f25fc27f28dd22b860a9bc0e944`.
+In `FUN_0040aef0`, a conditional branch reads `+0x7d4` and `+0x7d8` to form
+local coordinates, then calls `FUN_00443e10` with ID `0x16e` and the actor's
+`+0x6f8/+0x700` position. The direct call is at VA `0x40b2d5` (RVA `0xb2d5`,
+instruction Evidence `ev_cd462e89f2037b157c3e09a43a3893ebac6f0710d0c69a1c94b8f62f12a298d9`).
+`FUN_00443e10` appends a `0x28`-byte queue record containing that ID and sets
+its `+0x58` field to `0x5622` (22,050); its pseudocode Evidence is
+`ev_b730d07d0bbbf05d3348c94a637bab8d1c3b1453effbab5c1060297bdda3eda6`.
+
+The canonical archive catalog identifies DAT entry 366 (`0x16e`) as RIFF/WAVE;
+a bounded header read reports mono, 22,050 Hz, 8-bit PCM. The matching ID and
+sample rate strongly suggest a positional sound-event request, but no traced
+consumer yet proves the queue ID is resolved through that DAT entry. This path
+is not evidence for wheel geometry or a wheel mesh binding. The WAV metadata
+and its interpretation limits are recorded in the
+[archive catalog evidence](datfile-catalog.md).
+
+`FUN_0040e960` also derives coordinates using `+0x7dc`, then fills 16-byte
+records in a caller-provided buffer; its only observed caller is
+`FUN_004201b0`. Separately, `FUN_00420e80` calls `FUN_0040b9c0` once per active
+vehicle record (stride `0xbb8`); that procedure also uses `+0x7dc` while
+building per-vehicle output records. These are additional dynamic update paths,
+not a demonstrated mesh submission. Their Ghidra pseudocode remains a
+decompiler hypothesis, and no reference joins them to the type-3 cylinder or
+to the four points above (`FUN_00420e80` call-reference Evidence
+`ev_8a819e03f98d008c944da5ff78298d746b3dc8cd1971f19775187cb18f0cd64c`,
+`FUN_0040e960` Evidence
+`ev_dc327477f586716afaaed91cea10e6ca4e4074da8bc31a07aa651f7ed1c2e61f`, and
+`FUN_0040b9c0` Evidence
+`ev_d1b658736274e3f86b3c24e8a7a0d1cab710049dd1f2575d5f14768af924dd03`).
+
 No traced reference joins the type-3 mesh slot to these points or to the
 projected scene-list draw. Native wheel dimensions, mesh identity, orientation,
 placement, and assembly therefore remain unverified.
@@ -298,18 +338,19 @@ cylinder but does not establish its use as a tire.
 
 The string `Wheel %d` at VA `0x463f80` (RVA `0x63f80`) has an observed xref
 at VA `0x42ae95` (RVA `0x2ae95`) inside `FUN_0042ad40` (RVA `0x2ad40`). The
-function checks DirectInput device type byte 6 and formats the device label
-with that string (function Evidence
-`ev_26c536137603b61a9e46e9e22f4d5a96d00c009f55262832c2fd35fa00afe286`, xref
+function handles DirectInput device instances and uses that string when the
+extracted device-type code equals 6 (function Evidence
+`ev_4d2e11a07da7fef43d8c24ed46a2826075b2c38f0822993072ca9662b08ee9d7`, xref
 Evidence `ev_0cbfe2802618a53160d9ec435d221cd0cd5995513c90afe6e8f972dbe9111656`,
 string Evidence `ev_c95a97a4c75108344ddbeffbd292d2c4b94484f92077894bf02133b9f7b061b4`).
 It is a false lead for vehicle wheel geometry. Wheel geometry, resource
 sharing, placement, orientation, and runtime assembly remain unresolved.
 
-These new Ghidra observations are preserved locally in the ignored
-`analysis/raw/mcr06-research-evidence.json`, bound to the executable hash at
-the top of this note. Ghidra output is evidence to inspect, not recovered
-source code.
+The latest supplemental Ghidra export at
+`analysis/raw/mcr06-research-evidence.json` contains the fresh string, xref,
+and `FUN_0042ad40` records, bound to the executable hash above. Earlier MCR-06
+function evidence is cited inline. Ghidra output is evidence to inspect, not
+recovered source code.
 
 ## Representative visual review
 

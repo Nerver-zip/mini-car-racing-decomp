@@ -178,7 +178,11 @@ pipeline passes do not establish appearance parity.
       separate detached-part path; complete direct-offset searches of those
       component-list fields found no normal wheel transform or draw link. Its
       identity and locations as wheels remain unverified. The four-point path
-      feeds rolling samples and a screen-space line/pattern recorder.
+      feeds rolling samples and a screen-space line/pattern recorder. Reused
+      `+0x7d4/+0x7d8/+0x7dc` offsets also occur in conditional per-vehicle event
+      updates: one queues ID 366 with a 22,050-Hz field, matching the WAV
+      metadata of DAT entry 366. That strongly suggests sound scheduling; the
+      ID-to-entry consumer link and wheel assembly remain unverified.
 - [ ] Capture the actual DirectDraw pixel-format return for relevant display
       modes and reconstruct the transformed lighting inputs; current RGB565
       masks are from one Wine primary-surface log.

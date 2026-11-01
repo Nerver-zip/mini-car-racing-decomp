@@ -29,11 +29,34 @@ are ordered by ID; summary categories have fixed order; prefix clusters are
 ordered by their first ID. Entropy is Shannon entropy over the bounded sample
 and is rounded to six decimal places.
 
+To inspect the WAV metadata for entry 366 without loading the full archive,
+read only its eight-byte index record and the indexed payload:
+
+```sh
+python3 - <<'PY'
+import io, struct, wave
+from pathlib import Path
+
+with Path('extracted/asphalt-duell/datfile.dat').open('rb') as archive:
+    archive.seek(366 * 8)
+    offset, length = struct.unpack('<II', archive.read(8))
+    archive.seek(offset)
+    payload = archive.read(length)
+with wave.open(io.BytesIO(payload), 'rb') as wav:
+    print(offset, length, wav.getnchannels(), wav.getframerate(),
+          wav.getsampwidth(), wav.getnframes(), wav.getcomptype())
+PY
+```
+
 ## Results
 
 - All 425 extents were read from the validated index and cataloged.
 - Recognized entry-start signatures: one RIFF/WAVE (ID 366); 424 were
   `unknown` among the supported signatures.
+- A bounded standard-library read of entry 366 reports mono, 22,050 Hz,
+  8-bit PCM, and 12,384 frames. The entry is 12,428 bytes at offset
+  474,371,357. This identifies its media header only; it does not identify
+  every native reference to the numeric ID as a WAV lookup.
 - Sample entropy across entries: minimum 0.965202, maximum 7.116328, mean
   4.660824 bits per byte.
 - Length buckets: 40 below 1 KiB; 38 from 1 KiB to below 4 KiB; 103 from

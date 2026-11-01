@@ -417,3 +417,43 @@ wheel geometry is inferred 104/104. The public `linux` check is skipped by
 `main`'s Draft policy. The protected workflow is main-only, is not present on
 `main`, and has no configured self-hosted runner, so there is no remote
 protected result. PR #8 remains Draft with NEEDS FOLLOW-UP recommendation.
+
+## MCR-06 continuation: classify reused vehicle offsets
+
+Date: 2026-11-01.
+
+Followed additional complete initialized-memory byte-signature hits for
+`+0x7d4`, `+0x7d8`, and `+0x7dc` in the pinned executable.
+`FUN_004201b0` calls `FUN_0040aef0` at
+`0x4203c9` and `FUN_0040e960` at `0x420bba`; `FUN_00420e80` calls
+`FUN_0040b9c0` at `0x420ec3`. These procedures reuse the offsets in conditional
+event generation or per-vehicle output records, which is distinct from the
+four contact points that feed rolling samples and the screen-space
+line/pattern recorder.
+
+At `FUN_0040aef0` VA `0x40b2d5`, the code directly calls `FUN_00443e10` after
+forming local coordinates from `+0x7d4/+0x7d8`; the decompiler shows argument
+ID `0x16e` and actor position `+0x6f8/+0x700`. `FUN_00443e10` appends a
+`0x28`-byte record with that ID and writes `0x5622` (22,050) to field `+0x58`.
+On the canonical DAT hash, entry 366 is RIFF/WAVE, mono, 22,050 Hz, 8-bit PCM,
+12,384 frames. The matching entry number and sample rate strongly suggest a
+positional sound-event path; the final queue consumer and exact ID-to-DAT
+binding remain unverified. This is a false lead for native wheel geometry and
+does not change the viewer candidate stage from `inferred`.
+
+Evidence is added to the MCR-06 appearance note and DAT catalog note. The
+104-row matrix and its visual attachments are unchanged. Native wheel identity
+and placement, matched-camera parity, non-RGB565 DirectDraw results, exact quad
+rasterization, and the protected main-only CI environment remain open.
+
+The documented headless isolation smoke gate passed before any further game
+capture was considered:
+`bash analysis/scripts/run-mcr03-wine.sh --smoke-only '/run/media/nerver/Asphalt Duell'`.
+It verified the read-only mounted media and the pinned ISO, EXE, DAT, and
+launcher hashes in ignored run
+`analysis/raw/runtime-traces/mcr03/followup/20261101T203233Z-798553`; it did
+not launch the game.
+
+The latest supplemental Ghidra export contains 12 records from the fresh
+`Wheel %d` lookup; earlier MCR-06 function observations remain cited by
+Evidence ID in the appearance note.
