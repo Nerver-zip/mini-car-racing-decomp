@@ -74,6 +74,8 @@ detached queueing, and reset functions; computed or aliased accesses remain
 outside that search.
 Reference comparison stays `not_compared` for every resource because the
 captures are not matched in camera and scale.
+See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
+for each model/variant's payload counts and pipeline results.
 
 The latest direct canonical render produced a schema-5 report from run v6 and all 104
 native captures under ignored `analysis/raw/`. To reproduce it, run:

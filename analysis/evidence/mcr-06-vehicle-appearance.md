@@ -362,7 +362,8 @@ texture decode, pixel conversion, UV addressing, material binding, texture
 application, GPU draw, and visible geometry. Four viewer-only wheel candidates
 were rendered for each resource; that stage is `inferred` for all 104, while
 native mesh binding remains unverified. Reference comparison remains
-`not_compared` for all 104. The refreshed v6 run report is
+`not_compared` for all 104. The tracked [full 104-row stage matrix](mcr-06-stage-matrix.md)
+lists each resource and its pipeline outcomes. The refreshed v6 run report is
 `analysis/raw/mcr06-stage-matrix-textured-v6.json`. It records the RGB565 masks
 observed in the isolated Wine run, inferred lighting and candidate wheel
 dimensions, and unresolved native wheel, quad, and matched-image behavior; it

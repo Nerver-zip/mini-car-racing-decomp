@@ -145,8 +145,8 @@ quad rasterization, and matched visual parity remain open.
       establish model/variant identity or pixel parity.
 - [x] Render all 104 resources with textured faces and candidate wheels;
       refresh the schema-5 stage matrix (latest run v6) and
-      catalog/comparison sheets. Wheel status stays `inferred`; reference
-      comparison stays `not_compared`.
+      catalog/comparison sheets. See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
+      Wheel status stays `inferred`; reference comparison stays `not_compared`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
       public `linux` check is skipped. The protected workflow is main-only and
