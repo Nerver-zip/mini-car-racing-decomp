@@ -171,11 +171,12 @@ pipeline passes do not establish appearance parity.
 
 ### Remaining MCR-06 review gates
 
-- [ ] Resolve the native object submission from `FUN_0041fce0` through
-      `FUN_00421170` and `FUN_00424540` to a specific mesh handle and transform
-      producer. The queued ID at `this + 0x23240` is not yet tied to the
-      procedural type-3 cylinder or a selector-extracted vehicle part. The
-      separately traced four-point path feeds rolling samples and a
+- [ ] Establish native wheel identity and placement. The queued ID from
+      `this + 0x23240` follows queue type 1 through the clipped 16-bit raster
+      path, and its stored `+0x7cd4` pointer is not read by that branch. The
+      procedural cylinder appears three times in component data used by the
+      separate detached-part path, but its identity and locations as wheels
+      remain unverified. The four-point path feeds rolling samples and a
       screen-space line/pattern recorder.
 - [ ] Capture the actual DirectDraw pixel-format return for relevant display
       modes and reconstruct the transformed lighting inputs; current RGB565

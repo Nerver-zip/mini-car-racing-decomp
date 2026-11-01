@@ -163,16 +163,33 @@ Evidence `ev_a8cf9c55a13faf8c3fcfc7784e5b00746b7a50186834d922f3ccaff3b1d046d3`)
 resolves the ID through the renderer object table at `+0x1aa6c` and records the
 object pointer, transform pointer, and flags in the renderer queue.
 
-This proves a native mesh-submission consumer, but not a wheel assignment.
-`FUN_00424900` stores the procedural cylinder handle in the sixth base-handle
-slot after the five embedded meshes, while the queued ID is read from
-`this + 0x23240`; no observed write or equality connects that field to the
-cylinder handle. `FUN_00424a70` creates selector-specific objects and fills a
-per-model component list, but does not establish that the queued ID is one of
-those selector meshes. The `+0x7cd4` transform producer and its relation to
-the separately traced rolling/trail samples also remain unresolved. Keep the
-native wheel stage unverified until the ID and transforms are tied to the
-cylinder or another identified wheel mesh.
+`FUN_00423a20` (RVA `0x23a20`, Evidence
+`ev_9d603bc4d31f60cc74ddd7b9591e117ec0f4b8789465cef02ee740d59da9956a`)
+marks these records as queue type 1, and `FUN_00424610` (RVA `0x24610`,
+Evidence `ev_575b795921fa17f195d5536dc44bcf9a7accde0d7ed12b29cb3a0d5433e38906`)
+sorts them. `FUN_00423c50` (RVA `0x23c50`, Evidence
+`ev_6e0e82d834c5de9df1b594eaeaaa5a0d3da29a7418af4d871a6a71890778f384`)
+dispatches type 1 through `FUN_00401050` (RVA `0x01050`, Evidence
+`ev_0974fb52522b1a3e44ee4efa996715c272f092ed1c97b69abc99b3a6c2339d44`) and
+`FUN_00401120` (RVA `0x01120`, Evidence
+`ev_0c2103bc1e638d8f33e9163a483c9855e37bbe19df114e0f3f6d73751f211e03`). The
+first clips a raster rectangle; the second writes indexed, 16-bit pixel rows.
+The projected-face route through `FUN_00413700`/`FUN_004137a0` is queue type 0,
+so it is not the consumer reached by this type-1 submission. The pointer
+stored from `+0x7cd4` is not read by the observed type-1 branch, and its source
+and role remain unresolved.
+
+The type-1 queued ID is not linked to the cylinder handle. `FUN_00424900`
+stores that cylinder in base-handle slot 5, and `FUN_00424a70` references it
+three times in the per-model component list; no observed write or equality
+connects either location to `this + 0x23240`. The cylinder does appear in the
+component list used by the separate detached-part path: `FUN_00410460` marks
+randomized component records active, `FUN_004106e0` queues active records into
+the type-0 scene list, and `FUN_00423c50` sends that list through projected
+faces. This proves the procedural mesh can be available to the projected
+component renderer when activated, but does not establish that it is a tire or
+place it at a wheel location. Keep native wheel identity and assembly
+unverified.
 
 The four animated points are separately traced through `FUN_0040b460` (RVA
 `0x0b460`, Evidence
@@ -237,12 +254,14 @@ contact/trail locations, not 3D wheel submissions.
 
 The detached-component path is separate. `FUN_00410460` (RVA `0x10460`,
 Evidence `ev_82c5808299607164db3c45b3c9ead0a4990c04d822aa6d0c6ca71916deb970a2`)
-activates randomized detached parts. `FUN_004106e0` (RVA `0x106e0`, Evidence
+randomly activates component records. `FUN_004106e0` (RVA `0x106e0`, Evidence
 `ev_902913e0168c7ce0f501fa6ff46f2c8f98c5efe884e42302809991c8221a4a4e`)
-queues active parts, and `FUN_00420e80` (RVA `0x20e80`, Evidence
+queues active records into the renderer's type-0 scene list; `FUN_00423a20`
+prepares that list and `FUN_00423c50` projects its objects through
+`FUN_00413700`/`FUN_004137a0`. `FUN_00420e80` (RVA `0x20e80`, Evidence
 `ev_8786acefa6567ff741d8e08bbcb00b2d61c487b270ebb080ee34d84a91b11c3f`)
-invokes that path beside the primary vehicle draw. No call or data relation
-connects those components to the four contact points.
+invokes this path beside the primary vehicle draw. No call or data relation
+connects the detached records to the four contact points.
 
 The viewer now draws an optional four-cylinder candidate at the traced
 positions. It maps the header axle values back to source units and chooses a

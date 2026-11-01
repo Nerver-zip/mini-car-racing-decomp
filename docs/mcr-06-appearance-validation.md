@@ -60,12 +60,15 @@ traced through the projected-face consumer; camera/light inputs and exact
 native quad edge rules remain open. Four viewer-only wheel candidates render
 for every resource and are reported as `inferred`; their source contact points
 are traced, while tire dimensions and mesh binding remain unverified.
-Static tracing now reaches the native submission queue: `FUN_0041fce0` reads
-the queued mesh ID from `this + 0x23240`, `FUN_00421170` supplies transforms at
-`this + 0x7cd4`, and `FUN_00424540` resolves the ID to a renderer object.
-`FUN_00424900` places the procedural cylinder in base-handle slot 5, which
-`FUN_00424a70` references three times in a component list, but the evidence
-does not connect that handle or list to the queued ID and transforms.
+Static tracing reaches the native object queue: `FUN_0041fce0` reads an ID
+from `this + 0x23240`, `FUN_00421170` stores pointers from `this + 0x7cd4`,
+and `FUN_00424540` resolves the ID to an object. `FUN_00423a20` tags these
+entries as queue type 1; `FUN_00423c50` routes type 1 through the clipped
+16-bit raster functions `FUN_00401050`/`FUN_00401120`. The stored `+0x7cd4`
+pointer is not read by that branch. Separately, the type-3 cylinder is base
+handle 5 and appears three times in component data; active detached parts use
+the type-0 projected-face path, but no evidence identifies those components
+as wheels or places them at the four contact points.
 Reference comparison stays `not_compared` for every resource because the
 captures are not matched in camera and scale.
 
