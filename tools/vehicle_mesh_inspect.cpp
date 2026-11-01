@@ -1,6 +1,7 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
+#include "mcr/tools/vehicle_mesh_obj_export.hpp"
 
 #include <array>
 #include <charconv>
@@ -99,49 +100,6 @@ bool read_payload(std::ifstream& stream, const DatfileExtent& extent,
     return stream && read_exact(stream, payload);
 }
 
-bool write_obj(const std::filesystem::path& path, std::size_t resource_id,
-               const AsphaltDuellMeshPayloadView& mesh) {
-    std::error_code error;
-    if (std::filesystem::exists(path, error) || error) {
-        std::cerr << "error: OBJ output already exists or cannot be inspected\n";
-        return false;
-    }
-    std::ofstream output(path, std::ios::binary | std::ios::out);
-    if (!output) {
-        std::cerr << "error: could not create OBJ output\n";
-        return false;
-    }
-    output << "# Local geometry view for DAT resource " << resource_id << ".\n"
-           << "# Coordinates are emitted as stored signed-int32 values; axes, UVs, "
-              "normals and materials are unresolved.\n"
-           << "o asphalt_duell_resource_" << resource_id << '\n';
-    for (std::size_t i = 0; i < mesh.vertex_count; ++i) {
-        const auto point = mesh.vertex(i);
-        if (!point) {
-            return false;
-        }
-        output << "v " << point->x << ' ' << point->y << ' ' << point->z << '\n';
-    }
-    for (std::size_t i = 0; i < mesh.face_count; ++i) {
-        const auto face = mesh.face(i);
-        if (!face || (face->corner_count != 3 && face->corner_count != 4)) {
-            return false;
-        }
-        output << 'f';
-        for (std::size_t corner = 0; corner < face->corner_count; ++corner) {
-            const auto vertex_index = face->vertex_indices[corner];
-            if (vertex_index < 0 ||
-                static_cast<std::uint32_t>(vertex_index) >= mesh.vertex_count) {
-                return false;
-            }
-            output << ' ' << (static_cast<std::size_t>(vertex_index) + 1U);
-        }
-        output << '\n';
-    }
-    output.flush();
-    return output.good();
-}
-
 } // namespace
 
 int main(int argc, char** argv) {
@@ -211,9 +169,13 @@ int main(int argc, char** argv) {
             }
         }
     }
-    if (!options.obj_path.empty() &&
-        !write_obj(options.obj_path, *resource_id, *mesh)) {
-        return 1;
+    if (!options.obj_path.empty()) {
+        const auto export_error = mcr::tools::export_vehicle_mesh_obj(
+            options.obj_path, *resource_id, *mesh);
+        if (export_error) {
+            std::cerr << export_error->message << '\n';
+            return 1;
+        }
     }
 
     std::cout << "model_index=" << options.model_index

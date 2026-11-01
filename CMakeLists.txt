@@ -39,11 +39,17 @@ else()
 endif()
 
 add_executable(mcr_vehicle_mesh_inspect tools/vehicle_mesh_inspect.cpp)
-target_link_libraries(mcr_vehicle_mesh_inspect PRIVATE mcr_core)
+add_library(mcr_vehicle_mesh_obj_export STATIC tools/vehicle_mesh_obj_export.cpp)
+target_include_directories(mcr_vehicle_mesh_obj_export
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_vehicle_mesh_obj_export PUBLIC mcr_core)
+target_link_libraries(mcr_vehicle_mesh_inspect PRIVATE mcr_vehicle_mesh_obj_export)
 if(MSVC)
   target_compile_options(mcr_vehicle_mesh_inspect PRIVATE /W4)
+  target_compile_options(mcr_vehicle_mesh_obj_export PRIVATE /W4)
 else()
   target_compile_options(mcr_vehicle_mesh_inspect PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_options(mcr_vehicle_mesh_obj_export PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 if(MCR_ENABLE_SDL3)
@@ -54,6 +60,8 @@ if(MCR_BUILD_TESTS)
   include(CTest)
   find_package(Python3 COMPONENTS Interpreter QUIET)
   if(BUILD_TESTING)
+    find_package(Threads REQUIRED)
+
     add_executable(mcr_core_tests tests/version_test.cpp)
     target_link_libraries(mcr_core_tests PRIVATE mcr_core)
     add_test(NAME core-version COMMAND mcr_core_tests)
@@ -78,6 +86,19 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_vehicle_resource_map_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-vehicle-resource-map
       COMMAND mcr_vehicle_resource_map_tests)
+
+    add_executable(mcr_vehicle_mesh_obj_export_tests
+      tests/vehicle_mesh_obj_export_test.cpp)
+    target_link_libraries(mcr_vehicle_mesh_obj_export_tests
+      PRIVATE mcr_vehicle_mesh_obj_export Threads::Threads)
+    if(MSVC)
+      target_compile_options(mcr_vehicle_mesh_obj_export_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_vehicle_mesh_obj_export_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME vehicle-mesh-obj-export
+      COMMAND mcr_vehicle_mesh_obj_export_tests)
 
     add_executable(mcr_record_chain_tests tests/record_chain_test.cpp)
     target_link_libraries(mcr_record_chain_tests PRIVATE mcr_core)

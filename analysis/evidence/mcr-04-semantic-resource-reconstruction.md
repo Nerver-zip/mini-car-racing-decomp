@@ -259,7 +259,7 @@ a UV interpretation inferred from the generated-face writer, not a confirmed
 texture-coordinate format. The post-texture remainder still equals one byte
 per face in all 104 assets, but no consumer of that remainder was confirmed
 in the selected per-driver path. The negative result is bounded: review
-covered the cursor/return in `FUN_00417ae0` (RVA `0x177ae0`) and the
+covered the cursor/return in `FUN_00417ae0` (RVA `0x17ae0`) and the
 resource-read, slot-dispatch, and selected per-driver preparation path through
 `FUN_00424ca0` (RVA `0x24ca0`), `FUN_00424f20` (`0x24f20`), `FUN_0041dd00`
 (`0x1dd00`), `FUN_0041fce0` (`0x1fce0`), and `FUN_00423590` (`0x23590`).
@@ -414,7 +414,13 @@ build/dev/mcr_vehicle_mesh_inspect extracted/asphalt-duell/datfile.dat 0 -1
 build/dev/mcr_vehicle_mesh_inspect extracted/asphalt-duell/datfile.dat 1 -1
 ```
 
-OBJ export writes only to ignored local analysis storage, for example:
+OBJ exports contain geometry decoded from proprietary Asphalt Duell game
+assets. Keep these derived files local; do not commit or publish them. Export
+to the dedicated `analysis/raw/vehicle-preview/` directory, which is excluded
+by the `/analysis/raw/` rule in `.gitignore`. Do not write generated meshes to
+tracked directories.
+
+OBJ export writes only to that ignored local directory, for example:
 
 ```sh
 build/dev/mcr_vehicle_mesh_inspect extracted/asphalt-duell/datfile.dat \
