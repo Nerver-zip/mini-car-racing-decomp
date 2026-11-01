@@ -28,6 +28,10 @@ one testable milestone at a time; distinguish **observed**, **inferred**, and
 9. Provide a PR/goal report with reproducible commands, evidence references,
    tests, limitations, and unresolved questions. A compile pass is not proof
    of behavioral compatibility.
+10. Always execute local builds and test suites before pushing or opening PRs.
+    Because remote CI jobs are skipped for draft pull requests, a skipped remote
+    check is never verification. Never rely on remote CI to catch build breaks,
+    test regressions, or runtime issues.
 
 ## Runtime display isolation
 
@@ -42,72 +46,20 @@ one testable milestone at a time; distinguish **observed**, **inferred**, and
   bounded execution, and per-run cleanup. Keep screenshots and traces under
   ignored local paths; do not commit them.
 
+## Local test execution and validation policy
+
+- Run local builds and tests before committing, pushing, or opening pull requests:
+  ```bash
+  cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
+  cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
+  ```
+- Because remote CI checks are skipped for draft pull requests, remote CI cannot be relied upon to validate changes. A skipped check is never proof of correctness.
+- When local canonical assets are present, execute the corresponding asset validation targets and report their results clearly.
+
 **Start here:** `docs/decisions/0001-asphalt-duell-reference.md`,
 `docs/roadmap.md` and `docs/workflow.md`. `docs/goal-00.md` is the historical
 initial research brief.
 
-## GitHub PR Evidence and Media Attachments
-
-When publishing visual evidence (screenshots, rendered outputs, diagrams, or recordings) to GitHub Pull Requests or Issues, always use the GitHub CLI (`gh`) native attachment functionality.
-
-### Requirements
-
-- Use `gh` version 2.99.0 or newer, with valid authentication and repository write access.
-- **Always upload media using `gh ... --attach`.** Never manually construct or guess GitHub attachment URLs.
-- Never use `raw.githubusercontent.com`, local filesystem paths, or temporary signed URLs as final PR evidence links.
-- Store generated evidence in a local, Git-ignored directory unless the files are explicitly intended to be version-controlled.
-- Do not commit temporary screenshots or recordings solely for PR documentation.
-- Use descriptive filenames and meaningful Markdown alt text.
-- Check that screenshots contain no credentials, tokens, or unrelated sensitive information before uploading.
-
-### Publishing Evidence
-
-When creating or updating a PR, prefer embedding evidence directly in its description.
-
-Example PR body:
-
-```markdown
-## Visual Evidence
-
-### Before
-![Before implementation](./artifacts/pr-evidence/before.png)
-
-### After
-![After implementation](./artifacts/pr-evidence/after.png)
-```
-
-Upload the referenced files using:
-
-```bash
-gh pr edit <PR_NUMBER> \
-  --body-file /tmp/pr-body.md \
-  --attach ./artifacts/pr-evidence/before.png \
-  --attach ./artifacts/pr-evidence/after.png
-```
-
-The GitHub CLI automatically replaces matching local Markdown references with uploaded attachment URLs while preserving their positions and alt text.
-
-For additional evidence in a comment:
-
-```bash
-gh pr comment <PR_NUMBER> \
-  --attach './artifacts/pr-evidence/result.png#Final rendered result'
-```
-
-### Verification
-
-After publishing:
-
-1. Check the command exit status and investigate partial upload failures.
-2. Inspect the published PR with `gh pr view <PR_NUMBER> --json body,url`.
-3. Confirm that the final Markdown contains GitHub-hosted attachment URLs, not local paths or temporary signed URLs.
-4. Verify that all expected evidence is present and correctly referenced.
-5. Avoid duplicate uploads when updating an existing PR.
-6. Remember that private repository attachments may require authenticated access. Do not claim public accessibility without verification.
-
-If attachment support is unavailable, upgrade `gh` or report the blocker. Do not silently fall back to unreliable image links.
-
-**A PR requiring visual evidence is not considered complete until that evidence has been uploaded and verified.**
 ## GitHub PR Evidence and Media Attachments
 
 When publishing visual evidence (screenshots, rendered outputs, diagrams, or recordings) to GitHub Pull Requests or Issues, always use the GitHub CLI (`gh`) native attachment functionality.
