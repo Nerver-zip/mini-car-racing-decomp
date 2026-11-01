@@ -295,10 +295,10 @@ listed below.
 To repeat the controlled Wine check, mount the pinned ISO as read-only and
 pass its mount directory to `analysis/scripts/run-mcr03-wine.sh`. The script
 checks the hashes and ISO mount options, initializes only its dedicated
-ignored prefix, maps `Y:` as CD-ROM, disables network access, runs directly
-from the read-only ISO, records file and Wine traces, and stops at a bounded
-timeout. Screenshots are disabled by default; set `MCR03_CAPTURE_SCREEN=1`
-only when a local screen capture is needed.
+ignored prefix, maps `Y:` as CD-ROM, disables network access, records file and
+Wine traces, and stops at a bounded timeout. Headless mode now uses a Wine
+virtual desktop inside Xvfb; host mode remains explicit. Screenshots are
+disabled by default and capture only the virtual display when enabled.
 
 ### Runner isolation boundaries
 
@@ -319,13 +319,12 @@ writable run area, rather than the host user's home.
 
 This is a bounded development sandbox, not a complete host filesystem
 container: system files and paths outside `/home`, including mounted-media
-paths, remain visible read-only through the root bind. The current Wayland
-socket under `/run/user` is reachable so the game can open a window; this
-shares the host graphical session. Optional screenshot capture is disabled by
-default and calls `grim` or `import` **outside bubblewrap**, with a five-second
-timeout. Enabling it grants the capture utility access to the host display and
-can capture unrelated visible applications; the resulting image stays in the
-ignored per-run directory.
+paths, remain visible read-only through the root bind. The default headless
+mode masks `/run/user`, uses a private `/tmp`, and isolates the network, PID,
+and IPC namespaces. Its Xvfb server, authority file, and screenshot client
+run inside bubblewrap; the host display is not exposed. Explicit host mode
+shares the selected graphical session and does not capture screenshots. See
+the [headless runtime evidence](mcr-03-headless-wine.md).
 
 ## Implementation / tests
 

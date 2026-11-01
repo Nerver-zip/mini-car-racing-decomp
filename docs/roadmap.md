@@ -65,12 +65,17 @@ to their consumers.
 ## M2 — Native vertical slice (weeks)
 
 - [ ] Establish an isolated Asphalt Duell runtime reference for graphics,
-      timing and controls. A bounded Wine replay with `Y:` registered as a
-      CD-ROM opened and read `datfile.dat`; the user reports seeing the intro
-      trailer and says skipping it would show the main menu. The controlled
-      replay did not capture either screen. Controlled input, timing, and
-      gameplay evidence is still missing, so behavioral fidelity remains
-      unverified.
+      timing and controls. The original MCR-03 bounded Wine replay, with `Y:`
+      registered as a CD-ROM, opened and read `datfile.dat` but did not capture
+      the introduction. The later PR #5 headless replay used isolated Xvfb,
+      initialized DirectDraw at 640×480×16, read `datfile.dat`, and captured
+      the introductory trailer from the virtual display; see
+      [the runtime evidence](../analysis/evidence/mcr-03-headless-wine.md).
+      The maintainer reports that skipping the trailer reaches the main menu;
+      the PR #5 run sent no game input and did not capture the menu, so this
+      transition remains user-reported. Automated navigation, gameplay,
+      controls, audio, timing, and full graphical compatibility remain
+      unverified; behavioral fidelity is not yet established.
 - [ ] Add SDL3 platform services for window, input, timing and audio.
 - [ ] Choose rendering based on original evidence, not marketing labels:
       SDL renderer, OpenGL, or a Vulkan backend if justified.

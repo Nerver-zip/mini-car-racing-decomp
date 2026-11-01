@@ -29,6 +29,19 @@ one testable milestone at a time; distinguish **observed**, **inferred**, and
    tests, limitations, and unresolved questions. A compile pass is not proof
    of behavioral compatibility.
 
+## Runtime display isolation
+
+- For authorized Wine experiments, use the runner's default headless mode.
+  Its isolation smoke test must pass before launching the game. Treat a failed
+  Xvfb, Xauthority, or sandbox check as a stop; never fall back to the host
+  display automatically.
+- Use `--display-mode host` only when the user explicitly requests a host
+  graphical session. Do not send input to the host desktop or capture it.
+  Automated input and screenshots belong to the isolated virtual display.
+- Keep the dedicated Wine prefix, verified read-only media, network isolation,
+  bounded execution, and per-run cleanup. Keep screenshots and traces under
+  ignored local paths; do not commit them.
+
 **Start here:** `docs/decisions/0001-asphalt-duell-reference.md`,
 `docs/roadmap.md` and `docs/workflow.md`. `docs/goal-00.md` is the historical
 initial research brief.

@@ -14,7 +14,7 @@ readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a301
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -34,12 +34,42 @@ verify_sha256() {
   printf '%s  %s\n' "$actual" "$label"
 }
 
-for command_name in bwrap env findmnt rg sha256sum strace timeout wine wineboot wineserver winepath; do
+for command_name in bwrap env findmnt flock python3 rg sha256sum strace timeout wine wineboot wineserver winepath; do
   command -v "$command_name" >/dev/null 2>&1 || fail "required command not found: $command_name"
 done
 
-[[ $# -eq 1 ]] || { usage; exit 2; }
-if [[ -n "${WAYLAND_DISPLAY:-}" && -n "${XDG_RUNTIME_DIR:-}" && -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]; then
+DISPLAY_MODE=headless
+SMOKE_ONLY=0
+if [[ "${1:-}" == --display-mode ]]; then
+  [[ $# -ge 3 ]] || { usage; exit 2; }
+  DISPLAY_MODE="$2"
+  shift 2
+fi
+if [[ "${1:-}" == --smoke-only ]]; then SMOKE_ONLY=1; shift; fi
+[[ $# -eq 1 && ( "$DISPLAY_MODE" == headless || "$DISPLAY_MODE" == host ) ]] || { usage; exit 2; }
+if [[ "$DISPLAY_MODE" == headless ]]; then
+  DISPLAY_BACKEND=headless
+  if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+    HOST_RUNTIME_PATH="$(readlink -m -- "$XDG_RUNTIME_DIR")"
+    [[ "$HOST_RUNTIME_PATH" == /run/user/* || "$HOST_RUNTIME_PATH" == /tmp/* ]] || fail 'cannot safely mask the host runtime directory'
+  fi
+  if [[ "${WAYLAND_DISPLAY:-}" == /* ]]; then
+    HOST_WAYLAND_PATH="$(readlink -m -- "$WAYLAND_DISPLAY")"
+  elif [[ -n "${WAYLAND_DISPLAY:-}" && -n "${XDG_RUNTIME_DIR:-}" ]]; then
+    HOST_WAYLAND_PATH="$(readlink -m -- "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY")"
+  else
+    HOST_WAYLAND_PATH=
+  fi
+  [[ -z "$HOST_WAYLAND_PATH" || "$HOST_WAYLAND_PATH" == /run/user/* || "$HOST_WAYLAND_PATH" == /tmp/* ]] || fail 'cannot safely mask the host Wayland socket'
+  HOST_AUTH_PATH="${XAUTHORITY:-${HOME:-}/.Xauthority}"
+  if [[ -n "${XAUTHORITY:-}" || -e "$HOST_AUTH_PATH" ]]; then
+    HOST_AUTH_PATH="$(readlink -m -- "$HOST_AUTH_PATH")"
+    [[ ( "$HOST_AUTH_PATH" == /home/* && "$HOST_AUTH_PATH" != "$REPO_ROOT"/* ) || "$HOST_AUTH_PATH" == /run/user/* || "$HOST_AUTH_PATH" == /tmp/* ]] || fail 'cannot safely mask host Xauthority'
+  fi
+  for command_name in Xvfb xauth mcookie import; do
+    command -v "$command_name" >/dev/null 2>&1 || fail "headless dependency not found: $command_name"
+  done
+elif [[ -n "${WAYLAND_DISPLAY:-}" && -n "${XDG_RUNTIME_DIR:-}" && -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]; then
   DISPLAY_BACKEND=wayland
 elif [[ -n "${DISPLAY:-}" && -d /tmp/.X11-unix ]]; then
   DISPLAY_BACKEND=x11
@@ -68,15 +98,28 @@ verify_sha256 'mounted launcher' "$CD_ROOT/StartUp.exe" "$EXPECTED_LAUNCHER_SHA2
 
 TIMEOUT_SECONDS="${MCR03_TIMEOUT_SECONDS:-20}"
 [[ "$TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_TIMEOUT_SECONDS must be a positive integer'
+CAPTURE_DELAY="${MCR03_CAPTURE_DELAY_SECONDS:-6}"
+[[ "$CAPTURE_DELAY" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_CAPTURE_DELAY_SECONDS must be a positive integer'
+[[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail 'runtime and capture delay must be at most 120 seconds'
+(( TIMEOUT_SECONDS <= 120 && CAPTURE_DELAY <= 120 )) || fail 'runtime and capture delay must be at most 120 seconds'
 CAPTURE_SCREEN="${MCR03_CAPTURE_SCREEN:-0}"
 [[ "$CAPTURE_SCREEN" == 0 || "$CAPTURE_SCREEN" == 1 ]] || fail 'MCR03_CAPTURE_SCREEN must be 0 or 1'
+if [[ "$CAPTURE_SCREEN" == 1 ]]; then
+  (( CAPTURE_DELAY <= TIMEOUT_SECONDS )) || fail 'capture delay must not exceed runtime'
+fi
+[[ "$DISPLAY_MODE" == headless || "$CAPTURE_SCREEN" == 0 ]] || fail 'screen capture is available only in headless mode'
+[[ "$DISPLAY_MODE" == headless || "$SMOKE_ONLY" == 0 ]] || fail 'smoke-only requires headless mode'
 
 RUN_ID="$(date -u '+%Y%m%dT%H%M%SZ')-$$"
 RUN_DIR="$RUN_ROOT/$RUN_ID"
 CD_VIEW="$RUN_DIR/cd"
-mkdir -p "$WINE_PREFIX" "$RUN_DIR/home" "$RUN_DIR/tmp/.X11-unix" \
+mkdir -p "$WINE_PREFIX/dosdevices" "$RUN_DIR/home" "$RUN_DIR/tmp/.X11-unix" \
   "$RUN_DIR/x11/.X11-unix" "$CD_VIEW"
 mkdir -p "$RUN_DIR/xdg-data" "$RUN_DIR/xdg-config" "$RUN_DIR/xdg-cache"
+mkdir -p "$RUN_DIR/xdg-runtime"
+chmod 700 "$RUN_DIR" "$RUN_DIR/xdg-runtime"
+exec {MCR03_LOCK_FD}>"$WINE_PREFIX/.mcr03-runner.lock"
+flock -n "$MCR03_LOCK_FD" || fail 'another MCR-03 runner holds the dedicated prefix lock'
 
 # Hide host home directories, then expose this repository read-only. When the
 # checkout is under /home, recreate only its path so the read-only bind works.
@@ -94,14 +137,24 @@ fi
 HOME_ISOLATION_ARGS+=(--ro-bind "$REPO_ROOT" "$REPO_ROOT")
 
 X11_BIND_ARGS=()
-if [[ -d /tmp/.X11-unix ]]; then
+ENV_ARGS=()
+if [[ "$DISPLAY_MODE" == headless ]]; then
+  # Xvfb runs inside this namespace. Neither host X11 nor /run/user sockets
+  # are mounted; Xvfb creates its own socket and authority in this namespace.
+  X11_BIND_ARGS=(--unshare-pid --unshare-ipc --tmpfs /run/user --bind "$RUN_DIR/tmp" /tmp)
+  ENV_ARGS=(--clearenv --setenv PATH /usr/bin:/bin --setenv XDG_RUNTIME_DIR "$RUN_DIR/xdg-runtime")
+elif [[ -d /tmp/.X11-unix ]]; then
   X11_BIND_ARGS=(
-    --ro-bind /tmp/.X11-unix "$RUN_DIR/x11/.X11-unix"
     --bind "$RUN_DIR/tmp" /tmp
-    --ro-bind "$RUN_DIR/x11/.X11-unix" /tmp/.X11-unix
+    --ro-bind /tmp/.X11-unix /tmp/.X11-unix
   )
 else
   X11_BIND_ARGS=(--bind "$RUN_DIR/tmp" /tmp)
+fi
+HOST_AUTHORITY="${XAUTHORITY:-${HOME:-}/.Xauthority}"
+if [[ "$DISPLAY_MODE" == host && -r "$HOST_AUTHORITY" ]]; then
+  touch "$RUN_DIR/host-xauthority"
+  X11_BIND_ARGS+=(--ro-bind "$HOST_AUTHORITY" "$RUN_DIR/host-xauthority" --setenv XAUTHORITY "$RUN_DIR/host-xauthority")
 fi
 
 # The only writable host paths exposed inside bubblewrap are this dedicated
@@ -116,6 +169,7 @@ run_isolated() {
     --unshare-net \
     --ro-bind / / \
     "${HOME_ISOLATION_ARGS[@]}" \
+    "${ENV_ARGS[@]}" \
     --dev /dev \
     --proc /proc \
     --bind "$WINE_PREFIX" "$WINE_PREFIX" \
@@ -124,6 +178,7 @@ run_isolated() {
     --ro-bind "$CD_ROOT" "$CD_VIEW" \
     --chdir "$CD_VIEW" \
     --setenv WINEPREFIX "$WINE_PREFIX" \
+    --setenv MCR03_RUN_DIR "$RUN_DIR" \
     --setenv WINEDEBUG -all \
     --setenv HOME "$RUN_DIR/home" \
     --setenv XDG_DATA_HOME "$RUN_DIR/xdg-data" \
@@ -145,6 +200,21 @@ trap cleanup_prefix EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+if [[ "$DISPLAY_MODE" == headless ]]; then
+  # The smoke test must pass before Wine initialization or game execution.
+  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" smoke \
+    >"$RUN_DIR/smoke.log" 2>&1 || fail "headless isolation smoke test failed; see $RUN_DIR/smoke.log and xvfb-smoke.log"
+  cleanup_prefix
+  if [[ "$SMOKE_ONLY" == 1 ]]; then
+    printf 'Headless smoke passed. Evidence directory: %s\n' "$RUN_DIR"
+    exit 0
+  fi
+elif [[ "$DISPLAY_BACKEND" == x11 ]]; then
+  run_isolated timeout --signal=TERM --kill-after=2s 10s \
+    python3 "$REPO_ROOT/analysis/scripts/mcr03-host-x11-probe.py" \
+    >"$RUN_DIR/host-probe.log" 2>&1 || fail "host X11 connection failed; see $RUN_DIR/host-probe.log"
+fi
+
 if [[ ! -f "$WINE_PREFIX/system.reg" ]]; then
   run_isolated timeout --signal=TERM --kill-after=2s 60s wineboot -u \
     >"$RUN_DIR/prefix-init.log" 2>&1 || fail 'dedicated Wine prefix initialization failed; see prefix-init.log'
@@ -162,26 +232,18 @@ run_isolated timeout --signal=TERM --kill-after=2s 10s winepath -w . \
 if ! rg -qi '^Y:' "$RUN_DIR/current-directory.txt"; then
   fail 'Wine did not resolve the current directory to Y:; see current-directory.txt'
 fi
+cleanup_prefix
 
 set +e
-run_isolated timeout --signal=TERM --kill-after=3s "$TIMEOUT_SECONDS" \
-  strace -f -tt -s 200 -e trace=%file -o "$RUN_DIR/file-access.log" \
-  env WINEDEBUG=+file,+process wine ./AsphaltDuell.exe >"$RUN_DIR/wine.log" 2>&1 &
-WINE_RUN_PID=$!
-sleep 6
-if kill -0 "$WINE_RUN_PID" 2>/dev/null; then
-  # Screen capture tools need the host graphical session and run outside bwrap.
-  # Capture is opt-in, bounded, and saved only in this ignored per-run directory.
-  if [[ "$CAPTURE_SCREEN" == 1 && "$DISPLAY_BACKEND" == wayland ]] && command -v grim >/dev/null 2>&1; then
-    timeout --signal=TERM --kill-after=1s 5s grim "$RUN_DIR/screen.png" \
-      >"$RUN_DIR/screenshot.log" 2>&1 || true
-  elif [[ "$CAPTURE_SCREEN" == 1 ]] && command -v import >/dev/null 2>&1; then
-    timeout --signal=TERM --kill-after=1s 5s import -window root "$RUN_DIR/screen.png" \
-      >"$RUN_DIR/screenshot.log" 2>&1 || true
-  fi
-fi
-wait "$WINE_RUN_PID"
+if [[ "$DISPLAY_MODE" == headless ]]; then
+  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" game "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" \
+    >"$RUN_DIR/session.log" 2>&1
+  RUN_STATUS=$?
+else
+run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-host-session.sh" "$TIMEOUT_SECONDS" \
+  >"$RUN_DIR/session.log" 2>&1
 RUN_STATUS=$?
+fi
 set -e
 
 cleanup_prefix
@@ -201,4 +263,11 @@ if [[ "$RUN_STATUS" -eq 124 ]]; then
   printf 'The bounded run reached its timeout; the dedicated Wine prefix was stopped.\n'
 elif [[ "$RUN_STATUS" -ne 0 ]]; then
   printf 'Wine returned a nonzero status; inspect wine.log and file-access.log.\n'
+  exit "$RUN_STATUS"
+fi
+if [[ ! -s "$RUN_DIR/wine.log" ]] || rg -q 'err:winediag:nodrv_CreateWindow|err:ddraw:' "$RUN_DIR/wine.log"; then
+  fail 'Wine display or DirectDraw failed, or diagnostics are missing; inspect wine.log'
+fi
+if [[ "$DISPLAY_MODE" == headless ]] && ! rg -q 'trace:ddraw:ddraw4_CreateSurface' "$RUN_DIR/wine.log"; then
+  fail 'DirectDraw surface creation was not observed; inspect wine.log'
 fi

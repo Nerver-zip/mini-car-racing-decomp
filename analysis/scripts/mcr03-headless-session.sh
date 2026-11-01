@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Run only inside the runner's private bubblewrap/Xvfb session.
+set -euo pipefail
+: "${MCR03_RUN_DIR:?}" "${DISPLAY:?}" "${XAUTHORITY:?}"
+[[ "$DISPLAY" =~ ^:[0-9]+$ && -s "$XAUTHORITY" ]]
+[[ -z "${WAYLAND_DISPLAY:-}" && ! -e /dev/input ]]
+[[ -z "$(find /run/user -mindepth 1 -print -quit)" ]]
+bounded_log() {
+  python3 "$(dirname "$0")/mcr03-bounded-log.py" "$1"
+}
+check_x11() {
+  python3 "$(dirname "$0")/mcr03-x11-smoke.py"
+  import -window root "$MCR03_RUN_DIR/smoke.png"
+  # A client without the Xvfb cookie must not be admitted.
+  if XAUTHORITY=/dev/null import -window root "$MCR03_RUN_DIR/unauthorized.png" >/dev/null 2>&1; then
+    echo 'Xvfb accepted a client without its authority cookie' >&2
+    return 1
+  fi
+}
+
+case "${1:-}" in
+  smoke)
+    check_x11
+    timeout --signal=TERM --kill-after=2s 15s wine cmd /c 'echo %DISPLAY%' >"$MCR03_RUN_DIR/wine-display.log" 2>&1
+    rg -F -q "$DISPLAY" "$MCR03_RUN_DIR/wine-display.log"
+    printf 'private Xvfb %s: 1024x768x24, Xauthority enforced, Wine DISPLAY confirmed\n' "$DISPLAY"
+    ;;
+  game)
+    seconds="${2:?}"
+    capture="${3:?}"
+    delay="${4:?}"
+    check_x11 >"$MCR03_RUN_DIR/game-display-check.log" 2>&1
+    exec {trace_fd}> >(bounded_log "$MCR03_RUN_DIR/file-access.log")
+    trace_logger=$!
+    exec {wine_fd}> >(bounded_log "$MCR03_RUN_DIR/wine.log")
+    wine_logger=$!
+    timeout --verbose --signal=TERM --kill-after=3s "$seconds" \
+      strace -f -tt -s 200 -e trace=open,openat -o "/proc/self/fd/$trace_fd" \
+      env WINEDEBUG=+file,+process,+ddraw wine explorer /desktop=mcr03,640x480 'Y:\AsphaltDuell.exe' >&"$wine_fd" 2>&1 &
+    game_pid=$!
+    ( sleep "$seconds"; printf 'deadline reached\n' >"$MCR03_RUN_DIR/timeout-triggered" ) &
+    watchdog_pid=$!
+    trap 'kill "$game_pid" "$watchdog_pid" 2>/dev/null || true; wait "$game_pid" "$watchdog_pid" 2>/dev/null || true' EXIT INT TERM
+    if [[ "$capture" == 1 ]]; then
+      sleep "$delay"
+      if kill -0 "$game_pid" 2>/dev/null; then
+        timeout --signal=TERM --kill-after=1s 5s import -window root "$MCR03_RUN_DIR/screen.png" \
+          >"$MCR03_RUN_DIR/screenshot.log" 2>&1 || true
+      fi
+    fi
+    set +e
+    wait "$game_pid"
+    status=$?
+    set -e
+    kill "$watchdog_pid" 2>/dev/null || true
+    wait "$watchdog_pid" 2>/dev/null || true
+    timeout --signal=TERM --kill-after=1s 5s wineserver -k >/dev/null 2>&1 || true
+    exec {trace_fd}>&- {wine_fd}>&-
+    for logger in "$trace_logger" "$wine_logger"; do
+      for ((i=0; i<50; i++)); do
+        kill -0 "$logger" 2>/dev/null || break
+        sleep 0.1
+      done
+      if kill -0 "$logger" 2>/dev/null; then
+        kill "$logger" 2>/dev/null || true
+        echo 'diagnostic log did not drain' >&2
+        status=1
+      fi
+      wait "$logger" || status=1
+    done
+    trap - EXIT INT TERM
+    if [[ "$status" == 137 && -f "$MCR03_RUN_DIR/timeout-triggered" ]]; then
+      status=124
+    fi
+    exit "$status"
+    ;;
+  *) echo 'expected smoke or game' >&2; exit 2 ;;
+esac
