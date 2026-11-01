@@ -63,6 +63,9 @@ module, explicitly for the Xvfb-backed smoke test. The local development host
 was tested with SDL 3.4.18, OpenGL 4.6, and Mesa llvmpipe. CMake checks the
 minimum API versions rather than hiding missing system dependencies behind
 automatic downloads.
+The diagnostic renderer does not request an sRGB framebuffer visual, so
+software and headless GLX implementations can choose a compatible format
+([SDL hint reference](https://wiki.libsdl.org/SDL3/SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER)).
 
 ## Consequences
 

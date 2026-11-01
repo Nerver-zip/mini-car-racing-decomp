@@ -232,6 +232,9 @@ struct NativeRenderer::Impl {
     std::string graphics_info;
 
     explicit Impl(const NativeRendererConfig& config) {
+        // The diagnostic renderer does not require a particular transfer function.
+        // Let GLX choose any compatible visual, including llvmpipe's headless ones.
+        (void)SDL_SetHint(SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER, "skip");
         if (!SDL_Init(SDL_INIT_VIDEO)) sdl_error("SDL video initialization failed");
         try {
             if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||

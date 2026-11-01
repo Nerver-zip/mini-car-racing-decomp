@@ -30,7 +30,7 @@ jobs:
         run: |
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a \
             -s '-screen 0 800x600x24 +extension GLX +render -noreset' \
-            sh -eu -c 'glxinfo -B; glxinfo -t > /tmp/mcr-glx-visuals.txt; wc -l /tmp/mcr-glx-visuals.txt; tail -n 120 /tmp/mcr-glx-visuals.txt'
+            glxinfo -B
       - name: Test
         run: ctest --preset dev
       - name: Verify graphics-free core configuration

@@ -25,7 +25,9 @@ ctest --preset core --output-on-failure
 The project does not install packages on the host. Linux CI uses the pinned
 Ubuntu 26.04 SDL3 development package, Mesa DRI and GLX runtime libraries,
 the Xorg GLX server module, and Xvfb with GLX enabled; the native-renderer
-smoke test verifies a real software OpenGL context and a synthetic draw.
+smoke test verifies a real software OpenGL context and a synthetic draw. The
+diagnostic renderer skips an sRGB visual requirement because it does not need
+that color-space capability.
 
 ## Verify inputs and launch
 
