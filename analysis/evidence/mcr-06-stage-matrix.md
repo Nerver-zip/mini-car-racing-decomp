@@ -1,6 +1,6 @@
-# MCR-06 full stage matrix (v6)
+# MCR-06 full stage matrix (v7)
 
-This tracked matrix records every canonical model/variant row from the fresh schema-5 report at `analysis/raw/mcr06-stage-matrix-textured-v6.json` (the JSON is ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md).
+This tracked matrix records every canonical model/variant row from the fresh schema-5 report at `analysis/raw/mcr06-stage-matrix-textured-v7.json` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md).
 
 ## Aggregate results
 
@@ -120,4 +120,6 @@ Pipeline order: Geometry / Decode / Pixel / UV / Material / Apply / GPU / Visibl
 | Model 7 | 11 | 342 | 156 | 180 | 102 | 5 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
 | Model 7 | 12 | 343 | 156 | 180 | 102 | 5 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
 
-A pipeline `PASS` confirms the local viewer stage for that resource. It does not establish parity with the original renderer. RGB565 masks were observed for one isolated Wine 640×480×16 run; face lighting, exact quad edge rules, wheel identity/placement, matched-camera comparisons, and the protected remote runner remain open. See [validation and reproduction commands](../../docs/mcr-06-appearance-validation.md).
+The v7 headless Xvfb/llvmpipe batch run reported 104 resources, 104 visible, and 0 failed. These are local viewer-pipeline results, not native-appearance compatibility results. The RGB565 masks in the report were observed in one isolated Wine 640×480×16 run. Face-normal and intensity arithmetic is traced, but the picker camera/light coefficients and per-vehicle orientation still need matched runtime evidence; quad span tie-breaking remains open.
+
+Four viewer-only wheel candidates render in every row and remain `INFERRED`; no native object/mesh binding to the contact points is established. Qualitative picker pairs do not match camera or scale, so every row remains `NOT_COMPARED`. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).

@@ -109,9 +109,10 @@ The implementation and current evidence are documented in
 [MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md).
 
 MCR-05 PR #7 merged into `main` on 2026-11-01. Its diagnostic vehicle viewer
-is the baseline for MCR-06. MCR-06 has since traced and implemented selector
-binding and the indexed texture path; original lighting, wheel assembly, exact
-quad rasterization, and matched visual parity remain open.
+is the baseline for MCR-06. MCR-06 has traced selector binding, indexed texture
+sampling, projected face geometry, and native face-normal/intensity arithmetic.
+Picker lighting inputs, wheel assembly, exact quad rasterization, and matched
+visual parity remain open.
 
 ## MCR-06 — Original vehicle appearance reconstruction (active)
 
@@ -120,11 +121,14 @@ quad rasterization, and matched visual parity remain open.
 - [x] Add palette-index bounds validation and an explicit per-stage
       `--validate-all` schema for the 104 model/variant combinations.
 - [x] Trace face selectors, paired corner fields, palette conversion, and the
-      original projected-face and DirectDraw scanline consumers in the pinned
-      executable. Implement the signed-selector descriptor lookup and UV path.
+      original projected-face, DirectDraw surface Lock/Unlock and Flip path in
+      the pinned executable. Implement the signed-selector descriptor lookup
+      and UV path; the face-span buffer's alias to the locked surface remains
+      unresolved.
 - [x] Reconstruct mask-width pixel conversion and record RGB565 masks observed
       on the primary surface in the isolated 640×480×16 Wine run. The viewer
-      applies those masks; other modes and the light transform remain open.
+      applies those masks; other display modes and picker light coefficients
+      remain unverified.
 - [x] Add a per-face indexed-texture preview with signed UV scales, traced
       selector binding, nearest indexed sampling, and the 32-level palette
       ramp while retaining wireframe, atlas, grayscale, and raw-palette modes.
@@ -144,7 +148,7 @@ quad rasterization, and matched visual parity remain open.
       The qualitative review found shape and camera mismatches; it does not
       establish model/variant identity or pixel parity.
 - [x] Render all 104 resources with textured faces and candidate wheels;
-      refresh the schema-5 stage matrix (latest run v6) and
+      refresh the schema-5 stage matrix (latest run v7) and
       catalog/comparison sheets. See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
       Wheel status stays `inferred`; reference comparison stays `not_compared`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
@@ -154,26 +158,29 @@ quad rasterization, and matched visual parity remain open.
       runners for this repository.
 - [x] Maintain the MCR-06 Draft PR and attach the refreshed private qualitative
       comparison sheet and 104-vehicle contact sheet through `gh --attach`.
-      Keep it Draft while native wheel binding, lighting, quad rasterization,
-      and matched visual parity remain open.
+      Keep it Draft while native wheel binding, picker lighting inputs, quad
+      rasterization, and matched visual parity remain open.
 
 Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-5 report from run v6 records 104/104 passes for geometry, texture decode,
+schema-5 report from run v7 records 104/104 passes for geometry, texture decode,
 pixel-format conversion, UV addressing, material binding, texture application,
 GPU draw, and visible geometry. It records four viewer-only candidate wheels
 as `inferred` for all resources and reference comparison as not compared for
 all 104. Native mesh binding remains unverified. The masks are observed for one
-isolated Wine mode; lighting and exact quad interpolation remain open. These
-pipeline passes do not establish appearance parity.
+isolated Wine mode; picker lighting inputs and exact quad interpolation remain
+open. These pipeline passes do not establish appearance parity.
 
 ### Remaining MCR-06 review gates
 
 - [ ] Establish native wheel identity and placement. The queued ID from
       `this + 0x23240` follows queue type 1 through the clipped 16-bit raster
-      path, and its stored `+0x7cd4` pointer is not read by that branch. The
+      path. Queue preprocessing calls `FUN_00423910` to read the point pointer
+      stored at `+0x7cd4` and project its coordinates; the final type-1 bitmap
+      branch consumes the projected queue coordinates. This still does not
+      bind an object ID to a wheel. The
       procedural cylinder appears three times in component data used by the
       separate detached-part path; complete direct-offset searches of those
       component-list fields found no normal wheel transform or draw link. Its
@@ -184,8 +191,9 @@ pipeline passes do not establish appearance parity.
       metadata of DAT entry 366. That strongly suggests sound scheduling; the
       ID-to-entry consumer link and wheel assembly remain unverified.
 - [ ] Capture the actual DirectDraw pixel-format return for relevant display
-      modes and reconstruct the transformed lighting inputs; current RGB565
-      masks are from one Wine primary-surface log.
+      modes and recover the picker camera/light coefficients and vehicle
+      orientation; face-normal and intensity arithmetic is traced, but current
+      RGB565 masks are from one Wine primary-surface log.
 - [ ] Match original picker model, variant, camera, and scale for a
       representative parity comparison. Meloreas/Hengst row assignments and
       variant-8 candidates remain qualitative/inferred.

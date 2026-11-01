@@ -3,10 +3,11 @@
 ## Scope and artifact identity
 
 The viewer now applies decoded indexed textures per face using the selector,
-UV address, and palette lookup traced through the final projected-face and
-DirectDraw scanline consumers in the pinned executable. Native integer pixel
-conversion is implemented for the RGB565 masks observed in the isolated Wine
-run. The preview's light direction and per-face levels remain inferred.
+UV address, and palette lookup traced through the projected-face and 16-bit
+scanline consumers in the pinned executable. Native integer pixel conversion
+is implemented for the RGB565 masks observed in the isolated Wine run. Native
+face-normal and intensity arithmetic is traced; the camera/light inputs used
+by the picker remain unverified.
 Native wheel assembly, exact quad scan conversion, and matched original-image
 parity remain open. The viewer now displays a separately labeled inferred
 candidate from traced contact points.
@@ -67,6 +68,67 @@ point read; no transparency operation is visible in this path. Addressing and
 selector binding are implemented; exact scanline edge/span rounding remains
 unverified. See the `FUN_004142e0` pseudocode Evidence
 `ev_e92a9094d4aa52faaa60c36abe9e7e741eb8e387c3809643a9306549c9fc316e`.
+
+## Projected face geometry and frame consumers
+
+The face path is now traced from source vertices to the pixel loop in the
+hash-pinned executable. `FUN_00413a60` (RVA `0x13a60`, Ghidra Evidence
+`ev_6f21fa503c119d3ab748c37ae3c20cc4ab2ef986f11c8111e4a08d77f2f1779d`)
+transforms each 0x1c-byte vertex record and computes projected bounds.
+`FUN_00413700` (RVA `0x13700`, Evidence
+`ev_348719ad41b028be4dc64836b21608063a8714d57826d415cb0ea2d4a09e30e2`)
+invokes that transform and clips the result through `FUN_004156c0`;
+`FUN_004137a0` (RVA `0x137a0`, Evidence
+`ev_41e6790e25c3d7ece81405a1c68511b861baaa292d201abafa26c69844193f19`)
+passes the projected vertex and face arrays to `FUN_00413df0`. There,
+`FUN_00413e40` prepares each face and `FUN_004142e0` handles a zero prepared
+face-color word. In the sampler, the four face corner indices select projected
+vertex records; the raster loop reads x at vertex `+0x0c` and integer y at
+`+0x18`, while the corner pairs at face `+0x14/+0x16` provide signed UV values
+used to seed and step the span. The signed selector at face `+0x2c` selects the
+0x18-byte texture descriptor. Evidence for dispatch and sampling is
+`ev_ba4e2317376347d292eb7d3889f1444b1b4ac42b04714d0b16a422644bb0e83f` and
+`ev_c0bad10d7faa55714f28a0443016c0f6e10427fb70403ee77759c2826340076c`.
+The sampler writes 16-bit palette-ramp values to the renderer's scanline
+buffer; it does not expose the final DirectDraw surface pointer by itself.
+
+The frame coordinator `FUN_004215c0` (RVA `0x215c0`, fresh Evidence
+`ev_63c8594e41163f1e4dc8c6ea4e86cfb0e507bd5bcbf8ad67172750f0e1ffa434`)
+prepares render queues and calls `FUN_00423c50` for each view. After those
+passes it calls `FUN_0043c390` (RVA `0x3c390`, Evidence
+`ev_437bf2bd72aacd8acdea14f90a027111e98871ed94ed19dc603d51614006fff8`), then
+`FUN_00441650` to present the frame. The surface-composition path is explicit:
+`FUN_0043c390` calls `FUN_00441470` (`ev_4724a8b96f5dc08173d9f857bc161e1e8bd0805bc680e4f46e85d9ec7524a8b0`),
+which reaches `FUN_004413a0` (RVA `0x413a0`, Evidence
+`ev_8c2b8b10ff83b30e2f45810b300e00caed4b7146d58e98a02e034dfcfb672f39`).
+That function calls the surface vtable slot `+0x64` with a `0x7c`-byte
+surface descriptor and flags `0x801`, then returns the locked pixel pointer
+and half-pitch. `FUN_00441680` (Evidence
+`ev_0566c19f93480c8982b035c91478137539ce95c63ab6791e3d475ff014ffc3e8`)
+calls vtable slot `+0x80` to unlock; the DirectDraw surface layout identifies
+these as `Lock` and `Unlock`. `FUN_00441650` calls slot `+0x2c` with
+`(NULL, 1)`, the `Flip` method. This confirms surface composition and flip
+after the view-render calls. It does not establish that the face sampler's
+scanline pointer aliases the locked surface pointer or reveal a separate copy
+between them. Queue type 0 uses projected meshes; queue type 1 uses a separate
+clipped 16-bit bitmap path.
+
+The native face-normal and intensity arithmetic is also traced.
+`FUN_004155b0` (RVA `0x155b0`, assembly Evidence
+`ev_a010c48a9d63a13f52789a091e07f93bd7db5c3791eba6ba6e2cf0aeb60c2eb2`)
+forms and normalizes a face cross product, scales it to signed-byte range,
+rounds through `__ftol`, and clamps each component to [-127, 127].
+`FUN_00413e40` (RVA `0x13e40`, Evidence
+`ev_60d3d1d9462851effa3bc325da9d29da17408adcadaa6c070f62b5bc7eb37101`)
+transforms that normal, computes a weighted fixed-point intensity, clamps it
+to 0..26, and adds 5. `FUN_00413450` (RVA `0x13450`, Evidence
+`ev_43469902f136b381b74d3f0bc772b92a97f3349bf992a17180c18c1fdba27b43`)
+builds the light coefficients from renderer configuration. `FUN_0041ed10`
+supplies zero and pi/4 for two angles in this picker setup (Evidence
+`ev_7bd42043ce5fd6d2f9d955bddb972284352893fc44257252abe73e1967c9af93`).
+Scene-derived coefficient values and per-vehicle orientation still need a
+matched runtime capture, so the viewer's current light remains an appearance
+approximation.
 
 `FUN_004153d0` Evidence `ev_333ac2dd8564e08e32aa696c1ed01c46143ede88d5bb642706fd4822e5efb149`
 confirms palette ramp arithmetic and channel-byte order. `FUN_00415550`
@@ -167,17 +229,28 @@ object pointer, transform pointer, and flags in the renderer queue.
 `ev_9d603bc4d31f60cc74ddd7b9591e117ec0f4b8789465cef02ee740d59da9956a`)
 marks these records as queue type 1, and `FUN_00424610` (RVA `0x24610`,
 Evidence `ev_575b795921fa17f195d5536dc44bcf9a7accde0d7ed12b29cb3a0d5433e38906`)
-sorts them. `FUN_00423c50` (RVA `0x23c50`, Evidence
+sorts them. Queue preprocessing consumes the transform records: the type-1
+loop in fresh `FUN_00423a20` pseudocode (Evidence
+`ev_8616b662f5da501abd25ac96f5fb9dc55ede3638c0383f510dc47f27bd3b620a`)
+calls `FUN_00423910` before dispatch. At RVA `0x23910`, the instruction trace
+reads the queued point pointer, applies renderer matrix fields
+`+0x1ac10..+0x1ac2c` and offsets `+0x1ac90/+0x1ac94`, converts x, y and depth
+through `__ftol`, clamps the screen coordinates, and writes them to queue
+offsets `+4/+6` and depth at `+8` (assembly Evidence
+`ev_5fb8e3d5c5996848fd2bd54f1182744983fc57c587377a82652404270482d1bd`,
+instructions `0x42391c..0x4239c9`). `FUN_00423c50` (RVA `0x23c50`, fresh
+Evidence `ev_65c58d2f2356a8e515441b9e5d6703407cf8ef0183041b2e8b1db04528f9388a`,
+older Evidence
 `ev_6e0e82d834c5de9df1b594eaeaaa5a0d3da29a7418af4d871a6a71890778f384`)
 dispatches type 1 through `FUN_00401050` (RVA `0x01050`, Evidence
 `ev_0974fb52522b1a3e44ee4efa996715c272f092ed1c97b69abc99b3a6c2339d44`) and
 `FUN_00401120` (RVA `0x01120`, Evidence
 `ev_0c2103bc1e638d8f33e9163a483c9855e37bbe19df114e0f3f6d73751f211e03`). The
 first clips a raster rectangle; the second writes indexed, 16-bit pixel rows.
-The projected-face route through `FUN_00413700`/`FUN_004137a0` is queue type 0,
-so it is not the consumer reached by this type-1 submission. The pointer
-stored from `+0x7cd4` is not read by the observed type-1 branch, and its source
-and role remain unresolved.
+The type-1 blitter consumes projected screen coordinates, a bitmap object, and
+coverage data; it is not a projected vehicle-face draw. Thus the pointer from
+`+0x7cd4` is used during queue preprocessing, but neither that pointer nor the
+queued object ID has been tied to the procedural cylinder or a wheel.
 
 The type-1 queued ID is not linked to the cylinder handle. `FUN_00424900`
 stores that cylinder in base-handle slot 5, and `FUN_00424a70` references it
@@ -346,10 +419,11 @@ string Evidence `ev_c95a97a4c75108344ddbeffbd292d2c4b94484f92077894bf02133b9f7b0
 It is a false lead for vehicle wheel geometry. Wheel geometry, resource
 sharing, placement, orientation, and runtime assembly remain unresolved.
 
-The latest supplemental Ghidra export at
-`analysis/raw/mcr06-research-evidence.json` contains the fresh string, xref,
-and `FUN_0042ad40` records, bound to the executable hash above. Earlier MCR-06
-function evidence is cited inline. Ghidra output is evidence to inspect, not
+The latest follow-up Ghidra export at
+`analysis/raw/mcr06-research-evidence-followup-20261101-v2.json` contains 144
+records and zero unknowns, including the projected-face, face-intensity,
+DirectDraw lock/unlock/flip, and queue-projection evidence. The records are
+bound to the executable hash above. Ghidra output is evidence to inspect, not
 recovered source code.
 
 ## Representative visual review
@@ -363,12 +437,15 @@ establish data variation only; shared skin semantics and official names remain
 unverified.
 
 The 104-capture catalog sheet and isolated Wine picker captures were reviewed
-side by side:
+side by side. Fresh run `20261101T211102Z-814519` passed the headless display
+smoke and canonical ISO/EXE/DAT hash checks; its 45-second screenshot shows the
+picker label `Micro`. The screenshot does not read live selection memory or
+prove a selected DAT variant.
 
 | Original picker capture | Catalog resource reviewed | Qualitative result |
 | --- | --- | --- |
-| `Micro`, run `20261101T135829Z-720630` | Model 0, variant 0, DAT 266 | Four viewer-only candidate tires fill visible wheel positions, but the beige wagon-like body and presentation differ from the small yellow car. |
-| `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 0, DAT 279 | Candidate wheels are visible; body and presentation differ, and the wheel mesh binding remains inferred. |
+| `Micro`, run `20261101T211102Z-814519` | Model 0, variant 0, DAT 266 | The four viewer-only cylinders are present, but the beige wagon-like body and presentation differ from the small yellow car. |
+| `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 0, DAT 279 | Viewer-only wheel candidates are visible; the body and presentation differ, and mesh binding remains inferred. |
 | `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 candidate | The yellow/black graphics resemble the candidate livery, but the native body is taller and boxier than the low coupe in the picker. The row mapping follows six picker steps and remains inferred. |
 | `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 candidate | The low body and yellow racing graphics are a closer qualitative resemblance. Viewer-only candidate wheels are shown; row mapping follows seven picker steps and remains inferred. |
 
@@ -380,6 +457,23 @@ variant. Every row therefore keeps `reference_comparison_status` as
 `not_compared`. The viewer retains neutral numeric variant labels. Curated
 comparison sheets and the 104-preview catalog sheet are attached to the
 private PR; full-resolution captures remain under ignored `analysis/raw/`.
+
+The v8 comparison sheet uses that fresh Micro screenshot, the three other
+isolated picker captures above, and the v7 viewer renders. Reproduce it with:
+
+```sh
+python3 analysis/scripts/render_mcr06_pr_evidence.py \
+  --micro-capture analysis/raw/runtime-traces/mcr03/followup/20261101T211102Z-814519/screen.png \
+  --kleinwagen-capture analysis/raw/runtime-traces/mcr03/followup/20261101T140149Z-721594/screen.png \
+  --meloreas-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
+  --hengst-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v7 \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v8.png
+```
+
+The script crops only the game's 640×480 region from each private-display
+capture and crops the viewer to its vehicle viewport, leaving the comparison
+qualitative; the native and viewer cameras remain unmatched.
 
 ## Current implementation and validation
 
@@ -404,11 +498,11 @@ application, GPU draw, and visible geometry. Four viewer-only wheel candidates
 were rendered for each resource; that stage is `inferred` for all 104, while
 native mesh binding remains unverified. Reference comparison remains
 `not_compared` for all 104. The tracked [full 104-row stage matrix](mcr-06-stage-matrix.md)
-lists each resource and its pipeline outcomes. The refreshed v6 run report is
-`analysis/raw/mcr06-stage-matrix-textured-v6.json`. It records the RGB565 masks
-observed in the isolated Wine run, inferred lighting and candidate wheel
-dimensions, and unresolved native wheel, quad, and matched-image behavior; it
-does not claim parity.
+lists each resource and its pipeline outcomes. The refreshed v7 run report is
+`analysis/raw/mcr06-stage-matrix-textured-v7.json`. Face-normal and intensity
+arithmetic are traced; picker coefficients/orientation, other pixel formats,
+native wheel binding, quad edge behavior, and matched-image parity remain open.
+The report does not claim parity.
 
 Commands run:
 
@@ -421,8 +515,8 @@ python3 analysis/scripts/verify_vehicle_resources.py \
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v6.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v6
+  --report analysis/raw/mcr06-stage-matrix-textured-v7.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v7
 ```
 
 Dev CTest passed 18/18 and core CTest passed 16/16, including the synthetic

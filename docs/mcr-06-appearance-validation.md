@@ -55,17 +55,23 @@ the pinned executable hash and RGB565 masks captured in the isolated Wine run.
 Geometry, texture decode, pixel conversion, UV addressing, material binding,
 texture application, GPU draw, and visible geometry pass for all 104 resources
 in the local canonical run. These are viewer pipeline stages, not appearance-
-compatibility passes. The signed selector and texture-descriptor binding are
-traced through the projected-face consumer; camera/light inputs and exact
-native quad edge rules remain open. Four viewer-only wheel candidates render
-for every resource and are reported as `inferred`; their source contact points
-are traced, while tire dimensions and mesh binding remain unverified.
+compatibility passes. The signed selector, texture-descriptor binding,
+projected corners, UV inputs, and native face-normal/intensity arithmetic are
+traced through the projected-face and scanline consumers. Picker camera/light
+inputs and exact native quad edge rules remain open. The frame trace reaches
+DirectDraw surface Lock/Unlock and Flip; the face-span buffer's alias to the
+locked pointer remains unverified. Four viewer-only wheel candidates render for
+every resource and are reported as `inferred`; their source contact points are
+traced, while tire dimensions and mesh binding remain unverified.
 Static tracing reaches the native object queue: `FUN_0041fce0` reads an ID
 from `this + 0x23240`, `FUN_00421170` stores pointers from `this + 0x7cd4`,
 and `FUN_00424540` resolves the ID to an object. `FUN_00423a20` tags these
 entries as queue type 1; `FUN_00423c50` routes type 1 through the clipped
-16-bit raster functions `FUN_00401050`/`FUN_00401120`. The stored `+0x7cd4`
-pointer is not read by that branch. Separately, the type-3 cylinder is base
+16-bit raster functions `FUN_00401050`/`FUN_00401120`. Before dispatch,
+`FUN_00423a20` calls `FUN_00423910`, which reads the point pointer stored at
+`+0x7cd4`, transforms it, and stores projected x/y/depth in the queue entry.
+The final type-1 bitmap branch consumes these projected coordinates; it does
+not resolve the pointer to a wheel mesh. Separately, the type-3 cylinder is base
 handle 5 and appears three times in component data; active detached parts use
 the type-0 projected-face path, but no evidence identifies those components
 as wheels or places them at the four contact points. Complete direct-offset
@@ -77,15 +83,15 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced a schema-5 report from run v6 and all 104
-native captures under ignored `analysis/raw/`. To reproduce it, run:
+The latest direct canonical render produced a schema-5 report from run v7 and
+104 viewer PPM captures under ignored `analysis/raw/`. To reproduce it, run:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v6.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v6
+  --report analysis/raw/mcr06-stage-matrix-textured-v7.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v7
 ```
 
 The renderer applies textures using the traced signed selector, descriptor
@@ -105,9 +111,9 @@ These are candidates, not matches. The matrix keeps
 attached to the private Draft PR as qualitative evidence; full-resolution
 screenshots and 104 PPM captures remain local and ignored.
 
-The local validation completed `ctest --preset dev --output-on-failure` with
-18/18 passing and `ctest --preset core --output-on-failure` with 16/16 passing.
-The direct batch command above regenerated the schema-5 report from run v6 and all 104
+The current canonical appearance CTest passed 1/1 against the pinned local
+assets. The earlier full dev and core suites passed 18/18 and 16/16. The direct
+batch command above generated the schema-5 report from run v7 and all 104
 captures under ignored `analysis/raw/`. The protected GitHub workflow remains
 unrun because its self-hosted runner is not provisioned. The two curated
 qualitative sheets are attached to the private Draft PR. See the
