@@ -535,3 +535,26 @@ for Draft PRs, and PR #8's `linux` check is confirmed skipped. The repository
 reports zero self-hosted runners; the manually dispatched protected workflow
 exists only on the feature branch and has no remote result. Keep PR #8 Draft
 with NEEDS FOLLOW-UP recommendation.
+
+## MCR-06 continuation: trace the picker variant argument source
+
+Date: 2026-11-01.
+
+On the pinned EXE SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+manual disassembly at VA `0x401d44`–`0x401d64` (RVA `0x1d44`–`0x1d64`)
+shows the preview setup reading an index from `this + 0x16cc` and a pointer
+from `this + 0x16c8`, then loading a 32-bit value at
+`pointer + 108 * index + 0x10`. It pushes that value with row `ebx` and calls
+`FUN_0044ee10`; the helper's observed parameter order makes the loaded value
+the variant argument. This narrows the live-read target but does not reveal
+the captured value or the structure's higher-level meaning. The byte range is
+preserved in hash-bound Ghidra memory Evidence
+`ev_d8f2e55a65eb79f3f4e2f39bcb06fb95924f3b5c2963856925fb07a34e058f0a`; the
+mapper evidence is `ev_42595f8b4e83779a493d884add243dce604d31df0f16c1c1ad33af250ceb0cc4`.
+
+Refreshed PR #8 status against `origin/main` at
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`: its public `linux` check is
+`SKIPPED` as expected for a Draft PR. GitHub reports zero self-hosted runners,
+so there is still no protected canonical-asset result. The v7 104-resource
+matrix and attached visual evidence remain current; all reference comparisons
+stay `not_compared`. Keep PR #8 Draft with NEEDS FOLLOW-UP recommendation.

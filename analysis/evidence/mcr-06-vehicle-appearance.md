@@ -143,6 +143,19 @@ for projection type 2, passes scale values `(50, 45, 25)` to `FUN_00425200` (Evi
 remaining configuration fields and lighting path are not yet matched against
 output pixels.
 
+The setup loop's model/variant call arguments are also traced in the same
+hash-bound memory evidence. At VA `0x401d44`–`0x401d64` (RVA
+`0x1d44`–`0x1d64`), it reads an index from `this + 0x16cc`, a pointer from
+`this + 0x16c8`, then loads a 32-bit value from
+`pointer + 108 * index + 0x10`. It pushes that value with the current row in
+`ebx` and calls `FUN_0044ee10`. The mapper's observed argument order makes the
+loaded value the variant argument. This locates the runtime selection source;
+the value stored there during the isolated captures, and the data structure's
+higher-level meaning, remain unobserved. The bytes are in Evidence
+`ev_d8f2e55a65eb79f3f4e2f39bcb06fb95924f3b5c2963856925fb07a34e058f0a`, and
+`FUN_0044ee10`'s row/variant mapping is in Evidence
+`ev_42595f8b4e83779a493d884add243dce604d31df0f16c1c1ad33af250ceb0cc4`.
+
 At VA `0x401ea0` (RVA `0x1ea0`), control ID `0x444` decrements the row and
 wraps below 0 to 7; `0x445` increments and wraps 8 to 0. Both update
 `this + 0x1820`, refresh control `0x55e`, and call `FUN_00402590`. That updater
@@ -178,10 +191,10 @@ the selector-to-preview-to-face render chain. `FUN_004142e0` writes 16-bit
 scanline values, but the alias between its span buffer and the locked
 DirectDraw pointer is still unproven.
 
-These observations establish the model row and a rotating thumbnail renderer,
-not the selected DAT variant. The current variant-8 DAT assignments remain
-visual candidates until the selected runtime resource is read or compared
-with a matched frame.
+These observations establish the model row, a rotating thumbnail renderer,
+and the static source of the variant argument, but not its runtime value. The
+current variant-8 DAT assignments remain visual candidates until the selected
+runtime resource is read or compared with a matched frame.
 
 The native face-normal and intensity arithmetic is also traced.
 `FUN_004155b0` (RVA `0x155b0`, assembly Evidence

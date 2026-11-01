@@ -147,9 +147,10 @@ visual parity remain open.
 - [x] Compare isolated picker thumbnails for Micro, Kleinwagen, Meloreas, and
       Hengst with visual variant-8 candidates from rows 0, 1, 6, and 7. The
       selector and label lookup establish rows 0, 1, 6, and 7; the thumbnail
-      livery and body support variant-8 candidates. Selected DAT IDs/variants
-      remain unread, and projection, lighting, scale, and raster output are
-      unmatched. This does not establish pixel parity.
+      livery and body support variant-8 candidates. The preview setup's variant
+      argument source is traced through `this + 0x16c8`/`this + 0x16cc`, but its
+      runtime value remains unread; projection, lighting, scale, and raster
+      output are unmatched. This does not establish pixel parity.
 - [x] Render all 104 resources with textured faces and candidate wheels;
       refresh the schema-5 stage matrix (latest run v7) and
       catalog/comparison sheets. See the
@@ -202,8 +203,9 @@ parity.
       masks are from one Wine primary-surface log.
 - [ ] Match the original picker variant, camera, and scale for a
       representative parity comparison. The four labels trace to rows 0, 1, 6,
-      and 7 and the thumbnails suggest variant 8, but selected DAT IDs/variants
-      remain unread.
+      and 7 and the thumbnails suggest variant 8. The setup's variant argument
+      source is statically traced, but the captured runtime value remains
+      unread.
 - [ ] Recover the native quad edge/span rounding behavior and validate it
       against matched original pixels.
 - [ ] Provision the protected workflow's main-branch runner/environment and

@@ -1,6 +1,6 @@
 # MCR-06 full stage matrix (v7)
 
-This tracked matrix records every canonical model/variant row from the fresh schema-5 report at `analysis/raw/mcr06-stage-matrix-textured-v7.json` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). The later picker trace changes row-mapping confidence for the four reviewed captures, but does not change any pipeline result or reference-comparison status in this v7 report.
+This tracked matrix records every canonical model/variant row from the fresh schema-5 report at `analysis/raw/mcr06-stage-matrix-textured-v7.json` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). The later picker trace changes row-mapping confidence for the four reviewed captures and locates the static variant-argument source, but does not reveal its runtime value or change any pipeline result or reference-comparison status in this v7 report.
 
 ## Aggregate results
 

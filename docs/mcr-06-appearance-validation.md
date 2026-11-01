@@ -59,9 +59,11 @@ compatibility passes. The signed selector, texture-descriptor binding,
 projected corners, UV inputs, and native face-normal/intensity arithmetic are
 traced through the projected-face and scanline consumers. The picker selector
 now traces from label IDs through the selected preview object to that same
-projected-face renderer. Its initial angle and projection block are also
-recovered; exact lighting, full projection matching, and native quad edge
-rules remain open. The frame trace reaches
+projected-face renderer. The setup also reads the mapper's variant argument
+through the state pointer at `this + 0x16c8` and index at `this + 0x16cc`; the
+captured runtime value is unknown. Its initial angle and projection block are
+also recovered; exact lighting, full projection matching, and native quad
+edge rules remain open. The frame trace reaches
 DirectDraw surface Lock/Unlock and Flip; the face-span buffer's alias to the
 locked pointer remains unverified. Four viewer-only wheel candidates render for
 every resource and are reported as `inferred`; their source contact points are
@@ -105,8 +107,9 @@ captures: Micro (model 0 / DAT 274), Kleinwagen (model 1 / DAT 287), Meloreas
 (model 6 / DAT 326), and Hengst (model 7 / DAT 339). The traced label table and
 selector path map the four captures to rows 0, 1, 6, and 7; the Meloreas and
 Hengst labels are corroborated by six and seven logged right-arrow actions.
-The picker does not expose the selected DAT ID or variant, so variant 8 remains
-a visual candidate rather than a confirmed runtime selection. Their body
+The picker capture does not expose the selected DAT ID or variant value, so
+variant 8 remains a visual candidate rather than a confirmed runtime
+selection. Their body
 thumbnails resemble the candidate geometry and livery, but camera, lighting,
 scale, and rasterization are unmatched. Candidate wheels remain inferred.
 Every matrix row therefore keeps `reference_comparison_status` as
