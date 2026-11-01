@@ -14,6 +14,7 @@ test vectors; keep large snapshots and proprietary binary excerpts local.
 - [MCR-02 structured-resource map, candidate ranking, and REA/Ghidra evidence](mcr-02-structured-resource-map.md)
 - [MCR-03 record lineage](mcr-03-record-lineage.md) and
   [isolated Wine runtime/screens](mcr-03-headless-wine.md)
-- [MCR-04 candidate mode-payload layout and parser evidence](mcr-04-semantic-resource-reconstruction.md)
+- [MCR-04 vehicle model resource mapping, payload layout, and parser evidence](mcr-04-semantic-resource-reconstruction.md) and
+  [portable resource-map specification](../../formats/asphalt-duell-vehicle-resource-map.md)
 - [Archive reader baseline](datfile-reader.md)
 

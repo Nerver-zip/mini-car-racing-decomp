@@ -217,3 +217,45 @@ independent: the captured driver setup screen does not identify any of these
 DAT IDs. REA/Ghidra's required static-analysis operations continue to work on
 the exact SHA-pinned x86 PE. The Ghidra provider does not implement the
 optional generic `current_document` operation.
+
+## feat: map per-driver vehicle model resources
+
+Date: 2026-11-01.
+
+The static family is now tied to the pinned executable's per-driver selection
+and consumer path. `FUN_0044ee10` maps an 8×13 model/variant table in
+`DAT_0046c9c4` to IDs 253–356; `DAT_0046c990` supplies the offsets 0–12, and
+variant `-1` selects the first ID in a row. `FUN_00407ce0` stores the selected
+ID at `+0xb00` in each 3,000-byte driver record. `FUN_0041dd00` selects that
+DAT entry, sends it through `FUN_00424f20` and `FUN_00417ae0`, then stores the
+returned parser slot at record offset `+0x7ec`. `FUN_0041fce0` reads the same
+field, looks up the parsed object in the same slot table, and passes its
+geometric bounds through `FUN_00417950` and `FUN_00408110` before
+`FUN_0040c100` initializes coordinate/vector fields. Function and table
+Evidence IDs, resource extents, and the arithmetic joining the two slot-table
+addresses are in
+[`mcr-04-semantic-resource-reconstruction.md`](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md).
+
+The C++20 addition `asphalt_duell_vehicle_model_resource_id()` reproduces the
+bounded selection table. A synthetic test checks all 104 outputs, default
+variant behavior, and invalid inputs. The optional local-DAT test now uses
+that lookup to resolve each model/variant ID through the archive index before
+checking payload lengths, counts, bounds, and within-row differences.
+
+An earlier controlled private-Xvfb Wine capture showed the trailer. A single
+virtual Return in the follow-up skipped it and exposed the post-trailer main
+menu at the driver setup panel, with a creation dialog and a rendered track
+scene. This independently establishes the application context, but does not
+identify the selected row or resource ID. Seven resource rows
+preserve geometry through the face records while palettes differ; row 331–343
+also diverges before its palette, so the 13 variants are not labeled
+color-only. No named vehicle, track resource, or render-complete port is
+claimed. The implementation and tests remain pinned to the EXE and DAT hashes
+recorded at the top of the MCR-04 evidence note.
+
+Validation after the code changes: `git diff --check`, `cmake --preset dev`,
+`cmake --build --preset dev`, and `ctest --preset dev --output-on-failure`
+passed; CTest reported 13/13, including the synthetic mapping test and all
+local-asset checks. The canonical EXE/DAT SHA-256 values matched before and
+after the checks. The original executable was not launched during this
+follow-up.

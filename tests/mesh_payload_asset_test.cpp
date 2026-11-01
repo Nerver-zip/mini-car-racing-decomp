@@ -1,4 +1,5 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 
 #include <algorithm>
@@ -19,6 +20,7 @@ constexpr int skip_code = 77;
 constexpr std::uint64_t expected_archive_size = 475'009'693;
 
 struct Family {
+    std::size_t model_index;
     std::size_t first_id;
     std::uint32_t offset;
     std::uint32_t length;
@@ -28,14 +30,14 @@ struct Family {
 };
 
 constexpr std::array<Family, 8> families{{
-    {253, 305'363'188, 38'170, 134, 266, 7},
-    {266, 305'859'398, 37'064, 68, 132, 8},
-    {279, 306'341'230, 45'651, 126, 247, 8},
-    {292, 306'934'693, 41'331, 146, 295, 8},
-    {305, 307'471'996, 35'004, 68, 132, 7},
-    {318, 307'927'048, 64'965, 194, 249, 8},
-    {331, 308'771'593, 38'132, 156, 180, 5},
-    {344, 309'267'309, 40'140, 135, 264, 5},
+    {0, 266, 305'859'398, 37'064, 68, 132, 8},
+    {1, 279, 306'341'230, 45'651, 126, 247, 8},
+    {2, 253, 305'363'188, 38'170, 134, 266, 7},
+    {3, 292, 306'934'693, 41'331, 146, 295, 8},
+    {4, 305, 307'471'996, 35'004, 68, 132, 7},
+    {5, 344, 309'267'309, 40'140, 135, 264, 5},
+    {6, 318, 307'927'048, 64'965, 194, 249, 8},
+    {7, 331, 308'771'593, 38'132, 156, 180, 5},
 }};
 
 int fail(const char* message) {
@@ -88,6 +90,12 @@ int main(int argc, char** argv) {
 
     std::size_t parsed_resources = 0;
     for (const auto& family : families) {
+        const auto default_id = mcr::formats::asphalt_duell_vehicle_model_resource_id(
+            family.model_index,
+            mcr::formats::asphalt_duell_default_vehicle_variant);
+        if (!default_id || *default_id != family.first_id) {
+            return fail("a vehicle model's default resource ID changed");
+        }
         const auto first_extent = index->entry(family.first_id);
         if (!first_extent || first_extent->offset != family.offset ||
             first_extent->length != family.length) {
@@ -97,7 +105,12 @@ int main(int argc, char** argv) {
         std::vector<std::uint32_t> first_variant_palette;
         std::vector<std::byte> first_variant_geometry_prefix;
         for (std::size_t variant = 0; variant < 13; ++variant) {
-            const auto id = family.first_id + variant;
+            const auto mapped_id = mcr::formats::asphalt_duell_vehicle_model_resource_id(
+                family.model_index, static_cast<std::int32_t>(variant));
+            if (!mapped_id || *mapped_id != family.first_id + variant) {
+                return fail("a vehicle model variant mapped to the wrong DAT resource ID");
+            }
+            const auto id = *mapped_id;
             const auto extent = index->entry(id);
             if (!extent || extent->length != family.length) {
                 return fail("a 13-entry payload family changed its extent length");
@@ -202,7 +215,7 @@ int main(int argc, char** argv) {
     if (parsed_resources != 104) {
         return fail("the candidate geometry-payload count did not match");
     }
-    std::cout << "validated 104 candidate geometry/texture payloads in eight "
-                 "13-entry families\n";
+    std::cout << "validated 104 mapped vehicle-model resources in eight "
+                 "13-variant rows\n";
     return 0;
 }

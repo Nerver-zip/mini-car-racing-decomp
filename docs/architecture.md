@@ -22,12 +22,12 @@ Application / state processing (candidate)
     |
     +-- Game state / rules (not yet mapped)
     |      +-- Simulation: vehicle state, physics, collision (unknown)
-    |      +-- Content model: tracks, vehicles, items (unknown)
+    |      +-- Content model: per-driver vehicle-model IDs mapped; tracks/items unknown
     |
     +-- Content service
     |      +-- Asphalt Duell datfile index reader and bounded catalog
-    |      +-- Resource-139, variable-step record-chain, and MCR-04 mode-
-    |          payload views (resource roles remain unresolved)
+    |      +-- Resource-139 and variable-step record-chain views
+    |      +-- MCR-04 vehicle model/variant lookup and bounded mode-payload view
     |
     +-- Platform interfaces
            +-- Window / input / timing / audio adapters
@@ -36,11 +36,11 @@ Application / state processing (candidate)
 ```
 
 The portable archive-index parser, resource-139 structural decoder,
-variable-step record-chain view, and mode-resource payload view are the
-current reconstructed content readers. They validate observed payload shapes
-and preserve unknown fields. The record-chain view does not rebase pointer
-values; the mode-resource view does not identify a game object, load the whole
-archive, or claim game compatibility.
+variable-step record-chain view, vehicle model/variant lookup, and
+mode-resource payload view are the current reconstructed content readers.
+They validate observed payload shapes and preserve unknown fields. The
+record-chain view does not rebase pointer values; the mode-resource view does
+not load the whole archive or claim game compatibility.
 
 ## Implementation boundaries
 
@@ -66,9 +66,11 @@ archive, or claim game compatibility.
 - A read-only catalog samples each indexed extent with a bounded limit and
   reports metadata without copying payload bytes into the repository.
 - REA/Ghidra's `FUN_00417ae0` (RVA `0x17ae0`) cursor sequence is represented by
-  a bounded mode-0/mode-1 payload parser. All 104 local IDs 253–356 fit the
-  tested vertex/face/palette/texture layout; this makes a geometry-like role
-  plausible but does not identify any ID as a track, car, or menu object.
+  a bounded mode-0/mode-1 payload parser. `FUN_0044ee10` maps eight
+  per-driver model indices and thirteen variants to IDs 253–356; the selected
+  ID is stored in each driver record and reaches the payload parser. This is
+  strong static evidence for vehicle-model resources, but no individual car
+  names or track IDs are recovered. The portable parser does not render them.
 - The DirectDraw path creates 640x480 surfaces, queries surface pixel masks,
   and calls Blt, BltFast and Flip. Entry 139 has a 16-by-32-row packed-color
   consumer and a bounded C++ structure decoder; it converts 5:6:5 source
@@ -82,8 +84,8 @@ archive, or claim game compatibility.
 - Priority-A resources 218–252 flow through mode-specific consumers and
   coordinate/color transforms. Priority-B resources 158–189 and 120–124 are
   loaded through descriptor and surface operations; an interface/setup role
-  is an inference. Current static evidence does not identify a track,
-  vehicle, checkpoint, collision structure, or vehicle-physics record.
+  is an inference. The MCR-04 path maps vehicle-model resources, while a track,
+  checkpoint, collision structure, and vehicle-physics record remain unknown.
 - The mode consumers receive a stack descriptor around an 864-byte copy of
   eight 108-byte records from object offset `+0x33a0`; the DAT staging buffer
   is a separate pointer. Initialization, selected-ID population, reset,
@@ -98,7 +100,7 @@ archive, or claim game compatibility.
 - Direct3D interface GUID constants are present but have no Ghidra xrefs in
   the observed image. This does not eliminate all dynamic or indirect use.
 - No runtime timing, fixed-step behavior, physics precision, track schema,
-  car schema, or render operation order is known.
+  car names, or render operation order is known.
 
 ## Recommended design
 
@@ -130,10 +132,10 @@ archive, or claim game compatibility.
 - Directly loading some original assets may be possible. One WAVE file is
   signature-validated; entry 139 has an inferred image-like packed-color path,
   but its type and role remain unknown. The variable-step chain has no
-  established semantic type; IDs 253–356 have a geometry/texture-like payload
-  layout but no established game role. Tracks, vehicles, checkpoints and
-  collision data remain unresolved. A local conversion stage may be needed
-  for other content.
+  established semantic type. IDs 253–356 are mapped to per-driver vehicle
+  model selections, though individual model names and rendering behavior are
+  unresolved. Track, checkpoint, and collision data remain unresolved. A
+  local conversion stage may be needed for other content.
 - No SDL3 adapter, renderer, mod API or game rules are implemented.
 
 ## Next design gate
@@ -141,9 +143,9 @@ archive, or claim game compatibility.
 1. Trace the frame-level DirectDraw path, clipping, palettes and lock behavior;
    continue searching for constructed or indirect Direct3D interfaces.
 2. Continue tracing remaining indirect writer and consumer paths; connect the
-   108-byte records to individual resource starts and identify a track and car
-   through callers and payload decoders before creating normalized content
-   types.
+   108-byte records to individual resource starts and identify track data.
+   MCR-04 maps vehicle model IDs but does not yet provide named models or a
+   renderable portable vehicle representation.
 3. Continue runtime observation only within authorized isolated runs. The
    bounded replay captured the trailer; a follow-up Return reached a driver
    setup panel with a creation dialog, which the user identifies as the

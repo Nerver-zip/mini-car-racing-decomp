@@ -18,6 +18,8 @@ bytes and does not rebase file values into pointers.
 
 The [mode-resource payload specification](asphalt-duell-mesh-payload.md)
 documents the bounded cursor layout consumed by `FUN_00417ae0` (RVA
-`0x17ae0`). It parses the 104 candidates in IDs 253–356 while preserving
-opaque fields; their semantic roles remain unresolved.
+`0x17ae0`). It parses the 104 resources in IDs 253–356 while preserving
+opaque fields. The [vehicle resource map](asphalt-duell-vehicle-resource-map.md)
+ties those IDs to per-driver model/variant choices; individual model names,
+variant semantics, and vehicle rendering remain unresolved.
 

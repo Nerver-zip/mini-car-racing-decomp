@@ -2,8 +2,10 @@
 
 This specification describes the bounded prefix consumed by
 `FUN_00417ae0` (RVA `0x17ae0`) in the hash-pinned Asphalt Duell executable.
-The C++ parser is a structural reader, not a complete resource decoder. See
-the [MCR-04 evidence note](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md)
+The C++ parser is a structural reader, not a complete resource decoder. The
+model/variant lookup that selects IDs 253–356 for per-driver records is
+specified in the [vehicle resource map](asphalt-duell-vehicle-resource-map.md).
+See the [MCR-04 evidence note](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md)
 for Ghidra references, local archive checks, and unresolved semantics.
 
 All integers are little-endian. The parser accepts mode words 0 and 1. It

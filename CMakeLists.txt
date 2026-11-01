@@ -14,6 +14,7 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_record_chain.cpp
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
+  src/formats/asphalt_duell_vehicle_resource_map.cpp
   src/formats/datfile_catalog.cpp
   src/formats/datfile_index.cpp
 )
@@ -63,6 +64,11 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_mesh_payload_tests tests/mesh_payload_test.cpp)
     target_link_libraries(mcr_mesh_payload_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-mesh-payload COMMAND mcr_mesh_payload_tests)
+
+    add_executable(mcr_vehicle_resource_map_tests tests/vehicle_resource_map_test.cpp)
+    target_link_libraries(mcr_vehicle_resource_map_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-vehicle-resource-map
+      COMMAND mcr_vehicle_resource_map_tests)
 
     add_executable(mcr_record_chain_tests tests/record_chain_test.cpp)
     target_link_libraries(mcr_record_chain_tests PRIVATE mcr_core)

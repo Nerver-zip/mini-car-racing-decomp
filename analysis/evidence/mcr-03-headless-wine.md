@@ -44,19 +44,18 @@ Wayland host-mode rendering was not exercised.
 The 40-second run used a Wine virtual desktop of 640×480 inside Xvfb. The
 trace recorded `CreateFileW` opening `Y:\\datfile.dat`, successful reads,
 DirectDraw enumeration including 640×480×16, `SetDisplayMode`, and surface
-creation. A screenshot taken at 25 seconds shows the trailer in the virtual
-display. That run sent no input to the game.
+creation. A screenshot taken at 25 seconds shows the game's trailer in the
+virtual display. That run sent no input to the game.
 
 A follow-up run at
 `analysis/raw/runtime-traces/mcr03/followup/20261101T032701Z-656941/` sent one
-virtual `Return` to the focused game window at 15 seconds and captured the
-virtual display at 20 seconds. The screenshot shows a rendered track scene,
-the `Fahrer` driver panel, and a `Bitte einen Fahrer erstellen!` dialog. The
-maintainer identifies the post-trailer destination as the game's main menu;
-the captured state independently confirms the driver setup/menu screen after
-the keypress, but does not establish the rest of the menu flow or gameplay.
-No driver was created. The run reached the deadline and returned timeout
-status `124`; EXE and DAT hashes matched before and after. An additional
+virtual `Return` to the focused game window at 15 seconds to skip the trailer,
+then captured the virtual display at 20 seconds. The screenshot shows the
+post-trailer main menu's driver setup panel (`Fahrer`), a rendered track scene,
+and a `Bitte einen Fahrer erstellen!` dialog. This confirms the destination
+after skipping the trailer, but does not establish the rest of the menu flow
+or gameplay. No driver was created. The run reached the deadline and returned
+timeout status `124`; EXE and DAT hashes matched before and after. An additional
 bounded capture at
 `analysis/raw/runtime-traces/mcr03/followup/20261101T033814Z-663822/` showed
 the same driver panel with substantial black rendering areas. That broader
