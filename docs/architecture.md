@@ -1,11 +1,16 @@
 # Architecture assessment after the first static baseline
 
-The architecture remains a proposal. The Asphalt Duell build confirms a
+This assessment records the architecture after the first static baseline. The Asphalt Duell build confirms a
 Win32/DirectDraw/DirectSound platform boundary and a separate 425-entry
 `datfile.dat` index. It does not yet establish vehicle simulation, track data,
 the full frame-render path, or Direct3D usage. See the
 [startup/platform map](../analysis/evidence/startup-and-platform.md) and
 [datfile specification](../formats/datfile.md).
+
+MCR-05 has since added a native SDL3/OpenGL vehicle viewer. It does not claim
+to reconstruct the game's complete frame renderer or simulation; see
+[ADR-0002](decisions/0002-native-vehicle-renderer.md) and the
+[MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md).
 
 ## Canonical reference
 
@@ -36,8 +41,9 @@ Application / state processing (candidate)
 ```
 
 The portable archive-index parser, resource-139 structural decoder,
-variable-step record-chain view, vehicle model/variant lookup, and
-mode-resource payload view are the current reconstructed content readers.
+variable-step record-chain view, vehicle model/variant lookup,
+mode-resource payload view, and renderer-independent vehicle-mesh preparation
+are the current reconstructed content readers.
 They validate observed payload shapes and preserve unknown fields. The
 record-chain view does not rebase pointer values; the mode-resource view does
 not load the whole archive or claim game compatibility.
@@ -54,6 +60,24 @@ not load the whole archive or claim game compatibility.
    and eventual mod resolution.
 5. `tests/`: compare recovered functions against fixtures, golden traces or
    captured original behavior; distinguish unit from compatibility tests.
+
+## MCR-05 native vehicle viewer
+
+- `mcr_vehicle_render_data` owns source-index validation, deterministic
+  triangle/quad preparation, reversible viewer bounds normalization, catalog
+  selection, camera math, and byte-preserving material diagnostics. It has no
+  SDL, OpenGL, or filesystem dependency.
+- `mcr_native_renderer` owns the SDL3 window/context and OpenGL programs,
+  vertex/index buffers, and diagnostic palette/texture preview objects.
+  Replacement scenes are uploaded before the prior GPU scene is released;
+  the renderer destroys GPU objects before destroying its context.
+- `mcr_vehicle_viewer` owns local DAT file I/O, resource selection, event
+  handling, metadata display, and optional 104-resource validation. The
+  parser continues to receive bounded spans and remains independent of the
+  filesystem.
+- OpenGL 3.3 Core is the selected vehicle-viewer backend. Its current
+  diagnostic shader and gallery do not establish the original face-color,
+  palette-channel, UV, filtering, or lighting semantics.
 
 ## Confirmed constraints
 
@@ -108,12 +132,11 @@ not load the whole archive or claim game compatibility.
   index/payload spans and archive size explicitly; use fixed-width types,
   bounded arithmetic and caller-owned I/O.
 - Preserve an interface between state/game logic and platform services.
-  SDL3 remains a provisional option for window, input, audio and timing; it is
-  not integrated by this milestone.
-- Keep rendering behind its own interface. A small SDL3 2D renderer trial is
-  now the best first native experiment because DirectDraw surface copies,
-  flips and display-mask conversion are observed. Retain a replaceable backend
-  until clipping, palette, locking and presentation behavior are mapped.
+  SDL3 is integrated for the MCR-05 viewer's window, input, and events; audio,
+  game timing, and game-state services remain future work.
+- Keep rendering behind its own interface. OpenGL 3.3 Core is selected for
+  the MCR-05 viewer after the DirectDraw/Direct3D audit; this choice does not
+  assert that OpenGL matches the original renderer. See ADR-0002.
 - Normalize resources after local decoding. Keep the original numeric archive
   ID as source metadata; assign human-readable track/car identities only
   after their payloads are identified.
@@ -136,7 +159,8 @@ not load the whole archive or claim game compatibility.
   model selections, though individual model names and rendering behavior are
   unresolved. Track, checkpoint, and collision data remain unresolved. A
   local conversion stage may be needed for other content.
-- No SDL3 adapter, renderer, mod API or game rules are implemented.
+- No game audio/timing adapter, mod API, or game rules are implemented. The
+  vehicle viewer is not a playable native port.
 
 ## Next design gate
 
@@ -151,7 +175,9 @@ not load the whole archive or claim game compatibility.
    setup panel with a creation dialog, which the user identifies as the
    post-trailer main-menu state. Further menu navigation and gameplay remain
    unverified.
-4. Choose the first native vertical slice after those facts are available.
+4. Trace the vehicle face-color, palette, UV, texture, and geometry consumers
+   beyond the MCR-04 loader path. Use the local MCR-05 viewer as a diagnostic
+   comparison tool, not as evidence of original rendering semantics.
 
 ## Fidelity policy
 

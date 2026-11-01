@@ -1,0 +1,272 @@
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
+#include "mcr/render/catalog_selection.hpp"
+#include "mcr/render/material_diagnostic.hpp"
+#include "mcr/render/orbit_camera.hpp"
+#include "mcr/render/vehicle_mesh.hpp"
+
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <iostream>
+#include <span>
+#include <variant>
+#include <vector>
+
+namespace {
+
+void append_u32(std::vector<std::byte>& bytes, std::uint32_t value) {
+    for (unsigned shift = 0; shift < 32; shift += 8) {
+        bytes.push_back(static_cast<std::byte>((value >> shift) & 0xffU));
+    }
+}
+
+void append_vertex(std::vector<std::byte>& bytes, std::int32_t x,
+                   std::int32_t y, std::int32_t z) {
+    append_u32(bytes, std::bit_cast<std::uint32_t>(x));
+    append_u32(bytes, std::bit_cast<std::uint32_t>(y));
+    append_u32(bytes, std::bit_cast<std::uint32_t>(z));
+}
+
+void append_face(std::vector<std::byte>& bytes,
+                 std::array<std::int16_t, 4> indices,
+                 std::uint8_t corners,
+                 std::uint8_t texture_selector = 0xffU) {
+    for (const auto index : indices) {
+        const auto value = std::bit_cast<std::uint16_t>(index);
+        bytes.push_back(static_cast<std::byte>(value & 0xffU));
+        bytes.push_back(static_cast<std::byte>(value >> 8U));
+    }
+    for (int i = 0; i < 4; ++i) append_u32(bytes, 0);
+    bytes.push_back(std::byte{0x20});
+    bytes.push_back(std::byte{0x80});
+    bytes.push_back(std::byte{0xc0});
+    bytes.push_back(static_cast<std::byte>(corners));
+    bytes.push_back(static_cast<std::byte>(texture_selector));
+    bytes.push_back(std::byte{0});
+    bytes.push_back(std::byte{0});
+    bytes.push_back(std::byte{0x5a});
+}
+
+std::vector<std::byte> make_payload(std::array<std::int16_t, 4> quad,
+                                    std::array<std::int16_t, 4> triangle,
+                                    bool invalid_index = false) {
+    std::vector<std::byte> bytes;
+    append_u32(bytes, 1);
+    for (unsigned i = 0; i < 8; ++i) append_u32(bytes, 0);
+    append_u32(bytes, 4);
+    append_vertex(bytes, -10, -20, 0);
+    append_vertex(bytes, 10, -20, 0);
+    append_vertex(bytes, 10, 20, 0);
+    append_vertex(bytes, -10, 20, 5);
+    append_u32(bytes, 2);
+    append_face(bytes, quad, 4);
+    if (invalid_index) triangle[2] = 12;
+    append_face(bytes, triangle, 3);
+    append_u32(bytes, 0);
+    append_u32(bytes, 0);
+    return bytes;
+}
+
+std::vector<std::byte> make_material_payload() {
+    std::vector<std::byte> bytes;
+    append_u32(bytes, 1);
+    for (unsigned i = 0; i < 8; ++i) append_u32(bytes, 0);
+    append_u32(bytes, 4);
+    append_vertex(bytes, 0, 0, 0);
+    append_vertex(bytes, 1, 0, 0);
+    append_vertex(bytes, 0, 1, 0);
+    append_vertex(bytes, 1, 1, 0);
+    append_u32(bytes, 1);
+    append_face(bytes, {0, 1, 2, 0}, 3, 0);
+    append_u32(bytes, 256);
+    for (std::uint32_t i = 0; i < 256; ++i) {
+        append_u32(bytes, (0x7fU << 16U) | (i << 8U) | i);
+    }
+    append_u32(bytes, 1);
+    append_u32(bytes, 2);
+    append_u32(bytes, 1);
+    append_u32(bytes, 0x12345678U);
+    bytes.push_back(std::byte{0});
+    bytes.push_back(std::byte{1});
+    return bytes;
+}
+
+bool check(bool condition, const char* message) {
+    if (!condition) std::cerr << "FAIL: " << message << '\n';
+    return condition;
+}
+
+bool finite_matrix(const std::array<float, 16>& matrix) {
+    for (const auto value : matrix) {
+        if (!std::isfinite(value)) return false;
+    }
+    return true;
+}
+
+} // namespace
+
+int main() {
+    bool ok = true;
+    auto encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0});
+    const auto decoded = mcr::formats::decode_asphalt_duell_mesh_payload(encoded);
+    ok &= check(std::holds_alternative<mcr::formats::AsphaltDuellMeshPayloadView>(decoded),
+                "synthetic mesh payload decodes");
+    if (!std::holds_alternative<mcr::formats::AsphaltDuellMeshPayloadView>(decoded)) return 1;
+
+    const auto prepared = mcr::render::prepare_vehicle_mesh(
+        std::get<mcr::formats::AsphaltDuellMeshPayloadView>(decoded));
+    ok &= check(std::holds_alternative<mcr::render::VehicleMesh>(prepared),
+                "mesh preparation succeeds");
+    if (!std::holds_alternative<mcr::render::VehicleMesh>(prepared)) return 1;
+    const auto& mesh = std::get<mcr::render::VehicleMesh>(prepared);
+    ok &= check(mesh.triangle_count == 1 && mesh.quad_count == 1,
+                "triangle and quad counts are retained");
+    ok &= check(mesh.triangle_indices == std::vector<std::uint32_t>{0, 1, 2, 0, 2, 3, 0, 2, 3},
+                "quad triangulation uses stable diagonal 0-2");
+    ok &= check(mesh.wire_indices.size() == 10,
+                "wireframe keeps unique polygon boundaries and omits the quad diagonal");
+    ok &= check(mesh.source_vertices[0].x == -10 && mesh.source_vertices[0].y == -20,
+                "signed source coordinates are preserved");
+    const auto minimum = mcr::render::viewer_position(mesh, 0);
+    const auto maximum = mcr::render::viewer_position(mesh, 2);
+    ok &= check(std::abs(minimum[1] + 0.5F) < 1e-6F &&
+                std::abs(maximum[1] - 0.5F) < 1e-6F,
+                "viewer transform centers and normalizes without changing source integers");
+
+    auto invalid_encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0}, true);
+    const auto invalid_decoded = mcr::formats::decode_asphalt_duell_mesh_payload(invalid_encoded);
+    const auto invalid_prepared = mcr::render::prepare_vehicle_mesh(
+        std::get<mcr::formats::AsphaltDuellMeshPayloadView>(invalid_decoded));
+    ok &= check(std::holds_alternative<mcr::render::VehicleMeshError>(invalid_prepared) &&
+                std::get<mcr::render::VehicleMeshError>(invalid_prepared).code ==
+                    mcr::render::VehicleMeshErrorCode::vertex_index_out_of_range,
+                "invalid active indices are rejected");
+    auto negative_encoded = make_payload({0, 1, 2, 3}, {-1, 2, 3, 0});
+    const auto negative_decoded =
+        mcr::formats::decode_asphalt_duell_mesh_payload(negative_encoded);
+    const auto negative_prepared = mcr::render::prepare_vehicle_mesh(
+        std::get<mcr::formats::AsphaltDuellMeshPayloadView>(negative_decoded));
+    ok &= check(std::holds_alternative<mcr::render::VehicleMeshError>(negative_prepared) &&
+                std::get<mcr::render::VehicleMeshError>(negative_prepared).code ==
+                    mcr::render::VehicleMeshErrorCode::negative_vertex_index,
+                "negative active indices are rejected");
+
+    auto no_vertices = std::get<mcr::formats::AsphaltDuellMeshPayloadView>(decoded);
+    no_vertices.vertex_count = 0;
+    const auto empty_mesh = mcr::render::prepare_vehicle_mesh(no_vertices);
+    ok &= check(std::holds_alternative<mcr::render::VehicleMeshError>(empty_mesh) &&
+                std::get<mcr::render::VehicleMeshError>(empty_mesh).code ==
+                    mcr::render::VehicleMeshErrorCode::no_vertices,
+                "empty vertex geometry is rejected");
+    auto no_faces = std::get<mcr::formats::AsphaltDuellMeshPayloadView>(decoded);
+    no_faces.face_count = 0;
+    const auto faceless_mesh = mcr::render::prepare_vehicle_mesh(no_faces);
+    ok &= check(std::holds_alternative<mcr::render::VehicleMeshError>(faceless_mesh) &&
+                std::get<mcr::render::VehicleMeshError>(faceless_mesh).code ==
+                    mcr::render::VehicleMeshErrorCode::no_faces,
+                "geometry with vertices but no faces is rejected");
+
+    auto bad_corner_bytes = make_payload({0, 1, 2, 3}, {0, 2, 3, 0});
+    bad_corner_bytes[119] = std::byte{5};
+    const auto bad_corner_decoded =
+        mcr::formats::decode_asphalt_duell_mesh_payload(bad_corner_bytes);
+    const auto bad_corner_prepared = mcr::render::prepare_vehicle_mesh(
+        std::get<mcr::formats::AsphaltDuellMeshPayloadView>(bad_corner_decoded));
+    ok &= check(std::holds_alternative<mcr::render::VehicleMeshError>(bad_corner_prepared) &&
+                std::get<mcr::render::VehicleMeshError>(bad_corner_prepared).code ==
+                    mcr::render::VehicleMeshErrorCode::invalid_corner_count,
+                "unsupported face corner counts are rejected");
+
+    mcr::render::OrbitCamera camera;
+    camera.fit(mesh.display_minimum, mesh.display_maximum);
+    const auto fitted = camera.matrices(800, 600);
+    ok &= check(finite_matrix(fitted.view) && finite_matrix(fitted.projection),
+                "camera fitting yields finite view and projection matrices");
+    ok &= check(fitted.near_plane > 0.0F && fitted.far_plane > fitted.near_plane,
+                "camera clipping planes are ordered and positive");
+    const auto initial_distance = camera.distance();
+    camera.zoom(1.0F);
+    ok &= check(camera.distance() < initial_distance,
+                "camera zoom approaches the fitted model");
+    camera.orbit(100.0F, 100.0F);
+    camera.pan(10.0F, -4.0F);
+    ok &= check(finite_matrix(camera.matrices(0, 0).view),
+                "camera remains finite after orbit, pan, and zero-sized viewport input");
+    camera.reset();
+    ok &= check(std::abs(camera.distance() - initial_distance) < 1e-6,
+                "camera reset restores automatic framing");
+
+    auto material_encoded = make_material_payload();
+    const auto material_decoded =
+        mcr::formats::decode_asphalt_duell_mesh_payload(material_encoded);
+    ok &= check(std::holds_alternative<mcr::formats::AsphaltDuellMeshPayloadView>(
+                    material_decoded),
+                "synthetic indexed material payload decodes");
+    if (std::holds_alternative<mcr::formats::AsphaltDuellMeshPayloadView>(
+            material_decoded)) {
+        const auto material_result = mcr::render::prepare_material_diagnostic(
+            std::get<mcr::formats::AsphaltDuellMeshPayloadView>(material_decoded));
+        ok &= check(std::holds_alternative<mcr::render::DiagnosticMaterial>(material_result),
+                    "palette and texture samples are prepared");
+        if (std::holds_alternative<mcr::render::DiagnosticMaterial>(material_result)) {
+            const auto& material = std::get<mcr::render::DiagnosticMaterial>(material_result);
+            const auto raw = mcr::render::expand_indexed_texture_raw_byte_order(material, 0);
+            const auto gray = mcr::render::expand_texture_indices_grayscale(material, 0);
+            ok &= check(raw == std::vector<std::uint8_t>{0, 0, 127, 1, 1, 127},
+                        "palette diagnostic preserves stored byte order");
+            ok &= check(gray == std::vector<std::uint8_t>{0, 0, 0, 1, 1, 1},
+                        "grayscale diagnostic exposes sample-index bytes");
+            ok &= check(material.textures[0].opaque_word == 0x12345678U,
+                        "opaque texture header word is retained");
+        }
+    }
+    material_encoded[120] = std::byte{4};
+    const auto bad_selector_decoded =
+        mcr::formats::decode_asphalt_duell_mesh_payload(material_encoded);
+    const auto bad_selector = mcr::render::prepare_material_diagnostic(
+        std::get<mcr::formats::AsphaltDuellMeshPayloadView>(bad_selector_decoded));
+    ok &= check(std::holds_alternative<mcr::render::MaterialDiagnosticError>(bad_selector) &&
+                std::get<mcr::render::MaterialDiagnosticError>(bad_selector).code ==
+                    mcr::render::MaterialDiagnosticErrorCode::invalid_texture_selector,
+                "material diagnostic rejects an invalid texture selector");
+
+    mcr::render::VehicleCatalogSelection selection;
+    std::size_t catalog_pairs = 0;
+    for (std::size_t model = 0;
+         model < mcr::formats::asphalt_duell_vehicle_model_count; ++model) {
+        ok &= check(selection.select_model(model), "catalog model selection is accepted");
+        for (std::int32_t variant = 0;
+             variant < static_cast<std::int32_t>(
+                           mcr::formats::asphalt_duell_vehicle_variant_count);
+             ++variant) {
+            ok &= check(selection.select_variant(variant),
+                        "catalog variant selection is accepted");
+            ok &= check(selection.dat_resource_id() ==
+                            mcr::formats::asphalt_duell_vehicle_model_resource_id(model, variant),
+                        "selection resolves through the established DAT map");
+            ++catalog_pairs;
+        }
+    }
+    ok &= check(catalog_pairs == 104, "selection covers the 8 by 13 catalog");
+    ok &= check(selection.select_variant(-1) &&
+                selection.dat_resource_id() ==
+                    mcr::formats::asphalt_duell_vehicle_model_resource_id(7, 0),
+                "default variant resolves to variant zero");
+    selection.cycle_model(1);
+    ok &= check(selection.model_index() == 0,
+                "model cycling wraps after the last row");
+    selection.cycle_model(-1);
+    ok &= check(selection.model_index() == 7,
+                "model cycling wraps backward from row zero");
+    (void)selection.select_variant(-1);
+    selection.cycle_variant(-1);
+    ok &= check(selection.variant() == 12,
+                "variant cycling wraps backward from the default alias");
+    ok &= check(!selection.select_model(8) && !selection.select_variant(13),
+                "selection rejects out-of-range model and variant values");
+
+    return ok ? 0 : 1;
+}

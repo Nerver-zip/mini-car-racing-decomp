@@ -18,26 +18,40 @@ its executable, textures, sounds, or other proprietary assets.
 | --- | --- |
 | Research scaffold, CMake and tests | Ready |
 | Asphalt Duell artifact identity | Verified locally; canonical reference build |
-| REA/Ghidra investigation | Static startup, archive, DirectDraw and DirectSound paths mapped |
-| `datfile.dat` content | 425-entry catalog and bounded resource-139 structure decoder; other payloads mostly unknown |
-| Native window/renderer/input/audio | Not started |
+| REA/Ghidra investigation | Static startup/archive/DirectDraw/DirectSound paths plus MCR-04 vehicle loading and MCR-05 palette, face-channel, and normal helpers; final draw path remains open |
+| `datfile.dat` content | 425-entry reader; bounded decoders include all 104 known vehicle resources |
+| MCR-05 native vehicle viewer | Active; SDL3/OpenGL viewer renders and validates all 104 resources; material fidelity is diagnostic |
+| Native game window/input/audio | Vehicle-viewer window and controls exist; game timing/audio/gameplay are not implemented |
 | Gameplay-compatible vertical slice | Not started |
 | Full campaign and mod tooling | Not started |
 
 ## Quick start (Linux)
 
-Prerequisites: CMake >= 3.21, Ninja, C++20 compiler; Python 3 is optional for
-the inventory tool and its tests.
+Prerequisites: CMake >= 3.21, Ninja, a C++20 compiler, SDL3 >= 3.2.0, and an
+OpenGL 3.3-capable driver for the viewer. Python 3 is optional for the
+inventory tool and Python tests. The [core preset](CMakePresets.json) builds
+non-graphical tools and tests without SDL3 or OpenGL.
 
 ```sh
 cmake --preset dev
 cmake --build --preset dev
 ctest --preset dev
 ./build/dev/mini-car-racing --version
+./build/dev/mcr_vehicle_viewer --dat extracted/asphalt-duell/datfile.dat
 ```
 
-The CLI currently only identifies the reconstruction project; it deliberately
-does not pretend to run the original game.
+The CLI still only identifies the reconstruction project. The viewer is a
+separate native Linux application; it does not run the original executable.
+See the [MCR-05 viewer guide](docs/mcr-05-native-vehicle-viewer.md) for
+controls, material caveats, and the complete catalog-validation command.
+
+To test the graphics-free build independently:
+
+```sh
+cmake --preset core
+cmake --build --preset core
+ctest --preset core
+```
 
 To regenerate the metadata-only catalog from your local extracted archive:
 
@@ -66,23 +80,28 @@ as an image, track or vehicle format.
    [historical MCR-00 goal](docs/goal-00.md), and
    [evidence workflow](docs/workflow.md).
 
-The current static baseline covers one Asphalt Duell image only. Start with
+The static startup baseline and isolated Wine workflow have captured the
+driver and vehicle picker, including `Micro` and `Kleinwagen`; later picker
+choices are recorded as step-based inferences. No full gameplay or renderer
+compatibility is claimed. Start with
 the [artifact inventory](analysis/evidence/asphalt-duell-artifacts.md),
 [reader evidence](analysis/evidence/datfile-reader.md),
 [format specification](formats/datfile.md), and
-[platform map](analysis/evidence/startup-and-platform.md). The original game
-has not been executed, and this repository does not claim a playable port.
+[platform map](analysis/evidence/startup-and-platform.md). The original
+executable has only been run through the isolated Wine workflow; this
+repository does not claim a playable port.
 
 Analysis JSON reports contain derived metadata such as filenames, hashes,
 resource extents, and bounded sample statistics; they do not contain the
 original payload bytes. Review report contents before publication.
 
-## Intended technology
+## Rendering technology
 
 - C++20, CMake, CTest (already active).
 - REA + Ghidra for Windows PE investigation (external tools, not vendored).
-- SDL3 for portable window/input/audio **provisionally**; choose the actual
-  rendering backend only after inspecting DirectDraw/Direct3D calls and content.
+- SDL3 for viewer window/input/events and OpenGL 3.3 Core for the native 3D
+  vehicle viewer; see [ADR-0002](docs/decisions/0002-native-vehicle-renderer.md).
+- Keep portable parsing and mesh preparation independent from SDL3/OpenGL.
 - Data-driven content and versioned mod manifests **after** we understand the
   game's resource formats and loading behavior.
 - Linux-first builds; an isolated Windows or Wine runtime may later serve as a

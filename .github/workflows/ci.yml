@@ -6,15 +6,29 @@ on:
 
 jobs:
   linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - name: Install pinned graphical build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libsdl3-dev=3.4.2+ds-1ubuntu1 \
+            libgl-dev libgl1-mesa-dri xvfb xauth
+      - name: Record graphics dependency versions
+        run: |
+          dpkg-query -W -f='${Package} ${Version}\n' libsdl3-dev libgl-dev libgl1-mesa-dri xvfb
       - name: Configure
         run: cmake --preset dev
       - name: Build
         run: cmake --build --preset dev --parallel 2
       - name: Test
         run: ctest --preset dev
+      - name: Verify graphics-free core configuration
+        run: |
+          cmake --preset core
+          cmake --build --preset core --parallel 2
+          ctest --preset core
 

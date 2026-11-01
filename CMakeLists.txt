@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21)
 project(MiniCarRacingDecomp VERSION 0.1.0 LANGUAGES CXX)
 
 option(MCR_BUILD_TESTS "Build verification tests" ON)
-option(MCR_ENABLE_SDL3 "Enable SDL3 platform adapter (future milestone)" OFF)
+option(MCR_BUILD_VIEWER "Build the SDL3/OpenGL native vehicle viewer" ON)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,10 +21,49 @@ add_library(mcr_core STATIC
 target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_features(mcr_core PUBLIC cxx_std_20)
 
+add_library(mcr_vehicle_render_data STATIC
+  src/render/catalog_selection.cpp
+  src/render/material_diagnostic.cpp
+  src/render/orbit_camera.cpp
+  src/render/vehicle_mesh.cpp
+)
+target_include_directories(mcr_vehicle_render_data
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_vehicle_render_data PUBLIC mcr_core)
+target_compile_features(mcr_vehicle_render_data PUBLIC cxx_std_20)
+
+if(MCR_BUILD_VIEWER)
+  find_package(SDL3 3.2 CONFIG REQUIRED)
+  find_package(OpenGL REQUIRED)
+
+  add_library(mcr_native_renderer STATIC src/render/native_renderer.cpp)
+  target_include_directories(mcr_native_renderer
+    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(mcr_native_renderer
+    PUBLIC mcr_vehicle_render_data SDL3::SDL3
+    PRIVATE OpenGL::GL)
+  target_compile_features(mcr_native_renderer PUBLIC cxx_std_20)
+
+  add_executable(mcr_vehicle_viewer src/app/native_vehicle_viewer.cpp)
+  target_link_libraries(mcr_vehicle_viewer PRIVATE mcr_native_renderer)
+endif()
+
 if(MSVC)
   target_compile_options(mcr_core PRIVATE /W4)
+  target_compile_options(mcr_vehicle_render_data PRIVATE /W4)
 else()
   target_compile_options(mcr_core PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_options(mcr_vehicle_render_data PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+if(MCR_BUILD_VIEWER)
+  if(MSVC)
+    target_compile_options(mcr_native_renderer PRIVATE /W4)
+    target_compile_options(mcr_vehicle_viewer PRIVATE /W4)
+  else()
+    target_compile_options(mcr_native_renderer PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(mcr_vehicle_viewer PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
 endif()
 
 add_executable(mini-car-racing src/app/main.cpp)
@@ -50,10 +89,6 @@ if(MSVC)
 else()
   target_compile_options(mcr_vehicle_mesh_inspect PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_options(mcr_vehicle_mesh_obj_export PRIVATE -Wall -Wextra -Wpedantic)
-endif()
-
-if(MCR_ENABLE_SDL3)
-  message(FATAL_ERROR "SDL3 adapter is intentionally not implemented yet; complete the graphics/API audit first")
 endif()
 
 if(MCR_BUILD_TESTS)
@@ -99,6 +134,34 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME vehicle-mesh-obj-export
       COMMAND mcr_vehicle_mesh_obj_export_tests)
+
+    add_executable(mcr_vehicle_render_data_tests
+      tests/vehicle_render_data_test.cpp)
+    target_link_libraries(mcr_vehicle_render_data_tests
+      PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_vehicle_render_data_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_vehicle_render_data_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME vehicle-render-data
+      COMMAND mcr_vehicle_render_data_tests)
+
+    if(MCR_BUILD_VIEWER)
+      add_executable(mcr_native_renderer_smoke_tests
+        tests/native_renderer_smoke_test.cpp)
+      target_link_libraries(mcr_native_renderer_smoke_tests
+        PRIVATE mcr_native_renderer)
+      find_program(MCR_XVFB_RUN xvfb-run)
+      if(MCR_XVFB_RUN)
+        add_test(NAME native-renderer-smoke
+          COMMAND "${CMAKE_COMMAND}" -E env LIBGL_ALWAYS_SOFTWARE=1
+                  "${MCR_XVFB_RUN}" -a
+                  "$<TARGET_FILE:mcr_native_renderer_smoke_tests>")
+      else()
+        message(WARNING "xvfb-run not found; native-renderer-smoke will not be registered")
+      endif()
+    endif()
 
     add_executable(mcr_record_chain_tests tests/record_chain_test.cpp)
     target_link_libraries(mcr_record_chain_tests PRIVATE mcr_core)
