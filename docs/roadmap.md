@@ -20,8 +20,8 @@ See [ADR-0001](decisions/0001-asphalt-duell-reference.md).
       C++ decoder and synthetic tests.
 
 **Exit:** the Asphalt Duell static baseline, subsystem map, and bounded archive
-index parser are ready for review. Runtime observation is deferred to a later
-fidelity milestone and requires separate authorization; cross-edition
+index parser are ready for review. The bounded startup check is recorded under
+MCR-03; gameplay observation remains a later fidelity gate. Cross-edition
 comparison is not required.
 
 ## M1 — Content archaeology (several sessions to weeks)
@@ -31,6 +31,9 @@ comparison is not required.
 - [x] MCR-02: trace the prioritized ID 218–252 and Priority-B state-resource
       load paths through the deepest consumers established by static evidence;
       keep game roles unassigned where usage does not identify them.
+- [x] MCR-03: trace the 108-byte in-memory record fields and mode-specific
+      consumers; keep their DAT origin and gameplay role unresolved where the
+      evidence does not identify them.
 - [x] Document the `FUN_0043fd70` variable-step chain and add a bounded
       platform-independent view with synthetic and optional local-archive tests.
 - [ ] Identify more archive payload formats via signatures, references and
@@ -50,15 +53,24 @@ parsed and inspected without rendering. No proprietary bytes are included in Git
 The MCR-02 results are recorded in the
 [structured-resource consumer map](../analysis/evidence/mcr-02-structured-resource-map.md)
 and [record-chain specification](../formats/asphalt-duell-record-chain.md).
-The record structure is reproducible, but its semantic role is unresolved;
-no track or vehicle resource is confirmed. M1 remains open until track and car
-payloads are tied to their consumers.
+The MCR-03 record lineage and consumer trace is recorded in
+[mcr-03-record-lineage.md](../analysis/evidence/mcr-03-record-lineage.md).
+The variable-step record-chain structure is reproducible, but its semantic
+role is unresolved. Initialization, selected-ID population, reset,
+construction, and bulk-update writers for the MCR-03 108-byte records are
+identified, but their DAT origin remains unresolved. No track or vehicle
+resource is confirmed. M1 remains open until track and car payloads are tied
+to their consumers.
 
 ## M2 — Native vertical slice (weeks)
 
-- [ ] When separately authorized, establish an isolated Asphalt Duell runtime
-      reference for graphics, timing and controls. Until then, report behavioral
-      fidelity as unverified.
+- [ ] Establish an isolated Asphalt Duell runtime reference for graphics,
+      timing and controls. A bounded Wine replay with `Y:` registered as a
+      CD-ROM opened and read `datfile.dat`; the user reports seeing the intro
+      trailer and says skipping it would show the main menu. The controlled
+      replay did not capture either screen. Controlled input, timing, and
+      gameplay evidence is still missing, so behavioral fidelity remains
+      unverified.
 - [ ] Add SDL3 platform services for window, input, timing and audio.
 - [ ] Choose rendering based on original evidence, not marketing labels:
       SDL renderer, OpenGL, or a Vulkan backend if justified.
