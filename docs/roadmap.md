@@ -96,12 +96,14 @@ textures/audio are identified and inspected.
       helpers; their final DirectDraw submission remains unresolved.
 - [x] Attempt visual comparisons for representative model families; original
       picker captures directly confirm rows 0/1, and six-/seven-step captures
-      show `Meloreas`/`Hengst`. Associations of those later choices with
-      rows 6/7 remain inferred from picker steps and lookup order.
-- [ ] Trace the helper outputs through the final DirectDraw texture/face
-      submission path; UV sampling and channel-to-mask mapping remain unknown.
-- [ ] Run clean Linux CI and keep the single MCR-05 PR Draft until all target
-      work and limitations have been reviewed.
+      show `Meloreas`/`Hengst`. The pinned-build selector and text table now
+      derive rows 6/7 as well; the selected DAT variants remain unread.
+- [x] MCR-06 follow-up traced helper outputs through the DirectDraw
+      texture/face submission path and implemented UV sampling and
+      channel-to-mask mapping for the observed RGB565 mode. Span-buffer alias
+      and other display formats remain open in MCR-06.
+- [x] Run clean Linux CI and review the MCR-05 limits. PR #7 merged on
+      2026-11-01 after two successful `linux` checks.
 
 The implementation and current evidence are documented in
 [ADR-0002](decisions/0002-native-vehicle-renderer.md), the
@@ -127,8 +129,9 @@ visual parity remain open.
       unresolved.
 - [x] Reconstruct mask-width pixel conversion and record RGB565 masks observed
       on the primary surface in the isolated 640×480×16 Wine run. The viewer
-      applies those masks; other display modes and picker light coefficients
-      remain unverified.
+      applies those masks. Other display modes and the full picker-light path
+      remain unverified; the picker-specific draw path and initial projection
+      values are now traced.
 - [x] Add a per-face indexed-texture preview with signed UV scales, traced
       selector binding, nearest indexed sampling, and the 32-level palette
       ramp while retaining wireframe, atlas, grayscale, and raw-palette modes.
@@ -143,13 +146,14 @@ visual parity remain open.
       diagnostics.
 - [x] Compare isolated picker thumbnails for Micro, Kleinwagen, Meloreas, and
       Hengst with visual variant-8 candidates from rows 0, 1, 6, and 7. The
-      thumbnail livery and body support these candidates; selected DAT IDs
-      and variants remain unread. Meloreas/Hengst row associations remain
-      inferred from picker steps, and the cameras/raster output are unmatched.
-      This does not establish runtime model/variant identity or pixel parity.
+      selector and label lookup establish rows 0, 1, 6, and 7; the thumbnail
+      livery and body support variant-8 candidates. Selected DAT IDs/variants
+      remain unread, and projection, lighting, scale, and raster output are
+      unmatched. This does not establish pixel parity.
 - [x] Render all 104 resources with textured faces and candidate wheels;
       refresh the schema-5 stage matrix (latest run v7) and
-      catalog/comparison sheets. See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
+      catalog/comparison sheets. See the
+      [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
       Wheel status stays `inferred`; reference comparison stays `not_compared`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
@@ -158,8 +162,8 @@ visual parity remain open.
       runners for this repository.
 - [x] Maintain the MCR-06 Draft PR and attach the refreshed private qualitative
       comparison sheet and 104-vehicle contact sheet through `gh --attach`.
-      Keep it Draft while native wheel binding, picker lighting inputs, quad
-      rasterization, and matched visual parity remain open.
+      Keep it Draft while native wheel binding, full picker projection/light
+      matching, quad rasterization, and matched visual parity remain open.
 
 Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
@@ -170,8 +174,9 @@ pixel-format conversion, UV addressing, material binding, texture application,
 GPU draw, and visible geometry. It records four viewer-only candidate wheels
 as `inferred` for all resources and reference comparison as not compared for
 all 104. Native mesh binding remains unverified. The masks are observed for one
-isolated Wine mode; picker lighting inputs and exact quad interpolation remain
-open. These pipeline passes do not establish appearance parity.
+isolated Wine mode; full picker projection/light matching and exact quad
+interpolation remain open. These pipeline passes do not establish appearance
+parity.
 
 ### Remaining MCR-06 review gates
 
@@ -191,13 +196,14 @@ open. These pipeline passes do not establish appearance parity.
       metadata of DAT entry 366. That strongly suggests sound scheduling; the
       ID-to-entry consumer link and wheel assembly remain unverified.
 - [ ] Capture the actual DirectDraw pixel-format return for relevant display
-      modes and recover the picker camera/light coefficients and vehicle
-      orientation; face-normal and intensity arithmetic is traced, but current
-      RGB565 masks are from one Wine primary-surface log.
-- [ ] Match original picker model, variant, camera, and scale for a
-      representative parity comparison. The four thumbnails suggest
-      variant-8 candidates, but selected DAT IDs/variants are unread and
-      Meloreas/Hengst row assignments remain inferred.
+      modes and complete the picker projection/light and vehicle-transform
+      match. The picker draw path, initial angle, and projection parameters are
+      traced; face-normal/intensity arithmetic is traced, but current RGB565
+      masks are from one Wine primary-surface log.
+- [ ] Match the original picker variant, camera, and scale for a
+      representative parity comparison. The four labels trace to rows 0, 1, 6,
+      and 7 and the thumbnails suggest variant 8, but selected DAT IDs/variants
+      remain unread.
 - [ ] Recover the native quad edge/span rounding behavior and validate it
       against matched original pixels.
 - [ ] Provision the protected workflow's main-branch runner/environment and

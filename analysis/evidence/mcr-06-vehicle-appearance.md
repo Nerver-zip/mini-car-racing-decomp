@@ -6,11 +6,12 @@ The viewer now applies decoded indexed textures per face using the selector,
 UV address, and palette lookup traced through the projected-face and 16-bit
 scanline consumers in the pinned executable. Native integer pixel conversion
 is implemented for the RGB565 masks observed in the isolated Wine run. Native
-face-normal and intensity arithmetic is traced; the camera/light inputs used
-by the picker remain unverified.
-Native wheel assembly, exact quad scan conversion, and matched original-image
-parity remain open. The viewer now displays a separately labeled inferred
-candidate from traced contact points.
+face-normal and intensity arithmetic is traced. The picker-specific selection,
+thumbnail draw path, and initial camera parameters are now traced; live DAT
+variant, lighting inputs, exact projection match, native wheel assembly, exact
+quad scan conversion, and matched original-image parity remain open. The viewer
+now displays a separately labeled inferred candidate from traced contact
+points.
 
 Canonical inputs:
 
@@ -113,6 +114,75 @@ scanline pointer aliases the locked surface pointer or reveal a separate copy
 between them. Queue type 0 uses projected meshes; queue type 1 uses a separate
 clipped 16-bit bitmap path.
 
+### Picker selection and thumbnail draw path
+
+The picker control path is now tied to the projected-face renderer. The
+following callback bodies were decoded directly from the pinned executable;
+Ghidra did not define separate function boundaries for the bodies at
+`0x401bc0`, `0x401ea0`, and `0x402190`, so the VA/RVA ranges below refer to
+manual disassembly, not recovered source functions. Raw Ghidra memory evidence
+for the bytes is `ev_d8f2e55a65eb79f3f4e2f39bcb06fb95924f3b5c2963856925fb07a34e058f0a`
+and `ev_f868a1cf3db49c56681ba1eea3e67f6362be520ebf12a4448ae4763068ecdca7`;
+both are bound to the EXE hash above.
+
+At VA `0x401bc0` (RVA `0x1bc0`), the setup routine allocates eight preview
+objects at `this + 0x1894` with stride `0x2e8`, loads model resources through
+`FUN_0044ee10`, builds each model with `FUN_00413450`, and loads its DAT
+payload. It initializes `this + 0x1824` to 90 and restores the selected model
+row into `this + 0x1820`, defaulting `-1` to row 0. The configured projection
+block passed at VA `0x401d8a` includes projection type 2, `-0.7853982` rad
+(-45°), `-1.2217305` rad (-70°), 25, 0, and 0.7, together with values read
+from the preview rectangle and renderer state. This is picker-specific setup;
+the shared scene-view camera traced earlier is a separate path. The exact
+parameter block is consumed by `FUN_00413450` (Evidence
+`ev_2bd2566fdc654a8b0dfeb40d97b11f962fedb9d4e29391abb38792094c68f3cc`): it
+applies the two matrix rotations through `FUN_004252c0` (Evidence
+`ev_b05a45a794c0ae31f5b13524901a47b61284c52a2b9b75447719a2e630633903`) and,
+for projection type 2, passes scale values `(50, 45, 25)` to `FUN_00425200` (Evidence
+`ev_b32409d13b2ae0d78befbde5305c93a5901a6cf3c74e4fad64509ea851b8f14b`). The
+remaining configuration fields and lighting path are not yet matched against
+output pixels.
+
+At VA `0x401ea0` (RVA `0x1ea0`), control ID `0x444` decrements the row and
+wraps below 0 to 7; `0x445` increments and wraps 8 to 0. Both update
+`this + 0x1820`, refresh control `0x55e`, and call `FUN_00402590`. That updater
+looks up text ID `row + 0xb0` through `FUN_00426c70` and writes control
+`0x53a` (pseudocode Evidence `ev_d48b6f11276fd68a21779a82485bd79d0dcea8e234837cd4f773162f45fe51bc`).
+The eight-entry table at `0x469bd8` (Evidence
+`ev_68485a5d7739183a713c7784ceeb9a3bb7e956803891b6fcb0b96bb23d6ee112`)
+maps IDs `0xb6` and `0xb7` to `Meloreas` and `Hengst`. The isolated capture
+logs record six/seven right-arrow actions before those labels, consistent with
+rows 6/7. Their row assignments are now derived from the text lookup plus the
+recorded control sequence; no live process-memory read was made.
+
+The draw callback begins at VA `0x402190` (RVA `0x2190`). It finds image
+control `0x51f`, reads its rectangle, selects the preview object using
+`this + 0x1894 + row * 0x2e8`, and applies the current angle
+`this + 0x1824` modulo 360. The float at `0x45c340` is encoded as bytes
+`35 fa 8e 3c`, or approximately `0.017453292` radians per degree; the setup
+starts at 90° and the update callback at VA `0x402170` adds 2° before virtual
+dispatch. It calls `FUN_00416e60` (rotation Evidence
+`ev_24dad0c869efd70d074522a6f391c156811d8c5ac75efcc8a7bdb7f80671ec79`) for
+the selected preview transform; that path uses matrix multiplication helper
+`FUN_00425560` (Evidence
+`ev_5a55b41daaa4116d64e780e349e04efbb7f04875264a87b3ff57cfbff2d89452`). It
+prepares the
+DirectDraw context at `DAT_0046f164 + 0xbfb8`, then calls `FUN_00413700` for
+projected bounds and `FUN_004137a0` for the projected-face scan. Their pcode
+Evidence is `ev_9c66593c4204eb98cfd05c1f3bd6c266f2de63f3df83a4f661f49f93a3233240`
+and `ev_50dbfacf455921d97b5a67b17732cf621ba11493662bf118968a8ab9a3d638d4`.
+The callback then calls `FUN_00441680` (Unlock wrapper Evidence
+`ev_0566c19f93480c8982b035c91478137539ce95c63ab6791e3d475ff014ffc3e8`) on
+the same DirectDraw context and updates the picker controls. This establishes
+the selector-to-preview-to-face render chain. `FUN_004142e0` writes 16-bit
+scanline values, but the alias between its span buffer and the locked
+DirectDraw pointer is still unproven.
+
+These observations establish the model row and a rotating thumbnail renderer,
+not the selected DAT variant. The current variant-8 DAT assignments remain
+visual candidates until the selected runtime resource is read or compared
+with a matched frame.
+
 The native face-normal and intensity arithmetic is also traced.
 `FUN_004155b0` (RVA `0x155b0`, assembly Evidence
 `ev_a010c48a9d63a13f52789a091e07f93bd7db5c3791eba6ba6e2cf0aeb60c2eb2`)
@@ -134,12 +204,15 @@ groups 1/5/6, 3, and 7/8/9
 (`ev_fd9e91a2ea90679ee6b4349bf052c46030d578d20b914a8abc5f02ea065e0c73`).
 `FUN_0041ed10` also selects full or split viewport rectangles from the active
 view count. This identifies the shared scene-view setup, but not the inset car
-thumbnail shown by the picker. Its callee `FUN_004234f0` (RVA `0x234f0`,
+thumbnail shown by the picker; the separate picker path is traced above. Its
+callee `FUN_004234f0` (RVA `0x234f0`,
 Evidence `ev_31ac81965d4a4a95350cd4816a88a9675ea2db0a404a021cf4511eceb85b2e6e`)
 copies thirteen configuration dwords, rotates the matrix by -45° and -70°,
-and scales it by 281.6. No call/data trace ties these values to the thumbnail,
-so the picker camera and lighting inputs and per-vehicle orientation remain
-unverified; the viewer's light remains an appearance approximation.
+and scales it by 281.6. Those values are from the shared scene-view setup and
+are not substituted for the distinct picker parameters. The picker rotation
+and initial configuration are traced above; its full projection, lighting,
+and per-vehicle transform are not yet matched to output pixels. The viewer's
+light remains an appearance approximation.
 
 `FUN_004153d0` Evidence `ev_333ac2dd8564e08e32aa696c1ed01c46143ede88d5bb642706fd4822e5efb149`
 confirms palette ramp arithmetic and channel-byte order. `FUN_00415550`
@@ -431,12 +504,11 @@ It is a false lead for vehicle wheel geometry. Wheel geometry, resource
 sharing, placement, orientation, and runtime assembly remain unresolved.
 
 The latest follow-up Ghidra export at
-`analysis/raw/mcr06-research-evidence-followup-20261101-v3.json` contains 210
-records and zero unknowns, including the prior projected-face,
-face-intensity, DirectDraw lock/unlock/flip, and queue-projection evidence,
-plus the active-view-count camera setup and its state-render callers. The
-records are bound to the executable hash above. Ghidra output is evidence to
-inspect, not recovered source code.
+`analysis/raw/mcr06-research-evidence-followup-20261101-v6.json` contains 330
+records and zero unknowns. It includes the projected-face, face-intensity,
+DirectDraw lock/unlock/flip, queue-projection, active-view-count camera, and
+picker raw-byte evidence. The records are bound to the executable hash above.
+Ghidra output is evidence to inspect, not recovered source code.
 
 ## Representative visual review
 
@@ -460,23 +532,23 @@ evidence of the selected DAT ID.
 
 | Original picker capture | Catalog resource reviewed | Qualitative result |
 | --- | --- | --- |
-| `Micro`, run `20261101T211102Z-814519` | Model 0, variant 8, DAT 274 visual candidate | The captured label is `Micro`; row 0 is supported by MCR-04's label-to-row trace. The thumbnail livery and box body resemble this variant. |
-| `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 8, DAT 287 visual candidate | The captured label is `Kleinwagen`; row 1 is supported by MCR-04's label-to-row trace. The thumbnail livery and low body resemble this variant. |
-| `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 visual candidate | The yellow/black livery resembles this candidate. Row 6 follows six picker steps and remains inferred. |
-| `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 visual candidate | The low body and yellow racing livery resemble this candidate. Row 7 follows seven picker steps and remains inferred. |
+| `Micro`, run `20261101T211102Z-814519` | Model 0, variant 8, DAT 274 visual candidate | The captured `Micro` label maps to row 0 through the MCR-04 text lookup. The thumbnail livery and box body resemble this variant. |
+| `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 8, DAT 287 visual candidate | The captured `Kleinwagen` label maps to row 1 through the MCR-04 text lookup. The thumbnail livery and low body resemble this variant. |
+| `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 visual candidate | The captured label resolves through row ID `0xb6`; six right-arrow events are consistent with the logged sequence. The yellow/black livery resembles this candidate. |
+| `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 visual candidate | The captured label resolves through row ID `0xb7`; seven right-arrow events are consistent with the logged sequence. The low body and yellow graphics resemble this candidate. |
 
 The cropped thumbnails and viewer renders use different cameras, lighting,
 raster paths, and display sizes. No selected DAT ID or variant was read at
-runtime. The Micro/Kleinwagen names map to rows 0/1 through the MCR-04 UI text
-lookup, while the Meloreas/Hengst row assignments still follow six/seven
-picker steps and remain inferred. The visual candidates do not establish
+runtime. The four labels resolve to rows 0, 1, 6, and 7 through the traced
+text lookup and picker control path. Variant 8 remains a visual candidate, not
+a directly observed selected resource. The visual candidates do not establish
 matched-angle or pixel-level parity, so every matrix row keeps
 `reference_comparison_status` as `not_compared`. The viewer retains neutral
 numeric variant labels. The updated thumbnail comparison and 104-preview
 catalog sheet are attached to the private Draft PR; full-resolution captures
 remain under ignored `analysis/raw/`.
 
-The v9 comparison sheet uses the four isolated picker captures above and the
+The v10 comparison sheet uses the four isolated picker captures above and the
 v7 viewer renders at variant 8. Reproduce it with:
 
 ```sh
@@ -486,13 +558,14 @@ python3 analysis/scripts/render_mcr06_pr_evidence.py \
   --meloreas-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
   --hengst-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
   --viewer-dir analysis/raw/mcr06-native-all-variants-v7 \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v9.png
+  --output analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png
 ```
 
 The script crops the native menu thumbnail from the game's 640×480 private
 display and isolates the rendered vehicle from each viewer PPM. It normalizes
 thumbnail framing for inspection; it does not match camera projection, lighting,
-or rasterization. The sheet is qualitative evidence only.
+or rasterization. The sheet distinguishes traced picker rows from visual DAT
+variant candidates and remains qualitative evidence only.
 
 ## Current implementation and validation
 
@@ -568,10 +641,10 @@ setup and reproducible commands.
   `FUN_00421170` and `FUN_00424540` to a specific mesh handle and transform
   producer. The queued ID at `this + 0x23240` is not yet tied to the procedural
   type-3 cylinder or a selector-extracted vehicle part.
-- Match the original picker camera and variant state to the native preview.
-  All four cropped picker thumbnails have a variant-8 livery candidate, but
-  the selected DAT ID/variant remains unread and camera/scale/raster parity is
-  unverified.
+- Read the selected DAT variant from runtime state and match the recovered
+  picker projection/rotation and lighting to the viewer. All four cropped
+  thumbnails have a variant-8 livery candidate, but the selected DAT ID/variant
+  remains unread and camera/scale/raster parity is unverified.
 - Determine original quad edge and span rounding before claiming pixel-level
   UV interpolation parity.
 - Provision the main-only protected workflow environment and read-only runner,

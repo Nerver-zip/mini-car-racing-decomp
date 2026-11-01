@@ -10,10 +10,22 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 
 MODELS = (
-    ("Micro", "Model 0 / Variant 8 / DAT 274", 0, 8, 274, "visual candidate"),
-    ("Kleinwagen", "Model 1 / Variant 8 / DAT 287", 1, 8, 287, "visual candidate"),
-    ("Meloreas", "Model 6 / Variant 8 / DAT 326", 6, 8, 326, "visual candidate"),
-    ("Hengst", "Model 7 / Variant 8 / DAT 339", 7, 8, 339, "visual candidate"),
+    (
+        "Micro", "Model 0 / Variant 8 / DAT 274", 0, 8, 274,
+        "row derived; variant visual candidate",
+    ),
+    (
+        "Kleinwagen", "Model 1 / Variant 8 / DAT 287", 1, 8, 287,
+        "row derived; variant visual candidate",
+    ),
+    (
+        "Meloreas", "Model 6 / Variant 8 / DAT 326", 6, 8, 326,
+        "row derived; variant visual candidate",
+    ),
+    (
+        "Hengst", "Model 7 / Variant 8 / DAT 339", 7, 8, 339,
+        "row derived; variant visual candidate",
+    ),
 )
 
 CANVAS = (2240, 1360)
@@ -106,10 +118,13 @@ def compose(args: argparse.Namespace) -> Path:
     label_font = load_font(17, bold=True)
     note_font = load_font(17)
 
-    draw.text((48, 34), "Isolated picker review | vehicle preview candidates", fill=TEXT, font=title_font)
+    draw.text(
+        (48, 34), "Isolated picker review | traced rows, candidate variants",
+        fill=TEXT, font=title_font,
+    )
     draw.text(
         (50, 91),
-        "Native menu thumbnails cropped from pinned-build captures | DAT rows and livery are visual candidates",
+        "Pinned-build thumbnails | selector rows are traced; DAT variants are visual candidates",
         fill=MUTED,
         font=subtitle_font,
     )
@@ -147,18 +162,24 @@ def compose(args: argparse.Namespace) -> Path:
                 outline=BORDER,
                 width=2,
             )
-        draw.text((original_left + 2, image_top + 236), "Native picker thumbnail", fill=MUTED, font=label_font)
-        draw.text((preview_left + 2, image_top + 236), "Viewer DAT candidate | viewer camera", fill=MUTED, font=label_font)
+        draw.text(
+            (original_left + 2, image_top + 236), "Native picker thumbnail",
+            fill=MUTED, font=label_font,
+        )
+        draw.text(
+            (preview_left + 2, image_top + 236),
+            "Viewer DAT candidate | viewer camera", fill=MUTED, font=label_font,
+        )
         draw.text(
             (left + 28, top + 540),
-            "Selected DAT ID was not read. Camera and raster output are unmatched; wheels remain inferred.",
+            "Runtime DAT variant unread. Camera/raster unmatched; candidate wheels remain inferred.",
             fill=WARNING,
             font=note_font,
         )
 
     draw.text(
         (50, 1315),
-        "Shape and variant labels are qualitative. The matrix reference status remains NOT_COMPARED for all 104 resources.",
+        "Rows 0, 1, 6, and 7 are traced from labels; variant 8 remains visual. All 104 remain NOT_COMPARED.",
         fill=MUTED,
         font=note_font,
     )

@@ -496,3 +496,42 @@ and all reference comparisons remain `not_compared`. The fetched `main`
 workflow intentionally skips public CI for Draft pull requests; the protected
 canonical workflow still has no configured self-hosted runner and has not
 produced a remote result. Keep PR #8 Draft with NEEDS FOLLOW-UP recommendation.
+
+## MCR-06 continuation: trace the inset picker renderer
+
+Date: 2026-11-01.
+
+Continued the MCR-06 Draft review work and corrected the remaining picker
+mapping uncertainty. In the pinned EXE hash recorded above, the selector body
+at VA `0x401ea0` (RVA `0x1ea0`) increments/decrements `this + 0x1820`, wraps
+over rows 0–7, and refreshes the model label through `FUN_00402590`. That
+updater resolves text ID `row + 0xb0`; the table at VA `0x469bd8` maps `0xb6`
+to `Meloreas` and `0xb7` to `Hengst`. Together with the six and seven logged
+right-arrow actions, this derives the two captured rows as 6 and 7. The
+variant-8 DAT IDs remain visual candidates because no live selection-memory
+read was made.
+
+The setup body at VA `0x401bc0` (RVA `0x1bc0`) creates eight preview objects,
+sets the initial angle to 90°, and passes a picker-specific parameter block to
+`FUN_00413450`: projection type 2, `-0.7853982`, `-1.2217305`, 25, 0, and 0.7,
+plus rectangle/renderer values. The draw body at VA `0x402190` (RVA `0x2190`)
+selects the object for `this + 0x1820`, rotates by the angle modulo 360 using
+the `0.017453292` radians-per-degree constant at `0x45c340`, and calls
+`FUN_00413700` then `FUN_004137a0`. It composes the result through the
+picker's DirectDraw context and calls the existing Unlock wrapper
+`FUN_00441680`. Raw bytes are preserved in
+`analysis/raw/mcr06-research-evidence-followup-20261101-v6.json` (330 records,
+zero unknowns); the bundle also includes the matrix rotation/multiplication
+helpers. Manual disassembly ranges and Ghidra Evidence IDs are listed in the
+MCR-06 appearance note. This connects picker selection to the projected-face
+consumer while leaving the face-span/locked-surface alias unproven.
+
+Refreshed the qualitative comparison sheet to distinguish derived model rows
+from visual variant candidates. The 104-row pipeline report remains v7, with
+the same renderer-stage passes, wheel candidates `inferred`, and all reference
+comparisons `not_compared`. Fetched `origin/main` is
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`; its CI condition skips public CI
+for Draft PRs, and PR #8's `linux` check is confirmed skipped. The repository
+reports zero self-hosted runners; the manually dispatched protected workflow
+exists only on the feature branch and has no remote result. Keep PR #8 Draft
+with NEEDS FOLLOW-UP recommendation.

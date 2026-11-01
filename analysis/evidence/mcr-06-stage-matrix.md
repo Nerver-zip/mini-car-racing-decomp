@@ -1,6 +1,6 @@
 # MCR-06 full stage matrix (v7)
 
-This tracked matrix records every canonical model/variant row from the fresh schema-5 report at `analysis/raw/mcr06-stage-matrix-textured-v7.json` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md).
+This tracked matrix records every canonical model/variant row from the fresh schema-5 report at `analysis/raw/mcr06-stage-matrix-textured-v7.json` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). The later picker trace changes row-mapping confidence for the four reviewed captures, but does not change any pipeline result or reference-comparison status in this v7 report.
 
 ## Aggregate results
 
@@ -120,6 +120,6 @@ Pipeline order: Geometry / Decode / Pixel / UV / Material / Apply / GPU / Visibl
 | Model 7 | 11 | 342 | 156 | 180 | 102 | 5 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
 | Model 7 | 12 | 343 | 156 | 180 | 102 | 5 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
 
-The v7 headless Xvfb/llvmpipe batch run reported 104 resources, 104 visible, and 0 failed. These are local viewer-pipeline results, not native-appearance compatibility results. The RGB565 masks in the report were observed in one isolated Wine 640×480×16 run. Face-normal and intensity arithmetic is traced, but the picker camera/light coefficients and per-vehicle orientation still need matched runtime evidence; quad span tie-breaking remains open.
+The v7 headless Xvfb/llvmpipe batch run reported 104 resources, 104 visible, and 0 failed. These are local viewer-pipeline results, not native-appearance compatibility results. The RGB565 masks in the report were observed in one isolated Wine 640×480×16 run. Face-normal and intensity arithmetic and the picker selection/draw path plus its initial projection values are traced. Full projection behavior, lighting inputs, runtime variant selection, and per-vehicle transform still need matched output evidence; quad span tie-breaking remains open.
 
-Four viewer-only wheel candidates render in every row and remain `INFERRED`; no native object/mesh binding to the contact points is established. Cropped picker thumbnails visually suggest variant 8 for the four reviewed model rows (0, 1, 6, and 7), but selected IDs/variants were not read and camera, scale, lighting, and rasterization remain unmatched. Every row therefore remains `NOT_COMPARED`. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).
+Four viewer-only wheel candidates render in every row and remain `INFERRED`; no native object/mesh binding to the contact points is established. The four reviewed picker labels trace to model rows 0, 1, 6, and 7. Cropped thumbnails visually suggest variant 8 for those rows, but the selected DAT IDs/variants were not read and camera projection, scale, lighting, and rasterization remain unmatched. Every row therefore remains `NOT_COMPARED`. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).
