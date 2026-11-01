@@ -558,3 +558,31 @@ Refreshed PR #8 status against `origin/main` at
 so there is still no protected canonical-asset result. The v7 104-resource
 matrix and attached visual evidence remain current; all reference comparisons
 stay `not_compared`. Keep PR #8 Draft with NEEDS FOLLOW-UP recommendation.
+
+## MCR-06 continuation: conditional profile variant fallback
+
+Date: 2026-11-01.
+
+On the canonical EXE SHA-256 above, `FUN_00419000` (RVA `0x19000`) prepares an
+eight-row table with `0x6c`-byte records and passes it to `FUN_0042e2b0` (RVA
+`0x2e2b0`). For each row whose model ID is not `-1`, the latter copies the
+model descriptor through `FUN_004401b0` (RVA `0x401b0`). If the copied byte at
+`+0x81` is `-1`, it stores variant `8` at row `+0x10`; otherwise it uses that
+byte. Evidence IDs are `ev_65c741ed591dea138904e7ba4358e6b764ef44d5a810c56cfc16552a61c4d46c`,
+`ev_69ffa4cefa34d0d4d270f453fb22b22d8e1475adf9de821dac876b91a2be9b9a`, and
+`ev_896d7e7d211428b185457186bd795a8fd2bcd9bf538fc558eee6f9f78bec8cb1`.
+The 72-record, zero-unknown Ghidra export is preserved at
+`analysis/raw/evidence-bundles/mcr06/mcr06-appearance-followup-20261101-v7.json`.
+The picker path loads a pointer through `FUN_004481f0`, then
+`FUN_004017b0` stores it at `this + 0x16c8`; those observations do not prove
+that it is pointer-identical to the table passed by `FUN_00419000`. The live
+picker value therefore remains unverified.
+
+The refreshed v11 comparison sheet places each original picker thumbnail next
+to variants 0 and 8 for rows 0, 1, 6, and 7. Variant 8 remains the strongest
+visual livery candidate in these qualitative, unmatched-camera views. The v7
+104-resource pipeline report is unchanged: renderer stages pass 104/104,
+viewer-only wheel assembly is `inferred` 104/104, and comparison stays
+`not_compared` 104/104. PR #8 remains Draft; fetched `main` intentionally
+skips Draft checks, and the protected workflow still has no self-hosted
+runner result.

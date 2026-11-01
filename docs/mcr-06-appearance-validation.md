@@ -61,10 +61,12 @@ traced through the projected-face and scanline consumers. The picker selector
 now traces from label IDs through the selected preview object to that same
 projected-face renderer. The setup also reads the mapper's variant argument
 through the state pointer at `this + 0x16c8` and index at `this + 0x16cc`; the
-captured runtime value is unknown. Its initial angle and projection block are
-also recovered; exact lighting, full projection matching, and native quad
-edge rules remain open. The frame trace reaches
-DirectDraw surface Lock/Unlock and Flip; the face-span buffer's alias to the
+captured runtime value is unknown. A separate profile/config setup stores
+variant 8 when an active model descriptor's copied byte at `+0x81` is `-1`;
+pointer identity with the table used by this picker has not been established.
+Its initial angle and projection block are also recovered; exact lighting,
+full projection matching, and native quad edge rules remain open. The frame
+trace reaches DirectDraw surface Lock/Unlock and Flip; the face-span buffer's alias to the
 locked pointer remains unverified. Four viewer-only wheel candidates render for
 every resource and are reported as `inferred`; their source contact points are
 traced, while tire dimensions and mesh binding remain unverified.
@@ -104,7 +106,9 @@ address mask, UV scales, nearest indexed reads, and 32-level palette ramp. A
 review of all 13 viewer variants against cropped original picker thumbnails
 finds variant 8 as the strongest visible livery candidate for all four
 captures: Micro (model 0 / DAT 274), Kleinwagen (model 1 / DAT 287), Meloreas
-(model 6 / DAT 326), and Hengst (model 7 / DAT 339). The traced label table and
+(model 6 / DAT 326), and Hengst (model 7 / DAT 339). A separate static
+fallback is consistent with this visual result but does not prove the picker
+used that table or selected that variant. The traced label table and
 selector path map the four captures to rows 0, 1, 6, and 7; the Meloreas and
 Hengst labels are corroborated by six and seven logged right-arrow actions.
 The picker capture does not expose the selected DAT ID or variant value, so
@@ -113,7 +117,7 @@ selection. Their body
 thumbnails resemble the candidate geometry and livery, but camera, lighting,
 scale, and rasterization are unmatched. Candidate wheels remain inferred.
 Every matrix row therefore keeps `reference_comparison_status` as
-`not_compared`. The v10 thumbnail comparison sheet and 104-vehicle catalog are
+`not_compared`. The v11 thumbnail comparison sheet and 104-vehicle catalog are
 attached to the private Draft PR; full-resolution screenshots and 104 PPM
 captures remain local and ignored.
 

@@ -11,27 +11,27 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 MODELS = (
     (
-        "Micro", "Model 0 / Variant 8 / DAT 274", 0, 8, 274,
-        "row derived; variant visual candidate",
+        "Micro", "Model 0 / Variant 0 DAT 266 / Variant 8 DAT 274", 0, 266, 274,
+        "row derived; variant 8 is a visual candidate",
     ),
     (
-        "Kleinwagen", "Model 1 / Variant 8 / DAT 287", 1, 8, 287,
-        "row derived; variant visual candidate",
+        "Kleinwagen", "Model 1 / Variant 0 DAT 279 / Variant 8 DAT 287", 1, 279, 287,
+        "row derived; variant 8 is a visual candidate",
     ),
     (
-        "Meloreas", "Model 6 / Variant 8 / DAT 326", 6, 8, 326,
-        "row derived; variant visual candidate",
+        "Meloreas", "Model 6 / Variant 0 DAT 318 / Variant 8 DAT 326", 6, 318, 326,
+        "row derived; variant 8 is a visual candidate",
     ),
     (
-        "Hengst", "Model 7 / Variant 8 / DAT 339", 7, 8, 339,
-        "row derived; variant visual candidate",
+        "Hengst", "Model 7 / Variant 0 DAT 331 / Variant 8 DAT 339", 7, 331, 339,
+        "row derived; variant 8 is a visual candidate",
     ),
 )
 
 CANVAS = (2240, 1360)
 CARD_WIDTH = 1056
 CARD_HEIGHT = 560
-IMAGE_SIZE = (470, 230)
+IMAGE_SIZE = (300, 150)
 PICKER_CROP = (416, 242, 584, 326)
 BACKGROUND = (17, 24, 39)
 CARD = (31, 41, 55)
@@ -119,17 +119,17 @@ def compose(args: argparse.Namespace) -> Path:
     note_font = load_font(17)
 
     draw.text(
-        (48, 34), "Isolated picker review | traced rows, candidate variants",
+        (48, 34), "Picker thumbnails vs DAT variants 0 and 8",
         fill=TEXT, font=title_font,
     )
     draw.text(
         (50, 91),
-        "Pinned-build thumbnails | selector rows are traced; DAT variants are visual candidates",
+        "Isolated pinned-build captures | compare each traced row with two DAT variants",
         fill=MUTED,
         font=subtitle_font,
     )
 
-    for index, (name, mapping, model, variant, dat_id, mapping_status) in enumerate(MODELS):
+    for index, (name, mapping, model, variant0_dat, variant8_dat, mapping_status) in enumerate(MODELS):
         column = index % 2
         row = index // 2
         left = 48 + column * (CARD_WIDTH + 32)
@@ -150,36 +150,36 @@ def compose(args: argparse.Namespace) -> Path:
         )
 
         source = fit_black(open_picker_vehicle(captures[name]), IMAGE_SIZE)
-        preview_path = args.viewer_dir / f"model-{model}-variant-{variant}-dat-{dat_id}.ppm"
-        preview = open_viewer_vehicle(preview_path)
+        variant0_path = args.viewer_dir / f"model-{model}-variant-0-dat-{variant0_dat}.ppm"
+        variant8_path = args.viewer_dir / f"model-{model}-variant-8-dat-{variant8_dat}.ppm"
+        variant0 = open_viewer_vehicle(variant0_path)
+        variant8 = open_viewer_vehicle(variant8_path)
         image_top = top + 103
-        original_left = left + 28
-        preview_left = left + 528
-        for x, image in ((original_left, source), (preview_left, preview)):
+        panel_lefts = (left + 28, left + 378, left + 728)
+        for x, image in zip(panel_lefts, (source, variant0, variant8), strict=True):
             sheet.paste(image, (x, image_top))
             draw.rectangle(
                 (x, image_top, x + IMAGE_SIZE[0] - 1, image_top + IMAGE_SIZE[1] - 1),
                 outline=BORDER,
                 width=2,
             )
-        draw.text(
-            (original_left + 2, image_top + 236), "Native picker thumbnail",
-            fill=MUTED, font=label_font,
+        labels = (
+            "Native picker thumbnail",
+            f"Variant 0 | DAT {variant0_dat}",
+            f"Variant 8 | DAT {variant8_dat}",
         )
-        draw.text(
-            (preview_left + 2, image_top + 236),
-            "Viewer DAT candidate | viewer camera", fill=MUTED, font=label_font,
-        )
+        for x, label in zip(panel_lefts, labels, strict=True):
+            draw.text((x + 2, image_top + 156), label, fill=MUTED, font=label_font)
         draw.text(
             (left + 28, top + 540),
-            "Runtime DAT variant unread. Camera/raster unmatched; candidate wheels remain inferred.",
+            "Variant 8 is a visual candidate; capture value unread. Camera/raster unmatched.",
             fill=WARNING,
             font=note_font,
         )
 
     draw.text(
         (50, 1315),
-        "Rows 0, 1, 6, and 7 are traced from labels; variant 8 remains visual. All 104 remain NOT_COMPARED.",
+        "Static fallback: active profile rows use variant 8 when the copied config byte is -1. Live pointer/value remain unverified; all 104 NOT_COMPARED.",
         fill=MUTED,
         font=note_font,
     )

@@ -156,6 +156,32 @@ higher-level meaning, remain unobserved. The bytes are in Evidence
 `FUN_0044ee10`'s row/variant mapping is in Evidence
 `ev_42595f8b4e83779a493d884add243dce604d31df0f16c1c1ad33af250ceb0cc4`.
 
+The pinned executable also contains a conditional variant-8 fallback in its
+profile/config setup. `FUN_00419000` (RVA `0x19000`, Evidence
+`ev_65c741ed591dea138904e7ba4358e6b764ef44d5a810c56cfc16552a61c4d46c`)
+passes an eight-row, `0x6c`-stride table to `FUN_0042e2b0` (RVA `0x2e2b0`,
+Evidence `ev_69ffa4cefa34d0d4d270f453fb22b22d8e1475adf9de821dac876b91a2be9b9a`).
+For each row with model ID other than `-1`, that function copies the selected
+model descriptor with `FUN_004401b0` (RVA `0x401b0`, Evidence
+`ev_896d7e7d211428b185457186bd795a8fd2bcd9bf538fc558eee6f9f78bec8cb1`). If
+the copied descriptor byte at `+0x81` is `-1`, it stores variant `8` at row
+`+0x10`; otherwise it stores the copied byte. This is an observed fallback
+for active rows in that setup path, not proof that the picker used variant 8
+during a particular capture.
+
+The picker setup at `FUN_0041cd70` (RVA `0x1cd70`, Evidence
+`ev_10d1ffc2f651eb77f829bcf3ccd72e99a56384252ee3a0e7f80a0dfe346c12e9`)
+loads a data pointer through `FUN_004481f0` (RVA `0x481f0`, Evidence
+`ev_3f5637253a55b9435589680ee2b758c287c927177ce46a8c3a36394e69ee291f`) and
+passes it to `FUN_004017b0` (RVA `0x017b0`, Evidence
+`ev_66771bca257b227fa921d3ba522fe734ab7e8bfb09b515018b45baeafc165471`),
+which stores it at the picker object's `+0x16c8`. Pointer identity between
+this picker table and the normalized table passed by `FUN_00419000` has not
+been established. The live value at the picker call site remains unread.
+The new static records are preserved in the ignored hash-bound bundle
+`analysis/raw/evidence-bundles/mcr06/mcr06-appearance-followup-20261101-v7.json`
+(72 records, zero unknowns).
+
 At VA `0x401ea0` (RVA `0x1ea0`), control ID `0x444` decrements the row and
 wraps below 0 to 7; `0x445` increments and wraps 8 to 0. Both update
 `this + 0x1820`, refresh control `0x55e`, and call `FUN_00402590`. That updater
@@ -192,9 +218,11 @@ scanline values, but the alias between its span buffer and the locked
 DirectDraw pointer is still unproven.
 
 These observations establish the model row, a rotating thumbnail renderer,
-and the static source of the variant argument, but not its runtime value. The
-current variant-8 DAT assignments remain visual candidates until the selected
-runtime resource is read or compared with a matched frame.
+the static source of the variant argument, and a separate conditional variant-8
+fallback. They do not establish the picker table's pointer identity or its
+runtime value in the captured state. The current variant-8 DAT assignments
+remain visual candidates until the selected runtime resource is read or
+compared with a matched frame.
 
 The native face-normal and intensity arithmetic is also traced.
 `FUN_004155b0` (RVA `0x155b0`, assembly Evidence
@@ -561,8 +589,8 @@ numeric variant labels. The updated thumbnail comparison and 104-preview
 catalog sheet are attached to the private Draft PR; full-resolution captures
 remain under ignored `analysis/raw/`.
 
-The v10 comparison sheet uses the four isolated picker captures above and the
-v7 viewer renders at variant 8. Reproduce it with:
+The v11 comparison sheet uses the four isolated picker captures above and the
+v7 viewer renders at variants 0 and 8. Reproduce it with:
 
 ```sh
 python3 analysis/scripts/render_mcr06_pr_evidence.py \
@@ -571,7 +599,7 @@ python3 analysis/scripts/render_mcr06_pr_evidence.py \
   --meloreas-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
   --hengst-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
   --viewer-dir analysis/raw/mcr06-native-all-variants-v7 \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png
+  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v11.png
 ```
 
 The script crops the native menu thumbnail from the game's 640×480 private
