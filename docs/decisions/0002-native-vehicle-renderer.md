@@ -57,10 +57,12 @@ SDL_GPU or Vulkan would add a second shader/pipeline setup without improving
 the evidence needed for this milestone.
 
 The Linux CI workflow pins Ubuntu 26.04 and SDL's development package to
-`3.4.2+ds-1ubuntu1` ([Ubuntu package record](https://packages.ubuntu.com/resolute/libsdl3-dev));
-the local development host was tested with SDL 3.4.18, OpenGL 4.6, and Mesa
-llvmpipe. CMake checks the minimum API versions rather than hiding missing
-system dependencies behind automatic downloads.
+`3.4.2+ds-1ubuntu1` ([Ubuntu package record](https://packages.ubuntu.com/resolute/libsdl3-dev)).
+It installs Mesa's DRI driver and GLX vendor library, plus the Xorg GLX server
+module, explicitly for the Xvfb-backed smoke test. The local development host
+was tested with SDL 3.4.18, OpenGL 4.6, and Mesa llvmpipe. CMake checks the
+minimum API versions rather than hiding missing system dependencies behind
+automatic downloads.
 
 ## Consequences
 

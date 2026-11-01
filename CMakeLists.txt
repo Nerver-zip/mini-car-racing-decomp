@@ -157,6 +157,7 @@ if(MCR_BUILD_TESTS)
         add_test(NAME native-renderer-smoke
           COMMAND "${CMAKE_COMMAND}" -E env LIBGL_ALWAYS_SOFTWARE=1
                   "${MCR_XVFB_RUN}" -a
+                  -s "-screen 0 800x600x24 +extension GLX +render -noreset"
                   "$<TARGET_FILE:mcr_native_renderer_smoke_tests>")
       else()
         message(WARNING "xvfb-run not found; native-renderer-smoke will not be registered")

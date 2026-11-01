@@ -23,8 +23,9 @@ ctest --preset core --output-on-failure
 ```
 
 The project does not install packages on the host. Linux CI uses the pinned
-Ubuntu 26.04 SDL3 development package and Xvfb/Mesa; the native-renderer smoke
-test verifies a real software OpenGL context and a synthetic draw.
+Ubuntu 26.04 SDL3 development package, Mesa DRI and GLX runtime libraries,
+the Xorg GLX server module, and Xvfb with GLX enabled; the native-renderer
+smoke test verifies a real software OpenGL context and a synthetic draw.
 
 ## Verify inputs and launch
 
@@ -104,7 +105,7 @@ rendering path. See the [MCR-05 evidence note](../analysis/evidence/mcr-05-nativ
 Run all 104 resources in an isolated virtual X server with software OpenGL:
 
 ```sh
-xvfb-run -a -s '-screen 0 800x600x24' env LIBGL_ALWAYS_SOFTWARE=1 \
+xvfb-run -a -s '-screen 0 800x600x24 +extension GLX +render -noreset' env LIBGL_ALWAYS_SOFTWARE=1 \
   build/dev/mcr_vehicle_viewer \
   --validate-all \
   --dat extracted/asphalt-duell/datfile.dat \

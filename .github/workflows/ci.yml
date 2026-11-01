@@ -16,14 +16,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
             libsdl3-dev=3.4.2+ds-1ubuntu1 \
-            libgl-dev libgl1-mesa-dri xvfb xauth
+            libgl-dev libgl1-mesa-dri libglx-mesa0 mesa-utils xserver-xorg-core xvfb xauth
       - name: Record graphics dependency versions
         run: |
-          dpkg-query -W -f='${Package} ${Version}\n' libsdl3-dev libgl-dev libgl1-mesa-dri xvfb
+          dpkg-query -W -f='${Package} ${Version}\n' libsdl3-dev libgl-dev libgl1-mesa-dri libglx-mesa0 xvfb
+          dpkg-query -W -f='${Package} ${Version}\n' xserver-xorg-core
+          dpkg-query -W mesa-utils
       - name: Configure
         run: cmake --preset dev
       - name: Build
         run: cmake --build --preset dev --parallel 2
+      - name: Inspect headless OpenGL support
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a \
+            -s '-screen 0 800x600x24 +extension GLX +render -noreset' \
+            sh -eu -c 'glxinfo -B; glxinfo -t > /tmp/mcr-glx-visuals.txt; wc -l /tmp/mcr-glx-visuals.txt; tail -n 120 /tmp/mcr-glx-visuals.txt'
       - name: Test
         run: ctest --preset dev
       - name: Verify graphics-free core configuration
