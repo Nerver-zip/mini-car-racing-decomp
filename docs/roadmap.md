@@ -243,6 +243,10 @@ parity.
       optional CPU preview, with graphics-free regression vectors and a
       104-resource render pass. The preview uses the viewer projection and
       omits native row-run filtering.
+- [x] Trace `FUN_0044c0c0`'s visibility-grid-to-row-run expansion and port it
+      as a bounded graphics-free helper with synthetic regression vectors.
+      The selected runtime map and run-code meanings remain unresolved, so
+      the helper is not connected to the 104-resource viewer matrix.
 - [ ] Compare that preview's coverage and UV samples against matched original
       pixels after matching the native camera, runtime variant, and row-run
       state.
