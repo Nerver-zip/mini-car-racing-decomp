@@ -1543,3 +1543,24 @@ The tracked matrix is regenerated from v19 and records visibility masks as
 The visibility-grid helper is not part of the viewer draw path; this run
 confirms the textured renderer remains stable after its addition, not native
 visibility parity or appearance compatibility.
+
+## 2026-11-02 runtime debugger attach probe
+
+The isolated run `analysis/raw/runtime-traces/mcr03/followup/20261102T054258Z-992386/`
+used the canonical EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT
+SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+The private Xvfb isolation smoke passed before the game launch. Wine GDB
+attached to the running process after 23 seconds and installed breakpoints at
+VA `0x401d59` (picker selector path) and VA `0x41ed10` (shared view setup).
+Neither breakpoint produced a selector or renderer-mode value. During the
+debugger session Wine recorded an unhandled `c0000005` at `0xffbc11b0`; the
+game window disappeared before the remaining scheduled picker inputs and no
+final picker screenshot was produced. The trace does not establish whether
+the debugger caused that exception, and it supplies no runtime value evidence.
+The runner verified the pinned executable and DAT hashes after the session.
+
+This probe is excluded from appearance and compatibility results. The live
+picker variant, normal-view renderer mode, and matched-frame comparison remain
+unresolved; the existing isolated captures and all 104 `NOT_COMPARED` matrix
+entries are unchanged.

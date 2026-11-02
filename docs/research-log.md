@@ -1227,3 +1227,18 @@ This closes the static dispatch-to-loader link but does not decode or connect
 the runtime visibility map. The row-run helper remains tested on synthetic
 grids only; the 104-row visibility-mask and original-image statuses stay
 `NOT_APPLIED` and `NOT_COMPARED`.
+
+## MCR-06 continuation: isolated GDB attach did not reach picker state (2026-11-02)
+
+After a fresh private Xvfb isolation smoke pass, attached Wine GDB to the
+running canonical game at 23 seconds in run
+`analysis/raw/runtime-traces/mcr03/followup/20261102T054258Z-992386/`. The
+canonical EXE and DAT hashes matched before and after. Breakpoints at VA
+`0x401d59` and `0x41ed10` installed, but neither reported a runtime picker
+variant or renderer mode. During the attached session Wine logged an unhandled
+`c0000005` at `0xffbc11b0`; later X11 clicks found no application window and
+the scheduled final capture was not produced. This does not prove the
+debugger caused the exception, so the run is excluded from compatibility
+results. The probe yielded no runtime state evidence and did not change any
+104-resource matrix status. Details are recorded in the
+[MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).

@@ -174,7 +174,7 @@ visual parity remain open.
       unmatched. This does not establish pixel parity.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
-      (run v18) with the integer scanline preview and regenerate the
+      (run v19) with the integer scanline preview and regenerate the
       representative comparison sheet and 104-vehicle catalog. See the
       [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
       Wheel geometry, cap UVs, and cap material pass; reference comparison
@@ -196,7 +196,7 @@ Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-9 report from run v18 records 104/104 passes for geometry, texture
+schema-9 report from run v19 records 104/104 passes for geometry, texture
 decode, pixel-format conversion, UV addressing, material binding, texture
 application, component-group metadata, generated wheel geometry, cap UVs,
 embedded cap material, GPU draw, visible geometry, and integer scanline
