@@ -331,7 +331,7 @@ void write_validation_report(const std::filesystem::path& path,
         << ",\n  \"uv_addressing\": \"signed corner pairs use u/256 and v/64 texel units; sample=((V>>6&0xff)<<6 | (U>>8&0x3f)) & (opaque_word>>2)\""
         << ",\n  \"uv_rasterization_status\": \""
         << (native_scanline_preview
-                ? "viewer uses FUN_004142e0 edge/span IDIV and packed UV stepping after its own floating-point camera projection; native row masks and matched-frame parity remain open"
+                ? "viewer uses FUN_004142e0 edge/span IDIV and packed UV stepping after its own floating-point camera projection, then applies the mode-2 2x RGB565 resolve through FUN_00414d00; native row masks and matched-frame parity remain open"
                 : "viewer uses OpenGL screen-space affine interpolation and nearest indexed lookup; exact native span rounding remains unverified")
         << "\""
         << ",\n  \"integer_scanline_preview_status\": \""

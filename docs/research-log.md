@@ -1439,3 +1439,33 @@ rows, all viewer pipeline stages pass 104/104, visibility masks remain
 `NOT_APPLIED`, and original references remain `NOT_COMPARED`. Draft PR #8
 continues to show the public `linux` check as `SKIPPED` under current `main`
 policy; this is expected Draft behavior, not a protected validation pass.
+
+## feat(mcr-06): resolve scanline preview through RGB565 compositor
+
+2026-11-02. The optional integer scanline preview now packs RGB8 colors into
+the observed RGB565 layout, renders at 2× resolution, applies the traced
+mode-2 `FUN_00414d00` resolve, then expands the 16-bit result for OpenGL upload.
+Portable pack/unpack regressions cover RGB565 primaries and the native zero
+face-color fallback. Wireframe, atlas, grayscale-index, and raw-palette modes
+remain available. This uses the compositor in the preview; it does not write
+to the locked DirectDraw surface or apply the unobserved runtime row masks.
+
+The fresh schema-9 v22 run rendered 104/104 canonical DAT variants with zero
+failures. All viewer pipeline stages pass 104/104; the tracked matrix now uses
+v22, whose PPMs differ from v21 after the RGB565 resolve. Original-image
+comparisons remain `NOT_COMPARED`, and visibility masks remain `NOT_APPLIED`.
+The v22 color-only ranking puts variant 8 first for all eight rows under four
+histogram settings. Refreshed 37-angle Kleinwagen and Straßenkreuzer studies
+are qualitative; they do not identify the runtime variant or establish pixel
+parity. The angle-capture script now waits for each window-title angle update
+before sending its next key, and each v22 sweep completed all 37 frames.
+
+The all-104 catalog, four-vehicle review, eight-row comparison, all-variant
+rows 2–5 sheet, both angle-review sheets, and fresh Kleinwagen 13-variant
+comparison were uploaded with `gh pr edit --attach`. Re-reading PR #8 confirmed
+all eight image references are GitHub-hosted attachments, the recommendation
+remains `NEEDS FOLLOW-UP`, and the PR remains Draft. On `main` at
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`, the public `linux` check is
+`SKIPPED` by the Draft policy. This is expected, not a validation result. The
+protected workflow, environment, runner, and branch protection remain
+unconfigured, so no protected remote result is available.

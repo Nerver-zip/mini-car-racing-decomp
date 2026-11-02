@@ -76,7 +76,9 @@ buffer and calls `FUN_00414d00` to resolve into the locked DirectDraw target;
 the trace does not show a direct alias. That function selects its one-axis
 packed-pair branch when renderer field `+0x174` is 1 and its 2×2 branch for
 the picker's mode 2. Core RGB565 helpers test both arithmetic paths, including
-destination-underlay handling; the OpenGL draw path does not use either helper.
+destination-underlay handling. The optional integer scanline preview now
+uses the RGB565 pack/unpack helpers and the mode-2 resolver before uploading
+its frame to OpenGL; the mode-1 helper remains a graphics-free tested path.
 The isolated Wine trace separately records the game selecting 640×480×16 and
 the locked backbuffer returning RGB565 masks; the normal vehicle renderer's
 live `+0x174` mode remains unobserved. The setup also reads the
@@ -124,64 +126,68 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced the schema-9 v21 report and 104
-PPM captures under ignored `analysis/raw/`. Those PPMs are byte-identical to
-the v18 captures already shown in the PR. Geometry, texture decode, pixel
-conversion, UV addressing, material binding, texture application,
-component-group metadata, generated wheel geometry, wheel-cap UV and material,
-GPU draw, visible geometry, and integer scanline render pass for all 104
-resources. The optional `--native-picker-camera` mode applies the traced body
-transform at its observed initial 90-degree angle. The orthographic fit remains
-an approximation of native projection. The scanner receives vertices projected
-by the viewer's floating-point camera and does not implement native row-run
-filtering. Therefore `reference_comparison_status` remains `not_compared` for
-every row.
+The latest direct canonical render produced the schema-9 v22 report and 104
+PPM captures under ignored `analysis/raw/`. V22 applies the recovered mode-2
+RGB565 resolve after the viewer's integer scanline pass, so these PPMs differ
+from v21. Geometry, texture decode, pixel conversion, UV addressing, material
+binding, texture application, component-group metadata, generated wheel
+geometry, wheel-cap UV and material, GPU draw, visible geometry, and integer
+scanline render pass for all 104 resources. The optional
+`--native-picker-camera` mode applies the traced body transform at its observed
+initial 90-degree angle. The orthographic fit remains an approximation of
+native projection. The scanner receives vertices projected by the viewer's
+floating-point camera and does not implement native row-run filtering.
+Therefore `reference_comparison_status` remains `not_compared` for every row.
 
 To reproduce the current matrix, all-vehicle catalog, and representative
 picker review:
 
 ```sh
-LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
-  xvfb-run -a -s "-screen 0 1024x768x24 +extension GLX +render -noreset" \
-  build/dev/mcr_vehicle_viewer --validate-all --native-picker-camera \
-  --integer-scanline-preview \
-  --dat extracted/asphalt-duell/datfile.dat \
-  --exe original/asphalt-duell/AsphaltDuell.exe \
-  --report analysis/raw/mcr06-stage-matrix-textured-v21-20261102.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v21-rowrun
+env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \
+  SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+  SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
+  timeout --signal=TERM --kill-after=3s 180s xvfb-run -a \
+  -s '-screen 0 1024x768x24 +extension GLX +render -noreset' \
+  ./build/dev/mcr_vehicle_viewer --validate-all --native-picker-camera \
+    --integer-scanline-preview \
+    --dat extracted/asphalt-duell/datfile.dat \
+    --exe original/asphalt-duell/AsphaltDuell.exe \
+    --report analysis/raw/mcr06-stage-matrix-textured-v22-20261102.json \
+    --capture-all analysis/raw/mcr06-native-all-variants-v22-rgb565-resolve
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v21-20261102.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
-  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
+  --report analysis/raw/mcr06-stage-matrix-textured-v22-20261102.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v22-rgb565-resolve \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-integer-scanline-v21.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v22-rgb565-resolve \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-rgb565-resolve-v22.png
 python3 analysis/scripts/render_mcr06_picker_camera_review.py \
   --source-sheet analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-integer-scanline-v21.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v22-rgb565-resolve \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-rgb565-resolve-v22.png
 ```
 
 The renderer still applies each face's signed selector, texture descriptor,
 masked indexed sample, and 32-level palette value. All 13 viewer variants were
-reviewed against the isolated picker thumbnails using the v21 integer-scanline
+reviewed against the isolated picker thumbnails using the v22 RGB565-resolved
 captures. Variant 8 remains the closest color-distribution candidate for the
 four representative vehicles and all eight captured rows under the same four
 hue-histogram settings; this does not identify the live selected DAT ID, camera,
 or variant and does not establish image parity. The refreshed ignored sheets
-are `vehicle-catalog-104-integer-scanline-v21.png`,
-`vehicle-picker-review-integer-scanline-v21.png`,
-`vehicle-variant-review-current-picker-scanline-v21.png`, and
-`mcr06-variants-rows2-5-integer-scanline-v21.png` under
+are `vehicle-catalog-104-rgb565-resolve-v22.png`,
+`vehicle-picker-review-rgb565-resolve-v22.png`,
+`vehicle-variant-review-current-picker-rgb565-resolve-v22.png`, and
+`mcr06-variants-rows2-5-rgb565-resolve-v22.png` under
 `analysis/raw/mcr06-pr-evidence/`. The 104 catalog shows every resource. The
 representative review places Micro, Kleinwagen, Meloreas, and Hengst beside
-their v21 renders; the Kleinwagen crop in the eight-row sheet comes from a
+their v22 renders; the Kleinwagen crop in the eight-row sheet comes from a
 fresh isolated 2026-11-02 picker run. The other variant sheet compares
 variants 0–12 for rows 2–5. All sheets label projection, row-run filtering,
 lighting, and runtime variant as unmatched. The v18 color-only ranking is
-`analysis/raw/mcr06-variant-color-ranking-v4.json`; it uses the fresh
-Kleinwagen crop and still ranks variant 8 first under all four settings.
+superseded by the v22 color-only report
+`analysis/raw/mcr06-variant-color-ranking-v8-rgb565-resolve.json`, which ranks
+variant 8 first for all eight rows under each of the four settings.
 
 The picker label table and selector path map the four captures to rows 0, 1,
 6, and 7; the Meloreas and Hengst labels are corroborated by six and seven
@@ -191,8 +197,8 @@ selected variant 8. An exploratory hue-histogram rank against all 13 variants
 also selects variant 8 for each of the eight captured rows under all four
 tested bin/threshold settings. These are color-distribution observations only.
 
-The fresh v21 batch completed with 104 resources visible and zero failures
-under Mesa llvmpipe; its 104 PPMs are byte-identical to v18 and v19. Local dev and
+The fresh v22 batch completed with 104 resources visible and zero failures
+under Mesa llvmpipe; its RGB565-resolved PPMs differ from v21. Local dev and
 graphics-free core tests pass after the row-run helper addition. The generated
 matrix records 104/104 passes for the viewer stages, `NOT_APPLIED` visibility
 masks, and `NOT_COMPARED` original references. The unmatched native projection,
@@ -305,3 +311,82 @@ protection, no environment, and zero self-hosted runners, so no remote
 protected result is available. See the
 [evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) and
 [roadmap](../docs/roadmap.md) for the remaining native and infrastructure gates.
+
+## 2026-11-02 v22 RGB565-resolve follow-up
+
+The latest canonical batch is v22: 104/104 resources visible, zero failures,
+and every viewer pipeline stage passes. Its PPMs differ from v21 because the
+optional scanline preview now uses the observed RGB565 pack/unpack functions
+and the mode-2 2× resolve before OpenGL upload. The tracked stage matrix points
+to v22; all 104 original-image rows remain `NOT_COMPARED`, and visibility
+masks remain `NOT_APPLIED`.
+
+The RGB565-resolved color ranking report
+`analysis/raw/mcr06-variant-color-ranking-v8-rgb565-resolve.json` ranks variant
+8 first for all eight captured vehicle rows under four hue-histogram settings.
+The six-pose row-2 silhouette review uses 37-angle sweeps for DAT 253 / variant
+0 and DAT 261 / variant 8. Mean IoU is 0.7665 and 0.7662, respectively;
+variant 0 ranks higher in two poses and variant 8 in four. The score remains
+qualitative because the mask includes livery and normalizes scale and framing.
+The five-pose Kleinwagen v22 review gives mean IoU 0.7857 for variant 0 and
+0.7985 for variant 8, with variant 8 ranking higher in four frames. These
+silhouette scores remain qualitative for the same reasons.
+
+The sweep runner captures 37 angles for each candidate. Give every run a new,
+nonexistent output directory under ignored `analysis/raw/`:
+
+```sh
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 2 0 \
+  analysis/raw/mcr06-angle-sweep-model2-v0-rgb565-resolve-v22
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 2 8 \
+  analysis/raw/mcr06-angle-sweep-model2-v8-rgb565-resolve-v22
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-53s.png' \
+  --original-image '60s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-60s.png' \
+  --original-image '75s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-75s.png' \
+  --original-image '90s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-90s.png' \
+  --original-image '105s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-105s.png' \
+  --original-image '115s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-115s.png' \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model2-v0-rgb565-resolve-v22 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model2-v8-rgb565-resolve-v22 \
+  --output analysis/raw/mcr06-angle-review-model2-rgb565-resolve-v22.json
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 1 0 \
+  analysis/raw/mcr06-angle-sweep-model1-v0-rgb565-resolve-v22
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 1 8 \
+  analysis/raw/mcr06-angle-sweep-model1-v8-rgb565-resolve-v22
+```
+
+The v22 five-pose Kleinwagen report and sheet are
+`analysis/raw/mcr06-angle-review-model1-rgb565-resolve-v22.json` and
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-kleinwagen-angle-candidates-rgb565-resolve-v22.png`.
+The isolated source frames are `screen.png` and `picker-53s.png` through
+`picker-56s.png` under
+`analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/`.
+Recompute the five-pose scores and sheet with:
+
+```sh
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image '52s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/screen.png' \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-53s.png' \
+  --original-image '54s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-54s.png' \
+  --original-image '55s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-55s.png' \
+  --original-image '56s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-56s.png' \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model1-v0-rgb565-resolve-v22 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-rgb565-resolve-v22 \
+  --output analysis/raw/mcr06-angle-review-model1-rgb565-resolve-v22.json
+python3 analysis/scripts/render_mcr06_picker_angle_review.py \
+  --scores analysis/raw/mcr06-angle-review-model1-rgb565-resolve-v22.json \
+  --original-image '52s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/screen.png' \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-53s.png' \
+  --original-image '54s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-54s.png' \
+  --original-image '55s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-55s.png' \
+  --original-image '56s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-56s.png' \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model1-v0-rgb565-resolve-v22 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-rgb565-resolve-v22 \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-kleinwagen-angle-candidates-rgb565-resolve-v22.png
+```
+
+PR #8 remains Draft as requested. `main` now skips public CI for Draft PRs, so
+`linux: SKIPPED` is expected and is not a validation pass. Protected remote
+validation still needs the protected workflow on `main`, its environment and
+read-only asset runner, and branch protection; none is configured on GitHub.

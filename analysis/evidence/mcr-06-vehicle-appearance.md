@@ -415,9 +415,13 @@ same zero-coverage rule. The portable `resolve_native_2x1_rgb16()` and
 `resolve_native_2x_rgb16()` helpers cover those two observed arithmetic
 branches with RGB565 regression vectors. The one-axis helper uses the native
 loop's packed-word width (one target pixel per word), not an inferred
-odd-width source extent. The normal view's configured mode at runtime, other
-DirectDraw formats, and use of either helper in the OpenGL draw path remain
-unverified; these helpers do not claim output parity.
+odd-width source extent. The optional integer scanline preview now writes its
+supersamples through the observed RGB565 masks and calls the 2x2 helper before
+expanding the resolved pixels for OpenGL upload. This exercises the picker
+resolve arithmetic, but its input projection, row-run masks, underlay image,
+lighting and runtime variant still do not match a captured original frame.
+The normal view's configured mode at runtime and other DirectDraw formats
+remain unverified.
 
 ### Picker selection and thumbnail draw path
 
@@ -1377,8 +1381,9 @@ environment or branch protection. No remote protected pass is available.
   surface path are traced. The renderer starts at mode 0 and its setup can
   change zero to mode 1 for game state `+0x16d8 == 1`; the captured live state
   and option value remain unknown. Confirm the normal vehicle pass's actual
-  mode and other display formats. The new core resolver is still not used as
-  the GL draw target.
+  mode and other display formats. The optional scanline preview uses the
+  observed 16-bit RGB565 format and mode-2 resolve, expanded to RGB8 only for
+  its OpenGL upload.
 - Read the runtime mesh index at `+0x23240` and identify the producer of the
   `+0x7cd4` records. Their consumer is now traced to the type-1 indexed-bitmap
   path, separate from projected vehicle faces; the index and records are still
@@ -1994,3 +1999,63 @@ with status `0xc0000005` before reaching it. The cause is undetermined, no
 `MCR06_VARIANT` value was produced, and the debug session supplies no live
 selector evidence. Renderer mode, selected DAT variant, visibility-map ID,
 view mask, and matched original-image parity remain open.
+
+## 2026-11-02 update: RGB565-resolved 104-resource preview and picker comparisons
+
+The optional integer-scanline preview now stores its resolved colors in the
+observed RGB565 layout, invokes the portable 2× compositor, then expands the
+result for the OpenGL upload. The helper has explicit RGB packing/unpacking
+regressions, and the earlier graphics-free mode-1 resolver coverage remains.
+Wireframe, texture atlas, grayscale-index, and raw-palette diagnostics remain
+available. This update does not connect the preview to the locked DirectDraw
+surface or apply the runtime row-run masks. The source selector, projected
+corner, UV, pixel consumer, and DirectDraw traces remain documented above,
+including their pinned executable SHA-256 and function RVAs.
+
+The fresh private-Xvfb/llvmpipe v22 batch used the hash-pinned DAT and EXE and
+captured all 104 model/variant combinations. Its schema-9 report is
+`analysis/raw/mcr06-stage-matrix-textured-v22-20261102.json`; the ignored PPM
+batch is `analysis/raw/mcr06-native-all-variants-v22-rgb565-resolve/`. All 104
+resources were visible with zero failures. Geometry, texture decode, pixel
+conversion, UV addressing, material binding, texture application,
+component-group metadata, generated wheel geometry, cap UV/material, GPU draw,
+visible geometry, and integer scanline render pass 104/104. The v22 PPMs differ
+from v21 after the RGB565 mode-2 resolve. The regenerated tracked matrix keeps
+visibility masks `NOT_APPLIED` and every original-image comparison
+`NOT_COMPARED`; pipeline success is not evidence of image parity.
+
+The v22 comparisons refresh the all-104 catalog, four-vehicle picker review,
+eight-row candidate sheet, rows 2–5 all-variant sheet, and Kleinwagen 13-variant
+sheet. The eight-row color-only report ranks variant 8 first for every row
+under each of four hue-histogram settings. For the fresh Kleinwagen crop, the
+v22 report's divergences are 0.28938633, 0.34291812, 0.33709266, and 0.20298918
+for `h18_s45_v28`, `h36_s45_v28`, `h24_s65_v32`, and `h36_s80_v40`. These are
+livery candidates only; they do not identify the runtime selector, and they
+do not compare geometry, camera, lighting, or pixel placement.
+
+The angle-capture helper now waits for each picker-angle title change before
+sending the next key. It captured 37 angles for DAT 253 / variant 0 and DAT 261
+/ variant 8, then matched six isolated Straßenkreuzer picker poses. Mean
+normalized silhouette IoU is 0.7665 for variant 0 and 0.7662 for variant 8;
+variant 0 ranks higher in two poses and variant 8 in four. The near-equal means
+and per-pose split remain qualitative because masks include livery and
+normalize scale and framing. The v22 score report and contact sheet are
+`analysis/raw/mcr06-angle-review-model2-rgb565-resolve-v22.json` and
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-streetcruiser-angle-candidates-rgb565-resolve-v22.png`.
+
+A second v22 sweep compares the five Kleinwagen picker frames from run
+`20261102T044346Z-980451` against DAT 279 / variant 0 and DAT 287 / variant 8.
+The best normalized silhouette candidates give mean IoU 0.7857 for variant 0
+and 0.7985 for variant 8; variant 8 ranks higher in four of five frames. These
+masks also include livery and normalize scale/framing, so the result is still
+qualitative. The report and sheet are
+`analysis/raw/mcr06-angle-review-model1-rgb565-resolve-v22.json` and
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-kleinwagen-angle-candidates-rgb565-resolve-v22.png`.
+
+Fresh local validation after the renderer update passed the dev build and
+CTest 19/19, including the canonical 104-resource appearance validator; the
+graphics-free core suite passed 17/17. PR #8 remains Draft with recommendation
+`NEEDS FOLLOW-UP`. The public `linux` check is `SKIPPED` by `main`'s Draft-PR
+policy, as expected; this is not a validation pass. No remote protected result
+is available because the protected workflow, environment, runner, and branch
+protection are not configured on `main`.

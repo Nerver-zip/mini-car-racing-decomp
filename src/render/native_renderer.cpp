@@ -3,6 +3,7 @@
 
 #include "mcr/render/native_renderer.hpp"
 #include "mcr/render/native_scanline.hpp"
+#include "mcr/render/material_diagnostic.hpp"
 
 #include <algorithm>
 #include <array>
@@ -796,17 +797,27 @@ struct NativeRenderer::Impl {
             double depth{};
         };
 
+        if (viewport_width <= 0 || viewport_height <= 0 ||
+            viewport_width > std::numeric_limits<std::int16_t>::max() / 2 ||
+            viewport_height > std::numeric_limits<std::int16_t>::max() / 2) {
+            throw std::runtime_error(
+                "native 2x scanline preview viewport exceeds signed coordinates");
+        }
+        const auto render_width = viewport_width * 2;
+        const auto render_height = viewport_height * 2;
         const auto pixel_count = static_cast<std::size_t>(viewport_width) *
                                  static_cast<std::size_t>(viewport_height);
+        const auto render_pixel_count = static_cast<std::size_t>(render_width) *
+                                        static_cast<std::size_t>(render_height);
         std::vector<std::uint8_t> rgba(pixel_count * 4U);
-        std::vector<std::uint8_t> covered(pixel_count, 0U);
-        std::vector<double> depth(pixel_count, 1.0);
-        for (std::size_t pixel = 0; pixel < pixel_count; ++pixel) {
-            rgba[pixel * 4U] = 14U;
-            rgba[pixel * 4U + 1U] = 18U;
-            rgba[pixel * 4U + 2U] = 23U;
-            rgba[pixel * 4U + 3U] = 255U;
-        }
+        std::vector<std::uint8_t> covered(render_pixel_count, 0U);
+        std::vector<double> depth(render_pixel_count, 1.0);
+        std::vector<std::uint16_t> supersample_pixels(render_pixel_count, 0U);
+        const auto pixel_format = observed_wine_rgb565_pixel_format();
+        const auto background_pixel = pack_native_rgb_to_16(
+            pixel_format, {14U, 18U, 23U});
+        std::vector<std::uint16_t> resolved_pixels(
+            pixel_count, background_pixel);
         scanline_geometry_pixels = 0U;
 
         for (const auto& face : scene->scanline_faces) {
@@ -841,8 +852,8 @@ struct NativeRenderer::Impl {
                     projectable = false;
                     break;
                 }
-                const auto screen_x = (ndc_x * 0.5 + 0.5) * viewport_width;
-                const auto screen_y = (0.5 - ndc_y * 0.5) * viewport_height;
+                const auto screen_x = (ndc_x * 0.5 + 0.5) * render_width;
+                const auto screen_y = (0.5 - ndc_y * 0.5) * render_height;
                 const auto fixed_x = std::trunc(screen_x * 65'536.0);
                 const auto integer_y = std::trunc(screen_y);
                 if (!std::isfinite(fixed_x) ||
@@ -876,7 +887,7 @@ struct NativeRenderer::Impl {
             const auto raster = rasterize_native_projected_polygon(
                 std::span<const NativeProjectedVertex>(projected.data(),
                                                        face.corner_count),
-                viewport_width, viewport_height);
+                render_width, render_height);
             if (!std::holds_alternative<std::vector<NativeScanlineSpan>>(raster)) {
                 throw std::runtime_error(
                     "native scanline preview encountered an unsupported projected face");
@@ -913,7 +924,7 @@ struct NativeRenderer::Impl {
                     }
                     if (!interpolated_depth) continue;
                     const auto pixel = static_cast<std::size_t>(span.y) *
-                        static_cast<std::size_t>(viewport_width) +
+                        static_cast<std::size_t>(render_width) +
                         static_cast<std::size_t>(x);
                     if (*interpolated_depth > depth[pixel]) continue;
 
@@ -943,16 +954,43 @@ struct NativeRenderer::Impl {
                                  scene->scanline_palette[palette_offset + 1U],
                                  scene->scanline_palette[palette_offset + 2U]};
                     }
-                    if (covered[pixel] == 0U) {
-                        covered[pixel] = 1U;
-                        ++scanline_geometry_pixels;
-                    }
+                    covered[pixel] = 1U;
                     depth[pixel] = *interpolated_depth;
-                    rgba[pixel * 4U] = color[0];
-                    rgba[pixel * 4U + 1U] = color[1];
-                    rgba[pixel * 4U + 2U] = color[2];
-                    rgba[pixel * 4U + 3U] = 255U;
+                    supersample_pixels[pixel] =
+                        pack_native_rgb_to_16(pixel_format, color);
                 }
+            }
+        }
+
+        if (!resolve_native_2x_rgb16(
+                supersample_pixels, static_cast<std::size_t>(render_width),
+                static_cast<std::size_t>(render_height), resolved_pixels,
+                static_cast<std::size_t>(viewport_width), 0U, 0U,
+                pixel_format)) {
+            throw std::runtime_error(
+                "native 2x RGB565 scanline resolve rejected its frame buffers");
+        }
+        for (int y = 0; y < viewport_height; ++y) {
+            for (int x = 0; x < viewport_width; ++x) {
+                const auto pixel = static_cast<std::size_t>(y) *
+                    static_cast<std::size_t>(viewport_width) +
+                    static_cast<std::size_t>(x);
+                const auto source_x = static_cast<std::size_t>(x) * 2U;
+                const auto source_y = static_cast<std::size_t>(y) * 2U;
+                const auto source_row = source_y *
+                    static_cast<std::size_t>(render_width) + source_x;
+                if (covered[source_row] != 0U ||
+                    covered[source_row + 1U] != 0U ||
+                    covered[source_row + static_cast<std::size_t>(render_width)] != 0U ||
+                    covered[source_row + static_cast<std::size_t>(render_width) + 1U] != 0U) {
+                    ++scanline_geometry_pixels;
+                }
+                const auto color = unpack_native_rgb_from_16(
+                    pixel_format, resolved_pixels[pixel]);
+                rgba[pixel * 4U] = color[0];
+                rgba[pixel * 4U + 1U] = color[1];
+                rgba[pixel * 4U + 2U] = color[2];
+                rgba[pixel * 4U + 3U] = 255U;
             }
         }
 

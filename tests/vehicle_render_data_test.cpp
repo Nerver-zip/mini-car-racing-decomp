@@ -547,6 +547,18 @@ int main() {
                     wine_rgb565->blue_width == 5U,
                 "captured DirectDraw RGB565 masks resolve to their native shifts and widths");
     if (wine_rgb565) {
+        const std::array<std::uint8_t, 3> red_rgb{255U, 0U, 0U};
+        const std::array<std::uint8_t, 3> native_red_rgb{255U, 0U, 0U};
+        const auto packed_red = mcr::render::pack_native_rgb_to_16(
+            *wine_rgb565, red_rgb);
+        ok &= check(packed_red == 0xf800U &&
+                        mcr::render::unpack_native_rgb_from_16(
+                            *wine_rgb565, packed_red) == native_red_rgb,
+                    "RGB8 face colors pack to and expand from the observed DirectDraw RGB565 target");
+        ok &= check(mcr::render::pack_native_rgb_to_16(
+                        *wine_rgb565, {0U, 0U, 0U}) == 0x0821U,
+                    "native face-color conversion preserves its low-bit zero fallback");
+
         const std::array<std::uint16_t, 4> supersamples{
             0xf800U, 0x07e0U, 0x001fU, 0xffffU,
         };

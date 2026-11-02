@@ -79,6 +79,8 @@ class X11Input:
         self.x11.XKeysymToKeycode.argtypes = [display, ctypes.c_ulong]
         self.x11.XKeysymToKeycode.restype = ctypes.c_uint
         self.x11.XFlush.argtypes = [display]
+        self.x11.XSync.argtypes = [display, ctypes.c_int]
+        self.x11.XSync.restype = ctypes.c_int
         self.xtst.XTestFakeKeyEvent.argtypes = [
             display,
             ctypes.c_uint,
@@ -154,6 +156,19 @@ class X11Input:
             forward_distance = (target_angle - current) % 360
             # L increments and J decrements the traced picker-camera angle by 2°.
             self.key(0x4C if forward_distance <= 180 else 0x4A)
+            # Do not enqueue another angle key until SDL has processed this one
+            # and updated the observable window title. A fixed delay alone can
+            # outpace the viewer under software rendering and skip a target.
+            deadline = time.monotonic() + 1.5
+            while time.monotonic() < deadline:
+                self.x11.XSync(self.display, 0)
+                if self.angle() != current:
+                    break
+                time.sleep(0.01)
+            else:
+                raise RuntimeError(
+                    f"picker angle did not change after a key event: {self.title()!r}"
+                )
         raise RuntimeError(
             f"could not reach {target_angle}°; viewer title is {self.title()!r}"
         )
@@ -201,7 +216,17 @@ def main() -> int:
         parser.error("DAT SHA-256 does not match the pinned Asphalt Duell build")
 
     input_api = X11Input()
-    input_api.key(ord("0") + args.model, delay=0.25)
+    expected_dat_id = FIRST_DAT_IDS[args.model]
+    for _ in range(8):
+        input_api.key(ord("0") + args.model, delay=0.25)
+        if f"DAT {expected_dat_id} " in input_api.title():
+            break
+        time.sleep(0.25)
+    else:
+        raise RuntimeError(
+            f"could not select model {args.model} / DAT {expected_dat_id}: "
+            f"{input_api.title()}"
+        )
     for _ in range(args.variant):
         input_api.key(0xFF53, delay=0.15)  # XK_Right from the default variant.
     time.sleep(0.3)

@@ -106,6 +106,17 @@ NativePixelFormat observed_wine_rgb565_pixel_format() noexcept {
     };
 }
 
+std::uint16_t pack_native_rgb_to_16(
+    const NativePixelFormat& format,
+    const std::array<std::uint8_t, 3>& source_rgb) noexcept {
+    return pack_native_rgb(format, source_rgb[0], source_rgb[1], source_rgb[2]);
+}
+
+std::array<std::uint8_t, 3> unpack_native_rgb_from_16(
+    const NativePixelFormat& format, std::uint16_t pixel) noexcept {
+    return unpack_native_rgb(format, pixel);
+}
+
 std::array<std::uint8_t, 3> expand_native_face_color(
     const NativePixelFormat& format,
     const std::array<std::uint8_t, 3>& source_rgb,

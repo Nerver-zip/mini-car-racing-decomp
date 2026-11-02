@@ -54,6 +54,17 @@ struct NativePixelFormat {
 // Captured in the isolated Wine run at 640x480x16; see MCR-06 evidence.
 [[nodiscard]] NativePixelFormat observed_wine_rgb565_pixel_format() noexcept;
 
+// Packs one RGB8 color using the observed DirectDraw channel widths and
+// shifts, including the native low-bit fallback for a zero face color.
+[[nodiscard]] std::uint16_t pack_native_rgb_to_16(
+    const NativePixelFormat& format,
+    const std::array<std::uint8_t, 3>& source_rgb) noexcept;
+
+// Expands a packed 16-bit DirectDraw pixel back to RGB8 without applying the
+// face-color zero fallback. This is used after the native 2x resolve.
+[[nodiscard]] std::array<std::uint8_t, 3> unpack_native_rgb_from_16(
+    const NativePixelFormat& format, std::uint16_t pixel) noexcept;
+
 // Exact native face-color conversion for a face already assigned an intensity
 // level by the renderer. The source bytes are red, green, blue; each channel
 // is reduced to its DirectDraw width, multiplied by level/32, then shifted into

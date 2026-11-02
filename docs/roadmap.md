@@ -142,8 +142,9 @@ visual parity remain open.
 - [x] Implement and test both `FUN_00414d00` masked-average branches as
       graphics-free RGB565 helpers: renderer mode 1 uses one packed
       two-sample word per target pixel; picker mode 2 uses the four-sample
-      2×2 resolve. Keep the helpers separate from the OpenGL output path until
-      projection and edge coverage are matched.
+      2×2 resolve. The optional integer scanline preview now routes its
+      supersampled pixels through the observed RGB565 mode-2 resolver before
+      OpenGL upload; native projection, row masks and edge parity remain open.
 - [x] Add a per-face indexed-texture preview with signed UV scales, traced
       selector binding, nearest indexed sampling, and the 32-level palette
       ramp while retaining wireframe, atlas, grayscale, and raw-palette modes.
@@ -174,9 +175,10 @@ visual parity remain open.
       unmatched. This does not establish pixel parity.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
-      from the fresh v21 run with the integer scanline preview. The v21
-      per-vehicle PPM captures remain byte-identical to v18, and the row-2
-      angle sheet is attached to Draft PR #8. See the
+      from the fresh v22 run with the integer scanline preview and mode-2
+      RGB565 resolve. V22 captures differ from v21 after the resolve. The
+      refreshed catalog, picker comparisons, variant reviews, and row-2 angle
+      sheet are attached to Draft PR #8. See the
       [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
       Wheel geometry, cap UVs, and cap material pass; reference comparison
       stays `not_compared`; native row-run masks and DirectDraw writes are
@@ -197,7 +199,7 @@ Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-9 report from run v21 records 104/104 passes for geometry, texture
+schema-9 report from run v22 records 104/104 passes for geometry, texture
 decode, pixel-format conversion, UV addressing, material binding, texture
 application, component-group metadata, generated wheel geometry, cap UVs,
 embedded cap material, GPU draw, visible geometry, and integer scanline
@@ -243,15 +245,17 @@ parity.
       traced; face-normal/intensity arithmetic is traced.
 - [ ] Match the original picker variant, camera, and scale for a
       representative parity comparison. All eight picker labels map to rows
-      0–7 and variant 8 ranks first in the new row-2 color comparison as well
-      as the earlier eight-row candidate review. These are qualitative livery
-      results; silhouette ranking for Kleinwagen favors variant 0 in four of
-      five frames. The setup's variant argument source is statically traced,
-      but the captured runtime value remains unread. For row 2, six angle
-      comparisons produce mean silhouette IoU 0.7751 for variant 0 and 0.7790
-      for variant 8, with per-frame winners split 4–2; the image threshold
-      includes livery pixels. Visual comparisons remain qualitative and every
-      row stays `NOT_COMPARED`.
+      0–7. A fresh v22 RGB565 comparison ranks variant 8 first for all eight
+      rows under four hue-histogram settings; these remain qualitative livery
+      results. The setup's variant argument source is statically traced, but
+      the captured runtime value remains unread. For row 2, six angle
+      comparisons produce mean silhouette IoU 0.7665 for variant 0 and 0.7662
+      for variant 8, with variant 0 winning two frames and variant 8 winning
+      four. A separate five-pose Kleinwagen angle sweep gives mean IoU 0.7857
+      for variant 0 and 0.7985 for variant 8, with variant 8 winning four
+      frames. Both thresholds include livery pixels and normalize scale and
+      framing. Visual comparisons remain qualitative and every row stays
+      `NOT_COMPARED`.
 - [x] Implement the traced `FUN_004142e0` edge/span and packed-UV path in an
       optional CPU preview, with graphics-free regression vectors and a
       104-resource render pass. The preview uses the viewer projection and
