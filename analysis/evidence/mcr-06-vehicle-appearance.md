@@ -119,6 +119,38 @@ The portable walker implements geometric edge/span coverage and UV stepping;
 it does not reproduce this per-view row-table filtering or the native
 DirectDraw destination writes.
 
+A fresh Ghidra pseudocode read of `FUN_0044c0c0` (RVA `0x4c0c0`, Evidence
+`ev_ac3b31668d896e68efc58db8622fefe623402b073791d17323a16636eb9c2d5c`)
+confirms the bounded grid-to-row-run transform. It floor-divides signed input
+coordinates into 32-pixel tiles, clips tile columns with object fields
+`+0x27c4/+0x27c8`, maps tile rows from `+0x27cc` with the separate upper bound
+at `+0x27d0`, and indexes the cell table at `+0x27b0` using stride `+0x27d4`.
+Cells with code `-1` use three-byte spans referenced through `+0x27b4`: the
+first byte chooses a row within the tile, the next packs a five-bit left
+coordinate and three-bit run code, and the last packs a seven-bit right
+coordinate with its high bit terminating the list. Other nonzero tile codes
+cover all 32 rows and the full tile width. The builder writes ordered
+left/right/code triples and inserts code-zero gaps. Its scene caller passes a
+`0x180`-word run buffer, allowing 128 triples per row.
+
+The grid's loader path is also bounded. `FUN_0041dd00` loads a selected data
+block, passes it to `FUN_0044c6f0` for the native object at `+0x44c0`, then
+continues object setup. `FUN_00421f10` stores the selected ID from its input
+record's `+0x364` field into `this+0x414b0` before calling that loader
+(Evidence `ev_d07fe1249f09bc566cb7167c847e2f8df5d70fc235055fa1721b8cec20a686b0`;
+loader Evidence `ev_95c398843afa98951b069b860197b294d1a5415d7cf81fb3c6c414a03b9f6b96`).
+The loaded grid values, live selected resource ID, and meanings of its run
+codes are not available in the picker capture.
+
+`build_native_visibility_runs()` now ports this grid expansion as a
+graphics-free helper over a bounded, already-decoded grid view. Regression
+vectors cover adjacent full tiles, packed spans and gaps, signed tile origins,
+offset clipping, capacity overflow, and malformed span lists. It does not
+decode the native object's grid or connect its run flags to the vehicle
+viewer. The 104-resource render pipeline therefore remains independent of
+these helper tests, and no visibility or reference-comparison stage changes
+from `NOT_COMPARED`.
+
 At VA `0x4147d7..0x41480d`, the indexed address is
 `(((V >> 6) & 0xff) << 6 | ((U >> 8) & 0x3f)) & (opaque_word >> 2)`. U and V
 are signed shorts scaled by 1/256 and 1/64 texel. Canonical textures are 64

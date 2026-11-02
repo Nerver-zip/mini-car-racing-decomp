@@ -3,6 +3,7 @@
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_scanline.hpp"
+#include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
@@ -413,6 +414,126 @@ int main() {
                             std::span<const mcr::render::NativeProjectedVertex>(
                                 scanline_triangle.data(), 2U), 8, 8)),
                 "scanline helper rejects invalid viewport and polygon arity");
+
+    std::array<mcr::render::NativeVisibilityCell, 2> solid_cells{};
+    solid_cells[0].code = 4;
+    solid_cells[1].code = 6;
+    const mcr::render::NativeVisibilityGrid solid_grid{
+        0, 1, 0, 0, 2U,
+        std::span<const mcr::render::NativeVisibilityCell>(solid_cells)};
+    const auto solid_runs = mcr::render::build_native_visibility_runs(
+        solid_grid, {0, 0, 32, 31}, 0, 0);
+    const auto* solid_result =
+        std::get_if<mcr::render::NativeVisibilityRuns>(&solid_runs);
+    ok &= check(solid_result && solid_result->rows.size() == 32U &&
+                    solid_result->left_x == 0 && solid_result->right_x == 64 &&
+                    solid_result->rows[0].size() == 2U &&
+                    solid_result->rows[0][0].left_x == 0 &&
+                    solid_result->rows[0][0].right_x == 32 &&
+                    solid_result->rows[0][0].code == 4U &&
+                    solid_result->rows[0][1].left_x == 32 &&
+                    solid_result->rows[0][1].right_x == 64 &&
+                    solid_result->rows[0][1].code == 6U &&
+                    solid_result->rows[31][0].code == 4U &&
+                    solid_result->rows[31][1].code == 6U,
+                "native visibility grid expands adjacent tile codes into ordered 32-pixel runs");
+
+    const mcr::render::NativeVisibilityGrid offset_grid{
+        0, 0, 0, 0, 1U,
+        std::span<const mcr::render::NativeVisibilityCell>(solid_cells.data(), 1U)};
+    const auto offset_runs = mcr::render::build_native_visibility_runs(
+        offset_grid, {0, 0, 0, 0}, 9, 9);
+    const auto* offset_result =
+        std::get_if<mcr::render::NativeVisibilityRuns>(&offset_runs);
+    ok &= check(offset_result && offset_result->rows.size() == 23U &&
+                    offset_result->left_x == -9 &&
+                    offset_result->right_x == 23 &&
+                    offset_result->rows[0].size() == 1U &&
+                    offset_result->rows[0][0].left_x == -9 &&
+                    offset_result->rows[0][0].right_x == 23 &&
+                    offset_result->rows[0][0].code == 4U &&
+                    offset_result->rows[22][0].code == 4U,
+                "native row-run output clips the leading tile band after applying offsets");
+
+    std::array<mcr::render::NativeVisibilityCell, 1> span_cells{};
+    span_cells[0].code = -1;
+    span_cells[0].spans = {
+        {0U, 0x24U, 0x08U},
+        {0U, 0x4cU, 0x90U},
+    };
+    const mcr::render::NativeVisibilityGrid span_grid{
+        0, 0, 0, 0, 1U,
+        std::span<const mcr::render::NativeVisibilityCell>(span_cells)};
+    const auto variable_runs = mcr::render::build_native_visibility_runs(
+        span_grid, {0, 0, 31, 31}, 0, 0);
+    const auto* variable_result =
+        std::get_if<mcr::render::NativeVisibilityRuns>(&variable_runs);
+    ok &= check(variable_result && variable_result->rows.size() == 32U &&
+                    variable_result->rows[0].size() == 5U &&
+                    variable_result->rows[0][0].left_x == 0 &&
+                    variable_result->rows[0][0].right_x == 4 &&
+                    variable_result->rows[0][0].code == 0U &&
+                    variable_result->rows[0][1].code == 1U &&
+                    variable_result->rows[0][2].left_x == 8 &&
+                    variable_result->rows[0][2].right_x == 12 &&
+                    variable_result->rows[0][2].code == 0U &&
+                    variable_result->rows[0][3].code == 2U &&
+                    variable_result->rows[0][4].left_x == 16 &&
+                    variable_result->rows[0][4].right_x == 32 &&
+                    variable_result->rows[0][4].code == 0U &&
+                    variable_result->rows[1].size() == 1U &&
+                    variable_result->rows[1][0].code == 0U,
+                "packed native spans preserve row codes and synthesize clear gaps");
+    const auto capacity_error =
+        mcr::render::build_native_visibility_runs(
+            span_grid, {0, 0, 31, 31}, 0, 0, 4U);
+    ok &= check(std::holds_alternative<
+                    mcr::render::NativeVisibilityRunError>(capacity_error) &&
+                    std::get<mcr::render::NativeVisibilityRunError>(
+                        capacity_error) ==
+                        mcr::render::NativeVisibilityRunError::
+                            row_capacity_exceeded,
+                "native row-run helper rejects a span list larger than its caller buffer");
+
+    std::array<mcr::render::NativeVisibilityCell, 4> negative_cells{};
+    negative_cells[0].code = 4;
+    negative_cells[1].code = 6;
+    negative_cells[2].code = 4;
+    negative_cells[3].code = 6;
+    const mcr::render::NativeVisibilityGrid negative_grid{
+        -1, 0, -1, 1, 2U,
+        std::span<const mcr::render::NativeVisibilityCell>(negative_cells)};
+    const auto negative_runs = mcr::render::build_native_visibility_runs(
+        negative_grid, {-1, -1, 0, 0}, 0, 0);
+    const auto* negative_result =
+        std::get_if<mcr::render::NativeVisibilityRuns>(&negative_runs);
+    ok &= check(negative_result && negative_result->rows.size() == 33U &&
+                    negative_result->left_x == -32 &&
+                    negative_result->right_x == 32 &&
+                    negative_result->rows[0].size() == 2U &&
+                    negative_result->rows[0][0].code == 4U &&
+                    negative_result->rows[0][1].code == 6U &&
+                    negative_result->rows[32].size() == 2U,
+                "native row-run tiling uses signed floor division and keeps the final tile band");
+
+    auto missing_terminator_cells = span_cells;
+    missing_terminator_cells[0].spans.back().end_and_final = 0x10U;
+    const mcr::render::NativeVisibilityGrid missing_terminator_grid{
+        0, 0, 0, 0, 1U,
+        std::span<const mcr::render::NativeVisibilityCell>(
+            missing_terminator_cells)};
+    const auto missing_terminator =
+        mcr::render::build_native_visibility_runs(
+            missing_terminator_grid, {0, 0, 31, 31}, 0, 0);
+    ok &= check(std::holds_alternative<
+                    mcr::render::NativeVisibilityRunError>(
+                    missing_terminator) &&
+                    std::get<mcr::render::NativeVisibilityRunError>(
+                        missing_terminator) ==
+                        mcr::render::NativeVisibilityRunError::
+                            span_list_missing_terminator,
+                "native row-run helper bounds unterminated packed span lists");
+
     ok &= check(!mcr::render::native_texture_sample_index(
                     0x3200ff00U, 0xffffffffU, 64U * 128U),
                 "native sample addressing rejects a descriptor mask outside the sample data");

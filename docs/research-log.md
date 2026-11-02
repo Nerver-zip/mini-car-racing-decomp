@@ -1163,3 +1163,33 @@ DirectDraw consumer traces remain separate. The new projection evidence,
 per-frame IoU values, runner reproduction, and ignored contact sheet are in
 the [appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md)
 and [validation guide](mcr-06-appearance-validation.md).
+
+## feat(mcr-06): port visibility grid row-run expansion
+
+2026-11-02. Added a graphics-free `build_native_visibility_runs()` helper in
+`include/mcr/render/native_visibility_runs.hpp` and
+`src/render/native_visibility_runs.cpp`. The helper ports the pinned
+`FUN_0044c0c0` grid-to-row-run expansion for bounded, already-decoded inputs:
+signed 32-pixel tile division, x/y map bounds, full-tile codes, packed
+three-byte spans, code-zero gaps, output offsets, and the caller's 128-interval
+row capacity. It does not decode the game-world visibility map or apply those
+flags in the viewer.
+
+Fresh Ghidra evidence is bound to the canonical EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+`FUN_0044c0c0` pseudocode Evidence is
+`ev_ac3b31668d896e68efc58db8622fefe623402b073791d17323a16636eb9c2d5c`.
+The loader `FUN_0041dd00` passes its selected data block to
+`FUN_0044c6f0`; `FUN_00421f10` copies its input record's `+0x364` value to
+`this+0x414b0` before invoking the loader. The record value at runtime and the
+visibility map's flag meanings remain unresolved. The 53-record, zero-unknown
+Ghidra export is retained locally at
+`analysis/raw/evidence-bundles/mcr06/mcr06-row-run-builder-loader-20261102-v1.json`.
+
+Synthetic regression vectors cover adjacent tile codes, packed runs and clear
+gaps, negative tile origins, nonzero offsets, final tile bands, caller-buffer
+overflow, and malformed lists. The dev build and CTest passed 18/18, including
+the canonical 104-resource rendering validation; the graphics-free core build
+and CTest passed 16/16. These 104 viewer pipeline results do not include the
+visibility-map masks, and all original-image reference statuses remain
+`NOT_COMPARED`. The tracked full stage matrix records that boundary.
