@@ -16,6 +16,8 @@ struct DiagnosticTexture {
     std::uint32_t width{};
     std::uint32_t height{};
     std::uint32_t opaque_word{};
+    std::uint32_t palette_base{};
+    std::uint32_t palette_count{};
     std::vector<std::uint8_t> sample_bytes;
 };
 

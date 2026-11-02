@@ -157,8 +157,10 @@ visual parity remain open.
 - [x] Render the mode-1 generated four-wheel geometry using header radii,
       width, axle offsets, track, and alternating lateral reflection. The V
       toggle preserves the body wireframe, texture atlas, grayscale-index,
-      and raw-palette diagnostics. The embedded cap material and dynamic
-      steering/spin remain unverified.
+      and raw-palette diagnostics. Trace the extra cap selector and 64×16 UV
+      corners into the executable-owned indexed descriptor, then bind its
+      pinned palette and samples in the renderer. Dynamic steering/spin remain
+      unverified.
 - [x] Compare isolated picker thumbnails for all eight labels against their
       model rows, with variant-8 visual candidates. The `row + 0xb0` label
       lookup and initialized string table map rows 0–7; fresh rows 2–5 captures
@@ -168,13 +170,13 @@ visual parity remain open.
       source is traced through `this + 0x16c8`/`this + 0x16cc`, but its runtime
       value remains unread; projection, lighting, scale, and raster output are
       unmatched. This does not establish pixel parity.
-- [x] Render all 104 resources with textured faces and generated wheel
-      geometry; refresh the schema-7 stage matrix (latest run v11) and
-      regenerate all representative comparison sheets and the 104-vehicle
-      catalog. See the
+- [x] Render all 104 resources with textured faces, generated wheel geometry,
+      and the embedded wheel-cap material; refresh the schema-8 stage matrix
+      (run v13) and regenerate all representative comparison sheets and the
+      104-vehicle catalog. See the
       [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
-      Wheel geometry passes; wheel-cap material stays `unverified` and
-      reference comparison stays `not_compared`.
+      Wheel geometry, cap UVs, and cap material pass; reference comparison
+      stays `not_compared`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
       public `linux` check is skipped. The protected workflow is on this feature
@@ -183,7 +185,7 @@ visual parity remain open.
 - [x] Maintain the MCR-06 Draft PR and attach the refreshed eight-row
       comparison sheet, all-variant review for rows 2–5, and 104-vehicle
       contact sheet through `gh --attach`.
-      Keep it Draft while wheel cap pixels and animation, full picker
+      Keep it Draft while wheel animation, live variant selection, full picker
       projection/light matching, quad rasterization, and matched visual parity
       remain open.
 
@@ -191,16 +193,15 @@ Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-7 report from run v11 records 104/104 passes for geometry, texture
+schema-8 report from run v13 records 104/104 passes for geometry, texture
 decode, pixel-format conversion, UV addressing, material binding, texture
-application, component-group metadata, generated wheel geometry, GPU draw,
-and visible geometry. Each of the 104 resources has four wheel groups, 64
-vertices, and 52 faces; wheel cap material and dynamic steering/spin remain
-unverified. Reference comparison stays not compared for all 104. The earlier
-schema-6 run v9 predates generated wheels. RGB565 masks are observed for one
-isolated Wine mode; full picker projection/light matching and exact quad
-interpolation remain open. These pipeline passes do not establish appearance
-parity.
+application, component-group metadata, generated wheel geometry, cap UVs,
+embedded cap material, GPU draw, and visible geometry. Each of the 104
+resources has four wheel groups, 64 vertices, and 52 faces. Dynamic
+steering/spin remain unverified. Reference comparison stays not compared for
+all 104. RGB565 masks are observed for one isolated Wine mode; live variant
+selection, picker projection/light matching, and exact quad interpolation
+remain open. These pipeline passes do not establish appearance parity.
 
 ### Remaining MCR-06 review gates
 
@@ -209,8 +210,9 @@ parity.
       `FUN_00413a60` reads each wheel marker and calls `FUN_00416470` for its
       transform. The separate queued ID at `+0x23240`, detached type-3
       component handle, and four rolling contact points still have no proven
-      relation to this generated mesh. Cap pixels and dynamic steering/spin
-      remain open.
+      relation to this generated mesh. The cap selector, corners, and
+      executable-owned indexed material are now traced and rendered. Dynamic
+      steering/spin remain open.
 - [x] Capture the selected DirectDraw mode and returned surface format. The
       isolated trace records `SetDisplayMode(640, 480, 16)` and a locked
       640×480 backbuffer with pitch 1280 and RGB565 masks; the primary-surface

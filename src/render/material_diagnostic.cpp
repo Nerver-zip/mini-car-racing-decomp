@@ -282,6 +282,8 @@ MaterialDiagnosticResult prepare_material_diagnostic(
         copied.width = texture.width;
         copied.height = texture.height;
         copied.opaque_word = texture.opaque_word;
+        copied.palette_base = 0U;
+        copied.palette_count = static_cast<std::uint32_t>(result.raw_palette_words.size());
         copied.sample_bytes.reserve(texture.samples.size());
         for (std::size_t sample_index = 0;
              sample_index < texture.samples.size(); ++sample_index) {

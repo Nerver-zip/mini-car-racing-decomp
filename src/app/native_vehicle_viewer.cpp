@@ -4,6 +4,7 @@
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_renderer.hpp"
 #include "mcr/render/orbit_camera.hpp"
+#include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
 #include <algorithm>
@@ -31,6 +32,9 @@ struct LoadedVehicle {
     int requested_variant{};
     std::size_t dat_id{};
     std::size_t resource_length{};
+    std::size_t dat_texture_count{};
+    std::size_t dat_palette_count{};
+    bool wheel_texture_attached{};
     render::VehicleMesh mesh;
     render::DiagnosticMaterial material;
 };
@@ -48,7 +52,10 @@ struct LoadAttempt {
 
 class DatVehicleSource {
 public:
-    explicit DatVehicleSource(const std::filesystem::path& path) : path_(path) {
+    explicit DatVehicleSource(const std::filesystem::path& path,
+                              const std::filesystem::path& executable_path,
+                              bool executable_required)
+        : path_(path) {
         const auto size = std::filesystem::file_size(path_);
         if (size < formats::datfile_index_size) {
             throw std::runtime_error("DAT file is smaller than its index table");
@@ -65,6 +72,24 @@ public:
         const auto* index = std::get_if<formats::DatfileIndex>(&parsed);
         if (index == nullptr) throw std::runtime_error("DAT index failed bounds validation");
         index_ = *index;
+
+        if (std::filesystem::is_regular_file(executable_path)) {
+            const auto loaded = render::load_pinned_wheel_texture(executable_path);
+            const auto* texture = std::get_if<render::PinnedWheelTexture>(&loaded);
+            if (texture == nullptr) {
+                const auto& error = std::get<render::PinnedWheelTextureError>(loaded);
+                if (error.code == render::PinnedWheelTextureErrorCode::digest_mismatch) {
+                    throw std::runtime_error(
+                        "wheel texture executable SHA-256 is not the pinned build");
+                }
+                throw std::runtime_error(
+                    "could not decode the pinned executable wheel texture region");
+            }
+            wheel_texture_ = *texture;
+        } else if (executable_required) {
+            throw std::runtime_error("pinned executable is missing: " +
+                                     executable_path.string());
+        }
     }
 
     [[nodiscard]] LoadAttempt load(std::size_t model, int variant) {
@@ -120,21 +145,39 @@ public:
             return attempt;
         }
         attempt.material_preparation = true;
+        const auto dat_texture_count = material->textures.size();
+        const auto dat_palette_count = material->raw_palette_words.size();
+        bool wheel_texture_attached = false;
+        if (wheel_texture_) {
+            if (!render::append_pinned_wheel_texture(*material, *wheel_texture_)) {
+                attempt.error = "embedded wheel texture could not bind its palette";
+                return attempt;
+            }
+            wheel_texture_attached = true;
+        }
         attempt.vehicle = LoadedVehicle{model, variant, *resource, extent->length,
-                                        std::move(*mesh), std::move(*material)};
+                                        dat_texture_count, dat_palette_count,
+                                        wheel_texture_attached, std::move(*mesh),
+                                        std::move(*material)};
         return attempt;
     }
 
     [[nodiscard]] const std::filesystem::path& path() const noexcept { return path_; }
+    [[nodiscard]] bool has_wheel_texture() const noexcept {
+        return wheel_texture_.has_value();
+    }
 
 private:
     std::filesystem::path path_;
     std::ifstream file_;
     formats::DatfileIndex index_{};
+    std::optional<render::PinnedWheelTexture> wheel_texture_;
 };
 
 struct Options {
     std::filesystem::path dat_path{"extracted/asphalt-duell/datfile.dat"};
+    std::filesystem::path executable_path{"original/asphalt-duell/AsphaltDuell.exe"};
+    bool executable_explicit{};
     std::filesystem::path report_path{"analysis/raw/mcr06-vehicle-appearance-validation.json"};
     std::optional<std::filesystem::path> capture_defaults;
     std::optional<std::filesystem::path> capture_all;
@@ -143,14 +186,14 @@ struct Options {
 
 void print_usage() {
     std::cout <<
-        "Usage: mcr_vehicle_viewer [--dat PATH] [--validate-all] [--report PATH] "
+        "Usage: mcr_vehicle_viewer [--dat PATH] [--exe PATH] [--validate-all] [--report PATH] "
         "[--capture-defaults DIR] [--capture-all DIR]\n"
         "Interactive controls:\n"
         "  0-7 select model; Left/Right select variants 0-12; D selects default variant\n"
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
         "  R reset camera; W wireframe; V generated wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
         "  M reload current DAT resource; Escape quit\n"
-        "UV/material paths and static wheel geometry follow pinned-build evidence; RGB565 was observed in isolated Wine. Wheel cap pixels, animation, face lighting, and exact raster parity remain open.\n";
+        "UV/material paths, embedded wheel caps, and static wheel geometry follow pinned-build evidence; RGB565 was observed in isolated Wine. Wheel animation, face lighting, and exact raster parity remain open.\n";
 }
 
 [[nodiscard]] std::string vehicle_name(std::size_t model) {
@@ -238,6 +281,8 @@ struct ValidationRow {
     bool component_group_metadata{};
     std::map<std::uint8_t, std::size_t> component_group_face_counts;
     bool wheel_geometry_rendered{};
+    bool wheel_uv{};
+    bool wheel_material{};
     std::size_t wheel_vertices{};
     std::size_t wheel_faces{};
     std::string failure;
@@ -246,6 +291,8 @@ struct ValidationRow {
 void write_validation_report(const std::filesystem::path& path,
                              const std::string& graphics,
                              const std::filesystem::path& dat_path,
+                             const std::filesystem::path& executable_path,
+                             bool wheel_texture_loaded,
                              const std::vector<ValidationRow>& rows) {
     if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path());
     std::ofstream out(path);
@@ -254,14 +301,15 @@ void write_validation_report(const std::filesystem::path& path,
     for (const auto& row : rows) if (row.visible) ++passed;
     out << "{\n  \"graphics_context\": \"" << json_escape(graphics)
         << "\",\n  \"dat_path\": \"" << json_escape(dat_path.string())
+        << "\",\n  \"executable_path\": \"" << json_escape(executable_path.string())
         << "\",\n  \"reference_executable_sha256\": "
         << "\"75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af\""
-        << ",\n  \"schema_version\": 7"
+        << ",\n  \"schema_version\": 8"
         << ",\n  \"summary\": {\"total\": " << rows.size()
         << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
-        << "},\n  \"gpu_render_mode\": \"per_face_indexed_texture_preview_with_traced_selector_binding_and_wine_rgb565_conversion\""
+        << "},\n  \"gpu_render_mode\": \"per_face_indexed_texture_preview_with_traced_selector_binding_and_wine_rgb565_conversion_and_embedded_wheel_material\""
         << ",\n  \"native_pixel_format\": {\"status\": \"observed_in_isolated_wine\", \"display_mode\": \"640x480x16\", \"red_mask\": \"0x0000f800\", \"green_mask\": \"0x000007e0\", \"blue_mask\": \"0x0000001f\"}"
-        << ",\n  \"pixel_conversion_status\": \"native_integer mask-width conversion and 32-level palette ramp; viewer uses captured Wine RGB565 masks\""
+        << ",\n  \"pixel_conversion_status\": \"native 32-level ramp uses palette bytes high-to-low as red-green-blue, factor (level+5)/36, DirectDraw mask widths, and the zero-color low-bit fallback\""
         << ",\n  \"selector_binding_status\": \"source face byte +28 is copied to internal +0x2c; FUN_00413e40 uses signed selector and prepared color word; zero dispatches to FUN_004142e0, which indexes descriptor +0x50+selector*0x18\""
         << ",\n  \"uv_addressing\": \"signed corner pairs use u/256 and v/64 texel units; sample=((V>>6&0xff)<<6 | (U>>8&0x3f)) & (opaque_word>>2)\""
         << ",\n  \"uv_rasterization_status\": \"viewer uses screen-space affine interpolation and nearest indexed lookup; exact native span rounding and quad edge ties remain unverified\""
@@ -270,7 +318,15 @@ void write_validation_report(const std::filesystem::path& path,
         << ",\n  \"shading_status\": \"native 32-level integer ramp and mask conversion; viewer light direction and resulting face levels are inferred\""
         << ",\n  \"quad_interpolation_status\": \"viewer splits quads on diagonal 0-2; exact native polygon scanline equivalence is unverified\""
         << ",\n  \"wheel_assembly_status\": \"native_geometry: FUN_00415d20 generates 64 vertices and FUN_00415ec0 generates 52 faces; FUN_00416470 supplies the four static placements and side reflection\""
-        << ",\n  \"wheel_material_status\": \"unverified: the center cap selects the extra executable-owned texture descriptor; viewer uses a dark fallback and does not copy the embedded image\""
+        << ",\n  \"wheel_material_status\": \""
+        << (wheel_texture_loaded
+                ? "pass: pinned executable descriptor, indexed samples, 16-entry palette, selector binding, and GPU texture application are exercised"
+                : "unverified: canonical executable was not supplied; the viewer uses the diagnostic dark fallback")
+        << "\""
+        << ",\n  \"wheel_texture_asset\": {\"status\": \""
+        << (wheel_texture_loaded ? "loaded" : "not_supplied")
+        << "\", \"width\": 64, \"height\": 16, \"palette_entries\": 16, \"file_offset\": 397432}"
+        << ",\n  \"wheel_uv_status\": \"pass: FUN_00415ec0 writes cap corners across the 64x16 descriptor using U/256 and V/64\""
         << ",\n  \"wheel_animation_status\": \"unverified: viewer reconstructs static zero-steering and zero-spin placement only\""
         << ",\n  \"reference_comparison_status\": \"not_compared: isolated picker captures were reviewed qualitatively, but model/variant and camera are not matched\""
         << ",\n  \"resources\": [\n";
@@ -301,7 +357,10 @@ void write_validation_report(const std::filesystem::path& path,
             << (r.component_group_metadata ? "pass" : (r.mesh ? "fail" : "not_run")) << "\""
             << ", \"wheel_assembly_pass\": \""
             << (r.wheel_geometry_rendered ? "pass" : "unverified") << "\""
-            << ", \"wheel_material_pass\": \"unverified\""
+            << ", \"wheel_uv_pass\": \""
+            << (r.wheel_uv ? "pass" : "unverified") << "\""
+            << ", \"wheel_material_pass\": \""
+            << (r.wheel_material ? "pass" : "unverified") << "\""
             << ", \"wheel_vertex_count\": " << r.wheel_vertices
             << ", \"wheel_face_count\": " << r.wheel_faces
             << ", \"wheel_instance_count\": " << r.wheel_instances
@@ -336,7 +395,8 @@ void write_validation_report(const std::filesystem::path& path,
 }
 
 [[nodiscard]] bool run_validation(const Options& options) {
-    DatVehicleSource source(options.dat_path);
+    DatVehicleSource source(options.dat_path, options.executable_path,
+                            options.executable_explicit);
     render::NativeRenderer renderer({"MCR-05 batch validation", 800, 600, true});
     std::vector<ValidationRow> rows;
     rows.reserve(formats::asphalt_duell_vehicle_model_count *
@@ -379,8 +439,8 @@ void write_validation_report(const std::filesystem::path& path,
                 row.textured_faces = static_cast<std::size_t>(std::count_if(
                     vehicle.mesh.faces.begin(), vehicle.mesh.faces.end(),
                     [](const auto& face) { return render::native_face_uses_texture(face); }));
-                row.palette_entries = vehicle.material.raw_palette_words.size();
-                row.textures = vehicle.material.textures.size();
+                row.palette_entries = vehicle.dat_palette_count;
+                row.textures = vehicle.dat_texture_count;
                 row.triangles = vehicle.mesh.triangle_count;
                 row.quads = vehicle.mesh.quad_count;
                 row.wheel_instances = vehicle.mesh.native_wheels
@@ -389,6 +449,36 @@ void write_validation_report(const std::filesystem::path& path,
                     ? vehicle.mesh.native_wheels->vertices.size() : 0U;
                 row.wheel_faces = vehicle.mesh.native_wheels
                     ? vehicle.mesh.native_wheels->faces.size() : 0U;
+                bool wheel_material_bound = false;
+                if (vehicle.mesh.native_wheels) {
+                    constexpr std::uint32_t cap_u = 64U << 8U;
+                    constexpr std::uint32_t cap_v = 16U << 6U;
+                    constexpr std::array<std::uint32_t, 4> expected_cap_uv{
+                        0U, cap_u, cap_u | (cap_v << 16U), cap_v << 16U};
+                    std::size_t cap_faces = 0U;
+                    bool cap_uv_matches = true;
+                    bool cap_material_matches = vehicle.wheel_texture_attached;
+                    for (const auto& face : vehicle.mesh.native_wheels->faces) {
+                        if (face.texture_selector == 0xffU) continue;
+                        ++cap_faces;
+                        cap_uv_matches = cap_uv_matches &&
+                            face.texture_selector == vehicle.dat_texture_count &&
+                            face.packed_corner_words == expected_cap_uv;
+                        if (face.texture_selector >= vehicle.material.textures.size()) {
+                            cap_material_matches = false;
+                        } else {
+                            const auto& texture =
+                                vehicle.material.textures[face.texture_selector];
+                            cap_material_matches = cap_material_matches &&
+                                texture.width == 64U && texture.height == 16U &&
+                                texture.palette_count == 16U &&
+                                texture.sample_bytes.size() == 1024U;
+                        }
+                    }
+                    row.wheel_uv = cap_faces == 4U && cap_uv_matches;
+                    wheel_material_bound = vehicle.wheel_texture_attached &&
+                        cap_faces == 4U && cap_material_matches && row.wheel_uv;
+                }
                 render::OrbitCamera camera;
                 camera.fit(vehicle.mesh.display_minimum, vehicle.mesh.display_maximum);
                 renderer.replace_scene(vehicle.mesh, vehicle.material);
@@ -405,6 +495,7 @@ void write_validation_report(const std::filesystem::path& path,
                 row.draw = true;
                 row.wheel_geometry_rendered = row.wheel_instances == 4U &&
                     row.wheel_vertices == 64U && row.wheel_faces == 52U;
+                row.wheel_material = row.draw && wheel_material_bound;
                 row.uv_mapping = row.textured_faces > 0U;
                 row.texture_application = row.textured_faces > 0U;
                 row.geometry_pixels = renderer.read_geometry_coverage_pixels(frame.width,
@@ -437,7 +528,8 @@ void write_validation_report(const std::filesystem::path& path,
     }
     std::cout << "\n";
     write_validation_report(options.report_path, renderer.graphics_description(),
-                            source.path(), rows);
+                            source.path(), options.executable_path,
+                            source.has_wheel_texture(), rows);
     std::cout << "graphics=" << renderer.graphics_description()
               << " resources=" << rows.size() << " visible=" << rows.size() - failed
               << " failed=" << failed << " report=" << options.report_path << '\n';
@@ -453,6 +545,9 @@ void write_validation_report(const std::filesystem::path& path,
             std::exit(0);
         } else if (argument == "--dat" && i + 1 < argc) {
             options.dat_path = argv[++i];
+        } else if (argument == "--exe" && i + 1 < argc) {
+            options.executable_path = argv[++i];
+            options.executable_explicit = true;
         } else if (argument == "--validate-all") {
             options.validate_all = true;
         } else if (argument == "--report" && i + 1 < argc) {
@@ -490,14 +585,15 @@ void print_controls() {
     std::cout << "Controls: 0-7 model, Left/Right variant, D default, PgUp/PgDn model, "
                  "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, V generated wheels, "
                  "C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
-    std::cout << "UV addressing, selector binding, and integer mask conversion follow pinned-build evidence; "
+    std::cout << "UV addressing, selector binding, palette conversion, and wheel cap material follow pinned-build evidence; "
                  "RGB565 was observed in the isolated Wine run. Wheels use traced generated geometry and static "
-                 "placements; the embedded cap texture, dynamic steering/spin, face lighting, quad rasterization, "
+                 "placements; dynamic steering/spin, exact face lighting, quad rasterization, "
                  "and matched-angle original-image parity remain open.\n";
 }
 
 int run_interactive(const Options& options) {
-    DatVehicleSource source(options.dat_path);
+    DatVehicleSource source(options.dat_path, options.executable_path,
+                            options.executable_explicit);
     render::NativeRenderer renderer;
     render::VehicleCatalogSelection selection;
     bool wire = false;

@@ -25,9 +25,9 @@ Mount the canonical files read-only outside the runner checkout at:
 
 The runner needs the project build dependencies, SDL3, OpenGL/Mesa, Xvfb,
 Python 3, CMake, and Ninja. The job checks both canonical hashes and verifies
-that the files are not writable before configuring `MCR_DAT_ASSET` to the
-external DAT path. It runs the normal dev CTest suite, including the
-104-resource OpenGL validation. The report is held in a temporary directory,
+that the files are not writable before configuring `MCR_DAT_ASSET` and
+`MCR_EXE_ASSET` to the external DAT and EXE paths. It runs the normal dev CTest
+suite, including the 104-resource OpenGL validation. The report is held in a temporary directory,
 only per-stage counts are printed, and no proprietary artifact is uploaded.
 There are no asset credentials in the job.
 
@@ -40,7 +40,7 @@ is skipped. A skipped protected or public check is not a 104-resource pass.
 
 ## Local canonical-asset run
 
-With the canonical DAT at the repository's ignored default path:
+With the canonical DAT and EXE at their ignored default paths:
 
 ```sh
 cmake --preset dev
@@ -48,16 +48,17 @@ cmake --build --preset dev --parallel 4
 ctest --preset dev --output-on-failure -R mcr06-canonical-appearance-validation
 ```
 
-The test checks the pinned DAT hash, runs `mcr_vehicle_viewer --validate-all`
-under Xvfb and software OpenGL, parses schema version 7, and checks the exact
-8 × 13 model/variant matrix plus each stage field. It also requires four
-generated wheel groups, 64 vertices, and 52 faces per resource, while keeping
-the executable-owned cap material unverified. The report is bound to the
-pinned executable hash and RGB565 masks captured in the isolated Wine run.
+The test checks the pinned DAT and EXE hashes, runs
+`mcr_vehicle_viewer --validate-all` under Xvfb and software OpenGL, parses
+schema version 8, and checks the exact 8 × 13 model/variant matrix plus each
+stage field. It also requires four generated wheel groups, 64 vertices, and 52
+faces per resource, and verifies the executable-owned cap texture, its UVs,
+and material binding. The report is bound to the pinned executable hash and
+RGB565 masks captured in the isolated Wine run.
 Geometry, texture decode, pixel conversion, UV addressing, material binding,
-texture application, component-group metadata, wheel geometry, GPU draw, and
-visible geometry pass for all 104 resources
-in the local canonical run. These are viewer pipeline stages, not appearance-
+texture application, component-group metadata, wheel geometry, cap UVs, cap
+material, GPU draw, and visible geometry pass for all 104 resources in the
+local canonical run. These are viewer pipeline stages, not appearance-
 compatibility passes. The signed selector, texture-descriptor binding,
 projected corners, UV inputs, and native face-normal/intensity arithmetic are
 traced through the projected-face and scanline consumers. The picker selector
@@ -88,9 +89,12 @@ when game state `+0x16d8` equals 1. The captured state and option value are not
 read. The mode-1 loader independently generates four wheel groups per
 resource: 64 vertices and 52 faces. `FUN_00413a60` reads each per-vertex group
 marker and calls `FUN_00416470` for its static transform. The viewer uses these
-generated vertices, header-derived radii/width/axle offsets, and alternating
-lateral reflection. Embedded cap pixels and dynamic steering/spin remain
-unverified.
+generated vertices, header-derived radii, width, axle offsets, and alternating
+lateral reflection. The cap selector and 64×16 corner UVs are traced through
+`FUN_00415ec0` to the indexed descriptor initialized by `FUN_00416620`. The
+descriptor maps to file offset 397432 in the pinned EXE; its 16-entry palette
+and 1024 indexed samples are read only from that hash-matched executable and
+bound as a separate material layer. Dynamic steering/spin remain unverified.
 Static tracing reaches the native object queue: `FUN_0041fce0` reads an ID
 from `this + 0x23240`, `FUN_00421170` stores pointers from `this + 0x7cd4`,
 and `FUN_00424540` resolves the ID to an object. `FUN_00423a20` tags these
@@ -111,27 +115,30 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced a schema-7 report from run v11 and
+The latest direct canonical render produced a schema-8 report from run v13 and
 104 viewer PPM captures under ignored `analysis/raw/`. Geometry, texture
 decode, pixel conversion, UV addressing, material binding, texture application,
-component-group metadata, generated wheel geometry, GPU draw, and visible
-geometry pass for all 104 resources. Wheel cap material remains unverified;
-reference comparison remains `not_compared`. To reproduce the run and matrix:
+component-group metadata, generated wheel geometry, wheel-cap UV mapping,
+embedded wheel material, GPU draw, and visible geometry pass for all 104
+resources. Reference comparison remains `not_compared`. To reproduce the run
+and matrix:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v11.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v11
+  --dat extracted/asphalt-duell/datfile.dat \
+  --exe original/asphalt-duell/AsphaltDuell.exe \
+  --report analysis/raw/mcr06-stage-matrix-textured-v13.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v13
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v11.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v11 \
-  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v9 \
+  --report analysis/raw/mcr06-stage-matrix-textured-v13.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v13 \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v11 \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v11 \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-native-wheels-v11.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v13 \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-embedded-wheel-caps-v13.png
 ```
 
 The renderer applies textures using the traced signed selector, descriptor
@@ -146,21 +153,23 @@ selector path map the four captures to rows 0, 1, 6, and 7; the Meloreas and
 Hengst labels are corroborated by six and seven logged right-arrow actions.
 The picker capture does not expose the selected DAT ID or variant value, so
 variant 8 remains a visual candidate rather than a confirmed runtime
-selection. Their body
-thumbnails resemble the generated geometry and livery, but camera, lighting,
-scale, and rasterization are unmatched. Static generated wheels are rendered;
-cap material and animation remain unverified.
+selection. Their body thumbnails resemble the generated geometry and livery,
+and the embedded cap material now renders, but camera, lighting, scale, runtime variant, and
+rasterization are unmatched. Static generated wheels are rendered; animation
+remains unverified.
 Every matrix row therefore keeps `reference_comparison_status` as
-`not_compared`. The v11 eight-row comparison sheet, rows 2–5 all-variant
-sheet, and 104-vehicle catalog are attached to the private Draft PR;
+`not_compared`. The refreshed v18 eight-row comparison sheet, rows 2–5
+all-variant sheet v5, and 104-vehicle catalog v13 are attached to the private
+Draft PR;
 full-resolution screenshots and 104 PPM captures remain local and ignored.
 
 The fresh direct batch rendered all 104 resources with zero failures; the dev
-suite passed 18/18 after the wheel-profile correction. Schema 7 records four
-wheel groups, 64 vertices, and 52 faces per resource, plus the unverified cap
-material state. All 104 v11 PPM captures differ from v9 because generated
-wheels are now rendered. Updated visual sheets use these v11 captures; the
-unmatched camera and raster keep every reference row `not_compared`.
+suite passed 18/18 and the headless core suite 16/16. Schema 8 records four
+wheel groups, 64 vertices, and 52 faces per resource, plus passing wheel-cap
+UV and material stages. All 104 v13 PPM captures differ from v11 because the
+pinned embedded cap texture is now applied. Updated visual sheets use these
+v13 captures; the unmatched camera and raster keep every reference row
+`not_compared`.
 On fetched `main` at
 `33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`, PR #8 is Draft and its public
 `linux` check is `SKIPPED` by the updated Draft-PR condition. The protected

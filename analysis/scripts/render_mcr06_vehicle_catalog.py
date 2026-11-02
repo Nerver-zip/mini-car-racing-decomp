@@ -62,7 +62,7 @@ def render(capture_dir: Path, output: Path) -> Path:
     draw.text((18, 12), "Asphalt Duell vehicle previews | 104 canonical resources",
               fill=TEXT, font=load_font(27, bold=True))
     draw.text((20, 49),
-              "Mode-1 generated wheels | static placement; cap texture and animation unverified",
+              "Mode-1 generated wheels | embedded cap texture applied; animation unverified",
               fill=MUTED, font=load_font(15))
 
     for model, first_id in enumerate(FIRST_DAT_ID):
@@ -85,7 +85,7 @@ def render(capture_dir: Path, output: Path) -> Path:
                       font=load_font(10))
 
     draw.text((18, height - 26),
-              "Viewer framing only; projection, lighting, rasterization, cap pixels, steering and spin are not matched.",
+              "Viewer framing only; projection, lighting, rasterization, steering and spin are not matched.",
               fill=MUTED, font=load_font(13))
     output.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(output, format="PNG", optimize=True)

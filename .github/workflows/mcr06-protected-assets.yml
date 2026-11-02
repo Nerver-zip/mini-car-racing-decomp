@@ -32,6 +32,7 @@ jobs:
         run: >-
           cmake --preset dev
           -DMCR_DAT_ASSET="$MCR_PRIVATE_ASSET_ROOT/datfile.dat"
+          -DMCR_EXE_ASSET="$MCR_PRIVATE_ASSET_ROOT/AsphaltDuell.exe"
       - name: Build
         run: cmake --build --preset dev --parallel 2
       - name: Run public and canonical-asset checks

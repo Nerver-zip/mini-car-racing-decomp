@@ -3,6 +3,7 @@
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/orbit_camera.hpp"
+#include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
 #include <array>
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <iostream>
 #include <span>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -104,6 +106,22 @@ std::vector<std::byte> make_material_payload(bool invalid_sample = false) {
     return bytes;
 }
 
+std::vector<std::byte> make_wheel_material_region(bool invalid_sample = false) {
+    std::vector<std::byte> bytes;
+    append_u32(bytes, 6U);
+    append_u32(bytes, 4U);
+    append_u32(bytes, 0x0fffU);
+    append_u32(bytes, 16U);
+    for (std::uint32_t i = 0; i < 16U; ++i) {
+        append_u32(bytes, (i << 16U) | (i << 8U) | i);
+    }
+    for (std::uint32_t i = 0; i < 1024U; ++i) {
+        bytes.push_back(static_cast<std::byte>(i % 16U));
+    }
+    if (invalid_sample) bytes.back() = std::byte{16};
+    return bytes;
+}
+
 bool check(bool condition, const char* message) {
     if (!condition) std::cerr << "FAIL: " << message << '\n';
     return condition;
@@ -120,6 +138,40 @@ bool finite_matrix(const std::array<float, 16>& matrix) {
 
 int main() {
     bool ok = true;
+    auto wheel_region = make_wheel_material_region();
+    const auto wheel_texture_result =
+        mcr::render::decode_pinned_wheel_texture_region(wheel_region);
+    ok &= check(std::holds_alternative<mcr::render::PinnedWheelTexture>(
+                    wheel_texture_result),
+                "synthetic executable wheel descriptor decodes without asset files");
+    if (std::holds_alternative<mcr::render::PinnedWheelTexture>(wheel_texture_result)) {
+        auto wheel_texture =
+            std::get<mcr::render::PinnedWheelTexture>(wheel_texture_result);
+        ok &= check(wheel_texture.texture.width == 64U &&
+                    wheel_texture.texture.height == 16U &&
+                    wheel_texture.texture.opaque_word == 0x0fffU &&
+                    wheel_texture.palette_words.size() == 16U &&
+                    wheel_texture.texture.sample_bytes.size() == 1024U,
+                    "embedded wheel material retains its bounded indexed descriptor");
+        mcr::render::DiagnosticMaterial combined_material;
+        combined_material.raw_palette_words.push_back(0x000000ffU);
+        ok &= check(mcr::render::append_pinned_wheel_texture(
+                        combined_material, std::move(wheel_texture)) &&
+                    combined_material.textures.size() == 1U &&
+                    combined_material.raw_palette_words.size() == 17U &&
+                    combined_material.textures[0].palette_base == 1U &&
+                    combined_material.textures[0].palette_count == 16U,
+                    "embedded wheel material binds its own palette after the DAT table");
+    }
+    auto invalid_wheel_region = make_wheel_material_region(true);
+    const auto invalid_wheel_result =
+        mcr::render::decode_pinned_wheel_texture_region(invalid_wheel_region);
+    ok &= check(std::holds_alternative<mcr::render::PinnedWheelTextureError>(
+                    invalid_wheel_result) &&
+                std::get<mcr::render::PinnedWheelTextureError>(invalid_wheel_result).code ==
+                    mcr::render::PinnedWheelTextureErrorCode::invalid_descriptor,
+                "embedded wheel material rejects palette indexes outside its table");
+
     auto encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0});
     const auto decoded = mcr::formats::decode_asphalt_duell_mesh_payload(encoded);
     ok &= check(std::holds_alternative<mcr::formats::AsphaltDuellMeshPayloadView>(decoded),
@@ -168,8 +220,15 @@ int main() {
                         std::array<std::uint32_t, 4>{0U, 1U, 3U, 2U} &&
                     assembly.faces[0].wheel_id == 1U &&
                     assembly.faces[0].texture_selector == 0xffU &&
-                    assembly.faces[12].texture_selector == 0U,
+                    assembly.faces[12].texture_selector == 0U &&
+                    assembly.faces[12].packed_corner_words ==
+                        std::array<std::uint32_t, 4>{0U, 0x4000U,
+                            0x04004000U, 0x04000000U},
                     "wheel face generator keeps grouped tire quads and extra cap selector");
+        const auto cap_uv = mcr::render::native_texture_coordinate(
+            assembly.faces[12].packed_corner_words[2]);
+        ok &= check(cap_uv.u == 64.0F && cap_uv.v == 16.0F,
+                    "embedded cap UV corners cover the traced 64 by 16 descriptor");
         const auto first_wheel_vertex =
             mcr::render::viewer_native_wheel_position(mesh, 0U);
         ok &= check(std::abs(first_wheel_vertex[0] + 0.625F) < 1e-6F &&
@@ -417,7 +476,7 @@ int main() {
                         generic_ramp[last_level + 6U] == 0U &&
                         generic_ramp[last_level + 7U] == 0U &&
                         generic_ramp[last_level + 8U] == 255U,
-                    "native palette conversion follows caller-supplied contiguous RGB masks");
+                    "native palette byte order follows caller-supplied contiguous RGB masks");
     } else {
         ok &= check(false, "RGB555 test mask layout is accepted");
     }

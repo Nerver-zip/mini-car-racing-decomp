@@ -14,11 +14,12 @@ face-normal and intensity arithmetic is traced. Mode-1 generated wheel
 geometry and static placement are directly traced and rendered. A fresh
 isolated DirectDraw trace reports the game selecting 640×480×16 and the locked
 backbuffer returning RGB565 masks. The normal vehicle pass's renderer mode,
-embedded cap pixels, dynamic steering/spin, live DAT variant, other game-used
-DirectDraw formats, exact projection and lighting, face-edge scan conversion,
-and matched original-image parity remain open. The earlier contact-point
-cylinders were viewer heuristics and are superseded by the generated mode-1
-wheel geometry.
+embedded cap selector/UV/material path, and static cap texture are now traced,
+loaded from the hash-pinned executable, and rendered. Dynamic steering/spin,
+live DAT variant, other game-used DirectDraw formats, exact projection and
+lighting, face-edge scan conversion, and matched original-image parity remain
+open. The earlier contact-point cylinders were viewer heuristics and are
+superseded by the generated mode-1 wheel geometry.
 
 Canonical inputs:
 
@@ -41,6 +42,7 @@ match [ADR-0001](../../docs/decisions/0001-asphalt-duell-reference.md).
 | Face bytes `+8..+23` | `FUN_00416b40` copies four packed pairs to the internal face. `FUN_004142e0` reads each pair as two signed 16-bit coordinates. | Static code identifies them as texture coordinates: the low halfword supplies horizontal U at 1/256 texel; the high halfword supplies vertical V at 1/64 texel. The preview keeps the pairs unwrapped for interpolation. |
 | Face bytes `+24..+26` | `FUN_00415550` (`0x15550`) truncates the three source bytes to the red, green, and blue channel widths obtained from DirectDraw. `FUN_00413e40` (`0x13e40`) multiplies these quantized values by the face level and packs them at the corresponding mask shifts for the flat-color path. | Channel order and integer operations are observed. The viewer uses the same order and operations after deriving a face level from its inferred light direction. |
 | Palette words | `FUN_004153d0` (`0x153d0`) creates 32 intensity levels. Each source channel byte is multiplied by `level + 5`, divided by 36 with integer truncation, reduced to its DirectDraw width, and shifted into its mask. Source high/middle/low bytes map to red/green/blue. | The conversion is observed. The isolated Wine run reports RGB565 masks on the primary surface; this format is specific to that captured 640×480×16 environment. |
+| Extra wheel-cap descriptor and pixels | `FUN_00416620` initializes the descriptor from the executable-owned block at VA `0x461078` (file offset `397432`): 64×16, opaque mask `0xfff`, 16 palette words, then 1024 indexed samples at file offset `397512`. `FUN_00415ec0` selects this descriptor and writes corners spanning the full texture; `FUN_004142e0` consumes those signed pairs with the same U/256 and V/64 address rule as body textures. | Descriptor/file mapping and selector/UV consumers are observed in the hash-pinned EXE. The viewer now reads and validates this region only when the executable hash matches, then binds the palette and samples as a separate texture layer. No executable bytes are copied into tracked files. |
 | Face byte `+28` | `FUN_00417ae0` copies the byte into internal face `+0x2c`. `FUN_00413e40` treats it as signed: a negative selector or flagged backface takes the flat-color path; a zero prepared color word selects the textured path in `FUN_00413df0`. `FUN_004142e0` uses the selector to index a descriptor at `this + 0x50 + selector * 0x18`. | Source selector to descriptor binding is observed. All nonnegative selectors in the canonical 104 resources fit the texture table; `0xff` is the flat sentinel. The viewer uses this binding on the textured face path. |
 | Post-texture byte per face | `FUN_00417ae0` copies the `face_count` bytes following the texture samples to native object `+0x4c`. `FUN_00416820` selects faces by equality against that byte; `FUN_00424a70` requests groups 1–9 and builds component subsets. | This group selector is distinct from the texture descriptor selector at face byte `+28`. `FUN_00413e40` also reads the byte's high nibble for a backface exception; canonical values are 0–4, so all high nibbles are zero. Group names and wheel binding remain unknown. |
 
@@ -1179,3 +1181,58 @@ ended with status 1 after X11 `BadWindow` during bounded process teardown. It
 does not capture the normal vehicle renderer's live `+0x174` mode or establish
 appearance parity. The isolated log and screenshot remain ignored; the
 hash-pinned binary and DAT were unchanged.
+
+## 2026-11-02 update: executable-backed wheel-cap texture
+
+This update remains bound to the canonical executable SHA-256 listed above.
+Static RE evidence now joins the generated cap face to its sampled texels:
+
+- `FUN_00415ec0` (RVA `0x15ec0`, evidence
+  `ev_db0c012b16cf5e7bdc85bcbc99e7946d78a164cd70ac234ad70d31d43bbb0ea2`)
+  sets the cap face's extra descriptor selector and writes packed corners
+  `(0,0)`, `(64<<8,0)`, `(64<<8,16<<6)`, `(0,16<<6)`. The consumer uses
+  U/256 and V/64, covering the descriptor's 64×16 texels.
+- `FUN_00416620` (RVA `0x16620`, evidence
+  `ev_31718532635c3d9980c6c2a5fef5fca64e74d30912637bf7f2908248d1185552`)
+  references the executable-owned descriptor at VA `0x461078`. Address
+  mapping evidence `ev_aefe2916f14290c9457dbf31fe08eda122f7d73ae0ec281d8827a33b481aad4`
+  maps it to file offset 397432; pixel-data mapping evidence
+  `ev_012aada634db271265130151a6cf9cc794a03882dcfb2381b220b7f0f1249e27`
+  maps VA `0x4610c8` to file offset 397512. The descriptor contains 4 header
+  words, 16 palette words, and 1024 indexed samples.
+- `FUN_004153d0` (RVA `0x153d0`, evidence
+  `ev_4bb06af72a4c798f8abd2b5a017d30f55110da72b50e6358f0153178d4f316e`)
+  builds its 32-level ramp with integer `(channel * (level + 5)) / 36`.
+  Palette high/middle/low bytes map to red/green/blue. This order is
+  cross-checked by `FUN_00417ae0` (evidence
+  `ev_e2d3756c21c4be70d065ced0f63d5e42a6b39d31965ebe5dc5f43bf6eb79e8d8`)
+  and the face channel/width mapping in `FUN_00415550` (evidence
+  `ev_2e1264eb092ff40ebafe9bfb7dc0cb9f6ca899ededa2fe5b4d1dfb50c271303d`).
+- The portable loader accepts the descriptor only from the pinned executable
+  hash and validates dimensions, mask, palette count, data length, and all
+  sample indices. The renderer binds the cap texture with its own palette
+  range. Wireframe, atlas, grayscale-index, and raw-palette diagnostic modes
+  remain available. The loaded region is read in place; no proprietary sample
+  or palette bytes are tracked or published.
+
+The schema-8 report `analysis/raw/mcr06-stage-matrix-textured-v13.json` and
+fresh 104-image batch are local ignored artifacts. Xvfb/llvmpipe rendered
+104/104 resources visible with zero failures. Geometry, texture decode, pixel
+conversion, UV addressing, material binding, texture application,
+component-group metadata, wheel geometry, cap UVs, cap material, GPU draw, and
+visible geometry each pass 104/104. The report records four generated wheel
+groups, 64 vertices, and 52 faces per resource. Dev CTest passed 18/18 and the
+graphics-free core suite passed 16/16. The three refreshed visual review sheets
+are `vehicle-variant-review-v18.png`,
+`mcr06-variants-rows2-5-review-v5.png`, and
+`vehicle-catalog-104-embedded-wheel-caps-v13.png` under ignored
+`analysis/raw/mcr06-pr-evidence/`.
+
+These are viewer pipeline results. Wheel spin/steering, live variant selection,
+normal renderer mode, exact camera/projection/light values, and exact scanline
+edge behavior remain unverified. The available original picker captures do not
+match the viewer's camera or runtime state, so reference comparison remains
+`not_compared` for all 104 resources. PR #8 remains Draft with recommendation
+NEEDS FOLLOW-UP. The public `linux` check is intentionally skipped by the
+updated `main` Draft-PR condition; GitHub reports zero self-hosted runners, so
+the main-only protected canonical-asset workflow has no remote result yet.

@@ -213,9 +213,12 @@ VehicleMeshResult prepare_vehicle_mesh(
                          cap_corner(indices[2]), cap_corner(indices[2])},
                         3U, wheel_id, 0xffU};
                 }
+                constexpr std::uint32_t cap_u = 64U << 8U;
+                constexpr std::uint32_t cap_v = 16U << 6U;
                 assembly.faces[first_face + 12U] = {
                     {cap_corner(0U), cap_corner(2U), cap_corner(4U), cap_corner(6U)},
-                    4U, wheel_id, cap_selector};
+                    4U, wheel_id, cap_selector,
+                    {0U, cap_u, cap_u | (cap_v << 16U), cap_v << 16U}};
             }
             result.native_wheels = assembly;
         }

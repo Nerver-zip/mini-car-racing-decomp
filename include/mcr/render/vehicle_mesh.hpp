@@ -44,9 +44,11 @@ struct NativeWheelFace {
     std::array<std::uint32_t, 4> vertex_indices{};
     std::uint8_t corner_count{};
     std::uint8_t wheel_id{};
-    // The final face of each wheel selects the extra embedded wheel texture.
-    // Its bytes stay inside the original executable and are not copied here.
+    // The final face of each wheel selects the executable-owned indexed
+    // texture. Coordinates retain the packed native UV words for the same
+    // scanline sampler used by DAT-backed vehicle faces.
     std::uint8_t texture_selector{0xffU};
+    std::array<std::uint32_t, 4> packed_corner_words{};
 };
 
 struct NativeWheelInstance {

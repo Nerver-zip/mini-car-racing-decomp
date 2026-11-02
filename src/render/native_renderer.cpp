@@ -169,7 +169,8 @@ flat in int vTextureLayer;
 flat in int vShadeLevel;
 uniform sampler2DArray uIndexedTextures;
 uniform sampler2D uPalette;
-uniform int uTextureMasks[8];
+uniform int uTextureMasks[9];
+uniform int uTexturePaletteBases[9];
 out vec4 outColor;
 void main() {
     if (vTextureLayer >= 0) {
@@ -182,6 +183,7 @@ void main() {
             ivec3(coordinate, vTextureLayer), 0).r;
         int paletteIndex = clamp(int(sampleValue * 255.0 + 0.5), 0, 255);
         int level = clamp(vShadeLevel, 0, 31);
+        paletteIndex += uTexturePaletteBases[vTextureLayer];
         outColor = vec4(texelFetch(uPalette, ivec2(paletteIndex, level), 0).rgb, 1.0);
         return;
     }
@@ -207,6 +209,7 @@ uniform sampler2D uIndices;
 uniform sampler2D uPalette;
 uniform int uGrayscale;
 uniform int uPaletteLevel;
+uniform int uPaletteBase;
 out vec4 outColor;
 void main() {
     float sampleValue = texture(uIndices, vTexcoord).r;
@@ -215,7 +218,7 @@ void main() {
     } else {
         int paletteIndex = clamp(int(sampleValue * 255.0 + 0.5), 0, 255);
         outColor = vec4(texelFetch(uPalette,
-            ivec2(paletteIndex, uPaletteLevel), 0).rgb, 1.0);
+            ivec2(uPaletteBase + paletteIndex, uPaletteLevel), 0).rgb, 1.0);
     }
 }
 )glsl";
@@ -242,6 +245,7 @@ struct NativeRenderer::Impl {
         std::vector<GLuint> index_textures;
         std::vector<std::array<std::uint32_t, 2>> texture_sizes;
         std::vector<GLint> texture_masks;
+        std::vector<GLint> texture_palette_bases;
 
         ~GpuScene() {
             if (!index_textures.empty())
@@ -521,6 +525,9 @@ struct NativeRenderer::Impl {
                 if (face.corner_count != 3U && face.corner_count != 4U) {
                     throw std::runtime_error("native wheel face has an unsupported corner count");
                 }
+                const bool is_textured = face.texture_selector < material.textures.size();
+                const auto texture_layer = is_textured
+                    ? static_cast<std::int32_t>(face.texture_selector) : -1;
                 const std::array<float, 3> color = face.texture_selector == 0xffU
                     ? std::array<float, 3>{0.018F, 0.019F, 0.020F}
                     : std::array<float, 3>{0.105F, 0.108F, 0.112F};
@@ -537,13 +544,31 @@ struct NativeRenderer::Impl {
                         positions[corner] = viewer_native_wheel_position(mesh, vertex_index);
                     }
                     const auto normal = face_normal(positions[0], positions[1], positions[2]);
-                    for (const auto& position : positions) {
+                    constexpr std::array<float, 3> light_direction{0.36F, -0.42F, 0.83F};
+                    const auto light_length = std::sqrt(
+                        light_direction[0] * light_direction[0] +
+                        light_direction[1] * light_direction[1] +
+                        light_direction[2] * light_direction[2]);
+                    const auto diffuse = std::abs(
+                        normal[0] * light_direction[0] +
+                        normal[1] * light_direction[1] +
+                        normal[2] * light_direction[2]) / light_length;
+                    const auto brightness = 0.30F + 0.70F * diffuse;
+                    const auto shade_level = static_cast<std::int32_t>(std::clamp(
+                        std::lround(brightness * 36.0F - 5.0F), 5L, 31L));
+                    for (std::size_t corner = 0; corner < positions.size(); ++corner) {
                         GpuVertex vertex;
-                        std::copy(position.begin(), position.end(), vertex.position);
+                        std::copy(positions[corner].begin(), positions[corner].end(),
+                                  vertex.position);
                         std::copy(color.begin(), color.end(), vertex.color);
                         std::copy(normal.begin(), normal.end(), vertex.normal);
-                        vertex.texture_layer = -1;
-                        vertex.shade_level = 31;
+                        const auto face_corner = triangle[corner];
+                        const auto texcoord = native_texture_coordinate(
+                            face.packed_corner_words[face_corner]);
+                        vertex.texel_coordinate[0] = texcoord.u;
+                        vertex.texel_coordinate[1] = texcoord.v;
+                        vertex.texture_layer = texture_layer;
+                        vertex.shade_level = shade_level;
                         wheel_indices.push_back(static_cast<std::uint32_t>(wheels.size()));
                         wheels.push_back(vertex);
                     }
@@ -588,8 +613,8 @@ struct NativeRenderer::Impl {
             glBindVertexArray(0);
         }
 
-        if (material.textures.size() > 8U) {
-            throw std::runtime_error("vehicle exceeds the renderer's eight texture layers");
+        if (material.textures.size() > 9U) {
+            throw std::runtime_error("vehicle exceeds the renderer's nine texture layers");
         }
         std::vector<std::uint32_t> palette_words = material.raw_palette_words;
         if (palette_words.empty()) {
@@ -615,6 +640,7 @@ struct NativeRenderer::Impl {
         gpu->index_textures.resize(material.textures.size(), 0U);
         gpu->texture_sizes.reserve(material.textures.size());
         gpu->texture_masks.reserve(material.textures.size());
+        gpu->texture_palette_bases.reserve(material.textures.size());
         if (!gpu->index_textures.empty()) {
             glGenTextures(static_cast<GLsizei>(gpu->index_textures.size()),
                           gpu->index_textures.data());
@@ -640,10 +666,19 @@ struct NativeRenderer::Impl {
             const auto mask = texture.opaque_word >> 2U;
             const auto sample_count = static_cast<std::uint64_t>(texture.width) * texture.height;
             if (mask >= sample_count || mask >
-                static_cast<std::uint32_t>(std::numeric_limits<GLint>::max())) {
+                    static_cast<std::uint32_t>(std::numeric_limits<GLint>::max()) ||
+                texture.palette_count == 0U ||
+                texture.palette_base > palette_words.size() ||
+                texture.palette_count > palette_words.size() - texture.palette_base) {
                 throw std::runtime_error("native texture address mask exceeds indexed data");
             }
+            if (std::any_of(texture.sample_bytes.begin(), texture.sample_bytes.end(),
+                [&texture](std::uint8_t sample) { return sample >= texture.palette_count; })) {
+                throw std::runtime_error("native texture sample exceeds its palette table");
+            }
             gpu->texture_masks.push_back(static_cast<GLint>(mask));
+            gpu->texture_palette_bases.push_back(
+                static_cast<GLint>(texture.palette_base));
             glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0,
                 static_cast<GLint>(i), 64, static_cast<GLsizei>(texture.height), 1,
                 GL_RED, GL_UNSIGNED_BYTE, texture.sample_bytes.data());
@@ -691,6 +726,8 @@ struct NativeRenderer::Impl {
         const float cell_width = static_cast<float>(panel_width) / static_cast<float>(columns);
         const float cell_height = static_cast<float>(height) / static_cast<float>(rows);
         for (std::size_t i = 0; i < count; ++i) {
+            glUniform1i(glGetUniformLocation(texture_program, "uPaletteBase"),
+                        scene->texture_palette_bases[i]);
             const auto column = i % columns;
             const auto row = i / columns;
             const float margin = 8.0F;
@@ -771,11 +808,18 @@ void NativeRenderer::draw(const OrbitCamera& camera,
                 options.wireframe ? 0 : 1);
     glUniform1i(glGetUniformLocation(impl_->mesh_program, "uIndexedTextures"), 0);
     glUniform1i(glGetUniformLocation(impl_->mesh_program, "uPalette"), 1);
-    std::array<GLint, 8> texture_masks{};
+    std::array<GLint, 9> texture_masks{};
     std::copy(impl_->scene->texture_masks.begin(), impl_->scene->texture_masks.end(),
               texture_masks.begin());
     glUniform1iv(glGetUniformLocation(impl_->mesh_program, "uTextureMasks[0]"),
                  static_cast<GLsizei>(texture_masks.size()), texture_masks.data());
+    std::array<GLint, 9> texture_palette_bases{};
+    std::copy(impl_->scene->texture_palette_bases.begin(),
+              impl_->scene->texture_palette_bases.end(),
+              texture_palette_bases.begin());
+    glUniform1iv(glGetUniformLocation(impl_->mesh_program, "uTexturePaletteBases[0]"),
+                 static_cast<GLsizei>(texture_palette_bases.size()),
+                 texture_palette_bases.data());
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D_ARRAY, impl_->scene->indexed_texture_array);
     glActiveTexture(GL_TEXTURE1);

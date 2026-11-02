@@ -14,6 +14,7 @@ import tempfile
 
 
 CANONICAL_DAT_SHA256 = "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
+CANONICAL_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
 EXPECTED_PAIRS = {(model, variant) for model in range(8) for variant in range(13)}
 STAGE_FIELDS = (
     "geometry_pass",
@@ -24,6 +25,8 @@ STAGE_FIELDS = (
     "texture_application_pass",
     "component_group_metadata_pass",
     "wheel_assembly_pass",
+    "wheel_uv_pass",
+    "wheel_material_pass",
     "gpu_draw_pass",
     "visible_geometry_pass",
 )
@@ -39,11 +42,12 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--viewer", required=True, type=Path)
     parser.add_argument("--dat", required=True, type=Path)
+    parser.add_argument("--exe", required=True, type=Path)
     parser.add_argument("--xvfb-run", required=True, type=Path)
     args = parser.parse_args()
 
-    if not args.dat.is_file():
-        print("SKIP: canonical DAT is not available on this runner")
+    if not args.dat.is_file() or not args.exe.is_file():
+        print("SKIP: canonical DAT and hash-pinned executable are required on this runner")
         return 77
     if not args.viewer.is_file():
         return fail("native vehicle viewer executable is missing")
@@ -58,6 +62,14 @@ def main() -> int:
     if actual_hash != CANONICAL_DAT_SHA256:
         return fail("DAT SHA-256 does not match the pinned canonical archive")
 
+    digest = hashlib.sha256()
+    with args.exe.open("rb") as exe_file:
+        for chunk in iter(lambda: exe_file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    actual_exe_hash = digest.hexdigest()
+    if actual_exe_hash != CANONICAL_EXE_SHA256:
+        return fail("EXE SHA-256 does not match the pinned canonical executable")
+
     with tempfile.TemporaryDirectory(prefix="mcr06-asset-validation-") as temporary:
         report = Path(temporary) / "vehicle-appearance-validation.json"
         command = [
@@ -69,6 +81,8 @@ def main() -> int:
             "--validate-all",
             "--dat",
             str(args.dat),
+            "--exe",
+            str(args.exe),
             "--report",
             str(report),
         ]
@@ -87,9 +101,9 @@ def main() -> int:
             return fail(f"viewer report is not valid JSON: {error}")
 
     resources = data.get("resources")
-    if data.get("schema_version") != 7 or not isinstance(resources, list):
-        return fail("report schema version 7 or resource list is missing")
-    if data.get("reference_executable_sha256") != "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af":
+    if data.get("schema_version") != 8 or not isinstance(resources, list):
+        return fail("report schema version 8 or resource list is missing")
+    if data.get("reference_executable_sha256") != CANONICAL_EXE_SHA256:
         return fail("report is not bound to the pinned Asphalt Duell executable")
     pixel_format = data.get("native_pixel_format", {})
     if pixel_format != {
@@ -102,8 +116,10 @@ def main() -> int:
         return fail("report is missing the captured Wine RGB565 pixel format")
     if data.get("wheel_assembly_status", "").split(":", 1)[0] != "native_geometry":
         return fail("report must identify the generated mode-1 wheel geometry")
-    if data.get("wheel_material_status", "").split(":", 1)[0] != "unverified":
-        return fail("report must leave the executable-owned wheel cap material unverified")
+    if data.get("wheel_material_status", "").split(":", 1)[0] != "pass":
+        return fail("report does not confirm the hash-pinned wheel cap material path")
+    if data.get("wheel_texture_asset", {}).get("status") != "loaded":
+        return fail("report does not confirm the embedded wheel texture was loaded")
     if data.get("reference_comparison_status", "").split(":", 1)[0] != "not_compared":
         return fail("batch rows must not claim a matched original-image comparison")
     if data.get("summary", {}).get("total") != 104 or len(resources) != 104:
@@ -121,6 +137,8 @@ def main() -> int:
             or row.get("wheel_face_count") != 52
         ):
             return fail(f"native wheel geometry counts do not match the traced generator for {pair}")
+        if row.get("wheel_uv_pass") != "pass" or row.get("wheel_material_pass") != "pass":
+            return fail(f"wheel cap UV or material binding did not pass for {pair}")
         for field in STAGE_FIELDS:
             status = row.get(field)
             if status not in STAGE_STATUSES:
@@ -153,20 +171,27 @@ def main() -> int:
         "component_group_metadata_pass",
         "gpu_draw_pass",
         "visible_geometry_pass",
+        "wheel_uv_pass",
+        "wheel_material_pass",
     ):
         if counters[field].get("pass", 0) != 104:
             return fail(f"the 104-resource required stage {field} did not pass")
 
     if counters["wheel_assembly_pass"] != {"pass": 104}:
         return fail("all canonical resources must render the traced four-wheel geometry")
+    if counters["wheel_uv_pass"] != {"pass": 104}:
+        return fail("all canonical wheel cap UVs must match the traced descriptor mapping")
+    if counters["wheel_material_pass"] != {"pass": 104}:
+        return fail("all canonical wheel caps must bind the embedded indexed material")
     if references != {"not_compared": 104}:
         return fail("reference comparison must not pass without original-image validation")
 
     print(f"canonical_dat_sha256={actual_hash}")
+    print(f"canonical_exe_sha256={actual_exe_hash}")
     for field in STAGE_FIELDS:
         print(f"{field}={json.dumps(counters[field], sort_keys=True)}")
     print(f"reference_comparison_status={json.dumps(references, sort_keys=True)}")
-    print("Wheel geometry is traced and rendered; cap pixels, steering/spin, and matched original appearance remain unverified.")
+    print("Wheel geometry, cap UVs, and embedded material are traced and rendered; steering/spin and matched original appearance remain unverified.")
     return 0
 
 

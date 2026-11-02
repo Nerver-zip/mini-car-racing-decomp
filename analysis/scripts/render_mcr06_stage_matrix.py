@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the tracked MCR-06 matrix from a schema-7 canonical run report."""
+"""Render the tracked MCR-06 matrix from a schema-8 canonical run report."""
 
 from __future__ import annotations
 
@@ -68,12 +68,15 @@ def render(
 ) -> None:
     data = json.loads(report_path.read_text(encoding="utf-8"))
     resources = data.get("resources")
-    if data.get("schema_version") != 7 or not isinstance(resources, list):
-        raise ValueError("expected a schema-7 report with a resource list")
+    if data.get("schema_version") != 8 or not isinstance(resources, list):
+        raise ValueError("expected a schema-8 report with a resource list")
     if len(resources) != 104:
         raise ValueError("expected exactly 104 model/variant rows")
     if data.get("reference_executable_sha256") != "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af":
         raise ValueError("report is not bound to the pinned executable")
+    if (data.get("wheel_material_status", "").split(":", 1)[0] != "pass"
+            or data.get("wheel_texture_asset", {}).get("status") != "loaded"):
+        raise ValueError("report does not bind the pinned embedded wheel material")
     pairs = {(row.get("model_index"), row.get("variant_index")) for row in resources}
     if pairs != EXPECTED:
         raise ValueError("report does not contain the complete 8 by 13 matrix")
@@ -83,7 +86,8 @@ def render(
         if (row.get("wheel_instance_count") != 4
                 or row.get("wheel_vertex_count") != 64
                 or row.get("wheel_face_count") != 52
-                or row.get("wheel_material_pass") != "unverified"):
+                or row.get("wheel_uv_pass") != "pass"
+                or row.get("wheel_material_pass") != "pass"):
             raise ValueError("native wheel geometry or material status is incomplete")
         counts = row.get("component_group_face_counts")
         if not isinstance(counts, dict) or sum(counts.values()) != row.get("faces"):
@@ -106,9 +110,9 @@ def render(
     }
     report_label = report_path.as_posix()
     lines = [
-        "# MCR-06 full stage matrix (v11)",
+        "# MCR-06 full stage matrix (v13)",
         "",
-        f"This tracked matrix is generated from the fresh schema-7 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. Pipeline passes do not establish native-appearance compatibility.",
+        f"This tracked matrix is generated from the fresh schema-8 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. Pipeline passes do not establish native-appearance compatibility.",
         "",
         "## Aggregate results",
         "",
@@ -116,15 +120,15 @@ def render(
         "- Required viewer stages (geometry, texture decode, pixel conversion, UV addressing, material binding, texture application, component-group metadata, generated wheel geometry, GPU draw, and visible geometry): "
         + "; ".join(f"{PIPELINE_LABELS[field]} {count}/104 `PASS`" for field, count in pipeline_counts.items())
         + ".",
-        "- Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. The cap material is `UNVERIFIED` because it selects an extra executable-owned descriptor whose pixels are not copied into the viewer; dynamic steering and spin are also unverified.",
+        "- Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Dynamic steering and spin remain unverified.",
         "- Original-image comparison: 104/104 `NOT_COMPARED`; the available picker captures have unmatched camera, scale, lighting, and runtime variant.",
         "",
         "## Per-resource matrix",
         "",
         "Pipeline order: Geometry / Decode / Pixel / UV / Material / Apply / Groups / Wheel geometry / GPU / Visible. Group entries list `group_id:face_count` for every byte value present in that resource.",
         "",
-        "| Model | Variant | DAT | Vertices | Faces | Textured faces | Textures | Groups (face counts) | Pipeline | Wheels | Wheel material | Reference |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- | --- | --- |",
+        "| Model | Variant | DAT | Vertices | Faces | Textured faces | Textures | Groups (face counts) | Pipeline | Wheels | Wheel UV | Wheel material | Reference |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- | --- | --- | --- |",
     ]
     for row in resources:
         model = MODELS[row["model_index"]]
@@ -135,13 +139,13 @@ def render(
         pipeline = " / ".join(row[field].upper() for field in PIPELINE)
         wheels = f"PASS ({row['wheel_instance_count']}/{row['wheel_vertex_count']}/{row['wheel_face_count']})"
         lines.append(
-            f"| {model} | {row['variant_index']} | {row['dat_id']} | {row['vertices']} | {row['faces']} | {row['textured_faces']} | {row['textures']} | {groups} | {pipeline} | {wheels} | {row['wheel_material_pass'].upper()} | {row['reference_comparison_status'].upper()} |"
+            f"| {model} | {row['variant_index']} | {row['dat_id']} | {row['vertices']} | {row['faces']} | {row['textured_faces']} | {row['textures']} | {groups} | {pipeline} | {wheels} | {row['wheel_uv_pass'].upper()} | {row['wheel_material_pass'].upper()} | {row['reference_comparison_status'].upper()} |"
         )
 
     lines.extend(
         [
             "",
-            "The mode-1 loader generates two 16-vertex front/rear wheel pairs using the header radii and width, then emits eight side quads, four tire-side triangles, and one cap quad per wheel. `FUN_00416470` selects the front/rear axle offsets and alternates lateral reflection. The viewer applies the static placement and zero steering/spin; the extra cap descriptor's executable-owned pixels remain unverified.",
+            "The mode-1 loader generates two 16-vertex front/rear wheel pairs using the header radii and width, then emits eight side quads, four tire-side triangles, and one cap quad per wheel. `FUN_00416470` selects the front/rear axle offsets and alternates lateral reflection. `FUN_00415ec0` maps the cap quad across the embedded 64×16 descriptor. The viewer reads its 16-entry palette and indexed pixels from the hash-pinned executable at file offset 397432 and binds them as a separate palette-backed layer. Dynamic steering/spin, native lighting, and exact raster parity remain open.",
             "",
             "The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. Full picker projection/light matching, runtime variant selection, exact quad span behavior, and protected remote validation remain open. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).",
             capture_comparison,
