@@ -1200,3 +1200,139 @@ validates both trace summaries, all four screenshot hashes against their
 summaries, pinned asset hashes, complete vehicle/map payload reads, and the
 change from DAT 0 to DAT 1.
 All 104 visibility masks remain `NOT_APPLIED`.
+
+## 2026-11-02 selected model and picker projection comparison
+
+To reproduce the isolated run, select `Straßenkreuzer` by advancing two rows
+from the initial `Kleinwagen`, then buy it, confirm the initial green/hillside
+course, and capture the picker, track screen, and race start. Keep the runner
+in its default headless mode; its private-Xvfb smoke test, pinned read-only
+media, isolated Wine prefix, network isolation, bounded timeout, and cleanup
+remain required.
+
+```sh
+MCR03_TRACE_FILE_IO=1 MCR03_TIMEOUT_SECONDS=120 \
+MCR03_CAPTURE_DELAY_SECONDS=110 MCR03_CAPTURE_SCREEN=1 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --skip-trailer-after 15 \
+    --click-after 37 82 110 --click-after 39 82 110 \
+    --click-after 47 82 398 --click-after 49 82 398 \
+    --click-after 56 530 410 --click-after 58 530 410 \
+    --click-after 65 443 449 --click-after 67 443 449 \
+    --click-after 78 530 373 --click-after 81 530 373 \
+    --capture-at 84 --click-after 92 438 432 --capture-at 95 \
+    --click-after 103 443 449 --capture-at 115 \
+    '/run/media/nerver/Asphalt Duell'
+```
+
+Bind the three captures to the buffer-free trace summary:
+
+```sh
+vehicle_run=analysis/raw/runtime-traces/mcr03/followup/20261102T161245Z-1109065
+python3 analysis/scripts/summarize_mcr03_dat_reads.py \
+  --run-dir "$vehicle_run" \
+  --catalog analysis/evidence/datfile-catalog.json \
+  --picker-capture '84=Straßenkreuzer' \
+  --picker-capture '95=Track selection' \
+  --picker-capture '115=Race start' \
+  --output "$vehicle_run/dat-read-summary.json"
+sha256sum "$vehicle_run/file-access.log"
+```
+
+The trace's second full DAT 261 read begins 0.113 seconds after final track
+confirmation. This is the row-2 variant-8 payload; DAT 287 is read once, and
+the same course selection fully reads candidate DAT 0. The trace correlates the
+selected vehicle and course resources but does not sample the submitted render
+pointer or prove that the visibility row-run reached the vehicle draw.
+
+To complete the vehicle/course control pair, repeat the same two-row
+Straßenkreuzer sequence, then advance the course preview once before
+confirming:
+
+```sh
+MCR03_TRACE_FILE_IO=1 MCR03_TIMEOUT_SECONDS=120 \
+MCR03_CAPTURE_DELAY_SECONDS=110 MCR03_CAPTURE_SCREEN=1 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --skip-trailer-after 15 \
+    --click-after 37 82 110 --click-after 39 82 110 \
+    --click-after 47 82 398 --click-after 49 82 398 \
+    --click-after 56 530 410 --click-after 58 530 410 \
+    --click-after 65 443 449 --click-after 67 443 449 \
+    --click-after 78 530 373 --click-after 81 530 373 \
+    --click-after 92 438 432 --click-after 98 513 238 \
+    --capture-at 101 --click-after 105 443 449 --capture-at 118 \
+    '/run/media/nerver/Asphalt Duell'
+```
+
+The fourth control run is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T162846Z-1111593/`.
+Summarize its two captures:
+
+```sh
+desert_vehicle_run=analysis/raw/runtime-traces/mcr03/followup/20261102T162846Z-1111593
+python3 analysis/scripts/summarize_mcr03_dat_reads.py \
+  --run-dir "$desert_vehicle_run" \
+  --catalog analysis/evidence/datfile-catalog.json \
+  --picker-capture '101=Track selection after one next-arrow click' \
+  --picker-capture '118=Race start' \
+  --output "$desert_vehicle_run/dat-read-summary.json"
+sha256sum "$desert_vehicle_run/file-access.log"
+```
+
+The trace again reads DAT 261 twice and DAT 287 once, then fully reads DAT 1
+(4,026,544 bytes in 41 calls); DAT 0 is absent. The second DAT 261 read starts
+0.231 seconds after the final track confirmation. Together with the two
+Kleinwagen runs, the controlled four-case comparison holds vehicle choice
+constant while changing course and holds course constant while changing the
+vehicle. This supports course-dependent visibility-resource loading for both
+tested vehicles. The selector pair, caller of the resource read, row-run
+application, and group mask remain unknown.
+
+Compare the row-2 variant-0 and variant-8 sweeps with the isolated picker
+thumbnail. The tool verifies sweep manifests against the pinned EXE/DAT,
+model/variant IDs, and capture lists before scoring silhouettes:
+
+```sh
+python3 analysis/scripts/score_mcr06_picker_single_fit.py \
+  --label Straßenkreuzer \
+  --original-image "$vehicle_run/picker-84s.png" \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model2-v0-fixed-matrix-v23 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model2-v8-runtime-picker-20261102-retry1 \
+  --fit-variant 8 \
+  --output "$vehicle_run/variant-projection-fit.json" \
+  --overlay "$vehicle_run/variant-projection-fit.png"
+```
+
+For this capture, shape-normalized IoU is 0.790159 for variant 0 and 0.788671
+for variant 8, so normalized shape alone cannot distinguish them. At captured
+viewer scale after bounding-box centering, variant 8 scores 0.779269 and
+variant 0 scores 0.293905. Variant 8's unit projection scores 0.766535; a
+local yaw/scale/translation fit scores 0.805068, an improvement of 0.038533.
+The single-image fit is diagnostic and does not recover native camera
+parameters or establish pixel parity.
+
+Regenerate the tracked stage matrix with the selected-car read and projection
+reports in addition to the prior 104-resource and course-selection reports:
+
+```sh
+python3 analysis/scripts/render_mcr06_stage_matrix.py \
+  --report analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json \
+  --output analysis/evidence/mcr-06-stage-matrix.md \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v26-angle-trace \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
+  --color-ranking-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/variant-color-ranking.json \
+  --runtime-dat-read-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/dat-read-summary.json \
+  --race-entry-dat-read-report analysis/raw/runtime-traces/mcr03/followup/20261102T154348Z-1104517/dat-read-summary.json \
+  --alternate-course-dat-read-report analysis/raw/runtime-traces/mcr03/followup/20261102T160102Z-1107036/dat-read-summary.json \
+  --alternate-vehicle-dat-read-report "$vehicle_run/dat-read-summary.json" \
+  --alternate-vehicle-course-dat-read-report "$desert_vehicle_run/dat-read-summary.json" \
+  --selected-model-projection-report "$vehicle_run/variant-projection-fit.json" \
+  --picker-angle-off-report analysis/raw/mcr06-picker-fine-angle-v1/angle-review-v8-culling-off.json \
+  --picker-angle-on-report analysis/raw/mcr06-picker-fine-angle-v1/angle-review-v8-culling-on.json \
+  --projection-fit-report analysis/raw/mcr06-picker-fine-angle-v1/global-projection-fit-v2.json
+```
+
+The regenerated matrix keeps all 104 pipeline rows at `PASS`, visibility masks
+at `NOT_APPLIED`, and original-image references at `NOT_COMPARED`. The local
+104 PPM captures remain byte-identical to v25. PR #8 stays Draft; `linux` is
+`SKIPPED` under the updated `main` Draft policy and is not treated as a pass.

@@ -3076,3 +3076,92 @@ The alternate run's summary, screenshots, read trace, hash checks, and runner
 logs remain under ignored `analysis/raw/`. The [stage matrix](mcr-06-stage-matrix.md)
 checks both run summaries and screenshot hashes before recording the paired
 course/resource result.
+
+## 2026-11-02 follow-up: selected Straßenkreuzer resource and picker projection
+
+Isolated run `analysis/raw/runtime-traces/mcr03/followup/20261102T161245Z-1109065/`
+advanced two picker rows from the initial Kleinwagen to the visible
+`Straßenkreuzer`, bought the selected vehicle, confirmed the initial course,
+and captured the picker, track screen, and race start. The mandatory private
+Xvfb smoke passed; the canonical read-only ISO and repository/mounted EXE/DAT
+hashes matched; and the bounded 120-second run stopped with expected status
+124. The trace contains 1,238 reads, zero failures, and no syscall buffers.
+Its SHA-256 is
+`7ede2e4d1fab9d50dba93c10aea6da704c4c21125a067e854e44858b6a97a6d3`.
+
+The first resource reads are DAT 287 at `13:14:04.856920` (ordinal 43) and
+DAT 261 at `13:14:04.857885` (ordinal 44). DAT 261 is the row-2 variant-8
+entry; the picker screenshot displays the row-2 `Straßenkreuzer` label. After
+the final track-confirm click at `13:14:42.746131`, the same process rereads
+all 38,170 bytes of DAT 261 at `13:14:42.859039`, 0.113 seconds later. DAT
+287 is read only once in this run. This strongly supports DAT 261 being loaded
+for the selected race vehicle, while the submitted DAT-to-render pointer
+remains unsampled. The same initial course loads visibility candidate DAT 0,
+consistent with the earlier Kleinwagen run; the paired course-arrow run
+changes DAT 0 to DAT 1 while keeping DAT 287. These reads distinguish the
+selected vehicle payload from a course-dependent visibility-resource load,
+but they do not prove which caller selected the map or whether a row-run mask
+reached the vehicle renderer.
+
+A fourth controlled run, `analysis/raw/runtime-traces/mcr03/followup/20261102T162846Z-1111593/`,
+kept `Straßenkreuzer` selected and advanced the course preview once to the
+desert circuit before confirmation. The private-Xvfb smoke and pinned mounted
+media checks passed; the isolated Wine process reached its configured
+120-second timeout and cleaned up. The 101-second capture shows the desert
+course preview, and the 118-second capture shows the same yellow/black car at
+the desert race start. Their SHA-256 values are
+`b06a36a3fb3a751c7521941a81e6172947b7bb3acc659474cfc348784d7c9278` and
+`a7ce40c7347274535d11cf8a8fcca26d79fafef1c5c7f867a420ababd3e41532`.
+
+This run reads DAT 287 once (`13:30:04.615582`), then reads all 38,170 bytes
+of DAT 261 twice (`13:30:04.616669` and `13:30:44.792855`). The second DAT
+261 read begins 0.231 seconds after the final track-confirm click at
+`13:30:44.561523`. It then fully reads visibility candidate DAT 1 in 41 calls
+(4,026,544 bytes), beginning at `13:30:44.871383`; DAT 0 is not read. The
+DAT 1 read begins 0.079 seconds after the second DAT 261 read. In the initial
+course Straßenkreuzer run, candidate DAT 0 begins 0.047 seconds after the same
+second full DAT 261 read.
+buffer-free trace SHA-256 is
+`75f7129e1cc4565fe83593ba87775b781696564e1557fc831a63736bd5ce47cb` (1,250
+reads, zero failures).
+
+The four controlled race-entry cases now vary vehicle and course independently:
+Kleinwagen loads DAT 287 with candidate DAT 0 on the initial course and DAT 1
+after the course arrow; Straßenkreuzer loads DAT 261 with candidate DAT 0 on
+the initial course and DAT 1 after the same arrow. This strengthens the
+course-dependent resource-load finding across two vehicle choices. It still
+does not expose the selector pair, prove candidate data reached
+`FUN_0044c0c0`/the row-run consumer, or identify the active group mask.
+
+The new 84-second picker screenshot also enables a matched-size projection
+comparison. Shape-normalized silhouette IoU is 0.790159 for model-2 variant 0
+and 0.788671 for variant 8, so that metric alone does not distinguish these
+resources. At the viewer's captured pixel scale after centering the silhouette
+boxes, variant 8 scores 0.779269 and variant 0 scores 0.293905. This scale
+comparison supports variant 8 and agrees with the complete DAT 261 reread.
+The separate color-histogram diagnostic ranks variant 8 first in all four
+settings for this capture; these independent image measures still do not
+sample the renderer pointer.
+
+For variant 8, the unit screen projection at yaw 120 scores 0.766535 on the
+new picker silhouette. The reproducible local search uses yaws within ±10° of
+the normalized best and scales 0.90–1.10 in 0.005 steps, with x shifts from
+−6 to +6 px and y shifts from −4 to +4 px. It scores 0.805068 at yaw 120,
+scale 1.005, and shift (+5, 0) px, a +0.038533 change. The coral/cyan/white
+fit overlay is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T161245Z-1109065/variant-projection-fit.png`
+under ignored `analysis/raw/`. This fit is calibrated to one picker image; it
+does not establish native screen parameters, visibility, lighting, or pixel
+parity.
+
+The 104-resource v26 textured render pipeline is unchanged and its PPM captures
+remain byte-identical to v25. The regenerated [stage
+matrix](mcr-06-stage-matrix.md) retains all 12 viewer stages at 104/104
+`PASS`, while the original-image comparisons remain `NOT_COMPARED` and every
+visibility mask remains `NOT_APPLIED`. The stage matrix now checks the
+selected-car trace, click timing, candidate 0/8 sweep manifests, and the
+projection-score report before recording this comparison. The PR remains
+Draft with recommendation `NEEDS FOLLOW-UP`; its public `linux` check remains
+`SKIPPED` under the updated `main` policy. Exact submitted-pointer evidence,
+active visibility selectors, row-run application, group masks, and textured
+pixel comparison remain open.

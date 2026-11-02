@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Summarize path-filtered strace reads of the canonical MCR-03 DAT file.
 
-The output contains archive offsets, resource IDs, and first-read ordering.
-It never copies or prints syscall buffer contents.
+The output contains archive offsets, resource IDs, syscall read segments, and
+first-read ordering. It never copies or prints syscall buffer contents.
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
     }
 
     def attribute_range(
-        start: int, length: int, pid: int, timestamp: str
+        start: int, length: int, pid: int, timestamp: str, syscall: str
     ) -> bool:
         end = start + length
         cursor = start
@@ -111,6 +111,7 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
                     "read_calls": 0,
                     "bytes_read": 0,
                     "intervals": [],
+                    "read_events": [],
                 }
                 resources[entry["id"]] = resource
                 resource_first_read_order.append({
@@ -123,6 +124,13 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
                 })
             resource = resources[entry["id"]]
             _add_interval(resource, cursor, stop)
+            resource["read_events"].append({
+                "timestamp": timestamp,
+                "pid": pid,
+                "syscall": syscall,
+                "offset": cursor,
+                "bytes": stop - cursor,
+            })
             cursor = stop
         return unmapped
 
@@ -148,7 +156,7 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
             start = position
             counters["total_read_bytes"] += result
             if result and attribute_range(
-                    start, result, int(match["pid"]), match["timestamp"]):
+                    start, result, int(match["pid"]), match["timestamp"], call):
                 counters["unmapped_read_calls"] += 1
             position = start + result
             continue
@@ -164,7 +172,7 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
             start = int(requested.group(2))
             counters["total_read_bytes"] += result
             if result and attribute_range(
-                    start, result, int(match["pid"]), match["timestamp"]):
+                    start, result, int(match["pid"]), match["timestamp"], call):
                 counters["unmapped_read_calls"] += 1
             continue
 

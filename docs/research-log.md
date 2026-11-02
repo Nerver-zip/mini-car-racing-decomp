@@ -1707,3 +1707,43 @@ Attached the alternate course-picker and race-start screenshots to Draft PR #8
 with GitHub CLI `--attach`, then verified both hosted attachment links and the
 updated body. The PR remains Draft and its public `linux` check remains
 `SKIPPED` under the Draft policy.
+
+## analysis(mcr-06): measure selected-car picker projection
+
+2026-11-02. Correlated isolated run `20261102T161245Z-1109065` with a visible
+`Straßenkreuzer` picker selection and race-start frame. Its buffer-free trace
+records DAT 287 once and the complete DAT 261 row-2 variant-8 payload twice;
+the second DAT 261 read starts 0.113 seconds after final track confirmation.
+The same initial course reads candidate DAT 0. This supports vehicle-resource
+selection and course-dependent map loading, while the submitted renderer
+pointer, selector pair, and row-run mask remain unobserved.
+
+Added `score_mcr06_picker_single_fit.py` for a hash-pinned model/variant
+silhouette comparison and bounded local projection fit. On the new picker
+capture, scale-preserving IoU is 0.779269 for variant 8 versus 0.293905 for
+variant 0; normalized shape IoU is 0.788671 versus 0.790159. For variant 8,
+the unit projection scores 0.766535 and a scale-1.005, +5-pixel horizontal
+fit scores 0.805068 (+0.038533). The overlay and reports stay under ignored
+`analysis/raw/`; the result is a single-image diagnostic, not pixel parity.
+
+Extended the trace summary with per-resource read timestamps/offsets and the
+stage-matrix renderer with checks for the selected-car read events, click
+timing, screenshot hash, candidate sweep manifests, and fit report. Updated
+appearance evidence, validation instructions, and the roadmap. The regenerated
+schema-9 matrix still records 104/104 pipeline passes, 104 `NOT_APPLIED`
+visibility masks, and 104 `NOT_COMPARED` original-image rows; v26 remains
+byte-identical to v25. Python compilation and the DAT trace regression tests
+passed (4/4); matrix regeneration, the 104-row status audit, and
+`git diff --check` passed. No C++ renderer code changed.
+
+PR #8 remains Draft with recommendation `NEEDS FOLLOW-UP`. The public `linux`
+check is intentionally `SKIPPED` by `main`'s Draft policy. The protected
+canonical-asset workflow still has no remote protected result.
+
+Added a fourth isolated race-entry comparison, holding `Straßenkreuzer` / DAT
+261 constant while advancing the course once. The same process reads DAT 261
+twice and DAT 287 once, then fully reads candidate DAT 1; it does not read DAT
+0. With the paired Kleinwagen runs and the initial-course Straßenkreuzer run,
+this completes a two-vehicle/two-course resource-load comparison. The row-run
+consumer and active mask remain unknown. Updated the stage-matrix validation
+to require this fourth summary and its desert-preview/race screenshot hashes.

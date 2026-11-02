@@ -197,6 +197,19 @@ and matched visual parity remain open.
       actual render pointer, selector pair, row-run application, and group
       mask remain unknown. The earlier picker-only cycle read none of IDs 0–39
       or 41–50, which does not prove picker visibility is skipped.
+      A focused `Straßenkreuzer` run then showed DAT 261 reread 0.113 seconds
+      after final track confirmation, while DAT 287 was read once and the
+      initial-course candidate stayed DAT 0. Against that capture, variant 8
+      scores 0.779269 at captured viewer scale versus 0.293905 for variant 0.
+      A local picker-silhouette fit raises variant 8 from 0.766535 to 0.805068
+      at yaw 120°, scale 1.005, and +5 px horizontal shift. This is a measured
+      single-image diagnostic; pointer, native projection parameters, and
+      row-run application remain unobserved.
+      A fourth race-entry run holds `Straßenkreuzer` / DAT 261 constant, then
+      advances the course once: the only fully read visibility candidate
+      changes from DAT 0 to DAT 1. Together with the two Kleinwagen cases, this
+      is a two-vehicle/two-course resource-load comparison; it still does not
+      show that either payload reached the row-run consumer.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
       from fresh v26 captures with the native fixed-point picker vertex stage,
@@ -262,14 +275,19 @@ establish appearance parity.
 
 ### Remaining MCR-06 review gates
 
-Next investigation cycles prioritize the actual DAT-to-render pointer and
-row-run/group mask at render submission. Paired race-entry runs keep DAT 287
-constant while one course-selector step changes the only fully read visibility
-candidate from DAT 0 to DAT 1. This supports course-dependent resource
-selection, while selector fields and mask application remain unobserved. Picker
-projection continues to use the measured 2-degree local yaw refinement and
-shared-fit result against pinned isolated captures. Report quantitative
-deltas alongside image review.
+Next investigation cycles prioritize the verified selected model/variant at
+the submitted renderer pointer, the picker projection against matched
+original-game captures, and visibility selection through actual row-run mask
+application. The Kleinwagen and Straßenkreuzer course pairs each keep their
+vehicle DAT constant while one course-selector step changes the only fully
+read candidate from DAT 0 to DAT 1. Together with the initial-course
+comparison across DAT 287 and DAT 261, this supports course/resource selection
+independently of the two tested vehicle resources. The selector fields and
+mask application remain unobserved.
+Projection work should report bounded silhouette and pixel-scale deltas with
+the reference screenshot and overlay; single-image fits remain diagnostics.
+Keep PR #8 Draft until these render/visibility links and matched textured-pixel
+comparisons are evidenced.
 
 - [x] Trace and render the mode-1 wheel geometry and its static placement.
       `FUN_00415d20` and `FUN_00415ec0` generate the wheel vertices/faces;

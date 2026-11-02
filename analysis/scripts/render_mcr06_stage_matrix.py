@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -400,7 +401,11 @@ def runtime_dat_read_section(path: Path) -> list[str]:
 
 
 def read_race_entry_report(
-    path: Path, expected_captures: dict[int, str]
+    path: Path,
+    expected_captures: dict[int, str],
+    vehicle_dat_id: int = 287,
+    vehicle_length: int = 45651,
+    vehicle_read_calls: int = 2,
 ) -> dict[str, object]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if (data.get("schema") != "mcr.mcr03-dat-read-summary.v2"
@@ -422,14 +427,17 @@ def read_race_entry_report(
             or int(event_counts.get("failed_reads", -1)) != 0
             or int(event_counts.get("read_calls", 0)) <= 0):
         raise ValueError("race-entry trace has failed reads or no read events")
-    vehicle = by_id.get(287)
+    vehicle = by_id.get(vehicle_dat_id)
     visibility_candidates = set(range(40)) | set(range(41, 51))
     visibility_reads = sorted(set(by_id) & visibility_candidates)
-    if (vehicle is None or vehicle.get("length") != 45651
+    if (vehicle is None or vehicle.get("length") != vehicle_length
             or vehicle.get("unique_bytes") != vehicle.get("length")
-            or vehicle.get("bytes_read") != 2 * vehicle.get("length")
-            or vehicle.get("read_calls") != 2):
-        raise ValueError("race-entry trace must contain two full reads of DAT 287")
+            or vehicle.get("bytes_read") != vehicle_read_calls * vehicle.get("length")
+            or vehicle.get("read_calls") != vehicle_read_calls):
+        raise ValueError(
+            f"race-entry trace must contain {vehicle_read_calls} full reads of "
+            f"DAT {vehicle_dat_id}"
+        )
     if len(visibility_reads) != 1:
         raise ValueError("race-entry trace must contain exactly one visibility candidate")
     visibility_id = visibility_reads[0]
@@ -442,7 +450,8 @@ def read_race_entry_report(
     if not isinstance(first_read_order, list):
         raise ValueError("race-entry DAT read summary has no first-read order")
     first_vehicle = next(
-        (item for item in first_read_order if int(item.get("id", -1)) == 287), None
+        (item for item in first_read_order
+         if int(item.get("id", -1)) == vehicle_dat_id), None
     )
     first_visibility = next(
         (item for item in first_read_order
@@ -452,7 +461,9 @@ def read_race_entry_report(
             or not isinstance(first_visibility.get("timestamp"), str)
             or int(first_visibility.get("ordinal", -1))
             <= int(first_vehicle.get("ordinal", -1))):
-        raise ValueError("visibility resource was not first read after vehicle DAT 287")
+        raise ValueError(
+            f"visibility resource was not first read after vehicle DAT {vehicle_dat_id}"
+        )
     trace_path = path.parent / "file-access.log"
     if not trace_path.is_file() or hashlib.sha256(trace_path.read_bytes()).hexdigest() != data.get("trace_sha256"):
         raise ValueError("race-entry trace file does not match the summarized SHA-256")
@@ -487,9 +498,11 @@ def read_race_entry_report(
         "trace_sha256": trace_hash,
         "read_calls": int(event_counts["read_calls"]),
         "vehicle": vehicle,
+        "first_vehicle": first_vehicle,
         "visibility": visibility,
         "first_visibility": first_visibility,
         "captures": capture_rows,
+        "resources": by_id,
     }
 
 
@@ -572,6 +585,214 @@ def race_entry_read_section(
         *table_rows,
         "",
         trace_note,
+    ]
+
+
+def selected_model_race_read_section(
+    path: Path,
+    projection_path: Path | None,
+    alternate_course_vehicle_path: Path,
+) -> list[str]:
+    report = read_race_entry_report(
+        path,
+        {
+            84: "Straßenkreuzer",
+            95: "Track selection",
+            115: "Race start",
+        },
+        vehicle_dat_id=261,
+        vehicle_length=38170,
+        vehicle_read_calls=2,
+    )
+    resources = report["resources"]
+    other_vehicle = resources.get(287)
+    if (other_vehicle is None or other_vehicle.get("length") != 45651
+            or other_vehicle.get("read_calls") != 1
+            or other_vehicle.get("bytes_read") != 45651
+            or other_vehicle.get("unique_bytes") != 45651):
+        raise ValueError("Straßenkreuzer race run must read DAT 287 only once")
+    if report["visibility"]["id"] != 0:
+        raise ValueError("Straßenkreuzer run must retain visibility candidate DAT 0")
+    if (int(report["first_vehicle"].get("ordinal", -1)) != 44
+            or int(report["first_visibility"].get("ordinal", -1)) <= 44):
+        raise ValueError("Straßenkreuzer and visibility-resource read order is unexpected")
+    read_events = report["vehicle"].get("read_events")
+    if not isinstance(read_events, list) or len(read_events) != 2:
+        raise ValueError("DAT 261 summary must retain its two complete read events")
+    vehicle_offset = int(report["vehicle"]["offset"])
+    vehicle_length = int(report["vehicle"]["length"])
+    if any(
+        event.get("offset") != vehicle_offset
+        or event.get("bytes") != vehicle_length
+        or event.get("syscall") != "read"
+        for event in read_events
+    ):
+        raise ValueError("DAT 261 read events must each cover the full payload")
+
+    def map_load_after_vehicle_read(model_report: dict[str, object]) -> float:
+        selected_events = model_report["vehicle"].get("read_events")
+        map_events = model_report["visibility"].get("read_events")
+        if (not isinstance(selected_events, list) or len(selected_events) != 2
+                or not isinstance(map_events, list) or not map_events):
+            raise ValueError("selected-car and visibility summaries must retain read events")
+        selected_event = selected_events[-1]
+        map_event = map_events[0]
+        if selected_event.get("pid") != map_event.get("pid"):
+            raise ValueError("vehicle and visibility resources were not read by the same process")
+        selected_time = datetime.strptime(
+            selected_event["timestamp"], "%H:%M:%S.%f"
+        )
+        map_time = datetime.strptime(map_event["timestamp"], "%H:%M:%S.%f")
+        delay = (map_time - selected_time).total_seconds()
+        if not 0 <= delay <= 1:
+            raise ValueError("visibility candidate did not begin loading after the selected car")
+        return delay
+
+    map_after_vehicle = map_load_after_vehicle_read(report)
+    click_path = path.parent / "click-input-11.log"
+    buy_path = path.parent / "click-input-10.log"
+    car_cycle_paths = (path.parent / "click-input-8.log", path.parent / "click-input-9.log")
+    if (not click_path.is_file() or not buy_path.is_file()
+            or any(not item.is_file() for item in car_cycle_paths)):
+        raise ValueError("Straßenkreuzer runtime input logs are incomplete")
+    if ("(438,432)" not in buy_path.read_text(encoding="utf-8")
+            or "(443,449)" not in click_path.read_text(encoding="utf-8")
+            or any("(530,373)" not in item.read_text(encoding="utf-8")
+                   for item in car_cycle_paths)):
+        raise ValueError("Straßenkreuzer purchase or final track-confirm input differs")
+    click_time = datetime.fromtimestamp(click_path.stat().st_mtime).strftime("%H:%M:%S.%f")
+    click_dt = datetime.strptime(click_time, "%H:%M:%S.%f")
+    selected_read_dt = datetime.strptime(read_events[1]["timestamp"], "%H:%M:%S.%f")
+    delay_seconds = (selected_read_dt - click_dt).total_seconds()
+    if not 0 <= delay_seconds <= 1:
+        raise ValueError("DAT 261 full reread did not immediately follow track confirmation")
+
+    alternate = read_race_entry_report(
+        alternate_course_vehicle_path,
+        {
+            101: "Track selection after one next-arrow click",
+            118: "Race start",
+        },
+        vehicle_dat_id=261,
+        vehicle_length=38170,
+        vehicle_read_calls=2,
+    )
+    alternate_resources = alternate["resources"]
+    alternate_other_vehicle = alternate_resources.get(287)
+    if (alternate_other_vehicle is None
+            or alternate_other_vehicle.get("length") != 45651
+            or alternate_other_vehicle.get("read_calls") != 1
+            or alternate_other_vehicle.get("bytes_read") != 45651
+            or alternate_other_vehicle.get("unique_bytes") != 45651
+            or alternate["visibility"]["id"] != 1
+            or int(alternate["first_vehicle"].get("ordinal", -1)) != 44
+            or int(alternate["first_visibility"].get("ordinal", -1)) <= 44):
+        raise ValueError(
+            "Straßenkreuzer desert run must keep DAT 261 and change visibility to DAT 1"
+        )
+    alternate_events = alternate["vehicle"].get("read_events")
+    if (not isinstance(alternate_events, list) or len(alternate_events) != 2
+            or any(event.get("offset") != int(alternate["vehicle"]["offset"])
+                   or event.get("bytes") != int(alternate["vehicle"]["length"])
+                   or event.get("syscall") != "read"
+                   for event in alternate_events)):
+        raise ValueError("desert run DAT 261 read events must each cover the full payload")
+    alternate_map_after_vehicle = map_load_after_vehicle_read(alternate)
+    alternate_dir = alternate_course_vehicle_path.parent
+    alternate_confirm_path = alternate_dir / "click-input-12.log"
+    alternate_course_path = alternate_dir / "click-input-11.log"
+    alternate_buy_path = alternate_dir / "click-input-10.log"
+    if (not alternate_confirm_path.is_file()
+            or not alternate_course_path.is_file()
+            or not alternate_buy_path.is_file()
+            or "(443,449)" not in alternate_confirm_path.read_text(encoding="utf-8")
+            or "(513,238)" not in alternate_course_path.read_text(encoding="utf-8")
+            or "(438,432)" not in alternate_buy_path.read_text(encoding="utf-8")):
+        raise ValueError("Straßenkreuzer desert run inputs do not match the controlled sequence")
+    alternate_click_time = datetime.fromtimestamp(
+        alternate_confirm_path.stat().st_mtime
+    ).strftime("%H:%M:%S.%f")
+    alternate_click_dt = datetime.strptime(alternate_click_time, "%H:%M:%S.%f")
+    alternate_read_dt = datetime.strptime(
+        alternate_events[1]["timestamp"], "%H:%M:%S.%f"
+    )
+    alternate_delay = (alternate_read_dt - alternate_click_dt).total_seconds()
+    if not 0 <= alternate_delay <= 1:
+        raise ValueError("desert run DAT 261 reread did not immediately follow track confirmation")
+
+    first_vehicle = report["first_vehicle"]
+    capture_rows = sorted(
+        [*report["captures"], *alternate["captures"]],
+        key=lambda item: item["seconds"],
+    )
+    if [item["seconds"] for item in capture_rows] != [84, 95, 101, 115, 118]:
+        raise ValueError("Straßenkreuzer report capture order is unexpected")
+    vehicle_course_rows = [
+        "| Straßenkreuzer course choice | Complete vehicle reads | Visibility candidate first read |",
+        "| --- | --- | --- |",
+        f"| Initial course | `DAT 261` ×2; `DAT 287` ×1 | `DAT 0` / ordinal {report['first_visibility']['ordinal']} at `{report['first_visibility']['timestamp']}` ({map_after_vehicle:.3f}s after DAT 261 reread) |",
+        f"| One next-arrow step (desert) | `DAT 261` ×2; `DAT 287` ×1 | `DAT 1` / ordinal {alternate['first_visibility']['ordinal']} at `{alternate['first_visibility']['timestamp']}` ({alternate_map_after_vehicle:.3f}s after DAT 261 reread) |",
+    ]
+    projection_lines: list[str] = []
+    if projection_path is not None:
+        projection = json.loads(projection_path.read_text(encoding="utf-8"))
+        reference = projection.get("reference")
+        candidates = projection.get("candidates")
+        if (projection.get("schema_version") != 1
+                or projection.get("comparison_status") != "qualitative_only"
+                or not isinstance(reference, dict)
+                or reference.get("label") != "Straßenkreuzer"
+                or reference.get("model_index") != 2
+                or reference.get("capture_sha256") != capture_rows[0]["sha256"]
+                or not isinstance(candidates, list)):
+            raise ValueError("picker projection report is not bound to the selected-car capture")
+        by_variant = {int(item["variant_index"]): item for item in candidates}
+        if len(by_variant) != len(candidates) or set(by_variant) != {0, 8}:
+            raise ValueError("picker projection comparison must include variants 0 and 8")
+        for variant, expected_dat_id in ((0, 253), (8, 261)):
+            candidate = by_variant[variant]
+            sweep = Path(str(candidate["candidate_directory"])) / "sweep.json"
+            if (candidate.get("model_index") != 2
+                    or candidate.get("dat_resource_id") != expected_dat_id
+                    or not sweep.is_file()
+                    or hashlib.sha256(sweep.read_bytes()).hexdigest()
+                    != candidate.get("sweep_manifest_sha256")):
+                raise ValueError(f"picker projection candidate variant {variant} lost its pinned sweep")
+        variant_0 = by_variant[0]
+        variant_8 = by_variant[8]
+        fit = variant_8.get("local_fit")
+        unit = variant_8.get("unit_projection_at_normalized_best")
+        if (not isinstance(fit, dict) or not isinstance(unit, dict)
+                or fit.get("yaw_degrees") != 120
+                or fit.get("uniform_scale") != 1.005
+                or fit.get("translation_x_px") != 5
+                or fit.get("translation_y_px") != 0
+                or float(fit.get("delta_from_unit_projection", 0)) <= 0):
+            raise ValueError("picker projection report has no improving local variant-8 fit")
+        projection_lines = [
+            "",
+            f"Against the 84-second picker capture (SHA-256 `{capture_rows[0]['sha256']}`), normalized silhouettes rank model-2 variants 0 and 8 almost evenly at {variant_0['normalized_shape_best']['iou']:.6f} and {variant_8['normalized_shape_best']['iou']:.6f}; normalized shape alone does not distinguish them. At captured viewer scale after bounding-box centering, variant 8 scores {variant_8['captured_scale_centered_best']['iou']:.6f}, versus {variant_0['captured_scale_centered_best']['iou']:.6f} for variant 0. The full DAT 261 reread and pixel-scale comparison both support variant 8, while the render pointer is still unsampled.",
+            "",
+            f"The variant-8 unit projection at yaw {unit['yaw_degrees']} scores {unit['iou']:.6f}. A local fit within ±{fit['search']['yaw_radius_degrees']}° and the recorded scale/translation grid reaches {fit['iou']:.6f} (Δ{fit['delta_from_unit_projection']:+.6f}) at yaw {fit['yaw_degrees']}°, scale {fit['uniform_scale']:.3f}, and shift ({fit['translation_x_px']:+d},{fit['translation_y_px']:+d}) pixels. This is a single-image silhouette calibration; it does not recover native screen parameters or establish texture, lighting, visibility, or pixel parity.",
+        ]
+    return [
+        "## Runtime model selection across picker and race entry",
+        "",
+        f"In isolated run `{report['run_id']}`, the 84-second picker frame visibly labels the selected model `Straßenkreuzer` (model row 2). The same process reads the row-2 variant-8 resource DAT 261 fully twice, while Kleinwagen DAT 287 is read once. Its second full DAT 261 read starts at `{read_events[1]['timestamp']}`, {delay_seconds:.3f} seconds after the final track-confirm click at `{click_time}`; the 115-second race-start capture shows the selected yellow Straßenkreuzer. The neighboring first-read order is DAT 287 ordinal 43, then DAT 261 ordinal {first_vehicle['ordinal']}. This strongly supports DAT 261 / row 2 / variant 8 being loaded for the race vehicle, but the submitted render pointer remains unsampled.",
+        "",
+        f"The initial-course run retains visibility candidate DAT 0, and the same Straßenkreuzer selected with one course-arrow step loads candidate DAT 1. Both runs read all of DAT 261 twice and DAT 287 once; the DAT 261 rereads begin {delay_seconds:.3f}s and {alternate_delay:.3f}s after their final confirmation clicks, followed {map_after_vehicle:.3f}s and {alternate_map_after_vehicle:.3f}s later by the selected course map. Together with the Kleinwagen DAT 287 / candidate DAT 0-to-DAT 1 pair, these four runs separate vehicle-resource choice from course-dependent visibility-resource loading. They still do not prove the row-run helper applied either map or identify the active group mask.",
+        "",
+        *vehicle_course_rows,
+        "",
+        "| Capture | Visually observed screen | Screenshot SHA-256 |",
+        "| ---: | --- | --- |",
+        *[
+            f"| {item['seconds']}s | {item['label']} | `{item['sha256']}` |"
+            for item in capture_rows
+        ],
+        *projection_lines,
+        "",
+        f"Buffer-free trace SHA-256 values are `{report['trace_sha256']}` ({report['read_calls']} reads) and `{alternate['trace_sha256']}` ({alternate['read_calls']} reads); both contain zero failed reads. Their summaries are `{path.as_posix()}` and `{alternate_course_vehicle_path.as_posix()}` under ignored `analysis/raw/`; they retain per-resource read timestamps and offsets without syscall buffers.",
     ]
 
 
@@ -890,6 +1111,9 @@ def render(
     runtime_read_report: Path | None,
     race_entry_read_report: Path | None,
     alternate_course_read_report: Path | None,
+    alternate_vehicle_read_report: Path | None,
+    alternate_course_vehicle_read_report: Path | None,
+    selected_model_projection_report: Path | None,
     picker_angle_off_report: Path | None,
     picker_angle_on_report: Path | None,
     projection_fit_report: Path | None,
@@ -963,6 +1187,24 @@ def render(
     else:
         race_entry_summary = "Runtime visibility-resource selection and the applied group mask remain unobserved."
         visibility_summary = race_entry_summary
+    if alternate_vehicle_read_report is not None:
+        if race_entry_read_report is None:
+            raise ValueError("alternate vehicle report requires --race-entry-dat-read-report")
+        race_entry_summary += (
+            " Two Straßenkreuzer race-entry runs read DAT 261 twice and DAT 287 once each; the initial course loads candidate DAT 0, and one course-arrow step changes it to candidate DAT 1."
+        )
+        visibility_summary += (
+            " With Straßenkreuzer held at DAT 261, one course-arrow step changes the sole candidate read from DAT 0 to DAT 1; paired Kleinwagen runs show the same course-dependent change while DAT 287 stays fixed."
+        )
+        if alternate_course_vehicle_read_report is None:
+            raise ValueError(
+                "selected-model race reports require --alternate-vehicle-course-dat-read-report"
+            )
+    elif (selected_model_projection_report is not None
+            or alternate_course_vehicle_read_report is not None):
+        raise ValueError(
+            "selected-model reports require --alternate-vehicle-dat-read-report"
+        )
     report_label = report_path.as_posix()
     lines = [
         "# MCR-06 full stage matrix",
@@ -1010,6 +1252,13 @@ def render(
         ) + [""]
     elif alternate_course_read_report is not None:
         raise ValueError("alternate course report requires --race-entry-dat-read-report")
+    if alternate_vehicle_read_report is not None:
+        matrix_index = lines.index("## Per-resource matrix")
+        lines[matrix_index:matrix_index] = selected_model_race_read_section(
+            alternate_vehicle_read_report,
+            selected_model_projection_report,
+            alternate_course_vehicle_read_report,
+        ) + [""]
     if all(value is not None for value in picker_review_args):
         matrix_index = lines.index("## Per-resource matrix")
         lines[matrix_index:matrix_index] = picker_projection_section(
@@ -1056,6 +1305,9 @@ def main() -> int:
     parser.add_argument("--runtime-dat-read-report", type=Path)
     parser.add_argument("--race-entry-dat-read-report", type=Path)
     parser.add_argument("--alternate-course-dat-read-report", type=Path)
+    parser.add_argument("--alternate-vehicle-dat-read-report", type=Path)
+    parser.add_argument("--alternate-vehicle-course-dat-read-report", type=Path)
+    parser.add_argument("--selected-model-projection-report", type=Path)
     parser.add_argument("--picker-angle-off-report", type=Path)
     parser.add_argument("--picker-angle-on-report", type=Path)
     parser.add_argument("--projection-fit-report", type=Path)
@@ -1065,6 +1317,9 @@ def main() -> int:
                args.color_ranking_report, args.angle_review_report,
                args.culling_diagnostic_report, args.runtime_dat_read_report,
                args.race_entry_dat_read_report, args.alternate_course_dat_read_report,
+               args.alternate_vehicle_dat_read_report,
+               args.alternate_vehicle_course_dat_read_report,
+               args.selected_model_projection_report,
                args.picker_angle_off_report, args.picker_angle_on_report,
                args.projection_fit_report)
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:

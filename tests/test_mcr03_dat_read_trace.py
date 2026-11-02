@@ -57,7 +57,38 @@ class Mcr03DatReadTraceTest(unittest.TestCase):
         self.assertEqual(resources[1]["read_calls"], 2)
         self.assertEqual(resources[1]["bytes_read"], 8)
         self.assertEqual(resources[1]["unique_bytes"], 8)
+        self.assertEqual(
+            resources[1]["read_events"],
+            [
+                {
+                    "timestamp": "00:00:00.000004",
+                    "pid": 1,
+                    "syscall": "read",
+                    "offset": 20,
+                    "bytes": 3,
+                },
+                {
+                    "timestamp": "00:00:00.000006",
+                    "pid": 2,
+                    "syscall": "read",
+                    "offset": 23,
+                    "bytes": 5,
+                },
+            ],
+        )
         self.assertEqual(resources[2]["unique_bytes"], 4)
+        self.assertEqual(
+            resources[2]["read_events"],
+            [
+                {
+                    "timestamp": "00:00:00.000007",
+                    "pid": 2,
+                    "syscall": "pread64",
+                    "offset": 40,
+                    "bytes": 4,
+                }
+            ],
+        )
         self.assertEqual(summary["event_counts"]["unmapped_read_bytes"], 7)
         self.assertEqual(summary["event_counts"]["open_calls"], 1)
         self.assertEqual(
