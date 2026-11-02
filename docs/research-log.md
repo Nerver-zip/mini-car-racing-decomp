@@ -1747,3 +1747,11 @@ twice and DAT 287 once, then fully reads candidate DAT 1; it does not read DAT
 this completes a two-vehicle/two-course resource-load comparison. The row-run
 consumer and active mask remain unknown. Updated the stage-matrix validation
 to require this fourth summary and its desert-preview/race screenshot hashes.
+
+Pushed commit `531df14` to the existing feature branch and updated Draft PR #8
+with five new images using GitHub CLI 2.102.1 `--attach`: the selected-car
+picker and initial race start, the desert preview and race start, and the
+single-image projection-fit overlay. `gh pr view` confirms all five links use
+GitHub-hosted user attachments with no local `analysis/raw/` paths, the PR is
+still Draft at that head, and its public `linux` check is `SKIPPED` under the
+base branch's Draft policy.

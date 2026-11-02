@@ -233,8 +233,10 @@ and matched visual parity remain open.
       four-vehicle review, eight-row candidate sheet, all-row variant review,
       Kleinwagen angle sheet, shared picker-fit overlay, focused 2° yaw overlay,
       and the paired course-selection/race captures correlated with DAT 287 and
-      visibility candidates DAT 0/1 through `gh --attach`; verify hosted
-      attachment links and preserve the Draft state.
+      visibility candidates DAT 0/1. The latest update adds the selected
+      Straßenkreuzer picker/race frames, its desert-course preview/race frames,
+      and the single-image projection-fit overlay through `gh --attach`; verify
+      hosted attachment links and preserve the Draft state.
       Keep it Draft while live DAT-to-render selection, picker screen-space
       projection/light matching, row-run visibility, quad rasterization, and
       matched pixel parity remain open. The current `linux` status is
