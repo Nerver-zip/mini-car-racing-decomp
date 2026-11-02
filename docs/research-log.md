@@ -873,3 +873,28 @@ tracked stage matrix was regenerated from the v9 report and now uses all eight
 localized labels from the pinned string table; its 104 resource-stage results
 are unchanged. All 104 v9 PPMs match v8 byte for byte. No
 reference-comparison status changed.
+
+## fix(mcr-06): implement one-axis DirectDraw resolve
+
+2026-11-02. Fresh Ghidra pseudocode for pinned `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` identifies
+the renderer-mode-1 branch of `FUN_00414d00` (RVA `0x14d00`, Evidence
+`ev_ad7311e1c7c92c0d20112a0512fc92966fc6bb8f0a531c5b11fc759643501eea`). It
+reads one packed 32-bit word per target pixel; its low and high halfwords are
+averaged under the observed RGB masks, zero samples reuse the destination
+underlay, and a zero word leaves the destination untouched. Ghidra's
+`param_1[0x5d]` is the dword field at object `+0x174`, which selects mode 1's
+one-axis branch; the picker configures mode 2 and uses the 2×2 branch. The
+portable core helper mirrors the one-axis packed-word width and the regression
+vectors cover mixed-channel averaging (`0x7be0`), underlay averaging
+(`0x780f`), empty coverage, and bounds. The helpers remain independent of the
+OpenGL draw path. The normal view's live mode, other DirectDraw pixel formats,
+quad edge coverage, wheel binding, and matched appearance parity remain open.
+
+`cmake --preset dev`, `cmake --build --preset dev --parallel 4`, and
+`ctest --preset dev --output-on-failure` passed (18/18); the corresponding core
+preset build and CTest passed (16/16), including the canonical 104-resource
+appearance validation. Fetched `main` includes the Draft-PR skip condition;
+the PR's public `linux` check is therefore skipped as configured. This is not
+remote validation. The protected workflow still has no available self-hosted
+runner, so its remote result remains unavailable.

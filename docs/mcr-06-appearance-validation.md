@@ -60,10 +60,13 @@ compatibility passes. The signed selector, texture-descriptor binding,
 projected corners, UV inputs, and native face-normal/intensity arithmetic are
 traced through the projected-face and scanline consumers. The picker selector
 now traces from label IDs through the selected preview object to that same
-projected-face renderer. Its mode-2 path renders into a separate 2x buffer and
-`FUN_00414d00` resolves 2x2 masked samples into the locked DirectDraw target;
-the trace does not show a direct alias. A tested core helper models this
-resolve, but the OpenGL draw path does not yet use it. The setup also reads the
+projected-face renderer. Its mode-2 path renders into a separate supersample
+buffer and calls `FUN_00414d00` to resolve into the locked DirectDraw target;
+the trace does not show a direct alias. That function selects its one-axis
+packed-pair branch when renderer field `+0x174` is 1 and its 2×2 branch for
+the picker's mode 2. Core RGB565 helpers test both arithmetic paths, including
+destination-underlay handling; the OpenGL draw path does not use either helper.
+The normal view's live mode remains unobserved. The setup also reads the
 mapper's variant argument through the state pointer at `this + 0x16c8` and
 index at `this + 0x16cc`; the
 captured runtime value is unknown. A separate profile/config setup stores

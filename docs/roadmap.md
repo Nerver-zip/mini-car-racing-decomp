@@ -137,6 +137,11 @@ visual parity remain open.
       applies those masks. Other display modes and the full picker-light path
       remain unverified; the picker-specific draw path and initial projection
       values are now traced.
+- [x] Implement and test both `FUN_00414d00` masked-average branches as
+      graphics-free RGB565 helpers: renderer mode 1 uses one packed
+      two-sample word per target pixel; picker mode 2 uses the four-sample
+      2×2 resolve. Keep the helpers separate from the OpenGL output path until
+      projection and edge coverage are matched.
 - [x] Add a per-face indexed-texture preview with signed UV scales, traced
       selector binding, nearest indexed sampling, and the 32-level palette
       ramp while retaining wireframe, atlas, grayscale, and raw-palette modes.

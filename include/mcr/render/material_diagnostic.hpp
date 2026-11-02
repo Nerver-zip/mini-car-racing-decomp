@@ -73,6 +73,18 @@ struct NativePixelFormat {
     std::size_t destination_x, std::size_t destination_y,
     const NativePixelFormat& format) noexcept;
 
+// Resolves FUN_00414d00's mode-1 branch (object field +0x174). Each 32-bit
+// source word packs two 16-bit horizontal samples for one target pixel;
+// packed_width counts words, matching the native loop. Zero samples use the
+// destination underlay when the packed word contains any coverage.
+[[nodiscard]] bool resolve_native_2x1_rgb16(
+    std::span<const std::uint32_t> packed_source,
+    std::size_t packed_width, std::size_t source_height,
+    std::span<std::uint16_t> destination,
+    std::size_t destination_pitch_pixels,
+    std::size_t destination_x, std::size_t destination_y,
+    const NativePixelFormat& format) noexcept;
+
 enum class MaterialDiagnosticErrorCode {
     missing_palette_entry,
     missing_texture_face,

@@ -222,10 +222,22 @@ mask-width reduction and shifting. `FUN_00415550` (RVA `0x15550`, Evidence
 reduces each face color byte to the channel width. A fresh read of
 `FUN_00414d00` (RVA `0x14d00`, Evidence
 `ev_ad7311e1c7c92c0d20112a0512fc92966fc6bb8f0a531c5b11fc759643501eea`)
-confirms separate one-axis and 2x2 masked-sample resolves. The tested portable
-helper covers the picker mode-2 2x2 case; the one-axis branch and real
-DirectDraw formats other than the captured RGB565 mode are not implemented or
-validated in the OpenGL target.
+confirms separate one-axis and 2x2 masked-sample resolves. Its `param_1[0x5d]`
+condition addresses the renderer's dword field at object `+0x174`: mode 1 uses
+the one-axis branch, while mode 2 uses the 2x2 branch. `FUN_00413450` stores the
+projection mode at `+0x174`, and the picker explicitly configures mode 2, so
+the picker resolve is the 2x2 case. In mode 1, the resolver reads one packed
+32-bit word per target pixel, takes its low and high 16-bit samples, substitutes
+the current destination for either zero sample, and averages the two
+channel-masked values. A zero packed word leaves the target unchanged. The
+2x2 branch averages four packed 16-bit samples for each target pixel with the
+same zero-coverage rule. The portable `resolve_native_2x1_rgb16()` and
+`resolve_native_2x_rgb16()` helpers cover those two observed arithmetic
+branches with RGB565 regression vectors. The one-axis helper uses the native
+loop's packed-word width (one target pixel per word), not an inferred
+odd-width source extent. The normal view's configured mode at runtime, other
+DirectDraw formats, and use of either helper in the OpenGL draw path remain
+unverified; these helpers do not claim output parity.
 
 ### Picker selection and thumbnail draw path
 
@@ -946,11 +958,12 @@ nonnegative values leave the prepared color word zero and dispatch to
 0x18`. Negative values use the flat-color path. The renderer applies this
 selector binding to an indexed texture array and uses the 32-level palette
 ramp. Its shader uses nearest sample reads and screen-affine UV interpolation.
-`resolve_native_2x_rgb16()` implements the picker compositor's mask average and
-zero-sample underlay rule; unit tests cover the RGB565 vectors and bounds. The
-standard OpenGL draw path has not yet been routed through this helper. The atlas
-retains raw palette-byte diagnostics; grayscale-index and wireframe modes
-remain available.
+`resolve_native_2x_rgb16()` and `resolve_native_2x1_rgb16()` implement the
+observed two-axis and one-axis picker compositor branches, including the mask
+averages and zero-sample underlay rule; unit tests cover RGB565 vectors and
+bounds. The standard OpenGL draw path has not yet been routed through either
+helper. The atlas retains raw palette-byte diagnostics; grayscale-index and
+wireframe modes remain available.
 
 The schema-version-6 `--validate-all` report records geometry, texture decode,
 pixel-format conversion, UV addressing, material binding, texture application,
@@ -992,7 +1005,7 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
 ```
 
 The current dev CTest run passed 18/18, including the synthetic renderer smoke,
-local-asset decoder checks, the 2x resolver regressions, and the canonical
+local-asset decoder checks, both resolver regressions, and the canonical
 104-resource matrix test. The core preset passed 16/16. The resource verifier
 checked the pinned EXE and DAT hashes, all 104 resources, zero high-nibble tail
 flags, stable group assignments across each 13-variant row, and one connected

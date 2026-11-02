@@ -279,6 +279,40 @@ int main() {
                             supersamples, 2U, 2U, destination, 4U, 4U, 0U,
                             *wine_rgb565),
                     "native 2x resolve rejects odd source dimensions and clipped target overflow");
+
+        const std::array<std::uint32_t, 2> one_axis_samples{
+            0x07e0f800U, 0x0000001fU,
+        };
+        std::array<std::uint16_t, 6> one_axis_target{};
+        const auto one_axis_resolved = mcr::render::resolve_native_2x1_rgb16(
+            one_axis_samples, 2U, 1U, one_axis_target, 6U, 2U, 0U,
+            *wine_rgb565);
+        ok &= check(one_axis_resolved && one_axis_target[2] == 0x7be0U &&
+                        one_axis_target[3] == 0x000fU,
+                    "native one-axis compositor averages each packed RGB565 pair into one target pixel");
+
+        const std::array<std::uint32_t, 1> one_axis_covered{0x0000f800U};
+        std::array<std::uint16_t, 1> one_axis_underlay{0x001fU};
+        const auto one_axis_blended = mcr::render::resolve_native_2x1_rgb16(
+            one_axis_covered, 1U, 1U, one_axis_underlay, 1U, 0U, 0U,
+            *wine_rgb565);
+        ok &= check(one_axis_blended && one_axis_underlay[0] == 0x780fU,
+                    "native one-axis zero samples retain the DirectDraw underlay before mask averaging");
+
+        const std::array<std::uint32_t, 1> one_axis_empty{};
+        std::array<std::uint16_t, 1> one_axis_untouched{0x1234U};
+        const auto one_axis_empty_resolve = mcr::render::resolve_native_2x1_rgb16(
+            one_axis_empty, 1U, 1U, one_axis_untouched, 1U, 0U, 0U,
+            *wine_rgb565);
+        ok &= check(one_axis_empty_resolve && one_axis_untouched[0] == 0x1234U,
+                    "native one-axis empty spans leave the locked target unchanged");
+        ok &= check(!mcr::render::resolve_native_2x1_rgb16(
+                        one_axis_samples, 3U, 1U, one_axis_target, 6U, 0U, 0U,
+                        *wine_rgb565) &&
+                        !mcr::render::resolve_native_2x1_rgb16(
+                            one_axis_samples, 3U, 1U, one_axis_target, 3U, 2U,
+                            0U, *wine_rgb565),
+                    "native one-axis resolve rejects short packed input and clipped target overflow");
     }
     ok &= check(!mcr::render::native_pixel_format_from_masks(
                     16U, 0x0000f800U, 0x0000f800U, 0x0000001fU) &&

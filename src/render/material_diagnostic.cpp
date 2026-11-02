@@ -200,6 +200,67 @@ bool resolve_native_2x_rgb16(
     return true;
 }
 
+bool resolve_native_2x1_rgb16(
+    std::span<const std::uint32_t> packed_source,
+    std::size_t packed_width, std::size_t source_height,
+    std::span<std::uint16_t> destination,
+    std::size_t destination_pitch_pixels,
+    std::size_t destination_x, std::size_t destination_y,
+    const NativePixelFormat& format) noexcept {
+    const auto validated_format = native_pixel_format_from_masks(
+        16U, format.red_mask, format.green_mask, format.blue_mask);
+    if (!validated_format) return false;
+
+    if (packed_width == 0U || source_height == 0U) return true;
+
+    const auto max_size = std::numeric_limits<std::size_t>::max();
+    if (packed_width > max_size / source_height ||
+        packed_source.size() < packed_width * source_height) {
+        return false;
+    }
+    if (destination_x > max_size - packed_width ||
+        destination_x + packed_width > destination_pitch_pixels ||
+        destination_y > max_size - source_height) {
+        return false;
+    }
+    const auto destination_rows = destination_y + source_height;
+    if (destination_pitch_pixels != 0U &&
+        destination_rows > max_size / destination_pitch_pixels) {
+        return false;
+    }
+    if (destination_rows * destination_pitch_pixels > destination.size()) {
+        return false;
+    }
+
+    const auto red_mask = static_cast<std::uint16_t>(format.red_mask);
+    const auto green_mask = static_cast<std::uint16_t>(format.green_mask);
+    const auto blue_mask = static_cast<std::uint16_t>(format.blue_mask);
+    for (std::size_t y = 0; y < source_height; ++y) {
+        for (std::size_t x = 0; x < packed_width; ++x) {
+            const auto packed = packed_source[y * packed_width + x];
+            if (packed == 0U) continue;
+
+            const auto destination_index =
+                (destination_y + y) * destination_pitch_pixels +
+                destination_x + x;
+            const auto underlay = destination[destination_index];
+            auto first = static_cast<std::uint16_t>(packed & 0xffffU);
+            auto second = static_cast<std::uint16_t>(packed >> 16U);
+            if (first == 0U) first = underlay;
+            if (second == 0U) second = underlay;
+
+            const auto red_sum = (first & red_mask) + (second & red_mask);
+            const auto green_sum = (first & green_mask) + (second & green_mask);
+            const auto blue_sum = (first & blue_mask) + (second & blue_mask);
+            destination[destination_index] = static_cast<std::uint16_t>(
+                ((red_sum >> 1U) & red_mask) |
+                ((green_sum >> 1U) & green_mask) |
+                ((blue_sum >> 1U) & blue_mask));
+        }
+    }
+    return true;
+}
+
 MaterialDiagnosticResult prepare_material_diagnostic(
     const formats::AsphaltDuellMeshPayloadView& payload) {
     DiagnosticMaterial result;
