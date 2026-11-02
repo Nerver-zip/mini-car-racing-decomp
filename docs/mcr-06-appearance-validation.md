@@ -126,17 +126,19 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced the schema-9 v22 report and 104
-PPM captures under ignored `analysis/raw/`. V22 applies the recovered mode-2
-RGB565 resolve after the viewer's integer scanline pass, so these PPMs differ
-from v21. Geometry, texture decode, pixel conversion, UV addressing, material
-binding, texture application, component-group metadata, generated wheel
-geometry, wheel-cap UV and material, GPU draw, visible geometry, and integer
-scanline render pass for all 104 resources. The optional
-`--native-picker-camera` mode applies the traced body transform at its observed
-initial 90-degree angle. The orthographic fit remains an approximation of
-native projection. The scanner receives vertices projected by the viewer's
-floating-point camera and does not implement native row-run filtering.
+The latest direct canonical render produced the schema-9 v24 report and 104
+PPM captures under ignored `analysis/raw/`. V24 applies the recovered native
+fixed-point picker vertex stage before the viewer extent fit, integer scanline
+pass and mode-2 RGB565 resolve, so these PPMs differ from v23. Geometry,
+texture decode, pixel conversion, UV addressing, material binding, texture
+application, component-group metadata, generated wheel geometry, wheel-cap UV
+and material, GPU draw, visible geometry, and integer scanline render pass for
+all 104 resources. The optional `--native-picker-camera` mode applies the
+traced 8.8 coefficient matrix, wrapped 16.16 body/group-zero vertex transform,
+rounded origin, signed-short rows, and mode-2 parity at its observed initial
+90-degree angle. The preview then fits those coordinates to its own viewport;
+native `FUN_004156c0` offsets/clipping, dynamic wheel-group transforms, and
+row-run filtering remain unimplemented.
 Therefore `reference_comparison_status` remains `not_compared` for every row.
 
 To reproduce the current matrix, all-vehicle catalog, and representative
@@ -152,42 +154,38 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \
     --integer-scanline-preview \
     --dat extracted/asphalt-duell/datfile.dat \
     --exe original/asphalt-duell/AsphaltDuell.exe \
-    --report analysis/raw/mcr06-stage-matrix-textured-v22-20261102.json \
-    --capture-all analysis/raw/mcr06-native-all-variants-v22-rgb565-resolve
+    --report analysis/raw/mcr06-stage-matrix-textured-v24-native-projection-20261102.json \
+    --capture-all analysis/raw/mcr06-native-all-variants-v24-native-projection
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v22-20261102.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v22-rgb565-resolve \
-  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
+  --report analysis/raw/mcr06-stage-matrix-textured-v24-native-projection-20261102.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v23-fixed-matrix \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v22-rgb565-resolve \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-rgb565-resolve-v22.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-native-projection-v24.png
 python3 analysis/scripts/render_mcr06_picker_camera_review.py \
   --source-sheet analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v22-rgb565-resolve \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-rgb565-resolve-v22.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-native-projection-v24.png
 ```
 
 The renderer still applies each face's signed selector, texture descriptor,
-masked indexed sample, and 32-level palette value. All 13 viewer variants were
-reviewed against the isolated picker thumbnails using the v22 RGB565-resolved
-captures. Variant 8 remains the closest color-distribution candidate for the
-four representative vehicles and all eight captured rows under the same four
-hue-histogram settings; this does not identify the live selected DAT ID, camera,
-or variant and does not establish image parity. The refreshed ignored sheets
-are `vehicle-catalog-104-rgb565-resolve-v22.png`,
-`vehicle-picker-review-rgb565-resolve-v22.png`,
-`vehicle-variant-review-current-picker-rgb565-resolve-v22.png`, and
-`mcr06-variants-rows2-5-rgb565-resolve-v22.png` under
-`analysis/raw/mcr06-pr-evidence/`. The 104 catalog shows every resource. The
-representative review places Micro, Kleinwagen, Meloreas, and Hengst beside
-their v22 renders; the Kleinwagen crop in the eight-row sheet comes from a
-fresh isolated 2026-11-02 picker run. The other variant sheet compares
-variants 0–12 for rows 2–5. All sheets label projection, row-run filtering,
-lighting, and runtime variant as unmatched. The v18 color-only ranking is
-superseded by the v22 color-only report
-`analysis/raw/mcr06-variant-color-ranking-v8-rgb565-resolve.json`, which ranks
-variant 8 first for all eight rows under each of the four settings.
+masked indexed sample, and 32-level palette value. The current color review
+uses v24 captures: `analysis/raw/mcr06-variant-color-ranking-v10-native-projection-v24.json`
+ranks variant 8 first for all eight isolated picker rows under four histogram
+settings. For the fresh Kleinwagen crop its Jensen–Shannon divergences are
+0.49980949, 0.51518388, 0.58227117, and 0.32113234. This ranks livery
+candidates only; it does not establish the live selected DAT ID, camera,
+lighting, or pixel parity. The refreshed ignored sheets under
+`analysis/raw/mcr06-pr-evidence/` are
+`vehicle-catalog-104-native-projection-v24.png`,
+`vehicle-picker-review-native-projection-v24.png`,
+`vehicle-picker-candidates-native-projection-v24.png`, and
+`vehicle-variant-review-all-rows-native-projection-v24.png`. They show all 104
+resources, four representative vehicles, and all 13 variants for each of the
+eight captured picker rows. Their projection, row-run filtering, lighting,
+and runtime variant remain unmatched.
 
 The picker label table and selector path map the four captures to rows 0, 1,
 6, and 7; the Meloreas and Hengst labels are corroborated by six and seven
@@ -511,3 +509,88 @@ reports no branch protection, `original-asset-validation` environment, or
 matching self-hosted asset runner. A protected remote result cannot be
 recorded until that repository infrastructure is provisioned and the
 workflow is available on the default branch.
+
+## 2026-11-02 v24 native picker vertex stage and comparison
+
+The fresh schema-9 report is
+`analysis/raw/mcr06-stage-matrix-textured-v24-native-projection-20261102.json`;
+the 104 isolated viewer captures are under
+`analysis/raw/mcr06-native-all-variants-v24-native-projection/`. The canonical
+batch command in “Local canonical-asset run” was run with
+`--native-picker-camera --integer-scanline-preview`. It recorded **104 visible,
+zero failed**, with geometry, texture decode, pixel conversion, UV addressing,
+material binding, texture application, component groups, generated wheel
+geometry, wheel-cap UV/material, GPU draw, visible geometry, and integer
+scanline stages passing for all 104 model/variant resources. The full matrix
+is checked in at `analysis/evidence/mcr-06-stage-matrix.md`.
+
+The optional scanline path now uses the evidenced 8.8 matrix coefficients,
+wrapped fixed-point vertex products, rounded origin, signed-short row
+coordinates, and mode-2 even parity before applying the viewer's extent fit.
+It also samples indexed face textures through the recovered UV and palette
+path, then performs the traced RGB565 mode-2 resolve. The viewer fit still
+stands in for `FUN_004156c0` viewport offsets and clipping. Runtime wheel
+transforms, row-run masks, lighting, and the original final placement remain
+open. Thus all 104 source-image comparisons stay `NOT_COMPARED`, and all 104
+visibility masks stay `NOT_APPLIED`.
+
+The v24 eight-row color-only ranking can be reproduced from the isolated
+picker captures and local viewer set with:
+
+```sh
+python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
+  --capture '0=analysis/raw/runtime-traces/mcr03/followup/20261101T211102Z-814519/screen.png' \
+  --capture '1=analysis/raw/runtime-traces/mcr03/followup/20261102T042746Z-976144/screen.png' \
+  --capture '2=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-115s.png' \
+  --capture '3=analysis/raw/runtime-traces/mcr03/followup/20261102T004930Z-864490/screen.png' \
+  --capture '4=analysis/raw/runtime-traces/mcr03/followup/20261102T005122Z-865525/screen.png' \
+  --capture '5=analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png' \
+  --capture '6=analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png' \
+  --capture '7=analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png' \
+  --first-dat-ids 266 279 253 292 305 344 318 331 \
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
+  --output analysis/raw/mcr06-variant-color-ranking-v10-native-projection-v24.json
+```
+
+Variant 8 ranks first for all eight rows under all four histogram settings.
+For the fresh Kleinwagen crop, its Jensen–Shannon divergences are 0.49980949,
+0.51518388, 0.58227117, and 0.32113234. These are color-candidate scores,
+not runtime variant identification or visual parity.
+
+The five-pose Kleinwagen silhouette comparison uses the existing isolated
+picker captures from `analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/`
+and fresh 37-angle viewer sweeps:
+
+```sh
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 1 0 \
+  analysis/raw/mcr06-angle-sweep-model1-v0-native-projection-v24
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 1 8 \
+  analysis/raw/mcr06-angle-sweep-model1-v8-native-projection-v24
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image '52s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/screen.png' \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-53s.png' \
+  --original-image '54s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-54s.png' \
+  --original-image '55s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-55s.png' \
+  --original-image '56s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-56s.png' \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model1-v0-native-projection-v24 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-native-projection-v24 \
+  --output analysis/raw/mcr06-angle-review-model1-native-projection-v24.json
+```
+
+The mean best-angle IoU is 0.7872 for variant 0 and 0.7878 for variant 8;
+variant 0 scores higher in four of five poses. These masks include livery
+pixels and normalize scale and framing. The contact sheet is
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-kleinwagen-angle-candidates-native-projection-v24.png`.
+The updated catalog, four-vehicle picker review, eight-row candidate sheet,
+and 104-row variant sheet are also in that ignored directory. Those five
+reviewed images are the current Draft PR attachments; they do not establish
+projection, lighting, runtime selection, or pixel parity.
+
+After the last source and regression-test edits, `cmake --build --preset dev
+-j4` and `ctest --preset dev --output-on-failure` succeeded (19/19), including
+the canonical 104-resource test. `cmake --build --preset core -j4` and
+`ctest --preset core --output-on-failure` succeeded (17/17). Draft PR #8 stays
+Draft; GitHub reports `linux: SKIPPED` under `main`'s Draft-check policy. The
+protected workflow is absent from `main`, and there is no configured matching
+runner, protected environment, or branch protection, so a protected remote
+result remains unavailable.

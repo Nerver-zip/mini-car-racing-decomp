@@ -57,6 +57,11 @@ private:
 [[nodiscard]] std::array<float, 16> native_picker_transform_matrix(
     double angle_degrees) noexcept;
 
+// The exact signed 8.8 coefficients consumed by FUN_00413a60. Coefficients
+// are returned as a row-major 3x4 matrix and use the pinned x87 conversion.
+[[nodiscard]] std::array<std::int32_t, 12>
+native_picker_transform_coefficients_8_8(double angle_degrees) noexcept;
+
 // FUN_004255d0 scales float coefficients by 256, adds 0.5, and calls the
 // x87 truncate-toward-zero helper FUN_00451f30.
 [[nodiscard]] std::int32_t native_picker_coefficient_to_8_8(

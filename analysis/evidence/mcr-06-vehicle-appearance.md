@@ -2154,3 +2154,90 @@ The fresh remote status for Draft PR #8 is expected to remain `linux: SKIPPED`
 under `main`'s current draft policy, not a pass. GitHub has no protected
 environment, matching runner, or branch protection, so no protected remote
 result is available.
+
+## 2026-11-02 update: native fixed-point picker vertex stage (v24)
+
+The remaining pre-viewport stage in `FUN_00413a60` is now implemented and
+connected to the optional scanline preview's native picker camera. Evidence is
+bound to the canonical `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+The assembly for `FUN_00413a60` (RVA `0x13a60`, Evidence
+`ev_e9884c7a7944a02599909259f5eff67fb9da11c3e94ecab4043a9e8f8abd1bbc`)
+confirms the relevant body/group-zero operations:
+
+- The input record advances by `0x1c` bytes and reads source XYZ at `+0/+4/+8`.
+  Each output row uses three signed `IMUL` products and 32-bit `ADD`
+  instructions; the translation coefficient is shifted left eight bits before
+  addition (`0x413b78`–`0x413bec`). The output X/Y/Z dwords are written at
+  `+0x0c/+0x10/+0x14`.
+- The minimum transformed X is rounded down to a 16.16 integer boundary and
+  maximum transformed Y is rounded up. The object stores the selected origin
+  at `+0x144/+0x148`; for nonzero projection modes an odd X origin is moved
+  down one pixel, and mode 2 similarly makes the Y origin even
+  (`0x413ce3`–`0x413d4a`).
+- Each vertex stores X relative to that origin in 16.16, stores the Y delta as
+  an arithmetic-shifted signed word, and contributes to the projected bounds
+  (`0x413d70`–`0x413d81`, `0x413da4`–`0x413dcb`). Mode-2 bounds are rounded to
+  even dimensions for the 2× path.
+
+The call path is confirmed independently. `FUN_00413700` (RVA `0x13700`,
+pseudocode Evidence `ev_796bf19cd1405eaba423949d9735f6e1f84881613ab434eddb05cc99244b479f`,
+assembly Evidence `ev_56c36ddf5b9368ee7eefe3b729fcee215b977682e60b2d490d2e5cc4c5b88d0d`)
+passes the projection mode and group-transform flag to `FUN_00413a60`, then
+calls `FUN_004156c0` for viewport handling. The latter's assembly Evidence
+`ev_3cde461278c8b1a73351e8a50c82926674cafcff797570d416cbe594f9623dab`
+shows it applying caller offsets and clipping/translating vertices; mode 2
+uses doubled offsets and adjusts geometry that crosses the viewport origin.
+The picker setup values and `(50,45,25)` scale are separately recorded in
+`FUN_00413450` pseudocode Evidence
+`ev_2c0144b35afee3c2524c666d5a810d4ccef8225a6abc4245c7faa6fb9f6bdba3`.
+The coefficient generation is still the previously documented
+`FUN_00416470`/`FUN_004255d0` trace and asymmetric truncate-after-half rule.
+
+`project_native_picker_geometry()` implements the evidenced 8.8 row products,
+32-bit wrap, translation shift, X-min/Y-max origin rounding, signed-short Y
+store, and mode-2 parity in graphics-free code. Tests cover negative
+coordinates, even bounds, matrix translation, wrapped multiplication, and
+empty input. `OrbitCamera` now exposes the exact 3×4 coefficient array so its
+native picker matrix and the integer path use the same quantized coefficients.
+The viewer scanline path carries source vertex indices through each face and
+uses this projection when the native picker camera is active. It then fits the
+transformed X/Y extent into the viewer buffer. That fit is a display
+convenience; `FUN_004156c0` viewport offsets/clipping, runtime group values,
+row-run masks, native lighting, and final DirectDraw placement are not claimed
+as reproduced. Generated wheels are projected as static group-zero points in
+this preview; per-wheel steering/spin transforms remain unsupported.
+
+The fresh schema-9 report
+`analysis/raw/mcr06-stage-matrix-textured-v24-native-projection-20261102.json`
+and ignored PPMs in
+`analysis/raw/mcr06-native-all-variants-v24-native-projection/` record 104
+visible resources and zero failures. Geometry, texture decode, pixel
+conversion, UV addressing, material binding, texture application,
+component-group metadata, four-wheel assembly, cap UV/material, GPU draw,
+visible geometry, and integer scanline rendering all pass 104/104. Captures
+differ from v23 after the fixed-point projection stage. All 104 original-image
+comparisons remain `NOT_COMPARED`; all 104 visibility-mask states remain
+`NOT_APPLIED`.
+
+The v24 color-only report
+`analysis/raw/mcr06-variant-color-ranking-v10-native-projection-v24.json`
+ranks variant 8 first for each of eight picker rows under all four histogram
+settings. For the fresh Kleinwagen capture, its Jensen–Shannon divergences are
+0.49980949, 0.51518388, 0.58227117, and 0.32113234. This is livery-candidate
+evidence only. The refreshed ignored v24 catalog, four-row picker comparison,
+eight-row candidate sheet, and all-row 0–12 variant comparison are
+`vehicle-catalog-104-native-projection-v24.png`,
+`vehicle-picker-review-native-projection-v24.png`,
+`vehicle-picker-candidates-native-projection-v24.png`, and
+`vehicle-variant-review-all-rows-native-projection-v24.png` under
+`analysis/raw/mcr06-pr-evidence/`.
+
+The development build and full CTest suite pass 19/19, including the
+canonical-asset validator; the graphics-free core build and CTest suite pass
+17/17. Draft PR #8 uses the updated main-branch policy that skips public checks
+for Draft PRs, so `linux: SKIPPED` is expected and is not validation. The
+protected workflow, environment, runner, and branch protection remain absent
+from `main`; no remote protected result is available. The PR stays Draft with
+recommendation `NEEDS FOLLOW-UP`.

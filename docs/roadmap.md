@@ -144,7 +144,9 @@ visual parity remain open.
       two-sample word per target pixel; picker mode 2 uses the four-sample
       2×2 resolve. The optional integer scanline preview now routes its
       supersampled pixels through the observed RGB565 mode-2 resolver before
-      OpenGL upload; native projection, row masks and edge parity remain open.
+      OpenGL upload. Picker mode also ports the hash-pinned 8.8 coefficient
+      products, 16.16 vertex transform, rounded origin, signed rows and mode-2
+      parity; native viewport clipping and row masks remain open.
 - [x] Add a per-face indexed-texture preview with signed UV scales, traced
       selector binding, nearest indexed sampling, and the 32-level palette
       ramp while retaining wireframe, atlas, grayscale, and raw-palette modes.
@@ -171,26 +173,29 @@ visual parity remain open.
       2–5 were reviewed, and representative captures for the other rows were
       reviewed against their 13 variants. The preview setup's variant argument
       source is traced through `this + 0x16c8`/`this + 0x16cc`, but its runtime
-      value remains unread; projection, lighting, scale, and raster output are
-      unmatched. This does not establish pixel parity.
+      value remains unread; viewport fit, lighting, scale, row masks and final
+      raster placement remain unmatched. This does not establish pixel parity.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
-      from the fresh v22 run with the integer scanline preview and mode-2
-      RGB565 resolve. V22 captures differ from v21 after the resolve. The
-      refreshed catalog, picker comparisons, variant reviews, and row-2 angle
-      sheet are attached to Draft PR #8. See the
+      from fresh v24 captures with the native fixed-point picker vertex stage,
+      integer scanline preview, and mode-2 RGB565 resolve. The 104 captures
+      differ from v23. The refreshed catalog, picker comparison, and all-row
+      variant review, plus the five-pose Kleinwagen angle sheet, are uploaded
+      to Draft PR #8 with `gh --attach`; the hosted links were verified. See the
       [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
       Wheel geometry, cap UVs, and cap material pass; reference comparison
-      stays `not_compared`; native row-run masks and DirectDraw writes are
-      outside the viewer preview.
+      stays `not_compared`; native viewport clipping, row-run masks, lighting
+      and DirectDraw writes remain outside the viewer preview.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
-      public `linux` check is skipped. The protected workflow is on this feature
-      branch, while `main` has only the asset-free workflow; GitHub reports no
-      self-hosted runners, so there is no remote protected result.
-- [x] Maintain the MCR-06 Draft PR and attach the refreshed eight-row
-      comparison sheet, all-variant review for rows 2–5, and 104-vehicle
-      contact sheet through `gh --attach`.
+      public `linux` check is `SKIPPED`, as expected. The protected workflow is
+      on this feature branch, while `main` has only the asset-free workflow.
+      GitHub reports no self-hosted runner, protected environment, or branch
+      protection, so there is no remote protected result.
+- [x] Maintain the MCR-06 Draft PR and publish the v24 104-vehicle catalog,
+      four-vehicle review, eight-row candidate sheet, all-row variant review,
+      and Kleinwagen angle sheet through `gh --attach`; verify all hosted
+      attachment links and preserve the Draft state.
       Keep it Draft while wheel animation, live variant selection, full picker
       projection/light matching, quad rasterization, and matched visual parity
       remain open.
@@ -199,19 +204,21 @@ Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-9 report from run v22 records 104/104 passes for geometry, texture
+schema-9 report from run v24 records 104/104 passes for geometry, texture
 decode, pixel-format conversion, UV addressing, material binding, texture
 application, component-group metadata, generated wheel geometry, cap UVs,
 embedded cap material, GPU draw, visible geometry, and integer scanline
 rendering. Each resource has four wheel groups, 64 generated vertices, and 52
-generated faces. The integer preview follows the traced edge and packed-UV
-arithmetic after viewer projection; it does not apply the scene-generated row
-masks or write into the locked DirectDraw surface. Dynamic steering/spin and
+generated faces. In native picker mode, the integer preview follows the
+observed 8.8 matrix, wrapped 16.16 vertex products, rounded geometry origin,
+signed-short rows and 2× parity before fitting those coordinates to the
+viewer viewport. It does not apply native viewport offsets/clipping, scene row
+masks, or write into the locked DirectDraw surface. Dynamic steering/spin and
 live variant selection remain unverified. The isolated RGB565 mode is one
 observed Wine configuration. Original-image comparison stays `not_compared`
-for all 104 resources because runtime variant, projection, row masks, and
-lighting are unmatched. These pipeline passes do not establish appearance
-parity.
+for all 104 resources because runtime variant, viewport placement, row masks,
+lighting and pixel placement are unmatched. These pipeline passes do not
+establish appearance parity.
 
 ### Remaining MCR-06 review gates
 

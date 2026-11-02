@@ -195,7 +195,8 @@ void print_usage() {
         "  0-7 select model; Left/Right select variants 0-12; D selects default variant\n"
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
         "  R reset camera; N toggle picker camera; J/L rotate picker by 2 degrees; W wireframe; V generated wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
-        "  E toggle recovered integer scanline preview; it uses the viewer projection and does not claim native frame parity\n"
+        "  E toggle recovered integer scanline preview; with the picker camera it applies native 8.8/16.16 vertex projection and mode-2 parity before a viewer-only viewport fit\n"
+        "  Native viewport offsets/clipping, row masks, dynamic wheel transforms, and matched-frame parity remain open\n"
         "  M reload current DAT resource; Escape quit\n"
         "UV/material paths, embedded wheel caps, and static wheel geometry follow pinned-build evidence; RGB565 was observed in isolated Wine. Wheel animation, face lighting, and exact raster parity remain open.\n";
 }
@@ -316,8 +317,16 @@ void write_validation_report(const std::filesystem::path& path,
         << (native_picker_camera ? "native_picker_transform" : "orbit_camera")
         << "\", \"angle_degrees\": " << (native_picker_camera ? 90 : 0)
         << ", \"projection\": \""
-        << (native_picker_camera ? "orthographic_fit_approximation" : "perspective_orbit")
-        << "\", \"native_projection_parity\": \"not_reproduced\"}"
+        << (native_picker_camera
+                ? (native_scanline_preview
+                       ? "native_integer_vertex_transform_with_viewer_extent_fit"
+                       : "orthographic_fit_approximation")
+                : "perspective_orbit")
+        << "\", \"native_projection_parity\": \""
+        << (native_picker_camera && native_scanline_preview
+                ? "fixed_point_vertex_transform_centering_and_mode2_parity_only"
+                : "not_reproduced")
+        << "\"}"
         << ",\n  \"summary\": {\"total\": " << rows.size()
         << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
         << "},\n  \"gpu_render_mode\": \""
@@ -331,7 +340,7 @@ void write_validation_report(const std::filesystem::path& path,
         << ",\n  \"uv_addressing\": \"signed corner pairs use u/256 and v/64 texel units; sample=((V>>6&0xff)<<6 | (U>>8&0x3f)) & (opaque_word>>2)\""
         << ",\n  \"uv_rasterization_status\": \""
         << (native_scanline_preview
-                ? "viewer uses FUN_004142e0 edge/span IDIV and packed UV stepping after its own floating-point camera projection, then applies the mode-2 2x RGB565 resolve through FUN_00414d00; native row masks and matched-frame parity remain open"
+                ? "viewer uses FUN_004142e0 edge/span IDIV and packed UV stepping; with the native picker camera it first applies the pinned 8.8 coefficient matrix, wrapped 16.16 vertex products, rounded centering, and mode-2 even-origin parity, then fits the projected extent to the preview viewport; FUN_00414d00 resolves RGB565; native viewport offsets/clipping, row masks, and matched-frame parity remain open"
                 : "viewer uses OpenGL screen-space affine interpolation and nearest indexed lookup; exact native span rounding remains unverified")
         << "\""
         << ",\n  \"integer_scanline_preview_status\": \""
@@ -342,7 +351,7 @@ void write_validation_report(const std::filesystem::path& path,
         << ",\n  \"shading_status\": \"native 32-level integer ramp and mask conversion; viewer light direction and resulting face levels are inferred\""
         << ",\n  \"quad_interpolation_status\": \""
         << (native_scanline_preview
-                ? "four-corner polygons use one recovered two-edge span per row; viewer projection and renderer row masks are not reproduced"
+                ? "four-corner polygons use one recovered two-edge span per row; native fixed-point vertex transform and mode-2 parity are applied only with the picker camera, while native viewport clipping and renderer row masks are not reproduced"
                 : "viewer splits quads on diagonal 0-2; exact native polygon scanline equivalence is unverified")
         << "\""
         << ",\n  \"wheel_assembly_status\": \"native_geometry: FUN_00415d20 generates 64 vertices and FUN_00415ec0 generates 52 faces; FUN_00416470 supplies the four static placements and side reflection\""

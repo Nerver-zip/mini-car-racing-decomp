@@ -3,6 +3,7 @@
 
 #include "mcr/render/native_renderer.hpp"
 #include "mcr/render/native_scanline.hpp"
+#include "mcr/render/native_projection.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 
 #include <algorithm>
@@ -121,6 +122,7 @@ struct TextureVertex {
 
 struct ScanlineCpuFace {
     std::array<std::array<float, 3>, 4> positions{};
+    std::array<std::uint32_t, 4> projection_indices{};
     std::array<std::int16_t, 4> u{};
     std::array<std::int16_t, 4> v{};
     std::array<std::uint8_t, 3> flat_rgb{};
@@ -270,6 +272,7 @@ struct NativeRenderer::Impl {
         std::vector<GLint> texture_masks;
         std::vector<GLint> texture_palette_bases;
         std::vector<ScanlineCpuFace> scanline_faces;
+        std::vector<formats::AsphaltDuellMeshVertex> projection_vertices;
         std::vector<DiagnosticTexture> scanline_textures;
         std::vector<std::uint8_t> scanline_palette;
 
@@ -410,6 +413,7 @@ struct NativeRenderer::Impl {
     [[nodiscard]] std::unique_ptr<GpuScene> make_scene(
         const VehicleMesh& mesh, const DiagnosticMaterial& material) {
         auto gpu = std::make_unique<GpuScene>();
+        gpu->projection_vertices = mesh.source_vertices;
         std::vector<GpuVertex> expanded;
         std::vector<std::uint32_t> expanded_indices;
         gpu->scanline_faces.reserve(mesh.faces.size() +
@@ -457,6 +461,7 @@ struct NativeRenderer::Impl {
             for (std::size_t corner = 0; corner < face.corner_count; ++corner) {
                 scanline_face.positions[corner] = viewer_position(
                     mesh, face.vertex_indices[corner]);
+                scanline_face.projection_indices[corner] = face.vertex_indices[corner];
                 const auto packed = face.packed_corner_words[corner];
                 scanline_face.u[corner] = std::bit_cast<std::int16_t>(
                     static_cast<std::uint16_t>(packed & 0xffffU));
@@ -579,6 +584,25 @@ struct NativeRenderer::Impl {
             std::vector<GpuVertex> wheels;
             std::vector<std::uint32_t> wheel_indices;
             const auto& assembly = *mesh.native_wheels;
+            const auto wheel_projection_base = static_cast<std::uint32_t>(
+                gpu->projection_vertices.size());
+            for (const auto& vertex : assembly.vertices) {
+                formats::AsphaltDuellMeshVertex source;
+                std::array<std::int32_t*, 3> coordinates{
+                    &source.x, &source.y, &source.z};
+                for (std::size_t axis = 0; axis < coordinates.size(); ++axis) {
+                    const auto value = vertex.position[axis];
+                    const auto native_integer = std::trunc(value + 0.5);
+                    if (!std::isfinite(native_integer) ||
+                        native_integer < std::numeric_limits<std::int32_t>::min() ||
+                        native_integer > std::numeric_limits<std::int32_t>::max()) {
+                        throw std::runtime_error(
+                            "generated wheel coordinate exceeds native integer range");
+                    }
+                    *coordinates[axis] = static_cast<std::int32_t>(native_integer);
+                }
+                gpu->projection_vertices.push_back(source);
+            }
             wheels.reserve(assembly.faces.size() * 6U);
             wheel_indices.reserve(assembly.faces.size() * 6U);
             for (const auto& face : assembly.faces) {
@@ -633,6 +657,8 @@ struct NativeRenderer::Impl {
                             const auto vertex_index = face.vertex_indices[face_corner];
                             scanline_face.positions[face_corner] =
                                 viewer_native_wheel_position(mesh, vertex_index);
+                            scanline_face.projection_indices[face_corner] =
+                                wheel_projection_base + vertex_index;
                             const auto packed = face.packed_corner_words[face_corner];
                             scanline_face.u[face_corner] = std::bit_cast<std::int16_t>(
                                 static_cast<std::uint16_t>(packed & 0xffffU));
@@ -788,6 +814,7 @@ struct NativeRenderer::Impl {
     }
 
     void draw_scanline_preview(const std::array<float, 16>& mvp,
+                               const OrbitCamera& camera,
                                int viewport_width, int viewport_height,
                                bool backface_culling,
                                bool show_native_wheels) {
@@ -805,6 +832,57 @@ struct NativeRenderer::Impl {
         }
         const auto render_width = viewport_width * 2;
         const auto render_height = viewport_height * 2;
+        std::optional<NativePickerProjection> native_projection;
+        double native_scale = 1.0;
+        double native_min_x = 0.0;
+        double native_min_y = 0.0;
+        double native_min_z = 0.0;
+        double native_max_z = 0.0;
+        double native_offset_x = 0.0;
+        double native_offset_y = 0.0;
+        if (camera.native_picker_view_enabled()) {
+            auto result = project_native_picker_geometry(
+                scene->projection_vertices,
+                native_picker_transform_coefficients_8_8(
+                    camera.native_picker_angle_degrees()), 2);
+            if (const auto* projection =
+                    std::get_if<NativePickerProjection>(&result)) {
+                native_projection = *projection;
+                auto minimum_x = std::numeric_limits<double>::infinity();
+                auto maximum_x = -std::numeric_limits<double>::infinity();
+                auto minimum_y = std::numeric_limits<double>::infinity();
+                auto maximum_y = -std::numeric_limits<double>::infinity();
+                auto minimum_z = std::numeric_limits<double>::infinity();
+                auto maximum_z = -std::numeric_limits<double>::infinity();
+                for (const auto& vertex : native_projection->vertices) {
+                    const auto x = static_cast<double>(vertex.x_16_16) / 65'536.0;
+                    const auto y = static_cast<double>(vertex.y);
+                    const auto z = static_cast<double>(vertex.z_16_16) / 65'536.0;
+                    minimum_x = std::min(minimum_x, x);
+                    maximum_x = std::max(maximum_x, x);
+                    minimum_y = std::min(minimum_y, y);
+                    maximum_y = std::max(maximum_y, y);
+                    minimum_z = std::min(minimum_z, z);
+                    maximum_z = std::max(maximum_z, z);
+                }
+                native_min_x = minimum_x;
+                native_min_y = minimum_y;
+                native_min_z = minimum_z;
+                native_max_z = maximum_z;
+                const auto extent_x = std::max(maximum_x - minimum_x, 1.0);
+                const auto extent_y = std::max(maximum_y - minimum_y, 1.0);
+                native_scale = std::min(
+                    static_cast<double>(render_width) * 0.88 / extent_x,
+                    static_cast<double>(render_height) * 0.88 / extent_y);
+                native_offset_x =
+                    (static_cast<double>(render_width) - extent_x * native_scale) * 0.5;
+                native_offset_y =
+                    (static_cast<double>(render_height) - extent_y * native_scale) * 0.5;
+            } else {
+                throw std::runtime_error(
+                    "native picker projection has no source vertices");
+            }
+        }
         const auto pixel_count = static_cast<std::size_t>(viewport_width) *
                                  static_cast<std::size_t>(viewport_height);
         const auto render_pixel_count = static_cast<std::size_t>(render_width) *
@@ -826,34 +904,58 @@ struct NativeRenderer::Impl {
             std::array<ScreenPoint, 4> screen{};
             bool projectable = true;
             for (std::size_t corner = 0; corner < face.corner_count; ++corner) {
-                const auto& p = face.positions[corner];
-                const double clip_x = static_cast<double>(mvp[0]) * p[0] +
-                    static_cast<double>(mvp[4]) * p[1] +
-                    static_cast<double>(mvp[8]) * p[2] + mvp[12];
-                const double clip_y = static_cast<double>(mvp[1]) * p[0] +
-                    static_cast<double>(mvp[5]) * p[1] +
-                    static_cast<double>(mvp[9]) * p[2] + mvp[13];
-                const double clip_z = static_cast<double>(mvp[2]) * p[0] +
-                    static_cast<double>(mvp[6]) * p[1] +
-                    static_cast<double>(mvp[10]) * p[2] + mvp[14];
-                const double clip_w = static_cast<double>(mvp[3]) * p[0] +
-                    static_cast<double>(mvp[7]) * p[1] +
-                    static_cast<double>(mvp[11]) * p[2] + mvp[15];
-                if (!std::isfinite(clip_x) || !std::isfinite(clip_y) ||
-                    !std::isfinite(clip_z) || !std::isfinite(clip_w) ||
-                    clip_w <= 1.0e-9) {
-                    projectable = false;
-                    break;
+                double screen_x = 0.0;
+                double screen_y = 0.0;
+                double screen_depth = 0.5;
+                if (native_projection) {
+                    const auto vertex_index = face.projection_indices[corner];
+                    if (vertex_index >= native_projection->vertices.size()) {
+                        projectable = false;
+                        break;
+                    }
+                    const auto& point = native_projection->vertices[vertex_index];
+                    const auto native_x =
+                        static_cast<double>(point.x_16_16) / 65'536.0;
+                    const auto native_y = static_cast<double>(point.y);
+                    const auto native_z =
+                        static_cast<double>(point.z_16_16) / 65'536.0;
+                    screen_x = (native_x - native_min_x) * native_scale +
+                               native_offset_x;
+                    screen_y = (native_y - native_min_y) * native_scale +
+                               native_offset_y;
+                    const auto z_range = std::max(native_max_z - native_min_z, 1.0);
+                    screen_depth = 0.1 + (native_z - native_min_z) / z_range * 0.8;
+                } else {
+                    const auto& p = face.positions[corner];
+                    const double clip_x = static_cast<double>(mvp[0]) * p[0] +
+                        static_cast<double>(mvp[4]) * p[1] +
+                        static_cast<double>(mvp[8]) * p[2] + mvp[12];
+                    const double clip_y = static_cast<double>(mvp[1]) * p[0] +
+                        static_cast<double>(mvp[5]) * p[1] +
+                        static_cast<double>(mvp[9]) * p[2] + mvp[13];
+                    const double clip_z = static_cast<double>(mvp[2]) * p[0] +
+                        static_cast<double>(mvp[6]) * p[1] +
+                        static_cast<double>(mvp[10]) * p[2] + mvp[14];
+                    const double clip_w = static_cast<double>(mvp[3]) * p[0] +
+                        static_cast<double>(mvp[7]) * p[1] +
+                        static_cast<double>(mvp[11]) * p[2] + mvp[15];
+                    if (!std::isfinite(clip_x) || !std::isfinite(clip_y) ||
+                        !std::isfinite(clip_z) || !std::isfinite(clip_w) ||
+                        clip_w <= 1.0e-9) {
+                        projectable = false;
+                        break;
+                    }
+                    const auto ndc_x = clip_x / clip_w;
+                    const auto ndc_y = clip_y / clip_w;
+                    const auto ndc_z = clip_z / clip_w;
+                    if (ndc_z < -1.0 || ndc_z > 1.0) {
+                        projectable = false;
+                        break;
+                    }
+                    screen_x = (ndc_x * 0.5 + 0.5) * render_width;
+                    screen_y = (0.5 - ndc_y * 0.5) * render_height;
+                    screen_depth = ndc_z * 0.5 + 0.5;
                 }
-                const auto ndc_x = clip_x / clip_w;
-                const auto ndc_y = clip_y / clip_w;
-                const auto ndc_z = clip_z / clip_w;
-                if (ndc_z < -1.0 || ndc_z > 1.0) {
-                    projectable = false;
-                    break;
-                }
-                const auto screen_x = (ndc_x * 0.5 + 0.5) * render_width;
-                const auto screen_y = (0.5 - ndc_y * 0.5) * render_height;
                 const auto fixed_x = std::trunc(screen_x * 65'536.0);
                 const auto integer_y = std::trunc(screen_y);
                 if (!std::isfinite(fixed_x) ||
@@ -869,7 +971,7 @@ struct NativeRenderer::Impl {
                     static_cast<std::int16_t>(integer_y),
                     face.u[corner], face.v[corner],
                 };
-                screen[corner] = {screen_x, screen_y, ndc_z * 0.5 + 0.5};
+                screen[corner] = {screen_x, screen_y, screen_depth};
             }
             if (!projectable) continue;
 
@@ -1126,7 +1228,7 @@ void NativeRenderer::draw(const OrbitCamera& camera,
     impl_->last_draw_was_scanline = options.native_scanline_preview &&
                                     !options.wireframe;
     if (impl_->last_draw_was_scanline) {
-        impl_->draw_scanline_preview(mvp, main_width, height,
+        impl_->draw_scanline_preview(mvp, camera, main_width, height,
                                      options.backface_culling,
                                      options.show_native_wheels);
     } else {

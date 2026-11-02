@@ -3,6 +3,7 @@
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_scanline.hpp"
+#include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
@@ -14,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <span>
 #include <utility>
 #include <variant>
@@ -302,6 +304,8 @@ int main() {
                 "camera reset restores automatic framing");
     const auto picker_transform =
         mcr::render::native_picker_transform_matrix(90.0);
+    const auto picker_coefficients =
+        mcr::render::native_picker_transform_coefficients_8_8(90.0);
     ok &= check(std::abs(picker_transform[0] - 1.4142134F) < 2.0e-4F &&
                     std::abs(picker_transform[1] - 0.4353212F) < 2.0e-4F &&
                     std::abs(picker_transform[4] + 1.4142137F) < 2.0e-4F &&
@@ -318,10 +322,81 @@ int main() {
     }
     ok &= check(picker_coefficients_quantized,
                 "picker matrix coefficients follow the pinned 8.8 conversion after common-scale normalization");
+    bool picker_integer_matrix_matches = true;
+    for (std::size_t row = 0; row < 3U; ++row) {
+        for (std::size_t column = 0; column < 4U; ++column) {
+            const auto index = row * 4U + column;
+            picker_integer_matrix_matches &=
+                std::abs(static_cast<double>(picker_transform[column * 4U + row]) -
+                         static_cast<double>(picker_coefficients[index]) / 6400.0) <
+                1.0e-7;
+        }
+    }
+    ok &= check(picker_integer_matrix_matches,
+                "viewer camera and integer projection share the same pinned 8.8 coefficients");
     ok &= check(mcr::render::native_picker_coefficient_to_8_8(0.5F) == 128 &&
                     mcr::render::native_picker_coefficient_to_8_8(-0.5F) == -127 &&
                     mcr::render::native_picker_coefficient_to_8_8(-1.0F) == -255,
                 "native 8.8 conversion adds one half before truncating both positive and negative values toward zero");
+    const std::array<mcr::formats::AsphaltDuellMeshVertex, 4> projection_box{{
+        {-256, -256, -5}, {512, -256, 10},
+        {512, 512, 20}, {-256, 512, 30},
+    }};
+    constexpr std::array<std::int32_t, 12> identity_8_8{{
+        256, 0, 0, 0,
+        0, 256, 0, 0,
+        0, 0, 256, 0,
+    }};
+    const auto native_projection =
+        mcr::render::project_native_picker_geometry(
+            projection_box, identity_8_8);
+    if (const auto* projected =
+            std::get_if<mcr::render::NativePickerProjection>(&native_projection)) {
+        ok &= check(projected->vertices.size() == 4U &&
+                        projected->bounds.x_origin == -2 &&
+                        projected->bounds.y_origin == -2 &&
+                        projected->bounds.width == 4 &&
+                        projected->bounds.height == 4,
+                    "native picker projection rounds bounds and applies mode-2 even-origin parity");
+        ok &= check(projected->vertices[0].x_16_16 == 65'536 &&
+                        projected->vertices[1].x_16_16 == 262'144 &&
+                        projected->vertices[0].y == 3 &&
+                        projected->vertices[3].y == 0 &&
+                        projected->vertices[0].z_16_16 == -1'280,
+                    "native picker vertices retain wrapped 16.16 products and signed projected rows");
+    } else {
+        ok &= check(false, "native picker projection accepts a nonempty vertex set");
+    }
+    ok &= check(std::holds_alternative<mcr::render::NativePickerProjectionError>(
+                    mcr::render::project_native_picker_geometry(
+                        std::span<const mcr::formats::AsphaltDuellMeshVertex>{},
+                        identity_8_8)),
+                "native picker projection rejects an empty vertex set");
+    auto translated_8_8 = identity_8_8;
+    translated_8_8[3] = 128;
+    const std::array<mcr::formats::AsphaltDuellMeshVertex, 1> origin_vertex{{
+        {0, 0, 0},
+    }};
+    const auto translated_projection =
+        mcr::render::project_native_picker_geometry(
+            origin_vertex, translated_8_8);
+    const auto* translated_result = std::get_if<mcr::render::NativePickerProjection>(
+        &translated_projection);
+    ok &= check(translated_result &&
+                    translated_result->vertices[0].x_16_16 == 32'768,
+                "native transform adds the 8.8 translation column shifted into 16.16");
+    auto wrapping_8_8 = identity_8_8;
+    wrapping_8_8[0] = std::numeric_limits<std::int32_t>::max();
+    const std::array<mcr::formats::AsphaltDuellMeshVertex, 1> wrap_vertex{{
+        {2, 0, 0},
+    }};
+    const auto wrapping_projection =
+        mcr::render::project_native_picker_geometry(wrap_vertex, wrapping_8_8);
+    const auto* wrapping_result = std::get_if<mcr::render::NativePickerProjection>(
+        &wrapping_projection);
+    ok &= check(wrapping_result &&
+                    wrapping_result->vertices[0].x_16_16 == 131'070,
+                "native 32-bit matrix products wrap before bounds normalization");
     camera.set_native_picker_view(true);
     camera.set_native_picker_angle_degrees(450.0);
     const auto picker_camera = camera.matrices(800, 600);

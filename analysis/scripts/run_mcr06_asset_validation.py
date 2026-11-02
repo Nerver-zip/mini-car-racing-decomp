@@ -199,7 +199,7 @@ def main() -> int:
     for field in STAGE_FIELDS:
         print(f"{field}={json.dumps(counters[field], sort_keys=True)}")
     print(f"reference_comparison_status={json.dumps(references, sort_keys=True)}")
-    print("Wheel geometry, cap UVs, embedded material, and integer scanline output pass all 104 resources; native row masks, dynamic wheel motion, projection, and matched original appearance remain open.")
+    print("Wheel geometry, cap UVs, embedded material, and integer scanline output pass all 104 resources; native viewport clipping, row masks, dynamic wheel motion, lighting, and matched original appearance remain open.")
     return 0
 
 
