@@ -214,7 +214,8 @@ std::array<float, 16> native_picker_transform_matrix(
     rotate_game_matrix(base, 2, setup_yaw);
     rotate_game_matrix(base, 0, setup_pitch);
     auto scale = identity_matrix();
-    scale[5] = 0.9F;
+    scale[0] = 2.0F;
+    scale[5] = 1.8F;
     base = multiply_native_matrices(base, scale);
     auto dynamic = identity_matrix();
     rotate_game_matrix(dynamic, 1, 0.0F);

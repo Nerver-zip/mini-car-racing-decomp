@@ -409,23 +409,30 @@ combines it with `+0x184` into `+0x204`; reading its row-major loop gives the
 composition `+0x184 * dynamic`. For vertex group zero,
 `FUN_00416470` (Evidence
 `ev_1cc51ef6d6702894397a24790bed0bb0380166605de30f009855d6777217f292`)
-copies `+0x204`. `FUN_00413a60` (RVA `0x13a60`, Evidence
+copies `+0x204` and performs the observed 8.8 coefficient conversion.
+The caller bytes at VA `0x401c28` (RVA `0x1c28`), retained in Evidence
+`ev_71ad8287b0f73f9f8fc17844bc46b7ab696d410c71bf6b52d0419868ad28c32b`,
+show the picker passing projection mode 2 to `FUN_00413700` (RVA `0x13700`,
+Evidence `ev_2e734dfbef81822c8bb706f247bb59ff8d384f25f5ce2358f3bd27928293c008`).
+That routine calls `FUN_00413a60` (RVA `0x13a60`, Evidence
 `ev_8a6c99d4efe2a37221e0802a12c19663ee5c377ab2d922c7601496f46554af7a`)
-then halves the first two rows in mode 2. After removing the global factor,
-the effective relative scale is `(1, 0.9, 1)`.
+with its final transform flag set to 1. The mode-2 half-scale is in the
+flag-0 initial-matrix branch, so it is not taken by this picker call. Group
+zero therefore retains the `(50,45,25)` row scales from `FUN_00413450`; after
+removing their common factor, the effective relative scale is `(2, 1.8, 1)`.
 
 The optional `--native-picker-camera` viewer mode applies this body matrix,
 including the row-major to OpenGL conversion, and orthographically fits the
 transformed bounds. Its batch captures use the observed setup angle of 90
 degrees. Matrix and angle-wrap behavior have a regression in
 `vehicle-render-data`; all 104 resources rendered with 104 visible and zero
-failures in the v16 batch. This does not implement `FUN_00413a60`'s 8.8
+failures in the v17 batch. This does not reproduce `FUN_00413a60`'s 8.8
 coefficient quantization, the native viewport/projection arithmetic, or the
 integer scanline edges. The runtime angle at each isolated screenshot is also
 unknown because the picker advances it by 2 degrees per update. Therefore the
 four-row angle-90 review is qualitative and all 104 reference statuses remain
 `not_compared`. The fresh observations are in the ignored hash-bound bundle
-`analysis/raw/evidence-bundles/mcr06/mcr06-picker-transform-20261102-v2.json`;
+`analysis/raw/evidence-bundles/mcr06/mcr06-picker-projection-calibration-20261102-v3.json`;
 the row-major/OpenGL camera implementation is a viewer comparison aid, not a
 claim of pixel-matched decompilation.
 
@@ -989,10 +996,11 @@ and dark pixels, then ranks Jensen-Shannon divergence. Variant 8 ranks first
 for all eight rows under four settings (18, 24, or 36 hue bins and three
 saturation/value thresholds). This supports the livery candidate ranking; it
 does not compare shape, texture placement, camera, lighting, scale, or pixels,
-and it does not read the selected runtime DAT. The result JSON is ignored at
-`analysis/raw/mcr06-variant-color-ranking-v1.json`.
+and it does not read the selected runtime DAT. The latest result is ignored at
+`analysis/raw/mcr06-variant-color-ranking-v2.json`; the earlier v1 report used
+the v13 viewer captures.
 
-Reproduce the color-only ranking against the captured rows and v13 viewer batch:
+Reproduce the color-only ranking against the captured rows and v17 viewer batch:
 
 ```sh
 python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
@@ -1004,8 +1012,8 @@ python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
   --capture 5=analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png \
   --capture 6=analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
   --capture 7=analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
-  --viewer-dir analysis/raw/mcr06-native-all-variants-v13 \
-  --output analysis/raw/mcr06-variant-color-ranking-v1.json
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
+  --output analysis/raw/mcr06-variant-color-ranking-v2.json
 ```
 
 The cropped thumbnails and viewer renders use different cameras, lighting,
@@ -1295,7 +1303,7 @@ Static RE evidence now joins the generated cap face to its sampled texels:
   remain available. The loaded region is read in place; no proprietary sample
   or palette bytes are tracked or published.
 
-The schema-8 report `analysis/raw/mcr06-stage-matrix-textured-v16-picker-camera.json`
+The schema-8 report `analysis/raw/mcr06-stage-matrix-textured-v17-picker-camera.json`
 and fresh 104-image batch are local ignored artifacts. Xvfb/llvmpipe rendered
 104/104 resources visible with zero failures. Geometry, texture decode, pixel
 conversion, UV addressing, material binding, texture application,
@@ -1304,10 +1312,10 @@ visible geometry each pass 104/104. The report records four generated wheel
 groups, 64 vertices, and 52 faces per resource. The optional camera applies the
 traced body transform at the initial 90-degree angle, then orthographically
 fits the bounds. Dev CTest passed 18/18 and the graphics-free core suite passed
-16/16. The refreshed visual sheets are `vehicle-variant-review-v18.png`,
-`mcr06-variants-rows2-5-review-v5.png`,
-`vehicle-catalog-104-picker-camera-v16.png`, and
-`vehicle-picker-transform-review-v16.png` under ignored
+16/16. The refreshed visual sheets are `vehicle-variant-review-v19.png`,
+`mcr06-variants-rows2-5-review-v6.png`,
+`vehicle-catalog-104-picker-camera-v17.png`, and
+`vehicle-picker-transform-review-v17.png` under ignored
 `analysis/raw/mcr06-pr-evidence/`.
 
 These are viewer pipeline results. Wheel spin/steering, live variant selection,

@@ -300,13 +300,13 @@ int main() {
                 "camera reset restores automatic framing");
     const auto picker_transform =
         mcr::render::native_picker_transform_matrix(90.0);
-    ok &= check(std::abs(picker_transform[0] - 0.7071068F) < 1.0e-5F &&
-                    std::abs(picker_transform[1] - 0.2176606F) < 1.0e-5F &&
-                    std::abs(picker_transform[4] + 0.7071068F) < 1.0e-5F &&
-                    std::abs(picker_transform[5] - 0.2176606F) < 1.0e-5F &&
-                    std::abs(picker_transform[9] - 0.8457232F) < 1.0e-5F &&
+    ok &= check(std::abs(picker_transform[0] - 1.4142134F) < 1.0e-5F &&
+                    std::abs(picker_transform[1] - 0.4353212F) < 1.0e-5F &&
+                    std::abs(picker_transform[4] + 1.4142137F) < 1.0e-5F &&
+                    std::abs(picker_transform[5] - 0.4353211F) < 1.0e-5F &&
+                    std::abs(picker_transform[9] - 1.6914463F) < 1.0e-5F &&
                     std::abs(picker_transform[10] - 0.3420206F) < 1.0e-5F,
-                "native picker body matrix composes setup rotations, dynamic angle, and mode-2 relative scale");
+                "native picker body matrix keeps mode-2 body ratios when the picker transform flag bypasses half-scale");
     camera.set_native_picker_view(true);
     camera.set_native_picker_angle_degrees(450.0);
     const auto picker_camera = camera.matrices(800, 600);

@@ -987,3 +987,34 @@ surface descriptor, not as visual or normal-vehicle-pass evidence. The normal
 renderer mode at `+0x174`, runtime vehicle selection, and matched image parity
 remain open. The observation and limitations are in the
 [hash-bound appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
+
+## fix(render): correct picker body scale calibration
+
+2026-11-02. Re-read caller bytes from the hash-pinned Asphalt Duell executable
+(SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`).
+Evidence `ev_71ad8287b0f73f9f8fc17844bc46b7ab696d410c71bf6b52d0419868ad28c32b`
+retains bytes at VA `0x401c28` / RVA `0x1c28`; together with the `FUN_00413700`
+and `FUN_00413a60` evidence, it shows the picker passes transform flag 1 and
+bypasses the mode-2 flag-0 half-scale path. Group zero therefore retains
+`(50,45,25)`, or relative row scale `(2,1.8,1)`, rather than `(1,0.9,1)`.
+The corrected evidence bundle is
+`analysis/raw/evidence-bundles/mcr06/mcr06-picker-projection-calibration-20261102-v3.json`.
+
+Updated `native_picker_transform_matrix`, its documentation, and regression
+expectations. The fresh isolated Xvfb/llvmpipe schema-8 run rendered 104/104
+resources visible with zero failures. The dev preset build and CTest passed
+18/18; the graphics-free core preset build and CTest passed 16/16. The full
+stage matrix now points to v17, with all viewer pipeline stages passing 104/104
+and all reference comparisons remaining `not_compared`. Refreshed 104-resource
+and four-vehicle v17 sheets, the v19 eight-row and v6 rows-2-through-5
+variant sheets, and a v2 color-only ranking were regenerated. Variant 8 ranks
+first in all 32 row/metric combinations, but that metric only ranks color and
+does not read live selection. The isolated picker crops still have unmatched
+projection, lighting, runtime variant, and rasterization, so the comparisons
+remain qualitative.
+
+The fetched `main` Draft condition skips the public `linux` check, which is
+currently `SKIPPED`; this is policy behavior, not a validation pass. No remote
+protected canonical-asset result is available because its workflow is not on
+`main` and the repository has no configured environment, branch protection,
+or self-hosted runner. PR #8 remains Draft with recommendation NEEDS FOLLOW-UP.

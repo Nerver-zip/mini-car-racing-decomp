@@ -50,10 +50,11 @@ private:
 };
 
 // Builds the picker body transform from FUN_00413450's retained setup
-// rotations and mode-2 scale, FUN_00416e60's dynamic rotation, and
-// FUN_00413a60's mode-2 half-scale. The global scale cancels in fitted view
-// framing; the 0.9 Y ratio remains. Screen projection and fixed-point
-// rounding are separate and not reproduced.
+// rotations and (50,45,25) mode-2 scale plus FUN_00416e60's dynamic rotation.
+// The FUN_00413700 picker call passes transform flag 1 to FUN_00413a60, so its
+// separate flag-0 half-scale branch does not run. Fitted framing removes the
+// common scale, preserving relative row scales (2,1.8,1). Screen projection
+// and fixed-point rounding are separate and not reproduced.
 [[nodiscard]] std::array<float, 16> native_picker_transform_matrix(
     double angle_degrees) noexcept;
 

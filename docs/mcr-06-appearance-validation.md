@@ -120,15 +120,16 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced a schema-8 report from run v16 and
+The latest direct canonical render produced a schema-8 report from run v17 and
 104 viewer PPM captures under ignored `analysis/raw/`. Geometry, texture
 decode, pixel conversion, UV addressing, material binding, texture application,
 component-group metadata, generated wheel geometry, wheel-cap UV mapping,
 embedded wheel material, GPU draw, and visible geometry pass for all 104
 resources. The optional `--native-picker-camera` mode applies the traced body
-transform at its observed initial 90-degree angle, then orthographically fits
-the transformed bounds. This reproduces the body transform for review, while
-the screen projection remains an approximation. Reference comparison remains
+transform at its observed initial 90-degree angle. The caller passes transform
+flag 1, bypassing the mode-2 half-scale branch, so fitted framing preserves
+relative row scales `(2, 1.8, 1)`. Orthographic bounds fitting remains an
+approximation of the native screen projection. Reference comparison remains
 `not_compared`. To reproduce the run, matrix, catalog, and four-vehicle review:
 
 ```sh
@@ -137,20 +138,20 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   build/dev/mcr_vehicle_viewer --validate-all --native-picker-camera \
   --dat extracted/asphalt-duell/datfile.dat \
   --exe original/asphalt-duell/AsphaltDuell.exe \
-  --report analysis/raw/mcr06-stage-matrix-textured-v16-picker-camera.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v16-picker-camera
+  --report analysis/raw/mcr06-stage-matrix-textured-v17-picker-camera.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v17-picker-camera
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v16-picker-camera.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v16-picker-camera \
+  --report analysis/raw/mcr06-stage-matrix-textured-v17-picker-camera.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v13 \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v16-picker-camera \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-picker-camera-v16.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-picker-camera-v17.png
 python3 analysis/scripts/render_mcr06_picker_camera_review.py \
   --source-sheet analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v16-picker-camera \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-transform-review-v16.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-transform-review-v17.png
 ```
 
 The renderer applies textures using the traced signed selector, descriptor
@@ -171,18 +172,21 @@ the matrix's `not_compared` statuses.
 The picker capture does not expose the selected DAT ID or variant value, so
 variant 8 remains a visual candidate rather than a confirmed runtime
 selection. The angle-90 body transform now comes from the pinned picker setup,
-including the retained setup rotations, row scaling, and dynamic z rotation.
+including retained setup rotations, relative row scales `(2, 1.8, 1)`, and the
+dynamic z rotation. The caller's flag 1 bypasses the separate flag-0 half-scale
+branch in mode 2; fresh call and caller-byte evidence is bundled at
+`analysis/raw/evidence-bundles/mcr06/mcr06-picker-projection-calibration-20261102-v3.json`.
 The review view's orthographic fit does not reproduce native viewport
 projection, lighting, rasterization, or the screenshot's runtime angle. Static
 generated wheels render with their embedded cap texture; animation remains
 unverified.
 Every matrix row therefore keeps `reference_comparison_status` as
-`not_compared`. The refreshed v18 eight-row comparison sheet, rows 2–5
-all-variant sheet v5, 104-vehicle camera catalog v16, and four-vehicle picker
-transform review v16 are attached to the private Draft PR; full-resolution
+`not_compared`. The refreshed v19 eight-row comparison sheet, rows 2–5
+all-variant sheet v6, 104-vehicle camera catalog v17, and four-vehicle picker
+transform review v17 are attached to the private Draft PR; full-resolution
 screenshots and 104 PPM captures remain local and ignored.
 
-The fresh direct v16 batch rendered all 104 resources with zero failures; the
+The fresh direct v17 batch rendered all 104 resources with zero failures; the
 dev suite passed 18/18 and the headless core suite passed 16/16. Schema 8
 records four wheel groups, 64 vertices, and 52 faces per resource, plus passing
 wheel-cap UV and material stages. The generated stage matrix compares these
