@@ -2618,3 +2618,38 @@ wheel assembly while preserving the indexed-texture viewer. It does not show
 the game's live values, native nonzero-angle 8.8 projection, or appearance
 parity. The PR image was uploaded with GitHub CLI `--attach` and verified in
 the Draft description; the raw local capture path is not used as a hosted link.
+
+## 2026-11-02 follow-up: narrow the angle-record producer
+
+The pinned executable SHA-256 remains
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. Fresh
+Ghidra pseudocode binds the angle reader to its producer chain. `FUN_004215c0`
+(RVA `0x215c0`, Evidence
+`ev_8f0b6da565075284bc1ca1424657e2921e608da73f97ac9f438b5d88b9a82994`)
+calls `FUN_00420e80`, resets the per-view queue at object `+0x843c`, and later
+submits that view through `FUN_00423c50`. `FUN_00420e80` (RVA `0x20e80`,
+Evidence `ev_bf3f83e0b3dc1bfa48ebd2d03040dca5ed69069b2232182cd4c1c0607dcae75b`)
+calls `FUN_0040fb10` (RVA `0xfb10`, Evidence
+`ev_a4072db02292321a61764a2db9c9eabc212bf8c5fc9a8c22339eef30fb43b194`) to
+materialize one class of component records.
+
+`FUN_0040fb10` walks linked-list heads in its input object at `+0x57d8`. For
+entries whose classifier is 1, it writes a 0x1c-byte record into the view
+array at `+0x1b84 + index * 0x1c`, stores the source pointer and two metadata
+bytes, sets record byte `+0x0e` to zero, and sets marker `+0x19` to one. It
+does not write record bytes `+0x1e` or `+0x1f`. `FUN_00424610` (RVA `0x24610`,
+Evidence `ev_3ce1e5becafa0197b020ddad26df3c2fc31e6e69917340eff564e05d712818f6`)
+routes unflagged records from that array into list `+0x1ac0c`; its type-2
+array goes to the separate `+0x1ac08` list, while records with `+0x0e != 0`
+go to sorted list `+0x1ac04`.
+
+`FUN_00423c50` (RVA `0x23c50`, Evidence
+`ev_e54b2f61698b53d0364cb3a9e7e639b6e824dc2598a2e166a31c1eaaacdaf204`)
+reads bytes `+0x1e` and `+0x1f` from each `+0x1ac0c` entry, converts them with
+`0.024543691` radians per byte, stores the results in the referenced object's
+`+0x284` and `+0x288` fields, and submits its geometry for projection. This
+establishes one component-record producer and the consumer path, but the
+inspected producer does not supply the angle values. The record class has not
+been identified as specifically a wheel class. The `+0x7b8` entity path
+remains excluded as the direct writer, and live angle values and their writer
+remain unresolved.

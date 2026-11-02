@@ -145,6 +145,17 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
+The angle-byte path is now narrowed one step further. `FUN_004215c0` calls the
+per-frame builder `FUN_00420e80`, which invokes `FUN_0040fb10` to materialize
+component records. For classifier-1 entries, that helper stores a source
+pointer and metadata in the `+0x1b84` array, then sets `+0x0e = 0`; the queue
+organizer routes those records to `+0x1ac0c`. It leaves `+0x1e/+0x1f` unset.
+`FUN_00423c50` reads those bytes into object fields `+0x284/+0x288` before
+projection. This closes the record-to-projection path but does not identify
+the writer of the angle bytes or prove that this record class represents
+wheels. Evidence IDs and exact boundaries are in the
+[angle-record producer trace](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-narrow-the-angle-record-producer).
+
 ## Wheel pose diagnostic capture
 
 `analysis/scripts/capture_mcr06_wheel_pose_diagnostic.py` captures the selected
