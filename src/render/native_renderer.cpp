@@ -841,7 +841,7 @@ struct NativeRenderer::Impl {
             auto result = project_native_picker_geometry(
                 scene->projection_vertices,
                 native_picker_transform_coefficients_8_8(
-                    camera.native_picker_angle_degrees()), 2);
+                    camera.native_picker_transform_angle_degrees()), 2);
             if (const auto* projection =
                     std::get_if<NativePickerProjection>(&result)) {
                 native_projection = *projection;

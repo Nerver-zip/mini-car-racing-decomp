@@ -347,6 +347,19 @@ void OrbitCamera::set_native_picker_angle_degrees(double angle) noexcept {
         std::fmod(std::fmod(finite_angle, 360.0) + 360.0, 360.0);
 }
 
+void OrbitCamera::set_native_picker_angle_offset_degrees(
+    double offset) noexcept {
+    const auto finite_offset = std::isfinite(offset) ? offset : 0.0;
+    native_picker_angle_offset_degrees_ =
+        std::clamp(finite_offset, -180.0, 180.0);
+}
+
+double OrbitCamera::native_picker_transform_angle_degrees() const noexcept {
+    const auto transform_angle = native_picker_angle_degrees_ +
+                                 native_picker_angle_offset_degrees_;
+    return std::fmod(std::fmod(transform_angle, 360.0) + 360.0, 360.0);
+}
+
 void OrbitCamera::adjust_native_picker_angle_degrees(double delta) noexcept {
     set_native_picker_angle_degrees(native_picker_angle_degrees_ + delta);
 }
@@ -356,7 +369,7 @@ CameraMatrices OrbitCamera::matrices(int viewport_width,
     if (native_picker_view_) {
         return native_picker_matrices(
             fitted_minimum_, fitted_maximum_, target_,
-            native_picker_angle_degrees_, native_zoom_,
+            native_picker_transform_angle_degrees(), native_zoom_,
             viewport_width, viewport_height);
     }
     const auto width = std::max(viewport_width, 1);

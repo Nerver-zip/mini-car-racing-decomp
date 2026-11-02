@@ -319,18 +319,28 @@ establish appearance parity.
 
 ### Remaining MCR-06 review gates
 
-The eight-row picker cycle records each displayed row and runtime angle and
-directly matches every sampled live texture buffer to variant 8 for that row.
-Bounded variant-8 silhouette fits improve IoU on all eight original captures;
-these empirical fits do not establish native camera parameters or textured
-pixel parity. The selected texture descriptors match variant 8 across all
-rows, but their geometry allocations have not been byte-matched to the DAT
-sources. Frame-synchronized projection, lighting, and pixel comparisons remain
-open.
+The eight-row picker cycle visually confirms each displayed label, reads the
+live selected row and angle, and directly matches every sampled live texture
+buffer to variant 8 for that row. A later memory pass byte-matches the
+variant-8 source face-selector and component-group sequences against the live
+renderer prefixes for all eight rows; live face counts equal source faces plus
+52 and pointer spacing yields a 52-byte face-record stride. It does not compare
+vertices, corner indices, UVs, colors, or generated-face contents. Bounded
+variant-8 silhouette fits improve IoU on all eight original captures. Two
+Multi captures repeat an empirical live-angle to best-silhouette yaw offset of
+−28° and improve pixel-scale silhouette IoU, but screenshot and memory samples
+are not frame-locked and do not establish a native angle conversion. Matched
+projection, lighting, and textured-pixel comparisons remain open.
 
-The active race renderer's two row arrays and mask are observed in four stable
-samples: DAT 0/1/2 have 122/90/121 runs, and a later DAT 2 repeat retains 121.
-A run whose flags overlap mask `0x6` remains to be found. The Kleinwagen and
+The active race renderer's two row arrays and mask are observed in six stable
+samples: four row-2 samples match DAT 261 / variant 8, and two Micro / row-0
+samples match DAT 274 / variant 8. DAT 0 is fully read in both an 8.00s row-2
+sample and an 8.62s Micro sample; their tables contain 122 runs across 36 rows
+and 46 runs across 30 rows, respectively. Both use mask `0x6` and suppress no
+runs. The close but different clocks and different geometry do not isolate a
+vehicle-only cause. The DAT 0/1/2 row-run tables and the later DAT 2 repeat
+remain course-correlated observations. A run whose flags overlap mask `0x6`
+remains to be found. The Kleinwagen and
 Straßenkreuzer course pairs each keep their vehicle DAT constant while one
 course-selector step changes the only fully read candidate from DAT 0 to DAT 1.
 The two-arrow selection fully reads DAT 2. Together with the initial-course
@@ -339,16 +349,30 @@ independently of the two tested vehicle resources. Live race samples read mask
 `0x6` and course-correlated row tables, but the DAT input pointer and a
 mask-suppressed run remain unobserved.
 
-The additional row-0 Micro race sample matches its eight live texture buffers
-to variant 8 and reads a valid 30-row/45-run table under mask `0x6`, with zero
-suppressed runs. A bounded Up hold produced no changed vehicle-ROI pixels;
-the manual documents Up as Gas, while the active profile binding remains
-unverified. Resolve the active runtime control and frame phase before using
-driver input as a visibility comparison.
+The additional two row-0 Micro race samples match their eight live texture
+buffers to variant 8. They read valid 30-row tables with 46 and 45 runs on
+DAT 0 and DAT 2, respectively, under mask `0x6`, with zero suppressed runs.
+The owner manually confirmed under Wine that Arrow Up accelerates the car
+forward after the race has started. An isolated automation retry waited for
+green start lamps followed by two dark frames, then held Up for ten seconds;
+sampled car-ROI pixels still did not change. The XTEST helper verified focus
+and sent key events to the private X11 window, but game-side receipt is not
+proven. Treat the control mapping as user-confirmed and the automated input
+path as unresolved; repeating that same key injection without changing the
+delivery method is unlikely to add evidence.
 
-Further projection work should report bounded silhouette and pixel-scale
-deltas with the reference screenshot and overlay; single-image fits remain
-diagnostics.
+An isolated picker cycle warms its 100-Hz angle poll before the scored Micro
+frame. The screenshot-nearest sample is within 3.294 ms for Micro and within
+4.156 ms for rows 1–7. The selected row, variant-8 material buffers, and source
+face selector/group prefixes match for all eight displayed rows. Against
+those near-time angles, the empirical viewer-only −16° offset improves
+normalized silhouette IoU on all eight rows; the mean rises from 0.6719 to
+0.7546. This is a measurable picker-pose improvement, not native camera math
+or textured-pixel parity. The 104-resource batch remains at its zero-offset
+default. Next compare textured pixels and projection against matched original
+frames, and investigate the race-start input path with a different delivery
+method before another movement comparison. The earlier desert-selection
+attempt stayed at the main menu and contributes no renderer evidence.
 The repeatable seven-frame picker series strengthens variant-8 scale matching
 and gives a pose-matched culling-on improvement for one vehicle. Live material
 samples for rows 0–7 match their row's variant 8 across every texture, and all

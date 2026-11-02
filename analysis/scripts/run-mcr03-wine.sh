@@ -14,7 +14,7 @@ readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a301
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--capture-at SECONDS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--capture-at SECONDS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -46,6 +46,7 @@ SMOKE_ONLY=0
 SKIP_TRAILER_AFTER=0
 declare -a CLICK_ACTIONS=()
 declare -a KEY_HOLD_ACTIONS=()
+declare -a RACE_START_KEY_ACTIONS=()
 declare -a CAPTURE_ACTIONS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -92,11 +93,27 @@ while [[ $# -gt 0 ]]; do
       KEY_HOLD_ACTIONS+=("hold:$key_after:$key_name:$key_hold_ms")
       shift 4
       ;;
+    --key-hold-after-race-start)
+      [[ $# -ge 5 ]] || { usage; exit 2; }
+      gate_after="$2"
+      gate_timeout="$3"
+      key_name="$4"
+      key_hold_ms="$5"
+      [[ "$gate_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--key-hold-after-race-start delay must be a positive integer'
+      [[ "$gate_timeout" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--key-hold-after-race-start wait must be a positive integer'
+      [[ "$key_name" =~ ^[A-Za-z0-9_]+$ ]] || fail '--key-hold-after-race-start key must contain only letters, digits, or underscores'
+      [[ "$key_hold_ms" =~ ^[1-9][0-9]{0,4}$ ]] || fail '--key-hold-after-race-start duration must be a positive integer'
+      (( gate_after <= 120 )) || fail '--key-hold-after-race-start delay must be at most 120 seconds'
+      (( gate_timeout <= 60 )) || fail '--key-hold-after-race-start wait must be at most 60 seconds'
+      (( key_hold_ms <= 10000 )) || fail '--key-hold-after-race-start duration must be at most 10000 milliseconds'
+      RACE_START_KEY_ACTIONS+=("race-start-hold:$gate_after:$gate_timeout:$key_name:$key_hold_ms")
+      shift 5
+      ;;
     --capture-at)
       [[ $# -ge 2 ]] || { usage; exit 2; }
       capture_after="$2"
       [[ "$capture_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--capture-at delay must be a positive integer'
-      (( capture_after <= 120 )) || fail '--capture-at delay must be at most 120 seconds'
+      (( capture_after <= 140 )) || fail '--capture-at delay must be at most 140 seconds'
       CAPTURE_ACTIONS+=("$capture_after")
       shift 2
       ;;
@@ -160,8 +177,8 @@ TIMEOUT_SECONDS="${MCR03_TIMEOUT_SECONDS:-20}"
 [[ "$TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_TIMEOUT_SECONDS must be a positive integer'
 CAPTURE_DELAY="${MCR03_CAPTURE_DELAY_SECONDS:-6}"
 [[ "$CAPTURE_DELAY" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_CAPTURE_DELAY_SECONDS must be a positive integer'
-[[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail 'runtime and capture delay must be at most 120 seconds'
-(( TIMEOUT_SECONDS <= 120 && CAPTURE_DELAY <= 120 )) || fail 'runtime and capture delay must be at most 120 seconds'
+[[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail 'runtime and capture delay must be at most 140 seconds'
+(( TIMEOUT_SECONDS <= 140 && CAPTURE_DELAY <= 140 )) || fail 'runtime and capture delay must be at most 140 seconds'
 CAPTURE_SCREEN="${MCR03_CAPTURE_SCREEN:-0}"
 [[ "$CAPTURE_SCREEN" == 0 || "$CAPTURE_SCREEN" == 1 ]] || fail 'MCR03_CAPTURE_SCREEN must be 0 or 1'
 if ((${#CAPTURE_ACTIONS[@]} > 0)); then
@@ -201,6 +218,16 @@ if ((${#KEY_HOLD_ACTIONS[@]} > 0)); then
     IFS=: read -r _ key_after _ key_hold_ms <<<"$action"
     (( key_after < CAPTURE_DELAY )) || fail 'key hold must start before the main screenshot'
     (( key_after * 1000 + key_hold_ms < TIMEOUT_SECONDS * 1000 )) || fail 'key hold must end before runtime timeout'
+  done
+fi
+if ((${#RACE_START_KEY_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--key-hold-after-race-start is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--key-hold-after-race-start requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--key-hold-after-race-start requires a screen capture or --capture-at'
+  for action in "${RACE_START_KEY_ACTIONS[@]}"; do
+    IFS=: read -r _ gate_after gate_timeout _ key_hold_ms <<<"$action"
+    (( gate_after < CAPTURE_DELAY )) || fail 'race-start gated key must be scheduled before the main screenshot'
+    (( (gate_after + gate_timeout) * 1000 + key_hold_ms < TIMEOUT_SECONDS * 1000 )) || fail 'race-start gated key may exceed the bounded runtime'
   done
 fi
 
@@ -340,7 +367,7 @@ cleanup_prefix
 
 set +e
 if [[ "$DISPLAY_MODE" == headless ]]; then
-  session_actions=("${CLICK_ACTIONS[@]}" "${KEY_HOLD_ACTIONS[@]}")
+  session_actions=("${CLICK_ACTIONS[@]}" "${KEY_HOLD_ACTIONS[@]}" "${RACE_START_KEY_ACTIONS[@]}")
   for capture_after in "${CAPTURE_ACTIONS[@]}"; do
     session_actions+=("capture:$capture_after")
   done

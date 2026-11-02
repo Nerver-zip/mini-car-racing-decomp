@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -184,19 +185,21 @@ struct Options {
     bool validate_all{};
     bool native_picker_camera{};
     bool native_scanline_preview{};
+    int native_picker_angle_offset_degrees{};
 };
 
 void print_usage() {
     std::cout <<
         "Usage: mcr_vehicle_viewer [--dat PATH] [--exe PATH] [--validate-all] [--report PATH] "
         "[--capture-defaults DIR] [--capture-all DIR] [--native-picker-camera] "
-        "[--integer-scanline-preview]\n"
+        "[--integer-scanline-preview] [--native-picker-angle-offset DEG]\n"
         "Interactive controls:\n"
         "  0-7 select model; Left/Right select variants 0-12; D selects default variant\n"
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
         "  R reset camera; N toggle picker camera; J/L rotate picker by 2 degrees; W wireframe; V generated wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
         "  E toggle recovered integer scanline preview; with the picker camera it applies native 8.8/16.16 projection and FUN_004156c0 mode-2 clipping at viewer-centered offsets\n"
-        "  Runtime picker offsets, row masks, live wheel angle values, lighting, and matched-frame parity remain open\n"
+        "  --native-picker-angle-offset applies an empirical viewer calibration; it is not a recovered executable constant\n"
+        "  Runtime row masks, live wheel angle values, lighting, and matched-frame parity remain open\n"
         "  M reload current DAT resource; Escape quit\n"
         "UV/material paths, embedded wheel caps, wheel-group steering/spin transforms, and static geometry follow pinned-build evidence; RGB565 was observed in isolated Wine. Live wheel values, face lighting, and exact raster parity remain open.\n";
 }
@@ -530,6 +533,8 @@ void write_validation_report(const std::filesystem::path& path,
                 render::OrbitCamera camera;
                 camera.fit(vehicle.mesh.display_minimum, vehicle.mesh.display_maximum);
                 camera.set_native_picker_view(options.native_picker_camera);
+                camera.set_native_picker_angle_offset_degrees(
+                    options.native_picker_angle_offset_degrees);
                 renderer.replace_scene(vehicle.mesh, vehicle.material);
                 row.gpu = true;
                 row.material_binding = row.textured_faces > 0U;
@@ -615,9 +620,30 @@ void write_validation_report(const std::filesystem::path& path,
             options.native_picker_camera = true;
         } else if (argument == "--integer-scanline-preview") {
             options.native_scanline_preview = true;
+        } else if (argument == "--native-picker-angle-offset" && i + 1 < argc) {
+            const std::string value = argv[++i];
+            int offset = 0;
+            const auto [end, error] = std::from_chars(
+                value.data(), value.data() + value.size(), offset);
+            if (error != std::errc{} || end != value.data() + value.size() ||
+                offset < -180 || offset > 180) {
+                throw std::runtime_error(
+                    "native picker angle offset must be an integer from -180 through 180");
+            }
+            options.native_picker_angle_offset_degrees = offset;
         } else {
             throw std::runtime_error("unknown or incomplete argument: " + argument);
         }
+    }
+    if (options.native_picker_angle_offset_degrees != 0 &&
+        !options.native_picker_camera) {
+        throw std::runtime_error(
+            "native picker angle offset requires --native-picker-camera");
+    }
+    if (options.native_picker_angle_offset_degrees != 0 &&
+        (options.validate_all || options.capture_defaults || options.capture_all)) {
+        throw std::runtime_error(
+            "native picker angle offset is unavailable in batch validation and capture modes");
     }
     return options;
 }
@@ -649,6 +675,9 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
     }
     if (camera.native_picker_view_enabled()) {
         title << " | picker angle " << camera.native_picker_angle_degrees() << " deg";
+        title << " | picker transform offset ";
+        if (camera.native_picker_angle_offset_degrees() >= 0.0) title << '+';
+        title << camera.native_picker_angle_offset_degrees() << " deg";
     }
     SDL_SetWindowTitle(renderer.window(), title.str().c_str());
 }
@@ -682,6 +711,8 @@ int run_interactive(const Options& options) {
     bool running = true;
     render::OrbitCamera camera;
     camera.set_native_picker_view(options.native_picker_camera);
+    camera.set_native_picker_angle_offset_degrees(
+        options.native_picker_angle_offset_degrees);
     std::optional<LoadedVehicle> current;
 
     auto load_current = [&] {

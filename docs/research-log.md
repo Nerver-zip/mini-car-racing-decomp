@@ -1933,3 +1933,142 @@ has 104/104 resources passing all 14 viewer stages; all 104 original-image
 rows remain `NOT_COMPARED`, and course visibility remains `NOT_APPLIED` to the
 viewer resources. PR #8 stays Draft, existing attachments remain unchanged,
 and the `linux` check remains skipped under `main`'s Draft policy.
+
+## MCR-06 matched initial-course Micro race sample
+
+2026-11-02. Extended the selected-row visibility probe to run Micro / picker
+row 0 on the initial green/hillside course, matching an earlier row-2 sample
+on the same course. Run `20261102T205545Z-1172197` passed the private-Xvfb
+smoke; post-run hashes for the repository and mounted EXE/DAT matched the
+pinned build. Wine ended at the bounded 120-second timeout (status 124).
+
+The 90-second picker screenshot visibly confirms the Micro label and car; at
+115 seconds the race screenshot shows HUD 8.62s. The selected mode-1 renderer
+has 184 faces and matches all eight live texture buffers to DAT 274 / variant
+8. Its live row arrays contain 30 valid rows and 46 nonempty runs (flags
+0:30, 1:16), mask `0x6`, and zero suppressed runs. The buffer-free read
+summary reports zero failed reads and a complete DAT 0 read (3,088,384 bytes,
+31 calls); it also records DAT 274 twice and DAT 287 once. The DAT trace SHA is
+`2763a24ede123d2fbc1fa5b604a77d9c071c319c93d37346cc523f3f9f77de70`; the
+memory report SHA is
+`2a7d161b601be41978ee07ef6e28fddd94a46df815860ff23b290b8670c3c34a`.
+
+The paired row-2 DAT 261 / variant-8 sample on the same initial course reads
+36 valid rows and 122 runs at HUD 8.00s. Both samples fully read DAT 0 and use
+mask `0x6` without suppressing any run. The 0.62-second phase difference and
+different car geometry mean the row/run-count difference is not a vehicle-only
+causal result. This verifies Micro selection, its race material, and an
+additional live visibility table for the same course; the DAT-to-view-map
+input and an overlapping suppressing flag remain unknown. The runtime probe
+and raw captures stay under ignored `analysis/raw/`; the two screenshots were
+published to PR #8 with GitHub CLI attachments.
+
+Updated the stage matrix, appearance evidence, validation guide, and roadmap.
+The 104-resource viewer pipeline remains unchanged at 104/104 resources
+passing all 14 stages; original-image rows remain `NOT_COMPARED`, viewer
+course masks remain `NOT_APPLIED`, and PR #8 remains Draft.
+
+## MCR-06 direct runtime face metadata and Multi picker-pose refinement
+
+2026-11-02. Extended the all-row picker probe to compare two bounded live
+arrays with the pinned DAT variant-8 source: face-record selector byte
+`+0x2c` against DAT face byte `+28`, and the per-face group array against the
+post-texture group bytes. Isolated run `20261102T211925Z-1176495` passed the
+private-Xvfb smoke and post-run EXE/DAT hash checks. All eight screenshots
+visually confirm their picker labels; live selected-row values, all texture
+buffers, and both face-metadata prefixes match the same row's DAT variant 8.
+
+Live face counts are source counts plus 52 in all rows. The per-face group
+pointer starts exactly 52 bytes per live face after the face-table pointer.
+The audit verifies eight rows, eight exact selector/group prefix matches, and
+a common 52-byte record stride. The probe serializes hashes and mismatch
+indices but no raw memory. This does not compare vertex coordinates, corner
+indices, UVs, color fields, or the generated 52-face suffix. The runtime probe
+SHA-256 is
+`4519d76b4ccf9c5361fc34ab8c26dbc58a8f359ecb99fa4021e4910eebd3cb78`; the
+audit SHA-256 is
+`75e5129290d959b507124d64c97eaec2f4282f11dca2d205800443ff0e20f8eb`. Wine
+reached its bounded 72-second timeout after the captures (status 124).
+
+A focused 11-frame two-degree sweep around the Multi reference's best 10-degree
+candidate raised normalized shape IoU to `0.860231` at viewer yaw 228° for a
+near-synchronous live angle of 256°. Unit pixel-scale IoU is `0.750415`; the
+bounded screen fit reaches `0.861749` at scale 1.0 and translation `(-4,0)`.
+A second isolated Multi sample at angle 272° best matches viewer yaw 244°,
+again a -28° difference, with unit/fitted IoUs `0.743745/0.816766`. At the
+first sample's exact 256° viewer yaw, unit/fitted IoUs are `0.542791/0.569803`.
+The repeat suggests an empirical angle relationship but does not prove direct
+yaw consumption: memory reads follow screenshot stabilization and are not
+frame-locked. The fit is silhouette-only and does not recover a native camera.
+
+The 11-frame capture exposed a validator restriction: the scoring tool rejected
+focused 2° sweeps unless they contained exactly three frames, despite the
+capture helper allowing a wider focus radius. Relaxed the validator to accept
+an odd contiguous sequence matching the manifest center/radius and added tests
+for three- and eleven-frame windows.
+
+The separate Micro visibility timeline has zero changed pixels in the car ROI
+at 106, 109, 112, 115, and 117 seconds; whole-viewport changes are confined to
+HUD/start-light pixels. This records no visible movement in those frames, not
+its cause. The desert-selection attempt `20261102T210729Z-1174687` stayed at
+the main menu, found no renderer, and is excluded. The race probe now labels
+requested rows as selection attempts until screenshots visually confirm the
+UI.
+
+Updated the full stage matrix, appearance evidence, reproduction guide, and
+roadmap. The v26 104-resource pipeline remains 104/104 across all 14 viewer
+stages; original-image comparisons remain `NOT_COMPARED` and viewer course
+visibility remains `NOT_APPLIED`. PR #8 stays Draft, and `linux` is still
+skipped by `main`'s Draft-PR policy.
+
+## MCR-06 warm the live picker-angle sample and extend projection comparison to Micro
+
+2026-11-02. The earlier row-0 memory read followed the screenshot by 332.836
+ms, too late for a tight angle comparison. Added a 36-second Micro warm-up
+capture to the isolated probe; it starts a 100-Hz poll of the selected-row and
+angle words before the scored 38-second screenshot. The next isolated run,
+`20261102T223148Z-1193581`, passed private-Xvfb smoke and post-run pinned
+EXE/DAT hash checks. The nearest 100-Hz angle sample was 3.294 ms before the
+screenshot mtime. Its full renderer read was 273.888 ms after that mtime,
+showing why the poll timing matters. The run ended at its bounded 72-second
+Wine timeout (status 124).
+
+The full picker cycle again matched all eight visible rows to the live row
+field and matched every selected renderer's texture buffers to that row's
+variant 8. Source face-selector and component-group prefixes exactly matched
+the live face arrays. This resolves the timing defect for Micro and repeats
+the runtime selection result, but does not lock angle sampling to actual
+presentation.
+
+Ran focused three-frame sweeps at each same near-time angle with viewer offset
+0° and −16°. Micro / DAT 274 / variant 8 scores `0.722385 → 0.873130` at
+218°. With the seven earlier exact-angle comparisons, all eight picker rows
+improve; mean normalized shape IoU rises `0.671853 → 0.754637` (+0.082784).
+The scale-preserving centered mean rises `0.664835 → 0.745196` (+0.080361).
+This provides a measurable projection improvement and supports continued
+runtime camera work. The offset remains empirical, viewer-only, and
+silhouette-based; lighting and textured-pixel parity are unresolved. The
+default zero-offset validation report remains 104/104 visible with zero
+failures, and the full v26 stage matrix remains unchanged. The seven-row and
+Micro figures and combined report remain under ignored `analysis/raw/`.
+
+The user manually confirmed Arrow Up accelerates forward once the race has
+started. Isolated run `20261102T221713Z-1190248` gated its automated ten-second
+Up hold on 74 green-lamp pixels followed by two dark captures, then showed
+race clock `00:21:38` at runner second 130. The car ROI stayed pixel-identical
+to runner second 106 at all six later samples. The helper confirms focus and
+key emission, not game-side receipt; record the manual control as verified and
+the automated injection path as unresolved. The report and before/after panel
+remain in the ignored run directory. Do not repeat the same XTEST experiment
+without changing the delivery path.
+
+The current development build passed. `ctest --preset dev
+--output-on-failure` passed 20/20, including the canonical-asset appearance
+test. A CLI check confirmed the nonzero picker offset is rejected during
+batch validation, leaving the 104-resource default at angle 0°.
+
+Updated the picker probe, stage matrix, appearance evidence, validation guide,
+and roadmap. The next high-value cycle should capture runtime angle and frame
+more tightly while comparing textured appearance, or vary the automated input
+delivery path before using movement as visibility evidence. The PR remains
+Draft; no merge was performed.

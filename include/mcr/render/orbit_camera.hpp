@@ -23,6 +23,7 @@ public:
     void pan(float delta_x, float delta_y) noexcept;
     void set_native_picker_view(bool enabled) noexcept;
     void set_native_picker_angle_degrees(double angle) noexcept;
+    void set_native_picker_angle_offset_degrees(double offset) noexcept;
     void adjust_native_picker_angle_degrees(double delta) noexcept;
 
     [[nodiscard]] CameraMatrices matrices(int viewport_width,
@@ -35,6 +36,10 @@ public:
     [[nodiscard]] double native_picker_angle_degrees() const noexcept {
         return native_picker_angle_degrees_;
     }
+    [[nodiscard]] double native_picker_angle_offset_degrees() const noexcept {
+        return native_picker_angle_offset_degrees_;
+    }
+    [[nodiscard]] double native_picker_transform_angle_degrees() const noexcept;
 
 private:
     std::array<double, 3> fitted_minimum_{};
@@ -43,6 +48,7 @@ private:
     double fit_radius_{0.5};
     double distance_{2.0};
     double native_picker_angle_degrees_{90.0};
+    double native_picker_angle_offset_degrees_{};
     double native_zoom_{1.0};
     double yaw_{-0.72};
     double pitch_{0.48};

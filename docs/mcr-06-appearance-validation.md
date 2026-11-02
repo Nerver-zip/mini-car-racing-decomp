@@ -1697,6 +1697,9 @@ python3 analysis/scripts/probe_mcr06_race_visibility.py \
   --iso '/run/media/nerver/Asphalt Duell' --course initial
 
 python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' --course initial --select-micro
+
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
   --iso '/run/media/nerver/Asphalt Duell' --course desert
 
 python3 analysis/scripts/probe_mcr06_race_visibility.py \
@@ -1719,6 +1722,7 @@ The paired runtime results are:
 | Course | Race clock | DAT reads | Live material | Mode / height | Rows / runs | Flags | Mask / suppressed |
 | --- | ---: | --- | --- | --- | --- | --- | --- |
 | Initial green/hillside | 8.00s | DAT 0 fully read; DAT 261 read twice | Variant 8, 7/7 exact | 1 / 36 | 36 / 122 | 0: 55; 1: 67 | `0x6` / 0 |
+| Initial green/hillside, Micro row 0 | 8.62s | DAT 0 fully read; DAT 274 read twice; DAT 287 once | Variant 8, 8/8 exact | 1 / 30 | 30 / 46 | 0: 30; 1: 16 | `0x6` / 0 |
 | Desert after one arrow step | 7.67s | DAT 1 fully read; DAT 261 read twice | Variant 8, 7/7 exact | 1 / 36 | 36 / 90 | 0: 45; 1: 45 | `0x6` / 0 |
 | Course after two arrow steps | 9.52s | DAT 2 fully read; DAT 261 read twice; DAT 287 once | Variant 8, 7/7 exact | 1 / 36 | 36 / 121 | 0: 54; 1: 67 | `0x6` / 0 |
 | Two-arrow repeat with earlier confirmation | 11.14s | DAT 2 fully read; DAT 261 read twice; DAT 287 once | Variant 8, 7/7 exact | 1 / 36 | 36 / 121 | 0: 54; 1: 67 | `0x6` / 0 |
@@ -1735,6 +1739,31 @@ invalid row records; it is excluded as a transition sample. The stable runs
 confirm that the race renderer exposes row arrays and a group mask, but do not
 link DAT 0/1/2 to the shared view-map builder or show an applied suppressing
 run.
+
+The matched initial-course Micro run (`20261102T205545Z-1172197`) also fully
+reads DAT 0 and matches all eight live material buffers to DAT 274 / variant
+8. At HUD 8.62s its renderer has 30 valid rows and 46 runs; the row-2 DAT 261
+sample on the same course has 36 valid rows and 122 runs at HUD 8.00s. Both
+use mask `0x6`, contain only flags 0/1, and suppress no runs. The DAT 0 course
+resource is therefore observed with both selected cars, while the different
+race phase and model geometry prevent attributing the count difference only
+to the vehicle choice. Reproduce the matched sample with:
+
+```bash
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' \
+  --course initial --select-micro
+```
+
+The visually confirmed 90-second Micro picker capture has SHA-256
+`d0a4986d4e46db23cb56e085216ecd7a3f60adf5f891f8f0d73c4c0dfded9b14`; the
+race screenshot at 115 seconds (HUD 8.62s) has SHA-256
+`18a7937663440bb69b0e4421b1177b7e874827093300a9da75d162bf691b53df`. The
+buffer-free DAT trace SHA-256 is
+`2763a24ede123d2fbc1fa5b604a77d9c071c319c93d37346cc523f3f9f77de70`, with
+zero failed reads. The private Xvfb smoke passed, post-run canonical hashes
+matched, and Wine ended at the 120-second timeout (124). Full report hashes
+and the bounded interpretation are in the [appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-matched-initial-course-micro-race-visibility-sample).
 
 The stable two-arrow capture is run `20261102T195154Z-1157612`. Its screenshot
 SHA-256 is `28d98848353656a11361d1074432201e8768eb3a8fff50eedab7ac7bcb22568e`;
@@ -1895,3 +1924,146 @@ does not change the 104-resource pipeline results. All 14 required viewer
 stages remain `PASS` for 104/104, all course visibility stages remain
 `NOT_APPLIED`, and all original-image comparison rows remain `NOT_COMPARED`.
 PR #8 remains Draft; the updated `main` Draft policy skips the `linux` check.
+
+## 2026-11-02 direct runtime face-metadata and picker-pose follow-up
+
+Run `20261102T211925Z-1176495` visually confirms picker rows 0–7 and directly
+matches every live texture set to the corresponding row's variant 8. It also
+compares the source selector byte at DAT face `+28` with live internal face
+`+0x2c`, and the source post-texture group sequence with the live group array.
+Both prefixes match byte for byte across all eight rows. Live counts equal
+source faces plus 52, and each face-flags pointer is exactly `face_count × 52`
+bytes beyond its face-table pointer. The comparison stores hashes and mismatch
+indices only. This does not compare vertex coordinates, corner indices, UVs,
+colors, or generated-face contents.
+
+The pinned private runner command for a fresh all-row sample is:
+
+```sh
+python3 analysis/scripts/probe_mcr06_picker_material_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell'
+```
+
+Audit the captured report against the v26 schema-9 matrix and pinned hashes:
+
+```sh
+python3 analysis/scripts/verify_mcr06_runtime_mesh_counts.py \
+  --runtime-probe analysis/raw/runtime-traces/mcr03/followup/20261102T211925Z-1176495/runtime-picker-material-visibility-probe.json \
+  --stage-report analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261102T211925Z-1176495/runtime-mesh-count-audit.json
+```
+
+The audit reports eight verified rows, 52 generated-face count difference per
+row, 52-byte face-record stride, and eight exact metadata-prefix matches. Its
+runtime report SHA-256 is
+`4519d76b4ccf9c5361fc34ab8c26dbc58a8f359ecb99fa4021e4910eebd3cb78`; the
+audit SHA-256 is
+`75e5129290d959b507124d64c97eaec2f4282f11dca2d205800443ff0e20f8eb`.
+Focused parser/comparison and audit coverage passes with:
+
+```sh
+python3 tests/test_mcr06_picker_face_metadata.py
+python3 tests/test_mcr06_runtime_mesh_count_audit.py
+```
+
+### Multi row-5 pose refinement
+
+For the current row-5 screenshot, the viewer's exact 256° yaw scores 0.542791
+at unit transform and 0.569803 after a bounded fit. A focused sweep around the
+best 10° candidate refines the highest silhouette match to viewer yaw 228°;
+the unit pixel-scale IoU is 0.750415 and a local fit reaches 0.861749 at scale
+1.000 and translation (-4, 0) pixels. A second isolated screenshot at live
+angle 272° refines to viewer yaw 244° (also a -28° difference), with unit IoU
+0.743745 and local-fit IoU 0.816766. These are repeated empirical
+angle-to-silhouette relationships, not a recovered native yaw formula. The
+samples are near-synchronous but not frame-locked, so the next projection
+check should synchronize renderer state and the captured frame before changing
+the native-camera path.
+
+The 11-frame focused sweep is captured with:
+
+```sh
+bash analysis/scripts/capture_mcr06_picker_angle_sweep.sh 5 8 \
+  analysis/raw/mcr06-picker-runtime-fit-row5-v8-live-bestpose230 \
+  --focus-center 230 --focus-radius 10
+```
+
+The scoring tool now accepts contiguous odd-length focused two-degree windows
+whose captures agree with the manifest center and radius. Regression coverage
+includes both the older three-frame window and this 11-frame window:
+
+```sh
+python3 tests/test_mcr06_picker_sweep_validation.py
+```
+
+### Visibility timeline and navigation exclusion
+
+The Micro initial-course timeline captured at runner seconds 106, 109, 112,
+115, and 117. The vehicle ROI changed by zero pixels across these frames; the
+viewport changes were confined to the HUD/start-light region. This is no
+visible movement in the sampled frames, not proof about input or visibility
+causation. The attempted desert sequence `20261102T210729Z-1174687` remained
+on the main menu and found no renderer; it is excluded from the vehicle and
+visibility conclusions. The probe records a requested label as an attempted
+selection until the screenshot confirms the UI.
+
+The full v26 pipeline remains 104/104 `PASS` across all 14 required viewer
+stages. Original-image references remain `NOT_COMPARED`, and course visibility
+remains `NOT_APPLIED` in the viewer matrix. PR #8 stays Draft; `linux` remains
+skipped under the current `main` Draft policy.
+
+### Runtime picker angle calibration (2026-11-02)
+
+The focused picker sampler takes a Micro warm-up capture at 36 seconds and
+starts a 100-Hz poll of the live row/angle words before the 38-second scored
+capture. In run `20261102T223148Z-1193581`, the nearest Micro angle sample was
+3.294 ms before screenshot file mtime. Rows 1–7 use run
+`20261102T215945Z-1185759`. This is near-time memory sampling, not frame
+presentation synchronization. The latest eight-row runtime run matched each
+visible row to the live row field, matched all sampled textures to variant 8,
+and exactly matched the selected source face-selector/group prefixes.
+
+The viewer-only angle-offset option is for interactive picker comparison; it
+is rejected for batch validation and capture. Reproduce a Micro comparison
+with the warmed screenshot and same exact input angle as follows:
+
+```sh
+bash analysis/scripts/capture_mcr06_picker_angle_sweep.sh 0 8 \
+  analysis/raw/mcr06-picker-calibration-row0-direct \
+  --focus-center 218 --focus-radius 2
+bash analysis/scripts/capture_mcr06_picker_angle_sweep.sh 0 8 \
+  analysis/raw/mcr06-picker-calibration-row0-minus16 \
+  --focus-center 218 --focus-radius 2 --native-picker-angle-offset -16
+python3 analysis/scripts/score_mcr06_picker_single_fit.py \
+  --label Micro \
+  --original-image analysis/raw/runtime-traces/mcr03/followup/20261102T223148Z-1193581/picker-38s.png \
+  --candidate 8=analysis/raw/mcr06-picker-calibration-row0-direct \
+  --pose-angle 218 --yaw-radius 0 --fit-variant 8 \
+  --output analysis/raw/mcr06-picker-calibration-row0-direct-score.json
+python3 analysis/scripts/score_mcr06_picker_single_fit.py \
+  --label Micro \
+  --original-image analysis/raw/runtime-traces/mcr03/followup/20261102T223148Z-1193581/picker-38s.png \
+  --candidate 8=analysis/raw/mcr06-picker-calibration-row0-minus16 \
+  --pose-angle 218 --yaw-radius 0 --fit-variant 8 \
+  --output analysis/raw/mcr06-picker-calibration-row0-minus16-score.json
+```
+
+The eight-row combined metrics report is
+`analysis/raw/mcr06-picker-angle-calibration-runtime-rows0-7.json`. Mean
+normalized shape IoU rises from `0.671853` to `0.754637` and all eight rows
+improve; mean scale-preserving centered IoU rises from `0.664835` to
+`0.745196`. This is silhouette evidence only. The 104-resource batch remains
+at its zero-offset default. A separately rerun default validation report
+records 104/104 visible with zero failures.
+
+The owner manually confirmed Arrow Up accelerates forward once the race has
+started. Run `20261102T221713Z-1190248` saw 74 green-lamp pixels followed by
+two dark captures 11.27 seconds later, then held Up for ten seconds. Its
+130-second screenshot shows the race clock at `00:21:38`; the car ROI is
+pixel-identical to the 106-second baseline at all six later sample times.
+The ROI report is saved in the ignored run directory. The focus and XTEST
+logs show the automated event path, not game-side receipt. Keep the user
+observation verified and the automation path unresolved. Current development
+build and CTest passed 20/20, including
+`mcr06-canonical-appearance-validation`. A direct CLI check confirmed that a
+nonzero calibration offset is rejected in batch mode.

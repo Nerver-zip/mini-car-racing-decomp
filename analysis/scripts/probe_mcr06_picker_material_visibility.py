@@ -16,6 +16,7 @@ import json
 import os
 import struct
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -133,6 +134,129 @@ def parse_model_texture_samples(
     return variants
 
 
+def parse_model_face_metadata(
+    dat: bytes, catalog: dict, model_index: int, variant_index: int = 8
+) -> dict:
+    """Read source face texture selectors and trailing per-face group bytes."""
+    first_resource_id = FIRST_DAT_IDS[model_index]
+    resource_id = first_resource_id + variant_index
+    extents = {
+        int(entry["id"]): (int(entry["offset"]), int(entry["length"]))
+        for entry in catalog["entries"]
+    }
+    offset, length = extents[resource_id]
+    payload = dat[offset : offset + length]
+    if len(payload) != length:
+        raise ValueError(f"DAT {resource_id} has a truncated catalog extent")
+    if len(payload) < 44 or u32(payload) != 1:
+        raise ValueError(f"DAT {resource_id} is not a complete mode-1 vehicle mesh")
+
+    vertex_count = u32(payload, 36)
+    face_count_offset = 40 + vertex_count * 12
+    if face_count_offset + 4 > len(payload):
+        raise ValueError(f"DAT {resource_id} has a truncated vertex table")
+    face_count = u32(payload, face_count_offset)
+    face_start = face_count_offset + 4
+    face_end = face_start + face_count * 32
+    if face_end > len(payload):
+        raise ValueError(f"DAT {resource_id} has a truncated face table")
+    texture_selectors = bytes(
+        payload[face_start + face_index * 32 + 28]
+        for face_index in range(face_count)
+    )
+
+    cursor = face_end
+    if cursor + 4 > len(payload):
+        raise ValueError(f"DAT {resource_id} has no palette count")
+    palette_count = u32(payload, cursor)
+    cursor += 4 + palette_count * 4
+    if cursor + 4 > len(payload):
+        raise ValueError(f"DAT {resource_id} has no texture count")
+    texture_count = u32(payload, cursor)
+    cursor += 4
+    for _ in range(texture_count):
+        if cursor + 12 > len(payload):
+            raise ValueError(f"DAT {resource_id} has a truncated texture header")
+        width, height, _opaque = struct.unpack_from("<III", payload, cursor)
+        cursor += 12
+        sample_size = width * height
+        if cursor + sample_size > len(payload):
+            raise ValueError(f"DAT {resource_id} has truncated texture samples")
+        cursor += sample_size
+
+    component_groups = payload[cursor:]
+    if len(component_groups) != face_count:
+        raise ValueError(
+            f"DAT {resource_id} has {len(component_groups)} trailing per-face bytes; "
+            f"expected {face_count}"
+        )
+    return {
+        "resource_id": resource_id,
+        "face_count": face_count,
+        "texture_selectors": texture_selectors,
+        "component_groups": component_groups,
+    }
+
+
+def compare_face_metadata_buffers(
+    source_metadata: dict,
+    live_face_records: bytes,
+    live_component_groups: bytes,
+    live_face_count: int,
+    record_stride: int,
+) -> dict:
+    """Compare source metadata with the corresponding live-array prefixes.
+
+    Only lengths, hashes, equality results, and bounded mismatch indices leave
+    this function. The sampled game memory bytes are never serialized.
+    """
+    source_face_count = source_metadata["face_count"]
+    source_selectors = source_metadata["texture_selectors"]
+    source_groups = source_metadata["component_groups"]
+    if source_face_count <= 0 or source_face_count > live_face_count:
+        raise ValueError("source face count is outside the live face table")
+    if record_stride <= 0x2C or record_stride > 256:
+        raise ValueError("live face record stride cannot contain the selector byte")
+    if len(live_face_records) != live_face_count * record_stride:
+        raise ValueError("live face record buffer length disagrees with its count and stride")
+    if len(live_component_groups) != live_face_count:
+        raise ValueError("live component-group buffer length disagrees with its face count")
+    if len(source_selectors) != source_face_count or len(source_groups) != source_face_count:
+        raise ValueError("source face metadata lengths disagree with the source face count")
+
+    live_selectors = bytes(
+        live_face_records[face_index * record_stride + 0x2C]
+        for face_index in range(source_face_count)
+    )
+    live_groups = live_component_groups[:source_face_count]
+
+    def mismatches(left: bytes, right: bytes) -> list[int]:
+        return [index for index, (a, b) in enumerate(zip(left, right)) if a != b]
+
+    selector_mismatches = mismatches(source_selectors, live_selectors)
+    group_mismatches = mismatches(source_groups, live_groups)
+    selectors_match = not selector_mismatches
+    groups_match = not group_mismatches
+    return {
+        "status": "exact_match" if selectors_match and groups_match else "mismatch",
+        "source_resource_id": source_metadata["resource_id"],
+        "source_face_count": source_face_count,
+        "compared_prefix_face_count": source_face_count,
+        "live_face_count": live_face_count,
+        "live_face_record_stride_bytes": record_stride,
+        "texture_selector_prefix_exact_match": selectors_match,
+        "component_group_prefix_exact_match": groups_match,
+        "texture_selector_mismatch_count": len(selector_mismatches),
+        "component_group_mismatch_count": len(group_mismatches),
+        "texture_selector_first_mismatch_indices": selector_mismatches[:16],
+        "component_group_first_mismatch_indices": group_mismatches[:16],
+        "source_texture_selector_sha256": sha256(source_selectors),
+        "live_texture_selector_prefix_sha256": sha256(live_selectors),
+        "source_component_group_sha256": sha256(source_groups),
+        "live_component_group_prefix_sha256": sha256(live_groups),
+    }
+
+
 def process_tree(root_pid: int) -> tuple[set[int], dict[int, str]]:
     parents: dict[int, int] = {}
     names: dict[int, str] = {}
@@ -170,6 +294,51 @@ def game_processes(root_pid: int) -> list[tuple[int, str]]:
     ]
 
 
+def sample_picker_row_and_angle(
+    pid: int,
+    child: int,
+    stop: threading.Event,
+    samples: list[dict[str, int]],
+) -> None:
+    """Read only the adjacent live row and angle words at 100 Hz."""
+    while not stop.is_set():
+        started_ns = time.time_ns()
+        state = read_remote(pid, child + PICKER_ROW_OFFSET, 8)
+        finished_ns = time.time_ns()
+        if state is not None:
+            selected_row, angle = struct.unpack("<II", state)
+            samples.append(
+                {
+                    "selected_row": selected_row,
+                    "angle_raw_unsigned_degrees": angle,
+                    "sampled_wall_clock_ns": (started_ns + finished_ns) // 2,
+                }
+            )
+        stop.wait(0.01)
+
+
+def nearest_picker_angle_sample(
+    samples: list[dict[str, int]], screenshot_mtime_ns: int
+) -> dict[str, int | float] | None:
+    if not samples:
+        return None
+    sample = min(
+        samples,
+        key=lambda item: abs(item["sampled_wall_clock_ns"] - screenshot_mtime_ns),
+    )
+    angle = sample["angle_raw_unsigned_degrees"]
+    return {
+        "selected_row": sample["selected_row"],
+        "angle_raw_unsigned_degrees": angle,
+        "angle_modulo_360": angle % 360,
+        "sampled_wall_clock_ns": sample["sampled_wall_clock_ns"],
+        "signed_offset_from_screenshot_mtime_ms": round(
+            (sample["sampled_wall_clock_ns"] - screenshot_mtime_ns) / 1_000_000,
+            3,
+        ),
+    }
+
+
 def read_private_writable_maps(pid: int) -> list[dict]:
     """Read the bounded low 32-bit private writable maps used by this process."""
     result = []
@@ -203,6 +372,7 @@ def find_selected_preview(
     expected_row: int,
     variants: dict[int, list[bytes]],
     first_resource_id: int,
+    source_face_metadata: dict,
 ):
     maps = read_private_writable_maps(pid)
     root_vtable = struct.pack("<I", 0x45CCAC)
@@ -239,7 +409,9 @@ def find_selected_preview(
     root, child, model_table, selectors = roots[0]
     entry = child + PREVIEW_ENTRIES_OFFSET + expected_row * PREVIEW_ENTRY_STRIDE
     entry_data = read_remote(pid, entry, PREVIEW_ENTRY_STRIDE)
+    angle_read_started_wall_clock_ns = time.time_ns()
     angle_data = read_remote(pid, child + PICKER_ANGLE_OFFSET, 4)
+    angle_read_finished_wall_clock_ns = time.time_ns()
     row_data = read_remote(pid, child + PICKER_ROW_OFFSET, 4)
     if entry_data is None or angle_data is None or row_data is None:
         return None
@@ -247,6 +419,38 @@ def find_selected_preview(
     face_table = u32(entry_data, PREVIEW_FACE_TABLE_OFFSET)
     face_count = u32(entry_data, PREVIEW_FACE_COUNT_OFFSET)
     face_flags = u32(entry_data, PREVIEW_FACE_FLAGS_OFFSET)
+    face_table_extent = face_flags - face_table
+    face_record_stride = (
+        face_table_extent // face_count
+        if face_count and face_table_extent > 0 and face_table_extent % face_count == 0
+        else None
+    )
+    face_metadata_comparison = {"status": "unreadable"}
+    if (
+        face_record_stride is not None
+        and 0 < face_count <= 4096
+        and face_record_stride <= 256
+        and face_table
+        and face_flags
+    ):
+        live_face_records = read_remote(
+            pid, face_table, face_count * face_record_stride
+        )
+        live_component_groups = read_remote(pid, face_flags, face_count)
+        if live_face_records is not None and live_component_groups is not None:
+            try:
+                face_metadata_comparison = compare_face_metadata_buffers(
+                    source_face_metadata,
+                    live_face_records,
+                    live_component_groups,
+                    face_count,
+                    face_record_stride,
+                )
+            except ValueError as error:
+                face_metadata_comparison = {
+                    "status": "invalid_layout",
+                    "reason": str(error),
+                }
     descriptor_table = u32(entry_data, PREVIEW_TEXTURE_TABLE_OFFSET)
     descriptor_count = u32(entry_data, PREVIEW_TEXTURE_TABLE_OFFSET + 4)
     row_runs = u32(entry_data, PREVIEW_ROW_RUNS_OFFSET)
@@ -318,12 +522,17 @@ def find_selected_preview(
         "selected_row": u32(row_data),
         "angle_raw_unsigned_degrees": u32(angle_data),
         "angle_modulo_360": u32(angle_data) % 360,
+        "angle_read_started_wall_clock_ns": angle_read_started_wall_clock_ns,
+        "angle_read_finished_wall_clock_ns": angle_read_finished_wall_clock_ns,
         "model_table": hex(model_table),
         "selectors": selectors,
         "selected_preview_entry": hex(entry),
         "face_table": hex(face_table),
         "face_count": face_count,
         "face_flags": hex(face_flags),
+        "face_table_extent_bytes": face_table_extent,
+        "face_record_stride_bytes": face_record_stride,
+        "face_metadata_comparison": face_metadata_comparison,
         "descriptor_table": hex(descriptor_table),
         "descriptor_count": descriptor_count,
         "texture_descriptors": texture_details,
@@ -389,8 +598,10 @@ def main() -> int:
         "--click-after", "55", "530", "373",
         "--click-after", "59", "530", "373",
         "--click-after", "63", "530", "373",
+        "--capture-at", "36",
         "--capture-at", "38",
         "--capture-at", "41",
+        "--capture-at", "42",
         "--capture-at", "45",
         "--capture-at", "49",
         "--capture-at", "53",
@@ -432,7 +643,7 @@ def main() -> int:
             raise SystemExit("isolated runner did not create its evidence directory")
 
         report = {
-            "schema": "mcr06-picker-material-visibility-probe.v1",
+            "schema": "mcr06-picker-material-visibility-probe.v5",
             "run_dir": str(run_directory_path),
             "canonical_dat_sha256": EXPECTED_DAT_SHA256,
             "sampled_model_rows": list(range(8)),
@@ -440,9 +651,99 @@ def main() -> int:
                 str(row): list(range(FIRST_DAT_IDS[row], FIRST_DAT_IDS[row] + 13))
                 for row in range(8)
             },
-            "sample_timing": "process memory was read after the scheduled screenshot file stabilized",
+            "sample_timing": (
+                "after the first renderer is found, only the adjacent selected-row and angle "
+                "words are polled at 100 Hz; each capture records the closest poll to its "
+                "screenshot file mtime, which is not a frame-presentation timestamp; the "
+                "36-second Micro warm-up capture starts this poll before the scored 38-second "
+                "capture when the picker renderer is already available"
+            ),
             "captures": [],
         }
+        angle_samples: list[dict[str, int]] = []
+        angle_sampler_stop = threading.Event()
+        angle_sampler: threading.Thread | None = None
+
+        def start_angle_sampler(pid: int, state: dict) -> None:
+            nonlocal angle_sampler
+            if angle_sampler is not None:
+                return
+            angle_read_midpoint_ns = (
+                state["angle_read_started_wall_clock_ns"]
+                + state["angle_read_finished_wall_clock_ns"]
+            ) // 2
+            angle_samples.append(
+                {
+                    "selected_row": state["selected_row"],
+                    "angle_raw_unsigned_degrees": state[
+                        "angle_raw_unsigned_degrees"
+                    ],
+                    "sampled_wall_clock_ns": angle_read_midpoint_ns,
+                }
+            )
+            angle_sampler = threading.Thread(
+                target=sample_picker_row_and_angle,
+                args=(
+                    pid,
+                    int(state["preview_child"], 16),
+                    angle_sampler_stop,
+                    angle_samples,
+                ),
+                name="mcr06-picker-angle-sampler",
+                daemon=True,
+            )
+            angle_sampler.start()
+
+        warmup_screenshot = run_directory_path / "picker-36s.png"
+        warmup = {"second": 36, "expected_row": 0, "status": "not_sampled"}
+        if wait_for_capture(warmup_screenshot, runner):
+            warmup_mtime_ns = warmup_screenshot.stat().st_mtime_ns
+            warmup.update(
+                {
+                    "screenshot_bytes": warmup_screenshot.stat().st_size,
+                    "screenshot_sha256": sha256(warmup_screenshot.read_bytes()),
+                    "screenshot_mtime_wall_clock_ns": warmup_mtime_ns,
+                }
+            )
+            warmup["game_processes"] = game_processes(runner.pid)
+            variants = parse_model_texture_samples(dat_bytes, catalog, 0)
+            source_face_metadata = parse_model_face_metadata(
+                dat_bytes, catalog, 0, variant_index=8
+            )
+            for pid, name in warmup["game_processes"]:
+                state = find_selected_preview(
+                    pid, 0, variants, FIRST_DAT_IDS[0], source_face_metadata
+                )
+                if state is None:
+                    continue
+                start_angle_sampler(pid, state)
+                warmup.update(
+                    {
+                        "status": "angle_sampler_started",
+                        "process_name": name,
+                        "selected_row": state["selected_row"],
+                        "angle_modulo_360": state["angle_modulo_360"],
+                        "angle_sample_minus_screenshot_mtime_ms": round(
+                            (
+                                (
+                                    state["angle_read_started_wall_clock_ns"]
+                                    + state["angle_read_finished_wall_clock_ns"]
+                                )
+                                // 2
+                                - warmup_mtime_ns
+                            )
+                            / 1_000_000,
+                            3,
+                        ),
+                    }
+                )
+                break
+            if warmup["status"] == "not_sampled":
+                warmup["status"] = "renderer_not_found"
+        else:
+            warmup["status"] = "capture_missing_or_empty"
+        report["angle_sampler_warmup"] = warmup
+
         row_captures = tuple(
             (second, row, EXPECTED_LABELS[row])
             for second, row in zip((38, 41, 45, 49, 53, 57, 61, 65), range(8))
@@ -454,29 +755,109 @@ def main() -> int:
                     {"second": second, "error": "capture_missing_or_empty"}
                 )
                 continue
+            screenshot_mtime_ns = screenshot.stat().st_mtime_ns
             capture = {
                 "second": second,
                 "expected_visible_label": expected_label,
                 "expected_row": expected_row,
                 "screenshot_bytes": screenshot.stat().st_size,
                 "screenshot_sha256": sha256(screenshot.read_bytes()),
+                "screenshot_mtime_wall_clock_ns": screenshot_mtime_ns,
                 "game_processes": game_processes(runner.pid),
             }
             variants = parse_model_texture_samples(
                 dat_bytes, catalog, expected_row
             )
+            source_face_metadata = parse_model_face_metadata(
+                dat_bytes, catalog, expected_row, variant_index=8
+            )
             for pid, name in capture["game_processes"]:
                 state = find_selected_preview(
-                    pid, expected_row, variants, FIRST_DAT_IDS[expected_row]
+                    pid,
+                    expected_row,
+                    variants,
+                    FIRST_DAT_IDS[expected_row],
+                    source_face_metadata,
                 )
                 if state is not None:
+                    start_angle_sampler(pid, state)
+                    angle_read_midpoint_ns = (
+                        state["angle_read_started_wall_clock_ns"]
+                        + state["angle_read_finished_wall_clock_ns"]
+                    ) // 2
                     capture["pid"] = pid
                     capture["process_name"] = name
                     capture["renderer_state"] = state
+                    capture["angle_read_midpoint_minus_screenshot_mtime_ms"] = round(
+                        (
+                            angle_read_midpoint_ns
+                            - capture["screenshot_mtime_wall_clock_ns"]
+                        )
+                        / 1_000_000,
+                        3,
+                    )
+                    nearest_angle = nearest_picker_angle_sample(
+                        angle_samples, screenshot_mtime_ns
+                    )
+                    capture["nearest_runtime_angle_sample_to_screenshot_mtime"] = (
+                        nearest_angle
+                    )
+                    capture["angle_sample_method"] = (
+                        "first post-stabilization renderer read"
+                        if expected_row == 0
+                        else "100-Hz selected-row and angle poll"
+                    )
                     break
             if "renderer_state" not in capture:
                 capture["error"] = f"selected_row{expected_row}_renderer_not_found"
             report["captures"].append(capture)
+            if expected_row == 1:
+                repeated_second = 42
+                repeated_screenshot = run_directory_path / "picker-42s.png"
+                repeat = {
+                    "second": repeated_second,
+                    "expected_row": 1,
+                    "screenshot_bytes": None,
+                    "screenshot_sha256": None,
+                    "screenshot_mtime_wall_clock_ns": None,
+                    "game_processes": [],
+                }
+                if wait_for_capture(repeated_screenshot, runner):
+                    repeated_mtime_ns = repeated_screenshot.stat().st_mtime_ns
+                    repeat.update(
+                        {
+                            "screenshot_bytes": repeated_screenshot.stat().st_size,
+                            "screenshot_sha256": sha256(
+                                repeated_screenshot.read_bytes()
+                            ),
+                            "screenshot_mtime_wall_clock_ns": repeated_mtime_ns,
+                            "game_processes": game_processes(runner.pid),
+                        }
+                    )
+                    for pid, name in repeat["game_processes"]:
+                        repeated_state = find_selected_preview(
+                            pid,
+                            1,
+                            variants,
+                            FIRST_DAT_IDS[1],
+                            source_face_metadata,
+                        )
+                        if repeated_state is None:
+                            continue
+                        repeat["pid"] = pid
+                        repeat["process_name"] = name
+                        repeat["renderer_state"] = repeated_state
+                        repeat[
+                            "nearest_runtime_angle_sample_to_screenshot_mtime"
+                        ] = nearest_picker_angle_sample(
+                            angle_samples, repeated_mtime_ns
+                        )
+                        break
+                    if "renderer_state" not in repeat:
+                        repeat["error"] = "selected_row1_renderer_not_found"
+                else:
+                    repeat["error"] = "capture_missing_or_empty"
+                report.setdefault("picker_repeat_captures", []).append(repeat)
             output = run_directory_path / "runtime-picker-material-visibility-probe.json"
             output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
             print(
@@ -485,6 +866,9 @@ def main() -> int:
                 flush=True,
             )
         runner_status = runner.wait()
+        angle_sampler_stop.set()
+        if angle_sampler is not None:
+            angle_sampler.join(timeout=2)
 
     result_path = run_directory_path / "result.txt"
     report["runner_exit"] = runner_status

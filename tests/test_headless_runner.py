@@ -73,6 +73,14 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertIn("--key-hold-after key must contain only letters, digits, or underscores", result.stderr)
         self.assertFalse(self.marker.exists())
 
+    def test_race_start_gate_wait_is_bounded_before_setup(self):
+        result = self.run_runner(
+            "--key-hold-after-race-start", "10", "61", "Up", "1000", "/not-a-disc"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--key-hold-after-race-start wait must be at most 60 seconds", result.stderr)
+        self.assertFalse(self.marker.exists())
+
     def test_key_helper_rejects_long_hold_before_display_access(self):
         result = subprocess.run(
             [sys.executable, str(KEY_HELPER), "Up", "--hold-ms", "10001"],
@@ -83,10 +91,20 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--hold-ms must be at most 10000 milliseconds", result.stderr)
 
-    def test_scheduled_capture_is_bounded_before_setup(self):
-        result = self.run_runner("--capture-at", "121", "/not-a-disc")
+    def test_key_helper_bounds_race_start_gate_before_display_access(self):
+        result = subprocess.run(
+            [sys.executable, str(KEY_HELPER), "Up", "--wait-for-green-start", "61"],
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("--capture-at delay must be at most 120 seconds", result.stderr)
+        self.assertIn("--wait-for-green-start must be from 1 through 60 seconds", result.stderr)
+
+    def test_scheduled_capture_is_bounded_before_setup(self):
+        result = self.run_runner("--capture-at", "141", "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--capture-at delay must be at most 140 seconds", result.stderr)
         self.assertFalse(self.marker.exists())
 
     def test_file_io_trace_flag_is_bounded_before_setup(self):

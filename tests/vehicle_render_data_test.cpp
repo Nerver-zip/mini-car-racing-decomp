@@ -510,6 +510,14 @@ int main() {
     camera.adjust_native_picker_angle_degrees(2.0);
     ok &= check(camera.native_picker_angle_degrees() == 92.0,
                 "native picker angle can follow the observed two-degree update step");
+    camera.set_native_picker_angle_offset_degrees(-16.0);
+    camera.set_native_picker_angle_degrees(340.0);
+    ok &= check(camera.native_picker_angle_offset_degrees() == -16.0 &&
+                    camera.native_picker_transform_angle_degrees() == 324.0,
+                "empirical picker calibration shifts the transform angle without changing the live angle");
+    camera.set_native_picker_angle_degrees(20.0);
+    ok &= check(camera.native_picker_transform_angle_degrees() == 4.0,
+                "empirical picker calibration wraps across zero degrees");
 
     const auto native_uv = mcr::render::native_texture_coordinate(0x18002300U);
     ok &= check(native_uv.u == 35.0F && native_uv.v == 96.0F,

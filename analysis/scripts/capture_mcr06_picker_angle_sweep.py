@@ -25,6 +25,7 @@ FIRST_DAT_IDS = (266, 279, 253, 292, 305, 344, 318, 331)
 EXPECTED_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
 EXPECTED_DAT_SHA256 = "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
 ANGLE_RE = re.compile(r"picker angle (\d+) deg")
+ANGLE_OFFSET_RE = re.compile(r"picker transform offset ([+-]?\d+) deg")
 
 
 class X11Input:
@@ -217,6 +218,10 @@ def main() -> int:
     parser.add_argument("--exe", type=Path, required=True)
     parser.add_argument("--dat", type=Path, required=True)
     parser.add_argument(
+        "--native-picker-angle-offset", type=int, default=0,
+        help="empirical viewer-only transform offset in degrees",
+    )
+    parser.add_argument(
         "--focus-center", type=int,
         help="capture an 11-angle, 2-degree window centered on this even yaw",
     )
@@ -236,6 +241,8 @@ def main() -> int:
         parser.error("run inside the wrapper's private Xvfb display")
     if os.environ.get("WAYLAND_DISPLAY"):
         parser.error("WAYLAND_DISPLAY must be unset; use the private Xvfb wrapper")
+    if not -180 <= args.native_picker_angle_offset <= 180:
+        parser.error("--native-picker-angle-offset must be from -180 through 180")
     if shutil.which("import") is None:
         parser.error("ImageMagick import is required for screenshots")
     if sha256(args.exe) != EXPECTED_EXE_SHA256:
@@ -278,6 +285,12 @@ def main() -> int:
         raise RuntimeError(f"selected DAT mismatch (expected {dat_id}): {title}")
     if input_api.angle() != 90:
         raise RuntimeError(f"expected initial picker angle 90°: {title}")
+    offset_match = ANGLE_OFFSET_RE.search(title)
+    if offset_match is None or int(offset_match.group(1)) != args.native_picker_angle_offset:
+        raise RuntimeError(
+            "viewer calibration offset does not match the requested value: "
+            f"{title}"
+        )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     if args.focus_center is None:
@@ -299,6 +312,10 @@ def main() -> int:
         "It does not establish the game's selected runtime DAT variant.",
         "Projection, scale, lighting, row-run visibility, and pixel parity remain unmatched.",
     ]
+    if args.native_picker_angle_offset != 0:
+        limitations.append(
+            "The nonzero picker-angle transform offset is an empirical viewer calibration, not a recovered executable constant."
+        )
     if args.focus_center is not None:
         limitations.append(
             "The 2-degree window is centered on the prior 10-degree silhouette candidate and is not a full-yaw search."
@@ -308,7 +325,7 @@ def main() -> int:
             "Viewer back-face culling is a diagnostic candidate and is not proven equivalent to native face preprocessing."
         )
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "capture_type": "viewer_picker_angle_sweep",
         "model_index": args.model,
         "variant_index": args.variant,
@@ -317,6 +334,7 @@ def main() -> int:
         "executable_sha256": EXPECTED_EXE_SHA256,
         "dat_sha256": EXPECTED_DAT_SHA256,
         "viewer_mode": "integer_scanline_preview",
+        "native_picker_angle_offset_degrees": args.native_picker_angle_offset,
         "initial_angle_degrees": 90,
         "capture_scope": "focused_window" if args.focus_center is not None else "full_sweep",
         "focus_center_degrees": args.focus_center,

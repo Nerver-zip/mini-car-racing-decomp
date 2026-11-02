@@ -50,6 +50,11 @@ MAX_ROW_RUN_WORDS = 4096
 MAX_USER_ADDRESS = 0x4000000
 MAX_REGION_BYTES = 32 * 1024 * 1024
 MAX_SAMPLED_BYTES = 64 * 1024 * 1024
+VISIBILITY_TIMELINE_CAPTURE_SECONDS = (106, 109, 112, 115, 117)
+DRIVE_TIMELINE_CAPTURE_SECONDS = (106, 112, 115, 118, 121, 124, 130)
+DRIVE_FORWARD_GATE_AFTER_SECOND = 106
+DRIVE_FORWARD_GATE_TIMEOUT_SECONDS = 14
+DRIVE_FORWARD_HOLD_MS = 10_000
 
 
 def plausible_pointer(value: int) -> bool:
@@ -373,6 +378,7 @@ def race_command(
     advance_race_start: bool = False,
     drive_forward: bool = False,
     select_micro: bool = False,
+    visibility_timeline: bool = False,
 ) -> tuple[list[str], dict[str, str], int]:
     command = [
         "bash",
@@ -408,9 +414,15 @@ def race_command(
             [
                 "--capture-at", "95",
                 "--click-after", "103", "443", "449",
-                "--capture-at", str(capture_second),
             ]
         )
+        capture_seconds = (
+            VISIBILITY_TIMELINE_CAPTURE_SECONDS
+            if visibility_timeline
+            else (capture_second,)
+        )
+        for second in capture_seconds:
+            command.extend(["--capture-at", str(second)])
     elif course == "desert":
         # Course loading shifts the race clock relative to wall time; this
         # one-second offset brings the desert sample closer to the initial
@@ -437,42 +449,74 @@ def race_command(
                 "--click-after", str(second_arrow), "513", "238",
                 "--capture-at", str(preview_capture),
                 "--click-after", str(final_confirm), "443", "449",
-                "--capture-at", str(capture_second),
             ]
         )
         if drive_forward:
+            capture_second = DRIVE_TIMELINE_CAPTURE_SECONDS[-1]
             command.extend(
                 [
-                    "--capture-at", "112",
-                    "--key-hold-after", "114", "Up", "3000",
-                    "--capture-at", "115",
-                    "--capture-at", "119",
+                    "--capture-at", "106",
+                    "--key-hold-after-race-start",
+                    str(DRIVE_FORWARD_GATE_AFTER_SECOND),
+                    str(DRIVE_FORWARD_GATE_TIMEOUT_SECONDS),
+                    "Up", str(DRIVE_FORWARD_HOLD_MS),
                 ]
             )
+            for second in DRIVE_TIMELINE_CAPTURE_SECONDS[1:]:
+                command.extend(["--capture-at", str(second)])
+        else:
+            command.extend(["--capture-at", str(capture_second)])
     command.append(str(iso.resolve()))
     environment = os.environ.copy()
     environment.update(
-        MCR03_TIMEOUT_SECONDS="120",
-        MCR03_CAPTURE_DELAY_SECONDS="118",
+        MCR03_TIMEOUT_SECONDS="136" if drive_forward else "120",
+        MCR03_CAPTURE_DELAY_SECONDS="130" if drive_forward else "118",
         MCR03_CAPTURE_SCREEN="1",
         MCR03_TRACE_FILE_IO="1",
     )
     return command, environment, capture_second
 
 
-def selected_vehicle_metadata(
+def selection_attempt_metadata(
     select_micro: bool, run_dir: Path
 ) -> dict[str, object] | None:
     if not select_micro:
         return None
     screenshot = run_dir / "picker-90s.png"
     return {
-        "label": "Micro",
-        "model_row": 0,
+        "expected_label": "Micro",
+        "expected_model_row": 0,
         "selection_action": "two left-arrows from picker row 2",
         "picker_capture_second": 90,
         "picker_screenshot_sha256": sha256(screenshot.read_bytes()),
+        "label_requires_visual_confirmation": True,
     }
+
+
+def capture_renderer_sample(
+    runner_pid: int,
+    variants: dict[int, list[bytes]],
+    course: str,
+    sample_second: int,
+    screenshot: Path,
+    label: str,
+) -> dict[str, object]:
+    capture: dict[str, object] = {
+        "course_choice": course,
+        "second": sample_second,
+        "label": label,
+        "screenshot_sha256": sha256(screenshot.read_bytes()),
+        "game_processes": [],
+        "renderers": [],
+    }
+    for pid, process_name in game_processes(runner_pid):
+        capture["game_processes"].append({"pid": pid, "name": process_name})
+        scan = scan_renderer_candidates(pid, variants)
+        capture.setdefault("process_scan_reports", []).append(
+            {"pid": pid, "name": process_name, **scan}
+        )
+        capture["renderers"].extend(scan["renderers"])
+    return capture
 
 
 def main() -> int:
@@ -489,21 +533,25 @@ def main() -> int:
     parser.add_argument(
         "--drive-forward",
         action="store_true",
-        help="for second-next only, hold the manual's standard Gas key (Up) for 3s starting at 114s",
+        help="for second-next only, wait for green race-start lamps, then hold Gas (Up) for 10s and capture a movement timeline",
     )
     parser.add_argument(
         "--select-micro",
         action="store_true",
-        help="select picker row 0 with two left-arrows before confirming the race",
+        help="select picker row 0 with two left-arrow clicks before confirming the race",
+    )
+    parser.add_argument(
+        "--visibility-timeline",
+        action="store_true",
+        help="sample live race renderer state after initial-course entry at runner seconds 106, 109, 112, 115, and 117",
     )
     args = parser.parse_args()
     if args.advance_race_start and args.course != "second-next":
         parser.error("--advance-race-start is only valid with --course second-next")
     if args.drive_forward and args.course != "second-next":
         parser.error("--drive-forward is only valid with --course second-next")
-    if args.select_micro and args.course != "second-next":
-        parser.error("--select-micro is only valid with --course second-next")
-
+    if args.visibility_timeline and args.course != "initial":
+        parser.error("--visibility-timeline is only valid with --course initial")
     dat_bytes = DAT_PATH.read_bytes()
     if sha256(dat_bytes) != EXPECTED_DAT_SHA256:
         raise SystemExit("local DAT SHA-256 does not match the canonical build")
@@ -516,8 +564,22 @@ def main() -> int:
         args.advance_race_start,
         args.drive_forward,
         args.select_micro,
+        args.visibility_timeline,
     )
-    capture_label = "Race start"
+    sample_seconds = (
+        VISIBILITY_TIMELINE_CAPTURE_SECONDS
+        if args.visibility_timeline
+        else DRIVE_TIMELINE_CAPTURE_SECONDS
+        if args.drive_forward
+        else (capture_second,)
+    )
+    capture_label = (
+        "Race visibility sample"
+        if args.visibility_timeline
+        else "Drive input timeline"
+        if args.drive_forward
+        else "Race start"
+    )
     log_path = REPO / "analysis/raw/mcr06-race-visibility-runner.log"
 
     with log_path.open("w", encoding="utf-8") as log:
@@ -544,44 +606,55 @@ def main() -> int:
             runner.wait()
             raise SystemExit("isolated runner did not create its evidence directory")
 
-        screenshot = run_dir / f"picker-{capture_second}s.png"
-        # The game clock starts after the runner's hash checks and private-Xvfb
-        # setup, so its scheduled capture can arrive later than this parent's
-        # capture_second offset. Keep the game itself bounded at 120 seconds.
-        if not wait_for_capture(screenshot, runner, timeout=180.0):
-            raise SystemExit(f"race-start screenshot is missing: {screenshot}")
-        capture = {
-            "course_choice": args.course,
-            "second": capture_second,
-            "label": capture_label,
-            "screenshot_sha256": sha256(screenshot.read_bytes()),
-            "game_processes": [],
-            "renderers": [],
-        }
-        for pid, process_name in game_processes(runner.pid):
-            capture["game_processes"].append({"pid": pid, "name": process_name})
-            scan = scan_renderer_candidates(pid, variants)
-            capture.setdefault("process_scan_reports", []).append(
-                {"pid": pid, "name": process_name, **scan}
+        captures = []
+        for sample_second in sample_seconds:
+            screenshot = run_dir / f"picker-{sample_second}s.png"
+            # Scheduled captures and memory reads are close in time, but are
+            # not frame-locked. The game remains bounded by the runner timeout.
+            if not wait_for_capture(screenshot, runner, timeout=180.0):
+                raise SystemExit(f"race visibility screenshot is missing: {screenshot}")
+            captures.append(
+                capture_renderer_sample(
+                    runner.pid,
+                    variants,
+                    args.course,
+                    sample_second,
+                    screenshot,
+                    capture_label,
+                )
             )
-            capture["renderers"].extend(scan["renderers"])
+        capture = captures[-1]
 
         report = {
-            "schema": "mcr06-race-renderer-visibility-probe.v1",
+            "schema": "mcr06-race-renderer-visibility-probe.v2",
             "run_dir": str(run_dir),
             "course_choice": args.course,
             "model_row": model_row,
             "model_dat_ids_by_variant": list(variants),
             "canonical_dat_sha256": EXPECTED_DAT_SHA256,
-            "selected_vehicle": selected_vehicle_metadata(args.select_micro, run_dir),
+            "selection_attempt": selection_attempt_metadata(args.select_micro, run_dir),
             "controlled_input": (
                 {
-                    "action": "attempted acceleration",
+                    "action": "held acceleration after the race-start signal",
                     "manual_reference_action": "Gas / Pfeil auf",
                     "x11_keysym": "Up",
-                    "runner_second": 114,
-                    "duration_ms": 3000,
+                    "scheduled_after_runner_second": DRIVE_FORWARD_GATE_AFTER_SECOND,
+                    "race_start_gate_timeout_seconds": DRIVE_FORWARD_GATE_TIMEOUT_SECONDS,
+                    "race_start_gate": {
+                        "condition": "green start lamps observed, then red and green lamps dark in two consecutive root-window captures",
+                        "pixel_region_xyxy": [270, 80, 360, 155],
+                        "minimum_green_pixels": 40,
+                        "maximum_red_pixels": 9,
+                        "green_frames_required": 2,
+                        "dark_frames_required_after_green": 2,
+                        "maximum_dark_red_pixels": 9,
+                        "maximum_dark_green_pixels": 9,
+                    },
+                    "duration_ms": DRIVE_FORWARD_HOLD_MS,
                     "selected_model_row": model_row,
+                    "manual_control_confirmation": (
+                        "project owner confirmed Arrow Up accelerates forward in Wine"
+                    ),
                 }
                 if args.drive_forward
                 else None
@@ -589,6 +662,10 @@ def main() -> int:
             "memory_sample_timing": "after the scheduled screenshot file stabilized",
             "capture": capture,
         }
+        if args.visibility_timeline:
+            report["visibility_timeline"] = captures
+        if args.drive_forward:
+            report["drive_timeline"] = captures
         output = run_dir / "runtime-race-renderer-visibility-probe.json"
         output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         runner_status = runner.wait()
@@ -596,6 +673,14 @@ def main() -> int:
     result_path = run_dir / "result.txt"
     report["runner_exit"] = runner_status
     report["runner_result"] = result_path.read_text(errors="replace") if result_path.exists() else None
+    if args.drive_forward:
+        report["controlled_input"]["race_start_gate_logs"] = [
+            {
+                "file": path.name,
+                "text": path.read_text(errors="replace").strip(),
+            }
+            for path in sorted(run_dir.glob("race-start-key-input-*.log"))
+        ]
     report["file_access_log_sha256"] = (
         sha256((run_dir / "file-access.log").read_bytes())
         if (run_dir / "file-access.log").is_file()
@@ -604,9 +689,12 @@ def main() -> int:
     output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     log_path.unlink(missing_ok=True)
     print(f"report={output}")
-    print(f"matching_renderers={len(capture['renderers'])}")
+    print(
+        "matching_renderers="
+        + str(sum(len(item["renderers"]) for item in captures))
+    )
     print((report["runner_result"] or "").strip())
-    return 0 if capture["renderers"] else 2
+    return 0 if any(item["renderers"] for item in captures) else 2
 
 
 if __name__ == "__main__":

@@ -1,21 +1,35 @@
 #!/usr/bin/env python3
-"""Focus the X11 window under a coordinate and send one XTEST key press."""
+"""Focus one isolated X11 window and send a key after optional race-start gating."""
 import ctypes
 import ctypes.util
+from io import BytesIO
 import os
 import re
+import subprocess
 import sys
 import time
+
+from PIL import Image
+
+
+RACE_START_LAMP_REGION = (270, 80, 360, 155)
+RACE_START_MIN_GREEN_PIXELS = 40
+RACE_START_MAX_RED_PIXELS = 9
+RACE_START_MAX_OFF_PIXELS = 9
 
 
 def main() -> int:
     if len(sys.argv) < 2:
-        raise SystemExit("usage: mcr03-x11-key.py KEY [X Y] [--hold-ms MILLISECONDS]")
+        raise SystemExit(
+            "usage: mcr03-x11-key.py KEY [X Y] [--hold-ms MILLISECONDS] "
+            "[--wait-for-green-start SECONDS]"
+        )
     key_name = sys.argv[1]
     if not re.fullmatch(r"[A-Za-z0-9_]+", key_name):
         raise SystemExit("key name must contain only letters, digits, or underscores")
     arguments = sys.argv[2:]
     hold_ms = 0
+    wait_for_green_start_seconds = 0
     if "--hold-ms" in arguments:
         hold_index = arguments.index("--hold-ms")
         if hold_index + 1 >= len(arguments):
@@ -27,6 +41,17 @@ def main() -> int:
         if hold_ms > 10000:
             raise SystemExit("--hold-ms must be at most 10000 milliseconds")
         arguments = arguments[:hold_index] + arguments[hold_index + 2 :]
+    if "--wait-for-green-start" in arguments:
+        gate_index = arguments.index("--wait-for-green-start")
+        if gate_index + 1 >= len(arguments):
+            raise SystemExit("--wait-for-green-start requires a timeout in seconds")
+        gate_text = arguments[gate_index + 1]
+        if not re.fullmatch(r"[0-9]+", gate_text):
+            raise SystemExit("--wait-for-green-start must be an integer")
+        wait_for_green_start_seconds = int(gate_text)
+        if not 1 <= wait_for_green_start_seconds <= 60:
+            raise SystemExit("--wait-for-green-start must be from 1 through 60 seconds")
+        arguments = arguments[:gate_index] + arguments[gate_index + 2 :]
     if len(arguments) == 0:
         x, y = 320, 240
     elif len(arguments) == 2 and all(re.fullmatch(r"[0-9]+", part) for part in arguments):
@@ -127,6 +152,20 @@ def main() -> int:
             raise SystemExit("cannot verify focus on the selected X11 window")
         if focus.value in (0, 1):
             raise SystemExit("selected X11 window did not receive input focus")
+        gate_detail = ""
+        if wait_for_green_start_seconds:
+            gate_seconds, green_pixels = wait_for_race_start(
+                wait_for_green_start_seconds
+            )
+            gate_detail = (
+                f"race-start gate saw {green_pixels} green lamp pixels then two "
+                f"dark frames after {gate_seconds:.2f}s"
+            )
+            x11.XSync(display, 0)
+            if not x11.XGetInputFocus(display, ctypes.byref(focus), ctypes.byref(revert)):
+                raise SystemExit("cannot re-verify focus after the race-start gate")
+            if focus.value in (0, 1):
+                raise SystemExit("selected X11 window lost input focus before key press")
         if not xtst.XTestFakeKeyEvent(display, keycode, 1, 0):
             raise SystemExit("XTEST rejected key press")
         try:
@@ -138,12 +177,74 @@ def main() -> int:
         x11.XSync(display, 0)
         detail = f"held {key_name} for {hold_ms} ms" if hold_ms else f"sent {key_name}"
         print(
-            f"focused X11 window 0x{focus.value:x}; {detail} at ({x},{y}) "
+            f"{gate_detail + '; ' if gate_detail else ''}focused X11 window "
+            f"0x{focus.value:x}; {detail} at ({x},{y}) "
             f"on private display {os.environ['DISPLAY']}"
         )
     finally:
         x11.XCloseDisplay(display)
     return 0
+
+
+def wait_for_race_start(timeout_seconds: int) -> tuple[float, int]:
+    """Wait for green lamps, followed by two captures with the lights extinguished."""
+    started = time.monotonic()
+    green_observations = 0
+    dark_observations = 0
+    green_signal_seen = False
+    last_green_pixels = 0
+    while time.monotonic() - started < timeout_seconds:
+        result = subprocess.run(
+            ["import", "-window", "root", "png:-"],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=4,
+        )
+        with Image.open(BytesIO(result.stdout)) as captured:
+            red_pixels, green_pixels = race_start_lamp_pixel_counts(captured)
+        signal_phase = race_start_signal_phase(red_pixels, green_pixels)
+        if signal_phase == "green":
+            green_observations += 1
+            last_green_pixels = green_pixels
+            dark_observations = 0
+            if green_observations >= 2:
+                green_signal_seen = True
+        elif signal_phase == "dark" and green_signal_seen:
+            dark_observations += 1
+            if dark_observations >= 2:
+                return time.monotonic() - started, last_green_pixels
+        else:
+            if not green_signal_seen:
+                green_observations = 0
+            dark_observations = 0
+        time.sleep(0.2)
+    raise SystemExit(
+        "race-start gate timed out before green lamps were followed by two dark frames"
+    )
+
+
+def race_start_lamp_pixel_counts(image: Image.Image) -> tuple[int, int]:
+    if image.width < RACE_START_LAMP_REGION[2] or image.height < RACE_START_LAMP_REGION[3]:
+        return 0, 0
+    pixels = image.convert("RGB").crop(RACE_START_LAMP_REGION).get_flattened_data()
+    red_pixels = sum(r > 180 and g < 110 and b < 110 for r, g, b in pixels)
+    green_pixels = sum(g > 150 and r < 120 and b < 130 for r, g, b in pixels)
+    return red_pixels, green_pixels
+
+
+def race_start_signal_phase(red_pixels: int, green_pixels: int) -> str:
+    if (
+        green_pixels >= RACE_START_MIN_GREEN_PIXELS
+        and red_pixels <= RACE_START_MAX_RED_PIXELS
+    ):
+        return "green"
+    if (
+        red_pixels <= RACE_START_MAX_RED_PIXELS
+        and green_pixels <= RACE_START_MAX_OFF_PIXELS
+    ):
+        return "dark"
+    return "other"
 
 
 if __name__ == "__main__":

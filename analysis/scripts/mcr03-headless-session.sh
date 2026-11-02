@@ -87,6 +87,15 @@ case "${1:-}" in
             "$key_name" 320 240 --hold-ms "$hold_ms"
         ) >"$MCR03_RUN_DIR/key-input-$click_index.log" 2>&1 &
         input_pids+=("$!")
+      elif [[ "$action" == race-start-hold:* ]]; then
+        IFS=: read -r _ gate_after gate_timeout key_name key_hold_ms <<<"$action"
+        (
+          sleep "$gate_after"
+          python3 "$(dirname "$0")/mcr03-x11-key.py" \
+            "$key_name" 320 240 --hold-ms "$key_hold_ms" \
+            --wait-for-green-start "$gate_timeout"
+        ) >"$MCR03_RUN_DIR/race-start-key-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
       else
         IFS=: read -r click_after click_x click_y <<<"$action"
         (

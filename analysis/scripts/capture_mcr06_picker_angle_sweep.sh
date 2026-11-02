@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'Usage: %s MODEL_INDEX VARIANT_INDEX analysis/raw/OUTPUT_DIR [--culling] [--focus-center EVEN_DEGREES] [--focus-radius EVEN_DEGREES]\n' "$0" >&2
+  printf 'Usage: %s MODEL_INDEX VARIANT_INDEX analysis/raw/OUTPUT_DIR [--culling] [--focus-center EVEN_DEGREES] [--focus-radius EVEN_DEGREES] [--native-picker-angle-offset SIGNED_DEGREES]\n' "$0" >&2
   exit 2
 }
 
@@ -20,6 +20,8 @@ CULLING=0
 [[ "$VARIANT_INDEX" =~ ^([0-9]|1[0-2])$ ]] || fail 'variant index must be between 0 and 12'
 FOCUS_CENTER=
 FOCUS_RADIUS=10
+NATIVE_PICKER_ANGLE_OFFSET=0
+OFFSET_SET=0
 shift 3
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -40,6 +42,14 @@ while [[ $# -gt 0 ]]; do
       FOCUS_RADIUS="$2"
       [[ "$FOCUS_RADIUS" =~ ^([1-9][0-9]{0,2})$ ]] || fail 'focus radius must be a positive integer'
       (( FOCUS_RADIUS <= 120 && FOCUS_RADIUS % 2 == 0 )) || fail 'focus radius must be an even number no greater than 120'
+      shift 2
+      ;;
+    --native-picker-angle-offset)
+      [[ $# -ge 2 && "$OFFSET_SET" == 0 ]] || fail '--native-picker-angle-offset requires one value and may be supplied once'
+      NATIVE_PICKER_ANGLE_OFFSET="$2"
+      [[ "$NATIVE_PICKER_ANGLE_OFFSET" =~ ^-?(0|[1-9][0-9]{0,2})$ ]] || fail 'native picker angle offset must be an integer from -180 through 180'
+      (( NATIVE_PICKER_ANGLE_OFFSET >= -180 && NATIVE_PICKER_ANGLE_OFFSET <= 180 )) || fail 'native picker angle offset must be from -180 through 180'
+      OFFSET_SET=1
       shift 2
       ;;
     *) usage ;;
@@ -100,11 +110,13 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY timeout \
     culling="$9"
     focus_center="${10}"
     focus_radius="${11}"
+    picker_angle_offset="${12}"
     cd "$repo"
     export SDL_VIDEODRIVER=x11
     export MCR06_PRIVATE_XVFB=1
     "$viewer" --dat "$dat" --exe "$exe" --native-picker-camera \
-      --integer-scanline-preview >"$output/viewer.log" 2>&1 &
+      --integer-scanline-preview --native-picker-angle-offset "$picker_angle_offset" \
+      >"$output/viewer.log" 2>&1 &
     viewer_pid=$!
     cleanup() {
       kill "$viewer_pid" 2>/dev/null || true
@@ -120,7 +132,8 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY timeout \
     fi
     python3 "$capture_script" --model "$model" --variant "$variant" \
       --output-dir "$output" --exe "$exe" --dat "$dat" \
+      --native-picker-angle-offset "$picker_angle_offset" \
       "${culling_args[@]}" "${focus_args[@]}"
   ' _ "$REPO_ROOT" "$VIEWER" "$DAT" "$EXE" "$MODEL_INDEX" \
   "$VARIANT_INDEX" "$OUTPUT_DIR" "$CAPTURE_SCRIPT" "$CULLING" \
-  "$FOCUS_CENTER" "$FOCUS_RADIUS"
+  "$FOCUS_CENTER" "$FOCUS_RADIUS" "$NATIVE_PICKER_ANGLE_OFFSET"

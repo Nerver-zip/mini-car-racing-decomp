@@ -64,15 +64,42 @@ def validate_sweep(directory: Path, model_index: int, variant: int) -> dict[str,
         if (match := ANGLE_RE.search(str(name))) is not None
     )
     valid_full_sweep = angle_step == 10 and len(capture_angles) >= 2
+    focus_center = manifest.get("focus_center_degrees")
+    focus_radius = manifest.get("focus_radius_degrees")
+    expected_focused_angles = (
+        list(range(focus_center - focus_radius, focus_center + focus_radius + 1, 2))
+        if (
+            isinstance(focus_center, int)
+            and isinstance(focus_radius, int)
+            and focus_radius >= 2
+            and focus_radius % 2 == 0
+            and focus_center % 2 == 0
+            and 0 <= focus_center - focus_radius
+            and focus_center + focus_radius < 360
+        )
+        else []
+    )
     valid_focused_sweep = (
         angle_step == 2
-        and len(capture_angles) == 3
-        and capture_angles[1] - capture_angles[0] == 2
-        and capture_angles[2] - capture_angles[1] == 2
+        and manifest.get("capture_scope") == "focused_window"
+        and capture_angles == expected_focused_angles
+        and manifest.get("angles_degrees") == expected_focused_angles
+        and len(capture_angles) >= 3
+        and len(capture_names or []) == len(capture_angles)
+    )
+    schema_version = manifest.get("schema_version")
+    angle_offset = manifest.get("native_picker_angle_offset_degrees", 0)
+    valid_offset = (
+        schema_version == 1 and angle_offset == 0
+    ) or (
+        schema_version == 2
+        and isinstance(angle_offset, int)
+        and not isinstance(angle_offset, bool)
+        and -180 <= angle_offset <= 180
     )
     expected_resource = FIRST_DAT_IDS[model_index] + variant
     if (
-        manifest.get("schema_version") != 1
+        not valid_offset
         or manifest.get("capture_type") != "viewer_picker_angle_sweep"
         or manifest.get("model_index") != model_index
         or manifest.get("variant_index") != variant
@@ -187,6 +214,9 @@ def candidate_metrics(
         "candidate_directory": directory.as_posix(),
         "sweep_manifest_sha256": sha256(directory / "sweep.json"),
         "sweep_resolution_degrees": int(manifest["angle_step_degrees"]),
+        "native_picker_angle_offset_degrees": int(
+            manifest.get("native_picker_angle_offset_degrees", 0)
+        ),
         "normalized_shape_best": {
             "yaw_degrees": normalized_frame.angle,
             "iou": round(normalized_score, 6),
