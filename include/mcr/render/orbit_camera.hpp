@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 
 namespace mcr::render {
 
@@ -49,13 +50,16 @@ private:
     bool has_bounds_{};
 };
 
-// Builds the picker body transform from FUN_00413450's retained setup
-// rotations and (50,45,25) mode-2 scale plus FUN_00416e60's dynamic rotation.
-// The FUN_00413700 picker call passes transform flag 1 to FUN_00413a60, so its
-// separate flag-0 half-scale branch does not run. Fitted framing removes the
-// common scale, preserving relative row scales (2,1.8,1). Screen projection
-// and fixed-point rounding are separate and not reproduced.
+// Reproduces the picker matrix coefficient conversion in FUN_00416470 /
+// FUN_004255d0 after FUN_00413450's setup and FUN_00416e60's dynamic rotation.
+// The matrix is divided by its common scale of 25 for viewer framing. Native
+// vertex integer arithmetic and screen projection remain separate.
 [[nodiscard]] std::array<float, 16> native_picker_transform_matrix(
     double angle_degrees) noexcept;
+
+// FUN_004255d0 scales float coefficients by 256, adds 0.5, and calls the
+// x87 truncate-toward-zero helper FUN_00451f30.
+[[nodiscard]] std::int32_t native_picker_coefficient_to_8_8(
+    float coefficient) noexcept;
 
 } // namespace mcr::render

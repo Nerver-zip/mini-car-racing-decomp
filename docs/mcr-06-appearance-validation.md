@@ -390,3 +390,106 @@ PR #8 remains Draft as requested. `main` now skips public CI for Draft PRs, so
 `linux: SKIPPED` is expected and is not a validation pass. Protected remote
 validation still needs the protected workflow on `main`, its environment and
 read-only asset runner, and branch protection; none is configured on GitHub.
+
+## 2026-11-02 v23 fixed-matrix review
+
+The v23 preview applies the pinned `FUN_004255d0` 8.8 coefficient conversion
+in the optional picker camera. The graphics-free conversion regressions cover
+the positive and asymmetric negative cases. Native vertex products,
+centering/parity arithmetic, mode-2 viewport clipping, live picker state, and
+row-run visibility are still separate parity gates. This update does not
+change the public renderer default or diagnostic modes.
+
+The fresh private-Xvfb/llvmpipe batch captured all 104 canonical model/variant
+resources: **104 visible, zero failed**, with each recorded viewer stage
+passing. Regenerate the report and tracked matrix with:
+
+```sh
+env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \
+  SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+  SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
+  timeout --signal=TERM --kill-after=3s 180s xvfb-run -a \
+  -s '-screen 0 1024x768x24 +extension GLX +render -noreset' \
+  ./build/dev/mcr_vehicle_viewer --validate-all --native-picker-camera \
+    --integer-scanline-preview \
+    --dat extracted/asphalt-duell/datfile.dat \
+    --exe original/asphalt-duell/AsphaltDuell.exe \
+    --report analysis/raw/mcr06-stage-matrix-textured-v23-20261102.json \
+    --capture-all analysis/raw/mcr06-native-all-variants-v23-fixed-matrix
+python3 analysis/scripts/render_mcr06_stage_matrix.py \
+  --report analysis/raw/mcr06-stage-matrix-textured-v23-20261102.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v23-fixed-matrix \
+  --output analysis/evidence/mcr-06-stage-matrix.md
+```
+
+The refreshed catalog and review images are under the ignored
+`analysis/raw/mcr06-pr-evidence/` directory. The v23 color-only report
+`mcr06-variant-color-ranking-v9-fixed-matrix-v23.json` ranks variant 8 first
+for eight isolated picker rows under four hue settings. The fresh Kleinwagen
+crop has Jensen–Shannon divergences 0.28935806, 0.34295757, 0.33710312, and
+0.20311383. These values rank livery candidates only.
+
+The fixed-matrix angle sheets compare five Kleinwagen and six Straßenkreuzer
+picker poses against 37-angle sweeps for variants 0 and 8. Kleinwagen mean
+best-angle silhouette IoU is 0.7856 / 0.7984 (variants 0 / 8), with variant 8
+higher in four of five poses. Straßenkreuzer mean is 0.7667 / 0.7664, with
+variant 8 higher in four of six. Both comparisons include livery pixels and
+normalize scale/framing; they do not establish the runtime variant or pixel
+parity. All 104 original-image statuses remain `NOT_COMPARED`, and visibility
+masks remain `NOT_APPLIED`.
+
+The four isolated angle sweeps can be reproduced with fresh output folders:
+
+```sh
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 1 0 \
+  analysis/raw/mcr06-angle-sweep-model1-v0-fixed-matrix-v23
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 1 8 \
+  analysis/raw/mcr06-angle-sweep-model1-v8-fixed-matrix-v23
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 2 0 \
+  analysis/raw/mcr06-angle-sweep-model2-v0-fixed-matrix-v23
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 2 8 \
+  analysis/raw/mcr06-angle-sweep-model2-v8-fixed-matrix-v23
+```
+
+The scorer inputs are the existing private isolated captures:
+`analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/` for
+Kleinwagen poses 52–56 seconds and
+`analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/` for
+Straßenkreuzer poses 53, 60, 75, 90, 105, and 115 seconds. The resulting
+ignored reports are `mcr06-angle-review-model1-fixed-matrix-v23.json` and
+`mcr06-angle-review-model2-fixed-matrix-v23.json`.
+
+Reproduce the silhouette reports from the same captures and sweeps with:
+
+```sh
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image '52s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/screen.png' \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-53s.png' \
+  --original-image '54s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-54s.png' \
+  --original-image '55s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-55s.png' \
+  --original-image '56s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-56s.png' \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model1-v0-fixed-matrix-v23 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-fixed-matrix-v23-retry1 \
+  --output analysis/raw/mcr06-angle-review-model1-fixed-matrix-v23.json
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-53s.png' \
+  --original-image '60s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-60s.png' \
+  --original-image '75s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-75s.png' \
+  --original-image '90s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-90s.png' \
+  --original-image '105s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-105s.png' \
+  --original-image '115s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-115s.png' \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model2-v0-fixed-matrix-v23 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model2-v8-fixed-matrix-v23 \
+  --output analysis/raw/mcr06-angle-review-model2-fixed-matrix-v23.json
+```
+
+Both scores are qualitative rankings; neither command establishes matched
+projection or pixel parity.
+
+PR #8 stays Draft. The current `main` workflow intentionally skips public CI
+for Draft PRs, so `linux: SKIPPED` is the expected policy result, not a test
+pass. The protected workflow is still absent from `main`; GitHub currently
+reports no branch protection, `original-asset-validation` environment, or
+matching self-hosted asset runner. A protected remote result cannot be
+recorded until that repository infrastructure is provisioned and the
+workflow is available on the default branch.

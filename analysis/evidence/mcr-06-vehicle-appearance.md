@@ -2059,3 +2059,98 @@ graphics-free core suite passed 17/17. PR #8 remains Draft with recommendation
 policy, as expected; this is not a validation pass. No remote protected result
 is available because the protected workflow, environment, runner, and branch
 protection are not configured on `main`.
+
+## 2026-11-02 update: pinned 8.8 matrix-coefficient conversion
+
+The picker matrix conversion is now implemented from the pinned executable's
+instruction trace. For EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_00416470` (RVA `0x16470`, Evidence
+`ev_78088050fdc9fe8d4b72b3ad4b24c2102097197e793c9ef2875a738a7bf9650a`)
+copies the group-zero `+0x204` transform and calls `FUN_004255d0` (RVA
+`0x255d0`, assembly Evidence
+`ev_ada0a11a5267364a78a4be2177035cfe3361035ed8931ed7c472ca199108b899`).
+The coefficient instructions at VA `0x4255e0`–`0x4255f4` load a float,
+multiply by the value at `0x45c620`, add the value at `0x45c1c0`, and call
+`FUN_00451f30` (RVA `0x51f30`, assembly Evidence
+`ev_e4fe1086ad8829daf92a9cdb2e497ae6492ff6bb91bccb2d4e882509ad80e85e`).
+The two constant reads are complete and hash-bound: VA `0x45c620` is bytes
+`00008043` (256.0; Evidence
+`ev_14136b32e54c43ca06419ed73a2b7063245edd0ad3e7423366a0e571eb23c952`),
+and VA `0x45c1c0` is bytes `0000003f` (0.5; Evidence
+`ev_32b6d49a1f80f093a5aab39b9813118ea2fe738a6cb811160e4c1b5fc0ab4d55`).
+In the helper, the x87 control word is changed to truncate toward zero for
+`FISTP`, then restored. The observed coefficient result is therefore
+`trunc(coefficient * 256 + 0.5)`, including its asymmetric negative behavior.
+
+`native_picker_transform_matrix()` now composes the observed `(50,45,25)`
+mode-2 scale and picker rotation, converts the 3×4 coefficients with that
+rule, then factors out the common 25 scale for the viewer's fit. Regression
+coverage checks positive and negative conversion cases and the resulting
+1/6400 normalized coefficient grid. Diagnostic and default camera modes are
+unchanged.
+
+This closes coefficient quantization only. `FUN_00413a60`'s raw integer
+vertex products, centering and parity adjustments, viewport clipping, live
+picker angle, row masks, and exact native pixel placement are still not
+reproduced. The fresh v23 report and captures are
+`analysis/raw/mcr06-stage-matrix-textured-v23-20261102.json` and
+`analysis/raw/mcr06-native-all-variants-v23-fixed-matrix/`: 104/104 visible,
+zero failures, with all required viewer stages passing. Those pipeline passes
+do not change the 104 `NOT_COMPARED` reference statuses or the 104
+`NOT_APPLIED` visibility-mask statuses. Refreshed local images are
+`analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-fixed-matrix-v23.png`,
+`vehicle-picker-review-fixed-matrix-v23.png`,
+`vehicle-variant-review-all-rows-v23.png`,
+`vehicle-variant-review-rows2-5-v23.png`, and
+`vehicle-variant-review-fresh-kleinwagen-v23.png`.
+
+## 2026-11-02 update: v23 isolated picker comparisons
+
+The fixed-matrix v23 capture now replaces v22 in the local candidate reviews.
+The color-only report
+`analysis/raw/mcr06-variant-color-ranking-v9-fixed-matrix-v23.json` ranks
+variant 8 first for each of the eight captured picker rows under all four hue
+histogram settings. For the fresh Kleinwagen crop, the four Jensen–Shannon
+divergences are 0.28935806, 0.34295757, 0.33710312, and 0.20311383. This is
+livery evidence only; the original runtime variant remains unread.
+
+The picker-angle helper now waits for the expected DAT title after each
+selection key, avoiding a dropped-key race observed in the first v23 retry.
+Fresh isolated viewer runs captured 37 angles for each of DAT 279 / Kleinwagen
+variant 0, DAT 287 / Kleinwagen variant 8, DAT 253 / Straßenkreuzer variant 0,
+and DAT 261 / Straßenkreuzer variant 8. The 8.8 conversion changed the
+candidate renders, so the old v22 score summaries were recomputed against the
+same isolated-game frames:
+
+- Five Kleinwagen poses: mean best-angle silhouette IoU is 0.7856 for variant
+  0 and 0.7984 for variant 8; variant 8 ranks higher in four of five frames.
+- Six Straßenkreuzer poses: mean best-angle silhouette IoU is 0.7667 for
+  variant 0 and 0.7664 for variant 8; variant 8 ranks higher in four of six
+  frames.
+
+These are qualitative angle/shape rankings. The mask includes livery pixels,
+and the scorer independently normalizes scale and framing. Lighting, depth
+rules, row-run visibility, confirmed runtime variant, and pixel parity remain
+unmatched. The refreshed ignored reports and contact sheets are
+`analysis/raw/mcr06-angle-review-model1-fixed-matrix-v23.json`,
+`analysis/raw/mcr06-angle-review-model2-fixed-matrix-v23.json`,
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-kleinwagen-angle-candidates-fixed-matrix-v23.png`,
+and
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-streetcruiser-angle-candidates-fixed-matrix-v23.png`.
+
+The refreshed v23 visual evidence is stored locally under ignored
+`analysis/raw/mcr06-pr-evidence/`: the 104-resource catalog, four-row picker
+review, eight-row color candidate sheet, rows 2–5 all-variant sheet, fresh
+Kleinwagen 13-variant sheet, and the two angle sheets listed above. The
+reviewed captures contain game imagery only. Original-image parity remains
+`NOT_COMPARED` for all 104 matrix rows, and runtime visibility masks remain
+`NOT_APPLIED`.
+
+After the coefficient change, the local development build succeeded and CTest
+passed 19/19, including `mcr06-canonical-appearance-validation`. The
+graphics-free core configuration rebuilt successfully and CTest passed 17/17.
+The fresh remote status for Draft PR #8 is expected to remain `linux: SKIPPED`
+under `main`'s current draft policy, not a pass. GitHub has no protected
+environment, matching runner, or branch protection, so no protected remote
+result is available.

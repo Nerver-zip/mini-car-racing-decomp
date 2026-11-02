@@ -173,6 +173,22 @@ class X11Input:
             f"could not reach {target_angle}°; viewer title is {self.title()!r}"
         )
 
+    def select_variants(self, first_dat_id: int, variant_count: int) -> None:
+        for variant in range(variant_count):
+            expected_dat_id = first_dat_id + variant + 1
+            self.key(0xFF53, delay=0.15)  # XK_Right.
+            deadline = time.monotonic() + 1.5
+            while time.monotonic() < deadline:
+                self.x11.XSync(self.display, 0)
+                if f"DAT {expected_dat_id} " in self.title():
+                    break
+                time.sleep(0.01)
+            else:
+                raise RuntimeError(
+                    "variant selection did not reach "
+                    f"DAT {expected_dat_id}: {self.title()!r}"
+                )
+
 
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -227,8 +243,7 @@ def main() -> int:
             f"could not select model {args.model} / DAT {expected_dat_id}: "
             f"{input_api.title()}"
         )
-    for _ in range(args.variant):
-        input_api.key(0xFF53, delay=0.15)  # XK_Right from the default variant.
+    input_api.select_variants(expected_dat_id, args.variant)
     time.sleep(0.3)
 
     dat_id = FIRST_DAT_IDS[args.model] + args.variant

@@ -302,13 +302,26 @@ int main() {
                 "camera reset restores automatic framing");
     const auto picker_transform =
         mcr::render::native_picker_transform_matrix(90.0);
-    ok &= check(std::abs(picker_transform[0] - 1.4142134F) < 1.0e-5F &&
-                    std::abs(picker_transform[1] - 0.4353212F) < 1.0e-5F &&
-                    std::abs(picker_transform[4] + 1.4142137F) < 1.0e-5F &&
-                    std::abs(picker_transform[5] - 0.4353211F) < 1.0e-5F &&
-                    std::abs(picker_transform[9] - 1.6914463F) < 1.0e-5F &&
-                    std::abs(picker_transform[10] - 0.3420206F) < 1.0e-5F,
+    ok &= check(std::abs(picker_transform[0] - 1.4142134F) < 2.0e-4F &&
+                    std::abs(picker_transform[1] - 0.4353212F) < 2.0e-4F &&
+                    std::abs(picker_transform[4] + 1.4142137F) < 2.0e-4F &&
+                    std::abs(picker_transform[5] - 0.4353211F) < 2.0e-4F &&
+                    std::abs(picker_transform[9] - 1.6914463F) < 2.0e-4F &&
+                    std::abs(picker_transform[10] - 0.3420206F) < 2.0e-4F,
                 "native picker body matrix keeps mode-2 body ratios when the picker transform flag bypasses half-scale");
+    bool picker_coefficients_quantized = true;
+    for (const auto index : {0U, 1U, 2U, 4U, 5U, 6U, 8U, 9U, 10U}) {
+        const auto coefficient =
+            static_cast<double>(picker_transform[index]) * 6400.0;
+        picker_coefficients_quantized &=
+            std::abs(coefficient - std::round(coefficient)) < 0.002;
+    }
+    ok &= check(picker_coefficients_quantized,
+                "picker matrix coefficients follow the pinned 8.8 conversion after common-scale normalization");
+    ok &= check(mcr::render::native_picker_coefficient_to_8_8(0.5F) == 128 &&
+                    mcr::render::native_picker_coefficient_to_8_8(-0.5F) == -127 &&
+                    mcr::render::native_picker_coefficient_to_8_8(-1.0F) == -255,
+                "native 8.8 conversion adds one half before truncating both positive and negative values toward zero");
     camera.set_native_picker_view(true);
     camera.set_native_picker_angle_degrees(450.0);
     const auto picker_camera = camera.matrices(800, 600);

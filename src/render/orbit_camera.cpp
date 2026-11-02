@@ -1,7 +1,9 @@
 #include "mcr/render/orbit_camera.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 
 namespace mcr::render {
@@ -214,14 +216,25 @@ std::array<float, 16> native_picker_transform_matrix(
     rotate_game_matrix(base, 2, setup_yaw);
     rotate_game_matrix(base, 0, setup_pitch);
     auto scale = identity_matrix();
-    scale[0] = 2.0F;
-    scale[5] = 1.8F;
+    scale[0] = 50.0F;
+    scale[5] = 45.0F;
+    scale[10] = 25.0F;
     base = multiply_native_matrices(base, scale);
     auto dynamic = identity_matrix();
     rotate_game_matrix(dynamic, 1, 0.0F);
     rotate_game_matrix(dynamic, 0, 0.0F);
     rotate_game_matrix(dynamic, 2, picker_angle);
-    const auto native_row_major = multiply_native_matrices(dynamic, base);
+    auto native_row_major = multiply_native_matrices(dynamic, base);
+    constexpr float common_scale = 25.0F;
+    for (std::size_t row = 0; row < 3U; ++row) {
+        for (std::size_t column = 0; column < 4U; ++column) {
+            const auto index = row * 4U + column;
+            const auto fixed = native_picker_coefficient_to_8_8(
+                native_row_major[index]);
+            native_row_major[index] =
+                static_cast<float>(fixed) / (256.0F * common_scale);
+        }
+    }
     Mat4 opengl_column_major{};
     for (std::size_t row = 0; row < 4; ++row) {
         for (std::size_t column = 0; column < 4; ++column) {
@@ -230,6 +243,20 @@ std::array<float, 16> native_picker_transform_matrix(
         }
     }
     return opengl_column_major;
+}
+
+std::int32_t native_picker_coefficient_to_8_8(float coefficient) noexcept {
+    const auto scaled = std::trunc(
+        static_cast<double>(coefficient) * 256.0 + 0.5);
+    constexpr double qword_limit = 0x1p63;
+    if (!std::isfinite(scaled) || scaled < -qword_limit ||
+        scaled >= qword_limit) {
+        // FISTP stores the x87 integer-indefinite qword on overflow; this
+        // caller's following 32-bit store observes its low word, which is 0.
+        return 0;
+    }
+    const auto qword = static_cast<std::int64_t>(scaled);
+    return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(qword));
 }
 
 void OrbitCamera::fit(const std::array<double, 3>& minimum,
