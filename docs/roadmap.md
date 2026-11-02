@@ -188,12 +188,15 @@ and matched visual parity remain open.
       is consecutive (ordinals 42–49), same-process, and matches the pinned
       preview child's 0–7 row-update loop and `+0x10` selector lookup. This
       supports variant 8 for each row update, while the live current-row value
-      and submitted render pointer remain unread. No visibility-selector
-      candidate resource 0–39 or 41–50 was read. The pinned type-0 scene path
-      conditionally calls `FUN_0044c0c0`; picker reachability is unresolved
-      because indirect call targets are missing, so the absent reads do not
-      prove that visibility is skipped. The selected map and group mask remain
-      unknown.
+      and picker render pointer remain unread. Two isolated race-entry runs
+      fully reread DAT 287 (Kleinwagen row 1, variant 8) and show the same
+      yellow vehicle at race start. The initial green/hillside course run
+      fully loads visibility candidate DAT 0; advancing the course selector
+      once to the desert preview changes the only loaded candidate to DAT 1.
+      This supports a course-dependent visibility-resource load while the
+      actual render pointer, selector pair, row-run application, and group
+      mask remain unknown. The earlier picker-only cycle read none of IDs 0–39
+      or 41–50, which does not prove picker visibility is skipped.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
       from fresh v26 captures with the native fixed-point picker vertex stage,
@@ -215,9 +218,10 @@ and matched visual parity remain open.
       protection, so there is no remote protected result.
 - [x] Maintain the MCR-06 Draft PR and publish the v26 104-vehicle catalog,
       four-vehicle review, eight-row candidate sheet, all-row variant review,
-      Kleinwagen angle sheet, shared picker-fit overlay, and focused 2° yaw
-      overlay through `gh --attach`; verify all hosted attachment links and
-      preserve the Draft state.
+      Kleinwagen angle sheet, shared picker-fit overlay, focused 2° yaw overlay,
+      and the paired course-selection/race captures correlated with DAT 287 and
+      visibility candidates DAT 0/1 through `gh --attach`; verify hosted
+      attachment links and preserve the Draft state.
       Keep it Draft while live DAT-to-render selection, picker screen-space
       projection/light matching, row-run visibility, quad rasterization, and
       matched pixel parity remain open. The current `linux` status is
@@ -258,11 +262,14 @@ establish appearance parity.
 
 ### Remaining MCR-06 review gates
 
-Next investigation cycles prioritize direct runtime evidence for the selected
-model/variant at render submission, screen-space picker projection measured
-against isolated captures, and the selected visibility resource/group mask.
-Keep comparisons tied to the pinned captures and report quantitative deltas
-alongside the image review.
+Next investigation cycles prioritize the actual DAT-to-render pointer and
+row-run/group mask at render submission. Paired race-entry runs keep DAT 287
+constant while one course-selector step changes the only fully read visibility
+candidate from DAT 0 to DAT 1. This supports course-dependent resource
+selection, while selector fields and mask application remain unobserved. Picker
+projection continues to use the measured 2-degree local yaw refinement and
+shared-fit result against pinned isolated captures. Report quantitative
+deltas alongside image review.
 
 - [x] Trace and render the mode-1 wheel geometry and its static placement.
       `FUN_00415d20` and `FUN_00415ec0` generate the wheel vertices/faces;

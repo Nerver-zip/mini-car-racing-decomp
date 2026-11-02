@@ -18,8 +18,12 @@ embedded cap selector/UV/material path, and static cap texture are now traced,
 loaded from the hash-pinned executable, and rendered. A path-filtered picker
 trace records full variant-8 DAT reads in the same 0–7 order as the pinned
 preview child's row-update loop. This supports variant 8 being loaded for each
-row update in that run; the live current-row field and submitted render pointer
-were not sampled.
+row update in that run. Two race-entry traces observed the same second full
+read of DAT 287 after the track-screen OK action, while the only visibility
+candidate changed from DAT 0 for the initial course to DAT 1 after one course
+advance. This supports the selected Kleinwagen variant and a course-dependent
+visibility-resource load, while the live current-row field, submitted render
+pointer, selector pair, and applied group mask remain unsampled.
 Dynamic steering/spin, other game-used DirectDraw formats, exact projection and
 lighting, viewer-to-native scanline parity, and matched original-image parity
 remain open. The earlier contact-point cylinders were viewer heuristics and are
@@ -2913,16 +2917,21 @@ not a recovered native projection. Per-row yaws and scores are recorded in the
 - **Observed:** eight visible picker labels in one isolated row cycle; eight
   complete variant-8 DAT first reads at consecutive ordinals 42–49 in row
   order and one process; the pinned child row loop and `+0x10` selector lookup;
-  no reads of visibility-selector candidate IDs; per-model candidate ranks.
+  in two controlled race-entry runs with the same vehicle selection, two full
+  DAT 287 reads per run; the initial course fully read only candidate DAT 0,
+  while one next-arrow step to a desert course fully read only candidate DAT 1.
 - **Inferred:** visible labels map to rows 0–7 through the pinned label table;
   the runtime read sequence joins the row loop and supports variant 8 for each
-  row update in this run; variant 8 remains the strongest overall visual
-  candidate.
+  row update in this run; the post-OK DAT 287 reread and race-start screenshot
+  strongly support Kleinwagen variant 8 as the selected race vehicle; changing
+  only the course selector while retaining DAT 287 supports course-dependent
+  loading of the visibility candidate.
 - **Unverified:** the live current-row/variant field values, which row's DAT
   pointer was submitted at a particular screenshot, exact picker projection and
-  lighting, selected visibility resource and group mask, and pixel parity. The
-  complete 104-row matrix still reports every original reference as
-  `NOT_COMPARED` and every runtime visibility mask as `NOT_APPLIED`.
+  lighting, whether DAT 0 or DAT 1 reached the row-run helper, the runtime
+  selector pair and applied group mask, and pixel parity. The complete 104-row
+  matrix still reports every original reference as `NOT_COMPARED` and every
+  runtime visibility mask as `NOT_APPLIED`.
 
 ## 2026-11-02 follow-up: focused 2-degree picker yaw refinement
 
@@ -2970,3 +2979,100 @@ candidate resource was read in the picker cycle, but the pinned type-0 path
 does conditionally call `FUN_0044c0c0`; its reachability from the picker remains
 unknown because Ghidra leaves indirect call targets unresolved. The absent
 reads do not prove that the picker skips visibility.
+
+The later race-entry run provides positive resource-read evidence: it loads
+only candidate DAT 0 immediately after the selected car is reread, while the
+picker-only run above read none of the visibility candidates. This supports a
+scene-entry resource load but still does not establish picker reachability or
+the selected visibility state for a vehicle draw.
+
+## 2026-11-02 follow-up: race-entry model and visibility-resource correlation
+
+Isolated run `analysis/raw/runtime-traces/mcr03/followup/20261102T154348Z-1104517/`
+replayed the established menu sequence through the picker, track selection,
+and race start using the pinned read-only ISO. The mandatory private-Xvfb smoke
+passed. Repository and mounted EXE/DAT hashes matched before and after the
+run. The game stopped at its configured 120-second deadline with status 124;
+this is the runner's expected bounded cleanup. `MCR03_TRACE_FILE_IO=1` kept the
+DAT trace path-filtered and buffer-free.
+
+The 70-second screenshot shows `Micro`; the 80-second screenshot shows
+`Kleinwagen`; the 95-second screenshot shows track selection; and the
+115-second screenshot shows the yellow car at the race start. The last click
+at `(443,449)` sent the track screen's `OK` action at 12:45:44.304 local time.
+The capture hashes are:
+
+| Capture | Observed screen | SHA-256 |
+| ---: | --- | --- |
+| 70s | Micro picker | `54f23b58c121ea0108514673cdd74a1bd14f6b1783bfb9f5e0495a0fa99a2ae4` |
+| 80s | Kleinwagen picker | `0ff31f22e8e1725eb44c7eb83b907fe376df181633e0a0e8792861bf1067f2ff` |
+| 95s | Track selection | `7d6e445404989d399bc584c7dcf11ce1f1ad7b3b62ae04c2b017e69479005652` |
+| 115s | Kleinwagen at race start | `5e6c3ecb30a32b7a9d8cbddf035c53ceaa44c502decc3c75d8622f45e5398d9f` |
+
+The raw DAT trace SHA-256 is
+`4a4148848deff453918de31040af49d88cc2557970b14f5c6f9e8dffd20ba074`. It
+contains 1,233 `read` calls, zero failed reads, and no read buffers. The first
+eight complete row resources remain variant 8, including DAT 287 for
+Kleinwagen at first-read ordinal 43. More directly, the same process reread
+all 45,651 bytes of DAT 287 at 12:45:44.639674, about 0.336 seconds after the
+track-screen `OK` click. That supports DAT 287 / model row 1 / variant 8 being
+loaded for the selected race vehicle. The 115-second gameplay capture is
+visually consistent with the selected yellow Kleinwagen. The actual render
+pointer was not sampled, so this is a strong runtime correlation rather than a
+direct memory read.
+
+At 12:45:44.737691, about 0.098 seconds after the vehicle reread, the same
+process began a full read of DAT 0. The complete 3,088,384-byte entry was read
+in 31 calls; its first-read ordinal is 95. DAT 0 is one of the 50 IDs reachable
+from the pinned visibility-selector table, and it is the only candidate ID
+read in this run. The timing supports DAT 0 being loaded at the scene
+transition and narrows the active visibility-resource candidate to ID 0. The
+trace does not prove which native caller loaded it, capture the selector pair,
+or show that the row-run helper applied it to the vehicle. The group mask and
+the faces hidden by that mask remain unknown. This does not change the
+104-resource matrix: all visibility masks remain `NOT_APPLIED`, and every
+original-image row remains `NOT_COMPARED`.
+
+The machine-readable DAT summary is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T154348Z-1104517/dat-read-summary.json`;
+the screenshots, full trace, pre/post hash checks, and runner logs stay under
+ignored `analysis/raw/`. The [stage matrix](mcr-06-stage-matrix.md) records the
+race-entry read counts and screenshot hashes.
+
+## 2026-11-02 follow-up: course choice and visibility-resource selection
+
+Repeated the isolated menu sequence in run
+`analysis/raw/runtime-traces/mcr03/followup/20261102T160102Z-1107036/`, then
+clicked the track screen's right-arrow control once before confirming. The
+private-Xvfb smoke passed; the repository and mounted EXE/DAT hashes matched;
+and the dedicated Wine process stopped at the configured 120-second bound with
+status 124. The trace stayed path-filtered and buffer-free.
+
+The 101-second course-picker capture shows the desert course preview after the
+single next-arrow click. The 118-second race capture shows that course at the
+start line with the same yellow Kleinwagen. Their SHA-256 values are
+`1aa509383a32ae7d7d913dff6cb99f1e9382aef11a95bc803253794dd3d19d09` and
+`06ec47ffdb66946d36184b6cca6abf1c3ddbc2c552498f6db151610f73ab1c6a`.
+
+The new trace SHA-256 is
+`2230bc85f0b8da4f180018865690c3f00c8999286b96069ca308aba5af1b8d1a`;
+it contains 1,245 reads and zero failures. The process fully reads DAT 287
+twice (45,651 bytes each), then fully loads visibility candidate DAT 1 in 41
+calls (4,026,544 bytes), first-read ordinal 97 at `13:03:01.549201`. No other
+visibility candidate ID is read in this run.
+
+Compared with the prior run, the vehicle selection and menu sequence stay the
+same while the course preview advances once. The initial green/hillside course
+run reads only visibility candidate DAT 0; the desert course run reads only
+candidate DAT 1. Both runs fully read DAT 287 twice and show the yellow
+Kleinwagen at race start. This is runtime evidence for a course-dependent
+visibility-resource load, not evidence that either resource reached the
+row-run helper or that a particular group mask was applied. The selector pair,
+render pointer, mask, and hidden face set remain unobserved. As a result, all
+104 matrix visibility masks remain `NOT_APPLIED`, and all original-image rows
+remain `NOT_COMPARED`.
+
+The alternate run's summary, screenshots, read trace, hash checks, and runner
+logs remain under ignored `analysis/raw/`. The [stage matrix](mcr-06-stage-matrix.md)
+checks both run summaries and screenshot hashes before recording the paired
+course/resource result.

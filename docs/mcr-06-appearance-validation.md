@@ -924,6 +924,7 @@ labels and per-screenshot hashes, then refresh the tracked matrix:
 
 ```sh
 picker_run_dir=analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342
+fine_yaw_dir=analysis/raw/mcr06-picker-fine-angle-v1
 
 python3 analysis/scripts/summarize_mcr03_dat_reads.py \
   --run-dir "$picker_run_dir" \
@@ -994,9 +995,11 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
   --color-ranking-report "$picker_run_dir/variant-color-ranking.json" \
   --runtime-dat-read-report "$picker_run_dir/dat-read-summary.json" \
-  --picker-angle-off-report "$picker_run_dir/angle-review-eight-models-v8-culling-off-screen-fit.json" \
-  --picker-angle-on-report "$picker_run_dir/angle-review-eight-models-v8-culling-on-screen-fit.json" \
-  --projection-fit-report "$picker_run_dir/global-projection-fit-v1.json"
+  --race-entry-dat-read-report analysis/raw/runtime-traces/mcr03/followup/20261102T154348Z-1104517/dat-read-summary.json \
+  --alternate-course-dat-read-report analysis/raw/runtime-traces/mcr03/followup/20261102T160102Z-1107036/dat-read-summary.json \
+  --picker-angle-off-report "$fine_yaw_dir/angle-review-v8-culling-off.json" \
+  --picker-angle-on-report "$fine_yaw_dir/angle-review-v8-culling-on.json" \
+  --projection-fit-report "$fine_yaw_dir/global-projection-fit-v2.json"
 ```
 
 The report remains tied to the canonical EXE/DAT hashes. The 104 textured
@@ -1083,3 +1086,117 @@ remains unresolved because of indirect calls. This does not show that picker
 visibility is skipped. All 104 references remain `NOT_COMPARED`, all masks
 remain `NOT_APPLIED`, and protected remote CI remains unavailable. PR #8 stays
 Draft with recommendation `NEEDS FOLLOW-UP`.
+
+## 2026-11-02 isolated race-entry resource correlation
+
+The runtime follow-up uses the same headless runner and a read-only pinned ISO.
+The runner performs its private-Xvfb smoke before launching the game. This
+sequence captures the Micro and Kleinwagen picker rows, track selection, and
+race start while `MCR03_TRACE_FILE_IO=1` records DAT offsets and lengths with
+read buffers suppressed:
+
+```sh
+MCR03_TRACE_FILE_IO=1 MCR03_TIMEOUT_SECONDS=120 \
+MCR03_CAPTURE_DELAY_SECONDS=105 MCR03_CAPTURE_SCREEN=1 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --skip-trailer-after 15 \
+    --click-after 37 82 110 --click-after 39 82 110 \
+    --click-after 47 82 398 --click-after 49 82 398 \
+    --click-after 56 530 410 --click-after 58 530 410 \
+    --click-after 65 443 449 --click-after 67 443 449 \
+    --click-after 78 530 373 --click-after 92 438 432 \
+    --click-after 103 443 449 \
+    --capture-at 70 --capture-at 80 --capture-at 95 --capture-at 115 \
+    '/run/media/nerver/Asphalt Duell'
+```
+
+The recorded run is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T154348Z-1104517/`.
+The bounded process ended with expected timeout status 124, and repository plus
+mounted EXE/DAT hashes matched after cleanup. The trace SHA-256 is
+`4a4148848deff453918de31040af49d88cc2557970b14f5c6f9e8dffd20ba074`.
+
+The buffer-free summary can be regenerated with:
+
+```sh
+entry_run=analysis/raw/runtime-traces/mcr03/followup/20261102T154348Z-1104517
+python3 analysis/scripts/summarize_mcr03_dat_reads.py \
+  --run-dir "$entry_run" \
+  --catalog analysis/evidence/datfile-catalog.json \
+  --picker-capture '70=Micro' \
+  --picker-capture '80=Kleinwagen' \
+  --output "$entry_run/dat-read-summary.json"
+sha256sum "$entry_run/file-access.log"
+```
+
+The trace records two complete reads of DAT 287 / Kleinwagen variant 8. The
+second follows the track-screen OK click by 0.336 seconds. It then fully reads
+visibility candidate DAT 0, the only candidate in IDs 0–39 and 41–50 read by
+this run. The 115-second screenshot shows the selected yellow car at the start
+line. These timings strongly support DAT 287 being loaded for the race and DAT
+0 being loaded on scene entry, but they do not sample the DAT-to-render pointer,
+selector pair, row-run application, or group mask. The generated stage matrix
+accepts this run through `--race-entry-dat-read-report`; its 104 pipeline rows
+remain unchanged, all references remain `NOT_COMPARED`, and all visibility
+masks remain `NOT_APPLIED`. Keep PR #8 Draft and retain recommendation
+`NEEDS FOLLOW-UP`.
+
+## 2026-11-02 controlled course-choice visibility-resource comparison
+
+To test whether the race-entry visibility candidate follows the vehicle or the
+selected course, repeat the same isolated picker and Kleinwagen sequence, then
+advance the course preview once with the right-arrow control at `(513,238)`.
+The headless runner smoke test, pinned ISO check, read-only mount, private Wine
+prefix, and bounded cleanup remain mandatory:
+
+```sh
+MCR03_TRACE_FILE_IO=1 MCR03_TIMEOUT_SECONDS=120 \
+MCR03_CAPTURE_DELAY_SECONDS=110 MCR03_CAPTURE_SCREEN=1 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --skip-trailer-after 15 \
+    --click-after 37 82 110 --click-after 39 82 110 \
+    --click-after 47 82 398 --click-after 49 82 398 \
+    --click-after 56 530 410 --click-after 58 530 410 \
+    --click-after 65 443 449 --click-after 67 443 449 \
+    --click-after 78 530 373 --click-after 92 438 432 \
+    --click-after 98 513 238 --capture-at 101 \
+    --click-after 105 443 449 --capture-at 118 \
+    '/run/media/nerver/Asphalt Duell'
+```
+
+The captured run is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T160102Z-1107036/`.
+At 101 seconds the course preview shows the desert circuit after one next-arrow
+step; the 118-second isolated race-start screen shows the same yellow
+Kleinwagen. The process ended at the configured timeout with status 124 after
+the runner stopped its dedicated Wine prefix. The repository and mounted
+EXE/DAT hashes matched.
+
+Summarize its buffer-free read log and bind the two screenshots as follows:
+
+```sh
+course_run=analysis/raw/runtime-traces/mcr03/followup/20261102T160102Z-1107036
+python3 analysis/scripts/summarize_mcr03_dat_reads.py \
+  --run-dir "$course_run" \
+  --catalog analysis/evidence/datfile-catalog.json \
+  --picker-capture '101=Track selection after one next-arrow click' \
+  --picker-capture '118=Race start' \
+  --output "$course_run/dat-read-summary.json"
+sha256sum "$course_run/file-access.log"
+```
+
+The trace has 1,245 reads and no failures. It fully reads DAT 287 twice
+(45,651 bytes each), matching the unchanged Kleinwagen row-1 variant-8
+selection. The only visibility-selector candidate read is DAT 1, fully loaded
+in 41 reads (4,026,544 bytes), first read ordinal 97 at `13:03:01.549201`.
+The earlier course run, with the same vehicle sequence and no course-arrow
+step, read only candidate DAT 0. The screenshots show the course preview and
+race environment changing from a green hillside course to the desert circuit
+while DAT 287 remains the vehicle resource loaded twice. Together, these runs
+support a course-dependent visibility-resource load rather than a vehicle-only
+choice. They do not reveal the selector pair, prove either payload reached the
+row-run helper, or identify the active group mask. The stage-matrix renderer
+validates both trace summaries, all four screenshot hashes against their
+summaries, pinned asset hashes, complete vehicle/map payload reads, and the
+change from DAT 0 to DAT 1.
+All 104 visibility masks remain `NOT_APPLIED`.

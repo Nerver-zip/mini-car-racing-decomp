@@ -1639,3 +1639,71 @@ policy. GitHub still reports no self-hosted runners, environments, or branch
 protection, and the protected asset workflow is not on `main`; no protected
 remote result is available. Live angle values, selected DAT-to-render binding,
 visibility masks, matched projection/light, and pixel parity remain open.
+
+## analysis(mcr-06): correlate race-entry vehicle and visibility loads
+
+2026-11-02. Ran the established isolated headless sequence through the picker,
+track selection, and race start with `MCR03_TRACE_FILE_IO=1`. The private-Xvfb
+smoke passed, the read-only ISO plus repository/mounted EXE and DAT hashes
+matched, and the 120-second bound cleaned up Wine with the expected status 124.
+The buffer-free trace SHA-256 is
+`4a4148848deff453918de31040af49d88cc2557970b14f5c6f9e8dffd20ba074`.
+
+The row preload again read variant-8 DAT 287 for Kleinwagen. After the final
+track-screen OK click, the same process read the complete 45,651-byte DAT 287
+payload again 0.336 seconds later. A complete 3,088,384-byte read of visibility
+candidate DAT 0 followed 0.098 seconds later; no other visibility candidate was
+read in the run. The 115-second private-Xvfb capture shows the yellow Kleinwagen
+at race start. This strongly supports variant 8 being loaded for the active
+race car and candidate 0 being loaded for its scene, while the DAT-to-render
+pointer, runtime visibility selector pair, row-run application, and group mask
+remain unobserved.
+
+Extended `render_mcr06_stage_matrix.py` with `--race-entry-dat-read-report`.
+It checks the trace hash, pinned asset hashes, full DAT 287/DAT 0 reads, and the
+track/race screenshot hashes before adding a compact race-entry section. The
+104-resource matrix still has all required viewer stages `PASS`, its v26 PPMs
+remain byte-identical to v25, and original-image/visibility statuses stay
+`NOT_COMPARED` / `NOT_APPLIED`. Added reproduction and evidence notes without
+changing renderer code. Python compilation, matrix regeneration, and
+`git diff --check` passed; no C++ build or test suite was run in this follow-up.
+
+The fresh race-start capture replaces the previous gameplay image in Draft PR
+#8 through `gh pr edit --attach`; the hosted image and Draft state were checked.
+`linux` remains `SKIPPED` under `main`'s Draft-PR policy. Protected remote
+validation remains unavailable because `main` has no protected asset workflow,
+matching environment, self-hosted runner, or branch protection.
+
+## analysis(mcr-06): compare course-dependent visibility-resource reads
+
+2026-11-02. Repeated the isolated race-entry sequence with the same Kleinwagen
+selection, then advanced the course preview once before confirming. The
+private-Xvfb smoke passed, the read-only ISO and repository/mounted asset hashes
+matched, and the bounded 120-second run cleaned up Wine with the expected
+status 124. Its buffer-free trace SHA-256 is
+`2230bc85f0b8da4f180018865690c3f00c8999286b96069ca308aba5af1b8d1a`.
+
+The 101-second track-picker capture shows the desert preview after one
+next-arrow input; the 118-second isolated race capture shows the same yellow
+Kleinwagen at the start. The process reads DAT 287 twice, each time covering
+all 45,651 bytes. Its only visibility-table candidate is DAT 1: all 4,026,544
+bytes were read in 41 calls, first-read ordinal 97 at `13:03:01.549201`. The
+paired prior run without that course-arrow step reads DAT 287 twice and only
+candidate DAT 0 while showing the initial green/hillside course. This supports
+course-dependent visibility-resource selection and keeps the selected vehicle
+constant. The selector fields, helper application, group mask, and render
+pointer remain unobserved.
+
+Extended the stage-matrix renderer to validate both hash-bound summaries, the
+matching screenshot hashes, full DAT 287 reads, one complete visibility
+candidate per course, and the DAT 0-to-DAT 1 change. Updated the validation
+guide, appearance evidence, roadmap, and Draft PR evidence plan. The 104
+pipeline rows, reference `NOT_COMPARED` states, visibility `NOT_APPLIED`
+states, and v26/v25 byte identity are preserved. `python3 -m py_compile`,
+stage-matrix regeneration, and `git diff --check` passed. No C++ code or tests
+changed.
+
+Attached the alternate course-picker and race-start screenshots to Draft PR #8
+with GitHub CLI `--attach`, then verified both hosted attachment links and the
+updated body. The PR remains Draft and its public `linux` check remains
+`SKIPPED` under the Draft policy.

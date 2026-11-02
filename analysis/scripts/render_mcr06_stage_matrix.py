@@ -399,6 +399,182 @@ def runtime_dat_read_section(path: Path) -> list[str]:
     return lines
 
 
+def read_race_entry_report(
+    path: Path, expected_captures: dict[int, str]
+) -> dict[str, object]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if (data.get("schema") != "mcr.mcr03-dat-read-summary.v2"
+            or data.get("schema_version") != 2
+            or data.get("reference_executable_sha256") != PINNED_EXE_SHA256
+            or data.get("reference_dat_sha256") != PINNED_DAT_SHA256):
+        raise ValueError("race-entry DAT read summary is not bound to the pinned assets")
+    run_id = str(data.get("run_id", ""))
+    if not run_id or run_id != path.parent.name:
+        raise ValueError("race-entry DAT read summary run ID does not match its directory")
+    resources = data.get("resource_reads")
+    if not isinstance(resources, list):
+        raise ValueError("race-entry DAT read summary has no resource list")
+    by_id = {int(item["id"]): item for item in resources}
+    if len(by_id) != len(resources):
+        raise ValueError("race-entry DAT read summary contains duplicate resource IDs")
+    event_counts = data.get("event_counts")
+    if (not isinstance(event_counts, dict)
+            or int(event_counts.get("failed_reads", -1)) != 0
+            or int(event_counts.get("read_calls", 0)) <= 0):
+        raise ValueError("race-entry trace has failed reads or no read events")
+    vehicle = by_id.get(287)
+    visibility_candidates = set(range(40)) | set(range(41, 51))
+    visibility_reads = sorted(set(by_id) & visibility_candidates)
+    if (vehicle is None or vehicle.get("length") != 45651
+            or vehicle.get("unique_bytes") != vehicle.get("length")
+            or vehicle.get("bytes_read") != 2 * vehicle.get("length")
+            or vehicle.get("read_calls") != 2):
+        raise ValueError("race-entry trace must contain two full reads of DAT 287")
+    if len(visibility_reads) != 1:
+        raise ValueError("race-entry trace must contain exactly one visibility candidate")
+    visibility_id = visibility_reads[0]
+    visibility = by_id[visibility_id]
+    if (visibility.get("unique_bytes") != visibility.get("length")
+            or visibility.get("bytes_read") != visibility.get("length")
+            or visibility.get("length", 0) <= 0):
+        raise ValueError(f"visibility candidate DAT {visibility_id} was not read in full")
+    first_read_order = data.get("resource_first_read_order")
+    if not isinstance(first_read_order, list):
+        raise ValueError("race-entry DAT read summary has no first-read order")
+    first_vehicle = next(
+        (item for item in first_read_order if int(item.get("id", -1)) == 287), None
+    )
+    first_visibility = next(
+        (item for item in first_read_order
+         if int(item.get("id", -1)) == visibility_id), None
+    )
+    if (first_vehicle is None or first_visibility is None
+            or not isinstance(first_visibility.get("timestamp"), str)
+            or int(first_visibility.get("ordinal", -1))
+            <= int(first_vehicle.get("ordinal", -1))):
+        raise ValueError("visibility resource was not first read after vehicle DAT 287")
+    trace_path = path.parent / "file-access.log"
+    if not trace_path.is_file() or hashlib.sha256(trace_path.read_bytes()).hexdigest() != data.get("trace_sha256"):
+        raise ValueError("race-entry trace file does not match the summarized SHA-256")
+    observed_captures = data.get("observed_picker_captures")
+    if not isinstance(observed_captures, list):
+        raise ValueError("race-entry summary has no capture hashes")
+    capture_by_time = {int(item["seconds"]): item for item in observed_captures}
+    if len(capture_by_time) != len(observed_captures):
+        raise ValueError("race-entry summary contains duplicate capture times")
+    capture_rows: list[dict[str, str | int]] = []
+    for seconds, label in expected_captures.items():
+        observed = capture_by_time.get(seconds)
+        if observed is None or observed.get("label") != label:
+            raise ValueError(f"race-entry summary has no matching {seconds}s {label} capture")
+        capture_name = str(observed.get("screenshot", ""))
+        if Path(capture_name).name != capture_name:
+            raise ValueError("race-entry capture name must be a local filename")
+        capture = path.parent / capture_name
+        if not capture.is_file():
+            raise ValueError(f"race-entry screenshot is missing: {capture}")
+        digest = hashlib.sha256(capture.read_bytes()).hexdigest()
+        if digest != observed.get("screenshot_sha256"):
+            raise ValueError(f"race-entry screenshot hash does not match the summary: {capture}")
+        capture_rows.append(
+            {"seconds": seconds, "label": label, "sha256": digest}
+        )
+    trace_hash = str(data.get("trace_sha256", ""))
+    if len(trace_hash) != 64:
+        raise ValueError("race-entry trace SHA-256 is malformed")
+    return {
+        "run_id": run_id,
+        "trace_sha256": trace_hash,
+        "read_calls": int(event_counts["read_calls"]),
+        "vehicle": vehicle,
+        "visibility": visibility,
+        "first_visibility": first_visibility,
+        "captures": capture_rows,
+    }
+
+
+def race_entry_read_section(
+    path: Path, alternate_course_path: Path | None
+) -> list[str]:
+    baseline = read_race_entry_report(
+        path, {95: "Track selection", 115: "Race start"}
+    )
+    baseline_visibility = baseline["visibility"]
+    baseline_first = baseline["first_visibility"]
+    if alternate_course_path is not None:
+        alternate = read_race_entry_report(
+            alternate_course_path,
+            {101: "Track selection after one next-arrow click", 118: "Race start"},
+        )
+        alternate_visibility = alternate["visibility"]
+        alternate_first = alternate["first_visibility"]
+        if (baseline_visibility["id"] != 0 or alternate_visibility["id"] != 1
+                or baseline["vehicle"]["id"] != alternate["vehicle"]["id"]):
+            raise ValueError("course comparison must hold DAT 287 and change DAT 0 to DAT 1")
+        capture_rows = [
+            "| Initial course (green/hillside preview) | `DAT 287` / Kleinwagen variant 8 | `DAT 0` | "
+            f"{baseline_first['ordinal']} / {baseline_first['timestamp']} | "
+            f"`{baseline['captures'][0]['sha256']}` | `{baseline['captures'][1]['sha256']}` |",
+            "| One next-arrow step (desert preview) | `DAT 287` / Kleinwagen variant 8 | `DAT 1` | "
+            f"{alternate_first['ordinal']} / {alternate_first['timestamp']} | "
+            f"`{alternate['captures'][0]['sha256']}` | `{alternate['captures'][1]['sha256']}` |",
+        ]
+        comparison = (
+            "Across the same vehicle-selection sequence, advancing the course selector once changed the visible course preview and the sole fully read visibility-table candidate from DAT 0 to DAT 1; both runs fully read DAT 287 twice and show the yellow Kleinwagen at race start. This supports a course-dependent visibility-resource load. It still does not reveal the runtime selector pair, prove the row-run helper applied either payload, or identify the view-group mask. Visibility masks therefore remain `NOT_APPLIED` for all 104 viewer rows."
+        )
+        trace_note = (
+            f"Buffer-free DAT trace SHA-256 values are `{baseline['trace_sha256']}` "
+            f"({baseline['read_calls']} reads) and `{alternate['trace_sha256']}` "
+            f"({alternate['read_calls']} reads). Full summaries are `{path.as_posix()}` "
+            f"and `{alternate_course_path.as_posix()}` under ignored `analysis/raw/`."
+        )
+        heading = "## Race-entry vehicle and course-dependent visibility-resource reads"
+        table_rows = [
+            "| Course choice | Vehicle resource loaded | Visibility candidate | First-read ordinal / time | Track screenshot SHA-256 | Race-start screenshot SHA-256 |",
+            "| --- | --- | --- | --- | --- | --- |",
+            *capture_rows,
+        ]
+    else:
+        capture_table = [
+            "| Capture | Observed screen | Screenshot SHA-256 |",
+            "| ---: | --- | --- |",
+            *[
+                f"| {item['seconds']}s | {item['label']} | `{item['sha256']}` |"
+                for item in baseline["captures"]
+            ],
+        ]
+        comparison = (
+            f"Run `{baseline['run_id']}` fully read visibility candidate DAT "
+            f"{baseline_visibility['id']} after the complete DAT 287 vehicle read. "
+            "This supports a scene-entry resource load, but does not reveal the runtime selector pair, prove the row-run helper applied its data, or identify the view-group mask. Visibility masks remain `NOT_APPLIED` for all 104 viewer rows."
+        )
+        trace_note = (
+            f"The buffer-free DAT trace SHA-256 is `{baseline['trace_sha256']}`; "
+            f"it records {baseline['read_calls']} reads. The full summary is "
+            f"`{path.as_posix()}` under ignored `analysis/raw/`."
+        )
+        heading = "## Race-entry vehicle and visibility-resource reads"
+        table_rows = capture_table
+    run_names = (
+        f"runs `{baseline['run_id']}` and `{alternate_course_path.parent.name}`"
+        if alternate_course_path is not None
+        else f"run `{baseline['run_id']}`"
+    )
+    return [
+        heading,
+        "",
+        f"The {run_names} use the pinned isolated headless runner. Each reads "
+        "the complete 45,651-byte Kleinwagen row-1 variant-8 entry (DAT 287) "
+        "twice; the submitted render pointer remains unsampled.",
+        "",
+        comparison,
+        "",
+        *table_rows,
+        "",
+        trace_note,
+    ]
+
+
 def picker_projection_section(
     runtime_read_report: Path,
     color_report: Path,
@@ -712,6 +888,8 @@ def render(
     angle_report: Path | None,
     culling_report: Path | None,
     runtime_read_report: Path | None,
+    race_entry_read_report: Path | None,
+    alternate_course_read_report: Path | None,
     picker_angle_off_report: Path | None,
     picker_angle_on_report: Path | None,
     projection_fit_report: Path | None,
@@ -768,11 +946,28 @@ def render(
     pipeline_counts = {
         field: sum(row[field] == "pass" for row in resources) for field in PIPELINE
     }
+    if alternate_course_read_report is not None:
+        race_entry_summary = (
+            "Paired isolated race-entry traces load visibility candidate DAT 0 for the initial green/hillside course and DAT 1 after one next-arrow step to the desert course, while both runs load vehicle DAT 287. The selector pair and applied group mask remain unknown."
+        )
+        visibility_summary = (
+            "A controlled course-choice comparison fully reads candidate DAT 0 for the initial course and DAT 1 after one next-arrow step, with DAT 287 loaded in both runs; the runtime selector pair and applied view mask remain unobserved."
+        )
+    elif race_entry_read_report is not None:
+        race_entry_summary = (
+            "A race-entry trace reads visibility candidate DAT 0; the live selector pair and applied group mask remain unknown, so row masks are not applied to these 104 renders."
+        )
+        visibility_summary = (
+            "A race-entry trace fully reads candidate DAT 0; the runtime selector pair and applied view mask remain unobserved."
+        )
+    else:
+        race_entry_summary = "Runtime visibility-resource selection and the applied group mask remain unobserved."
+        visibility_summary = race_entry_summary
     report_label = report_path.as_posix()
     lines = [
         "# MCR-06 full stage matrix",
         "",
-        f"This tracked matrix is generated from the fresh schema-9 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. The optional picker camera applies the traced 8.8 matrix conversion, fixed-point vertex transform, and `FUN_004156c0` mode-2 viewport clipping at viewer-chosen centered offsets. The integer preview then applies recovered edge/span and UV stepping, and resolves a 2× RGB565 sample buffer through the traced mode-2 compositor; pipeline passes do not establish native-appearance compatibility or the runtime's picker offsets. A graphics-free port of the native visibility-grid-to-row-run builder passes synthetic regressions, and a hash-pinned metadata audit decodes all 50 table candidates with their static cell/span meanings resolved. The runtime-selected map and group mask remain unobserved, so row masks are not applied to these 104 renders.",
+        f"This tracked matrix is generated from the fresh schema-9 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. The optional picker camera applies the traced 8.8 matrix conversion, fixed-point vertex transform, and `FUN_004156c0` mode-2 viewport clipping at viewer-chosen centered offsets. The integer preview then applies recovered edge/span and UV stepping, and resolves a 2× RGB565 sample buffer through the traced mode-2 compositor; pipeline passes do not establish native-appearance compatibility or the runtime's picker offsets. A graphics-free port of the native visibility-grid-to-row-run builder passes synthetic regressions, and a hash-pinned metadata audit decodes all 50 table candidates with their static cell/span meanings resolved. {race_entry_summary}",
         "",
         "## Aggregate results",
         "",
@@ -781,7 +976,7 @@ def render(
         + "; ".join(f"{PIPELINE_LABELS[field]} {count}/104 `PASS`" for field, count in pipeline_counts.items())
         + ".",
         "- Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Angle bytes are traced to steering on wheel groups 1-2 and spin on all four groups; the viewer exposes byte-stepped diagnostic poses, while batch captures retain the zero-angle baseline. Live vehicle values and matched nonzero-angle projection remain unverified.",
-        "- Native visibility masks: `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. Static cell/span meanings are resolved; the runtime-selected resource and view mask remain unknown.",
+        "- Native visibility masks: `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. " + visibility_summary,
         "- Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The 8.8 coefficient conversion matches `FUN_004255d0`; the fixed-point body transform and mode-2 viewport clipping are applied. Center placement is a viewer input; native runtime offsets, live angle, lighting, and renderer row-span masks remain unmatched.",
         (
             "- Original-image comparison: 104/104 `NOT_COMPARED`; the eight-row silhouette diagnostics below now quantify captured scale and a shared translation fit, but still do not match lighting, visibility, rasterization, or final pixel parity."
@@ -808,6 +1003,13 @@ def render(
     if runtime_read_report is not None:
         matrix_index = lines.index("## Per-resource matrix")
         lines[matrix_index:matrix_index] = runtime_dat_read_section(runtime_read_report) + [""]
+    if race_entry_read_report is not None:
+        matrix_index = lines.index("## Per-resource matrix")
+        lines[matrix_index:matrix_index] = race_entry_read_section(
+            race_entry_read_report, alternate_course_read_report
+        ) + [""]
+    elif alternate_course_read_report is not None:
+        raise ValueError("alternate course report requires --race-entry-dat-read-report")
     if all(value is not None for value in picker_review_args):
         matrix_index = lines.index("## Per-resource matrix")
         lines[matrix_index:matrix_index] = picker_projection_section(
@@ -834,7 +1036,7 @@ def render(
             "",
             "The mode-1 loader generates two 16-vertex front/rear wheel pairs using the header radii and width, then emits eight side quads, four tire-side triangles, and one cap quad per wheel. `FUN_00416470` selects the front/rear axle offsets and alternates lateral reflection. The same function applies field `+0x284` as steering to wheel group markers 1-2 and field `+0x288` as spin to all four markers; `FUN_00423c50` fills these fields from angle bytes in both type-0 render queues. The viewer steps those byte inputs through its geometric diagnostic but does not sample live game state. `FUN_00415ec0` maps the cap quad across the embedded 64×16 descriptor. The viewer reads its 16-entry palette and indexed pixels from the hash-pinned executable at file offset 397432 and binds them as a separate palette-backed layer. Live per-frame values, matched nonzero-angle projection, native lighting, and exact raster parity remain open.",
             "",
-            "The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Runtime offsets, renderer row-span masks, exact lighting, live angle values, and the current row's submitted DAT-to-pixel pointer remain open. The ordered runtime/static trace supports variant 8 for each row update in the captured picker setup. Protected remote validation is unavailable: the protected workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).",
+            f"The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Runtime offsets, renderer row-span masks, exact lighting, live angle values, and the current row's submitted DAT-to-pixel pointer remain open. The ordered runtime/static trace supports variant 8 for each row update in the captured picker setup; {race_entry_summary} The exact submitted pointer and applied row-run mask remain unobserved. Protected remote validation is unavailable: the protected workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).",
             capture_comparison,
             "",
         ]
@@ -852,6 +1054,8 @@ def main() -> int:
     parser.add_argument("--angle-review-report", type=Path)
     parser.add_argument("--culling-diagnostic-report", type=Path)
     parser.add_argument("--runtime-dat-read-report", type=Path)
+    parser.add_argument("--race-entry-dat-read-report", type=Path)
+    parser.add_argument("--alternate-course-dat-read-report", type=Path)
     parser.add_argument("--picker-angle-off-report", type=Path)
     parser.add_argument("--picker-angle-on-report", type=Path)
     parser.add_argument("--projection-fit-report", type=Path)
@@ -860,6 +1064,7 @@ def main() -> int:
         render(args.report, args.output, args.capture_dir, args.previous_capture_dir,
                args.color_ranking_report, args.angle_review_report,
                args.culling_diagnostic_report, args.runtime_dat_read_report,
+               args.race_entry_dat_read_report, args.alternate_course_dat_read_report,
                args.picker_angle_off_report, args.picker_angle_on_report,
                args.projection_fit_report)
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
