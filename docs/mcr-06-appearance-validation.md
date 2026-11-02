@@ -653,3 +653,32 @@ intentionally skips public CI; GitHub reports `linux: SKIPPED`. This does not
 provide the separate protected asset-runner result, which remains unavailable
 because the default branch has no branch protection, matching environment,
 or self-hosted runner.
+
+## 2026-11-02 selector lookup clarification and debugger control
+
+Fresh Ghidra evidence bound to the pinned executable
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` shows
+that `FUN_0044ee10` (RVA `0x4ee10`) is a 13-entry-per-row lookup called from
+`FUN_00407ce0` during scene-object initialization. Its base result or indexed
+override is stored at object `+0xb00`; the lookup is not established as the
+picker's input callback. The call chain, Evidence IDs, and limits are recorded
+in the [primary evidence log](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-selector-lookup-and-wow64-attach-failure) and retained in
+`analysis/raw/evidence-bundles/mcr06/mcr06-selector-render-followup-20261102-v1.json`.
+
+Private-Xvfb runs `20261102T104926Z-1050781`, `20261102T105125Z-1051657`,
+and `20261102T105741Z-1054108` show a debugger-correlated failure after the
+car-cycle input. Wine's detail dialog reports a WOW64 read page fault at
+`0xffbc11b0`, no code at that address, and only `ntdll` frames. The immediate
+detach control without cycling the car (`20261102T105332Z-1052467`) showed a
+different UI state with no error dialog. This does not reveal the live
+selector or prove an original-game fault. Those debugger captures remain
+local and ignored; they were not added to PR attachments.
+
+The Draft PR is based on `main` commit `33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`,
+whose Draft-PR policy intentionally skips the public `linux` check. The
+current `SKIPPED` status is expected and is not a pass. Protected remote
+validation is still unavailable because `main` has no protected asset
+workflow, configured environment, matching self-hosted runner, or branch
+protection. The v25 matrix, original-image comparison states, existing
+GitHub-hosted v25 visual attachments, and `NEEDS FOLLOW-UP` recommendation are
+unchanged.

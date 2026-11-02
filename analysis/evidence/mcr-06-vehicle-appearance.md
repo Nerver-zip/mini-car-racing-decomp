@@ -2343,3 +2343,60 @@ selection, and matched pixel parity remain unverified. The schema-9 v25 matrix
 was regenerated from its pinned report and 104 PPMs with no tracked diff. A
 fresh dev CTest run passed 19/19, including the canonical 104-resource
 validator; core CTest passed 17/17.
+
+## 2026-11-02 follow-up: selector lookup and WOW64 attach failure
+
+This follow-up uses the canonical `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. Fresh
+Ghidra pseudocode for `FUN_0044ee10` (RVA `0x4ee10`, Evidence
+`ev_6a68e4bb74ab2d43ca518667f3cd562ad1ec3b00b3896225e313c054978fe113`)
+clarifies that the earlier breakpoint target is a table lookup, not an
+established picker input callback. Its first argument selects a table row. A
+second argument of `-1` reads the row's base entry; otherwise
+`DAT_0046c990[second_argument]` contributes an indexed column offset. The row
+stride is 13 dwords (`0x34` bytes), and a `-1` override falls back to the base
+entry.
+
+The sole direct caller is `FUN_00407ce0` (caller Evidence
+`ev_514b10a83047654941222f3254be8171ec24ac0f4efd86616f572bed264d6c5b`). Its
+assembly calls `FUN_0044ee10(param_2,param_3)` at VA `0x408075` and stores the
+result at object `+0xb00` (assembly Evidence
+`ev_515321f840d037b1f9c8a74749dfe7600b40a15588ea30c9bd735f7cbde00390`,
+pseudocode Evidence
+`ev_1ebe5bbcc63df19792fb3bf4ee90156956b19731046150875df21d9eb37eb128`).
+`FUN_00407ce0` is called from `FUN_00421f10`, `FUN_00422290`, and
+`FUN_004229f0` (caller Evidence
+`ev_9ee87013f5b9042c0f3fcf8ab33819df45274715a5d94892c2d52c9f81a62bee`).
+`FUN_0041ac40` dispatches to those scene setup paths according to its mode
+field at `+0x3034` (pseudocode Evidence
+`ev_b065844536858a592efff41799b4684b822f01f37918ec1f02738ee5270ac413`). This
+static path does not prove that a particular lookup instance is the vehicle
+currently shown in the picker or identify the live selector value.
+
+The follow-up runtime controls narrow, but do not resolve, the attach failure.
+The no-debug run `20261102T103241Z-1047034` remained at the picker through its
+55-second capture. With GDB attached at the picker, the hardware-breakpoint run
+`20261102T103509Z-1047874` and the no-breakpoint `continue` run
+`20261102T104926Z-1050781` both ended with a WOW64 access violation before a
+selector value was recorded. An immediate-detach run with the car-cycle input
+(`20261102T105125Z-1051657`) showed Wine's program-error dialog. In
+`20261102T105332Z-1052467`, immediate detach without cycling the car was
+followed by a purchase-button input; the next capture showed a different UI
+state without that error dialog. This is a debugger-correlated failure on the
+car-cycle path, not evidence that the original game fails there.
+
+The final isolated run `20261102T105741Z-1054108` captured Wine's error
+details after the car-cycle input: `couldn't load main module (18)` and
+`Unhandled exception: page fault on read access to 0xffbc11b0 in wow64 32-bit`.
+The displayed backtrace reports no code at `0xffbc11b0` and continues through
+`ntdll` offsets `+0x4ec7` and `+0x5025d`; it contains no game-module frame.
+Therefore the GDB attach/resume route is not suitable evidence for the
+runtime picker selector. The cause of the debugger-correlated fault is
+undetermined. All logs and captures remain ignored under `analysis/raw/`.
+
+The fresh Ghidra records are retained in
+`analysis/raw/evidence-bundles/mcr06/mcr06-selector-render-followup-20261102-v1.json`.
+The v25 stage matrix still regenerates without a tracked diff: all 104 viewer
+rows pass, while original-image comparisons remain `NOT_COMPARED` and runtime
+visibility masks remain `NOT_APPLIED`. Runtime DAT selection, picker offsets,
+row-mask selection, and matched pixel parity remain open.

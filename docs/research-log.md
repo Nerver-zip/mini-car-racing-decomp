@@ -1488,3 +1488,29 @@ while all reference comparisons remain `NOT_COMPARED`. Fresh dev CTest passed
 Draft PR #8 still reports `linux: SKIPPED` under `main`'s Draft policy. No
 protected branch, environment, or self-hosted runner is configured, so a
 protected remote asset result remains unavailable.
+
+## docs(mcr-06): clarify selector lookup and WOW64 debugger fault
+
+2026-11-02. Fresh Ghidra evidence shows `FUN_0044ee10` (RVA `0x4ee10`) is a
+13-entry-per-row lookup invoked by `FUN_00407ce0` during scene-object setup;
+the earlier probe did not establish it as the picker input callback. The
+lookup result is stored at object `+0xb00`. This narrows the static call chain
+but does not reveal the live picker value.
+
+No-breakpoint GDB and immediate-detach controls were run in the isolated Wine
+prefix. After the car-cycle input, Wine showed a WOW64 read page fault at
+`0xffbc11b0`; the details report no code at that address and only `ntdll`
+frames. The immediate-detach control without car cycling showed a different
+UI state and no error dialog. The fault is debugger-correlated, its cause is
+unknown, and it is not claimed as an original-game behavior. Runtime selector,
+offsets, visibility mask, and matched pixel parity remain unverified. Full
+evidence and run paths are in
+`analysis/evidence/mcr-06-vehicle-appearance.md`.
+
+Regenerated the v25 matrix with its color, angle, and previous-capture inputs;
+the tracked 104-row matrix is unchanged. All viewer stages remain 104/104,
+and original-image status remains `NOT_COMPARED`. PR #8 stays Draft with
+`NEEDS FOLLOW-UP`; its public check is `SKIPPED` by current `main` policy.
+Protected remote validation remains unavailable because the workflow is
+absent from `main`, with no protected environment, runner, or branch
+protection.
