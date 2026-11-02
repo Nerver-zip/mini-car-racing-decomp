@@ -106,10 +106,13 @@ def parse_capture(value: str) -> tuple[int, Path]:
 
 
 def compare(
-    captures: dict[int, Path], viewer_dir: Path, first_dat_ids: tuple[int, ...]
+    captures: dict[int, Path],
+    viewer_dir: Path,
+    first_dat_ids: tuple[int, ...],
+    models: tuple[int, ...] = tuple(range(8)),
 ) -> dict[str, object]:
     rows = []
-    for model in range(8):
+    for model in models:
         capture_path = captures[model]
         picker = open_picker_crop(capture_path)
         viewer_images = []
@@ -180,6 +183,11 @@ def main() -> int:
     parser.add_argument("--viewer-dir", type=Path, required=True)
     parser.add_argument("--first-dat-ids", type=int, nargs=8,
                         default=(266, 279, 253, 292, 305, 344, 318, 331))
+    parser.add_argument(
+        "--allow-subset",
+        action="store_true",
+        help="compare only the model rows supplied with --capture",
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if not args.viewer_dir.is_dir():
@@ -189,9 +197,16 @@ def main() -> int:
         if model in captures:
             parser.error(f"more than one picker capture was provided for model {model}")
         captures[model] = path
-    if set(captures) != set(range(8)):
+    if not captures:
+        parser.error("provide at least one isolated picker capture")
+    if not args.allow_subset and set(captures) != set(range(8)):
         parser.error("provide exactly one isolated picker capture for each model 0 through 7")
-    result = compare(captures, args.viewer_dir, tuple(args.first_dat_ids))
+    result = compare(
+        captures,
+        args.viewer_dir,
+        tuple(args.first_dat_ids),
+        tuple(sorted(captures)),
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     for row in result["rows"]:

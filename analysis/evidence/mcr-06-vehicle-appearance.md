@@ -1962,3 +1962,35 @@ consumer and its DirectDraw destination are separately traced above. The
 visibility-map ID at a captured frame, live group-mask value, normal-view
 mode, runtime angle/variant, and pixel-for-pixel reference comparison remain
 open.
+
+## 2026-11-02 update: fresh Kleinwagen candidate and bounded GDB attach
+
+Private-Xvfb run `20261102T081358Z-1021723` passed the isolation smoke check
+and verified both pinned files before and after execution. The game remained
+in the Kleinwagen picker; its captured thumbnail is in
+`analysis/raw/runtime-traces/mcr03/followup/20261102T081358Z-1021723/screen.png`
+(SHA-256 `8abfe1c887ee063807f41a30d5a9fc1cc98afe96c59b1c02319d26d9151aef1e`).
+The Wine trace records a 640×480×16 DirectDraw surface with RGB565 masks.
+
+The 13-resource comparison report
+`analysis/raw/mcr06-variant-color-ranking-v6-runtime-probe.json` ranks DAT 287
+/ variant 8 first for all four color-histogram configurations. Its Jensen–
+Shannon divergences are 0.27831433 (`h18_s45_v28`), 0.34530534
+(`h36_s45_v28`), 0.08777164 (`h24_s65_v32`), and 0.22226211 (`h36_s80_v40`).
+This is consistent with the earlier candidate but remains color-only: the picker
+thumbnail and viewer differ in camera, scale, lighting, and rasterization. The
+comparison sheet
+`analysis/raw/mcr06-pr-evidence/vehicle-variant-review-runtime-probe-v1.png`
+shows that capture beside all 13 viewer variants. It does not establish the
+runtime DAT selection; all 104 original-image comparison rows remain
+`NOT_COMPARED`. The sheet is attached to [Draft PR #8](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/8)
+as a [GitHub-hosted image](https://github.com/user-attachments/assets/cf2a6389-8f2b-4d47-8381-bafed33489de).
+
+The bounded Wine GDB probe
+`20261102T082045Z-1024592` matched the unnamed picker child to the pinned EXE's
+mapped image range (`0x00400000–0x0047ffff`) and attached to WPID `0x000000fc`.
+GDB set a breakpoint at `FUN_0044ee10` (RVA `0x4ee10`), but the process exited
+with status `0xc0000005` before reaching it. The cause is undetermined, no
+`MCR06_VARIANT` value was produced, and the debug session supplies no live
+selector evidence. Renderer mode, selected DAT variant, visibility-map ID,
+view mask, and matched original-image parity remain open.

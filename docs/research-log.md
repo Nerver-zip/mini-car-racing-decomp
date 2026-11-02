@@ -1411,3 +1411,31 @@ reports no protected workflow on `main`, self-hosted runner, environment, or
 branch protection; no remote protected canonical-asset result is available.
 Runtime renderer mode, selected DAT variant, visibility resource/mask, and
 matched original-image comparison remain unresolved.
+
+## MCR-06 continuation: fresh Kleinwagen capture and bounded GDB result
+
+2026-11-02. Private-Xvfb run `20261102T081358Z-1021723` passed its smoke and
+canonical EXE/DAT hash checks, remained at the Kleinwagen picker, and recorded
+a 640×480×16 RGB565 DirectDraw surface. The fresh thumbnail ranks DAT 287 /
+variant 8 first under all four color-histogram settings. The ignored schema-1
+report is `analysis/raw/mcr06-variant-color-ranking-v6-runtime-probe.json`; its
+sheet compares the captured thumbnail against all 13 v21 variants. This is a
+livery candidate only and leaves every full-matrix reference row
+`NOT_COMPARED`. The sheet was uploaded with `gh pr edit --attach`; the updated
+Draft PR body was reread to verify the GitHub-hosted URL and confirm it contains
+no local image path.
+
+A final isolated Wine GDB attach probe (`20261102T082045Z-1024592`) identified
+the launched process from its mapped image range matching the pinned EXE's PE
+base and size. GDB attached to WPID `0x000000fc` and set a breakpoint at
+`FUN_0044ee10` (RVA `0x4ee10`), but the target exited with `0xc0000005` before
+the breakpoint; no runtime selector value was captured. The cause is
+undetermined. Temporary runner hooks were removed, and no debugger output was
+added to compatibility claims.
+
+The full v21 stage matrix was regenerated from its 104-resource report and
+captures with no per-resource comparison upgrade; each model still has 13
+rows, all viewer pipeline stages pass 104/104, visibility masks remain
+`NOT_APPLIED`, and original references remain `NOT_COMPARED`. Draft PR #8
+continues to show the public `linux` check as `SKIPPED` under current `main`
+policy; this is expected Draft behavior, not a protected validation pass.

@@ -235,6 +235,45 @@ python3 analysis/scripts/render_mcr06_picker_angle_review.py \
   --output analysis/raw/mcr06-pr-evidence/vehicle-picker-angle-review-v1.png
 ```
 
+## 2026-11-02 follow-up: fresh Kleinwagen capture and selector probe
+
+Private-Xvfb run `20261102T081358Z-1021723` passed the isolation smoke check
+and the canonical EXE/DAT hash checks. Its 70-second capture remains in the
+Kleinwagen picker. Wine recorded a 640×480×16 DirectDraw surface with RGB565
+masks. The screenshot SHA-256 is
+`8abfe1c887ee063807f41a30d5a9fc1cc98afe96c59b1c02319d26d9151aef1e`.
+Comparing its picker thumbnail against all 13 v21 Kleinwagen renders ranked
+DAT 287 / variant 8 first under all four histogram settings. This adds a color
+candidate only; it does not resolve the runtime DAT selector or image parity.
+The full 104-row matrix therefore stays `NOT_COMPARED` against original images.
+
+Reproduce the single-row candidate report and comparison sheet with:
+
+```sh
+python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
+  --allow-subset \
+  --capture '1=analysis/raw/runtime-traces/mcr03/followup/20261102T081358Z-1021723/screen.png' \
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
+  --output analysis/raw/mcr06-variant-color-ranking-v6-runtime-probe.json
+python3 analysis/scripts/render_mcr06_variant_review.py \
+  --capture analysis/raw/runtime-traces/mcr03/followup/20261102T081358Z-1021723/screen.png \
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
+  --model 1 --first-dat-id 279 --label Kleinwagen \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-runtime-probe-v1.png
+```
+
+The comparison is included as a GitHub-hosted image in [Draft PR #8](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/8).
+
+An isolated Wine GDB attach probe (`20261102T082045Z-1024592`) identified the
+unnamed picker child by its `0x00400000–0x0047ffff` mapped image range, matching
+the pinned EXE's PE image base and size. It attached to WPID `0x000000fc` and
+set a breakpoint at `FUN_0044ee10` (RVA `0x4ee10`), but the target exited with
+`0xc0000005` before the breakpoint and no selector value was recorded. The
+cause of the process exit is undetermined; the GDB log is not runtime selector
+evidence. Renderer mode, runtime DAT variant, visibility-map ID, and view mask
+remain unknown. The public `linux` check on the Draft PR remains `SKIPPED` by
+the updated main-branch policy and is not a validation result.
+
 ## 2026-11-02 follow-up: type-3 overlay trace and local test rerun
 
 Ghidra analysis bound to the same pinned EXE resolves the per-view type-3
