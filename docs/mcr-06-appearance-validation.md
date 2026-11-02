@@ -1809,13 +1809,19 @@ python3 analysis/scripts/render_mcr06_runtime_projection_review.py \
 python3 analysis/scripts/render_mcr06_picker_runtime_row_matrix.py \
   --probe-json analysis/raw/runtime-traces/mcr03/followup/20261102T193133Z-1152911/runtime-picker-material-visibility-probe.json \
   --output analysis/raw/mcr06-picker-runtime-row-matrix-20261102.png
+
+python3 analysis/scripts/render_mcr06_picker_runtime_projection_all_rows.py \
+  --probe-json analysis/raw/runtime-traces/mcr03/followup/20261102T193133Z-1152911/runtime-picker-material-visibility-probe.json \
+  --output analysis/raw/mcr06-picker-runtime-projection-all-rows-20261102.png
 ```
 
-The screen-fit searches improve variant-8 silhouette IoU for all eight
-captures. Several nearest unadjusted views still favor variant 0 slightly,
-which shows that the direct material match and the silhouette score answer
-different questions. These are shape-only diagnostics: no textured pixels,
-lighting, native placement, or rasterization parity are claimed. The 104-row
+The all-row overlay puts each original silhouette beside its bounded variant-8
+fit and prints the measured IoU gain. The screen-fit searches improve
+variant-8 silhouette IoU for all eight captures. Several nearest unadjusted
+views still favor variant 0 slightly, which shows that the direct material
+match and the silhouette score answer different questions. These are
+shape-only diagnostics: no textured pixels, lighting, native placement, or
+rasterization parity are claimed. The 104-row
 viewer pipeline remains unchanged at 104/104 `PASS`; the per-resource course
 visibility stage remains `NOT_APPLIED` and the original-image matrix remains
 `NOT_COMPARED`.

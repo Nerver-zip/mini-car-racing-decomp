@@ -271,9 +271,10 @@ and matched visual parity remain open.
       the single-image projection-fit overlay, and the seven-frame picker
       sequence through `gh --attach`; the focused row-2 runtime-pose overlay
       was attached with `gh --attach`, and its hosted URL was verified. The
-      all-row runtime material/projection review and three-course context sheet
-      are attached through `gh --attach`; the PR body contains 24 hosted media
-      links and no local image links. The Draft state is preserved.
+      all-row runtime material review, focused rows 3–5 projection overlay,
+      all-row projection overlay, and three-course context sheet are attached
+      through `gh --attach`; the PR body contains 25 hosted media links and no
+      local image links. The Draft state is preserved.
       Keep it Draft while matching picker projection, lighting, quad
       rasterization, and textured pixels; linking course DAT 0/1/2 to the live
       row-run builder; and observing flags that overlap mask `0x6`. Material

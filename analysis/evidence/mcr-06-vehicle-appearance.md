@@ -3520,7 +3520,11 @@ unadjusted nearest pose slightly favors variant 0 for several captures. These
 are binary-silhouette measurements; their fit does not recover camera
 parameters or establish textured-pixel parity. The specific rows 3–5 overlays
 and eight original picker screenshots are generated from the ignored run
-outputs by the renderers in `analysis/scripts/`.
+outputs by the renderers in `analysis/scripts/`. The all-row variant-8 fit
+sheet is `analysis/raw/mcr06-picker-runtime-projection-all-rows-20261102.png`
+(SHA-256
+`7bc325ce4fb1e238dc76885e80599c94fb5d4810f47d06daaf7f6f2169f87fea`); it
+visualizes the unit-to-fit score changes and remains silhouette-only.
 
 The screenshots and process snapshots were taken after each scheduled capture
 stabilized and are near-synchronous, not frame-locked. The live picker mask

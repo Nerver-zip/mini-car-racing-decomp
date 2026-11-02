@@ -1839,10 +1839,12 @@ Updated the stage matrix, evidence note, validation guide, and roadmap; the
 all original-image and per-resource visibility statuses remain
 `NOT_COMPARED`/`NOT_APPLIED`.
 
-Generated a three-course screenshot sheet from the exact stable memory-sampled
-captures and rechecked the all-row picker material and rows 3–5 projection
-review images. Updated Draft PR #8 using GitHub CLI 2.102.1 `--attach` for
-those three images. `gh pr view` confirms 24 GitHub-hosted media links, no
+Generated an all-eight-row original-versus-fit silhouette sheet with the
+recorded unit-to-fit IoU for each variant-8 local projection fit. Updated
+Draft PR #8 using GitHub CLI 2.102.1 `--attach` for the three-course context,
+all-row picker material, rows 3–5 fit, and all-row fit sheets. `gh pr view`
+confirms 25 GitHub-hosted media links, no
 local image links, and `isDraft=true`; the `linux` check remains `SKIPPED`
 under `main`'s Draft-PR policy. Python compilation for the focused probe and
-render scripts and `git diff --check` passed. No test suite was run.
+render scripts and `git diff --check` passed. The 104-row matrix audit still
+reports all 14 stages passing on 104/104 resources. No test suite was run.

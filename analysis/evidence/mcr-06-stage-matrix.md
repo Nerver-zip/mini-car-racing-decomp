@@ -138,6 +138,21 @@ pose overlays for the newly sampled rows 3–5 are in
 generated from the ignored run and score outputs; neither is a textured pixel
 comparison.
 
+The all-row projection overlay
+`analysis/raw/mcr06-picker-runtime-projection-all-rows-20261102.png` has
+SHA-256 `7bc325ce4fb1e238dc76885e80599c94fb5d4810f47d06daaf7f6f2169f87fea`.
+It shows each original picker silhouette next to the selected-row variant-8
+bounded fit and prints the unit-to-fit IoU delta. Recreate it from the
+hash-checked probe report and score outputs with:
+
+```bash
+python3 analysis/scripts/render_mcr06_picker_runtime_projection_all_rows.py \
+  --probe-json analysis/raw/runtime-traces/mcr03/followup/20261102T193133Z-1152911/runtime-picker-material-visibility-probe.json \
+  --output analysis/raw/mcr06-picker-runtime-projection-all-rows-20261102.png
+```
+
+This remains a silhouette diagnostic; it does not claim textured-pixel parity.
+
 ### Live race renderer row-runs by course
 
 The targeted isolated probe reads the row-pointer array at renderer `+0x29c`,
