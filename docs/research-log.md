@@ -1514,3 +1514,33 @@ and original-image status remains `NOT_COMPARED`. PR #8 stays Draft with
 Protected remote validation remains unavailable because the workflow is
 absent from `main`, with no protected environment, runner, or branch
 protection.
+
+## docs(mcr-06): compare four picker vehicle candidates
+
+2026-11-02. Captured v25 native-viewport angle sweeps for DAT variants 0 and 8
+of Micro, Meloreas, and Hengst; the matching Kleinwagen sweeps were already
+available. Scored each model only against its corresponding isolated original
+picker crop, then rendered and inspected one four-row comparison sheet. Mean
+best-angle silhouette IoU is 0.7539 / 0.7583 for variants 0 / 8, with two
+vehicle rows favoring each candidate. The viewer masks include the large pale
+lower polygons visible under three candidates, so the score is qualitative and
+does not establish pixel parity or runtime variant selection.
+
+Updated the full schema-9 stage matrix with the four-crop summary while
+retaining `NOT_COMPARED` on all 104 original-reference rows and `NOT_APPLIED`
+for runtime visibility masks. The angle-review renderer now reads each row's
+candidate directory from the report when no shared candidate directory is
+supplied, preventing cross-model sweep reuse. `python3 -m py_compile` passed;
+the four-row renderer and stage-matrix regeneration completed from the local
+pinned report and 104 captures. The matrix reports all 14 viewer fields passing
+104/104, with four wheel groups, 64 vertices, and 52 faces per resource. Fresh
+`cmake --preset dev`, build, and CTest completed with 19/19 passing, including
+canonical appearance validation; the corresponding core commands completed
+with 17/17 passing. No C++ source changed in this follow-up.
+
+Uploaded the inspected comparison with `gh pr edit --attach` and re-read PR #8:
+all seven image references are GitHub-hosted and no image reference points to a
+local path. The PR remains Draft with `NEEDS FOLLOW-UP`. Its `linux` check is
+`SKIPPED` as intended by current `main` policy; `main` has no branch protection,
+configured environment, or self-hosted runner, so no protected remote result is
+available.

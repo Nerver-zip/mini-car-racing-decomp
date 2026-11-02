@@ -127,8 +127,10 @@ def silhouette_candidate_summary(path: Path) -> str:
         f"- Silhouette candidate comparison from `{path.as_posix()}`: mean best-angle "
         f"IoU {averages[variants[0]]:.4f} / {averages[variants[1]]:.4f} for variants "
         f"{variants[0]} / {variants[1]}; wins {wins[variants[0]]} / "
-        f"{wins[variants[1]]} across {len(labels)} Kleinwagen poses. The masks include "
-        "livery and independently normalize framing; they are not pixel-parity evidence."
+        f"{wins[variants[1]]} across {len(labels)} isolated picker captures. The masks "
+        "include livery and all rendered non-background surfaces, including the pale "
+        "lower faces visible in these candidates, and independently normalize framing; "
+        "they rank viewpoint and shape only, not pixel parity."
     )
 
 

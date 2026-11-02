@@ -77,7 +77,10 @@ def labeled_path(value: str) -> tuple[str, Path]:
 def compose(args: argparse.Namespace) -> Path:
     score_report = json.loads(args.scores.read_text(encoding="utf-8"))
     original_paths = dict(labeled_path(value) for value in args.original_image)
-    candidate_dirs = dict(labeled_path(value) for value in args.candidate)
+    candidate_dirs = (
+        dict(labeled_path(value) for value in args.candidate)
+        if args.candidate else None
+    )
     comparisons = score_report["comparisons"]
     rows = []
     for label, original_path in original_paths.items():
@@ -85,14 +88,24 @@ def compose(args: argparse.Namespace) -> Path:
                       if item["original_label"] == label}
         if not candidates:
             raise ValueError(f"no silhouette scores for original label {label!r}")
+        variants = (
+            list(candidate_dirs)
+            if candidate_dirs is not None
+            else list(candidates)
+        )
         row = [
             (label, open_original(original_path), "isolated original"),
         ]
-        for variant_label, directory in candidate_dirs.items():
+        for variant_label in variants:
             comparison = candidates.get(variant_label)
             if comparison is None:
                 raise ValueError(f"no variant {variant_label!r} score for {label!r}")
             best = comparison["best_matches"][0]
+            directory = (
+                candidate_dirs[variant_label]
+                if candidate_dirs is not None
+                else Path(comparison["candidate_directory"])
+            )
             capture = directory / best["candidate_capture"]
             row.append((
                 f"variant {variant_label} | angle {best['angle_degrees']}°",
@@ -101,7 +114,7 @@ def compose(args: argparse.Namespace) -> Path:
             ))
         rows.append(row)
 
-    columns = 1 + len(candidate_dirs)
+    columns = 1 + len(variants)
     margin = 24
     top = 100
     footer = 78
@@ -150,7 +163,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scores", type=Path, required=True)
     parser.add_argument("--original-image", action="append", required=True, metavar="LABEL=PATH")
-    parser.add_argument("--candidate", action="append", required=True, metavar="VARIANT=DIR")
+    parser.add_argument(
+        "--candidate", action="append", metavar="VARIANT=DIR",
+        help="optional shared viewer angle-sweep directory per candidate variant; "
+             "otherwise each row uses its candidate_directory from the score report",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--title", default="Kleinwagen picker angle candidates")
     parser.add_argument(

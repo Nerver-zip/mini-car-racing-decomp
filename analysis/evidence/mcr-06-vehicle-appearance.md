@@ -2400,3 +2400,37 @@ The v25 stage matrix still regenerates without a tracked diff: all 104 viewer
 rows pass, while original-image comparisons remain `NOT_COMPARED` and runtime
 visibility masks remain `NOT_APPLIED`. Runtime DAT selection, picker offsets,
 row-mask selection, and matched pixel parity remain open.
+
+## 2026-11-02 follow-up: v25 angle candidates for four picker vehicles
+
+Four representative original picker crops were scored against matching-model
+v25 sweeps for DAT variants 0 and 8. The original captures are from isolated
+Wine runs: Micro (`20261101T211102Z-814519`), Kleinwagen
+(`20261102T042746Z-976144`), Meloreas (`20261101T154802Z-745637`), and Hengst
+(`20261101T154133Z-743834`). Each viewer sweep contains 37 captures at
+10-degree yaw steps and its `sweep.json` records the pinned EXE/DAT hashes.
+
+| Picker row | Variant 0 best angle / IoU | Variant 8 best angle / IoU |
+| --- | ---: | ---: |
+| Micro (model 0) | 100° / 0.795740 | 100° / 0.805876 |
+| Kleinwagen (model 1) | 280° / 0.778276 | 280° / 0.788173 |
+| Meloreas (model 6) | 120° / 0.632629 | 120° / 0.631618 |
+| Hengst (model 7) | 280° / 0.809113 | 280° / 0.807461 |
+
+The four-crop mean is 0.7539 for variant 0 and 0.7583 for variant 8, with two
+rows favoring each candidate. These are silhouette candidates only. Both masks
+independently normalize framing, and the viewer mask includes every non-
+background surface, including the large pale polygonal lower faces visible
+under the Kleinwagen, Meloreas, and Hengst candidates. The image review makes
+that mismatch visible; the metric cannot separate it from camera or model-shape
+error. It does not identify the runtime variant, native projection, lighting,
+row-run mask, or pixel parity. All 104 reference rows remain `NOT_COMPARED`,
+and all 104 runtime visibility masks remain `NOT_APPLIED`.
+
+The score data and local review image are
+`analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json`
+and
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-angle-candidates-four-representatives-native-viewport-v25.png`.
+The latter was attached to Draft PR #8 with `gh pr edit --attach`; the PR was
+re-read to verify the GitHub-hosted attachment URL. No local image path is used
+as the PR evidence link.

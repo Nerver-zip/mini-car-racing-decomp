@@ -11,7 +11,7 @@ This tracked matrix is generated from the fresh schema-9 report at `analysis/raw
 - Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The 8.8 coefficient conversion matches `FUN_004255d0`; the fixed-point body transform and mode-2 viewport clipping are applied. Center placement is a viewer input; native runtime offsets, live angle, lighting, and renderer row-span masks remain unmatched.
 - Original-image comparison: 104/104 `NOT_COMPARED`; the available picker captures still differ in projection, lighting, rasterization, and confirmed runtime variant.
 - Color-only candidate ranking from `analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json`: variant 8 ranked first in 32/32 hue-histogram comparisons. This does not identify the runtime DAT variant or establish appearance parity.
-- Silhouette candidate comparison from `analysis/raw/mcr06-angle-review-model1-native-viewport-v25.json`: mean best-angle IoU 0.7776 / 0.7778 for variants 0 / 8; wins 1 / 4 across 5 Kleinwagen poses. The masks include livery and independently normalize framing; they are not pixel-parity evidence.
+- Silhouette candidate comparison from `analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json`: mean best-angle IoU 0.7539 / 0.7583 for variants 0 / 8; wins 2 / 2 across 4 isolated picker captures. The masks include livery and all rendered non-background surfaces, including the pale lower faces visible in these candidates, and independently normalize framing; they rank viewpoint and shape only, not pixel parity.
 
 ## Per-resource matrix
 

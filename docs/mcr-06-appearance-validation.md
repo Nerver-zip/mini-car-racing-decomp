@@ -211,7 +211,7 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
   --color-ranking-report analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json \
-  --angle-review-report analysis/raw/mcr06-angle-review-model1-native-viewport-v25.json \
+  --angle-review-report analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
   --capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
@@ -679,6 +679,81 @@ whose Draft-PR policy intentionally skips the public `linux` check. The
 current `SKIPPED` status is expected and is not a pass. Protected remote
 validation is still unavailable because `main` has no protected asset
 workflow, configured environment, matching self-hosted runner, or branch
-protection. The v25 matrix, original-image comparison states, existing
-GitHub-hosted v25 visual attachments, and `NEEDS FOLLOW-UP` recommendation are
-unchanged.
+protection. The v25 matrix pipeline results and `NEEDS FOLLOW-UP` recommendation
+are unchanged. The following four-row angle review adds variant 0/8 viewpoint
+candidates but does not change the 104-row `NOT_COMPARED` reference status.
+
+## 2026-11-02 v25 angle review across four representative vehicles
+
+The latest review compares isolated original picker crops for Micro, Kleinwagen,
+Meloreas, and Hengst against matching-model viewer sweeps for variants 0 and 8.
+Each candidate sweep has 37 yaw captures at 10-degree steps. The per-row score
+report and image use each model's own sweep directory; the angle-review renderer
+uses `candidate_directory` from each score row when `--candidate` is omitted.
+
+The best-angle IoU results are 0.795740 / 0.805876 for Micro,
+0.778276 / 0.788173 for Kleinwagen, 0.632629 / 0.631618 for Meloreas, and
+0.809113 / 0.807461 for Hengst (variant 0 / 8). The mean is 0.7539 / 0.7583,
+with two rows favoring each candidate. The candidate masks include the pale
+lower faces visible under three of the reconstructed vehicles. These scores
+rank viewpoint and shape candidates; the visual mismatch, unmatched lighting,
+row-run visibility, and unread runtime DAT selection keep all 104 original
+reference comparisons `NOT_COMPARED`.
+
+The six sweeps added in this review were captured through the hash-checking
+private-Xvfb wrapper. The Kleinwagen v25 sweeps were already present:
+
+```sh
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 0 0 analysis/raw/mcr06-angle-sweep-model0-v0-native-viewport-v25-retry1
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 0 8 analysis/raw/mcr06-angle-sweep-model0-v8-native-viewport-v25
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 6 0 analysis/raw/mcr06-angle-sweep-model6-v0-native-viewport-v25-serial1
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 6 8 analysis/raw/mcr06-angle-sweep-model6-v8-native-viewport-v25-serial1
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 7 0 analysis/raw/mcr06-angle-sweep-model7-v0-native-viewport-v25-serial1
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 7 8 analysis/raw/mcr06-angle-sweep-model7-v8-native-viewport-v25-serial1
+```
+
+The original crops and matching model sweeps are scored separately so a
+vehicle is never compared against another model's sweep:
+
+```sh
+python3 analysis/scripts/score_mcr06_picker_silhouette.py --original-image 'Micro=analysis/raw/runtime-traces/mcr03/followup/20261101T211102Z-814519/screen.png' --candidate '0=analysis/raw/mcr06-angle-sweep-model0-v0-native-viewport-v25-retry1' --candidate '8=analysis/raw/mcr06-angle-sweep-model0-v8-native-viewport-v25' --output analysis/raw/mcr06-angle-review-micro-v25.json
+python3 analysis/scripts/score_mcr06_picker_silhouette.py --original-image 'Kleinwagen=analysis/raw/runtime-traces/mcr03/followup/20261102T042746Z-976144/screen.png' --candidate '0=analysis/raw/mcr06-angle-sweep-model1-v0-native-viewport-v25' --candidate '8=analysis/raw/mcr06-angle-sweep-model1-v8-native-viewport-v25' --output analysis/raw/mcr06-angle-review-kleinwagen-v25.json
+python3 analysis/scripts/score_mcr06_picker_silhouette.py --original-image 'Meloreas=analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png' --candidate '0=analysis/raw/mcr06-angle-sweep-model6-v0-native-viewport-v25-serial1' --candidate '8=analysis/raw/mcr06-angle-sweep-model6-v8-native-viewport-v25-serial1' --output analysis/raw/mcr06-angle-review-meloreas-v25.json
+python3 analysis/scripts/score_mcr06_picker_silhouette.py --original-image 'Hengst=analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png' --candidate '0=analysis/raw/mcr06-angle-sweep-model7-v0-native-viewport-v25-serial1' --candidate '8=analysis/raw/mcr06-angle-sweep-model7-v8-native-viewport-v25-serial1' --output analysis/raw/mcr06-angle-review-hengst-v25.json
+```
+
+Merge the four comparison arrays for the stage-matrix renderer:
+
+```sh
+python3 - <<'PY'
+import json
+from pathlib import Path
+paths = [Path(f'analysis/raw/mcr06-angle-review-{name}-v25.json') for name in ('micro', 'kleinwagen', 'meloreas', 'hengst')]
+reports = [json.loads(path.read_text()) for path in paths]
+merged = dict(reports[0])
+merged['comparisons'] = [row for report in reports for row in report['comparisons']]
+merged['representatives'] = ['Micro/model 0', 'Kleinwagen/model 1', 'Meloreas/model 6', 'Hengst/model 7']
+merged['capture_set'] = 'v25 native viewport; per-model candidate variant 0 and 8 angle sweeps'
+merged['limitations'].append('The viewer mask includes the pale polygonal lower faces visible under three candidates.')
+Path('analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json').write_text(json.dumps(merged, indent=2) + '\n')
+PY
+```
+
+The review sheet is generated without global `--candidate` overrides, so each
+row reads its matching model's sweep path from the merged score report:
+
+```sh
+python3 analysis/scripts/render_mcr06_picker_angle_review.py \
+  --scores analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json \
+  --original-image 'Micro=analysis/raw/runtime-traces/mcr03/followup/20261101T211102Z-814519/screen.png' \
+  --original-image 'Kleinwagen=analysis/raw/runtime-traces/mcr03/followup/20261102T042746Z-976144/screen.png' \
+  --original-image 'Meloreas=analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png' \
+  --original-image 'Hengst=analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png' \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-angle-candidates-four-representatives-native-viewport-v25.png \
+  --title 'Four representative picker rows | v25 angle candidates' \
+  --subtitle 'Original isolated crops vs each model’s best angle for DAT variants 0 and 8'
+```
+
+Regenerate the 104-row matrix using the merged angle report in place of the
+earlier Kleinwagen-only report. The viewer stages remain 104/104 `PASS`; the
+reference column remains `NOT_COMPARED` for every row.
