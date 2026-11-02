@@ -1517,3 +1517,21 @@ establish a matched native viewport/raster frame. The main-view textured face
 consumer and its DirectDraw destination are separately traced above. The
 visibility-map contents and row-run code meanings, live normal-view mode,
 runtime angle/variant, and pixel-for-pixel reference comparison remain open.
+
+## 2026-11-02 update: fresh 104-resource render after row-run helper
+
+At feature-branch commit `8f56325`, a fresh headless Xvfb/llvmpipe run wrote
+schema-9 report
+`analysis/raw/mcr06-stage-matrix-textured-v19-rowrun.json` and 104 PPMs under
+`analysis/raw/mcr06-native-all-variants-v19-rowrun/`. All 104 resources were
+visible with zero failures; geometry, texture decode, pixel conversion, UV
+addressing, material binding, texture application, component-group metadata,
+wheel geometry/material, GPU draw, visible geometry, and integer scanline
+render each pass 104/104. The v19 PPMs are byte-identical to the attached v18
+captures, so the existing GitHub visual attachments remain current.
+
+The tracked matrix is regenerated from v19 and records visibility masks as
+`NOT_APPLIED` and original-image references as `NOT_COMPARED` for all 104 rows.
+The visibility-grid helper is not part of the viewer draw path; this run
+confirms the textured renderer remains stable after its addition, not native
+visibility parity or appearance compatibility.

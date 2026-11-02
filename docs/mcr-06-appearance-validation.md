@@ -124,8 +124,9 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced the schema-9 v18 report and 104
-PPM captures under ignored `analysis/raw/`. Geometry, texture decode, pixel
+The latest direct canonical render produced the schema-9 v19 report and 104
+PPM captures under ignored `analysis/raw/`. Those PPMs are byte-identical to
+the v18 captures already shown in the PR. Geometry, texture decode, pixel
 conversion, UV addressing, material binding, texture application,
 component-group metadata, generated wheel geometry, wheel-cap UV and material,
 GPU draw, visible geometry, and integer scanline render pass for all 104
@@ -146,25 +147,25 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   --integer-scanline-preview \
   --dat extracted/asphalt-duell/datfile.dat \
   --exe original/asphalt-duell/AsphaltDuell.exe \
-  --report analysis/raw/mcr06-stage-matrix-textured-v18-scanline.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v18-scanline
+  --report analysis/raw/mcr06-stage-matrix-textured-v19-rowrun.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v19-rowrun
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v18-scanline.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
-  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
+  --report analysis/raw/mcr06-stage-matrix-textured-v19-rowrun.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v19-rowrun \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-integer-scanline-v18.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v19-rowrun \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-integer-scanline-v19.png
 python3 analysis/scripts/render_mcr06_picker_camera_review.py \
   --source-sheet analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-integer-scanline-v18.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v19-rowrun \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-integer-scanline-v19.png
 ```
 
 The renderer still applies each face's signed selector, texture descriptor,
 masked indexed sample, and 32-level palette value. All 13 viewer variants were
-reviewed against the isolated picker thumbnails using the v18 integer-scanline
+reviewed against the isolated picker thumbnails using the v19 integer-scanline
 captures. Variant 8 remains the closest color-distribution candidate for the
 four representative vehicles and all eight captured rows under the same four
 hue-histogram settings; this does not identify the live selected DAT ID, camera,
@@ -190,12 +191,13 @@ selected variant 8. An exploratory hue-histogram rank against all 13 variants
 also selects variant 8 for each of the eight captured rows under all four
 tested bin/threshold settings. These are color-distribution observations only.
 
-The v18 batch completed with 104 resources visible and zero failures under Mesa
-llvmpipe. Local dev and graphics-free core tests pass after the scanline
-integration. The generated matrix compares v18 captures with the prior v17
-OpenGL-triangle captures and records that they differ. The unmatched native
-projection, row-run filtering, light, and runtime variant keep every original
-comparison `not_compared`.
+The fresh v19 batch completed with 104 resources visible and zero failures
+under Mesa llvmpipe; its 104 PPMs are byte-identical to v18. Local dev and
+graphics-free core tests pass after the row-run helper addition. The generated
+matrix records 104/104 passes for the viewer stages, `NOT_APPLIED` visibility
+masks, and `NOT_COMPARED` original references. The unmatched native projection,
+row-run filtering, light, and runtime variant keep every original comparison
+`not_compared`.
 
 On fetched `main`, PR #8 remains Draft and its public `linux` check is
 `SKIPPED` by the Draft-PR condition. This is expected behavior, not a pass or

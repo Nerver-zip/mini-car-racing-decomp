@@ -1193,3 +1193,18 @@ the canonical 104-resource rendering validation; the graphics-free core build
 and CTest passed 16/16. These 104 viewer pipeline results do not include the
 visibility-map masks, and all original-image reference statuses remain
 `NOT_COMPARED`. The tracked full stage matrix records that boundary.
+
+## docs(mcr-06): record fresh 104-resource render
+
+2026-11-02. Re-ran the canonical viewer from feature-branch commit `8f56325`
+under headless Xvfb and Mesa llvmpipe after adding the bounded row-run helper.
+The schema-9 v19 report records 104 visible resources, zero failures, and
+104/104 passes for the geometry, texture, pixel, UV, material, wheel, GPU,
+visible-geometry, and integer-scanline stages. All 104 v19 PPMs are byte-identical
+to the existing v18 captures.
+
+Regenerated `analysis/evidence/mcr-06-stage-matrix.md` from the v19 report.
+Every row remains `NOT_APPLIED` for runtime visibility masks and
+`NOT_COMPARED` for original-image parity because the selected map and matched
+native view are unresolved. The five existing GitHub-hosted visual attachments
+remain byte-accurate; no duplicate media was uploaded.
