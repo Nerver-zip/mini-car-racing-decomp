@@ -8,6 +8,7 @@ This tracked matrix is generated from the fresh schema-8 report at `analysis/raw
 - Required viewer stages (geometry, texture decode, pixel conversion, UV addressing, material binding, texture application, component-group metadata, generated wheel geometry, GPU draw, and visible geometry): Geometry 104/104 `PASS`; Texture decode 104/104 `PASS`; Pixel conversion 104/104 `PASS`; UV addressing 104/104 `PASS`; Material binding 104/104 `PASS`; Texture application 104/104 `PASS`; Component-group metadata 104/104 `PASS`; Wheel geometry 104/104 `PASS`; GPU draw 104/104 `PASS`; Visible geometry 104/104 `PASS`.
 - Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Dynamic steering and spin remain unverified.
 - Original-image comparison: 104/104 `NOT_COMPARED`; the available picker captures have unmatched camera, scale, lighting, and runtime variant.
+- Representative color-only review: variant 8 ranked closest for all eight captured picker rows under four hue-histogram settings. This supports a livery candidate only; it does not prove live selection or appearance parity and does not alter the 104 `NOT_COMPARED` rows.
 
 ## Per-resource matrix
 

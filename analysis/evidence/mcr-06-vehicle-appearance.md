@@ -941,13 +941,38 @@ DAT ID.
 | `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 visual candidate | The captured label resolves through row ID `0xb6`; six right-arrow events are consistent with the logged sequence. The yellow/black livery resembles this candidate. |
 | `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 visual candidate | The captured label resolves through row ID `0xb7`; seven right-arrow events are consistent with the logged sequence. The low body and yellow graphics resemble this candidate. |
 
+An exploratory color-only ranking compares each picker crop with all 13 viewer
+variants. It builds normalized hue histograms after filtering low-saturation
+and dark pixels, then ranks Jensen-Shannon divergence. Variant 8 ranks first
+for all eight rows under four settings (18, 24, or 36 hue bins and three
+saturation/value thresholds). This supports the livery candidate ranking; it
+does not compare shape, texture placement, camera, lighting, scale, or pixels,
+and it does not read the selected runtime DAT. The result JSON is ignored at
+`analysis/raw/mcr06-variant-color-ranking-v1.json`.
+
+Reproduce the color-only ranking against the captured rows and v13 viewer batch:
+
+```sh
+python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
+  --capture 0=analysis/raw/runtime-traces/mcr03/followup/20261101T211102Z-814519/screen.png \
+  --capture 1=analysis/raw/runtime-traces/mcr03/followup/20261101T140149Z-721594/screen.png \
+  --capture 2=analysis/raw/runtime-traces/mcr03/followup/20261102T003907Z-861883/screen.png \
+  --capture 3=analysis/raw/runtime-traces/mcr03/followup/20261102T004930Z-864490/screen.png \
+  --capture 4=analysis/raw/runtime-traces/mcr03/followup/20261102T005122Z-865525/screen.png \
+  --capture 5=analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png \
+  --capture 6=analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
+  --capture 7=analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v13 \
+  --output analysis/raw/mcr06-variant-color-ranking-v1.json
+```
+
 The cropped thumbnails and viewer renders use different cameras, lighting,
 raster paths, and display sizes. No selected DAT ID or variant was read at
 runtime. All eight labels resolve through the traced row-to-text lookup and
-initialized table; rows 2–5 also have matching arrow-event logs. Variant 8
-remains a visual candidate, not a directly observed selected resource. The
-visual candidates do not establish matched-angle or pixel-level parity, so
-every matrix row keeps `reference_comparison_status` as `not_compared`. The
+initialized table; rows 2–5 also have matching arrow-event logs. The color
+ranking corroborates variant 8 as a livery candidate, not a directly observed
+selected resource. It does not establish matched-angle or pixel-level parity,
+so every matrix row keeps `reference_comparison_status` as `not_compared`. The
 viewer retains neutral numeric variant labels. The comparison sheets are
 qualitative evidence; full-resolution captures remain under ignored
 `analysis/raw/`.

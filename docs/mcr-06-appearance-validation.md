@@ -156,6 +156,11 @@ fallback is consistent with this visual result but does not prove the picker
 used that table or selected that variant. The traced label table and
 selector path map the four captures to rows 0, 1, 6, and 7; the Meloreas and
 Hengst labels are corroborated by six and seven logged right-arrow actions.
+An exploratory hue-histogram rank against all 13 variants also selects
+variant 8 for each of the eight captured rows under all four tested
+bin/threshold settings. This ranks color distributions only and does not
+establish shape, camera, runtime selection, or image parity; it does not change
+the matrix's `not_compared` statuses.
 The picker capture does not expose the selected DAT ID or variant value, so
 variant 8 remains a visual candidate rather than a confirmed runtime
 selection. Their body thumbnails resemble the generated geometry and livery,
