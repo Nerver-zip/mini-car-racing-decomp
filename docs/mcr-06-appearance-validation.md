@@ -12,9 +12,10 @@ receives asset credentials.
 
 `.github/workflows/mcr06-protected-assets.yml` is manually dispatched and
 runs only when the selected ref is `main`. Before using it, the maintainer
-must configure a GitHub environment named `original-asset-validation` with
-required reviewers and a dedicated self-hosted Linux runner carrying labels
-`linux` and `mcr-private-assets`.
+must publish the workflow on `main`, configure branch protection and a GitHub
+environment named `original-asset-validation` with required reviewers, and
+register a dedicated self-hosted Linux runner carrying labels `linux` and
+`mcr-private-assets`.
 
 Mount the canonical files read-only outside the runner checkout at:
 
@@ -31,12 +32,16 @@ suite, including the 104-resource OpenGL validation. The report is held in a tem
 only per-stage counts are printed, and no proprietary artifact is uploaded.
 There are no asset credentials in the job.
 
-The workflow has not been exercised on GitHub. `gh api` currently reports no
-self-hosted runners, and this manual workflow is restricted to `main`; the
-current MCR-06 PR remains Draft. Provision the environment, runner, and
-read-only mounts before treating a remote protected job as available. Updated
-`main` intentionally skips public CI for Draft PRs, so the PR's `linux` check
-is skipped. A skipped protected or public check is not a 104-resource pass.
+The workflow has not been exercised on GitHub. It exists on the MCR-06 feature
+branch but is not present on `main`; GitHub currently lists only the public
+`CI` workflow there. GitHub reports zero environments, zero self-hosted
+runners, and no branch protection for `main`. The current PR remains Draft.
+Updated `main` intentionally skips public CI for Draft PRs, so the PR's
+`linux` check is `SKIPPED` by design. This is expected Draft behavior, not a
+failure or a validation result. Publish and configure the protected workflow,
+environment, runner, read-only mounts, and branch protection before treating
+a remote protected job as available. No skipped or absent check is a
+104-resource pass.
 
 ## Local canonical-asset run
 
@@ -172,10 +177,11 @@ v13 captures; the unmatched camera and raster keep every reference row
 `not_compared`.
 On fetched `main` at
 `33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`, PR #8 is Draft and its public
-`linux` check is `SKIPPED` by the updated Draft-PR condition. The protected
-workflow is absent from `main` (GitHub returned 404 for its path there), and
-the repository reports zero self-hosted runners, so no remote protected result
-is available. The curated visual sheets remain attached to the private Draft
-PR. See the
+`linux` check is `SKIPPED` by the updated Draft-PR condition. GitHub lists only
+the public CI workflow on `main`; the protected workflow is currently only in
+the feature branch. The repository has no configured branch protection or
+environment and reports zero self-hosted runners, so no remote protected
+result is available. The curated visual sheets remain attached to the private
+Draft PR. See the
 [evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) for the
 static trace and current parity limits.

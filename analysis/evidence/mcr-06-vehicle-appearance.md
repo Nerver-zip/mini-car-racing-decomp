@@ -342,10 +342,8 @@ read the live selection field or committed variant from process memory.
 
 The draw callback begins at VA `0x402190` (RVA `0x2190`). It finds image
 control `0x51f`, reads its rectangle, selects the preview object using
-`this + 0x1894 + row * 0x2e8`, and applies the current angle
-`this + 0x1824` modulo 360. The float at `0x45c340` is encoded as bytes
-`35 fa 8e 3c`, or approximately `0.017453292` radians per degree; the setup
-starts at 90° and the update callback at VA `0x402170` adds 2° before virtual
+`this + 0x1894 + row * 0x2e8`, and applies the current angle from
+`this + 0x1824`. The update callback at VA `0x402170` adds 2° before virtual
 dispatch. It calls `FUN_00416e60` (rotation Evidence
 `ev_24dad0c869efd70d074522a6f391c156811d8c5ac75efcc8a7bdb7f80671ec79`) for
 the selected preview transform; that path uses matrix multiplication helper
@@ -366,6 +364,21 @@ mode 2, `FUN_00413450` keeps the configured intermediate buffer at `+0x14c`;
 `FUN_004142e0` writes scanline samples there. After face rendering,
 `FUN_00414d00` resolves that buffer into the locked surface at object `+0`.
 This is a separate-buffer composition path, not a direct pointer alias.
+
+The per-frame picker angle input is also traced from the raw code bytes. At
+VA `0x4021d4` (RVA `0x21d4`), the callback reads degrees from picker
+`this + 0x1824`; instructions `0x4021df`–`0x4021e0` divide by 360 and retain
+the signed remainder. The value is converted to radians with the float at VA
+`0x45c340` (`0.017453292` radians per degree) at `0x4021f9`–`0x40220a`, then
+passed at `0x40220d` to `FUN_00416e60` (RVA `0x16e60`, Evidence
+`ev_033d69109fbeaffc4ba9a5fd55a66d167ec1dd28741237e52f247142ea621879`).
+The other two rotation arguments are zero, so the callback's per-frame angle
+rotates about the source z axis before the preview matrix is combined with the
+configured picker transform. Setup stores the initial value 90 at VA
+`0x401df2` (RVA `0x1df2`), and the update callback adds 2 degrees; neither
+static fact identifies the value at the instant of the captured screenshots.
+The raw instruction record is `ev_f868a1cf3db49c56681ba1eea3e67f6362be520ebf12a4448ae4763068ecdca7`,
+bound to the EXE SHA-256 above.
 
 These observations establish the model row, a rotating thumbnail renderer,
 the static source of the variant argument, and a separate conditional variant-8
