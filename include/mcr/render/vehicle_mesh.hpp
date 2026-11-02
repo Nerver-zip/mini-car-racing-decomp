@@ -34,17 +34,32 @@ struct NativeTextureCoordinate {
     float v{};
 };
 
-struct CandidateWheelInstance {
-    // Viewer-normalized center and dimensions. This is an appearance aid built
-    // from traced tire-contact positions; radius, width, and primitive binding
-    // remain analyst inference rather than recovered game geometry.
-    std::array<float, 3> center{};
-    float radius{};
-    float width{};
+struct NativeWheelVertex {
+    // Source-space coordinates produced by the pinned mode-1 mesh loader.
+    std::array<double, 3> position{};
+    std::uint8_t wheel_id{};
 };
 
-struct CandidateWheelAssembly {
-    std::array<CandidateWheelInstance, 4> wheels{};
+struct NativeWheelFace {
+    std::array<std::uint32_t, 4> vertex_indices{};
+    std::uint8_t corner_count{};
+    std::uint8_t wheel_id{};
+    // The final face of each wheel selects the extra embedded wheel texture.
+    // Its bytes stay inside the original executable and are not copied here.
+    std::uint8_t texture_selector{0xffU};
+};
+
+struct NativeWheelInstance {
+    // Values decoded from mode-1 header words and retained in source units.
+    std::array<double, 3> center{};
+    double radius{};
+    double width{};
+};
+
+struct NativeWheelAssembly {
+    std::array<NativeWheelInstance, 4> wheels{};
+    std::array<NativeWheelVertex, 64> vertices{};
+    std::array<NativeWheelFace, 52> faces{};
 };
 
 [[nodiscard]] NativeTextureCoordinate native_texture_coordinate(
@@ -78,7 +93,7 @@ struct VehicleMesh {
     double display_scale{1.0};
     std::array<double, 3> display_minimum{};
     std::array<double, 3> display_maximum{};
-    std::optional<CandidateWheelAssembly> candidate_wheels;
+    std::optional<NativeWheelAssembly> native_wheels;
     std::size_t triangle_count{};
     std::size_t quad_count{};
     std::size_t degenerate_triangle_count{};
@@ -110,6 +125,9 @@ using VehicleMeshResult = std::variant<VehicleMesh, VehicleMeshError>;
 // Applies only the reversible viewer centering and uniform scaling recorded
 // in VehicleMesh; source-format coordinates remain available unchanged.
 [[nodiscard]] std::array<float, 3> viewer_position(
+    const VehicleMesh& mesh, std::size_t vertex_index) noexcept;
+
+[[nodiscard]] std::array<float, 3> viewer_native_wheel_position(
     const VehicleMesh& mesh, std::size_t vertex_index) noexcept;
 
 } // namespace mcr::render

@@ -27,7 +27,7 @@ struct NativeFrameOptions {
     bool backface_culling{};
     bool show_texture_atlas{true};
     bool grayscale_texture_indices{};
-    bool show_candidate_wheels{true};
+    bool show_native_wheels{true};
 };
 
 class NativeRenderer {

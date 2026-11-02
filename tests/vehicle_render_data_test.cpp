@@ -59,7 +59,7 @@ std::vector<std::byte> make_payload(std::array<std::int16_t, 4> quad,
     append_u32(bytes, std::bit_cast<std::uint32_t>(0.05F));
     append_u32(bytes, std::bit_cast<std::uint32_t>(-0.05F));
     append_u32(bytes, 0);
-    append_u32(bytes, 0);
+    append_u32(bytes, std::bit_cast<std::uint32_t>(0.1F));
     append_u32(bytes, std::bit_cast<std::uint32_t>(0.02F));
     append_u32(bytes, std::bit_cast<std::uint32_t>(0.02F));
     append_u32(bytes, std::bit_cast<std::uint32_t>(0.1F));
@@ -148,17 +148,33 @@ int main() {
     ok &= check(std::abs(minimum[1] + 0.5F) < 1e-6F &&
                 std::abs(maximum[1] - 0.5F) < 1e-6F,
                 "viewer transform centers and normalizes without changing source integers");
-    ok &= check(mesh.candidate_wheels.has_value(),
-                "mode-1 vehicle headers produce an explicitly inferred four-wheel candidate");
-    if (mesh.candidate_wheels) {
-        const auto& wheels = mesh.candidate_wheels->wheels;
-        ok &= check(wheels.size() == 4U &&
-                    std::abs(wheels[0].center[0] - 0.25F) < 1e-6F &&
-                    std::abs(wheels[0].center[1] - 0.32F) < 1e-6F,
-                    "candidate wheel locations use the four traced footprint positions");
-        ok &= check(std::abs(wheels[0].radius - 0.016875F) < 1e-6F &&
-                    std::abs(wheels[0].width - 0.02F) < 1e-6F,
-                    "candidate wheel radius and width use documented viewer-only proportions");
+    ok &= check(mesh.native_wheels.has_value(),
+                "mode-1 header and native generator evidence produce a wheel assembly");
+    if (mesh.native_wheels) {
+        const auto& assembly = *mesh.native_wheels;
+        ok &= check(assembly.wheels.size() == 4U && assembly.vertices.size() == 64U &&
+                    assembly.faces.size() == 52U,
+                    "native assembly retains four wheel groups, 64 vertices, and 52 faces");
+        ok &= check(assembly.wheels[0].center == std::array<double, 3>{-12.0, 13.0, 0.0} &&
+                    assembly.wheels[1].center == std::array<double, 3>{13.0, 13.0, 0.0} &&
+                    assembly.wheels[2].center == std::array<double, 3>{-12.0, -12.0, 0.0},
+                    "wheel placement uses header axle/track values with the traced alternating reflection");
+        ok &= check(assembly.vertices[0].position == std::array<double, 3>{-25.0, 18.0, 5.0} &&
+                    assembly.vertices[0].wheel_id == 1U &&
+                    assembly.vertices[1].position[0] == 0.0,
+                    "generated vertices reproduce the upward wheel profile and native x87 rounding");
+        ok &= check(assembly.faces[0].corner_count == 4U &&
+                    assembly.faces[0].vertex_indices ==
+                        std::array<std::uint32_t, 4>{0U, 1U, 3U, 2U} &&
+                    assembly.faces[0].wheel_id == 1U &&
+                    assembly.faces[0].texture_selector == 0xffU &&
+                    assembly.faces[12].texture_selector == 0U,
+                    "wheel face generator keeps grouped tire quads and extra cap selector");
+        const auto first_wheel_vertex =
+            mcr::render::viewer_native_wheel_position(mesh, 0U);
+        ok &= check(std::abs(first_wheel_vertex[0] + 0.625F) < 1e-6F &&
+                    mesh.display_minimum[0] <= first_wheel_vertex[0],
+                    "viewer transform includes native wheel bounds and preserves source geometry");
     }
 
     auto invalid_encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0}, true);

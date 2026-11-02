@@ -149,13 +149,16 @@ visual parity remain open.
       do not assign shared skin names without visual evidence.
 - [x] Trace embedded meshes and the post-texture per-face group byte through
       selector-based component extraction, activation, queueing, and the
-      projected-face draw path. Four animated points are separately traced.
-      No component-to-wheel placement was established, so native wheel
-      assembly remains unverified.
-- [x] Add an optional viewer-only four-wheel candidate from the traced contact
-      positions. The source points are traced; primitive binding and tire
-      dimensions remain inferred. The V toggle preserves access to the body
-      diagnostics.
+      projected-face draw path. The mode-1 loader separately generates four
+      wheel groups (64 vertices and 52 faces) and marks them for the projected
+      transform path; this is direct wheel geometry evidence, not a binding to
+      the separate type-3 component handle. Four animated contact points are
+      also traced independently.
+- [x] Render the mode-1 generated four-wheel geometry using header radii,
+      width, axle offsets, track, and alternating lateral reflection. The V
+      toggle preserves the body wireframe, texture atlas, grayscale-index,
+      and raw-palette diagnostics. The embedded cap material and dynamic
+      steering/spin remain unverified.
 - [x] Compare isolated picker thumbnails for all eight labels against their
       model rows, with variant-8 visual candidates. The `row + 0xb0` label
       lookup and initialized string table map rows 0–7; fresh rows 2–5 captures
@@ -165,12 +168,13 @@ visual parity remain open.
       source is traced through `this + 0x16c8`/`this + 0x16cc`, but its runtime
       value remains unread; projection, lighting, scale, and raster output are
       unmatched. This does not establish pixel parity.
-- [x] Render all 104 resources with textured faces and candidate wheels;
-      refresh the schema-6 stage matrix (latest run v9) and verify the
-      existing catalog/comparison sheets against the byte-identical capture
-      set. See the
+- [x] Render all 104 resources with textured faces and generated wheel
+      geometry; refresh the schema-7 stage matrix (latest run v11) and
+      regenerate all representative comparison sheets and the 104-vehicle
+      catalog. See the
       [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
-      Wheel status stays `inferred`; reference comparison stays `not_compared`.
+      Wheel geometry passes; wheel-cap material stays `unverified` and
+      reference comparison stays `not_compared`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
       public `linux` check is skipped. The protected workflow is on this feature
@@ -179,47 +183,34 @@ visual parity remain open.
 - [x] Maintain the MCR-06 Draft PR and attach the refreshed eight-row
       comparison sheet, all-variant review for rows 2–5, and 104-vehicle
       contact sheet through `gh --attach`.
-      Keep it Draft while native wheel binding, full picker projection/light
-      matching, quad rasterization, and matched visual parity remain open.
+      Keep it Draft while wheel cap pixels and animation, full picker
+      projection/light matching, quad rasterization, and matched visual parity
+      remain open.
 
 Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-6 report from run v9 records 104/104 passes for geometry, texture decode,
-pixel-format conversion, UV addressing, material binding, texture application,
-component-group metadata, GPU draw, and visible geometry. It records four
-viewer-only candidate wheels as `inferred` for all resources and reference
-comparison as not compared for all 104. Native wheel binding remains
-unverified. The masks are observed for one
+schema-7 report from run v11 records 104/104 passes for geometry, texture
+decode, pixel-format conversion, UV addressing, material binding, texture
+application, component-group metadata, generated wheel geometry, GPU draw,
+and visible geometry. Each of the 104 resources has four wheel groups, 64
+vertices, and 52 faces; wheel cap material and dynamic steering/spin remain
+unverified. Reference comparison stays not compared for all 104. The earlier
+schema-6 run v9 predates generated wheels. RGB565 masks are observed for one
 isolated Wine mode; full picker projection/light matching and exact quad
 interpolation remain open. These pipeline passes do not establish appearance
 parity.
 
 ### Remaining MCR-06 review gates
 
-- [ ] Establish native wheel identity and placement. The queued ID from
-      `this + 0x23240` follows queue type 1 through the clipped 16-bit raster
-      path. Queue preprocessing calls `FUN_00423910` to read the point pointer
-      stored at `+0x7cd4` and project its coordinates; the final type-1 bitmap
-      branch consumes the projected queue coordinates. This still does not
-      bind an object ID to a wheel. The
-      procedural cylinder appears three times in component data used by the
-      separate detached-part path; complete direct-offset searches of those
-      component-list fields found no normal wheel transform or draw link. Its
-      identity and locations as wheels remain unverified. The four-point path
-      feeds rolling samples and a screen-space line/pattern recorder. Reused
-      `+0x7d4/+0x7d8/+0x7dc` offsets also occur in conditional per-vehicle event
-      updates: one queues ID 366 with a 22,050-Hz field, matching the WAV
-      metadata of DAT entry 366. That strongly suggests sound scheduling; the
-      ID-to-entry consumer link and wheel assembly remain unverified. Fresh
-      shape inspection found the type-3 primitive has 16 vertices and 18 faces;
-      its local radial terms are scaled by 0.1 while depth terms use 128.0 at
-      the observed 0.3 inputs, making it elongated before any downstream
-      transform. Direct literal-byte searches still show no producer for the
-      special queued ID or `+0x7cd4` transform records. Group bounds for all
-      eight default models are recorded in the MCR-06 evidence note, but do not
-      identify any group semantically.
+- [x] Trace and render the mode-1 wheel geometry and its static placement.
+      `FUN_00415d20` and `FUN_00415ec0` generate the wheel vertices/faces;
+      `FUN_00413a60` reads each wheel marker and calls `FUN_00416470` for its
+      transform. The separate queued ID at `+0x23240`, detached type-3
+      component handle, and four rolling contact points still have no proven
+      relation to this generated mesh. Cap pixels and dynamic steering/spin
+      remain open.
 - [ ] Capture the actual DirectDraw pixel-format return for relevant display
       modes, capture the normal vehicle pass's live mode, and complete the
       picker projection/light and vehicle-transform match. The mode source is
@@ -232,7 +223,8 @@ parity.
       representative parity comparison. All eight picker labels map to rows
       0–7 and variant 8 is the strongest qualitative livery candidate in the
       reviewed captures. The setup's variant argument source is statically
-      traced, but the captured runtime value remains unread.
+      traced, but the captured runtime value remains unread; existing visual
+      comparisons therefore remain qualitative.
 - [ ] Recover the native quad edge/span rounding behavior and validate it
       against matched original pixels.
 - [ ] Provision the protected workflow's main-branch runner/environment and

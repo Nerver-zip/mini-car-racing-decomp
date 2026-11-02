@@ -148,9 +148,9 @@ void print_usage() {
         "Interactive controls:\n"
         "  0-7 select model; Left/Right select variants 0-12; D selects default variant\n"
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
-        "  R reset camera; W wireframe; V candidate wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
+        "  R reset camera; W wireframe; V generated wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
         "  M reload current DAT resource; Escape quit\n"
-        "UV/material paths follow the pinned-build trace; RGB565 was observed in isolated Wine. Candidate wheel size/binding, face lighting, and exact raster parity remain open.\n";
+        "UV/material paths and static wheel geometry follow pinned-build evidence; RGB565 was observed in isolated Wine. Wheel cap pixels, animation, face lighting, and exact raster parity remain open.\n";
 }
 
 [[nodiscard]] std::string vehicle_name(std::size_t model) {
@@ -237,7 +237,9 @@ struct ValidationRow {
     bool texture_application{};
     bool component_group_metadata{};
     std::map<std::uint8_t, std::size_t> component_group_face_counts;
-    bool wheel_candidate_rendered{};
+    bool wheel_geometry_rendered{};
+    std::size_t wheel_vertices{};
+    std::size_t wheel_faces{};
     std::string failure;
 };
 
@@ -254,7 +256,7 @@ void write_validation_report(const std::filesystem::path& path,
         << "\",\n  \"dat_path\": \"" << json_escape(dat_path.string())
         << "\",\n  \"reference_executable_sha256\": "
         << "\"75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af\""
-        << ",\n  \"schema_version\": 6"
+        << ",\n  \"schema_version\": 7"
         << ",\n  \"summary\": {\"total\": " << rows.size()
         << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
         << "},\n  \"gpu_render_mode\": \"per_face_indexed_texture_preview_with_traced_selector_binding_and_wine_rgb565_conversion\""
@@ -267,7 +269,9 @@ void write_validation_report(const std::filesystem::path& path,
         << ",\n  \"component_group_status\": \"the loader copies one post-texture byte per face to object +0x4c; FUN_00424a70 extracts groups 1-9 as component render objects, distinct from the texture selector at face +28\""
         << ",\n  \"shading_status\": \"native 32-level integer ramp and mask conversion; viewer light direction and resulting face levels are inferred\""
         << ",\n  \"quad_interpolation_status\": \"viewer splits quads on diagonal 0-2; exact native polygon scanline equivalence is unverified\""
-        << ",\n  \"wheel_assembly_status\": \"inferred: four observed tire-contact locations are drawn as viewer-only low-poly cylinders; radius and width are heuristics, and the executable's procedural cylinder is not bound to the contact points\""
+        << ",\n  \"wheel_assembly_status\": \"native_geometry: FUN_00415d20 generates 64 vertices and FUN_00415ec0 generates 52 faces; FUN_00416470 supplies the four static placements and side reflection\""
+        << ",\n  \"wheel_material_status\": \"unverified: the center cap selects the extra executable-owned texture descriptor; viewer uses a dark fallback and does not copy the embedded image\""
+        << ",\n  \"wheel_animation_status\": \"unverified: viewer reconstructs static zero-steering and zero-spin placement only\""
         << ",\n  \"reference_comparison_status\": \"not_compared: isolated picker captures were reviewed qualitatively, but model/variant and camera are not matched\""
         << ",\n  \"resources\": [\n";
     for (std::size_t i = 0; i < rows.size(); ++i) {
@@ -296,7 +300,10 @@ void write_validation_report(const std::filesystem::path& path,
             << ", \"component_group_metadata_pass\": \""
             << (r.component_group_metadata ? "pass" : (r.mesh ? "fail" : "not_run")) << "\""
             << ", \"wheel_assembly_pass\": \""
-            << (r.wheel_candidate_rendered ? "inferred" : "unverified") << "\""
+            << (r.wheel_geometry_rendered ? "pass" : "unverified") << "\""
+            << ", \"wheel_material_pass\": \"unverified\""
+            << ", \"wheel_vertex_count\": " << r.wheel_vertices
+            << ", \"wheel_face_count\": " << r.wheel_faces
             << ", \"wheel_instance_count\": " << r.wheel_instances
             << ", \"vertices\": " << r.vertices
             << ", \"faces\": " << r.faces
@@ -376,8 +383,12 @@ void write_validation_report(const std::filesystem::path& path,
                 row.textures = vehicle.material.textures.size();
                 row.triangles = vehicle.mesh.triangle_count;
                 row.quads = vehicle.mesh.quad_count;
-                row.wheel_instances = vehicle.mesh.candidate_wheels
-                    ? vehicle.mesh.candidate_wheels->wheels.size() : 0U;
+                row.wheel_instances = vehicle.mesh.native_wheels
+                    ? vehicle.mesh.native_wheels->wheels.size() : 0U;
+                row.wheel_vertices = vehicle.mesh.native_wheels
+                    ? vehicle.mesh.native_wheels->vertices.size() : 0U;
+                row.wheel_faces = vehicle.mesh.native_wheels
+                    ? vehicle.mesh.native_wheels->faces.size() : 0U;
                 render::OrbitCamera camera;
                 camera.fit(vehicle.mesh.display_minimum, vehicle.mesh.display_maximum);
                 renderer.replace_scene(vehicle.mesh, vehicle.material);
@@ -389,10 +400,11 @@ void write_validation_report(const std::filesystem::path& path,
                 frame.height = 600;
                 frame.show_texture_atlas = true;
                 frame.grayscale_texture_indices = false;
-                frame.show_candidate_wheels = true;
+                frame.show_native_wheels = true;
                 renderer.draw(camera, frame);
                 row.draw = true;
-                row.wheel_candidate_rendered = row.wheel_instances == 4U;
+                row.wheel_geometry_rendered = row.wheel_instances == 4U &&
+                    row.wheel_vertices == 64U && row.wheel_faces == 52U;
                 row.uv_mapping = row.textured_faces > 0U;
                 row.texture_application = row.textured_faces > 0U;
                 row.geometry_pixels = renderer.read_geometry_coverage_pixels(frame.width,
@@ -467,7 +479,7 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
           << " quads) | " << vehicle.material.textures.size() << " textures"
           << " | " << (wire ? (wheels ? "wireframe (wheel overlay hidden)" : "wireframe")
                               : "indexed texture preview")
-          << " | " << (wheels ? "candidate wheels on" : "candidate wheels off")
+          << " | " << (wheels ? "generated wheels on" : "generated wheels off")
           << " | " << (cull ? "culling on" : "culling off")
           << " | " << (atlas ? (gray ? "texture index gray" : "raw palette RGB preview")
                                 : "texture atlas hidden");
@@ -476,12 +488,12 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
 
 void print_controls() {
     std::cout << "Controls: 0-7 model, Left/Right variant, D default, PgUp/PgDn model, "
-                 "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, V candidate wheels, "
+                 "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, V generated wheels, "
                  "C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
     std::cout << "UV addressing, selector binding, and integer mask conversion follow pinned-build evidence; "
-                 "RGB565 was observed in the isolated Wine run. Face lighting, quad rasterization, native wheel binding, "
-                 "and matched-angle original-image parity remain open. Visible low-poly candidates use observed contact "
-                 "positions with inferred dimensions and primitive binding.\n";
+                 "RGB565 was observed in the isolated Wine run. Wheels use traced generated geometry and static "
+                 "placements; the embedded cap texture, dynamic steering/spin, face lighting, quad rasterization, "
+                 "and matched-angle original-image parity remain open.\n";
 }
 
 int run_interactive(const Options& options) {
@@ -569,7 +581,7 @@ int run_interactive(const Options& options) {
         frame.backface_culling = cull;
         frame.show_texture_atlas = atlas;
         frame.grayscale_texture_indices = gray;
-        frame.show_candidate_wheels = wheels;
+        frame.show_native_wheels = wheels;
         renderer.draw(camera, frame);
         renderer.present();
     }

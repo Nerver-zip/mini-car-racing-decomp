@@ -10,11 +10,13 @@ RGB16 resolver and regression vectors cover that composition step. RGB565
 masks are observed in one isolated Wine run. The main view's mode-0 renderer
 path is joined conditionally from a per-view DirectDraw lock to its projected
 scanline writer, and its state-dependent mode source is now traced. Native
-face-normal and intensity arithmetic is traced. The live DAT variant, actual
-mode used by the normal vehicle pass, lighting inputs, exact projection match,
-native wheel assembly, exact face-edge scan conversion, and matched
-original-image parity remain open. The viewer still labels its contact-point
-wheels as inferred candidates.
+face-normal and intensity arithmetic is traced. Mode-1 generated wheel
+geometry and static placement are directly traced and rendered. Embedded cap
+pixels, dynamic steering/spin, the live DAT variant, the mode used by the
+normal vehicle pass, other DirectDraw formats, exact projection and lighting,
+face-edge scan conversion, and matched original-image parity remain open. The
+earlier contact-point cylinders were viewer heuristics and are superseded by
+the generated mode-1 wheel geometry.
 
 Canonical inputs:
 
@@ -1079,3 +1081,79 @@ setup and reproducible commands.
   UV interpolation parity.
 - Provision the main-only protected workflow environment and read-only runner,
   then record a remote protected CI result.
+
+## 2026-11-02 update: generated mode-1 wheel geometry
+
+The previous viewer-only cylinder dimensions and contact-point association are
+superseded by a direct trace of the canonical mode-1 resource loader. This
+update is bound to `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+Observed source path:
+
+- `FUN_00417ae0` (RVA `0x17ae0`, evidence
+  `ev_773912179f4749e8775de3b9c7cd229db101c52d3d5c1850a663eebf0e7f98a3`)
+  copies the mode-1 header fields, initializes ordinary vertex group markers,
+  then calls `FUN_00415be0` and `FUN_00415a40`.
+- `FUN_00415be0` (RVA `0x15be0`, evidence
+  `ev_eebbbc86ef2901ef09468cbe0ab7e4281b4cb72ee7f9643b84e0cb381827e670`)
+  reserves 64 additional 0x1c-byte vertices for mode 1 and calls
+  `FUN_00415d20` to create four groups of 16 vertices. The stored short at
+  vertex `+0x1a` is the group ID 1–4.
+- `FUN_00415d20` (RVA `0x15d20`, evidence
+  `ev_922aaccc066a19c2b430562fac2b09c88b9078c6fd5ce97fc2a791293aefcf59`)
+  writes eight angular samples, two lateral-side vertices per sample. The
+  pinned instruction stream at VA `0x415dc0`–`0x415dd0` adds the float at
+  `0x45c394` (`+1.0`), multiplies by radius and `0.1`, then later multiplies
+  by `2560.0` at `0x45c608`. The resulting coordinates are radius × 256 ×
+  `(sin(theta)+1)` for vertical and radius × 256 × `cos(theta)` for radial;
+  the angular step is π/4. Lateral coordinates use the header width × 128.
+  These constants are read from the hash-pinned PE image, not copied into the
+  viewer as image/resource data.
+- `FUN_00451f30` (RVA `0x51f30`) sets the x87 rounding-control bits to
+  truncate toward zero before `FISTP`; the wheel generator adds 0.5 before
+  each conversion. The viewer preserves this operation order, including for
+  negative values.
+- `FUN_00415a40` (RVA `0x15a40`, evidence
+  `ev_84f419b987047a15add2f9275bc13c0c47f140e59c9cec58786d8facc30741a4`)
+  allocates the generated face records. `FUN_00415ec0` (RVA `0x15ec0`,
+  evidence `ev_e7d60f83118050eaefcdf8f2d909f72a0db32d5efa138a59cf6f768a58c5a9eb`)
+  writes 13 per group: eight side quads, four triangles, and one quad whose
+  selector is the extra internal texture descriptor at the DAT texture count.
+  The extra descriptor is initialized by `FUN_00416620` (RVA `0x16620`,
+  evidence `ev_31718532635c3d9980c6c2a5fef5fca64e74d30912637bf7f2908248d1185552`)
+  using executable-owned data. Its pixel bytes are not extracted or copied;
+  the viewer uses a dark fallback for this cap.
+- `FUN_00416470` (RVA `0x16470`, evidence
+  `ev_35b3ed976cd8d5d41e123cafd7ce6d5d0eb5afd1debf0a63ab8fb104389cec98`)
+  chooses front/rear radius and axle offset from the group ID, reflects odd
+  groups across x, then translates by half the track width, the axle value,
+  and the vertical header offset. `FUN_00413a60` (RVA `0x13a60`, evidence
+  `ev_59bd3d3a9de0b85306534354be07bc89e04942d4f68a01a648bd7ff3f92dc21e`)
+  reads the short at vertex `+0x1a` and calls this transform for the marked
+  vertices before projected bounds and faces are consumed.
+
+The implementation generates all 64 vertices and 52 faces per canonical
+resource and applies the static zero-steering/zero-spin placement. The
+executable-owned cap pixels and dynamic wheel animation are explicitly
+unverified. The detached type-3 mesh and separately queued object ID at
+`+0x23240` remain unlinked to this loader path; that unresolved queue is not
+needed to establish the mode-1 generated wheel mesh.
+
+Regression coverage checks the 64/52 counts, front/rear axle and radius
+selection, reflected side positions, vertex conversion rounding, group IDs,
+side face indices, cap selector, display bounds, and back-face-culling render
+coverage. Dev CTest passed 18/18. Fresh Xvfb/llvmpipe run v11 rendered 104/104
+visible with zero failures. Schema 7 reports the wheel geometry stage as
+`pass` for all 104 and the wheel material stage as `unverified` for all 104;
+all other reported viewer stages also pass 104/104. The reference status
+remains `not_compared` for every model/variant because camera, scale, lighting,
+runtime variant, and rasterization are not matched. The new report and PPMs
+remain ignored under `analysis/raw/`; the tracked [full matrix](mcr-06-stage-matrix.md)
+contains only summaries and per-resource pipeline counts.
+
+The refreshed eight-row sheet (`vehicle-variant-review-v16.png`), rows 2–5
+all-variant sheet (`mcr06-variants-rows2-5-review-v3.png`), and 104-resource
+catalog (`vehicle-catalog-104-native-wheels-v11.png`) compare the new viewer
+renders against existing isolated original-game captures. These remain
+qualitative; no matrix row changes to `compared_match` or `compared_mismatch`.

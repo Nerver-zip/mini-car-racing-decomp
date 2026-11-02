@@ -917,3 +917,52 @@ The new hash-bound export is
 `analysis/raw/evidence-bundles/mcr06/mcr06-wheel-assembly-20261102-v1.json`.
 This recheck narrows the component constructor path but does not establish a
 wheel identity or placement, so the vehicle wheel assembly remains unverified.
+
+## feat(mcr-06): render traced mode-1 wheel assembly
+
+2026-11-02. Bound the reconstruction to the canonical `AsphaltDuell.exe`
+SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+and `datfile.dat` SHA-256
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. The
+mode-1 loader evidence now establishes its generated wheel geometry, separate
+from the unbound type-3 component handle and queued object path. The traced
+loader generates four groups of 16 vertices; its face constructor emits 13
+faces per group. `FUN_00413a60` reads each group marker and calls
+`FUN_00416470` to apply the static axle, track, radius, and lateral reflection.
+Pinned pseudocode, RVAs, instruction constants, and evidence IDs are documented
+in [the MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md)
+and the ignored hash-bound bundle
+`analysis/raw/evidence-bundles/mcr06/mcr06-native-wheels-20261102-v1.json`.
+
+The viewer now constructs those 64 vertices and 52 faces and keeps the existing
+wireframe, atlas, grayscale-index, and raw-palette diagnostics. The embedded
+cap descriptor is still executable-owned, so its pixels are not copied; a dark
+fallback represents its material. Dynamic steering/spin remains unverified.
+The texture path retains the signed selector, face UVs, indexed nearest
+sampling, observed RGB565 mask conversion, and 32-level palette ramp. The
+OpenGL view does not claim to reproduce the DirectDraw resolver or native quad
+edge coverage.
+
+The schema-7 canonical batch rendered all 104 model/variant combinations with
+zero failures. Each row passes geometry, texture decode, pixel conversion, UV
+addressing, material binding, texture application, component-group metadata,
+generated wheel geometry, GPU draw, and visible geometry. Wheel cap material
+is `unverified`; every reference comparison remains `not_compared`. The v11
+contact sheet and representative original-picker comparisons are regenerated
+and attached to PR #8 using `gh pr edit --attach`. Captures remain under
+ignored `analysis/raw/`; the tracked 104-row summary is
+[the stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
+
+Validation on the final local source: `cmake --build --preset dev --parallel
+4` and `ctest --preset dev --output-on-failure` passed (18/18, including the
+canonical 104-resource test); the core preset build and CTest passed (16/16).
+Python syntax checks and `git diff --check` passed. The isolated original
+screenshots have unmatched runtime variant, projection, scale, lighting, and
+raster behavior, so the visual sheets are qualitative and do not establish
+pixel parity. On `main` at
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`, the public workflow condition
+skips Draft pull requests; the current `linux` check is expected to be skipped,
+not passed. GitHub reports zero self-hosted runners, so no protected canonical
+remote result is available. PR #8 remains Draft with recommendation
+`NEEDS FOLLOW-UP` until the cap material, dynamic wheel behavior, matched
+projection/raster, and protected result are resolved.

@@ -1,9 +1,11 @@
 #include "mcr/render/native_renderer.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <numbers>
 
 int main() {
     try {
@@ -58,13 +60,56 @@ int main() {
         hidden_face.corner_count = 3;
         hidden_face.texture_selector = 0xffU;
         wheel_mesh.faces.push_back(hidden_face);
-        mcr::render::CandidateWheelAssembly candidates;
-        for (auto& wheel : candidates.wheels) {
-            wheel.center = {0.0F, 0.0F, 0.0F};
-            wheel.radius = 0.35F;
-            wheel.width = 0.08F;
+        mcr::render::NativeWheelAssembly native_wheels;
+        for (std::size_t wheel_index = 0; wheel_index < 4U; ++wheel_index) {
+            const auto wheel_id = static_cast<std::uint8_t>(wheel_index + 1U);
+            const auto side_sign = (wheel_id & 1U) != 0U ? -1.0 : 1.0;
+            const std::array<double, 3> center{
+                side_sign * 0.30,
+                wheel_index < 2U ? 0.18 : -0.18,
+                0.20,
+            };
+            const auto base_vertex = static_cast<std::size_t>(wheel_index * 16U);
+            const auto base_face = static_cast<std::size_t>(wheel_index * 13U);
+            for (std::size_t segment = 0; segment < 8U; ++segment) {
+                const auto angle = static_cast<double>(segment) *
+                                   (2.0 * std::numbers::pi_v<double> / 8.0);
+                const auto y = 0.20 * std::cos(angle);
+                const auto z = 0.20 * (std::sin(angle) + 1.0);
+                native_wheels.vertices[base_vertex + segment * 2U] =
+                    mcr::render::NativeWheelVertex{
+                        {center[0] + side_sign * 0.04, center[1] + y, center[2] + z}, wheel_id};
+                native_wheels.vertices[base_vertex + segment * 2U + 1U] =
+                    mcr::render::NativeWheelVertex{
+                        {center[0] - side_sign * 0.04, center[1] + y, center[2] + z}, wheel_id};
+                const auto current = static_cast<std::uint32_t>(segment * 2U);
+                const auto next = static_cast<std::uint32_t>(((segment + 1U) % 8U) * 2U);
+                native_wheels.faces[base_face + segment] = {
+                    {static_cast<std::uint32_t>(base_vertex) + current,
+                     static_cast<std::uint32_t>(base_vertex) + current + 1U,
+                     static_cast<std::uint32_t>(base_vertex) + next + 1U,
+                     static_cast<std::uint32_t>(base_vertex) + next},
+                    4U, wheel_id, 0xffU};
+            }
+            const auto cap_corner = [base_vertex](std::size_t angle_index) {
+                return static_cast<std::uint32_t>(base_vertex + angle_index * 2U);
+            };
+            const std::array<std::array<std::size_t, 3>, 4> cap_triangles{{
+                {{0U, 1U, 2U}}, {{2U, 3U, 4U}},
+                {{4U, 5U, 6U}}, {{6U, 7U, 0U}},
+            }};
+            for (std::size_t i = 0; i < cap_triangles.size(); ++i) {
+                const auto& triangle = cap_triangles[i];
+                native_wheels.faces[base_face + 8U + i] = {
+                    {cap_corner(triangle[0]), cap_corner(triangle[1]),
+                     cap_corner(triangle[2]), cap_corner(triangle[2])},
+                    3U, wheel_id, 0xffU};
+            }
+            native_wheels.faces[base_face + 12U] = {
+                {cap_corner(0U), cap_corner(2U), cap_corner(4U), cap_corner(6U)},
+                4U, wheel_id, 0U};
         }
-        wheel_mesh.candidate_wheels = candidates;
+        wheel_mesh.native_wheels = native_wheels;
         renderer.replace_scene(wheel_mesh, {});
         mcr::render::OrbitCamera wheel_camera;
         wheel_camera.fit(wheel_mesh.display_minimum, wheel_mesh.display_maximum);
@@ -78,12 +123,12 @@ int main() {
         const auto wheel_coverage = renderer.read_geometry_coverage_pixels(
             wheel_frame.width, wheel_frame.height);
         if (wheel_coverage < 100U) {
-            std::cerr << "candidate wheel sides were not visible with back-face culling: depth="
+            std::cerr << "generated wheel faces were not visible with back-face culling: depth="
                       << wheel_coverage << '\n';
             return 1;
         }
         std::cout << renderer.graphics_description() << " depth_pixels=" << covered
-                  << " wheel_depth_pixels=" << wheel_coverage
+                  << " native_wheel_depth_pixels=" << wheel_coverage
                   << " drawable=" << width << 'x' << height << '\n';
         return 0;
     } catch (const std::exception& error) {
