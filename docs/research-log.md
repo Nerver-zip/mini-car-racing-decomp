@@ -1252,9 +1252,30 @@ sheets regenerated from v19 (eight picker labels, rows 2–5 variants, the
 104-resource catalog, and four representative vehicles) are byte-identical and
 pixel-identical to the existing v18 PNGs. No duplicate media upload was made.
 
-PR #8 remains Draft at head `37e5110` over base `33aab3a`; its public `linux`
-check is `SKIPPED`. GitHub lists only the public CI workflow on `main`, zero
+PR #8 remains Draft over base `main` at `33aab3a`; its public `linux` check is
+`SKIPPED`. GitHub lists only the public CI workflow on `main`, zero
 self-hosted runners, zero environments, and no branch protection. The
 protected canonical-asset workflow has no remote result. The exact matrix,
 visual, and CI checks are recorded in the
+[MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
+
+## MCR-06 continuation: trace the table-backed row-run selector
+
+2026-11-02. Against the pinned EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, traced
+`FUN_0044ed60` (RVA `0x4ed60`) from `FUN_0041ac40` (RVA `0x1ac40`), called at
+VA `0x41addb` (RVA `0x1addb`). It returns a resource ID from a `.data` table
+indexed by state fields `+0x3054/+0x3058`; the result becomes the trailer ID at
+`+0x364` consumed by `FUN_00421f10` (RVA `0x21f10`), then reaches loader
+`FUN_0041dd00` (RVA `0x1dd00`). The 80-entry base table returns IDs 0–39 over
+rows 0–7; its adjacent 10-entry alternate table returns IDs 41–50 for row 8
+or `param_1 == -1`.
+`FUN_00418c10` (RVA `0x18c10`) initializes the pair to `(0,0)`, while
+`FUN_00419580` (RVA `0x19580`) advances it in state 1/5 update paths. This
+bounds the static source and update pattern, but the pair at a captured frame
+and the selected resource's grid contents remain unknown. The 104-row
+visibility-mask and reference
+statuses remain `NOT_APPLIED` and `NOT_COMPARED`. The hash-bound 13-record
+export is `analysis/raw/evidence-bundles/mcr06/mcr06-row-run-selector-table-20261102-v1.json`;
+full addresses and Evidence IDs are in the
 [MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).

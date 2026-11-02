@@ -146,9 +146,52 @@ Its argument is a prepared state record rather than an immediate resource
 literal. A fresh six-record Ghidra export is
 `analysis/raw/evidence-bundles/mcr06/mcr06-row-run-dispatch-20261102-v1.json`.
 This narrows the map-selection path but does not reveal the record's runtime
-ID or the loaded grid contents.
-The loaded grid values, live selected resource ID, and meanings of its run
-codes are not available in the picker capture.
+selector pair or the loaded grid contents. The loaded grid values and meanings
+of its run codes are not available in the picker capture.
+
+## 2026-11-02 update: trace the table-backed row-run selector
+
+The remaining static selector source is now bounded against canonical EXE
+SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+`FUN_0044ed60` (RVA `0x4ed60`, pseudocode Evidence
+`ev_f5a09f6503ca2a790b6a8ecfca55fc6c5f48e2f248ccfd16746e7e806b0e784b`) is a
+table lookup, with `FUN_0041ac40` as its only resolved direct caller (caller
+Evidence `ev_d3a4666c75f6761b44bb0c108094d0c4c6704efa26a0b50b4f9281830e77baaa`).
+`FUN_0041ac40` (RVA `0x1ac40`) calls it at VA `0x41addb` (RVA `0x1addb`) with
+the current `this+0x3054` and `this+0x3058` values, then stores the returned
+dword beside the copied eight-record array (assembly Evidence
+`ev_c05b16229c8325423312af8135468924740dd5916937f8d14a136591e3cadd86`).
+That dword is the first trailer field read at `param_1+0x364` by
+`FUN_00421f10` (RVA `0x21f10`), at VA `0x422074` (RVA `0x22074`, assembly
+Evidence `ev_8b4358d1506d571b9392b7e48dba7e938f1db4e94edf9ea7c967c4534ba2c219`);
+the handler passes it to `FUN_0041dd00` (RVA `0x1dd00`) as the resource ID.
+The trailer follows the count and eight 108-byte records, rather than being a
+field in one of those records.
+
+The helper returns the first dword at
+`0x46cbb8 + (param_2 + param_1 * 10) * 0x0c`, or at
+`0x46cf78 + param_2 * 0x0c` when `param_1 == -1`. Reading the 1,080 initialized
+table bytes (Evidence
+`ev_16a033388f3143d94456f2828b2d4d8391ea89db2cd8b63916b7f11d202fd572`)
+shows first-column IDs 0–39 for `param_1` 0–7, five IDs repeated twice per
+10-value row, and IDs 41–50 for row 8 / the `-1` base. The initializer
+`FUN_00418c10` (RVA `0x18c10`) sets both selector fields to zero at VAs
+`0x418c61` and
+`0x418c67` (assembly Evidence
+`ev_e92e87b0badc3083ffb4bea7ba469d5d5fc78471b66226ceed9c57e23e0915be`), so
+the initial pair maps to ID 0. This is a static default, not an observed
+picker-frame value.
+
+`FUN_00419580` (RVA `0x19580`) advances `this+0x3058` on its state-1/state-5
+update path; when it reaches 10, it increments `this+0x3054` and resets
+`this+0x3058` to zero (assembly Evidence
+`ev_4cc1f9816f2e82d954a80fe3991058bc058b6dc74b705767421dbf503418e1ae`).
+This establishes a dynamic selector source and update pattern. It does not
+identify the selected resource's contents as a visibility map, reveal the pair
+at a captured frame, or decode any grid cells. The full 104-row matrix
+therefore remains `NOT_APPLIED` for native visibility masks and
+`NOT_COMPARED` for original-image parity. The 13-record, zero-unknown export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-row-run-selector-table-20261102-v1.json`.
 
 `build_native_visibility_runs()` now ports this grid expansion as a
 graphics-free helper over a bounded, already-decoded grid view. Regression
