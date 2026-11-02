@@ -204,7 +204,14 @@ parity.
       `+0x7d4/+0x7d8/+0x7dc` offsets also occur in conditional per-vehicle event
       updates: one queues ID 366 with a 22,050-Hz field, matching the WAV
       metadata of DAT entry 366. That strongly suggests sound scheduling; the
-      ID-to-entry consumer link and wheel assembly remain unverified.
+      ID-to-entry consumer link and wheel assembly remain unverified. Fresh
+      shape inspection found the type-3 primitive has 16 vertices and 18 faces;
+      its local radial terms are scaled by 0.1 while depth terms use 128.0 at
+      the observed 0.3 inputs, making it elongated before any downstream
+      transform. Direct literal-byte searches still show no producer for the
+      special queued ID or `+0x7cd4` transform records. Group bounds for all
+      eight default models are recorded in the MCR-06 evidence note, but do not
+      identify any group semantically.
 - [ ] Capture the actual DirectDraw pixel-format return for relevant display
       modes, capture the normal vehicle pass's live mode, and complete the
       picker projection/light and vehicle-transform match. The mode source is

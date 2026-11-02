@@ -28,7 +28,11 @@ MODELS = (
     ),
 )
 
-CANVAS = (2240, 1360)
+OPTIONAL_MODEL_2 = (
+    "Straßenkreuzer", "Model 2 / Variant 0 DAT 253 / Variant 8 DAT 261", 2, 253, 261,
+    "row derived from two right-arrow events; variant 8 is a visual candidate",
+)
+CANVAS_WIDTH = 2240
 CARD_WIDTH = 1056
 CARD_HEIGHT = 560
 IMAGE_SIZE = (300, 150)
@@ -110,7 +114,13 @@ def compose(args: argparse.Namespace) -> Path:
         "Meloreas": args.meloreas_capture,
         "Hengst": args.hengst_capture,
     }
-    sheet = Image.new("RGB", CANVAS, BACKGROUND)
+    models = MODELS
+    if args.model_2_capture is not None:
+        captures[OPTIONAL_MODEL_2[0]] = args.model_2_capture
+        models = (*models, OPTIONAL_MODEL_2)
+    rows = (len(models) + 1) // 2
+    canvas_height = max(1360, 145 + rows * CARD_HEIGHT + (rows - 1) * 32 + 60)
+    sheet = Image.new("RGB", (CANVAS_WIDTH, canvas_height), BACKGROUND)
     draw = ImageDraw.Draw(sheet)
     title_font = load_font(42, bold=True)
     subtitle_font = load_font(22)
@@ -129,7 +139,7 @@ def compose(args: argparse.Namespace) -> Path:
         font=subtitle_font,
     )
 
-    for index, (name, mapping, model, variant0_dat, variant8_dat, mapping_status) in enumerate(MODELS):
+    for index, (name, mapping, model, variant0_dat, variant8_dat, mapping_status) in enumerate(models):
         column = index % 2
         row = index // 2
         left = 48 + column * (CARD_WIDTH + 32)
@@ -178,7 +188,7 @@ def compose(args: argparse.Namespace) -> Path:
         )
 
     draw.text(
-        (50, 1315),
+        (50, canvas_height - 33),
         "Static fallback: active profile rows use variant 8 when the copied config byte is -1. Live pointer/value remain unverified; all 104 NOT_COMPARED.",
         fill=MUTED,
         font=note_font,
@@ -194,6 +204,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--kleinwagen-capture", type=Path, required=True)
     parser.add_argument("--meloreas-capture", type=Path, required=True)
     parser.add_argument("--hengst-capture", type=Path, required=True)
+    parser.add_argument("--model-2-capture", type=Path)
     parser.add_argument("--viewer-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -205,6 +216,8 @@ def parse_args() -> argparse.Namespace:
     ):
         if not path.is_file():
             parser.error(f"picker capture does not exist: {path}")
+    if args.model_2_capture is not None and not args.model_2_capture.is_file():
+        parser.error(f"model-2 picker capture does not exist: {args.model_2_capture}")
     if not args.viewer_dir.is_dir():
         parser.error(f"viewer capture directory does not exist: {args.viewer_dir}")
     return args

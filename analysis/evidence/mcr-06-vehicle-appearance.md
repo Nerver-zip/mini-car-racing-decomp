@@ -198,6 +198,35 @@ mode-0 composition path, but the normal vehicle pass's runtime mode value is
 not independently observed. Queue type 0 uses projected meshes; queue type 1
 uses a separate clipped 16-bit bitmap path.
 
+A fresh read against the same executable hash independently confirms the
+mode-dependent details in `FUN_004137a0` (RVA `0x137a0`, Evidence
+`ev_39e87e8563ff600443256682bfa6f46645160ecb339d66ed7864392d57d2e454`).
+Mode 0 leaves the projected coordinates unscaled and does not call a resolve
+routine. Nonzero modes double the projected corner coordinates around the
+stored center; mode 2 also halves the processed line count and calls
+`FUN_00414d00` when the final flag is clear. The fresh sampler body
+(`FUN_004142e0`, RVA `0x142e0`, Evidence
+`ev_9777ab29fda800994611ba01a19af70aeb6dbc6657a4048fd8d01b3327297a9a`)
+confirms that its row destination is `+0x14c + y * +0x28c * 2`, that the
+signed face selector indexes descriptors at `+0x50 + selector * 0x18`, and
+that each scanline sample reads one indexed texture byte followed by one
+16-bit color-ramp value. This corroborates the earlier corner-index and UV
+trace, but it does not resolve the remaining integer edge/span rounding.
+
+The conversion helpers were also reread from the pinned image:
+`FUN_004153d0` (RVA `0x153d0`, Evidence
+`ev_be3b1af6cbc4d617c8901e3e3fcc3697d569dd45602a139f82cfbe2d78059b9a`)
+builds 32 ramp levels using integer `(channel * (level + 5)) / 36` before
+mask-width reduction and shifting. `FUN_00415550` (RVA `0x15550`, Evidence
+`ev_63883dc02ba9d0dab3ed05bf586b981d24eea9217592f1d1b2e46a6b94d69a00`)
+reduces each face color byte to the channel width. A fresh read of
+`FUN_00414d00` (RVA `0x14d00`, Evidence
+`ev_ad7311e1c7c92c0d20112a0512fc92966fc6bb8f0a531c5b11fc759643501eea`)
+confirms separate one-axis and 2x2 masked-sample resolves. The tested portable
+helper covers the picker mode-2 2x2 case; the one-axis branch and real
+DirectDraw formats other than the captured RGB565 mode are not implemented or
+validated in the OpenGL target.
+
 ### Picker selection and thumbnail draw path
 
 The picker control path is now tied to the projected-face renderer. The
@@ -458,6 +487,27 @@ the same counts for every resource. REA observations are preserved in the
 ignored hash-bound bundle
 `analysis/raw/evidence-bundles/mcr06-component-group-trace-20261102-v1.json`.
 
+The resource verifier also compares each group's six source-coordinate bounds
+across all 13 variants in a model row. Every nonzero group's bounds are stable
+within its row. Default-resource bounds are:
+
+| Row / DAT | Nonzero group bounds in source coordinates (`x`, `y`, `z`) |
+| --- | --- |
+| 0 / 266 | g1 `[-191,192] × [184,384] × [149,176]`; g2 `[-168,169] × [-371,-365] × [18,185]`; g3 `[-161,162] × [-334,57] × [302,314]` |
+| 1 / 279 | g1 `[-203,204] × [141,454] × [172,182]`; g2 `[-196,197] × [-492,-464] × [99,182]`; g3 `[-161,162] × [-264,33] × [295,302]` |
+| 2 / 253 | g1 `[-186,185] × [235,608] × [182,212]`; g2 `[-234,233] × [-543,-191] × [182,212]`; g3 `[-197,196] × [-149,126] × [313,313]` |
+| 3 / 292 | g1 `[-229,230] × [304,558] × [177,243]`; g2 `[-239,240] × [-557,-517] × [54,243]` |
+| 4 / 305 | g1 `[-239,244] × [338,593] × [160,208]`; g2 `[-239,244] × [559,594] × [0,160]`; g3 `[-239,244] × [-559,-463] × [0,367]` |
+| 5 / 344 | g1 `[-225,225] × [350,629] × [115,200]`; g2 `[-174,184] × [-511,-339] × [193,218]`; g3 `[-183,191] × [-549,-509] × [69,196]`; g4 `[-238,-143] × [25,372] × [58,288]` |
+| 6 / 318 | g1 `[-248,249] × [157,594] × [-38,-2]`; g2 `[-248,249] × [-577,-565] × [-114,30]`; g3 `[159,259] × [-226,157] × [-135,85]` |
+| 7 / 331 | g1 `[-268,269] × [253,580] × [64,150]`; g2 `[-267,270] × [-561,-558] × [2,173]`; g3 `[-237,238] × [580,580] × [0,64]`; g4 `[178,230] × [-197,104] × [27,238]` |
+
+These bounds show where each selected mesh subset lies in source coordinates,
+but they do not label a group or prove that any one group is or is not a wheel.
+The orthographic group gallery at
+`analysis/raw/mcr06-component-groups-v1.png` is a derived coordinate
+view only; it is not an original-game capture or a matching-camera comparison.
+
 `FUN_00424900` (RVA `0x24900`, Ghidra body Evidence
 `ev_38e3a6011af7531740a07cccc36ce714dae08ae9a72b0cf798d450b06563b080`)
 calls `FUN_00416a20` (RVA `0x16a20`), which returns five (body Evidence
@@ -470,9 +520,9 @@ also creates a sixth type-3 procedural mesh through `FUN_00416930` (RVA
 `ev_c5bbed1e11b01f45671401ee0bdb2a00980f88e6f8caefdab0bff3eb25761991`). In
 that type, `FUN_00415be0` allocates 16 vertices and `FUN_00415a40` allocates 18
 faces. `FUN_00415d20` writes vertex pairs over eight angular steps (Evidence
-`ev_250ff5b5935d6aec41b80d0c625e66f0ead147ce5b293d2f778a390fa79c4b74`),
-which is consistent with a short low-poly cylinder. Its use as a wheel remains
-an inference.
+`ev_250ff5b5935d6aec41b80d0c625e66f0ead147ce5b293d2f778a390fa79c4b74`). The
+mesh is cylinder-like, but the fresh generator trace below shows elongated
+local proportions for its observed input values; wheel use remains unsupported.
 
 `FUN_00424a70` (RVA `0x24a70`, body Evidence
 `ev_710e5540e1b5106678f0c0e689b9f4c2eb3593fde9f439090bc3783987778643`)
@@ -609,6 +659,18 @@ construction, activation, queueing, and reset. The search does not rule out
 aliased or computed accesses, and it adds no link from the cylinder to a
 normal wheel transform or draw.
 
+A separate fresh literal-byte search for `+0x23240` finds one occurrence: the
+load in `FUN_0041fce0` at VA `0x41ffd2` (RVA `0x1ffd2`). The instruction
+window is Evidence `ev_d6e3836852031f6db6889682f70241b73e9688`; the complete
+search is Evidence `ev_4745d20231ee3543a75e599a623002282df430b1817daa73769c4b763fcca4d5`.
+Searches for `+0x7cd4` find only the three reads in `FUN_00421170` (Evidence
+`ev_df1b7606d71b6c82569e2fd81234434780a1d907c71808f6f2efa057b01c903`), while
+`+0x7cd0` references occur in `FUN_0041fce0` and `FUN_00421170` (Evidence
+`ev_116469c8b12715eb4e80a6d5497a1772a78aa148427c31f759e9d98216535f38`).
+These are complete searches of literal initialized memory, not proof that the
+fields have no computed or aliased writers. They expose no producer and do not
+connect the queued object to a wheel.
+
 The four animated points are separately traced through `FUN_0040b460` (RVA
 `0x0b460`, Evidence
 `ev_c2f9505dc53961aea6d7210f089094fc249f31e51d3a10a3d73e9d2547f25073`). Under
@@ -736,8 +798,28 @@ the type-3 procedural object through `FUN_00416930` (RVA `0x16930`, Evidence
 `ev_4b739940bee1910444c4cadaf9fd82dbbb35139b57314f7b49f8db8ede136a8a`).
 `FUN_00415d20` (RVA `0x15d20`, Evidence
 `ev_562bb9f0f8090fdbc4d4a9dc74b7e6ed7ff977319f18c3bfae13f6d54f3b5a5a`)
-writes 16 vertices over eight angular steps. This is consistent with a short
-cylinder but does not establish its use as a tire.
+writes 16 vertices over eight angular steps. This is consistent with a
+cylinder-like mesh but does not establish its use as a tire. Fresh pseudocode
+refines the shape evidence: `FUN_00415a40` sets 18 faces for type 3 (Evidence
+`ev_0e2971dde9106d2f5e77053fde7e99c8d0c401c5b2283ec8eca3b94e19c7e4fa`), and
+`FUN_00415ec0` emits eight four-corner records, eight three-corner records,
+and two more four-corner records (Evidence
+`ev_ba9d3eccf9f47cc6576aca9ed88a0b365c038f299002effe185f291ca834e4f0`). The
+generator's fresh instruction trace (`FUN_00415d20`, Evidence
+`ev_67963d6040cf84c2651890f9c3061f117ffca7a53688d39baa480540ccc5babd`)
+uses eight angular samples, two opposing depth positions, and the supplied
+`0.3` scale fields. Referenced constants are observed as `0.1`, `128.0`, and
+`1.0` in fresh bytes Evidence
+`ev_4c63bbb269b78145ec69ea2d0220fd38924492459e3cadbc84d66bea2de46768`,
+`ev_018876a92fa2be1da809f87eef8171d13989b9da71df945aafb81dc72f553edd`, and
+`ev_32b6d49a1f80f093a5aab39b9813118ea2fe738a6cb811160e4c1b5fc0ab4d55`.
+Before any later object transform, the radial terms are scaled by `0.1` while
+the opposing depth terms use `128.0`; this yields an elongated local shape
+from the observed `0.3` inputs, not evidence for normal tire proportions.
+Downstream scale, axis rotation, and wheel binding remain unverified.
+`FUN_00451f30` is the compiler's `__ftol` helper (Evidence
+`ev_9624d52ffad1e12b024ae322f81fe706d67c29b3052f73add9b7edb8fef50985`), so
+the generator also rounds its coordinates to integers.
 
 The string `Wheel %d` at VA `0x463f80` (RVA `0x63f80`) has an observed xref
 at VA `0x42ae95` (RVA `0x2ae95`) inside `FUN_0042ad40` (RVA `0x2ad40`). The
@@ -769,34 +851,39 @@ unverified.
 The 104-capture catalog sheet and isolated Wine picker captures were reviewed
 side by side. Fresh run `20261101T211102Z-814519` passed the headless display
 smoke and canonical ISO/EXE/DAT hash checks; its 45-second screenshot shows the
-picker label `Micro`. The screenshot does not read live selection memory or
-prove a selected DAT variant. Cropping the actual car thumbnail and reviewing
-all 13 viewer variants changes the best visual candidate for every capture to
-variant 8: each picker thumbnail has the yellow racing livery visible on the
-variant-8 DAT renders. This is a livery/shape match candidate, not direct
-evidence of the selected DAT ID.
+picker label `Micro`. A further run,
+`20261102T003907Z-861883`, passed the same isolation smoke and hash checks. Two
+logged right-arrow events from the `Micro` state reached the picker item whose
+visible description is `Straßenkreuzer`. Neither screenshot reads live
+selection memory or proves a selected DAT variant. Reviewing all 13 viewer
+variants for the five captured thumbnails makes variant 8 the closest
+qualitative livery candidate in each case. This is a visual candidate, not
+direct evidence of the selected DAT ID.
 
 | Original picker capture | Catalog resource reviewed | Qualitative result |
 | --- | --- | --- |
 | `Micro`, run `20261101T211102Z-814519` | Model 0, variant 8, DAT 274 visual candidate | The captured `Micro` label maps to row 0 through the MCR-04 text lookup. The thumbnail livery and box body resemble this variant. |
 | `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 8, DAT 287 visual candidate | The captured `Kleinwagen` label maps to row 1 through the MCR-04 text lookup. The thumbnail livery and low body resemble this variant. |
+| `Straßenkreuzer`, run `20261102T003907Z-861883` | Model 2, variant 8, DAT 261 visual candidate | The picker reached this item after two logged right-arrow events from `Micro`; its yellow body and circular graphics most resemble variant 8. Row follows the input sequence and picker path; live selector and DAT ID were not read. |
 | `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 visual candidate | The captured label resolves through row ID `0xb6`; six right-arrow events are consistent with the logged sequence. The yellow/black livery resembles this candidate. |
 | `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 visual candidate | The captured label resolves through row ID `0xb7`; seven right-arrow events are consistent with the logged sequence. The low body and yellow graphics resemble this candidate. |
 
 The cropped thumbnails and viewer renders use different cameras, lighting,
 raster paths, and display sizes. No selected DAT ID or variant was read at
-runtime. The four labels resolve to rows 0, 1, 6, and 7 through the traced
-text lookup and picker control path. Variant 8 remains a visual candidate, not
-a directly observed selected resource. The visual candidates do not establish
-matched-angle or pixel-level parity, so every matrix row keeps
-`reference_comparison_status` as `not_compared`. The viewer retains neutral
-numeric variant labels. The updated thumbnail comparison and 104-preview
-catalog sheet are attached to the private Draft PR; full-resolution captures
-remain under ignored `analysis/raw/`.
+runtime. The four previously mapped labels resolve to rows 0, 1, 6, and 7
+through the traced text lookup; the `Straßenkreuzer` row-2 association follows
+the picker sequence from row 0 and its visible description. Variant 8 remains
+a visual candidate, not a directly observed selected resource. The visual
+candidates do not establish matched-angle or pixel-level parity, so every
+matrix row keeps `reference_comparison_status` as `not_compared`. The viewer
+retains neutral numeric variant labels. The comparison sheets are qualitative
+evidence; full-resolution captures remain under ignored `analysis/raw/`.
 
-The original attachment is the v11 comparison sheet. It was regenerated as
-v12 from the fresh v9 viewer captures; the files are byte-identical because
-the 104 v9 captures match v8. Reproduce v12 with:
+The current five-capture sheet was generated as v13 from the fresh v9 viewer
+captures and adds the row-2 picker capture. The 104 v9 viewer captures match
+v8 byte for byte. The new row-2 all-variant sheet compares the original
+thumbnail with all 13 viewer candidates. Reproduce the five-capture v13 sheet
+with:
 
 ```sh
 python3 analysis/scripts/render_mcr06_pr_evidence.py \
@@ -804,15 +891,26 @@ python3 analysis/scripts/render_mcr06_pr_evidence.py \
   --kleinwagen-capture analysis/raw/runtime-traces/mcr03/followup/20261101T140149Z-721594/screen.png \
   --meloreas-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
   --hengst-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
+  --model-2-capture analysis/raw/runtime-traces/mcr03/followup/20261102T003907Z-861883/screen.png \
   --viewer-dir analysis/raw/mcr06-native-all-variants-v9 \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v12.png
+  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v13.png
 ```
 
-The script crops the native menu thumbnail from the game's 640×480 private
-display and isolates the rendered vehicle from each viewer PPM. It normalizes
-thumbnail framing for inspection; it does not match camera projection, lighting,
-or rasterization. The sheet distinguishes traced picker rows from visual DAT
-variant candidates and remains qualitative evidence only.
+Reproduce the row-2 comparison against every variant with:
+
+```sh
+python3 analysis/scripts/render_mcr06_variant_review.py \
+  --capture analysis/raw/runtime-traces/mcr03/followup/20261102T003907Z-861883/screen.png \
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v9 \
+  --model 2 --first-dat-id 253 --label Straßenkreuzer \
+  --output analysis/raw/mcr06-row2-variant-review-v2.png
+```
+
+The comparison scripts crop the vehicle thumbnail from the isolated game
+capture and isolate the rendered vehicle from each viewer PPM. They normalize
+framing for inspection; they do not match camera projection, lighting, or
+rasterization. The sheets distinguish picker labels and action-derived rows
+from visual DAT variant candidates and remain qualitative evidence only.
 
 ## Current implementation and validation
 

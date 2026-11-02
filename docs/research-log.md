@@ -828,3 +828,38 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v8 \
   --output analysis/evidence/mcr-06-stage-matrix.md
 ```
+
+## feat(mcr-06): capture row-2 picker and compare its variants
+
+The isolated runner's display smoke test and canonical ISO/EXE/DAT hash checks
+passed before launch. Run
+`analysis/raw/runtime-traces/mcr03/followup/20261102T003907Z-861883/` captured
+the picker after two logged right-arrow events from the `Micro` state. The
+visible descriptor is `Straßenkreuzer`. The bounded game process ended with
+the runner's timeout status after the screenshot; this is not evidence of a
+normal game exit or a live model/variant memory read. The input logs and
+private-display screenshot remain ignored local artifacts.
+
+The all-variant comparison at
+`analysis/raw/mcr06-row2-variant-review-v2.png` places that thumbnail beside
+all 13 rendered variants for model row 2. DAT 261 (variant 8) has the closest
+visible yellow livery and circular graphics, as a qualitative candidate only.
+The five-capture comparison sheet is
+`analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v13.png`; it covers
+rows 0, 1, 2, 6, and 7 with variants 0 and 8. Neither image establishes a
+selected DAT ID or matched camera/raster parity.
+
+The resource verifier now checks and reports six-coordinate bounds for every
+component group, and verifies that the bounds remain stable across each row's
+13 variants. Those bounds do not label the groups or establish a wheel mesh;
+the native procedural type-3 mesh's local proportions and consumer chain remain
+unbound to the four viewer candidate placements. Findings and hash-bound
+Ghidra evidence IDs are recorded in the
+[MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
+
+Validation for this follow-up: core CTest passed 16/16 and dev CTest passed
+18/18, including the all-104 appearance pipeline. The independent verifier
+confirmed both pinned hashes and all 104 DAT payloads. Python syntax checks,
+both comparison-sheet generation commands, and `git diff --check` passed. The
+tracked stage matrix was regenerated from the v9 report and compared byte for
+byte; all 104 v9 PPMs also match v8. No reference-comparison status changed.

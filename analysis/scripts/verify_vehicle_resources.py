@@ -42,6 +42,14 @@ class PeImage:
 
 
 @dataclass(frozen=True)
+class ComponentGroupGeometry:
+    group_id: int
+    faces: int
+    vertices: int
+    bounds: tuple[int, int, int, int, int, int]
+
+
+@dataclass(frozen=True)
 class MeshFacts:
     vertices: int
     faces: int
@@ -60,6 +68,7 @@ class MeshFacts:
     tail: bytes
     component_group_face_counts: tuple[tuple[int, int], ...]
     component_group_connected_components: tuple[tuple[int, int], ...]
+    component_group_geometry: tuple[ComponentGroupGeometry, ...]
 
 
 def _u16(data: bytes, offset: int) -> int:
@@ -256,6 +265,21 @@ def parse_mode1_mesh(payload: bytes, *, canonical_vehicle: bool = False) -> Mesh
         for group_id, faces in sorted(component_faces.items())
         if group_id != 0
     )
+    component_group_geometry = []
+    for group_id, faces in sorted(component_faces.items()):
+        vertex_ids = {vertex for face in faces for vertex in face}
+        coordinates = [vertices[vertex] for vertex in vertex_ids]
+        group_bounds = tuple(
+            value
+            for axis in range(3)
+            for value in (
+                min(point[axis] for point in coordinates),
+                max(point[axis] for point in coordinates),
+            )
+        )
+        component_group_geometry.append(
+            ComponentGroupGeometry(group_id, len(faces), len(vertex_ids), group_bounds)
+        )
     if canonical_vehicle and any(
         component_count != 1 for _, component_count in component_group_connected_components
     ):
@@ -283,6 +307,7 @@ def parse_mode1_mesh(payload: bytes, *, canonical_vehicle: bool = False) -> Mesh
         payload[cursor:],
         component_group_face_counts,
         component_group_connected_components,
+        tuple(component_group_geometry),
     )
 
 
@@ -399,6 +424,11 @@ def _verify_mapped_data(exe: bytes, dat: mmap.mmap, repo_root: Path) -> tuple[Pe
             for item in family_facts[1:]
         ):
             raise VerificationError(f"model row {model_index} component groups vary by variant")
+        if any(
+            item.component_group_geometry != first.component_group_geometry
+            for item in family_facts[1:]
+        ):
+            raise VerificationError(f"model row {model_index} component group geometry varies by variant")
         total_triangles += sum(item.triangles for item in family_facts)
         total_quads += sum(item.quads for item in family_facts)
         total_nonzero_fourth += sum(item.nonzero_fourth_indices for item in family_facts)
@@ -440,6 +470,14 @@ def main(argv: list[str]) -> int:
                 for group, count in mesh.component_group_connected_components
             )
             print(f"model row {model_index} nonzero-group connected components: {{{components}}}")
+            for group in mesh.component_group_geometry:
+                if group.group_id == 0:
+                    continue
+                xmin, xmax, ymin, ymax, zmin, zmax = group.bounds
+                print(
+                    f"  group {group.group_id}: faces={group.faces} vertices={group.vertices} "
+                    f"bounds=x[{xmin},{xmax}] y[{ymin},{ymax}] z[{zmin},{zmax}]"
+                )
         print(f"variant offsets: {variants}")
         for index, (row, mesh) in enumerate(zip(cpp_rows, facts)):
             print(
