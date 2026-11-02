@@ -1884,3 +1884,15 @@ confirmed Draft status, the `NEEDS FOLLOW-UP` recommendation, four-sample
 wording, and 25 GitHub-hosted visual attachments with no local image paths.
 The public `linux` check remains `SKIPPED` under the Draft policy. Focused
 Python compilation and `git diff --check` passed; no test suite was run.
+
+## MCR-06 post-push protected CI status
+
+2026-11-02. The pushed PR head `52d937ab172738fb47b13429410253d677aa83c9`
+has one completed `linux` check run, conclusion `skipped` (Actions run
+`41518178195`); this is not a remote validation pass. Current `origin/main`
+is `33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`, whose active `CI` workflow
+skips the job for Draft pull requests. The protected-asset workflow file is
+present on this feature branch but absent from `main`; the repository reports
+no configured Actions environments, no self-hosted runners, no branch
+protection, and zero rulesets. Therefore no protected-asset result can run or
+be required yet. PR #8 remains Draft with recommendation `NEEDS FOLLOW-UP`.
