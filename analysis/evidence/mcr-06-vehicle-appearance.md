@@ -113,8 +113,9 @@ offsets the spans for renderer modes 0 and 2, then calls `FUN_00413df0`.
 prepares face shading and dispatches textured faces to `FUN_004142e0` and flat
 faces to `FUN_004148e0`. For renderer modes 1 or 2, the caller subsequently
 resolves the intermediate buffer through `FUN_00414d00` or `FUN_00415020`.
-The code establishes how visibility runs and group masks reach the pixel loop;
-the live visibility-map contents and flag-code semantics are still unobserved.
+The code establishes how visibility runs and group masks reach the pixel loop.
+The grid-code expansion and packed-span fields are statically resolved below;
+the live visibility-map selection and group-mask value remain unobserved.
 The portable walker implements geometric edge/span coverage and UV stepping;
 it does not reproduce this per-view row-table filtering or the native
 DirectDraw destination writes.
@@ -146,8 +147,9 @@ Its argument is a prepared state record rather than an immediate resource
 literal. A fresh six-record Ghidra export is
 `analysis/raw/evidence-bundles/mcr06/mcr06-row-run-dispatch-20261102-v1.json`.
 This narrows the map-selection path but does not reveal the record's runtime
-selector pair or the loaded grid contents. The loaded grid values and meanings
-of its run codes are not available in the picker capture.
+selector pair or the loaded grid contents. The state pair's static initializer
+is (0,0), which maps to resource ID 0; that default does not identify the ID
+selected at a later captured frame.
 
 ## 2026-11-02 update: trace the table-backed row-run selector
 
@@ -239,6 +241,39 @@ used to seed and step the span. The signed selector at face `+0x2c` selects the
 `ev_c0bad10d7faa55714f28a0443016c0f6e10427fb70403ee77759c2826340076c`.
 The sampler writes 16-bit palette-ramp values to the renderer's scanline
 buffer; it does not expose the final DirectDraw surface pointer by itself.
+
+A fresh Ghidra cross-check against the same EXE hash now records the
+vertex-to-pixel boundary at instruction level. `FUN_00413700` (RVA `0x13700`,
+pseudocode Evidence `ev_796bf19cd1405eaba423949d9735f6e1f84881613ab434eddb05cc99244b479f`,
+assembly Evidence `ev_56c36ddf5b9368ee7eefe3b729fcee215b977682e60b2d490d2e5cc4c5b88d0d`)
+passes the vertex pointer/count from object `+0x40/+0x48` to
+`FUN_00413a60` at VA `0x413746`, then calls the rectangle clipper
+`FUN_004156c0` at `0x41374d`. `FUN_00413a60` (RVA `0x13a60`, pseudocode
+Evidence `ev_91245fdd6828efdb1d703de65bf736fdaf9a56e585099af8eb38652a06e04af8`,
+assembly Evidence `ev_dfa4bfe408c803c61f48620de79f3e70aa247124a39dd31921930adf38d24bac`)
+steps 0x1c-byte records. It reads source XYZ at record offsets `+0/+4/+8`
+and writes transformed fixed-point X/Y/Z at `+0x0c/+0x10/+0x14` (for example,
+matrix products and stores at VAs `0x413b78`–`0x413bec`). In this call the
+signed group field at `+0x1a` selects a transform. After min/max accumulation,
+the body normalizes X from the rounded minimum and Y from the rounded maximum
+at `0x413d70`–`0x413d81`; the final bounds are stored at object
+`+0x144/+0x148/+0x150/+0x154`. The pcode preserves a word-level rounding
+path; the viewer's floating-point camera does not reproduce its 8.8 matrix
+coefficient quantization.
+
+The corner and destination endpoints are independently present in the fresh
+`FUN_004142e0` assembly Evidence
+`ev_a5bd77d91b8eae4ae56c207ad13634f7670e339b9aa6f683dc5b4cd94f8077d7`.
+Its corner loop follows the prepared face's vertex pointers and the paired
+signed UV words; it binds the signed material selector through the 0x18-byte
+descriptor table. The row destination is formed from object `+0x14c`, row
+pitch `+0x28c`, and two bytes per pixel at `0x4144aa`–`0x4144bf`. At
+`0x41476e` it tests each row-run flag against the live view mask, computes the
+UV sample and palette-ramp lookup in the pixel loop, and stores the 16-bit
+result at `0x414819`. The group-zero scene path binds its locked DirectDraw
+pointer to `+0x14c` only when renderer mode is zero, as traced below. Thus the
+static chain now reaches the final pixel store; the normal view's live mode,
+visibility resource/mask and matched native viewport are still not observed.
 
 The picker consumer path now closes that gap. Its setup at VA `0x401c28`
 loads the buffer pointer from picker `this + 0x1844`; at `0x401c3f` it sets
@@ -1566,8 +1601,9 @@ zero-unknown export is
 These bodies narrow the picker projection and clipping path; they do not
 establish a matched native viewport/raster frame. The main-view textured face
 consumer and its DirectDraw destination are separately traced above. The
-visibility-map contents and row-run code meanings, live normal-view mode,
-runtime angle/variant, and pixel-for-pixel reference comparison remain open.
+visibility-map ID at a captured frame, live group-mask value, normal-view
+mode, runtime angle/variant, and pixel-for-pixel reference comparison remain
+open.
 
 ## 2026-11-02 update: fresh 104-resource render after row-run helper
 
@@ -1629,3 +1665,51 @@ PR #8 remains Draft, based on `main`
 CI workflow; GitHub reports zero self-hosted runners, zero environments, and
 no branch protection. The protected canonical-asset workflow has no remote
 result. Keep the PR Draft with recommendation `NEEDS FOLLOW-UP`.
+
+## 2026-11-02 update: decode selector-backed visibility payloads
+
+The selector table can return 50 DAT IDs: 0–39 and 41–50. The initial object
+pair (0,0) maps to ID 0, but no runtime pair was captured. Ghidra evidence for
+FUN_0044c6f0 and FUN_0044c0c0 now bounds the grid subset: one signed byte per
+cell, a signed relative span pointer for each cell, and three-byte packed
+records for cells marked -1. Code 0 emits no span; -1 follows its terminated
+record list; any other signed-byte value emits a full 32-pixel tile span on
+each of 32 rows. The low code bit selects one of two palette-ramp bases in the
+pixel consumer, while the current view group mask remains unobserved.
+
+The metadata-only audit in
+analysis/evidence/mcr06-visibility-resource-audit.json is reproducible with
+analysis/scripts/inspect_mcr06_visibility_resources.py. It verifies all 50
+selector candidates against the canonical DAT hash, including grid extents,
+cell counts, span-pointer bounds, row indices, and list terminators. Across
+the candidates it decoded 551,660 cells, 61,109 indirect-span cells, and
+1,821,529 packed records with zero bounds or termination failures. No source
+payload bytes are written to the report. The format subset and exact field
+limits are documented in formats/asphalt-duell-visibility-map.md.
+
+This resolves static run-code expansion and decodes every resource reachable
+from the lookup table. It does not identify which resource or view mask was
+active in the captured picker frame, and the viewer still does not apply the
+row runs. Matrix visibility masks remain NOT_APPLIED and all original-image
+comparisons remain NOT_COMPARED.
+
+## 2026-11-02 update: fresh no-debug picker comparison
+
+A new isolated Xvfb smoke passed at
+analysis/raw/runtime-traces/mcr03/followup/20261102T061009Z-997665/. A bounded
+60-second game replay without a debugger reached the picker and captured
+frames at 53–56 seconds under
+analysis/raw/runtime-traces/mcr03/followup/20261102T061033Z-997828/. The
+53-second frame displays Kleinwagen and its yellow livery; the application
+continued through the scheduled capture window and was stopped by the
+configured timeout. Wine again logged SetDisplayMode(640, 480, 16).
+
+The fresh frame was ranked against the DAT 279 variant-0 and DAT 287
+variant-8 angle sweeps. The normalized silhouette IoU is 0.778 for variant 0
+and 0.687 for variant 8 at their respective best angles of 0 degrees. The
+visual color and decal match still favors variant 8, while the silhouette
+metric favors variant 0. This conflict leaves runtime selection unverified.
+The local review sheet is
+analysis/raw/mcr06-fresh-kleinwagen-review-20261102.png; the score report is
+analysis/raw/mcr06-fresh-kleinwagen-silhouette-20261102.json. Neither result
+changes any stage-matrix reference status.

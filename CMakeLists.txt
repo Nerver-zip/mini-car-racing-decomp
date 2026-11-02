@@ -219,6 +219,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME vehicle-resource-map-verifier
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vehicle_resource_verifier.py")
+      add_test(NAME mcr06-visibility-resource-decoder
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mcr06_visibility_decoder.py")
       add_test(NAME datfile-catalog-cli
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/datfile_catalog_cli_test.py"

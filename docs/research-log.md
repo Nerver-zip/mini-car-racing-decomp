@@ -1279,3 +1279,52 @@ statuses remain `NOT_APPLIED` and `NOT_COMPARED`. The hash-bound 13-record
 export is `analysis/raw/evidence-bundles/mcr06/mcr06-row-run-selector-table-20261102-v1.json`;
 full addresses and Evidence IDs are in the
 [MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
+
+## feat(mcr-06): decode selector-backed visibility grids
+
+2026-11-02. Added a bounded decoder and synthetic regression vectors for the
+grid and packed-span subset consumed by the pinned executable. The audit
+verified all 50 IDs reachable from FUN_0044ed60 in the canonical DAT: 551,660
+cells, 61,109 indirect-span cells and 1,821,529 terminated packed records,
+with zero bounds or terminator failures. Static row-code expansion is now
+documented; the runtime-selected ID, view mask and connection to vehicle pixel
+writes remain open. Added the format spec and metadata-only audit report.
+
+A clean isolated replay without GDB reached the Kleinwagen picker and produced
+four scheduled frames. For the 53-second frame, the silhouette score favors
+DAT 279 variant 0 (IoU 0.778) while the yellow livery visual favors DAT 287
+variant 8; neither resolves runtime selection. The new comparison sheet is
+attached to PR #8 through gh pr edit --attach. The PR remains Draft with
+NEEDS FOLLOW-UP.
+
+## MCR-06 continuation: pin projected vertices to final textured stores
+
+2026-11-02. Fresh Ghidra pseudocode and assembly against the canonical EXE
+SHA-256 extend the face-selector/corner trace through `FUN_00413700`
+(`ev_796bf19cd1405eaba423949d9735f6e1f84881613ab434eddb05cc99244b479f`,
+`ev_56c36ddf5b9368ee7eefe3b729fcee215b977682e60b2d490d2e5cc4c5b88d0d`) and
+`FUN_00413a60` (`ev_91245fdd6828efdb1d703de65bf736fdaf9a56e585099af8eb38652a06e04af8`,
+`ev_dfa4bfe408c803c61f48620de79f3e70aa247124a39dd31921930adf38d24bac`). The
+projector steps 0x1c-byte vertex records, transforms source XYZ into fixed-
+point projected XYZ, normalizes them against rounded projected bounds, and
+returns a clipped rectangle. `FUN_004142e0` assembly
+`ev_a5bd77d91b8eae4ae56c207ad13634f7670e339b9aa6f683dc5b4cd94f8077d7`
+confirms the prepared face's vertex pointers, signed UV words, selector-bound
+texture descriptor, row-run mask test, and final 16-bit scanline store. The
+scene's locked DirectDraw pointer feeds that writer in mode 0; picker mode 2
+uses a separate intermediate buffer and resolve. The normal scene mode,
+runtime map/mask, and matched viewport are still unobserved.
+
+Refreshed the schema-9 v19 run across all 104 resources: 104 visible, zero
+failures, and all 104 PPMs byte-identical to v18. The full matrix remains
+104/104 for texture, pixel conversion, UV, material, generated wheel, GPU, and
+integer scanline stages; visibility masks remain `NOT_APPLIED` and original
+comparisons remain `NOT_COMPARED`. Dev CTest passed 19/19.
+
+Refreshed Draft PR #8 with the unique no-debug Kleinwagen comparison sheet
+using `gh pr edit --attach`. Current GitHub state is Draft over `main` at
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`; its public `linux` result is
+`SKIPPED` by the Draft condition. The only workflow on `main` is public CI,
+the self-hosted runner count is zero, the environment list is empty, and the
+branch-protection endpoint reports no protected branch. No remote protected
+canonical-asset result exists; retain `NEEDS FOLLOW-UP`.
