@@ -14,7 +14,7 @@ PICKER_CROP = (416, 242, 584, 326)
 VIEWER_CROP = (0, 112, 960, 912)
 TILE_SIZE = (280, 140)
 CELL_WIDTH = 330
-CELL_HEIGHT = 194
+CELL_HEIGHT = 204
 BACKGROUND = (17, 24, 39)
 CARD = (31, 41, 55)
 BORDER = (71, 85, 105)
@@ -114,10 +114,10 @@ def compose(args: argparse.Namespace) -> Path:
     title_font = font(27, True)
     label_font = font(16, True)
     note_font = font(14)
-    draw.text((margin, 18), "Kleinwagen picker angle candidates", fill=TEXT, font=title_font)
+    draw.text((margin, 18), args.title, fill=TEXT, font=title_font)
     draw.text(
         (margin, 60),
-        "Original frames from one isolated run; viewer angles ranked by normalized silhouette IoU",
+        args.subtitle,
         fill=MUTED, font=note_font,
     )
     for row_index, row in enumerate(rows):
@@ -125,7 +125,7 @@ def compose(args: argparse.Namespace) -> Path:
         for column_index, (label, panel, detail) in enumerate(row):
             x = margin + column_index * CELL_WIDTH
             draw.rounded_rectangle(
-                (x, y, x + CELL_WIDTH - 12, y + CELL_HEIGHT - 12),
+                (x, y, x + CELL_WIDTH - 12, y + CELL_HEIGHT - 8),
                 radius=8, fill=CARD, outline=BORDER, width=2,
             )
             draw.text((x + 10, y + 8), label, fill=TEXT, font=label_font)
@@ -152,6 +152,11 @@ def main() -> int:
     parser.add_argument("--original-image", action="append", required=True, metavar="LABEL=PATH")
     parser.add_argument("--candidate", action="append", required=True, metavar="VARIANT=DIR")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--title", default="Kleinwagen picker angle candidates")
+    parser.add_argument(
+        "--subtitle",
+        default="Original frames from one isolated run; viewer angles ranked by normalized silhouette IoU",
+    )
     args = parser.parse_args()
     print(compose(args))
     return 0

@@ -174,8 +174,9 @@ visual parity remain open.
       unmatched. This does not establish pixel parity.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
-      (run v19) with the integer scanline preview and regenerate the
-      representative comparison sheet and 104-vehicle catalog. See the
+      from the fresh v21 run with the integer scanline preview. The v21
+      per-vehicle PPM captures remain byte-identical to v18, and the row-2
+      angle sheet is attached to Draft PR #8. See the
       [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
       Wheel geometry, cap UVs, and cap material pass; reference comparison
       stays `not_compared`; native row-run masks and DirectDraw writes are
@@ -196,7 +197,7 @@ Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-9 report from run v19 records 104/104 passes for geometry, texture
+schema-9 report from run v21 records 104/104 passes for geometry, texture
 decode, pixel-format conversion, UV addressing, material binding, texture
 application, component-group metadata, generated wheel geometry, cap UVs,
 embedded cap material, GPU draw, visible geometry, and integer scanline
@@ -220,6 +221,11 @@ parity.
       relation to this generated mesh. The cap selector, corners, and
       executable-owned indexed material are now traced and rendered. Dynamic
       steering/spin remain open.
+- [x] Trace the separate queued object list through its pixel consumer.
+      `FUN_00421170` records pass through `FUN_00423a20` and
+      `FUN_00423c50`'s type-1 indexed-bitmap path; projected vehicle faces use
+      the distinct type-0 path. The selected runtime mesh index and its
+      relation to the type-3 component or wheel points remain unresolved.
 - [x] Capture the selected DirectDraw mode and returned surface format. The
       isolated trace records `SetDisplayMode(640, 480, 16)` and a locked
       640×480 backbuffer with pitch 1280 and RGB565 masks; the primary-surface
@@ -237,8 +243,11 @@ parity.
       as the earlier eight-row candidate review. These are qualitative livery
       results; silhouette ranking for Kleinwagen favors variant 0 in four of
       five frames. The setup's variant argument source is statically traced,
-      but the captured runtime value remains unread; visual comparisons remain
-      qualitative and every row stays `NOT_COMPARED`.
+      but the captured runtime value remains unread. For row 2, six angle
+      comparisons produce mean silhouette IoU 0.7751 for variant 0 and 0.7790
+      for variant 8, with per-frame winners split 4–2; the image threshold
+      includes livery pixels. Visual comparisons remain qualitative and every
+      row stays `NOT_COMPARED`.
 - [x] Implement the traced `FUN_004142e0` edge/span and packed-UV path in an
       optional CPU preview, with graphics-free regression vectors and a
       104-resource render pass. The preview uses the viewer projection and

@@ -124,7 +124,7 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced the schema-9 v19 report and 104
+The latest direct canonical render produced the schema-9 v21 report and 104
 PPM captures under ignored `analysis/raw/`. Those PPMs are byte-identical to
 the v18 captures already shown in the PR. Geometry, texture decode, pixel
 conversion, UV addressing, material binding, texture application,
@@ -147,36 +147,36 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   --integer-scanline-preview \
   --dat extracted/asphalt-duell/datfile.dat \
   --exe original/asphalt-duell/AsphaltDuell.exe \
-  --report analysis/raw/mcr06-stage-matrix-textured-v19-rowrun.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v19-rowrun
+  --report analysis/raw/mcr06-stage-matrix-textured-v21-20261102.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v21-rowrun
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v19-rowrun.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v19-rowrun \
+  --report analysis/raw/mcr06-stage-matrix-textured-v21-20261102.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v19-rowrun \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-integer-scanline-v19.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-integer-scanline-v21.png
 python3 analysis/scripts/render_mcr06_picker_camera_review.py \
   --source-sheet analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v19-rowrun \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-integer-scanline-v19.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-integer-scanline-v21.png
 ```
 
 The renderer still applies each face's signed selector, texture descriptor,
 masked indexed sample, and 32-level palette value. All 13 viewer variants were
-reviewed against the isolated picker thumbnails using the v19 integer-scanline
+reviewed against the isolated picker thumbnails using the v21 integer-scanline
 captures. Variant 8 remains the closest color-distribution candidate for the
 four representative vehicles and all eight captured rows under the same four
 hue-histogram settings; this does not identify the live selected DAT ID, camera,
 or variant and does not establish image parity. The refreshed ignored sheets
-are `vehicle-catalog-104-integer-scanline-v18.png`,
-`vehicle-picker-review-integer-scanline-v18.png`,
-`vehicle-variant-review-current-picker-scanline-v18.png`, and
-`mcr06-variants-rows2-5-integer-scanline-v18.png` under
+are `vehicle-catalog-104-integer-scanline-v21.png`,
+`vehicle-picker-review-integer-scanline-v21.png`,
+`vehicle-variant-review-current-picker-scanline-v21.png`, and
+`mcr06-variants-rows2-5-integer-scanline-v21.png` under
 `analysis/raw/mcr06-pr-evidence/`. The 104 catalog shows every resource. The
 representative review places Micro, Kleinwagen, Meloreas, and Hengst beside
-their v18 renders; the Kleinwagen crop in the eight-row sheet comes from a
+their v21 renders; the Kleinwagen crop in the eight-row sheet comes from a
 fresh isolated 2026-11-02 picker run. The other variant sheet compares
 variants 0–12 for rows 2–5. All sheets label projection, row-run filtering,
 lighting, and runtime variant as unmatched. The v18 color-only ranking is
@@ -191,8 +191,8 @@ selected variant 8. An exploratory hue-histogram rank against all 13 variants
 also selects variant 8 for each of the eight captured rows under all four
 tested bin/threshold settings. These are color-distribution observations only.
 
-The fresh v19 batch completed with 104 resources visible and zero failures
-under Mesa llvmpipe; its 104 PPMs are byte-identical to v18. Local dev and
+The fresh v21 batch completed with 104 resources visible and zero failures
+under Mesa llvmpipe; its 104 PPMs are byte-identical to v18 and v19. Local dev and
 graphics-free core tests pass after the row-run helper addition. The generated
 matrix records 104/104 passes for the viewer stages, `NOT_APPLIED` visibility
 masks, and `NOT_COMPARED` original references. The unmatched native projection,

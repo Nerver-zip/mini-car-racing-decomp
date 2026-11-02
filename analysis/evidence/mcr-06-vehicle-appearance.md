@@ -926,6 +926,33 @@ coverage data; it is not a projected vehicle-face draw. Thus the pointer from
 `+0x7cd4` is used during queue preprocessing, but neither that pointer nor the
 queued object ID has been tied to the procedural cylinder or a wheel.
 
+A fresh parent-to-consumer trace confirms where this queue ends. `FUN_00420e80`
+(RVA `0x20e80`, Evidence
+`ev_2905fc6ad5184227fd9e85d99a8d99fc49e905268b9dab35b38f6d970e71be53`)
+calls `FUN_00421170` after preparing the scene queue. `FUN_004215c0` (RVA
+`0x215c0`, Evidence
+`ev_63c8594e41163f1e4dc8c6ea4e86cfb0e507bd5bcbf8ad67172750f0e1ffa434`)
+calls that setup, prepares the list with `FUN_00423a20`, then passes it to
+`FUN_00423c50` once per visible vehicle. In the consumer (RVA `0x23c50`, fresh
+Evidence `ev_07d90aae37b8284343c5d2aa3542ebf53b06717c1e43f3294c53c8458a06f745`),
+type-0 objects follow the projected-geometry and face path through
+`FUN_00413700`/`FUN_004137a0`, while type-1 queue records call
+`FUN_00401050`/`FUN_00401120`, the clipped indexed-bitmap pixel path. The
+`FUN_00421170` records are the latter type. This closes the queue's consumer
+trace: it is separate from textured vehicle faces and does not establish a
+type-3 cylinder or wheel binding.
+
+The consumer trace and the earlier wheel-generator trace are preserved in the
+59-record local evidence export
+`analysis/raw/evidence-bundles/mcr06/mcr06-embedded-mesh-consumer-20261102-v1.json`.
+Fresh complete literal-byte searches again find the `+0x23240` field reference
+only in the setup load at VA `0x41ffd2`, and the `+0x7cd4` pointer references
+only at the three `FUN_00421170` queue submissions (search Evidence
+`ev_39cc52eaa2c5b686ae3d9d3fb2c46621c8a6bb084e81c7f0b7b0e0c6af5091c5` and
+`ev_95079883d255b39a800a06f08a47538b557bd29fcdea8e08375c4d6d4c902ca2`).
+This bounded literal-displacement search does not rule out generic, aliased,
+or computed writers, and the runtime table value remains unread.
+
 The type-1 queued ID is not linked to the cylinder handle. `FUN_00424900`
 stores that cylinder in base-handle slot 5, and `FUN_00424a70` references it
 three times in the per-model component list; no observed write or equality
@@ -1352,12 +1379,11 @@ environment or branch protection. No remote protected pass is available.
   and option value remain unknown. Confirm the normal vehicle pass's actual
   mode and other display formats. The new core resolver is still not used as
   the GL draw target.
-- Identify the mesh handle selected by the now-traced
-  `+0x23240` -> `+0x41070` -> `FUN_00424540` submission and identify the
-  producer of the `+0x7cd4` transform records. The three queue calls are
-  observed, but the queued ID and transform records are not yet tied to the
-  procedural type-3 cylinder, a selector-extracted vehicle part, or the four
-  contact points.
+- Read the runtime mesh index at `+0x23240` and identify the producer of the
+  `+0x7cd4` records. Their consumer is now traced to the type-1 indexed-bitmap
+  path, separate from projected vehicle faces; the index and records are still
+  not tied to the procedural type-3 cylinder, a selector-extracted part, or the
+  four wheel contact points.
 - Read the selected DAT variant from runtime state and match the recovered
   picker projection/rotation and lighting to the viewer. All four cropped
   thumbnails have a variant-8 livery candidate, but the selected DAT ID/variant
@@ -1765,3 +1791,118 @@ debugger caused the failures. All three probes are excluded from compatibility
 results and leave the runtime renderer mode, selected DAT variant, visibility
 resource, and view mask unknown. All 104 reference rows remain
 `NOT_COMPARED`; visibility masks remain `NOT_APPLIED`.
+
+## 2026-11-02 update: row-2 angle and silhouette comparison
+
+For the fresh `Straßenkreuzer` picker run above, captured six original-game
+frames at 53, 60, 75, 90, 105, and 115 seconds. Ran the tracked
+`analysis/scripts/capture_mcr06_picker_angle_sweep.sh` under its private Xvfb
+wrapper for model row 2, variant 0 / DAT 253 and variant 8 / DAT 261. Each
+37-frame sweep records its selected resource, pinned EXE/DAT hashes, viewer
+mode, and sampled angles in ignored `sweep.json` metadata. This exercises the
+viewer camera and does not inspect original-game process state.
+
+The normalized silhouette scorer ranked these best angles and intersection
+over union (IoU) values:
+
+| Original picker frame | Variant 0 / DAT 253 | Variant 8 / DAT 261 |
+| --- | ---: | ---: |
+| 53 s | 10° / 0.609 | 10° / 0.608 |
+| 60 s | 40° / 0.770 | 40° / 0.769 |
+| 75 s | 280° / 0.799 | 280° / 0.798 |
+| 90 s | 160° / 0.843 | 160° / 0.841 |
+| 105 s | 40° / 0.804 | 40° / 0.831 |
+| 115 s | 80° / 0.825 | 80° / 0.827 |
+
+The mean IoU is 0.7751 for variant 0 and 0.7790 for variant 8; variant 0
+scores higher on four frames and variant 8 on two. The mean advantage for
+variant 8 is mostly from the 105-second frame. The scorer thresholds rendered
+pixels against the background, so its foreground mask includes livery pixels
+as well as vehicle shape. Treat these as angle/appearance candidates only;
+they do not identify the live DAT variant or establish pixel parity. All 104
+reference rows remain `NOT_COMPARED`.
+
+The contact sheet attached to Draft PR #8 is
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-streetcruiser-angle-candidates-v4.png`.
+Reproduce the candidate sweeps, ranking, and sheet with:
+
+```sh
+MCR06_SWEEP_TAG=$(date -u +%Y%m%dT%H%M%SZ)
+MCR06_SWEEP_V0="analysis/raw/mcr06-angle-sweep-model2-v0-$MCR06_SWEEP_TAG"
+MCR06_SWEEP_V8="analysis/raw/mcr06-angle-sweep-model2-v8-$MCR06_SWEEP_TAG"
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 2 0 \
+  "$MCR06_SWEEP_V0"
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 2 8 \
+  "$MCR06_SWEEP_V8"
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-53s.png' \
+  --original-image '60s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-60s.png' \
+  --original-image '75s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-75s.png' \
+  --original-image '90s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-90s.png' \
+  --original-image '105s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-105s.png' \
+  --original-image '115s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-115s.png' \
+  --candidate "0=$MCR06_SWEEP_V0" \
+  --candidate "8=$MCR06_SWEEP_V8" \
+  --output analysis/raw/mcr06-angle-review-model2-scripted-20261102.json
+python3 analysis/scripts/render_mcr06_picker_angle_review.py \
+  --scores analysis/raw/mcr06-angle-review-model2-scripted-20261102.json \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-53s.png' \
+  --original-image '60s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-60s.png' \
+  --original-image '75s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-75s.png' \
+  --original-image '90s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-90s.png' \
+  --original-image '105s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-105s.png' \
+  --original-image '115s=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-115s.png' \
+  --candidate "0=$MCR06_SWEEP_V0" \
+  --candidate "8=$MCR06_SWEEP_V8" \
+  --title 'Straßenkreuzer picker angle candidates' \
+  --subtitle 'Six poses: mean IoU 0.7751 (v0) vs 0.7790 (v8); frame winners vary and do not resolve selection' \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-streetcruiser-angle-candidates-v4.png
+```
+
+## 2026-11-02 update: v21 full matrix and refreshed review sheets
+
+Ran the headless viewer under a private Xvfb display with Mesa llvmpipe,
+`--validate-all`, `--native-picker-camera`, `--integer-scanline-preview`, and
+`--capture-all`. The ignored schema-9 report is
+`analysis/raw/mcr06-stage-matrix-textured-v21-20261102.json`; the ignored
+104-image batch is `analysis/raw/mcr06-native-all-variants-v21-rowrun/`. The
+report is tied to executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, and the
+DAT hash remains
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+
+All 104 model/variant pairs rendered visibly with zero failures. Geometry,
+texture decode, pixel conversion, UV addressing, material binding, texture
+application, component-group metadata, generated wheel assembly, GPU draw,
+visible geometry, and integer scanline rendering pass 104/104. The 104 v21
+PPMs are byte-identical to both v18 and v19. Regenerated the 104-vehicle
+catalog, four-vehicle picker comparison, eight-row picker sheet, and rows 2–5
+variant sheet from v21; each is byte-identical to the corresponding v18 image.
+The refreshed six-pose row-2 sheet is also byte-identical to the v4 sheet
+already attached to Draft PR #8, so no duplicate media upload was needed.
+
+The tracked [stage matrix](mcr-06-stage-matrix.md) now points to the v21 report
+and contains all 104 rows. Visibility masks remain `NOT_APPLIED` and all
+original-reference comparisons remain `NOT_COMPARED`; these local pipeline
+passes and qualitative sheets do not establish pixel parity.
+
+Reproduce the 104-image run and tracked matrix with:
+
+```sh
+env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \
+  SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+  SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
+  timeout --signal=TERM --kill-after=3s 180s xvfb-run -a \
+  -s '-screen 0 1024x768x24 +extension GLX +render -noreset' \
+  ./build/dev/mcr_vehicle_viewer --validate-all --native-picker-camera \
+    --integer-scanline-preview \
+    --dat extracted/asphalt-duell/datfile.dat \
+    --exe original/asphalt-duell/AsphaltDuell.exe \
+    --report analysis/raw/mcr06-stage-matrix-textured-v21-20261102.json \
+    --capture-all analysis/raw/mcr06-native-all-variants-v21-rowrun
+python3 analysis/scripts/render_mcr06_stage_matrix.py \
+  --report analysis/raw/mcr06-stage-matrix-textured-v21-20261102.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
+  --output analysis/evidence/mcr-06-stage-matrix.md
+```

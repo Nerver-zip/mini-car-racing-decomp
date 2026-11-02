@@ -1349,3 +1349,38 @@ does not establish that debugging caused these outcomes, so they are excluded
 from compatibility results. Renderer mode, selected DAT variant, visibility
 resource, and view mask remain unknown. All 104 original-image comparisons remain
 `NOT_COMPARED`, and visibility masks remain `NOT_APPLIED`.
+
+## MCR-06 continuation: row-2 silhouette candidates
+
+2026-11-02. Added a tracked private-Xvfb viewer sweep helper and captured 37
+angles for model row 2, variant 0 / DAT 253 and variant 8 / DAT 261. Both
+manifests record the canonical EXE/DAT hashes and selected resource. Scored six
+isolated `Straßenkreuzer` picker frames from run `20261102T065320Z-1005075`.
+Mean normalized silhouette IoU is 0.7751 for variant 0 and 0.7790 for variant
+8; variant 0 scores higher in four frames and variant 8 in two. The 105-second
+frame supplies most of the variant-8 mean advantage. Since the thresholded
+mask includes rendered livery pixels, the result is inconclusive on runtime
+selection. The updated angle sheet is attached to Draft PR #8. Original-image
+parity remains `NOT_COMPARED` for all 104 resources.
+
+## docs(mcr-06): trace queued pixel consumer and refresh v21 matrix
+
+2026-11-02. Fresh Ghidra analysis traces the separate `+0x23240` submission
+through `FUN_00421170` and `FUN_00424540`, then through `FUN_00423a20` into
+`FUN_00423c50`. Its type-1 entries terminate in the clipped indexed-bitmap
+pixel path (`FUN_00401050`/`FUN_00401120`); the type-0 vehicle-face route uses
+`FUN_00413700`/`FUN_004137a0`. The queue is not evidence for a type-3 cylinder
+or wheel binding. Literal displacement searches expose no producer for the
+`+0x7cd4` transform pointer, but do not rule out generic or computed writers.
+The 59-record local REA bundle is
+`analysis/raw/evidence-bundles/mcr06/mcr06-embedded-mesh-consumer-20261102-v1.json`.
+
+The fresh private-Xvfb/llvmpipe v21 run captured all 104 model/variant pairs:
+104 visible, zero failures, and every required geometry, texture, conversion,
+UV, material, component-group, wheel, GPU, visible-geometry, and integer-scanline
+stage passed 104/104.
+All 104 PPMs are byte-identical to v18 and v19. Regenerated catalog and picker
+comparison sheets also match their v18 counterparts; the six-pose row-2 sheet
+matches the v4 image already attached to Draft PR #8. The tracked 104-row matrix
+now uses the v21 report. Original-reference comparisons remain
+`NOT_COMPARED`; visibility masks remain `NOT_APPLIED`.

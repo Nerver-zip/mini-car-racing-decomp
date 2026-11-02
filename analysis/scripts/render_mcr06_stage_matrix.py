@@ -116,7 +116,7 @@ def render(
     lines = [
         "# MCR-06 full stage matrix",
         "",
-        f"This tracked matrix is generated from the fresh schema-9 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. The integer preview applies recovered edge/span and UV stepping after the viewer's own projection; pipeline passes do not establish native-appearance compatibility. A graphics-free port of the native visibility-grid-to-row-run builder passes synthetic regressions, but the selected runtime map is not decoded or connected to the viewer, so those results are not counted in this 104-resource pipeline.",
+        f"This tracked matrix is generated from the fresh schema-9 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. The integer preview applies recovered edge/span and UV stepping after the viewer's own projection; pipeline passes do not establish native-appearance compatibility. A graphics-free port of the native visibility-grid-to-row-run builder passes synthetic regressions, and a hash-pinned metadata audit decodes all 50 table candidates with their static cell/span meanings resolved. The runtime-selected map and group mask remain unobserved, so row masks are not applied to these 104 renders.",
         "",
         "## Aggregate results",
         "",
@@ -125,10 +125,10 @@ def render(
         + "; ".join(f"{PIPELINE_LABELS[field]} {count}/104 `PASS`" for field, count in pipeline_counts.items())
         + ".",
         "- Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Dynamic steering and spin remain unverified.",
-        "- Native visibility masks: `NOT_APPLIED` for all 104 resources. The grid-to-row-run helper is covered by synthetic tests only; the runtime map and run-code meanings are not validated.",
+        "- Native visibility masks: `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. Static cell/span meanings are resolved; the runtime-selected resource and view mask remain unknown.",
         "- Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The orthographic fit is an approximation; native viewport projection, runtime angle, lighting, and renderer row-span masks remain unmatched.",
         "- Original-image comparison: 104/104 `NOT_COMPARED`; the available picker captures still differ in projection, lighting, rasterization, and confirmed runtime variant.",
-        "- Representative color-only review: variant 8 ranked closest for all eight captured picker rows under four hue-histogram settings. This supports a livery candidate only; it does not prove live selection or appearance parity and does not alter the 104 `NOT_COMPARED` rows.",
+        "- Representative color-only review: variant 8 ranked closest for all eight captured picker rows under four hue-histogram settings. A six-pose row-2 silhouette review averages 0.7751 for variant 0 and 0.7790 for variant 8, with variant 0 scoring higher on four frames and variant 8 on two; the foreground threshold includes livery pixels. These remain qualitative candidates and do not alter the 104 `NOT_COMPARED` rows.",
         "",
         "## Per-resource matrix",
         "",
