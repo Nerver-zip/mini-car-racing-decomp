@@ -107,9 +107,11 @@ descriptor maps to file offset 397432 in the pinned EXE; its 16-entry palette
 and 1024 indexed samples are read only from that hash-matched executable and
 bound as a separate material layer. The interactive viewer now provides U/O
 steering and I/K spin pose steps using the observed matrix order and the
-`0.024543691`-radian input increment. This diagnostic derives each pose from
-the zero-angle assembly; it does not read the normal vehicle pass's live queue
-bytes or reproduce the native 8.8 projection for nonzero wheel angles.
+`0.024543691`-radian byte increment. Static tracing now maps `+0x284` to
+steering on wheel group markers 1–2 and `+0x288` to spin on all four groups.
+The diagnostic derives each pose from the zero-angle assembly; it does not read
+live values from the normal vehicle pass or establish nonzero-angle pixel
+parity.
 Graphics-free regressions check the zero baseline, spin sign,
 reflection/steering order, and rear-wheel steering exclusion. The native
 renderer smoke test also draws a nonzero pose through both GPU and
@@ -130,34 +132,33 @@ searches confine the component-list fields to construction, activation,
 detached queueing, and reset functions; computed or aliased accesses remain
 outside that search.
 
-A follow-up trace rejects entity field `+0x7b8` as the direct source of the
-mesh angle bytes. `FUN_004201b0` passes its low byte to `FUN_00407850`, which
-stores it in a temporary record at `+0x1f` while setting `+0x1e` to zero.
-`FUN_00407a70` reads that byte as a signed branch/index and emits records with
-`+0x0e = 1`; `FUN_00424610` routes those through the sorted `+0x1ac04` list.
-The distinct mesh list `+0x1ac0c` supplies `+0x1e`/`+0x1f` to the object
-steering/spin fields in `FUN_00423c50`. Its writers and live values remain
-unresolved, so the viewer's wheel pose controls remain diagnostic. Full
-evidence and pinned-hash references are recorded in
-[`mcr-06-vehicle-appearance.md`](../analysis/evidence/mcr-06-vehicle-appearance.md).
-Reference comparison stays `not_compared` for every resource because the
-captures are not matched in camera and scale.
-See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
-for each model/variant's payload counts and pipeline results.
+The angle trace now distinguishes the two type-0 queues. `FUN_00423a20` tags
+category-0 records as type 0 and category-1 records as type 1. `FUN_00423c50`
+loads `+0x1e/+0x1f` and fills object fields `+0x284/+0x288` in the type-0
+branches of both `+0x1ac0c` and sorted `+0x1ac04`; type-1 records use the
+clipped raster path and skip those angle loads. The earlier `+0x7b8` candidate
+is a category-1 branch/index path through `FUN_00407850`/`FUN_00407a70`, not a
+wheel-angle source.
 
-The angle-byte path is now narrowed one step further. `FUN_004215c0` calls the
-per-frame builder `FUN_00420e80`, which invokes `FUN_0040fb10` to materialize
-component records. For classifier-1 entries, that helper stores a source
-pointer and metadata in the `+0x1b84` array, then sets `+0x0e = 0`; the queue
-organizer routes those records to `+0x1ac0c`. It leaves `+0x1e/+0x1f` unset.
-The separate `FUN_00424540` constructor receives object-ID records from
-`+0x7cd4` with `+0x0e = 1`, so those go to sorted list `+0x1ac04`; it also
-leaves the angle bytes unwritten.
-`FUN_00423c50` reads those bytes into object fields `+0x284/+0x288` before
-projection. This closes the record-to-projection path but does not identify
-the writer of the angle bytes or prove that this record class represents
-wheels. Evidence IDs and exact boundaries are in the
-[angle-record producer trace](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-narrow-the-angle-record-producer).
+Two producers reach the wheel fields. `FUN_0040b9c0`, called from
+`FUN_00420e80`, converts vehicle-state floats at `+0x778/+0x790` into the
+sorted type-0 record's angle bytes. `FUN_0040e6c0` conditionally copies bytes
+from 16-byte samples at `+0x413f0` into the unflagged type-0 record; the sample
+stream's producer is still unresolved. The per-vehicle `FUN_00408590` motion
+update writes the `+0x778` input from control/motion state and advances `+0x790`
+from motion projected onto the vehicle direction, matching their front-steer
+and all-wheel-spin consumers. That formula-to-role mapping is an inference;
+the live numeric values remain unobserved. `FUN_00413a60` passes each wheel
+marker to `FUN_00416470`; that consumer applies `+0x284` to markers 1–2 and
+`+0x288` to all four markers. The viewer's U/O and I/K controls step these
+native byte inputs, but they remain diagnostics and do not read live game
+state. Full evidence IDs, exact instructions, and hash references are in the
+[wheel-angle producer and consumer trace](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-resolve-wheel-angle-producers-and-mesh-consumer).
+
+Reference comparison remains `not_compared` for every resource because the
+captures are not matched in camera and scale. See the [full 104-row stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md) for per-resource payload
+counts and pipeline results.
 
 ## Wheel pose diagnostic capture
 
@@ -223,17 +224,20 @@ separate section. This does not change any of its 104 `NOT_COMPARED` reference
 statuses.
 
 The latest direct canonical render produced schema-9 report
-`analysis/raw/mcr06-stage-matrix-textured-v25-native-viewport-20261102.json`
-and 104 ignored PPM captures. V25 applies the recovered 8.8/16.16 picker
+`analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json`
+and 104 ignored PPM captures under
+`analysis/raw/mcr06-native-all-variants-v26-angle-trace`. V26 applies the recovered 8.8/16.16 picker
 transform and `FUN_004156c0` mode-2 viewport placement/clipping before the
 integer scanline pass and RGB565 resolve. The catalog preview chooses centered
 viewer offsets; it does not claim the game's runtime picker offsets. Geometry,
 texture decode, pixel conversion, UV addressing, material binding, texture
 application, component-group metadata, generated wheel geometry, cap UV and
 material, GPU draw, visible geometry, integer scanline, and native viewport
-clipping pass for all 104 resources. Runtime picker placement, row masks,
-lighting, angle and DAT selection, animated wheel groups, and pixel parity
-against a matched original capture remain unresolved. Therefore
+clipping pass for all 104 resources, with 104 visible and zero failures. The
+fresh v26 PPM captures are byte-identical to v25. Static tracing now resolves
+the angle-byte writers, queue filters, and wheel-group transform; runtime angle
+values, picker placement, row masks, lighting, DAT selection, animated poses,
+and pixel parity against a matched original capture remain unresolved. Therefore
 `reference_comparison_status` remains `not_compared` for every row.
 
 To reproduce the current matrix, all-vehicle catalog, and picker comparisons,
@@ -250,8 +254,8 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \
     --integer-scanline-preview \
     --dat extracted/asphalt-duell/datfile.dat \
     --exe original/asphalt-duell/AsphaltDuell.exe \
-    --report analysis/raw/mcr06-stage-matrix-textured-v25-native-viewport-20261102.json \
-    --capture-all analysis/raw/mcr06-native-all-variants-v25-native-viewport
+    --report analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json \
+    --capture-all analysis/raw/mcr06-native-all-variants-v26-angle-trace
 ```
 
 The renderer still applies each face's signed selector, texture descriptor,
@@ -303,21 +307,21 @@ python3 analysis/scripts/render_mcr06_picker_angle_review.py \
   --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-native-viewport-v25 \
   --output analysis/raw/mcr06-pr-evidence/vehicle-picker-kleinwagen-angle-candidates-native-viewport-v25.png
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v25-native-viewport-20261102.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
-  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
+  --report analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v26-angle-trace \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
   --color-ranking-report analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json \
   --angle-review-report analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json \
   --culling-diagnostic-report analysis/raw/mcr06-angle-review-four-representatives-culling-v25.json \
   --runtime-dat-read-report analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/dat-read-summary.json \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-native-viewport-v25.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v26-angle-trace \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-v26-angle-trace.png
 python3 analysis/scripts/render_mcr06_picker_camera_review.py \
   --source-sheet analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-native-viewport-v25.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v26-angle-trace \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-v26-angle-trace.png
 ```
 
 The comparison sheet is

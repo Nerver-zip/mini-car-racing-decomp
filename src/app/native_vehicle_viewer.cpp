@@ -196,9 +196,9 @@ void print_usage() {
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
         "  R reset camera; N toggle picker camera; J/L rotate picker by 2 degrees; W wireframe; V generated wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
         "  E toggle recovered integer scanline preview; with the picker camera it applies native 8.8/16.16 projection and FUN_004156c0 mode-2 clipping at viewer-centered offsets\n"
-        "  Runtime picker offsets, row masks, dynamic wheel transforms, lighting, and matched-frame parity remain open\n"
+        "  Runtime picker offsets, row masks, live wheel angle values, lighting, and matched-frame parity remain open\n"
         "  M reload current DAT resource; Escape quit\n"
-        "UV/material paths, embedded wheel caps, and static wheel geometry follow pinned-build evidence; RGB565 was observed in isolated Wine. Wheel animation, face lighting, and exact raster parity remain open.\n";
+        "UV/material paths, embedded wheel caps, wheel-group steering/spin transforms, and static geometry follow pinned-build evidence; RGB565 was observed in isolated Wine. Live wheel values, face lighting, and exact raster parity remain open.\n";
 }
 
 [[nodiscard]] std::string vehicle_name(std::size_t model) {
@@ -370,7 +370,7 @@ void write_validation_report(const std::filesystem::path& path,
         << (wheel_texture_loaded ? "loaded" : "not_supplied")
         << "\", \"width\": 64, \"height\": 16, \"palette_entries\": 16, \"file_offset\": 397432}"
         << ",\n  \"wheel_uv_status\": \"pass: FUN_00415ec0 writes cap corners across the 64x16 descriptor using U/256 and V/64\""
-        << ",\n  \"wheel_animation_status\": \"unverified: viewer reconstructs static zero-steering and zero-spin placement only\""
+        << ",\n  \"wheel_animation_status\": \"traced: angle bytes feed +0x284 steering on wheel groups 1-2 and +0x288 spin on all four groups; batch validation uses the zero-angle baseline; interactive controls step bytes diagnostically without sampling live game state\""
         << ",\n  \"reference_comparison_status\": \"not_compared: isolated picker captures were reviewed qualitatively, but model/variant and camera are not matched\""
         << ",\n  \"resources\": [\n";
     for (std::size_t i = 0; i < rows.size(); ++i) {
@@ -656,11 +656,12 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
 void print_controls() {
     std::cout << "Controls: 0-7 model, Left/Right variant, D default, PgUp/PgDn model, "
                  "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, V generated wheels, "
-                 "N picker camera, J/L picker angle +/-2 deg, U/O wheel steering -/+, I/K wheel spin -/+, "
+                 "N picker camera, J/L picker angle +/-2 deg, U/O steering byte -/+, I/K spin byte -/+, "
                  "E integer scanline preview, C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
     std::cout << "UV addressing, selector binding, palette conversion, and wheel cap material follow pinned-build evidence; "
-                 "RGB565 was observed in the isolated Wine run. U/O and I/K apply the traced wheel matrix order "
-                 "as a viewer pose diagnostic; live angle bytes and native 8.8 wheel projection remain unverified. "
+                 "RGB565 was observed in the isolated Wine run. U/O and I/K step the traced angle bytes and apply "
+                 "the wheel steering/spin matrix diagnostically; the viewer does not sample live game state, and "
+                 "nonzero-angle pixel parity remains unverified. "
                  "Exact face lighting, row masks, "
                  "and matched-angle original-image parity remain open.\n";
 }

@@ -166,8 +166,10 @@ and matched visual parity remain open.
       and raw-palette diagnostics. Trace the extra cap selector and 64×16 UV
       corners into the executable-owned indexed descriptor, then bind its
       pinned palette and samples in the renderer. The viewer's U/O and I/K
-      controls exercise the traced steering/spin matrix order as a diagnostic;
-      live angle values and native dynamic 8.8 projection remain unverified.
+      controls step the traced angle bytes through the native steering/spin
+      matrix as a diagnostic. The byte writers, type-0 queue consumers, and
+      front-pair/all-wheel group mapping are traced; live values and matched
+      nonzero-angle projection remain unverified.
 - [x] Compare isolated picker thumbnails for all eight labels against their
       model rows, with variant-8 visual candidates. The `row + 0xb0` label
       lookup and initialized string table map rows 0–7; fresh rows 2–5 captures

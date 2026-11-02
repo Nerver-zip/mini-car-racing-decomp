@@ -2663,3 +2663,115 @@ inspected producer does not supply the angle values. The record class has not
 been identified as specifically a wheel class. The `+0x7b8` entity path
 remains excluded as the direct writer, and live angle values and their writer
 remain unresolved.
+
+## 2026-11-02 follow-up: resolve wheel-angle producers and mesh consumer
+
+The executable remains pinned to SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. This
+section corrects the preceding producer hypothesis: category-1 records can
+enter `+0x1ac0c`, but they are tagged type 1 and do not feed the angle transform.
+
+`FUN_00423a20` (RVA `0x23a20`, Evidence
+`ev_8616b662f5da501abd25ac96f5fb9dc55ede3638c0383f510dc47f27bd3b620a`)
+tags the category-0 array at `+0xa54`, stride `0x2c`, with type 0 and the
+category-1 array at `+0x1b84`, stride `0x1c`, with type 1. `FUN_00423c50`
+(RVA `0x23c50`, assembly Evidence
+`ev_56c58b3b795e00684cfb126856e2d87b38ea4c4b85a4673fd2d858638af67a5ad0c`)
+has a type-0 branch in both the unflagged `+0x1ac0c` queue and the depth-sorted
+`+0x1ac04` queue. In each branch it loads `+0x1e/+0x1f`, multiplies each byte
+by the executable constant at `0x45cfa8` (`0.0245436914265`, float; Evidence
+`ev_914e8faba790c0bf12685634f61f15c9d47ad2c7bc18f79cf5ed93fc993ae7c0`),
+stores the radians into the pointed-to object's `+0x284/+0x288`, then calls
+`FUN_00413700` and `FUN_004137a0`. The unflagged-queue reads are at
+`0x423fe5`, `0x423ffe`, `0x42402e`, and `0x424083`; the sorted-queue reads and
+calls are at `0x42422a`, `0x424243`, `0x424273`, and `0x4242c8`. Type-1 entries
+use `FUN_00401050`/`FUN_00401120` and skip these angle loads.
+
+This is a wheel transform, not only a generic mesh transform. In
+`FUN_00413a60` (RVA `0x13a60`, assembly Evidence
+`ev_b8c3e9955f0bcc9ece21d376bfc9c8760e34fca7d438844c84fa42853c739e8c`),
+instruction `0x413b4c` reads the vertex group marker at `+0x12` and
+`0x413b64` passes it to `FUN_00416470`. In `FUN_00416470` (RVA `0x16470`,
+pseudocode Evidence
+`ev_35b3ed976cd8d5d41e123cafd7ce6d5d0eb5afd1debf0a63ab8fb104389cec98`,
+assembly Evidence
+`ev_9d36eaced7274ba23a4dfcb2bad8a6a5ae801ad103f827254f9eafb89a16c84f`),
+the transform reads `+0x288` at `0x4164bd` for every group and reads
+`+0x284` at `0x416504` only when the group marker is below 3. For the generated
+wheel markers 1–4, `+0x284` therefore steers groups 1 and 2 (the front pair),
+while `+0x288` spins all four. The viewer already applies this matrix order,
+side reflection, front-pair steering rule, and one-byte diagnostic steps from
+the zero-angle assembly.
+
+Two writers now reach those consumers:
+
+1. `FUN_0040b9c0` (RVA `0xb9c0`, pseudocode Evidence
+   `ev_5b4f4a0f6113e37bd380d9053849ed789cf7d91f87067ec249b4c3140316e8ee`,
+   assembly Evidence
+   `ev_79a0c878999f79437e19ff78de8ee869dd37e7df1ec0a32085da0215411bc795`)
+   is called by `FUN_00420e80` (RVA `0x20e80`; caller Evidence
+   `ev_80cbbc25460ae2195f9c2bc5ab76bffa8c50f5aba9b76899ee4e89b011a0ec94`).
+   It writes the calculated byte at record `+0x1e` at instruction `0x40bba3`
+   from vehicle-state float `+0x778`, divided by `1.3` and `pi`, then scaled
+   by 256 and passed through `FUN_00451f30` (`__ftol`, Evidence
+   `ev_f2b3ae7edabc7214f75ea0c710894942807163f352d16295c9c4711ff9603481`).
+   It writes `+0x1f` at `0x40bbc3` from state float `+0x790`, divided by 2
+   and `pi`, then scaled by 256 and converted the same way. The constants at
+   `0x45c4cc` (1.3), `0x45c3d8` (pi), `0x45c3a0` (2), and `0x45c4f8` (256)
+   were read from the pinned binary (Evidence `ev_cdf3f2b368bd2e0a32e8a5ff1df711c126dbf9b497556a750a5e1307e6c2e18f`,
+   `ev_da2ad9d6271856f7b96c616db5e03e052adadabfd0aa0f878d2e92fff4e045ff`,
+   `ev_34d8ab922bea19bbffe1e60b28d374583c322257111d4db390f9e69b4178f8a7`,
+   and `ev_af6c221d28b87246e4ad809efea39d712c9143a08dec519d14b9e0213dcc5794`).
+   This category-0 record sets `+0x0e = 1`, so `FUN_00424610` places it in
+   the sorted `+0x1ac04` queue, whose type-0 consumer applies the values.
+2. `FUN_0040e6c0` (RVA `0xe6c0`, pseudocode Evidence
+   `ev_315d9c94ce1a815112fb80af2e2c7c7d382ef5182090d86b4f82b51f485060ca`,
+   assembly Evidence
+   `ev_c4888b15a7c783a7432a0b50d4e3673f4d62870a4a241b05103bbb1ae1606ad6`)
+   is also called by `FUN_00420e80` (caller Evidence
+   `ev_14d4ea450063d8499e43318139ade19fa0857ebc8715054375aedfc9095b2473`)
+   when the top-level flag `+0x413ed` is set. It reads 16-byte samples from
+   `+0x413f0`, indexed by `(+0x16d4 >> 2)` with count `+0x4142c`, copies sample
+   bytes `+0x0b/+0x0c` to destination queue bytes `+0x1e/+0x1f` at instructions
+   `0x40e92d/0x40e933`, and clears the destination flag `+0x0e`. The category-0
+   type-0 record then enters `+0x1ac0c`. The producer of this optional sample
+   stream and its live sample values are not identified.
+
+The computed state fields used by `FUN_0040b9c0` are updated in the same
+vehicle motion path. `FUN_00408470` (RVA `0x8470`, pseudocode Evidence
+`ev_55d866274464614ed79487343e68ef8ad872c63a59bbbe1ac5554ee3371c477f`,
+assembly Evidence
+`ev_e7db3569161606ad50d811c3e18fc2545d0539619f1b8c7b5e47528f8ccbeab7`)
+calls `FUN_00408590` at `0x40852d` when the vehicle update flag is set; its
+resolved caller is `FUN_004201b0` (caller Evidence
+`ev_44eb5190f653c8ce3862ce2ac36d607112a6f5a59801d595b64b1694a2d652a6`).
+`FUN_00408590` (RVA `0x8590`, pseudocode Evidence
+`ev_71feeab048dc2a3cae83eeab2df474cce42839d8574366979493a8c05461e6a6`,
+assembly Evidence
+`ev_0d93072217d948b1919fcf27d287370ebac1d646304aa61d77d51ea457cf190b`)
+writes state `+0x778` at `0x408b22` from `+0x86c`, `+0x8a8`, and a speed-
+dependent weighting derived from `+0x730/+0xaa8`. It updates `+0x790` at
+`0x409434` by adding the projection of the `+0x738/+0x740` motion vector onto
+the `+0x750/+0x758` direction, divided by twice the product of update count
+`+0x8b8` and scale `+0x7e8`. This gives a direct static state-production path
+for the two values consumed by the normal type-0 vehicle record and
+strengthens the steering (`+0x778` to front-group `+0x284`) and spin (`+0x790`
+to all-group `+0x288`) interpretation. The field names and exact live values
+are still not observed; the formula-to-role labels remain an inference from
+the traced group application.
+
+`FUN_0040fb10`'s classifier-1 records remain category 1 and are skipped by the
+angle branches after type tagging. Its classifier-0 category-0 records enter
+the unflagged mesh queue but leave `+0x1e/+0x1f` untouched. The earlier
+`FUN_00407850` `+0x7b8` path writes a separate temporary record consumed as a
+signed category/index by `FUN_00407a70`; it does not provide the wheel angle
+bytes used by the type-0 mesh path.
+
+Observed statically: both producer-to-field paths, the motion-update formulas
+feeding `+0x778/+0x790`, byte-to-radian conversion, front-pair steering and
+four-wheel spin transform. Inference: `+0x778/+0x790` are steering/spin state
+based on their update formulas and group application in `FUN_00416470`.
+Unverified: captured live values in the original process, the optional sample
+stream's producer semantics, and pixel parity for a nonzero native wheel pose.
+The offline diagnostic is now evidence-mapped but still does not sample game
+state; the 104-resource catalog remains the zero-angle baseline.

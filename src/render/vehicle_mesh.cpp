@@ -170,8 +170,9 @@ VehicleMeshResult prepare_vehicle_mesh(
     // The pinned mode-1 loader creates these four wheel groups in
     // FUN_00415d20/FUN_00415ec0 and transforms them in FUN_00416470. The
     // source-space values below follow the generated vertex writes and the
-    // wheel matrix's static translation/reflection. Live steering, spin, and
-    // vehicle animation are zero in this viewer reconstruction.
+    // wheel matrix's static translation/reflection. The batch baseline uses
+    // zero angle bytes. Interactive diagnostic poses step the traced steering
+    // and spin inputs, but this offline viewer does not import live game state.
     if (payload.mode == 1U && payload.header_word_count >= 10U &&
         payload.header_words[1] == 1U) {
         const auto axle_front = static_cast<double>(
