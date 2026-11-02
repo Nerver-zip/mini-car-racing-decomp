@@ -2316,3 +2316,30 @@ skips the public check, so PR #8 reports `linux: SKIPPED`. This is expected
 policy behavior, not a validation pass. The protected asset workflow remains
 absent from `main`, with no protected environment, matching runner, or branch
 protection configured.
+
+## 2026-11-02 follow-up: delayed picker selector probe
+
+Two bounded private-Xvfb runs used the canonical, read-only mounted ISO and
+passed the runner's isolation smoke and pinned file hashes. The no-debug run
+`20261102T103241Z-1047034` captured the splash at 13 seconds, the player setup
+at 30 seconds, and the car picker at 55 seconds. Its Wine task list showed one
+unnamed process (PID 236; 218,896 KiB), alongside `explorer.exe`.
+
+The follow-up run `20261102T103509Z-1047874` used the same picker inputs and
+attached after the picker appeared. GDB connected to WPID `0x00ec`, installed
+a hardware breakpoint at `FUN_0044ee10` (VA `0x0044ee10`, RVA `0x4ee10`), and
+continued. The process later exited with `0xc0000005` before the breakpoint
+printed a selector value; none was recorded. GDB's `info proc mappings`
+command could not identify the remote process PID. Captures at 41 and 46
+seconds show the picker; the scheduled 55-second capture failed after the
+process exited. The no-debug run remained alive through its 55-second capture.
+This timing correlates the exit with the attach attempt, but does not establish
+its cause. It is not evidence for a runtime selector or copy-protection
+behavior.
+
+The ignored per-run logs and captures remain under `analysis/raw/`; no runtime
+image or trace was published. Runtime DAT selection, picker offsets, row-mask
+selection, and matched pixel parity remain unverified. The schema-9 v25 matrix
+was regenerated from its pinned report and 104 PPMs with no tracked diff. A
+fresh dev CTest run passed 19/19, including the canonical 104-resource
+validator; core CTest passed 17/17.

@@ -634,3 +634,22 @@ Draft; GitHub reports `linux: SKIPPED` under `main`'s Draft-check policy. The
 protected workflow is absent from `main`, and there is no configured matching
 runner, protected environment, or branch protection, so a protected remote
 result remains unavailable.
+
+## 2026-11-02 delayed selector attach follow-up
+
+The no-debug private-Xvfb run `20261102T103241Z-1047034` reached the car picker
+and captured it at 55 seconds. In run `20261102T103509Z-1047874`, GDB attached
+after the picker appeared, installed a hardware breakpoint at
+`FUN_0044ee10` (RVA `0x4ee10`), and continued. The target exited with
+`0xc0000005` before the breakpoint fired. No selector value was recorded, and
+the cause of the exit is undetermined. Detailed run evidence is in
+[the MCR-06 evidence record](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-delayed-picker-selector-probe).
+
+The v25 stage matrix regenerated without a diff: all 104 resources pass each
+viewer stage and retain `NOT_COMPARED` original-image status. Fresh local
+validation passed dev CTest 19/19, including the canonical 104-resource test,
+and graphics-free core CTest 17/17. PR #8 remains Draft. `main`'s Draft policy
+intentionally skips public CI; GitHub reports `linux: SKIPPED`. This does not
+provide the separate protected asset-runner result, which remains unavailable
+because the default branch has no branch protection, matching environment,
+or self-hosted runner.

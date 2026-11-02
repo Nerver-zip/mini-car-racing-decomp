@@ -1469,3 +1469,22 @@ remains `NEEDS FOLLOW-UP`, and the PR remains Draft. On `main` at
 `SKIPPED` by the Draft policy. This is expected, not a validation result. The
 protected workflow, environment, runner, and branch protection remain
 unconfigured, so no protected remote result is available.
+
+## docs(mcr-06): record delayed selector attach outcome
+
+2026-11-02. The no-debug isolated run `20261102T103241Z-1047034` reached the
+vehicle picker. A second private-Xvfb run, `20261102T103509Z-1047874`, attached
+GDB to the unnamed Wine child after the picker appeared and installed a
+hardware breakpoint at `FUN_0044ee10` (RVA `0x4ee10`). The target exited with
+`0xc0000005` before the breakpoint fired; no selector was captured. This
+correlates the failure with the attach attempt but does not establish cause.
+The detailed evidence and limitations are recorded in
+`analysis/evidence/mcr-06-vehicle-appearance.md`.
+
+Regenerated the v25 104-resource stage matrix from its hash-bound report and
+PPM captures; it produced no tracked diff. All 14 viewer stages pass 104/104,
+while all reference comparisons remain `NOT_COMPARED`. Fresh dev CTest passed
+19/19, including canonical appearance validation; core CTest passed 17/17.
+Draft PR #8 still reports `linux: SKIPPED` under `main`'s Draft policy. No
+protected branch, environment, or self-hosted runner is configured, so a
+protected remote asset result remains unavailable.
