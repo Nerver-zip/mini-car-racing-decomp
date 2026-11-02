@@ -305,6 +305,7 @@ struct NativeRenderer::Impl {
     std::unique_ptr<GpuScene> scene;
     std::string graphics_info;
     bool last_draw_was_scanline{};
+    bool scanline_native_viewport_clipping_succeeded{};
     std::size_t scanline_geometry_pixels{};
 
     explicit Impl(const NativeRendererConfig& config) {
@@ -818,6 +819,7 @@ struct NativeRenderer::Impl {
                                int viewport_width, int viewport_height,
                                bool backface_culling,
                                bool show_native_wheels) {
+        scanline_native_viewport_clipping_succeeded = false;
         struct ScreenPoint {
             double x{};
             double y{};
@@ -833,13 +835,8 @@ struct NativeRenderer::Impl {
         const auto render_width = viewport_width * 2;
         const auto render_height = viewport_height * 2;
         std::optional<NativePickerProjection> native_projection;
-        double native_scale = 1.0;
-        double native_min_x = 0.0;
-        double native_min_y = 0.0;
         double native_min_z = 0.0;
         double native_max_z = 0.0;
-        double native_offset_x = 0.0;
-        double native_offset_y = 0.0;
         if (camera.native_picker_view_enabled()) {
             auto result = project_native_picker_geometry(
                 scene->projection_vertices,
@@ -848,36 +845,31 @@ struct NativeRenderer::Impl {
             if (const auto* projection =
                     std::get_if<NativePickerProjection>(&result)) {
                 native_projection = *projection;
-                auto minimum_x = std::numeric_limits<double>::infinity();
-                auto maximum_x = -std::numeric_limits<double>::infinity();
-                auto minimum_y = std::numeric_limits<double>::infinity();
-                auto maximum_y = -std::numeric_limits<double>::infinity();
                 auto minimum_z = std::numeric_limits<double>::infinity();
                 auto maximum_z = -std::numeric_limits<double>::infinity();
                 for (const auto& vertex : native_projection->vertices) {
-                    const auto x = static_cast<double>(vertex.x_16_16) / 65'536.0;
-                    const auto y = static_cast<double>(vertex.y);
                     const auto z = static_cast<double>(vertex.z_16_16) / 65'536.0;
-                    minimum_x = std::min(minimum_x, x);
-                    maximum_x = std::max(maximum_x, x);
-                    minimum_y = std::min(minimum_y, y);
-                    maximum_y = std::max(maximum_y, y);
                     minimum_z = std::min(minimum_z, z);
                     maximum_z = std::max(maximum_z, z);
                 }
-                native_min_x = minimum_x;
-                native_min_y = minimum_y;
                 native_min_z = minimum_z;
                 native_max_z = maximum_z;
-                const auto extent_x = std::max(maximum_x - minimum_x, 1.0);
-                const auto extent_y = std::max(maximum_y - minimum_y, 1.0);
-                native_scale = std::min(
-                    static_cast<double>(render_width) * 0.88 / extent_x,
-                    static_cast<double>(render_height) * 0.88 / extent_y);
-                native_offset_x =
-                    (static_cast<double>(render_width) - extent_x * native_scale) * 0.5;
-                native_offset_y =
-                    (static_cast<double>(render_height) - extent_y * native_scale) * 0.5;
+                // The catalog preview centers each native projected bound in
+                // its own logical viewport. These are viewer placement inputs;
+                // FUN_004156c0 then applies the observed mode-2 offsets and
+                // clipping without rescaling the projected vehicle.
+                const auto target_left =
+                    (viewport_width - native_projection->bounds.width / 2) / 2;
+                const auto target_top =
+                    (viewport_height - native_projection->bounds.height / 2) / 2;
+                const auto offset_x =
+                    target_left - native_projection->bounds.x_origin / 2;
+                const auto offset_y =
+                    target_top - native_projection->bounds.y_origin / 2;
+                scanline_native_viewport_clipping_succeeded =
+                    apply_native_picker_viewport_mode2(
+                    *native_projection, viewport_width, viewport_height,
+                    offset_x, offset_y);
             } else {
                 throw std::runtime_error(
                     "native picker projection has no source vertices");
@@ -919,10 +911,12 @@ struct NativeRenderer::Impl {
                     const auto native_y = static_cast<double>(point.y);
                     const auto native_z =
                         static_cast<double>(point.z_16_16) / 65'536.0;
-                    screen_x = (native_x - native_min_x) * native_scale +
-                               native_offset_x;
-                    screen_y = (native_y - native_min_y) * native_scale +
-                               native_offset_y;
+                    screen_x =
+                        static_cast<double>(native_projection->bounds.x_origin) * 2.0 +
+                        native_x;
+                    screen_y =
+                        static_cast<double>(native_projection->bounds.y_origin) * 2.0 +
+                        native_y;
                     const auto z_range = std::max(native_max_z - native_min_z, 1.0);
                     screen_depth = 0.1 + (native_z - native_min_z) / z_range * 0.8;
                 } else {
@@ -1225,6 +1219,7 @@ void NativeRenderer::draw(const OrbitCamera& camera,
 
     const auto matrices = camera.matrices(main_width, height);
     const auto mvp = multiply(matrices.projection, matrices.view);
+    impl_->scanline_native_viewport_clipping_succeeded = false;
     impl_->last_draw_was_scanline = options.native_scanline_preview &&
                                     !options.wireframe;
     if (impl_->last_draw_was_scanline) {
@@ -1317,6 +1312,11 @@ std::size_t NativeRenderer::read_geometry_coverage_pixels(int width, int height)
     if (glGetError() != GL_NO_ERROR) throw std::runtime_error("OpenGL depth read failed");
     return static_cast<std::size_t>(std::count_if(depth.begin(), depth.end(),
         [](float value) { return value < 0.99999F; }));
+}
+
+bool NativeRenderer::native_viewport_clipping_succeeded() const noexcept {
+    return impl_ != nullptr &&
+           impl_->scanline_native_viewport_clipping_succeeded;
 }
 
 } // namespace mcr::render

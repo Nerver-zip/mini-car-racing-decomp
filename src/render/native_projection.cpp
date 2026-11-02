@@ -40,6 +40,12 @@ namespace {
     return std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(value));
 }
 
+[[nodiscard]] std::int32_t truncate_half(std::int32_t value) noexcept {
+    // The native path uses CDQ; SUB EAX, EDX; SAR EAX, 1, which rounds
+    // negative odd values toward zero rather than toward negative infinity.
+    return value / 2;
+}
+
 [[nodiscard]] std::int32_t transform_row(
     const std::array<std::int32_t, 12>& matrix, std::size_t row,
     const formats::AsphaltDuellMeshVertex& vertex) noexcept {
@@ -110,6 +116,57 @@ NativePickerProjectionResult project_native_picker_geometry(
     if ((static_cast<std::uint32_t>(height) & 1U) != 0U) height = wrap_add(height, 1);
     projection.bounds = {x_origin, y_origin, width, height};
     return projection;
+}
+
+bool apply_native_picker_viewport_mode2(
+    NativePickerProjection& projection,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height,
+    std::int32_t offset_x,
+    std::int32_t offset_y) noexcept {
+    auto& bounds = projection.bounds;
+    auto top = wrap_add(bounds.y_origin, wrap_mul(offset_y, 2));
+    if (truncate_half(top) < 0) {
+        for (auto& vertex : projection.vertices) {
+            vertex.y = low_signed_word(
+                wrap_add(static_cast<std::int32_t>(vertex.y), top));
+        }
+        bounds.y_origin = 0;
+        bounds.height = wrap_add(bounds.height, top);
+        if ((static_cast<std::uint32_t>(bounds.height) & 1U) != 0U) {
+            bounds.height = wrap_add(bounds.height, 1);
+        }
+    } else {
+        bounds.y_origin = truncate_half(top);
+    }
+    if (wrap_add(truncate_half(bounds.height), bounds.y_origin) >
+        viewport_height) {
+        bounds.height = wrap_mul(
+            wrap_sub(viewport_height, bounds.y_origin), 2);
+    }
+
+    auto left = wrap_add(bounds.x_origin, wrap_mul(offset_x, 2));
+    if (truncate_half(left) < 0) {
+        const auto fixed_shift = std::bit_cast<std::int32_t>(
+            static_cast<std::uint32_t>(left) << 16U);
+        for (auto& vertex : projection.vertices) {
+            vertex.x_16_16 = wrap_add(vertex.x_16_16, fixed_shift);
+        }
+        bounds.x_origin = 0;
+        bounds.width = wrap_add(bounds.width, left);
+        if ((static_cast<std::uint32_t>(bounds.width) & 1U) != 0U) {
+            bounds.width = wrap_add(bounds.width, 1);
+        }
+    } else {
+        bounds.x_origin = truncate_half(left);
+    }
+    if (wrap_add(truncate_half(bounds.width), bounds.x_origin) >
+        viewport_width) {
+        bounds.width = wrap_mul(
+            wrap_sub(viewport_width, bounds.x_origin), 2);
+    }
+
+    return bounds.height > 0 && bounds.width > 0;
 }
 
 } // namespace mcr::render

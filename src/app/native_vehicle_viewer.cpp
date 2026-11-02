@@ -195,8 +195,8 @@ void print_usage() {
         "  0-7 select model; Left/Right select variants 0-12; D selects default variant\n"
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
         "  R reset camera; N toggle picker camera; J/L rotate picker by 2 degrees; W wireframe; V generated wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
-        "  E toggle recovered integer scanline preview; with the picker camera it applies native 8.8/16.16 vertex projection and mode-2 parity before a viewer-only viewport fit\n"
-        "  Native viewport offsets/clipping, row masks, dynamic wheel transforms, and matched-frame parity remain open\n"
+        "  E toggle recovered integer scanline preview; with the picker camera it applies native 8.8/16.16 projection and FUN_004156c0 mode-2 clipping at viewer-centered offsets\n"
+        "  Runtime picker offsets, row masks, dynamic wheel transforms, lighting, and matched-frame parity remain open\n"
         "  M reload current DAT resource; Escape quit\n"
         "UV/material paths, embedded wheel caps, and static wheel geometry follow pinned-build evidence; RGB565 was observed in isolated Wine. Wheel animation, face lighting, and exact raster parity remain open.\n";
 }
@@ -291,6 +291,7 @@ struct ValidationRow {
     std::size_t wheel_vertices{};
     std::size_t wheel_faces{};
     bool integer_scanline_rendered{};
+    bool native_viewport_clipping{};
     std::string failure;
 };
 
@@ -319,12 +320,12 @@ void write_validation_report(const std::filesystem::path& path,
         << ", \"projection\": \""
         << (native_picker_camera
                 ? (native_scanline_preview
-                       ? "native_integer_vertex_transform_with_viewer_extent_fit"
+                       ? "native_integer_vertex_transform_with_mode2_viewport_clipping"
                        : "orthographic_fit_approximation")
                 : "perspective_orbit")
         << "\", \"native_projection_parity\": \""
         << (native_picker_camera && native_scanline_preview
-                ? "fixed_point_vertex_transform_centering_and_mode2_parity_only"
+                ? "fixed_point_vertex_transform_and_mode2_clipping_with_viewer_center_placement"
                 : "not_reproduced")
         << "\"}"
         << ",\n  \"summary\": {\"total\": " << rows.size()
@@ -340,18 +341,23 @@ void write_validation_report(const std::filesystem::path& path,
         << ",\n  \"uv_addressing\": \"signed corner pairs use u/256 and v/64 texel units; sample=((V>>6&0xff)<<6 | (U>>8&0x3f)) & (opaque_word>>2)\""
         << ",\n  \"uv_rasterization_status\": \""
         << (native_scanline_preview
-                ? "viewer uses FUN_004142e0 edge/span IDIV and packed UV stepping; with the native picker camera it first applies the pinned 8.8 coefficient matrix, wrapped 16.16 vertex products, rounded centering, and mode-2 even-origin parity, then fits the projected extent to the preview viewport; FUN_00414d00 resolves RGB565; native viewport offsets/clipping, row masks, and matched-frame parity remain open"
+                ? "viewer uses FUN_004142e0 edge/span IDIV and packed UV stepping; with the native picker camera it applies the pinned 8.8 coefficient matrix, wrapped 16.16 vertex products, rounded centering, and mode-2 even-origin parity, then applies FUN_004156c0 viewport clipping at viewer-chosen centered offsets; FUN_00414d00 resolves RGB565; runtime picker offsets, row masks, lighting, and matched-frame parity remain open"
                 : "viewer uses OpenGL screen-space affine interpolation and nearest indexed lookup; exact native span rounding remains unverified")
         << "\""
         << ",\n  \"integer_scanline_preview_status\": \""
         << (native_scanline_preview ? "pass: every visible face is submitted through the recovered integer scanline helper" : "not_run")
+        << "\""
+        << ",\n  \"native_viewport_status\": \""
+        << (native_picker_camera && native_scanline_preview
+                ? "pass: FUN_004156c0 mode-2 offsets and clipping; preview supplies centered viewer offsets"
+                : "not_run")
         << "\""
         << ",\n  \"face_metadata_status\": \"canonical post-texture face bytes have zero high nibbles; the renderer backface color exception is absent in the 104-resource corpus\""
         << ",\n  \"component_group_status\": \"the loader copies one post-texture byte per face to object +0x4c; FUN_00424a70 extracts groups 1-9 as component render objects, distinct from the texture selector at face +28\""
         << ",\n  \"shading_status\": \"native 32-level integer ramp and mask conversion; viewer light direction and resulting face levels are inferred\""
         << ",\n  \"quad_interpolation_status\": \""
         << (native_scanline_preview
-                ? "four-corner polygons use one recovered two-edge span per row; native fixed-point vertex transform and mode-2 parity are applied only with the picker camera, while native viewport clipping and renderer row masks are not reproduced"
+                ? "four-corner polygons use one recovered two-edge span per row; native fixed-point vertex transform and mode-2 viewport clipping are applied only with the picker camera; runtime offsets and renderer row masks remain unmatched"
                 : "viewer splits quads on diagonal 0-2; exact native polygon scanline equivalence is unverified")
         << "\""
         << ",\n  \"wheel_assembly_status\": \"native_geometry: FUN_00415d20 generates 64 vertices and FUN_00415ec0 generates 52 faces; FUN_00416470 supplies the four static placements and side reflection\""
@@ -418,6 +424,9 @@ void write_validation_report(const std::filesystem::path& path,
             << ", \"geometry_pixels\": " << r.geometry_pixels
             << ", \"integer_scanline_render_pass\": \""
             << (r.integer_scanline_rendered ? "pass" : "not_run") << "\""
+            << ", \"native_viewport_clipping_pass\": \""
+            << (r.native_viewport_clipping ? "pass" :
+                (native_picker_camera && native_scanline_preview ? "fail" : "not_run")) << "\""
             << ", \"reference_comparison_status\": \"not_compared\""
             << ", \"component_group_face_counts\": {";
         bool first_group = true;
@@ -535,6 +544,8 @@ void write_validation_report(const std::filesystem::path& path,
                 renderer.draw(camera, frame);
                 row.draw = true;
                 row.integer_scanline_rendered = options.native_scanline_preview;
+                row.native_viewport_clipping =
+                    renderer.native_viewport_clipping_succeeded();
                 row.wheel_geometry_rendered = row.wheel_instances == 4U &&
                     row.wheel_vertices == 64U && row.wheel_faces == 52U;
                 row.wheel_material = row.draw && wheel_material_bound;

@@ -2241,3 +2241,78 @@ for Draft PRs, so `linux: SKIPPED` is expected and is not validation. The
 protected workflow, environment, runner, and branch protection remain absent
 from `main`; no remote protected result is available. The PR stays Draft with
 recommendation `NEEDS FOLLOW-UP`.
+
+## 2026-11-02 follow-up: mode-2 viewport placement and clipping
+
+This update is bound to the canonical `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+Ghidra Evidence was retained in
+`analysis/raw/evidence-bundles/mcr06/mcr06-native-projection-runtime-fidelity-20261102-v1.json`.
+`FUN_00413700` (RVA `0x13700`, Evidence
+`ev_796bf19cd1405eaba423949d9735f6e1f84881613ab434eddb05cc99244b479f`)
+stores its caller's X/Y offsets at object `+0x0c/+0x10`, calls
+`FUN_00413a60`, then calls `FUN_004156c0` (RVA `0x156c0`, Evidence
+`ev_6ce717c80ca46fc0f7525db4b939b4fe4eec481bf2e343276d1ce9fc9acc6166`).
+`FUN_004237c0` (RVA `0x237c0`, Evidence
+`ev_0a086244610ae093ac905de0fa62ccdf1cd0bf2fa52396b9b7d95dfec9307e67`)
+passes the renderer dimensions and mode into `FUN_00413450`; this establishes
+the viewport configuration flow but does not establish the live picker
+offsets selected at runtime.
+
+The mode-2 branch of `FUN_004156c0` is corroborated against assembly in the
+same function body (`0x4156c0–0x415a3f`): it adds twice the Y offset to the Y
+origin at `0x4158ad–0x4158b9`, translates signed-short vertex rows and trims
+the height when the top crosses zero at `0x4158c2–0x4158fa`, and clips the
+bottom against viewport height at `0x415902–0x415920`. It then adds twice the
+X offset at `0x415926–0x415932`, translates 16.16 vertex X values and trims
+width when the left crosses zero at `0x41593b–0x41598a`, and clips the right
+edge against viewport width at `0x41599e–0x4159b0`. The return path rejects an
+empty clipped extent at `0x4159c2–0x4159dc`; the nonempty path sets the
+intermediate-buffer pitch at `0x4159dd–0x415a26`. The mode-2 `CDQ/SUB/SAR`
+sequences implement truncation toward zero for negative odd half-coordinates.
+
+`apply_native_picker_viewport_mode2()` ports these placement, translation,
+parity, clipping, and empty-result rules in graphics-free code. Regression
+cases cover centered placement, each of the four clipping edges, vertex
+translation, negative odd half-coordinate truncation, even-extent correction,
+and an object outside the viewport. The optional viewer supplies
+centered offsets as display inputs and maps the returned logical origin into
+its 2× backing buffer. It no longer rescales projected geometry to fill the
+window. Thus the native clipping operation is implemented, but the viewer's
+chosen center offsets are not claimed as the original game's live object
+coordinates.
+
+The new schema-9 report
+`analysis/raw/mcr06-stage-matrix-textured-v25-native-viewport-20261102.json`
+and 104 ignored captures in
+`analysis/raw/mcr06-native-all-variants-v25-native-viewport/` are bound to the
+canonical EXE and DAT hashes. All 104 rows pass geometry, decode, RGB565
+conversion, UV addressing, material binding, texture application, component
+group metadata, four-wheel geometry, cap UV/material, GPU upload, visible
+geometry, integer scanline rendering, and mode-2 viewport clipping. All 104
+capture comparisons remain `NOT_COMPARED`; all visibility masks remain
+`NOT_APPLIED`.
+
+The refreshed eight-row color report
+`analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json` ranks
+variant 8 first in all 32 hue-histogram comparisons. A fresh 37-angle sweep
+for Kleinwagen variants 0 and 8 was compared against five isolated picker
+poses from run `20261102T044346Z-980451`. The independently normalized best
+silhouette means are 0.7776 and 0.7778 for variants 0 and 8; variant 8 scores
+higher in four of five poses. These low-margin candidate rankings include
+livery pixels and do not establish the live DAT variant, projection, lighting,
+or pixel parity. Updated local sheets are
+`vehicle-catalog-104-native-viewport-v25.png`,
+`vehicle-picker-candidates-native-viewport-v25.png`,
+`vehicle-variant-review-all-rows-native-viewport-v25.png`, and
+`vehicle-picker-kleinwagen-angle-candidates-native-viewport-v25.png` under
+`analysis/raw/mcr06-pr-evidence/`.
+
+After these source edits, the development build and CTest pass **19/19**,
+including the canonical 104-resource validation. The fresh matrix records
+104/104 native viewport clipping passes. GitHub's current `main` commit is
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`; its Draft-PR policy intentionally
+skips the public check, so PR #8 reports `linux: SKIPPED`. This is expected
+policy behavior, not a validation pass. The protected asset workflow remains
+absent from `main`, with no protected environment, matching runner, or branch
+protection configured.

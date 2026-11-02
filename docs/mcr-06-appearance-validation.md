@@ -126,23 +126,23 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced the schema-9 v24 report and 104
-PPM captures under ignored `analysis/raw/`. V24 applies the recovered native
-fixed-point picker vertex stage before the viewer extent fit, integer scanline
-pass and mode-2 RGB565 resolve, so these PPMs differ from v23. Geometry,
+The latest direct canonical render produced schema-9 report
+`analysis/raw/mcr06-stage-matrix-textured-v25-native-viewport-20261102.json`
+and 104 ignored PPM captures. V25 applies the recovered 8.8/16.16 picker
+transform and `FUN_004156c0` mode-2 viewport placement/clipping before the
+integer scanline pass and RGB565 resolve. The catalog preview chooses centered
+viewer offsets; it does not claim the game's runtime picker offsets. Geometry,
 texture decode, pixel conversion, UV addressing, material binding, texture
-application, component-group metadata, generated wheel geometry, wheel-cap UV
-and material, GPU draw, visible geometry, and integer scanline render pass for
-all 104 resources. The optional `--native-picker-camera` mode applies the
-traced 8.8 coefficient matrix, wrapped 16.16 body/group-zero vertex transform,
-rounded origin, signed-short rows, and mode-2 parity at its observed initial
-90-degree angle. The preview then fits those coordinates to its own viewport;
-native `FUN_004156c0` offsets/clipping, dynamic wheel-group transforms, and
-row-run filtering remain unimplemented.
-Therefore `reference_comparison_status` remains `not_compared` for every row.
+application, component-group metadata, generated wheel geometry, cap UV and
+material, GPU draw, visible geometry, integer scanline, and native viewport
+clipping pass for all 104 resources. Runtime picker placement, row masks,
+lighting, angle and DAT selection, animated wheel groups, and pixel parity
+against a matched original capture remain unresolved. Therefore
+`reference_comparison_status` remains `not_compared` for every row.
 
-To reproduce the current matrix, all-vehicle catalog, and representative
-picker review:
+To reproduce the current matrix, all-vehicle catalog, and picker comparisons,
+first run the canonical batch. Generate the color and angle reports below
+before rendering the tracked matrix.
 
 ```sh
 env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \
@@ -154,38 +154,78 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \
     --integer-scanline-preview \
     --dat extracted/asphalt-duell/datfile.dat \
     --exe original/asphalt-duell/AsphaltDuell.exe \
-    --report analysis/raw/mcr06-stage-matrix-textured-v24-native-projection-20261102.json \
-    --capture-all analysis/raw/mcr06-native-all-variants-v24-native-projection
-python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v24-native-projection-20261102.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
-  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v23-fixed-matrix \
-  --output analysis/evidence/mcr-06-stage-matrix.md
-python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-native-projection-v24.png
-python3 analysis/scripts/render_mcr06_picker_camera_review.py \
-  --source-sheet analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-native-projection-v24.png
+    --report analysis/raw/mcr06-stage-matrix-textured-v25-native-viewport-20261102.json \
+    --capture-all analysis/raw/mcr06-native-all-variants-v25-native-viewport
 ```
 
 The renderer still applies each face's signed selector, texture descriptor,
 masked indexed sample, and 32-level palette value. The current color review
-uses v24 captures: `analysis/raw/mcr06-variant-color-ranking-v10-native-projection-v24.json`
-ranks variant 8 first for all eight isolated picker rows under four histogram
-settings. For the fresh Kleinwagen crop its Jensen–Shannon divergences are
-0.49980949, 0.51518388, 0.58227117, and 0.32113234. This ranks livery
-candidates only; it does not establish the live selected DAT ID, camera,
-lighting, or pixel parity. The refreshed ignored sheets under
-`analysis/raw/mcr06-pr-evidence/` are
-`vehicle-catalog-104-native-projection-v24.png`,
-`vehicle-picker-review-native-projection-v24.png`,
-`vehicle-picker-candidates-native-projection-v24.png`, and
-`vehicle-variant-review-all-rows-native-projection-v24.png`. They show all 104
-resources, four representative vehicles, and all 13 variants for each of the
-eight captured picker rows. Their projection, row-run filtering, lighting,
-and runtime variant remain unmatched.
+uses v25 captures:
+`analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json` ranks
+variant 8 first for all eight isolated picker rows under four histogram
+settings. This is a livery candidate only; it does not establish the live DAT
+ID, camera, lighting, or pixel parity. Refreshed ignored evidence includes the
+104-resource catalog, eight original picker crops against variants 0 and 8,
+and all 13 candidates for each of the eight picker rows. Their runtime camera,
+row-mask filtering, lighting, and selected variant remain unmatched.
+
+Reproduce the v25 color ranking and five-pose Kleinwagen angle comparison:
+
+```sh
+python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
+  --capture '0=analysis/raw/runtime-traces/mcr03/followup/20261101T211102Z-814519/screen.png' \
+  --capture '1=analysis/raw/runtime-traces/mcr03/followup/20261102T042746Z-976144/screen.png' \
+  --capture '2=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-115s.png' \
+  --capture '3=analysis/raw/runtime-traces/mcr03/followup/20261102T004930Z-864490/screen.png' \
+  --capture '4=analysis/raw/runtime-traces/mcr03/followup/20261102T005122Z-865525/screen.png' \
+  --capture '5=analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png' \
+  --capture '6=analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png' \
+  --capture '7=analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png' \
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
+  --output analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 1 0 \
+  analysis/raw/mcr06-angle-sweep-model1-v0-native-viewport-v25
+analysis/scripts/capture_mcr06_picker_angle_sweep.sh 1 8 \
+  analysis/raw/mcr06-angle-sweep-model1-v8-native-viewport-v25
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image '52s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/screen.png' \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-53s.png' \
+  --original-image '54s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-54s.png' \
+  --original-image '55s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-55s.png' \
+  --original-image '56s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-56s.png' \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model1-v0-native-viewport-v25 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-native-viewport-v25 \
+  --output analysis/raw/mcr06-angle-review-model1-native-viewport-v25.json
+python3 analysis/scripts/render_mcr06_picker_angle_review.py \
+  --scores analysis/raw/mcr06-angle-review-model1-native-viewport-v25.json \
+  --original-image '52s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/screen.png' \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-53s.png' \
+  --original-image '54s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-54s.png' \
+  --original-image '55s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-55s.png' \
+  --original-image '56s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-56s.png' \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model1-v0-native-viewport-v25 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-native-viewport-v25 \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-kleinwagen-angle-candidates-native-viewport-v25.png
+python3 analysis/scripts/render_mcr06_stage_matrix.py \
+  --report analysis/raw/mcr06-stage-matrix-textured-v25-native-viewport-20261102.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
+  --color-ranking-report analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json \
+  --angle-review-report analysis/raw/mcr06-angle-review-model1-native-viewport-v25.json \
+  --output analysis/evidence/mcr-06-stage-matrix.md
+python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-native-viewport-v25.png
+python3 analysis/scripts/render_mcr06_picker_camera_review.py \
+  --source-sheet analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-native-viewport-v25.png
+```
+
+The comparison sheet is
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-kleinwagen-angle-candidates-native-viewport-v25.png`.
+The metric normalizes scale and framing, so it ranks view-angle candidates; it
+does not measure native projection, lighting, or pixel parity.
 
 The picker label table and selector path map the four captures to rows 0, 1,
 6, and 7; the Meloreas and Hengst labels are corroborated by six and seven

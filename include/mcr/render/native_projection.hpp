@@ -20,6 +20,8 @@ struct NativePickerProjectedVertex {
 };
 
 struct NativePickerProjectionBounds {
+    // FUN_004156c0 stores origins in logical viewport coordinates. Mode 2
+    // stores width/height in its 2x intermediate-buffer coordinates.
     std::int32_t x_origin{};
     std::int32_t y_origin{};
     std::int32_t width{};
@@ -48,5 +50,17 @@ using NativePickerProjectionResult =
     std::span<const formats::AsphaltDuellMeshVertex> source_vertices,
     const std::array<std::int32_t, 12>& row_major_8_8,
     std::int32_t projection_mode = 2);
+
+// Applies the evidenced mode-2 FUN_004156c0 placement and viewport clipping.
+// Offsets and viewport dimensions are in logical pixels; projected vertices
+// and bounds are adjusted in the 2x intermediate-buffer coordinate system.
+// Returns false when the clipped rectangle is empty, matching the native
+// renderer's zero return. The projection is still updated on that path.
+[[nodiscard]] bool apply_native_picker_viewport_mode2(
+    NativePickerProjection& projection,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height,
+    std::int32_t offset_x,
+    std::int32_t offset_y) noexcept;
 
 } // namespace mcr::render

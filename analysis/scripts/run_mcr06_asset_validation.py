@@ -30,6 +30,7 @@ STAGE_FIELDS = (
     "gpu_draw_pass",
     "visible_geometry_pass",
     "integer_scanline_render_pass",
+    "native_viewport_clipping_pass",
 )
 STAGE_STATUSES = {"pass", "fail", "not_run", "unverified", "not_applicable"}
 
@@ -125,6 +126,8 @@ def main() -> int:
         return fail("report does not confirm the embedded wheel texture was loaded")
     if data.get("integer_scanline_preview_status", "").split(":", 1)[0] != "pass":
         return fail("report does not confirm the recovered integer scanline preview")
+    if data.get("native_viewport_status", "").split(":", 1)[0] != "pass":
+        return fail("report does not confirm native mode-2 viewport clipping")
     if data.get("reference_comparison_status", "").split(":", 1)[0] != "not_compared":
         return fail("batch rows must not claim a matched original-image comparison")
     if data.get("summary", {}).get("total") != 104 or len(resources) != 104:
@@ -177,6 +180,7 @@ def main() -> int:
         "gpu_draw_pass",
         "visible_geometry_pass",
         "integer_scanline_render_pass",
+        "native_viewport_clipping_pass",
         "wheel_uv_pass",
         "wheel_material_pass",
     ):
@@ -191,6 +195,8 @@ def main() -> int:
         return fail("all canonical wheel caps must bind the embedded indexed material")
     if counters["integer_scanline_render_pass"] != {"pass": 104}:
         return fail("the integer scanline renderer must complete all 104 resources")
+    if counters["native_viewport_clipping_pass"] != {"pass": 104}:
+        return fail("native mode-2 viewport clipping must complete all 104 resources")
     if references != {"not_compared": 104}:
         return fail("reference comparison must not pass without original-image validation")
 
@@ -199,7 +205,7 @@ def main() -> int:
     for field in STAGE_FIELDS:
         print(f"{field}={json.dumps(counters[field], sort_keys=True)}")
     print(f"reference_comparison_status={json.dumps(references, sort_keys=True)}")
-    print("Wheel geometry, cap UVs, embedded material, and integer scanline output pass all 104 resources; native viewport clipping, row masks, dynamic wheel motion, lighting, and matched original appearance remain open.")
+    print("Wheel geometry, cap UVs, embedded material, integer scanline output, and native mode-2 viewport clipping pass all 104 resources; runtime offsets, row masks, dynamic wheel motion, lighting, and matched original appearance remain open.")
     return 0
 
 

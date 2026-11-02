@@ -372,6 +372,66 @@ int main() {
                         std::span<const mcr::formats::AsphaltDuellMeshVertex>{},
                         identity_8_8)),
                 "native picker projection rejects an empty vertex set");
+    mcr::render::NativePickerProjection placed_projection{
+        {{65'536, 0, 5}}, {4, 6, 40, 30}};
+    ok &= check(mcr::render::apply_native_picker_viewport_mode2(
+                    placed_projection, 32, 24, 3, 2) &&
+                    placed_projection.bounds.x_origin == 5 &&
+                    placed_projection.bounds.y_origin == 5 &&
+                    placed_projection.bounds.width == 40 &&
+                    placed_projection.bounds.height == 30 &&
+                    placed_projection.vertices[0].x_16_16 == 65'536 &&
+                    placed_projection.vertices[0].y == 5,
+                "native mode-2 viewport placement halves doubled offsets into logical bounds");
+    mcr::render::NativePickerProjection left_top_clipped{
+        {{65'536, 0, 10}}, {6, 8, 30, 28}};
+    ok &= check(mcr::render::apply_native_picker_viewport_mode2(
+                    left_top_clipped, 32, 24, -5, -6) &&
+                    left_top_clipped.bounds.x_origin == 0 &&
+                    left_top_clipped.bounds.y_origin == 0 &&
+                    left_top_clipped.bounds.width == 26 &&
+                    left_top_clipped.bounds.height == 24 &&
+                    left_top_clipped.vertices[0].x_16_16 == -196'608 &&
+                    left_top_clipped.vertices[0].y == 6,
+                "native mode-2 left and top clipping translates vertices and trims even extents");
+    mcr::render::NativePickerProjection right_bottom_clipped{
+        {{65'536, 0, 5}}, {6, 4, 40, 30}};
+    ok &= check(mcr::render::apply_native_picker_viewport_mode2(
+                    right_bottom_clipped, 20, 16, 0, 0) &&
+                    right_bottom_clipped.bounds.x_origin == 3 &&
+                    right_bottom_clipped.bounds.y_origin == 2 &&
+                    right_bottom_clipped.bounds.width == 34 &&
+                    right_bottom_clipped.bounds.height == 28 &&
+                    right_bottom_clipped.vertices[0].x_16_16 == 65'536 &&
+                    right_bottom_clipped.vertices[0].y == 5,
+                "native mode-2 right and bottom clipping limits intermediate dimensions");
+    mcr::render::NativePickerProjection negative_odd_half{
+        {{65'536, 0, 10}}, {-1, -1, 30, 30}};
+    ok &= check(mcr::render::apply_native_picker_viewport_mode2(
+                    negative_odd_half, 32, 24, 0, 0) &&
+                    negative_odd_half.bounds.x_origin == 0 &&
+                    negative_odd_half.bounds.y_origin == 0 &&
+                    negative_odd_half.bounds.width == 30 &&
+                    negative_odd_half.bounds.height == 30 &&
+                    negative_odd_half.vertices[0].x_16_16 == 65'536 &&
+                    negative_odd_half.vertices[0].y == 10,
+                "native mode-2 negative odd half-coordinates truncate toward zero");
+    mcr::render::NativePickerProjection odd_clipped_extent{
+        {{65'536, 0, 10}}, {-3, -3, 30, 30}};
+    ok &= check(mcr::render::apply_native_picker_viewport_mode2(
+                    odd_clipped_extent, 32, 24, 0, 0) &&
+                    odd_clipped_extent.bounds.width == 28 &&
+                    odd_clipped_extent.bounds.height == 28 &&
+                    odd_clipped_extent.vertices[0].x_16_16 == -131'072 &&
+                    odd_clipped_extent.vertices[0].y == 7,
+                "native mode-2 negative clipping restores even intermediate extents");
+    mcr::render::NativePickerProjection outside_view{
+        {{0, 0, 0}}, {4, 4, 8, 8}};
+    ok &= check(!mcr::render::apply_native_picker_viewport_mode2(
+                    outside_view, 10, 10, 12, 12) &&
+                    outside_view.bounds.width < 1 &&
+                    outside_view.bounds.height < 1,
+                "native mode-2 viewport rejects an object fully beyond the right and bottom edges");
     auto translated_8_8 = identity_8_8;
     translated_8_8[3] = 128;
     const std::array<mcr::formats::AsphaltDuellMeshVertex, 1> origin_vertex{{

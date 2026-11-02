@@ -52,6 +52,7 @@ public:
     void present();
     [[nodiscard]] std::vector<std::uint8_t> read_rgba(int& width, int& height);
     [[nodiscard]] std::size_t read_geometry_coverage_pixels(int width, int height);
+    [[nodiscard]] bool native_viewport_clipping_succeeded() const noexcept;
 
 private:
     struct Impl;
