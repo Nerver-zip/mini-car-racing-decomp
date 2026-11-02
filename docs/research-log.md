@@ -1755,3 +1755,35 @@ single-image projection-fit overlay. `gh pr view` confirms all five links use
 GitHub-hosted user attachments with no local `analysis/raw/` paths, the PR is
 still Draft at that head, and its public `linux` check is `SKIPPED` under the
 base branch's Draft policy.
+
+## analysis(mcr-06): stabilize timed picker projection comparison
+
+2026-11-02. Repeated the isolated `Straßenkreuzer` picker capture with seven
+one-second frames after the first three-frame run lost its backdrop at 87 and
+90 seconds. The repeat kept the backdrop visible. Its buffer-free DAT trace
+read DAT 261 and DAT 287 completely with zero failures; the visible row label
+and DAT 261 support the row-2 variant-8 candidate, but do not reveal the live
+renderer pointer. The angle sweep ranks both model-2 variants at 60°, 80°,
+100°, 130°, 150°, 170°, and 200°. Since that rate disagrees with the first
+run, no fixed native rotation rate is claimed; the missing backdrop remains an
+unresolved cross-run presentation/capture discrepancy.
+
+Across these frames, variant 8's mean captured-scale silhouette IoU is 0.800952
+versus 0.263826 for variant 0. Normalized shape means are 0.808433 and
+0.831808 respectively, so shape alone does not settle the variant. At matched
+poses, culling-on improves normalized IoU in six of seven frames (mean
++0.011764) and captured-scale IoU in all seven (mean +0.013180). This supports
+culling-on as a closer diagnostic for this one vehicle/variant, not a global
+visibility rule. The 104-resource pipeline and matrix remain unchanged at
+104/104 viewer stages `PASS`, 104 `NOT_APPLIED` masks, and 104
+`NOT_COMPARED` original-image rows. The native angle, submitted DAT pointer,
+row-run mask, and textured pixel parity remain open.
+
+Updated the appearance evidence, validation guide, and roadmap with the
+repeatable capture command, trace hash, pose/variant scores, culling comparison,
+and explicit treatment of the first run's missing backdrop. The isolated
+private-Xvfb smoke passed, the pinned EXE/DAT hashes matched, and the bounded
+Wine run stopped with its configured status 124 after all captures. Attached
+the seven-frame montage to Draft PR #8 using GitHub CLI 2.102.1 `--attach`;
+`gh pr view` confirms the hosted attachment URL, Draft state, and expected
+`linux: SKIPPED` status under `main`'s Draft policy.

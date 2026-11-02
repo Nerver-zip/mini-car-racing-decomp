@@ -210,6 +210,16 @@ and matched visual parity remain open.
       changes from DAT 0 to DAT 1. Together with the two Kleinwagen cases, this
       is a two-vehicle/two-course resource-load comparison; it still does not
       show that either payload reached the row-run consumer.
+      A three-frame picker sample was repeated with seven one-second captures
+      after its backdrop disappeared at 87/90 seconds. The repeat keeps the
+      backdrop visible and ranks shared yaws at 60°, 80°, 100°, 130°, 150°,
+      170°, and 200°; the mismatch means no fixed rotation rate is claimed.
+      Variant 8's mean captured-scale IoU is 0.800952 versus 0.263826 for
+      variant 0, while shape-only means are 0.808433 / 0.831808. Culling-on
+      improves normalized IoU in six of seven frames and scale IoU in all
+      seven for this row-2 sample. Keep the global culling-off baseline because
+      this does not establish the game's row-run mask; all masks remain
+      `NOT_APPLIED`.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
       from fresh v26 captures with the native fixed-point picker vertex stage,
@@ -235,8 +245,9 @@ and matched visual parity remain open.
       and the paired course-selection/race captures correlated with DAT 287 and
       visibility candidates DAT 0/1. The latest update adds the selected
       Straßenkreuzer picker/race frames, its desert-course preview/race frames,
-      and the single-image projection-fit overlay through `gh --attach`; verify
-      hosted attachment links and preserve the Draft state.
+      the single-image projection-fit overlay, and the seven-frame picker
+      sequence through `gh --attach`; the hosted attachment is verified and
+      the Draft state is preserved.
       Keep it Draft while live DAT-to-render selection, picker screen-space
       projection/light matching, row-run visibility, quad rasterization, and
       matched pixel parity remain open. The current `linux` status is
@@ -288,8 +299,12 @@ independently of the two tested vehicle resources. The selector fields and
 mask application remain unobserved.
 Projection work should report bounded silhouette and pixel-scale deltas with
 the reference screenshot and overlay; single-image fits remain diagnostics.
-Keep PR #8 Draft until these render/visibility links and matched textured-pixel
-comparisons are evidenced.
+The repeatable seven-frame picker series strengthens variant-8 scale matching
+and gives a pose-matched culling-on improvement for one vehicle, but it does
+not read the game yaw or renderer pointer. The first run's missing backdrop is
+not reproduced and remains unexplained. The culling result does not establish
+the native visibility selector or row-run mask. Keep PR #8 Draft until these
+render/visibility links and matched textured-pixel comparisons are evidenced.
 
 - [x] Trace and render the mode-1 wheel geometry and its static placement.
       `FUN_00415d20` and `FUN_00415ec0` generate the wheel vertices/faces;

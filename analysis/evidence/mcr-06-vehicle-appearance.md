@@ -3154,6 +3154,56 @@ under ignored `analysis/raw/`. This fit is calibrated to one picker image; it
 does not establish native screen parameters, visibility, lighting, or pixel
 parity.
 
+## 2026-11-02 preliminary follow-up: three-frame picker sample
+
+Isolated run `analysis/raw/runtime-traces/mcr03/followup/20261102T163936Z-1113987/`
+reached the car picker and captured the visibly selected `Straßenkreuzer` at
+84, 87, and 90 seconds. Its private-Xvfb isolation smoke passed. The canonical
+EXE and DAT hashes matched the mounted read-only media and repository copies;
+the bounded Wine process stopped at its expected 95-second timeout (exit 124).
+The buffer-free DAT trace has SHA-256
+`9f99a91af4b2f67fe5fce9f7f18e2f73947c3077167e1a45bd3cbfcad2fe3874`, 1,120
+read calls, and zero failures. It fully reads DAT 261 (38,170 bytes) and DAT
+287 (45,651 bytes) in the same picker run. This is consistent with the visible
+row-2 selection and the earlier controlled race-entry rereads of DAT 261, but
+the picker may load multiple candidate rows; these reads do not identify the
+live DAT-to-render pointer.
+
+The same selected car visibly rotates between captures. The 10-degree viewer
+sweeps rank variant 8 at 120°, 240°, and 0° for these three frames. This
+initial sample suggested a 120-degree pose change every three seconds, but the
+repeat below does not reproduce that rate or the missing backdrop. Treat this
+sample's timing and culling comparison as preliminary; yaw is inferred from
+silhouettes, not read from a game angle field. Do not use one picker screenshot
+as a fixed-yaw reference.
+
+| Capture | Variant 8 best yaw | Variant 8 normalized IoU | Variant 0 normalized IoU | Variant 8 best captured-scale IoU | Variant 0 best captured-scale IoU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 84 s | 120° | 0.788671 | 0.790159 | 0.779269 | 0.293905 |
+| 87 s | 240° | 0.853990 | 0.804598 | 0.849005 | 0.223086 |
+| 90 s | 0° | 0.836877 | 0.826554 | 0.838763 | 0.267115 |
+
+Captured-scale scores use the best angle independently for each variant and
+only center the silhouette boxes; they do not align native placement or
+lighting. Variant 8 remains the much closer size match across these three
+frames, while normalized shape alone is inconclusive at 84 seconds. These are
+silhouette diagnostics, not textured pixel parity.
+
+Visibility control was compared at the same variant-8 poses:
+
+| Capture pose | Culling off IoU | Culling on IoU | Difference (on − off) |
+| ---: | ---: | ---: | ---: |
+| 120° | 0.788671 | 0.808146 | +0.019475 |
+| 240° | 0.853990 | 0.827678 | −0.026312 |
+| 0° | 0.836877 | 0.842722 | +0.005845 |
+
+In this three-frame sample, back-face culling does not win consistently across
+poses. This does not establish the native visibility mask. The 104-row
+pipeline and stage matrix are unchanged: viewer stages remain `PASS`, every
+visibility mask remains `NOT_APPLIED`, and all original-image rows remain
+`NOT_COMPARED`. The row-run consumer, active mask, submitted DAT pointer, and
+matched textured pixels remain open.
+
 The 104-resource v26 textured render pipeline is unchanged and its PPM captures
 remain byte-identical to v25. The regenerated [stage
 matrix](mcr-06-stage-matrix.md) retains all 12 viewer stages at 104/104
@@ -3165,3 +3215,75 @@ Draft with recommendation `NEEDS FOLLOW-UP`; its public `linux` check remains
 `SKIPPED` under the updated `main` policy. Exact submitted-pointer evidence,
 active visibility selectors, row-run application, group masks, and textured
 pixel comparison remain open.
+
+## 2026-11-02 correction: repeatable seven-frame picker review
+
+The three-frame sample above is superseded for angle-rate and culling
+conclusions by a repeat with the same selection sequence:
+`analysis/raw/runtime-traces/mcr03/followup/20261102T164556Z-1115494/`. It
+keeps the backdrop and preview border visible in all one-second captures from
+84 through 90 seconds. The first run's missing backdrop at 87 and 90 seconds
+was not reproduced; its cause remains unknown, and it does not establish a
+selected visibility mask.
+
+The private-Xvfb smoke passed, the mounted read-only media matched the pinned
+EXE/DAT hashes, and the bounded run ended at status 124 as configured. Its
+buffer-free trace SHA-256 is
+`2e0f6d03de52b26341c001a1045a5e0d1ffc4b21a202d002cc841f10d72f4fbd`; it has
+1,125 read calls and zero failures. With the visible picker label
+`Straßenkreuzer`, the process reads all 38,170 bytes of DAT 261 and all 45,651
+bytes of DAT 287. This supports the row-2 variant-8 candidate, consistent with
+the prior controlled race-entry rereads, but the picker still loads multiple
+rows and the trace does not expose the submitted DAT pointer.
+
+| Capture | Screenshot SHA-256 |
+| ---: | --- |
+| 84s | `eb983c363e43cc2643d47fba23c4dab2a37893432da8a54f220dd0763c682dad` |
+| 85s | `c1835ef3e07aed5bfe82baebd1a0336c25c38a7b5740b2b0461d3c3f3ee5ed49` |
+| 86s | `51da5a9fdcbf4b0164968f11a3573c97f511d268a5ee746dd0cc7067783231de` |
+| 87s | `177a7664d9a92b2ecc3a8f12f6c816198848a1b16f66e8d1176518e716ff71ef` |
+| 88s | `c87e1202b818f8a2f8fb55067d2013d4bb8257519adfea3b25ac8b0f1798e697` |
+| 89s | `376dfee2c8c47bfc76ebe36a143501f31fe384f8800215cda3468b68b2355601` |
+| 90s | `30a0731f26bdea93a101009fcfc50c8daa47998b2044246421a8d5d0dd176df6` |
+
+Both model-2 variants have the same best-fit yaw in each image. It advances
+from 60° to 200° in six seconds, with 20–30° changes per nominal second. Since
+capture scheduling and the 10° viewer sweep are discrete, no exact native
+rotation rate is claimed. The old 40°/s estimate is not repeatable.
+
+| Capture | Best-fit yaw | Variant 0 shape IoU | Variant 8 shape IoU | Variant 0 best captured-scale IoU | Variant 8 best captured-scale IoU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 84 s | 60° | 0.801851 | 0.807920 | 0.214509 | 0.816638 |
+| 85 s | 80° | 0.858245 | 0.818450 | 0.250446 | 0.787970 |
+| 86 s | 100° | 0.839167 | 0.814882 | 0.285702 | 0.794865 |
+| 87 s | 130° | 0.812753 | 0.786842 | 0.295223 | 0.787053 |
+| 88 s | 150° | 0.839623 | 0.810309 | 0.287175 | 0.820907 |
+| 89 s | 170° | 0.838749 | 0.832593 | 0.276018 | 0.794050 |
+| 90 s | 200° | 0.832270 | 0.788034 | 0.237711 | 0.798193 |
+
+Mean normalized shape IoU is 0.831808 for variant 0 and 0.808433 for variant 8.
+Mean best captured-scale IoU is 0.263826 for variant 0 and 0.800952 for
+variant 8. Thus the scale measure strongly favors variant 8, while normalized
+shape alone does not. The scale measure independently chooses each variant's
+best angle and center-aligns only silhouette boxes; it is not textured pixel
+parity, native placement, or lighting comparison.
+
+At the same seven poses, back-face culling improves normalized IoU in six
+frames (mean +0.011764) and captured-scale IoU in all seven (mean +0.013180):
+
+| Pose | Culling off IoU | Culling on IoU | Difference |
+| ---: | ---: | ---: | ---: |
+| 60° | 0.807920 | 0.823924 | +0.016004 |
+| 80° | 0.818450 | 0.808712 | −0.009738 |
+| 100° | 0.814882 | 0.822616 | +0.007734 |
+| 130° | 0.786842 | 0.790680 | +0.003838 |
+| 150° | 0.810309 | 0.835901 | +0.025592 |
+| 170° | 0.832593 | 0.862675 | +0.030082 |
+| 200° | 0.788034 | 0.796871 | +0.008837 |
+
+This makes culling-on a closer silhouette candidate for this selected row-2
+variant-8 sample. It does not show that the original uses global back-face
+culling or establish its selector-based row-run mask. Keep the culling-off
+104-resource baseline unchanged until this behavior is checked across rows and
+matched textured pixels. The full matrix remains at 104 viewer-stage passes,
+104 `NOT_APPLIED` visibility masks, and 104 `NOT_COMPARED` original-image rows.

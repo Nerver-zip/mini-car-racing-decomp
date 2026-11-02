@@ -1336,3 +1336,149 @@ The regenerated matrix keeps all 104 pipeline rows at `PASS`, visibility masks
 at `NOT_APPLIED`, and original-image references at `NOT_COMPARED`. The local
 104 PPM captures remain byte-identical to v25. PR #8 stays Draft; `linux` is
 `SKIPPED` under the updated `main` Draft policy and is not treated as a pass.
+
+## 2026-11-02 preliminary three-frame picker review
+
+Run `20261102T163936Z-1113987` captures the visibly selected `Straßenkreuzer`
+at 84, 87, and 90 seconds in one isolated session. The private-Xvfb smoke and
+canonical media hash checks passed. The Wine process ended at its configured
+95-second limit (status 124); all three captures and the buffer-free trace
+were written before cleanup. The trace has 1,120 reads, zero failures, and
+fully reads both DAT 261 (row 2, variant 8 candidate) and DAT 287 (row 1,
+variant 8 candidate). Since the picker reads multiple rows, this is
+corroborating resource-load evidence rather than a live renderer-pointer
+observation.
+
+Reproduce the capture and trace summary with:
+
+```sh
+MCR03_TRACE_FILE_IO=1 MCR03_TIMEOUT_SECONDS=95 \
+MCR03_CAPTURE_DELAY_SECONDS=84 MCR03_CAPTURE_SCREEN=1 \
+bash analysis/scripts/run-mcr03-wine.sh \
+  --skip-trailer-after 15 \
+  --click-after 37 82 110 --click-after 39 82 110 \
+  --click-after 47 82 398 --click-after 49 82 398 \
+  --click-after 56 530 410 --click-after 58 530 410 \
+  --click-after 65 443 449 --click-after 67 443 449 \
+  --click-after 78 530 373 --click-after 81 530 373 \
+  --capture-at 84 --capture-at 87 --capture-at 90 \
+  '/run/media/nerver/Asphalt Duell'
+
+picker_run=analysis/raw/runtime-traces/mcr03/followup/20261102T163936Z-1113987
+python3 analysis/scripts/summarize_mcr03_dat_reads.py \
+  --run-dir "$picker_run" \
+  --catalog analysis/evidence/datfile-catalog.json \
+  --picker-capture '84=Straßenkreuzer' \
+  --picker-capture '87=Straßenkreuzer' \
+  --picker-capture '90=Straßenkreuzer' \
+  --output "$picker_run/dat-read-summary.json"
+```
+
+Compare both candidate variants at viewer-captured scale and normalized
+silhouette scale:
+
+```sh
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image "84s=$picker_run/picker-84s.png" \
+  --original-image "87s=$picker_run/picker-87s.png" \
+  --original-image "90s=$picker_run/picker-90s.png" \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model2-v0-fixed-matrix-v23 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model2-v8-runtime-picker-20261102-retry1 \
+  --output "$picker_run/time-series-angle-score.json"
+```
+
+Variant 8's best-fit yaw advances 120° per three-second interval (120°, 240°,
+then 0°), consistent with roughly 40°/second rotation. The sampled yaw is
+inferred at 10° sweep resolution and the 87-second frame has a near-symmetric
+60° alternative. Against the same original frames, variant 8's best
+captured-scale IoUs are 0.779269, 0.849005, and 0.838763; variant 0's are
+0.293905, 0.223086, and 0.267115. The scale-preserving metric independently
+chooses each variant's best angle and center-aligns only its bounding box, so
+it is not a native screen-placement or pixel-parity score.
+
+Compare the same variant-8 poses with culling off and on:
+
+```sh
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image "84s=$picker_run/picker-84s.png" \
+  --original-image "87s=$picker_run/picker-87s.png" \
+  --original-image "90s=$picker_run/picker-90s.png" \
+  --candidate 'variant8-culling-off=analysis/raw/mcr06-angle-sweep-model2-v8-runtime-picker-20261102-retry1' \
+  --candidate 'variant8-culling-on=analysis/raw/mcr06-angle-sweep-model2-v8-runtime-picker-culling-on-20261102-retry1' \
+  --output "$picker_run/time-series-visibility-score.json"
+```
+
+At matched poses 120°, 240°, and 0°, culling-on IoU changes by +0.019475,
+−0.026312, and +0.005845 against culling-off. It has no consistent advantage,
+so this short sample alone does not justify switching the culling-off
+104-resource baseline or marking any mask applied. The matrix remains 104/104
+viewer-stage `PASS`, 104 `NOT_APPLIED` visibility masks, and 104 `NOT_COMPARED`
+original-image rows. The rotating picker and variant-8 size match improve
+projection evidence; the live yaw field, submitted DAT pointer, row-run mask,
+and matched textured pixels remain open.
+
+## Repeat: one-second picker and visibility review
+
+The preliminary run above was not stable enough to infer a rotation rate: its
+87- and 90-second captures omit the backdrop and preview border. Repeat the
+same menu sequence with seven one-second captures. Run
+`20261102T164556Z-1115494` keeps the backdrop and preview border visible for all
+frames, so it supersedes the first run's angle-rate and culling conclusion.
+The first run's missing-backdrop frames remain an unresolved cross-run
+discrepancy; they do not establish a native visibility mask.
+
+```bash
+MCR03_TRACE_FILE_IO=1 MCR03_TIMEOUT_SECONDS=97 \
+MCR03_CAPTURE_DELAY_SECONDS=84 MCR03_CAPTURE_SCREEN=1 \
+bash analysis/scripts/run-mcr03-wine.sh \
+  --skip-trailer-after 15 \
+  --click-after 37 82 110 --click-after 39 82 110 \
+  --click-after 47 82 398 --click-after 49 82 398 \
+  --click-after 56 530 410 --click-after 58 530 410 \
+  --click-after 65 443 449 --click-after 67 443 449 \
+  --click-after 78 530 373 --click-after 81 530 373 \
+  --capture-at 84 --capture-at 85 --capture-at 86 --capture-at 87 \
+  --capture-at 88 --capture-at 89 --capture-at 90 \
+  '/run/media/nerver/Asphalt Duell'
+
+picker_run=analysis/raw/runtime-traces/mcr03/followup/20261102T164556Z-1115494
+python3 analysis/scripts/summarize_mcr03_dat_reads.py \
+  --run-dir "$picker_run" \
+  --catalog analysis/evidence/datfile-catalog.json \
+  --picker-capture '84=Straßenkreuzer' \
+  --picker-capture '85=Straßenkreuzer' \
+  --picker-capture '86=Straßenkreuzer' \
+  --picker-capture '87=Straßenkreuzer' \
+  --picker-capture '88=Straßenkreuzer' \
+  --picker-capture '89=Straßenkreuzer' \
+  --picker-capture '90=Straßenkreuzer' \
+  --output "$picker_run/dat-read-summary.json"
+
+image_args=()
+for second in {84..90}; do
+  image_args+=(--original-image "${second}s=$picker_run/picker-${second}s.png")
+done
+python3 analysis/scripts/score_mcr06_picker_silhouette.py "${image_args[@]}" \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model2-v0-fixed-matrix-v23 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model2-v8-runtime-picker-20261102-retry1 \
+  --output "$picker_run/time-series-angle-score.json"
+python3 analysis/scripts/score_mcr06_picker_silhouette.py "${image_args[@]}" \
+  --candidate 'variant8-culling-off=analysis/raw/mcr06-angle-sweep-model2-v8-runtime-picker-20261102-retry1' \
+  --candidate 'variant8-culling-on=analysis/raw/mcr06-angle-sweep-model2-v8-runtime-picker-culling-on-20261102-retry1' \
+  --output "$picker_run/time-series-visibility-score.json"
+```
+
+Both model-2 candidates rank the same pose in each frame: 60°, 80°, 100°,
+130°, 150°, 170°, and 200°. This shows changing picker pose; the capture
+schedule and ten-degree sweep do not establish the game's angle field or an
+exact rotation rate. Variant 8's mean best captured-scale IoU is 0.800952,
+compared with 0.263826 for variant 0, while normalized shape means are 0.808433
+and 0.831808 respectively. Scale matching supports variant 8, while shape
+alone does not.
+
+At those same poses, culling-on improves normalized IoU in six of seven frames
+(mean +0.011764) and captured-scale IoU in all seven (mean +0.013180). It is a
+closer silhouette candidate for this selected model/variant. This does not
+prove global culling or the game's selector-based row-run mask. Keep all 104
+pipeline rows and their current culling-off status unchanged until this
+comparison generalizes and the native mask is observed.
