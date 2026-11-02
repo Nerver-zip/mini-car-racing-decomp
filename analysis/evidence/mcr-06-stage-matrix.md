@@ -640,3 +640,58 @@ visual before/after panel is
 `7f0986c63bf0e518430dfa7007fbdd03a6d11a532cd28492c8407c680c9a7ed8`). The
 game input delivery path remains unresolved; do not repeat the same XTEST
 hold without changing the delivery method.
+
+### Direct runtime vertex allocation and source-prefix check
+
+Isolated run `20261102T224906Z-1196174` passed the private-Xvfb isolation
+smoke and verified the canonical repository and mounted EXE/DAT hashes. The
+picker screenshots and process reads cover all eight displayed rows; live row
+and angle samples remain near-synchronous to the screenshots, not
+frame-locked. The v6 probe report is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T224906Z-1196174/runtime-picker-material-visibility-probe.json`
+(SHA-256
+`0575ff7f676fc0ddfe33d29d97ade578d9c880a013df07a2144b3784254b0b09`); its
+buffer-free DAT trace is SHA-256
+`d84b84ab6795ede22592d1f3aff4f4062e28194dd1d83940628a105bfdfb25d0`. The
+machine-readable audit is
+`analysis/raw/mcr06-runtime-mesh-count-audit-20261102T224906Z.json` (SHA-256
+`f8fcc1287ebc3392d28e0bbc379bf3299a8c09825919b93078a12b831b6dfee0`).
+The contact sheet with all eight visibly matching localized labels is
+`analysis/raw/mcr06-picker-vertex-runtime-row-matrix-20261102.png` (SHA-256
+`26195747bb1168c5a5dfd4ba641f775f998510a5789f2dccf0b45bd1a0c8a3d7`).
+
+Every live texture set uniquely matches its row's variant 8; all eight source
+face-selector and component-group prefixes remain exact. The entry's `+0x40`
+vertex pointer and `+0x48` count describe a 28-byte-stride table whose extent
+ends exactly at the `+0x50` descriptor table. Each row contains the source
+vertex count plus 64 additional vertices, matching the wheel-assembly count:
+
+| Row / label | DAT | Source vertices | Live vertices | Count delta | Source XYZ prefix |
+| ---: | --- | ---: | ---: | ---: | --- |
+| 0 / Micro | 274 | 68 | 132 | +64 | mismatch, 68/68 |
+| 1 / Kleinwagen | 287 | 126 | 190 | +64 | mismatch, 126/126 |
+| 2 / Straßenkreuzer | 261 | 134 | 198 | +64 | mismatch, 134/134 |
+| 3 / Kleinlaster | 300 | 146 | 210 | +64 | mismatch, 146/146 |
+| 4 / Transporter | 313 | 68 | 132 | +64 | mismatch, 68/68 |
+| 5 / Multi | 352 | 135 | 199 | +64 | mismatch, 135/135 |
+| 6 / Meloreas | 326 | 194 | 258 | +64 | mismatch, 194/194 |
+| 7 / Hengst | 339 | 156 | 220 | +64 | mismatch, 156/156 |
+
+The compare hashes only the first 12 bytes of each source-count-length prefix
+against the DAT triples; it stores no process-memory bytes. For row 1 the live
+XYZ-prefix hash is identical in the 41s and 42s captures while the sampled
+angle changes from 350° to 32°. Thus this observed prefix is stable across
+those two picker samples. It does not identify which resource or earlier
+writer produced the values.
+
+This is an unresolved instrumentation/lifecycle discrepancy, not evidence
+that a different vehicle was selected. Static evidence for the pinned EXE
+shows `FUN_00417ae0` copying the source triples into 28-byte working records,
+`FUN_00415be0` copying those records to the renderer vertex array, and
+`FUN_00413a60` reading XYZ at `+0/+4/+8` while writing transformed fields at
+`+0x0c/+0x10/+0x14`; `FUN_004156c0` adjusts projected fields during clipping.
+The report was sampled after screenshots stabilized, so the next check must
+establish the same array's values and address earlier in its lifecycle before
+changing geometry import or projection. The 104-resource viewer matrix remains
+unchanged: 104/104 required stages pass, 104/104 original-image comparisons
+remain `NOT_COMPARED`, and course-visibility application remains `NOT_APPLIED`.

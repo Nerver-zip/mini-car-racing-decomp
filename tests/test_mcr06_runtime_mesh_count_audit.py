@@ -48,7 +48,9 @@ class RuntimeMeshCountAuditTest(unittest.TestCase):
                     "model_index": row_index,
                     "variant_index": 8,
                     "dat_id": variant8_dat_ids[row_index],
+                    "vertices": 40 + row_index,
                     "faces": source_faces,
+                    "wheel_vertex_count": 64,
                     "wheel_face_count": 52,
                     "textures": 8,
                 }
@@ -61,6 +63,7 @@ class RuntimeMeshCountAuditTest(unittest.TestCase):
                     "renderer_state": {
                         "selected_row": row_index,
                         "face_count": source_faces + 52,
+                        "vertex_count": 104 + row_index,
                         "angle_modulo_360": row_index * 45,
                         "face_table": hex(face_table),
                         "face_flags": hex(face_table + (source_faces + 52) * 52),
@@ -75,6 +78,32 @@ class RuntimeMeshCountAuditTest(unittest.TestCase):
         return audit_runtime_mesh_counts(
             self.runtime_probe, self.stage_report, "c" * 64, self.dat_sha256
         )
+
+    def add_v6_face_metadata(self):
+        for capture, stage_row in zip(
+            self.runtime_probe["captures"], self.stage_report["resources"]
+        ):
+            row_index = capture["expected_row"]
+            vertex_table = 0x500000 + row_index * 0x10000
+            live_vertex_count = stage_row["vertices"] + 64
+            capture["renderer_state"]["vertex_table"] = hex(vertex_table)
+            capture["renderer_state"]["descriptor_table"] = hex(
+                vertex_table + live_vertex_count * 28
+            )
+            capture["renderer_state"]["face_metadata_comparison"] = {
+                "status": "exact_match",
+                "source_resource_id": stage_row["dat_id"],
+                "source_face_count": stage_row["faces"],
+                "compared_prefix_face_count": stage_row["faces"],
+                "live_face_count": stage_row["faces"] + 52,
+                "live_face_record_stride_bytes": 52,
+                "texture_selector_prefix_exact_match": True,
+                "component_group_prefix_exact_match": True,
+                "source_texture_selector_sha256": "a" * 64,
+                "live_texture_selector_prefix_sha256": "a" * 64,
+                "source_component_group_sha256": "b" * 64,
+                "live_component_group_prefix_sha256": "b" * 64,
+            }
 
     def test_all_rows_match_source_faces_plus_generated_wheel_faces(self):
         report = self.audit()
@@ -245,6 +274,123 @@ class RuntimeMeshCountAuditTest(unittest.TestCase):
                 "live_component_group_prefix_sha256": "b" * 64,
             }
         with self.assertRaisesRegex(AuditError, "matching texture-selector hashes disagree"):
+            self.audit()
+
+    def test_v6_reports_runtime_source_vertex_matches_and_generated_vertex_counts(self):
+        self.runtime_probe["schema"] = "mcr06-picker-material-visibility-probe.v6"
+        self.add_v6_face_metadata()
+        for index, (capture, stage_row) in enumerate(
+            zip(self.runtime_probe["captures"], self.stage_report["resources"])
+        ):
+            source_hash = f"{index + 1:064x}"
+            capture["nearest_runtime_angle_sample_to_screenshot_mtime"] = {
+                "selected_row": index,
+                "angle_raw_unsigned_degrees": 720 + index,
+                "angle_modulo_360": index,
+                "sampled_wall_clock_ns": 1_000_000_000 + index,
+                "signed_offset_from_screenshot_mtime_ms": 0.5,
+            }
+            capture["renderer_state"]["vertex_geometry_comparison"] = {
+                "status": "exact_match",
+                "source_resource_id": stage_row["dat_id"],
+                "source_vertex_count": stage_row["vertices"],
+                "compared_prefix_vertex_count": stage_row["vertices"],
+                "live_vertex_count": stage_row["vertices"] + 64,
+                "live_vertex_record_stride_bytes": 28,
+                "source_xyz_prefix_exact_match": True,
+                "source_xyz_mismatch_count": 0,
+                "source_xyz_first_mismatch_indices": [],
+                "source_xyz_sha256": source_hash,
+                "live_xyz_prefix_sha256": source_hash,
+                "additional_live_vertex_count": 64,
+            }
+        report = self.audit()
+        self.assertEqual(report["exact_vertex_geometry_rows"], 8)
+        self.assertEqual(report["mismatched_vertex_geometry_rows"], 0)
+        self.assertTrue(
+            all(row["live_vertex_count_consistent_with_wheel_assembly"] for row in report["rows"])
+        )
+        self.assertEqual(report["rows"][0]["observed_live_vertex_count"], 104)
+
+    def test_v6_preserves_runtime_vertex_mismatch_as_a_measured_result(self):
+        self.runtime_probe["schema"] = "mcr06-picker-material-visibility-probe.v6"
+        self.add_v6_face_metadata()
+        for index, (capture, stage_row) in enumerate(
+            zip(self.runtime_probe["captures"], self.stage_report["resources"])
+        ):
+            capture["nearest_runtime_angle_sample_to_screenshot_mtime"] = {
+                "selected_row": index,
+                "angle_raw_unsigned_degrees": 720 + index,
+                "angle_modulo_360": index,
+                "sampled_wall_clock_ns": 1_000_000_000 + index,
+                "signed_offset_from_screenshot_mtime_ms": 0.5,
+            }
+            capture["renderer_state"]["vertex_geometry_comparison"] = {
+                "status": "mismatch" if index == 0 else "unreadable",
+                "source_resource_id": stage_row["dat_id"],
+                "source_vertex_count": stage_row["vertices"],
+                "compared_prefix_vertex_count": stage_row["vertices"],
+                "live_vertex_count": stage_row["vertices"] + 64,
+                "live_vertex_record_stride_bytes": 28,
+                "source_xyz_prefix_exact_match": False,
+                "source_xyz_mismatch_count": 1,
+                "source_xyz_first_mismatch_indices": [0],
+                "source_xyz_sha256": "a" * 64,
+                "live_xyz_prefix_sha256": "b" * 64,
+                "additional_live_vertex_count": 64,
+            }
+        report = self.audit()
+        self.assertEqual(report["mismatched_vertex_geometry_rows"], 1)
+        self.assertEqual(report["unreadable_vertex_geometry_rows"], 7)
+        self.assertEqual(report["rows"][0]["vertex_geometry_status"], "mismatch")
+
+    def test_v6_rejects_exact_vertex_match_with_disagreeing_hashes(self):
+        self.runtime_probe["schema"] = "mcr06-picker-material-visibility-probe.v6"
+        self.add_v6_face_metadata()
+        for index, (capture, stage_row) in enumerate(
+            zip(self.runtime_probe["captures"], self.stage_report["resources"])
+        ):
+            capture["nearest_runtime_angle_sample_to_screenshot_mtime"] = {
+                "selected_row": index,
+                "angle_raw_unsigned_degrees": 720 + index,
+                "angle_modulo_360": index,
+                "sampled_wall_clock_ns": 1_000_000_000 + index,
+                "signed_offset_from_screenshot_mtime_ms": 0.5,
+            }
+            capture["renderer_state"]["vertex_geometry_comparison"] = {
+                "status": "exact_match",
+                "source_resource_id": stage_row["dat_id"],
+                "source_vertex_count": stage_row["vertices"],
+                "compared_prefix_vertex_count": stage_row["vertices"],
+                "live_vertex_count": stage_row["vertices"] + 64,
+                "live_vertex_record_stride_bytes": 28,
+                "source_xyz_prefix_exact_match": True,
+                "source_xyz_mismatch_count": 0,
+                "source_xyz_first_mismatch_indices": [],
+                "source_xyz_sha256": "a" * 64,
+                "live_xyz_prefix_sha256": "b" * 64,
+                "additional_live_vertex_count": 64,
+            }
+        with self.assertRaisesRegex(AuditError, "matching source-vertex hashes disagree"):
+            self.audit()
+
+    def test_v6_rejects_vertex_table_extent_that_disagrees_with_count_and_stride(self):
+        self.runtime_probe["schema"] = "mcr06-picker-material-visibility-probe.v6"
+        self.add_v6_face_metadata()
+        for index, capture in enumerate(self.runtime_probe["captures"]):
+            capture["nearest_runtime_angle_sample_to_screenshot_mtime"] = {
+                "selected_row": index,
+                "angle_raw_unsigned_degrees": 720 + index,
+                "angle_modulo_360": index,
+                "sampled_wall_clock_ns": 1_000_000_000 + index,
+                "signed_offset_from_screenshot_mtime_ms": 0.5,
+            }
+            capture["renderer_state"]["vertex_geometry_comparison"] = {
+                "status": "unreadable"
+            }
+        state = self.runtime_probe["captures"][0]["renderer_state"]
+        state["descriptor_table"] = hex(int(state["descriptor_table"], 16) + 4)
+        with self.assertRaisesRegex(AuditError, "pointer spacing"):
             self.audit()
 
 

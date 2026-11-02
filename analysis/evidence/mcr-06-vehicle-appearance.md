@@ -33,6 +33,11 @@ suppressed by mask `0x6`. This is course-correlated row-run state, not a direct
 pointer trace from DAT 0/1/2 into the shared visibility-map builder. The
 selector pair, exact course-map input, and a frame-locked pixel comparison
 remain open.
+The latest eight-row picker probe also verifies each DAT variant-8 texture
+set, exact face-metadata prefixes, and a live vertex-table allocation of
+`source vertices + 64`. Its sampled source XYZ prefixes do not match the DAT
+triples, despite the static loader's observed copy path; this remains an
+unresolved buffer-lifecycle gap and is not treated as wrong model selection.
 Dynamic steering/spin, other game-used DirectDraw formats, exact projection and
 lighting, viewer-to-native scanline parity, and matched original-image parity
 remain open. The earlier contact-point cylinders were viewer heuristics and are
@@ -3758,3 +3763,51 @@ the hash-bound 104-resource canonical appearance validation. A direct
 `mcr_vehicle_viewer --validate-all --native-picker-camera
 --native-picker-angle-offset -16` check is rejected before batch rendering,
 preserving the calibrated offset as an interactive diagnostic only.
+
+## 2026-11-02 update: direct runtime vertex-allocation comparison
+
+Isolated run `20261102T224906Z-1196174` passed the private-Xvfb isolation
+smoke and post-run checks for the pinned executable, DAT, and mounted media.
+The schema-v6 picker probe records the renderer vertex pointer at entry
+`+0x40` and count at `+0x48`. The source DAT coordinates are read from the
+variant-8 resource table. It compares only SHA-256 digests, equality results,
+and bounded mismatch indices; no live process-memory bytes are written to the
+report. All eight live texture sets still uniquely match variant 8, and the
+source face-selector and component-group prefixes still match exactly.
+
+The pointer to the live texture-descriptor table at `+0x50` is exactly
+`vertex_table + live_vertex_count × 28` in every sampled row. Runtime counts
+are source vertices plus 64 generated vertices on all eight rows, consistent
+with the four-wheel assembly count. However, each sampled first-12-byte XYZ
+prefix differs at every source vertex. Row 1's prefix hash is identical at
+the 41s and 42s captures while its sampled picker angle changes from 350° to
+32°. This makes the mismatch repeatable across those two captures, but does
+not establish which resource or writer produced the sampled coordinates.
+
+The static loader/consumer evidence is tied to executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`:
+
+- `FUN_00417ae0` (RVA `0x17ae0`, Ghidra Evidence
+  `ev_289000bcda5076b7164ecf36ff55d9ad24e6f95a10c9c70700f5082f4fb7d89b`)
+  reads the mode-1 vertex triples from payload offset 40 and copies their
+  three dwords into records with a `0x1c` stride.
+- `FUN_00415be0` (RVA `0x15be0`, Evidence
+  `ev_7fc10e5c82299b925ca45e4120896f70bcd3114218e9a60bebd29d9719f1e24c`)
+  copies those seven-dword records to the renderer vertex allocation and
+  reserves the additional 64 generated vertices.
+- `FUN_00413700` (RVA `0x13700`, assembly Evidence
+  `ev_c9eb8ae50723b6aa976dd2d92e6bbc2c978358a066931636852f883392c13edf`)
+  passes the renderer `+0x40/+0x48` fields to `FUN_00413a60`.
+- `FUN_00413a60` (RVA `0x13a60`, assembly Evidence
+  `ev_f7344e5540cb95310fef333b3e8b6253a4c76d915f3abf475ca7c16b74798f5e`)
+  reads coordinates at `+0/+4/+8`, writes transformed values at
+  `+0x0c/+0x10/+0x14`, and later normalizes the projected fields. The
+  mode-2 clipper `FUN_004156c0` (RVA `0x156c0`, Evidence
+  `ev_ab870f64d5a957c8e0b731528bf9b64949a6221713a63a54d568565b9e97d3bf`)
+  also updates projected fields.
+
+These static paths do not explain the mismatch in the post-capture memory
+sample. It is not evidence that the displayed car selected another DAT row.
+The next probe should establish the same allocation's address and bytes at an
+earlier point in its lifecycle before changing geometry import, wheel data, or
+picker projection. The 104-resource rendering pipeline remains unchanged.

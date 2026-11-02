@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit selected runtime face counts against DAT meshes and wheel geometry."""
+"""Audit selected runtime mesh arrays against DAT payloads and wheel geometry."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ RUNTIME_SCHEMA_V2 = "mcr06-picker-material-visibility-probe.v2"
 RUNTIME_SCHEMA_V3 = "mcr06-picker-material-visibility-probe.v3"
 RUNTIME_SCHEMA_V4 = "mcr06-picker-material-visibility-probe.v4"
 RUNTIME_SCHEMA_V5 = "mcr06-picker-material-visibility-probe.v5"
+RUNTIME_SCHEMA_V6 = "mcr06-picker-material-visibility-probe.v6"
 RACE_RUNTIME_SCHEMA = "mcr06-race-renderer-visibility-probe.v2"
 STAGE_SCHEMA_VERSION = 9
 EXPECTED_WHEEL_FACE_COUNT = 52
@@ -67,6 +68,7 @@ def audit_runtime_mesh_counts(
         RUNTIME_SCHEMA_V3,
         RUNTIME_SCHEMA_V4,
         RUNTIME_SCHEMA_V5,
+        RUNTIME_SCHEMA_V6,
         RACE_RUNTIME_SCHEMA,
     ):
         raise AuditError("unsupported runtime probe schema")
@@ -122,6 +124,10 @@ def audit_runtime_mesh_counts(
     mismatched_metadata_rows = 0
     unreadable_metadata_rows = 0
     invalid_metadata_rows = 0
+    exact_vertex_geometry_rows = 0
+    mismatched_vertex_geometry_rows = 0
+    unreadable_vertex_geometry_rows = 0
+    invalid_vertex_geometry_rows = 0
     for row_index in range(8):
         source = source_by_row[row_index]
         capture = live_by_row[row_index]["capture"]
@@ -167,6 +173,7 @@ def audit_runtime_mesh_counts(
             RUNTIME_SCHEMA_V3,
             RUNTIME_SCHEMA_V4,
             RUNTIME_SCHEMA_V5,
+            RUNTIME_SCHEMA_V6,
         ):
             if not isinstance(metadata, dict):
                 raise AuditError(f"row {row_index} has no face-metadata comparison")
@@ -217,7 +224,7 @@ def audit_runtime_mesh_counts(
         nearest_angle_sample = capture.get(
             "nearest_runtime_angle_sample_to_screenshot_mtime"
         )
-        if runtime_schema in (RUNTIME_SCHEMA_V4, RUNTIME_SCHEMA_V5):
+        if runtime_schema in (RUNTIME_SCHEMA_V4, RUNTIME_SCHEMA_V5, RUNTIME_SCHEMA_V6):
             if not isinstance(nearest_angle_sample, dict):
                 raise AuditError(f"row {row_index} has no nearest screenshot-time angle sample")
             if nearest_angle_sample.get("selected_row") != row_index:
@@ -229,6 +236,81 @@ def audit_runtime_mesh_counts(
                 (int, float),
             ):
                 raise AuditError(f"row {row_index} nearest angle sample has no timing offset")
+        vertex_geometry_status = "not_sampled"
+        vertex_geometry = state.get("vertex_geometry_comparison")
+        vertex_table = state.get("vertex_table")
+        descriptor_table = state.get("descriptor_table")
+        if runtime_schema == RUNTIME_SCHEMA_V6:
+            if not isinstance(vertex_geometry, dict):
+                raise AuditError(f"row {row_index} has no source-vertex comparison")
+            vertex_geometry_status = vertex_geometry.get("status")
+            if vertex_geometry_status not in (
+                "exact_match",
+                "mismatch",
+                "unreadable",
+                "invalid_layout",
+            ):
+                raise AuditError(f"row {row_index} has an unsupported source-vertex status")
+            live_vertices = state.get("vertex_count")
+            source_vertices = source.get("vertices")
+            wheel_vertices = source.get("wheel_vertex_count")
+            if not all(
+                isinstance(value, int)
+                for value in (live_vertices, source_vertices, wheel_vertices)
+            ):
+                raise AuditError(f"row {row_index} has a missing vertex count")
+            if not isinstance(vertex_table, str) or not isinstance(descriptor_table, str):
+                raise AuditError(f"row {row_index} has no live vertex-table bounds")
+            try:
+                vertex_table_address = int(vertex_table, 16)
+                descriptor_table_address = int(descriptor_table, 16)
+            except ValueError as error:
+                raise AuditError(f"row {row_index} has malformed vertex-table bounds") from error
+            vertex_table_extent = descriptor_table_address - vertex_table_address
+            if vertex_table_extent != live_vertices * 0x1C:
+                raise AuditError(
+                    f"row {row_index} vertex-table pointer spacing does not equal "
+                    "the observed count times the static 28-byte record stride"
+                )
+            if vertex_geometry_status in ("exact_match", "mismatch"):
+                vertices_match = vertex_geometry.get("source_xyz_prefix_exact_match")
+                if (
+                    vertex_geometry.get("source_resource_id") != source.get("dat_id")
+                    or vertex_geometry.get("source_vertex_count") != source_vertices
+                    or vertex_geometry.get("compared_prefix_vertex_count") != source_vertices
+                    or vertex_geometry.get("live_vertex_count") != live_vertices
+                    or vertex_geometry.get("live_vertex_record_stride_bytes") != 0x1C
+                    or not isinstance(vertices_match, bool)
+                ):
+                    raise AuditError(f"row {row_index} source-vertex comparison bounds disagree")
+                if vertex_geometry_status == "exact_match" and not vertices_match:
+                    raise AuditError(f"row {row_index} exact source-vertex status is inconsistent")
+                if vertex_geometry_status == "mismatch" and vertices_match:
+                    raise AuditError(
+                        f"row {row_index} mismatch source-vertex status is inconsistent"
+                    )
+                if vertices_match and (
+                    vertex_geometry.get("source_xyz_sha256")
+                    != vertex_geometry.get("live_xyz_prefix_sha256")
+                ):
+                    raise AuditError(f"row {row_index} matching source-vertex hashes disagree")
+            if vertex_geometry_status == "exact_match":
+                exact_vertex_geometry_rows += 1
+            elif vertex_geometry_status == "mismatch":
+                mismatched_vertex_geometry_rows += 1
+            elif vertex_geometry_status == "invalid_layout":
+                invalid_vertex_geometry_rows += 1
+            else:
+                unreadable_vertex_geometry_rows += 1
+            expected_live_vertices = source_vertices + wheel_vertices
+            vertex_count_consistent = live_vertices == expected_live_vertices
+        else:
+            live_vertices = source.get("vertices")
+            source_vertices = source.get("vertices")
+            wheel_vertices = source.get("wheel_vertex_count")
+            expected_live_vertices = None
+            vertex_count_consistent = None
+            vertex_table_extent = None
         result_rows.append(
             {
                 "selected_row": row_index,
@@ -260,6 +342,16 @@ def audit_runtime_mesh_counts(
                 "derived_face_record_stride_bytes": record_stride,
                 "face_metadata_status": metadata_status,
                 "face_metadata_comparison": metadata,
+                "source_dat_vertex_count": source_vertices,
+                "wheel_vertex_count": wheel_vertices,
+                "expected_live_vertex_count": expected_live_vertices,
+                "observed_live_vertex_count": live_vertices,
+                "live_vertex_count_consistent_with_wheel_assembly": vertex_count_consistent,
+                "vertex_table_pointer": vertex_table,
+                "vertex_table_extent_bytes": vertex_table_extent,
+                "vertex_table_extent_matches_count_and_stride": vertex_table_extent is not None,
+                "vertex_geometry_status": vertex_geometry_status,
+                "vertex_geometry_comparison": vertex_geometry,
                 "visibility_mask": state.get("visibility_mask"),
                 "status": "count_consistent",
             }
@@ -269,7 +361,7 @@ def audit_runtime_mesh_counts(
         raise AuditError("runtime face-table pointer spacing is inconsistent across rows")
 
     return {
-        "schema": "mcr06-runtime-mesh-count-audit.v2",
+        "schema": "mcr06-runtime-mesh-count-audit.v3",
         "runtime_run_id": Path(str(runtime_probe["run_dir"])).name,
         "runtime_probe_sha256": runtime_probe_sha256,
         "reference_executable_sha256": executable_sha256,
@@ -281,6 +373,14 @@ def audit_runtime_mesh_counts(
         "mismatched_face_metadata_rows": mismatched_metadata_rows,
         "unreadable_face_metadata_rows": unreadable_metadata_rows,
         "invalid_face_metadata_rows": invalid_metadata_rows,
+        "exact_vertex_geometry_rows": exact_vertex_geometry_rows,
+        "mismatched_vertex_geometry_rows": mismatched_vertex_geometry_rows,
+        "unreadable_vertex_geometry_rows": unreadable_vertex_geometry_rows,
+        "invalid_vertex_geometry_rows": invalid_vertex_geometry_rows,
+        "vertex_count_consistent_rows": sum(
+            row["live_vertex_count_consistent_with_wheel_assembly"] is True
+            for row in result_rows
+        ),
         "rows": result_rows,
         "interpretation": (
             "For every sampled picker row, the live renderer face count equals "
@@ -288,14 +388,20 @@ def audit_runtime_mesh_counts(
             "The live face-flags pointer is also exactly face_count times 52 bytes "
             "after the face-table pointer for all eight rows. When reported as an exact "
             "face-metadata match, the source texture-selector and component-group byte "
-            "sequences equal the corresponding live-array prefixes."
+            "sequences equal the corresponding live-array prefixes. For schema-v6 picker "
+            "probes, source XYZ bytes are also compared against the first 12 bytes of each "
+            "28-byte live vertex record, and the live count is compared with DAT vertices "
+            "plus the stage report's generated wheel vertices. The vertex-table extent is "
+            "checked against the descriptor-table start using the static 28-byte stride."
         ),
         "limitations": (
             "The byte comparison covers only face texture selectors and component-group "
-            "bytes in the source-count-length live prefixes; it does not compare vertices, "
-            "corner indices, UVs, colors, or the generated-face suffix. Matching these "
-            "fields does not establish pixel parity. The 100-Hz angle sample is matched "
-            "to screenshot file mtime, which is only an approximate capture-time marker; "
+            "bytes in the source-count-length live prefixes; schema-v6 source-vertex checks "
+            "cover only XYZ on source vertices and do not compare transformed coordinates, "
+            "corner indices, UVs, colors, or generated vertex/face suffix geometry. A "
+            "source-vertex mismatch does not identify which runtime writer changed the sampled "
+            "fields. Matching these fields does not establish pixel parity. The 100-Hz angle "
+            "sample is matched to screenshot file mtime, which is only an approximate capture-time marker; "
             "neither value is a frame-presentation timestamp."
         ),
     }
@@ -329,6 +435,9 @@ def main() -> int:
     print(f"verified_rows={report['verified_rows']}")
     print(f"wheel_faces_per_row={report['wheel_face_count_per_row']}")
     print(f"exact_face_metadata_rows={report['exact_face_metadata_rows']}")
+    print(f"exact_source_vertex_rows={report['exact_vertex_geometry_rows']}")
+    print(f"mismatched_source_vertex_rows={report['mismatched_vertex_geometry_rows']}")
+    print(f"vertex_counts_matching_wheel_assembly={report['vertex_count_consistent_rows']}")
     print(f"report={args.output}")
     return 0
 

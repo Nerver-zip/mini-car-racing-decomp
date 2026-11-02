@@ -33,9 +33,12 @@ PICKER_ANGLE_OFFSET = 0x1824
 PREVIEW_ENTRIES_OFFSET = 0x1894
 PREVIEW_ENTRY_STRIDE = 0x2E8
 PREVIEW_FACE_TABLE_OFFSET = 0x3C
+PREVIEW_VERTEX_TABLE_OFFSET = 0x40
 PREVIEW_FACE_COUNT_OFFSET = 0x44
+PREVIEW_VERTEX_COUNT_OFFSET = 0x48
 PREVIEW_FACE_FLAGS_OFFSET = 0x4C
 PREVIEW_TEXTURE_TABLE_OFFSET = 0x50
+LIVE_VERTEX_RECORD_STRIDE = 0x1C
 PREVIEW_ROW_RUNS_OFFSET = 0x29C
 PREVIEW_VISIBILITY_MASK_OFFSET = 0x2A4
 MODEL_TABLE_OFFSET = 0x16C8
@@ -195,6 +198,90 @@ def parse_model_face_metadata(
         "face_count": face_count,
         "texture_selectors": texture_selectors,
         "component_groups": component_groups,
+    }
+
+
+def parse_model_source_vertices(
+    dat: bytes, catalog: dict, model_index: int, variant_index: int = 8
+) -> dict:
+    """Read the bounded mode-1 source XYZ table without retaining other fields."""
+    if not 0 <= model_index < len(FIRST_DAT_IDS):
+        raise ValueError("model row is outside the pinned eight-row table")
+    if not 0 <= variant_index < 13:
+        raise ValueError("variant index is outside the pinned 13-entry row")
+    resource_id = FIRST_DAT_IDS[model_index] + variant_index
+    extents = {
+        int(entry["id"]): (int(entry["offset"]), int(entry["length"]))
+        for entry in catalog["entries"]
+    }
+    try:
+        offset, length = extents[resource_id]
+    except KeyError as error:
+        raise ValueError(f"DAT {resource_id} is absent from the catalog") from error
+    if length > 8 * 1024 * 1024 or offset < 0 or length < 40:
+        raise ValueError(f"DAT {resource_id} extent is outside the bounded mesh limits")
+    payload = dat[offset : offset + length]
+    if len(payload) != length or u32(payload) != 1:
+        raise ValueError(f"DAT {resource_id} is not a complete mode-1 vehicle mesh")
+    vertex_count = u32(payload, 36)
+    if vertex_count <= 0 or vertex_count > 65536:
+        raise ValueError(f"DAT {resource_id} source vertex count is outside bounds")
+    vertex_end = 40 + vertex_count * 12
+    if vertex_end + 4 > len(payload):
+        raise ValueError(f"DAT {resource_id} source vertex table is truncated")
+    return {
+        "resource_id": resource_id,
+        "vertex_count": vertex_count,
+        "source_xyz_records": payload[40:vertex_end],
+    }
+
+
+def compare_source_vertices_to_live_buffer(
+    source_vertices: dict,
+    live_vertex_records: bytes,
+    live_vertex_count: int,
+    record_stride: int = LIVE_VERTEX_RECORD_STRIDE,
+) -> dict:
+    """Compare source XYZ with live record prefixes and omit sampled bytes."""
+    source_count = source_vertices["vertex_count"]
+    source_xyz = source_vertices["source_xyz_records"]
+    if source_count <= 0 or source_count > live_vertex_count:
+        raise ValueError("source vertex count is outside the live vertex table")
+    if record_stride < 12 or record_stride > 256:
+        raise ValueError("live vertex record stride cannot contain source XYZ")
+    if live_vertex_count <= 0 or live_vertex_count > 65536:
+        raise ValueError("live vertex count is outside bounds")
+    if len(source_xyz) != source_count * 12:
+        raise ValueError("source XYZ buffer length disagrees with its count")
+    expected_live_bytes = live_vertex_count * record_stride
+    if expected_live_bytes > 16 * 1024 * 1024 or len(live_vertex_records) != expected_live_bytes:
+        raise ValueError(
+            "live vertex record buffer length disagrees with bounded count and stride"
+        )
+
+    live_xyz = bytearray(source_count * 12)
+    mismatches = []
+    for index in range(source_count):
+        source_start = index * 12
+        live_start = index * record_stride
+        record_xyz = live_vertex_records[live_start : live_start + 12]
+        live_xyz[source_start : source_start + 12] = record_xyz
+        if source_xyz[source_start : source_start + 12] != record_xyz:
+            mismatches.append(index)
+    exact_match = not mismatches
+    return {
+        "status": "exact_match" if exact_match else "mismatch",
+        "source_resource_id": source_vertices["resource_id"],
+        "source_vertex_count": source_count,
+        "compared_prefix_vertex_count": source_count,
+        "live_vertex_count": live_vertex_count,
+        "live_vertex_record_stride_bytes": record_stride,
+        "source_xyz_prefix_exact_match": exact_match,
+        "source_xyz_mismatch_count": len(mismatches),
+        "source_xyz_first_mismatch_indices": mismatches[:16],
+        "source_xyz_sha256": sha256(source_xyz),
+        "live_xyz_prefix_sha256": sha256(bytes(live_xyz)),
+        "additional_live_vertex_count": live_vertex_count - source_count,
     }
 
 
@@ -373,6 +460,7 @@ def find_selected_preview(
     variants: dict[int, list[bytes]],
     first_resource_id: int,
     source_face_metadata: dict,
+    source_vertices: dict,
 ):
     maps = read_private_writable_maps(pid)
     root_vtable = struct.pack("<I", 0x45CCAC)
@@ -417,7 +505,9 @@ def find_selected_preview(
         return None
 
     face_table = u32(entry_data, PREVIEW_FACE_TABLE_OFFSET)
+    vertex_table = u32(entry_data, PREVIEW_VERTEX_TABLE_OFFSET)
     face_count = u32(entry_data, PREVIEW_FACE_COUNT_OFFSET)
+    vertex_count = u32(entry_data, PREVIEW_VERTEX_COUNT_OFFSET)
     face_flags = u32(entry_data, PREVIEW_FACE_FLAGS_OFFSET)
     face_table_extent = face_flags - face_table
     face_record_stride = (
@@ -448,6 +538,28 @@ def find_selected_preview(
                 )
             except ValueError as error:
                 face_metadata_comparison = {
+                    "status": "invalid_layout",
+                    "reason": str(error),
+                }
+    vertex_geometry_comparison = {"status": "unreadable"}
+    if (
+        vertex_table
+        and 0 < vertex_count <= 65536
+        and vertex_count * LIVE_VERTEX_RECORD_STRIDE <= 16 * 1024 * 1024
+    ):
+        live_vertex_records = read_remote(
+            pid, vertex_table, vertex_count * LIVE_VERTEX_RECORD_STRIDE
+        )
+        if live_vertex_records is not None:
+            try:
+                vertex_geometry_comparison = compare_source_vertices_to_live_buffer(
+                    source_vertices,
+                    live_vertex_records,
+                    vertex_count,
+                    LIVE_VERTEX_RECORD_STRIDE,
+                )
+            except ValueError as error:
+                vertex_geometry_comparison = {
                     "status": "invalid_layout",
                     "reason": str(error),
                 }
@@ -529,6 +641,10 @@ def find_selected_preview(
         "selected_preview_entry": hex(entry),
         "face_table": hex(face_table),
         "face_count": face_count,
+        "vertex_table": hex(vertex_table),
+        "vertex_count": vertex_count,
+        "vertex_record_stride_bytes": LIVE_VERTEX_RECORD_STRIDE,
+        "vertex_geometry_comparison": vertex_geometry_comparison,
         "face_flags": hex(face_flags),
         "face_table_extent_bytes": face_table_extent,
         "face_record_stride_bytes": face_record_stride,
@@ -643,7 +759,7 @@ def main() -> int:
             raise SystemExit("isolated runner did not create its evidence directory")
 
         report = {
-            "schema": "mcr06-picker-material-visibility-probe.v5",
+            "schema": "mcr06-picker-material-visibility-probe.v6",
             "run_dir": str(run_directory_path),
             "canonical_dat_sha256": EXPECTED_DAT_SHA256,
             "sampled_model_rows": list(range(8)),
@@ -710,9 +826,17 @@ def main() -> int:
             source_face_metadata = parse_model_face_metadata(
                 dat_bytes, catalog, 0, variant_index=8
             )
+            source_vertices = parse_model_source_vertices(
+                dat_bytes, catalog, 0, variant_index=8
+            )
             for pid, name in warmup["game_processes"]:
                 state = find_selected_preview(
-                    pid, 0, variants, FIRST_DAT_IDS[0], source_face_metadata
+                    pid,
+                    0,
+                    variants,
+                    FIRST_DAT_IDS[0],
+                    source_face_metadata,
+                    source_vertices,
                 )
                 if state is None:
                     continue
@@ -771,6 +895,9 @@ def main() -> int:
             source_face_metadata = parse_model_face_metadata(
                 dat_bytes, catalog, expected_row, variant_index=8
             )
+            source_vertices = parse_model_source_vertices(
+                dat_bytes, catalog, expected_row, variant_index=8
+            )
             for pid, name in capture["game_processes"]:
                 state = find_selected_preview(
                     pid,
@@ -778,6 +905,7 @@ def main() -> int:
                     variants,
                     FIRST_DAT_IDS[expected_row],
                     source_face_metadata,
+                    source_vertices,
                 )
                 if state is not None:
                     start_angle_sampler(pid, state)
@@ -841,6 +969,7 @@ def main() -> int:
                             variants,
                             FIRST_DAT_IDS[1],
                             source_face_metadata,
+                            source_vertices,
                         )
                         if repeated_state is None:
                             continue
