@@ -139,6 +139,14 @@ continues object setup. `FUN_00421f10` stores the selected ID from its input
 record's `+0x364` field into `this+0x414b0` before calling that loader
 (Evidence `ev_d07fe1249f09bc566cb7167c847e2f8df5d70fc235055fa1721b8cec20a686b0`;
 loader Evidence `ev_95c398843afa98951b069b860197b294d1a5415d7cf81fb3c6c414a03b9f6b96`).
+The state dispatcher `FUN_0041ac40` calls `FUN_00421f10` for state values 1,
+5, and 6 (call at VA `0x41af0a`; Evidence
+`ev_fe3eb5091a856426bc02a81d76b28038f2b9d23e50aad5506f333b98da3a7cce`).
+Its argument is a prepared state record rather than an immediate resource
+literal. A fresh six-record Ghidra export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-row-run-dispatch-20261102-v1.json`.
+This narrows the map-selection path but does not reveal the record's runtime
+ID or the loaded grid contents.
 The loaded grid values, live selected resource ID, and meanings of its run
 codes are not available in the picker capture.
 

@@ -1208,3 +1208,22 @@ Every row remains `NOT_APPLIED` for runtime visibility masks and
 `NOT_COMPARED` for original-image parity because the selected map and matched
 native view are unresolved. The five existing GitHub-hosted visual attachments
 remain byte-accurate; no duplicate media was uploaded.
+
+## MCR-06 continuation: bound the visibility-map state dispatch (2026-11-02)
+
+Fresh Ghidra evidence against canonical EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` shows
+`FUN_0041ac40` dispatching to `FUN_00421f10` for state values 1, 5, and 6 at
+VA `0x41af0a` (Evidence
+`ev_fe3eb5091a856426bc02a81d76b28038f2b9d23e50aad5506f333b98da3a7cce`).
+`FUN_00421f10` copies the chosen record's `+0x364` value to `this+0x414b0`,
+then calls `FUN_0041dd00`; that loader passes its selected data block to
+`FUN_0044c6f0` to initialize the object at `+0x44c0`. The state dispatcher
+does not expose the selected value or grid contents. The six-record, zero-
+unknown export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-row-run-dispatch-20261102-v1.json`.
+
+This closes the static dispatch-to-loader link but does not decode or connect
+the runtime visibility map. The row-run helper remains tested on synthetic
+grids only; the 104-row visibility-mask and original-image statuses stay
+`NOT_APPLIED` and `NOT_COMPARED`.
