@@ -60,6 +60,18 @@ class Mcr03DatReadTraceTest(unittest.TestCase):
         self.assertEqual(resources[2]["unique_bytes"], 4)
         self.assertEqual(summary["event_counts"]["unmapped_read_bytes"], 7)
         self.assertEqual(summary["event_counts"]["open_calls"], 1)
+        self.assertEqual(
+            [row["id"] for row in summary["resource_first_read_order"]],
+            [1, 2],
+        )
+        self.assertEqual(
+            [row["ordinal"] for row in summary["resource_first_read_order"]],
+            [1, 2],
+        )
+        self.assertEqual(summary["resource_first_read_order"][1]["timestamp"],
+                         "00:00:00.000007")
+        self.assertEqual(summary["resource_first_read_order"][1]["pid"], 2)
+        self.assertEqual(summary["schema"], "mcr.mcr03-dat-read-summary.v2")
         self.assertNotIn("/tmp/cd", str(summary))
 
     def test_supports_llseek_offsets(self):

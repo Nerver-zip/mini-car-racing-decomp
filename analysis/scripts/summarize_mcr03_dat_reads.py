@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Summarize path-filtered strace reads of the canonical MCR-03 DAT file.
 
-The output contains archive offsets and resource IDs only. It never copies or
-prints syscall buffer contents.
+The output contains archive offsets, resource IDs, and first-read ordering.
+It never copies or prints syscall buffer contents.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from typing import Any
 PINNED_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
 PINNED_DAT_SHA256 = "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
 TRACE_EVENT = re.compile(
-    r"^\s*(?P<pid>\d+)\s+\S+\s+"
+    r"^\s*(?P<pid>\d+)\s+(?P<timestamp>\S+)\s+"
     r"(?P<call>read|pread64|lseek|_llseek)\("
     r"(?P<fd>\d+)<(?P<path>[^>]*)>,(?P<args>.*)\)\s+=\s+(?P<result>-?\d+)"
 )
@@ -71,6 +71,7 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
     # to worker processes. They share a single file position.
     position = 0
     resources: dict[int, dict[str, Any]] = {}
+    resource_first_read_order: list[dict[str, Any]] = []
     counters = {
         "open_calls": 0,
         "read_calls": 0,
@@ -83,7 +84,9 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
         "total_read_bytes": 0,
     }
 
-    def attribute_range(start: int, length: int) -> bool:
+    def attribute_range(
+        start: int, length: int, pid: int, timestamp: str
+    ) -> bool:
         end = start + length
         cursor = start
         unmapped = False
@@ -100,17 +103,25 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
 
             entry = entries[index]
             stop = min(end, entry["offset"] + entry["length"])
-            resource = resources.setdefault(
-                entry["id"],
-                {
+            if entry["id"] not in resources:
+                resource = {
                     "id": entry["id"],
                     "offset": entry["offset"],
                     "length": entry["length"],
                     "read_calls": 0,
                     "bytes_read": 0,
                     "intervals": [],
-                },
-            )
+                }
+                resources[entry["id"]] = resource
+                resource_first_read_order.append({
+                    "ordinal": len(resource_first_read_order) + 1,
+                    "id": entry["id"],
+                    "timestamp": timestamp,
+                    "pid": pid,
+                    "offset": cursor,
+                    "bytes": stop - cursor,
+                })
+            resource = resources[entry["id"]]
             _add_interval(resource, cursor, stop)
             cursor = stop
         return unmapped
@@ -136,7 +147,8 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
                 continue
             start = position
             counters["total_read_bytes"] += result
-            if result and attribute_range(start, result):
+            if result and attribute_range(
+                    start, result, int(match["pid"]), match["timestamp"]):
                 counters["unmapped_read_calls"] += 1
             position = start + result
             continue
@@ -151,7 +163,8 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
                 continue
             start = int(requested.group(2))
             counters["total_read_bytes"] += result
-            if result and attribute_range(start, result):
+            if result and attribute_range(
+                    start, result, int(match["pid"]), match["timestamp"]):
                 counters["unmapped_read_calls"] += 1
             continue
 
@@ -202,14 +215,15 @@ def summarize_trace(trace_text: str, catalog: dict[str, Any], trace_bytes: bytes
         summarized.append(resource)
 
     return {
-        "schema_version": 1,
-        "schema": "mcr.mcr03-dat-read-summary.v1",
+        "schema_version": 2,
+        "schema": "mcr.mcr03-dat-read-summary.v2",
         "reference_executable_sha256": PINNED_EXE_SHA256,
         "reference_dat_sha256": PINNED_DAT_SHA256,
         "trace_sha256": hashlib.sha256(trace_bytes).hexdigest(),
         "archive_size": int(catalog["archive_size"]),
         "event_counts": counters,
         "resource_reads": summarized,
+        "resource_first_read_order": resource_first_read_order,
     }
 
 

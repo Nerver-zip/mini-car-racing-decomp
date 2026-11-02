@@ -9,12 +9,12 @@ This tracked matrix is generated from the fresh schema-9 report at `analysis/raw
 - Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Angle bytes are traced to steering on wheel groups 1-2 and spin on all four groups; the viewer exposes byte-stepped diagnostic poses, while batch captures retain the zero-angle baseline. Live vehicle values and matched nonzero-angle projection remain unverified.
 - Native visibility masks: `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. Static cell/span meanings are resolved; the runtime-selected resource and view mask remain unknown.
 - Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The 8.8 coefficient conversion matches `FUN_004255d0`; the fixed-point body transform and mode-2 viewport clipping are applied. Center placement is a viewer input; native runtime offsets, live angle, lighting, and renderer row-span masks remain unmatched.
-- Original-image comparison: 104/104 `NOT_COMPARED`; the eight-model silhouette ranking below is qualitative and does not measure screen scale, placement, lighting, visibility, rasterization, or final pixel parity.
+- Original-image comparison: 104/104 `NOT_COMPARED`; the eight-row silhouette diagnostics below now quantify captured scale and a shared translation fit, but still do not match lighting, visibility, rasterization, or final pixel parity.
 - Color-only candidate ranking from `analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/variant-color-ranking.json`: variant 8 ranked first in 30/32 hue-histogram comparisons (Micro 4/4; Kleinwagen 2/4 (variant 12 leads 2); Straßenkreuzer 4/4; Kleinlaster 4/4; Transporter 4/4; Multi 4/4; Meloreas 4/4; Hengst 4/4). This is candidate evidence, not a live runtime DAT selection or appearance-parity result.
 
 ## Isolated picker row cycle and startup DAT reads
 
-The path-filtered trace from isolated run `20261102T135021Z-1083342` records one complete read of each model's variant-8 resource. The run captured the eight picker rows in one cycle. Labels were read visually from the private-Xvfb screenshots; model-row associations use the pinned MCR-04 label table and are not live memory reads. The DAT ID-to-model/variant association comes from the static MCR-04 table mapping. Because all eight model resources were read as a batch, this proves preload access; it does not prove which resource the currently selected vehicle rendered from or expose the live selection field.
+The path-filtered trace from isolated run `20261102T135021Z-1083342` records one complete read of each model's variant-8 resource. The run captured the eight picker rows in one cycle. Labels were read visually from the private-Xvfb screenshots; model-row associations use the pinned MCR-04 label table and are not live memory reads. The DAT ID-to-model/variant association comes from the static MCR-04 table mapping. The eight model-resource first reads occur consecutively in row order at distinct-resource ordinals 42–49, all from PID 165 between 10:51:12.848448 and 10:51:12.857003. In the pinned picker code, one preview child receives the current row in its +0x16cc field; the row loop advances 0–7 in 108-byte table records, and the preview lookup reads each record's +0x10 selector before mapping it to a DAT ID. The observed read order matches that row sequence and supports variant 8 being loaded for each row update in this run. The live field value and submitted render pointer were not sampled from process memory.
 
 No DAT resource in the visibility-selector candidate set (IDs 0–39 and 41–50) was read during this picker cycle. The capture therefore does not identify a selected row-run map or applied group mask.
 
@@ -29,22 +29,22 @@ No DAT resource in the visibility-selector candidate set (IDs 0–39 and 41–50
 | 76s | Hengst | 7 | `88750319747ab8b4ac2e91df596e425eb2bf4a7af8551597097a18af1f613038` |
 | 80s | Micro | 0 | `0223817d0da39e1130ad78f08ed431711b669d13586deddc98872344b8240bb1` |
 
-| Model | Model row | DAT ID | Variant | Archive offset | Length | Read bytes | Unique bytes | Read calls |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Micro | 0 | 274 | 8 | 306155910 | 37064 | 37064 | 37064 | 1 |
-| Kleinwagen | 1 | 287 | 8 | 306706438 | 45651 | 45651 | 45651 | 1 |
-| Straßenkreuzer | 2 | 261 | 8 | 305668548 | 38170 | 38170 | 38170 | 1 |
-| Kleinlaster | 3 | 300 | 8 | 307265341 | 41331 | 41331 | 41331 | 1 |
-| Transporter | 4 | 313 | 8 | 307752028 | 35004 | 35004 | 35004 | 1 |
-| Multi | 5 | 352 | 8 | 309588429 | 40140 | 40140 | 40140 | 1 |
-| Meloreas | 6 | 326 | 8 | 308446768 | 64965 | 64965 | 64965 | 1 |
-| Hengst | 7 | 339 | 8 | 309076649 | 38132 | 38132 | 38132 | 1 |
+| Model | Model row | DAT ID | Variant | First-read ordinal / time / PID | Archive offset | Length | Read bytes | Unique bytes | Read calls |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Micro | 0 | 274 | 8 | 42 / 10:51:12.848448 / 165 | 306155910 | 37064 | 37064 | 37064 | 1 |
+| Kleinwagen | 1 | 287 | 8 | 43 / 10:51:12.849585 / 165 | 306706438 | 45651 | 45651 | 45651 | 1 |
+| Straßenkreuzer | 2 | 261 | 8 | 44 / 10:51:12.850739 / 165 | 305668548 | 38170 | 38170 | 38170 | 1 |
+| Kleinlaster | 3 | 300 | 8 | 45 / 10:51:12.852192 / 165 | 307265341 | 41331 | 41331 | 41331 | 1 |
+| Transporter | 4 | 313 | 8 | 46 / 10:51:12.853368 / 165 | 307752028 | 35004 | 35004 | 35004 | 1 |
+| Multi | 5 | 352 | 8 | 47 / 10:51:12.854458 / 165 | 309588429 | 40140 | 40140 | 40140 | 1 |
+| Meloreas | 6 | 326 | 8 | 48 / 10:51:12.855555 / 165 | 308446768 | 64965 | 64965 | 64965 | 1 |
+| Hengst | 7 | 339 | 8 | 49 / 10:51:12.857003 / 165 | 309076649 | 38132 | 38132 | 38132 | 1 |
 
 Trace SHA-256: `1f33f68c86e4de99faa5ba0ca4eaf710b783a9df25aa008f908a04a45ac1f0f1`. The trace contains no read buffer contents; the summarized report is `analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/dat-read-summary.json` under ignored `analysis/raw/`.
 
 ## Picker model, variant candidate, and projection review
 
-Runtime labels are mapped to model rows using the pinned MCR-04 text-table evidence. The DAT trace shows all eight variant-8 payloads preloaded in one run, while color ranking puts variant 8 first in 30/32 row/threshold combinations. These observations support variant 8 as a candidate; they do not directly read the selected DAT value from the live renderer.
+Runtime labels map to model rows through the pinned MCR-04 text table. The picker loop updates one preview child's row field through rows 0–7; its resource lookup reads the current 108-byte table record's `+0x10` model/variant selector. In the isolated run, the eight corresponding variant-8 DAT payloads are the final eight distinct first-read resources, consecutively in the same row order. This supports variant 8 being loaded for each row update in this run, while the live field value and submitted render pointer remain unsampled. Color ranking independently places variant 8 first in 30/32 comparisons, with the Kleinwagen 8/12 split noted above.
 
 The same-model silhouette sweep gives mean best-angle IoU 0.769395 with projected-winding culling off and 0.775150 on. Culling-on wins 5 rows and loses 3; the scores independently normalize the vehicle masks and do not compare screen scale, position, lighting, occlusion, or pixels.
 
@@ -71,6 +71,21 @@ A second comparison keeps each candidate at its viewer-captured pixel scale and 
 | Multi | 80° / 80° | 0.740953 / 0.765591 | 0.980 / 0.980 | 1.000 / 1.000 | +0.0, +3.0 |
 | Meloreas | 240° / 240° | 0.637155 / 0.615078 | 0.948 / 0.948 | 0.981 / 0.981 | -3.0, +0.5 |
 | Hengst | 40° / 40° | 0.814783 / 0.818887 | 1.048 / 1.048 | 1.000 / 1.000 | -2.5, +6.0 |
+
+### Shared picker projection fit (diagnostic)
+
+A single uniform 2D fit across the eight original picker crops selects scale 1.0050 and center-relative translation (-2.0, +0.0) px. Mean silhouette IoU is 0.717416, compared with 0.706868 at the captured projection with no added fit (+0.010548); 6/8 rows improve. Per-row center alignment reaches 0.767115, which is a looser diagnostic because it permits a different translation for every vehicle. This fit is empirical and does not identify native viewport parameters, visibility, or pixel parity.
+
+| Model | Shared-fit yaw | Shared-fit IoU | Individual-center IoU | Individual correction Δx, Δy (px) |
+| --- | ---: | ---: | ---: | ---: |
+| Micro | 190° | 0.762602 | 0.837086 | -2.5, -2.5 |
+| Kleinwagen | 160° | 0.791475 | 0.785197 | -1.5, -1.0 |
+| Straßenkreuzer | 140° | 0.739099 | 0.793327 | -9.0, -1.0 |
+| Kleinlaster | 110° | 0.663163 | 0.697914 | +0.0, -4.0 |
+| Transporter | 290° | 0.779155 | 0.830501 | -4.5, -4.0 |
+| Multi | 80° | 0.700735 | 0.740953 | +0.0, +3.0 |
+| Meloreas | 240° | 0.639636 | 0.637155 | -3.0, +0.5 |
+| Hengst | 220° | 0.663465 | 0.814783 | -2.5, +6.0 |
 
 ## Per-resource matrix
 
@@ -185,5 +200,5 @@ Pipeline order: Geometry / Decode / Pixel / UV / Material / Apply / Groups / Whe
 
 The mode-1 loader generates two 16-vertex front/rear wheel pairs using the header radii and width, then emits eight side quads, four tire-side triangles, and one cap quad per wheel. `FUN_00416470` selects the front/rear axle offsets and alternates lateral reflection. The same function applies field `+0x284` as steering to wheel group markers 1-2 and field `+0x288` as spin to all four markers; `FUN_00423c50` fills these fields from angle bytes in both type-0 render queues. The viewer steps those byte inputs through its geometric diagnostic but does not sample live game state. `FUN_00415ec0` maps the cap quad across the embedded 64×16 descriptor. The viewer reads its 16-entry palette and indexed pixels from the hash-pinned executable at file offset 397432 and binds them as a separate palette-backed layer. Live per-frame values, matched nonzero-angle projection, native lighting, and exact raster parity remain open.
 
-The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Runtime offsets, renderer row-span masks, exact lighting, live angle values, and runtime variant selection remain open. Protected remote validation is unavailable: the protected workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).
+The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Runtime offsets, renderer row-span masks, exact lighting, live angle values, and the current row's submitted DAT-to-pixel pointer remain open. The ordered runtime/static trace supports variant 8 for each row update in the captured picker setup. Protected remote validation is unavailable: the protected workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).
 The 104 PPM captures in `analysis/raw/mcr06-native-all-variants-v26-angle-trace` are byte-identical to `analysis/raw/mcr06-native-all-variants-v25-native-viewport`.

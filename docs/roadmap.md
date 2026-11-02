@@ -99,8 +99,9 @@ textures/audio are identified and inspected.
 - [x] Attempt visual comparisons for representative model families; original
       picker captures directly confirm rows 0/1, and six-/seven-step captures
       show `Meloreas`/`Hengst`. The pinned-build selector and text table now
-      derive rows 6/7 as well; the selected DAT-to-render binding remains
-      unread despite the later batch-read trace of all eight variant-8 rows.
+      derive rows 6/7 as well; the ordered DAT trace matches the pinned row
+      update order for all eight variant-8 resources. The live current-row
+      field and submitted render pointer remain unread.
 - [x] MCR-06 follow-up traced helper outputs through the DirectDraw
       texture/face submission path and implemented UV sampling and
       channel-to-mask mapping for the observed RGB565 mode. Span-buffer alias
@@ -183,18 +184,21 @@ and matched visual parity remain open.
 - [x] Add a path-filtered, buffer-free DAT read trace to the isolated Wine
       runner and summarize its results against the pinned DAT catalog. In the
       same eight-row picker cycle, one complete variant-8 resource read was
-      observed for each model row with no failed reads. These batch reads
-      verify preload access, not the selected model's live render binding.
-      None of the visibility-selector candidate resources 0–39 or 41–50 was
-      read during this run; the selected row-run map and group mask remain
-      unknown.
+      observed for each model row with no failed reads. Their first-read order
+      is consecutive (ordinals 42–49), same-process, and matches the pinned
+      preview child's 0–7 row-update loop and `+0x10` selector lookup. This
+      supports variant 8 for each row update, while the live current-row value
+      and submitted render pointer remain unread. No visibility-selector
+      candidate resource 0–39 or 41–50 was read; the selected row-run map and
+      group mask remain unknown.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
       from fresh v26 captures with the native fixed-point picker vertex stage,
       integer scanline preview, and mode-2 RGB565 resolve. The 104 captures are
       byte-identical to v25. The updated matrix includes eight row labels,
-      complete variant-8 preload reads, per-row color candidates, and
-      culling-off/on silhouette scores. The all-13-variant comparison sheet
+      ordered rowwise variant-8 reads, per-row color candidates, culling-off/on
+      silhouette scores, and a shared scale/translation fit against the picker
+      thumbnails. The all-13-variant comparison sheet
       was uploaded to Draft PR #8 with `gh --attach`; the hosted link was
       verified. See the [full 104-row stage
       matrix](../analysis/evidence/mcr-06-stage-matrix.md). Wheel geometry,
@@ -208,8 +212,9 @@ and matched visual parity remain open.
       protection, so there is no remote protected result.
 - [x] Maintain the MCR-06 Draft PR and publish the v26 104-vehicle catalog,
       four-vehicle review, eight-row candidate sheet, all-row variant review,
-      and Kleinwagen angle sheet through `gh --attach`; verify all hosted
-      attachment links and preserve the Draft state.
+      Kleinwagen angle sheet, and shared picker-fit silhouette overlay through
+      `gh --attach`; verify all hosted attachment links and preserve the Draft
+      state.
       Keep it Draft while live DAT-to-render selection, picker screen-space
       projection/light matching, row-run visibility, quad rasterization, and
       matched pixel parity remain open. The current `linux` status is
@@ -232,13 +237,18 @@ viewer viewport. It does not apply native viewport offsets/clipping, scene row
 masks, or write into the locked DirectDraw surface. A viewer pose diagnostic
 applies the traced steering/spin order, but live angle values and native
 nonzero-angle 8.8 projection remain unverified. One isolated picker cycle
-captures all eight labels and reads all eight variant-8 DAT resources;
-variant 8 leads 30/32 color metrics, but the selected DAT-to-render binding
-remains unread. Same-model silhouette scores are 0.769395 with culling off and
+captures all eight labels and reads all eight variant-8 DAT resources in
+consecutive row order, matching the pinned row-update and selector-lookup
+path. This supports variant 8 for each row update; the live current-row value
+and submitted DAT pointer remain unread. Variant 8 leads 30/32 color metrics.
+Same-model silhouette scores are 0.769395 with culling off and
 0.775150 on, with mixed per-row changes. At viewer-captured pixel scale, the
 center-aligned silhouette scores are 0.767115 off and 0.770136 on. Original
 and viewer bounding-box ratios are close (0.948–1.048 wide, 0.953–1.000 high),
-while the center correction varies by vehicle. The isolated RGB565 mode is
+while the center correction varies by vehicle. A shared scale-1.0050 and
+(-2,+0)-pixel translation fit raises mean IoU from 0.706868 to 0.717416 and
+improves six rows; independent per-row centers score 0.767115. This empirical
+fit still leaves projection parameters unmatched. The isolated RGB565 mode is
 one observed Wine configuration. Original-image comparison remains
 `NOT_COMPARED` for all 104 resources because viewport placement, row masks,
 lighting and final pixel placement are unmatched. These pipeline passes do not
@@ -282,9 +292,11 @@ alongside the image review.
       traced; face-normal/intensity arithmetic is traced.
 - [ ] Match the original picker DAT resource, screen-space projection, and
       visibility state for pixel comparison. The latest capture cycle maps all
-      eight visible labels to rows 0–7; variant 8 ranks first in 30/32 color
-      metrics and is fully preloaded for every row, but the live selected DAT
-      value is still unread. Per-row best yaw and culling measurements are
+      eight visible labels to rows 0–7; ordered first reads and the static row
+      loop support variant 8 for each row update, and variant 8 ranks first in
+      30/32 color metrics. The live current-row value and submitted DAT pointer
+      are still unread. The shared projection fit and per-row yaw/culling
+      measurements are
       recorded in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
       The normalized silhouettes are qualitative; every original-image row
       remains `NOT_COMPARED` and every visibility mask remains `NOT_APPLIED`.

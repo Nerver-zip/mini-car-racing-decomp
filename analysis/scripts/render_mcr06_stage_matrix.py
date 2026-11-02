@@ -229,14 +229,28 @@ def culling_diagnostic_summary(path: Path) -> str:
 
 def runtime_dat_read_section(path: Path) -> list[str]:
     data = json.loads(path.read_text(encoding="utf-8"))
-    if (data.get("schema") != "mcr.mcr03-dat-read-summary.v1"
-            or data.get("schema_version") != 1
+    if (data.get("schema") != "mcr.mcr03-dat-read-summary.v2"
+            or data.get("schema_version") != 2
             or data.get("reference_executable_sha256") != PINNED_EXE_SHA256
             or data.get("reference_dat_sha256") != PINNED_DAT_SHA256):
         raise ValueError("runtime DAT read summary is not bound to the pinned assets")
     resources = data.get("resource_reads")
     if not isinstance(resources, list):
         raise ValueError("runtime DAT read summary has no resource list")
+    first_read_order = data.get("resource_first_read_order")
+    if not isinstance(first_read_order, list) or not first_read_order:
+        raise ValueError("runtime DAT read summary has no ordered first-read records")
+    first_read_by_id: dict[int, dict[str, object]] = {}
+    for ordinal, item in enumerate(first_read_order, start=1):
+        if (not isinstance(item, dict)
+                or int(item.get("ordinal", -1)) != ordinal
+                or not isinstance(item.get("timestamp"), str)
+                or not isinstance(item.get("pid"), int)):
+            raise ValueError("runtime DAT first-read order has malformed records")
+        resource_id = int(item["id"])
+        if resource_id in first_read_by_id:
+            raise ValueError("runtime DAT first-read order repeats a resource ID")
+        first_read_by_id[resource_id] = item
     visibility_candidates = set(range(40)) | set(range(41, 51))
     read_resource_ids = {int(item["id"]) for item in resources}
     visibility_reads = sorted(read_resource_ids & visibility_candidates)
@@ -251,11 +265,52 @@ def runtime_dat_read_section(path: Path) -> list[str]:
     expected = {(model_index, 8) for model_index in range(8)}
     if set(observed) != expected:
         raise ValueError("runtime picker trace must cover exactly the eight variant-8 model resources")
+    if set(first_read_by_id) != read_resource_ids:
+        raise ValueError("runtime DAT first-read order does not cover every read resource")
     for item in observed.values():
         if (item.get("unique_bytes") != item.get("length")
                 or item.get("bytes_read") != item.get("length")
                 or item.get("read_calls") != 1):
             raise ValueError("each reported picker model resource must be read once and in full")
+        first_read = first_read_by_id[int(item["id"])]
+        if (first_read.get("offset") != item.get("offset")
+                or first_read.get("bytes") != item.get("length")):
+            raise ValueError("picker resource first-read record is not its full entry read")
+
+    expected_row_resource_ids = [observed[(model_index, 8)]["id"]
+                                  for model_index in range(8)]
+    expected_first_reads = [first_read_by_id[resource_id]
+                            for resource_id in expected_row_resource_ids]
+    first_ordinals = [int(item["ordinal"]) for item in expected_first_reads]
+    ordered_row_ids = [
+        int(item["id"]) for item in sorted(expected_first_reads, key=lambda row: int(row["ordinal"]))
+    ]
+    consecutive_row_preload = (
+        ordered_row_ids == expected_row_resource_ids
+        and first_ordinals == list(range(first_ordinals[0], first_ordinals[0] + 8))
+    )
+    same_preload_process = len({int(item["pid"]) for item in expected_first_reads}) == 1
+    preload_start = str(expected_first_reads[0]["timestamp"])
+    preload_end = str(expected_first_reads[-1]["timestamp"])
+    if consecutive_row_preload and same_preload_process:
+        preload_note = (
+            f"The eight model-resource first reads occur consecutively in row order "
+            f"at distinct-resource ordinals {first_ordinals[0]}–{first_ordinals[-1]}, "
+            f"all from PID {expected_first_reads[0]['pid']} between {preload_start} "
+            f"and {preload_end}. In the pinned picker code, one preview child receives "
+            f"the current row in its +0x16cc field; the row loop advances 0–7 in "
+            f"108-byte table records, and the preview lookup reads each record's "
+            f"+0x10 selector before mapping it to a DAT ID. The observed read order "
+            f"matches that row sequence and supports variant 8 being loaded for each "
+            f"row update in this run. The live field value and submitted render "
+            f"pointer were not sampled from process memory."
+        )
+    else:
+        preload_note = (
+            "The ordered first-read records do not form one consecutive, same-process "
+            "row-order block, so the trace establishes full resource reads but does "
+            "not independently join their order to picker-object construction."
+        )
 
     run_id = str(data.get("run_id", "unknown run"))
     picker_label = data.get("observed_picker_label")
@@ -306,7 +361,7 @@ def runtime_dat_read_section(path: Path) -> list[str]:
     lines = [
         "## Isolated picker row cycle and startup DAT reads",
         "",
-        f"The path-filtered trace from isolated run `{run_id}` records one complete read of each model's variant-8 resource. {capture_note} The DAT ID-to-model/variant association comes from the static MCR-04 table mapping. Because all eight model resources were read as a batch, this proves preload access; it does not prove which resource the currently selected vehicle rendered from or expose the live selection field.",
+        f"The path-filtered trace from isolated run `{run_id}` records one complete read of each model's variant-8 resource. {capture_note} The DAT ID-to-model/variant association comes from the static MCR-04 table mapping. {preload_note}",
         "",
     ]
     if not visibility_reads:
@@ -323,13 +378,15 @@ def runtime_dat_read_section(path: Path) -> list[str]:
         lines.extend(capture_lines)
         lines.append("")
     lines.extend([
-        "| Model | Model row | DAT ID | Variant | Archive offset | Length | Read bytes | Unique bytes | Read calls |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Model | Model row | DAT ID | Variant | First-read ordinal / time / PID | Archive offset | Length | Read bytes | Unique bytes | Read calls |",
+        "| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |",
     ])
     for model_index in range(8):
         item = observed[(model_index, 8)]
+        first_read = first_read_by_id[int(item["id"])]
         lines.append(
             f"| {MODELS[model_index]} | {model_index} | {item['id']} | 8 | "
+            f"{first_read['ordinal']} / {first_read['timestamp']} / {first_read['pid']} | "
             f"{item['offset']} | {item['length']} | {item['bytes_read']} | "
             f"{item['unique_bytes']} | {item['read_calls']} |"
         )
@@ -507,7 +564,7 @@ def picker_projection_section(
     lines = [
         "## Picker model, variant candidate, and projection review",
         "",
-        "Runtime labels are mapped to model rows using the pinned MCR-04 text-table evidence. The DAT trace shows all eight variant-8 payloads preloaded in one run, while color ranking puts variant 8 first in 30/32 row/threshold combinations. These observations support variant 8 as a candidate; they do not directly read the selected DAT value from the live renderer.",
+        "Runtime labels map to model rows through the pinned MCR-04 text table. The picker loop updates one preview child's row field through rows 0–7; its resource lookup reads the current 108-byte table record's `+0x10` model/variant selector. In the isolated run, the eight corresponding variant-8 DAT payloads are the final eight distinct first-read resources, consecutively in the same row order. This supports variant 8 being loaded for each row update in this run, while the live field value and submitted render pointer remain unsampled. Color ranking independently places variant 8 first in 30/32 comparisons, with the Kleinwagen 8/12 split noted above.",
         "",
         f"The same-model silhouette sweep gives mean best-angle IoU {mean_off:.6f} with projected-winding culling off and {mean_on:.6f} on. Culling-on wins {wins_on} rows and loses {wins_off}; the scores independently normalize the vehicle masks and do not compare screen scale, position, lighting, occlusion, or pixels.",
         "",
@@ -548,6 +605,59 @@ def picker_projection_section(
     return lines
 
 
+def shared_projection_fit_section(path: Path) -> list[str]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if (data.get("schema_version") != 1
+            or data.get("comparison_status") != "shared_projection_fit_diagnostic"):
+        raise ValueError("picker projection fit report has an unsupported schema")
+    shared = data.get("shared_fit")
+    unadjusted = data.get("unadjusted_best_yaw")
+    independent = data.get("independent_center_fit")
+    if not all(isinstance(item, dict) for item in (shared, unadjusted, independent)):
+        raise ValueError("picker projection fit report is incomplete")
+    shared_rows = shared.get("rows")
+    independent_rows = independent.get("rows")
+    if (not isinstance(shared_rows, dict) or not isinstance(independent_rows, dict)
+            or set(shared_rows) != set(MODEL_LABEL_TO_INDEX)
+            or set(independent_rows) != set(MODEL_LABEL_TO_INDEX)):
+        raise ValueError("picker projection fit report must cover all eight model rows")
+    scale = float(shared["uniform_scale"])
+    dx = float(shared["translation_x_px"])
+    dy = float(shared["translation_y_px"])
+    shared_mean = float(shared["mean_iou"])
+    unadjusted_mean = float(unadjusted["mean_iou"])
+    independent_mean = float(independent["mean_iou"])
+    if (not 0.5 <= scale <= 1.5
+            or not -64 <= dx <= 64 or not -64 <= dy <= 64
+            or any(not 0 <= value <= 1 for value in
+                   (shared_mean, unadjusted_mean, independent_mean))):
+        raise ValueError("picker projection fit report contains an out-of-range metric")
+    lines = [
+        "### Shared picker projection fit (diagnostic)",
+        "",
+        f"A single uniform 2D fit across the eight original picker crops selects scale {scale:.4f} and center-relative translation ({dx:+.1f}, {dy:+.1f}) px. Mean silhouette IoU is {shared_mean:.6f}, compared with {unadjusted_mean:.6f} at the captured projection with no added fit ({shared_mean - unadjusted_mean:+.6f}); {int(shared['improved_rows_vs_unadjusted'])}/8 rows improve. Per-row center alignment reaches {independent_mean:.6f}, which is a looser diagnostic because it permits a different translation for every vehicle. This fit is empirical and does not identify native viewport parameters, visibility, or pixel parity.",
+        "",
+        "| Model | Shared-fit yaw | Shared-fit IoU | Individual-center IoU | Individual correction Δx, Δy (px) |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for label, model_index in sorted(MODEL_LABEL_TO_INDEX.items(), key=lambda item: item[1]):
+        shared_row = shared_rows[label]
+        independent_row = independent_rows[label]
+        shared_iou = float(shared_row["iou"])
+        independent_iou = float(independent_row["iou"])
+        shift_x = float(independent_row["translation_x_px"])
+        shift_y = float(independent_row["translation_y_px"])
+        if (not 0 <= shared_iou <= 1 or not 0 <= independent_iou <= 1
+                or not -64 <= shift_x <= 64 or not -64 <= shift_y <= 64):
+            raise ValueError("picker projection fit row contains an out-of-range value")
+        lines.append(
+            f"| {MODELS[model_index]} | {int(shared_row['yaw_degrees'])}° | "
+            f"{shared_iou:.6f} | {independent_iou:.6f} | "
+            f"{shift_x:+.1f}, {shift_y:+.1f} |"
+        )
+    return lines
+
+
 def render(
     report_path: Path,
     output_path: Path,
@@ -559,6 +669,7 @@ def render(
     runtime_read_report: Path | None,
     picker_angle_off_report: Path | None,
     picker_angle_on_report: Path | None,
+    projection_fit_report: Path | None,
 ) -> None:
     picker_review_args = (
         runtime_read_report, color_report,
@@ -628,7 +739,7 @@ def render(
         "- Native visibility masks: `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. Static cell/span meanings are resolved; the runtime-selected resource and view mask remain unknown.",
         "- Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The 8.8 coefficient conversion matches `FUN_004255d0`; the fixed-point body transform and mode-2 viewport clipping are applied. Center placement is a viewer input; native runtime offsets, live angle, lighting, and renderer row-span masks remain unmatched.",
         (
-            "- Original-image comparison: 104/104 `NOT_COMPARED`; the eight-model silhouette ranking below is qualitative and does not measure screen scale, placement, lighting, visibility, rasterization, or final pixel parity."
+            "- Original-image comparison: 104/104 `NOT_COMPARED`; the eight-row silhouette diagnostics below now quantify captured scale and a shared translation fit, but still do not match lighting, visibility, rasterization, or final pixel parity."
             if has_picker_review else
             "- Original-image comparison: 104/104 `NOT_COMPARED`; picker projection, lighting, rasterization, and selected DAT-to-render binding remain unmatched."
         ),
@@ -658,6 +769,9 @@ def render(
             runtime_read_report, color_report,
             picker_angle_off_report, picker_angle_on_report, capture_dir,
         ) + [""]
+    if projection_fit_report is not None:
+        matrix_index = lines.index("## Per-resource matrix")
+        lines[matrix_index:matrix_index] = shared_projection_fit_section(projection_fit_report) + [""]
     for row in resources:
         model = MODELS[row["model_index"]]
         groups = ", ".join(
@@ -675,7 +789,7 @@ def render(
             "",
             "The mode-1 loader generates two 16-vertex front/rear wheel pairs using the header radii and width, then emits eight side quads, four tire-side triangles, and one cap quad per wheel. `FUN_00416470` selects the front/rear axle offsets and alternates lateral reflection. The same function applies field `+0x284` as steering to wheel group markers 1-2 and field `+0x288` as spin to all four markers; `FUN_00423c50` fills these fields from angle bytes in both type-0 render queues. The viewer steps those byte inputs through its geometric diagnostic but does not sample live game state. `FUN_00415ec0` maps the cap quad across the embedded 64×16 descriptor. The viewer reads its 16-entry palette and indexed pixels from the hash-pinned executable at file offset 397432 and binds them as a separate palette-backed layer. Live per-frame values, matched nonzero-angle projection, native lighting, and exact raster parity remain open.",
             "",
-            "The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Runtime offsets, renderer row-span masks, exact lighting, live angle values, and runtime variant selection remain open. Protected remote validation is unavailable: the protected workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).",
+            "The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Runtime offsets, renderer row-span masks, exact lighting, live angle values, and the current row's submitted DAT-to-pixel pointer remain open. The ordered runtime/static trace supports variant 8 for each row update in the captured picker setup. Protected remote validation is unavailable: the protected workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).",
             capture_comparison,
             "",
         ]
@@ -695,12 +809,14 @@ def main() -> int:
     parser.add_argument("--runtime-dat-read-report", type=Path)
     parser.add_argument("--picker-angle-off-report", type=Path)
     parser.add_argument("--picker-angle-on-report", type=Path)
+    parser.add_argument("--projection-fit-report", type=Path)
     args = parser.parse_args()
     try:
         render(args.report, args.output, args.capture_dir, args.previous_capture_dir,
                args.color_ranking_report, args.angle_review_report,
                args.culling_diagnostic_report, args.runtime_dat_read_report,
-               args.picker_angle_off_report, args.picker_angle_on_report)
+               args.picker_angle_off_report, args.picker_angle_on_report,
+               args.projection_fit_report)
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
         print(f"MCR-06 matrix rendering failed: {error}", file=sys.stderr)
         return 1

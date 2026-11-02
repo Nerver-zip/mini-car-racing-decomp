@@ -872,15 +872,20 @@ picker sample.
 The path-filtered DAT trace has SHA-256
 `1f33f68c86e4de99faa5ba0ca4eaf710b783a9df25aa008f908a04a45ac1f0f1`; it
 records one full read of each row's variant-8 resource and no failed reads.
-Those eight reads are a batch preload, so they do not establish the live
-selected DAT-to-render pointer. The run read none of the visibility-selector
-candidate resources 0–39 or 41–50 and does not reveal the active row-run map.
+The eight reads are the final distinct-resource first reads, consecutive in
+rows 0–7 at ordinals 42–49 in PID 165. Pinned code sets one preview child's
+`+0x16cc` row field through rows 0–7; the consumer reads that row's `+0x10`
+model/variant selector and maps it to a DAT ID. The observed order supports
+variant 8 being loaded for each row update in this run. The live field value and
+submitted render pointer were not sampled. The run read none of the
+visibility-selector candidate resources 0–39 or 41–50 and does not reveal the
+active row-run map.
 
 The all-variant review compares each original thumbnail with all 13 matching
 viewer variants. Variant 8 ranks first in 30/32 color-histogram combinations;
 `Kleinwagen` splits its four metrics evenly between variants 8 and 12. This
-supports variant 8 as the leading candidate, but does not read the live
-variant field. Matching-model variant-8 angle sweeps produce mean normalized
+supports variant 8 as the leading visual candidate, with the rowwise DAT read
+sequence as separate runtime/static support. Matching-model variant-8 angle sweeps produce mean normalized
 silhouette IoU 0.769395 with projected-winding culling off and 0.775150 on.
 Culling-on improves five rows and reduces three, so its small mixed score
 change does not justify changing the 104-resource baseline from culling-off.
@@ -890,12 +895,23 @@ The selected yaw is unchanged, viewer/original bbox width ratios range
 0.948–1.048, and height ratios range 0.953–1.000. This points to close model
 scale with per-row center shifts, but does not recover native placement,
 lighting, visibility, rasterization, or pixel parity.
+One shared uniform fit across all eight rows selects scale 1.0050 and
+center-relative translation (-2, 0) px. It improves mean silhouette IoU from
+0.706868 to 0.717416 (+0.010548) and improves six rows; independent row-center
+alignment scores 0.767115. The shared fit demonstrates a measurable global
+projection adjustment while the remaining per-row gap stays visible. It is an
+empirical fit, not recovered native parameters.
 The per-row labels, candidate ranks, best yaw/IoU, culling delta, and capture
 hashes are in the [updated stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
 Neither metric recovers the native camera transform, lighting, rasterization,
 visibility mask, or pixel parity. All 104
 original-reference statuses remain `NOT_COMPARED`; all 104 visibility-mask
 statuses remain `NOT_APPLIED`.
+
+The silhouette overlay sheet uses coral for reference-only pixels, cyan for
+viewer-only pixels, and white for overlap. It compares the captured projection
+with the single shared fit and records each row's yaw/IoU. The PNG is ignored
+under `analysis/raw/` and is attached to Draft PR #8 through `gh --attach`.
 
 The picker row/table binding is documented with pinned EXE RVA/instruction
 evidence in the [primary appearance log](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-eight-row-runtime-picker-and-projection-review).
@@ -946,6 +962,31 @@ python3 analysis/scripts/score_mcr06_picker_silhouette.py \
   --candidate-source-report "$picker_run_dir/angle-review-eight-models-v8-culling-on.json" \
   --output "$picker_run_dir/angle-review-eight-models-v8-culling-on-screen-fit.json"
 
+python3 analysis/scripts/calibrate_mcr06_picker_projection.py \
+  --original-image "Kleinwagen=$picker_run_dir/picker-52s.png" \
+  --original-image "Straßenkreuzer=$picker_run_dir/picker-56s.png" \
+  --original-image "Kleinlaster=$picker_run_dir/picker-60s.png" \
+  --original-image "Transporter=$picker_run_dir/picker-64s.png" \
+  --original-image "Multi=$picker_run_dir/picker-68s.png" \
+  --original-image "Meloreas=$picker_run_dir/picker-72s.png" \
+  --original-image "Hengst=$picker_run_dir/picker-76s.png" \
+  --original-image "Micro=$picker_run_dir/picker-80s.png" \
+  --angle-report "$picker_run_dir/angle-review-eight-models-v8-culling-off-screen-fit.json" \
+  --output "$picker_run_dir/global-projection-fit-v1.json"
+
+python3 analysis/scripts/render_mcr06_picker_projection_fit.py \
+  --original-image "Kleinwagen=$picker_run_dir/picker-52s.png" \
+  --original-image "Straßenkreuzer=$picker_run_dir/picker-56s.png" \
+  --original-image "Kleinlaster=$picker_run_dir/picker-60s.png" \
+  --original-image "Transporter=$picker_run_dir/picker-64s.png" \
+  --original-image "Multi=$picker_run_dir/picker-68s.png" \
+  --original-image "Meloreas=$picker_run_dir/picker-72s.png" \
+  --original-image "Hengst=$picker_run_dir/picker-76s.png" \
+  --original-image "Micro=$picker_run_dir/picker-80s.png" \
+  --angle-report "$picker_run_dir/angle-review-eight-models-v8-culling-off-screen-fit.json" \
+  --fit-report "$picker_run_dir/global-projection-fit-v1.json" \
+  --output "$picker_run_dir/global-projection-fit-review.png"
+
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --report analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json \
   --output analysis/evidence/mcr-06-stage-matrix.md \
@@ -954,7 +995,8 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --color-ranking-report "$picker_run_dir/variant-color-ranking.json" \
   --runtime-dat-read-report "$picker_run_dir/dat-read-summary.json" \
   --picker-angle-off-report "$picker_run_dir/angle-review-eight-models-v8-culling-off-screen-fit.json" \
-  --picker-angle-on-report "$picker_run_dir/angle-review-eight-models-v8-culling-on-screen-fit.json"
+  --picker-angle-on-report "$picker_run_dir/angle-review-eight-models-v8-culling-on-screen-fit.json" \
+  --projection-fit-report "$picker_run_dir/global-projection-fit-v1.json"
 ```
 
 The report remains tied to the canonical EXE/DAT hashes. The 104 textured

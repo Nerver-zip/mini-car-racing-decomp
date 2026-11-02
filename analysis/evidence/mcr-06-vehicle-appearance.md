@@ -16,8 +16,10 @@ isolated DirectDraw trace reports the game selecting 640×480×16 and the locked
 backbuffer returning RGB565 masks. The normal vehicle pass's renderer mode,
 embedded cap selector/UV/material path, and static cap texture are now traced,
 loaded from the hash-pinned executable, and rendered. A path-filtered picker
-trace records full reads of the variant-8 resource for each model row; because
-these are batch reads, the live selected DAT-to-render binding remains unknown.
+trace records full variant-8 DAT reads in the same 0–7 order as the pinned
+preview child's row-update loop. This supports variant 8 being loaded for each
+row update in that run; the live current-row field and submitted render pointer
+were not sampled.
 Dynamic steering/spin, other game-used DirectDraw formats, exact projection and
 lighting, viewer-to-native scanline parity, and matched original-image parity
 remain open. The earlier contact-point cylinders were viewer heuristics and are
@@ -2801,9 +2803,21 @@ The path-filtered, buffer-free DAT trace has SHA-256
 failed reads. It records one full read of each variant-8 model payload:
 Micro 274, Kleinwagen 287, Straßenkreuzer 261, Kleinlaster 300, Transporter
 313, Multi 352, Meloreas 326, and Hengst 339. For every row the unique bytes
-equal the DAT entry length. This is a batch preload; it does not show which
-payload the selected vehicle submitted to the renderer. The trace contains no
-read buffer contents.
+equal the DAT entry length. These are the final eight distinct resources first
+read, at consecutive ordinals 42–49, by PID 165 in model-row order between
+10:51:12.848448 and 10:51:12.857003. The trace contains no read buffer
+contents.
+
+| Model row | Model | DAT ID | First-read ordinal | Timestamp | PID |
+| ---: | --- | ---: | ---: | --- | ---: |
+| 0 | Micro | 274 | 42 | 10:51:12.848448 | 165 |
+| 1 | Kleinwagen | 287 | 43 | 10:51:12.849585 | 165 |
+| 2 | Straßenkreuzer | 261 | 44 | 10:51:12.850739 | 165 |
+| 3 | Kleinlaster | 300 | 45 | 10:51:12.852192 | 165 |
+| 4 | Transporter | 313 | 46 | 10:51:12.853368 | 165 |
+| 5 | Multi | 352 | 47 | 10:51:12.854458 | 165 |
+| 6 | Meloreas | 326 | 48 | 10:51:12.855555 | 165 |
+| 7 | Hengst | 339 | 49 | 10:51:12.857003 | 165 |
 
 No resource ID in the visibility-selector candidate set 0–39 and 41–50 was
 read during this picker cycle. That observation does not identify a selected
@@ -2816,24 +2830,30 @@ On this pinned executable, `FUN_0041cd70` (RVA `0x1cd70`; pseudocode Evidence
 `ev_10d1ffc2f651eb77f829bcf3ccd72e99a56384252ee3a0e7f80a0dfe346c12e9`,
 assembly Evidence
 `ev_5bad48b9e0e9a8065a29f1df4e44ec5dbea958fdcfbb67d15b59d0b0869558f2`)
-creates the picker child and calls `FUN_004017b0` at VA `0x41ce38`. The child
-stores the root model-table pointer at `+0x16c8`; `FUN_0041cd70` writes the
-current row at VA `0x41cf1c` to child `+0x16cc`. `FUN_004017b0` (RVA
+creates one picker preview child at `this + 0x5fc8` and calls `FUN_004017b0`
+at VA `0x41ce38`. The child stores the root model-table pointer at `+0x16c8`;
+the parent loop writes row indices 0–7 to child `+0x16cc` at VA `0x41cf1c`,
+advancing through eight 108-byte records (`0x6c` bytes each). `FUN_004017b0`
+(RVA
 `0x17b0`; pseudocode Evidence
 `ev_66771bca257b227fa921d3ba522fe734ab7e8bfb09b515018b45baeafc165471`,
 assembly Evidence
 `ev_8b6857e7ae66e505da2ca6402ecd98f8dd963553b20a0f98647b0baff190051c`)
-stores the table pointer and builds preview geometry.
+stores the table pointer and builds the preview buffers.
 
-An unassigned `.text` block at VA `0x401d44` (RVA `0x1d44`) reads the row
-from `this+0x16cc`, the table pointer from `this+0x16c8`, then indexes a
-108-byte record and reads its field at `+0x10`. It calls `FUN_0044ee10` at VA
-`0x401d5f`. The lookup (RVA `0x4ee10`, pseudocode Evidence
+The consumer block at VA `0x401d44` (RVA `0x1d44`) reads the current row from
+`this+0x16cc`, the table pointer from `this+0x16c8`, indexes the 108-byte row,
+and reads its model/variant selector at `+0x10` (instructions
+`0x401d44`–`0x401d5d`). It calls `FUN_0044ee10` at VA `0x401d5f`. The lookup
+(RVA `0x4ee10`, pseudocode Evidence
 `ev_cf842f2023fad28e21b4f235ed8203cbf2cd5449f53d49523db4109ea395cd3d`; call
 reference Evidence
 `ev_eb934d7ff7f1635b886aa8f74902d756d0a4aed84716aa6e68340fb9af33e784`)
-maps the model/variant selector to a DAT ID. This supports the row/table/data
-flow, but no live table value or active render-resource pointer was sampled.
+maps the model/variant selector to a DAT ID. The runtime first-read sequence
+matches the static row loop and table lookup order, supporting variant 8 for
+each row update in this run. The trace does not sample the live selector field,
+the row visible at each first read, or the resource pointer submitted to the
+pixel renderer.
 
 ### Variant and projection candidates
 
@@ -2866,16 +2886,28 @@ offset varies by row. It does not recover the native viewport transform or
 establish pixel parity. The measurement method and per-row values are recorded
 in the [stage matrix](mcr-06-stage-matrix.md).
 
+A shared-fit diagnostic applies one scale and one center-relative translation
+to all eight matching variant-8 sweeps, while allowing each row to select its
+best captured 10-degree yaw. The fit is scale `1.0050`, translation
+`(-2.0, +0.0)` px, and mean silhouette IoU `0.717416`, versus `0.706868` with
+no added fit (`+0.010548`, six rows improved). Independent per-row centering
+scores `0.767115`, showing that a common transform explains some but not all
+of the row offsets and shape differences. This is an empirical screenshot fit,
+not a recovered native projection. Per-row yaws and scores are recorded in the
+[stage matrix](mcr-06-stage-matrix.md).
+
 ### Evidence status
 
-- **Observed:** eight visible picker labels in one isolated row cycle; full
-  reads of the eight variant-8 DAT entries; no reads of visibility-selector
-  candidate IDs in this run; qualitative per-model color and silhouette ranks.
-- **Inferred:** visible labels correspond to model rows 0–7 through the pinned
-  label table; variant 8 is the strongest overall visual candidate; the static
-  picker setup routes a row/table field into the model/variant DAT lookup.
-- **Unverified:** the live table's variant value, the selected row's exact
-  DAT-to-render binding, picker screen-space scale/offset/light, selected
-  visibility resource and group mask, and pixel parity. The complete 104-row
-  matrix still reports every original reference as `NOT_COMPARED` and every
-  runtime visibility mask as `NOT_APPLIED`.
+- **Observed:** eight visible picker labels in one isolated row cycle; eight
+  complete variant-8 DAT first reads at consecutive ordinals 42–49 in row
+  order and one process; the pinned child row loop and `+0x10` selector lookup;
+  no reads of visibility-selector candidate IDs; per-model candidate ranks.
+- **Inferred:** visible labels map to rows 0–7 through the pinned label table;
+  the runtime read sequence joins the row loop and supports variant 8 for each
+  row update in this run; variant 8 remains the strongest overall visual
+  candidate.
+- **Unverified:** the live current-row/variant field values, which row's DAT
+  pointer was submitted at a particular screenshot, exact picker projection and
+  lighting, selected visibility resource and group mask, and pixel parity. The
+  complete 104-row matrix still reports every original reference as
+  `NOT_COMPARED` and every runtime visibility mask as `NOT_APPLIED`.
