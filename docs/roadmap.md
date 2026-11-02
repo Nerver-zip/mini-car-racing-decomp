@@ -99,7 +99,8 @@ textures/audio are identified and inspected.
 - [x] Attempt visual comparisons for representative model families; original
       picker captures directly confirm rows 0/1, and six-/seven-step captures
       show `Meloreas`/`Hengst`. The pinned-build selector and text table now
-      derive rows 6/7 as well; the selected DAT variants remain unread.
+      derive rows 6/7 as well; the selected DAT-to-render binding remains
+      unread despite the later batch-read trace of all eight variant-8 rows.
 - [x] MCR-06 follow-up traced helper outputs through the DirectDraw
       texture/face submission path and implemented UV sampling and
       channel-to-mask mapping for the observed RGB565 mode. Span-buffer alias
@@ -175,11 +176,16 @@ visual parity remain open.
       source is traced through `this + 0x16c8`/`this + 0x16cc`, but its runtime
       value remains unread; viewport fit, lighting, scale, row masks and final
       raster placement remain unmatched. This does not establish pixel parity.
+- [x] Add a path-filtered, buffer-free DAT read trace to the isolated Wine
+      runner and summarize its results against the pinned DAT catalog. One
+      picker run with a visible `Kleinwagen` label read the complete variant-8
+      resource for each of the eight model rows. These batch reads verify
+      resource access, not the selected model's live render binding.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
-      from fresh v24 captures with the native fixed-point picker vertex stage,
+      from fresh v25 captures with the native fixed-point picker vertex stage,
       integer scanline preview, and mode-2 RGB565 resolve. The 104 captures
-      differ from v23. The refreshed catalog, picker comparison, and all-row
+      differ from v24. The refreshed catalog, picker comparison, and all-row
       variant review, plus the five-pose Kleinwagen angle sheet, are uploaded
       to Draft PR #8 with `gh --attach`; the hosted links were verified. See the
       [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
@@ -192,7 +198,7 @@ visual parity remain open.
       on this feature branch, while `main` has only the asset-free workflow.
       GitHub reports no self-hosted runner, protected environment, or branch
       protection, so there is no remote protected result.
-- [x] Maintain the MCR-06 Draft PR and publish the v24 104-vehicle catalog,
+- [x] Maintain the MCR-06 Draft PR and publish the v25 104-vehicle catalog,
       four-vehicle review, eight-row candidate sheet, all-row variant review,
       and Kleinwagen angle sheet through `gh --attach`; verify all hosted
       attachment links and preserve the Draft state.
@@ -204,7 +210,7 @@ Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-9 report from run v24 records 104/104 passes for geometry, texture
+schema-9 report from run v25 records 104/104 passes for geometry, texture
 decode, pixel-format conversion, UV addressing, material binding, texture
 application, component-group metadata, generated wheel geometry, cap UVs,
 embedded cap material, GPU draw, visible geometry, and integer scanline
@@ -214,7 +220,8 @@ observed 8.8 matrix, wrapped 16.16 vertex products, rounded geometry origin,
 signed-short rows and 2× parity before fitting those coordinates to the
 viewer viewport. It does not apply native viewport offsets/clipping, scene row
 masks, or write into the locked DirectDraw surface. Dynamic steering/spin and
-live variant selection remain unverified. The isolated RGB565 mode is one
+live selected DAT-to-render binding remain unverified; the new file trace
+records a batch read of all eight variant-8 model resources. The isolated RGB565 mode is one
 observed Wine configuration. Original-image comparison stays `not_compared`
 for all 104 resources because runtime variant, viewport placement, row masks,
 lighting and pixel placement are unmatched. These pipeline passes do not
@@ -252,10 +259,10 @@ establish appearance parity.
       traced; face-normal/intensity arithmetic is traced.
 - [ ] Match the original picker variant, camera, and scale for a
       representative parity comparison. All eight picker labels map to rows
-      0–7. A fresh v22 RGB565 comparison ranks variant 8 first for all eight
-      rows under four hue-histogram settings; these remain qualitative livery
-      results. The setup's variant argument source is statically traced, but
-      the captured runtime value remains unread. For row 2, six angle
+      0–7. The isolated startup trace reads all eight row variant-8 payloads,
+      while the current selected DAT-to-render binding remains unread. The
+      existing color and silhouette rankings remain qualitative livery and
+      viewpoint results. For row 2, six angle
       comparisons produce mean silhouette IoU 0.7665 for variant 0 and 0.7662
       for variant 8, with variant 0 winning two frames and variant 8 winning
       four. A separate five-pose Kleinwagen angle sweep gives mean IoU 0.7857

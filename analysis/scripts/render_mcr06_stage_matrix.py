@@ -28,6 +28,16 @@ EXPECTED_CULLING_LABELS = {
     "Meloreas": 6,
     "Hengst": 7,
 }
+MODEL_RESOURCE_BASE_IDS = {
+    0: 266,
+    1: 279,
+    2: 253,
+    3: 292,
+    4: 305,
+    5: 344,
+    6: 318,
+    7: 331,
+}
 PINNED_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
 PINNED_DAT_SHA256 = "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
 PIPELINE = (
@@ -201,6 +211,66 @@ def culling_diagnostic_summary(path: Path) -> str:
     )
 
 
+def runtime_dat_read_section(path: Path) -> list[str]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if (data.get("schema") != "mcr.mcr03-dat-read-summary.v1"
+            or data.get("schema_version") != 1
+            or data.get("reference_executable_sha256") != PINNED_EXE_SHA256
+            or data.get("reference_dat_sha256") != PINNED_DAT_SHA256):
+        raise ValueError("runtime DAT read summary is not bound to the pinned assets")
+    resources = data.get("resource_reads")
+    if not isinstance(resources, list):
+        raise ValueError("runtime DAT read summary has no resource list")
+
+    observed: dict[tuple[int, int], dict[str, int]] = {}
+    for item in resources:
+        resource_id = int(item["id"])
+        for model_index, base_id in MODEL_RESOURCE_BASE_IDS.items():
+            if base_id <= resource_id < base_id + 13:
+                variant = resource_id - base_id
+                observed[(model_index, variant)] = item
+    expected = {(model_index, 8) for model_index in range(8)}
+    if set(observed) != expected:
+        raise ValueError("runtime picker trace must cover exactly the eight variant-8 model resources")
+    for item in observed.values():
+        if (item.get("unique_bytes") != item.get("length")
+                or item.get("bytes_read") != item.get("length")
+                or item.get("read_calls") != 1):
+            raise ValueError("each reported picker model resource must be read once and in full")
+
+    run_id = str(data.get("run_id", "unknown run"))
+    picker_label = data.get("observed_picker_label")
+    if picker_label is not None and picker_label not in MODELS.values():
+        raise ValueError("runtime read report contains an unknown picker label")
+    capture_note = (
+        f"The 55-second picker capture is visually labeled `{picker_label}`."
+        if picker_label is not None
+        else "The run also captured the picker at 55 seconds; its label was not supplied."
+    )
+    lines = [
+        "## Isolated picker startup DAT reads",
+        "",
+        f"The path-filtered trace from isolated run `{run_id}` records one complete read of each model's variant-8 resource. {capture_note} The DAT ID-to-model/variant association comes from the static MCR-04 table mapping. Because all eight model resources were read as a batch, this proves preload access; it does not prove which resource the currently selected vehicle rendered from or expose the live selection field.",
+        "",
+        "| Model | Model row | DAT ID | Variant | Archive offset | Length | Read bytes | Unique bytes | Read calls |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for model_index in range(8):
+        item = observed[(model_index, 8)]
+        lines.append(
+            f"| {MODELS[model_index]} | {model_index} | {item['id']} | 8 | "
+            f"{item['offset']} | {item['length']} | {item['bytes_read']} | "
+            f"{item['unique_bytes']} | {item['read_calls']} |"
+        )
+    lines.extend(
+        [
+            "",
+            f"Trace SHA-256: `{data['trace_sha256']}`. The trace contains no read buffer contents; the summarized report is `{path.as_posix()}` under ignored `analysis/raw/`.",
+        ]
+    )
+    return lines
+
+
 def render(
     report_path: Path,
     output_path: Path,
@@ -209,6 +279,7 @@ def render(
     color_report: Path | None,
     angle_report: Path | None,
     culling_report: Path | None,
+    runtime_read_report: Path | None,
 ) -> None:
     data = json.loads(report_path.read_text(encoding="utf-8"))
     resources = data.get("resources")
@@ -269,7 +340,7 @@ def render(
         "- Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Dynamic steering and spin remain unverified.",
         "- Native visibility masks: `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. Static cell/span meanings are resolved; the runtime-selected resource and view mask remain unknown.",
         "- Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The 8.8 coefficient conversion matches `FUN_004255d0`; the fixed-point body transform and mode-2 viewport clipping are applied. Center placement is a viewer input; native runtime offsets, live angle, lighting, and renderer row-span masks remain unmatched.",
-        "- Original-image comparison: 104/104 `NOT_COMPARED`; the available picker captures still differ in projection, lighting, rasterization, and confirmed runtime variant.",
+        "- Original-image comparison: 104/104 `NOT_COMPARED`; four representative silhouette reviews remain qualitative, and picker projection, lighting, rasterization, and selected DAT-to-render binding do not match yet.",
         "",
         "## Per-resource matrix",
         "",
@@ -287,6 +358,9 @@ def render(
         comparison_insert += 1
     if culling_report is not None:
         lines.insert(comparison_insert, culling_diagnostic_summary(culling_report))
+    if runtime_read_report is not None:
+        matrix_index = lines.index("## Per-resource matrix")
+        lines[matrix_index:matrix_index] = runtime_dat_read_section(runtime_read_report) + [""]
     for row in resources:
         model = MODELS[row["model_index"]]
         groups = ", ".join(
@@ -321,11 +395,12 @@ def main() -> int:
     parser.add_argument("--color-ranking-report", type=Path)
     parser.add_argument("--angle-review-report", type=Path)
     parser.add_argument("--culling-diagnostic-report", type=Path)
+    parser.add_argument("--runtime-dat-read-report", type=Path)
     args = parser.parse_args()
     try:
         render(args.report, args.output, args.capture_dir, args.previous_capture_dir,
                args.color_ranking_report, args.angle_review_report,
-               args.culling_diagnostic_report)
+               args.culling_diagnostic_report, args.runtime_dat_read_report)
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
         print(f"MCR-06 matrix rendering failed: {error}", file=sys.stderr)
         return 1

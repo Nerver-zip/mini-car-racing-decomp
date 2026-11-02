@@ -31,6 +31,17 @@ case "${1:-}" in
     delay="${4:?}"
     skip_after="${5:-0}"
     [[ "$skip_after" == 0 || "$skip_after" =~ ^[1-9][0-9]*$ ]]
+    trace_filter='open,openat'
+    trace_string_limit=200
+    trace_path_args=()
+    if [[ "${MCR03_TRACE_FILE_IO:-0}" == 1 ]]; then
+      trace_filter='open,openat,read,pread64,lseek,_llseek'
+      trace_string_limit=0
+      trace_path_args=(-P "$WINEPREFIX/dosdevices/y:/datfile.dat")
+    elif [[ "${MCR03_TRACE_FILE_IO:-0}" != 0 ]]; then
+      echo 'MCR03_TRACE_FILE_IO must be 0 or 1' >&2
+      exit 2
+    fi
     shift 5
     check_x11 >"$MCR03_RUN_DIR/game-display-check.log" 2>&1
     exec {trace_fd}> >(bounded_log "$MCR03_RUN_DIR/file-access.log")
@@ -38,8 +49,8 @@ case "${1:-}" in
     exec {wine_fd}> >(bounded_log "$MCR03_RUN_DIR/wine.log")
     wine_logger=$!
     timeout --verbose --signal=TERM --kill-after=3s "$seconds" \
-      strace -f -tt -yy -s 200 \
-      -e trace=open,openat \
+      strace -f -tt -yy -s "$trace_string_limit" \
+      -e "trace=$trace_filter" "${trace_path_args[@]}" \
       -o "/proc/self/fd/$trace_fd" \
       env WINEDEBUG=+file,+process,+ddraw wine explorer /desktop=mcr03,640x480 'Y:\AsphaltDuell.exe' >&"$wine_fd" 2>&1 &
     game_pid=$!

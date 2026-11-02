@@ -34,6 +34,9 @@ verify_sha256() {
   printf '%s  %s\n' "$actual" "$label"
 }
 
+TRACE_FILE_IO="${MCR03_TRACE_FILE_IO:-0}"
+[[ "$TRACE_FILE_IO" == 0 || "$TRACE_FILE_IO" == 1 ]] || fail 'MCR03_TRACE_FILE_IO must be 0 or 1'
+
 for command_name in bwrap env findmnt flock python3 rg sha256sum strace timeout wine wineboot wineserver winepath; do
   command -v "$command_name" >/dev/null 2>&1 || fail "required command not found: $command_name"
 done
@@ -254,6 +257,7 @@ run_isolated() {
     --setenv TMPDIR /tmp \
     --setenv TEMP /tmp \
     --setenv TMP /tmp \
+    --setenv MCR03_TRACE_FILE_IO "$TRACE_FILE_IO" \
     "$@"
 }
 

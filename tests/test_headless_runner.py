@@ -66,6 +66,12 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertIn("--capture-at delay must be at most 120 seconds", result.stderr)
         self.assertFalse(self.marker.exists())
 
+    def test_file_io_trace_flag_is_bounded_before_setup(self):
+        result = self.run_runner("/not-a-disc", MCR03_TRACE_FILE_IO="true")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MCR03_TRACE_FILE_IO must be 0 or 1", result.stderr)
+        self.assertFalse(self.marker.exists())
+
     def test_log_sink_caps_and_drains_output(self):
         output = self.bin / "log"
         data = b"x" * (17 * 1024 * 1024)

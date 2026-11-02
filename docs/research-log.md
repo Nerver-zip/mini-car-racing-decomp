@@ -1574,3 +1574,36 @@ remain `NOT_COMPARED`, and visibility masks remain `NOT_APPLIED`.
 `python3 -m py_compile analysis/scripts/render_mcr06_stage_matrix.py`, matrix
 generation, and `git diff --check` passed. The command is recorded in the
 appearance-validation guide.
+
+## analysis(mcr-06): record isolated picker DAT preload reads
+
+2026-11-02. Added opt-in `MCR03_TRACE_FILE_IO=1` to the isolated Wine runner.
+The strace output is restricted to the read-only DAT path and uses `-s 0` to
+exclude read buffers. In run `20261102T115002Z-1066106`, pre- and post-run
+checks matched both repository and mounted EXE/DAT hashes; the private Xvfb
+smoke check passed and the run ended at its expected 58-second bound. The
+55-second screenshot visibly labels the picker selection `Kleinwagen`.
+
+The complete filtered trace has SHA-256
+`1a6544e3632fc5e09fd0c1d399a3ea4c0b1ec574cdde0cf0a6e2ef063e9c5a5c` and
+records one DAT open, 1,021 reads totaling 10,024,119 bytes, and 255 seeks.
+After the 3,400-byte index table, the resource reads include complete single
+reads of variant-8 DAT IDs 274, 287, 261, 300, 313, 352, 326, and 339. The
+static resource map associates these with the eight model rows. Because the
+resources were read as a batch, this does not reveal which one the selected
+car rendered or prove the runtime selection value.
+
+Added a buffer-free trace summarizer, synthetic parser regressions, and a
+separate runtime-read table in the generated v25 matrix. The existing 104
+viewer pipeline rows remain unchanged; every original-reference cell remains
+`NOT_COMPARED`. Dev configure/build/CTest passed 20/20, including canonical
+appearance validation; core configure/build/CTest passed 18/18. Python
+compilation, shell syntax checks, matrix regeneration, and `git diff --check`
+passed. The new evidence and read summary stay out of the tracked tree except
+for resource IDs, offsets, read counts, and hashes.
+
+Draft PR #8 remains `NEEDS FOLLOW-UP`. On the latest `main`, the public `linux`
+check is `SKIPPED` by Draft policy. The default branch contains only the
+asset-free CI workflow; GitHub reports zero self-hosted runners, zero
+environments, and no branch protection. Therefore no protected remote result
+can be recorded while preserving the current Draft state and infrastructure.

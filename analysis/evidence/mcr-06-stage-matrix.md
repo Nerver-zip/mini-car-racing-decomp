@@ -9,10 +9,27 @@ This tracked matrix is generated from the fresh schema-9 report at `analysis/raw
 - Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Dynamic steering and spin remain unverified.
 - Native visibility masks: `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. Static cell/span meanings are resolved; the runtime-selected resource and view mask remain unknown.
 - Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The 8.8 coefficient conversion matches `FUN_004255d0`; the fixed-point body transform and mode-2 viewport clipping are applied. Center placement is a viewer input; native runtime offsets, live angle, lighting, and renderer row-span masks remain unmatched.
-- Original-image comparison: 104/104 `NOT_COMPARED`; the available picker captures still differ in projection, lighting, rasterization, and confirmed runtime variant.
+- Original-image comparison: 104/104 `NOT_COMPARED`; four representative silhouette reviews remain qualitative, and picker projection, lighting, rasterization, and selected DAT-to-render binding do not match yet.
 - Color-only candidate ranking from `analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json`: variant 8 ranked first in 32/32 hue-histogram comparisons. This does not identify the runtime DAT variant or establish appearance parity.
 - Silhouette candidate comparison from `analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json`: mean best-angle IoU 0.7539 / 0.7583 for variants 0 / 8; wins 2 / 2 across 4 isolated picker captures. The masks include livery and all rendered non-background surfaces, including the pale lower faces visible in these candidates, and independently normalize framing; they rank viewpoint and shape only, not pixel parity.
 - Projected-winding culling diagnostic from `analysis/raw/mcr06-angle-review-four-representatives-culling-v25.json`: mean best-angle IoU 0.758282 off / 0.762902 on; culling-on wins 3 rows and loses 1. The viewer's projected-area test is not equivalent to `FUN_00413e40`'s transformed-normal and face-flag gate; this is qualitative evidence, and the 104-resource baseline remains culling-off.
+
+## Isolated picker startup DAT reads
+
+The path-filtered trace from isolated run `20261102T115002Z-1066106` records one complete read of each model's variant-8 resource. The 55-second picker capture is visually labeled `Kleinwagen`. The DAT ID-to-model/variant association comes from the static MCR-04 table mapping. Because all eight model resources were read as a batch, this proves preload access; it does not prove which resource the currently selected vehicle rendered from or expose the live selection field.
+
+| Model | Model row | DAT ID | Variant | Archive offset | Length | Read bytes | Unique bytes | Read calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Micro | 0 | 274 | 8 | 306155910 | 37064 | 37064 | 37064 | 1 |
+| Kleinwagen | 1 | 287 | 8 | 306706438 | 45651 | 45651 | 45651 | 1 |
+| Straßenkreuzer | 2 | 261 | 8 | 305668548 | 38170 | 38170 | 38170 | 1 |
+| Kleinlaster | 3 | 300 | 8 | 307265341 | 41331 | 41331 | 41331 | 1 |
+| Transporter | 4 | 313 | 8 | 307752028 | 35004 | 35004 | 35004 | 1 |
+| Multi | 5 | 352 | 8 | 309588429 | 40140 | 40140 | 40140 | 1 |
+| Meloreas | 6 | 326 | 8 | 308446768 | 64965 | 64965 | 64965 | 1 |
+| Hengst | 7 | 339 | 8 | 309076649 | 38132 | 38132 | 38132 | 1 |
+
+Trace SHA-256: `1a6544e3632fc5e09fd0c1d399a3ea4c0b1ec574cdde0cf0a6e2ef063e9c5a5c`. The trace contains no read buffer contents; the summarized report is `analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/dat-read-summary.json` under ignored `analysis/raw/`.
 
 ## Per-resource matrix
 

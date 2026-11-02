@@ -72,6 +72,14 @@ capture time to also choose the conventional `screen.png` frame. Each time
 must be before the bounded timeout. Scheduled captures are available only in
 headless mode and still require the isolation smoke test to pass.
 
+For a bounded syscall trace of file reads, set `MCR03_TRACE_FILE_IO=1`. The
+runner then adds `read`, `pread64`, and seek calls to its existing open trace;
+the default remains open-only. It filters to the read-only `Y:/datfile.dat`
+path. Read calls omit their buffer contents with `strace -s 0`, while `-yy`
+keeps file paths visible. The resulting
+`file-access.log` stays in the ignored per-run directory and should not be
+published.
+
 ```sh
 MCR03_TIMEOUT_SECONDS=58 MCR03_CAPTURE_DELAY_SECONDS=52 \
   bash analysis/scripts/run-mcr03-wine.sh \

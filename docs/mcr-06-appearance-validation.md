@@ -126,6 +126,35 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
+## Isolated picker DAT read summary
+
+The bounded run `20261102T115002Z-1066106` passed the private-Xvfb smoke check,
+used the default headless display, and verified the mounted and repository EXE
+and DAT hashes after its expected 58-second timeout. Its 55-second picker
+capture shows `Kleinwagen`. A path-filtered trace records one complete read of
+each of the eight model rows' variant-8 resources. Those are batch reads during
+picker initialization; they do not identify which loaded DAT resource the
+selected car rendered from. The selected runtime variant and matched pixel
+parity remain unresolved.
+
+To regenerate the sanitized summary from the ignored trace and tracked catalog:
+
+```sh
+python3 analysis/scripts/summarize_mcr03_dat_reads.py \
+  --run-dir analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106 \
+  --catalog analysis/evidence/datfile-catalog.json \
+  --picker-label Kleinwagen \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/dat-read-summary.json
+```
+
+`--picker-label` records the visible label reviewed in `picker-55s.png`; the
+syscall parser does not infer UI state. The runner uses `-s 0` and restricts
+the trace to the read-only DAT path; neither
+the syscall log nor summary contains asset bytes. The tracked matrix includes
+the eight observed resource IDs, offsets, and complete-read counts in a
+separate section. This does not change any of its 104 `NOT_COMPARED` reference
+statuses.
+
 The latest direct canonical render produced schema-9 report
 `analysis/raw/mcr06-stage-matrix-textured-v25-native-viewport-20261102.json`
 and 104 ignored PPM captures. V25 applies the recovered 8.8/16.16 picker
@@ -213,6 +242,7 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --color-ranking-report analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json \
   --angle-review-report analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json \
   --culling-diagnostic-report analysis/raw/mcr06-angle-review-four-representatives-culling-v25.json \
+  --runtime-dat-read-report analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/dat-read-summary.json \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
   --capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \

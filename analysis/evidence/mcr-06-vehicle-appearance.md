@@ -15,8 +15,10 @@ geometry and static placement are directly traced and rendered. A fresh
 isolated DirectDraw trace reports the game selecting 640×480×16 and the locked
 backbuffer returning RGB565 masks. The normal vehicle pass's renderer mode,
 embedded cap selector/UV/material path, and static cap texture are now traced,
-loaded from the hash-pinned executable, and rendered. Dynamic steering/spin,
-live DAT variant, other game-used DirectDraw formats, exact projection and
+loaded from the hash-pinned executable, and rendered. A path-filtered picker
+trace records full reads of the variant-8 resource for each model row; because
+these are batch reads, the live selected DAT-to-render binding remains unknown.
+Dynamic steering/spin, other game-used DirectDraw formats, exact projection and
 lighting, viewer-to-native scanline parity, and matched original-image parity
 remain open. The earlier contact-point cylinders were viewer heuristics and are
 superseded by the generated mode-1 wheel geometry.
@@ -2475,3 +2477,55 @@ The stage-matrix generator accepts this aggregate through
 `--culling-diagnostic-report`, verifies all four off/on sweep manifests against
 the pinned hashes and 37-frame variant-8 runs, and adds a qualitative summary
 without changing any of the 104 per-resource stages or comparison statuses.
+
+## 2026-11-02 follow-up: path-filtered picker DAT read trace
+
+The isolated run `20261102T115002Z-1066106` used the runner's default headless
+mode, passed its Xvfb isolation smoke check, and ended at the bounded 58-second
+timeout after capturing the picker at 55 seconds. Post-run hashes for both the
+repository files and read-only mounted files match the pinned EXE and DAT
+hashes above. The captured picker label reads `Kleinwagen, recht schnell aber
+miese Reifen`. This is an observed UI label and screenshot, not a process-memory
+read.
+
+The opt-in `MCR03_TRACE_FILE_IO=1` trace uses `strace -P` for the read-only
+`Y:/datfile.dat` path and `-s 0`, so it records offsets, lengths and return
+counts without recording buffer contents. The ignored
+`analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/file-access.log`
+has SHA-256
+`1a6544e3632fc5e09fd0c1d399a3ea4c0b1ec574cdde0cf0a6e2ef063e9c5a5c`. It
+contains one DAT open, 1,021 read calls totaling 10,024,119 bytes, and 255
+seeks. The 850 four-byte reads at the beginning cover the 3,400-byte DAT index.
+
+The remaining file-position reads include one complete payload read of each
+resource below. Resource IDs and variant indices are mapped using
+`asphalt_duell_vehicle_model_resource_id()` and MCR-04's static 8×13 table;
+the reads themselves are directly observed.
+
+| Model row | Model | Variant | DAT ID | DAT offset | Length | Read calls | Unique bytes |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | Micro | 8 | 274 | 306155910 | 37064 | 1 | 37064 |
+| 1 | Kleinwagen | 8 | 287 | 306706438 | 45651 | 1 | 45651 |
+| 2 | Straßenkreuzer | 8 | 261 | 305668548 | 38170 | 1 | 38170 |
+| 3 | Kleinlaster | 8 | 300 | 307265341 | 41331 | 1 | 41331 |
+| 4 | Transporter | 8 | 313 | 307752028 | 35004 | 1 | 35004 |
+| 5 | Multi | 8 | 352 | 309588429 | 40140 | 1 | 40140 |
+| 6 | Meloreas | 8 | 326 | 308446768 | 64965 | 1 | 64965 |
+| 7 | Hengst | 8 | 339 | 309076649 | 38132 | 1 | 38132 |
+
+The trace shows that the picker run reads all eight model-row resources at
+variant index 8 as a batch. It does not show which already-loaded object the
+selected car draws, identify a selected DAT pointer or value, or prove a
+variant-8 resource rendered in the 55-second screenshot. The current resource
+selection remains unobserved; the existing variant comparisons therefore stay
+qualitative, and the 104 per-resource reference statuses remain
+`NOT_COMPARED`.
+
+`analysis/scripts/summarize_mcr03_dat_reads.py` validates the four post-run
+asset hashes, maps the path-filtered read ranges to the pinned catalog, and
+emits only the trace hash and resource-range counts under ignored `analysis/raw/`.
+Its four synthetic regressions cover shared descriptor positions, partial and
+repeated reads, `pread64`, `_llseek`, unmapped index bytes, and asset-hash
+validation. The stage-matrix generator can consume this sanitized report via
+`--runtime-dat-read-report`; the resulting table is separate from the 104
+viewer pipeline rows and does not change their pass or comparison statuses.
