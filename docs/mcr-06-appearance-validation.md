@@ -429,6 +429,24 @@ for eight isolated picker rows under four hue settings. The fresh Kleinwagen
 crop has Jensen–Shannon divergences 0.28935806, 0.34295757, 0.33710312, and
 0.20311383. These values rank livery candidates only.
 
+Recreate the eight-row color-only report with the isolated picker captures and
+v23 viewer set:
+
+```sh
+python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
+  --capture '0=analysis/raw/runtime-traces/mcr03/followup/20261101T211102Z-814519/screen.png' \
+  --capture '1=analysis/raw/runtime-traces/mcr03/followup/20261102T042746Z-976144/screen.png' \
+  --capture '2=analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/picker-115s.png' \
+  --capture '3=analysis/raw/runtime-traces/mcr03/followup/20261102T004930Z-864490/screen.png' \
+  --capture '4=analysis/raw/runtime-traces/mcr03/followup/20261102T005122Z-865525/screen.png' \
+  --capture '5=analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png' \
+  --capture '6=analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png' \
+  --capture '7=analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png' \
+  --first-dat-ids 266 279 253 292 305 344 318 331 \
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v23-fixed-matrix \
+  --output analysis/raw/mcr06-variant-color-ranking-v9-fixed-matrix-v23.json
+```
+
 The fixed-matrix angle sheets compare five Kleinwagen and six Straßenkreuzer
 picker poses against 37-angle sweeps for variants 0 and 8. Kleinwagen mean
 best-angle silhouette IoU is 0.7856 / 0.7984 (variants 0 / 8), with variant 8
