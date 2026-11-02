@@ -1601,36 +1601,6 @@ as the runtime selection. The full per-angle scores are in the ignored
 artifact changes any stage-matrix reference result: all 104 rows remain
 `NOT_COMPARED`.
 
-Fresh Ghidra body records for the pinned EXE
-`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` add a
-hash-bound check of the picker projection path. Their six-record,
-zero-unknown export is
-`analysis/raw/evidence-bundles/mcr06/mcr06-picker-projection-fidelity-20261102-v1.json`:
-
-- `FUN_00413450` (RVA `0x13450`, Evidence
-  `ev_75be0703505b6056c907e90680e0c3bd831b4e3cb75f106b38b084f1bcf4f56c`)
-  configures projection mode 2; with parameter 9 set to 25, its traced setup
-  supplies row scales `(50, 45, 25)`.
-- `FUN_00413700` (RVA `0x13700`, Evidence
-  `ev_b849b1716c7735920fdc974ea4fe15a82d1bd98d821c11cee85572887b4c7215`)
-  routes geometry through `FUN_00413a60` (Evidence
-  `ev_977c69f0e57eb48bf79b46d3a2fd50ce4be1cfaa4df3b6cb2018e50d72b903`)
-  and `FUN_004156c0` (Evidence
-  `ev_324c048d30ae25e6c12ee4568f5d4d02fc285811e49242decd9916dbfc1f9649`)
-  for group transforms/bounds and clipping.
-- `FUN_00416470` (RVA `0x16470`, Evidence
-  `ev_78088050fdc9fe8d4b72b3ad4b24c2102097197e793c9ef2875a738a7bf9650a`)
-  uses the group-zero matrix at `+0x204`; `FUN_00425200` (RVA `0x25200`,
-  Evidence `ev_fe185e00abb3dd8db55c8a0d4775a1ec1c001c4390a17bd28262e9e70a0d8d9d`)
-  confirms the matrix row scales.
-
-These bodies narrow the picker projection and clipping path; they do not
-establish a matched native viewport/raster frame. The main-view textured face
-consumer and its DirectDraw destination are separately traced above. The
-visibility-map ID at a captured frame, live group-mask value, normal-view
-mode, runtime angle/variant, and pixel-for-pixel reference comparison remain
-open.
-
 ## 2026-11-02 update: fresh 104-resource render after row-run helper
 
 At feature-branch commit `8f56325`, a fresh headless Xvfb/llvmpipe run wrote
@@ -1906,3 +1876,89 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
   --output analysis/evidence/mcr-06-stage-matrix.md
 ```
+
+## 2026-11-02 update: trace the type-3 projected line overlay
+
+Fresh Ghidra evidence for the pinned EXE
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` resolves
+the per-view type-3 queue from producer through pixel consumer. The complete
+11-record export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-type3-line-overlay-20261102-v1.json`.
+
+- `FUN_00411e10` (RVA `0x11e10`, Evidence
+  `ev_4f8a8c28b0cbd2bfa9bac309c584b6ba8e13be2f6d7b6e393592ec1ac87fbd03`)
+  walks scene records and, for record kind 3, increments the view object's
+  `+0xdee8` count and writes a 40-byte queue entry containing the source record,
+  three derived coordinates, and its color/flag bytes. This confirms a direct
+  producer for the type-3 queue.
+- `FUN_00423a20` (RVA `0x23a20`, Evidence
+  `ev_9d603bc4d31f60cc74ddd7b9591e117ec0f4b8789465cef02ee740d59da9956a` in
+  `mcr06-row-run-builder-loader-20261102-v1.json`) tags and projects the
+  entries. `FUN_00424610` (RVA `0x24610`, Evidence
+  `ev_3ce1e5becafa0197b020ddad26df3c2fc31e6e69917340eff564e05d712818f6`)
+  includes them in the view's depth-ordered queue.
+- `FUN_00423c50` (RVA `0x23c50`, Evidence
+  `ev_07d90aae37b8284343c5d2aa3542ebf53b06717c1e43f3294c53c8458a06f745` in
+  `mcr06-embedded-mesh-consumer-20261102-v1.json`) routes kind 3 through
+  `FUN_00437660` (RVA `0x37660`, Evidence
+  `ev_c33bda17ee5ca478586a2aa316b0c627010ce421160a648314c9a5b573c465b0`).
+  That helper prepares and clips a line segment. `FUN_00437750` (RVA
+  `0x37750`, Evidence
+  `ev_3d2490335b7fe8a0b804511dc2fe29411fdf5b15b08da8438d8719f1c6e04f49`)
+  calls `FUN_004377a0` (RVA `0x377a0`, Evidence
+  `ev_c7836556dade7a6a33105c002fef80a0fff5f2c354620791ce712935440d6adf`)
+  to rasterize the segment with integer stepping.
+- `FUN_004379a0` (RVA `0x379a0`, Evidence
+  `ev_e846a4b8bd34ca2d2151f3dc153c57f5c3b4b520531b5f48c6173b875a42b5a7`)
+  tests the row-run mask and blends masked 16-bit color channels into the
+  per-view pixel buffer. It is a line-overlay pixel consumer, separate from
+  the textured projected-face and indexed-bitmap routes.
+
+The trace resolves the type-3 queue's role as a projected line-overlay path.
+It does not identify the source records as the detached type-3 cylinder
+component, the four rolling contact points, or the generated wheel mesh. The
+supported wheel reconstruction remains the statically generated four groups;
+steering and spin remain unverified.
+
+The development build needed no work and the fresh dev CTest run passed 19/19,
+including the canonical 104-resource appearance validator. The graphics-free
+core build reconfigured successfully and its CTest run passed 17/17. The v21
+schema-9 report and captures regenerated the tracked 104-row stage matrix with
+no diff. Its pipeline statuses remain 104/104 passes, visibility masks
+`NOT_APPLIED`, and original-image comparisons `NOT_COMPARED`.
+
+On PR #8, `main`'s Draft policy correctly leaves the public `linux` check
+`SKIPPED`; this is expected, not a validation result. GitHub still reports no
+protected runner, environment, or branch protection, and the protected
+canonical-asset workflow is not available from `main`. The PR remains Draft
+with recommendation `NEEDS FOLLOW-UP`.
+
+Fresh Ghidra body records for the pinned EXE
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` add a
+hash-bound check of the picker projection path. Their six-record,
+zero-unknown export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-picker-projection-fidelity-20261102-v1.json`:
+
+- `FUN_00413450` (RVA `0x13450`, Evidence
+  `ev_75be0703505b6056c907e90680e0c3bd831b4e3cb75f106b38b084f1bcf4f56c`)
+  configures projection mode 2; with parameter 9 set to 25, its traced setup
+  supplies row scales `(50, 45, 25)`.
+- `FUN_00413700` (RVA `0x13700`, Evidence
+  `ev_b849b1716c7735920fdc974ea4fe15a82d1bd98d821c11cee85572887b4c7215`)
+  routes geometry through `FUN_00413a60` (Evidence
+  `ev_977c69f0e57eb48bf79b46d3a2fd50ce4be1cfaa4df3b6cb2018e50d72b903`)
+  and `FUN_004156c0` (Evidence
+  `ev_324c048d30ae25e6c12ee4568f5d4d02fc285811e49242decd9916dbfc1f9649`)
+  for group transforms/bounds and clipping.
+- `FUN_00416470` (RVA `0x16470`, Evidence
+  `ev_78088050fdc9fe8d4b72b3ad4b24c2102097197e793c9ef2875a738a7bf9650a`)
+  uses the group-zero matrix at `+0x204`; `FUN_00425200` (RVA `0x25200`,
+  Evidence `ev_fe185e00abb3dd8db55c8a0d4775a1ec1c001c4390a17bd28262e9e70a0d8d9d`)
+  confirms the matrix row scales.
+
+These bodies narrow the picker projection and clipping path; they do not
+establish a matched native viewport/raster frame. The main-view textured face
+consumer and its DirectDraw destination are separately traced above. The
+visibility-map ID at a captured frame, live group-mask value, normal-view
+mode, runtime angle/variant, and pixel-for-pixel reference comparison remain
+open.

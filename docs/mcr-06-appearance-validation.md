@@ -199,15 +199,6 @@ masks, and `NOT_COMPARED` original references. The unmatched native projection,
 row-run filtering, light, and runtime variant keep every original comparison
 `not_compared`.
 
-On fetched `main`, PR #8 remains Draft and its public `linux` check is
-`SKIPPED` by the Draft-PR condition. This is expected behavior, not a pass or
-failure. GitHub lists only the public CI workflow on `main`; the protected
-workflow is present only on the feature branch. GitHub reports no branch
-protection, no environment, and zero self-hosted runners, so no remote
-protected result is available. See the
-[evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) and
-[roadmap](../docs/roadmap.md) for the remaining native and infrastructure gates.
-
 ## Picker angle candidate review
 
 The isolated run `20261102T044346Z-980451` captured the Kleinwagen turntable at
@@ -243,3 +234,35 @@ python3 analysis/scripts/render_mcr06_picker_angle_review.py \
   --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-20261102 \
   --output analysis/raw/mcr06-pr-evidence/vehicle-picker-angle-review-v1.png
 ```
+
+## 2026-11-02 follow-up: type-3 overlay trace and local test rerun
+
+Ghidra analysis bound to the same pinned EXE resolves the per-view type-3
+queue. `FUN_00411e10` (RVA `0x11e10`) creates entries from scene records and
+increments the view object's `+0xdee8` count. `FUN_00423a20` projects these
+entries; `FUN_00423c50` routes them to `FUN_00437660`/`FUN_00437750`, which
+clip and rasterize line segments. `FUN_004379a0` checks the row-run mask and
+blends 16-bit channel values into the per-view surface. Evidence is retained
+in `analysis/raw/evidence-bundles/mcr06/mcr06-type3-line-overlay-20261102-v1.json`.
+This path is separate from projected vehicle faces and the clipped indexed
+bitmap path. It does not associate the type-3 records with the detached
+component handle or generated wheel groups.
+
+Fresh local validation passed: the development build needed no work and CTest
+passed 19/19, including `mcr06-canonical-appearance-validation`; the core build
+reconfigured cleanly and CTest passed 17/17. Regenerating the tracked matrix
+from the v21 report and captures produced no diff. The attached v21 visuals
+remain current, so no duplicate attachment upload was made. On GitHub, the
+Draft PR's public `linux` check remains `SKIPPED` as intended by `main`'s Draft
+policy. There is still no remote protected result because the protected
+workflow is absent from `main` and the repository has no matching runner,
+environment, or branch protection.
+
+On fetched `main`, PR #8 remains Draft and its public `linux` check is
+`SKIPPED` by the Draft-PR condition. This is expected behavior, not a pass or
+failure. GitHub lists only the public CI workflow on `main`; the protected
+workflow is present only on the feature branch. GitHub reports no branch
+protection, no environment, and zero self-hosted runners, so no remote
+protected result is available. See the
+[evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) and
+[roadmap](../docs/roadmap.md) for the remaining native and infrastructure gates.

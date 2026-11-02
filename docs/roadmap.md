@@ -224,8 +224,12 @@ parity.
 - [x] Trace the separate queued object list through its pixel consumer.
       `FUN_00421170` records pass through `FUN_00423a20` and
       `FUN_00423c50`'s type-1 indexed-bitmap path; projected vehicle faces use
-      the distinct type-0 path. The selected runtime mesh index and its
-      relation to the type-3 component or wheel points remain unresolved.
+      the distinct type-0 path. The separate type-3 queue is populated by
+      scene records in `FUN_00411e10`, projected by `FUN_00423a20`, and drawn
+      through the line overlay at `FUN_00437660`/`FUN_004379a0`. This is a
+      third, line-based pixel path. No evidence links those records to the
+      detached type-3 component handle or the generated wheel groups. The
+      selected runtime mesh index remains unresolved.
 - [x] Capture the selected DirectDraw mode and returned surface format. The
       isolated trace records `SetDisplayMode(640, 480, 16)` and a locked
       640×480 backbuffer with pitch 1280 and RGB565 masks; the primary-surface

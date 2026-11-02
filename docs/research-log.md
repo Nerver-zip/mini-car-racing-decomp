@@ -1384,3 +1384,30 @@ comparison sheets also match their v18 counterparts; the six-pose row-2 sheet
 matches the v4 image already attached to Draft PR #8. The tracked 104-row matrix
 now uses the v21 report. Original-reference comparisons remain
 `NOT_COMPARED`; visibility masks remain `NOT_APPLIED`.
+
+## docs(mcr-06): trace type-3 line overlay and refresh validation
+
+2026-11-02. Fresh Ghidra evidence for the pinned EXE
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` traces the
+per-view type-3 queue from `FUN_00411e10` through `FUN_00423a20`,
+`FUN_00424610`, and `FUN_00423c50`. Kind-3 scene records populate a 40-byte
+queue entry with a source record, derived coordinates, color, and flags. The
+consumer routes entries through `FUN_00437660` and `FUN_00437750` to the
+integer line rasterizer `FUN_004377a0`; `FUN_004379a0` applies row-run coverage
+and blends masked 16-bit channels into the destination buffer. The export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-type3-line-overlay-20261102-v1.json`.
+This resolves a line-overlay consumer, not a textured mesh consumer, and does
+not link the records to the detached type-3 cylinder or generated wheels.
+
+The fresh dev build needed no work and CTest passed 19/19, including the
+canonical 104-resource appearance validator. The graphics-free core build
+reconfigured cleanly and CTest passed 17/17. Regenerating the tracked 104-row
+matrix from the v21 report/captures produced no diff; the existing v21 visual
+attachments remain current, so no duplicate uploads were made.
+
+PR #8 remains Draft. Its public `linux` check is `SKIPPED` under the updated
+Draft policy, which is expected and is not a validation result. GitHub still
+reports no protected workflow on `main`, self-hosted runner, environment, or
+branch protection; no remote protected canonical-asset result is available.
+Runtime renderer mode, selected DAT variant, visibility resource/mask, and
+matched original-image comparison remain unresolved.
