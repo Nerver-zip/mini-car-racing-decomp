@@ -570,6 +570,30 @@ reference to the cylinder in a per-model component list, but those records
 have not been joined to the `+0x7cd4` transform records or the queued ID at
 `+0x23240`. The three references do not establish wheel identity or placement.
 
+A fresh Ghidra recheck of the same executable hash confirms the constructor
+and table flow: `FUN_00424900` (RVA `0x24900`, Evidence
+`ev_23fd1fa2e6eb2f67f44666b441bb2666ac910dd76e0b723f0cdb975196ba8554`)
+creates the procedural type-3 mesh through `FUN_00416930` (RVA `0x16930`,
+Evidence `ev_f74226f26d17aaee8a4e528f11ed7929573b8476081f2d009695fb5e8a52d4c5`).
+`FUN_00424a70` (RVA `0x24a70`, Evidence
+`ev_f6fe9e7cdc04d0e3afb3f0e3440085c73809fd6e7ca43ee266219d7baf93f0d8`)
+copies base handles with multiplicities `[1, 1, 1, 2, 3, 3]`; the generated
+handle is the sixth base entry and is therefore referenced three times in the
+per-model component list. `FUN_004102a0` (RVA `0x102a0`, Evidence
+`ev_a7f1c26e2a2153d9eff0eac54daf29c3f30954d892de68f278c26055903ee239`)
+stores those and selector-extracted handles in a separate component table.
+The complete resolved-caller query for `FUN_00416930` returns only
+`FUN_00424900` (Evidence `ev_3db156df09263164107cf4fc8ce1717364f37cb36c8bd593218e061f58fa9f95`);
+its stated scope excludes unresolved computed or indirect calls. A fresh body
+for `FUN_00421170` (RVA `0x21170`, Evidence
+`ev_4b8177b67c086fd6ac400f418c354645ed243309b6f357e8c375a4b5925d0228`)
+still shows the separately queued object ID and `+0x7cd4` transform records.
+The hash-bound nine-record export remains local at
+`analysis/raw/evidence-bundles/mcr06/mcr06-wheel-assembly-20261102-v1.json`.
+This confirms the generator's component-list route but still does not connect
+that handle to the normal vehicle queue or the four contact points; wheel
+identity and placement remain unverified.
+
 The component activation path was followed further. `FUN_00410460` marks a
 model's component group active and uses PRNG results to select and initialize
 component records with positions and motion fields

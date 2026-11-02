@@ -898,3 +898,22 @@ appearance validation. Fetched `main` includes the Draft-PR skip condition;
 the PR's public `linux` check is therefore skipped as configured. This is not
 remote validation. The protected workflow still has no available self-hosted
 runner, so its remote result remains unavailable.
+
+## docs(mcr-06): refresh embedded mesh caller evidence
+
+2026-11-02. A fresh read of the canonical executable confirms that
+`FUN_00424900` (RVA `0x24900`) allocates the procedural type-3 mesh through
+`FUN_00416930` (RVA `0x16930`). `FUN_00424a70` copies six base handles using
+multiplicities `[1, 1, 1, 2, 3, 3]`, so the sixth generated handle is present
+three times in its per-model component list. `FUN_004102a0` stores these IDs
+and selector-extracted subsets in the separate component table. The complete
+resolved-caller query for `FUN_00416930` lists only `FUN_00424900`, while
+explicitly leaving computed or indirect references outside its coverage. A
+fresh `FUN_00421170` read still shows the separately queued object ID and
+`+0x7cd4` transform records; no evidence joins those records to the generated
+handle or four contact points. Evidence IDs and the ignored nine-record export
+are recorded in the [MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
+The new hash-bound export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-wheel-assembly-20261102-v1.json`.
+This recheck narrows the component constructor path but does not establish a
+wheel identity or placement, so the vehicle wheel assembly remains unverified.
