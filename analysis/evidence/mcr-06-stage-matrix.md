@@ -126,3 +126,13 @@ The mode-1 loader generates two 16-vertex front/rear wheel pairs using the heade
 
 The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The integer preview uses the recovered scanline edge and UV divisions after the viewer's orthographic-fit projection; native viewport projection, renderer row-span masks, exact lighting, and runtime angle/variant selection remain open. Protected remote validation is unavailable: the workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).
 The 104 PPM captures in `analysis/raw/mcr06-native-all-variants-v18-scanline` differ from `analysis/raw/mcr06-native-all-variants-v17-picker-camera`.
+
+The 2026-11-02 picker angle review adds five isolated Kleinwagen frames and
+37-angle viewer sweeps for DAT 279 (variant 0) and DAT 287 (variant 8). The
+best independently normalized silhouette IoU across those captures ranges
+from 0.760 to 0.860 for variant 8 and 0.770 to 0.823 for variant 0; the top
+variant changes by frame. This is angle/shape candidate evidence only. It does
+not match projection scale, pixel placement, lighting, row runs, or runtime
+variant, so every row in the 104-resource reference-comparison column remains
+`NOT_COMPARED`. See the [appearance validation guide](../../docs/mcr-06-appearance-validation.md)
+for the ranking and reproduction commands.

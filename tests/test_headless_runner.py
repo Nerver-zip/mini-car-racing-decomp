@@ -60,6 +60,12 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertIn("--click-after coordinates must fit the 1024x768 private display", result.stderr)
         self.assertFalse(self.marker.exists())
 
+    def test_scheduled_capture_is_bounded_before_setup(self):
+        result = self.run_runner("--capture-at", "121", "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--capture-at delay must be at most 120 seconds", result.stderr)
+        self.assertFalse(self.marker.exists())
+
     def test_log_sink_caps_and_drains_output(self):
         output = self.bin / "log"
         data = b"x" * (17 * 1024 * 1024)

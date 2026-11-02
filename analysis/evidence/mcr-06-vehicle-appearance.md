@@ -1427,3 +1427,61 @@ with recommendation NEEDS FOLLOW-UP. The public `linux` check is intentionally
 skipped by the updated `main` Draft-PR condition; GitHub reports no branch
 protection or environment and zero self-hosted runners, so the main-only
 protected canonical-asset workflow has no remote result yet.
+
+## 2026-11-02 update: picker pose and silhouette candidates
+
+The scheduled isolated run
+`analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/` yielded
+five Kleinwagen picker poses at 52–56 seconds. A 37-angle, 10-degree-step
+viewer sweep was captured for DAT 279 (variant 0) and DAT 287 (variant 8).
+`analysis/scripts/score_mcr06_picker_silhouette.py` independently crops and
+normalizes the vehicle silhouettes, then ranks each sweep by intersection over
+union. This chooses angle candidates only; it does not align projection,
+physical scale, pixel placement, lighting, depth, row-run visibility, or the
+live selected DAT variant.
+
+| Original capture | Variant 0 best angle / IoU | Variant 8 best angle / IoU |
+| --- | ---: | ---: |
+| 52 s | 330° / 0.786 | 90° / 0.629 |
+| 53 s | 0° / 0.778 | 0° / 0.687 |
+| 54 s | 50° / 0.823 | 50° / 0.860 |
+| 55 s | 90° / 0.779 | 90° / 0.760 |
+| 56 s | 120° / 0.770 | 290° / 0.638 |
+
+Variant 0 has the higher silhouette score for four frames; variant 8 has the
+higher score for one. The earlier color-histogram ranking favors variant 8.
+These different rankings keep both as review observations and identify neither
+as the runtime selection. The full per-angle scores are in the ignored
+`analysis/raw/mcr06-angle-review-v1.json`; the visual summary is
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-angle-review-v1.png`. Neither
+artifact changes any stage-matrix reference result: all 104 rows remain
+`NOT_COMPARED`.
+
+Fresh Ghidra body records for the pinned EXE
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` add a
+hash-bound check of the picker projection path. Their six-record,
+zero-unknown export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-picker-projection-fidelity-20261102-v1.json`:
+
+- `FUN_00413450` (RVA `0x13450`, Evidence
+  `ev_75be0703505b6056c907e90680e0c3bd831b4e3cb75f106b38b084f1bcf4f56c`)
+  configures projection mode 2; with parameter 9 set to 25, its traced setup
+  supplies row scales `(50, 45, 25)`.
+- `FUN_00413700` (RVA `0x13700`, Evidence
+  `ev_b849b1716c7735920fdc974ea4fe15a82d1bd98d821c11cee85572887b4c7215`)
+  routes geometry through `FUN_00413a60` (Evidence
+  `ev_977c69f0e57eb48bf79b46d3a2fd50ce4be1cfaa4df3b6cb2018e50d72b903`)
+  and `FUN_004156c0` (Evidence
+  `ev_324c048d30ae25e6c12ee4568f5d4d02fc285811e49242decd9916dbfc1f9649`)
+  for group transforms/bounds and clipping.
+- `FUN_00416470` (RVA `0x16470`, Evidence
+  `ev_78088050fdc9fe8d4b72b3ad4b24c2102097197e793c9ef2875a738a7bf9650a`)
+  uses the group-zero matrix at `+0x204`; `FUN_00425200` (RVA `0x25200`,
+  Evidence `ev_fe185e00abb3dd8db55c8a0d4775a1ec1c001c4390a17bd28262e9e70a0d8d9d`)
+  confirms the matrix row scales.
+
+These bodies narrow the picker projection and clipping path; they do not
+establish a matched native viewport/raster frame. The main-view textured face
+consumer and its DirectDraw destination are separately traced above. The
+visibility-map contents and row-run code meanings, live normal-view mode,
+runtime angle/variant, and pixel-for-pixel reference comparison remain open.

@@ -14,7 +14,7 @@ readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a301
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... [--capture-at SECONDS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -42,8 +42,13 @@ DISPLAY_MODE=headless
 SMOKE_ONLY=0
 SKIP_TRAILER_AFTER=0
 declare -a CLICK_ACTIONS=()
+declare -a CAPTURE_ACTIONS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --help|-h)
+      usage
+      exit 0
+      ;;
     --display-mode)
       [[ $# -ge 2 ]] || { usage; exit 2; }
       DISPLAY_MODE="$2"
@@ -69,6 +74,14 @@ while [[ $# -gt 0 ]]; do
       (( click_x < 1024 && click_y < 768 )) || fail '--click-after coordinates must fit the 1024x768 private display'
       CLICK_ACTIONS+=("$click_after:$click_x:$click_y")
       shift 4
+      ;;
+    --capture-at)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      capture_after="$2"
+      [[ "$capture_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--capture-at delay must be a positive integer'
+      (( capture_after <= 120 )) || fail '--capture-at delay must be at most 120 seconds'
+      CAPTURE_ACTIONS+=("$capture_after")
+      shift 2
       ;;
     *) break ;;
   esac
@@ -134,9 +147,17 @@ CAPTURE_DELAY="${MCR03_CAPTURE_DELAY_SECONDS:-6}"
 (( TIMEOUT_SECONDS <= 120 && CAPTURE_DELAY <= 120 )) || fail 'runtime and capture delay must be at most 120 seconds'
 CAPTURE_SCREEN="${MCR03_CAPTURE_SCREEN:-0}"
 [[ "$CAPTURE_SCREEN" == 0 || "$CAPTURE_SCREEN" == 1 ]] || fail 'MCR03_CAPTURE_SCREEN must be 0 or 1'
+if ((${#CAPTURE_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--capture-at is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--capture-at requires a game run'
+  CAPTURE_SCREEN=1
+fi
 if [[ "$CAPTURE_SCREEN" == 1 ]]; then
   (( CAPTURE_DELAY <= TIMEOUT_SECONDS )) || fail 'capture delay must not exceed runtime'
 fi
+for capture_after in "${CAPTURE_ACTIONS[@]}"; do
+  (( capture_after < TIMEOUT_SECONDS )) || fail '--capture-at delay must be before runtime timeout'
+done
 [[ "$DISPLAY_MODE" == headless || "$CAPTURE_SCREEN" == 0 ]] || fail 'screen capture is available only in headless mode'
 [[ "$DISPLAY_MODE" == headless || "$SMOKE_ONLY" == 0 ]] || fail 'smoke-only requires headless mode'
 if (( SKIP_TRAILER_AFTER > 0 )); then
@@ -291,7 +312,11 @@ cleanup_prefix
 
 set +e
 if [[ "$DISPLAY_MODE" == headless ]]; then
-  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" game "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" "$SKIP_TRAILER_AFTER" "${CLICK_ACTIONS[@]}" \
+  session_actions=("${CLICK_ACTIONS[@]}")
+  for capture_after in "${CAPTURE_ACTIONS[@]}"; do
+    session_actions+=("capture:$capture_after")
+  done
+  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" game "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" "$SKIP_TRAILER_AFTER" "${session_actions[@]}" \
     >"$RUN_DIR/session.log" 2>&1
   RUN_STATUS=$?
 else

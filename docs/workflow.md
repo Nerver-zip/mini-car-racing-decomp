@@ -65,6 +65,29 @@ MCR03_TIMEOUT_SECONDS=40 MCR03_CAPTURE_DELAY_SECONDS=25 MCR03_CAPTURE_SCREEN=1 \
   bash analysis/scripts/run-mcr03-wine.sh '/path/to/ISO mount'
 ```
 
+For a headless time-series observation, pass `--capture-at SECONDS` more than
+once. The runner saves `picker-<SECONDS>s.png` for each requested time in the
+same ignored run directory; set `MCR03_CAPTURE_DELAY_SECONDS` to the first
+capture time to also choose the conventional `screen.png` frame. Each time
+must be before the bounded timeout. Scheduled captures are available only in
+headless mode and still require the isolation smoke test to pass.
+
+```sh
+MCR03_TIMEOUT_SECONDS=58 MCR03_CAPTURE_DELAY_SECONDS=52 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --click-after 15 82 110 --click-after 17 82 110 \
+    --click-after 23 82 398 --click-after 25 82 398 \
+    --click-after 32 530 410 --click-after 34 530 410 \
+    --click-after 37 443 449 --click-after 39 443 449 \
+    --click-after 47 530 373 \
+    --capture-at 53 --capture-at 54 --capture-at 55 --capture-at 56 \
+    '/path/to/read-only/ISO mount'
+```
+
+That sequence produced the latest five-frame `Kleinwagen` series in this
+environment. Startup timing varies, so verify the visible picker label before
+using a capture as vehicle evidence.
+
 The smoke test checks the private Xauthority cookie, X11 connection, display
 geometry, and Wine's `DISPLAY` before game execution. When Tk and libXtst are
 available it also sends keyboard and mouse events to its own virtual test

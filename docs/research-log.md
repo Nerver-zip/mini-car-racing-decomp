@@ -1144,3 +1144,22 @@ no default-branch protected workflow, branch protection, configured
 environment, or self-hosted runner for the canonical-asset gate, so no remote
 protected result exists. The attached evidence and PR description must retain
 that boundary.
+
+## MCR-06 continuation: rank picker angle candidates (2026-11-02)
+
+Added bounded repeated `--capture-at` actions to the isolated MCR-03 runner and
+recorded the five Kleinwagen frames from run `20261102T044346Z-980451`. Swept
+37 viewer angles for DAT 279 and DAT 287, then ranked independently normalized
+silhouettes. Variant 0 scores higher for four of five frames; variant 8 for
+one. The previous hue-histogram ranking favors variant 8. These are
+shape/color candidate signals only; they do not identify runtime selection or
+establish pixel parity, and the 104 reference statuses remain
+`NOT_COMPARED`.
+
+Fresh hash-pinned Ghidra bodies for `FUN_00413450`, `FUN_00413700`,
+`FUN_00413a60`, `FUN_004156c0`, `FUN_00416470`, and `FUN_00425200` narrow the
+picker projection/group transform/clipping path. Existing main-view face and
+DirectDraw consumer traces remain separate. The new projection evidence,
+per-frame IoU values, runner reproduction, and ignored contact sheet are in
+the [appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md)
+and [validation guide](mcr-06-appearance-validation.md).

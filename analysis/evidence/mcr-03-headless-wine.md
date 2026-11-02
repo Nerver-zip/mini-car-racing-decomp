@@ -145,3 +145,22 @@ private display changes the visible description from `Micro` to
 in the [MCR-04 evidence note](mcr-04-semantic-resource-reconstruction.md#visible-vehicle-choice-to-model-row).
 `xdotool`, `xwininfo`, and `xdpyinfo` were unavailable on this host. No
 additional tools were installed.
+
+## 2026-11-02 update: scheduled picker pose series
+
+The headless runner now accepts repeated `--capture-at SECONDS` arguments and
+writes named frames under the ignored run directory. The new actions remain
+inside the bubblewrapped private Xvfb display; the isolation smoke runs before
+the game, and repository plus read-only mounted hashes are checked before and
+after launch.
+
+Run `20261102T044346Z-980451/` used the pinned ISO and passed the isolation
+smoke. All nine scheduled clicks were delivered, including the right-arrow
+selection at 47 seconds. `screen.png` and `picker-53s.png` through
+`picker-56s.png` show the picker label `Kleinwagen` and five different
+turntable poses from one run. The bounded process ended at the expected
+58-second timeout with status 124; pre/post EXE and DAT hashes matched the
+canonical values. The screenshots, Wine log, input logs, and hash checks stay
+under `analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/`.
+This series confirms pose changes over time but does not read the live angle,
+selected DAT ID, or variant from process memory.

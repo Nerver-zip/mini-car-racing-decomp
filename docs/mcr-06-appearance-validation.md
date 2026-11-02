@@ -205,3 +205,39 @@ protection, no environment, and zero self-hosted runners, so no remote
 protected result is available. See the
 [evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) and
 [roadmap](../docs/roadmap.md) for the remaining native and infrastructure gates.
+
+## Picker angle candidate review
+
+The isolated run `20261102T044346Z-980451` captured the Kleinwagen turntable at
+52–56 seconds. A 37-angle viewer sweep for DAT 279 (variant 0) and DAT 287
+(variant 8) was ranked by independently normalized silhouette IoU. Variant 0
+scored higher in four of five frames; variant 8 scored higher in one. The
+separate color-histogram candidate ranking favors variant 8. Neither result
+identifies the live DAT variant or establishes pixel parity. Projection,
+physical scale, pixel placement, lighting, depth, and row-run visibility are
+not matched; the 104-row matrix stays `NOT_COMPARED`.
+
+The score report and contact sheet are reproducible from the ignored runtime
+captures and 37-angle viewer sweeps:
+
+```sh
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image '52s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/screen.png' \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-53s.png' \
+  --original-image '54s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-54s.png' \
+  --original-image '55s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-55s.png' \
+  --original-image '56s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-56s.png' \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-20261102 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-20261102 \
+  --output analysis/raw/mcr06-angle-review-v1.json
+python3 analysis/scripts/render_mcr06_picker_angle_review.py \
+  --scores analysis/raw/mcr06-angle-review-v1.json \
+  --original-image '52s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/screen.png' \
+  --original-image '53s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-53s.png' \
+  --original-image '54s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-54s.png' \
+  --original-image '55s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-55s.png' \
+  --original-image '56s=analysis/raw/runtime-traces/mcr03/followup/20261102T044346Z-980451/picker-56s.png' \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-20261102 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-20261102 \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-angle-review-v1.png
+```

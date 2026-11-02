@@ -55,12 +55,27 @@ case "${1:-}" in
     fi
     click_index=0
     for action in "$@"; do
-      IFS=: read -r click_after click_x click_y <<<"$action"
-      (
-        sleep "$click_after"
-        python3 "$(dirname "$0")/mcr03-x11-click.py" "$click_x" "$click_y"
-      ) >"$MCR03_RUN_DIR/click-input-$click_index.log" 2>&1 &
-      input_pids+=("$!")
+      if [[ "$action" == capture:* ]]; then
+        capture_after="${action#capture:}"
+        (
+          sleep "$capture_after"
+          if kill -0 "$game_pid" 2>/dev/null; then
+            timeout --signal=TERM --kill-after=1s 5s import -window root \
+              "$MCR03_RUN_DIR/picker-${capture_after}s.png"
+          else
+            echo 'game process exited before scheduled capture' >&2
+            exit 1
+          fi
+        ) >"$MCR03_RUN_DIR/capture-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
+      else
+        IFS=: read -r click_after click_x click_y <<<"$action"
+        (
+          sleep "$click_after"
+          python3 "$(dirname "$0")/mcr03-x11-click.py" "$click_x" "$click_y"
+        ) >"$MCR03_RUN_DIR/click-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
+      fi
       ((click_index += 1))
     done
     trap 'kill "$game_pid" "$watchdog_pid" "${input_pids[@]}" 2>/dev/null || true; wait "$game_pid" "$watchdog_pid" "${input_pids[@]}" 2>/dev/null || true' EXIT INT TERM
