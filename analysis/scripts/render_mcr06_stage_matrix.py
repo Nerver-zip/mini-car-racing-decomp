@@ -366,7 +366,7 @@ def runtime_dat_read_section(path: Path) -> list[str]:
     ]
     if not visibility_reads:
         lines.extend([
-            "No DAT resource in the visibility-selector candidate set (IDs 0–39 and 41–50) was read during this picker cycle. The capture therefore does not identify a selected row-run map or applied group mask.",
+            "No DAT resource in the visibility-selector candidate set (IDs 0–39 and 41–50) was read during this picker cycle. The pinned type-0 scene path conditionally calls `FUN_0044c0c0` from `FUN_00423c50`, but Ghidra cannot resolve whether the picker path reaches that helper because indirect call targets are missing. The absent reads do not prove the picker skips visibility; its selected row-run map and applied group mask remain unknown.",
             "",
         ])
     else:
@@ -451,7 +451,9 @@ def picker_projection_section(
     if Path(str(color.get("viewer_capture_directory", ""))) != capture_dir:
         raise ValueError("picker color ranking does not use the requested matrix capture directory")
 
-    def read_best_matches(path: Path, culling: bool) -> dict[int, dict[str, float]]:
+    def read_best_matches(
+        path: Path, culling: bool
+    ) -> tuple[dict[int, dict[str, float]], dict[int, dict[str, object]]]:
         report = json.loads(path.read_text(encoding="utf-8"))
         if (report.get("comparison_status") != "qualitative_only"
                 or report.get("metric") != "intersection-over-union of independently normalized binary silhouettes"
@@ -461,6 +463,7 @@ def picker_projection_section(
         if not isinstance(comparisons, list) or len(comparisons) != 64:
             raise ValueError("picker angle report must contain all 64 model-pair comparisons")
         observed: dict[tuple[int, int], dict[str, object]] = {}
+        sweep_profiles: dict[int, dict[str, object]] = {}
         for row in comparisons:
             label = str(row.get("original_label"))
             if label not in MODEL_LABEL_TO_INDEX:
@@ -484,13 +487,40 @@ def picker_projection_section(
             if not manifest_path.is_file():
                 raise ValueError(f"picker angle sweep manifest is missing: {manifest_path}")
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            scope = manifest.get("capture_scope", "full_sweep")
+            captures_in_sweep = manifest.get("captures", [])
             if (manifest.get("executable_sha256") != PINNED_EXE_SHA256
                     or manifest.get("dat_sha256") != PINNED_DAT_SHA256
                     or manifest.get("model_index") != candidate_model
                     or manifest.get("variant_index") != 8
-                    or manifest.get("backface_culling", False) != culling
-                    or len(manifest.get("captures", [])) != 37):
+                    or manifest.get("backface_culling", False) != culling):
                 raise ValueError("picker angle sweep manifest does not match the requested pinned candidate")
+            if scope == "focused_window":
+                center = manifest.get("focus_center_degrees")
+                radius = manifest.get("focus_radius_degrees")
+                step = manifest.get("angle_step_degrees")
+                if (not isinstance(center, int) or not isinstance(radius, int)
+                        or step != 2 or len(captures_in_sweep) != 11
+                        or manifest.get("angles_degrees") != list(
+                            range(center - radius, center + radius + 1, 2)
+                        )):
+                    raise ValueError("focused picker sweep manifest has an invalid angle window")
+                profile = {
+                    "scope": scope,
+                    "step": step,
+                    "radius": radius,
+                    "center": center,
+                }
+            elif scope == "full_sweep":
+                if (manifest.get("angle_step_degrees") != 10
+                        or len(captures_in_sweep) != 37):
+                    raise ValueError("full picker sweep manifest does not contain 37 ten-degree frames")
+                profile = {"scope": scope, "step": 10, "radius": None, "center": None}
+            else:
+                raise ValueError("picker angle sweep manifest has an unknown capture scope")
+            previous_profile = sweep_profiles.setdefault(candidate_model, profile)
+            if previous_profile != profile:
+                raise ValueError("picker angle report mixes capture windows for a model")
             matches = row.get("best_matches")
             if not isinstance(matches, list) or not matches:
                 raise ValueError("picker angle comparison has no best match")
@@ -537,10 +567,21 @@ def picker_projection_section(
                 "shift_y": shift_y,
                 "shape_angle": int(shape_match["angle_degrees"]),
             }
-        return diagonal
+        if set(sweep_profiles) != set(MODELS):
+            raise ValueError("picker angle reports do not cover every candidate model")
+        return diagonal, sweep_profiles
 
-    off = read_best_matches(angle_off_report, False)
-    on = read_best_matches(angle_on_report, True)
+    off, off_profiles = read_best_matches(angle_off_report, False)
+    on, on_profiles = read_best_matches(angle_on_report, True)
+    if off_profiles != on_profiles:
+        raise ValueError("culling-off and culling-on reports use different yaw search windows")
+    focused_windows = all(
+        profile["scope"] == "focused_window" for profile in off_profiles.values()
+    )
+    if not focused_windows and any(
+        profile["scope"] != "full_sweep" for profile in off_profiles.values()
+    ):
+        raise ValueError("picker angle reports mix full and focused sweeps")
     mean_off = sum(row["score"] for row in off.values()) / 8
     mean_on = sum(row["score"] for row in on.values()) / 8
     wins_on = sum(on[model]["score"] > off[model]["score"] for model in MODELS)
@@ -566,7 +607,11 @@ def picker_projection_section(
         "",
         "Runtime labels map to model rows through the pinned MCR-04 text table. The picker loop updates one preview child's row field through rows 0–7; its resource lookup reads the current 108-byte table record's `+0x10` model/variant selector. In the isolated run, the eight corresponding variant-8 DAT payloads are the final eight distinct first-read resources, consecutively in the same row order. This supports variant 8 being loaded for each row update in this run, while the live field value and submitted render pointer remain unsampled. Color ranking independently places variant 8 first in 30/32 comparisons, with the Kleinwagen 8/12 split noted above.",
         "",
-        f"The same-model silhouette sweep gives mean best-angle IoU {mean_off:.6f} with projected-winding culling off and {mean_on:.6f} on. Culling-on wins {wins_on} rows and loses {wins_off}; the scores independently normalize the vehicle masks and do not compare screen scale, position, lighting, occlusion, or pixels.",
+        (
+            f"A focused 2-degree sweep samples 11 yaws within ±{off_profiles[0]['radius']}° of each model's prior 10-degree candidate. Mean normalized silhouette IoU is {mean_off:.6f} with projected-winding culling off and {mean_on:.6f} on. Culling-on wins {wins_on} rows and loses {wins_off}; this local search does not establish a global best angle or native visibility. The scores also do not compare screen scale, position, lighting, occlusion, or pixels."
+            if focused_windows else
+            f"The same-model silhouette sweep gives mean best-angle IoU {mean_off:.6f} with projected-winding culling off and {mean_on:.6f} on. Culling-on wins {wins_on} rows and loses {wins_off}; the scores independently normalize the vehicle masks and do not compare screen scale, position, lighting, occlusion, or pixels."
+        ),
         "",
         "| Model | Row | Original capture | Variant-8 color rank | Best yaw, culling off | Silhouette IoU, off | Best yaw, culling on | Silhouette IoU, on | Δ IoU (on-off) |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",

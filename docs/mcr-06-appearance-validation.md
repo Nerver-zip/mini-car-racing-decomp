@@ -1006,3 +1006,80 @@ viewer rows, wheel assembly, and diagnostic modes are unchanged from v26; the
 a pass. GitHub still has no protected asset runner/environment or branch
 protection, so protected CI has no remote result. Recommendation remains
 `NEEDS FOLLOW-UP`.
+
+## 2026-11-02 focused 2-degree picker yaw refinement
+
+The previous full-revolution sweeps sampled every 10°. This follow-up captured
+11 variant-8 yaws at 2° spacing within ±10° of each row's previous best, for
+both projected-winding culling settings. Because every prior best angle is
+included in its focused window, the normalized silhouette mean is directly
+comparable to the earlier full-sweep result: culling-off improves from
+0.769395 to 0.775730 (+0.006335), with six rows improving, two unchanged, and
+no row regressing. Culling-on improves from 0.775150 to 0.785714 (+0.010564),
+with five rows improving, three unchanged, and no row regressing. At captured
+viewer pixel scale, center-aligned means improve from 0.767115 to 0.774340 off
+and from 0.770136 to 0.783577 on. These scores compare thresholded silhouettes;
+they do not establish the runtime's yaw, visibility mask, lighting, or pixel
+parity.
+
+The shared fit remains scale 1.0050 and translation (-2, +0) pixels. Within the
+focused windows, its mean silhouette score rises from 0.711344 without an added
+transform to 0.726777 (+0.015433), improving seven of eight rows. The fit is
+limited to the local yaw windows and is an empirical screenshot calibration,
+not native camera parameters. The refreshed [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
+contains the per-row 2° yaw scores and the 104-resource statuses.
+
+Recreate the focused captures and comparisons under a new ignored output path
+(each capture target directory must not already exist):
+
+```sh
+out_root=analysis/raw/mcr06-picker-fine-angle-reproduction
+picker_run=analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342
+original_args=(
+  --original-image "Kleinwagen=$picker_run/picker-52s.png"
+  --original-image "Straßenkreuzer=$picker_run/picker-56s.png"
+  --original-image "Kleinlaster=$picker_run/picker-60s.png"
+  --original-image "Transporter=$picker_run/picker-64s.png"
+  --original-image "Multi=$picker_run/picker-68s.png"
+  --original-image "Meloreas=$picker_run/picker-72s.png"
+  --original-image "Hengst=$picker_run/picker-76s.png"
+  --original-image "Micro=$picker_run/picker-80s.png"
+)
+for side in off on; do
+  culling_args=()
+  if [[ "$side" == on ]]; then culling_args+=(--culling); fi
+  for entry in '0 200' '1 160' '2 320' '3 120' '4 280' '5 80' '6 240' '7 40'; do
+    read -r model center <<<"$entry"
+    bash analysis/scripts/capture_mcr06_picker_angle_sweep.sh \
+      "$model" 8 "$out_root/$side/model${model}-v8" \
+      --focus-center "$center" "${culling_args[@]}"
+  done
+  candidate_args=()
+  for model in {0..7}; do
+    candidate_args+=(--candidate "model${model}-v8=$out_root/$side/model${model}-v8")
+  done
+  python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+    "${original_args[@]}" "${candidate_args[@]}" \
+    --output "$out_root/angle-review-v8-culling-$side.json"
+done
+python3 analysis/scripts/calibrate_mcr06_picker_projection.py \
+  "${original_args[@]}" \
+  --angle-report "$out_root/angle-review-v8-culling-off.json" \
+  --output "$out_root/global-projection-fit-v2.json"
+python3 analysis/scripts/render_mcr06_picker_projection_fit.py \
+  "${original_args[@]}" \
+  --angle-report "$out_root/angle-review-v8-culling-off.json" \
+  --fit-report "$out_root/global-projection-fit-v2.json" \
+  --output "$out_root/global-projection-fit-review-v2.png"
+```
+
+The fine captures and overlay remain under ignored `analysis/raw/`. The PR
+overlay was uploaded with GitHub CLI `--attach` and its hosted link verified.
+The variant-8 ordered read evidence still supports each picker row update, but
+the live selector and render-submission pointer remain unsampled. The picker
+cycle read no visibility-selector candidate resource; the pinned type-0 path
+conditionally invokes `FUN_0044c0c0`, while its reachability from the picker
+remains unresolved because of indirect calls. This does not show that picker
+visibility is skipped. All 104 references remain `NOT_COMPARED`, all masks
+remain `NOT_APPLIED`, and protected remote CI remains unavailable. PR #8 stays
+Draft with recommendation `NEEDS FOLLOW-UP`.

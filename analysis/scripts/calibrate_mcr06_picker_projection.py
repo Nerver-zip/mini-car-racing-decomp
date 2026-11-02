@@ -31,6 +31,8 @@ ROW_BY_LABEL = {
     "Meloreas": 6,
     "Hengst": 7,
 }
+EXPECTED_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
+EXPECTED_DAT_SHA256 = "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
 ANGLE_RE = re.compile(r"angle-(\d{3})(?:-step-\d+)?\.png$")
 TARGET_SIZE = (168, 84)
 TARGET_CENTER = ((TARGET_SIZE[0] - 1) / 2, (TARGET_SIZE[1] - 1) / 2)
@@ -149,7 +151,7 @@ def choose_transform(
 
 def make_rows(
     originals: list[tuple[str, Path]], angle_report: dict[str, object]
-) -> tuple[list[PickerRow], dict[str, int]]:
+) -> tuple[list[PickerRow], dict[str, int], dict[str, dict[str, object]]]:
     comparisons = angle_report.get("comparisons")
     if not isinstance(comparisons, list):
         raise ValueError("angle report has no comparisons list")
@@ -159,6 +161,7 @@ def make_rows(
 
     rows = []
     initial_angles = {}
+    sampling = {}
     for label, original_path in originals:
         row_index = ROW_BY_LABEL[label]
         match = next((
@@ -169,14 +172,41 @@ def make_rows(
         if match is None:
             raise ValueError(f"angle report has no matching variant-8 row for {label}")
         directory = Path(str(match.get("candidate_directory", "")))
+        manifest = json.loads((directory / "sweep.json").read_text(encoding="utf-8"))
+        if (manifest.get("model_index") != row_index
+                or manifest.get("variant_index") != 8
+                or manifest.get("backface_culling", False)
+                or manifest.get("executable_sha256") != EXPECTED_EXE_SHA256
+                or manifest.get("dat_sha256") != EXPECTED_DAT_SHA256):
+            raise ValueError(f"picker sweep manifest is not the pinned unculled model{row_index}-v8 capture")
         frame_paths = sorted(directory.glob("angle-*.png"))
         frames = [load_frame(path) for path in frame_paths if ANGLE_RE.search(path.name)]
         if len(frames) < 2:
             raise ValueError(f"expected an angle sweep for {label}, found {len(frames)} frames")
+        if len(frames) != len(manifest.get("captures", [])):
+            raise ValueError(f"picker sweep manifest and image count differ for {label}")
         best_matches = match.get("best_matches")
         if not isinstance(best_matches, list) or not best_matches:
             raise ValueError(f"angle report has no normalized best angle for {label}")
         initial_angles[label] = int(best_matches[0]["angle_degrees"])
+        scope = str(manifest.get("capture_scope", "full_sweep"))
+        if scope == "focused_window":
+            profile = {
+                "scope": scope,
+                "step_degrees": int(manifest["angle_step_degrees"]),
+                "center_degrees": int(manifest["focus_center_degrees"]),
+                "radius_degrees": int(manifest["focus_radius_degrees"]),
+            }
+        elif scope == "full_sweep":
+            profile = {
+                "scope": scope,
+                "step_degrees": int(manifest["angle_step_degrees"]),
+                "center_degrees": None,
+                "radius_degrees": None,
+            }
+        else:
+            raise ValueError(f"unsupported picker angle sampling scope: {scope}")
+        sampling[label] = profile
         rows.append(PickerRow(
             label=label,
             row=row_index,
@@ -185,7 +215,7 @@ def make_rows(
             frames=frames,
         ))
     rows.sort(key=lambda item: item.row)
-    return rows, initial_angles
+    return rows, initial_angles, sampling
 
 
 def main() -> int:
@@ -196,7 +226,21 @@ def main() -> int:
     args = parser.parse_args()
     originals = [parse_labeled_path(value, "=") for value in args.original_image]
     angle_report = json.loads(args.angle_report.read_text(encoding="utf-8"))
-    rows, initial_angles = make_rows(originals, angle_report)
+    rows, initial_angles, sampling = make_rows(originals, angle_report)
+    scopes = {item["scope"] for item in sampling.values()}
+    if len(scopes) != 1:
+        raise ValueError("picker angle report mixes full and focused sampling windows")
+    scope = next(iter(scopes))
+    if scope == "focused_window":
+        if any(item["step_degrees"] != 2 for item in sampling.values()):
+            raise ValueError("focused projection fit requires 2-degree yaw samples")
+        sampling_description = (
+            "local 2-degree samples within the recorded ±radius windows around the prior coarse candidates"
+        )
+    else:
+        if any(item["step_degrees"] != 10 for item in sampling.values()):
+            raise ValueError("full projection fit requires 10-degree yaw samples")
+        sampling_description = "a full revolution sampled every 10 degrees"
 
     # Coarse fit uses the existing per-row normalized best angles. Then yaw is
     # selected under the shared transform and a local fit refines scale/offset.
@@ -261,13 +305,18 @@ def main() -> int:
     result = {
         "schema_version": 1,
         "comparison_status": "shared_projection_fit_diagnostic",
-        "method": "uniform scale and translation shared across all eight picker rows; each row may use its best captured yaw from the matching variant-8 sweep",
+        "method": f"uniform scale and translation shared across all eight picker rows; each row may use its best captured yaw from {sampling_description}",
+        "angle_sampling": sampling,
         "source_angle_report": str(args.angle_report),
         "source_angle_report_sha256": sha256(args.angle_report),
         "limitations": [
             "This empirical fit is not a recovered native projection or proof of the runtime variant.",
             "It compares thresholded binary silhouettes and does not measure texture pixels, lighting, occlusion, rasterization, or row-run visibility.",
-            "Per-row yaw remains independently selected from a sampled 10-degree sweep.",
+            (
+                "Per-row yaw is selected independently inside a local 2-degree window centered on the prior coarse candidate; this is not a global yaw search."
+                if scope == "focused_window" else
+                "Per-row yaw is independently selected from a full revolution sampled every 10 degrees."
+            ),
         ],
         "unadjusted_best_yaw": {
             "mean_iou": round(unadjusted_score, 6),

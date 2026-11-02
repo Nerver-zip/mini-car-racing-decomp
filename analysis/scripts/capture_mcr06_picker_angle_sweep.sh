@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'Usage: %s MODEL_INDEX VARIANT_INDEX analysis/raw/OUTPUT_DIR [--culling]\n' "$0" >&2
+  printf 'Usage: %s MODEL_INDEX VARIANT_INDEX analysis/raw/OUTPUT_DIR [--culling] [--focus-center EVEN_DEGREES] [--focus-radius EVEN_DEGREES]\n' "$0" >&2
   exit 2
 }
 
@@ -11,17 +11,46 @@ fail() {
   exit 1
 }
 
-[[ $# -eq 3 || $# -eq 4 ]] || usage
+[[ $# -ge 3 ]] || usage
 MODEL_INDEX="$1"
 VARIANT_INDEX="$2"
 OUTPUT_DIR="$3"
 CULLING=0
-if [[ $# -eq 4 ]]; then
-  [[ "$4" == '--culling' ]] || fail 'the only optional argument is --culling'
-  CULLING=1
-fi
 [[ "$MODEL_INDEX" =~ ^[0-7]$ ]] || fail 'model index must be between 0 and 7'
 [[ "$VARIANT_INDEX" =~ ^([0-9]|1[0-2])$ ]] || fail 'variant index must be between 0 and 12'
+FOCUS_CENTER=
+FOCUS_RADIUS=10
+shift 3
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --culling)
+      [[ "$CULLING" == 0 ]] || fail '--culling may be supplied once'
+      CULLING=1
+      shift
+      ;;
+    --focus-center)
+      [[ $# -ge 2 && -z "$FOCUS_CENTER" ]] || fail '--focus-center requires one value and may be supplied once'
+      FOCUS_CENTER="$2"
+      [[ "$FOCUS_CENTER" =~ ^(0|[1-9][0-9]{0,2})$ ]] || fail 'focus center must be a nonnegative integer'
+      (( FOCUS_CENTER <= 358 && FOCUS_CENTER % 2 == 0 )) || fail 'focus center must be an even angle from 0 through 358'
+      shift 2
+      ;;
+    --focus-radius)
+      [[ $# -ge 2 ]] || fail '--focus-radius requires one value'
+      FOCUS_RADIUS="$2"
+      [[ "$FOCUS_RADIUS" =~ ^([1-9][0-9]{0,2})$ ]] || fail 'focus radius must be a positive integer'
+      (( FOCUS_RADIUS <= 120 && FOCUS_RADIUS % 2 == 0 )) || fail 'focus radius must be an even number no greater than 120'
+      shift 2
+      ;;
+    *) usage ;;
+  esac
+done
+if [[ -n "$FOCUS_CENTER" ]]; then
+  (( FOCUS_CENTER - FOCUS_RADIUS >= 0 && FOCUS_CENTER + FOCUS_RADIUS < 360 )) || \
+    fail 'focused angle window must stay within 0 through 358 degrees'
+elif [[ "$FOCUS_RADIUS" != 10 ]]; then
+  fail '--focus-radius requires --focus-center'
+fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd -P)"
@@ -69,6 +98,8 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY timeout \
     output="$7"
     capture_script="$8"
     culling="$9"
+    focus_center="${10}"
+    focus_radius="${11}"
     cd "$repo"
     export SDL_VIDEODRIVER=x11
     export MCR06_PRIVATE_XVFB=1
@@ -83,8 +114,13 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY timeout \
     sleep 2
     culling_args=()
     if [[ "$culling" == '1' ]]; then culling_args+=(--culling); fi
+    focus_args=()
+    if [[ -n "$focus_center" ]]; then
+      focus_args+=(--focus-center "$focus_center" --focus-radius "$focus_radius")
+    fi
     python3 "$capture_script" --model "$model" --variant "$variant" \
       --output-dir "$output" --exe "$exe" --dat "$dat" \
-      "${culling_args[@]}"
+      "${culling_args[@]}" "${focus_args[@]}"
   ' _ "$REPO_ROOT" "$VIEWER" "$DAT" "$EXE" "$MODEL_INDEX" \
-  "$VARIANT_INDEX" "$OUTPUT_DIR" "$CAPTURE_SCRIPT" "$CULLING"
+  "$VARIANT_INDEX" "$OUTPUT_DIR" "$CAPTURE_SCRIPT" "$CULLING" \
+  "$FOCUS_CENTER" "$FOCUS_RADIUS"

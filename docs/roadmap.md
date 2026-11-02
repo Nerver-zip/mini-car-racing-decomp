@@ -189,18 +189,21 @@ and matched visual parity remain open.
       preview child's 0–7 row-update loop and `+0x10` selector lookup. This
       supports variant 8 for each row update, while the live current-row value
       and submitted render pointer remain unread. No visibility-selector
-      candidate resource 0–39 or 41–50 was read; the selected row-run map and
-      group mask remain unknown.
+      candidate resource 0–39 or 41–50 was read. The pinned type-0 scene path
+      conditionally calls `FUN_0044c0c0`; picker reachability is unresolved
+      because indirect call targets are missing, so the absent reads do not
+      prove that visibility is skipped. The selected map and group mask remain
+      unknown.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
       from fresh v26 captures with the native fixed-point picker vertex stage,
       integer scanline preview, and mode-2 RGB565 resolve. The 104 captures are
       byte-identical to v25. The updated matrix includes eight row labels,
-      ordered rowwise variant-8 reads, per-row color candidates, culling-off/on
-      silhouette scores, and a shared scale/translation fit against the picker
-      thumbnails. The all-13-variant comparison sheet
-      was uploaded to Draft PR #8 with `gh --attach`; the hosted link was
-      verified. See the [full 104-row stage
+      ordered rowwise variant-8 reads, per-row color candidates, focused 2°
+      yaw scores, culling-off/on comparison, and a shared scale/translation fit
+      against the picker thumbnails. The all-13-variant comparison sheet and
+      focused-yaw overlay were uploaded to Draft PR #8 with `gh --attach`; the
+      hosted links were verified. See the [full 104-row stage
       matrix](../analysis/evidence/mcr-06-stage-matrix.md). Wheel geometry,
       cap UVs, and cap material pass; every original-image row stays
       `NOT_COMPARED`, and all visibility masks stay `NOT_APPLIED`.
@@ -212,9 +215,9 @@ and matched visual parity remain open.
       protection, so there is no remote protected result.
 - [x] Maintain the MCR-06 Draft PR and publish the v26 104-vehicle catalog,
       four-vehicle review, eight-row candidate sheet, all-row variant review,
-      Kleinwagen angle sheet, and shared picker-fit silhouette overlay through
-      `gh --attach`; verify all hosted attachment links and preserve the Draft
-      state.
+      Kleinwagen angle sheet, shared picker-fit overlay, and focused 2° yaw
+      overlay through `gh --attach`; verify all hosted attachment links and
+      preserve the Draft state.
       Keep it Draft while live DAT-to-render selection, picker screen-space
       projection/light matching, row-run visibility, quad rasterization, and
       matched pixel parity remain open. The current `linux` status is
@@ -241,15 +244,14 @@ captures all eight labels and reads all eight variant-8 DAT resources in
 consecutive row order, matching the pinned row-update and selector-lookup
 path. This supports variant 8 for each row update; the live current-row value
 and submitted DAT pointer remain unread. Variant 8 leads 30/32 color metrics.
-Same-model silhouette scores are 0.769395 with culling off and
-0.775150 on, with mixed per-row changes. At viewer-captured pixel scale, the
-center-aligned silhouette scores are 0.767115 off and 0.770136 on. Original
-and viewer bounding-box ratios are close (0.948–1.048 wide, 0.953–1.000 high),
-while the center correction varies by vehicle. A shared scale-1.0050 and
-(-2,+0)-pixel translation fit raises mean IoU from 0.706868 to 0.717416 and
-improves six rows; independent per-row centers score 0.767115. This empirical
-fit still leaves projection parameters unmatched. The isolated RGB565 mode is
-one observed Wine configuration. Original-image comparison remains
+Focused 2° yaw windows around each prior 10° candidate raise same-model
+silhouette scores from 0.769395 to 0.775730 with culling off and from 0.775150
+to 0.785714 on. At viewer-captured pixel scale, center-aligned scores rise
+from 0.767115 to 0.774340 off and from 0.770136 to 0.783577 on. The shared
+scale-1.0050 and (-2,+0)-pixel fit scores 0.726777 against 0.711344 with no
+added transform within those focused candidate windows. This is an empirical
+local fit, not a recovered native projection. The isolated RGB565 mode is one
+observed Wine configuration. Original-image comparison remains
 `NOT_COMPARED` for all 104 resources because viewport placement, row masks,
 lighting and final pixel placement are unmatched. These pipeline passes do not
 establish appearance parity.
@@ -295,11 +297,13 @@ alongside the image review.
       eight visible labels to rows 0–7; ordered first reads and the static row
       loop support variant 8 for each row update, and variant 8 ranks first in
       30/32 color metrics. The live current-row value and submitted DAT pointer
-      are still unread. The shared projection fit and per-row yaw/culling
-      measurements are
-      recorded in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
-      The normalized silhouettes are qualitative; every original-image row
-      remains `NOT_COMPARED` and every visibility mask remains `NOT_APPLIED`.
+      are still unread. Focused 2° yaw measurements improve normalized and
+      captured-scale scores; the shared fit uses the same local yaw windows.
+      The pinned type-0 path conditionally calls the visibility helper, while
+      picker reachability and the selected mask remain unknown. See the [stage
+      matrix](../analysis/evidence/mcr-06-stage-matrix.md). These silhouettes
+      remain diagnostic; every original-image row stays `NOT_COMPARED` and
+      every visibility mask stays `NOT_APPLIED`.
 - [x] Implement the traced `FUN_004142e0` edge/span and packed-UV path in an
       optional CPU preview, with graphics-free regression vectors and a
       104-resource render pass. The preview uses the viewer projection and

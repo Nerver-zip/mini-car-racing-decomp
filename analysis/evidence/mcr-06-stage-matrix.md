@@ -16,7 +16,7 @@ This tracked matrix is generated from the fresh schema-9 report at `analysis/raw
 
 The path-filtered trace from isolated run `20261102T135021Z-1083342` records one complete read of each model's variant-8 resource. The run captured the eight picker rows in one cycle. Labels were read visually from the private-Xvfb screenshots; model-row associations use the pinned MCR-04 label table and are not live memory reads. The DAT ID-to-model/variant association comes from the static MCR-04 table mapping. The eight model-resource first reads occur consecutively in row order at distinct-resource ordinals 42–49, all from PID 165 between 10:51:12.848448 and 10:51:12.857003. In the pinned picker code, one preview child receives the current row in its +0x16cc field; the row loop advances 0–7 in 108-byte table records, and the preview lookup reads each record's +0x10 selector before mapping it to a DAT ID. The observed read order matches that row sequence and supports variant 8 being loaded for each row update in this run. The live field value and submitted render pointer were not sampled from process memory.
 
-No DAT resource in the visibility-selector candidate set (IDs 0–39 and 41–50) was read during this picker cycle. The capture therefore does not identify a selected row-run map or applied group mask.
+No DAT resource in the visibility-selector candidate set (IDs 0–39 and 41–50) was read during this picker cycle. The pinned type-0 scene path conditionally calls `FUN_0044c0c0` from `FUN_00423c50`, but Ghidra cannot resolve whether the picker path reaches that helper because indirect call targets are missing. The absent reads do not prove the picker skips visibility; its selected row-run map and applied group mask remain unknown.
 
 | Capture | Visible picker label | Model row from the pinned label table | Screenshot SHA-256 |
 | ---: | --- | ---: | --- |
@@ -46,46 +46,46 @@ Trace SHA-256: `1f33f68c86e4de99faa5ba0ca4eaf710b783a9df25aa008f908a04a45ac1f0f1
 
 Runtime labels map to model rows through the pinned MCR-04 text table. The picker loop updates one preview child's row field through rows 0–7; its resource lookup reads the current 108-byte table record's `+0x10` model/variant selector. In the isolated run, the eight corresponding variant-8 DAT payloads are the final eight distinct first-read resources, consecutively in the same row order. This supports variant 8 being loaded for each row update in this run, while the live field value and submitted render pointer remain unsampled. Color ranking independently places variant 8 first in 30/32 comparisons, with the Kleinwagen 8/12 split noted above.
 
-The same-model silhouette sweep gives mean best-angle IoU 0.769395 with projected-winding culling off and 0.775150 on. Culling-on wins 5 rows and loses 3; the scores independently normalize the vehicle masks and do not compare screen scale, position, lighting, occlusion, or pixels.
+A focused 2-degree sweep samples 11 yaws within ±10° of each model's prior 10-degree candidate. Mean normalized silhouette IoU is 0.775730 with projected-winding culling off and 0.785714 on. Culling-on wins 6 rows and loses 2; this local search does not establish a global best angle or native visibility. The scores also do not compare screen scale, position, lighting, occlusion, or pixels.
 
 | Model | Row | Original capture | Variant-8 color rank | Best yaw, culling off | Silhouette IoU, off | Best yaw, culling on | Silhouette IoU, on | Δ IoU (on-off) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Micro | 0 | 80s | 8: 4/4 | 200° | 0.841294 | 200° | 0.864852 | +0.023558 |
-| Kleinwagen | 1 | 52s | 8: 2/4; 12: 2/4 | 160° | 0.782038 | 160° | 0.779332 | -0.002706 |
-| Straßenkreuzer | 2 | 56s | 8: 4/4 | 320° | 0.791841 | 320° | 0.802714 | +0.010873 |
-| Kleinlaster | 3 | 60s | 8: 4/4 | 120° | 0.706633 | 120° | 0.695428 | -0.011205 |
-| Transporter | 4 | 64s | 8: 4/4 | 280° | 0.827263 | 280° | 0.846100 | +0.018837 |
+| Micro | 0 | 80s | 8: 4/4 | 198° | 0.851318 | 198° | 0.880623 | +0.029305 |
+| Kleinwagen | 1 | 52s | 8: 2/4; 12: 2/4 | 164° | 0.785628 | 156° | 0.782195 | -0.003433 |
+| Straßenkreuzer | 2 | 56s | 8: 4/4 | 316° | 0.792208 | 320° | 0.802714 | +0.010506 |
+| Kleinlaster | 3 | 60s | 8: 4/4 | 118° | 0.706633 | 118° | 0.702805 | -0.003828 |
+| Transporter | 4 | 64s | 8: 4/4 | 286° | 0.830999 | 280° | 0.846100 | +0.015101 |
 | Multi | 5 | 68s | 8: 4/4 | 80° | 0.752149 | 80° | 0.772095 | +0.019946 |
-| Meloreas | 6 | 72s | 8: 4/4 | 240° | 0.639988 | 240° | 0.623359 | -0.016629 |
-| Hengst | 7 | 76s | 8: 4/4 | 40° | 0.813953 | 40° | 0.817323 | +0.003370 |
+| Meloreas | 6 | 72s | 8: 4/4 | 238° | 0.662405 | 240° | 0.669152 | +0.006747 |
+| Hengst | 7 | 76s | 8: 4/4 | 38° | 0.824501 | 38° | 0.830027 | +0.005526 |
 
-A second comparison keeps each candidate at its viewer-captured pixel scale and aligns only the silhouette bounding-box centers. It compares the original `(416, 242)–(584, 326)` thumbnail crop with the viewer `(0, 112)–(960, 912)` scene crop. Mean scale-preserving IoU is 0.767115 off / 0.770136 on (+0.003022); culling-on wins 5 and loses 3. Scale-preserving and normalized rankings select the same yaw for 8/8 rows. Original/viewer bounding-box width ratios range 0.948–1.048; height ratios range 0.953–1.000. The score removes translation; the reported center shifts show the correction needed to align each candidate with its original thumbnail, not recovered native renderer offsets.
+A second comparison keeps each candidate at its viewer-captured pixel scale and aligns only the silhouette bounding-box centers. It compares the original `(416, 242)–(584, 326)` thumbnail crop with the viewer `(0, 112)–(960, 912)` scene crop. Mean scale-preserving IoU is 0.774340 off / 0.783577 on (+0.009237); culling-on wins 7 and loses 1. Scale-preserving and normalized rankings select the same yaw for 3/8 rows. Original/viewer bounding-box width ratios range 0.975–1.009; height ratios range 0.953–1.000. The score removes translation; the reported center shifts show the correction needed to align each candidate with its original thumbnail, not recovered native renderer offsets.
 
 | Model | Scale-preserving yaw, off / on | Scale-preserving IoU, off / on | Original/viewer bbox width ratio | Original/viewer bbox height ratio | Center correction Δx, Δy (px) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Micro | 200° / 200° | 0.837086 / 0.856818 | 1.015 / 1.015 | 0.980 / 0.980 | -2.5, -2.5 |
-| Kleinwagen | 160° / 160° | 0.785197 / 0.785101 | 1.009 / 1.009 | 0.956 / 0.956 | -1.5, -1.0 |
-| Straßenkreuzer | 320° / 320° | 0.793327 / 0.798077 | 1.000 / 1.000 | 0.953 / 0.953 | -9.0, -1.0 |
-| Kleinlaster | 120° / 120° | 0.697914 / 0.684785 | 1.000 / 1.000 | 0.966 / 0.966 | +0.0, -4.0 |
-| Transporter | 280° / 280° | 0.830501 / 0.836752 | 1.009 / 0.991 | 0.968 / 0.968 | -4.5, -4.0 |
-| Multi | 80° / 80° | 0.740953 / 0.765591 | 0.980 / 0.980 | 1.000 / 1.000 | +0.0, +3.0 |
-| Meloreas | 240° / 240° | 0.637155 / 0.615078 | 0.948 / 0.948 | 0.981 / 0.981 | -3.0, +0.5 |
-| Hengst | 40° / 40° | 0.814783 / 0.818887 | 1.048 / 1.048 | 1.000 / 1.000 | -2.5, +6.0 |
+| Micro | 198° / 198° | 0.840491 / 0.862710 | 0.985 / 0.985 | 0.980 / 0.980 | -2.5, -2.5 |
+| Kleinwagen | 164° / 162° | 0.787430 / 0.785101 | 1.009 / 1.009 | 0.956 / 0.956 | -1.5, -1.0 |
+| Straßenkreuzer | 318° / 320° | 0.793327 / 0.798077 | 1.000 / 1.000 | 0.953 / 0.953 | -9.0, -1.0 |
+| Kleinlaster | 118° / 122° | 0.697914 / 0.698309 | 1.000 / 1.017 | 0.966 / 0.982 | +0.0, -4.0 |
+| Transporter | 286° / 276° | 0.831508 / 0.839983 | 0.975 / 1.009 | 0.984 / 0.953 | -4.5, -3.5 |
+| Multi | 78° / 76° | 0.748995 / 0.772608 | 1.000 / 1.032 | 1.000 / 1.000 | +0.0, +3.0 |
+| Meloreas | 238° / 240° | 0.665504 / 0.676056 | 1.000 / 1.000 | 1.000 / 1.000 | -3.0, +1.0 |
+| Hengst | 38° / 38° | 0.829550 / 0.835770 | 0.985 / 0.985 | 1.000 / 1.000 | -2.5, +5.0 |
 
 ### Shared picker projection fit (diagnostic)
 
-A single uniform 2D fit across the eight original picker crops selects scale 1.0050 and center-relative translation (-2.0, +0.0) px. Mean silhouette IoU is 0.717416, compared with 0.706868 at the captured projection with no added fit (+0.010548); 6/8 rows improve. Per-row center alignment reaches 0.767115, which is a looser diagnostic because it permits a different translation for every vehicle. This fit is empirical and does not identify native viewport parameters, visibility, or pixel parity.
+A single uniform 2D fit across the eight original picker crops selects scale 1.0050 and center-relative translation (-2.0, +0.0) px. Mean silhouette IoU is 0.726777, compared with 0.711344 at the captured projection with no added fit (+0.015433); 7/8 rows improve. Per-row center alignment reaches 0.774340, which is a looser diagnostic because it permits a different translation for every vehicle. This fit is empirical and does not identify native viewport parameters, visibility, or pixel parity.
 
 | Model | Shared-fit yaw | Shared-fit IoU | Individual-center IoU | Individual correction Δx, Δy (px) |
 | --- | ---: | ---: | ---: | ---: |
-| Micro | 190° | 0.762602 | 0.837086 | -2.5, -2.5 |
-| Kleinwagen | 160° | 0.791475 | 0.785197 | -1.5, -1.0 |
-| Straßenkreuzer | 140° | 0.739099 | 0.793327 | -9.0, -1.0 |
+| Micro | 196° | 0.788968 | 0.840491 | -2.5, -2.5 |
+| Kleinwagen | 158° | 0.804141 | 0.787430 | -1.5, -1.0 |
+| Straßenkreuzer | 316° | 0.743814 | 0.793327 | -9.0, -1.0 |
 | Kleinlaster | 110° | 0.663163 | 0.697914 | +0.0, -4.0 |
-| Transporter | 290° | 0.779155 | 0.830501 | -4.5, -4.0 |
-| Multi | 80° | 0.700735 | 0.740953 | +0.0, +3.0 |
-| Meloreas | 240° | 0.639636 | 0.637155 | -3.0, +0.5 |
-| Hengst | 220° | 0.663465 | 0.814783 | -2.5, +6.0 |
+| Transporter | 274° | 0.807992 | 0.831508 | -4.5, -3.5 |
+| Multi | 80° | 0.700735 | 0.748995 | +0.0, +3.0 |
+| Meloreas | 238° | 0.645730 | 0.665504 | -3.0, +1.0 |
+| Hengst | 38° | 0.659674 | 0.829550 | -2.5, +5.0 |
 
 ## Per-resource matrix
 

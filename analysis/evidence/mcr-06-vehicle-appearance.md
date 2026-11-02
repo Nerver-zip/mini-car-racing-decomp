@@ -2824,6 +2824,18 @@ read during this picker cycle. That observation does not identify a selected
 visibility payload or prove a particular row-run mask was applied; the runtime
 map and group mask remain unobserved.
 
+The pinned type-0 scene path supplies positive static evidence for the
+visibility helper: `FUN_00423c50` (RVA `0x23c50`, pseudocode Evidence
+`ev_e54b2f61698b53d0364cb3a9e7e639b6e824dc2598a2e166a31c1eaaacdaf204`)
+conditionally calls `FUN_0044c0c0` (RVA `0x4c0c0`) before submitting projected
+faces. The direct call-path Evidence is
+`ev_0aa3fdb2bed6b2696ec89079419c54ba10b2f9c2f0af92c0b242b56681b5bd6a`.
+However, the Ghidra traversal from picker setup `0x41cd70` to that helper is
+unknown because indirect call targets are omitted
+(`ev_e8e50c767bf993c5fa23e0c68be710f20704004e3be9ded052348863d4672412`).
+The missing DAT reads therefore leave open whether the picker calls this path
+or uses a previously loaded map; they do not prove visibility is skipped.
+
 ### Static model-row binding corroboration
 
 On this pinned executable, `FUN_0041cd70` (RVA `0x1cd70`; pseudocode Evidence
@@ -2911,3 +2923,50 @@ not a recovered native projection. Per-row yaws and scores are recorded in the
   lighting, selected visibility resource and group mask, and pixel parity. The
   complete 104-row matrix still reports every original reference as
   `NOT_COMPARED` and every runtime visibility mask as `NOT_APPLIED`.
+
+## 2026-11-02 follow-up: focused 2-degree picker yaw refinement
+
+The prior 37-frame, 10-degree sweeps identified a leading same-model yaw for
+each visible picker row. This pass sampled 11 yaws at 2-degree spacing within
+±10 degrees of each prior candidate, for both projected-winding culling-off and
+culling-on viewer captures. Each focused manifest records the pinned EXE/DAT
+hashes, model, variant 8, center angle, radius, culling state, and capture list.
+The sweep remains local around the previous candidate; it is not a global yaw
+search or a native projection change.
+
+At the same normalized-silhouette metric, culling-off mean IoU rises from
+`0.769395` to `0.775730` (+`0.006335`): six rows improve, two tie, and none
+decline. Culling-on rises from `0.775150` to `0.785714` (+`0.010564`): five
+rows improve, three tie, and none decline. Keeping the viewer's captured pixel
+scale and aligning only silhouette centers raises the means from `0.767115`
+to `0.774340` off and from `0.770136` to `0.783577` on. These are measured
+shape/placement diagnostics against the eight isolated game screenshots; they
+do not compare lighting, visibility masks, texture pixels, or rasterization.
+The detailed row scores and selected angles are in the [refreshed stage
+matrix](mcr-06-stage-matrix.md).
+
+Re-fitting one shared scale and translation over the focused candidates selects
+scale `1.0050` and center-relative translation `(-2.0, +0.0)` pixels. Within
+this focused candidate set, the mean silhouette IoU rises from `0.711344` with
+no added transform to `0.726777` (`+0.015433`), with seven rows improving.
+Independent row centers score `0.774340`. The fit is empirical; its yaw search
+is limited to the recorded local windows, and the scale/translation are not
+recovered native viewport parameters. The coral/cyan/white overlay is retained
+under ignored `analysis/raw/mcr06-picker-fine-angle-v1/` and published to Draft
+PR #8 through GitHub CLI `--attach`.
+
+No rendering code in the 104-resource pipeline changed. Its schema-9 v26
+captures remain byte-identical to v25; all viewer stages remain 104/104
+`PASS`, while all 104 original-reference comparisons remain `NOT_COMPARED` and
+all runtime visibility masks remain `NOT_APPLIED`.
+
+This pass did not repeat the prior GDB attach route, whose bounded attempts
+ended with an unexplained WOW64 `0xc0000005`. The current-row selector field and
+the render-submission DAT pointer therefore remain unobserved. The ordered
+runtime reads still support variant 8 being loaded for each row update, and the
+color ranking still puts variant 8 first in 30/32 comparisons; neither
+observation samples the live field. Likewise, no visibility-selector
+candidate resource was read in the picker cycle, but the pinned type-0 path
+does conditionally call `FUN_0044c0c0`; its reachability from the picker remains
+unknown because Ghidra leaves indirect call targets unresolved. The absent
+reads do not prove that the picker skips visibility.

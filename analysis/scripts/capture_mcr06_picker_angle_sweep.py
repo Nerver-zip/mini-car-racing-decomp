@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture a 10-degree angle sweep from the local MCR-06 vehicle viewer.
+"""Capture a full 10-degree sweep or a focused 2-degree angle refinement.
 
 Run only under capture_mcr06_picker_angle_sweep.sh. That wrapper clears host
 display variables and creates a private Xvfb display before launching the
@@ -217,6 +217,14 @@ def main() -> int:
     parser.add_argument("--exe", type=Path, required=True)
     parser.add_argument("--dat", type=Path, required=True)
     parser.add_argument(
+        "--focus-center", type=int,
+        help="capture an 11-angle, 2-degree window centered on this even yaw",
+    )
+    parser.add_argument(
+        "--focus-radius", type=int, default=10,
+        help="half-width in degrees for --focus-center (default: 10)",
+    )
+    parser.add_argument(
         "--culling", action="store_true",
         help="enable the viewer's back-face culling diagnostic during capture",
     )
@@ -234,6 +242,14 @@ def main() -> int:
         parser.error("executable SHA-256 does not match the pinned Asphalt Duell build")
     if sha256(args.dat) != EXPECTED_DAT_SHA256:
         parser.error("DAT SHA-256 does not match the pinned Asphalt Duell build")
+    if args.focus_center is not None:
+        if args.focus_center < 0 or args.focus_center >= 360 or args.focus_center % 2:
+            parser.error("--focus-center must be an even angle from 0 through 358")
+        if args.focus_radius < 2 or args.focus_radius % 2:
+            parser.error("--focus-radius must be a positive even number")
+        if (args.focus_center - args.focus_radius < 0
+                or args.focus_center + args.focus_radius >= 360):
+            parser.error("focused angle window must stay within 0 through 358 degrees")
 
     input_api = X11Input()
     expected_dat_id = FIRST_DAT_IDS[args.model]
@@ -264,8 +280,16 @@ def main() -> int:
         raise RuntimeError(f"expected initial picker angle 90°: {title}")
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    captures = [capture(args.output_dir, 90, "")]
-    targets = list(range(100, 360, 10)) + [0] + list(range(10, 100, 10))
+    if args.focus_center is None:
+        captures = [capture(args.output_dir, 90, "")]
+        targets = list(range(100, 360, 10)) + [0] + list(range(10, 100, 10))
+    else:
+        captures = []
+        targets = list(range(
+            args.focus_center - args.focus_radius,
+            args.focus_center + args.focus_radius + 1,
+            2,
+        ))
     for step, angle in enumerate(targets, start=1):
         input_api.turn_to(angle)
         captures.append(capture(args.output_dir, angle, f"-step-{step:02d}"))
@@ -275,6 +299,10 @@ def main() -> int:
         "It does not establish the game's selected runtime DAT variant.",
         "Projection, scale, lighting, row-run visibility, and pixel parity remain unmatched.",
     ]
+    if args.focus_center is not None:
+        limitations.append(
+            "The 2-degree window is centered on the prior 10-degree silhouette candidate and is not a full-yaw search."
+        )
     if args.culling:
         limitations.append(
             "Viewer back-face culling is a diagnostic candidate and is not proven equivalent to native face preprocessing."
@@ -290,8 +318,11 @@ def main() -> int:
         "dat_sha256": EXPECTED_DAT_SHA256,
         "viewer_mode": "integer_scanline_preview",
         "initial_angle_degrees": 90,
-        "angle_step_degrees": 10,
-        "angles_degrees": [90, *targets],
+        "capture_scope": "focused_window" if args.focus_center is not None else "full_sweep",
+        "focus_center_degrees": args.focus_center,
+        "focus_radius_degrees": args.focus_radius if args.focus_center is not None else None,
+        "angle_step_degrees": 2 if args.focus_center is not None else 10,
+        "angles_degrees": [*targets] if args.focus_center is not None else [90, *targets],
         "captures": captures,
         "limitations": limitations,
     }
