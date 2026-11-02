@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Rank normalized viewer silhouettes against isolated picker thumbnails.
+"""Rank viewer silhouettes against isolated picker thumbnails.
 
-This is an angle/shape candidate aid only. It normalizes the two silhouettes
-independently and ignores projection scale, lighting, depth, rasterization,
-and runtime DAT selection; its scores must not be treated as pixel parity.
+The primary score normalizes both silhouettes independently to rank shape and
+angle. A supplemental score keeps captured pixel scale and aligns bounding-box
+centers without reproducing native placement. Neither score matches lighting,
+depth, rasterization or runtime DAT selection, or establishes pixel parity.
 """
 
 from __future__ import annotations
@@ -77,11 +78,39 @@ def normalize_mask(mask: Image.Image) -> Image.Image:
 
 
 def iou(left: Image.Image, right: Image.Image) -> float:
-    a = left.tobytes()
-    b = right.tobytes()
-    intersection = sum(1 for x, y in zip(a, b, strict=True) if x and y)
-    union = sum(1 for x, y in zip(a, b, strict=True) if x or y)
+    intersection = sum(ImageChops.multiply(left, right).histogram()[1:])
+    union = sum(ImageChops.lighter(left, right).histogram()[1:])
     return intersection / union if union else 0.0
+
+
+def scale_preserving_fit(
+    target: Image.Image,
+    candidate: Image.Image,
+    target_view_offset: tuple[float, float],
+    candidate_view_offset: tuple[float, float],
+) -> dict[str, float]:
+    """Center candidate boxes without resizing and compare at captured pixel scale."""
+    target_bounds = target.getbbox()
+    candidate_bounds = candidate.getbbox()
+    if target_bounds is None or candidate_bounds is None:
+        raise ValueError("cannot compare an empty picker or viewer silhouette")
+    target_box = target.crop(target_bounds)
+    candidate_box = candidate.crop(candidate_bounds)
+    target_center = (
+        (target_bounds[0] + target_bounds[2] - 1) / 2,
+        (target_bounds[1] + target_bounds[3] - 1) / 2,
+    )
+    left = round(target_center[0] - (candidate_box.width - 1) / 2)
+    top = round(target_center[1] - (candidate_box.height - 1) / 2)
+    placed = Image.new("L", target.size, 0)
+    placed.paste(candidate_box, (left, top))
+    return {
+        "scale_preserving_iou": round(iou(target, placed), 6),
+        "bbox_width_ratio": round(target_box.width / candidate_box.width, 6),
+        "bbox_height_ratio": round(target_box.height / candidate_box.height, 6),
+        "required_center_shift_x_px": round(target_view_offset[0] - candidate_view_offset[0], 3),
+        "required_center_shift_y_px": round(target_view_offset[1] - candidate_view_offset[1], 3),
+    }
 
 
 def main() -> int:
@@ -91,14 +120,37 @@ def main() -> int:
         help="isolated game's 1024x768 screenshot; may be supplied more than once",
     )
     parser.add_argument(
-        "--candidate", action="append", required=True, metavar="VARIANT=DIR",
+        "--candidate", action="append", default=[], metavar="VARIANT=DIR",
         help="viewer angle-sweep directory; may be supplied more than once",
+    )
+    parser.add_argument(
+        "--candidate-source-report", type=Path,
+        help="reuse candidate variants and sweep directories from a prior score report",
     )
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
 
     originals = [parse_labeled_path(value, "=") for value in args.original_image]
-    candidates = [parse_labeled_path(value, "=") for value in args.candidate]
+    if bool(args.candidate) == (args.candidate_source_report is not None):
+        parser.error("supply either --candidate or --candidate-source-report")
+    if args.candidate_source_report is not None:
+        source = json.loads(args.candidate_source_report.read_text(encoding="utf-8"))
+        source_comparisons = source.get("comparisons")
+        if not isinstance(source_comparisons, list):
+            parser.error("candidate source report has no comparison list")
+        source_candidates: dict[str, str] = {}
+        for row in source_comparisons:
+            variant = str(row.get("candidate_variant"))
+            directory = str(row.get("candidate_directory"))
+            if variant in source_candidates and source_candidates[variant] != directory:
+                parser.error("candidate source report maps a variant to multiple directories")
+            source_candidates[variant] = directory
+        if len(source_candidates) != 8:
+            parser.error("candidate source report must contain eight candidate sweeps")
+        candidates = [(variant, Path(directory))
+                      for variant, directory in sorted(source_candidates.items())]
+    else:
+        candidates = [parse_labeled_path(value, "=") for value in args.candidate]
     candidate_frames: list[dict[str, object]] = []
     for variant, directory in candidates:
         if not directory.is_dir():
@@ -108,10 +160,18 @@ def main() -> int:
             match = ANGLE_RE.search(path.name)
             if match is None:
                 continue
+            scene_mask = viewer_mask(path)
+            bounds = scene_mask.getbbox()
+            if bounds is None:
+                continue
+            center_x = (bounds[0] + bounds[2] - 1) / 2
+            center_y = (bounds[1] + bounds[3] - 1) / 2
             frames.append({
                 "path": path,
                 "angle_degrees": int(match.group(1)),
-                "mask": normalize_mask(viewer_mask(path)),
+                "mask": normalize_mask(scene_mask),
+                "screen_mask": scene_mask,
+                "view_center_offset": (center_x - 479.5, center_y - 399.5),
             })
         if not frames:
             raise SystemExit(f"no angle-*.png captures found in {directory}")
@@ -123,32 +183,53 @@ def main() -> int:
 
     comparisons = []
     for label, path in originals:
-        target = normalize_mask(picker_mask(path))
+        original_mask = picker_mask(path)
+        target = normalize_mask(original_mask)
+        target_bounds = original_mask.getbbox()
+        if target_bounds is None:
+            raise SystemExit(f"original capture has no vehicle silhouette: {path}")
+        target_center = (
+            (target_bounds[0] + target_bounds[2] - 1) / 2,
+            (target_bounds[1] + target_bounds[3] - 1) / 2,
+        )
+        target_view_offset = (target_center[0] - 83.5, target_center[1] - 41.5)
         for candidate in candidate_frames:
             ranked = []
             for frame in candidate["frames"]:
+                scale_fit = scale_preserving_fit(
+                    original_mask, frame["screen_mask"],
+                    target_view_offset, frame["view_center_offset"],
+                )
                 ranked.append({
                     "angle_degrees": frame["angle_degrees"],
                     "candidate_capture": frame["path"].name,
                     "silhouette_iou": round(iou(target, frame["mask"]), 6),
+                    **scale_fit,
                 })
             ranked.sort(key=lambda item: (-item["silhouette_iou"], item["angle_degrees"]))
+            scale_ranked = sorted(
+                ranked,
+                key=lambda item: (-item["scale_preserving_iou"], item["angle_degrees"]),
+            )
             comparisons.append({
                 "original_label": label,
                 "original_capture": str(path),
                 "candidate_variant": candidate["variant"],
                 "candidate_directory": candidate["directory"],
                 "best_matches": ranked[:5],
+                "best_scale_preserving_matches": scale_ranked[:5],
             })
 
     result = {
         "schema_version": 1,
         "metric": "intersection-over-union of independently normalized binary silhouettes",
+        "supplemental_metric": "intersection-over-union at captured viewer pixel scale after bounding-box center alignment",
         "comparison_status": "qualitative_only",
         "limitations": [
             "Projection, physical scale, viewport position, lighting, depth rules, and rasterization are not matched.",
             "The original selected DAT variant is not read from runtime state.",
             "The scores rank angle and shape candidates and do not establish pixel parity.",
+            "Scale-preserving IoU centers each candidate silhouette on the original vehicle box without resizing; its translation shift is reported separately and does not reproduce native picker placement.",
         ],
         "comparisons": comparisons,
     }

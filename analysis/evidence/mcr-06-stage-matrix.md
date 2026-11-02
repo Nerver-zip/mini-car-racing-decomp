@@ -59,6 +59,19 @@ The same-model silhouette sweep gives mean best-angle IoU 0.769395 with projecte
 | Meloreas | 6 | 72s | 8: 4/4 | 240° | 0.639988 | 240° | 0.623359 | -0.016629 |
 | Hengst | 7 | 76s | 8: 4/4 | 40° | 0.813953 | 40° | 0.817323 | +0.003370 |
 
+A second comparison keeps each candidate at its viewer-captured pixel scale and aligns only the silhouette bounding-box centers. It compares the original `(416, 242)–(584, 326)` thumbnail crop with the viewer `(0, 112)–(960, 912)` scene crop. Mean scale-preserving IoU is 0.767115 off / 0.770136 on (+0.003022); culling-on wins 5 and loses 3. Scale-preserving and normalized rankings select the same yaw for 8/8 rows. Original/viewer bounding-box width ratios range 0.948–1.048; height ratios range 0.953–1.000. The score removes translation; the reported center shifts show the correction needed to align each candidate with its original thumbnail, not recovered native renderer offsets.
+
+| Model | Scale-preserving yaw, off / on | Scale-preserving IoU, off / on | Original/viewer bbox width ratio | Original/viewer bbox height ratio | Center correction Δx, Δy (px) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Micro | 200° / 200° | 0.837086 / 0.856818 | 1.015 / 1.015 | 0.980 / 0.980 | -2.5, -2.5 |
+| Kleinwagen | 160° / 160° | 0.785197 / 0.785101 | 1.009 / 1.009 | 0.956 / 0.956 | -1.5, -1.0 |
+| Straßenkreuzer | 320° / 320° | 0.793327 / 0.798077 | 1.000 / 1.000 | 0.953 / 0.953 | -9.0, -1.0 |
+| Kleinlaster | 120° / 120° | 0.697914 / 0.684785 | 1.000 / 1.000 | 0.966 / 0.966 | +0.0, -4.0 |
+| Transporter | 280° / 280° | 0.830501 / 0.836752 | 1.009 / 0.991 | 0.968 / 0.968 | -4.5, -4.0 |
+| Multi | 80° / 80° | 0.740953 / 0.765591 | 0.980 / 0.980 | 1.000 / 1.000 | +0.0, +3.0 |
+| Meloreas | 240° / 240° | 0.637155 / 0.615078 | 0.948 / 0.948 | 0.981 / 0.981 | -3.0, +0.5 |
+| Hengst | 40° / 40° | 0.814783 / 0.818887 | 1.048 / 1.048 | 1.000 / 1.000 | -2.5, +6.0 |
+
 ## Per-resource matrix
 
 Pipeline order: Geometry / Decode / Pixel / UV / Material / Apply / Groups / Wheel geometry / GPU / Visible / Integer scanline / Native viewport clipping. Group entries list `group_id:face_count` for every byte value present in that resource.

@@ -2853,6 +2853,19 @@ change does not establish native visibility behavior, so the 104-resource
 baseline stays culling-off. The per-row angles, scores, deltas, and screenshot
 hashes are in the [stage matrix](mcr-06-stage-matrix.md).
 
+A scale-preserving comparison then keeps each viewer silhouette at its
+captured pixel dimensions and aligns only its bounding-box center to the
+original thumbnail. Mean IoU is 0.767115 off and 0.770136 on; culling-on again
+improves five rows and reduces three. The selected yaw is unchanged by this
+scale-preserving rank for every row. Original/viewer bounding-box width ratios
+range from 0.948 to 1.048 and height ratios from 0.953 to 1.000. The center
+correction needed to align each car ranges from -9 to 0 pixels horizontally
+and -4 to +6 vertically. This indicates that the viewer's captured model
+scale is already close to the picker thumbnails, while the remaining center
+offset varies by row. It does not recover the native viewport transform or
+establish pixel parity. The measurement method and per-row values are recorded
+in the [stage matrix](mcr-06-stage-matrix.md).
+
 ### Evidence status
 
 - **Observed:** eight visible picker labels in one isolated row cycle; full

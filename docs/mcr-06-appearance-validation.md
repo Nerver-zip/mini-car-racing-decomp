@@ -884,10 +884,16 @@ variant field. Matching-model variant-8 angle sweeps produce mean normalized
 silhouette IoU 0.769395 with projected-winding culling off and 0.775150 on.
 Culling-on improves five rows and reduces three, so its small mixed score
 change does not justify changing the 104-resource baseline from culling-off.
+The supplemental scale-preserving comparison keeps viewer pixels unscaled and
+aligns only each bounding-box center; mean IoU is 0.767115 off and 0.770136 on.
+The selected yaw is unchanged, viewer/original bbox width ratios range
+0.948–1.048, and height ratios range 0.953–1.000. This points to close model
+scale with per-row center shifts, but does not recover native placement,
+lighting, visibility, rasterization, or pixel parity.
 The per-row labels, candidate ranks, best yaw/IoU, culling delta, and capture
 hashes are in the [updated stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
-These normalized silhouettes do not measure the native camera scale, screen
-offset, lighting, rasterization, visibility mask, or pixel parity. All 104
+Neither metric recovers the native camera transform, lighting, rasterization,
+visibility mask, or pixel parity. All 104
 original-reference statuses remain `NOT_COMPARED`; all 104 visibility-mask
 statuses remain `NOT_APPLIED`.
 
@@ -901,10 +907,12 @@ Regenerate the buffer-free read summary, including the visibly confirmed row
 labels and per-screenshot hashes, then refresh the tracked matrix:
 
 ```sh
+picker_run_dir=analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342
+
 python3 analysis/scripts/summarize_mcr03_dat_reads.py \
-  --run-dir analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342 \
+  --run-dir "$picker_run_dir" \
   --catalog analysis/evidence/datfile-catalog.json \
-  --output analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/dat-read-summary.json \
+  --output "$picker_run_dir/dat-read-summary.json" \
   --picker-capture '52=Kleinwagen' \
   --picker-capture '56=Straßenkreuzer' \
   --picker-capture '60=Kleinlaster' \
@@ -914,15 +922,39 @@ python3 analysis/scripts/summarize_mcr03_dat_reads.py \
   --picker-capture '76=Hengst' \
   --picker-capture '80=Micro'
 
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image "Kleinwagen=$picker_run_dir/picker-52s.png" \
+  --original-image "Straßenkreuzer=$picker_run_dir/picker-56s.png" \
+  --original-image "Kleinlaster=$picker_run_dir/picker-60s.png" \
+  --original-image "Transporter=$picker_run_dir/picker-64s.png" \
+  --original-image "Multi=$picker_run_dir/picker-68s.png" \
+  --original-image "Meloreas=$picker_run_dir/picker-72s.png" \
+  --original-image "Hengst=$picker_run_dir/picker-76s.png" \
+  --original-image "Micro=$picker_run_dir/picker-80s.png" \
+  --candidate-source-report "$picker_run_dir/angle-review-eight-models-v8-culling-off.json" \
+  --output "$picker_run_dir/angle-review-eight-models-v8-culling-off-screen-fit.json"
+
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image "Kleinwagen=$picker_run_dir/picker-52s.png" \
+  --original-image "Straßenkreuzer=$picker_run_dir/picker-56s.png" \
+  --original-image "Kleinlaster=$picker_run_dir/picker-60s.png" \
+  --original-image "Transporter=$picker_run_dir/picker-64s.png" \
+  --original-image "Multi=$picker_run_dir/picker-68s.png" \
+  --original-image "Meloreas=$picker_run_dir/picker-72s.png" \
+  --original-image "Hengst=$picker_run_dir/picker-76s.png" \
+  --original-image "Micro=$picker_run_dir/picker-80s.png" \
+  --candidate-source-report "$picker_run_dir/angle-review-eight-models-v8-culling-on.json" \
+  --output "$picker_run_dir/angle-review-eight-models-v8-culling-on-screen-fit.json"
+
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --report analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json \
   --output analysis/evidence/mcr-06-stage-matrix.md \
   --capture-dir analysis/raw/mcr06-native-all-variants-v26-angle-trace \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
-  --color-ranking-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/variant-color-ranking.json \
-  --runtime-dat-read-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/dat-read-summary.json \
-  --picker-angle-off-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/angle-review-eight-models-v8-culling-off.json \
-  --picker-angle-on-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/angle-review-eight-models-v8-culling-on.json
+  --color-ranking-report "$picker_run_dir/variant-color-ranking.json" \
+  --runtime-dat-read-report "$picker_run_dir/dat-read-summary.json" \
+  --picker-angle-off-report "$picker_run_dir/angle-review-eight-models-v8-culling-off-screen-fit.json" \
+  --picker-angle-on-report "$picker_run_dir/angle-review-eight-models-v8-culling-on-screen-fit.json"
 ```
 
 The report remains tied to the canonical EXE/DAT hashes. The 104 textured

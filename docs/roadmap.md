@@ -235,8 +235,11 @@ nonzero-angle 8.8 projection remain unverified. One isolated picker cycle
 captures all eight labels and reads all eight variant-8 DAT resources;
 variant 8 leads 30/32 color metrics, but the selected DAT-to-render binding
 remains unread. Same-model silhouette scores are 0.769395 with culling off and
-0.775150 on, with mixed per-row changes. The isolated RGB565 mode is one
-observed Wine configuration. Original-image comparison remains
+0.775150 on, with mixed per-row changes. At viewer-captured pixel scale, the
+center-aligned silhouette scores are 0.767115 off and 0.770136 on. Original
+and viewer bounding-box ratios are close (0.948–1.048 wide, 0.953–1.000 high),
+while the center correction varies by vehicle. The isolated RGB565 mode is
+one observed Wine configuration. Original-image comparison remains
 `NOT_COMPARED` for all 104 resources because viewport placement, row masks,
 lighting and final pixel placement are unmatched. These pipeline passes do not
 establish appearance parity.

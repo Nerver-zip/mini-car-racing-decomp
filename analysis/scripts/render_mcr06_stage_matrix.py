@@ -394,10 +394,11 @@ def picker_projection_section(
     if Path(str(color.get("viewer_capture_directory", ""))) != capture_dir:
         raise ValueError("picker color ranking does not use the requested matrix capture directory")
 
-    def read_best_matches(path: Path, culling: bool) -> dict[int, tuple[int, float]]:
+    def read_best_matches(path: Path, culling: bool) -> dict[int, dict[str, float]]:
         report = json.loads(path.read_text(encoding="utf-8"))
         if (report.get("comparison_status") != "qualitative_only"
-                or report.get("metric") != "intersection-over-union of independently normalized binary silhouettes"):
+                or report.get("metric") != "intersection-over-union of independently normalized binary silhouettes"
+                or report.get("supplemental_metric") != "intersection-over-union at captured viewer pixel scale after bounding-box center alignment"):
             raise ValueError("picker angle report does not use the expected qualitative metric")
         comparisons = report.get("comparisons")
         if not isinstance(comparisons, list) or len(comparisons) != 64:
@@ -444,18 +445,64 @@ def picker_projection_section(
             observed[pair] = {"angle": angle, "score": score}
         if set(observed) != {(left, right) for left in MODELS for right in MODELS}:
             raise ValueError("picker angle report does not contain the complete 8 by 8 comparison")
-        diagonal: dict[int, tuple[int, float]] = {}
+        diagonal: dict[int, dict[str, float]] = {}
         for model in MODELS:
             best = observed[(model, model)]
-            diagonal[model] = (int(best["angle"]), float(best["score"]))
+            reference_label = MODELS[model]
+            comparison = next(
+                row for row in comparisons
+                if row["original_label"] == reference_label
+                and row["candidate_variant"] == f"model{model}-v8"
+            )
+            shape_match = comparison["best_matches"][0]
+            fixed_matches = comparison.get("best_scale_preserving_matches")
+            if not isinstance(fixed_matches, list) or not fixed_matches:
+                raise ValueError("picker score report lacks scale-preserving matches")
+            fixed_match = fixed_matches[0]
+            fixed_angle = int(fixed_match["angle_degrees"])
+            fixed_score = float(fixed_match["scale_preserving_iou"])
+            width_ratio = float(fixed_match["bbox_width_ratio"])
+            height_ratio = float(fixed_match["bbox_height_ratio"])
+            shift_x = float(fixed_match["required_center_shift_x_px"])
+            shift_y = float(fixed_match["required_center_shift_y_px"])
+            if (fixed_angle < 0 or fixed_angle >= 360
+                    or not 0.0 <= fixed_score <= 1.0
+                    or width_ratio <= 0.0 or height_ratio <= 0.0):
+                raise ValueError("scale-preserving picker match is outside its valid range")
+            diagonal[model] = {
+                "angle": int(best["angle"]),
+                "score": float(best["score"]),
+                "fixed_angle": fixed_angle,
+                "fixed_score": fixed_score,
+                "width_ratio": width_ratio,
+                "height_ratio": height_ratio,
+                "shift_x": shift_x,
+                "shift_y": shift_y,
+                "shape_angle": int(shape_match["angle_degrees"]),
+            }
         return diagonal
 
     off = read_best_matches(angle_off_report, False)
     on = read_best_matches(angle_on_report, True)
-    mean_off = sum(score for _, score in off.values()) / 8
-    mean_on = sum(score for _, score in on.values()) / 8
-    wins_on = sum(on[model][1] > off[model][1] for model in MODELS)
-    wins_off = sum(off[model][1] > on[model][1] for model in MODELS)
+    mean_off = sum(row["score"] for row in off.values()) / 8
+    mean_on = sum(row["score"] for row in on.values()) / 8
+    wins_on = sum(on[model]["score"] > off[model]["score"] for model in MODELS)
+    wins_off = sum(off[model]["score"] > on[model]["score"] for model in MODELS)
+    mean_fixed_off = sum(row["fixed_score"] for row in off.values()) / 8
+    mean_fixed_on = sum(row["fixed_score"] for row in on.values()) / 8
+    fixed_wins_on = sum(
+        on[model]["fixed_score"] > off[model]["fixed_score"] for model in MODELS
+    )
+    fixed_wins_off = sum(
+        off[model]["fixed_score"] > on[model]["fixed_score"] for model in MODELS
+    )
+    fixed_yaw_matches = sum(
+        off[model]["fixed_angle"] == off[model]["angle"]
+        and on[model]["fixed_angle"] == on[model]["angle"]
+        for model in MODELS
+    )
+    width_ratios = [off[model]["width_ratio"] for model in MODELS]
+    height_ratios = [off[model]["height_ratio"] for model in MODELS]
 
     lines = [
         "## Picker model, variant candidate, and projection review",
@@ -472,12 +519,31 @@ def picker_projection_section(
         rank = f"8: {wins.get(8, 0)}/4"
         if wins.get(12, 0):
             rank += f"; 12: {wins[12]}/4"
-        off_angle, off_score = off[model]
-        on_angle, on_score = on[model]
+        off_score = off[model]["score"]
+        on_score = on[model]["score"]
         lines.append(
             f"| {MODELS[model]} | {model} | {capture_seconds[model]}s | {rank} | "
-            f"{off_angle}° | {off_score:.6f} | {on_angle}° | {on_score:.6f} | "
+            f"{off[model]['angle']}° | {off_score:.6f} | "
+            f"{on[model]['angle']}° | {on_score:.6f} | "
             f"{on_score - off_score:+.6f} |"
+        )
+    fixed_delta = mean_fixed_on - mean_fixed_off
+    lines.extend([
+        "",
+        f"A second comparison keeps each candidate at its viewer-captured pixel scale and aligns only the silhouette bounding-box centers. It compares the original `(416, 242)–(584, 326)` thumbnail crop with the viewer `(0, 112)–(960, 912)` scene crop. Mean scale-preserving IoU is {mean_fixed_off:.6f} off / {mean_fixed_on:.6f} on ({fixed_delta:+.6f}); culling-on wins {fixed_wins_on} and loses {fixed_wins_off}. Scale-preserving and normalized rankings select the same yaw for {fixed_yaw_matches}/8 rows. Original/viewer bounding-box width ratios range {min(width_ratios):.3f}–{max(width_ratios):.3f}; height ratios range {min(height_ratios):.3f}–{max(height_ratios):.3f}. The score removes translation; the reported center shifts show the correction needed to align each candidate with its original thumbnail, not recovered native renderer offsets.",
+        "",
+        "| Model | Scale-preserving yaw, off / on | Scale-preserving IoU, off / on | Original/viewer bbox width ratio | Original/viewer bbox height ratio | Center correction Δx, Δy (px) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ])
+    for model in range(8):
+        off_row = off[model]
+        on_row = on[model]
+        lines.append(
+            f"| {MODELS[model]} | {off_row['fixed_angle']}° / {on_row['fixed_angle']}° | "
+            f"{off_row['fixed_score']:.6f} / {on_row['fixed_score']:.6f} | "
+            f"{off_row['width_ratio']:.3f} / {on_row['width_ratio']:.3f} | "
+            f"{off_row['height_ratio']:.3f} / {on_row['height_ratio']:.3f} | "
+            f"{off_row['shift_x']:+.1f}, {off_row['shift_y']:+.1f} |"
         )
     return lines
 
