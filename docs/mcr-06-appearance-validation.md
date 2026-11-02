@@ -68,7 +68,9 @@ the trace does not show a direct alias. That function selects its one-axis
 packed-pair branch when renderer field `+0x174` is 1 and its 2×2 branch for
 the picker's mode 2. Core RGB565 helpers test both arithmetic paths, including
 destination-underlay handling; the OpenGL draw path does not use either helper.
-The normal view's live mode remains unobserved. The setup also reads the
+The isolated Wine trace separately records the game selecting 640×480×16 and
+the locked backbuffer returning RGB565 masks; the normal vehicle renderer's
+live `+0x174` mode remains unobserved. The setup also reads the
 mapper's variant argument through the state pointer at `this + 0x16c8` and
 index at `this + 0x16cc`; the
 captured runtime value is unknown. A separate profile/config setup stores

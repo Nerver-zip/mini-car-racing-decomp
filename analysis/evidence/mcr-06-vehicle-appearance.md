@@ -11,12 +11,14 @@ masks are observed in one isolated Wine run. The main view's mode-0 renderer
 path is joined conditionally from a per-view DirectDraw lock to its projected
 scanline writer, and its state-dependent mode source is now traced. Native
 face-normal and intensity arithmetic is traced. Mode-1 generated wheel
-geometry and static placement are directly traced and rendered. Embedded cap
-pixels, dynamic steering/spin, the live DAT variant, the mode used by the
-normal vehicle pass, other DirectDraw formats, exact projection and lighting,
-face-edge scan conversion, and matched original-image parity remain open. The
-earlier contact-point cylinders were viewer heuristics and are superseded by
-the generated mode-1 wheel geometry.
+geometry and static placement are directly traced and rendered. A fresh
+isolated DirectDraw trace reports the game selecting 640×480×16 and the locked
+backbuffer returning RGB565 masks. The normal vehicle pass's renderer mode,
+embedded cap pixels, dynamic steering/spin, live DAT variant, other game-used
+DirectDraw formats, exact projection and lighting, face-edge scan conversion,
+and matched original-image parity remain open. The earlier contact-point
+cylinders were viewer heuristics and are superseded by the generated mode-1
+wheel geometry.
 
 Canonical inputs:
 
@@ -1157,3 +1159,23 @@ all-variant sheet (`mcr06-variants-rows2-5-review-v3.png`), and 104-resource
 catalog (`vehicle-catalog-104-native-wheels-v11.png`) compare the new viewer
 renders against existing isolated original-game captures. These remain
 qualitative; no matrix row changes to `compared_match` or `compared_mismatch`.
+
+## 2026-11-02 update: selected DirectDraw runtime format
+
+The isolated run at
+`analysis/raw/runtime-traces/mcr03/followup/20261102T015049Z-877194/` passed
+the headless Xvfb isolation smoke test and verified the read-only ISO, EXE, and
+DAT hashes before and after launch. In `wine.log`, `ddraw4_SetDisplayMode`
+sets 640×480 at 16 bpp (line 12427). The primary-surface creation request
+reports `DDPF_RGB`, 16 bpp, and masks `R=f800`, `G=07e0`, `B=001f` (lines
+12431–12436). A subsequent DirectDraw backbuffer lock returns a 640×480
+surface with pitch 1280 and the same masks (lines 12687–12695). The isolated
+Wine enumerator also lists 32-bit and 8-bit modes, but the game selects 16 bpp
+in this run; enumeration is not evidence that the game used those formats.
+
+This run is pixel-format evidence only. Its scheduled clicks did not reach the
+vehicle picker, its screenshot remains a main-menu capture, and the runner
+ended with status 1 after X11 `BadWindow` during bounded process teardown. It
+does not capture the normal vehicle renderer's live `+0x174` mode or establish
+appearance parity. The isolated log and screenshot remain ignored; the
+hash-pinned binary and DAT were unchanged.

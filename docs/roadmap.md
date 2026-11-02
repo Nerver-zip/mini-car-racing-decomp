@@ -211,14 +211,19 @@ parity.
       component handle, and four rolling contact points still have no proven
       relation to this generated mesh. Cap pixels and dynamic steering/spin
       remain open.
-- [ ] Capture the actual DirectDraw pixel-format return for relevant display
-      modes, capture the normal vehicle pass's live mode, and complete the
-      picker projection/light and vehicle-transform match. The mode source is
-      traced through the shared view setup, but its game-state branch and global
-      option were not read during the capture. The picker draw path, initial
-      angle, and projection parameters are traced;
-      face-normal/intensity arithmetic is traced, but current RGB565 masks are
-      from one Wine primary-surface log.
+- [x] Capture the selected DirectDraw mode and returned surface format. The
+      isolated trace records `SetDisplayMode(640, 480, 16)` and a locked
+      640×480 backbuffer with pitch 1280 and RGB565 masks; the primary-surface
+      creation reports the same format. Wine enumerates 32-bit and 8-bit
+      modes, but the pinned game selects 16 bpp in this run.
+- [ ] Capture the normal vehicle pass's live renderer mode and complete the
+      picker projection/light and vehicle-transform match. The renderer mode
+      source is traced through shared view setup, but its game-state branch and
+      global option were not read during a normal vehicle capture. The picker
+      draw path, initial angle, and projection parameters are traced;
+      face-normal/intensity arithmetic is traced. A mode selection from the
+      main-menu capture does not establish the normal vehicle pass's live
+      renderer mode.
 - [ ] Match the original picker variant, camera, and scale for a
       representative parity comparison. All eight picker labels map to rows
       0–7 and variant 8 is the strongest qualitative livery candidate in the

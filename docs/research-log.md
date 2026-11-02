@@ -966,3 +966,24 @@ not passed. GitHub reports zero self-hosted runners, so no protected canonical
 remote result is available. PR #8 remains Draft with recommendation
 `NEEDS FOLLOW-UP` until the cap material, dynamic wheel behavior, matched
 projection/raster, and protected result are resolved.
+
+## MCR-06 continuation: verify selected DirectDraw surface format
+
+2026-11-02. The default headless runner's isolation smoke passed before the
+follow-up, and the pinned read-only ISO/EXE/DAT hashes matched before and
+after. In ignored run
+`analysis/raw/runtime-traces/mcr03/followup/20261102T015049Z-877194/`,
+`wine.log:12427` records `SetDisplayMode(640, 480, 16)`. The primary-surface
+creation at lines 12431–12436 reports `DDPF_RGB`, 16 bpp, masks `f800/07e0/001f`.
+The returned locked backbuffer descriptor at lines 12687–12695 is 640×480,
+pitch 1280, and reports the same format. Wine enumerates 32-bit and 8-bit
+modes too, but this run shows the game selecting 16 bpp; the enumerated formats
+are not evidence of game use.
+
+The scheduled menu clicks missed the intended car-picker transition. The
+captured screen is the main menu, and the bounded process teardown ended with
+X11 `BadWindow` and status 1. I use this run only for the DirectDraw mode and
+surface descriptor, not as visual or normal-vehicle-pass evidence. The normal
+renderer mode at `+0x174`, runtime vehicle selection, and matched image parity
+remain open. The observation and limitations are in the
+[hash-bound appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
