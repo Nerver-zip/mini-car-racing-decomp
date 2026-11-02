@@ -1713,3 +1713,55 @@ The local review sheet is
 analysis/raw/mcr06-fresh-kleinwagen-review-20261102.png; the score report is
 analysis/raw/mcr06-fresh-kleinwagen-silhouette-20261102.json. Neither result
 changes any stage-matrix reference status.
+
+## 2026-11-02 update: isolated race-start vehicle capture
+
+Run `analysis/raw/runtime-traces/mcr03/followup/20261102T063859Z-1002774/`
+passed the runner's private-Xvfb isolation smoke and used the pinned read-only
+ISO. The menu sequence selected Kleinwagen, advanced to track selection, and
+started a race. The scheduled 115-second frame shows the yellow vehicle at the
+start line in the live gameplay view. The bounded process ended at its
+configured 120-second deadline with status 124; repository and mounted EXE/DAT
+hashes matched before and after.
+
+During this run Wine logged a locked 640×480 backbuffer, 1280-byte pitch, and
+RGB565 masks. This is a useful normal-gameplay scene and display-format
+observation, but it does not expose renderer field `+0x174`, the live DAT
+variant, the selected visibility-map ID, or the view-group mask. The vehicle
+is small in the top-down camera, so this frame is not suitable for a matched
+pixel comparison. All 104 reference rows remain `NOT_COMPARED`; visibility
+masks remain `NOT_APPLIED`. The review image is stored locally at
+`analysis/raw/mcr06-isolated-race-start-20261102.png` and is separately
+attached to Draft PR #8.
+
+## 2026-11-02 update: runtime selector probes and row-2 candidate comparison
+
+The no-debug run
+`analysis/raw/runtime-traces/mcr03/followup/20261102T065320Z-1005075/` passed
+the private-Xvfb smoke and completed its bounded 120-second run. Its post-run
+repository and mounted EXE/DAT hashes match the canonical values above. The
+115-second capture remains in the car picker on `Straßenkreuzer, schlechte
+Kurvenlage, keine Beschleunigung, aber schnell`; the scheduled clicks did not
+advance to gameplay. It is an isolated picker observation, not a race capture
+or a read of the selected DAT resource.
+
+Compared with the v19 model-row-2 viewer catalog, the picker thumbnail ranks
+DAT 261 / variant 8 first under all four color-histogram settings. The ignored
+machine-readable result is
+`analysis/raw/mcr06-variant-color-ranking-v5-new-row2.json`. This extends the
+variant-8 livery candidate to a fresh capture; it still does not establish the
+runtime variant, camera, scale, lighting, projection, or pixel parity. The
+attached comparison sheet is
+`analysis/raw/mcr06-pr-evidence/vehicle-picker-street-cruiser-variant8-comparison-v1.png`.
+
+Three bounded startup/runtime selector attempts did not produce trustworthy
+live state: runs `20261102T065555Z-1005926` and
+`20261102T065748Z-1006683` attempted GDB startup probing, and
+`20261102T065942Z-1007449` launched under winedbg. The first lost its game
+window after the GDB command stream ended; the second reported Wine exception
+`0x000006ba` and lost its window; the third produced no `MCR06_*` values and
+its scheduled picker frame was black. These outcomes do not establish that a
+debugger caused the failures. All three probes are excluded from compatibility
+results and leave the runtime renderer mode, selected DAT variant, visibility
+resource, and view mask unknown. All 104 reference rows remain
+`NOT_COMPARED`; visibility masks remain `NOT_APPLIED`.

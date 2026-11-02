@@ -1328,3 +1328,24 @@ using `gh pr edit --attach`. Current GitHub state is Draft over `main` at
 the self-hosted runner count is zero, the environment list is empty, and the
 branch-protection endpoint reports no protected branch. No remote protected
 canonical-asset result exists; retain `NEEDS FOLLOW-UP`.
+
+## MCR-06 continuation: row-2 candidate and bounded selector probes
+
+2026-11-02. A fresh no-debug private-Xvfb run
+`20261102T065320Z-1005075` passed its isolation smoke and pinned EXE/DAT hash
+checks, then captured the `Straßenkreuzer` picker at 115 seconds. It remained
+in the picker and did not reach gameplay. Compared with the v19 row-2 catalog,
+DAT 261 / variant 8 ranks first under all four hue-histogram settings; the
+report is `analysis/raw/mcr06-variant-color-ranking-v5-new-row2.json`. This
+supports a livery candidate only. The comparison sheet was added to Draft PR
+#8 with GitHub CLI attachment support.
+
+Three bounded debugger probes (`20261102T065555Z-1005926`,
+`20261102T065748Z-1006683`, and `20261102T065942Z-1007449`) produced no
+trustworthy runtime selector values. The first two GDB attempts lost the game
+window (the second also reported Wine exception `0x000006ba`); the winedbg
+attempt reported no `MCR06_*` values and a black scheduled frame. The evidence
+does not establish that debugging caused these outcomes, so they are excluded
+from compatibility results. Renderer mode, selected DAT variant, visibility
+resource, and view mask remain unknown. All 104 original-image comparisons remain
+`NOT_COMPARED`, and visibility masks remain `NOT_APPLIED`.

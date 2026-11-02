@@ -20,9 +20,9 @@ See [ADR-0001](decisions/0001-asphalt-duell-reference.md).
       C++ decoder and synthetic tests.
 
 **Exit:** the Asphalt Duell static baseline, subsystem map, and bounded archive
-index parser are ready for review. The bounded startup check is recorded under
-MCR-03; gameplay observation remains a later fidelity gate. Cross-edition
-comparison is not required.
+index parser are ready for review. Bounded startup and one isolated race-start
+capture are recorded under MCR-03; live renderer-state and gameplay-fidelity
+gates remain open. Cross-edition comparison is not required.
 
 ## M1 — Content archaeology (several sessions to weeks)
 
@@ -225,20 +225,20 @@ parity.
       640×480 backbuffer with pitch 1280 and RGB565 masks; the primary-surface
       creation reports the same format. Wine enumerates 32-bit and 8-bit
       modes, but the pinned game selects 16 bpp in this run.
-- [ ] Capture the normal vehicle pass's live renderer mode and complete the
-      picker projection/light and vehicle-transform match. The renderer mode
-      source is traced through shared view setup, but its game-state branch and
-      global option were not read during a normal vehicle capture. The picker
-      draw path, initial angle, and projection parameters are traced;
-      face-normal/intensity arithmetic is traced. A mode selection from the
-      main-menu capture does not establish the normal vehicle pass's live
-      renderer mode.
+- [ ] Read the normal vehicle pass's live renderer mode and complete the
+      picker projection/light and vehicle-transform match. The 2026-11-02
+      isolated race-start capture confirms a live gameplay vehicle, but the
+      renderer's game-state branch and global option were not read from process
+      state. The picker draw path, initial angle, and projection parameters are
+      traced; face-normal/intensity arithmetic is traced.
 - [ ] Match the original picker variant, camera, and scale for a
       representative parity comparison. All eight picker labels map to rows
-      0–7 and variant 8 is the strongest qualitative livery candidate in the
-      reviewed captures. The setup's variant argument source is statically
-      traced, but the captured runtime value remains unread; existing visual
-      comparisons therefore remain qualitative.
+      0–7 and variant 8 ranks first in the new row-2 color comparison as well
+      as the earlier eight-row candidate review. These are qualitative livery
+      results; silhouette ranking for Kleinwagen favors variant 0 in four of
+      five frames. The setup's variant argument source is statically traced,
+      but the captured runtime value remains unread; visual comparisons remain
+      qualitative and every row stays `NOT_COMPARED`.
 - [x] Implement the traced `FUN_004142e0` edge/span and packed-UV path in an
       optional CPU preview, with graphics-free regression vectors and a
       104-resource render pass. The preview uses the viewer projection and
@@ -273,10 +273,12 @@ slice under M2 after the vehicle-rendering milestone is reviewed.
       [the runtime evidence](../analysis/evidence/mcr-03-headless-wine.md).
       A controlled follow-up sent one Return at 15 seconds and captured the
       driver setup panel/dialog at 20 seconds. The maintainer identifies this
-      post-trailer destination as the main menu. The captured screen confirms
-      the driver setup/menu state, while further navigation, gameplay,
-      controls, audio, timing, and full graphical compatibility remain
-      unverified; behavioral fidelity is not yet established.
+      post-trailer destination as the main menu. A later bounded input sequence
+      reached track selection and captured the Kleinwagen at a race start in
+      `analysis/raw/runtime-traces/mcr03/followup/20261102T063859Z-1002774/`.
+      The race-start screenshot does not read live renderer or visibility
+      state; controls, audio, timing, and full graphical compatibility remain
+      unverified, so behavioral fidelity is not yet established.
 - [x] Add SDL3 window, event, keyboard, and mouse handling for the MCR-05
       vehicle viewer. Game timing and audio services remain open.
 - [x] Select OpenGL 3.3 Core for the MCR-05 viewer in ADR-0002; full native
