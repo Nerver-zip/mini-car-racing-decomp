@@ -90,6 +90,9 @@ int main() {
                 wheel_index < 2U ? 0.18 : -0.18,
                 0.20,
             };
+            native_wheels.wheels[wheel_index].center = center;
+            native_wheels.wheels[wheel_index].radius = 0.20 / 256.0;
+            native_wheels.wheels[wheel_index].width = 0.08 / 256.0;
             const auto base_vertex = static_cast<std::size_t>(wheel_index * 16U);
             const auto base_face = static_cast<std::size_t>(wheel_index * 13U);
             for (std::size_t segment = 0; segment < 8U; ++segment) {
@@ -148,8 +151,34 @@ int main() {
                       << wheel_coverage << '\n';
             return 1;
         }
+
+        constexpr float native_angle_step = 0.024543691F;
+        auto posed_wheel_mesh = wheel_mesh;
+        posed_wheel_mesh.native_wheels = mcr::render::pose_native_wheel_assembly(
+            *wheel_mesh.native_wheels, native_angle_step, native_angle_step);
+        renderer.replace_scene(posed_wheel_mesh, {});
+        wheel_frame.backface_culling = false;
+        renderer.draw(wheel_camera, wheel_frame);
+        const auto posed_gpu_coverage = renderer.read_geometry_coverage_pixels(
+            wheel_frame.width, wheel_frame.height);
+        if (posed_gpu_coverage < 100U) {
+            std::cerr << "posed generated wheels were not visible in the GPU renderer: depth="
+                      << posed_gpu_coverage << '\n';
+            return 1;
+        }
+        wheel_frame.native_scanline_preview = true;
+        renderer.draw(wheel_camera, wheel_frame);
+        const auto posed_scanline_coverage = renderer.read_geometry_coverage_pixels(
+            wheel_frame.width, wheel_frame.height);
+        if (posed_scanline_coverage < 100U) {
+            std::cerr << "posed generated wheels were not visible in the scanline renderer: depth="
+                      << posed_scanline_coverage << '\n';
+            return 1;
+        }
         std::cout << renderer.graphics_description() << " depth_pixels=" << covered
                   << " native_wheel_depth_pixels=" << wheel_coverage
+                  << " posed_wheel_depth_pixels=" << posed_gpu_coverage
+                  << " posed_scanline_pixels=" << posed_scanline_coverage
                   << " integer_scanline_pixels=" << scanline_coverage
                   << " drawable=" << width << 'x' << height << '\n';
         return 0;

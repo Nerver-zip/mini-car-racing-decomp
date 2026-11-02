@@ -238,6 +238,48 @@ int main() {
         ok &= check(std::abs(first_wheel_vertex[0] + 0.625F) < 1e-6F &&
                     mesh.display_minimum[0] <= first_wheel_vertex[0],
                     "viewer transform includes native wheel bounds and preserves source geometry");
+
+        const auto zero_pose = mcr::render::pose_native_wheel_assembly(
+            assembly, 0.0, 0.0);
+        bool zero_pose_preserves_geometry = true;
+        for (std::size_t i = 0; i < assembly.vertices.size(); ++i) {
+            zero_pose_preserves_geometry = zero_pose_preserves_geometry &&
+                zero_pose.vertices[i].position == assembly.vertices[i].position;
+        }
+        ok &= check(zero_pose_preserves_geometry,
+                    "zero-angle wheel pose preserves the traced static assembly exactly");
+
+        constexpr double native_wheel_angle_step = 0.024543691;
+        const auto spin_pose = mcr::render::pose_native_wheel_assembly(
+            assembly, 0.0, native_wheel_angle_step);
+        const auto spin_angle = static_cast<float>(-native_wheel_angle_step);
+        const auto spin_cosine = static_cast<double>(std::cos(spin_angle));
+        const auto spin_sine = static_cast<double>(std::sin(spin_angle));
+        const auto spin_center = assembly.wheels[0].radius * 256.0;
+        const auto local_y = assembly.vertices[0].position[1] -
+                             assembly.wheels[0].center[1];
+        const auto local_z = assembly.vertices[0].position[2] -
+                             assembly.wheels[0].center[2] - spin_center;
+        const auto expected_spin_y = assembly.wheels[0].center[1] +
+            spin_cosine * local_y - spin_sine * local_z;
+        const auto expected_spin_z = assembly.wheels[0].center[2] + spin_sine * local_y +
+            spin_cosine * local_z + spin_center;
+        ok &= check(std::abs(spin_pose.vertices[0].position[1] - expected_spin_y) < 1e-5 &&
+                    std::abs(spin_pose.vertices[0].position[2] - expected_spin_z) < 1e-5,
+                    "positive spin uses the traced negative X-axis matrix angle");
+
+        const auto steer_pose = mcr::render::pose_native_wheel_assembly(
+            assembly, native_wheel_angle_step, 0.0);
+        const auto steer_x = -13.0 * std::cos(native_wheel_angle_step) -
+                              5.0 * std::sin(native_wheel_angle_step);
+        const auto steer_y = -13.0 * std::sin(native_wheel_angle_step) +
+                              5.0 * std::cos(native_wheel_angle_step);
+        ok &= check(std::abs(steer_pose.vertices[0].position[0] -
+                                  (assembly.wheels[0].center[0] + steer_x)) < 1e-5 &&
+                    std::abs(steer_pose.vertices[0].position[1] -
+                                  (assembly.wheels[0].center[1] + steer_y)) < 1e-5 &&
+                    steer_pose.vertices[32].position == assembly.vertices[32].position,
+                    "steering rotates front groups after reflection and leaves rear groups unchanged");
     }
 
     auto invalid_encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0}, true);

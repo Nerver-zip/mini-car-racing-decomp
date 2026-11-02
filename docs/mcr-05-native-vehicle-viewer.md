@@ -62,6 +62,10 @@ the model map must only be used with the canonical DAT identified in
   the wheel to zoom. `R` restores automatic bounds framing.
 - `W` toggles solid/wireframe; `C` toggles back-face culling; culling starts
   disabled because original winding behavior is not established.
+- `U`/`O` decrease/increase steering and `I`/`K` decrease/increase spin by
+  one 1/256-turn input unit. This is an interactive transform diagnostic, not
+  live game animation; changing a pose preserves the selected texture and
+  display mode.
 - `T` toggles the texture atlas. `P` toggles the atlas between grayscale
   sample indexes and raw palette bytes shown in stored order.
 - `M` reloads the selected DAT resource; Escape closes the viewer; `H` prints
@@ -69,6 +73,8 @@ the model map must only be used with the canonical DAT identified in
 
 The window title and stdout show the model index/name, variant, DAT ID, vertex
 and face counts, triangle/quad counts, texture count, and active diagnostics.
+When a vehicle has generated wheel geometry, the title also shows the
+diagnostic steering and spin byte values (0–255, wrapping at the endpoints).
 Only `Micro` (row 0) and `Kleinwagen` (row 1) are verified names. Other rows
 are labeled by index. A failed resource load is reported in the window title
 and terminal; the last successfully uploaded GPU scene remains owned until a
@@ -99,7 +105,9 @@ reduce them to DirectDraw mask widths. The isolated Wine primary-surface log
 records RGB565 masks for its 640×480×16 mode; other modes are not covered, and
 the raw `GetPixelFormat` return structure has not been captured. Transformed
 lighting, exact quad-edge rounding, row orientation relative to the picker,
-wheel assembly, and original pixel parity remain unresolved. See the
+live wheel-angle values, and original pixel parity remain unresolved. The
+wheel pose controls visualize the statically traced matrix order but do not
+apply the native 8.8 dynamic-wheel projection. See the
 [MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 
 ## Repeatable local catalog validation
@@ -118,14 +126,16 @@ xvfb-run -a -s '-screen 0 800x600x24 +extension GLX +render -noreset' env LIBGL_
 The JSON report has one record per model/variant with DAT extent, geometry
 parse, mesh/material preparation, vertex/face/palette/texture counts, GPU
 buffer creation, draw result, depth-pixel coverage, and any failure reason.
-The MCR-06 schema version 4 additionally reports geometry, indexed-texture
-decode, pixel-format conversion, UV addressing, material binding, texture
-application, wheel assembly, GPU draw, visible geometry, and reference
-comparison separately. It records completed preview pipeline stages without
-treating them as compatibility passes. Selector binding is traced and the
-captured RGB565 masks are applied; other display modes, light direction, exact
-quad interpolation, wheel assembly, and original pixel comparison remain
-open. `unverified` and `not_compared` do not count as appearance passes. See the
+The latest MCR-06 schema version 9 additionally reports geometry,
+indexed-texture decode, pixel-format conversion, UV addressing, material
+binding, texture application, component-group metadata, generated wheel and
+cap geometry/material, GPU draw, visible geometry, integer scanline rendering,
+native viewport clipping, and reference comparison separately. It records
+completed preview pipeline stages without treating them as compatibility
+passes. Selector binding and the captured RGB565 masks are applied; other
+display modes, live wheel-angle values, light direction, exact quad
+interpolation, and original pixel comparison remain open. `unverified` and
+`not_compared` do not count as appearance passes. See the
 [MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 `--capture-defaults` writes the eight default-variant PPMs; `--capture-all`
 writes captures for all 104 pairs. The reports and full-resolution PPMs remain
@@ -157,9 +167,10 @@ compares all four picker thumbnails against row 0, 1, 6, and 7 variant-8 visual
 candidates. The picker labels trace to rows 0, 1, 6, and 7; the picker does not
 expose the selected DAT ID or variant. The images
 show livery and shape resemblance but do not match camera, lighting, scale, or
-rasterization, and the viewer-only wheels remain inferred. The
-selector-to-texture binding is traced and implemented. Remaining fidelity work
-is to read the selected runtime DAT variant, match the recovered picker
-projection and rotation in the viewer, recover lighting and exact quad
-rasterization, and establish wheel placement from a traced draw binding. See
-the current [MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
+rasterization. The mode-1 generated wheel geometry and static placements are
+traced; the selected runtime mesh binding and live steering/spin values remain
+unread. The selector-to-texture binding is traced and implemented. Remaining
+fidelity work is to read the selected runtime DAT variant, match the recovered
+picker projection and rotation in the viewer, recover lighting and exact quad
+rasterization, and establish matched pixel parity. See the current
+[MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).

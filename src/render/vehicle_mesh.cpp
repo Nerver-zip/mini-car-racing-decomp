@@ -79,6 +79,65 @@ bool native_face_uses_texture(const VehicleFace& face) noexcept {
     return face.texture_selector < 0x80U;
 }
 
+NativeWheelAssembly pose_native_wheel_assembly(
+    const NativeWheelAssembly& zero_angle_assembly,
+    double steering_radians, double spin_radians) noexcept {
+    auto result = zero_angle_assembly;
+    if (!std::isfinite(steering_radians) || !std::isfinite(spin_radians) ||
+        (steering_radians == 0.0 && spin_radians == 0.0)) {
+        return result;
+    }
+
+    // FUN_00416470 builds the pose in this order: X rotation by negative
+    // spin around the wheel center, odd-group X reflection, Z steering for
+    // groups 1/2, then static vehicle-space translation. The original matrix
+    // helper stores float coefficients after x87 trigonometry; this viewer
+    // pose is a geometric diagnostic and does not claim the later 8.8 pixel
+    // projection quantization.
+    const auto spin_angle = static_cast<float>(-spin_radians);
+    const auto spin_cosine = static_cast<double>(std::cos(spin_angle));
+    const auto spin_sine = static_cast<double>(std::sin(spin_angle));
+    const auto steering_angle = static_cast<float>(steering_radians);
+    const auto steering_cosine = static_cast<double>(std::cos(steering_angle));
+    const auto steering_sine = static_cast<double>(std::sin(steering_angle));
+
+    for (auto& vertex : result.vertices) {
+        if (vertex.wheel_id == 0U ||
+            vertex.wheel_id > zero_angle_assembly.wheels.size()) {
+            continue;
+        }
+        const auto& wheel = zero_angle_assembly.wheels[vertex.wheel_id - 1U];
+        const auto side_sign = (vertex.wheel_id & 1U) != 0U ? -1.0 : 1.0;
+        auto local_x = (vertex.position[0] - wheel.center[0]) * side_sign;
+        auto local_y = vertex.position[1] - wheel.center[1];
+        auto local_z = vertex.position[2] - wheel.center[2];
+
+        const auto spin_center = wheel.radius * 256.0;
+        local_z -= spin_center;
+        const auto spun_y = spin_cosine * local_y - spin_sine * local_z;
+        const auto spun_z = spin_sine * local_y + spin_cosine * local_z;
+        local_y = spun_y;
+        local_z = spun_z + spin_center;
+
+        local_x *= side_sign;
+        if (vertex.wheel_id < 3U) {
+            const auto steered_x = steering_cosine * local_x -
+                                   steering_sine * local_y;
+            const auto steered_y = steering_sine * local_x +
+                                   steering_cosine * local_y;
+            local_x = steered_x;
+            local_y = steered_y;
+        }
+
+        vertex.position = {
+            wheel.center[0] + local_x,
+            wheel.center[1] + local_y,
+            wheel.center[2] + local_z,
+        };
+    }
+    return result;
+}
+
 VehicleMeshResult prepare_vehicle_mesh(
     const formats::AsphaltDuellMeshPayloadView& payload) {
     if (payload.vertex_count == 0U) {

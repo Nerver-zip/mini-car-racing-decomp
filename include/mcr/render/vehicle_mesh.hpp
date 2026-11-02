@@ -77,6 +77,13 @@ struct NativeWheelAssembly {
 // The original wrapper dispatches by a prepared packed face-color word.
 [[nodiscard]] bool native_face_uses_texture(const VehicleFace& face) noexcept;
 
+// Applies the traced generated-wheel transform to the zero-angle assembly.
+// Angles correspond to the native steering/spin matrix inputs; callers should
+// retain the unposed assembly and derive each pose from that baseline.
+[[nodiscard]] NativeWheelAssembly pose_native_wheel_assembly(
+    const NativeWheelAssembly& zero_angle_assembly,
+    double steering_radians, double spin_radians) noexcept;
+
 struct VehicleMesh {
     // Source coordinates and face fields are retained without normalization.
     std::vector<formats::AsphaltDuellMeshVertex> source_vertices;

@@ -116,8 +116,8 @@ The implementation and current evidence are documented in
 MCR-05 PR #7 merged into `main` on 2026-11-01. Its diagnostic vehicle viewer
 is the baseline for MCR-06. MCR-06 has traced selector binding, indexed texture
 sampling, projected face geometry, and native face-normal/intensity arithmetic.
-Picker lighting inputs, wheel assembly, exact quad rasterization, and matched
-visual parity remain open.
+Picker lighting inputs, live wheel-angle values, exact quad rasterization,
+and matched visual parity remain open.
 
 ## MCR-06 — Original vehicle appearance reconstruction (active)
 
@@ -165,8 +165,9 @@ visual parity remain open.
       toggle preserves the body wireframe, texture atlas, grayscale-index,
       and raw-palette diagnostics. Trace the extra cap selector and 64×16 UV
       corners into the executable-owned indexed descriptor, then bind its
-      pinned palette and samples in the renderer. Dynamic steering/spin remain
-      unverified.
+      pinned palette and samples in the renderer. The viewer's U/O and I/K
+      controls exercise the traced steering/spin matrix order as a diagnostic;
+      live angle values and native dynamic 8.8 projection remain unverified.
 - [x] Compare isolated picker thumbnails for all eight labels against their
       model rows, with variant-8 visual candidates. The `row + 0xb0` label
       lookup and initialized string table map rows 0–7; fresh rows 2–5 captures
@@ -202,9 +203,9 @@ visual parity remain open.
       four-vehicle review, eight-row candidate sheet, all-row variant review,
       and Kleinwagen angle sheet through `gh --attach`; verify all hosted
       attachment links and preserve the Draft state.
-      Keep it Draft while wheel animation, live variant selection, full picker
-      projection/light matching, quad rasterization, and matched visual parity
-      remain open.
+      Keep it Draft while live wheel-angle values, live variant selection, full
+      picker projection/light matching, quad rasterization, and matched visual
+      parity remain open.
 
 Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
@@ -219,8 +220,9 @@ generated faces. In native picker mode, the integer preview follows the
 observed 8.8 matrix, wrapped 16.16 vertex products, rounded geometry origin,
 signed-short rows and 2× parity before fitting those coordinates to the
 viewer viewport. It does not apply native viewport offsets/clipping, scene row
-masks, or write into the locked DirectDraw surface. Dynamic steering/spin and
-live selected DAT-to-render binding remain unverified; the new file trace
+masks, or write into the locked DirectDraw surface. A viewer pose diagnostic
+applies the traced steering/spin order, but live angle values and native
+nonzero-angle 8.8 projection remain unverified. Live selected DAT-to-render binding remains unverified; the new file trace
 records a batch read of all eight variant-8 model resources. The isolated RGB565 mode is one
 observed Wine configuration. Original-image comparison stays `not_compared`
 for all 104 resources because runtime variant, viewport placement, row masks,

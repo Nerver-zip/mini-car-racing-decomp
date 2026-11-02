@@ -2529,3 +2529,42 @@ repeated reads, `pread64`, `_llseek`, unmapped index bytes, and asset-hash
 validation. The stage-matrix generator can consume this sanitized report via
 `--runtime-dat-read-report`; the resulting table is separate from the 104
 viewer pipeline rows and does not change their pass or comparison statuses.
+
+## 2026-11-02 follow-up: generated-wheel pose diagnostic
+
+The canonical executable hash remains
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. Ghidra's
+`FUN_00416470` record (RVA `0x16470`, Evidence
+`ev_35b3ed976cd8d5d41e123cafd7ce6d5d0eb5afd1debf0a63ab8fb104389cec98`)
+shows wheel pose construction: translate the source profile to its radius,
+rotate axis 0 by negative object `+0x288`, restore the radius offset, reflect
+odd wheel groups across X, apply axis 2 from object `+0x284` to groups 1/2,
+then add static track/axle/vertical translation and compose the vehicle
+matrix. The rotation formulas come from `FUN_004252c0` (RVA `0x252c0`, Evidence
+`ev_f029960bf697c8b6b05b32edeab06496972033db024caaf61ec9078ee606cfca`).
+`FUN_00423c50` (RVA `0x23c50`, Evidence
+`ev_5afaa2bf77421059a956b405fcf33ad293a018666b85efe91e3e6f89f71ab71a`)
+loads queue bytes `+0x1e`/`+0x1f` into `+0x284`/`+0x288` after multiplying by
+`0.024543691` radians. Picker setup `FUN_00413380` (RVA `0x13380`, Evidence
+`ev_3221e985489b891b7bb4ffc300419ac9171f37f93290187d1cd1f3d8be4929cb`)
+zeros both angle fields. These observations establish the transform order and
+the picker baseline; the live normal-pass queue values remain unread.
+
+The viewer's `pose_native_wheel_assembly()` applies that matrix order to a copy
+of the traced static assembly. U/O and I/K adjust steering/spin inputs by one
+byte step and reupload the posed wheel faces to both renderer paths. Textured
+cap binding and the atlas, grayscale, wireframe, culling, and integer-scanline
+diagnostics remain available. This is an inspection pose: it uses float
+trigonometry on mesh-space points and does not reproduce native coefficient
+composition or its later 8.8 transform quantization for nonzero wheel angles.
+It is not evidence for the original game's live animation values.
+
+The `vehicle-render-data` regressions verify exact zero-angle retention,
+negative-X spin sign, front-group steering after reflection, and unchanged
+rear groups under steering. The Mesa/Xvfb `native-renderer-smoke` test draws a
+nonzero posed assembly in both GPU and integer-scanline modes. Full local CTest
+passed 20/20 in the development preset and 18/18 in the graphics-free core
+preset, including canonical-asset 104-resource validation. Those 104 matrix
+captures remain the zero-angle textured baseline; live angle values, native
+dynamic-wheel 8.8 parity, selected DAT-to-render binding, visibility masks,
+matched projection/light, and original-image pixel parity remain open.

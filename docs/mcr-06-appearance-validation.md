@@ -105,7 +105,15 @@ lateral reflection. The cap selector and 64×16 corner UVs are traced through
 `FUN_00415ec0` to the indexed descriptor initialized by `FUN_00416620`. The
 descriptor maps to file offset 397432 in the pinned EXE; its 16-entry palette
 and 1024 indexed samples are read only from that hash-matched executable and
-bound as a separate material layer. Dynamic steering/spin remain unverified.
+bound as a separate material layer. The interactive viewer now provides U/O
+steering and I/K spin pose steps using the observed matrix order and the
+`0.024543691`-radian input increment. This diagnostic derives each pose from
+the zero-angle assembly; it does not read the normal vehicle pass's live queue
+bytes or reproduce the native 8.8 projection for nonzero wheel angles.
+Graphics-free regressions check the zero baseline, spin sign,
+reflection/steering order, and rear-wheel steering exclusion. The native
+renderer smoke test also draws a nonzero pose through both GPU and
+integer-scanline paths. The 104-row catalog remains rendered at zero angles.
 Static tracing reaches the native object queue: `FUN_0041fce0` reads an ID
 from `this + 0x23240`, `FUN_00421170` stores pointers from `this + 0x7cd4`,
 and `FUN_00424540` resolves the ID to an object. `FUN_00423a20` tags these

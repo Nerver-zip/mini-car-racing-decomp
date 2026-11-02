@@ -1607,3 +1607,35 @@ check is `SKIPPED` by Draft policy. The default branch contains only the
 asset-free CI workflow; GitHub reports zero self-hosted runners, zero
 environments, and no branch protection. Therefore no protected remote result
 can be recorded while preserving the current Draft state and infrastructure.
+
+## feat(mcr-06): add diagnostic wheel pose controls
+
+2026-11-02. Added an interactive viewer pose diagnostic for the wheel matrix
+order observed in pinned `FUN_00416470` (RVA `0x16470`) and
+`FUN_004252c0` (RVA `0x252c0`). U/O step steering and I/K step spin by one
+`0.024543691`-radian byte unit. Each pose derives from the traced zero-angle
+assembly and updates the textured GPU and integer-scanline wheel geometry;
+existing atlas, grayscale, wireframe, culling, and texture modes remain
+available. This does not read live queue angle values or reproduce native 8.8
+projection for dynamic wheel transforms.
+
+Added regressions for exact zero-pose preservation, the negative X spin angle,
+front steering after reflection, and rear wheels remaining unsteered. Extended
+the Mesa/Xvfb renderer smoke test to draw a nonzero pose in both GPU and
+integer-scanline modes. Updated the viewer guide, MCR-06 evidence, validation
+guide, roadmap, matrix generator, and regenerated the tracked zero-angle 104-row
+stage matrix. The matrix still records all 104 textured resources passing and
+all original-image comparisons as `NOT_COMPARED`.
+
+`cmake --build --preset dev --parallel 2`, `ctest --preset dev
+--output-on-failure` (20/20), `cmake --build --preset core --parallel 2`, and
+`ctest --preset core --output-on-failure` (18/18) passed. This includes the
+canonical-asset 104-resource validation and the nonzero GPU/scanline smoke.
+`python3 -m py_compile analysis/scripts/render_mcr06_stage_matrix.py`, matrix
+regeneration from the pinned v25 report, and `git diff --check` passed.
+
+PR #8 remains Draft. The `linux` PR check is `SKIPPED` by the updated Draft
+policy. GitHub still reports no self-hosted runners, environments, or branch
+protection, and the protected asset workflow is not on `main`; no protected
+remote result is available. Live angle values, selected DAT-to-render binding,
+visibility masks, matched projection/light, and pixel parity remain open.

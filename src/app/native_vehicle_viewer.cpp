@@ -625,7 +625,9 @@ void write_validation_report(const std::filesystem::path& path,
 void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
                bool wire, bool wheels, bool cull, bool atlas, bool gray,
                bool scanline_preview,
-               const render::OrbitCamera& camera) {
+               const render::OrbitCamera& camera,
+               std::uint8_t wheel_steering_step,
+               std::uint8_t wheel_spin_step) {
     std::ostringstream title;
     title << "Native Vehicle Viewer | " << vehicle_name(vehicle.model_index)
           << " M" << vehicle.model_index << ' ' << variant_name(vehicle.requested_variant)
@@ -640,6 +642,11 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
           << " | " << (cull ? "culling on" : "culling off")
           << " | " << (atlas ? (gray ? "texture index gray" : "raw palette RGB preview")
                                 : "texture atlas hidden");
+    if (vehicle.mesh.native_wheels) {
+        title << " | wheel pose diagnostic steer="
+              << static_cast<unsigned>(wheel_steering_step)
+              << " spin=" << static_cast<unsigned>(wheel_spin_step);
+    }
     if (camera.native_picker_view_enabled()) {
         title << " | picker angle " << camera.native_picker_angle_degrees() << " deg";
     }
@@ -649,10 +656,12 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
 void print_controls() {
     std::cout << "Controls: 0-7 model, Left/Right variant, D default, PgUp/PgDn model, "
                  "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, V generated wheels, "
-                 "N picker camera, J/L picker angle +/-2 deg, E integer scanline preview, C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
+                 "N picker camera, J/L picker angle +/-2 deg, U/O wheel steering -/+, I/K wheel spin -/+, "
+                 "E integer scanline preview, C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
     std::cout << "UV addressing, selector binding, palette conversion, and wheel cap material follow pinned-build evidence; "
-                 "RGB565 was observed in the isolated Wine run. Wheels use traced generated geometry and static "
-                 "placements; dynamic steering/spin, exact face lighting, row masks, "
+                 "RGB565 was observed in the isolated Wine run. U/O and I/K apply the traced wheel matrix order "
+                 "as a viewer pose diagnostic; live angle bytes and native 8.8 wheel projection remain unverified. "
+                 "Exact face lighting, row masks, "
                  "and matched-angle original-image parity remain open.\n";
 }
 
@@ -667,6 +676,8 @@ int run_interactive(const Options& options) {
     bool atlas = true;
     bool gray = false;
     bool scanline_preview = options.native_scanline_preview;
+    std::uint8_t wheel_steering_step = 0U;
+    std::uint8_t wheel_spin_step = 0U;
     bool running = true;
     render::OrbitCamera camera;
     camera.set_native_picker_view(options.native_picker_camera);
@@ -680,12 +691,27 @@ int run_interactive(const Options& options) {
                 ("Vehicle load error: " + attempt.error).c_str());
             return;
         }
+        wheel_steering_step = 0U;
+        wheel_spin_step = 0U;
         renderer.replace_scene(attempt.vehicle->mesh, attempt.vehicle->material);
         camera.fit(attempt.vehicle->mesh.display_minimum,
                    attempt.vehicle->mesh.display_maximum);
         current = std::move(attempt.vehicle);
         set_title(renderer, *current, wire, wheels, cull, atlas, gray,
-                  scanline_preview, camera);
+                  scanline_preview, camera, wheel_steering_step,
+                  wheel_spin_step);
+    };
+    auto update_wheel_pose = [&] {
+        if (!current || !current->mesh.native_wheels) return;
+        constexpr float native_angle_step = 0.024543691F;
+        const auto steering = static_cast<double>(
+            static_cast<float>(wheel_steering_step) * native_angle_step);
+        const auto spin = static_cast<double>(
+            static_cast<float>(wheel_spin_step) * native_angle_step);
+        auto posed_mesh = current->mesh;
+        posed_mesh.native_wheels = render::pose_native_wheel_assembly(
+            *current->mesh.native_wheels, steering, spin);
+        renderer.replace_scene(posed_mesh, current->material);
     };
     load_current();
     print_controls();
@@ -716,6 +742,22 @@ int run_interactive(const Options& options) {
                     camera.set_native_picker_view(!camera.native_picker_view_enabled());
                 else if (key == SDLK_J) camera.adjust_native_picker_angle_degrees(-2.0);
                 else if (key == SDLK_L) camera.adjust_native_picker_angle_degrees(2.0);
+                else if (key == SDLK_U) {
+                    wheel_steering_step = static_cast<std::uint8_t>(wheel_steering_step - 1U);
+                    update_wheel_pose();
+                }
+                else if (key == SDLK_O) {
+                    wheel_steering_step = static_cast<std::uint8_t>(wheel_steering_step + 1U);
+                    update_wheel_pose();
+                }
+                else if (key == SDLK_I) {
+                    wheel_spin_step = static_cast<std::uint8_t>(wheel_spin_step - 1U);
+                    update_wheel_pose();
+                }
+                else if (key == SDLK_K) {
+                    wheel_spin_step = static_cast<std::uint8_t>(wheel_spin_step + 1U);
+                    update_wheel_pose();
+                }
                 else if (key == SDLK_W) wire = !wire;
                 else if (key == SDLK_E) scanline_preview = !scanline_preview;
                 else if (key == SDLK_V) wheels = !wheels;
@@ -727,7 +769,8 @@ int run_interactive(const Options& options) {
                 if (reload) load_current();
                 else if (current)
                     set_title(renderer, *current, wire, wheels, cull, atlas, gray,
-                              scanline_preview, camera);
+                              scanline_preview, camera, wheel_steering_step,
+                              wheel_spin_step);
             } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
                 camera.zoom(event.wheel.y);
             } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
