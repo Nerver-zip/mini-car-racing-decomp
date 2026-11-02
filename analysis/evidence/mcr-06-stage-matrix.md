@@ -1,6 +1,6 @@
 # MCR-06 full stage matrix
 
-This tracked matrix is generated from the fresh schema-9 report at `analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. The optional picker camera applies the traced 8.8 matrix conversion, fixed-point vertex transform, and `FUN_004156c0` mode-2 viewport clipping at viewer-chosen centered offsets. The integer preview then applies recovered edge/span and UV stepping, and resolves a 2× RGB565 sample buffer through the traced mode-2 compositor; pipeline passes do not establish native-appearance compatibility or the runtime's picker offsets. A graphics-free port of the native visibility-grid-to-row-run builder passes synthetic regressions, and a hash-pinned metadata audit decodes all 50 table candidates with their static cell/span meanings resolved. Paired isolated race-entry traces load visibility candidate DAT 0 for the initial green/hillside course and DAT 1 after one next-arrow step to the desert course, while keeping the selected vehicle resource fixed. A focused process-memory probe now matches every sampled texture buffer from picker rows 0–7 to variant 8 of the corresponding model. In the eight-row picker cycle, all renderer masks are `0x6`, all 240 row-run flags per row are zero, and no preview runs are suppressed. A separate race-memory probe now matches the same row-2 variant-8 materials and reads the live row-pointer array, parallel run-count array, and mask. Initial/desert samples report 122/90 runs; a two-arrow course selection fully reads DAT 2 and reports 121 runs. The stable race samples have mask `0x6`, flags 0/1, and no suppressed runs; course-map pointers remain unlinked to the shared visibility-map builder.
+This tracked matrix is generated from the fresh schema-9 report at `analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. The optional picker camera applies the traced 8.8 matrix conversion, fixed-point vertex transform, and `FUN_004156c0` mode-2 viewport clipping at viewer-chosen centered offsets. The integer preview then applies recovered edge/span and UV stepping, and resolves a 2× RGB565 sample buffer through the traced mode-2 compositor; pipeline passes do not establish native-appearance compatibility or the runtime's picker offsets. A graphics-free port of the native visibility-grid-to-row-run builder passes synthetic regressions, and a hash-pinned metadata audit decodes all 50 table candidates with their static cell/span meanings resolved. Paired isolated race-entry traces load visibility candidate DAT 0 for the initial green/hillside course and DAT 1 after one next-arrow step to the desert course, while keeping the selected vehicle resource fixed. A focused process-memory probe now matches every sampled texture buffer from picker rows 0–7 to variant 8 of the corresponding model. In the eight-row picker cycle, all renderer masks are `0x6`, all 240 row-run flags per row are zero, and no preview runs are suppressed. A separate race-memory probe now matches the same row-2 variant-8 materials and reads the live row-pointer array, parallel run-count array, and mask. Initial/desert samples report 122/90 runs; the two-arrow DAT 2 course reports 121 runs at both 9.52s and 11.14s. These stable race samples have mask `0x6`, flags 0/1, and no suppressed runs; course-map pointers remain unlinked to the shared visibility-map builder.
 
 ## Focused runtime selection, picker pose, and visibility checks
 
@@ -168,24 +168,29 @@ both courses. The native setup stores the array pointers at VAs `0x4137b4` and
 | Initial green/hillside | 8.00s | DAT 261, variant 8 | DAT 0, 3,088,384 bytes | 1 / 36 | 36 / 122 | 0: 55; 1: 67 | `0x6` / 0 |
 | Desert after one arrow step | 7.67s | DAT 261, variant 8 | DAT 1, 4,026,544 bytes | 1 / 36 | 36 / 90 | 0: 45; 1: 45 | `0x6` / 0 |
 | Course after two arrow steps | 9.52s | DAT 261, variant 8 | DAT 2, 3,430,440 bytes | 1 / 36 | 36 / 121 | 0: 54; 1: 67 | `0x6` / 0 |
+| Two-arrow repeat with earlier confirmation | 11.14s | DAT 261, variant 8 | DAT 2, 3,430,440 bytes | 1 / 36 | 36 / 121 | 0: 54; 1: 67 | `0x6` / 0 |
 
-The three stable samples show race clocks 8.00s, 7.67s, and 9.52s. Each has 36
-readable rows and no invalid row records. Because the clocks and projected
-vehicle positions differ, the 122/90/121 run counts are course-correlated
-observations, not causal measurements of DAT 0/1/2. The flag sets are 0/1 in
-all three samples and do not overlap mask `0x6`, so none exercises suppression.
-The DAT-to-view-map input remains unlinked. An earlier two-arrow sample at
-6.38s had 36 invalid row records and a transient `0x7` mask; it is excluded.
-The per-resource viewer course-mask stage remains `NOT_APPLIED` for all 104
-rows; this live-game evidence does not change the matrix pipeline.
+The four stable samples show race clocks 8.00s, 7.67s, 9.52s, and 11.14s. Each
+has 36 readable rows and no invalid row records. The repeated DAT 2 sample
+retains the same 121 runs and flag frequencies as the 9.52s capture. Course
+choices and race clocks differ, so the 122/90/121/121 counts are
+course-correlated observations, not causal measurements of DAT 0/1/2. The
+flag sets are 0/1 in all samples and do not overlap mask `0x6`, so none
+exercises suppression. The DAT-to-view-map input remains unlinked. An earlier
+two-arrow sample at 6.38s had 36 invalid row records and a transient `0x7`
+mask; it is excluded. The per-resource viewer course-mask stage remains
+`NOT_APPLIED` for all 104 rows; this live-game evidence does not change the
+matrix pipeline.
 
 The stable memory reports are in ignored run directories
-`20261102T191339Z-1149190`, `20261102T192245Z-1151247`, and
-`20261102T195154Z-1157612`. Their DAT trace summaries report zero failed reads
+`20261102T191339Z-1149190`, `20261102T192245Z-1151247`,
+`20261102T195154Z-1157612`, and `20261102T200859Z-1160680`. Their DAT trace
+summaries report zero failed reads
 and SHA-256 values
 `110858a18ed18d1c6fc22edafb2e4443ceca6c740fae025d6d550e04d03104f7`,
-`959eebac38d22ad785bc2e4061f765ef81936bc677eb8ed1899bfd1c543166dc`, and
-`0064ec6ae1792c044061bbd1be4f04917aa2763839d7e6a4c562a0cc79bf7`.
+`959eebac38d22ad785bc2e4061f765ef81936bc677eb8ed1899bfd1c543166dc`,
+`0064ec6ae1792c044061bbd1be4f04917aa2763839d7e6a4c562a0cc79bf7`, and
+`9e04631205f55c304fa7a6590c1cb4f5fa818d266d644efea88200bc2a9aaa85`.
 The visible course-context sheet is
 `analysis/raw/mcr06-race-course-visibility-context-20261102.png` with SHA-256
 `3ddf13cdbba57beb51daa03e43376bf35e5ddd13bd1ed6a1251de052e7fa9876`. It uses
@@ -197,7 +202,7 @@ captures and are not pixel-matched.
 - Matrix shape: 8 models × 13 variants = 104 rows.
 - Required viewer stages (geometry, texture decode, pixel conversion, UV addressing, material binding, texture application, component-group metadata, generated wheel geometry, integer scanline render, native viewport clipping, GPU upload, and visible geometry): Geometry 104/104 `PASS`; Texture decode 104/104 `PASS`; Pixel conversion 104/104 `PASS`; UV addressing 104/104 `PASS`; Material binding 104/104 `PASS`; Texture application 104/104 `PASS`; Component-group metadata 104/104 `PASS`; Wheel geometry 104/104 `PASS`; GPU draw 104/104 `PASS`; Visible geometry 104/104 `PASS`; Integer scanline render 104/104 `PASS`; Native viewport clipping 104/104 `PASS`.
 - Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Angle bytes are traced to steering on wheel groups 1-2 and spin on all four groups; the viewer exposes byte-stepped diagnostic poses, while batch captures retain the zero-angle baseline. Live vehicle values and matched nonzero-angle projection remain unverified.
-- Native course visibility masks: the per-resource viewer stage remains `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. All eight sampled picker renderers have mask `0x6`, 240/240 row-run records, all flags zero, and zero suppressed rows. Three live race samples match the selected DAT 261 variant-8 materials and read the renderer arrays: DAT 0/1/2 report 122/90/121 runs at race clocks 8.00/7.67/9.52s. All have mask `0x6`, flags 0/1, and zero suppressed runs. Different clocks and projected positions prevent a causal course-only claim; the DAT-to-view-map input and selector pair remain unobserved.
+- Native course visibility masks: the per-resource viewer stage remains `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. All eight sampled picker renderers have mask `0x6`, 240/240 row-run records, all flags zero, and zero suppressed rows. Four live race samples match the selected DAT 261 variant-8 materials and read the renderer arrays: DAT 0/1/2 report 122/90/121 runs at 8.00/7.67/9.52s, with a second DAT 2 sample at 11.14s repeating 121 runs and the same flag frequencies. All have mask `0x6`, flags 0/1, and zero suppressed runs. Different clocks and projected positions prevent a causal course-only claim; the DAT-to-view-map input and selector pair remain unobserved.
 - Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The 8.8 coefficient conversion matches `FUN_004255d0`; the fixed-point body transform and mode-2 viewport clipping are applied. Eight runtime angle values are now observed near scheduled screenshots; frame-exact screenshot synchronization, native offsets, lighting, DAT-to-view-map linkage, and mask-suppressing race spans remain unmatched.
 - Original-image comparison: 104/104 `NOT_COMPARED`; the eight-row silhouette diagnostics below quantify captured scale and a shared translation fit. New row-0/1 comparisons score the nearest runtime poses from 10° sweeps, and row-2 comparisons use 2° yaw windows centered within 2° of runtime angle samples. The bounded fits improve silhouette IoU but still do not match texture colors, lighting, gameplay visibility, rasterization, or final pixel parity.
 - Color-only candidate ranking from `analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/variant-color-ranking.json`: variant 8 ranked first in 30/32 hue-histogram comparisons (Micro 4/4; Kleinwagen 2/4 (variant 12 leads 2); Straßenkreuzer 4/4; Kleinlaster 4/4; Transporter 4/4; Multi 4/4; Meloreas 4/4; Hengst 4/4). The histogram is candidate evidence; the later direct live material-buffer comparison confirms variant 8 across rows 0–7. Neither result establishes full appearance parity.

@@ -1848,3 +1848,39 @@ local image links, and `isDraft=true`; the `linux` check remains `SKIPPED`
 under `main`'s Draft-PR policy. Python compilation for the focused probe and
 render scripts and `git diff --check` passed. The 104-row matrix audit still
 reports all 14 stages passing on 104/104 resources. No test suite was run.
+
+## MCR-06 focused late-clock visibility repeat and review sync
+
+2026-11-02. Added an opt-in `--advance-race-start` timing to the isolated
+race-visibility probe. For the two-arrow course only, it confirms the course
+two seconds earlier while retaining the 118-second screenshot schedule. This
+produced run `20261102T200859Z-1160680` at a HUD race clock of 11.14s. The
+read-only mounted and repository EXE/DAT hashes matched the pinned values; the
+private-Xvfb smoke passed and the bounded Wine run ended at timeout status 124.
+
+The live row-2 renderer again matches all seven DAT 261 / variant-8 texture
+buffers. Its 36 row records are readable and valid, with 121 runs (flags 0:54,
+1:67), mask `0x6`, and zero suppressed runs. This repeats the 9.52s DAT 2
+sample's table and flag frequencies; the vehicle remains at the start grid.
+The trace SHA-256 is
+`9e04631205f55c304fa7a6590c1cb4f5fa818d266d644efea88200bc2a9aaa85`; the
+race screenshot SHA-256 is
+`589934459d9ec73ddb0cfacd945e33c635dc956e88f5c5cce4ad8ee6a9fea89a`.
+The sample adds stability evidence but does not link the DAT-to-view-map input
+or exercise mask suppression.
+
+Updated the active matrix, appearance evidence, validation guide, and roadmap
+to report four stable race samples. The eight-row picker material matches and
+bounded silhouette-fit measurements remain the primary selection/projection
+evidence: direct live texture bytes match variant 8 for rows 0–7, and fitted
+silhouette IoU improves in all eight rows without establishing native camera
+or textured-pixel parity. The stage-report audit still finds 104 visible
+resources, zero failed rows, and all 14 rendering stages passing for all 104;
+viewer course masks remain `NOT_APPLIED` and original-image rows remain
+`NOT_COMPARED`.
+
+Updated PR #8's review text without reuploading existing media. `gh pr view`
+confirmed Draft status, the `NEEDS FOLLOW-UP` recommendation, four-sample
+wording, and 25 GitHub-hosted visual attachments with no local image paths.
+The public `linux` check remains `SKIPPED` under the Draft policy. Focused
+Python compilation and `git diff --check` passed; no test suite was run.

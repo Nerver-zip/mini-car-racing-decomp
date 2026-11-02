@@ -349,7 +349,9 @@ def scan_renderer_candidates(pid: int, variants: dict[int, list[bytes]]) -> dict
     }
 
 
-def race_command(iso: Path, course: str) -> tuple[list[str], dict[str, str], int]:
+def race_command(
+    iso: Path, course: str, advance_race_start: bool = False
+) -> tuple[list[str], dict[str, str], int]:
     command = [
         "bash",
         str(REPO / "analysis/scripts/run-mcr03-wine.sh"),
@@ -393,12 +395,15 @@ def race_command(iso: Path, course: str) -> tuple[list[str], dict[str, str], int
         # Advance twice to sample the next course after the already-tested
         # initial and one-step desert choices while holding the vehicle fixed.
         capture_second = 118
+        first_arrow, second_arrow, preview_capture, final_confirm = (
+            (96, 99, 102, 103) if advance_race_start else (98, 101, 104, 105)
+        )
         command.extend(
             [
-                "--click-after", "98", "513", "238",
-                "--click-after", "101", "513", "238",
-                "--capture-at", "104",
-                "--click-after", "105", "443", "449",
+                "--click-after", str(first_arrow), "513", "238",
+                "--click-after", str(second_arrow), "513", "238",
+                "--capture-at", str(preview_capture),
+                "--click-after", str(final_confirm), "443", "449",
                 "--capture-at", str(capture_second),
             ]
         )
@@ -419,14 +424,23 @@ def main() -> int:
     parser.add_argument(
         "--course", choices=("initial", "desert", "second-next"), default="initial"
     )
+    parser.add_argument(
+        "--advance-race-start",
+        action="store_true",
+        help="for second-next only, confirm two seconds earlier and sample at the same 118s capture",
+    )
     args = parser.parse_args()
+    if args.advance_race_start and args.course != "second-next":
+        parser.error("--advance-race-start is only valid with --course second-next")
 
     dat_bytes = DAT_PATH.read_bytes()
     if sha256(dat_bytes) != EXPECTED_DAT_SHA256:
         raise SystemExit("local DAT SHA-256 does not match the canonical build")
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     variants = parse_model_texture_samples(dat_bytes, catalog, ROW)
-    command, environment, capture_second = race_command(args.iso, args.course)
+    command, environment, capture_second = race_command(
+        args.iso, args.course, args.advance_race_start
+    )
     capture_label = "Race start"
     log_path = REPO / "analysis/raw/mcr06-race-visibility-runner.log"
 

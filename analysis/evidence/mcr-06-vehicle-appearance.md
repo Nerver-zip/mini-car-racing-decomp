@@ -26,12 +26,13 @@ course row-run mask in gameplay. Race-entry comparisons observed visibility
 candidates DAT 0 and DAT 1 on the initial and desert courses while keeping the
 selected vehicle resource fixed. A later stable two-arrow run fully reads DAT
 2. The race renderer is found in process memory with its two row-run array
-pointers and live mask. Three stable samples select the live Straßenkreuzer
-material set at variant 8; their row tables contain 122/90/121 runs, flags
-0/1, and no runs suppressed by mask `0x6`. This is course-correlated row-run
-state, not a direct pointer trace from DAT 0/1/2 into the shared visibility-map
-builder. The selector pair, exact course-map input, and a frame-locked pixel
-comparison remain open.
+pointers and live mask. Four stable samples select the live Straßenkreuzer
+material set at variant 8; their row tables contain 122/90/121/121 runs, with
+the DAT 2 count repeated at a later clock. Flags are 0/1, and no runs are
+suppressed by mask `0x6`. This is course-correlated row-run state, not a direct
+pointer trace from DAT 0/1/2 into the shared visibility-map builder. The
+selector pair, exact course-map input, and a frame-locked pixel comparison
+remain open.
 Dynamic steering/spin, other game-used DirectDraw formats, exact projection and
 lighting, viewer-to-native scanline parity, and matched original-image parity
 remain open. The earlier contact-point cylinders were viewer heuristics and are
@@ -1192,7 +1193,7 @@ unverified.
 
 The 104-capture catalog sheet and isolated Wine picker captures were reviewed
 side by side. Fresh run `20261101T211102Z-814519` passed the headless display
-smoke and canonical ISO/EXE/DAT hash checks; its 45-second screenshot shows the
+smoke and canonical EXE/DAT hash checks; its 45-second screenshot shows the
 picker label `Micro`. Further isolated runs passed the same smoke and hash
 checks and captured rows 2–5 after two, three, four, and five logged right-arrow
 events from `Micro`, showing `Straßenkreuzer`, `Kleinlaster`, `Transporter`,
@@ -3456,29 +3457,33 @@ preload sequence. The resource summary reports zero failed reads in both runs.
 | Initial green/hillside | `20261102T191339Z-1149190`, 115s | 8.00s | mode 1, height 36; variant 8, 7/7 exact | 36/36 rows readable; 122 runs: flag 0 = 55, flag 1 = 67 | `0x6` / 0 | DAT 0: 3,088,384 bytes in 31 reads; DAT 261: 38,170 bytes ×2 |
 | Desert after one next-arrow step | `20261102T192245Z-1151247`, 116s | 7.67s | mode 1, height 36; variant 8, 7/7 exact | 36/36 rows readable; 90 runs: flag 0 = 45, flag 1 = 45 | `0x6` / 0 | DAT 1: 4,026,544 bytes in 41 reads; DAT 261: 38,170 bytes ×2 |
 | Course after two next-arrow steps | `20261102T195154Z-1157612`, 118s | 9.52s | mode 1, height 36; variant 8, 7/7 exact | 36/36 rows readable; 121 runs: flag 0 = 54, flag 1 = 67 | `0x6` / 0 | DAT 2: 3,430,440 bytes in 35 reads; DAT 261: 38,170 bytes ×2; DAT 287: 45,651 bytes once |
+| Two-arrow repeat with earlier confirmation | `20261102T200859Z-1160680`, 118s | 11.14s | mode 1, height 36; variant 8, 7/7 exact | 36/36 rows readable; 121 runs: flag 0 = 54, flag 1 = 67 | `0x6` / 0 | DAT 2: 3,430,440 bytes in 35 reads; DAT 261: 38,170 bytes ×2; DAT 287: 45,651 bytes once |
 
-All three stable samples have 36 readable rows and no invalid records. Their
-race clocks are 8.00s, 7.67s, and 9.52s; both clock and projected vehicle
-position vary, so the different 122/90/121 run counts are course-correlated
-observations rather than a causal comparison of DAT 0/1/2. Flags 0 and 1 do
-not overlap mask `0x6`, and no sampled run is suppressed. An earlier two-arrow
-sample at 6.38s had a transient mask `0x7` and 36 invalid row records; it is
-excluded from the stable comparison. These captures confirm the live race
-consumer arrays and mask but do not identify the DAT-to-view-map input or
-show an applied suppressing flag.
+All four stable samples have 36 readable rows and no invalid records. Their
+race clocks are 8.00s, 7.67s, 9.52s, and 11.14s. The later DAT 2 sample repeats
+the same 121 runs and flag frequencies as its 9.52s sample; the vehicle remains
+at the start grid. The 122/90/121/121 counts are course-correlated observations,
+not a causal comparison of DAT 0/1/2. Flags 0 and 1 do not overlap mask `0x6`,
+and no sampled run is suppressed. An earlier two-arrow sample at 6.38s had a
+transient mask `0x7` and 36 invalid row records; it is excluded from the
+stable comparison. These captures confirm the live race consumer arrays and
+mask but do not identify the DAT-to-view-map input or show an applied
+suppressing flag.
 
 The memory reports are
 `analysis/raw/runtime-traces/mcr03/followup/20261102T191339Z-1149190/runtime-race-renderer-visibility-probe.json`
 and
 `analysis/raw/runtime-traces/mcr03/followup/20261102T192245Z-1151247/runtime-race-renderer-visibility-probe.json`,
-and
-`analysis/raw/runtime-traces/mcr03/followup/20261102T195154Z-1157612/runtime-race-renderer-visibility-probe.json`.
+`analysis/raw/runtime-traces/mcr03/followup/20261102T195154Z-1157612/runtime-race-renderer-visibility-probe.json`, and
+`analysis/raw/runtime-traces/mcr03/followup/20261102T200859Z-1160680/runtime-race-renderer-visibility-probe.json`.
 Their buffer-free DAT trace SHA-256 values are
-`110858a18ed18d1c6fc22edafb2e4443ceca6c740fae025d6d550e04d03104f7` and
-`959eebac38d22ad785bc2e4061f765ef81936bc677eb8ed1899bfd1c543166dc` and
-`0064ec6ae1792c044061bbd1be4f04917aa2763839d7e6a4c562a0cc79bf7`.
-All three stable runs passed the private-Xvfb smoke and canonical ISO/EXE/DAT
-hash checks and ended at the configured timeout (Wine status 124).
+`110858a18ed18d1c6fc22edafb2e4443ceca6c740fae025d6d550e04d03104f7`,
+`959eebac38d22ad785bc2e4061f765ef81936bc677eb8ed1899bfd1c543166dc`,
+`0064ec6ae1792c044061bbd1be4f04917aa2763839d7e6a4c562a0cc79bf7`, and
+`9e04631205f55c304fa7a6590c1cb4f5fa818d266d644efea88200bc2a9aaa85`.
+All four stable runs passed the private-Xvfb smoke. Post-run hashes for both
+the repository and mounted executable/DAT matched the canonical EXE and DAT;
+each bounded run ended at its configured timeout (Wine status 124).
 
 The visual context sheet
 `analysis/raw/mcr06-race-course-visibility-context-20261102.png` shows the
@@ -3498,8 +3503,8 @@ original-image rows remain `NOT_COMPARED`.
 ## 2026-11-02 all-row live picker material and projection follow-up
 
 The isolated run `20261102T193133Z-1152911` passed the headless isolation
-smoke and canonical ISO/EXE/DAT hash checks, then ended at the configured
-Wine timeout (status 124). The full report is
+smoke; post-run hashes for the repository and mounted EXE/DAT matched the
+pinned values. It ended at the configured Wine timeout (status 124). The full report is
 `analysis/raw/runtime-traces/mcr03/followup/20261102T193133Z-1152911/runtime-picker-material-visibility-probe.json`;
 its DAT summary reports zero failed reads. The probe reads the displayed row
 from picker child `+0x1820`, the integer angle from `+0x1824`, and the selected

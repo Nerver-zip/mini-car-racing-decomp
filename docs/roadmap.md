@@ -209,10 +209,11 @@ and matched visual parity remain open.
       race-memory probe reads the live row-2 renderer's seven variant-8
       materials, row-pointer array, parallel run-count array, and mask `0x6`.
       Stable initial/desert/two-arrow samples contain 122/90/121 runs with
-      flags 0/1 and no suppressed runs; the last sample fully reads DAT 2.
-      Different clocks and projected positions make these course-correlated
-      observations, not causal comparisons. The DAT-to-view-map pointer and
-      selector pair remain unobserved. An earlier two-arrow sample has 36
+      flags 0/1 and no suppressed runs; a later DAT 2 repeat at 11.14s retains
+      121 runs and the same flags. Different clocks and projected positions
+      make these course-correlated observations, not causal comparisons. The
+      DAT-to-view-map pointer and selector pair remain unobserved. An earlier
+      two-arrow sample has 36
       invalid rows and a transient mask `0x7`, so it is excluded. The earlier
       picker-only cycle read none of IDs 0–39 or 41–50, which does not prove
       picker visibility is skipped.
@@ -318,24 +319,29 @@ establish appearance parity.
 
 ### Remaining MCR-06 review gates
 
-The live material check now covers all eight displayed rows and directly
-matches every selected texture buffer to variant 8. Next investigation cycles
-should improve picker projection against original-game captures and link
-course DAT 0/1/2 to the live gameplay row-run builder. The active race renderer's
-two row arrays and mask are observed in stable DAT 0/1/2 samples (122/90/121
-runs). A run whose flags overlap mask `0x6` remains to be found. The selected texture descriptors match variant 8 across
-all rows; their geometry allocations have not been byte-matched to the DAT
-sources. The Kleinwagen and
-Straßenkreuzer course pairs each keep their
-vehicle DAT constant while one course-selector step changes the only fully
-read candidate from DAT 0 to DAT 1. The two-arrow selection fully reads DAT 2;
-its stable sample contains 121 runs. Together with the initial-course
+The eight-row picker cycle records each displayed row and runtime angle and
+directly matches every sampled live texture buffer to variant 8 for that row.
+Bounded variant-8 silhouette fits improve IoU on all eight original captures;
+these empirical fits do not establish native camera parameters or textured
+pixel parity. The selected texture descriptors match variant 8 across all
+rows, but their geometry allocations have not been byte-matched to the DAT
+sources. Frame-synchronized projection, lighting, and pixel comparisons remain
+open.
+
+The active race renderer's two row arrays and mask are observed in four stable
+samples: DAT 0/1/2 have 122/90/121 runs, and a later DAT 2 repeat retains 121.
+A run whose flags overlap mask `0x6` remains to be found. The Kleinwagen and
+Straßenkreuzer course pairs each keep their vehicle DAT constant while one
+course-selector step changes the only fully read candidate from DAT 0 to DAT 1.
+The two-arrow selection fully reads DAT 2. Together with the initial-course
 comparison across DAT 287 and DAT 261, this supports course/resource selection
 independently of the two tested vehicle resources. Live race samples read mask
 `0x6` and course-correlated row tables, but the DAT input pointer and a
 mask-suppressed run remain unobserved.
-Projection work should report bounded silhouette and pixel-scale deltas with
-the reference screenshot and overlay; single-image fits remain diagnostics.
+
+Further projection work should report bounded silhouette and pixel-scale
+deltas with the reference screenshot and overlay; single-image fits remain
+diagnostics.
 The repeatable seven-frame picker series strengthens variant-8 scale matching
 and gives a pose-matched culling-on improvement for one vehicle. Live material
 samples for rows 0–7 match their row's variant 8 across every texture, and all

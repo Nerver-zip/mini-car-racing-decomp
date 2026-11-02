@@ -1701,6 +1701,9 @@ python3 analysis/scripts/probe_mcr06_race_visibility.py \
 
 python3 analysis/scripts/probe_mcr06_race_visibility.py \
   --iso '/run/media/nerver/Asphalt Duell' --course second-next
+
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' --course second-next --advance-race-start
 ```
 
 The probe requires the read-only hash-pinned ISO, runs the private-Xvfb smoke,
@@ -1717,25 +1720,39 @@ The paired runtime results are:
 | Initial green/hillside | 8.00s | DAT 0 fully read; DAT 261 read twice | Variant 8, 7/7 exact | 1 / 36 | 36 / 122 | 0: 55; 1: 67 | `0x6` / 0 |
 | Desert after one arrow step | 7.67s | DAT 1 fully read; DAT 261 read twice | Variant 8, 7/7 exact | 1 / 36 | 36 / 90 | 0: 45; 1: 45 | `0x6` / 0 |
 | Course after two arrow steps | 9.52s | DAT 2 fully read; DAT 261 read twice; DAT 287 once | Variant 8, 7/7 exact | 1 / 36 | 36 / 121 | 0: 54; 1: 67 | `0x6` / 0 |
+| Two-arrow repeat with earlier confirmation | 11.14s | DAT 2 fully read; DAT 261 read twice; DAT 287 once | Variant 8, 7/7 exact | 1 / 36 | 36 / 121 | 0: 54; 1: 67 | `0x6` / 0 |
 
 The DAT summaries report zero failed reads. DAT 0 is 3,088,384 bytes in 31
-reads; DAT 1 is 4,026,544 bytes in 41 reads; DAT 261 is 38,170 bytes per
-read. DAT 2 is 3,430,440 bytes in 35 reads; the third run reads DAT 261 twice
-and DAT 287 once. All three runs have 36 readable rows and no invalid records.
-Their clocks and projected positions differ, so the 122/90/121 counts are
-course-correlated rather than a causal comparison of DAT payloads. Flags 0/1
-do not overlap mask `0x6`, and no run is suppressed. A first two-arrow sample
-at 6.38s had mask `0x7` and 36 invalid row records; it is excluded as a
-transition sample. The stable runs confirm that the race renderer exposes row
-arrays and a group mask, but do not link DAT 0/1/2 to the shared view-map
-builder or show an applied suppressing run.
+reads; DAT 1 is 4,026,544 bytes in 41 reads; DAT 2 is 3,430,440 bytes in 35
+reads. Both DAT 2 runs read DAT 261 twice and DAT 287 once. All four samples
+have 36 readable rows and no invalid records. The repeated DAT 2 sample at
+11.14s retains the same 121 runs and flags as the 9.52s sample. The clocks and
+course choices differ, so the 122/90/121/121 counts are course-correlated, not
+a causal comparison of DAT payloads. Flags 0/1 do not overlap mask `0x6`, and
+no run is suppressed. A first two-arrow sample at 6.38s had mask `0x7` and 36
+invalid row records; it is excluded as a transition sample. The stable runs
+confirm that the race renderer exposes row arrays and a group mask, but do not
+link DAT 0/1/2 to the shared view-map builder or show an applied suppressing
+run.
 
 The stable two-arrow capture is run `20261102T195154Z-1157612`. Its screenshot
 SHA-256 is `28d98848353656a11361d1074432201e8768eb3a8fff50eedab7ac7bcb22568e`;
 the buffer-free DAT trace SHA-256 is
 `0064ec6ae1792c044061bbd1be4f04917aa2763839d7e6a4c562a0cc79bf7`. It passed
-the private-Xvfb isolation smoke and canonical ISO/EXE/DAT hash checks; the
-bounded Wine session ended at its configured timeout (124).
+the private-Xvfb isolation smoke; post-run hashes for the repository and
+mounted executable/DAT matched their canonical values. The bounded Wine
+session ended at its configured timeout (124).
+
+The later-clock repeat is run `20261102T200859Z-1160680`; the two-arrow
+course selector was confirmed two seconds earlier while the race screenshot
+remained scheduled at 118s. Its screenshot SHA-256 is
+`589934459d9ec73ddb0cfacd945e33c635dc956e88f5c5cce4ad8ee6a9fea89a`; the
+buffer-free DAT trace SHA-256 is
+`9e04631205f55c304fa7a6590c1cb4f5fa818d266d644efea88200bc2a9aaa85`. It
+passed the private-Xvfb smoke; post-run hashes for the repository and mounted
+executable/DAT matched their canonical values, then the bounded session ended
+at the configured timeout (124). The row-run table matches the prior DAT 2
+capture.
 
 The visible course-context sheet is generated with:
 
@@ -1770,9 +1787,9 @@ python3 analysis/scripts/probe_mcr06_picker_material_visibility.py \
   --iso '/run/media/nerver/Asphalt Duell'
 ```
 
-Run `20261102T193133Z-1152911` passed the private-Xvfb isolation smoke, matched
-the pinned ISO/EXE/DAT hashes, and ended at its configured timeout with Wine
-status 124. The report is
+Run `20261102T193133Z-1152911` passed the private-Xvfb isolation smoke; the
+post-run repository and mounted EXE/DAT hashes matched the pinned values. The
+bounded session ended at its configured timeout with Wine status 124. The report is
 `analysis/raw/runtime-traces/mcr03/followup/20261102T193133Z-1152911/runtime-picker-material-visibility-probe.json`;
 its buffer-free DAT summary reports zero failed reads. Rows 0–7 each matched
 variant 8 across every sampled texture buffer: Micro 8/8, Kleinwagen 8/8,
