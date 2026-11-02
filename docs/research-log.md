@@ -1117,10 +1117,23 @@ ignored evidence sheets are
 and `analysis/raw/mcr06-pr-evidence/vehicle-picker-review-integer-scanline-v18.png`.
 The eight-row candidate sheet and rows 2–5 all-variant sheet were also
 regenerated from v18 as
-`vehicle-variant-review-integer-scanline-v18.png` and
+`vehicle-variant-review-current-picker-scanline-v18.png` and
 `mcr06-variants-rows2-5-integer-scanline-v18.png`. The v18 color-only ranking
-was rerun to `analysis/raw/mcr06-variant-color-ranking-v3.json`; variant 8
+was rerun to `analysis/raw/mcr06-variant-color-ranking-v4.json`; variant 8
 still ranks first for all eight rows under the same four histogram settings.
+
+A new bounded picker capture supplies a current original-game comparison for
+Kleinwagen. The headless isolation smoke passed before launch; the read-only
+ISO, EXE, DAT, and launcher hashes matched the canonical values. The click
+sequence entered single-player time-trial and chose the right-arrow control at
+`(530,373)`. Screenshot
+`analysis/raw/runtime-traces/mcr03/followup/20261102T042746Z-976144/screen.png`
+shows `Kleinwagen, recht schnell aber miese Reifen`. The display confirms the
+visible label, not a live DAT ID or variant. `wine.log` lines 78189–78321
+record 640×480, pitch 1280, and RGB565 masks. The capture completed at 50
+seconds; the isolated process ended at its 58-second timeout with status 124.
+The refreshed eight-row sheet and v4 histogram ranking use this Kleinwagen
+capture.
 The representative sheet compares four isolated picker crops to viewer
 renders, but projection, runtime variant, lighting, and row-run filtering do
 not match; all 104 references stay `NOT_COMPARED`.

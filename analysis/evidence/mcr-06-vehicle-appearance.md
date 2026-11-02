@@ -1039,13 +1039,39 @@ DAT ID.
 | Original picker capture | Catalog resource reviewed | Qualitative result |
 | --- | --- | --- |
 | `Micro`, run `20261101T211102Z-814519` | Model 0, variant 8, DAT 274 visual candidate | The captured `Micro` label maps to row 0 through the MCR-04 text lookup. The thumbnail livery and box body resemble this variant. |
-| `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 8, DAT 287 visual candidate | The captured `Kleinwagen` label maps to row 1 through the MCR-04 text lookup. The thumbnail livery and low body resemble this variant. |
+| `Kleinwagen`, fresh run `20261102T042746Z-976144` | Model 1, variant 8, DAT 287 visual candidate | The captured `Kleinwagen` label maps to row 1 through the MCR-04 text lookup. The new-driver picker crop and low body resemble this variant; live DAT selection remains unread. |
 | `Straßenkreuzer`, run `20261102T003907Z-861883` | Model 2, variant 8, DAT 261 visual candidate | The picker reached this item after two logged right-arrow events from `Micro`; its yellow body and circular graphics most resemble variant 8. Row follows the input sequence and picker path; live selector and DAT ID were not read. |
 | `Kleinlaster`, run `20261102T004930Z-864490` | Model 3, variant 8, DAT 300 visual candidate | Three logged right-arrow events from `Micro` reach this description; its pickup body and yellow/black graphics most resemble variant 8. |
 | `Transporter`, run `20261102T005122Z-865525` | Model 4, variant 8, DAT 313 visual candidate | Four logged right-arrow events reach this description; its van body and yellow graphics most resemble variant 8. |
 | `Multi`, run `20261102T005311Z-866381` | Model 5, variant 8, DAT 352 visual candidate | Five logged right-arrow events reach this description; its low multi-seat body and yellow/black graphics most resemble variant 8. |
 | `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 visual candidate | The captured label resolves through row ID `0xb6`; six right-arrow events are consistent with the logged sequence. The yellow/black livery resembles this candidate. |
 | `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 visual candidate | The captured label resolves through row ID `0xb7`; seven right-arrow events are consistent with the logged sequence. The low body and yellow graphics resemble this candidate. |
+
+A fresh isolated run on 2026-11-02 reached the car picker after choosing
+time-trial from the single-player setup and clicking the right arrow once. Its
+ignored screenshot is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T042746Z-976144/screen.png`;
+the displayed description is `Kleinwagen, recht schnell aber miese Reifen`.
+This independently supports the visible row-1 label mapping, but does not
+expose the selected DAT variant or live model pointer. Before this launch, the
+headless isolation smoke passed and the read-only ISO, mounted EXE/DAT/launcher,
+and local EXE/DAT/launcher hashes matched the pinned values. The bounded run
+captured at 50 seconds and exited with timeout status 124 at 58 seconds. Its
+Wine log records the 640×480 surface, pitch 1280, and RGB565 masks at lines
+78189–78321. The new eight-row review sheet uses this capture for `Kleinwagen`.
+
+Reproduce the isolated run from the read-only mounted reference media with:
+
+```sh
+bash analysis/scripts/run-mcr03-wine.sh --smoke-only '/run/media/nerver/Asphalt Duell'
+MCR03_TIMEOUT_SECONDS=58 MCR03_CAPTURE_DELAY_SECONDS=50 MCR03_CAPTURE_SCREEN=1 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --click-after 10 82 110 --click-after 12 82 110 \
+    --click-after 22 82 398 --click-after 24 82 398 \
+    --click-after 31 530 410 --click-after 33 530 410 \
+    --click-after 36 443 449 --click-after 38 443 449 \
+    --click-after 46 530 373 '/run/media/nerver/Asphalt Duell'
+```
 
 An exploratory color-only ranking compares each picker crop with all 13 viewer
 variants. It builds normalized hue histograms after filtering low-saturation
@@ -1054,16 +1080,16 @@ for all eight rows under four settings (18, 24, or 36 hue bins and three
 saturation/value thresholds). This supports the livery candidate ranking; it
 does not compare shape, texture placement, camera, lighting, scale, or pixels,
 and it does not read the selected runtime DAT. The latest ranking uses the v18
-integer-scanline batch and is ignored at
-`analysis/raw/mcr06-variant-color-ranking-v3.json`; v2 used the v17
-OpenGL-triangle captures.
+integer-scanline batch and the fresh isolated `Kleinwagen` capture; it is
+ignored at `analysis/raw/mcr06-variant-color-ranking-v4.json`. Variant 8 still
+ranks first for all eight rows under each of the four hue-histogram settings.
 
 Reproduce the color-only ranking against the captured rows and v18 viewer batch:
 
 ```sh
 python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
   --capture 0=analysis/raw/runtime-traces/mcr03/followup/20261101T211102Z-814519/screen.png \
-  --capture 1=analysis/raw/runtime-traces/mcr03/followup/20261101T140149Z-721594/screen.png \
+  --capture 1=analysis/raw/runtime-traces/mcr03/followup/20261102T042746Z-976144/screen.png \
   --capture 2=analysis/raw/runtime-traces/mcr03/followup/20261102T003907Z-861883/screen.png \
   --capture 3=analysis/raw/runtime-traces/mcr03/followup/20261102T004930Z-864490/screen.png \
   --capture 4=analysis/raw/runtime-traces/mcr03/followup/20261102T005122Z-865525/screen.png \
@@ -1071,7 +1097,7 @@ python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
   --capture 6=analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
   --capture 7=analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
   --viewer-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
-  --output analysis/raw/mcr06-variant-color-ranking-v3.json
+  --output analysis/raw/mcr06-variant-color-ranking-v4.json
 ```
 
 The cropped thumbnails and viewer renders use different cameras, lighting,
@@ -1092,7 +1118,7 @@ integer-scanline viewer output. The eight-capture sheet command is:
 ```sh
 python3 analysis/scripts/render_mcr06_pr_evidence.py \
   --micro-capture analysis/raw/runtime-traces/mcr03/followup/20261101T211102Z-814519/screen.png \
-  --kleinwagen-capture analysis/raw/runtime-traces/mcr03/followup/20261101T140149Z-721594/screen.png \
+  --kleinwagen-capture analysis/raw/runtime-traces/mcr03/followup/20261102T042746Z-976144/screen.png \
   --meloreas-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
   --hengst-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
   --model-2-capture analysis/raw/runtime-traces/mcr03/followup/20261102T003907Z-861883/screen.png \
@@ -1100,7 +1126,7 @@ python3 analysis/scripts/render_mcr06_pr_evidence.py \
   --model-4-capture analysis/raw/runtime-traces/mcr03/followup/20261102T005122Z-865525/screen.png \
   --model-5-capture analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png \
   --viewer-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-integer-scanline-v18.png
+  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-current-picker-scanline-v18.png
 ```
 
 Reproduce the combined rows 2–5 comparison against every variant with:

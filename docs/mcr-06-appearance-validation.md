@@ -171,14 +171,16 @@ hue-histogram settings; this does not identify the live selected DAT ID, camera,
 or variant and does not establish image parity. The refreshed ignored sheets
 are `vehicle-catalog-104-integer-scanline-v18.png`,
 `vehicle-picker-review-integer-scanline-v18.png`,
-`vehicle-variant-review-integer-scanline-v18.png`, and
+`vehicle-variant-review-current-picker-scanline-v18.png`, and
 `mcr06-variants-rows2-5-integer-scanline-v18.png` under
 `analysis/raw/mcr06-pr-evidence/`. The 104 catalog shows every resource. The
 representative review places Micro, Kleinwagen, Meloreas, and Hengst beside
-their v18 renders; the other two sheets compare all eight captured rows and
-variants 0–12 for rows 2–5. All sheets label the projection, row-run filtering,
-lighting, and runtime variant as unmatched. The color-only v18 ranking is
-`analysis/raw/mcr06-variant-color-ranking-v3.json`.
+their v18 renders; the Kleinwagen crop in the eight-row sheet comes from a
+fresh isolated 2026-11-02 picker run. The other variant sheet compares
+variants 0–12 for rows 2–5. All sheets label projection, row-run filtering,
+lighting, and runtime variant as unmatched. The v18 color-only ranking is
+`analysis/raw/mcr06-variant-color-ranking-v4.json`; it uses the fresh
+Kleinwagen crop and still ranks variant 8 first under all four settings.
 
 The picker label table and selector path map the four captures to rows 0, 1,
 6, and 7; the Meloreas and Hengst labels are corroborated by six and seven
