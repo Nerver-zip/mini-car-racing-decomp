@@ -216,6 +216,10 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--exe", type=Path, required=True)
     parser.add_argument("--dat", type=Path, required=True)
+    parser.add_argument(
+        "--culling", action="store_true",
+        help="enable the viewer's back-face culling diagnostic during capture",
+    )
     args = parser.parse_args()
 
     if os.environ.get("MCR06_PRIVATE_XVFB") != "1":
@@ -244,6 +248,12 @@ def main() -> int:
             f"{input_api.title()}"
         )
     input_api.select_variants(expected_dat_id, args.variant)
+    if args.culling:
+        input_api.key(ord("c"), delay=0.3)
+        if "culling on" not in input_api.title():
+            raise RuntimeError(
+                f"viewer did not enable back-face culling: {input_api.title()!r}"
+            )
     time.sleep(0.3)
 
     dat_id = FIRST_DAT_IDS[args.model] + args.variant
@@ -260,12 +270,22 @@ def main() -> int:
         input_api.turn_to(angle)
         captures.append(capture(args.output_dir, angle, f"-step-{step:02d}"))
 
+    limitations = [
+        "This is the local viewer's qualitative picker-camera sweep.",
+        "It does not establish the game's selected runtime DAT variant.",
+        "Projection, scale, lighting, row-run visibility, and pixel parity remain unmatched.",
+    ]
+    if args.culling:
+        limitations.append(
+            "Viewer back-face culling is a diagnostic candidate and is not proven equivalent to native face preprocessing."
+        )
     manifest = {
         "schema_version": 1,
         "capture_type": "viewer_picker_angle_sweep",
         "model_index": args.model,
         "variant_index": args.variant,
         "dat_resource_id": dat_id,
+        "backface_culling": args.culling,
         "executable_sha256": EXPECTED_EXE_SHA256,
         "dat_sha256": EXPECTED_DAT_SHA256,
         "viewer_mode": "integer_scanline_preview",
@@ -273,11 +293,7 @@ def main() -> int:
         "angle_step_degrees": 10,
         "angles_degrees": [90, *targets],
         "captures": captures,
-        "limitations": [
-            "This is the local viewer's qualitative picker-camera sweep.",
-            "It does not establish the game's selected runtime DAT variant.",
-            "Projection, scale, lighting, row-run visibility, and pixel parity remain unmatched.",
-        ],
+        "limitations": limitations,
     }
     manifest_path = args.output_dir / "sweep.json"
     if manifest_path.exists():

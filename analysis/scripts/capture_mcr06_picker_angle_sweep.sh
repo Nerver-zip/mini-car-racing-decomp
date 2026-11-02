@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'Usage: %s MODEL_INDEX VARIANT_INDEX analysis/raw/OUTPUT_DIR\n' "$0" >&2
+  printf 'Usage: %s MODEL_INDEX VARIANT_INDEX analysis/raw/OUTPUT_DIR [--culling]\n' "$0" >&2
   exit 2
 }
 
@@ -11,10 +11,15 @@ fail() {
   exit 1
 }
 
-[[ $# -eq 3 ]] || usage
+[[ $# -eq 3 || $# -eq 4 ]] || usage
 MODEL_INDEX="$1"
 VARIANT_INDEX="$2"
 OUTPUT_DIR="$3"
+CULLING=0
+if [[ $# -eq 4 ]]; then
+  [[ "$4" == '--culling' ]] || fail 'the only optional argument is --culling'
+  CULLING=1
+fi
 [[ "$MODEL_INDEX" =~ ^[0-7]$ ]] || fail 'model index must be between 0 and 7'
 [[ "$VARIANT_INDEX" =~ ^([0-9]|1[0-2])$ ]] || fail 'variant index must be between 0 and 12'
 
@@ -63,6 +68,7 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY timeout \
     variant="$6"
     output="$7"
     capture_script="$8"
+    culling="$9"
     cd "$repo"
     export SDL_VIDEODRIVER=x11
     export MCR06_PRIVATE_XVFB=1
@@ -75,7 +81,10 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY timeout \
     }
     trap cleanup EXIT INT TERM
     sleep 2
+    culling_args=()
+    if [[ "$culling" == '1' ]]; then culling_args+=(--culling); fi
     python3 "$capture_script" --model "$model" --variant "$variant" \
-      --output-dir "$output" --exe "$exe" --dat "$dat"
+      --output-dir "$output" --exe "$exe" --dat "$dat" \
+      "${culling_args[@]}"
   ' _ "$REPO_ROOT" "$VIEWER" "$DAT" "$EXE" "$MODEL_INDEX" \
-  "$VARIANT_INDEX" "$OUTPUT_DIR" "$CAPTURE_SCRIPT"
+  "$VARIANT_INDEX" "$OUTPUT_DIR" "$CAPTURE_SCRIPT" "$CULLING"

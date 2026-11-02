@@ -2434,3 +2434,40 @@ and
 The latter was attached to Draft PR #8 with `gh pr edit --attach`; the PR was
 re-read to verify the GitHub-hosted attachment URL. No local image path is used
 as the PR evidence link.
+
+## 2026-11-02 follow-up: projected-winding culling diagnostic
+
+The pinned executable SHA-256 remains
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+Static Ghidra evidence for `FUN_00413e40` (RVA `0x13e40`, evidence
+`ev_23be734db220aab4a5b3153b3c533abe0895ef3a79caadc00c0985082630b7f1`)
+shows that it reads each face's group byte at `+0x31`, builds the group
+transform with `FUN_00416470`, and evaluates a transformed stored-normal dot
+product. For a negative result, it checks the face flag byte addressed through
+object `+0x4c`; a clear high nibble leaves that face out of the prepared draw
+list, while a set high nibble reverses the sign and retains the face. Retained
+faces receive the fixed-point lighting level and palette-channel conversion
+before dispatch to the polygon or scanline path. This gate depends on the
+native transform and face flags.
+
+The viewer's optional `C`/`--culling` diagnostic instead rejects a polygon
+from the signed area of its first three projected corners. It does not read
+the executable's stored normal, group transform, or flag byte and is not an
+instruction-equivalent implementation of `FUN_00413e40`.
+
+For a controlled visual probe, four variant-8 rows (Micro/model 0,
+Kleinwagen/model 1, Meloreas/model 6, and Hengst/model 7) each used a 37-angle
+sweep at ten-degree steps with culling both off and on. Against the same
+isolated original picker crop, best-angle normalized silhouette IoU averaged
+0.758282 off and 0.762902 on; culling-on scored higher for Micro, Meloreas, and
+Hengst, but lower for Kleinwagen. The masks contain all non-background viewer
+surfaces and normalize scale and framing. The inspected sheet still shows
+substantial surface and projection mismatches, so this small mixed result does
+not establish improved native fidelity. The default 104-resource matrix stays
+culling-off, and all 104 original-reference statuses remain `NOT_COMPARED`.
+
+The four-row visual diagnostic is attached to Draft PR #8. Ignored capture
+sets are under `analysis/raw/mcr06-angle-sweep-model{0,1,6,7}-v8-native-viewport-v25-culling-on/`;
+the per-vehicle scores are under `analysis/raw/mcr06-angle-review-{micro,kleinwagen,meloreas,hengst}-culling-v25.json`, with the aggregate at
+`analysis/raw/mcr06-angle-review-four-representatives-culling-v25.json`.
+The tracked capture helper accepts `--culling`; its default remains unchanged.

@@ -1544,3 +1544,19 @@ local path. The PR remains Draft with `NEEDS FOLLOW-UP`. Its `linux` check is
 `SKIPPED` as intended by current `main` policy; `main` has no branch protection,
 configured environment, or self-hosted runner, so no protected remote result is
 available.
+
+## docs(mcr-06): record projected-winding culling diagnostic
+
+2026-11-02. Compared 37-angle, variant-8 viewer sweeps with projected-winding
+culling off and on for Micro, Kleinwagen, Meloreas, and Hengst. Mean normalized
+silhouette IoU changed from 0.758282 to 0.762902, with culling-on higher for
+three rows and lower for Kleinwagen. The visual sheet still shows substantial
+surface and projection mismatches; the score is qualitative and does not show
+pixel parity.
+
+Static `FUN_00413e40` evidence (pinned EXE RVA `0x13e40`, evidence
+`ev_23be734db220aab4a5b3153b3c533abe0895ef3a79caadc00c0985082630b7f1`)
+uses a transformed stored-normal dot product and a face high-nibble flag. The
+viewer diagnostic tests projected polygon winding, so it is not a native
+replacement. Kept default culling off and the 104-resource matrix unchanged.
+The evidence note records the exact paths and limitations.
