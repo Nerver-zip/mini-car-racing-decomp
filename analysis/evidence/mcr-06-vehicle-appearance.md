@@ -1215,7 +1215,9 @@ Observed source path:
   The extra descriptor is initialized by `FUN_00416620` (RVA `0x16620`,
   evidence `ev_31718532635c3d9980c6c2a5fef5fca64e74d30912637bf7f2908248d1185552`)
   using executable-owned data. Its pixel bytes are not extracted or copied;
-  the viewer uses a dark fallback for this cap.
+  the later cap-material update below verifies the canonical executable hash,
+  then reads and binds this descriptor as a separate renderer texture. No
+  executable bytes are tracked or attached.
 - `FUN_00416470` (RVA `0x16470`, evidence
   `ev_35b3ed976cd8d5d41e123cafd7ce6d5d0eb5afd1debf0a63ab8fb104389cec98`)
   chooses front/rear radius and axle offset from the group ID, reflects odd
@@ -1225,9 +1227,27 @@ Observed source path:
   reads the short at vertex `+0x1a` and calls this transform for the marked
   vertices before projected bounds and faces are consumed.
 
+`FUN_00416470` also applies the wheel-group angle fields: it rotates each
+marked group around axis 0 by negative object `+0x288`, then applies object
+`+0x284` around axis 2 for groups 1 and 2. The pinned `FUN_00413380`
+initializer (RVA `0x13380`, Evidence
+`ev_3221e985489b891b7bb4ffc300419ac9171f37f93290187d1cd1f3d8be4929cb`)
+sets both fields to zero. In the normal projected scene-list path,
+`FUN_00423c50` (RVA `0x23c50`, Evidence
+`ev_5afaa2bf77421059a956b405fcf33ad293a018666b85efe91e3e6f89f71ab71a`)
+sets `+0x284` and `+0x288` from queue bytes `+0x1e` and `+0x1f`, each
+multiplied by `0.024543691` radians. The picker setup uses `FUN_00413450`
+(Evidence
+`ev_4a96e859a6091c3d7394fecec919fbc0a73cec0e52711c33ab46fb1329144096`),
+which runs the zeroing initializer; its traced callback calls
+`FUN_00413700` and `FUN_004137a0` directly without the normal scene-queue
+update. This supports zero-angle generated wheels for the picker review path,
+but the live field values at any captured frame were not read. The normal
+vehicle pass's runtime group angles and movement behavior remain unverified.
+
 The implementation generates all 64 vertices and 52 faces per canonical
-resource and applies the static zero-steering/zero-spin placement. The
-executable-owned cap pixels and dynamic wheel animation are explicitly
+resource and applies the static zero-steering/zero-spin placement. The cap
+material is detailed in the later update below; dynamic wheel animation remains
 unverified. The detached type-3 mesh and separately queued object ID at
 `+0x23240` remain unlinked to this loader path; that unresolved queue is not
 needed to establish the mode-1 generated wheel mesh.

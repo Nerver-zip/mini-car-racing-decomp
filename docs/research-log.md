@@ -1018,3 +1018,27 @@ currently `SKIPPED`; this is policy behavior, not a validation pass. No remote
 protected canonical-asset result is available because its workflow is not on
 `main` and the repository has no configured environment, branch protection,
 or self-hosted runner. PR #8 remains Draft with recommendation NEEDS FOLLOW-UP.
+
+## docs(mcr-06): trace generated wheel group angles
+
+2026-11-02. The pinned `FUN_00416470` transform applies object field `+0x288`
+as the negative axis-0 rotation for each marked wheel group, then applies
+`+0x284` around axis 2 for groups 1 and 2. Its evidence ID is
+`ev_35b3ed976cd8d5d41e123cafd7ce6d5d0eb5afd1debf0a63ab8fb104389cec98`.
+`FUN_00413380` (RVA `0x13380`, evidence
+`ev_3221e985489b891b7bb4ffc300419ac9171f37f93290187d1cd1f3d8be4929cb`)
+initializes both fields to zero. In the normal projected scene-list path,
+`FUN_00423c50` (RVA `0x23c50`, evidence
+`ev_5afaa2bf77421059a956b405fcf33ad293a018666b85efe91e3e6f89f71ab71a`)
+sets them from queue bytes `+0x1e` and `+0x1f`, each scaled by
+`0.024543691` radians. This identifies the angle inputs without establishing
+their runtime values or semantics in a live vehicle frame.
+
+The picker setup's `FUN_00413450` evidence
+`ev_4a96e859a6091c3d7394fecec919fbc0a73cec0e52711c33ab46fb1329144096`
+shows the zeroing initializer followed by the picker callback, whose traced
+projection calls do not perform the normal scene-list update. This supports
+zero-angle generated wheels for the picker review path by static call-path
+inference; no live object memory was captured. Runtime steering/spin values and
+wheel-motion parity remain open. The appearance evidence report also updates
+its wheel-cap summary to reflect the later hash-checked material binding.
