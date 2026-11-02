@@ -212,6 +212,7 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v24-native-projection \
   --color-ranking-report analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json \
   --angle-review-report analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json \
+  --culling-diagnostic-report analysis/raw/mcr06-angle-review-four-representatives-culling-v25.json \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
   --capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \

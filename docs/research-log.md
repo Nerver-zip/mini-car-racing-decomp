@@ -1560,3 +1560,17 @@ uses a transformed stored-normal dot product and a face high-nibble flag. The
 viewer diagnostic tests projected polygon winding, so it is not a native
 replacement. Kept default culling off and the 104-resource matrix unchanged.
 The evidence note records the exact paths and limitations.
+
+## docs(mcr-06): include culling diagnostic in stage matrix
+
+2026-11-02. Extended the stage-matrix renderer with an optional culling-report
+input. It validates four off/on comparisons against each sweep manifest's pinned
+EXE/DAT hashes, model row, variant 8, and 37 captures before adding a qualitative
+summary. Regenerated the matrix from the schema-9 v25 report, 104 PPMs, existing
+color and angle reports, and the culling diagnostic. The only matrix change is
+the summary line; all 104 viewer stages remain passing, reference comparisons
+remain `NOT_COMPARED`, and visibility masks remain `NOT_APPLIED`.
+
+`python3 -m py_compile analysis/scripts/render_mcr06_stage_matrix.py`, matrix
+generation, and `git diff --check` passed. The command is recorded in the
+appearance-validation guide.

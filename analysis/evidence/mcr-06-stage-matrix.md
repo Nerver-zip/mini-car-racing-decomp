@@ -12,6 +12,7 @@ This tracked matrix is generated from the fresh schema-9 report at `analysis/raw
 - Original-image comparison: 104/104 `NOT_COMPARED`; the available picker captures still differ in projection, lighting, rasterization, and confirmed runtime variant.
 - Color-only candidate ranking from `analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json`: variant 8 ranked first in 32/32 hue-histogram comparisons. This does not identify the runtime DAT variant or establish appearance parity.
 - Silhouette candidate comparison from `analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json`: mean best-angle IoU 0.7539 / 0.7583 for variants 0 / 8; wins 2 / 2 across 4 isolated picker captures. The masks include livery and all rendered non-background surfaces, including the pale lower faces visible in these candidates, and independently normalize framing; they rank viewpoint and shape only, not pixel parity.
+- Projected-winding culling diagnostic from `analysis/raw/mcr06-angle-review-four-representatives-culling-v25.json`: mean best-angle IoU 0.758282 off / 0.762902 on; culling-on wins 3 rows and loses 1. The viewer's projected-area test is not equivalent to `FUN_00413e40`'s transformed-normal and face-flag gate; this is qualitative evidence, and the 104-resource baseline remains culling-off.
 
 ## Per-resource matrix
 

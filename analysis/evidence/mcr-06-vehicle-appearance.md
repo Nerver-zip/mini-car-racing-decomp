@@ -2471,3 +2471,7 @@ sets are under `analysis/raw/mcr06-angle-sweep-model{0,1,6,7}-v8-native-viewport
 the per-vehicle scores are under `analysis/raw/mcr06-angle-review-{micro,kleinwagen,meloreas,hengst}-culling-v25.json`, with the aggregate at
 `analysis/raw/mcr06-angle-review-four-representatives-culling-v25.json`.
 The tracked capture helper accepts `--culling`; its default remains unchanged.
+The stage-matrix generator accepts this aggregate through
+`--culling-diagnostic-report`, verifies all four off/on sweep manifests against
+the pinned hashes and 37-frame variant-8 runs, and adds a qualitative summary
+without changing any of the 104 per-resource stages or comparison statuses.

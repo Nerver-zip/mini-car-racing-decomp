@@ -22,6 +22,14 @@ MODELS = {
     6: "Meloreas",
     7: "Hengst",
 }
+EXPECTED_CULLING_LABELS = {
+    "Micro": 0,
+    "Kleinwagen": 1,
+    "Meloreas": 6,
+    "Hengst": 7,
+}
+PINNED_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
+PINNED_DAT_SHA256 = "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
 PIPELINE = (
     "geometry_pass",
     "texture_decode_pass",
@@ -134,6 +142,65 @@ def silhouette_candidate_summary(path: Path) -> str:
     )
 
 
+def culling_diagnostic_summary(path: Path) -> str:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("comparison_status") != "qualitative_only":
+        raise ValueError("culling report is not marked qualitative_only")
+    comparisons = data.get("comparisons")
+    if not isinstance(comparisons, list) or len(comparisons) != 8:
+        raise ValueError("culling report must contain four off/on row pairs")
+
+    by_label: dict[str, dict[str, float]] = {}
+    for row in comparisons:
+        label = str(row.get("original_label"))
+        variant = str(row.get("candidate_variant"))
+        if label not in EXPECTED_CULLING_LABELS or variant not in {"off", "on"}:
+            raise ValueError("culling report contains an unexpected row or mode")
+        if variant in by_label.setdefault(label, {}):
+            raise ValueError("culling report duplicates a row/mode pair")
+        model = EXPECTED_CULLING_LABELS[label]
+        directory = Path(str(row.get("candidate_directory", "")))
+        manifest_path = directory / "sweep.json"
+        if not manifest_path.is_file():
+            raise ValueError(f"culling sweep manifest is missing: {manifest_path}")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if (manifest.get("executable_sha256") != PINNED_EXE_SHA256
+                or manifest.get("dat_sha256") != PINNED_DAT_SHA256
+                or manifest.get("model_index") != model
+                or manifest.get("variant_index") != 8
+                or manifest.get("backface_culling", False) != (variant == "on")
+                or len(manifest.get("captures", [])) != 37):
+            raise ValueError("culling sweep manifest is not the expected pinned run")
+        matches = row.get("best_matches")
+        if not isinstance(matches, list) or not matches:
+            raise ValueError("culling comparison has no best silhouette score")
+        score = float(matches[0]["silhouette_iou"])
+        if not 0.0 <= score <= 1.0:
+            raise ValueError("culling silhouette IoU is outside [0, 1]")
+        by_label[label][variant] = score
+
+    if set(by_label) != set(EXPECTED_CULLING_LABELS):
+        raise ValueError("culling report does not cover all four expected picker rows")
+    if any(set(scores) != {"off", "on"} for scores in by_label.values()):
+        raise ValueError("culling report is missing an off/on comparison")
+
+    labels = sorted(EXPECTED_CULLING_LABELS, key=EXPECTED_CULLING_LABELS.get)
+    means = {
+        mode: sum(by_label[label][mode] for label in labels) / len(labels)
+        for mode in ("off", "on")
+    }
+    wins_on = sum(by_label[label]["on"] > by_label[label]["off"] for label in labels)
+    wins_off = sum(by_label[label]["off"] > by_label[label]["on"] for label in labels)
+    return (
+        f"- Projected-winding culling diagnostic from `{path.as_posix()}`: mean "
+        f"best-angle IoU {means['off']:.6f} off / {means['on']:.6f} on; culling-on "
+        f"wins {wins_on} rows and loses {wins_off}. The viewer's projected-area "
+        "test is not equivalent to `FUN_00413e40`'s transformed-normal and face-flag "
+        "gate; this is qualitative evidence, and the 104-resource baseline remains "
+        "culling-off."
+    )
+
+
 def render(
     report_path: Path,
     output_path: Path,
@@ -141,6 +208,7 @@ def render(
     previous_capture_dir: Path | None,
     color_report: Path | None,
     angle_report: Path | None,
+    culling_report: Path | None,
 ) -> None:
     data = json.loads(report_path.read_text(encoding="utf-8"))
     resources = data.get("resources")
@@ -216,6 +284,9 @@ def render(
         comparison_insert += 1
     if angle_report is not None:
         lines.insert(comparison_insert, silhouette_candidate_summary(angle_report))
+        comparison_insert += 1
+    if culling_report is not None:
+        lines.insert(comparison_insert, culling_diagnostic_summary(culling_report))
     for row in resources:
         model = MODELS[row["model_index"]]
         groups = ", ".join(
@@ -249,10 +320,12 @@ def main() -> int:
     parser.add_argument("--previous-capture-dir", type=Path)
     parser.add_argument("--color-ranking-report", type=Path)
     parser.add_argument("--angle-review-report", type=Path)
+    parser.add_argument("--culling-diagnostic-report", type=Path)
     args = parser.parse_args()
     try:
         render(args.report, args.output, args.capture_dir, args.previous_capture_dir,
-               args.color_ranking_report, args.angle_review_report)
+               args.color_ranking_report, args.angle_review_report,
+               args.culling_diagnostic_report)
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
         print(f"MCR-06 matrix rendering failed: {error}", file=sys.stderr)
         return 1
