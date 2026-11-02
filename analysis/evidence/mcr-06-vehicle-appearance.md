@@ -2643,6 +2643,16 @@ routes unflagged records from that array into list `+0x1ac0c`; its type-2
 array goes to the separate `+0x1ac08` list, while records with `+0x0e != 0`
 go to sorted list `+0x1ac04`.
 
+`FUN_00424540` (RVA `0x24540`, Evidence
+`ev_8a16b08816b098ddaa150fae54782fbed0a147d41896f89d73a15bafcd4407e8`)
+also constructs records in the `+0x1b84` array. Its only resolved caller,
+`FUN_00421170` (RVA `0x21170`, Evidence
+`ev_a45b23c5cd0211f4b18abf0cc6edc94c163c824e123c768dfed2eaa7f8f9ea4b`),
+passes `+0x0e = 1` for entries sourced from the object-ID list at `+0x7cd4`;
+those records therefore go to sorted list `+0x1ac04`. This constructor also
+leaves `+0x1e/+0x1f` unwritten. The observed object-ID path does not supply the
+pose bytes consumed from `+0x1ac0c`.
+
 `FUN_00423c50` (RVA `0x23c50`, Evidence
 `ev_e54b2f61698b53d0364cb3a9e7e639b6e824dc2598a2e166a31c1eaaacdaf204`)
 reads bytes `+0x1e` and `+0x1f` from each `+0x1ac0c` entry, converts them with

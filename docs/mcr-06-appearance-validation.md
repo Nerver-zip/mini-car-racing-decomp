@@ -150,6 +150,9 @@ per-frame builder `FUN_00420e80`, which invokes `FUN_0040fb10` to materialize
 component records. For classifier-1 entries, that helper stores a source
 pointer and metadata in the `+0x1b84` array, then sets `+0x0e = 0`; the queue
 organizer routes those records to `+0x1ac0c`. It leaves `+0x1e/+0x1f` unset.
+The separate `FUN_00424540` constructor receives object-ID records from
+`+0x7cd4` with `+0x0e = 1`, so those go to sorted list `+0x1ac04`; it also
+leaves the angle bytes unwritten.
 `FUN_00423c50` reads those bytes into object fields `+0x284/+0x288` before
 projection. This closes the record-to-projection path but does not identify
 the writer of the angle bytes or prove that this record class represents
