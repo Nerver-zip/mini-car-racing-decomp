@@ -74,6 +74,8 @@ std::vector<std::byte> make_payload(std::array<std::int16_t, 4> quad,
     append_face(bytes, triangle, 3);
     append_u32(bytes, 0);
     append_u32(bytes, 0);
+    bytes.push_back(std::byte{1});
+    bytes.push_back(std::byte{2});
     return bytes;
 }
 
@@ -138,6 +140,9 @@ int main() {
                 "wireframe keeps unique polygon boundaries and omits the quad diagonal");
     ok &= check(mesh.source_vertices[0].x == -10 && mesh.source_vertices[0].y == -20,
                 "signed source coordinates are preserved");
+    ok &= check(mesh.faces[0].component_group_id == 1U &&
+                    mesh.faces[1].component_group_id == 2U,
+                "per-face component-group bytes are retained separately from texture selectors");
     const auto minimum = mcr::render::viewer_position(mesh, 0);
     const auto maximum = mcr::render::viewer_position(mesh, 2);
     ok &= check(std::abs(minimum[1] + 0.5F) < 1e-6F &&

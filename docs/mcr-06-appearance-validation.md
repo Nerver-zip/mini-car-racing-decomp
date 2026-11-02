@@ -49,11 +49,12 @@ ctest --preset dev --output-on-failure -R mcr06-canonical-appearance-validation
 ```
 
 The test checks the pinned DAT hash, runs `mcr_vehicle_viewer --validate-all`
-under Xvfb and software OpenGL, parses schema version 5, and checks the exact
+under Xvfb and software OpenGL, parses schema version 6, and checks the exact
 8 × 13 model/variant matrix plus each stage field. It also binds the report to
 the pinned executable hash and RGB565 masks captured in the isolated Wine run.
 Geometry, texture decode, pixel conversion, UV addressing, material binding,
-texture application, GPU draw, and visible geometry pass for all 104 resources
+texture application, component-group metadata, GPU draw, and visible geometry
+pass for all 104 resources
 in the local canonical run. These are viewer pipeline stages, not appearance-
 compatibility passes. The signed selector, texture-descriptor binding,
 projected corners, UV inputs, and native face-normal/intensity arithmetic are
@@ -100,15 +101,15 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced a schema-5 report from run v8 and
+The latest direct canonical render produced a schema-6 report from run v9 and
 104 viewer PPM captures under ignored `analysis/raw/`. To reproduce it, run:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v8.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v8
+  --report analysis/raw/mcr06-stage-matrix-textured-v9.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v9
 ```
 
 The renderer applies textures using the traced signed selector, descriptor
@@ -133,13 +134,15 @@ captures remain local and ignored.
 
 The fresh direct batch and full dev CTest passed all 104 local resources. The
 dev suite passed 18/18; the earlier graphics-free core suite passed 16/16.
-The v8 per-resource report statuses and all 104 PPM files are byte-identical
-to v7. The two attached visual sheets therefore remain current, and no
-duplicate media upload was made. On `main` at
-`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`, PR #8's public `linux` check is
-expected to be `SKIPPED` because the PR is Draft. The protected workflow is
-not present on `main`, GitHub reports zero self-hosted runners, and no protected
-result is available. The two curated qualitative sheets remain attached to the
-private Draft PR. See the
+The v9 report adds component-group metadata and per-resource face counts.
+All 104 v9 PPM captures are byte-identical to v8, so the existing attached
+visual sheets and catalog remain current; no duplicate media upload was made.
+On fetched `main` at
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`, PR #8 is Draft and its public
+`linux` check is `SKIPPED` by the updated Draft-PR condition. The protected
+workflow is absent from `main` (GitHub returned 404 for its path there), and
+the repository reports zero self-hosted runners, so no remote protected result
+is available. The curated visual sheets remain attached to the private Draft
+PR. See the
 [evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) for the
 static trace and current parity limits.

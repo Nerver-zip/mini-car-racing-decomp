@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Render the tracked MCR-06 matrix from a schema-6 canonical run report."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+
+EXPECTED = {(model, variant) for model in range(8) for variant in range(13)}
+MODELS = {
+    0: "Micro",
+    1: "Kleinwagen",
+    2: "Model 2",
+    3: "Model 3",
+    4: "Model 4",
+    5: "Model 5",
+    6: "Model 6",
+    7: "Model 7",
+}
+PIPELINE = (
+    "geometry_pass",
+    "texture_decode_pass",
+    "pixel_format_conversion_pass",
+    "uv_addressing_pass",
+    "material_binding_pass",
+    "texture_application_pass",
+    "component_group_metadata_pass",
+    "gpu_draw_pass",
+    "visible_geometry_pass",
+)
+PIPELINE_LABELS = {
+    "geometry_pass": "Geometry",
+    "texture_decode_pass": "Texture decode",
+    "pixel_format_conversion_pass": "Pixel conversion",
+    "uv_addressing_pass": "UV addressing",
+    "material_binding_pass": "Material binding",
+    "texture_application_pass": "Texture application",
+    "component_group_metadata_pass": "Component-group metadata",
+    "gpu_draw_pass": "GPU draw",
+    "visible_geometry_pass": "Visible geometry",
+}
+
+
+def capture_hashes(directory: Path) -> dict[str, str]:
+    if not directory.is_dir():
+        raise ValueError(f"capture directory does not exist: {directory}")
+    files = sorted(path for path in directory.glob("*.ppm") if path.is_file())
+    if len(files) != 104:
+        raise ValueError(f"expected 104 PPM captures in {directory}, got {len(files)}")
+    return {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in files
+    }
+
+
+def render(
+    report_path: Path,
+    output_path: Path,
+    capture_dir: Path,
+    previous_capture_dir: Path | None,
+) -> None:
+    data = json.loads(report_path.read_text(encoding="utf-8"))
+    resources = data.get("resources")
+    if data.get("schema_version") != 6 or not isinstance(resources, list):
+        raise ValueError("expected a schema-6 report with a resource list")
+    if len(resources) != 104:
+        raise ValueError("expected exactly 104 model/variant rows")
+    if data.get("reference_executable_sha256") != "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af":
+        raise ValueError("report is not bound to the pinned executable")
+    pairs = {(row.get("model_index"), row.get("variant_index")) for row in resources}
+    if pairs != EXPECTED:
+        raise ValueError("report does not contain the complete 8 by 13 matrix")
+    for row in resources:
+        if any(row.get(field) != "pass" for field in PIPELINE):
+            raise ValueError("required pipeline stage did not pass for every resource")
+        counts = row.get("component_group_face_counts")
+        if not isinstance(counts, dict) or sum(counts.values()) != row.get("faces"):
+            raise ValueError("component-group counts do not cover the face count")
+
+    captures = capture_hashes(capture_dir)
+    capture_comparison = "No previous capture comparison was requested."
+    if previous_capture_dir is not None:
+        previous_captures = capture_hashes(previous_capture_dir)
+        status = "byte-identical" if captures == previous_captures else "different"
+        capture_comparison = (
+            f"The 104 PPM captures in `{capture_dir.as_posix()}` are {status} to "
+            f"`{previous_capture_dir.as_posix()}`."
+        )
+
+    resources.sort(key=lambda row: (row["model_index"], row["variant_index"]))
+    pipeline_counts = {
+        field: sum(row[field] == "pass" for row in resources) for field in PIPELINE
+    }
+    report_label = report_path.as_posix()
+    lines = [
+        "# MCR-06 full stage matrix (v9)",
+        "",
+        f"This tracked matrix is generated from the fresh schema-6 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus the per-resource face counts for each group. Stage passes are viewer-pipeline results, not native-appearance compatibility claims.",
+        "",
+        "## Aggregate results",
+        "",
+        "- Matrix shape: 8 models × 13 variants = 104 rows.",
+        "- Required viewer stages (geometry, texture decode, pixel conversion, UV addressing, material binding, texture application, component-group metadata, GPU draw, and visible geometry): "
+        + "; ".join(f"{PIPELINE_LABELS[field]} {count}/104 `PASS`" for field, count in pipeline_counts.items())
+        + ".",
+        "- Viewer-only wheel candidates: 104/104 `INFERRED`, four per row; this is not a native wheel assembly pass.",
+        "- Original-image comparison: 104/104 `NOT_COMPARED`; the available picker captures have unmatched camera, scale, lighting, and runtime variant.",
+        "",
+        "## Per-resource matrix",
+        "",
+        "Pipeline order: Geometry / Decode / Pixel / UV / Material / Apply / Groups / GPU / Visible. Group entries list `group_id:face_count` for every byte value present in that resource.",
+        "",
+        "| Model | Variant | DAT | Vertices | Faces | Textured faces | Textures | Groups (face counts) | Pipeline | Wheels | Reference |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- | --- |",
+    ]
+    for row in resources:
+        model = MODELS[row["model_index"]]
+        groups = ", ".join(
+            f"{int(group)}:{count}"
+            for group, count in sorted(row["component_group_face_counts"].items(), key=lambda item: int(item[0]))
+        )
+        pipeline = " / ".join(row[field].upper() for field in PIPELINE)
+        wheels = f"INFERRED ({row['wheel_instance_count']})"
+        lines.append(
+            f"| {model} | {row['variant_index']} | {row['dat_id']} | {row['vertices']} | {row['faces']} | {row['textured_faces']} | {row['textures']} | {groups} | {pipeline} | {wheels} | {row['reference_comparison_status'].upper()} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "The component-group byte is copied from the post-texture payload tail to native object `+0x4c`; the group builder extracts values 1–9 as component meshes. Canonical resources use values 0–4, and the per-model assignments are stable across all 13 variants. The group names and their relation to normal wheel placements are unverified.",
+            "",
+            "All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. Full picker projection/light matching, runtime variant selection, exact quad span behavior, and protected remote validation remain open. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).",
+            capture_comparison,
+            "",
+        ]
+    )
+    output_path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--capture-dir", type=Path, required=True)
+    parser.add_argument("--previous-capture-dir", type=Path)
+    args = parser.parse_args()
+    try:
+        render(args.report, args.output, args.capture_dir, args.previous_capture_dir)
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+        print(f"MCR-06 matrix rendering failed: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -234,6 +235,8 @@ struct ValidationRow {
     bool uv_mapping{};
     bool material_binding{};
     bool texture_application{};
+    bool component_group_metadata{};
+    std::map<std::uint8_t, std::size_t> component_group_face_counts;
     bool wheel_candidate_rendered{};
     std::string failure;
 };
@@ -251,7 +254,7 @@ void write_validation_report(const std::filesystem::path& path,
         << "\",\n  \"dat_path\": \"" << json_escape(dat_path.string())
         << "\",\n  \"reference_executable_sha256\": "
         << "\"75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af\""
-        << ",\n  \"schema_version\": 5"
+        << ",\n  \"schema_version\": 6"
         << ",\n  \"summary\": {\"total\": " << rows.size()
         << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
         << "},\n  \"gpu_render_mode\": \"per_face_indexed_texture_preview_with_traced_selector_binding_and_wine_rgb565_conversion\""
@@ -261,6 +264,7 @@ void write_validation_report(const std::filesystem::path& path,
         << ",\n  \"uv_addressing\": \"signed corner pairs use u/256 and v/64 texel units; sample=((V>>6&0xff)<<6 | (U>>8&0x3f)) & (opaque_word>>2)\""
         << ",\n  \"uv_rasterization_status\": \"viewer uses screen-space affine interpolation and nearest indexed lookup; exact native span rounding and quad edge ties remain unverified\""
         << ",\n  \"face_metadata_status\": \"canonical post-texture face bytes have zero high nibbles; the renderer backface color exception is absent in the 104-resource corpus\""
+        << ",\n  \"component_group_status\": \"the loader copies one post-texture byte per face to object +0x4c; FUN_00424a70 extracts groups 1-9 as component render objects, distinct from the texture selector at face +28\""
         << ",\n  \"shading_status\": \"native 32-level integer ramp and mask conversion; viewer light direction and resulting face levels are inferred\""
         << ",\n  \"quad_interpolation_status\": \"viewer splits quads on diagonal 0-2; exact native polygon scanline equivalence is unverified\""
         << ",\n  \"wheel_assembly_status\": \"inferred: four observed tire-contact locations are drawn as viewer-only low-poly cylinders; radius and width are heuristics, and the executable's procedural cylinder is not bound to the contact points\""
@@ -289,6 +293,8 @@ void write_validation_report(const std::filesystem::path& path,
             << (r.material_binding ? "pass" : (r.textured_faces == 0U ? "not_applicable" : (r.material ? "fail" : "not_run"))) << "\""
             << ", \"texture_application_pass\": \""
             << (r.texture_application ? "pass" : (r.textured_faces == 0U ? "not_applicable" : (r.material ? "fail" : "not_run"))) << "\""
+            << ", \"component_group_metadata_pass\": \""
+            << (r.component_group_metadata ? "pass" : (r.mesh ? "fail" : "not_run")) << "\""
             << ", \"wheel_assembly_pass\": \""
             << (r.wheel_candidate_rendered ? "inferred" : "unverified") << "\""
             << ", \"wheel_instance_count\": " << r.wheel_instances
@@ -308,7 +314,14 @@ void write_validation_report(const std::filesystem::path& path,
             << (r.visible ? "pass" : (r.draw ? "fail" : "not_run")) << "\""
             << ", \"geometry_pixels\": " << r.geometry_pixels
             << ", \"reference_comparison_status\": \"not_compared\""
-            << ", \"failure_reason\": \"" << json_escape(r.failure) << "\"}"
+            << ", \"component_group_face_counts\": {";
+        bool first_group = true;
+        for (const auto& [group_id, face_count] : r.component_group_face_counts) {
+            if (!first_group) out << ", ";
+            out << "\"" << static_cast<unsigned>(group_id) << "\": " << face_count;
+            first_group = false;
+        }
+        out << "}, \"failure_reason\": \"" << json_escape(r.failure) << "\"}"
             << (i + 1U == rows.size() ? "\n" : ",\n");
     }
     out << "  ]\n}\n";
@@ -348,6 +361,14 @@ void write_validation_report(const std::filesystem::path& path,
                 const auto& vehicle = *attempt.vehicle;
                 row.vertices = vehicle.mesh.source_vertices.size();
                 row.faces = vehicle.mesh.faces.size();
+                row.component_group_metadata = !vehicle.mesh.faces.empty();
+                for (const auto& face : vehicle.mesh.faces) {
+                    if (!face.component_group_id || *face.component_group_id > 9U) {
+                        row.component_group_metadata = false;
+                    } else {
+                        ++row.component_group_face_counts[*face.component_group_id];
+                    }
+                }
                 row.textured_faces = static_cast<std::size_t>(std::count_if(
                     vehicle.mesh.faces.begin(), vehicle.mesh.faces.end(),
                     [](const auto& face) { return render::native_face_uses_texture(face); }));

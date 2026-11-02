@@ -22,6 +22,7 @@ STAGE_FIELDS = (
     "uv_addressing_pass",
     "material_binding_pass",
     "texture_application_pass",
+    "component_group_metadata_pass",
     "wheel_assembly_pass",
     "gpu_draw_pass",
     "visible_geometry_pass",
@@ -86,8 +87,8 @@ def main() -> int:
             return fail(f"viewer report is not valid JSON: {error}")
 
     resources = data.get("resources")
-    if data.get("schema_version") != 5 or not isinstance(resources, list):
-        return fail("report schema version 5 or resource list is missing")
+    if data.get("schema_version") != 6 or not isinstance(resources, list):
+        return fail("report schema version 6 or resource list is missing")
     if data.get("reference_executable_sha256") != "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af":
         return fail("report is not bound to the pinned Asphalt Duell executable")
     pixel_format = data.get("native_pixel_format", {})
@@ -119,6 +120,16 @@ def main() -> int:
             if status not in STAGE_STATUSES:
                 return fail(f"invalid {field} status for resource {pair}")
             counters[field][status] = counters[field].get(status, 0) + 1
+        group_counts = row.get("component_group_face_counts")
+        if (
+            not isinstance(group_counts, dict)
+            or any(not isinstance(count, int) for count in group_counts.values())
+            or sum(group_counts.values()) != row.get("faces")
+        ):
+            return fail(f"component-group counts do not cover every face for resource {pair}")
+        if any(not str(group).isdigit() or int(group) > 9 or not isinstance(count, int) or count <= 0
+               for group, count in group_counts.items()):
+            return fail(f"invalid component-group ID or face count for resource {pair}")
         comparison = row.get("reference_comparison_status")
         if comparison not in {"not_compared", "compared_match", "compared_mismatch"}:
             return fail(f"invalid reference comparison status for resource {pair}")
@@ -133,6 +144,7 @@ def main() -> int:
         "uv_addressing_pass",
         "material_binding_pass",
         "texture_application_pass",
+        "component_group_metadata_pass",
         "gpu_draw_pass",
         "visible_geometry_pass",
     ):
@@ -148,7 +160,7 @@ def main() -> int:
     for field in STAGE_FIELDS:
         print(f"{field}={json.dumps(counters[field], sort_keys=True)}")
     print(f"reference_comparison_status={json.dumps(references, sort_keys=True)}")
-    print("The report validates observed stages separately; inferred wheel geometry is not a native binding pass.")
+    print("The report validates observed stages separately; component groups are not wheel bindings, and inferred wheel geometry is not a native binding pass.")
     return 0
 
 

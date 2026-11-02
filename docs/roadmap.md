@@ -142,9 +142,11 @@ visual parity remain open.
       ramp while retaining wireframe, atlas, grayscale, and raw-palette modes.
 - [x] Keep all 13 authentic DAT variants selectable by numeric catalog index;
       do not assign shared skin names without visual evidence.
-- [x] Trace embedded meshes, selector-extracted components, the projected
-      object draw path, and four animated points. No mesh-to-wheel draw binding
-      was established, so native wheel assembly remains unverified.
+- [x] Trace embedded meshes and the post-texture per-face group byte through
+      selector-based component extraction, activation, queueing, and the
+      projected-face draw path. Four animated points are separately traced.
+      No component-to-wheel placement was established, so native wheel
+      assembly remains unverified.
 - [x] Add an optional viewer-only four-wheel candidate from the traced contact
       positions. The source points are traced; primitive binding and tire
       dimensions remain inferred. The V toggle preserves access to the body
@@ -157,8 +159,9 @@ visual parity remain open.
       runtime value remains unread; projection, lighting, scale, and raster
       output are unmatched. This does not establish pixel parity.
 - [x] Render all 104 resources with textured faces and candidate wheels;
-      refresh the schema-5 stage matrix (latest run v8) and
-      catalog/comparison sheets. See the
+      refresh the schema-6 stage matrix (latest run v9) and verify the
+      existing catalog/comparison sheets against the byte-identical capture
+      set. See the
       [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
       Wheel status stays `inferred`; reference comparison stays `not_compared`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
@@ -175,11 +178,12 @@ Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-5 report from run v8 records 104/104 passes for geometry, texture decode,
+schema-6 report from run v9 records 104/104 passes for geometry, texture decode,
 pixel-format conversion, UV addressing, material binding, texture application,
-GPU draw, and visible geometry. It records four viewer-only candidate wheels
-as `inferred` for all resources and reference comparison as not compared for
-all 104. Native mesh binding remains unverified. The masks are observed for one
+component-group metadata, GPU draw, and visible geometry. It records four
+viewer-only candidate wheels as `inferred` for all resources and reference
+comparison as not compared for all 104. Native wheel binding remains
+unverified. The masks are observed for one
 isolated Wine mode; full picker projection/light matching and exact quad
 interpolation remain open. These pipeline passes do not establish appearance
 parity.

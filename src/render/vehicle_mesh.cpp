@@ -189,6 +189,7 @@ VehicleMeshResult prepare_vehicle_mesh(
         face.texture_selector = source_face->texture_selector;
         face.unknown_word = source_face->unknown_word;
         face.source_byte_31 = source_face->source_byte_31;
+        face.component_group_id = payload.component_group_id(face_index);
         for (std::size_t corner = 0; corner < source_face->corner_count; ++corner) {
             const auto source_index = source_face->vertex_indices[corner];
             if (source_index < 0) {

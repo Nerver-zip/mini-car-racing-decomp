@@ -132,6 +132,15 @@ AsphaltDuellMeshPayloadView::unconsumed_bytes() const noexcept {
     return encoded.subspan(consumed_size);
 }
 
+std::optional<std::uint8_t> AsphaltDuellMeshPayloadView::component_group_id(
+    std::size_t face_index) const noexcept {
+    const auto tail = unconsumed_bytes();
+    if (mode != 1U || face_index >= face_count || tail.size() != face_count) {
+        return std::nullopt;
+    }
+    return std::to_integer<std::uint8_t>(tail[face_index]);
+}
+
 AsphaltDuellMeshPayloadParseResult decode_asphalt_duell_mesh_payload(
     std::span<const std::byte> payload) {
     if (payload.size() > asphalt_duell_mesh_max_payload_size) {

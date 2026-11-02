@@ -36,7 +36,7 @@ float-bit interpretation was incorrect.
 | Palette entries | `count × 4` bytes | `count × 4` bytes | Values passed to a color-conversion helper downstream |
 | Texture count | 1 dword | 1 dword | Number of following texture records |
 | Each texture | 12-byte header + `width × height` bytes | Same | Width, height, one opaque dword, then one byte per sample |
-| Remaining bytes | preserved | preserved | Cursor remainder; semantic role unknown |
+| Remaining bytes | preserved | preserved | Mode 0 remains opaque. In canonical mode-1 vehicle payloads, the remainder is exactly one byte per face; MCR-06 traces these bytes as component-group selectors copied to native object `+0x4c`. |
 
 The layout records the cursor progression observed in `FUN_00417ae0`. Its
 32-byte face record is exposed as a bounded view with named raw fields and the
@@ -67,10 +67,14 @@ color.
   decompression, color conversion, or rendering.
 
 In the 104 mapped canonical assets, the post-texture remainder is one byte per
-face. No consumer of that remainder was identified in the bounded parser,
-resource-slot, and selected per-driver path review; this is not an
-executable-wide negative claim. The reviewed functions and their RVAs are
-listed in the [MCR-04 evidence note](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md#geometry-and-native-bounds-correlation).
+face. For this exact shape, `component_group_id(face_index)` exposes the byte
+without changing the preserved encoded span. Other payload shapes and mode 0
+remain opaque. The loader copies these bytes to object `+0x4c`; MCR-06 traces
+the component builder that selects matching face subsets. Group names and a
+wheel binding remain unknown. The bounded parser and the earlier MCR-04
+resource-slot review do not make executable-wide claims; see the
+[MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md#embedded-meshes-and-wheel-status) and the
+[MCR-04 resource review](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md#geometry-and-native-bounds-correlation).
 `AsphaltDuellMeshPayloadView::vertex_bounds()` computes min/max
 from the three signed coordinate words in the source payload. Native
 preparation copies them to 28-byte records, then the mode-1 path recenters

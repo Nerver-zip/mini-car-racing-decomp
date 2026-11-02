@@ -58,6 +58,8 @@ class MeshFacts:
     texture_headers: bytes
     texture_samples: bytes
     tail: bytes
+    component_group_face_counts: tuple[tuple[int, int], ...]
+    component_group_connected_components: tuple[tuple[int, int], ...]
 
 
 def _u16(data: bytes, offset: int) -> int:
@@ -70,6 +72,32 @@ def _u32(data: bytes, offset: int) -> int:
     if offset < 0 or offset + 4 > len(data):
         raise VerificationError("truncated 32-bit field")
     return struct.unpack_from("<I", data, offset)[0]
+
+
+def _connected_face_component_count(faces: list[tuple[int, ...]]) -> int:
+    """Count components when faces sharing any vertex are adjacent."""
+    if not faces:
+        return 0
+    parents = list(range(len(faces)))
+
+    def find(index: int) -> int:
+        while parents[index] != index:
+            parents[index] = parents[parents[index]]
+            index = parents[index]
+        return index
+
+    def union(left: int, right: int) -> None:
+        left_root = find(left)
+        right_root = find(right)
+        if left_root != right_root:
+            parents[right_root] = left_root
+
+    vertex_owner: dict[int, int] = {}
+    for face_index, face in enumerate(faces):
+        for vertex in face:
+            owner = vertex_owner.setdefault(vertex, face_index)
+            union(face_index, owner)
+    return len({find(index) for index in range(len(faces))})
 
 
 def parse_pe32(data: bytes) -> PeImage:
@@ -139,7 +167,7 @@ def parse_index(data: bytes) -> list[tuple[int, int]]:
     return extents
 
 
-def parse_mode1_mesh(payload: bytes) -> MeshFacts:
+def parse_mode1_mesh(payload: bytes, *, canonical_vehicle: bool = False) -> MeshFacts:
     if len(payload) > MAX_PAYLOAD_SIZE or len(payload) < 40 or _u32(payload, 0) != 1:
         raise VerificationError("resource is not a bounded mode-1 mesh")
     vertex_count = _u32(payload, 36)
@@ -160,6 +188,7 @@ def parse_mode1_mesh(payload: bytes) -> MeshFacts:
         raise VerificationError("face table exceeds resource bounds")
     triangle_count = quad_count = nonzero_fourth = sentinel_selectors = 0
     face_colors = bytearray()
+    active_face_indices: list[tuple[int, ...]] = []
     for index in range(face_count):
         offset = faces_start + index * 32
         indices = struct.unpack_from("<4h", payload, offset)
@@ -177,6 +206,7 @@ def parse_mode1_mesh(payload: bytes) -> MeshFacts:
             raise VerificationError("face corner count is neither 3 nor 4")
         if any(vertex < 0 or vertex >= vertex_count for vertex in indices[:corner_count]):
             raise VerificationError("face index is outside the vertex table")
+        active_face_indices.append(tuple(indices[:corner_count]))
         if texture_selector == 0xFF:
             sentinel_selectors += 1
 
@@ -213,6 +243,23 @@ def parse_mode1_mesh(payload: bytes) -> MeshFacts:
     trailing_bytes = len(payload) - cursor
     if trailing_bytes != face_count:
         raise VerificationError("post-texture remainder does not match the observed face-count length")
+    component_faces: dict[int, list[tuple[int, ...]]] = {}
+    for face_index, group_id in enumerate(payload[cursor:]):
+        if canonical_vehicle and group_id > 9:
+            raise VerificationError(f"face {face_index} has unsupported component group {group_id}")
+        component_faces.setdefault(group_id, []).append(active_face_indices[face_index])
+    component_group_face_counts = tuple(
+        (group_id, len(faces)) for group_id, faces in sorted(component_faces.items())
+    )
+    component_group_connected_components = tuple(
+        (group_id, _connected_face_component_count(faces))
+        for group_id, faces in sorted(component_faces.items())
+        if group_id != 0
+    )
+    if canonical_vehicle and any(
+        component_count != 1 for _, component_count in component_group_connected_components
+    ):
+        raise VerificationError("a nonzero component group is disconnected by shared vertices")
     return MeshFacts(
         vertex_count,
         face_count,
@@ -234,6 +281,8 @@ def parse_mode1_mesh(payload: bytes) -> MeshFacts:
         bytes(texture_headers),
         bytes(texture_samples),
         payload[cursor:],
+        component_group_face_counts,
+        component_group_connected_components,
     )
 
 
@@ -296,7 +345,7 @@ def _verify_mapped_data(exe: bytes, dat: mmap.mmap, repo_root: Path) -> tuple[Pe
         base_tail = None
         for variant_index, resource_id in enumerate(row):
             offset, length = extents[resource_id]
-            mesh = parse_mode1_mesh(dat[offset : offset + length])
+            mesh = parse_mode1_mesh(dat[offset : offset + length], canonical_vehicle=True)
             if any(face_flag & 0xF0 for face_flag in mesh.tail):
                 raise VerificationError(
                     f"model row {model_index} variant {variant_index} has a nonzero "
@@ -344,6 +393,12 @@ def _verify_mapped_data(exe: bytes, dat: mmap.mmap, repo_root: Path) -> tuple[Pe
         ):
             raise VerificationError(f"model row {model_index} geometry metrics vary by variant")
         facts.append(first)
+        if any(
+            (item.component_group_face_counts, item.component_group_connected_components)
+            != (first.component_group_face_counts, first.component_group_connected_components)
+            for item in family_facts[1:]
+        ):
+            raise VerificationError(f"model row {model_index} component groups vary by variant")
         total_triangles += sum(item.triangles for item in family_facts)
         total_quads += sum(item.quads for item in family_facts)
         total_nonzero_fourth += sum(item.nonzero_fourth_indices for item in family_facts)
@@ -377,6 +432,14 @@ def main(argv: list[str]) -> int:
         ):
             section, rva, offset = map_va_to_file_offset(pe, va, length)
             print(f"VA {va:#x} -> RVA {rva:#x} -> file {offset:#x} ({section.name})")
+        for model_index, mesh in enumerate(facts):
+            groups = ", ".join(f"{group}:{count}" for group, count in mesh.component_group_face_counts)
+            print(f"model row {model_index} component groups: {{{groups}}}")
+            components = ", ".join(
+                f"{group}:{count}"
+                for group, count in mesh.component_group_connected_components
+            )
+            print(f"model row {model_index} nonzero-group connected components: {{{components}}}")
         print(f"variant offsets: {variants}")
         for index, (row, mesh) in enumerate(zip(cpp_rows, facts)):
             print(

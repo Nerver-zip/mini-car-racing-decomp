@@ -38,7 +38,7 @@ match [ADR-0001](../../docs/decisions/0001-asphalt-duell-reference.md).
 | Face bytes `+24..+26` | `FUN_00415550` (`0x15550`) truncates the three source bytes to the red, green, and blue channel widths obtained from DirectDraw. `FUN_00413e40` (`0x13e40`) multiplies these quantized values by the face level and packs them at the corresponding mask shifts for the flat-color path. | Channel order and integer operations are observed. The viewer uses the same order and operations after deriving a face level from its inferred light direction. |
 | Palette words | `FUN_004153d0` (`0x153d0`) creates 32 intensity levels. Each source channel byte is multiplied by `level + 5`, divided by 36 with integer truncation, reduced to its DirectDraw width, and shifted into its mask. Source high/middle/low bytes map to red/green/blue. | The conversion is observed. The isolated Wine run reports RGB565 masks on the primary surface; this format is specific to that captured 640×480×16 environment. |
 | Face byte `+28` | `FUN_00417ae0` copies the byte into internal face `+0x2c`. `FUN_00413e40` treats it as signed: a negative selector or flagged backface takes the flat-color path; a zero prepared color word selects the textured path in `FUN_00413df0`. `FUN_004142e0` uses the selector to index a descriptor at `this + 0x50 + selector * 0x18`. | Source selector to descriptor binding is observed. All nonnegative selectors in the canonical 104 resources fit the texture table; `0xff` is the flat sentinel. The viewer uses this binding on the textured face path. |
-| Post-texture remainder | The canonical payload has one byte per face. `FUN_00413e40` reads its high nibble when deciding whether a backface may enter the flat-color path. | The 104-resource corpus uses values 0–4 only, so every high nibble is zero and this backface exception is absent in the canonical assets. This was independently checked by `verify_vehicle_resources.py`. |
+| Post-texture byte per face | `FUN_00417ae0` copies the `face_count` bytes following the texture samples to native object `+0x4c`. `FUN_00416820` selects faces by equality against that byte; `FUN_00424a70` requests groups 1–9 and builds component subsets. | This group selector is distinct from the texture descriptor selector at face byte `+28`. `FUN_00413e40` also reads the byte's high nibble for a backface exception; canonical values are 0–4, so all high nibbles are zero. Group names and wheel binding remain unknown. |
 
 `FUN_00413df0` (RVA `0x13df0`, Evidence
 `ev_b966b91514eb2bfd05ffb2d1fccd63772898fef4e0ff3e668f9d02f34e6c6215`)
@@ -406,6 +406,58 @@ No claim of original pixel-format parity is made.
 
 ## Embedded meshes and wheel status
 
+The post-texture byte is now traced through the component consumers. In the
+canonical executable (`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`),
+`FUN_00417ae0` copies exactly one byte per face from the cursor after the last
+texture sample into object `+0x4c` (RVA `0x17ae0`, Evidence
+`ev_0d9a1dca6966816f1c920a5245af1e1c35f2ac0bca48712c4b71197608ef8ea5`).
+`FUN_00416820` selects faces whose byte equals the requested value (RVA
+`0x16820`, Evidence
+`ev_c14c06c24b7585de3ef785c5fa8624781d127ff43346fb849f9757947e10edf5`), and
+`FUN_00424a70` checks values 1–9 and asks `FUN_004166f0` to create each matching
+subset (RVA `0x24a70`, Evidence
+`ev_f6d811843d5827feb0c7e8686c0d9f184e806c5f0f4ca3708a0fe6e5ce1b4388`, and
+`ev_653dff58cc6fc1289d1a4cae98fc1050777272bbb3b6be49cd0dbcf910483d52`). The
+subset is stored in per-model component data by `FUN_004102a0` (RVA `0x102a0`,
+Evidence `ev_93eaa25ed44672dd270e7b6a26b80a66e7277c754d733e7cec92d30e1cf2748a`).
+This is a separate byte from face `+28`, which chooses a texture descriptor.
+The byte's high nibble is also checked by `FUN_00413e40`, but every canonical
+tail value is 0–4, so that renderer flag is zero in this corpus.
+
+The consumer chain continues through `FUN_00410460`, which activates
+randomized component records, `FUN_004106e0`, which queues active records into
+the type-0 projected scene list, and `FUN_00423c50`, which sends type-0 objects
+through `FUN_00413700` and `FUN_004137a0` (Evidence
+`ev_215dd7f08428ccd5da689e2d54e50a279b4cfa63c5137a2e5aa52b3fdc10798f`,
+`ev_1302fd51d5c07ffc7e25c3f72c4a8dda5f752ef9b377be5a2b333f35429c3bab`, and
+`ev_e54b2f61698b53d0364cb3a9e7e639b6e824dc2598a2e166a31c1eaaacdaf204`).
+That establishes that extracted component meshes can reach the same projected
+face renderer. The records are a temporary component path; neither their
+labels nor a normal wheel placement is established.
+
+An all-104-resource parse of the canonical DAT reports these per-face group
+counts. The assignments and counts are identical across all 13 variants in
+each model row:
+
+| Model row | Default DAT | Group 0 | Group 1 | Group 2 | Group 3 | Group 4 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 266 | 100 | 16 | 4 | 12 | 0 |
+| 1 | 279 | 231 | 5 | 6 | 5 | 0 |
+| 2 | 253 | 258 | 2 | 4 | 2 | 0 |
+| 3 | 292 | 279 | 10 | 6 | 0 | 0 |
+| 4 | 305 | 102 | 6 | 6 | 18 | 0 |
+| 5 | 344 | 238 | 12 | 2 | 6 | 6 |
+| 6 | 318 | 222 | 11 | 10 | 6 | 0 |
+| 7 | 331 | 160 | 6 | 4 | 2 | 8 |
+
+No canonical vehicle uses groups 5–9. Each nonzero group forms one connected
+vertex component in its model mesh, using shared vertices to define face
+adjacency; that geometry alone does not name the part. The independent check is
+in `analysis/scripts/verify_vehicle_resources.py`. The schema-6 report carries
+the same counts for every resource. REA observations are preserved in the
+ignored hash-bound bundle
+`analysis/raw/evidence-bundles/mcr06-component-group-trace-20261102-v1.json`.
+
 `FUN_00424900` (RVA `0x24900`, Ghidra body Evidence
 `ev_38e3a6011af7531740a07cccc36ce714dae08ae9a72b0cf798d450b06563b080`)
 calls `FUN_00416a20` (RVA `0x16a20`), which returns five (body Evidence
@@ -742,8 +794,9 @@ numeric variant labels. The updated thumbnail comparison and 104-preview
 catalog sheet are attached to the private Draft PR; full-resolution captures
 remain under ignored `analysis/raw/`.
 
-The v11 comparison sheet uses the four isolated picker captures above and the
-v7 viewer renders at variants 0 and 8. Reproduce it with:
+The original attachment is the v11 comparison sheet. It was regenerated as
+v12 from the fresh v9 viewer captures; the files are byte-identical because
+the 104 v9 captures match v8. Reproduce v12 with:
 
 ```sh
 python3 analysis/scripts/render_mcr06_pr_evidence.py \
@@ -751,8 +804,8 @@ python3 analysis/scripts/render_mcr06_pr_evidence.py \
   --kleinwagen-capture analysis/raw/runtime-traces/mcr03/followup/20261101T140149Z-721594/screen.png \
   --meloreas-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
   --hengst-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
-  --viewer-dir analysis/raw/mcr06-native-all-variants-v7 \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v11.png
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v9 \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v12.png
 ```
 
 The script crops the native menu thumbnail from the game's 640×480 private
@@ -778,17 +831,19 @@ standard OpenGL draw path has not yet been routed through this helper. The atlas
 retains raw palette-byte diagnostics; grayscale-index and wireframe modes
 remain available.
 
-The schema-version-5 `--validate-all` report records geometry, texture decode,
+The schema-version-6 `--validate-all` report records geometry, texture decode,
 pixel-format conversion, UV addressing, material binding, texture application,
-candidate wheel assembly, GPU draw, visible geometry, and reference comparison
-independently. The latest canonical run reports 104/104 passes for geometry,
-texture decode, pixel conversion, UV addressing, material binding, texture
-application, GPU draw, and visible geometry. Four viewer-only wheel candidates
-were rendered for each resource; that stage is `inferred` for all 104, while
-native mesh binding remains unverified. Reference comparison remains
-`not_compared` for all 104. The tracked [full 104-row stage matrix](mcr-06-stage-matrix.md)
-lists each resource and its pipeline outcomes. The refreshed v8 run report is
-`analysis/raw/mcr06-stage-matrix-textured-v8.json`. Face-normal and intensity
+component-group metadata, candidate wheel assembly, GPU draw, visible
+geometry, and reference comparison independently. The fresh canonical run
+reports 104/104 passes for geometry, texture decode, pixel conversion, UV
+addressing, material binding, texture application, component-group metadata,
+GPU draw, and visible geometry. Each row reports the per-face group counts.
+Four viewer-only wheel candidates were rendered for each resource; that stage
+is `inferred` for all 104, while native wheel binding remains unverified.
+Reference comparison remains `not_compared` for all 104. The tracked
+[full 104-row stage matrix](mcr-06-stage-matrix.md) lists each resource, group
+counts, and pipeline outcomes. The fresh v9 report is
+`analysis/raw/mcr06-stage-matrix-textured-v9.json`. Face-normal and intensity
 arithmetic are traced; picker coefficients/orientation, other pixel formats,
 native wheel binding, quad edge behavior, and matched-image parity remain open.
 The picker-specific DirectDraw resolve is implemented as a separately tested
@@ -806,31 +861,38 @@ python3 analysis/scripts/verify_vehicle_resources.py \
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v8.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v8
+  --report analysis/raw/mcr06-stage-matrix-textured-v9.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v9
+python3 analysis/scripts/render_mcr06_stage_matrix.py \
+  --report analysis/raw/mcr06-stage-matrix-textured-v9.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v9 \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v8 \
+  --output analysis/evidence/mcr-06-stage-matrix.md
 ```
 
-The latest dev CTest run passed 18/18, including the synthetic renderer smoke,
-local-asset decoder checks, the new 2x resolver regressions, and the canonical
-104-resource matrix test. The prior core preset passed 16/16. The resource
-verifier checked the pinned EXE and DAT hashes, all 104 resources, and zero
-high-nibble tail flags. The direct batch run reported 104 resources, 104
-visible, and 0 failed under Mesa llvmpipe. It recorded 104 passes for geometry,
-decode, pixel conversion, UV addressing, material binding, texture application,
-GPU draw, and visible geometry; wheel candidates are `inferred` for all 104 and
-reference comparison is not compared for all 104. Fresh PPM previews for all
-104 pairs are in `analysis/raw/mcr06-native-all-variants-v8/`. Their per-row
-stage values match v7 exactly, so the already attached v11 qualitative sheet
-and v7 all-vehicle sheet still represent these same renderer outputs; no
-duplicate media upload was needed.
+The current dev CTest run passed 18/18, including the synthetic renderer smoke,
+local-asset decoder checks, the 2x resolver regressions, and the canonical
+104-resource matrix test. The core preset passed 16/16. The resource verifier
+checked the pinned EXE and DAT hashes, all 104 resources, zero high-nibble tail
+flags, stable group assignments across each 13-variant row, and one connected
+vertex component for every nonzero group. The direct batch run reported 104
+resources, 104 visible, and 0 failed under Mesa llvmpipe. It recorded 104
+passes for geometry, decode, pixel conversion, UV addressing, material
+binding, texture application, component-group metadata, GPU draw, and visible
+geometry; wheel candidates are `inferred` for all 104 and reference comparison
+is `not_compared` for all 104. Fresh PPM previews for all 104 pairs are in
+`analysis/raw/mcr06-native-all-variants-v9/`; all 104 match v8 byte for byte.
+The existing v11 qualitative sheet and v7 all-vehicle sheet therefore still
+represent these renderer outputs, so no duplicate media upload was made.
 
-The public `ci.yml` remains asset-free. Updated `main` intentionally skips CI
-for Draft PRs, so PR #8's public `linux` check is expected to be skipped. The
-protected workflow is manually dispatched from `main`, but currently exists only on the
-feature branch; the repository has no self-hosted runner, and the PR remains
-Draft. The protected canonical workflow has not run, so no remote protected
-pass is claimed. It requires the documented environment approval, runner
-label, and read-only asset mounts. See
+The public `ci.yml` remains asset-free. Fetched `main` at
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5` intentionally skips checks for
+Draft PRs; PR #8 is Draft and its public `linux` check is `SKIPPED`. The
+protected workflow is not present on `main` (the GitHub contents API returned
+404 for that path), and the repository reports zero self-hosted runners. No
+remote protected pass is available. The protected workflow remains on the
+feature branch and requires the documented environment approval, runner label,
+and read-only asset mounts after it is available from `main`. See
 [the validation guide](../../docs/mcr-06-appearance-validation.md) for the
 setup and reproducible commands.
 

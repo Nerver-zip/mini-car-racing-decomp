@@ -760,3 +760,71 @@ window. Run artifacts are ignored under
 This is a debugger-launch failure, not evidence of game behavior; no runtime
 variant or normal-view mode value was captured, so both review gates remain
 open.
+
+## feat(mcr-06): trace per-face component groups
+
+2026-11-01. Fresh REA/Ghidra observations are bound to AsphaltDuell.exe SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. The
+loader `FUN_00417ae0` (RVA `0x17ae0`) copies one post-texture byte per face to
+object `+0x4c` (`ev_0d9a1dca6966816f1c920a5245af1e1c35f2ac0bca48712c4b71197608ef8ea5`).
+`FUN_00416820` selects matching faces and `FUN_00424a70` builds subsets for
+values 1–9 (`ev_c14c06c24b7585de3ef785c5fa8624781d127ff43346fb849f9757947e10edf5`,
+`ev_f6d811843d5827feb0c7e8686c0d9f184e806c5f0f4ca3708a0fe6e5ce1b4388`). The
+active component path queues type-0 objects to the projected-face renderer;
+these bytes are distinct from the texture selector at face `+28`. The exact
+part names and any relationship to normal wheel placements remain unknown. The
+50-record local REA bundle is ignored at
+`analysis/raw/evidence-bundles/mcr06-component-group-trace-20261102-v1.json`.
+
+The portable mesh view now exposes the byte only for mode-1 payloads whose
+remainder is exactly one byte per face, and `VehicleFace` retains it separately
+from the texture selector. The validation report is schema 6 and records
+per-resource component-group metadata/counts. The independent verifier checks
+all 104 mapped resources, identical group assignments across each 13-variant
+family, group values in the observed 0–9 range, and shared-vertex connectivity
+of each nonzero group. Canonical values are 0–4; the group names are not
+inferred from their geometry.
+
+The v9 Xvfb/llvmpipe batch rendered 104/104 resources with 104 visible and zero
+failures. Geometry, texture decode, pixel conversion, UV addressing, material
+binding, texture application, component-group metadata, GPU draw, and visible
+geometry each pass 104/104. Four viewer-only wheel candidates remain
+`inferred`; reference comparison remains `not_compared`. All 104 v9 PPM files
+are byte-identical to v8. The v12 comparison sheet regenerated from v9 is also
+byte-identical to the existing v11 attachment, so existing PR visual
+attachments remain current and were not uploaded again.
+
+The core CTest suite passed 16/16 and the dev suite passed 18/18, including the
+canonical 104-resource check. `run_mcr03-wine.sh --smoke-only` passed for the
+read-only pinned ISO; prior isolated picker captures still provide only
+qualitative, unmatched views. Fetched `main` is
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`; PR #8 remains Draft and its public
+`linux` check is skipped by the Draft condition. The protected workflow is not
+available from `main`, and GitHub reports zero self-hosted runners, so no
+remote protected result exists. Keep the recommendation NEEDS FOLLOW-UP and the
+PR Draft while native wheel identity/placement, runtime variant and mode,
+matched projection/light/raster comparison, and protected validation remain
+open.
+
+Reproduction:
+
+```sh
+cmake --preset core
+cmake --build --preset core --parallel 4
+ctest --preset core --output-on-failure
+cmake --preset dev
+cmake --build --preset dev --parallel 4
+ctest --preset dev --output-on-failure
+python3 analysis/scripts/verify_vehicle_resources.py \
+  original/asphalt-duell/AsphaltDuell.exe extracted/asphalt-duell/datfile.dat
+LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
+  xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
+  build/dev/mcr_vehicle_viewer --validate-all \
+  --report analysis/raw/mcr06-stage-matrix-textured-v9.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v9
+python3 analysis/scripts/render_mcr06_stage_matrix.py \
+  --report analysis/raw/mcr06-stage-matrix-textured-v9.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v9 \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v8 \
+  --output analysis/evidence/mcr-06-stage-matrix.md
+```

@@ -19,6 +19,10 @@ struct VehicleFace {
     std::uint8_t texture_selector{};
     std::uint16_t unknown_word{};
     std::uint8_t source_byte_31{};
+    // The native loader copies one tail byte per face to object +0x4c and
+    // extracts component faces by this value. Its part names and wheel
+    // binding remain unresolved.
+    std::optional<std::uint8_t> component_group_id;
 };
 
 // The pinned game's scanline sampler treats the low UV halfword as a
