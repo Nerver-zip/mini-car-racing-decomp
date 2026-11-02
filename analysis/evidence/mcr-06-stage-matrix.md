@@ -9,14 +9,25 @@ This tracked matrix is generated from the fresh schema-9 report at `analysis/raw
 - Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Angle bytes are traced to steering on wheel groups 1-2 and spin on all four groups; the viewer exposes byte-stepped diagnostic poses, while batch captures retain the zero-angle baseline. Live vehicle values and matched nonzero-angle projection remain unverified.
 - Native visibility masks: `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. Static cell/span meanings are resolved; the runtime-selected resource and view mask remain unknown.
 - Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The 8.8 coefficient conversion matches `FUN_004255d0`; the fixed-point body transform and mode-2 viewport clipping are applied. Center placement is a viewer input; native runtime offsets, live angle, lighting, and renderer row-span masks remain unmatched.
-- Original-image comparison: 104/104 `NOT_COMPARED`; four representative silhouette reviews remain qualitative, and picker projection, lighting, rasterization, and selected DAT-to-render binding do not match yet.
-- Color-only candidate ranking from `analysis/raw/mcr06-variant-color-ranking-v11-native-viewport-v25.json`: variant 8 ranked first in 32/32 hue-histogram comparisons. This does not identify the runtime DAT variant or establish appearance parity.
-- Silhouette candidate comparison from `analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json`: mean best-angle IoU 0.7539 / 0.7583 for variants 0 / 8; wins 2 / 2 across 4 isolated picker captures. The masks include livery and all rendered non-background surfaces, including the pale lower faces visible in these candidates, and independently normalize framing; they rank viewpoint and shape only, not pixel parity.
-- Projected-winding culling diagnostic from `analysis/raw/mcr06-angle-review-four-representatives-culling-v25.json`: mean best-angle IoU 0.758282 off / 0.762902 on; culling-on wins 3 rows and loses 1. The viewer's projected-area test is not equivalent to `FUN_00413e40`'s transformed-normal and face-flag gate; this is qualitative evidence, and the 104-resource baseline remains culling-off.
+- Original-image comparison: 104/104 `NOT_COMPARED`; the eight-model silhouette ranking below is qualitative and does not measure screen scale, placement, lighting, visibility, rasterization, or final pixel parity.
+- Color-only candidate ranking from `analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/variant-color-ranking.json`: variant 8 ranked first in 30/32 hue-histogram comparisons (Micro 4/4; Kleinwagen 2/4 (variant 12 leads 2); Straßenkreuzer 4/4; Kleinlaster 4/4; Transporter 4/4; Multi 4/4; Meloreas 4/4; Hengst 4/4). This is candidate evidence, not a live runtime DAT selection or appearance-parity result.
 
-## Isolated picker startup DAT reads
+## Isolated picker row cycle and startup DAT reads
 
-The path-filtered trace from isolated run `20261102T115002Z-1066106` records one complete read of each model's variant-8 resource. The 55-second picker capture is visually labeled `Kleinwagen`. The DAT ID-to-model/variant association comes from the static MCR-04 table mapping. Because all eight model resources were read as a batch, this proves preload access; it does not prove which resource the currently selected vehicle rendered from or expose the live selection field.
+The path-filtered trace from isolated run `20261102T135021Z-1083342` records one complete read of each model's variant-8 resource. The run captured the eight picker rows in one cycle. Labels were read visually from the private-Xvfb screenshots; model-row associations use the pinned MCR-04 label table and are not live memory reads. The DAT ID-to-model/variant association comes from the static MCR-04 table mapping. Because all eight model resources were read as a batch, this proves preload access; it does not prove which resource the currently selected vehicle rendered from or expose the live selection field.
+
+No DAT resource in the visibility-selector candidate set (IDs 0–39 and 41–50) was read during this picker cycle. The capture therefore does not identify a selected row-run map or applied group mask.
+
+| Capture | Visible picker label | Model row from the pinned label table | Screenshot SHA-256 |
+| ---: | --- | ---: | --- |
+| 52s | Kleinwagen | 1 | `1a1987a878bd6256b98b6ca1b5885220c4a197f22dc2fe7222156bf04807d910` |
+| 56s | Straßenkreuzer | 2 | `9afc8ba7daf57116b4301aa663110ed1a5daf6ef469f30af8542e23ae816d33a` |
+| 60s | Kleinlaster | 3 | `81123bbe11a59b90edacec439f58c79101bd139b48b78d1ce7a4123379907717` |
+| 64s | Transporter | 4 | `0f377e8908f943bbc19779fc2ce0a67164c9a1f28ee45361e5843d8d43e5bd9a` |
+| 68s | Multi | 5 | `ed23deeb0548adb8592c0628e7379fc00ca4e184fb1cb2f8bfe2eaa17db9fd95` |
+| 72s | Meloreas | 6 | `63c934c8e85a5187a61c29975a8a833cf8fe4a9ed243b0b3d8a3bae7ac794905` |
+| 76s | Hengst | 7 | `88750319747ab8b4ac2e91df596e425eb2bf4a7af8551597097a18af1f613038` |
+| 80s | Micro | 0 | `0223817d0da39e1130ad78f08ed431711b669d13586deddc98872344b8240bb1` |
 
 | Model | Model row | DAT ID | Variant | Archive offset | Length | Read bytes | Unique bytes | Read calls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -29,7 +40,24 @@ The path-filtered trace from isolated run `20261102T115002Z-1066106` records one
 | Meloreas | 6 | 326 | 8 | 308446768 | 64965 | 64965 | 64965 | 1 |
 | Hengst | 7 | 339 | 8 | 309076649 | 38132 | 38132 | 38132 | 1 |
 
-Trace SHA-256: `1a6544e3632fc5e09fd0c1d399a3ea4c0b1ec574cdde0cf0a6e2ef063e9c5a5c`. The trace contains no read buffer contents; the summarized report is `analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/dat-read-summary.json` under ignored `analysis/raw/`.
+Trace SHA-256: `1f33f68c86e4de99faa5ba0ca4eaf710b783a9df25aa008f908a04a45ac1f0f1`. The trace contains no read buffer contents; the summarized report is `analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/dat-read-summary.json` under ignored `analysis/raw/`.
+
+## Picker model, variant candidate, and projection review
+
+Runtime labels are mapped to model rows using the pinned MCR-04 text-table evidence. The DAT trace shows all eight variant-8 payloads preloaded in one run, while color ranking puts variant 8 first in 30/32 row/threshold combinations. These observations support variant 8 as a candidate; they do not directly read the selected DAT value from the live renderer.
+
+The same-model silhouette sweep gives mean best-angle IoU 0.769395 with projected-winding culling off and 0.775150 on. Culling-on wins 5 rows and loses 3; the scores independently normalize the vehicle masks and do not compare screen scale, position, lighting, occlusion, or pixels.
+
+| Model | Row | Original capture | Variant-8 color rank | Best yaw, culling off | Silhouette IoU, off | Best yaw, culling on | Silhouette IoU, on | Δ IoU (on-off) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Micro | 0 | 80s | 8: 4/4 | 200° | 0.841294 | 200° | 0.864852 | +0.023558 |
+| Kleinwagen | 1 | 52s | 8: 2/4; 12: 2/4 | 160° | 0.782038 | 160° | 0.779332 | -0.002706 |
+| Straßenkreuzer | 2 | 56s | 8: 4/4 | 320° | 0.791841 | 320° | 0.802714 | +0.010873 |
+| Kleinlaster | 3 | 60s | 8: 4/4 | 120° | 0.706633 | 120° | 0.695428 | -0.011205 |
+| Transporter | 4 | 64s | 8: 4/4 | 280° | 0.827263 | 280° | 0.846100 | +0.018837 |
+| Multi | 5 | 68s | 8: 4/4 | 80° | 0.752149 | 80° | 0.772095 | +0.019946 |
+| Meloreas | 6 | 72s | 8: 4/4 | 240° | 0.639988 | 240° | 0.623359 | -0.016629 |
+| Hengst | 7 | 76s | 8: 4/4 | 40° | 0.813953 | 40° | 0.817323 | +0.003370 |
 
 ## Per-resource matrix
 

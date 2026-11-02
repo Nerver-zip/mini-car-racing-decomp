@@ -2775,3 +2775,94 @@ Unverified: captured live values in the original process, the optional sample
 stream's producer semantics, and pixel parity for a nonzero native wheel pose.
 The offline diagnostic is now evidence-mapped but still does not sample game
 state; the 104-resource catalog remains the zero-angle baseline.
+
+## 2026-11-02 follow-up: eight-row runtime picker and projection review
+
+This pass is limited to picker row selection, variant candidates, projected
+silhouettes, and visibility behavior. The canonical inputs remain bound to
+`AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and
+`datfile.dat` SHA-256
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+
+### Observed in the isolated runtime
+
+The headless Wine/Xvfb picker run `20261102T135021Z-1083342` reached the
+vehicle picker. One row cycle captured the visible labels at 52, 56, 60, 64,
+68, 72, 76, and 80 seconds: `Kleinwagen`, `Straßenkreuzer`, `Kleinlaster`,
+`Transporter`, `Multi`, `Meloreas`, `Hengst`, then `Micro`. The screenshots and
+input logs are local under the ignored run directory. Their hashes and
+label-to-row mapping are recorded in the [updated stage matrix](mcr-06-stage-matrix.md).
+A later scheduled repeat, `20261102T140735Z-1088123`, remained at the main menu
+and read only startup/profile resources; it is excluded from the picker sample.
+
+The path-filtered, buffer-free DAT trace has SHA-256
+`1f33f68c86e4de99faa5ba0ca4eaf710b783a9df25aa008f908a04a45ac1f0f1` and no
+failed reads. It records one full read of each variant-8 model payload:
+Micro 274, Kleinwagen 287, Straßenkreuzer 261, Kleinlaster 300, Transporter
+313, Multi 352, Meloreas 326, and Hengst 339. For every row the unique bytes
+equal the DAT entry length. This is a batch preload; it does not show which
+payload the selected vehicle submitted to the renderer. The trace contains no
+read buffer contents.
+
+No resource ID in the visibility-selector candidate set 0–39 and 41–50 was
+read during this picker cycle. That observation does not identify a selected
+visibility payload or prove a particular row-run mask was applied; the runtime
+map and group mask remain unobserved.
+
+### Static model-row binding corroboration
+
+On this pinned executable, `FUN_0041cd70` (RVA `0x1cd70`; pseudocode Evidence
+`ev_10d1ffc2f651eb77f829bcf3ccd72e99a56384252ee3a0e7f80a0dfe346c12e9`,
+assembly Evidence
+`ev_5bad48b9e0e9a8065a29f1df4e44ec5dbea958fdcfbb67d15b59d0b0869558f2`)
+creates the picker child and calls `FUN_004017b0` at VA `0x41ce38`. The child
+stores the root model-table pointer at `+0x16c8`; `FUN_0041cd70` writes the
+current row at VA `0x41cf1c` to child `+0x16cc`. `FUN_004017b0` (RVA
+`0x17b0`; pseudocode Evidence
+`ev_66771bca257b227fa921d3ba522fe734ab7e8bfb09b515018b45baeafc165471`,
+assembly Evidence
+`ev_8b6857e7ae66e505da2ca6402ecd98f8dd963553b20a0f98647b0baff190051c`)
+stores the table pointer and builds preview geometry.
+
+An unassigned `.text` block at VA `0x401d44` (RVA `0x1d44`) reads the row
+from `this+0x16cc`, the table pointer from `this+0x16c8`, then indexes a
+108-byte record and reads its field at `+0x10`. It calls `FUN_0044ee10` at VA
+`0x401d5f`. The lookup (RVA `0x4ee10`, pseudocode Evidence
+`ev_cf842f2023fad28e21b4f235ed8203cbf2cd5449f53d49523db4109ea395cd3d`; call
+reference Evidence
+`ev_eb934d7ff7f1635b886aa8f74902d756d0a4aed84716aa6e68340fb9af33e784`)
+maps the model/variant selector to a DAT ID. This supports the row/table/data
+flow, but no live table value or active render-resource pointer was sampled.
+
+### Variant and projection candidates
+
+The original picker thumbnails were compared with all 13 local viewer variants
+for each of the eight captured rows. A normalized hue-histogram ranking places
+variant 8 first in 30 of 32 row/threshold comparisons: all four metrics for
+seven models; for `Kleinwagen`, variants 8 and 12 lead two metrics each. This
+supports variant 8 as the leading visual candidate, not as a verified live
+selection. The attached sheet displays each original thumbnail beside all 13
+candidates; camera, scale, lighting, and raster placement remain unmatched.
+
+Same-model variant-8 angle sweeps cover all eight rows at 10-degree yaw steps.
+Best independently normalized silhouette IoU averages 0.769395 with viewer
+projected-winding culling off and 0.775150 on. Culling-on improves five rows
+and reduces three; the best yaw is unchanged for each row. The small mixed
+change does not establish native visibility behavior, so the 104-resource
+baseline stays culling-off. The per-row angles, scores, deltas, and screenshot
+hashes are in the [stage matrix](mcr-06-stage-matrix.md).
+
+### Evidence status
+
+- **Observed:** eight visible picker labels in one isolated row cycle; full
+  reads of the eight variant-8 DAT entries; no reads of visibility-selector
+  candidate IDs in this run; qualitative per-model color and silhouette ranks.
+- **Inferred:** visible labels correspond to model rows 0–7 through the pinned
+  label table; variant 8 is the strongest overall visual candidate; the static
+  picker setup routes a row/table field into the model/variant DAT lookup.
+- **Unverified:** the live table's variant value, the selected row's exact
+  DAT-to-render binding, picker screen-space scale/offset/light, selected
+  visibility resource and group mask, and pixel parity. The complete 104-row
+  matrix still reports every original reference as `NOT_COMPARED` and every
+  runtime visibility mask as `NOT_APPLIED`.

@@ -859,3 +859,76 @@ python3 analysis/scripts/render_mcr06_picker_angle_review.py \
 Regenerate the 104-row matrix using the merged angle report in place of the
 earlier Kleinwagen-only report. The viewer stages remain 104/104 `PASS`; the
 reference column remains `NOT_COMPARED` for every row.
+
+## 2026-11-02 eight-row picker and projection stabilization
+
+The latest isolated private-Xvfb run is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/`. Its
+screenshots show the picker labels at 52–80 seconds in this order: Kleinwagen,
+Straßenkreuzer, Kleinlaster, Transporter, Multi, Meloreas, Hengst, Micro.
+Each visible label maps to a model row through the pinned MCR-04 string table.
+A later scheduled repeat remained at the main menu and is excluded from the
+picker sample.
+The path-filtered DAT trace has SHA-256
+`1f33f68c86e4de99faa5ba0ca4eaf710b783a9df25aa008f908a04a45ac1f0f1`; it
+records one full read of each row's variant-8 resource and no failed reads.
+Those eight reads are a batch preload, so they do not establish the live
+selected DAT-to-render pointer. The run read none of the visibility-selector
+candidate resources 0–39 or 41–50 and does not reveal the active row-run map.
+
+The all-variant review compares each original thumbnail with all 13 matching
+viewer variants. Variant 8 ranks first in 30/32 color-histogram combinations;
+`Kleinwagen` splits its four metrics evenly between variants 8 and 12. This
+supports variant 8 as the leading candidate, but does not read the live
+variant field. Matching-model variant-8 angle sweeps produce mean normalized
+silhouette IoU 0.769395 with projected-winding culling off and 0.775150 on.
+Culling-on improves five rows and reduces three, so its small mixed score
+change does not justify changing the 104-resource baseline from culling-off.
+The per-row labels, candidate ranks, best yaw/IoU, culling delta, and capture
+hashes are in the [updated stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
+These normalized silhouettes do not measure the native camera scale, screen
+offset, lighting, rasterization, visibility mask, or pixel parity. All 104
+original-reference statuses remain `NOT_COMPARED`; all 104 visibility-mask
+statuses remain `NOT_APPLIED`.
+
+The picker row/table binding is documented with pinned EXE RVA/instruction
+evidence in the [primary appearance log](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-eight-row-runtime-picker-and-projection-review).
+The comparison sheet is retained locally at
+`analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/eight-model-variant-review.png`
+and published to PR #8 using GitHub CLI `--attach`.
+
+Regenerate the buffer-free read summary, including the visibly confirmed row
+labels and per-screenshot hashes, then refresh the tracked matrix:
+
+```sh
+python3 analysis/scripts/summarize_mcr03_dat_reads.py \
+  --run-dir analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342 \
+  --catalog analysis/evidence/datfile-catalog.json \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/dat-read-summary.json \
+  --picker-capture '52=Kleinwagen' \
+  --picker-capture '56=Straßenkreuzer' \
+  --picker-capture '60=Kleinlaster' \
+  --picker-capture '64=Transporter' \
+  --picker-capture '68=Multi' \
+  --picker-capture '72=Meloreas' \
+  --picker-capture '76=Hengst' \
+  --picker-capture '80=Micro'
+
+python3 analysis/scripts/render_mcr06_stage_matrix.py \
+  --report analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json \
+  --output analysis/evidence/mcr-06-stage-matrix.md \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v26-angle-trace \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
+  --color-ranking-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/variant-color-ranking.json \
+  --runtime-dat-read-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/dat-read-summary.json \
+  --picker-angle-off-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/angle-review-eight-models-v8-culling-off.json \
+  --picker-angle-on-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/angle-review-eight-models-v8-culling-on.json
+```
+
+The report remains tied to the canonical EXE/DAT hashes. The 104 textured
+viewer rows, wheel assembly, and diagnostic modes are unchanged from v26; the
+104 PPM files are byte-identical to v25. PR #8 remains Draft. The public
+`linux` check is `SKIPPED` by the `main` Draft-PR policy and is not counted as
+a pass. GitHub still has no protected asset runner/environment or branch
+protection, so protected CI has no remote result. Recommendation remains
+`NEEDS FOLLOW-UP`.

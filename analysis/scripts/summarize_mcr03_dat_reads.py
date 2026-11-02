@@ -229,6 +229,23 @@ def verify_run_hashes(path: Path) -> None:
         raise TraceError("run hash-checks.txt does not match both pinned assets")
 
 
+def parse_picker_capture(value: str) -> tuple[int, str]:
+    seconds_text, separator, label = value.partition("=")
+    if not separator or not label.strip():
+        raise argparse.ArgumentTypeError(
+            f"expected SECONDS=LABEL, got {value!r}"
+        )
+    try:
+        seconds = int(seconds_text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(
+            f"picker capture time must be an integer, got {seconds_text!r}"
+        ) from error
+    if seconds < 0:
+        raise argparse.ArgumentTypeError("picker capture time cannot be negative")
+    return seconds, label.strip()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)
@@ -237,6 +254,14 @@ def main() -> int:
     parser.add_argument(
         "--picker-label",
         help="picker label visually confirmed in the run's timestamped screenshot",
+    )
+    parser.add_argument(
+        "--picker-capture",
+        action="append",
+        type=parse_picker_capture,
+        default=[],
+        metavar="SECONDS=LABEL",
+        help="visually confirmed picker label at picker-<SECONDS>s.png; repeat per capture",
     )
     args = parser.parse_args()
     try:
@@ -248,8 +273,28 @@ def main() -> int:
             trace_bytes.decode("utf-8"), catalog, trace_bytes
         )
         summary["run_id"] = args.run_dir.name
+        if args.picker_label and args.picker_capture:
+            raise TraceError("use --picker-label or --picker-capture, not both")
         if args.picker_label:
             summary["observed_picker_label"] = args.picker_label
+        if args.picker_capture:
+            captures = []
+            seen_seconds: set[int] = set()
+            for seconds, label in sorted(args.picker_capture):
+                if seconds in seen_seconds:
+                    raise TraceError(f"duplicate picker capture time: {seconds}")
+                seen_seconds.add(seconds)
+                screenshot_name = f"picker-{seconds}s.png"
+                screenshot = args.run_dir / screenshot_name
+                if not screenshot.is_file():
+                    raise TraceError(f"picker screenshot does not exist: {screenshot}")
+                captures.append({
+                    "seconds": seconds,
+                    "label": label,
+                    "screenshot": screenshot_name,
+                    "screenshot_sha256": hashlib.sha256(screenshot.read_bytes()).hexdigest(),
+                })
+            summary["observed_picker_captures"] = captures
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(
             json.dumps(summary, indent=2, sort_keys=True) + "\n",

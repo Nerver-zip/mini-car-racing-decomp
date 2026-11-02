@@ -171,49 +171,56 @@ and matched visual parity remain open.
       front-pair/all-wheel group mapping are traced; live values and matched
       nonzero-angle projection remain unverified.
 - [x] Compare isolated picker thumbnails for all eight labels against their
-      model rows, with variant-8 visual candidates. The `row + 0xb0` label
-      lookup and initialized string table map rows 0–7; fresh rows 2–5 captures
-      agree with their logged arrow sequences. All 13 DAT variants for rows
-      2–5 were reviewed, and representative captures for the other rows were
-      reviewed against their 13 variants. The preview setup's variant argument
-      source is traced through `this + 0x16c8`/`this + 0x16cc`, but its runtime
-      value remains unread; viewport fit, lighting, scale, row masks and final
-      raster placement remain unmatched. This does not establish pixel parity.
+      model rows in one isolated row cycle (`20261102T135021Z-1083342`), and
+      compare each original thumbnail with all 13 DAT variants. The pinned
+      `row + 0xb0` label table maps the eight visible labels to rows 0–7. Color
+      ranking puts variant 8 first in 30/32 row/threshold comparisons; this
+      supports it as a candidate but does not read the live selected variant.
+      The preview setup's variant argument flows through `this + 0x16c8`/
+      `this + 0x16cc` into the 108-byte model table and DAT lookup. Its live
+      table value, exact DAT-to-render binding, viewport fit, lighting, scale,
+      row masks, and final pixel parity remain open.
 - [x] Add a path-filtered, buffer-free DAT read trace to the isolated Wine
-      runner and summarize its results against the pinned DAT catalog. One
-      picker run with a visible `Kleinwagen` label read the complete variant-8
-      resource for each of the eight model rows. These batch reads verify
-      resource access, not the selected model's live render binding.
+      runner and summarize its results against the pinned DAT catalog. In the
+      same eight-row picker cycle, one complete variant-8 resource read was
+      observed for each model row with no failed reads. These batch reads
+      verify preload access, not the selected model's live render binding.
+      None of the visibility-selector candidate resources 0–39 or 41–50 was
+      read during this run; the selected row-run map and group mask remain
+      unknown.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
-      from fresh v25 captures with the native fixed-point picker vertex stage,
-      integer scanline preview, and mode-2 RGB565 resolve. The 104 captures
-      differ from v24. The refreshed catalog, picker comparison, and all-row
-      variant review, plus the five-pose Kleinwagen angle sheet, are uploaded
-      to Draft PR #8 with `gh --attach`; the hosted links were verified. See the
-      [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
-      Wheel geometry, cap UVs, and cap material pass; reference comparison
-      stays `not_compared`; native viewport clipping, row-run masks, lighting
-      and DirectDraw writes remain outside the viewer preview.
+      from fresh v26 captures with the native fixed-point picker vertex stage,
+      integer scanline preview, and mode-2 RGB565 resolve. The 104 captures are
+      byte-identical to v25. The updated matrix includes eight row labels,
+      complete variant-8 preload reads, per-row color candidates, and
+      culling-off/on silhouette scores. The all-13-variant comparison sheet
+      was uploaded to Draft PR #8 with `gh --attach`; the hosted link was
+      verified. See the [full 104-row stage
+      matrix](../analysis/evidence/mcr-06-stage-matrix.md). Wheel geometry,
+      cap UVs, and cap material pass; every original-image row stays
+      `NOT_COMPARED`, and all visibility masks stay `NOT_APPLIED`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
       public `linux` check is `SKIPPED`, as expected. The protected workflow is
       on this feature branch, while `main` has only the asset-free workflow.
       GitHub reports no self-hosted runner, protected environment, or branch
       protection, so there is no remote protected result.
-- [x] Maintain the MCR-06 Draft PR and publish the v25 104-vehicle catalog,
+- [x] Maintain the MCR-06 Draft PR and publish the v26 104-vehicle catalog,
       four-vehicle review, eight-row candidate sheet, all-row variant review,
       and Kleinwagen angle sheet through `gh --attach`; verify all hosted
       attachment links and preserve the Draft state.
-      Keep it Draft while live wheel-angle values, live variant selection, full
-      picker projection/light matching, quad rasterization, and matched visual
-      parity remain open.
+      Keep it Draft while live DAT-to-render selection, picker screen-space
+      projection/light matching, row-run visibility, quad rasterization, and
+      matched pixel parity remain open. The current `linux` status is
+      `SKIPPED` by the main-branch Draft-PR condition, not a pass; protected
+      remote validation remains unavailable.
 
 Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-9 report from run v25 records 104/104 passes for geometry, texture
+schema-9 report from run v26 records 104/104 passes for geometry, texture
 decode, pixel-format conversion, UV addressing, material binding, texture
 application, component-group metadata, generated wheel geometry, cap UVs,
 embedded cap material, GPU draw, visible geometry, and integer scanline
@@ -224,14 +231,23 @@ signed-short rows and 2× parity before fitting those coordinates to the
 viewer viewport. It does not apply native viewport offsets/clipping, scene row
 masks, or write into the locked DirectDraw surface. A viewer pose diagnostic
 applies the traced steering/spin order, but live angle values and native
-nonzero-angle 8.8 projection remain unverified. Live selected DAT-to-render binding remains unverified; the new file trace
-records a batch read of all eight variant-8 model resources. The isolated RGB565 mode is one
-observed Wine configuration. Original-image comparison stays `not_compared`
-for all 104 resources because runtime variant, viewport placement, row masks,
-lighting and pixel placement are unmatched. These pipeline passes do not
+nonzero-angle 8.8 projection remain unverified. One isolated picker cycle
+captures all eight labels and reads all eight variant-8 DAT resources;
+variant 8 leads 30/32 color metrics, but the selected DAT-to-render binding
+remains unread. Same-model silhouette scores are 0.769395 with culling off and
+0.775150 on, with mixed per-row changes. The isolated RGB565 mode is one
+observed Wine configuration. Original-image comparison remains
+`NOT_COMPARED` for all 104 resources because viewport placement, row masks,
+lighting and final pixel placement are unmatched. These pipeline passes do not
 establish appearance parity.
 
 ### Remaining MCR-06 review gates
+
+Next investigation cycles prioritize direct runtime evidence for the selected
+model/variant at render submission, screen-space picker projection measured
+against isolated captures, and the selected visibility resource/group mask.
+Keep comparisons tied to the pinned captures and report quantitative deltas
+alongside the image review.
 
 - [x] Trace and render the mode-1 wheel geometry and its static placement.
       `FUN_00415d20` and `FUN_00415ec0` generate the wheel vertices/faces;
@@ -261,19 +277,14 @@ establish appearance parity.
       renderer's game-state branch and global option were not read from process
       state. The picker draw path, initial angle, and projection parameters are
       traced; face-normal/intensity arithmetic is traced.
-- [ ] Match the original picker variant, camera, and scale for a
-      representative parity comparison. All eight picker labels map to rows
-      0–7. The isolated startup trace reads all eight row variant-8 payloads,
-      while the current selected DAT-to-render binding remains unread. The
-      existing color and silhouette rankings remain qualitative livery and
-      viewpoint results. For row 2, six angle
-      comparisons produce mean silhouette IoU 0.7665 for variant 0 and 0.7662
-      for variant 8, with variant 0 winning two frames and variant 8 winning
-      four. A separate five-pose Kleinwagen angle sweep gives mean IoU 0.7857
-      for variant 0 and 0.7985 for variant 8, with variant 8 winning four
-      frames. Both thresholds include livery pixels and normalize scale and
-      framing. Visual comparisons remain qualitative and every row stays
-      `NOT_COMPARED`.
+- [ ] Match the original picker DAT resource, screen-space projection, and
+      visibility state for pixel comparison. The latest capture cycle maps all
+      eight visible labels to rows 0–7; variant 8 ranks first in 30/32 color
+      metrics and is fully preloaded for every row, but the live selected DAT
+      value is still unread. Per-row best yaw and culling measurements are
+      recorded in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
+      The normalized silhouettes are qualitative; every original-image row
+      remains `NOT_COMPARED` and every visibility mask remains `NOT_APPLIED`.
 - [x] Implement the traced `FUN_004142e0` edge/span and packed-UV path in an
       optional CPU preview, with graphics-free regression vectors and a
       104-resource render pass. The preview uses the viewer projection and

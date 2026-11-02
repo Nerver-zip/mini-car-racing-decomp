@@ -22,6 +22,7 @@ MODELS = {
     6: "Meloreas",
     7: "Hengst",
 }
+MODEL_LABEL_TO_INDEX = {label: index for index, label in MODELS.items()}
 EXPECTED_CULLING_LABELS = {
     "Micro": 0,
     "Kleinwagen": 1,
@@ -91,8 +92,12 @@ def color_candidate_summary(path: Path) -> str:
     if not isinstance(rows, list) or len(rows) != 8:
         raise ValueError("color ranking must cover all eight picker rows")
     wins: dict[int, int] = {}
+    wins_by_model: dict[int, dict[int, int]] = {}
     comparisons = 0
     for row in rows:
+        model_index = int(row["model_index"])
+        if model_index not in MODELS:
+            raise ValueError("color ranking contains an unknown model row")
         metric_results = row.get("metric_results")
         if not isinstance(metric_results, dict) or len(metric_results) != 4:
             raise ValueError("color ranking must contain four metrics per picker row")
@@ -102,12 +107,23 @@ def color_candidate_summary(path: Path) -> str:
                 raise ValueError("color ranking metric has no ranked variants")
             winner = int(ranked[0]["variant"])
             wins[winner] = wins.get(winner, 0) + 1
+            per_model = wins_by_model.setdefault(model_index, {})
+            per_model[winner] = per_model.get(winner, 0) + 1
             comparisons += 1
     winner = max(wins, key=wins.get)
+    if set(wins_by_model) != set(MODELS):
+        raise ValueError("color ranking must cover each model row exactly")
+    row_summary = "; ".join(
+        f"{MODELS[model]} {wins_by_model[model].get(8, 0)}/4"
+        + (f" (variant 12 leads {wins_by_model[model][12]})"
+           if wins_by_model[model].get(12, 0) else "")
+        for model in range(8)
+    )
     return (
         f"- Color-only candidate ranking from `{path.as_posix()}`: variant "
         f"{winner} ranked first in {wins[winner]}/{comparisons} hue-histogram "
-        "comparisons. This does not identify the runtime DAT variant or establish appearance parity."
+        f"comparisons ({row_summary}). This is candidate evidence, not a live "
+        "runtime DAT selection or appearance-parity result."
     )
 
 
@@ -221,6 +237,9 @@ def runtime_dat_read_section(path: Path) -> list[str]:
     resources = data.get("resource_reads")
     if not isinstance(resources, list):
         raise ValueError("runtime DAT read summary has no resource list")
+    visibility_candidates = set(range(40)) | set(range(41, 51))
+    read_resource_ids = {int(item["id"]) for item in resources}
+    visibility_reads = sorted(read_resource_ids & visibility_candidates)
 
     observed: dict[tuple[int, int], dict[str, int]] = {}
     for item in resources:
@@ -242,19 +261,71 @@ def runtime_dat_read_section(path: Path) -> list[str]:
     picker_label = data.get("observed_picker_label")
     if picker_label is not None and picker_label not in MODELS.values():
         raise ValueError("runtime read report contains an unknown picker label")
-    capture_note = (
-        f"The 55-second picker capture is visually labeled `{picker_label}`."
-        if picker_label is not None
-        else "The run also captured the picker at 55 seconds; its label was not supplied."
-    )
+    picker_captures = data.get("observed_picker_captures")
+    capture_lines: list[str] = []
+    if picker_captures is not None:
+        if not isinstance(picker_captures, list) or len(picker_captures) != 8:
+            raise ValueError("runtime picker report must contain eight labeled captures")
+        seen_models: set[int] = set()
+        seen_seconds: set[int] = set()
+        for capture in picker_captures:
+            label = capture.get("label")
+            seconds = int(capture["seconds"])
+            screenshot = str(capture["screenshot"])
+            screenshot_sha256 = str(capture["screenshot_sha256"])
+            if label not in MODEL_LABEL_TO_INDEX:
+                raise ValueError("runtime picker report contains an unknown label")
+            model_index = MODEL_LABEL_TO_INDEX[label]
+            if model_index in seen_models or seconds in seen_seconds:
+                raise ValueError("runtime picker report repeats a model or capture time")
+            if screenshot != f"picker-{seconds}s.png" or len(screenshot_sha256) != 64:
+                raise ValueError("runtime picker capture name or screenshot hash is invalid")
+            seen_models.add(model_index)
+            seen_seconds.add(seconds)
+            capture_lines.append(
+                f"| {seconds}s | {label} | {model_index} | `{screenshot_sha256}` |"
+            )
+        if seen_models != set(MODELS):
+            raise ValueError("runtime picker report does not cover all eight model rows")
+        capture_lines = [
+            "| Capture | Visible picker label | Model row from the pinned label table | Screenshot SHA-256 |",
+            "| ---: | --- | ---: | --- |",
+            *capture_lines,
+        ]
+        capture_note = (
+            "The run captured the eight picker rows in one cycle. Labels were read "
+            "visually from the private-Xvfb screenshots; model-row associations use "
+            "the pinned MCR-04 label table and are not live memory reads."
+        )
+    else:
+        capture_note = (
+            f"The 55-second picker capture is visually labeled `{picker_label}`."
+            if picker_label is not None
+            else "The run also captured the picker at 55 seconds; its label was not supplied."
+        )
     lines = [
-        "## Isolated picker startup DAT reads",
+        "## Isolated picker row cycle and startup DAT reads",
         "",
         f"The path-filtered trace from isolated run `{run_id}` records one complete read of each model's variant-8 resource. {capture_note} The DAT ID-to-model/variant association comes from the static MCR-04 table mapping. Because all eight model resources were read as a batch, this proves preload access; it does not prove which resource the currently selected vehicle rendered from or expose the live selection field.",
         "",
+    ]
+    if not visibility_reads:
+        lines.extend([
+            "No DAT resource in the visibility-selector candidate set (IDs 0–39 and 41–50) was read during this picker cycle. The capture therefore does not identify a selected row-run map or applied group mask.",
+            "",
+        ])
+    else:
+        lines.extend([
+            f"Visibility-selector candidate resources read in this run: {', '.join(map(str, visibility_reads))}. This does not by itself identify the selected map or applied group mask.",
+            "",
+        ])
+    if capture_lines:
+        lines.extend(capture_lines)
+        lines.append("")
+    lines.extend([
         "| Model | Model row | DAT ID | Variant | Archive offset | Length | Read bytes | Unique bytes | Read calls |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-    ]
+    ])
     for model_index in range(8):
         item = observed[(model_index, 8)]
         lines.append(
@@ -271,6 +342,146 @@ def runtime_dat_read_section(path: Path) -> list[str]:
     return lines
 
 
+def picker_projection_section(
+    runtime_read_report: Path,
+    color_report: Path,
+    angle_off_report: Path,
+    angle_on_report: Path,
+    capture_dir: Path,
+) -> list[str]:
+    runtime = json.loads(runtime_read_report.read_text(encoding="utf-8"))
+    color = json.loads(color_report.read_text(encoding="utf-8"))
+    if color.get("reference_executable_sha256") != PINNED_EXE_SHA256:
+        raise ValueError("picker color ranking is not bound to the pinned executable")
+
+    colors = color.get("rows")
+    if not isinstance(colors, list) or len(colors) != 8:
+        raise ValueError("picker color ranking must cover all eight model rows")
+    color_wins: dict[int, dict[int, int]] = {}
+    for row in colors:
+        model = int(row["model_index"])
+        metrics = row.get("metric_results")
+        if model not in MODELS or not isinstance(metrics, dict) or len(metrics) != 4:
+            raise ValueError("picker color ranking has an invalid row or metric set")
+        row_wins: dict[int, int] = {}
+        for result in metrics.values():
+            ranked = result.get("ranked_variants")
+            if not isinstance(ranked, list) or not ranked:
+                raise ValueError("picker color metric has no ranked variants")
+            variant = int(ranked[0]["variant"])
+            row_wins[variant] = row_wins.get(variant, 0) + 1
+        color_wins[model] = row_wins
+    if set(color_wins) != set(MODELS):
+        raise ValueError("picker color ranking is missing a model row")
+
+    captures = runtime.get("observed_picker_captures")
+    if not isinstance(captures, list) or len(captures) != 8:
+        raise ValueError("picker projection table requires eight timestamped runtime captures")
+    capture_seconds = {
+        MODEL_LABEL_TO_INDEX[capture["label"]]: int(capture["seconds"])
+        for capture in captures
+    }
+    run_id = str(runtime.get("run_id", ""))
+    capture_paths = {
+        MODEL_LABEL_TO_INDEX[capture["label"]]: (
+            Path("analysis/raw/runtime-traces/mcr03/followup")
+            / run_id / str(capture["screenshot"])
+        ).as_posix()
+        for capture in captures
+    }
+    if set(capture_seconds) != set(MODELS):
+        raise ValueError("picker runtime captures do not map to every model row")
+    if Path(str(color.get("viewer_capture_directory", ""))) != capture_dir:
+        raise ValueError("picker color ranking does not use the requested matrix capture directory")
+
+    def read_best_matches(path: Path, culling: bool) -> dict[int, tuple[int, float]]:
+        report = json.loads(path.read_text(encoding="utf-8"))
+        if (report.get("comparison_status") != "qualitative_only"
+                or report.get("metric") != "intersection-over-union of independently normalized binary silhouettes"):
+            raise ValueError("picker angle report does not use the expected qualitative metric")
+        comparisons = report.get("comparisons")
+        if not isinstance(comparisons, list) or len(comparisons) != 64:
+            raise ValueError("picker angle report must contain all 64 model-pair comparisons")
+        observed: dict[tuple[int, int], dict[str, object]] = {}
+        for row in comparisons:
+            label = str(row.get("original_label"))
+            if label not in MODEL_LABEL_TO_INDEX:
+                raise ValueError("picker angle report contains an unknown reference label")
+            variant = str(row.get("candidate_variant"))
+            if not variant.startswith("model") or not variant.endswith("-v8"):
+                raise ValueError("picker angle report contains a non-variant-8 candidate")
+            try:
+                candidate_model = int(variant[len("model"):-len("-v8")])
+            except ValueError as error:
+                raise ValueError("picker angle report has a malformed candidate model") from error
+            if candidate_model not in MODELS:
+                raise ValueError("picker angle report contains an unknown candidate model")
+            pair = (MODEL_LABEL_TO_INDEX[label], candidate_model)
+            if pair in observed:
+                raise ValueError("picker angle report duplicates a model-pair comparison")
+            if str(row.get("original_capture")) != capture_paths[pair[0]]:
+                raise ValueError("picker angle report does not use the labeled runtime screenshot")
+            directory = Path(str(row.get("candidate_directory", "")))
+            manifest_path = directory / "sweep.json"
+            if not manifest_path.is_file():
+                raise ValueError(f"picker angle sweep manifest is missing: {manifest_path}")
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if (manifest.get("executable_sha256") != PINNED_EXE_SHA256
+                    or manifest.get("dat_sha256") != PINNED_DAT_SHA256
+                    or manifest.get("model_index") != candidate_model
+                    or manifest.get("variant_index") != 8
+                    or manifest.get("backface_culling", False) != culling
+                    or len(manifest.get("captures", [])) != 37):
+                raise ValueError("picker angle sweep manifest does not match the requested pinned candidate")
+            matches = row.get("best_matches")
+            if not isinstance(matches, list) or not matches:
+                raise ValueError("picker angle comparison has no best match")
+            best = matches[0]
+            angle = int(best["angle_degrees"])
+            score = float(best["silhouette_iou"])
+            if angle < 0 or angle >= 360 or not 0.0 <= score <= 1.0:
+                raise ValueError("picker angle match is outside its valid range")
+            observed[pair] = {"angle": angle, "score": score}
+        if set(observed) != {(left, right) for left in MODELS for right in MODELS}:
+            raise ValueError("picker angle report does not contain the complete 8 by 8 comparison")
+        diagonal: dict[int, tuple[int, float]] = {}
+        for model in MODELS:
+            best = observed[(model, model)]
+            diagonal[model] = (int(best["angle"]), float(best["score"]))
+        return diagonal
+
+    off = read_best_matches(angle_off_report, False)
+    on = read_best_matches(angle_on_report, True)
+    mean_off = sum(score for _, score in off.values()) / 8
+    mean_on = sum(score for _, score in on.values()) / 8
+    wins_on = sum(on[model][1] > off[model][1] for model in MODELS)
+    wins_off = sum(off[model][1] > on[model][1] for model in MODELS)
+
+    lines = [
+        "## Picker model, variant candidate, and projection review",
+        "",
+        "Runtime labels are mapped to model rows using the pinned MCR-04 text-table evidence. The DAT trace shows all eight variant-8 payloads preloaded in one run, while color ranking puts variant 8 first in 30/32 row/threshold combinations. These observations support variant 8 as a candidate; they do not directly read the selected DAT value from the live renderer.",
+        "",
+        f"The same-model silhouette sweep gives mean best-angle IoU {mean_off:.6f} with projected-winding culling off and {mean_on:.6f} on. Culling-on wins {wins_on} rows and loses {wins_off}; the scores independently normalize the vehicle masks and do not compare screen scale, position, lighting, occlusion, or pixels.",
+        "",
+        "| Model | Row | Original capture | Variant-8 color rank | Best yaw, culling off | Silhouette IoU, off | Best yaw, culling on | Silhouette IoU, on | Δ IoU (on-off) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for model in range(8):
+        wins = color_wins[model]
+        rank = f"8: {wins.get(8, 0)}/4"
+        if wins.get(12, 0):
+            rank += f"; 12: {wins[12]}/4"
+        off_angle, off_score = off[model]
+        on_angle, on_score = on[model]
+        lines.append(
+            f"| {MODELS[model]} | {model} | {capture_seconds[model]}s | {rank} | "
+            f"{off_angle}° | {off_score:.6f} | {on_angle}° | {on_score:.6f} | "
+            f"{on_score - off_score:+.6f} |"
+        )
+    return lines
+
+
 def render(
     report_path: Path,
     output_path: Path,
@@ -280,7 +491,17 @@ def render(
     angle_report: Path | None,
     culling_report: Path | None,
     runtime_read_report: Path | None,
+    picker_angle_off_report: Path | None,
+    picker_angle_on_report: Path | None,
 ) -> None:
+    picker_review_args = (
+        runtime_read_report, color_report,
+        picker_angle_off_report, picker_angle_on_report,
+    )
+    if any(value is not None for value in picker_review_args) and not all(
+            value is not None for value in picker_review_args):
+        raise ValueError("the focused picker review needs runtime, color, and both angle reports")
+    has_picker_review = all(value is not None for value in picker_review_args)
     data = json.loads(report_path.read_text(encoding="utf-8"))
     resources = data.get("resources")
     if data.get("schema_version") != 9 or not isinstance(resources, list):
@@ -340,7 +561,11 @@ def render(
         "- Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Angle bytes are traced to steering on wheel groups 1-2 and spin on all four groups; the viewer exposes byte-stepped diagnostic poses, while batch captures retain the zero-angle baseline. Live vehicle values and matched nonzero-angle projection remain unverified.",
         "- Native visibility masks: `NOT_APPLIED` for all 104 resources. Synthetic regressions cover the bounded grid-to-row-run helper; the metadata-only audit decoded all 50 candidate IDs (551,660 cells and 1,821,529 terminated span records) with no bounds or terminator failures. Static cell/span meanings are resolved; the runtime-selected resource and view mask remain unknown.",
         "- Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The 8.8 coefficient conversion matches `FUN_004255d0`; the fixed-point body transform and mode-2 viewport clipping are applied. Center placement is a viewer input; native runtime offsets, live angle, lighting, and renderer row-span masks remain unmatched.",
-        "- Original-image comparison: 104/104 `NOT_COMPARED`; four representative silhouette reviews remain qualitative, and picker projection, lighting, rasterization, and selected DAT-to-render binding do not match yet.",
+        (
+            "- Original-image comparison: 104/104 `NOT_COMPARED`; the eight-model silhouette ranking below is qualitative and does not measure screen scale, placement, lighting, visibility, rasterization, or final pixel parity."
+            if has_picker_review else
+            "- Original-image comparison: 104/104 `NOT_COMPARED`; picker projection, lighting, rasterization, and selected DAT-to-render binding remain unmatched."
+        ),
         "",
         "## Per-resource matrix",
         "",
@@ -361,6 +586,12 @@ def render(
     if runtime_read_report is not None:
         matrix_index = lines.index("## Per-resource matrix")
         lines[matrix_index:matrix_index] = runtime_dat_read_section(runtime_read_report) + [""]
+    if all(value is not None for value in picker_review_args):
+        matrix_index = lines.index("## Per-resource matrix")
+        lines[matrix_index:matrix_index] = picker_projection_section(
+            runtime_read_report, color_report,
+            picker_angle_off_report, picker_angle_on_report, capture_dir,
+        ) + [""]
     for row in resources:
         model = MODELS[row["model_index"]]
         groups = ", ".join(
@@ -396,11 +627,14 @@ def main() -> int:
     parser.add_argument("--angle-review-report", type=Path)
     parser.add_argument("--culling-diagnostic-report", type=Path)
     parser.add_argument("--runtime-dat-read-report", type=Path)
+    parser.add_argument("--picker-angle-off-report", type=Path)
+    parser.add_argument("--picker-angle-on-report", type=Path)
     args = parser.parse_args()
     try:
         render(args.report, args.output, args.capture_dir, args.previous_capture_dir,
                args.color_ranking_report, args.angle_review_report,
-               args.culling_diagnostic_report, args.runtime_dat_read_report)
+               args.culling_diagnostic_report, args.runtime_dat_read_report,
+               args.picker_angle_off_report, args.picker_angle_on_report)
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
         print(f"MCR-06 matrix rendering failed: {error}", file=sys.stderr)
         return 1
