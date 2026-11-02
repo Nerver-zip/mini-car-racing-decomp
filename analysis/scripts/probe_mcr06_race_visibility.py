@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read row-2 renderer material and row-run state at an isolated race start.
+"""Read the selected renderer material and row-run state at an isolated race start.
 
 The pinned Wine runner supplies the private-Xvfb smoke, read-only media checks,
 network isolation, bounded timeout, and per-run cleanup. This process reads
@@ -21,7 +21,6 @@ from probe_mcr06_picker_material_visibility import (
     CATALOG_PATH,
     DAT_PATH,
     EXPECTED_DAT_SHA256,
-    FIRST_DAT_IDS,
     RUN_ROOT,
     game_processes,
     parse_model_texture_samples,
@@ -34,8 +33,7 @@ from probe_mcr06_picker_material_visibility import (
 
 
 REPO = Path(__file__).resolve().parents[2]
-ROW = 2
-ROW_FIRST_DAT_ID = FIRST_DAT_IDS[ROW]
+DEFAULT_ROW = 2
 ROW_TEXTURE_OFFSET = 0x50
 ROW_TEXTURE_COUNT_OFFSET = 0x54
 ROW_FACE_TABLE_OFFSET = 0x3C
@@ -169,10 +167,30 @@ def read_race_writable_maps(pid: int) -> tuple[list[dict], dict[str, int]]:
     return regions, stats
 
 
+def first_variant_resource_id(variants: dict[int, list[bytes]]) -> int:
+    resource_ids = sorted(variants)
+    if not resource_ids:
+        raise ValueError("candidate model has no DAT variants")
+    expected_ids = list(range(resource_ids[0], resource_ids[0] + len(resource_ids)))
+    if resource_ids != expected_ids:
+        raise ValueError("candidate DAT variant IDs are not contiguous")
+    return resource_ids[0]
+
+
+def candidate_texture_count(variants: dict[int, list[bytes]]) -> int:
+    if not variants:
+        raise ValueError("candidate model has no DAT variants")
+    texture_counts = {len(samples) for samples in variants.values()}
+    if len(texture_counts) != 1:
+        raise ValueError("candidate model variants do not share one texture count")
+    return next(iter(texture_counts))
+
+
 def exact_texture_matches(
     pid: int, descriptor_table: int, descriptor_count: int, variants: dict[int, list[bytes]]
 ) -> dict[str, object] | None:
-    reference_samples = variants[ROW_FIRST_DAT_ID + 8]
+    first_resource_id = first_variant_resource_id(variants)
+    reference_samples = variants[first_resource_id + 8]
     if descriptor_count != len(reference_samples):
         return None
     table = read_remote(pid, descriptor_table, descriptor_count * 0x18)
@@ -199,7 +217,7 @@ def exact_texture_matches(
         if sample is None:
             return None
         matches = [
-            resource_id - ROW_FIRST_DAT_ID
+            resource_id - first_resource_id
             for resource_id, source_samples in variants.items()
             if sample == source_samples[texture_index]
         ]
@@ -245,8 +263,8 @@ def scan_renderer_candidates(pid: int, variants: dict[int, list[bytes]]) -> dict
         "strict_renderer_candidates": 0,
     }
     seen = set()
-    row2_texture_count = len(variants[ROW_FIRST_DAT_ID + 8])
-    texture_count_marker = struct.pack("<I", row2_texture_count)
+    texture_count = candidate_texture_count(variants)
+    texture_count_marker = struct.pack("<I", texture_count)
     for region in maps:
         data = region["data"]
         cursor = ROW_TEXTURE_COUNT_OFFSET
@@ -265,7 +283,7 @@ def scan_renderer_candidates(pid: int, variants: dict[int, list[bytes]]) -> dict
             if not 32 <= face_count <= 2000:
                 continue
             stats["plausible_face_counts"] += 1
-            if descriptor_count != row2_texture_count or not plausible_pointer(descriptor_table):
+            if descriptor_count != texture_count or not plausible_pointer(descriptor_table):
                 continue
             stats["descriptor_candidates"] += 1
             candidate_address = region["low"] + offset
@@ -350,7 +368,11 @@ def scan_renderer_candidates(pid: int, variants: dict[int, list[bytes]]) -> dict
 
 
 def race_command(
-    iso: Path, course: str, advance_race_start: bool = False
+    iso: Path,
+    course: str,
+    advance_race_start: bool = False,
+    drive_forward: bool = False,
+    select_micro: bool = False,
 ) -> tuple[list[str], dict[str, str], int]:
     command = [
         "bash",
@@ -367,8 +389,19 @@ def race_command(
         "--click-after", "78", "530", "373",
         "--click-after", "81", "530", "373",
         "--capture-at", "84",
-        "--click-after", "92", "438", "432",
     ]
+    if select_micro:
+        # The captured default picker row is Straßenkreuzer (row 2). Two left
+        # arrows select Micro (row 0); capture the changed label before
+        # confirming the vehicle and course.
+        command.extend(
+            [
+                "--click-after", "85", "466", "373",
+                "--click-after", "88", "466", "373",
+                "--capture-at", "90",
+            ]
+        )
+    command.extend(["--click-after", "92", "438", "432"])
     if course == "initial":
         capture_second = 115
         command.extend(
@@ -407,6 +440,15 @@ def race_command(
                 "--capture-at", str(capture_second),
             ]
         )
+        if drive_forward:
+            command.extend(
+                [
+                    "--capture-at", "112",
+                    "--key-hold-after", "114", "Up", "3000",
+                    "--capture-at", "115",
+                    "--capture-at", "119",
+                ]
+            )
     command.append(str(iso.resolve()))
     environment = os.environ.copy()
     environment.update(
@@ -416,6 +458,21 @@ def race_command(
         MCR03_TRACE_FILE_IO="1",
     )
     return command, environment, capture_second
+
+
+def selected_vehicle_metadata(
+    select_micro: bool, run_dir: Path
+) -> dict[str, object] | None:
+    if not select_micro:
+        return None
+    screenshot = run_dir / "picker-90s.png"
+    return {
+        "label": "Micro",
+        "model_row": 0,
+        "selection_action": "two left-arrows from picker row 2",
+        "picker_capture_second": 90,
+        "picker_screenshot_sha256": sha256(screenshot.read_bytes()),
+    }
 
 
 def main() -> int:
@@ -429,17 +486,36 @@ def main() -> int:
         action="store_true",
         help="for second-next only, confirm two seconds earlier and sample at the same 118s capture",
     )
+    parser.add_argument(
+        "--drive-forward",
+        action="store_true",
+        help="for second-next only, hold the manual's standard Gas key (Up) for 3s starting at 114s",
+    )
+    parser.add_argument(
+        "--select-micro",
+        action="store_true",
+        help="select picker row 0 with two left-arrows before confirming the race",
+    )
     args = parser.parse_args()
     if args.advance_race_start and args.course != "second-next":
         parser.error("--advance-race-start is only valid with --course second-next")
+    if args.drive_forward and args.course != "second-next":
+        parser.error("--drive-forward is only valid with --course second-next")
+    if args.select_micro and args.course != "second-next":
+        parser.error("--select-micro is only valid with --course second-next")
 
     dat_bytes = DAT_PATH.read_bytes()
     if sha256(dat_bytes) != EXPECTED_DAT_SHA256:
         raise SystemExit("local DAT SHA-256 does not match the canonical build")
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
-    variants = parse_model_texture_samples(dat_bytes, catalog, ROW)
+    model_row = 0 if args.select_micro else DEFAULT_ROW
+    variants = parse_model_texture_samples(dat_bytes, catalog, model_row)
     command, environment, capture_second = race_command(
-        args.iso, args.course, args.advance_race_start
+        args.iso,
+        args.course,
+        args.advance_race_start,
+        args.drive_forward,
+        args.select_micro,
     )
     capture_label = "Race start"
     log_path = REPO / "analysis/raw/mcr06-race-visibility-runner.log"
@@ -494,9 +570,22 @@ def main() -> int:
             "schema": "mcr06-race-renderer-visibility-probe.v1",
             "run_dir": str(run_dir),
             "course_choice": args.course,
-            "model_row": ROW,
+            "model_row": model_row,
             "model_dat_ids_by_variant": list(variants),
             "canonical_dat_sha256": EXPECTED_DAT_SHA256,
+            "selected_vehicle": selected_vehicle_metadata(args.select_micro, run_dir),
+            "controlled_input": (
+                {
+                    "action": "attempted acceleration",
+                    "manual_reference_action": "Gas / Pfeil auf",
+                    "x11_keysym": "Up",
+                    "runner_second": 114,
+                    "duration_ms": 3000,
+                    "selected_model_row": model_row,
+                }
+                if args.drive_forward
+                else None
+            ),
             "memory_sample_timing": "after the scheduled screenshot file stabilized",
             "capture": capture,
         }

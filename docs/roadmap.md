@@ -339,6 +339,13 @@ independently of the two tested vehicle resources. Live race samples read mask
 `0x6` and course-correlated row tables, but the DAT input pointer and a
 mask-suppressed run remain unobserved.
 
+The additional row-0 Micro race sample matches its eight live texture buffers
+to variant 8 and reads a valid 30-row/45-run table under mask `0x6`, with zero
+suppressed runs. A bounded Up hold produced no changed vehicle-ROI pixels;
+the manual documents Up as Gas, while the active profile binding remains
+unverified. Resolve the active runtime control and frame phase before using
+driver input as a visibility comparison.
+
 Further projection work should report bounded silhouette and pixel-scale
 deltas with the reference screenshot and overlay; single-image fits remain
 diagnostics.

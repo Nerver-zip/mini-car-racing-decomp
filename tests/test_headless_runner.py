@@ -10,6 +10,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "analysis/scripts/run-mcr03-wine.sh"
 LOGGER = ROOT / "analysis/scripts/mcr03-bounded-log.py"
+KEY_HELPER = ROOT / "analysis/scripts/mcr03-x11-key.py"
 
 
 @unittest.skipUnless(os.name == "posix" and shutil.which("bash"), "requires POSIX bash")
@@ -59,6 +60,28 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--click-after coordinates must fit the 1024x768 private display", result.stderr)
         self.assertFalse(self.marker.exists())
+
+    def test_key_hold_duration_is_bounded_before_setup(self):
+        result = self.run_runner("--key-hold-after", "10", "Up", "10001", "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--key-hold-after duration must be at most 10000 milliseconds", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_key_hold_name_is_bounded_before_setup(self):
+        result = self.run_runner("--key-hold-after", "10", "Up;id", "1000", "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--key-hold-after key must contain only letters, digits, or underscores", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_key_helper_rejects_long_hold_before_display_access(self):
+        result = subprocess.run(
+            [sys.executable, str(KEY_HELPER), "Up", "--hold-ms", "10001"],
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--hold-ms must be at most 10000 milliseconds", result.stderr)
 
     def test_scheduled_capture_is_bounded_before_setup(self):
         result = self.run_runner("--capture-at", "121", "/not-a-disc")

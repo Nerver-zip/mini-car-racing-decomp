@@ -5,15 +5,34 @@ import ctypes.util
 import os
 import re
 import sys
+import time
 
 
 def main() -> int:
-    if len(sys.argv) not in (2, 4):
-        raise SystemExit("usage: mcr03-x11-key.py KEY [X Y]")
+    if len(sys.argv) < 2:
+        raise SystemExit("usage: mcr03-x11-key.py KEY [X Y] [--hold-ms MILLISECONDS]")
     key_name = sys.argv[1]
     if not re.fullmatch(r"[A-Za-z0-9_]+", key_name):
         raise SystemExit("key name must contain only letters, digits, or underscores")
-    x, y = (320, 240) if len(sys.argv) == 2 else tuple(map(int, sys.argv[2:]))
+    arguments = sys.argv[2:]
+    hold_ms = 0
+    if "--hold-ms" in arguments:
+        hold_index = arguments.index("--hold-ms")
+        if hold_index + 1 >= len(arguments):
+            raise SystemExit("--hold-ms requires milliseconds")
+        hold_text = arguments[hold_index + 1]
+        if not re.fullmatch(r"[0-9]+", hold_text):
+            raise SystemExit("--hold-ms must be an integer")
+        hold_ms = int(hold_text)
+        if hold_ms > 10000:
+            raise SystemExit("--hold-ms must be at most 10000 milliseconds")
+        arguments = arguments[:hold_index] + arguments[hold_index + 2 :]
+    if len(arguments) == 0:
+        x, y = 320, 240
+    elif len(arguments) == 2 and all(re.fullmatch(r"[0-9]+", part) for part in arguments):
+        x, y = map(int, arguments)
+    else:
+        raise SystemExit("usage: mcr03-x11-key.py KEY [X Y] [--hold-ms MILLISECONDS]")
     if not re.fullmatch(r":[0-9]+", os.environ.get("DISPLAY", "")):
         raise SystemExit("expected a private numbered X11 display")
     authority = os.environ.get("XAUTHORITY", "")
@@ -110,11 +129,16 @@ def main() -> int:
             raise SystemExit("selected X11 window did not receive input focus")
         if not xtst.XTestFakeKeyEvent(display, keycode, 1, 0):
             raise SystemExit("XTEST rejected key press")
-        if not xtst.XTestFakeKeyEvent(display, keycode, 0, 0):
-            raise SystemExit("XTEST rejected key release")
+        try:
+            if hold_ms:
+                time.sleep(hold_ms / 1000)
+        finally:
+            if not xtst.XTestFakeKeyEvent(display, keycode, 0, 0):
+                raise SystemExit("XTEST rejected key release")
         x11.XSync(display, 0)
+        detail = f"held {key_name} for {hold_ms} ms" if hold_ms else f"sent {key_name}"
         print(
-            f"focused X11 window 0x{focus.value:x}; sent {key_name} at ({x},{y}) "
+            f"focused X11 window 0x{focus.value:x}; {detail} at ({x},{y}) "
             f"on private display {os.environ['DISPLAY']}"
         )
     finally:

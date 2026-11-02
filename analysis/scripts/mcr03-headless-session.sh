@@ -79,6 +79,14 @@ case "${1:-}" in
           fi
         ) >"$MCR03_RUN_DIR/capture-input-$click_index.log" 2>&1 &
         input_pids+=("$!")
+      elif [[ "$action" == hold:* ]]; then
+        IFS=: read -r hold_after key_name hold_ms <<<"${action#hold:}"
+        (
+          sleep "$hold_after"
+          python3 "$(dirname "$0")/mcr03-x11-key.py" \
+            "$key_name" 320 240 --hold-ms "$hold_ms"
+        ) >"$MCR03_RUN_DIR/key-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
       else
         IFS=: read -r click_after click_x click_y <<<"$action"
         (

@@ -1708,10 +1708,11 @@ python3 analysis/scripts/probe_mcr06_race_visibility.py \
 
 The probe requires the read-only hash-pinned ISO, runs the private-Xvfb smoke,
 and stops the game at the configured 120-second timeout. It scans bounded
-private writable memory, records no raw texture bytes, and compares each
-live descriptor sample with all 13 variants of row 2. It reads the race
-renderer after the scheduled screenshot stabilizes, so the image and memory
-state are near in time, not frame-locked.
+private writable memory and records no raw texture bytes. By default it
+compares live descriptors with row 2's 13 variants; `--select-micro` changes
+the picker selection to row 0 and compares against that row's variants. It
+reads the race renderer after the scheduled screenshot stabilizes, so the
+image and memory state are near in time, not frame-locked.
 
 The paired runtime results are:
 
@@ -1842,3 +1843,55 @@ rasterization parity are claimed. The 104-row
 viewer pipeline remains unchanged at 104/104 `PASS`; the per-resource course
 visibility stage remains `NOT_APPLIED` and the original-image matrix remains
 `NOT_COMPARED`.
+
+## 2026-11-02 Micro row-0 live selection and visibility check
+
+Run `20261102T204404Z-1169334` repeats the two-arrow course choice after
+selecting Micro (picker row 0) with two left-arrow clicks from the captured
+default row 2. The 90-second picker capture contains the Micro model label and
+sprite but an incomplete black backdrop, so it is retained only as row
+selection evidence and is excluded from projection scoring. Reproduce the
+race sample with the pinned read-only ISO:
+
+```sh
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' \
+  --course second-next --advance-race-start --select-micro --drive-forward
+```
+
+At the 118-second screenshot (HUD 11.50s), the live renderer matches all eight
+sampled indexed buffers to variant 8 for row 0 / DAT 274; DAT IDs 266–278 are
+the 13 row-0 variants. The mode-1 renderer reports 30 readable rows, 45 total
+runs (flags 0:30, 1:15), mask `0x6`, and zero suppressed runs. The same run
+fully reads course DAT 2 (3,430,440 bytes in 35 reads), first-reads DAT 274
+(37,064 unique bytes), and reads DAT 287 once. The isolated smoke passed,
+repository and mounted EXE/DAT post-run hashes matched the pinned values, the
+DAT read summary reports zero failed reads, and Wine exited at its configured
+120-second timeout (124). The screenshot SHA-256 is
+`d8faebc75b243a9e1c860c140a4927a1b173e2ad826a718cbb163088cdf20fec`; the
+buffer-free trace SHA-256 is
+`d0e6fa7a5a5f6b6604daa2ea2c0faa01e9199b5ec548030dde7941ade054f9f2`.
+
+The manual's configuration example identifies Up as Gas. The private X11
+helper confirms the 3-second Up hold reached the focused game window at runner
+second 114, with key release before the timeout. The active binding was not
+verified in the game's controls UI. Against the same-run 112-second frame, the
+vehicle ROI `(270,180)-(390,260)` changes by zero pixels at 115s during the
+hold and at 118s and 119s after release. Full viewport pixel differences at
+those samples are 676, 659, and 665 pixels, confined to the HUD/start-light
+region. This records no visible car movement in the sampled frames; it does
+not prove that the game applied or rejected the input. The pixel comparison
+JSON is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T204404Z-1169334/micro-up-hold-pixel-comparison.json`
+(SHA-256
+`b219089ab1e7b3eec3d1c4d2be04498380c7106518467743e031f094745abae2`). The
+memory report is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T204404Z-1169334/runtime-race-renderer-visibility-probe.json`
+(SHA-256
+`2016f7aa2f7c62836f7e04c80d9f5b58323a5b7d05937d0b9b50e814b4326fd1`).
+
+This adds a directly selected row-0 race material and visibility sample; it
+does not change the 104-resource pipeline results. All 14 required viewer
+stages remain `PASS` for 104/104, all course visibility stages remain
+`NOT_APPLIED`, and all original-image comparison rows remain `NOT_COMPARED`.
+PR #8 remains Draft; the updated `main` Draft policy skips the `linux` check.

@@ -3499,6 +3499,49 @@ The per-resource viewer matrix remains unchanged: all 12 viewer stages pass
 104/104, all 104 viewer course-mask stages remain `NOT_APPLIED`, and all 104
 original-image rows remain `NOT_COMPARED`.
 
+## 2026-11-02 controlled Micro selection and race visibility sample
+
+Isolated run `20261102T204404Z-1169334` passed the private-Xvfb smoke and used
+the hash-pinned, read-only ISO. Two picker left-arrow actions changed the
+captured default row 2 to Micro / row 0 before race confirmation. The 90s
+picker capture displays the Micro label and sprite but has an incomplete
+black backdrop; it is not used as a projection reference. Post-run repository
+and mounted executable/DAT hashes matched the canonical values. The Wine run
+ended at its configured 120s timeout (status 124).
+
+At runner second 118 (HUD 11.50s), one process-memory candidate renderer
+matched all eight indexed texture buffers to variant 8 across row-0 DAT IDs
+266–278. Its mode-1 face count is 184; its 30-row pointer and count tables are
+readable and valid, with 45 nonempty runs (flag 0:30, flag 1:15), active mask
+`0x6`, and zero suppressed runs. The screenshot SHA-256 is
+`d8faebc75b243a9e1c860c140a4927a1b173e2ad826a718cbb163088cdf20fec`. The
+buffer-free DAT trace SHA-256 is
+`d0e6fa7a5a5f6b6604daa2ea2c0faa01e9199b5ec548030dde7941ade054f9f2`; its
+summary confirms DAT 2 fully read (3,430,440 bytes in 35 calls), DAT 274
+first-read (37,064 unique bytes), DAT 287 read once, and zero failed reads.
+
+The manual's configuration screenshot labels Up as Gas. The XTEST helper log
+confirms that an Up key-down/key-up hold reached focused X11 window `0x800042`
+for 3,000ms starting at runner second 114. The active game binding was not
+verified in the controls UI. A pixel comparison of screenshots from runner
+seconds 112, 115, 118, and 119 reports zero changed pixels in the vehicle ROI
+`(270,180)-(390,260)` for all three later frames. The full 640×460 viewport
+changes by 676, 659, and 665 pixels, localized to the HUD/start-light region.
+This is evidence of no visible movement in the sampled car pixels, not proof
+that the input was applied or rejected. The comparison JSON is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T204404Z-1169334/micro-up-hold-pixel-comparison.json`
+(SHA-256
+`b219089ab1e7b3eec3d1c4d2be04498380c7106518467743e031f094745abae2`). The
+process report is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T204404Z-1169334/runtime-race-renderer-visibility-probe.json`
+(SHA-256
+`2016f7aa2f7c62836f7e04c80d9f5b58323a5b7d05937d0b9b50e814b4326fd1`).
+
+The row-0 observation extends the race memory sample set; it does not change
+the viewer matrix. The 104-resource rendering stages remain passing, course
+visibility remains unapplied to viewer resources, and original-image pixel
+parity remains unmeasured.
+
 
 ## 2026-11-02 all-row live picker material and projection follow-up
 

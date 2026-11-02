@@ -96,6 +96,15 @@ That sequence produced the latest five-frame `Kleinwagen` series in this
 environment. Startup timing varies, so verify the visible picker label before
 using a capture as vehicle evidence.
 
+For a keyboard control documented by the reference or confirmed in the
+in-game mapping, `--key-hold-after SECONDS KEY MILLISECONDS` holds and releases
+one X11 key on the same private display. The hold is capped at 10 seconds,
+requires a captured headless run, and cannot extend past the runner timeout.
+For example, `--key-hold-after 114 Up 3000` sends a three-second Up hold at
+runner second 114; use it only when the game's active mapping supports that
+key. The mandatory Xvfb smoke exercises key-down and key-up for a bounded hold
+before any game launch.
+
 The smoke test checks the private Xauthority cookie, X11 connection, display
 geometry, and Wine's `DISPLAY` before game execution. When Tk and libXtst are
 available it also sends keyboard and mouse events to its own virtual test

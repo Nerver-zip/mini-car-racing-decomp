@@ -14,7 +14,7 @@ readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a301
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... [--capture-at SECONDS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--capture-at SECONDS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -45,6 +45,7 @@ DISPLAY_MODE=headless
 SMOKE_ONLY=0
 SKIP_TRAILER_AFTER=0
 declare -a CLICK_ACTIONS=()
+declare -a KEY_HOLD_ACTIONS=()
 declare -a CAPTURE_ACTIONS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -76,6 +77,19 @@ while [[ $# -gt 0 ]]; do
       (( click_after <= 120 )) || fail '--click-after delay must be at most 120 seconds'
       (( click_x < 1024 && click_y < 768 )) || fail '--click-after coordinates must fit the 1024x768 private display'
       CLICK_ACTIONS+=("$click_after:$click_x:$click_y")
+      shift 4
+      ;;
+    --key-hold-after)
+      [[ $# -ge 4 ]] || { usage; exit 2; }
+      key_after="$2"
+      key_name="$3"
+      key_hold_ms="$4"
+      [[ "$key_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--key-hold-after delay must be a positive integer'
+      [[ "$key_name" =~ ^[A-Za-z0-9_]+$ ]] || fail '--key-hold-after key must contain only letters, digits, or underscores'
+      [[ "$key_hold_ms" =~ ^[1-9][0-9]{0,4}$ ]] || fail '--key-hold-after duration must be a positive integer'
+      (( key_after <= 120 )) || fail '--key-hold-after delay must be at most 120 seconds'
+      (( key_hold_ms <= 10000 )) || fail '--key-hold-after duration must be at most 10000 milliseconds'
+      KEY_HOLD_ACTIONS+=("hold:$key_after:$key_name:$key_hold_ms")
       shift 4
       ;;
     --capture-at)
@@ -177,6 +191,16 @@ if ((${#CLICK_ACTIONS[@]} > 0)); then
     IFS=: read -r click_after _ _ <<<"$action"
     (( click_after < CAPTURE_DELAY )) || fail 'mouse input must occur before screen capture'
     (( click_after < TIMEOUT_SECONDS )) || fail 'mouse input must occur before runtime timeout'
+  done
+fi
+if ((${#KEY_HOLD_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--key-hold-after is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--key-hold-after requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--key-hold-after requires MCR03_CAPTURE_SCREEN=1 or --capture-at'
+  for action in "${KEY_HOLD_ACTIONS[@]}"; do
+    IFS=: read -r _ key_after _ key_hold_ms <<<"$action"
+    (( key_after < CAPTURE_DELAY )) || fail 'key hold must start before the main screenshot'
+    (( key_after * 1000 + key_hold_ms < TIMEOUT_SECONDS * 1000 )) || fail 'key hold must end before runtime timeout'
   done
 fi
 
@@ -316,7 +340,7 @@ cleanup_prefix
 
 set +e
 if [[ "$DISPLAY_MODE" == headless ]]; then
-  session_actions=("${CLICK_ACTIONS[@]}")
+  session_actions=("${CLICK_ACTIONS[@]}" "${KEY_HOLD_ACTIONS[@]}")
   for capture_after in "${CAPTURE_ACTIONS[@]}"; do
     session_actions+=("capture:$capture_after")
   done

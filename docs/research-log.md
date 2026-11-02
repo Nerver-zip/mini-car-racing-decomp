@@ -1896,3 +1896,40 @@ present on this feature branch but absent from `main`; the repository reports
 no configured Actions environments, no self-hosted runners, no branch
 protection, and zero rulesets. Therefore no protected-asset result can run or
 be required yet. PR #8 remains Draft with recommendation `NEEDS FOLLOW-UP`.
+
+## MCR-06 focused row-0 runtime selection and visibility follow-up
+
+2026-11-02. Added a bounded private-X11 key hold to the isolated runner and
+extended the race visibility probe to select a vehicle row and derive texture
+counts from that row's DAT variants. The helper's Xvfb smoke observes both
+Up key-down and key-up; runner limits reject holds longer than 10 seconds.
+Four focused probe tests and 11 headless runner safety tests pass. Three
+initial row-selection attempts were excluded after exposing stale row-2-only
+scanner assumptions or report metadata; their bounded runners cleaned up. The
+final successful run is `20261102T204404Z-1169334`.
+
+Two left-arrow actions moved the picker from its captured default row 2 to
+Micro / row 0 before race confirmation. At runner second 118 (HUD 11.50s),
+the memory probe uniquely matched all eight live texture buffers to variant 8
+for row-0 DAT IDs 266–278. It found 30 valid rows and 45 runs (flags 0:30,
+1:15), mask `0x6`, and zero suppressed runs. The trace fully reads course DAT
+2 and reports zero failed reads; post-run repository and mounted EXE/DAT
+hashes match the pinned values. The picker screenshot at 90s shows the selected
+Micro label and sprite but has an incomplete black backdrop, so it is not used
+for projection scoring.
+
+The manual labels Up as Gas; a 3-second Up hold was logged against focused
+private X11 window `0x800042`. The active profile binding was not verified in
+the game controls UI. Pixel comparisons show zero changes in vehicle ROI
+`(270,180)-(390,260)` from the pre-hold capture at 112s through captures at
+115s, 118s, and 119s. Thus this run records no visible movement, without
+establishing whether the game applied the input. A preceding row-2 attempt
+selected the car whose picker description says it has no acceleration and is
+not treated as a valid motion test.
+
+Updated the stage matrix, appearance evidence, validation guide, and roadmap
+with the row-0 material and visibility result. The 104-resource matrix still
+has 104/104 resources passing all 14 viewer stages; all 104 original-image
+rows remain `NOT_COMPARED`, and course visibility remains `NOT_APPLIED` to the
+viewer resources. PR #8 stays Draft, existing attachments remain unchanged,
+and the `linux` check remains skipped under `main`'s Draft policy.
