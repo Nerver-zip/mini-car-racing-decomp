@@ -2,6 +2,7 @@
 #include <GL/glcorearb.h>
 
 #include "mcr/render/native_renderer.hpp"
+#include "mcr/render/native_scanline.hpp"
 
 #include <algorithm>
 #include <array>
@@ -117,6 +118,17 @@ struct TextureVertex {
     float texcoord[2]{};
 };
 
+struct ScanlineCpuFace {
+    std::array<std::array<float, 3>, 4> positions{};
+    std::array<std::int16_t, 4> u{};
+    std::array<std::int16_t, 4> v{};
+    std::array<std::uint8_t, 3> flat_rgb{};
+    std::uint8_t corner_count{};
+    std::int32_t texture_layer{-1};
+    std::int32_t shade_level{31};
+    bool wheel{};
+};
+
 [[nodiscard]] std::array<float, 3> face_normal(
     const std::array<float, 3>& a, const std::array<float, 3>& b,
     const std::array<float, 3>& c) noexcept {
@@ -223,6 +235,16 @@ void main() {
 }
 )glsl";
 
+constexpr const char* scanline_frame_fragment_shader = R"glsl(
+#version 330 core
+in vec2 vTexcoord;
+uniform sampler2D uFrame;
+out vec4 outColor;
+void main() {
+    outColor = texture(uFrame, vTexcoord);
+}
+)glsl";
+
 } // namespace
 
 struct NativeRenderer::Impl {
@@ -246,6 +268,9 @@ struct NativeRenderer::Impl {
         std::vector<std::array<std::uint32_t, 2>> texture_sizes;
         std::vector<GLint> texture_masks;
         std::vector<GLint> texture_palette_bases;
+        std::vector<ScanlineCpuFace> scanline_faces;
+        std::vector<DiagnosticTexture> scanline_textures;
+        std::vector<std::uint8_t> scanline_palette;
 
         ~GpuScene() {
             if (!index_textures.empty())
@@ -268,11 +293,15 @@ struct NativeRenderer::Impl {
     SDL_GLContext context{};
     GLuint mesh_program{};
     GLuint texture_program{};
+    GLuint scanline_frame_program{};
+    GLuint scanline_frame_texture{};
     GLuint texture_vao{};
     GLuint texture_vbo{};
     GLuint texture_ebo{};
     std::unique_ptr<GpuScene> scene;
     std::string graphics_info;
+    bool last_draw_was_scanline{};
+    std::size_t scanline_geometry_pixels{};
 
     explicit Impl(const NativeRendererConfig& config) {
         // The diagnostic renderer does not require a particular transfer function.
@@ -313,11 +342,22 @@ struct NativeRenderer::Impl {
 
             mesh_program = make_program(mesh_vertex_shader, mesh_fragment_shader);
             texture_program = make_program(texture_vertex_shader, texture_fragment_shader);
+            scanline_frame_program = make_program(
+                texture_vertex_shader, scanline_frame_fragment_shader);
             glGenVertexArrays(1, &texture_vao);
             glGenBuffers(1, &texture_vbo);
             glGenBuffers(1, &texture_ebo);
             if (texture_vao == 0U || texture_vbo == 0U || texture_ebo == 0U)
                 throw std::runtime_error("OpenGL texture preview buffer allocation failed");
+            glGenTextures(1, &scanline_frame_texture);
+            if (scanline_frame_texture == 0U)
+                throw std::runtime_error("OpenGL scanline frame texture allocation failed");
+            glBindTexture(GL_TEXTURE_2D, scanline_frame_texture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glBindTexture(GL_TEXTURE_2D, 0);
             glBindVertexArray(texture_vao);
             glBindBuffer(GL_ARRAY_BUFFER, texture_vbo);
             glBufferData(GL_ARRAY_BUFFER, 4 * sizeof(TextureVertex), nullptr, GL_DYNAMIC_DRAW);
@@ -351,6 +391,8 @@ struct NativeRenderer::Impl {
         if (texture_ebo != 0U) glDeleteBuffers(1, &texture_ebo);
         if (texture_vbo != 0U) glDeleteBuffers(1, &texture_vbo);
         if (texture_vao != 0U) glDeleteVertexArrays(1, &texture_vao);
+        if (scanline_frame_texture != 0U) glDeleteTextures(1, &scanline_frame_texture);
+        if (scanline_frame_program != 0U) glDeleteProgram(scanline_frame_program);
         if (texture_program != 0U) glDeleteProgram(texture_program);
         if (mesh_program != 0U) glDeleteProgram(mesh_program);
         if (context != nullptr) SDL_GL_DestroyContext(context);
@@ -369,6 +411,8 @@ struct NativeRenderer::Impl {
         auto gpu = std::make_unique<GpuScene>();
         std::vector<GpuVertex> expanded;
         std::vector<std::uint32_t> expanded_indices;
+        gpu->scanline_faces.reserve(mesh.faces.size() +
+            (mesh.native_wheels ? mesh.native_wheels->faces.size() : 0U));
         expanded.reserve(mesh.triangle_indices.size());
         expanded_indices.reserve(mesh.triangle_indices.size());
         constexpr std::array<std::array<std::size_t, 3>, 2> triangulation{{
@@ -404,6 +448,21 @@ struct NativeRenderer::Impl {
             const auto flat_rgb = expand_native_face_color(
                 observed_wine_rgb565_pixel_format(), raw,
                 static_cast<std::uint32_t>(shade_level));
+            ScanlineCpuFace scanline_face;
+            scanline_face.corner_count = face.corner_count;
+            scanline_face.texture_layer = texture_layer;
+            scanline_face.shade_level = shade_level;
+            scanline_face.flat_rgb = flat_rgb;
+            for (std::size_t corner = 0; corner < face.corner_count; ++corner) {
+                scanline_face.positions[corner] = viewer_position(
+                    mesh, face.vertex_indices[corner]);
+                const auto packed = face.packed_corner_words[corner];
+                scanline_face.u[corner] = std::bit_cast<std::int16_t>(
+                    static_cast<std::uint16_t>(packed & 0xffffU));
+                scanline_face.v[corner] = std::bit_cast<std::int16_t>(
+                    static_cast<std::uint16_t>(packed >> 16U));
+            }
+            gpu->scanline_faces.push_back(scanline_face);
             const std::array<float, 3> color{
                 flat_rgb[0] / 255.0F, flat_rgb[1] / 255.0F,
                 flat_rgb[2] / 255.0F,
@@ -556,6 +615,31 @@ struct NativeRenderer::Impl {
                     const auto brightness = 0.30F + 0.70F * diffuse;
                     const auto shade_level = static_cast<std::int32_t>(std::clamp(
                         std::lround(brightness * 36.0F - 5.0F), 5L, 31L));
+                    if (triangle_index == 0U) {
+                        ScanlineCpuFace scanline_face;
+                        scanline_face.corner_count = face.corner_count;
+                        scanline_face.texture_layer = is_textured
+                            ? static_cast<std::int32_t>(face.texture_selector) : -1;
+                        scanline_face.shade_level = shade_level;
+                        scanline_face.flat_rgb = {
+                            static_cast<std::uint8_t>(std::lround(color[0] * 255.0F)),
+                            static_cast<std::uint8_t>(std::lround(color[1] * 255.0F)),
+                            static_cast<std::uint8_t>(std::lround(color[2] * 255.0F)),
+                        };
+                        scanline_face.wheel = true;
+                        for (std::size_t face_corner = 0;
+                             face_corner < face.corner_count; ++face_corner) {
+                            const auto vertex_index = face.vertex_indices[face_corner];
+                            scanline_face.positions[face_corner] =
+                                viewer_native_wheel_position(mesh, vertex_index);
+                            const auto packed = face.packed_corner_words[face_corner];
+                            scanline_face.u[face_corner] = std::bit_cast<std::int16_t>(
+                                static_cast<std::uint16_t>(packed & 0xffffU));
+                            scanline_face.v[face_corner] = std::bit_cast<std::int16_t>(
+                                static_cast<std::uint16_t>(packed >> 16U));
+                        }
+                        gpu->scanline_faces.push_back(scanline_face);
+                    }
                     for (std::size_t corner = 0; corner < positions.size(); ++corner) {
                         GpuVertex vertex;
                         std::copy(positions[corner].begin(), positions[corner].end(),
@@ -626,6 +710,8 @@ struct NativeRenderer::Impl {
             throw std::runtime_error("vehicle palette exceeds OpenGL texture limits");
         const auto palette = expand_native_intensity_ramp(
             palette_words, observed_wine_rgb565_pixel_format());
+        gpu->scanline_palette = palette;
+        gpu->scanline_textures = material.textures;
         glGenTextures(1, &gpu->palette_texture);
         glBindTexture(GL_TEXTURE_2D, gpu->palette_texture);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -698,6 +784,204 @@ struct NativeRenderer::Impl {
         if (error != GL_NO_ERROR)
             throw std::runtime_error("OpenGL scene upload failed with error " + std::to_string(error));
         return gpu;
+    }
+
+    void draw_scanline_preview(const std::array<float, 16>& mvp,
+                               int viewport_width, int viewport_height,
+                               bool backface_culling,
+                               bool show_native_wheels) {
+        struct ScreenPoint {
+            double x{};
+            double y{};
+            double depth{};
+        };
+
+        const auto pixel_count = static_cast<std::size_t>(viewport_width) *
+                                 static_cast<std::size_t>(viewport_height);
+        std::vector<std::uint8_t> rgba(pixel_count * 4U);
+        std::vector<std::uint8_t> covered(pixel_count, 0U);
+        std::vector<double> depth(pixel_count, 1.0);
+        for (std::size_t pixel = 0; pixel < pixel_count; ++pixel) {
+            rgba[pixel * 4U] = 14U;
+            rgba[pixel * 4U + 1U] = 18U;
+            rgba[pixel * 4U + 2U] = 23U;
+            rgba[pixel * 4U + 3U] = 255U;
+        }
+        scanline_geometry_pixels = 0U;
+
+        for (const auto& face : scene->scanline_faces) {
+            if (face.wheel && !show_native_wheels) continue;
+            std::array<NativeProjectedVertex, 4> projected{};
+            std::array<ScreenPoint, 4> screen{};
+            bool projectable = true;
+            for (std::size_t corner = 0; corner < face.corner_count; ++corner) {
+                const auto& p = face.positions[corner];
+                const double clip_x = static_cast<double>(mvp[0]) * p[0] +
+                    static_cast<double>(mvp[4]) * p[1] +
+                    static_cast<double>(mvp[8]) * p[2] + mvp[12];
+                const double clip_y = static_cast<double>(mvp[1]) * p[0] +
+                    static_cast<double>(mvp[5]) * p[1] +
+                    static_cast<double>(mvp[9]) * p[2] + mvp[13];
+                const double clip_z = static_cast<double>(mvp[2]) * p[0] +
+                    static_cast<double>(mvp[6]) * p[1] +
+                    static_cast<double>(mvp[10]) * p[2] + mvp[14];
+                const double clip_w = static_cast<double>(mvp[3]) * p[0] +
+                    static_cast<double>(mvp[7]) * p[1] +
+                    static_cast<double>(mvp[11]) * p[2] + mvp[15];
+                if (!std::isfinite(clip_x) || !std::isfinite(clip_y) ||
+                    !std::isfinite(clip_z) || !std::isfinite(clip_w) ||
+                    clip_w <= 1.0e-9) {
+                    projectable = false;
+                    break;
+                }
+                const auto ndc_x = clip_x / clip_w;
+                const auto ndc_y = clip_y / clip_w;
+                const auto ndc_z = clip_z / clip_w;
+                if (ndc_z < -1.0 || ndc_z > 1.0) {
+                    projectable = false;
+                    break;
+                }
+                const auto screen_x = (ndc_x * 0.5 + 0.5) * viewport_width;
+                const auto screen_y = (0.5 - ndc_y * 0.5) * viewport_height;
+                const auto fixed_x = std::trunc(screen_x * 65'536.0);
+                const auto integer_y = std::trunc(screen_y);
+                if (!std::isfinite(fixed_x) ||
+                    fixed_x < std::numeric_limits<std::int32_t>::min() ||
+                    fixed_x > std::numeric_limits<std::int32_t>::max() ||
+                    integer_y < std::numeric_limits<std::int16_t>::min() ||
+                    integer_y > std::numeric_limits<std::int16_t>::max()) {
+                    projectable = false;
+                    break;
+                }
+                projected[corner] = {
+                    static_cast<std::int32_t>(fixed_x),
+                    static_cast<std::int16_t>(integer_y),
+                    face.u[corner], face.v[corner],
+                };
+                screen[corner] = {screen_x, screen_y, ndc_z * 0.5 + 0.5};
+            }
+            if (!projectable) continue;
+
+            if (backface_culling) {
+                const auto area_top_down =
+                    (screen[1].x - screen[0].x) *
+                        (screen[2].y - screen[0].y) -
+                    (screen[1].y - screen[0].y) *
+                        (screen[2].x - screen[0].x);
+                // OpenGL's default front face is CCW in bottom-left window
+                // coordinates, the inverse sign of this top-left image space.
+                if (area_top_down >= 0.0) continue;
+            }
+
+            const auto raster = rasterize_native_projected_polygon(
+                std::span<const NativeProjectedVertex>(projected.data(),
+                                                       face.corner_count),
+                viewport_width, viewport_height);
+            if (!std::holds_alternative<std::vector<NativeScanlineSpan>>(raster)) {
+                throw std::runtime_error(
+                    "native scanline preview encountered an unsupported projected face");
+            }
+            const auto& spans = std::get<std::vector<NativeScanlineSpan>>(raster);
+            const auto triangle_depth = [&](std::size_t a, std::size_t b,
+                                            std::size_t c, double x, double y)
+                -> std::optional<double> {
+                const auto& p0 = screen[a];
+                const auto& p1 = screen[b];
+                const auto& p2 = screen[c];
+                const auto denominator =
+                    (p1.y - p2.y) * (p0.x - p2.x) +
+                    (p2.x - p1.x) * (p0.y - p2.y);
+                if (std::abs(denominator) < 1.0e-12) return std::nullopt;
+                const auto w0 = ((p1.y - p2.y) * (x - p2.x) +
+                                 (p2.x - p1.x) * (y - p2.y)) / denominator;
+                const auto w1 = ((p2.y - p0.y) * (x - p2.x) +
+                                 (p0.x - p2.x) * (y - p2.y)) / denominator;
+                const auto w2 = 1.0 - w0 - w1;
+                return w0 * p0.depth + w1 * p1.depth + w2 * p2.depth;
+            };
+
+            for (const auto& span : spans) {
+                for (auto x = static_cast<std::int32_t>(span.left_x);
+                     x < span.right_x; ++x) {
+                    const auto sample_x = static_cast<double>(x) + 0.5;
+                    const auto sample_y = static_cast<double>(span.y) + 0.5;
+                    auto interpolated_depth = triangle_depth(
+                        0U, 1U, 2U, sample_x, sample_y);
+                    if (!interpolated_depth && face.corner_count == 4U) {
+                        interpolated_depth = triangle_depth(
+                            0U, 2U, 3U, sample_x, sample_y);
+                    }
+                    if (!interpolated_depth) continue;
+                    const auto pixel = static_cast<std::size_t>(span.y) *
+                        static_cast<std::size_t>(viewport_width) +
+                        static_cast<std::size_t>(x);
+                    if (*interpolated_depth > depth[pixel]) continue;
+
+                    std::array<std::uint8_t, 3> color = face.flat_rgb;
+                    if (face.texture_layer >= 0) {
+                        const auto layer = static_cast<std::size_t>(face.texture_layer);
+                        if (layer >= scene->scanline_textures.size()) continue;
+                        const auto& texture = scene->scanline_textures[layer];
+                        auto packed_uv = span.packed_uv +
+                            span.packed_uv_step *
+                                static_cast<std::uint32_t>(x - span.left_x);
+                        const auto sample_index = native_scanline_sample_index(
+                            packed_uv, texture.opaque_word,
+                            texture.sample_bytes.size());
+                        if (!sample_index) continue;
+                        const auto palette_index =
+                            static_cast<std::size_t>(texture.palette_base) +
+                            texture.sample_bytes[*sample_index];
+                        const auto palette_width = scene->scanline_palette.size() /
+                                                   (32U * 3U);
+                        if (palette_index >= palette_width) continue;
+                        const auto palette_offset =
+                            (static_cast<std::size_t>(std::clamp(
+                                 face.shade_level, 0, 31)) * palette_width +
+                             palette_index) * 3U;
+                        color = {scene->scanline_palette[palette_offset],
+                                 scene->scanline_palette[palette_offset + 1U],
+                                 scene->scanline_palette[palette_offset + 2U]};
+                    }
+                    if (covered[pixel] == 0U) {
+                        covered[pixel] = 1U;
+                        ++scanline_geometry_pixels;
+                    }
+                    depth[pixel] = *interpolated_depth;
+                    rgba[pixel * 4U] = color[0];
+                    rgba[pixel * 4U + 1U] = color[1];
+                    rgba[pixel * 4U + 2U] = color[2];
+                    rgba[pixel * 4U + 3U] = 255U;
+                }
+            }
+        }
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, scanline_frame_texture);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, viewport_width, viewport_height,
+                     0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glUseProgram(scanline_frame_program);
+        glUniform1i(glGetUniformLocation(scanline_frame_program, "uFrame"), 0);
+        glViewport(0, 0, viewport_width, viewport_height);
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        glBindVertexArray(texture_vao);
+        const std::array<TextureVertex, 4> quad{{
+            {{-1.0F, -1.0F}, {0.0F, 1.0F}},
+            {{ 1.0F, -1.0F}, {1.0F, 1.0F}},
+            {{ 1.0F,  1.0F}, {1.0F, 0.0F}},
+            {{-1.0F,  1.0F}, {0.0F, 0.0F}},
+        }};
+        glBindBuffer(GL_ARRAY_BUFFER, texture_vbo);
+        glBufferSubData(GL_ARRAY_BUFFER, 0,
+            static_cast<GLsizeiptr>(quad.size() * sizeof(TextureVertex)), quad.data());
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+        glBindVertexArray(0);
+        glDepthMask(GL_TRUE);
+        glEnable(GL_DEPTH_TEST);
+        glUseProgram(0);
     }
 
     void draw_atlas(int width, int height, bool grayscale) {
@@ -801,6 +1085,13 @@ void NativeRenderer::draw(const OrbitCamera& camera,
 
     const auto matrices = camera.matrices(main_width, height);
     const auto mvp = multiply(matrices.projection, matrices.view);
+    impl_->last_draw_was_scanline = options.native_scanline_preview &&
+                                    !options.wireframe;
+    if (impl_->last_draw_was_scanline) {
+        impl_->draw_scanline_preview(mvp, main_width, height,
+                                     options.backface_culling,
+                                     options.show_native_wheels);
+    } else {
     glUseProgram(impl_->mesh_program);
     glUniformMatrix4fv(glGetUniformLocation(impl_->mesh_program, "uMvp"),
                        1, GL_FALSE, mvp.data());
@@ -838,6 +1129,7 @@ void NativeRenderer::draw(const OrbitCamera& camera,
     }
     glBindVertexArray(0);
     glUseProgram(0);
+    }
     if (options.show_texture_atlas) {
         glViewport(0, 0, width, height);
         impl_->draw_atlas(width, height, options.grayscale_texture_indices);
@@ -876,6 +1168,7 @@ std::vector<std::uint8_t> NativeRenderer::read_rgba(int& width, int& height) {
 
 std::size_t NativeRenderer::read_geometry_coverage_pixels(int width, int height) {
     impl_->make_current();
+    if (impl_->last_draw_was_scanline) return impl_->scanline_geometry_pixels;
     const auto main_width = std::clamp(width * 3 / 4, 1, std::max(width, 1));
     const auto safe_height = std::max(height, 1);
     std::vector<float> depth(static_cast<std::size_t>(main_width) * safe_height, 1.0F);

@@ -1042,3 +1042,92 @@ zero-angle generated wheels for the picker review path by static call-path
 inference; no live object memory was captured. Runtime steering/spin values and
 wheel-motion parity remain open. The appearance evidence report also updates
 its wheel-cap summary to reflect the later hash-checked material binding.
+
+## analysis(mcr-06): recover projected scanline edge arithmetic
+
+2026-11-02. A fresh pseudocode and instruction read of `FUN_004142e0` (VA
+`0x4142e0`, RVA `0x142e0`) is bound to the canonical EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+Pseudocode Evidence is
+`ev_4c6c23f3926bf5194490629c6b1ae87b5f4bd47e433c81a5142dad0564aa24d7`; the
+instruction Evidence is
+`ev_36db83f834eac8ecadabecc345778a2b87c7693116a694e82b55b66608bde9bb`.
+The two-record, zero-unknown export is retained locally at
+`analysis/raw/evidence-bundles/mcr06/mcr06-projected-face-scanline-20261102-v1.json`.
+
+The function walks each non-horizontal polygon edge using signed projected y
+at vertex `+0x18`, 16.16 x at vertex `+0x0c`, and the signed U/V pairs at face
+`+0x14/+0x16`. It orders edge endpoints by minimum y, computes the x/U/V
+per-row increments with signed x86 `IDIV`, and advances each edge for
+`abs(dy)` rows. This yields a top-inclusive, bottom-exclusive y interval.
+Per-row x is converted from 16.16 with arithmetic `SAR 16`; the span is
+left-inclusive and right-exclusive. Both edge and span divisions truncate
+toward zero: edge divisions occur at `0x41435f`, `0x414384`, `0x4143b0`,
+`0x4143d7`, and `0x4143e9`; the 16.16 x shifts are at `0x414699` and
+`0x4146a3`; span divisions are at `0x4146cb` and `0x4146df`. The function
+clips y and x to its renderer bounds, advances U/V when clipping a negative
+left x, then writes one palette-ramp word per indexed sample. VA
+`0x4147d7`–`0x414819` contains the descriptor-mask address, texture lookup,
+and direct palette-word write.
+
+This closes the static edge/span arithmetic trace. The viewer still delegates
+pixel coverage and interpolation to OpenGL triangles, so no native-equivalent
+raster path or matched native-frame comparison is claimed. Applying the traced
+integer walk, validating it with regression vectors, and comparing output
+against a captured matching scene remain open.
+
+## feat(mcr-06): integrate projected scanline preview and trace row-run producer
+
+2026-11-02. Implemented a graphics-free projected-polygon walker in
+`include/mcr/render/native_scanline.hpp` and
+`src/render/native_scanline.cpp`, with regression vectors for signed x86
+`IDIV` truncation, 16.16 `SAR`, half-open edge/span coverage, viewport clipping,
+negative-left UV advancement, and masked texture indexing. The optional viewer
+path (`E` / `--integer-scanline-preview`) uses the current viewer projection,
+applies the recovered integer coverage and packed UV stepping, then uploads
+the resolved pixels through OpenGL. The original triangle path and wireframe,
+atlas, grayscale-index, and raw-palette diagnostics remain available.
+
+Follow-up Ghidra analysis remains bound to the canonical EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+`FUN_00423c50` (Evidence
+`ev_529e3c526dc007de375cec9e937fe3107f59b99a2ab0fc7eee549d9a3c85406f`)
+calls `FUN_0044c0c0` (Evidence
+`ev_59b343d21f33015036e784c37a1a5cb249c1fa66c32fe5da4890b54f0d3ad0c5`) to
+build view row runs from a shared visibility map, then projects vehicle
+geometry and calls `FUN_004137a0` (Evidence
+`ev_e272f54c5121b82fb4b6b6dd50ce3011e00b70113ab5e17d4e89ab823d08762d`).
+That setup stores the row table at `this+0x29c`, row counts at `+0x2a0`, and
+the group-dependent 4/6 mask at `+0x2a4`, transforms spans for renderer modes
+0/2, and calls `FUN_00413df0` (Evidence
+`ev_0c4595a095947ec7163c235d58025d15d230825e801b264a35247111499ba885`).
+Textured faces reach `FUN_004142e0`; flat faces reach `FUN_004148e0`. Modes 1
+and 2 subsequently resolve the intermediate draw buffer. The live visibility
+map and per-run code meanings remain unknown, so the viewer does not synthesize
+or claim those masks. The supplemental Ghidra export is
+`analysis/raw/evidence-bundles/mcr06/mcr06-scanline-integration-20261102-v1.json`
+(10 evidence records, 0 unknowns).
+
+The fresh schema-9 v18 llvmpipe batch rendered all 104 model/variant resources
+with 0 failures; the integer scanline stage passes 104/104. The dev preset
+passed 18/18 and the graphics-free core preset passed 16/16. The updated
+tracked 104-row matrix is `analysis/evidence/mcr-06-stage-matrix.md`. Fresh
+ignored evidence sheets are
+`analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-integer-scanline-v18.png`
+and `analysis/raw/mcr06-pr-evidence/vehicle-picker-review-integer-scanline-v18.png`.
+The eight-row candidate sheet and rows 2–5 all-variant sheet were also
+regenerated from v18 as
+`vehicle-variant-review-integer-scanline-v18.png` and
+`mcr06-variants-rows2-5-integer-scanline-v18.png`. The v18 color-only ranking
+was rerun to `analysis/raw/mcr06-variant-color-ranking-v3.json`; variant 8
+still ranks first for all eight rows under the same four histogram settings.
+The representative sheet compares four isolated picker crops to viewer
+renders, but projection, runtime variant, lighting, and row-run filtering do
+not match; all 104 references stay `NOT_COMPARED`.
+
+PR #8 remains Draft with recommendation NEEDS FOLLOW-UP. The `linux` check is
+`SKIPPED` by the updated `main` Draft condition, not a pass. GitHub still has
+no default-branch protected workflow, branch protection, configured
+environment, or self-hosted runner for the canonical-asset gate, so no remote
+protected result exists. The attached evidence and PR description must retain
+that boundary.

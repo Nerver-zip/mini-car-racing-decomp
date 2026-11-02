@@ -183,16 +183,19 @@ struct Options {
     std::optional<std::filesystem::path> capture_all;
     bool validate_all{};
     bool native_picker_camera{};
+    bool native_scanline_preview{};
 };
 
 void print_usage() {
     std::cout <<
         "Usage: mcr_vehicle_viewer [--dat PATH] [--exe PATH] [--validate-all] [--report PATH] "
-        "[--capture-defaults DIR] [--capture-all DIR] [--native-picker-camera]\n"
+        "[--capture-defaults DIR] [--capture-all DIR] [--native-picker-camera] "
+        "[--integer-scanline-preview]\n"
         "Interactive controls:\n"
         "  0-7 select model; Left/Right select variants 0-12; D selects default variant\n"
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
         "  R reset camera; N toggle picker camera; J/L rotate picker by 2 degrees; W wireframe; V generated wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
+        "  E toggle recovered integer scanline preview; it uses the viewer projection and does not claim native frame parity\n"
         "  M reload current DAT resource; Escape quit\n"
         "UV/material paths, embedded wheel caps, and static wheel geometry follow pinned-build evidence; RGB565 was observed in isolated Wine. Wheel animation, face lighting, and exact raster parity remain open.\n";
 }
@@ -286,6 +289,7 @@ struct ValidationRow {
     bool wheel_material{};
     std::size_t wheel_vertices{};
     std::size_t wheel_faces{};
+    bool integer_scanline_rendered{};
     std::string failure;
 };
 
@@ -295,6 +299,7 @@ void write_validation_report(const std::filesystem::path& path,
                              const std::filesystem::path& executable_path,
                              bool wheel_texture_loaded,
                              bool native_picker_camera,
+                             bool native_scanline_preview,
                              const std::vector<ValidationRow>& rows) {
     if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path());
     std::ofstream out(path);
@@ -306,7 +311,7 @@ void write_validation_report(const std::filesystem::path& path,
         << "\",\n  \"executable_path\": \"" << json_escape(executable_path.string())
         << "\",\n  \"reference_executable_sha256\": "
         << "\"75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af\""
-        << ",\n  \"schema_version\": 8"
+        << ",\n  \"schema_version\": 9"
         << ",\n  \"camera\": {\"preset\": \""
         << (native_picker_camera ? "native_picker_transform" : "orbit_camera")
         << "\", \"angle_degrees\": " << (native_picker_camera ? 90 : 0)
@@ -315,16 +320,31 @@ void write_validation_report(const std::filesystem::path& path,
         << "\", \"native_projection_parity\": \"not_reproduced\"}"
         << ",\n  \"summary\": {\"total\": " << rows.size()
         << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
-        << "},\n  \"gpu_render_mode\": \"per_face_indexed_texture_preview_with_traced_selector_binding_and_wine_rgb565_conversion_and_embedded_wheel_material\""
+        << "},\n  \"gpu_render_mode\": \""
+        << (native_scanline_preview
+                ? "cpu_integer_scanline_preview_with_opengl_frame_upload"
+                : "per_face_indexed_texture_preview_with_traced_selector_binding_and_wine_rgb565_conversion_and_embedded_wheel_material")
+        << "\""
         << ",\n  \"native_pixel_format\": {\"status\": \"observed_in_isolated_wine\", \"display_mode\": \"640x480x16\", \"red_mask\": \"0x0000f800\", \"green_mask\": \"0x000007e0\", \"blue_mask\": \"0x0000001f\"}"
         << ",\n  \"pixel_conversion_status\": \"native 32-level ramp uses palette bytes high-to-low as red-green-blue, factor (level+5)/36, DirectDraw mask widths, and the zero-color low-bit fallback\""
         << ",\n  \"selector_binding_status\": \"source face byte +28 is copied to internal +0x2c; FUN_00413e40 uses signed selector and prepared color word; zero dispatches to FUN_004142e0, which indexes descriptor +0x50+selector*0x18\""
         << ",\n  \"uv_addressing\": \"signed corner pairs use u/256 and v/64 texel units; sample=((V>>6&0xff)<<6 | (U>>8&0x3f)) & (opaque_word>>2)\""
-        << ",\n  \"uv_rasterization_status\": \"viewer uses screen-space affine interpolation and nearest indexed lookup; exact native span rounding and quad edge ties remain unverified\""
+        << ",\n  \"uv_rasterization_status\": \""
+        << (native_scanline_preview
+                ? "viewer uses FUN_004142e0 edge/span IDIV and packed UV stepping after its own floating-point camera projection; native row masks and matched-frame parity remain open"
+                : "viewer uses OpenGL screen-space affine interpolation and nearest indexed lookup; exact native span rounding remains unverified")
+        << "\""
+        << ",\n  \"integer_scanline_preview_status\": \""
+        << (native_scanline_preview ? "pass: every visible face is submitted through the recovered integer scanline helper" : "not_run")
+        << "\""
         << ",\n  \"face_metadata_status\": \"canonical post-texture face bytes have zero high nibbles; the renderer backface color exception is absent in the 104-resource corpus\""
         << ",\n  \"component_group_status\": \"the loader copies one post-texture byte per face to object +0x4c; FUN_00424a70 extracts groups 1-9 as component render objects, distinct from the texture selector at face +28\""
         << ",\n  \"shading_status\": \"native 32-level integer ramp and mask conversion; viewer light direction and resulting face levels are inferred\""
-        << ",\n  \"quad_interpolation_status\": \"viewer splits quads on diagonal 0-2; exact native polygon scanline equivalence is unverified\""
+        << ",\n  \"quad_interpolation_status\": \""
+        << (native_scanline_preview
+                ? "four-corner polygons use one recovered two-edge span per row; viewer projection and renderer row masks are not reproduced"
+                : "viewer splits quads on diagonal 0-2; exact native polygon scanline equivalence is unverified")
+        << "\""
         << ",\n  \"wheel_assembly_status\": \"native_geometry: FUN_00415d20 generates 64 vertices and FUN_00415ec0 generates 52 faces; FUN_00416470 supplies the four static placements and side reflection\""
         << ",\n  \"wheel_material_status\": \""
         << (wheel_texture_loaded
@@ -387,6 +407,8 @@ void write_validation_report(const std::filesystem::path& path,
             << ", \"visible_geometry_pass\": \""
             << (r.visible ? "pass" : (r.draw ? "fail" : "not_run")) << "\""
             << ", \"geometry_pixels\": " << r.geometry_pixels
+            << ", \"integer_scanline_render_pass\": \""
+            << (r.integer_scanline_rendered ? "pass" : "not_run") << "\""
             << ", \"reference_comparison_status\": \"not_compared\""
             << ", \"component_group_face_counts\": {";
         bool first_group = true;
@@ -500,8 +522,10 @@ void write_validation_report(const std::filesystem::path& path,
                 frame.show_texture_atlas = true;
                 frame.grayscale_texture_indices = false;
                 frame.show_native_wheels = true;
+                frame.native_scanline_preview = options.native_scanline_preview;
                 renderer.draw(camera, frame);
                 row.draw = true;
+                row.integer_scanline_rendered = options.native_scanline_preview;
                 row.wheel_geometry_rendered = row.wheel_instances == 4U &&
                     row.wheel_vertices == 64U && row.wheel_faces == 52U;
                 row.wheel_material = row.draw && wheel_material_bound;
@@ -539,7 +563,8 @@ void write_validation_report(const std::filesystem::path& path,
     write_validation_report(options.report_path, renderer.graphics_description(),
                             source.path(), options.executable_path,
                             source.has_wheel_texture(),
-                            options.native_picker_camera, rows);
+                            options.native_picker_camera,
+                            options.native_scanline_preview, rows);
     std::cout << "graphics=" << renderer.graphics_description()
               << " resources=" << rows.size() << " visible=" << rows.size() - failed
               << " failed=" << failed << " report=" << options.report_path << '\n';
@@ -568,6 +593,8 @@ void write_validation_report(const std::filesystem::path& path,
             options.capture_all = std::filesystem::path(argv[++i]);
         } else if (argument == "--native-picker-camera") {
             options.native_picker_camera = true;
+        } else if (argument == "--integer-scanline-preview") {
+            options.native_scanline_preview = true;
         } else {
             throw std::runtime_error("unknown or incomplete argument: " + argument);
         }
@@ -577,6 +604,7 @@ void write_validation_report(const std::filesystem::path& path,
 
 void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
                bool wire, bool wheels, bool cull, bool atlas, bool gray,
+               bool scanline_preview,
                const render::OrbitCamera& camera) {
     std::ostringstream title;
     title << "Native Vehicle Viewer | " << vehicle_name(vehicle.model_index)
@@ -586,7 +614,8 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
           << vehicle.mesh.triangle_count << " triangles, " << vehicle.mesh.quad_count
           << " quads) | " << vehicle.material.textures.size() << " textures"
           << " | " << (wire ? (wheels ? "wireframe (wheel overlay hidden)" : "wireframe")
-                              : "indexed texture preview")
+                              : (scanline_preview ? "integer scanline preview"
+                                                  : "indexed texture preview"))
           << " | " << (wheels ? "generated wheels on" : "generated wheels off")
           << " | " << (cull ? "culling on" : "culling off")
           << " | " << (atlas ? (gray ? "texture index gray" : "raw palette RGB preview")
@@ -600,10 +629,10 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
 void print_controls() {
     std::cout << "Controls: 0-7 model, Left/Right variant, D default, PgUp/PgDn model, "
                  "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, V generated wheels, "
-                 "N picker camera, J/L picker angle +/-2 deg, C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
+                 "N picker camera, J/L picker angle +/-2 deg, E integer scanline preview, C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
     std::cout << "UV addressing, selector binding, palette conversion, and wheel cap material follow pinned-build evidence; "
                  "RGB565 was observed in the isolated Wine run. Wheels use traced generated geometry and static "
-                 "placements; dynamic steering/spin, exact face lighting, quad rasterization, "
+                 "placements; dynamic steering/spin, exact face lighting, row masks, "
                  "and matched-angle original-image parity remain open.\n";
 }
 
@@ -617,6 +646,7 @@ int run_interactive(const Options& options) {
     bool cull = false;
     bool atlas = true;
     bool gray = false;
+    bool scanline_preview = options.native_scanline_preview;
     bool running = true;
     render::OrbitCamera camera;
     camera.set_native_picker_view(options.native_picker_camera);
@@ -634,7 +664,8 @@ int run_interactive(const Options& options) {
         camera.fit(attempt.vehicle->mesh.display_minimum,
                    attempt.vehicle->mesh.display_maximum);
         current = std::move(attempt.vehicle);
-        set_title(renderer, *current, wire, wheels, cull, atlas, gray, camera);
+        set_title(renderer, *current, wire, wheels, cull, atlas, gray,
+                  scanline_preview, camera);
     };
     load_current();
     print_controls();
@@ -666,6 +697,7 @@ int run_interactive(const Options& options) {
                 else if (key == SDLK_J) camera.adjust_native_picker_angle_degrees(-2.0);
                 else if (key == SDLK_L) camera.adjust_native_picker_angle_degrees(2.0);
                 else if (key == SDLK_W) wire = !wire;
+                else if (key == SDLK_E) scanline_preview = !scanline_preview;
                 else if (key == SDLK_V) wheels = !wheels;
                 else if (key == SDLK_C) cull = !cull;
                 else if (key == SDLK_T) atlas = !atlas;
@@ -674,7 +706,8 @@ int run_interactive(const Options& options) {
                 else if (key == SDLK_H) print_controls();
                 if (reload) load_current();
                 else if (current)
-                    set_title(renderer, *current, wire, wheels, cull, atlas, gray, camera);
+                    set_title(renderer, *current, wire, wheels, cull, atlas, gray,
+                              scanline_preview, camera);
             } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
                 camera.zoom(event.wheel.y);
             } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
@@ -700,6 +733,7 @@ int run_interactive(const Options& options) {
         frame.show_texture_atlas = atlas;
         frame.grayscale_texture_indices = gray;
         frame.show_native_wheels = wheels;
+        frame.native_scanline_preview = scanline_preview;
         renderer.draw(camera, frame);
         renderer.present();
     }

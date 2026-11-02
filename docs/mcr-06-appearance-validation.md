@@ -28,7 +28,8 @@ The runner needs the project build dependencies, SDL3, OpenGL/Mesa, Xvfb,
 Python 3, CMake, and Ninja. The job checks both canonical hashes and verifies
 that the files are not writable before configuring `MCR_DAT_ASSET` and
 `MCR_EXE_ASSET` to the external DAT and EXE paths. It runs the normal dev CTest
-suite, including the 104-resource OpenGL validation. The report is held in a temporary directory,
+suite, including the 104-resource integer scanline preview and OpenGL frame
+upload. The report is held in a temporary directory,
 only per-stage counts are printed, and no proprietary artifact is uploaded.
 There are no asset credentials in the job.
 
@@ -54,15 +55,17 @@ ctest --preset dev --output-on-failure -R mcr06-canonical-appearance-validation
 ```
 
 The test checks the pinned DAT and EXE hashes, runs
-`mcr_vehicle_viewer --validate-all` under Xvfb and software OpenGL, parses
-schema version 8, and checks the exact 8 × 13 model/variant matrix plus each
+`mcr_vehicle_viewer --validate-all --native-picker-camera
+--integer-scanline-preview` under Xvfb and software OpenGL, parses schema
+version 9, and checks the exact 8 × 13 model/variant matrix plus each
 stage field. It also requires four generated wheel groups, 64 vertices, and 52
 faces per resource, and verifies the executable-owned cap texture, its UVs,
 and material binding. The report is bound to the pinned executable hash and
 RGB565 masks captured in the isolated Wine run.
 Geometry, texture decode, pixel conversion, UV addressing, material binding,
 texture application, component-group metadata, wheel geometry, cap UVs, cap
-material, GPU draw, and visible geometry pass for all 104 resources in the
+material, GPU draw, visible geometry, and integer scanline render pass for all
+104 resources in the
 local canonical run. These are viewer pipeline stages, not appearance-
 compatibility passes. The signed selector, texture-descriptor binding,
 projected corners, UV inputs, and native face-normal/intensity arithmetic are
@@ -83,7 +86,8 @@ captured runtime value is unknown. A separate profile/config setup stores
 variant 8 when an active model descriptor's copied byte at `+0x81` is `-1`;
 pointer identity with the table used by this picker has not been established.
 Its initial angle and projection block are also recovered; exact lighting,
-full projection matching, and native quad edge rules remain open. The main
+full projection matching, and native-equivalent edge/span output remain open.
+The main
 view's mode-0 path is joined from the per-view DirectDraw lock to the projected
 scanline writer: the frame supplies the locked pointer and half-pitch to the
 scene queue, which binds the pointer at renderer `+0x14c` and uses that pitch
@@ -120,84 +124,82 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced a schema-8 report from run v17 and
-104 viewer PPM captures under ignored `analysis/raw/`. Geometry, texture
-decode, pixel conversion, UV addressing, material binding, texture application,
-component-group metadata, generated wheel geometry, wheel-cap UV mapping,
-embedded wheel material, GPU draw, and visible geometry pass for all 104
+The latest direct canonical render produced the schema-9 v18 report and 104
+PPM captures under ignored `analysis/raw/`. Geometry, texture decode, pixel
+conversion, UV addressing, material binding, texture application,
+component-group metadata, generated wheel geometry, wheel-cap UV and material,
+GPU draw, visible geometry, and integer scanline render pass for all 104
 resources. The optional `--native-picker-camera` mode applies the traced body
-transform at its observed initial 90-degree angle. The caller passes transform
-flag 1, bypassing the mode-2 half-scale branch, so fitted framing preserves
-relative row scales `(2, 1.8, 1)`. Orthographic bounds fitting remains an
-approximation of the native screen projection. Reference comparison remains
-`not_compared`. To reproduce the run, matrix, catalog, and four-vehicle review:
+transform at its observed initial 90-degree angle. The orthographic fit remains
+an approximation of native projection. The scanner receives vertices projected
+by the viewer's floating-point camera and does not implement native row-run
+filtering. Therefore `reference_comparison_status` remains `not_compared` for
+every row.
+
+To reproduce the current matrix, all-vehicle catalog, and representative
+picker review:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
-  xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
+  xvfb-run -a -s "-screen 0 1024x768x24 +extension GLX +render -noreset" \
   build/dev/mcr_vehicle_viewer --validate-all --native-picker-camera \
+  --integer-scanline-preview \
   --dat extracted/asphalt-duell/datfile.dat \
   --exe original/asphalt-duell/AsphaltDuell.exe \
-  --report analysis/raw/mcr06-stage-matrix-textured-v17-picker-camera.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v17-picker-camera
+  --report analysis/raw/mcr06-stage-matrix-textured-v18-scanline.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v18-scanline
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v17-picker-camera.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
-  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v13 \
+  --report analysis/raw/mcr06-stage-matrix-textured-v18-scanline.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-picker-camera-v17.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-integer-scanline-v18.png
 python3 analysis/scripts/render_mcr06_picker_camera_review.py \
   --source-sheet analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-transform-review-v17.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-review-integer-scanline-v18.png
 ```
 
-The renderer applies textures using the traced signed selector, descriptor
-address mask, UV scales, nearest indexed reads, and 32-level palette ramp. A
-review of all 13 viewer variants against cropped original picker thumbnails
-finds variant 8 as the strongest visible livery candidate for all four
-captures: Micro (model 0 / DAT 274), Kleinwagen (model 1 / DAT 287), Meloreas
-(model 6 / DAT 326), and Hengst (model 7 / DAT 339). A separate static
-fallback is consistent with this visual result but does not prove the picker
-used that table or selected that variant. The traced label table and
-selector path map the four captures to rows 0, 1, 6, and 7; the Meloreas and
-Hengst labels are corroborated by six and seven logged right-arrow actions.
-An exploratory hue-histogram rank against all 13 variants also selects
-variant 8 for each of the eight captured rows under all four tested
-bin/threshold settings. This ranks color distributions only and does not
-establish shape, camera, runtime selection, or image parity; it does not change
-the matrix's `not_compared` statuses.
-The picker capture does not expose the selected DAT ID or variant value, so
-variant 8 remains a visual candidate rather than a confirmed runtime
-selection. The angle-90 body transform now comes from the pinned picker setup,
-including retained setup rotations, relative row scales `(2, 1.8, 1)`, and the
-dynamic z rotation. The caller's flag 1 bypasses the separate flag-0 half-scale
-branch in mode 2; fresh call and caller-byte evidence is bundled at
-`analysis/raw/evidence-bundles/mcr06/mcr06-picker-projection-calibration-20261102-v3.json`.
-The review view's orthographic fit does not reproduce native viewport
-projection, lighting, rasterization, or the screenshot's runtime angle. Static
-generated wheels render with their embedded cap texture; animation remains
-unverified.
-Every matrix row therefore keeps `reference_comparison_status` as
-`not_compared`. The refreshed v19 eight-row comparison sheet, rows 2–5
-all-variant sheet v6, 104-vehicle camera catalog v17, and four-vehicle picker
-transform review v17 are attached to the private Draft PR; full-resolution
-screenshots and 104 PPM captures remain local and ignored.
+The renderer still applies each face's signed selector, texture descriptor,
+masked indexed sample, and 32-level palette value. All 13 viewer variants were
+reviewed against the isolated picker thumbnails using the v18 integer-scanline
+captures. Variant 8 remains the closest color-distribution candidate for the
+four representative vehicles and all eight captured rows under the same four
+hue-histogram settings; this does not identify the live selected DAT ID, camera,
+or variant and does not establish image parity. The refreshed ignored sheets
+are `vehicle-catalog-104-integer-scanline-v18.png`,
+`vehicle-picker-review-integer-scanline-v18.png`,
+`vehicle-variant-review-integer-scanline-v18.png`, and
+`mcr06-variants-rows2-5-integer-scanline-v18.png` under
+`analysis/raw/mcr06-pr-evidence/`. The 104 catalog shows every resource. The
+representative review places Micro, Kleinwagen, Meloreas, and Hengst beside
+their v18 renders; the other two sheets compare all eight captured rows and
+variants 0–12 for rows 2–5. All sheets label the projection, row-run filtering,
+lighting, and runtime variant as unmatched. The color-only v18 ranking is
+`analysis/raw/mcr06-variant-color-ranking-v3.json`.
 
-The fresh direct v17 batch rendered all 104 resources with zero failures; the
-dev suite passed 18/18 and the headless core suite passed 16/16. Schema 8
-records four wheel groups, 64 vertices, and 52 faces per resource, plus passing
-wheel-cap UV and material stages. The generated stage matrix compares these
-captures with v13 and records whether they differ. The unmatched native
-projection, light, and raster keep every reference row `not_compared`.
+The picker label table and selector path map the four captures to rows 0, 1,
+6, and 7; the Meloreas and Hengst labels are corroborated by six and seven
+logged right-arrow actions. A separate static fallback is consistent with the
+visual livery candidate but does not prove the picker used that table or
+selected variant 8. An exploratory hue-histogram rank against all 13 variants
+also selects variant 8 for each of the eight captured rows under all four
+tested bin/threshold settings. These are color-distribution observations only.
+
+The v18 batch completed with 104 resources visible and zero failures under Mesa
+llvmpipe. Local dev and graphics-free core tests pass after the scanline
+integration. The generated matrix compares v18 captures with the prior v17
+OpenGL-triangle captures and records that they differ. The unmatched native
+projection, row-run filtering, light, and runtime variant keep every original
+comparison `not_compared`.
+
 On fetched `main`, PR #8 remains Draft and its public `linux` check is
-`SKIPPED` by the updated Draft-PR condition. This is expected policy behavior,
-not a pass or failure. GitHub lists only the public CI workflow on `main`; the
-protected workflow is present only on the feature branch. GitHub reports no
-branch protection, no environment, and zero self-hosted runners, so no remote
-protected result is available. The curated visual sheets remain attached to
-the private Draft PR. See the
-[evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) for the
-static trace and current parity limits.
+`SKIPPED` by the Draft-PR condition. This is expected behavior, not a pass or
+failure. GitHub lists only the public CI workflow on `main`; the protected
+workflow is present only on the feature branch. GitHub reports no branch
+protection, no environment, and zero self-hosted runners, so no remote
+protected result is available. See the
+[evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) and
+[roadmap](../docs/roadmap.md) for the remaining native and infrastructure gates.

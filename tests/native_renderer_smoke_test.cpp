@@ -50,6 +50,27 @@ int main() {
             return 1;
         }
 
+        frame.show_texture_atlas = false;
+        frame.native_scanline_preview = true;
+        renderer.draw(camera, frame);
+        const auto scanline_coverage = renderer.read_geometry_coverage_pixels(
+            frame.width, frame.height);
+        const auto scanline_pixels = renderer.read_rgba(width, height);
+        std::size_t scanline_non_background = 0;
+        for (std::size_t i = 0; i + 3U < scanline_pixels.size(); i += 4U) {
+            if (scanline_pixels[i] != 14U || scanline_pixels[i + 1U] != 18U ||
+                scanline_pixels[i + 2U] != 23U) {
+                ++scanline_non_background;
+            }
+        }
+        if (scanline_coverage < 100U || scanline_non_background < 100U) {
+            std::cerr << "integer scanline preview produced insufficient geometry: coverage="
+                      << scanline_coverage << " color=" << scanline_non_background << '\n';
+            return 1;
+        }
+        frame.native_scanline_preview = false;
+        frame.show_texture_atlas = true;
+
         mcr::render::VehicleMesh wheel_mesh;
         wheel_mesh.source_vertices = {{10, 10, 10}, {11, 10, 10}, {10, 11, 10}};
         wheel_mesh.display_minimum = {-0.5, -0.5, -0.5};
@@ -129,6 +150,7 @@ int main() {
         }
         std::cout << renderer.graphics_description() << " depth_pixels=" << covered
                   << " native_wheel_depth_pixels=" << wheel_coverage
+                  << " integer_scanline_pixels=" << scanline_coverage
                   << " drawable=" << width << 'x' << height << '\n';
         return 0;
     } catch (const std::exception& error) {

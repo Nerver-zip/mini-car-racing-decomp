@@ -85,7 +85,7 @@ def render(capture_dir: Path, output: Path) -> Path:
                       font=load_font(10))
 
     draw.text((18, height - 26),
-              "Viewer framing only; projection, lighting, rasterization, steering and spin are not matched.",
+              "Integer preview; native projection, row-run masks, lighting, runtime variant and wheel motion remain unmatched.",
               fill=MUTED, font=load_font(13))
     output.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(output, format="PNG", optimize=True)

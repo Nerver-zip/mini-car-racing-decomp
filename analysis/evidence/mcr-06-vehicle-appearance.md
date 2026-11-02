@@ -17,8 +17,8 @@ backbuffer returning RGB565 masks. The normal vehicle pass's renderer mode,
 embedded cap selector/UV/material path, and static cap texture are now traced,
 loaded from the hash-pinned executable, and rendered. Dynamic steering/spin,
 live DAT variant, other game-used DirectDraw formats, exact projection and
-lighting, face-edge scan conversion, and matched original-image parity remain
-open. The earlier contact-point cylinders were viewer heuristics and are
+lighting, viewer-to-native scanline parity, and matched original-image parity
+remain open. The earlier contact-point cylinders were viewer heuristics and are
 superseded by the generated mode-1 wheel geometry.
 
 Canonical inputs:
@@ -64,20 +64,75 @@ color. The canonical 104-resource corpus has no such flags. The viewer now
 maps the source selector to that descriptor table and retains the flat branch
 for signed-negative selectors.
 
-`FUN_004142e0` (RVA `0x142e0`, Evidence
-`ev_e92a9094d4aa52faaa60c36abe9e7e741eb8e387c3809643a9306549c9fc316e`)
-builds edge slopes from the per-corner signed pairs at internal face offsets
-`+0x14/+0x16`, interpolates them across projected screen-space scanlines, and
-writes one 16-bit sample per pixel. The address at VA `0x4147d7..0x41480d` is
+`FUN_004142e0` (RVA `0x142e0`, fresh pseudocode Evidence
+`ev_4c6c23f3926bf5194490629c6b1ae87b5f4bd47e433c81a5142dad0564aa24d7` and
+instruction Evidence
+`ev_36db83f834eac8ecadabecc345778a2b87c7693116a694e82b55b66608bde9bb`)
+builds an integer scanline edge walker from projected vertex x at `+0x0c`,
+signed integer y at `+0x18`, and signed per-corner U/V pairs at face
+`+0x14/+0x16`. Horizontal edges are skipped. Each remaining edge is ordered
+from its minimum-y endpoint and computes x, U, and V increments with signed x86
+`IDIV` at VA `0x41435f`, `0x414384`, `0x4143b0`, `0x4143d7`, and `0x4143e9`;
+those quotients truncate toward zero. The edge is active for `abs(dy)` rows, so
+coverage is top-inclusive and bottom-exclusive. Its fixed-point x and packed UV
+accumulators advance once per scanline.
+
+The row path uses arithmetic `SAR 16` at VA `0x414699` and `0x4146a3` on the
+16.16 edge x values to obtain integer endpoints, then draws only when left x is
+less than right x. This rounds fractional x downward, including negative
+values. Visible y is clipped to `[0, this+0x290)` and x to
+`[0, this+0x294)`. When the left edge is negative, the U/V accumulator is
+advanced by the horizontal step before x is clamped to zero. The horizontal
+U/V steps are also signed `IDIV` quotients at VA `0x4146cb` and `0x4146df`,
+computed using `right_x - left_x`; the pixel loop writes `[left_x, right_x)`
+and advances the packed U/V value once per sample. It writes the selected
+16-bit palette-ramp word at VA `0x414819`. No alpha blend is visible in this
+path.
+
+The span is further intersected with a renderer-owned row-run table at
+`this+0x29c`; VA `0x414725`–`0x414733` selects its row using the mode-2 row
+shift. The table carries run endpoints and per-run flags. VA `0x41476e` tests
+those flags against `this+0x2a4`; matching bits suppress that run's writes,
+while the low flag bit selects one of two palette-ramp bases at `0x414791`–
+`0x41479b`.
+
+The row-run producer is now traced through the scene submission path. In
+`FUN_00423c50` (RVA `0x23c50`, Evidence
+`ev_529e3c526dc007de375cec9e937fe3107f59b99a2ab0fc7eee549d9a3c85406f`),
+the view's projected region is passed to `FUN_0044c0c0` (RVA `0x4c0c0`,
+Evidence `ev_59b343d21f33015036e784c37a1a5cb249c1fa66c32fe5da4890b54f0d3ad0c5`)
+to build row run endpoints and flags from a shared view visibility map. The
+same projected vehicle is then passed through `FUN_00413700` and submitted to
+`FUN_004137a0` (RVA `0x137a0`, Evidence
+`ev_e272f54c5121b82fb4b6b6dd50ce3011e00b70113ab5e17d4e89ab823d08762d`).
+That setup stores the run table and counts at `this+0x29c/+0x2a0`, selects a
+4-or-6 flag mask at `this+0x2a4` from the submitted group byte, scales and
+offsets the spans for renderer modes 0 and 2, then calls `FUN_00413df0`.
+`FUN_00413df0` (Evidence
+`ev_0c4595a095947ec7163c235d58025d15d230825e801b264a35247111499ba885`)
+prepares face shading and dispatches textured faces to `FUN_004142e0` and flat
+faces to `FUN_004148e0`. For renderer modes 1 or 2, the caller subsequently
+resolves the intermediate buffer through `FUN_00414d00` or `FUN_00415020`.
+The code establishes how visibility runs and group masks reach the pixel loop;
+the live visibility-map contents and flag-code semantics are still unobserved.
+The portable walker implements geometric edge/span coverage and UV stepping;
+it does not reproduce this per-view row-table filtering or the native
+DirectDraw destination writes.
+
+At VA `0x4147d7..0x41480d`, the indexed address is
 `(((V >> 6) & 0xff) << 6 | ((U >> 8) & 0x3f)) & (opaque_word >> 2)`. U and V
 are signed shorts scaled by 1/256 and 1/64 texel. Canonical textures are 64
 pixels wide and power-of-two high; the opaque word is `4 * width * height - 1`,
-so the mask wraps the linear row-major sample index. The sample byte selects a
-palette entry in the 32-level ramp. Texture filtering is a direct indexed
-point read; no transparency operation is visible in this path. Addressing and
-selector binding are implemented; exact scanline edge/span rounding remains
-unverified. See the `FUN_004142e0` pseudocode Evidence
-`ev_e92a9094d4aa52faaa60c36abe9e7e741eb8e387c3809643a9306549c9fc316e`.
+so the mask wraps the linear row-major sample index. The viewer now has an
+optional CPU preview using the integer edge/span and packed-UV walker. It first
+projects vertices through the viewer's floating-point camera and truncates
+them into the helper's 16.16 x and integer y inputs, then resolves coverage
+with a viewer depth buffer and uploads the color image to OpenGL. This applies
+the recovered raster arithmetic but does not establish native projection,
+row-run, depth, lighting, or DirectDraw parity. Regression vectors and a fresh
+104-resource render batch pass; matched original-frame coverage and UV
+comparison remain open. The fresh hash-bound pseudocode and assembly bundle is
+`analysis/raw/evidence-bundles/mcr06/mcr06-projected-face-scanline-20261102-v1.json`.
 
 ## Projected face geometry and frame consumers
 
@@ -217,7 +272,8 @@ confirms that its row destination is `+0x14c + y * +0x28c * 2`, that the
 signed face selector indexes descriptors at `+0x50 + selector * 0x18`, and
 that each scanline sample reads one indexed texture byte followed by one
 16-bit color-ramp value. This corroborates the earlier corner-index and UV
-trace, but it does not resolve the remaining integer edge/span rounding.
+trace; the newer assembly record below resolves the integer edge/span rules,
+while native-equivalent rendering and matched-frame comparison remain open.
 
 The conversion helpers were also reread from the pinned image:
 `FUN_004153d0` (RVA `0x153d0`, Evidence
@@ -427,8 +483,9 @@ transformed bounds. Its batch captures use the observed setup angle of 90
 degrees. Matrix and angle-wrap behavior have a regression in
 `vehicle-render-data`; all 104 resources rendered with 104 visible and zero
 failures in the v17 batch. This does not reproduce `FUN_00413a60`'s 8.8
-coefficient quantization, the native viewport/projection arithmetic, or the
-integer scanline edges. The runtime angle at each isolated screenshot is also
+coefficient quantization or native viewport/projection arithmetic. The
+statically traced integer edge walker is not wired into the OpenGL renderer.
+The runtime angle at each isolated screenshot is also
 unknown because the picker advances it by 2 degrees per update. Therefore the
 four-row angle-90 review is qualitative and all 104 reference statuses remain
 `not_compared`. The fresh observations are in the ignored hash-bound bundle
@@ -996,11 +1053,12 @@ and dark pixels, then ranks Jensen-Shannon divergence. Variant 8 ranks first
 for all eight rows under four settings (18, 24, or 36 hue bins and three
 saturation/value thresholds). This supports the livery candidate ranking; it
 does not compare shape, texture placement, camera, lighting, scale, or pixels,
-and it does not read the selected runtime DAT. The latest result is ignored at
-`analysis/raw/mcr06-variant-color-ranking-v2.json`; the earlier v1 report used
-the v13 viewer captures.
+and it does not read the selected runtime DAT. The latest ranking uses the v18
+integer-scanline batch and is ignored at
+`analysis/raw/mcr06-variant-color-ranking-v3.json`; v2 used the v17
+OpenGL-triangle captures.
 
-Reproduce the color-only ranking against the captured rows and v17 viewer batch:
+Reproduce the color-only ranking against the captured rows and v18 viewer batch:
 
 ```sh
 python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
@@ -1012,8 +1070,8 @@ python3 analysis/scripts/compare_mcr06_variant_color_histograms.py \
   --capture 5=analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png \
   --capture 6=analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
   --capture 7=analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
-  --viewer-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
-  --output analysis/raw/mcr06-variant-color-ranking-v2.json
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
+  --output analysis/raw/mcr06-variant-color-ranking-v3.json
 ```
 
 The cropped thumbnails and viewer renders use different cameras, lighting,
@@ -1027,10 +1085,9 @@ viewer retains neutral numeric variant labels. The comparison sheets are
 qualitative evidence; full-resolution captures remain under ignored
 `analysis/raw/`.
 
-The eight-capture sheet was generated as v14 from the fresh v9 viewer captures.
-The 104 v9 viewer captures match v8 byte for byte. The combined rows 2–5
-all-variant sheet compares each isolated original thumbnail with all 13 DAT
-candidates. Reproduce the eight-capture v14 sheet with:
+Earlier eight-capture and rows 2–5 sheets document the previous viewer stages.
+The latest v18 versions compare the same isolated picker captures against the
+integer-scanline viewer output. The eight-capture sheet command is:
 
 ```sh
 python3 analysis/scripts/render_mcr06_pr_evidence.py \
@@ -1042,8 +1099,8 @@ python3 analysis/scripts/render_mcr06_pr_evidence.py \
   --model-3-capture analysis/raw/runtime-traces/mcr03/followup/20261102T004930Z-864490/screen.png \
   --model-4-capture analysis/raw/runtime-traces/mcr03/followup/20261102T005122Z-865525/screen.png \
   --model-5-capture analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png \
-  --viewer-dir analysis/raw/mcr06-native-all-variants-v9 \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v14.png
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-integer-scanline-v18.png
 ```
 
 Reproduce the combined rows 2–5 comparison against every variant with:
@@ -1051,12 +1108,12 @@ Reproduce the combined rows 2–5 comparison against every variant with:
 ```sh
 python3 analysis/scripts/render_mcr06_variant_review.py \
   --capture analysis/raw/runtime-traces/mcr03/followup/20261102T003907Z-861883/screen.png \
-  --viewer-dir analysis/raw/mcr06-native-all-variants-v9 \
+  --viewer-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
   --model 2 --first-dat-id 253 --label Straßenkreuzer \
   --comparison Kleinlaster 3 292 analysis/raw/runtime-traces/mcr03/followup/20261102T004930Z-864490/screen.png \
   --comparison Transporter 4 305 analysis/raw/runtime-traces/mcr03/followup/20261102T005122Z-865525/screen.png \
   --comparison Multi 5 344 analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png \
-  --output analysis/raw/mcr06-variants-rows2-5-review-v1.png
+  --output analysis/raw/mcr06-pr-evidence/mcr06-variants-rows2-5-integer-scanline-v18.png
 ```
 
 The comparison scripts crop the vehicle thumbnail from the isolated game
@@ -1067,86 +1124,78 @@ from visual DAT variant candidates and remain qualitative evidence only.
 
 ## Current implementation and validation
 
-`prepare_material_diagnostic()` checks every texture sample against the
-decoded palette count. `native_texture_coordinate()` and
-`native_texture_sample_index()` implement the signed scales and descriptor
-mask with unit regressions. `FUN_00413e40` treats the selector as signed;
-nonnegative values leave the prepared color word zero and dispatch to
-`FUN_004142e0`, which indexes the descriptor at `this + 0x50 + selector *
-0x18`. Negative values use the flat-color path. The renderer applies this
-selector binding to an indexed texture array and uses the 32-level palette
-ramp. Its shader uses nearest sample reads and screen-affine UV interpolation.
-`resolve_native_2x_rgb16()` and `resolve_native_2x1_rgb16()` implement the
-observed two-axis and one-axis picker compositor branches, including the mask
-averages and zero-sample underlay rule; unit tests cover RGB565 vectors and
-bounds. The standard OpenGL draw path has not yet been routed through either
-helper. The atlas retains raw palette-byte diagnostics; grayscale-index and
-wireframe modes remain available.
+`rasterize_native_projected_polygon()` is a graphics-free implementation of the
+edge and span arithmetic in `FUN_004142e0`. It models signed `IDIV` truncation,
+16.16 arithmetic shifts, top-inclusive/bottom-exclusive rows, left-inclusive /
+right-exclusive spans, viewport clipping, negative-left UV advancement, packed
+per-pixel UV stepping, and the indexed descriptor-mask expression. Regression
+vectors cover those rules, including negative values. Its documented boundary
+excludes the native row-run table, its flags/palette-base selection, and
+DirectDraw destination writes.
 
-The schema-version-6 `--validate-all` report records geometry, texture decode,
-pixel-format conversion, UV addressing, material binding, texture application,
-component-group metadata, candidate wheel assembly, GPU draw, visible
-geometry, and reference comparison independently. The fresh canonical run
-reports 104/104 passes for geometry, texture decode, pixel conversion, UV
-addressing, material binding, texture application, component-group metadata,
-GPU draw, and visible geometry. Each row reports the per-face group counts.
-Four viewer-only wheel candidates were rendered for each resource; that stage
-is `inferred` for all 104, while native wheel binding remains unverified.
-Reference comparison remains `not_compared` for all 104. The tracked
-[full 104-row stage matrix](mcr-06-stage-matrix.md) lists each resource, group
-counts, and pipeline outcomes. The fresh v9 report is
-`analysis/raw/mcr06-stage-matrix-textured-v9.json`. Face-normal and intensity
-arithmetic are traced; picker coefficients/orientation, other pixel formats,
-native wheel binding, quad edge behavior, and matched-image parity remain open.
+`NativeFrameOptions::native_scanline_preview` selects an optional CPU preview
+path. The interactive viewer toggles it with `E`; the batch renderer accepts
+`--integer-scanline-preview`. That path projects mesh corners with the viewer's
+current floating-point camera, quantizes them into the helper's screen inputs,
+uses a CPU depth buffer, resolves indexed palette colors, and uploads the
+resulting image to OpenGL. This exercises the recovered raster arithmetic
+without claiming the native camera, row-run filtering, depth rules, lighting,
+or final surface writes. The original OpenGL triangle path remains the
+interactive default. Wireframe, atlas, grayscale-index, and raw-palette
+views remain available.
+
+The schema-9 canonical report and v18 PPM batch are generated from the
+hash-pinned DAT and EXE. All 104 model/variant pairs pass geometry, texture
+decode, pixel conversion, UV addressing, material binding, texture
+application, component-group metadata, generated wheel geometry, GPU draw,
+visible geometry, and integer scanline render stages. Every row remains
+`NOT_COMPARED` against original imagery. The full [104-row stage matrix](mcr-06-stage-matrix.md)
+includes the new integer-scanline result. The 104-vehicle catalog and
+four-vehicle picker review show the optional integer preview next to the
+isolated original crops; they are qualitative comparisons because camera,
+scale, runtime selection, lighting, and row-run filtering are not matched.
+Variant 8 remains a livery candidate only.
+
 The picker-specific DirectDraw resolve is implemented as a separately tested
-core helper, but is not part of the OpenGL draw path. The report does not claim
-parity.
+core helper, but is not part of either viewer draw path. The normal vehicle
+pass's live mode, other game-used DirectDraw formats, selected runtime DAT
+variant, dynamic wheel steering/spin, and the separate type-3 component
+consumer remain open.
 
-Commands run:
+Commands for the fresh local batch:
 
 ```sh
 cmake --preset dev
 cmake --build --preset dev --parallel 4
 ctest --preset dev --output-on-failure
+cmake --preset core
+cmake --build --preset core --parallel 4
+ctest --preset core --output-on-failure
 python3 analysis/scripts/verify_vehicle_resources.py \
   original/asphalt-duell/AsphaltDuell.exe extracted/asphalt-duell/datfile.dat
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
-  xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
-  build/dev/mcr_vehicle_viewer --validate-all \
-  --report analysis/raw/mcr06-stage-matrix-textured-v9.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v9
+  xvfb-run -a -s "-screen 0 1024x768x24 +extension GLX +render -noreset" \
+  build/dev/mcr_vehicle_viewer --validate-all --native-picker-camera \
+  --integer-scanline-preview \
+  --dat extracted/asphalt-duell/datfile.dat \
+  --exe original/asphalt-duell/AsphaltDuell.exe \
+  --report analysis/raw/mcr06-stage-matrix-textured-v18-scanline.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v18-scanline
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v9.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v9 \
-  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v8 \
+  --report analysis/raw/mcr06-stage-matrix-textured-v18-scanline.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
   --output analysis/evidence/mcr-06-stage-matrix.md
 ```
 
-The current dev CTest run passed 18/18, including the synthetic renderer smoke,
-local-asset decoder checks, both resolver regressions, and the canonical
-104-resource matrix test. The core preset passed 16/16. The resource verifier
-checked the pinned EXE and DAT hashes, all 104 resources, zero high-nibble tail
-flags, stable group assignments across each 13-variant row, and one connected
-vertex component for every nonzero group. The direct batch run reported 104
-resources, 104 visible, and 0 failed under Mesa llvmpipe. It recorded 104
-passes for geometry, decode, pixel conversion, UV addressing, material
-binding, texture application, component-group metadata, GPU draw, and visible
-geometry; wheel candidates are `inferred` for all 104 and reference comparison
-is `not_compared` for all 104. Fresh PPM previews for all 104 pairs are in
-`analysis/raw/mcr06-native-all-variants-v9/`; all 104 match v8 byte for byte.
-The existing v11 qualitative sheet and v7 all-vehicle sheet therefore still
-represent these renderer outputs, so no duplicate media upload was made.
-
-The public `ci.yml` remains asset-free. Fetched `main` at
-`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5` intentionally skips checks for
-Draft PRs; PR #8 is Draft and its public `linux` check is `SKIPPED`. The
-protected workflow is not present on `main` (the GitHub contents API returned
-404 for that path), and the repository reports zero self-hosted runners. No
-remote protected pass is available. The protected workflow remains on the
-feature branch and requires the documented environment approval, runner label,
-and read-only asset mounts after it is available from `main`. See
-[the validation guide](../../docs/mcr-06-appearance-validation.md) for the
-setup and reproducible commands.
+The v18 batch completed with 104 resources visible and zero failures under
+Mesa llvmpipe. It wrote 104 PPMs locally under ignored `analysis/raw/`; the
+report and captures contain no original-game binary bytes. The updated
+`main` commit `33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5` intentionally skips
+public checks on Draft PRs. PR #8 remains Draft and its public `linux` check is
+`SKIPPED`, which is not a validation result. The protected workflow is not on
+`main`, and GitHub reports zero self-hosted runners and no configured
+environment or branch protection. No remote protected pass is available.
 
 ## Open evidence requirements
 
@@ -1169,8 +1218,10 @@ setup and reproducible commands.
   picker projection/rotation and lighting to the viewer. All four cropped
   thumbnails have a variant-8 livery candidate, but the selected DAT ID/variant
   remains unread and camera/scale/raster parity is unverified.
-- Determine original quad edge and span rounding before claiming pixel-level
-  UV interpolation parity.
+- Compare the integrated edge/span preview's pixel coverage and UV samples
+  against a matched original frame. The helper regressions and 104-resource
+  preview pass, but viewer projection and row-run filtering still differ from
+  the captured game state, so all reference rows remain `not_compared`.
 - Provision the main-only protected workflow environment and read-only runner,
   then record a remote protected CI result.
 
@@ -1323,28 +1374,30 @@ Static RE evidence now joins the generated cap face to its sampled texels:
   remain available. The loaded region is read in place; no proprietary sample
   or palette bytes are tracked or published.
 
-The schema-8 report `analysis/raw/mcr06-stage-matrix-textured-v17-picker-camera.json`
-and fresh 104-image batch are local ignored artifacts. Xvfb/llvmpipe rendered
-104/104 resources visible with zero failures. Geometry, texture decode, pixel
-conversion, UV addressing, material binding, texture application,
-component-group metadata, wheel geometry, cap UVs, cap material, GPU draw, and
-visible geometry each pass 104/104. The report records four generated wheel
-groups, 64 vertices, and 52 faces per resource. The optional camera applies the
-traced body transform at the initial 90-degree angle, then orthographically
-fits the bounds. Dev CTest passed 18/18 and the graphics-free core suite passed
-16/16. The refreshed visual sheets are `vehicle-variant-review-v19.png`,
-`mcr06-variants-rows2-5-review-v6.png`,
-`vehicle-catalog-104-picker-camera-v17.png`, and
-`vehicle-picker-transform-review-v17.png` under ignored
+The latest schema-9 report is
+`analysis/raw/mcr06-stage-matrix-textured-v18-scanline.json`, with 104 PPM
+captures under `analysis/raw/mcr06-native-all-variants-v18-scanline/`.
+Xvfb/llvmpipe rendered all 104 resources visible with zero failures. Geometry,
+texture decode, pixel conversion, UV addressing, material binding, texture
+application, component-group metadata, wheel geometry, cap UVs, cap material,
+GPU draw, visible geometry, and integer scanline rendering each pass 104/104.
+The report records four generated wheel groups, 64 vertices, and 52 faces per
+resource. The optional camera applies the traced body transform at the initial
+90-degree angle, then orthographically fits the bounds. Dev CTest passed
+18/18 and the graphics-free core suite passed 16/16. The latest sheets are
+`vehicle-catalog-104-integer-scanline-v18.png` and
+`vehicle-picker-review-integer-scanline-v18.png` under ignored
 `analysis/raw/mcr06-pr-evidence/`.
 
-These are viewer pipeline results. Wheel spin/steering, live variant selection,
-normal renderer mode, native viewport projection and exact lighting, the
-runtime picker angle, and exact scanline edge behavior remain unverified. The
-available original picker captures still do not match the viewer's full render
-state, so reference comparison remains `not_compared` for all 104 resources.
-PR #8 remains Draft with recommendation NEEDS FOLLOW-UP. The public `linux`
-check is intentionally skipped by the updated `main` Draft-PR condition;
-GitHub reports no branch protection or environment and zero self-hosted
-runners, so the main-only protected canonical-asset workflow has no remote
-result yet.
+These are viewer pipeline results. The scanline helper applies the traced
+integer edge/span and UV arithmetic, but it does not generate native per-view
+row runs, reproduce their visibility flags, or write to the locked DirectDraw
+target. Wheel spin/steering, live variant selection, normal renderer mode,
+native viewport projection and exact lighting, the runtime picker angle, and
+matched scanline output remain unverified. The available original picker
+captures still do not match the viewer's full render state, so reference
+comparison remains `not_compared` for all 104 resources. PR #8 remains Draft
+with recommendation NEEDS FOLLOW-UP. The public `linux` check is intentionally
+skipped by the updated `main` Draft-PR condition; GitHub reports no branch
+protection or environment and zero self-hosted runners, so the main-only
+protected canonical-asset workflow has no remote result yet.

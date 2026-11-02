@@ -78,7 +78,7 @@ def render(source_sheet: Path, capture_dir: Path, output: Path) -> Path:
         top = y + 78
         for panel_x, panel, label in zip(
             lefts, (original, reconstructed),
-            ("Isolated original picker crop", "Viewer | body transform + ortho fit"),
+            ("Isolated original picker crop", "Viewer | integer scanline + body transform"),
             strict=True,
         ):
             canvas.paste(panel, (panel_x, top))
@@ -88,7 +88,7 @@ def render(source_sheet: Path, capture_dir: Path, output: Path) -> Path:
                       fill=MUTED, font=font(14))
 
     draw.text((margin, canvas.height - 58),
-              "Variant 8 is a visual candidate. Native projection, light, raster edges, and runtime variant are unmatched.",
+              "Variant 8 is a visual candidate. Native projection, row-run masks, lighting, and runtime variant are unmatched.",
               fill=WARNING, font=font(15))
     draw.text((margin, canvas.height - 32),
               "This review does not change the 104-resource reference status: NOT_COMPARED.",

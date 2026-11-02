@@ -93,7 +93,9 @@ textures/audio are identified and inspected.
       context smoke test, and a local JSON batch-validation command.
 - [x] Trace original texture-sample palette indexing, palette-ramp generation,
       face-channel width reduction, and generated face normals in the loader
-      helpers; their final DirectDraw submission remains unresolved.
+      helpers. At MCR-05 completion their DirectDraw submission remained
+      unresolved; the MCR-06 follow-up now traces the projected scanline and
+      view-specific DirectDraw resolve paths.
 - [x] Attempt visual comparisons for representative model families; original
       picker captures directly confirm rows 0/1, and six-/seven-step captures
       show `Meloreas`/`Hengst`. The pinned-build selector and text table now
@@ -171,12 +173,13 @@ visual parity remain open.
       value remains unread; projection, lighting, scale, and raster output are
       unmatched. This does not establish pixel parity.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
-      and the embedded wheel-cap material; refresh the schema-8 stage matrix
-      (run v13) and regenerate all representative comparison sheets and the
-      104-vehicle catalog. See the
+      and the embedded wheel-cap material; refresh the schema-9 stage matrix
+      (run v18) with the integer scanline preview and regenerate the
+      representative comparison sheet and 104-vehicle catalog. See the
       [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
       Wheel geometry, cap UVs, and cap material pass; reference comparison
-      stays `not_compared`.
+      stays `not_compared`; native row-run masks and DirectDraw writes are
+      outside the viewer preview.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
       public `linux` check is skipped. The protected workflow is on this feature
@@ -193,15 +196,19 @@ Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Protected runner setup is documented in the
 [MCR-06 validation guide](mcr-06-appearance-validation.md). The latest local
-schema-8 report from run v13 records 104/104 passes for geometry, texture
+schema-9 report from run v18 records 104/104 passes for geometry, texture
 decode, pixel-format conversion, UV addressing, material binding, texture
 application, component-group metadata, generated wheel geometry, cap UVs,
-embedded cap material, GPU draw, and visible geometry. Each of the 104
-resources has four wheel groups, 64 vertices, and 52 faces. Dynamic
-steering/spin remain unverified. Reference comparison stays not compared for
-all 104. RGB565 masks are observed for one isolated Wine mode; live variant
-selection, picker projection/light matching, and exact quad interpolation
-remain open. These pipeline passes do not establish appearance parity.
+embedded cap material, GPU draw, visible geometry, and integer scanline
+rendering. Each resource has four wheel groups, 64 generated vertices, and 52
+generated faces. The integer preview follows the traced edge and packed-UV
+arithmetic after viewer projection; it does not apply the scene-generated row
+masks or write into the locked DirectDraw surface. Dynamic steering/spin and
+live variant selection remain unverified. The isolated RGB565 mode is one
+observed Wine configuration. Original-image comparison stays `not_compared`
+for all 104 resources because runtime variant, projection, row masks, and
+lighting are unmatched. These pipeline passes do not establish appearance
+parity.
 
 ### Remaining MCR-06 review gates
 
@@ -232,8 +239,13 @@ remain open. These pipeline passes do not establish appearance parity.
       reviewed captures. The setup's variant argument source is statically
       traced, but the captured runtime value remains unread; existing visual
       comparisons therefore remain qualitative.
-- [ ] Recover the native quad edge/span rounding behavior and validate it
-      against matched original pixels.
+- [x] Implement the traced `FUN_004142e0` edge/span and packed-UV path in an
+      optional CPU preview, with graphics-free regression vectors and a
+      104-resource render pass. The preview uses the viewer projection and
+      omits native row-run filtering.
+- [ ] Compare that preview's coverage and UV samples against matched original
+      pixels after matching the native camera, runtime variant, and row-run
+      state.
 - [ ] Provision the protected workflow's main-branch runner/environment and
       record a remote protected result when that gate can be run without
       changing the Draft review boundary.

@@ -29,6 +29,7 @@ STAGE_FIELDS = (
     "wheel_material_pass",
     "gpu_draw_pass",
     "visible_geometry_pass",
+    "integer_scanline_render_pass",
 )
 STAGE_STATUSES = {"pass", "fail", "not_run", "unverified", "not_applicable"}
 
@@ -83,6 +84,8 @@ def main() -> int:
             str(args.dat),
             "--exe",
             str(args.exe),
+            "--native-picker-camera",
+            "--integer-scanline-preview",
             "--report",
             str(report),
         ]
@@ -101,8 +104,8 @@ def main() -> int:
             return fail(f"viewer report is not valid JSON: {error}")
 
     resources = data.get("resources")
-    if data.get("schema_version") != 8 or not isinstance(resources, list):
-        return fail("report schema version 8 or resource list is missing")
+    if data.get("schema_version") != 9 or not isinstance(resources, list):
+        return fail("report schema version 9 or resource list is missing")
     if data.get("reference_executable_sha256") != CANONICAL_EXE_SHA256:
         return fail("report is not bound to the pinned Asphalt Duell executable")
     pixel_format = data.get("native_pixel_format", {})
@@ -120,6 +123,8 @@ def main() -> int:
         return fail("report does not confirm the hash-pinned wheel cap material path")
     if data.get("wheel_texture_asset", {}).get("status") != "loaded":
         return fail("report does not confirm the embedded wheel texture was loaded")
+    if data.get("integer_scanline_preview_status", "").split(":", 1)[0] != "pass":
+        return fail("report does not confirm the recovered integer scanline preview")
     if data.get("reference_comparison_status", "").split(":", 1)[0] != "not_compared":
         return fail("batch rows must not claim a matched original-image comparison")
     if data.get("summary", {}).get("total") != 104 or len(resources) != 104:
@@ -171,6 +176,7 @@ def main() -> int:
         "component_group_metadata_pass",
         "gpu_draw_pass",
         "visible_geometry_pass",
+        "integer_scanline_render_pass",
         "wheel_uv_pass",
         "wheel_material_pass",
     ):
@@ -183,6 +189,8 @@ def main() -> int:
         return fail("all canonical wheel cap UVs must match the traced descriptor mapping")
     if counters["wheel_material_pass"] != {"pass": 104}:
         return fail("all canonical wheel caps must bind the embedded indexed material")
+    if counters["integer_scanline_render_pass"] != {"pass": 104}:
+        return fail("the integer scanline renderer must complete all 104 resources")
     if references != {"not_compared": 104}:
         return fail("reference comparison must not pass without original-image validation")
 
@@ -191,7 +199,7 @@ def main() -> int:
     for field in STAGE_FIELDS:
         print(f"{field}={json.dumps(counters[field], sort_keys=True)}")
     print(f"reference_comparison_status={json.dumps(references, sort_keys=True)}")
-    print("Wheel geometry, cap UVs, and embedded material are traced and rendered; steering/spin and matched original appearance remain unverified.")
+    print("Wheel geometry, cap UVs, embedded material, and integer scanline output pass all 104 resources; native row masks, dynamic wheel motion, projection, and matched original appearance remain open.")
     return 0
 
 

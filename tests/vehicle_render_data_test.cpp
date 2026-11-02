@@ -2,6 +2,7 @@
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/material_diagnostic.hpp"
+#include "mcr/render/native_scanline.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
@@ -330,6 +331,88 @@ int main() {
         0xffc0ff00U, 4U * 64U * 128U - 1U, 64U * 128U);
     ok &= check(wrapped_index && *wrapped_index == 64U * 128U - 1U,
                 "negative signed UV coordinates retain native power-of-two wrapping");
+    const std::array<mcr::render::NativeProjectedVertex, 3> scanline_triangle{{
+        {32'768, 0, 0, 0},
+        {294'912, 0, 1'024, 256},
+        {32'768, 4, 0, 0},
+    }};
+    const auto native_spans = mcr::render::rasterize_native_projected_polygon(
+        scanline_triangle, 8, 8);
+    ok &= check(std::holds_alternative<std::vector<mcr::render::NativeScanlineSpan>>(
+                    native_spans),
+                "native projected triangle produces integer scanline spans");
+    if (std::holds_alternative<std::vector<mcr::render::NativeScanlineSpan>>(
+            native_spans)) {
+        const auto& spans = std::get<std::vector<mcr::render::NativeScanlineSpan>>(
+            native_spans);
+        ok &= check(spans.size() == 4U && spans[0].y == 0 &&
+                        spans[0].left_x == 0 && spans[0].right_x == 4 &&
+                        spans[3].y == 3 && spans[3].right_x == 1,
+                    "native edge walk is top-inclusive, bottom-exclusive, and uses floored 16.16 endpoints");
+        ok &= check(!spans.empty() && spans[0].packed_uv_step == 0x04000100U,
+                    "native U/V span increments use signed IDIV in the packed accumulator");
+        if (!spans.empty()) {
+            auto uv = spans[0].packed_uv;
+            std::array<std::size_t, 4> sample_indices{};
+            bool valid_samples = true;
+            for (std::size_t x = 0; x < sample_indices.size(); ++x) {
+                const auto index = mcr::render::native_scanline_sample_index(
+                    uv, 4U * 64U * 64U - 1U, 64U * 64U);
+                if (!index) valid_samples = false;
+                else sample_indices[x] = *index;
+                uv += spans[0].packed_uv_step;
+            }
+            ok &= check(valid_samples && sample_indices ==
+                            std::array<std::size_t, 4>{0U, 65U, 130U, 195U},
+                        "per-pixel packed UV stepping reproduces row-major indexed samples");
+        }
+    }
+    const std::array<mcr::render::NativeProjectedVertex, 3> clipped_triangle{{
+        {-98'304, 0, 0, 0},
+        {163'840, 0, 1'024, 0},
+        {-98'304, 2, 0, 0},
+    }};
+    const auto clipped_spans = mcr::render::rasterize_native_projected_polygon(
+        clipped_triangle, 8, 8);
+    if (std::holds_alternative<std::vector<mcr::render::NativeScanlineSpan>>(
+            clipped_spans)) {
+        const auto& spans = std::get<std::vector<mcr::render::NativeScanlineSpan>>(
+            clipped_spans);
+        const auto first_sample = spans.empty()
+            ? std::optional<std::size_t>{}
+            : mcr::render::native_scanline_sample_index(
+                  spans[0].packed_uv, 4U * 64U * 64U - 1U, 64U * 64U);
+        ok &= check(!spans.empty() && spans[0].left_x == 0 &&
+                        spans[0].right_x == 2 && first_sample && *first_sample == 2U,
+                    "negative-left clipping advances packed UV before clamping the pixel span");
+    } else {
+        ok &= check(false, "negative-left clipped triangle is accepted");
+    }
+    const std::array<mcr::render::NativeProjectedVertex, 3> truncation_triangle{{
+        {32'768, 0, 0, 0},
+        {294'912, 0, 0, 0},
+        {32'768, 3, -1, 0},
+    }};
+    const auto truncation_spans = mcr::render::rasterize_native_projected_polygon(
+        truncation_triangle, 8, 8);
+    if (std::holds_alternative<std::vector<mcr::render::NativeScanlineSpan>>(
+            truncation_spans)) {
+        const auto& spans = std::get<std::vector<mcr::render::NativeScanlineSpan>>(
+            truncation_spans);
+        ok &= check(spans.size() == 3U &&
+                        (spans[1].packed_uv >> 16U) == 0xffffU,
+                    "negative edge UV slope truncates toward zero as x86 IDIV does");
+    } else {
+        ok &= check(false, "signed-division regression triangle is accepted");
+    }
+    ok &= check(std::holds_alternative<mcr::render::NativeScanlineError>(
+                    mcr::render::rasterize_native_projected_polygon(
+                        scanline_triangle, 0, 8)) &&
+                    std::holds_alternative<mcr::render::NativeScanlineError>(
+                        mcr::render::rasterize_native_projected_polygon(
+                            std::span<const mcr::render::NativeProjectedVertex>(
+                                scanline_triangle.data(), 2U), 8, 8)),
+                "scanline helper rejects invalid viewport and polygon arity");
     ok &= check(!mcr::render::native_texture_sample_index(
                     0x3200ff00U, 0xffffffffU, 64U * 128U),
                 "native sample addressing rejects a descriptor mask outside the sample data");

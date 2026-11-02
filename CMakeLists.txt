@@ -24,6 +24,7 @@ target_compile_features(mcr_core PUBLIC cxx_std_20)
 add_library(mcr_vehicle_render_data STATIC
   src/render/catalog_selection.cpp
   src/render/material_diagnostic.cpp
+  src/render/native_scanline.cpp
   src/render/orbit_camera.cpp
   src/render/pinned_wheel_texture.cpp
   src/render/vehicle_mesh.cpp

@@ -28,6 +28,9 @@ struct NativeFrameOptions {
     bool show_texture_atlas{true};
     bool grayscale_texture_indices{};
     bool show_native_wheels{true};
+    // Optional CPU edge/span path backed by FUN_004142e0's recovered integer
+    // scan conversion. The GL-triangle view remains available for diagnostics.
+    bool native_scanline_preview{};
 };
 
 class NativeRenderer {
