@@ -2568,3 +2568,53 @@ preset, including canonical-asset 104-resource validation. Those 104 matrix
 captures remain the zero-angle textured baseline; live angle values, native
 dynamic-wheel 8.8 parity, selected DAT-to-render binding, visibility masks,
 matched projection/light, and original-image pixel parity remain open.
+
+## 2026-11-02 follow-up: reject entity `+0x7b8` as a wheel-angle source
+
+The pinned executable SHA-256 remains
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. In
+`FUN_004201b0` (RVA `0x201b0`, Evidence
+`ev_8a98dae6f3d141fe5961d4e39bc01ac6f7a28260b8c46b0a0d3b306afa859990`), the
+low byte of an entity field at `+0x7b8` is passed as `param_5` to
+`FUN_00407850` (RVA `0x7850`, Evidence
+`ev_e164ccbb28ce23e08aa70a7bf892bd0ec82a18e6379be4df8597754380dd1958`). That
+helper stores it at temporary-record byte `+0x1f` and initializes byte `+0x1e`
+to zero. `FUN_00420e80` calls `FUN_00407a70` (RVA `0x7a70`, Evidence
+`ev_c516e59183c3e4563d0302cc36ef30159db840644b5f5102d0da73d2f4c27e32`) on
+these records. The consumer reads `+0x1f` as a signed byte and branches on its
+sign; in the nonnegative branch it also uses the value as an index into
+3000-byte entity records. It emits renderer records with `+0x0e = 1`. The
+second observed copy in `FUN_0040b9c0` (RVA `0xb9c0`, Evidence
+`ev_3c0a6a8170acade344ce5281a1bfe1c930b323e8ec6911ad1022b96308315196`) puts
+the same byte in auxiliary field `+0x0c` and likewise marks the renderer record
+`+0x0e = 1`.
+
+`FUN_00424610` (RVA `0x24610`, Evidence
+`ev_3ce1e5becafa0197b020ddad26df3c2fc31e6e69917340eff564e05d712818f6`)
+routes those flagged records through the sorted `+0x1ac04` list. The mesh
+transform loop in `FUN_00423c50` (RVA `0x23c50`, Evidence
+`ev_5afaa2bf77421059a956b405fcf33ad293a018666b85efe91e3e6f89f71ab71a`)
+loads steering/spin from `+0x1e`/`+0x1f` only in its distinct `+0x1ac0c` mesh
+list. The observed `+0x7b8` paths therefore do not supply the two angle fields
+on that list. This rejects `+0x7b8` as the direct angle-byte source for the
+traced component path; the field's broader semantic role and the live
+`+0x1ac0c` angle writers remain unresolved. U/O and I/K stay diagnostic, and
+the 104-resource baseline remains zero-angle.
+
+## 2026-11-02 follow-up: isolated wheel-pose diagnostic visual
+
+The new `analysis/scripts/capture_mcr06_wheel_pose_diagnostic.py` helper was
+run against model 0 / variant 0 using the canonical local DAT and EXE as
+read-only viewer inputs. The Linux viewer ran in a private 1024×768 Xvfb with
+software OpenGL; the original Windows executable was not launched. The
+zero-pose capture shows steering/spin bytes 0/0. The second capture follows 20
+`O` and 32 `K` key events, and the window title reported
+`wheel pose diagnostic steer=20 spin=32`. The annotated side-by-side image is
+`analysis/raw/mcr06-pr-evidence/wheel-pose-diagnostic.png`; the individual
+screenshots and viewer log are kept in the same ignored directory.
+
+This visual confirms that the interactive diagnostic changes the generated
+wheel assembly while preserving the indexed-texture viewer. It does not show
+the game's live values, native nonzero-angle 8.8 projection, or appearance
+parity. The PR image was uploaded with GitHub CLI `--attach` and verified in
+the Draft description; the raw local capture path is not used as a hosted link.

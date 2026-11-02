@@ -129,10 +129,55 @@ as wheels or places them at the four contact points. Complete direct-offset
 searches confine the component-list fields to construction, activation,
 detached queueing, and reset functions; computed or aliased accesses remain
 outside that search.
+
+A follow-up trace rejects entity field `+0x7b8` as the direct source of the
+mesh angle bytes. `FUN_004201b0` passes its low byte to `FUN_00407850`, which
+stores it in a temporary record at `+0x1f` while setting `+0x1e` to zero.
+`FUN_00407a70` reads that byte as a signed branch/index and emits records with
+`+0x0e = 1`; `FUN_00424610` routes those through the sorted `+0x1ac04` list.
+The distinct mesh list `+0x1ac0c` supplies `+0x1e`/`+0x1f` to the object
+steering/spin fields in `FUN_00423c50`. Its writers and live values remain
+unresolved, so the viewer's wheel pose controls remain diagnostic. Full
+evidence and pinned-hash references are recorded in
+[`mcr-06-vehicle-appearance.md`](../analysis/evidence/mcr-06-vehicle-appearance.md).
 Reference comparison stays `not_compared` for every resource because the
 captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
+
+## Wheel pose diagnostic capture
+
+`analysis/scripts/capture_mcr06_wheel_pose_diagnostic.py` captures the selected
+viewer model and variant at zero wheel pose and at a requested steering/spin
+byte pair. It uses XTest input only inside an explicitly marked Xvfb session,
+captures the viewer window, and writes an annotated comparison plus the two
+source screenshots and a viewer log under ignored `analysis/raw/`. Python
+Xlib, Pillow, ImageMagick `magick import`, Xvfb with XTest, and the built viewer
+are required. This is Linux viewer evidence, not a capture of the original
+game or evidence of live angle values.
+
+The comparison currently attached to Draft PR #8 is reproducible with:
+
+```sh
+env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \
+  xvfb-run -a -s '-screen 0 1024x768x24 +extension GLX +render -noreset' \
+  env MCR_CAPTURE_ISOLATED_XVFB=1 SDL_VIDEODRIVER=x11 \
+    LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
+  python3 analysis/scripts/capture_mcr06_wheel_pose_diagnostic.py \
+    --viewer build/dev/mcr_vehicle_viewer \
+    --dat extracted/asphalt-duell/datfile.dat \
+    --exe original/asphalt-duell/AsphaltDuell.exe \
+    --model 0 --variant 0 --steering-steps 20 --spin-steps 32 \
+    --output analysis/raw/mcr06-pr-evidence/wheel-pose-diagnostic.png
+```
+
+The `--exe` input is read by the viewer for its embedded cap material; the
+original executable is not launched. The documented command clears inherited
+display variables before `xvfb-run` and sets the explicit marker inside the
+Xvfb process; the helper fails when the marker is absent. GitHub CLI 2.99.0 or
+newer uploaded the annotated image with `gh pr edit --attach`. The published
+body was re-read and verified to contain the GitHub-hosted attachment URL and
+no local media path.
 
 ## Isolated picker DAT read summary
 
