@@ -182,16 +182,17 @@ struct Options {
     std::optional<std::filesystem::path> capture_defaults;
     std::optional<std::filesystem::path> capture_all;
     bool validate_all{};
+    bool native_picker_camera{};
 };
 
 void print_usage() {
     std::cout <<
         "Usage: mcr_vehicle_viewer [--dat PATH] [--exe PATH] [--validate-all] [--report PATH] "
-        "[--capture-defaults DIR] [--capture-all DIR]\n"
+        "[--capture-defaults DIR] [--capture-all DIR] [--native-picker-camera]\n"
         "Interactive controls:\n"
         "  0-7 select model; Left/Right select variants 0-12; D selects default variant\n"
         "  PageUp/PageDown change model; left-drag orbit; right-drag pan; wheel zoom\n"
-        "  R reset camera; W wireframe; V generated wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
+        "  R reset camera; N toggle picker camera; J/L rotate picker by 2 degrees; W wireframe; V generated wheels; C back-face culling; T texture atlas; P grayscale/index palette\n"
         "  M reload current DAT resource; Escape quit\n"
         "UV/material paths, embedded wheel caps, and static wheel geometry follow pinned-build evidence; RGB565 was observed in isolated Wine. Wheel animation, face lighting, and exact raster parity remain open.\n";
 }
@@ -293,6 +294,7 @@ void write_validation_report(const std::filesystem::path& path,
                              const std::filesystem::path& dat_path,
                              const std::filesystem::path& executable_path,
                              bool wheel_texture_loaded,
+                             bool native_picker_camera,
                              const std::vector<ValidationRow>& rows) {
     if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path());
     std::ofstream out(path);
@@ -305,6 +307,12 @@ void write_validation_report(const std::filesystem::path& path,
         << "\",\n  \"reference_executable_sha256\": "
         << "\"75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af\""
         << ",\n  \"schema_version\": 8"
+        << ",\n  \"camera\": {\"preset\": \""
+        << (native_picker_camera ? "native_picker_transform" : "orbit_camera")
+        << "\", \"angle_degrees\": " << (native_picker_camera ? 90 : 0)
+        << ", \"projection\": \""
+        << (native_picker_camera ? "orthographic_fit_approximation" : "perspective_orbit")
+        << "\", \"native_projection_parity\": \"not_reproduced\"}"
         << ",\n  \"summary\": {\"total\": " << rows.size()
         << ", \"visible\": " << passed << ", \"failed\": " << rows.size() - passed
         << "},\n  \"gpu_render_mode\": \"per_face_indexed_texture_preview_with_traced_selector_binding_and_wine_rgb565_conversion_and_embedded_wheel_material\""
@@ -481,6 +489,7 @@ void write_validation_report(const std::filesystem::path& path,
                 }
                 render::OrbitCamera camera;
                 camera.fit(vehicle.mesh.display_minimum, vehicle.mesh.display_maximum);
+                camera.set_native_picker_view(options.native_picker_camera);
                 renderer.replace_scene(vehicle.mesh, vehicle.material);
                 row.gpu = true;
                 row.material_binding = row.textured_faces > 0U;
@@ -529,7 +538,8 @@ void write_validation_report(const std::filesystem::path& path,
     std::cout << "\n";
     write_validation_report(options.report_path, renderer.graphics_description(),
                             source.path(), options.executable_path,
-                            source.has_wheel_texture(), rows);
+                            source.has_wheel_texture(),
+                            options.native_picker_camera, rows);
     std::cout << "graphics=" << renderer.graphics_description()
               << " resources=" << rows.size() << " visible=" << rows.size() - failed
               << " failed=" << failed << " report=" << options.report_path << '\n';
@@ -556,6 +566,8 @@ void write_validation_report(const std::filesystem::path& path,
             options.capture_defaults = std::filesystem::path(argv[++i]);
         } else if (argument == "--capture-all" && i + 1 < argc) {
             options.capture_all = std::filesystem::path(argv[++i]);
+        } else if (argument == "--native-picker-camera") {
+            options.native_picker_camera = true;
         } else {
             throw std::runtime_error("unknown or incomplete argument: " + argument);
         }
@@ -564,7 +576,8 @@ void write_validation_report(const std::filesystem::path& path,
 }
 
 void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
-               bool wire, bool wheels, bool cull, bool atlas, bool gray) {
+               bool wire, bool wheels, bool cull, bool atlas, bool gray,
+               const render::OrbitCamera& camera) {
     std::ostringstream title;
     title << "Native Vehicle Viewer | " << vehicle_name(vehicle.model_index)
           << " M" << vehicle.model_index << ' ' << variant_name(vehicle.requested_variant)
@@ -578,13 +591,16 @@ void set_title(render::NativeRenderer& renderer, const LoadedVehicle& vehicle,
           << " | " << (cull ? "culling on" : "culling off")
           << " | " << (atlas ? (gray ? "texture index gray" : "raw palette RGB preview")
                                 : "texture atlas hidden");
+    if (camera.native_picker_view_enabled()) {
+        title << " | picker angle " << camera.native_picker_angle_degrees() << " deg";
+    }
     SDL_SetWindowTitle(renderer.window(), title.str().c_str());
 }
 
 void print_controls() {
     std::cout << "Controls: 0-7 model, Left/Right variant, D default, PgUp/PgDn model, "
                  "left-drag orbit, right-drag pan, wheel zoom, R reset, W wire, V generated wheels, "
-                 "C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
+                 "N picker camera, J/L picker angle +/-2 deg, C culling, T atlas, P grayscale/palette, M reload, Esc quit.\n";
     std::cout << "UV addressing, selector binding, palette conversion, and wheel cap material follow pinned-build evidence; "
                  "RGB565 was observed in the isolated Wine run. Wheels use traced generated geometry and static "
                  "placements; dynamic steering/spin, exact face lighting, quad rasterization, "
@@ -603,6 +619,7 @@ int run_interactive(const Options& options) {
     bool gray = false;
     bool running = true;
     render::OrbitCamera camera;
+    camera.set_native_picker_view(options.native_picker_camera);
     std::optional<LoadedVehicle> current;
 
     auto load_current = [&] {
@@ -617,7 +634,7 @@ int run_interactive(const Options& options) {
         camera.fit(attempt.vehicle->mesh.display_minimum,
                    attempt.vehicle->mesh.display_maximum);
         current = std::move(attempt.vehicle);
-        set_title(renderer, *current, wire, wheels, cull, atlas, gray);
+        set_title(renderer, *current, wire, wheels, cull, atlas, gray, camera);
     };
     load_current();
     print_controls();
@@ -644,6 +661,10 @@ int run_interactive(const Options& options) {
                     selection.cycle_model(key == SDLK_PAGEUP ? 1 : -1);
                     reload = true;
                 } else if (key == SDLK_R) camera.reset();
+                else if (key == SDLK_N)
+                    camera.set_native_picker_view(!camera.native_picker_view_enabled());
+                else if (key == SDLK_J) camera.adjust_native_picker_angle_degrees(-2.0);
+                else if (key == SDLK_L) camera.adjust_native_picker_angle_degrees(2.0);
                 else if (key == SDLK_W) wire = !wire;
                 else if (key == SDLK_V) wheels = !wheels;
                 else if (key == SDLK_C) cull = !cull;
@@ -652,7 +673,8 @@ int run_interactive(const Options& options) {
                 else if (key == SDLK_M) reload = true;
                 else if (key == SDLK_H) print_controls();
                 if (reload) load_current();
-                else if (current) set_title(renderer, *current, wire, wheels, cull, atlas, gray);
+                else if (current)
+                    set_title(renderer, *current, wire, wheels, cull, atlas, gray, camera);
             } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
                 camera.zoom(event.wheel.y);
             } else if (event.type == SDL_EVENT_MOUSE_MOTION) {

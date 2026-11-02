@@ -120,30 +120,37 @@ captures are not matched in camera and scale.
 See the [full 104-row stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
 for each model/variant's payload counts and pipeline results.
 
-The latest direct canonical render produced a schema-8 report from run v13 and
+The latest direct canonical render produced a schema-8 report from run v16 and
 104 viewer PPM captures under ignored `analysis/raw/`. Geometry, texture
 decode, pixel conversion, UV addressing, material binding, texture application,
 component-group metadata, generated wheel geometry, wheel-cap UV mapping,
 embedded wheel material, GPU draw, and visible geometry pass for all 104
-resources. Reference comparison remains `not_compared`. To reproduce the run
-and matrix:
+resources. The optional `--native-picker-camera` mode applies the traced body
+transform at its observed initial 90-degree angle, then orthographically fits
+the transformed bounds. This reproduces the body transform for review, while
+the screen projection remains an approximation. Reference comparison remains
+`not_compared`. To reproduce the run, matrix, catalog, and four-vehicle review:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s "-screen 0 800x600x24 +extension GLX +render -noreset" \
-  build/dev/mcr_vehicle_viewer --validate-all \
+  build/dev/mcr_vehicle_viewer --validate-all --native-picker-camera \
   --dat extracted/asphalt-duell/datfile.dat \
   --exe original/asphalt-duell/AsphaltDuell.exe \
-  --report analysis/raw/mcr06-stage-matrix-textured-v13.json \
-  --capture-all analysis/raw/mcr06-native-all-variants-v13
+  --report analysis/raw/mcr06-stage-matrix-textured-v16-picker-camera.json \
+  --capture-all analysis/raw/mcr06-native-all-variants-v16-picker-camera
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
-  --report analysis/raw/mcr06-stage-matrix-textured-v13.json \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v13 \
-  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v11 \
+  --report analysis/raw/mcr06-stage-matrix-textured-v16-picker-camera.json \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v16-picker-camera \
+  --previous-capture-dir analysis/raw/mcr06-native-all-variants-v13 \
   --output analysis/evidence/mcr-06-stage-matrix.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
-  --capture-dir analysis/raw/mcr06-native-all-variants-v13 \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-embedded-wheel-caps-v13.png
+  --capture-dir analysis/raw/mcr06-native-all-variants-v16-picker-camera \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-picker-camera-v16.png
+python3 analysis/scripts/render_mcr06_picker_camera_review.py \
+  --source-sheet analysis/raw/mcr06-pr-evidence/vehicle-reference-review-wheels-v10.png \
+  --capture-dir analysis/raw/mcr06-native-all-variants-v16-picker-camera \
+  --output analysis/raw/mcr06-pr-evidence/vehicle-picker-transform-review-v16.png
 ```
 
 The renderer applies textures using the traced signed selector, descriptor
@@ -163,30 +170,30 @@ establish shape, camera, runtime selection, or image parity; it does not change
 the matrix's `not_compared` statuses.
 The picker capture does not expose the selected DAT ID or variant value, so
 variant 8 remains a visual candidate rather than a confirmed runtime
-selection. Their body thumbnails resemble the generated geometry and livery,
-and the embedded cap material now renders, but camera, lighting, scale, runtime variant, and
-rasterization are unmatched. Static generated wheels are rendered; animation
-remains unverified.
+selection. The angle-90 body transform now comes from the pinned picker setup,
+including the retained setup rotations, row scaling, and dynamic z rotation.
+The review view's orthographic fit does not reproduce native viewport
+projection, lighting, rasterization, or the screenshot's runtime angle. Static
+generated wheels render with their embedded cap texture; animation remains
+unverified.
 Every matrix row therefore keeps `reference_comparison_status` as
 `not_compared`. The refreshed v18 eight-row comparison sheet, rows 2–5
-all-variant sheet v5, and 104-vehicle catalog v13 are attached to the private
-Draft PR;
-full-resolution screenshots and 104 PPM captures remain local and ignored.
+all-variant sheet v5, 104-vehicle camera catalog v16, and four-vehicle picker
+transform review v16 are attached to the private Draft PR; full-resolution
+screenshots and 104 PPM captures remain local and ignored.
 
-The fresh direct batch rendered all 104 resources with zero failures; the dev
-suite passed 18/18 and the headless core suite 16/16. Schema 8 records four
-wheel groups, 64 vertices, and 52 faces per resource, plus passing wheel-cap
-UV and material stages. All 104 v13 PPM captures differ from v11 because the
-pinned embedded cap texture is now applied. Updated visual sheets use these
-v13 captures; the unmatched camera and raster keep every reference row
-`not_compared`.
-On fetched `main` at
-`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`, PR #8 is Draft and its public
-`linux` check is `SKIPPED` by the updated Draft-PR condition. GitHub lists only
-the public CI workflow on `main`; the protected workflow is currently only in
-the feature branch. The repository has no configured branch protection or
-environment and reports zero self-hosted runners, so no remote protected
-result is available. The curated visual sheets remain attached to the private
-Draft PR. See the
+The fresh direct v16 batch rendered all 104 resources with zero failures; the
+dev suite passed 18/18 and the headless core suite passed 16/16. Schema 8
+records four wheel groups, 64 vertices, and 52 faces per resource, plus passing
+wheel-cap UV and material stages. The generated stage matrix compares these
+captures with v13 and records whether they differ. The unmatched native
+projection, light, and raster keep every reference row `not_compared`.
+On fetched `main`, PR #8 remains Draft and its public `linux` check is
+`SKIPPED` by the updated Draft-PR condition. This is expected policy behavior,
+not a pass or failure. GitHub lists only the public CI workflow on `main`; the
+protected workflow is present only on the feature branch. GitHub reports no
+branch protection, no environment, and zero self-hosted runners, so no remote
+protected result is available. The curated visual sheets remain attached to
+the private Draft PR. See the
 [evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) for the
 static trace and current parity limits.

@@ -298,6 +298,26 @@ int main() {
     camera.reset();
     ok &= check(std::abs(camera.distance() - initial_distance) < 1e-6,
                 "camera reset restores automatic framing");
+    const auto picker_transform =
+        mcr::render::native_picker_transform_matrix(90.0);
+    ok &= check(std::abs(picker_transform[0] - 0.7071068F) < 1.0e-5F &&
+                    std::abs(picker_transform[1] - 0.2176606F) < 1.0e-5F &&
+                    std::abs(picker_transform[4] + 0.7071068F) < 1.0e-5F &&
+                    std::abs(picker_transform[5] - 0.2176606F) < 1.0e-5F &&
+                    std::abs(picker_transform[9] - 0.8457232F) < 1.0e-5F &&
+                    std::abs(picker_transform[10] - 0.3420206F) < 1.0e-5F,
+                "native picker body matrix composes setup rotations, dynamic angle, and mode-2 relative scale");
+    camera.set_native_picker_view(true);
+    camera.set_native_picker_angle_degrees(450.0);
+    const auto picker_camera = camera.matrices(800, 600);
+    ok &= check(camera.native_picker_view_enabled() &&
+                    camera.native_picker_angle_degrees() == 90.0 &&
+                    finite_matrix(picker_camera.view) &&
+                    finite_matrix(picker_camera.projection),
+                "native picker camera wraps its dynamic angle and fits orthographic bounds");
+    camera.adjust_native_picker_angle_degrees(2.0);
+    ok &= check(camera.native_picker_angle_degrees() == 92.0,
+                "native picker angle can follow the observed two-degree update step");
 
     const auto native_uv = mcr::render::native_texture_coordinate(0x18002300U);
     ok &= check(native_uv.u == 35.0F && native_uv.v == 96.0F,

@@ -387,6 +387,48 @@ runtime value in the captured state. The current variant-8 DAT assignments
 remain visual candidates until the selected runtime resource is read or
 compared with a matched frame.
 
+### Picker body transform used for review renders
+
+The pinned body transform is now reconstructed separately from the still-open
+screen projection. `FUN_00413450` (RVA `0x13450`, fresh Evidence
+`ev_4a96e859a6091c3d7394fecec919fbc0a73cec0e52711c33ab46fb1329144096`)
+builds a setup matrix by applying Z `-0.785398185` and X `-1.221729994`
+radians, copies that matrix to `+0x1c4`, then scales the same matrix by
+`(50, 45, 25)` into `+0x184`. The scale call does not reset the matrix, so the
+setup rotations remain in `+0x184`. `FUN_004252c0` (Evidence
+`ev_b05a45a794c0ae31f5b13524901a47b61284c52a2b9b75447719a2e630633903`)
+and `FUN_00425200` (Evidence
+`ev_b32409d13b2ae0d78befbde5305c93a5901a6cf3c74e4fad64509ea851b8f14b`)
+provide the observed row-major axis rotations and row scaling.
+
+`FUN_00416e60` (RVA `0x16e60`, Evidence
+`ev_8e4fd0b3542ab119bc19a9bf89be42fda87ef7b2ae18cbed3eeed117107bbc1e`)
+builds the dynamic Z-angle matrix. `FUN_00425560` (Evidence
+`ev_5a55b41daaa4116d64e780e349e04efbb7f04875264a87b3ff57cfbff2d89452`)
+combines it with `+0x184` into `+0x204`; reading its row-major loop gives the
+composition `+0x184 * dynamic`. For vertex group zero,
+`FUN_00416470` (Evidence
+`ev_1cc51ef6d6702894397a24790bed0bb0380166605de30f009855d6777217f292`)
+copies `+0x204`. `FUN_00413a60` (RVA `0x13a60`, Evidence
+`ev_8a6c99d4efe2a37221e0802a12c19663ee5c377ab2d922c7601496f46554af7a`)
+then halves the first two rows in mode 2. After removing the global factor,
+the effective relative scale is `(1, 0.9, 1)`.
+
+The optional `--native-picker-camera` viewer mode applies this body matrix,
+including the row-major to OpenGL conversion, and orthographically fits the
+transformed bounds. Its batch captures use the observed setup angle of 90
+degrees. Matrix and angle-wrap behavior have a regression in
+`vehicle-render-data`; all 104 resources rendered with 104 visible and zero
+failures in the v16 batch. This does not implement `FUN_00413a60`'s 8.8
+coefficient quantization, the native viewport/projection arithmetic, or the
+integer scanline edges. The runtime angle at each isolated screenshot is also
+unknown because the picker advances it by 2 degrees per update. Therefore the
+four-row angle-90 review is qualitative and all 104 reference statuses remain
+`not_compared`. The fresh observations are in the ignored hash-bound bundle
+`analysis/raw/evidence-bundles/mcr06/mcr06-picker-transform-20261102-v2.json`;
+the row-major/OpenGL camera implementation is a viewer comparison aid, not a
+claim of pixel-matched decompilation.
+
 The native face-normal and intensity arithmetic is also traced.
 `FUN_004155b0` (RVA `0x155b0`, assembly Evidence
 `ev_a010c48a9d63a13f52789a091e07f93bd7db5c3791eba6ba6e2cf0aeb60c2eb2`)
@@ -1253,24 +1295,28 @@ Static RE evidence now joins the generated cap face to its sampled texels:
   remain available. The loaded region is read in place; no proprietary sample
   or palette bytes are tracked or published.
 
-The schema-8 report `analysis/raw/mcr06-stage-matrix-textured-v13.json` and
-fresh 104-image batch are local ignored artifacts. Xvfb/llvmpipe rendered
+The schema-8 report `analysis/raw/mcr06-stage-matrix-textured-v16-picker-camera.json`
+and fresh 104-image batch are local ignored artifacts. Xvfb/llvmpipe rendered
 104/104 resources visible with zero failures. Geometry, texture decode, pixel
 conversion, UV addressing, material binding, texture application,
 component-group metadata, wheel geometry, cap UVs, cap material, GPU draw, and
 visible geometry each pass 104/104. The report records four generated wheel
-groups, 64 vertices, and 52 faces per resource. Dev CTest passed 18/18 and the
-graphics-free core suite passed 16/16. The three refreshed visual review sheets
-are `vehicle-variant-review-v18.png`,
-`mcr06-variants-rows2-5-review-v5.png`, and
-`vehicle-catalog-104-embedded-wheel-caps-v13.png` under ignored
+groups, 64 vertices, and 52 faces per resource. The optional camera applies the
+traced body transform at the initial 90-degree angle, then orthographically
+fits the bounds. Dev CTest passed 18/18 and the graphics-free core suite passed
+16/16. The refreshed visual sheets are `vehicle-variant-review-v18.png`,
+`mcr06-variants-rows2-5-review-v5.png`,
+`vehicle-catalog-104-picker-camera-v16.png`, and
+`vehicle-picker-transform-review-v16.png` under ignored
 `analysis/raw/mcr06-pr-evidence/`.
 
 These are viewer pipeline results. Wheel spin/steering, live variant selection,
-normal renderer mode, exact camera/projection/light values, and exact scanline
-edge behavior remain unverified. The available original picker captures do not
-match the viewer's camera or runtime state, so reference comparison remains
-`not_compared` for all 104 resources. PR #8 remains Draft with recommendation
-NEEDS FOLLOW-UP. The public `linux` check is intentionally skipped by the
-updated `main` Draft-PR condition; GitHub reports zero self-hosted runners, so
-the main-only protected canonical-asset workflow has no remote result yet.
+normal renderer mode, native viewport projection and exact lighting, the
+runtime picker angle, and exact scanline edge behavior remain unverified. The
+available original picker captures still do not match the viewer's full render
+state, so reference comparison remains `not_compared` for all 104 resources.
+PR #8 remains Draft with recommendation NEEDS FOLLOW-UP. The public `linux`
+check is intentionally skipped by the updated `main` Draft-PR condition;
+GitHub reports no branch protection or environment and zero self-hosted
+runners, so the main-only protected canonical-asset workflow has no remote
+result yet.

@@ -110,7 +110,7 @@ def render(
     }
     report_label = report_path.as_posix()
     lines = [
-        "# MCR-06 full stage matrix (v13)",
+        "# MCR-06 full stage matrix",
         "",
         f"This tracked matrix is generated from the fresh schema-8 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. Pipeline passes do not establish native-appearance compatibility.",
         "",
@@ -121,7 +121,8 @@ def render(
         + "; ".join(f"{PIPELINE_LABELS[field]} {count}/104 `PASS`" for field, count in pipeline_counts.items())
         + ".",
         "- Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Dynamic steering and spin remain unverified.",
-        "- Original-image comparison: 104/104 `NOT_COMPARED`; the available picker captures have unmatched camera, scale, lighting, and runtime variant.",
+        "- Picker body transform: reconstructed from the pinned executable and applied in the optional review camera at the observed initial 90-degree angle. The orthographic fit is an approximation; native viewport projection, runtime angle, lighting, and scanline edge behavior remain unmatched.",
+        "- Original-image comparison: 104/104 `NOT_COMPARED`; the available picker captures still differ in projection, lighting, rasterization, and confirmed runtime variant.",
         "- Representative color-only review: variant 8 ranked closest for all eight captured picker rows under four hue-histogram settings. This supports a livery candidate only; it does not prove live selection or appearance parity and does not alter the 104 `NOT_COMPARED` rows.",
         "",
         "## Per-resource matrix",
@@ -148,7 +149,7 @@ def render(
             "",
             "The mode-1 loader generates two 16-vertex front/rear wheel pairs using the header radii and width, then emits eight side quads, four tire-side triangles, and one cap quad per wheel. `FUN_00416470` selects the front/rear axle offsets and alternates lateral reflection. `FUN_00415ec0` maps the cap quad across the embedded 64×16 descriptor. The viewer reads its 16-entry palette and indexed pixels from the hash-pinned executable at file offset 397432 and binds them as a separate palette-backed layer. Dynamic steering/spin, native lighting, and exact raster parity remain open.",
             "",
-            "The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. Full picker projection/light matching, runtime variant selection, and exact quad span behavior remain open. Protected remote validation is unavailable: its workflow is not on `main`, the repository has no configured branch protection or GitHub environment, and no self-hosted runners are registered. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).",
+            "The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The traced body transform is used by an optional orthographic-fit review camera; native viewport projection, exact lighting, runtime angle/variant selection, and quad span edges remain open. Protected remote validation is unavailable: the workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).",
             capture_comparison,
             "",
         ]
