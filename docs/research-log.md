@@ -1097,8 +1097,9 @@ calls `FUN_0044c0c0` (Evidence
 build view row runs from a shared visibility map, then projects vehicle
 geometry and calls `FUN_004137a0` (Evidence
 `ev_e272f54c5121b82fb4b6b6dd50ce3011e00b70113ab5e17d4e89ab823d08762d`).
-That setup stores the row table at `this+0x29c`, row counts at `+0x2a0`, and
-the group-dependent 4/6 mask at `+0x2a4`, transforms spans for renderer modes
+That setup stores pointers to the per-row run records and per-row run-word
+counts at `this+0x29c/+0x2a0`, plus the group-dependent 4/6 mask at `+0x2a4`,
+transforms spans for renderer modes
 0/2, and calls `FUN_00413df0` (Evidence
 `ev_0c4595a095947ec7163c235d58025d15d230825e801b264a35247111499ba885`).
 Textured faces reach `FUN_004142e0`; flat faces reach `FUN_004148e0`. Modes 1
@@ -1787,3 +1788,61 @@ Wine run stopped with its configured status 124 after all captures. Attached
 the seven-frame montage to Draft PR #8 using GitHub CLI 2.102.1 `--attach`;
 `gh pr view` confirms the hosted attachment URL, Draft state, and expected
 `linux: SKIPPED` status under `main`'s Draft policy.
+
+2026-11-02. A bounded race-memory probe now matches all seven live
+Straßenkreuzer texture buffers to DAT 261 variant 8 and reads the native
+row-record and run-count arrays plus mask `0x6`. The paired initial/desert
+traces fully load DAT 0/DAT 1 while rereading DAT 261 twice. At race clocks
+8.00s and 7.67s, the renderer reports 122 and 90 runs respectively, with flags
+0/1 and no mask-suppressed runs. The 0.33s clock gap and projected-position
+differences make this course-correlated evidence, not a causal attribution to
+the DAT payload. The DAT-to-view-map pointer remains open; all 104 viewer-stage
+results remain unchanged.
+
+
+2026-11-02. One isolated picker cycle sampled all eight displayed rows and
+integer angles, then compared every selected renderer texture buffer with all
+13 DAT variants for that model. All eight full sample sets uniquely matched
+variant 8; each picker renderer had mask `0x6`, 240 readable row-run records,
+all flags zero, and no suppressed preview runs. Runtime-centered silhouette
+scores compare variants 0 and 8 for all eight original screenshots. A bounded
+variant-8 screen fit improves silhouette IoU in every row, while several
+unadjusted poses still slightly favor variant 0. Rows 3–5 now have focused 2°
+viewer comparisons. These results close direct picker material-selection
+coverage, but not native camera/pixel parity, gameplay map linkage, or a
+mask-suppressed race span. The 104-row viewer pipeline is unchanged; the
+reference and per-resource viewer-visibility states remain `NOT_COMPARED` and
+`NOT_APPLIED` respectively.
+
+## MCR-06 focused stabilization: three-course visibility and review artifacts
+
+2026-11-02. Repeated the two-arrow race entry after an earlier capture at
+6.38s sampled during transition with a transient mask `0x7` and 36 invalid row
+records. The stable isolated run `20261102T195154Z-1157612` displays the same
+selected yellow Straßenkreuzer and samples at 9.52s. It reads all 3,430,440
+bytes of course candidate DAT 2 in 35 reads, matches all seven live row-2
+texture samples to DAT 261 / variant 8, and reads a valid 36-row table with
+121 runs (flags 0:54, 1:67), mask `0x6`, and zero suppressed runs. The
+buffer-free trace SHA-256 is
+`0064ec6ae1792c044061bbd1be4f04917aa2763839d7e6a4c562a0cc79bf7`; the
+race-start screenshot SHA-256 is
+`28d98848353656a11361d1074432201e8768eb3a8fff50eedab7ac7bcb22568e`.
+
+Together with the stable initial/desert runs, the observed DAT 0/1/2 row
+counts are 122/90/121 at clocks 8.00/7.67/9.52s. Different clocks and
+projected positions prevent causal attribution to a course payload. None of
+the three flag sets overlaps mask `0x6`; the DAT-to-view-map input remains
+unlinked. Regenerated the ignored course-context sheet from the exact three
+memory-sampled screenshots (`3ddf13cdbba57beb51daa03e43376bf35e5ddd13bd1ed6a1251de052e7fa9876`).
+Updated the stage matrix, evidence note, validation guide, and roadmap; the
+104-resource viewer matrix remains 104/104 visible with zero failed rows and
+all original-image and per-resource visibility statuses remain
+`NOT_COMPARED`/`NOT_APPLIED`.
+
+Generated a three-course screenshot sheet from the exact stable memory-sampled
+captures and rechecked the all-row picker material and rows 3–5 projection
+review images. Updated Draft PR #8 using GitHub CLI 2.102.1 `--attach` for
+those three images. `gh pr view` confirms 24 GitHub-hosted media links, no
+local image links, and `isDraft=true`; the `linux` check remains `SKIPPED`
+under `main`'s Draft-PR policy. Python compilation for the focused probe and
+render scripts and `git diff --check` passed. No test suite was run.

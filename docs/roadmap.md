@@ -96,12 +96,14 @@ textures/audio are identified and inspected.
       helpers. At MCR-05 completion their DirectDraw submission remained
       unresolved; the MCR-06 follow-up now traces the projected scanline and
       view-specific DirectDraw resolve paths.
-- [x] Attempt visual comparisons for representative model families; original
+- [x] Compare representative picker models against isolated captures. Original
       picker captures directly confirm rows 0/1, and six-/seven-step captures
-      show `Meloreas`/`Hengst`. The pinned-build selector and text table now
-      derive rows 6/7 as well; the ordered DAT trace matches the pinned row
-      update order for all eight variant-8 resources. The live current-row
-      field and submitted render pointer remain unread.
+      show `Meloreas`/`Hengst`. The pinned-build selector and text table derive
+      all eight rows. A focused process-memory sample observes the live row at
+      embedded preview child `+0x1820` and integer angle at `+0x1824`; its
+      selected renderer and face-table pointer are recorded. A follow-up
+      samples the selected material descriptors and compares their indexed
+      bytes against the corresponding DAT variants.
 - [x] MCR-06 follow-up traced helper outputs through the DirectDraw
       texture/face submission path and implemented UV sampling and
       channel-to-mask mapping for the observed RGB565 mode. Span-buffer alias
@@ -176,40 +178,60 @@ and matched visual parity remain open.
       compare each original thumbnail with all 13 DAT variants. The pinned
       `row + 0xb0` label table maps the eight visible labels to rows 0–7. Color
       ranking puts variant 8 first in 30/32 row/threshold comparisons; this
-      supports it as a candidate but does not read the live selected variant.
-      The preview setup's variant argument flows through `this + 0x16c8`/
-      `this + 0x16cc` into the 108-byte model table and DAT lookup. Its live
-      table value, exact DAT-to-render binding, viewport fit, lighting, scale,
-      row masks, and final pixel parity remain open.
+      supports it as a candidate but does not read the live selected variant
+      in that row cycle.
+      The preview setup's preload index flows through `this + 0x16c8`/
+      `this + 0x16cc` into the 108-byte model table and DAT lookup. The live
+      displayed row is separately observed at child `+0x1820`. A later probe
+      reads the selected renderer's texture descriptors and matches every
+      indexed buffer to variant 8 for rows 0–7 in a later isolated cycle. Projection, lighting, scale,
+      race visibility, and final pixel parity remain open.
 - [x] Add a path-filtered, buffer-free DAT read trace to the isolated Wine
       runner and summarize its results against the pinned DAT catalog. In the
       same eight-row picker cycle, one complete variant-8 resource read was
       observed for each model row with no failed reads. Their first-read order
       is consecutive (ordinals 42–49), same-process, and matches the pinned
       preview child's 0–7 row-update loop and `+0x10` selector lookup. This
-      supports variant 8 for each row update, while the live current-row value
-      and picker render pointer remain unread. Two isolated race-entry runs
+      supports variant 8 being preloaded for each row update. A later focused
+      memory sample reads live displayed rows `0, 1, 2, 2` at child `+0x1820`
+      and integer angles at `+0x1824`; the selected renderer's face-table
+      pointer is observed. A later focused probe follows the selected
+      renderer's descriptor table and matches all texture buffers to variant 8
+      for Micro / DAT 274, Kleinwagen / DAT 287, and Straßenkreuzer / DAT 261.
+      Each picker renderer has mask `0x6`; all 240 readable row-run records
+      have flags zero, so none are suppressed in those picker frames. Two isolated
+      race-entry runs
       fully reread DAT 287 (Kleinwagen row 1, variant 8) and show the same
       yellow vehicle at race start. The initial green/hillside course run
       fully loads visibility candidate DAT 0; advancing the course selector
       once to the desert preview changes the only loaded candidate to DAT 1.
-      This supports a course-dependent visibility-resource load while the
-      actual render pointer, selector pair, row-run application, and group
-      mask remain unknown. The earlier picker-only cycle read none of IDs 0–39
-      or 41–50, which does not prove picker visibility is skipped.
+      This supports a course-dependent visibility-resource load. A later
+      race-memory probe reads the live row-2 renderer's seven variant-8
+      materials, row-pointer array, parallel run-count array, and mask `0x6`.
+      Stable initial/desert/two-arrow samples contain 122/90/121 runs with
+      flags 0/1 and no suppressed runs; the last sample fully reads DAT 2.
+      Different clocks and projected positions make these course-correlated
+      observations, not causal comparisons. The DAT-to-view-map pointer and
+      selector pair remain unobserved. An earlier two-arrow sample has 36
+      invalid rows and a transient mask `0x7`, so it is excluded. The earlier
+      picker-only cycle read none of IDs 0–39 or 41–50, which does not prove
+      picker visibility is skipped.
       A focused `Straßenkreuzer` run then showed DAT 261 reread 0.113 seconds
       after final track confirmation, while DAT 287 was read once and the
       initial-course candidate stayed DAT 0. Against that capture, variant 8
       scores 0.779269 at captured viewer scale versus 0.293905 for variant 0.
       A local picker-silhouette fit raises variant 8 from 0.766535 to 0.805068
       at yaw 120°, scale 1.005, and +5 px horizontal shift. This is a measured
-      single-image diagnostic; pointer, native projection parameters, and
-      row-run application remain unobserved.
+      single-image diagnostic; the submitted DAT pointer and native projection
+      parameters remain unobserved.
       A fourth race-entry run holds `Straßenkreuzer` / DAT 261 constant, then
       advances the course once: the only fully read visibility candidate
       changes from DAT 0 to DAT 1. Together with the two Kleinwagen cases, this
-      is a two-vehicle/two-course resource-load comparison; it still does not
-      show that either payload reached the row-run consumer.
+      is a two-vehicle/two-course resource-load comparison. The later live
+      row-array samples change with course choice, but do not directly link
+      either DAT payload to the shared visibility-map builder. A later stable
+      two-arrow run fully reads DAT 2 and reports 121 valid row runs at 9.52s;
+      the transient 6.38s sample is excluded for invalid row records.
       A three-frame picker sample was repeated with seven one-second captures
       after its backdrop disappeared at 87/90 seconds. The repeat keeps the
       backdrop visible and ranks shared yaws at 60°, 80°, 100°, 130°, 150°,
@@ -218,8 +240,8 @@ and matched visual parity remain open.
       variant 0, while shape-only means are 0.808433 / 0.831808. Culling-on
       improves normalized IoU in six of seven frames and scale IoU in all
       seven for this row-2 sample. Keep the global culling-off baseline because
-      this does not establish the game's row-run mask; all masks remain
-      `NOT_APPLIED`.
+      this does not reproduce the game's row-run mask. The per-resource viewer
+      mask stage remains `NOT_APPLIED`.
 - [x] Render all 104 resources with textured faces, generated wheel geometry,
       and the embedded wheel-cap material; refresh the schema-9 stage matrix
       from fresh v26 captures with the native fixed-point picker vertex stage,
@@ -232,7 +254,8 @@ and matched visual parity remain open.
       hosted links were verified. See the [full 104-row stage
       matrix](../analysis/evidence/mcr-06-stage-matrix.md). Wheel geometry,
       cap UVs, and cap material pass; every original-image row stays
-      `NOT_COMPARED`, and all visibility masks stay `NOT_APPLIED`.
+      `NOT_COMPARED`, and the per-resource viewer visibility stage stays
+      `NOT_APPLIED`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
       public `linux` check is `SKIPPED`, as expected. The protected workflow is
@@ -243,14 +266,19 @@ and matched visual parity remain open.
       four-vehicle review, eight-row candidate sheet, all-row variant review,
       Kleinwagen angle sheet, shared picker-fit overlay, focused 2° yaw overlay,
       and the paired course-selection/race captures correlated with DAT 287 and
-      visibility candidates DAT 0/1. The latest update adds the selected
+      visibility candidates DAT 0/1/2. The latest update adds the selected
       Straßenkreuzer picker/race frames, its desert-course preview/race frames,
       the single-image projection-fit overlay, and the seven-frame picker
-      sequence through `gh --attach`; the hosted attachment is verified and
-      the Draft state is preserved.
-      Keep it Draft while live DAT-to-render selection, picker screen-space
-      projection/light matching, row-run visibility, quad rasterization, and
-      matched pixel parity remain open. The current `linux` status is
+      sequence through `gh --attach`; the focused row-2 runtime-pose overlay
+      was attached with `gh --attach`, and its hosted URL was verified. The
+      all-row runtime material/projection review and three-course context sheet
+      are attached through `gh --attach`; the PR body contains 24 hosted media
+      links and no local image links. The Draft state is preserved.
+      Keep it Draft while matching picker projection, lighting, quad
+      rasterization, and textured pixels; linking course DAT 0/1/2 to the live
+      row-run builder; and observing flags that overlap mask `0x6`. Material
+      selection is now byte-matched for all eight picker rows. The current
+      `linux` status is
       `SKIPPED` by the main-branch Draft-PR condition, not a pass; protected
       remote validation remains unavailable.
 
@@ -269,11 +297,12 @@ signed-short rows and 2× parity before fitting those coordinates to the
 viewer viewport. It does not apply native viewport offsets/clipping, scene row
 masks, or write into the locked DirectDraw surface. A viewer pose diagnostic
 applies the traced steering/spin order, but live angle values and native
-nonzero-angle 8.8 projection remain unverified. One isolated picker cycle
-captures all eight labels and reads all eight variant-8 DAT resources in
-consecutive row order, matching the pinned row-update and selector-lookup
-path. This supports variant 8 for each row update; the live current-row value
-and submitted DAT pointer remain unread. Variant 8 leads 30/32 color metrics.
+      nonzero-angle 8.8 projection remain unverified. One isolated picker cycle
+      captures all eight labels and reads all eight variant-8 DAT resources in
+      consecutive row order, matching the pinned preload loop and selector
+      lookup. A later all-row process-memory cycle reads the displayed row and
+      integer angle for each capture and matches every selected indexed texture
+      buffer to that model's variant 8. Variant 8 leads 30/32 color metrics.
 Focused 2° yaw windows around each prior 10° candidate raise same-model
 silhouette scores from 0.769395 to 0.775730 with culling off and from 0.775150
 to 0.785714 on. At viewer-captured pixel scale, center-aligned scores rise
@@ -288,23 +317,33 @@ establish appearance parity.
 
 ### Remaining MCR-06 review gates
 
-Next investigation cycles prioritize the verified selected model/variant at
-the submitted renderer pointer, the picker projection against matched
-original-game captures, and visibility selection through actual row-run mask
-application. The Kleinwagen and Straßenkreuzer course pairs each keep their
+The live material check now covers all eight displayed rows and directly
+matches every selected texture buffer to variant 8. Next investigation cycles
+should improve picker projection against original-game captures and link
+course DAT 0/1/2 to the live gameplay row-run builder. The active race renderer's
+two row arrays and mask are observed in stable DAT 0/1/2 samples (122/90/121
+runs). A run whose flags overlap mask `0x6` remains to be found. The selected texture descriptors match variant 8 across
+all rows; their geometry allocations have not been byte-matched to the DAT
+sources. The Kleinwagen and
+Straßenkreuzer course pairs each keep their
 vehicle DAT constant while one course-selector step changes the only fully
-read candidate from DAT 0 to DAT 1. Together with the initial-course
+read candidate from DAT 0 to DAT 1. The two-arrow selection fully reads DAT 2;
+its stable sample contains 121 runs. Together with the initial-course
 comparison across DAT 287 and DAT 261, this supports course/resource selection
-independently of the two tested vehicle resources. The selector fields and
-mask application remain unobserved.
+independently of the two tested vehicle resources. Live race samples read mask
+`0x6` and course-correlated row tables, but the DAT input pointer and a
+mask-suppressed run remain unobserved.
 Projection work should report bounded silhouette and pixel-scale deltas with
 the reference screenshot and overlay; single-image fits remain diagnostics.
 The repeatable seven-frame picker series strengthens variant-8 scale matching
-and gives a pose-matched culling-on improvement for one vehicle, but it does
-not read the game yaw or renderer pointer. The first run's missing backdrop is
-not reproduced and remains unexplained. The culling result does not establish
-the native visibility selector or row-run mask. Keep PR #8 Draft until these
-render/visibility links and matched textured-pixel comparisons are evidenced.
+and gives a pose-matched culling-on improvement for one vehicle. Live material
+samples for rows 0–7 match their row's variant 8 across every texture, and all
+eight picker row-run tables suppress zero rows under mask `0x6`. Separate race
+samples observe the live mask and row arrays, but do not yet show a run
+suppressed by that mask or link DAT 0/1/2 bytes to the view map. The first run's
+missing backdrop is not reproduced and remains unexplained. Keep PR #8 Draft until matched textured-pixel comparisons, native projection
+and rasterization parity, and a course-linked run with mask-overlapping flags
+are evidenced.
 
 - [x] Trace and render the mode-1 wheel geometry and its static placement.
       `FUN_00415d20` and `FUN_00415ec0` generate the wheel vertices/faces;
@@ -335,17 +374,17 @@ render/visibility links and matched textured-pixel comparisons are evidenced.
       state. The picker draw path, initial angle, and projection parameters are
       traced; face-normal/intensity arithmetic is traced.
 - [ ] Match the original picker DAT resource, screen-space projection, and
-      visibility state for pixel comparison. The latest capture cycle maps all
-      eight visible labels to rows 0–7; ordered first reads and the static row
-      loop support variant 8 for each row update, and variant 8 ranks first in
-      30/32 color metrics. The live current-row value and submitted DAT pointer
-      are still unread. Focused 2° yaw measurements improve normalized and
-      captured-scale scores; the shared fit uses the same local yaw windows.
-      The pinned type-0 path conditionally calls the visibility helper, while
-      picker reachability and the selected mask remain unknown. See the [stage
-      matrix](../analysis/evidence/mcr-06-stage-matrix.md). These silhouettes
-      remain diagnostic; every original-image row stays `NOT_COMPARED` and
-      every visibility mask stays `NOT_APPLIED`.
+      visibility state for pixel comparison. Direct material-buffer matches
+      confirm variant 8 for all eight displayed picker rows; complete
+      geometry-to-DAT identity remains open. The eight scheduled row/angle
+      samples and pose-centered scores quantify model selection and silhouette
+      deltas, while the bounded screen fits remain diagnostic. They do not
+      match textured pixels, native projection, lighting, or rasterization. The face renderer's per-face
+      orientation check and race mask `0x6` are observed; the course DAT
+      selector pair and DAT-to-view-map input remain unknown. See the
+      [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md). Every
+      original-image matrix row stays `NOT_COMPARED` and every course
+      per-resource viewer visibility stage stays `NOT_APPLIED`.
 - [x] Implement the traced `FUN_004142e0` edge/span and packed-UV path in an
       optional CPU preview, with graphics-free regression vectors and a
       104-resource render pass. The preview uses the viewer projection and
@@ -353,9 +392,10 @@ render/visibility links and matched textured-pixel comparisons are evidenced.
 - [x] Trace `FUN_0044c0c0`'s visibility-grid-to-row-run expansion and port it
       as a bounded graphics-free helper with synthetic regression vectors.
       Static run-code meanings are resolved and all 50 selector-table resource
-      grids are decoded by a bounded hash-pinned audit. The live selected map
-      and view mask remain unobserved, so the helper is not connected to the
-      104-resource viewer matrix. See the
+      grids are decoded by a bounded hash-pinned audit. The live race row
+      arrays and view mask are observed, but the selected DAT map pointer and
+      DAT-to-builder input remain unlinked, so the helper is not connected to
+      the 104-resource viewer matrix. See the
       [visibility payload spec](../formats/asphalt-duell-visibility-map.md)
       and [metadata audit](../analysis/evidence/mcr06-visibility-resource-audit.json).
 - [ ] Compare that preview's coverage and UV samples against matched original

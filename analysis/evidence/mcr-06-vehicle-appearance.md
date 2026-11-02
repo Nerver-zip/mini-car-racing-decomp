@@ -17,13 +17,21 @@ backbuffer returning RGB565 masks. The normal vehicle pass's renderer mode,
 embedded cap selector/UV/material path, and static cap texture are now traced,
 loaded from the hash-pinned executable, and rendered. A path-filtered picker
 trace records full variant-8 DAT reads in the same 0–7 order as the pinned
-preview child's row-update loop. This supports variant 8 being loaded for each
-row update in that run. Two race-entry traces observed the same second full
-read of DAT 287 after the track-screen OK action, while the only visibility
-candidate changed from DAT 0 for the initial course to DAT 1 after one course
-advance. This supports the selected Kleinwagen variant and a course-dependent
-visibility-resource load, while the live current-row field, submitted render
-pointer, selector pair, and applied group mask remain unsampled.
+preview child's preload loop. A later isolated eight-row process-memory sample observes each displayed
+picker row and matches every selected renderer texture buffer exactly to
+variant 8 of its corresponding DAT model. All eight picker renderers report
+visibility mask `0x6`, with 240 readable row-run records per row, zero flags,
+and no suppressed preview runs. This does not identify the
+course row-run mask in gameplay. Race-entry comparisons observed visibility
+candidates DAT 0 and DAT 1 on the initial and desert courses while keeping the
+selected vehicle resource fixed. A later stable two-arrow run fully reads DAT
+2. The race renderer is found in process memory with its two row-run array
+pointers and live mask. Three stable samples select the live Straßenkreuzer
+material set at variant 8; their row tables contain 122/90/121 runs, flags
+0/1, and no runs suppressed by mask `0x6`. This is course-correlated row-run
+state, not a direct pointer trace from DAT 0/1/2 into the shared visibility-map
+builder. The selector pair, exact course-map input, and a frame-locked pixel
+comparison remain open.
 Dynamic steering/spin, other game-used DirectDraw formats, exact projection and
 lighting, viewer-to-native scanline parity, and matched original-image parity
 remain open. The earlier contact-point cylinders were viewer heuristics and are
@@ -113,9 +121,10 @@ to build row run endpoints and flags from a shared view visibility map. The
 same projected vehicle is then passed through `FUN_00413700` and submitted to
 `FUN_004137a0` (RVA `0x137a0`, Evidence
 `ev_e272f54c5121b82fb4b6b6dd50ce3011e00b70113ab5e17d4e89ab823d08762d`).
-That setup stores the run table and counts at `this+0x29c/+0x2a0`, selects a
-4-or-6 flag mask at `this+0x2a4` from the submitted group byte, scales and
-offsets the spans for renderer modes 0 and 2, then calls `FUN_00413df0`.
+That setup stores pointers to the row-record and per-row run-word-count arrays
+at `this+0x29c/+0x2a0`, selects a 4-or-6 flag mask at `this+0x2a4` from the
+submitted group byte, scales and offsets the spans for renderer modes 0 and 2,
+then calls `FUN_00413df0`.
 `FUN_00413df0` (Evidence
 `ev_0c4595a095947ec7163c235d58025d15d230825e801b264a35247111499ba885`)
 prepares face shading and dispatches textured faces to `FUN_004142e0` and flat
@@ -1397,10 +1406,12 @@ environment or branch protection. No remote protected pass is available.
   path, separate from projected vehicle faces; the index and records are still
   not tied to the procedural type-3 cylinder, a selector-extracted part, or the
   four wheel contact points.
-- Read the selected DAT variant from runtime state and match the recovered
-  picker projection/rotation and lighting to the viewer. All four cropped
-  thumbnails have a variant-8 livery candidate, but the selected DAT ID/variant
-  remains unread and camera/scale/raster parity is unverified.
+- Match selected geometry allocations to their source meshes. Direct runtime
+  material-buffer comparisons now cover rows 0–7 and match variant 8 across
+  every sampled texture. Runtime-centered silhouette scores and bounded
+  variant-8 screen fits are recorded for all eight original picker captures;
+  native projection, lighting, exact scale, texture color, and raster parity
+  remain unverified.
 - Compare the integrated edge/span preview's pixel coverage and UV samples
   against a matched original frame. The helper regressions and 104-resource
   preview pass, but viewer projection and row-run filtering still differ from
@@ -3287,3 +3298,233 @@ culling or establish its selector-based row-run mask. Keep the culling-off
 104-resource baseline unchanged until this behavior is checked across rows and
 matched textured pixels. The full matrix remains at 104 viewer-stage passes,
 104 `NOT_APPLIED` visibility masks, and 104 `NOT_COMPARED` original-image rows.
+
+## 2026-11-02 follow-up: runtime picker row, face table, and projection
+
+The focused isolated run is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T175204Z-1130935/`. The
+runner's private-Xvfb isolation smoke passed, repository and mounted EXE/DAT
+hashes matched the canonical inputs, and the bounded game run ended at its
+configured timeout (Wine status 124). The buffer-free file-access trace has
+SHA-256
+`96eab4ddc3a708a46727cd21d54aa00e7058363ac8cf398ccc2908c6c01c3aa0`; the
+captured process-memory summary is
+`runtime-picker-selection-angle.json` in that ignored run directory. Its
+`angle_1824_degrees` JSON field was mistakenly formatted as a float in the
+original summary. Use the adjacent raw `angle_1824_bits` as an unsigned
+integer; do not use the float field.
+
+At the four scheduled capture points, the root candidate was `0x23e6c4` and
+its embedded preview child was `0x24468c` (`root + 0x5fc8`). The child
+`+0x1820` row values were `0, 1, 2, 2`, matching the visible labels
+`Micro`, `Kleinwagen`, `Straßenkreuzer`, `Straßenkreuzer` in screenshots at
+38, 41, 45, and 49 seconds. The child `+0x16cc` stayed `0` in all four
+samples. Its `+0x16c8` table pointer was `0x256364`; the eight observed
+`+0x10` selectors in 108-byte entries were `[8, 1, 2, 3, 4, 5, 6, 7]`.
+These selectors' relationship to the later draw submission remains
+unverified. This distinguishes the live displayed row from the setup/preload
+index and prevents treating the earlier ordered variant-8 file reads as proof
+of the highlighted row's submitted DAT.
+
+The pinned draw callback chooses the preview renderer at
+`child + 0x1894 + row * 0x2e8`, applies `child + 0x1824`, then calls
+`FUN_00413700` for projected bounds and `FUN_004137a0` for faces. Runtime
+entry addresses were `0x245f20` (row 0), `0x246208` (row 1), and `0x2464f0`
+(row 2); row 2 remained the same entry at 49 seconds. The entry's `+0x3c`
+pointer values were `0x02245c1c`, `0x02260274`, and `0x0227733c`, respectively.
+Static `FUN_00413e40` reads renderer `+0x3c` as its face-table pointer and
+`+0x44` as its face count, so the row-specific pointer is tied to submitted
+face preparation. `FUN_00413e40` also consults the renderer's per-face flag
+array at `+0x4c` when deciding whether a back-facing face is admitted. This
+per-face orientation path is distinct from the course-dependent DAT 0/DAT 1
+grid-to-row-run resource. A later race-memory sample reads the live row arrays
+and mask, but does not directly link either DAT payload to the shared view map.
+
+The `+0x1824` values, read as unsigned integer degrees, were `192`, `310`,
+`460`, and `592` (effective angles `192`, `310`, `100`, and `232` modulo 360).
+The corresponding screenshots have SHA-256 values:
+
+| Capture | Visible row | Screenshot SHA-256 | Runtime `+0x1824` raw value |
+| ---: | --- | --- | ---: |
+| 38s | Micro / 0 | `f5d969ddeb8f93c5b7229738e1aae08462d86ba52d852f254b0fc09aee367e68` | 192 |
+| 41s | Kleinwagen / 1 | `1277194ab549ae108f5634e06f2917c854fe672cffbfa23696b8c46ea9d2b728` | 310 |
+| 45s | Straßenkreuzer / 2 | `95749280b627425aca2889487a7b805feb9d0706119df553873f68a7d68a8b5d` | 460 |
+| 49s | Straßenkreuzer / 2 | `800af068e926989a53f3960a07bf60b6bdb1d059384eb1d464a41f76903751c0` | 592 |
+
+These are scheduled process snapshots near the screenshots, not a frame-locked
+image/state pair. On the nearest 10-degree viewer sweeps, normalized silhouette
+IoU at the sampled angle is `0.691124` / `0.694621` for Kleinwagen variants 0
+and 8 at 310 degrees, and `0.439801` / `0.470193` for Straßenkreuzer variants
+0 and 8 at 230 degrees (the latter capture's sampled angle is 232 degrees).
+Independent best-fit yaws are 280 degrees for both Kleinwagen variants, with
+IoU `0.776580` / `0.783827`, and 190 degrees for both Straßenkreuzer
+variants, with IoU `0.822372` / `0.830536`. These modest variant-8 advantages
+are silhouette diagnostics; the distinct live/best-fit yaws, unmatched
+lighting and visibility, and unresolved selected DAT pointer preclude pixel
+parity claims. A row-matched comparison sheet is
+`analysis/raw/mcr06-picker-focus-review-20261102.png` under ignored
+`analysis/raw/`.
+
+The 104-resource v26 render pipeline is unchanged. Its viewer stages remain
+104/104 `PASS`; all 104 course visibility masks remain `NOT_APPLIED`; all 104
+original-image rows remain `NOT_COMPARED`.
+
+## 2026-11-02 focused live model, material, and visibility probe
+
+The tracked probe
+[`probe_mcr06_picker_material_visibility.py`](../scripts/probe_mcr06_picker_material_visibility.py)
+repeats the picker sequence under the canonical headless runner. Isolated run
+`20261102T183755Z-1141251` passed the private-Xvfb isolation smoke and pinned
+EXE/DAT hash checks, then ended at its configured timeout (Wine status 124).
+The process-memory read followed screenshot stabilization, so it is a nearby
+state sample rather than a frame-locked one. The buffer-free file trace is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T183755Z-1141251/file-access.log`.
+
+Static `FUN_004142e0` (RVA `0x142e0`, fresh Evidence
+`ev_f49f4f85feb6cc17dff75a258861798819dfca502daea53213c911b5f99de4ec`) reads
+the selected renderer's texture-table pointer at `+0x50`, then dereferences
+the sample pointer at descriptor `+0x10`. The probe reads the live selected
+row from picker child `+0x1820`, uses the traced row stride to reach its
+renderer, and hashes the bytes at those descriptor sample pointers. For every
+capture, each descriptor's byte array matches one model-row DAT variant, and
+the intersection across the complete texture set is variant 8:
+
+| Picker capture | Selected row | Matching DAT resource | Exact texture matches | Runtime angle | Screenshot SHA-256 |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 38s, Micro | 0 | 274 | 8/8, variant 8 | 238° | `aa7d694e9d9960fb8ae2d4fa96ebfccf0fb3eb05b774fee67664227665a53fd3` |
+| 41s, Kleinwagen | 1 | 287 | 8/8, variant 8 | 348° | `30cf026343c756bf77ef69b5c23a85c66b994a9ee0630084546220f5c9d8f1c2` |
+| 45s, Straßenkreuzer | 2 | 261 | 7/7, variant 8 | 502° (142° mod 360) | `8b181f15647a3f70ff38f1e191257d6d4da2a454659bc982f59477a0147aea65` |
+| 49s, Straßenkreuzer | 2 | 261 | 7/7, variant 8 | 664° (304° mod 360) | `6515580ae6397b065a7607b803e34cfdfb8b2d143516beabbc2e715773acace9` |
+
+This is direct runtime material-buffer evidence for rows 0–2. It does not
+byte-match the selected renderer's full geometry allocation to the DAT mesh.
+In each sample the renderer has visibility mask `0x6`; 240 row-run pointers
+are readable, all records have flags zero, and the mask suppresses zero rows.
+This describes picker frames. A separate race probe below reads the active
+race renderer arrays, but does not directly link DAT 0/1/2 bytes to the shared
+visibility-map builder.
+
+The original-image measurements are in the [focused stage-matrix section](mcr-06-stage-matrix.md#focused-runtime-selection-picker-pose-and-visibility-checks).
+On the row-0/1 captures, the nearest 10° viewer poses (240°/350°, each within
+2° of the recorded runtime angle) slightly favor variant 0 on the untransformed
+shape and captured-scale metrics. A bounded fixed-yaw fit of variant 8 improves
+the screen-space IoU to 0.616182 for Micro and 0.672020 for Kleinwagen. On the
+separate row-2 pose run, the 2° windows and local fit improve variant-8
+silhouette scores at two near-sampled poses. The reports and overlays remain
+diagnostics; they do not match texture color, native placement, lighting, or
+pixel rasterization.
+
+The row-2 diagnostic image
+`analysis/raw/mcr06-picker-runtime-pose-fit-review-20261102.png` was regenerated
+with explicit captions that the material-binding and pose samples come from
+separate isolated runs. Its SHA-256 is
+`0f285f79a8fa1dc1e9089c47cdab741ba6a733c8e284edc09916f98975e497b0`.
+The 104-resource v26 pipeline remains untouched: all 12 viewer stages are
+104/104 `PASS`, all course visibility masks remain `NOT_APPLIED`, and all
+original-image rows remain `NOT_COMPARED`.
+
+## 2026-11-02 live race renderer and course row-run comparison
+
+The race probe
+[`probe_mcr06_race_visibility.py`](../scripts/probe_mcr06_race_visibility.py)
+finds one low-address renderer-shaped object whose face count is 318 and whose
+seven live texture buffers exactly match variant 8 for row 2 / DAT 261. It
+reads the row-record pointer array at `+0x29c`, the parallel per-row run-word
+count array at `+0x2a0`, the mode at `+0x174`, the projected height at `+0x154`,
+and the mask at `+0x2a4`. The memory sample follows the scheduled screenshot
+stabilization and is near the frame, not synchronized to a rendered pixel.
+
+This array interpretation is confirmed by the pinned EXE's `FUN_004137a0`
+(RVA `0x137a0`, Evidence
+`ev_e272f54c5121b82fb4b6b6dd50ce3011e00b70113ab5e17d4e89ab823d08762d`):
+VA `0x4137b4` stores the count-array pointer at `+0x2a0`, VA `0x4137c3` stores
+the row-record pointer array at `+0x29c`, and VAs `0x4137fd`–`0x41380e` load
+the per-row word count and record pointer. The preparation loop advances the
+count by three words and each record pointer by six bytes per run. In
+`FUN_004142e0` (RVA `0x142e0`, Evidence
+`ev_4c6c23f3926bf5194490629c6b1ae87b5f4bd47e433c81a5142dad0564aa24d7`), VA
+`0x41476e` tests each run flag against the mask; matching bits suppress the
+write, and flag bit 0 selects a palette-ramp base.
+
+The paired run traces keep the vehicle sequence fixed. The initial course
+fully reads DAT 0 and the selected DAT 261 twice; the desert sequence fully
+reads DAT 1 and DAT 261 twice. DAT 287 is also read once as part of the same
+preload sequence. The resource summary reports zero failed reads in both runs.
+
+| Course | Isolated memory run / capture | Race clock | Live renderer | Row-run state | Mask / suppressed | Selected resources |
+| --- | --- | ---: | --- | --- | --- | --- |
+| Initial green/hillside | `20261102T191339Z-1149190`, 115s | 8.00s | mode 1, height 36; variant 8, 7/7 exact | 36/36 rows readable; 122 runs: flag 0 = 55, flag 1 = 67 | `0x6` / 0 | DAT 0: 3,088,384 bytes in 31 reads; DAT 261: 38,170 bytes ×2 |
+| Desert after one next-arrow step | `20261102T192245Z-1151247`, 116s | 7.67s | mode 1, height 36; variant 8, 7/7 exact | 36/36 rows readable; 90 runs: flag 0 = 45, flag 1 = 45 | `0x6` / 0 | DAT 1: 4,026,544 bytes in 41 reads; DAT 261: 38,170 bytes ×2 |
+| Course after two next-arrow steps | `20261102T195154Z-1157612`, 118s | 9.52s | mode 1, height 36; variant 8, 7/7 exact | 36/36 rows readable; 121 runs: flag 0 = 54, flag 1 = 67 | `0x6` / 0 | DAT 2: 3,430,440 bytes in 35 reads; DAT 261: 38,170 bytes ×2; DAT 287: 45,651 bytes once |
+
+All three stable samples have 36 readable rows and no invalid records. Their
+race clocks are 8.00s, 7.67s, and 9.52s; both clock and projected vehicle
+position vary, so the different 122/90/121 run counts are course-correlated
+observations rather than a causal comparison of DAT 0/1/2. Flags 0 and 1 do
+not overlap mask `0x6`, and no sampled run is suppressed. An earlier two-arrow
+sample at 6.38s had a transient mask `0x7` and 36 invalid row records; it is
+excluded from the stable comparison. These captures confirm the live race
+consumer arrays and mask but do not identify the DAT-to-view-map input or
+show an applied suppressing flag.
+
+The memory reports are
+`analysis/raw/runtime-traces/mcr03/followup/20261102T191339Z-1149190/runtime-race-renderer-visibility-probe.json`
+and
+`analysis/raw/runtime-traces/mcr03/followup/20261102T192245Z-1151247/runtime-race-renderer-visibility-probe.json`,
+and
+`analysis/raw/runtime-traces/mcr03/followup/20261102T195154Z-1157612/runtime-race-renderer-visibility-probe.json`.
+Their buffer-free DAT trace SHA-256 values are
+`110858a18ed18d1c6fc22edafb2e4443ceca6c740fae025d6d550e04d03104f7` and
+`959eebac38d22ad785bc2e4061f765ef81936bc677eb8ed1899bfd1c543166dc` and
+`0064ec6ae1792c044061bbd1be4f04917aa2763839d7e6a4c562a0cc79bf7`.
+All three stable runs passed the private-Xvfb smoke and canonical ISO/EXE/DAT
+hash checks and ended at the configured timeout (Wine status 124).
+
+The visual context sheet
+`analysis/raw/mcr06-race-course-visibility-context-20261102.png` shows the
+exact initial, desert, and two-arrow screenshots used by the three memory
+probes (115s, 116s, and 118s). Its SHA-256 is
+`3ddf13cdbba57beb51daa03e43376bf35e5ddd13bd1ed6a1251de052e7fa9876`.
+These are separate isolated runs, not a pixel-matched comparison; the sheet
+shows course context only. Memory was sampled after each screenshot stabilized,
+so it is near in time but not frame-locked. This is not an appearance-parity
+claim.
+
+The per-resource viewer matrix remains unchanged: all 12 viewer stages pass
+104/104, all 104 viewer course-mask stages remain `NOT_APPLIED`, and all 104
+original-image rows remain `NOT_COMPARED`.
+
+
+## 2026-11-02 all-row live picker material and projection follow-up
+
+The isolated run `20261102T193133Z-1152911` passed the headless isolation
+smoke and canonical ISO/EXE/DAT hash checks, then ended at the configured
+Wine timeout (status 124). The full report is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T193133Z-1152911/runtime-picker-material-visibility-probe.json`;
+its DAT summary reports zero failed reads. The probe reads the displayed row
+from picker child `+0x1820`, the integer angle from `+0x1824`, and the selected
+renderer texture descriptors at `+0x50`. For each model, it compares every
+live indexed sample against all 13 DAT variants. The complete live sample
+sets uniquely match variant 8 for rows 0–7: DAT 274, 287, 261, 300, 313, 352,
+326, and 339. This is direct runtime texture-buffer identity, not a match of
+the full geometry allocation.
+
+Each selected picker renderer reports mask `0x6`; its 240 readable row-run
+records have flag zero, so no picker runs are suppressed. The all-row
+projection review pairs each isolated screenshot with variant 0 and 8 sweeps
+for the same model and centers the score on the sampled angle. The nearest
+pose normalized-shape IoU and bounded variant-8 screen-fit IoU are recorded
+in the [stage matrix](mcr-06-stage-matrix.md#eight-row-runtime-selection-and-picker-projection-review).
+The fitted IoU improves over unit projection for all eight rows, while the
+unadjusted nearest pose slightly favors variant 0 for several captures. These
+are binary-silhouette measurements; their fit does not recover camera
+parameters or establish textured-pixel parity. The specific rows 3–5 overlays
+and eight original picker screenshots are generated from the ignored run
+outputs by the renderers in `analysis/scripts/`.
+
+The screenshots and process snapshots were taken after each scheduled capture
+stabilized and are near-synchronous, not frame-locked. The live picker mask
+samples do not identify or apply the race course visibility map. The 104-row
+viewer pipeline remains unchanged: all viewer stages are `PASS`, all
+per-resource viewer course-visibility states remain `NOT_APPLIED`, and all
+original-image matrix rows remain `NOT_COMPARED`.

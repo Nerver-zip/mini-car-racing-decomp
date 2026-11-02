@@ -31,9 +31,6 @@ EXPECTED_DAT_SHA256 = "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb
 FIRST_DAT_IDS = (266, 279, 253, 292, 305, 344, 318, 331)
 ANGLE_RE = re.compile(r"angle-(\d{3})(?:-step-\d+)?\.png$")
 TARGET_CENTER = ((168 - 1) / 2, (84 - 1) / 2)
-FIT_SCALES = tuple(round(0.90 + index * 0.005, 6) for index in range(41))
-FIT_X = range(-6, 7)
-FIT_Y = range(-4, 5)
 CORAL = (255, 127, 96)
 CYAN = (70, 220, 234)
 WHITE = (244, 246, 250)
@@ -59,6 +56,20 @@ def validate_sweep(directory: Path, model_index: int, variant: int) -> dict[str,
     if not manifest_path.is_file():
         raise ValueError(f"candidate sweep has no manifest: {directory}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    angle_step = manifest.get("angle_step_degrees")
+    capture_names = manifest.get("captures")
+    capture_angles = sorted(
+        int(match.group(1))
+        for name in capture_names or []
+        if (match := ANGLE_RE.search(str(name))) is not None
+    )
+    valid_full_sweep = angle_step == 10 and len(capture_angles) >= 2
+    valid_focused_sweep = (
+        angle_step == 2
+        and len(capture_angles) == 3
+        and capture_angles[1] - capture_angles[0] == 2
+        and capture_angles[2] - capture_angles[1] == 2
+    )
     expected_resource = FIRST_DAT_IDS[model_index] + variant
     if (
         manifest.get("schema_version") != 1
@@ -70,7 +81,7 @@ def validate_sweep(directory: Path, model_index: int, variant: int) -> dict[str,
         or manifest.get("dat_sha256") != EXPECTED_DAT_SHA256
         or manifest.get("viewer_mode") != "integer_scanline_preview"
         or manifest.get("initial_angle_degrees") != 90
-        or manifest.get("angle_step_degrees") != 10
+        or not (valid_full_sweep or valid_focused_sweep)
         or manifest.get("backface_culling", False)
     ):
         raise ValueError(f"candidate sweep is not the pinned unculled model{model_index}-v{variant} capture")
@@ -91,6 +102,12 @@ def candidate_metrics(
     variant: int,
     fit_variant: int | None,
     yaw_radius: int,
+    pose_angle: int | None,
+    fit_scale_min: float,
+    fit_scale_max: float,
+    fit_scale_step: float,
+    fit_x_radius: int,
+    fit_y_radius: int,
 ) -> dict[str, object]:
     model_index = ROW_BY_LABEL[label]
     manifest = validate_sweep(directory, model_index, variant)
@@ -135,12 +152,41 @@ def candidate_metrics(
         centered_matches, key=lambda item: (item[0], -item[1].angle)
     )
 
+    pose_center = normalized_frame.angle if pose_angle is None else pose_angle
+    pose_frames = [
+        frame for frame in frames
+        if circular_distance(frame.angle, pose_center) <= yaw_radius
+    ]
+    if not pose_frames:
+        raise ValueError(
+            f"candidate sweep has no frame within {yaw_radius} degrees of pose {pose_center}"
+        )
+    pose_matches = [
+        (iou(target_normalized, normalize_mask(frame.silhouette)), frame)
+        for frame in pose_frames
+    ]
+    pose_score, pose_frame = max(
+        pose_matches,
+        key=lambda item: (
+            item[0],
+            -circular_distance(item[1].angle, pose_center),
+            -item[1].angle,
+        ),
+    )
+    pose_centered = scale_preserving_fit(
+        target,
+        pose_frame.silhouette,
+        target_view_offset,
+        pose_frame.offset,
+    )
+
     result: dict[str, object] = {
         "model_index": model_index,
         "variant_index": variant,
         "dat_resource_id": int(manifest["dat_resource_id"]),
         "candidate_directory": directory.as_posix(),
         "sweep_manifest_sha256": sha256(directory / "sweep.json"),
+        "sweep_resolution_degrees": int(manifest["angle_step_degrees"]),
         "normalized_shape_best": {
             "yaw_degrees": normalized_frame.angle,
             "iou": round(normalized_score, 6),
@@ -151,23 +197,32 @@ def candidate_metrics(
             "bbox_width_ratio": centered_fit["bbox_width_ratio"],
             "bbox_height_ratio": centered_fit["bbox_height_ratio"],
         },
+        "pose_window_best": {
+            "center_degrees": pose_center,
+            "sweep_yaw_degrees": pose_frame.angle,
+            "distance_from_center_degrees": circular_distance(pose_frame.angle, pose_center),
+            "normalized_shape_iou": round(pose_score, 6),
+            "captured_scale_centered_iou": pose_centered["scale_preserving_iou"],
+        },
     }
 
     if variant == fit_variant:
-        local_frames = [
-            frame for frame in frames
-            if circular_distance(frame.angle, normalized_frame.angle) <= yaw_radius
-        ]
-        baseline = iou(target, projection(normalized_frame, 1.0, 0.0, 0.0))
+        fit_scales = tuple(
+            round(fit_scale_min + index * fit_scale_step, 6)
+            for index in range(int(round((fit_scale_max - fit_scale_min) / fit_scale_step)) + 1)
+        )
+        fit_x = range(-fit_x_radius, fit_x_radius + 1)
+        fit_y = range(-fit_y_radius, fit_y_radius + 1)
+        baseline = iou(target, projection(pose_frame, 1.0, 0.0, 0.0))
         best = (-1.0, 0, 0.0, 0, 0, 0, 1.0, 0, 0)
-        for frame in local_frames:
-            for scale in FIT_SCALES:
-                for dx in FIT_X:
-                    for dy in FIT_Y:
+        for frame in pose_frames:
+            for scale in fit_scales:
+                for dx in fit_x:
+                    for dy in fit_y:
                         score = iou(target, projection(frame, scale, dx, dy))
                         candidate = (
                             score,
-                            -circular_distance(frame.angle, normalized_frame.angle),
+                            -circular_distance(frame.angle, pose_center),
                             -abs(scale - 1.0),
                             -abs(dx) - abs(dy),
                             -frame.angle,
@@ -177,8 +232,8 @@ def candidate_metrics(
                         )
                         if candidate > best:
                             best = candidate
-        result["unit_projection_at_normalized_best"] = {
-            "yaw_degrees": normalized_frame.angle,
+        result["unit_projection_at_pose_window_best"] = {
+            "yaw_degrees": pose_frame.angle,
             "iou": round(baseline, 6),
         }
         result["local_fit"] = {
@@ -189,12 +244,14 @@ def candidate_metrics(
             "iou": round(best[0], 6),
             "delta_from_unit_projection": round(best[0] - baseline, 6),
             "search": {
+                "center_yaw_degrees": pose_center,
                 "yaw_radius_degrees": yaw_radius,
-                "scale_min": FIT_SCALES[0],
-                "scale_max": FIT_SCALES[-1],
-                "scale_step": 0.005,
-                "translation_x_px": [-6, 6],
-                "translation_y_px": [-4, 4],
+                "sweep_resolution_degrees": int(manifest["angle_step_degrees"]),
+                "scale_min": fit_scales[0],
+                "scale_max": fit_scales[-1],
+                "scale_step": fit_scale_step,
+                "translation_x_px": [-fit_x_radius, fit_x_radius],
+                "translation_y_px": [-fit_y_radius, fit_y_radius],
             },
         }
     return result
@@ -272,11 +329,34 @@ def main() -> int:
     parser.add_argument("--candidate", action="append", required=True, metavar="VARIANT=DIR")
     parser.add_argument("--fit-variant", type=int)
     parser.add_argument("--yaw-radius", type=int, default=10)
+    parser.add_argument(
+        "--pose-angle",
+        type=int,
+        help="center pose-window metrics and local fit on an observed runtime angle",
+    )
+    parser.add_argument("--fit-scale-min", type=float, default=0.90)
+    parser.add_argument("--fit-scale-max", type=float, default=1.10)
+    parser.add_argument("--fit-scale-step", type=float, default=0.005)
+    parser.add_argument("--fit-x-radius", type=int, default=6)
+    parser.add_argument("--fit-y-radius", type=int, default=4)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--overlay", type=Path)
     args = parser.parse_args()
     if args.yaw_radius < 0 or args.yaw_radius > 180:
         parser.error("--yaw-radius must be between 0 and 180")
+    if args.pose_angle is not None and not 0 <= args.pose_angle < 360:
+        parser.error("--pose-angle must be between 0 and 359")
+    if (
+        args.fit_scale_min <= 0
+        or args.fit_scale_max < args.fit_scale_min
+        or args.fit_scale_step <= 0
+        or args.fit_x_radius < 0
+        or args.fit_y_radius < 0
+    ):
+        parser.error("local-fit scale bounds must be positive and ordered; translation radii cannot be negative")
+    scale_intervals = (args.fit_scale_max - args.fit_scale_min) / args.fit_scale_step
+    if abs(scale_intervals - round(scale_intervals)) > 1e-6:
+        parser.error("fit scale range must be divisible by --fit-scale-step")
     candidates = []
     for value in args.candidate:
         try:
@@ -296,7 +376,20 @@ def main() -> int:
 
     target = picker_mask(args.original_image)
     results = [
-        candidate_metrics(args.label, target, directory, variant, args.fit_variant, args.yaw_radius)
+        candidate_metrics(
+            args.label,
+            target,
+            directory,
+            variant,
+            args.fit_variant,
+            args.yaw_radius,
+            args.pose_angle,
+            args.fit_scale_min,
+            args.fit_scale_max,
+            args.fit_scale_step,
+            args.fit_x_radius,
+            args.fit_y_radius,
+        )
         for variant, directory in candidates
     ]
     fit_result = next(
@@ -309,7 +402,7 @@ def main() -> int:
         "limitations": [
             "This report compares silhouettes and does not compare texture colors, lighting, row masks, or final pixels.",
             "The local scale and translation search is an empirical fit, not a recovered native projection.",
-            "The runtime DAT read supports resource selection but does not sample the DAT-to-render pointer.",
+            "This scoring report does not determine runtime DAT selection; the separate process-memory material probe must be cited for that evidence.",
         ],
         "reference": {
             "label": args.label,

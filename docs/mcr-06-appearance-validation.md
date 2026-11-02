@@ -81,10 +81,14 @@ uses the RGB565 pack/unpack helpers and the mode-2 resolver before uploading
 its frame to OpenGL; the mode-1 helper remains a graphics-free tested path.
 The isolated Wine trace separately records the game selecting 640×480×16 and
 the locked backbuffer returning RGB565 masks; the normal vehicle renderer's
-live `+0x174` mode remains unobserved. The setup also reads the
+live `+0x174` mode remains unobserved. The setup/preload path also reads the
 mapper's variant argument through the state pointer at `this + 0x16c8` and
-index at `this + 0x16cc`; the
-captured runtime value is unknown. A separate profile/config setup stores
+preload index at `this + 0x16cc`; later process-memory samples observe the
+displayed row separately at embedded child `+0x1820`. A later probe follows
+the selected renderer's texture descriptors and matches all sampled material
+buffers to variant 8 for picker rows 0–2; the full geometry allocation has not
+been matched to its source mesh. A separate
+profile/config setup stores
 variant 8 when an active model descriptor's copied byte at `+0x81` is `-1`;
 pointer identity with the table used by this picker has not been established.
 Its initial angle and projection block are also recovered; exact lighting,
@@ -873,11 +877,13 @@ The path-filtered DAT trace has SHA-256
 `1f33f68c86e4de99faa5ba0ca4eaf710b783a9df25aa008f908a04a45ac1f0f1`; it
 records one full read of each row's variant-8 resource and no failed reads.
 The eight reads are the final distinct-resource first reads, consecutive in
-rows 0–7 at ordinals 42–49 in PID 165. Pinned code sets one preview child's
-`+0x16cc` row field through rows 0–7; the consumer reads that row's `+0x10`
-model/variant selector and maps it to a DAT ID. The observed order supports
-variant 8 being loaded for each row update in this run. The live field value and
-submitted render pointer were not sampled. The run read none of the
+rows 0–7 at ordinals 42–49 in PID 165. Pinned setup code advances a preview
+child's `+0x16cc` preload index through rows 0–7; the consumer reads each
+record's `+0x10` model/variant selector and maps it to a DAT ID. The observed
+order supports variant 8 being preloaded for each row in this run. A later
+runtime sample confirms the live displayed row at `+0x1820` and its integer
+angle at `+0x1824`; the selected renderer's face-table pointer is recorded but
+not mapped back to a DAT variant. The run read none of the
 visibility-selector candidate resources 0–39 or 41–50 and does not reveal the
 active row-run map.
 
@@ -1414,8 +1420,10 @@ so this short sample alone does not justify switching the culling-off
 104-resource baseline or marking any mask applied. The matrix remains 104/104
 viewer-stage `PASS`, 104 `NOT_APPLIED` visibility masks, and 104 `NOT_COMPARED`
 original-image rows. The rotating picker and variant-8 size match improve
-projection evidence; the live yaw field, submitted DAT pointer, row-run mask,
-and matched textured pixels remain open.
+projection evidence. A later process-memory sample reads the live row and
+integer angle and identifies the selected renderer's face table; its DAT
+variant, exact frame-synchronized yaw, course row-run mask, and matched
+textured pixels remain open.
 
 ## Repeat: one-second picker and visibility review
 
@@ -1482,3 +1490,332 @@ closer silhouette candidate for this selected model/variant. This does not
 prove global culling or the game's selector-based row-run mask. Keep all 104
 pipeline rows and their current culling-off status unchanged until this
 comparison generalizes and the native mask is observed.
+
+## Focused picker row, angle, and face-table sample
+
+The read-only process snapshot is retained at
+`analysis/raw/runtime-traces/mcr03/followup/20261102T175204Z-1130935/runtime-picker-selection-angle.json`.
+It records the live row, raw integer angle bits, selected preview entry, and
+row-specific face-table pointers. The associated buffer-free file trace has
+SHA-256
+`96eab4ddc3a708a46727cd21d54aa00e7058363ac8cf398ccc2908c6c01c3aa0`.
+`angle_1824_degrees` in that raw JSON is a mistakenly formatted float; use the
+`angle_1824_bits` values as unsigned integer degrees. The process-memory read
+was collected directly from the isolated game process; the runner does not
+yet package that read as an automatic command.
+
+Reproduce the headless picker screenshots and DAT trace with the same menu
+sequence. The runner performs its isolation smoke and pinned media checks
+before launch:
+
+```bash
+MCR03_TRACE_FILE_IO=1 MCR03_TIMEOUT_SECONDS=58 \
+MCR03_CAPTURE_DELAY_SECONDS=38 MCR03_CAPTURE_SCREEN=1 \
+bash analysis/scripts/run-mcr03-wine.sh \
+  --click-after 23 320 240 --click-after 26 82 110 \
+  --click-after 29 80 398 --click-after 32 530 410 \
+  --click-after 35 443 449 --click-after 38 530 373 \
+  --click-after 42 530 373 \
+  --capture-at 38 --capture-at 41 --capture-at 45 --capture-at 49 \
+  '/run/media/nerver/Asphalt Duell'
+
+picker_run=analysis/raw/runtime-traces/mcr03/followup/<new-run-id>
+python3 analysis/scripts/summarize_mcr03_dat_reads.py \
+  --run-dir "$picker_run" \
+  --catalog analysis/evidence/datfile-catalog.json \
+  --picker-capture '38=Micro' \
+  --picker-capture '41=Kleinwagen' \
+  --picker-capture '45=Straßenkreuzer' \
+  --picker-capture '49=Straßenkreuzer' \
+  --output "$picker_run/dat-read-summary.json"
+```
+
+Regenerate the row-matched silhouette reports separately so candidate sweeps
+cannot cross vehicle rows:
+
+```bash
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image 'Kleinwagen=analysis/raw/runtime-traces/mcr03/followup/20261102T175204Z-1130935/picker-41s.png' \
+  --candidate '0=analysis/raw/mcr06-angle-sweep-model1-v0-native-viewport-v25' \
+  --candidate '8=analysis/raw/mcr06-angle-sweep-model1-v8-native-viewport-v25' \
+  --output analysis/raw/mcr06-picker-focus-row1-20261102.json
+
+python3 analysis/scripts/score_mcr06_picker_silhouette.py \
+  --original-image 'Straßenkreuzer=analysis/raw/runtime-traces/mcr03/followup/20261102T175204Z-1130935/picker-49s.png' \
+  --candidate '0=analysis/raw/mcr06-angle-sweep-model2-v0-calibrated-20261102' \
+  --candidate '8=analysis/raw/mcr06-angle-sweep-model2-v8-runtime-picker-20261102-retry1' \
+  --output analysis/raw/mcr06-picker-focus-row2-20261102.json
+```
+
+Combine the row-matched reports by concatenating their `comparisons` arrays:
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+paths = [
+    'analysis/raw/mcr06-picker-focus-row1-20261102.json',
+    'analysis/raw/mcr06-picker-focus-row2-20261102.json',
+]
+reports = [json.loads(Path(path).read_text()) for path in paths]
+review = dict(reports[0])
+review['comparisons'] = [
+    comparison
+    for report in reports
+    for comparison in report['comparisons']
+]
+review['comparison_status'] = 'row-matched focused picker review'
+review['limitations'] = list(dict.fromkeys(
+    limitation
+    for report in reports
+    for limitation in report['limitations']
+)) + ['Viewer best-fit angles are independently selected and may differ from the runtime angle.']
+Path('analysis/raw/mcr06-picker-focus-review-20261102.json').write_text(
+    json.dumps(review, indent=2) + '\n'
+)
+PY
+```
+
+Render the combined report with:
+
+```bash
+python3 analysis/scripts/render_mcr06_picker_angle_review.py \
+  --scores analysis/raw/mcr06-picker-focus-review-20261102.json \
+  --original-image 'Kleinwagen=analysis/raw/runtime-traces/mcr03/followup/20261102T175204Z-1130935/picker-41s.png' \
+  --original-image 'Straßenkreuzer=analysis/raw/runtime-traces/mcr03/followup/20261102T175204Z-1130935/picker-49s.png' \
+  --output analysis/raw/mcr06-picker-focus-review-20261102.png \
+  --title 'MCR-06 Picker Stabilization' \
+  --subtitle 'Runtime row/angle sampled; row-matched best-fit variants 0 and 8'
+```
+
+The reports use independently selected best-fit yaw and compare binary
+silhouettes. The original screenshot/state pair is not frame-locked, and the
+comparison does not match native lighting, visibility masks, placement, or
+textured pixels. Keep the full 104-resource reference column
+`NOT_COMPARED` and visibility column `NOT_APPLIED`.
+
+## Focused live picker selection and pose follow-up
+
+An earlier isolated process-memory probe verifies material selection for
+representative rows 0–2. It reads the selected renderer's descriptor sample
+pointers and compares every live indexed sample with all 13 DAT variants for
+that model. The complete sample sets uniquely match variant 8: Micro / DAT
+274 (8 textures), Kleinwagen / DAT 287 (8 textures), and Straßenkreuzer / DAT
+261 (7 textures). In these picker frames the renderer mask is `0x6`, 240 row
+records are readable, every row flag is zero, and the mask suppresses none.
+This picker probe does not byte-match the full live geometry allocation. A
+separate race-memory follow-up reads the active row arrays and mask, but
+does not directly link DAT 0/1/2 bytes to the shared view-map builder.
+
+Run the pinned row and material probe with:
+
+```bash
+analysis/scripts/probe_mcr06_picker_material_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell'
+```
+
+The current script runs the standard private-Xvfb isolation smoke and hash
+checks, captures rows 0–7, reads process memory without writing to it, and
+records addresses, state, match results, and sample hashes. The historical
+three-row report above is from the earlier script revision; the full-row run
+is documented below. Reports are stored under the ignored runtime-trace
+directory.
+
+Regenerate the row-0/1 pose-window scores from those original screenshots and
+the pinned viewer sweeps:
+
+```bash
+python3 analysis/scripts/score_mcr06_picker_single_fit.py \
+  --label Micro \
+  --original-image analysis/raw/runtime-traces/mcr03/followup/20261102T183755Z-1141251/picker-38s.png \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model0-v0-native-viewport-v25-retry1 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model0-v8-native-viewport-v25 \
+  --fit-variant 8 --pose-angle 238 --yaw-radius 5 \
+  --fit-scale-min 0.75 --fit-scale-max 1.25 --fit-scale-step 0.005 \
+  --fit-x-radius 18 --fit-y-radius 14 \
+  --output analysis/raw/mcr06-picker-runtime-row0-20261102.json \
+  --overlay analysis/raw/mcr06-picker-runtime-row0-20261102.png
+
+python3 analysis/scripts/score_mcr06_picker_single_fit.py \
+  --label Kleinwagen \
+  --original-image analysis/raw/runtime-traces/mcr03/followup/20261102T183755Z-1141251/picker-41s.png \
+  --candidate 0=analysis/raw/mcr06-angle-sweep-model1-v0-native-viewport-v25 \
+  --candidate 8=analysis/raw/mcr06-angle-sweep-model1-v8-native-viewport-v25 \
+  --fit-variant 8 --pose-angle 348 --yaw-radius 5 \
+  --output analysis/raw/mcr06-picker-runtime-row1-20261102.json \
+  --overlay analysis/raw/mcr06-picker-runtime-row1-20261102.png
+```
+
+The viewer sweeps use 10° steps, so their nearest poses are 240° and 350°.
+Variant 0 is slightly closer to the original silhouette at those poses for
+both rows; a fixed-yaw bounded fit of variant 8 reaches IoU 0.616182 for Micro
+and 0.672020 for Kleinwagen. This difference is consistent with open
+projection, scale, visibility, lighting, and rasterization terms. The local
+fit is diagnostic and does not alter the v26 pipeline.
+
+The row-2 two-degree score reports and corrected comparison sheet are
+regenerated with:
+
+```bash
+python3 analysis/scripts/score_mcr06_picker_single_fit.py \
+  --label 'Straßenkreuzer' \
+  --original-image analysis/raw/runtime-traces/mcr03/followup/20261102T181754Z-1136256/picker-45s.png \
+  --candidate 0=analysis/raw/mcr06-runtime-pose-114-model2-v0-20261102 \
+  --candidate 8=analysis/raw/mcr06-runtime-pose-114-model2-v8-20261102 \
+  --fit-variant 8 --yaw-radius 2 \
+  --fit-scale-min 0.75 --fit-scale-max 1.25 --fit-scale-step 0.005 \
+  --fit-x-radius 18 --fit-y-radius 14 \
+  --output analysis/raw/mcr06-picker-runtime-pose-114-20261102.json
+
+python3 analysis/scripts/score_mcr06_picker_single_fit.py \
+  --label 'Straßenkreuzer' \
+  --original-image analysis/raw/runtime-traces/mcr03/followup/20261102T181754Z-1136256/picker-49s.png \
+  --candidate 0=analysis/raw/mcr06-runtime-pose-286-model2-v0-20261102 \
+  --candidate 8=analysis/raw/mcr06-runtime-pose-286-model2-v8-20261102 \
+  --fit-variant 8 --yaw-radius 2 \
+  --fit-scale-min 0.75 --fit-scale-max 1.25 --fit-scale-step 0.005 \
+  --fit-x-radius 18 --fit-y-radius 14 \
+  --output analysis/raw/mcr06-picker-runtime-pose-286-20261102.json
+
+python3 analysis/scripts/render_mcr06_picker_runtime_pose_review.py
+```
+
+## Focused live race renderer and course row-runs
+
+The race probe follows the pinned assembly's two-array layout. `FUN_004137a0`
+stores the row-record pointer array at `+0x29c` and the parallel per-row
+run-word-count array at `+0x2a0` (VAs `0x4137c3` and `0x4137b4`). Its loop loads
+the row count and record pointer at VAs `0x4137fd`–`0x41380e`; the count steps
+by three 16-bit words for each six-byte run record. `FUN_004142e0` tests each
+record flag against the live `+0x2a4` mask at VA `0x41476e`.
+
+Run both courses under the standard isolated runner:
+
+```bash
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' --course initial
+
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' --course desert
+
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' --course second-next
+```
+
+The probe requires the read-only hash-pinned ISO, runs the private-Xvfb smoke,
+and stops the game at the configured 120-second timeout. It scans bounded
+private writable memory, records no raw texture bytes, and compares each
+live descriptor sample with all 13 variants of row 2. It reads the race
+renderer after the scheduled screenshot stabilizes, so the image and memory
+state are near in time, not frame-locked.
+
+The paired runtime results are:
+
+| Course | Race clock | DAT reads | Live material | Mode / height | Rows / runs | Flags | Mask / suppressed |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| Initial green/hillside | 8.00s | DAT 0 fully read; DAT 261 read twice | Variant 8, 7/7 exact | 1 / 36 | 36 / 122 | 0: 55; 1: 67 | `0x6` / 0 |
+| Desert after one arrow step | 7.67s | DAT 1 fully read; DAT 261 read twice | Variant 8, 7/7 exact | 1 / 36 | 36 / 90 | 0: 45; 1: 45 | `0x6` / 0 |
+| Course after two arrow steps | 9.52s | DAT 2 fully read; DAT 261 read twice; DAT 287 once | Variant 8, 7/7 exact | 1 / 36 | 36 / 121 | 0: 54; 1: 67 | `0x6` / 0 |
+
+The DAT summaries report zero failed reads. DAT 0 is 3,088,384 bytes in 31
+reads; DAT 1 is 4,026,544 bytes in 41 reads; DAT 261 is 38,170 bytes per
+read. DAT 2 is 3,430,440 bytes in 35 reads; the third run reads DAT 261 twice
+and DAT 287 once. All three runs have 36 readable rows and no invalid records.
+Their clocks and projected positions differ, so the 122/90/121 counts are
+course-correlated rather than a causal comparison of DAT payloads. Flags 0/1
+do not overlap mask `0x6`, and no run is suppressed. A first two-arrow sample
+at 6.38s had mask `0x7` and 36 invalid row records; it is excluded as a
+transition sample. The stable runs confirm that the race renderer exposes row
+arrays and a group mask, but do not link DAT 0/1/2 to the shared view-map
+builder or show an applied suppressing run.
+
+The stable two-arrow capture is run `20261102T195154Z-1157612`. Its screenshot
+SHA-256 is `28d98848353656a11361d1074432201e8768eb3a8fff50eedab7ac7bcb22568e`;
+the buffer-free DAT trace SHA-256 is
+`0064ec6ae1792c044061bbd1be4f04917aa2763839d7e6a4c562a0cc79bf7`. It passed
+the private-Xvfb isolation smoke and canonical ISO/EXE/DAT hash checks; the
+bounded Wine session ended at its configured timeout (124).
+
+The visible course-context sheet is generated with:
+
+```bash
+python3 analysis/scripts/render_mcr06_race_visibility_comparison.py \
+  --initial-image analysis/raw/runtime-traces/mcr03/followup/20261102T191339Z-1149190/picker-115s.png \
+  --desert-image analysis/raw/runtime-traces/mcr03/followup/20261102T192245Z-1151247/picker-116s.png \
+  --second-next-image analysis/raw/runtime-traces/mcr03/followup/20261102T195154Z-1157612/picker-118s.png
+```
+
+The regenerated sheet uses the three exact screenshot files sampled by the
+memory probes (115s, 116s, and 118s). It shows course context; the images are
+not a pixel-matched comparison, and the sheet is not the source of row-run
+counts.
+
+The row-2 pose samples and the live material-probe run are separate; the
+rendered sheet labels this boundary. All 104 viewer-stage statuses remain
+`PASS`, the viewer course-visibility stage remains `NOT_APPLIED` for all 104
+resources, and all original-image rows remain `NOT_COMPARED`. PR #8 remains
+Draft. The public `linux` check is skipped by the updated `main` Draft-PR
+policy; no protected remote CI result is available.
+
+## 2026-11-02 full-row picker selection and pose review
+
+The expanded isolated probe captures each picker row once, samples the live
+row and integer angle at the embedded child, then follows the selected
+renderer descriptors and compares every indexed buffer with all 13 variants
+for that model. Reproduce it with the standard runner and read-only pinned ISO:
+
+```bash
+python3 analysis/scripts/probe_mcr06_picker_material_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell'
+```
+
+Run `20261102T193133Z-1152911` passed the private-Xvfb isolation smoke, matched
+the pinned ISO/EXE/DAT hashes, and ended at its configured timeout with Wine
+status 124. The report is
+`analysis/raw/runtime-traces/mcr03/followup/20261102T193133Z-1152911/runtime-picker-material-visibility-probe.json`;
+its buffer-free DAT summary reports zero failed reads. Rows 0–7 each matched
+variant 8 across every sampled texture buffer: Micro 8/8, Kleinwagen 8/8,
+Straßenkreuzer 7/7, Kleinlaster 8/8, Transporter 7/7, Multi 5/5, Meloreas
+8/8, and Hengst 5/5. The same selected picker renderers report mask `0x6`,
+240 readable row-run records, all flags zero, and zero suppressed rows.
+Screenshots and memory samples are close in time but not frame-locked; the
+process report retains screenshot and sample hashes without raw texture bytes.
+
+Pose-centered comparison reports for all eight rows are listed in the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#eight-row-runtime-selection-and-picker-projection-review).
+For rows 3–5, capture focused two-degree viewer windows around the sampled
+runtime angles with:
+
+```bash
+bash analysis/scripts/capture_mcr06_picker_angle_sweep.sh 3 0 analysis/raw/mcr06-picker-runtime-fit-row3-v0 --focus-center 312 --focus-radius 2
+bash analysis/scripts/capture_mcr06_picker_angle_sweep.sh 3 8 analysis/raw/mcr06-picker-runtime-fit-row3-v8 --focus-center 312 --focus-radius 2
+bash analysis/scripts/capture_mcr06_picker_angle_sweep.sh 4 0 analysis/raw/mcr06-picker-runtime-fit-row4-v0 --focus-center 110 --focus-radius 2
+bash analysis/scripts/capture_mcr06_picker_angle_sweep.sh 4 8 analysis/raw/mcr06-picker-runtime-fit-row4-v8 --focus-center 110 --focus-radius 2
+bash analysis/scripts/capture_mcr06_picker_angle_sweep.sh 5 0 analysis/raw/mcr06-picker-runtime-fit-row5-v0 --focus-center 272 --focus-radius 2
+bash analysis/scripts/capture_mcr06_picker_angle_sweep.sh 5 8 analysis/raw/mcr06-picker-runtime-fit-row5-v8 --focus-center 272 --focus-radius 2
+```
+
+The score reports compare each original picker screenshot with its own row's
+variant-0 and variant-8 candidates. Variant-8 local fits use scale 0.75–1.25
+in 0.01 steps and translation within ±8 pixels. The overlays for rows 3–5 are
+reproduced with:
+
+```bash
+python3 analysis/scripts/render_mcr06_runtime_projection_review.py \
+  --probe-json analysis/raw/runtime-traces/mcr03/followup/20261102T193133Z-1152911/runtime-picker-material-visibility-probe.json \
+  --output analysis/raw/mcr06-runtime-projection-review-rows3-5-20261102.png
+
+python3 analysis/scripts/render_mcr06_picker_runtime_row_matrix.py \
+  --probe-json analysis/raw/runtime-traces/mcr03/followup/20261102T193133Z-1152911/runtime-picker-material-visibility-probe.json \
+  --output analysis/raw/mcr06-picker-runtime-row-matrix-20261102.png
+```
+
+The screen-fit searches improve variant-8 silhouette IoU for all eight
+captures. Several nearest unadjusted views still favor variant 0 slightly,
+which shows that the direct material match and the silhouette score answer
+different questions. These are shape-only diagnostics: no textured pixels,
+lighting, native placement, or rasterization parity are claimed. The 104-row
+viewer pipeline remains unchanged at 104/104 `PASS`; the per-resource course
+visibility stage remains `NOT_APPLIED` and the original-image matrix remains
+`NOT_COMPARED`.
