@@ -28,9 +28,23 @@ MODELS = (
     ),
 )
 
-OPTIONAL_MODEL_2 = (
-    "Straßenkreuzer", "Model 2 / Variant 0 DAT 253 / Variant 8 DAT 261", 2, 253, 261,
-    "row derived from two right-arrow events; variant 8 is a visual candidate",
+OPTIONAL_MODELS = (
+    (
+        "Straßenkreuzer", "Model 2 / Variant 0 DAT 253 / Variant 8 DAT 261", 2, 253, 261,
+        "row derived from two right-arrow events; variant 8 is a visual candidate",
+    ),
+    (
+        "Kleinlaster", "Model 3 / Variant 0 DAT 292 / Variant 8 DAT 300", 3, 292, 300,
+        "row derived from three right-arrow events; variant 8 is a visual candidate",
+    ),
+    (
+        "Transporter", "Model 4 / Variant 0 DAT 305 / Variant 8 DAT 313", 4, 305, 313,
+        "row derived from four right-arrow events; variant 8 is a visual candidate",
+    ),
+    (
+        "Multi", "Model 5 / Variant 0 DAT 344 / Variant 8 DAT 352", 5, 344, 352,
+        "row derived from five right-arrow events; variant 8 is a visual candidate",
+    ),
 )
 CANVAS_WIDTH = 2240
 CARD_WIDTH = 1056
@@ -114,10 +128,18 @@ def compose(args: argparse.Namespace) -> Path:
         "Meloreas": args.meloreas_capture,
         "Hengst": args.hengst_capture,
     }
-    models = MODELS
-    if args.model_2_capture is not None:
-        captures[OPTIONAL_MODEL_2[0]] = args.model_2_capture
-        models = (*models, OPTIONAL_MODEL_2)
+    additional_models = []
+    optional_captures = (
+        args.model_2_capture,
+        args.model_3_capture,
+        args.model_4_capture,
+        args.model_5_capture,
+    )
+    for spec, capture in zip(OPTIONAL_MODELS, optional_captures, strict=True):
+        if capture is not None:
+            captures[spec[0]] = capture
+            additional_models.append(spec)
+    models = tuple(sorted((*MODELS, *additional_models), key=lambda item: item[2]))
     rows = (len(models) + 1) // 2
     canvas_height = max(1360, 145 + rows * CARD_HEIGHT + (rows - 1) * 32 + 60)
     sheet = Image.new("RGB", (CANVAS_WIDTH, canvas_height), BACKGROUND)
@@ -205,6 +227,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--meloreas-capture", type=Path, required=True)
     parser.add_argument("--hengst-capture", type=Path, required=True)
     parser.add_argument("--model-2-capture", type=Path)
+    parser.add_argument("--model-3-capture", type=Path)
+    parser.add_argument("--model-4-capture", type=Path)
+    parser.add_argument("--model-5-capture", type=Path)
     parser.add_argument("--viewer-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -216,8 +241,15 @@ def parse_args() -> argparse.Namespace:
     ):
         if not path.is_file():
             parser.error(f"picker capture does not exist: {path}")
-    if args.model_2_capture is not None and not args.model_2_capture.is_file():
-        parser.error(f"model-2 picker capture does not exist: {args.model_2_capture}")
+    optional_captures = (
+        args.model_2_capture,
+        args.model_3_capture,
+        args.model_4_capture,
+        args.model_5_capture,
+    )
+    for model, path in zip((2, 3, 4, 5), optional_captures, strict=True):
+        if path is not None and not path.is_file():
+            parser.error(f"model-{model} picker capture does not exist: {path}")
     if not args.viewer_dir.is_dir():
         parser.error(f"viewer capture directory does not exist: {args.viewer_dir}")
     return args

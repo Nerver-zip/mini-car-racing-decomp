@@ -11,15 +11,16 @@ import sys
 
 
 EXPECTED = {(model, variant) for model in range(8) for variant in range(13)}
+# Picker labels follow the pinned executable's row + 0xb0 localized string table.
 MODELS = {
     0: "Micro",
     1: "Kleinwagen",
-    2: "Model 2",
-    3: "Model 3",
-    4: "Model 4",
-    5: "Model 5",
-    6: "Model 6",
-    7: "Model 7",
+    2: "Straßenkreuzer",
+    3: "Kleinlaster",
+    4: "Transporter",
+    5: "Multi",
+    6: "Meloreas",
+    7: "Hengst",
 }
 PIPELINE = (
     "geometry_pass",

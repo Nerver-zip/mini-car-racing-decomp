@@ -41,84 +41,84 @@ Pipeline order: Geometry / Decode / Pixel / UV / Material / Apply / Groups / GPU
 | Kleinwagen | 10 | 289 | 126 | 247 | 178 | 8 | 0:231, 1:5, 2:6, 3:5 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
 | Kleinwagen | 11 | 290 | 126 | 247 | 178 | 8 | 0:231, 1:5, 2:6, 3:5 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
 | Kleinwagen | 12 | 291 | 126 | 247 | 178 | 8 | 0:231, 1:5, 2:6, 3:5 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 0 | 253 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 1 | 254 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 2 | 255 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 3 | 256 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 4 | 257 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 5 | 258 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 6 | 259 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 7 | 260 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 8 | 261 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 9 | 262 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 10 | 263 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 11 | 264 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 2 | 12 | 265 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 0 | 292 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 1 | 293 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 2 | 294 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 3 | 295 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 4 | 296 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 5 | 297 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 6 | 298 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 7 | 299 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 8 | 300 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 9 | 301 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 10 | 302 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 11 | 303 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 3 | 12 | 304 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 0 | 305 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 1 | 306 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 2 | 307 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 3 | 308 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 4 | 309 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 5 | 310 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 6 | 311 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 7 | 312 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 8 | 313 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 9 | 314 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 10 | 315 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 11 | 316 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 4 | 12 | 317 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 0 | 344 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 1 | 345 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 2 | 346 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 3 | 347 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 4 | 348 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 5 | 349 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 6 | 350 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 7 | 351 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 8 | 352 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 9 | 353 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 10 | 354 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 11 | 355 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 5 | 12 | 356 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 0 | 318 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 1 | 319 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 2 | 320 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 3 | 321 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 4 | 322 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 5 | 323 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 6 | 324 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 7 | 325 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 8 | 326 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 9 | 327 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 10 | 328 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 11 | 329 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 6 | 12 | 330 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 0 | 331 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 1 | 332 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 2 | 333 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 3 | 334 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 4 | 335 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 5 | 336 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 6 | 337 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 7 | 338 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 8 | 339 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 9 | 340 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 10 | 341 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 11 | 342 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
-| Model 7 | 12 | 343 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 0 | 253 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 1 | 254 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 2 | 255 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 3 | 256 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 4 | 257 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 5 | 258 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 6 | 259 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 7 | 260 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 8 | 261 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 9 | 262 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 10 | 263 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 11 | 264 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Straßenkreuzer | 12 | 265 | 134 | 266 | 204 | 7 | 0:258, 1:2, 2:4, 3:2 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 0 | 292 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 1 | 293 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 2 | 294 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 3 | 295 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 4 | 296 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 5 | 297 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 6 | 298 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 7 | 299 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 8 | 300 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 9 | 301 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 10 | 302 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 11 | 303 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Kleinlaster | 12 | 304 | 146 | 295 | 107 | 8 | 0:279, 1:10, 2:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 0 | 305 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 1 | 306 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 2 | 307 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 3 | 308 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 4 | 309 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 5 | 310 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 6 | 311 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 7 | 312 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 8 | 313 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 9 | 314 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 10 | 315 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 11 | 316 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Transporter | 12 | 317 | 68 | 132 | 86 | 7 | 0:102, 1:6, 2:6, 3:18 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 0 | 344 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 1 | 345 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 2 | 346 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 3 | 347 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 4 | 348 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 5 | 349 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 6 | 350 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 7 | 351 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 8 | 352 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 9 | 353 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 10 | 354 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 11 | 355 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Multi | 12 | 356 | 135 | 264 | 155 | 5 | 0:238, 1:12, 2:2, 3:6, 4:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 0 | 318 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 1 | 319 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 2 | 320 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 3 | 321 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 4 | 322 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 5 | 323 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 6 | 324 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 7 | 325 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 8 | 326 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 9 | 327 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 10 | 328 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 11 | 329 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Meloreas | 12 | 330 | 194 | 249 | 207 | 8 | 0:222, 1:11, 2:10, 3:6 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 0 | 331 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 1 | 332 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 2 | 333 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 3 | 334 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 4 | 335 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 5 | 336 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 6 | 337 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 7 | 338 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 8 | 339 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 9 | 340 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 10 | 341 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 11 | 342 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
+| Hengst | 12 | 343 | 156 | 180 | 102 | 5 | 0:160, 1:6, 2:4, 3:2, 4:8 | PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS / PASS | INFERRED (4) | NOT_COMPARED |
 
 The component-group byte is copied from the post-texture payload tail to native object `+0x4c`; the group builder extracts values 1–9 as component meshes. Canonical resources use values 0–4, and the per-model assignments are stable across all 13 variants. The group names and their relation to normal wheel placements are unverified.
 

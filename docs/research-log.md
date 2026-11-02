@@ -829,25 +829,33 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --output analysis/evidence/mcr-06-stage-matrix.md
 ```
 
-## feat(mcr-06): capture row-2 picker and compare its variants
+## feat(mcr-06): capture all picker rows and compare representative variants
 
 The isolated runner's display smoke test and canonical ISO/EXE/DAT hash checks
-passed before launch. Run
-`analysis/raw/runtime-traces/mcr03/followup/20261102T003907Z-861883/` captured
-the picker after two logged right-arrow events from the `Micro` state. The
-visible descriptor is `Straßenkreuzer`. The bounded game process ended with
-the runner's timeout status after the screenshot; this is not evidence of a
-normal game exit or a live model/variant memory read. The input logs and
-private-display screenshot remain ignored local artifacts.
+passed before each launch. New isolated runs
+`20261102T003907Z-861883`, `20261102T004930Z-864490`,
+`20261102T005122Z-865525`, and `20261102T005311Z-866381` reached rows 2–5
+after two, three, four, and five right-arrow events from `Micro`. Their visible
+labels are `Straßenkreuzer`, `Kleinlaster`, `Transporter`, and `Multi`. The
+bounded processes ended with the runner's timeout status after each screenshot;
+this is not evidence of normal game exits or live selection-memory reads.
+Input logs, screenshots, and post-run hash checks remain ignored in the
+per-run directories.
+
+The initialized eight-entry string table at `0x469bd8` (Evidence
+`ev_68485a5d7739183a713c7784ceeb9a3bb7e956803891b6fcb0b96bb23d6ee112`) maps
+text IDs `0xb0`–`0xb7` to all eight screenshot labels. Rows 2–5's labels agree
+with the row derived from each logged arrow count. This links all original
+picker rows to the DAT model rows without reading the live selector or chosen
+variant.
 
 The all-variant comparison at
-`analysis/raw/mcr06-row2-variant-review-v2.png` places that thumbnail beside
-all 13 rendered variants for model row 2. DAT 261 (variant 8) has the closest
-visible yellow livery and circular graphics, as a qualitative candidate only.
-The five-capture comparison sheet is
-`analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v13.png`; it covers
-rows 0, 1, 2, 6, and 7 with variants 0 and 8. Neither image establishes a
-selected DAT ID or matched camera/raster parity.
+`analysis/raw/mcr06-variants-rows2-5-review-v1.png` places each row-2-through-5
+picker capture beside all 13 viewer variants. The v14 comparison sheet at
+`analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v14.png` covers all
+eight original picker labels beside variants 0 and 8. Variant 8 is the closest
+qualitative livery candidate across these captures; neither sheet establishes
+a selected DAT ID or matched camera/raster parity.
 
 The resource verifier now checks and reports six-coordinate bounds for every
 component group, and verifies that the bounds remain stable across each row's
@@ -860,6 +868,8 @@ Ghidra evidence IDs are recorded in the
 Validation for this follow-up: core CTest passed 16/16 and dev CTest passed
 18/18, including the all-104 appearance pipeline. The independent verifier
 confirmed both pinned hashes and all 104 DAT payloads. Python syntax checks,
-both comparison-sheet generation commands, and `git diff --check` passed. The
-tracked stage matrix was regenerated from the v9 report and compared byte for
-byte; all 104 v9 PPMs also match v8. No reference-comparison status changed.
+all comparison-sheet generation commands, and `git diff --check` passed. The
+tracked stage matrix was regenerated from the v9 report and now uses all eight
+localized labels from the pinned string table; its 104 resource-stage results
+are unchanged. All 104 v9 PPMs match v8 byte for byte. No
+reference-comparison status changed.

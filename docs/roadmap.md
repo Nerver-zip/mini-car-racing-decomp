@@ -151,13 +151,15 @@ visual parity remain open.
       positions. The source points are traced; primitive binding and tire
       dimensions remain inferred. The V toggle preserves access to the body
       diagnostics.
-- [x] Compare isolated picker thumbnails for Micro, Kleinwagen, Meloreas, and
-      Hengst with visual variant-8 candidates from rows 0, 1, 6, and 7. The
-      selector and label lookup establish rows 0, 1, 6, and 7; the thumbnail
-      livery and body support variant-8 candidates. The preview setup's variant
-      argument source is traced through `this + 0x16c8`/`this + 0x16cc`, but its
-      runtime value remains unread; projection, lighting, scale, and raster
-      output are unmatched. This does not establish pixel parity.
+- [x] Compare isolated picker thumbnails for all eight labels against their
+      model rows, with variant-8 visual candidates. The `row + 0xb0` label
+      lookup and initialized string table map rows 0–7; fresh rows 2–5 captures
+      agree with their logged arrow sequences. All 13 DAT variants for rows
+      2–5 were reviewed, and representative captures for the other rows were
+      reviewed against their 13 variants. The preview setup's variant argument
+      source is traced through `this + 0x16c8`/`this + 0x16cc`, but its runtime
+      value remains unread; projection, lighting, scale, and raster output are
+      unmatched. This does not establish pixel parity.
 - [x] Render all 104 resources with textured faces and candidate wheels;
       refresh the schema-6 stage matrix (latest run v9) and verify the
       existing catalog/comparison sheets against the byte-identical capture
@@ -166,11 +168,12 @@ visual parity remain open.
       Wheel status stays `inferred`; reference comparison stays `not_compared`.
 - [x] Keep public synthetic CI separate from protected canonical-asset
       validation. Updated `main` intentionally skips CI for Draft PRs; its
-      public `linux` check is skipped. The protected workflow is main-only and
-      cannot run until merged and provisioned; GitHub reports no self-hosted
-      runners for this repository.
-- [x] Maintain the MCR-06 Draft PR and attach the refreshed private qualitative
-      comparison sheet and 104-vehicle contact sheet through `gh --attach`.
+      public `linux` check is skipped. The protected workflow is on this feature
+      branch, while `main` has only the asset-free workflow; GitHub reports no
+      self-hosted runners, so there is no remote protected result.
+- [x] Maintain the MCR-06 Draft PR and attach the refreshed eight-row
+      comparison sheet, all-variant review for rows 2–5, and 104-vehicle
+      contact sheet through `gh --attach`.
       Keep it Draft while native wheel binding, full picker projection/light
       matching, quad rasterization, and matched visual parity remain open.
 
@@ -221,10 +224,10 @@ parity.
       face-normal/intensity arithmetic is traced, but current RGB565 masks are
       from one Wine primary-surface log.
 - [ ] Match the original picker variant, camera, and scale for a
-      representative parity comparison. The four labels trace to rows 0, 1, 6,
-      and 7 and the thumbnails suggest variant 8. The setup's variant argument
-      source is statically traced, but the captured runtime value remains
-      unread.
+      representative parity comparison. All eight picker labels map to rows
+      0–7 and variant 8 is the strongest qualitative livery candidate in the
+      reviewed captures. The setup's variant argument source is statically
+      traced, but the captured runtime value remains unread.
 - [ ] Recover the native quad edge/span rounding behavior and validate it
       against matched original pixels.
 - [ ] Provision the protected workflow's main-branch runner/environment and

@@ -302,10 +302,25 @@ looks up text ID `row + 0xb0` through `FUN_00426c70` and writes control
 `0x53a` (pseudocode Evidence `ev_d48b6f11276fd68a21779a82485bd79d0dcea8e234837cd4f773162f45fe51bc`).
 The eight-entry table at `0x469bd8` (Evidence
 `ev_68485a5d7739183a713c7784ceeb9a3bb7e956803891b6fcb0b96bb23d6ee112`)
-maps IDs `0xb6` and `0xb7` to `Meloreas` and `Hengst`. The isolated capture
-logs record six/seven right-arrow actions before those labels, consistent with
-rows 6/7. Their row assignments are now derived from the text lookup plus the
-recorded control sequence; no live process-memory read was made.
+maps each `row + 0xb0` text ID to its German picker label:
+
+| Model row | Text ID | German string VA | Captured picker label | Default DAT ID |
+| ---: | ---: | ---: | --- | ---: |
+| 0 | `0xb0` | `0x46b17c` | `Micro` | 266 |
+| 1 | `0xb1` | `0x46b12c` | `Kleinwagen` | 279 |
+| 2 | `0xb2` | `0x46b0a4` | `Straßenkreuzer` | 253 |
+| 3 | `0xb3` | `0x46b060` | `Kleinlaster` | 292 |
+| 4 | `0xb4` | `0x46affc` | `Transporter` | 305 |
+| 5 | `0xb5` | `0x46afbc` | `Multi` | 344 |
+| 6 | `0xb6` | `0x46af7c` | `Meloreas` | 318 |
+| 7 | `0xb7` | `0x46af38` | `Hengst` | 331 |
+
+Isolated screenshots now show all eight labels. For rows 2–5, the captured
+control logs record two, three, four, and five right-arrow events from the
+`Micro` state, respectively; rows 6 and 7 show six and seven. Each label
+matches the initialized text-table entry for the row derived from that control
+sequence. This joins the picker control path to every row label but does not
+read the live selection field or committed variant from process memory.
 
 The draw callback begins at VA `0x402190` (RVA `0x2190`). It finds image
 control `0x51f`, reads its rectangle, selects the preview object using
@@ -851,39 +866,41 @@ unverified.
 The 104-capture catalog sheet and isolated Wine picker captures were reviewed
 side by side. Fresh run `20261101T211102Z-814519` passed the headless display
 smoke and canonical ISO/EXE/DAT hash checks; its 45-second screenshot shows the
-picker label `Micro`. A further run,
-`20261102T003907Z-861883`, passed the same isolation smoke and hash checks. Two
-logged right-arrow events from the `Micro` state reached the picker item whose
-visible description is `Straßenkreuzer`. Neither screenshot reads live
-selection memory or proves a selected DAT variant. Reviewing all 13 viewer
-variants for the five captured thumbnails makes variant 8 the closest
-qualitative livery candidate in each case. This is a visual candidate, not
-direct evidence of the selected DAT ID.
+picker label `Micro`. Further isolated runs passed the same smoke and hash
+checks and captured rows 2–5 after two, three, four, and five logged right-arrow
+events from `Micro`, showing `Straßenkreuzer`, `Kleinlaster`, `Transporter`,
+and `Multi`. Neither these nor the earlier screenshots read live selection
+memory or prove a selected DAT variant. Reviewing all 13 viewer variants for
+the captured rows makes variant 8 the closest qualitative livery candidate in
+each case. This is a visual candidate, not direct evidence of the selected
+DAT ID.
 
 | Original picker capture | Catalog resource reviewed | Qualitative result |
 | --- | --- | --- |
 | `Micro`, run `20261101T211102Z-814519` | Model 0, variant 8, DAT 274 visual candidate | The captured `Micro` label maps to row 0 through the MCR-04 text lookup. The thumbnail livery and box body resemble this variant. |
 | `Kleinwagen`, run `20261101T140149Z-721594` | Model 1, variant 8, DAT 287 visual candidate | The captured `Kleinwagen` label maps to row 1 through the MCR-04 text lookup. The thumbnail livery and low body resemble this variant. |
 | `Straßenkreuzer`, run `20261102T003907Z-861883` | Model 2, variant 8, DAT 261 visual candidate | The picker reached this item after two logged right-arrow events from `Micro`; its yellow body and circular graphics most resemble variant 8. Row follows the input sequence and picker path; live selector and DAT ID were not read. |
+| `Kleinlaster`, run `20261102T004930Z-864490` | Model 3, variant 8, DAT 300 visual candidate | Three logged right-arrow events from `Micro` reach this description; its pickup body and yellow/black graphics most resemble variant 8. |
+| `Transporter`, run `20261102T005122Z-865525` | Model 4, variant 8, DAT 313 visual candidate | Four logged right-arrow events reach this description; its van body and yellow graphics most resemble variant 8. |
+| `Multi`, run `20261102T005311Z-866381` | Model 5, variant 8, DAT 352 visual candidate | Five logged right-arrow events reach this description; its low multi-seat body and yellow/black graphics most resemble variant 8. |
 | `Meloreas`, run `20261101T154802Z-745637` | Model 6, variant 8, DAT 326 visual candidate | The captured label resolves through row ID `0xb6`; six right-arrow events are consistent with the logged sequence. The yellow/black livery resembles this candidate. |
 | `Hengst`, run `20261101T154133Z-743834` | Model 7, variant 8, DAT 339 visual candidate | The captured label resolves through row ID `0xb7`; seven right-arrow events are consistent with the logged sequence. The low body and yellow graphics resemble this candidate. |
 
 The cropped thumbnails and viewer renders use different cameras, lighting,
 raster paths, and display sizes. No selected DAT ID or variant was read at
-runtime. The four previously mapped labels resolve to rows 0, 1, 6, and 7
-through the traced text lookup; the `Straßenkreuzer` row-2 association follows
-the picker sequence from row 0 and its visible description. Variant 8 remains
-a visual candidate, not a directly observed selected resource. The visual
-candidates do not establish matched-angle or pixel-level parity, so every
-matrix row keeps `reference_comparison_status` as `not_compared`. The viewer
-retains neutral numeric variant labels. The comparison sheets are qualitative
-evidence; full-resolution captures remain under ignored `analysis/raw/`.
+runtime. All eight labels resolve through the traced row-to-text lookup and
+initialized table; rows 2–5 also have matching arrow-event logs. Variant 8
+remains a visual candidate, not a directly observed selected resource. The
+visual candidates do not establish matched-angle or pixel-level parity, so
+every matrix row keeps `reference_comparison_status` as `not_compared`. The
+viewer retains neutral numeric variant labels. The comparison sheets are
+qualitative evidence; full-resolution captures remain under ignored
+`analysis/raw/`.
 
-The current five-capture sheet was generated as v13 from the fresh v9 viewer
-captures and adds the row-2 picker capture. The 104 v9 viewer captures match
-v8 byte for byte. The new row-2 all-variant sheet compares the original
-thumbnail with all 13 viewer candidates. Reproduce the five-capture v13 sheet
-with:
+The eight-capture sheet was generated as v14 from the fresh v9 viewer captures.
+The 104 v9 viewer captures match v8 byte for byte. The combined rows 2–5
+all-variant sheet compares each isolated original thumbnail with all 13 DAT
+candidates. Reproduce the eight-capture v14 sheet with:
 
 ```sh
 python3 analysis/scripts/render_mcr06_pr_evidence.py \
@@ -892,18 +909,24 @@ python3 analysis/scripts/render_mcr06_pr_evidence.py \
   --meloreas-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154802Z-745637/screen.png \
   --hengst-capture analysis/raw/runtime-traces/mcr03/followup/20261101T154133Z-743834/screen.png \
   --model-2-capture analysis/raw/runtime-traces/mcr03/followup/20261102T003907Z-861883/screen.png \
+  --model-3-capture analysis/raw/runtime-traces/mcr03/followup/20261102T004930Z-864490/screen.png \
+  --model-4-capture analysis/raw/runtime-traces/mcr03/followup/20261102T005122Z-865525/screen.png \
+  --model-5-capture analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png \
   --viewer-dir analysis/raw/mcr06-native-all-variants-v9 \
-  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v13.png
+  --output analysis/raw/mcr06-pr-evidence/vehicle-variant-review-v14.png
 ```
 
-Reproduce the row-2 comparison against every variant with:
+Reproduce the combined rows 2–5 comparison against every variant with:
 
 ```sh
 python3 analysis/scripts/render_mcr06_variant_review.py \
   --capture analysis/raw/runtime-traces/mcr03/followup/20261102T003907Z-861883/screen.png \
   --viewer-dir analysis/raw/mcr06-native-all-variants-v9 \
   --model 2 --first-dat-id 253 --label Straßenkreuzer \
-  --output analysis/raw/mcr06-row2-variant-review-v2.png
+  --comparison Kleinlaster 3 292 analysis/raw/runtime-traces/mcr03/followup/20261102T004930Z-864490/screen.png \
+  --comparison Transporter 4 305 analysis/raw/runtime-traces/mcr03/followup/20261102T005122Z-865525/screen.png \
+  --comparison Multi 5 344 analysis/raw/runtime-traces/mcr03/followup/20261102T005311Z-866381/screen.png \
+  --output analysis/raw/mcr06-variants-rows2-5-review-v1.png
 ```
 
 The comparison scripts crop the vehicle thumbnail from the isolated game
