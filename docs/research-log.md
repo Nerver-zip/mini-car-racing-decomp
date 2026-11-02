@@ -1242,3 +1242,19 @@ debugger caused the exception, so the run is excluded from compatibility
 results. The probe yielded no runtime state evidence and did not change any
 104-resource matrix status. Details are recorded in the
 [MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
+
+## docs(mcr-06): verify v19 matrix and review visuals
+
+2026-11-02. Rechecked the schema-9 v19 run: all 104 resources are visible with
+zero failures, and every v19 PPM is byte-identical to its same-named v18
+capture. Regenerating the tracked matrix from v19 produced no diff. Four review
+sheets regenerated from v19 (eight picker labels, rows 2–5 variants, the
+104-resource catalog, and four representative vehicles) are byte-identical and
+pixel-identical to the existing v18 PNGs. No duplicate media upload was made.
+
+PR #8 remains Draft at head `37e5110` over base `33aab3a`; its public `linux`
+check is `SKIPPED`. GitHub lists only the public CI workflow on `main`, zero
+self-hosted runners, zero environments, and no branch protection. The
+protected canonical-asset workflow has no remote result. The exact matrix,
+visual, and CI checks are recorded in the
+[MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).

@@ -1564,3 +1564,25 @@ This probe is excluded from appearance and compatibility results. The live
 picker variant, normal-view renderer mode, and matched-frame comparison remain
 unresolved; the existing isolated captures and all 104 `NOT_COMPARED` matrix
 entries are unchanged.
+
+## 2026-11-02 update: verify v19 matrix and existing PR visuals
+
+Rechecked the schema-9 v19 report and captures bound to the canonical
+executable and DAT hashes above. Both v18 and v19 contain the same 104 PPM
+filenames, and every capture is byte-identical across runs. The v19 report
+records 104 visible resources and zero failures. Regenerating
+`analysis/evidence/mcr-06-stage-matrix.md` from the v19 report and captures
+produced no diff.
+
+Regenerated the eight-label picker sheet, rows 2–5 variant sheet, 104-vehicle
+catalog, and four-vehicle picker comparison from v19. Each PNG is both
+byte-identical and pixel-identical to the current v18 visual attachment. The
+existing GitHub attachments therefore remain current; no duplicate upload was
+made.
+
+PR #8 remains Draft, based on `main`
+`33aab3a7d6fe2ecb9ac97dde84bcea93dd273ec5`. Its public `linux` check is
+`SKIPPED` under the Draft-PR policy. The default branch exposes only the public
+CI workflow; GitHub reports zero self-hosted runners, zero environments, and
+no branch protection. The protected canonical-asset workflow has no remote
+result. Keep the PR Draft with recommendation `NEEDS FOLLOW-UP`.
