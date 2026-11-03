@@ -304,9 +304,10 @@ and matched visual parity remain open.
       overlap where the gated-drive sample has one at second 121; this does not
       establish draw suppression. Material
       selection is now byte-matched for all eight picker rows. The current
-      `linux` status is
-      `SKIPPED` by the main-branch Draft-PR condition, not a pass; protected
-      remote validation remains unavailable.
+      GitHub currently reports no check runs for the PR head. The latest
+      recorded CI run on an earlier head concluded `skipped` under `main`'s
+      Draft condition; this is not a pass. Protected remote validation remains
+      unavailable.
 
 Current investigation and validation are recorded in the
 [MCR-06 appearance evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).

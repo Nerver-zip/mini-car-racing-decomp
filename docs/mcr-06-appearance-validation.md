@@ -2067,3 +2067,38 @@ observation verified and the automation path unresolved. Current development
 build and CTest passed 20/20, including
 `mcr06-canonical-appearance-validation`. A direct CLI check confirmed that a
 nonzero calibration offset is rejected in batch mode.
+
+## Runtime movement and active-race appearance follow-up (2026-11-03)
+
+The earlier gated X11 XTEST hold produced no car-ROI change and remains a
+valid negative result for that input path. A separate Wine Win32 `SendInput`
+path now sends Up as extended scan code `0x48/E0`, only after green start
+lamps, two dark frames, and an advancing HUD clock. The matched row-4
+Transporter run reaches LAP 1 while its same-course no-input control remains
+at LAP 0; the row-0 Micro run reaches LAP 7 while its control remains at LAP 0.
+Both runs preserve the exact DAT 2 grid and match the selected renderer to
+variant 8. Full commands and raw hashes remain in the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-correlate-runtime-picker-row-transporter-renderer-and-gated-motion).
+
+The updated same-second comparator also measures a diagnostic bright-yellow
+livery component. Across the Transporter timeline its centroid stays within
+1.1 pixels of control while 280,803–288,513 of 307,200 viewport pixels change.
+On a matched Micro second-130 pair, a central yellow feature moves 0.27 pixels
+while 288,899 viewport pixels change. This supports near-fixed screen position
+for vehicle detail in two rows as the race scene changes; it does not identify
+the native camera transform or recover a full vehicle silhouette.
+
+Eight active-race renderer samples cover model rows 0–7 at runtime variant 8.
+Their source XYZ sequences match DAT geometry after row-specific translations.
+Across 12,570 fully covered screenshot pixels, 9,381 are exact RGB888 matches
+after the mode-1 RGB565 horizontal resolve, and all are within one channel
+level. These are direct game-renderer-to-DirectDraw comparisons using
+near-time captures. They do not mark the 104-resource viewer-to-original-image
+matrix as compared; that matrix remains `NOT_COMPARED`, and per-resource
+course visibility remains `NOT_APPLIED`.
+
+PR #8 remains Draft. At the current check recorded for head `0932830`, GitHub
+reported no check runs; the latest recorded CI run on prior head `21eaace`
+concluded `skipped` under `main`'s Draft-PR policy. This is not a build or test
+pass. Protected remote validation remains unavailable because no protected
+asset workflow, runner, or branch protection is configured.

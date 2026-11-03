@@ -3300,5 +3300,8 @@ the row-0 Micro LAP 0/LAP 7 comparison. `gh` 2.102.1 uploaded both through
 URLs replaced the local references and the two images appear with their
 captions. The repository is private, so no public accessibility claim is made.
 
-The PR remains open and Draft. `gh pr checks 8` reports `linux: skipping` under
-the `main` Draft-PR policy; this is not validation. No merge was performed.
+The PR remains open and Draft. At head `0932830`, GitHub returned an empty
+check rollup; the most recent recorded `CI` run was on prior head `21eaace` and
+concluded `skipped` under `main`'s Draft-PR condition. Neither is validation.
+The current head has no protected build/test result, and no merge was
+performed.
