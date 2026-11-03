@@ -12,6 +12,8 @@ tags:
 
 # MCR-06 full stage matrix
 
+**Status note:** MCR-06 was merged to `main` via PR #8 as `a9e11c5`. Dated sections below that describe PR #8 as Draft, or the protected workflow as absent from `main`, record the pre-merge state and are kept as written. Current state is in [the project handoff](../../docs/HANDOFF.md).
+
 ## Current authoritative status
 
 The tracked per-resource matrix is generated from the hash-bound schema-9
@@ -346,7 +348,7 @@ race-memory report is
 - Catalog: 8 model rows × 13 DAT variants = 104 resources.
 - Native viewer pipeline: geometry, texture decode, pixel conversion, UV
   addressing, material binding, texture application, component-group metadata,
-  wheel assembly, cap UV/material, GPU draw, visible geometry, integer
+  wheel assembly, cap UV, cap material, GPU draw, visible geometry, integer
   scanline render, and mode-2 viewport-helper stages each pass 104/104.
   The viewport-helper pass uses viewer-centered offsets; it does not verify
   original runtime clipping.

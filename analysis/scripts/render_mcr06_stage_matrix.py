@@ -1221,12 +1221,14 @@ def render(
         "",
         "# MCR-06 full stage matrix",
         "",
+        "**Status note:** MCR-06 was merged to `main` via PR #8 as `a9e11c5`. Dated sections below that describe PR #8 as Draft, or the protected workflow as absent from `main`, record the pre-merge state and are kept as written. Current state is in [the project handoff](../../docs/HANDOFF.md).",
+        "",
         f"This tracked matrix is generated from the fresh schema-9 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](MCR-06-VEHICLE-APPEARANCE.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. The optional picker camera applies the traced 8.8 matrix conversion, fixed-point vertex transform, and `FUN_004156c0` mode-2 viewport clipping at viewer-chosen centered offsets. The integer preview then applies recovered edge/span and UV stepping, and resolves a 2× RGB565 sample buffer through the traced mode-2 compositor; pipeline passes do not establish native-appearance compatibility or the runtime's picker offsets. A graphics-free port of the native visibility-grid-to-row-run builder passes synthetic regressions, and a hash-pinned metadata audit decodes all 50 table candidates with their static cell/span meanings resolved. {race_entry_summary}",
         "",
         "## Aggregate results",
         "",
         "- Matrix shape: 8 models × 13 variants = 104 rows.",
-        "- Required viewer stages (geometry, texture decode, pixel conversion, UV addressing, material binding, texture application, component-group metadata, generated wheel geometry, integer scanline render, native viewport clipping, GPU upload, and visible geometry): "
+        "- Viewer pipeline stages (geometry, texture decode, pixel conversion, UV addressing, material binding, texture application, component-group metadata, generated wheel geometry, integer scanline render, native viewport clipping, GPU draw, and visible geometry): "
         + "; ".join(f"{PIPELINE_LABELS[field]} {count}/104 `PASS`" for field, count in pipeline_counts.items())
         + ".",
         "- Generated wheel geometry: 104/104 `PASS`, with four groups, 64 generated vertices, and 52 generated faces per resource. Wheel cap UV mapping: 104/104 `PASS`; pinned executable material binding: 104/104 `PASS`. The embedded palette and indexed texture are read from the ignored local executable by hash and are not stored in Git. Angle bytes are traced to steering on wheel groups 1-2 and spin on all four groups; the viewer exposes byte-stepped diagnostic poses, while batch captures retain the zero-angle baseline. Live vehicle values and matched nonzero-angle projection remain unverified.",
