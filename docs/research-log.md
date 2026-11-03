@@ -3473,3 +3473,40 @@ bind the destination surface's `(337,204)` pixel to backing memory at the
 BltFast return and compare it with the root and following scene-render target.
 Stop if that destination pointer cannot be bounded and tied to the observed
 COM surface. Keep PR #8 Draft and preserve the 104-resource pipeline.
+
+## MCR-06 finalization and handoff (2026-11-03)
+
+The research record is consolidated for review; no new Wine, Ghidra, or GDB
+investigation was started during this pass. The [handoff](mcr-06-handoff.md)
+is the concise entry point, the [roadmap](roadmap.md) marks MCR-06 complete,
+and the [appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md)
+and [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md) retain the
+RVA mappings, run-by-run hashes, and historical limits. The summaries
+distinguish the verified picker row/material selections and DAT 0/1/2 runtime
+map selection from unresolved mask meaning, picker-buffer lifecycle, and
+viewer-to-original image parity.
+
+Final local checks on the pinned inputs:
+
+- `cmake --preset dev`, clean dev build, and `ctest --preset dev
+  --output-on-failure`: 20/20 passed.
+- The verbose canonical appearance test: 104/104 resources visible, zero
+  failures, all 14 reported stages 104/104 `PASS`; reference comparisons are
+  104 `NOT_COMPARED`.
+- `cmake --preset core`, clean core build, and `ctest --preset core
+  --output-on-failure`: 18/18 passed.
+- `python3 -m unittest discover -s tests -v`: 107 tests passed.
+- Python bytecode compilation, `bash -n` for the three changed shell scripts,
+  `git diff --check`, and Gitleaks: passed.
+- Actionlint reports only its stale embedded runner-label list rejecting
+  `ubuntu-26.04` in the unchanged public `main` CI workflow; rerunning with
+  that one diagnostic ignored passes. GitHub currently has no protected asset
+  workflow on `main`, no self-hosted runner or environment, and no branch
+  protection. The Draft PR's `linux` check is skipped, not passed.
+
+No reproducible implementation-level blocker was found in the final audit.
+The technical recommendation is **READY FOR REVIEW**; PR #8 remains Draft and
+unmerged. Exact DirectDraw pixel provenance, runtime visibility semantics,
+picker allocation lifecycle, and frame-matched native image parity are
+deferred to later work. The earlier suggestion to bind the BltFast destination
+pixel is therefore a future investigation, not an MCR-06 continuation task.

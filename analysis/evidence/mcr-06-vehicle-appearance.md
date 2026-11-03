@@ -2,48 +2,54 @@
 
 ## Scope and artifact identity
 
-The viewer applies decoded indexed textures per face using the selector,
-projected geometry, UV address, and palette lookup traced through the pinned
-executable. The picker path now traces its 2x software buffer through the
-mask-aware resolve into a locked DirectDraw surface; a platform-independent
-RGB16 resolver and regression vectors cover that composition step. RGB565
-masks are observed in one isolated Wine run. The main view's mode-0 renderer
-path is joined conditionally from a per-view DirectDraw lock to its projected
-scanline writer, and its state-dependent mode source is now traced. Native
-face-normal and intensity arithmetic is traced. Mode-1 generated wheel
-geometry and static placement are directly traced and rendered. A fresh
-isolated DirectDraw trace reports the game selecting 640×480×16 and the locked
-backbuffer returning RGB565 masks. A post-start race-memory sample observes
-the Micro renderer in mode 1 with a live row-run mask; its later screenshot has
-a black viewport and is not appearance evidence. Embedded cap selector,
-UV/material path, and static cap texture are now traced, loaded from the
-hash-pinned executable, and rendered. A path-filtered picker
-trace records full variant-8 DAT reads in the same 0–7 order as the pinned
-preview child's preload loop. A later isolated eight-row process-memory sample observes each displayed
-picker row and matches every selected renderer texture buffer exactly to
-variant 8 of its corresponding DAT model. All eight picker renderers report
-visibility mask `0x6`, with 240 readable row-run records per row, zero flags,
-and no suppressed preview runs. This does not identify the
-course row-run mask in gameplay. Race-entry comparisons observed visibility
-candidates DAT 0 and DAT 1 on the initial and desert courses while keeping the
-selected vehicle resource fixed. A later stable two-arrow run fully reads DAT
-2. The race renderer is found in process memory with its two row-run array
-pointers and live mask. Four stable samples select the live Straßenkreuzer
-material set at variant 8; their row tables contain 122/90/121/121 runs, with
-the DAT 2 count repeated at a later clock. Flags are 0/1, and no runs are
-suppressed by mask `0x6`. This is course-correlated row-run state, not a direct
-pointer trace from DAT 0/1/2 into the shared visibility-map builder. The
-selector pair, exact course-map input, and a frame-locked pixel comparison
-remain open.
-The latest eight-row picker probe also verifies each DAT variant-8 texture
-set, exact face-metadata prefixes, and a live vertex-table allocation of
-`source vertices + 64`. Its sampled source XYZ prefixes do not match the DAT
-triples, despite the static loader's observed copy path; this remains an
-unresolved buffer-lifecycle gap and is not treated as wrong model selection.
-Dynamic steering/spin, other game-used DirectDraw formats, exact projection and
-lighting, viewer-to-native scanline parity, and matched original-image parity
-remain open. The earlier contact-point cylinders were viewer heuristics and are
-superseded by the generated mode-1 wheel geometry.
+MCR-06 implements a portable native viewer for the pinned 8 × 13 vehicle
+catalog. It reconstructs per-face indexed texture selection, packed UV
+sampling, palette conversion, observed RGB565 operations, and the supported
+mode-1 wheel assembly while retaining diagnostic views.
+
+The following original-build behavior is verified within the stated samples:
+
+- In the isolated picker, the live row field at child `+0x1820` follows all
+  eight displayed rows. Each selected renderer's indexed texture buffers
+  exactly match variant 8 of that row's DAT model. This establishes those
+  sampled selections, not every runtime variant choice.
+- Started-race samples bind all eight rows to their DAT resources. Their live
+  source XYZ sequences match DAT geometry after row-specific translations, and
+  the generated 64-vertex wheel suffix matches the expected profile within one
+  coordinate unit. Across eight near-time mode-1 surface/screenshot pairs,
+  9,381 of 12,570 fully covered pixels match exactly; every compared pixel is
+  within one RGB channel level after the observed RGB565 horizontal resolve.
+  These are original-game buffer comparisons, not native-viewer parity, and
+  are not frame-locked.
+- The scene owner field `+0x414b0` selects visibility resource IDs 0, 1, and 2
+  for the three tested courses. Each live grid byte-matches DAT 0/1/2, and the
+  captured `FUN_0044c0c0` output rows replay against the selected grids in the
+  sampled row-3 calls. Native row-code meaning and its effect on drawn pixels
+  remain unresolved; viewer mask application is `NOT_APPLIED`.
+- `FUN_00417ae0` (RVA `0x17ae0`) loads mesh and material data. The signed face
+  selector and packed UV corners reach `FUN_004142e0` (RVA `0x142e0`); the
+  32-level palette ramp is built by `FUN_004153d0` (RVA `0x153d0`). The
+  observed address rule uses U/256 and V/64 texel units.
+- In one isolated 640×480×16 Wine run, DirectDraw reports RGB565 masks
+  `f800/07e0/001f`. `FUN_00414d00` (RVA `0x14d00`) has a traced 2×2 picker
+  resolve and a one-axis packed-pair branch. Other original display formats
+  are unverified.
+- The mode-1 loader generates four wheel groups, 64 vertices, and 52 faces.
+  `FUN_00415ec0` selects the cap descriptor and writes UVs for an executable-
+  owned 64×16 indexed texture at file offset 397432. The viewer reads it only
+  after validating the pinned EXE hash. Live angles are not sampled by the
+  viewer.
+
+Picker geometry snapshots still have a buffer-lifecycle discrepancy: the
+latest picker allocation has the expected `source vertices + 64` count and
+matching face metadata, but its sampled source XYZ prefix does not match the
+DAT triples. This is distinct from the started-race geometry matches above and
+is not treated as wrong model selection. Native offsets, lighting, exact
+quad/raster output, live flag semantics, exact DirectDraw/root-pixel
+provenance, and full viewer-to-original image parity remain unresolved. Earlier
+contact-point cylinders were viewer heuristics and are superseded by the
+generated mode-1 wheel geometry. The dated sections below retain per-run RVAs,
+hashes, evidence IDs, commands, and raw-evidence references.
 
 Canonical inputs:
 

@@ -1,5 +1,14 @@
 # MCR-06 appearance validation
 
+## Current handoff
+
+For the milestone result, verified behavior, stage-status meaning, and deferred
+work, start with the [MCR-06 handoff](mcr-06-handoff.md). This guide retains
+the detailed local commands and protected-CI setup requirements. Historical
+run notes below describe what was known at each capture date; the handoff and
+the opening summaries of the evidence report and stage matrix give the current
+disposition.
+
 ## Public CI
 
 The existing public `ci.yml` remains asset-free. It builds the native viewer
