@@ -434,6 +434,38 @@ matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-gate-runtime-face
 [moving-frame trace](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-trace-the-same-micro-face-during-gated-forward-motion),
 and [DAT 2 row replay](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-replay-matched-helper-rows-against-exact-dat-2-cells).
 
+A row-3 DAT 0 follow-up samples the face-resolve coordinate at successful
+Flip return and at the next `FUN_00423c50` scene-render call. Pinned disassembly
+shows VA `0x421880` is the latter; its target/pitch arguments match the
+renderer fields, while the preceding function obtains them through DirectDraw
+Lock. The sample reads `0xc600` at `(337,204)` from the first render target and
+`0x52aa` from the next pointer, with a post-Flip `BltFast` call between them.
+The root pixel is `(197,194,0)` at both capture points, but the exact source
+remains open. The corrected trace boundary and attachment are in the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-correction-sample-the-target-at-the-next-scene-render-call).
+
+A started-race row-3 desert sample matches the live map grid to DAT 1 and
+replays all 32 captured `FUN_0044c0c0` output rows (52 rows predicted). Along
+with DAT 0 and DAT 2, this closes direct helper-output replay coverage for row
+3 across all three course resources. It confirms the observed desert
+selection and captured prefix; viewer visibility semantics remain open. The
+same sample repeats the Flip/next-scene-render pixel change with the two target
+pointers reversed. See the [DAT 1
+stage](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-direct-row-3-output-replay-on-desert-course-dat-1).
+
+A further started-race DAT 1 trace observes the post-Flip `BltFast` call
+returning HRESULT 0. Wine identifies source surface `0x12e50dc` as a 640×480
+RGB565 `DDSCAPS_BACKBUFFER`; after transfer the tracked source word is still
+`0xc600`, while the next scene-render target reads `0x5acb` and the root pixel
+still expands to `(197,194,0)`. The root images after transfer and at the next
+scene call are byte-identical; 315 viewport pixels differ from Flip return.
+This narrows the destination-memory question without proving root-pixel
+provenance. Next, bind the BltFast destination's `(337,204)` memory word to the
+following root frame; stop if the COM-to-buffer relationship cannot be bounded.
+The [transfer-return stage](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-sample-successful-bltfast-return-and-the-wine-backbuffer-trace)
+records the hash-pinned trace and corrected evidence. The 104-resource pipeline
+remains intact and PR #8 stays Draft.
+
 A focused row-4 follow-up now correlates the runtime child `+0x1820` field with
 the visible Transporter picker and DAT 313 variant 8 renderer. Its race-start-
 gated Up run matches the row/course no-input control: the car ROI changes
@@ -566,21 +598,44 @@ matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-correlate-runtime
       rectangle remains stable, but does not resolve its purpose. A reusable
       threshold/paused-frame comparator now reproduces these counts. Further
       rectangle-only cycles would be repetitive. A later gated run binds the
-      renderer's `+0x104/+0x108` fields to the DirectDraw Lock pixel pointer and
-      half-pitch at caller VA `0x421880`; 235/560 words in the helper region
-      change after the projected consumer. The main-view Flip returns success,
-      but its COM surface pointer differs from the Lock surface pointer and the
-      private root capture is byte-identical across those stops. A bounded
-      follow-up armed the pinned BltFast/Blt callsites `0x441b8b/0x441e39`
-      after helper entry; neither ran before Flip return. This closes that
-      interval without identifying another presenter, so repeated probes at
-      those same sites are low yield. A gated no-input comparison now shows
-      Micro at LAP 1 after a ten-second Up scan-code hold while the same-runner-
-      second control remains at LAP 0. Next compare the confirmed Micro /
-      variant-8 projected face sample inside a code-1 interval against the
-      attached backbuffer and following frame. Attachment identity is now
-      observed; pixel-level presentation causality, code-1 meaning, viewer
-      visibility, and original-image parity remain open.
+      renderer's `+0x104/+0x108` fields to the pixel pointer and half-pitch
+      returned through DirectDraw Lock; VA `0x421880` consumes those values in
+      a `FUN_00423c50` scene-render call, not a Lock call. In that sample
+      235/560 words in the helper region change after the projected consumer.
+      The main-view Flip succeeds, but its COM surface pointer differs from the
+      Lock surface pointer and the private root capture is byte-identical across
+      those stops. The pinned BltFast/Blt callsites `0x441b8b/0x441e39` do not
+      run before Flip return. A later DAT 1 sample observes post-Flip BltFast
+      returning HRESULT 0 and Wine reports its source as a 640×480 RGB565
+      backbuffer. The tracked source word stays `0xc600`; the following
+      scene-render target reads `0x5acb`, while the root pixel expands to the
+      same RGB as `0xc600`. This narrows but does not prove the displayed
+      pixel's source. The gated no-input comparison shows Micro at LAP 1 after
+      a ten-second Up scan-code hold while the same-runner-second control stays
+      at LAP 0. Next bind the BltFast destination's `(337,204)` word to backing
+      memory and the following root frame; the code-1 visibility sample remains
+      a separate open question. Viewer visibility and original-image parity
+      remain open.
+      A matched row-3 Kleinlaster pair now holds `[292,216,372,240]` constant
+      while raw map offsets change from `0xf7c/0x7ce` at no input to
+      `0x16a5/0x5a4` after gated Up. Replaying the caller's DAT 2 outputs
+      reproduces 26/26 control rows (34 code-1 spans from cells `(133,69)` and
+      `(134,69)`) and 32/32 captured moving rows (zero-valued cells
+      `(190..192,52)`). This is a same-vehicle, same-course association across
+      separate, non-tick-locked runs; it does not assign a draw meaning to
+      code 1. The reusable replay comparator now validates all eight variant-8
+      model rows and DAT 0/1/2 course resources. A third-row textured face
+      sample reaches the expected RGB565 resolve word, while presentation to
+      a visible pixel remains unproven.
+      A clean active-race row-3 call on initial-course DAT 0 now replays all
+      32 captured contiguous output rows against the exact pinned grid (35
+      rows expected), in addition to the DAT 2 pair. Its face-98 resolve
+      again writes `0xc600` at `(337,204)` while the root capture reads
+      `(197,194,0)`, repeating a 194-level green mismatch on both courses.
+      This remains a sample-level appearance gap; later writes and surface
+      presentation are not yet distinguished. The next targeted question is
+      whether that same locked-surface address is overwritten before the
+      frame reaches the root image.
 - [ ] Compare that preview's coverage and UV samples against matched original
       pixels after matching the native camera, runtime variant, and row-run
       state.

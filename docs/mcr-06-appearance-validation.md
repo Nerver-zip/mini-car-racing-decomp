@@ -2097,8 +2097,133 @@ near-time captures. They do not mark the 104-resource viewer-to-original-image
 matrix as compared; that matrix remains `NOT_COMPARED`, and per-resource
 course visibility remains `NOT_APPLIED`.
 
-PR #8 remains Draft. At head `0932830`, GitHub reported no check runs; after
-the follow-up documentation push, head `7dba6bd` reported `linux: SKIPPED`
-under `main`'s Draft-PR policy. Neither state is a build or test pass.
-Protected remote validation remains unavailable because no protected asset
-workflow, runner, or branch protection is configured.
+PR #8 remains Draft. The current `main` Draft-PR policy intentionally skips
+the public `linux` job; `SKIPPED` is not a build or test pass. Protected remote
+validation remains unavailable because no protected asset workflow, runner,
+or branch protection is configured.
+
+## 2026-11-03: compare a row-3 map-helper call during motion
+
+The row replay comparator now accepts all eight vehicle rows at their
+variant-8 DAT IDs and the three verified course-resource IDs (initial/DAT 0,
+desert/DAT 1, and second-next/DAT 2). For a matched moving/no-input pair it
+requires the same selected vehicle and course, verifies the pinned runtime
+map against its DAT payload, and compares only the pointer-contiguous output
+prefix. It does not assign a visual meaning to row codes or convert the raw
+projected offsets into a general coordinate unit.
+
+The row-3 Kleinlaster pair uses run directories
+`20261103T124920Z-1452863` (gated Up) and `20261103T125342Z-1453946` (no
+input). Both select DAT 300 variant 8 on DAT 2 and capture
+`FUN_0044c0c0` at runner second 124 after the active-race clock advances. The
+moving command first waits for green lamps, two dark captures, and two
+advancing clock samples before sending extended Up through Wine `SendInput`.
+Reproduce the two captures and output replay with:
+
+```sh
+MCR03_TIMEOUT_SECONDS=175 MCR03_CAPTURE_DELAY_SECONDS=130 \
+  python3 analysis/scripts/probe_mcr06_race_visibility.py \
+    --iso '/run/media/nerver/Asphalt Duell' --course second-next \
+    --advance-race-start --drive-forward --drive-input-method win32-scancode \
+    --select-row 3 --trace-resource-selectors \
+    --trace-map-call-entry-during-drive --map-call-entry-drive-after-second 124
+
+MCR03_TIMEOUT_SECONDS=175 MCR03_CAPTURE_DELAY_SECONDS=130 \
+  python3 analysis/scripts/probe_mcr06_race_visibility.py \
+    --iso '/run/media/nerver/Asphalt Duell' --course second-next \
+    --advance-race-start --select-row 3 --trace-resource-selectors \
+    --trace-map-call-entry --map-call-entry-after-runner-second 124
+
+python3 analysis/scripts/compare_mcr06_map_call_output.py \
+  --moving-run analysis/raw/runtime-traces/mcr03/followup/20261103T124920Z-1452863 \
+  --no-input-run analysis/raw/runtime-traces/mcr03/followup/20261103T125342Z-1453946 \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261103T124920Z-1452863/map-call-dat2-output-comparison.json
+```
+
+For this sample, the moving query has 32 captured rows from 36 replay rows;
+all 32 match. The no-input prefix has 26 of 26 rows matching. The call
+rectangle stays `[292,216,372,240]`, but the raw X/Y inputs change from
+`0xf7c/0x7ce` to `0x16a5/0x5a4`. The control's code-1 intervals replay from
+cells `(133,69)` and `(134,69)`; the moving sample intersects only zero-valued
+cells. This provides a second model row with movement-associated helper and
+projection state, while separate-run timing and unresolved code semantics
+remain limitations. The full report and mask measurements are in the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-row-3-helper-output-and-projection-under-gated-motion).
+The 104-resource viewer pipeline remains unchanged and its image-parity and
+viewer-visibility states remain `NOT_COMPARED` and `NOT_APPLIED`.
+
+For one active-race call, use `--single-run`. Run
+`20261103T132217Z-1458735` selected the same row-3 Kleinlaster / DAT 300
+variant 8 on the initial course / DAT 0. The race clock advanced before the
+sample and no driving key was sent. Its 32 pointer-contiguous helper rows all
+match the DAT 0 replay, out of 35 replay-expected rows:
+
+```sh
+MCR03_TIMEOUT_SECONDS=185 MCR03_CAPTURE_DELAY_SECONDS=130 \
+  python3 analysis/scripts/probe_mcr06_race_visibility.py \
+    --iso '/run/media/nerver/Asphalt Duell' --course initial \
+    --select-row 3 --trace-resource-selectors --trace-map-call-entry \
+    --map-call-entry-after-runner-second 124
+
+python3 analysis/scripts/compare_mcr06_map_call_output.py \
+  --single-run analysis/raw/runtime-traces/mcr03/followup/20261103T132217Z-1458735 \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261103T132217Z-1458735/map-call-dat0-single-output-comparison.json
+```
+
+Single-call replay proves only that captured current-call rows match the
+selected pinned grid for that sample. The matched `--moving-run` /
+`--no-input-run` form additionally requires a gated-input/no-input pair with
+the same vehicle and course. Neither form assigns run-code draw semantics or
+proves that a resolved RGB565 word caused a root-screen pixel.
+
+## 2026-11-03 update: observe target pixel across Flip and next scene-render call
+
+Run `20261103T134051Z-1461740` passed the isolated-display checks and active
+race clock gate for Kleinlaster row 3 on DAT 0; it sent no driving input. At
+Flip return, the renderer target word at `(337,204)` is `0xc600`. The next
+`FUN_00423c50` scene-render call at VA `0x421880` receives a different target
+pointer, where the same coordinate reads `0x52aa`; its root capture still
+reads `(197,194,0)` there. Disassembly confirms `0x421880` is a call to
+`FUN_00423c50`, not a DirectDraw Lock call.
+
+The trace orders a `BltFast` call after Flip return and before the next
+scene-render call. Its source/destination objects, origin, and flags are
+recorded in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-correction-sample-the-target-at-the-next-scene-render-call).
+This DAT 0 trace did not capture the return value or prove which surface
+supplied the root pixel. The 104-resource pipeline remains unchanged.
+
+## 2026-11-03 update: replay the started-race desert map call
+
+Run `20261103T134648Z-1462921` passed the private-display and pinned-media
+checks. Before the helper capture, the race-start lamps cleared and the HUD
+clock changed by 209 and then 293 pixels over 5.05 seconds; no input was sent.
+The sample selected row-3 Kleinlaster / DAT 300 variant 8 on desert course
+resource 1. Its exact runtime grid SHA-256 is
+`362b2a23ee1c85277957c636b0742f14b86e536f8a5db40d8825d13ae63101e1`.
+All 32 pointer-contiguous helper rows match the DAT 1 replay; 52 rows are
+predicted, and the raw call offsets are `0x1679/0x8d4` for rectangle
+`[292,216,372,240]`.
+
+This closes the direct row-3 helper-output replay gap for course resources
+DAT 0, DAT 1, and DAT 2. It verifies this sampled runtime selection and output
+prefix; it does not assign visual meaning to signed grid values or implement
+per-resource visibility in the viewer. See the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-direct-row-3-output-replay-on-desert-course-dat-1).
+The ignored three-course original-game capture sheet is
+`analysis/raw/runtime-traces/mcr03/followup/20261103T134648Z-1462921/row3-three-course-entry-pixel-comparison.png`
+(SHA-256 `5fa37c408078232f30822ae61a010f7e0be0fe02265d3b14ede42a103ddb030f`).
+
+
+## 2026-11-03 update: successful transfer return and Wine backbuffer metadata
+
+Started-race run `20261103T135931Z-1464649` observes the pinned BltFast call
+returning HRESULT 0. At that boundary, the tracked resolve target still reads
+`0xc600`; the next scene-render call receives another target pointer whose
+pixel reads `0x5acb`. The same run's Wine `+ddraw` trace describes the locked
+surface as a 640×480 RGB565 `BACKBUFFER`, with 1280-byte pitch. Post-transfer
+and next-call root captures are byte-identical and their marked pixel is
+`(197,194,0)`, matching RGB565 `0xc600`; 315 viewport pixels differ from the
+post-Flip capture. These observations improve the surface binding and return
+status evidence, but do not identify the exact pixel source. See the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-sample-successful-bltfast-return-and-the-wine-backbuffer-trace).
+The 104-resource pipeline remains unchanged.

@@ -8,6 +8,12 @@ row-run output changes. The 104-resource pipeline statuses remain unchanged.
 
 This tracked matrix is generated from the fresh schema-9 report at `analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. The optional picker camera applies the traced 8.8 matrix conversion, fixed-point vertex transform, and `FUN_004156c0` mode-2 viewport clipping at viewer-chosen centered offsets. The integer preview then applies recovered edge/span and UV stepping, and resolves a 2× RGB565 sample buffer through the traced mode-2 compositor; pipeline passes do not establish native-appearance compatibility or the runtime's picker offsets. A graphics-free port of the native visibility-grid-to-row-run builder passes synthetic regressions, and a hash-pinned metadata audit decodes all 50 table candidates with their static cell/span meanings resolved. Paired isolated race-entry traces load visibility candidate DAT 0 for the initial green/hillside course and DAT 1 after one next-arrow step to the desert course, while keeping the selected vehicle resource fixed. Process-memory probes match all sampled texture buffers from picker rows 0–7 to variant 8 and byte-match the source face selector and component-group sequences to the live-array prefixes. Each live face count equals source faces plus 52 generated faces; pointer spacing yields a 52-byte live face-record stride across all rows. These checks do not compare vertices, corners, UVs, colors, or the generated suffix. In the eight-row picker cycles, all renderer masks are `0x6`, all 240 row-run flags per row are zero, and no preview runs are suppressed. Earlier race-memory probes read live row-pointer arrays, parallel run-count arrays, and masks. New schema-12 probes recover the `FUN_00423c50` caller from those live arrays and byte-match its visibility cell buffer and bounds to DAT 0, DAT 1, or DAT 2 for the initial, one-arrow, and two-arrow courses. Those captures still show mask `0x6`, flags 0/1, and zero suppressed runs; the per-resource viewer visibility stage remains `NOT_APPLIED`.
 
+Subsequent race-start-gated row-3 calls now directly bind the live resource-ID
+candidate and visibility grid for DAT 0, DAT 1, and DAT 2, then replay every
+captured pointer-contiguous helper row against the selected resource. This
+updates runtime-selection evidence for row 3; it does not apply those maps to
+the viewer or assign visible/cull semantics to row codes.
+
 ## Focused runtime selection, picker pose, and visibility checks
 
 Isolated run `20261102T183755Z-1141251` passed the private-Xvfb isolation
@@ -2885,3 +2891,426 @@ python3 analysis/scripts/compare_mcr06_race_motion.py \
   --seconds 130 \
   --output analysis/raw/runtime-traces/mcr03/followup/20261103T105126Z-1427244/same-second-micro-motion.json
 ```
+
+## 2026-11-03: row-3 helper output and projection under gated motion
+
+Paired isolated calls for Kleinlaster / row 3 on `second-next` now sample
+`FUN_0044c0c0` at runner second 124 with and without driving input:
+
+- Gated Up run `20261103T124920Z-1452863` uses DAT 300 / variant 8.
+- No-input control `20261103T125342Z-1453946` uses the same row, variant, and
+  course, and passes the active-race clock gate without sending a driving key.
+
+Both calls identify the same active mode-1 renderer (`210` vertices, `347`
+faces) and the same 5,436-byte DAT 2 grid, SHA-256
+`8133773e825efb18b858bc2df5319afc173113b844514bc9b0453ceac5d85ec8`.
+
+The call-local rectangle is `[292,216,372,240]` in both paused frames. Its raw
+X/Y inputs differ: Up uses `0x16a5/0x5a4`, while the no-input call uses
+`0xf7c/0x7ce`. Between these independently paused second-124 captures,
+287,777/307,200 viewport pixels and 3,489/5,250 pixels in ROI
+`[280,195,385,245]` differ. The equal rectangle alongside changing raw inputs
+and scene pixels repeats the screen-position association for this model row;
+runner seconds in separate runs are not a simulation-tick lock.
+
+The same-frame yellow threshold (`R>170`, `G>145`, `B<105`, `R-G<70`) selects
+450 pixels in the moving frame and 416 in the control. Respectively, 283/450
+(62.89%) and 246/416 (59.13%) lie inside the helper rectangle. Their largest
+8-connected components have 267 and 230 pixels; 259 and 222 lie inside. The
+other large yellow components sit above the rectangle, so it is not the full
+vehicle silhouette or a complete visible-car bound.
+
+The row-output capture also adds a directly observed movement-associated
+change. The no-input call's 26 current pointer-contiguous rows replay exactly
+from DAT 2 cells `(133,69)` and `(134,69)`, whose packed spans generate 34
+nonzero code-1 intervals; the sixth later pointer slots are stale and excluded.
+The moving call captures 32 of 36 expected rows, all matching exactly. Its
+in-map cells `(190,52)`, `(191,52)`, and `(192,52)` are zero, so the replay has
+no nonzero sources. Raw offsets replay as integer inputs in these two samples;
+this does not establish a global unit convention or the visual meaning of
+code 1.
+
+The moving run passes the race-start gate before `SendInput` sends Up: 74 green
+lamp pixels, two dark frames, then HUD clock changes of 178 and 461 pixels.
+The extended scan code `0x48/E0` is held for ten seconds, with successful
+key-down and key-up. The screenshots show LAP 1 for the driven run and LAP 0
+for the control. The no-input call independently verifies active HUD-clock
+changes of 321 and 344 pixels. The runner ends at its configured timeout after
+writing all captures; this is not treated as a crash or graceful-exit result.
+
+The moving call also traces face 98 through the pinned `FUN_004142e0` consumer:
+selector 4, sample offset 766, indexed byte 65, and palette word `0xffe5`.
+The mode-1 horizontal resolve reads `0xce60` and `0xbdc0`, writes expected
+RGB565 `0xc600` at `(337,204)`, and the captured target word equals that
+expected pair result. The face store itself did not survive composition. At
+`(337,204)`, the unchanged paused root pixel is RGB `(197,194,0)`, while floor
+expansion of the resolved RGB565 word `0xc600` is `(197,0,0)`: a 194-level
+green-channel mismatch. The root screenshot is byte-identical across helper
+entry, post-render, and Flip return, so this sample does not establish that
+the resolved word caused a displayed pixel.
+
+The comparator `compare_mcr06_map_call_output.py` now accepts all eight
+vehicle rows and the three verified course resources (DAT 0/1/2). It validates
+the expected row's variant-8 DAT ID, the runtime owner/resource match, the
+canonical map payload, and the contiguous output prefix before replay. The
+row-3 pair result SHA-256 is
+`35859b41db674d12f14479058720066f6ba36560b9641922cb3153b8a1c65946`; the
+paused-frame comparison is
+`637640a963cda2f627ef3af107cabda1e0590e3a78e5f6c5040c612dde966ede`. The
+annotated local contact sheet is
+`analysis/raw/runtime-traces/mcr03/followup/20261103T124920Z-1452863/kleinlaster-call-rectangle-pixel-pair.png`
+with SHA-256
+`136c4497b81ecfcc621540042887827623b33a28f52eabe4f4dbd38f323d7f69`. The
+runtime report hashes are `ee9471266ca25c2e27ee8b699f5e21a600dea0481461608737f39de484f31ac1`
+for the moving run and
+`00802944fb77c786193a475f4589dc8bcfd2aa58caee735bbeb1d9b1080a2df7` for the
+control. Captures and comparisons remain ignored under `analysis/raw/`.
+
+Reproduce the paired runtime samples and replay with:
+
+```sh
+MCR03_TIMEOUT_SECONDS=175 MCR03_CAPTURE_DELAY_SECONDS=130 \
+  python3 analysis/scripts/probe_mcr06_race_visibility.py \
+    --iso '/run/media/nerver/Asphalt Duell' --course second-next \
+    --advance-race-start --drive-forward --drive-input-method win32-scancode \
+    --select-row 3 --trace-resource-selectors \
+    --trace-map-call-entry-during-drive --map-call-entry-drive-after-second 124
+
+MCR03_TIMEOUT_SECONDS=175 MCR03_CAPTURE_DELAY_SECONDS=130 \
+  python3 analysis/scripts/probe_mcr06_race_visibility.py \
+    --iso '/run/media/nerver/Asphalt Duell' --course second-next \
+    --advance-race-start --select-row 3 --trace-resource-selectors \
+    --trace-map-call-entry --map-call-entry-after-runner-second 124
+
+python3 analysis/scripts/compare_mcr06_map_call_output.py \
+  --moving-run analysis/raw/runtime-traces/mcr03/followup/20261103T124920Z-1452863 \
+  --no-input-run analysis/raw/runtime-traces/mcr03/followup/20261103T125342Z-1453946 \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261103T124920Z-1452863/map-call-dat2-output-comparison.json
+
+python3 analysis/scripts/compare_mcr06_map_call_rectangle.py \
+  --run-dir analysis/raw/runtime-traces/mcr03/followup/20261103T124920Z-1452863 \
+  --reference-run analysis/raw/runtime-traces/mcr03/followup/20261103T125342Z-1453946 \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261103T124920Z-1452863/map-call-rectangle-paired-comparison.json
+```
+
+This cycle produced a verified cross-row call/output sample and a measurable
+same-rectangle/different-map-position comparison. It does not assign native
+visibility semantics or close presentation and viewer-parity gaps. The
+104-resource viewer pipeline remains unchanged; its full original-image
+matrix is still `NOT_COMPARED` and per-resource visibility remains
+`NOT_APPLIED`.
+
+## 2026-11-03: direct row-3 output replay on initial course DAT 0
+
+The same Kleinlaster / row 3 / DAT 300 variant-8 selection was sampled on the
+initial course in isolated run `20261103T132217Z-1458735`. The private Xvfb
+smoke passed; the active-race clock gate observed 383 and 507 changed pixels
+after the start lamps were already dark, and sent no driving input. The helper
+call was captured at runner second 124. The runtime grid has 3,948 cells,
+bounds `[116,257,47,75]`, and matches DAT 0 byte-for-byte (grid SHA-256
+`14c6c287ed68d76960ff67390f904b3fb64794c4d0c067b916596dd3421170f2`).
+
+`FUN_0044c0c0` receives the same rectangle `[292,216,372,240]` as the row-3
+DAT 2 samples, with raw X/Y offsets `0x1419/0x785` (units remain unresolved).
+The output capture contains 32 contiguous current-call rows; all 32 replay
+exactly from the pinned DAT 0 grid, while the replay predicts 35 rows. Its
+nonzero-source cells span `(169,66)`, `(169,67)`, `(170,67)`, `(171,67)`, and
+`(172,67)`. This extends exact helper-output replay to a second course and
+directly ties the selected initial-course map to the captured call result; it
+does not assign draw/cull semantics to code 1 or explain the three uncaptured
+rows.
+
+The same face-98 texture trace reads selector 4, UV sample byte 65 at offset
+766, palette word `0xffe5`, and mode-1 pair inputs `0xce60/0xbdc0`. The resolve
+writes the expected RGB565 `0xc600` at `(337,204)`. The private root capture
+at that point reads RGB `(197,194,0)`, 194 green-channel levels from the
+floor-expanded resolve value `(197,0,0)`. Entry, post-render, and post-Flip
+root captures are byte-identical with SHA-256
+`5375dc8ace28a85df9122cfca9b7ef8b6d4d86692ac9117f110832ad404d88f0`.
+The same mismatch repeats in the row-3 DAT 2 no-input capture, so this is a
+cross-course appearance observation, not proof that this resolve word caused
+the presented pixel.
+
+The comparison report SHA-256 is
+`210a3b3a55b36f8e10aae13eb22cb0d82595d389770e5ef3639028dd6656fed7`; the
+runtime report is
+`1c30f0fb5f4db96ee49085cd5a45c8314018bf20bb6fabd5a58884eea4de7ddf`. The
+cross-course contact sheet SHA-256 is
+`7db82e54dfa7b3604f51ea7b8b2f2aa99a96d8497ee735d07c992a592ddbbd20` at
+`analysis/raw/runtime-traces/mcr03/followup/20261103T132217Z-1458735/row3-course-target-pixel-comparison.png`.
+The first attempt at this course produced complete call artifacts but exited
+nonzero because the GDB wrapper's 12-second process window elapsed after its
+capture. That attempt is excluded; the recorded run above repeated it with a
+30-second GDB bound and exited cleanly (outer probe 0, bounded Wine game 124).
+
+Reproduce the clean sample and single-call replay with:
+
+```sh
+MCR03_TIMEOUT_SECONDS=185 MCR03_CAPTURE_DELAY_SECONDS=130 \
+  python3 analysis/scripts/probe_mcr06_race_visibility.py \
+    --iso '/run/media/nerver/Asphalt Duell' --course initial \
+    --select-row 3 --trace-resource-selectors --trace-map-call-entry \
+    --map-call-entry-after-runner-second 124
+
+python3 analysis/scripts/compare_mcr06_map_call_output.py \
+  --single-run analysis/raw/runtime-traces/mcr03/followup/20261103T132217Z-1458735 \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261103T132217Z-1458735/map-call-dat0-single-output-comparison.json
+```
+
+`compare_mcr06_map_call_output.py` now supports both a single gated call and
+the matched moving/no-input mode. The 104-resource viewer pipeline was not
+changed or rerun; viewer course visibility remains `NOT_APPLIED` and full
+original-image parity remains `NOT_COMPARED`.
+
+## 2026-11-03 correction: sample the target at the next scene-render call
+
+Isolated run `20261103T134051Z-1461740` selected Kleinlaster row 3 / DAT 300
+variant 8 on initial-course DAT 0. The private-Xvfb smoke and canonical-media
+hash checks passed. The active-race clock gate passed with three successive
+change counts of 325, 240, and 325 pixels after the start lamps cleared; no
+driving input was sent.
+
+Evidence correction: earlier notes and GDB markers called the call at VA
+`0x421880` a main-view Lock. Disassembly of the pinned executable shows the
+instruction at VA `0x421880` / RVA `0x21880` is a five-byte call from
+`FUN_004215c0` (VA `0x4215c0` / RVA `0x215c0`) to `FUN_00423c50` (VA
+`0x423c50` / RVA `0x23c50`); the caller resumes at `0x421885`. Its first
+two stack arguments are the render-target pointer and word pitch, which the
+run checks against the mode-1 renderer fields `+0x104/+0x108`. The callsite is
+a scene-render call, not a DirectDraw Lock. The old logs preserve the pointer
+and memory samples; their interpretation is corrected here. The preceding
+path calls `FUN_00441710` at VA `0x4217df`; its pinned implementation reaches
+`FUN_004413a0`, which invokes the DirectDraw surface vtable's `+0x64` Lock
+slot and returns the pixel pointer and half-pitch. The runtime target can
+therefore originate from a DirectDraw Lock without `0x421880` itself being
+that call.
+
+The canonical executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. Verify
+the corrected call boundary with:
+
+```sh
+objdump -D -Mintel --start-address=0x421878 --stop-address=0x42188a \
+  '/run/media/nerver/Asphalt Duell/AsphaltDuell.exe'
+```
+
+At the mode-1 resolve target `(337,204)`, the render-target word is `0xc600`
+at successful main-view Flip return, using target pointer `0x2d20020`. At the
+next `FUN_00423c50` scene-render call, incoming target pointer `0x2c70020`
+holds `0x52aa` at the same screen coordinate. A private-Xvfb root capture at
+that call still reads RGB `(197,194,0)` at `(337,204)`. The root frame hashes
+are `2cf57250647ff49209d990c616b89bc934c4a173028911abfc874a9929aeeecc` at
+Flip return and
+`beffbd5385a31f06ea28b4d92fe11286018f627cdafbc5addaa405195f4b7c96` at the
+next scene-render call; only the sampled root pixel is equal, not the full
+frames.
+
+The GDB event order also records `BltFast` call site `0x441b8b` after the
+successful Flip return and before the next `FUN_00423c50` scene-render call.
+At its call boundary, the wrapper fields identify source surface `0x139cdf4`,
+destination `0x139d13c`, and `(x,y)=(0,0)` with flags `0x10`. This DAT 0
+sample did not capture the transfer return. The two scene-render target
+pointers and words establish different target addresses and contents at
+successive calls; they do not identify DirectDraw front/back semantics or
+pixel causality.
+
+The runtime report SHA-256 is
+`505608ffcea2b4ffaa449f0df2856c373cec146640cd44e76e0c64b682282769`; the
+single-call DAT 0 replay report is
+`782d6ff2542329679dd04c3c02979db733ff071afe506a60d310090456eb791f`. The
+corrected ignored contact sheet
+`analysis/raw/runtime-traces/mcr03/followup/20261103T134051Z-1461740/flip-next-scene-render-pixel-pair.png`
+has SHA-256
+`1e95d89acb3a6101c5423f57d22cdc186043c91ea732109ff1923dc19d6f0b66`.
+Reproduce the bounded call and replay with:
+
+```sh
+MCR03_TIMEOUT_SECONDS=185 MCR03_CAPTURE_DELAY_SECONDS=130 \
+  python3 analysis/scripts/probe_mcr06_race_visibility.py \
+    --iso '/run/media/nerver/Asphalt Duell' --course initial \
+    --select-row 3 --trace-resource-selectors --trace-map-call-entry \
+    --map-call-entry-after-runner-second 124
+
+python3 analysis/scripts/compare_mcr06_map_call_output.py \
+  --single-run analysis/raw/runtime-traces/mcr03/followup/20261103T134051Z-1461740 \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261103T134051Z-1461740/map-call-dat0-single-output-comparison.json
+```
+
+This cycle samples the render-target address at Flip return and at the next
+scene-render call, with a post-Flip `BltFast` call between them. The specific
+transfer result and root-pixel source remain unresolved for this DAT 0 run. No
+viewer code or 104-resource pipeline output changed.
+
+## 2026-11-03: direct row-3 output replay on desert course DAT 1
+
+Run `20261103T134648Z-1462921` selected the visible Kleinlaster / row 3 / DAT
+300 variant 8 on the desert course. The private-Xvfb smoke and canonical
+executable/DAT hash checks passed. The active-race gate in
+`map-call-entry.log` records cleared start lamps and two HUD-clock changes
+`[209,293]` over 5.05 seconds; no driving input was sent. The independent
+race-start screenshot shows LAP 0 with the active course scene, so this is a
+started-race sample, not a picker/menu capture.
+
+At runtime, `FUN_00423c50`'s caller-bound map pointer at scene `+0x414`
+matches the `FUN_0044c0c0` `this` pointer (`0x1fb61c`). Scene owner `+0x414b0`
+reads resource-ID candidate 1; the exact runtime visibility grid matches DAT
+resource 1. The grid SHA-256 is
+`362b2a23ee1c85277957c636b0742f14b86e536f8a5db40d8825d13ae63101e1`, with
+bounds `[139,273,31,93]`. `FUN_0044c0c0` uses rectangle `[292,216,372,240]`
+and raw offsets `[5753,2260]` (`0x1679/0x8d4`). The single-call comparator
+matches all 32 pointer-contiguous captured output rows against DAT 1; the
+portable replay expects 52 rows. The touched source cells are
+`(188,77)–(191,78)`. The result directly ties the desert owner candidate and
+runtime map to DAT 1 and reproduces the captured helper prefix, but does not
+assign draw/cull meaning to signed cell codes or explain uncaptured rows.
+
+The same call samples face 98 of the mode-1 renderer (210 vertices, 347 faces).
+All eight live material buffers match DAT 300 / variant 8. Its UV corners and
+selector match the repeated row-3 trace; indexed sample byte 65 at offset 766
+resolves through palette word `0xffe5` to RGB565 `0xc600` at `(337,204)`. The
+word equals the resolve at successful Flip return in render-target pointer
+`0x2c70020`. At the next `FUN_00423c50` scene-render call, target pointer
+`0x2d20020` holds `0x5acb` at that coordinate, while the root capture reads
+`(197,194,0)`. This DAT 1 run therefore reproduces the changing-target
+observation with the two render-target pointer values reversed from DAT 0 run
+`20261103T134051Z-1461740`. The GDB log orders a `BltFast` call after Flip
+return and before the next scene-render call. These addresses and words are
+sample-local observations; they do not establish surface roles or
+displayed-pixel causality.
+
+Static cross-reference: pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_0044c0c0` VA `0x44c0c0` / RVA `0x4c0c0`; its caller is
+`FUN_00423c50` at callsite VA `0x423d9d`. `FUN_0041dd00` reads owner
+`+0x414b0` before passing the selected resource buffer to `FUN_0044c6f0`;
+the sampled candidate value 1 is independently checked against the exact DAT
+1 runtime grid above. The post-Flip DirectDraw transfer call is at VA
+`0x441b8b` / RVA `0x41b8b`; disassembly of the same pinned executable shows
+the three-byte indirect vtable call at `+0x1c`, with immediate return site
+`0x441b8e` / RVA `0x41b8e`:
+
+```sh
+objdump -D -Mintel --start-address=0x441b83 --stop-address=0x441b93 \
+  '/run/media/nerver/Asphalt Duell/AsphaltDuell.exe'
+```
+
+The runtime report SHA-256 is
+`f9598c2fc0e3e0f08b0d7f650b2914d5bf8217965b5058bccdafacfa1f819608`; the
+single-call replay JSON SHA-256 is
+`c629a0ef02ed558c98c29c63b01d5dc99734e4a77d0ddffe214a96d87af6a92d`. The
+helper log SHA-256 is
+`e1825d00be9d6d38307b1fbc64d3fbe2370227543b044b5c894ca2c414c996c1`; the
+private root capture at the next scene-render call (legacy raw
+filename `map-call-next-lock-frame.ppm`) has SHA-256
+`eb5c6b065d8eaa8ece0d4bc514a80f4b95506ee69c59cb80ab93f4ab9feef72e`.
+The three-course capture sheet is
+`analysis/raw/runtime-traces/mcr03/followup/20261103T134648Z-1462921/row3-three-course-entry-pixel-comparison.png`
+with SHA-256
+`5fa37c408078232f30822ae61a010f7e0be0fe02265d3b14ede42a103ddb030f`.
+Reproduce the sample and replay with:
+
+```sh
+MCR03_TIMEOUT_SECONDS=185 MCR03_CAPTURE_DELAY_SECONDS=130 \
+  python3 analysis/scripts/probe_mcr06_race_visibility.py \
+    --iso '/run/media/nerver/Asphalt Duell' --course desert \
+    --select-row 3 --trace-resource-selectors --trace-map-call-entry \
+    --map-call-entry-after-runner-second 124
+
+python3 analysis/scripts/compare_mcr06_map_call_output.py \
+  --single-run analysis/raw/runtime-traces/mcr03/followup/20261103T134648Z-1462921 \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261103T134648Z-1462921/map-call-dat1-single-output-comparison.json
+```
+
+This closes row-3 direct helper-output replay coverage across DAT 0, DAT 1,
+and DAT 2 using the same selected vehicle row and variant. It does not complete
+course visibility in the viewer; that pipeline remains unchanged and
+`NOT_APPLIED`.
+
+## 2026-11-03: sample successful BltFast return and the Wine backbuffer trace
+
+Run `20261103T135931Z-1464649` repeats Kleinlaster row 3 / DAT 300 variant 8
+on desert course resource 1. The private-Xvfb and pinned-media checks passed;
+the active-race gate records two advancing HUD-clock captures `[222,267]`
+over 5.07 seconds, with no driving input. The DAT 1 helper replay again
+matches all 32 captured pointer-contiguous rows (52 predicted).
+
+The successful main-view Flip returns `EAX=1` at VA `0x421913`; the tracked
+render target `0x2c70020` still contains face-resolve word `0xc600` at
+`(337,204)`. The wrapper `FUN_00441b60` (VA `0x441b60` / RVA `0x41b60`)
+then calls the pinned three-byte indirect vtable instruction at VA
+`0x441b8b` / RVA `0x41b8b`; it resumes at `0x441b8e` / RVA
+`0x41b8e`. Runtime call fields record destination `0x139d46c`, source
+`0x12e50dc`, origin `(0,0)`, flags `0x10`. At the return instruction the
+HRESULT is `0` and the tracked target address `0x2cafec2` still contains
+`0xc600`. The next `FUN_00423c50` scene-render call receives target pointer
+`0x2d20020` / pitch 640, where `(337,204)` contains `0x5acb`. The call's scene
+pointer matches the helper owner, and the render-target pointer/pitch match
+the live renderer fields.
+
+The same-run Wine `+ddraw` trace corroborates the surface objects and the
+successful transfer boundary: its line 175063 records the `BltFast` call on
+interface `0139D46C` with source `012E50DC`; lines 175065 and 175076 record
+`Lock` on `012E50DC`. Wine reports that locked surface as
+`DDSCAPS_BACKBUFFER`, 640×480, pitch 1280 bytes, RGB565 masks
+`f800/07e0/001f` (lines 175067–175073 and 175078–175084). The manager's
+runtime `lock_surface_com` field is the same COM pointer `0x12e50dc`, and
+static `FUN_004413a0` (VA `0x4413a0` / RVA `0x413a0`) evidence shows the
+Lock result pointer/half-pitch flow into the renderer. This binds the sampled
+scene target to the locked
+backbuffer path in this Wine run; it does not assign native Windows surface
+roles or establish which later copy supplied the root pixel.
+
+The post-`BltFast` root capture and next scene-render root capture are
+byte-identical (SHA-256
+`3c783260da72f9921699299b47c4588e5e4324eb724cdc1fed5f0614f2e69697`). They
+both read RGB `(197,194,0)` at the marked coordinate, the RGB565 expansion of
+`0xc600`. The successful transfer did not change the tracked source-target
+word at its return; the next target pointer instead reads `0x5acb`. The
+post-Flip and post-transfer root captures differ in 315/307,200 viewport
+pixels, but the trace does not link those changes causally to `BltFast` or
+identify the displayed pixel's exact source. The corrected ignored sheet is
+`analysis/raw/runtime-traces/mcr03/followup/20261103T135931Z-1464649/flip-bltfast-next-scene-render-pixel.png`
+(SHA-256
+`37a1b0e60ddff5405f13d0e7a6c55991901039d9a97938e576f8fec4b6083ffa`).
+
+Pinned executable SHA-256:
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. Confirm
+the two disassembly boundaries with:
+
+```sh
+objdump -D -Mintel --start-address=0x421878 --stop-address=0x42188a \
+  '/run/media/nerver/Asphalt Duell/AsphaltDuell.exe'
+objdump -D -Mintel --start-address=0x441b83 --stop-address=0x441b93 \
+  '/run/media/nerver/Asphalt Duell/AsphaltDuell.exe'
+```
+
+The private runtime report SHA-256 is
+`bc758e664142f5c230ba9335b156150de3d8ff1efc3ce48074708648375a5460`; the
+DAT 1 single-call replay JSON SHA-256 is
+`566b86b57177a3bfefea85f64324143e83358bbb2d8053d1e0c69e4c04fb58db`. The
+helper/GDB log SHA-256 is
+`af17c47f7e715f7ea6f911016de982fe490e7853115f9c73743e26b5eff37f97`, and the
+ignored Wine trace SHA-256 is
+`e0614e5dee2f8dc3b2e967b8bb773e7a2c9a730acc5f994ba79c8210ddee4bf0`. Raw
+GDB marker names in this run use the earlier `VIEW_CALLSITE` / `NEXT_LOCK`
+labels; the corrected parser accepts those legacy markers while representing
+the event as the next scene-render call. New captures use the corrected names.
+
+Reproduce the runtime capture and deterministic helper replay with:
+
+```sh
+MCR03_TIMEOUT_SECONDS=185 MCR03_CAPTURE_DELAY_SECONDS=130 \
+  python3 analysis/scripts/probe_mcr06_race_visibility.py \
+    --iso '/run/media/nerver/Asphalt Duell' --course desert \
+    --select-row 3 --trace-resource-selectors --trace-map-call-entry \
+    --map-call-entry-after-runner-second 124
+
+python3 analysis/scripts/compare_mcr06_map_call_output.py \
+  --single-run analysis/raw/runtime-traces/mcr03/followup/20261103T135931Z-1464649 \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261103T135931Z-1464649/map-call-dat1-single-output-comparison.json
+```
+
+This cycle adds a successful transfer return plus a directly observed Wine
+backbuffer description and measurably corrects the call-boundary evidence. It
+narrows, but does not solve, root-pixel provenance; the 104-resource viewer
+pipeline and course-visibility status remain unchanged.

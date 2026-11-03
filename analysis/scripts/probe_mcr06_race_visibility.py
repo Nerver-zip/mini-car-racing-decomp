@@ -51,6 +51,7 @@ from probe_mcr06_picker_material_visibility import (
 
 
 REPO = Path(__file__).resolve().parents[2]
+EXPECTED_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
 SENDINPUT_HELPER_SOURCE = REPO / "analysis/scripts/mcr03-win32-sendinput.c"
 SENDINPUT_HELPER_WRAPPER = REPO / "analysis/raw/mcr03-win32-sendinput.exe"
 SENDINPUT_HELPER_BINARY = REPO / "analysis/raw/mcr03-win32-sendinput.exe.so"
@@ -570,7 +571,7 @@ def parse_directdraw_flip_capture(
     debug_text: str,
     run_dir: Path,
 ) -> dict[str, object]:
-    """Verify the private root capture after the main-view DirectDraw Flip."""
+    """Parse Flip, scene-render target, and post-Flip transfer captures."""
     flip = next(
         (line.strip() for line in debug_text.splitlines()
          if line.startswith("MCR06_DIRECTDRAW_FLIP_RETURN ")),
@@ -586,11 +587,25 @@ def parse_directdraw_flip_capture(
          if line.startswith("MCR06_DIRECTDRAW_FLIP_FRAME_CAPTURE=")),
         None,
     )
-    fields: dict[str, str] = {}
+    target_pixel = next(
+        (line.strip() for line in debug_text.splitlines()
+         if line.startswith("MCR06_TEXTURE_PIXEL_AT_FLIP_RETURN ")
+         or line.startswith("MCR06_TEXTURE_PIXEL_AT_FLIP_RETURN=")),
+        None,
+    )
+    next_scene_render_pixel = next(
+        (line.strip() for line in debug_text.splitlines()
+         if line.startswith("MCR06_TEXTURE_PIXEL_AT_NEXT_SCENE_RENDER ")
+         or line.startswith("MCR06_TEXTURE_PIXEL_AT_NEXT_SCENE_RENDER=")
+         or line.startswith("MCR06_TEXTURE_PIXEL_AT_NEXT_LOCK ")
+         or line.startswith("MCR06_TEXTURE_PIXEL_AT_NEXT_LOCK=")),
+        None,
+    )
+    flip_fields: dict[str, str] = {}
     for token in (flip or "").split()[1:]:
         if "=" in token:
             key, value = token.split("=", 1)
-            fields[key] = value
+            flip_fields[key] = value
     screen_fields: dict[str, str] = {}
     for token in (screen or "").split()[1:]:
         if "=" in token:
@@ -601,6 +616,93 @@ def parse_directdraw_flip_capture(
         if "=" in token:
             key, value = token.split("=", 1)
             surface_fields[key] = value
+    target_pixel_fields: dict[str, str] = {}
+    if target_pixel is not None:
+        payload = target_pixel.removeprefix("MCR06_TEXTURE_PIXEL_AT_FLIP_RETURN").lstrip(" =")
+        for token in payload.split():
+            if "=" in token:
+                key, value = token.split("=", 1)
+                target_pixel_fields[key] = value
+    if "locked_pixel_pointer" in target_pixel_fields:
+        target_pixel_fields.setdefault(
+            "render_target_pointer",
+            target_pixel_fields["locked_pixel_pointer"],
+        )
+    target_pixel_status = "not_captured"
+    if target_pixel is not None:
+        if "word" in target_pixel_fields:
+            target_pixel_status = "captured"
+        elif (
+            "outside_scene_render_target" in target_pixel
+            or "outside_locked_surface" in target_pixel
+        ):
+            target_pixel_status = "outside_target_bounds"
+    next_scene_render_fields: dict[str, str] = {}
+    if next_scene_render_pixel is not None:
+        marker_name = (
+            "MCR06_TEXTURE_PIXEL_AT_NEXT_SCENE_RENDER"
+            if "MCR06_TEXTURE_PIXEL_AT_NEXT_SCENE_RENDER" in next_scene_render_pixel
+            else "MCR06_TEXTURE_PIXEL_AT_NEXT_LOCK"
+        )
+        payload = next_scene_render_pixel.removeprefix(marker_name).lstrip(" =")
+        for token in payload.split():
+            if "=" in token:
+                key, value = token.split("=", 1)
+                next_scene_render_fields[key] = value
+    for old_name, new_name in (
+        ("locked_pixel_pointer", "render_target_pointer"),
+        ("previous_locked_pixel_pointer", "previous_render_target_pointer"),
+    ):
+        if old_name in next_scene_render_fields and new_name not in next_scene_render_fields:
+            next_scene_render_fields[new_name] = next_scene_render_fields[old_name]
+    next_scene_render_status = "not_captured"
+    if next_scene_render_pixel is not None:
+        if "word" in next_scene_render_fields:
+            next_scene_render_status = "captured"
+        elif (
+            "outside_target_bounds" in next_scene_render_pixel
+            or "outside_scene_render_target" in next_scene_render_pixel
+            or "outside_locked_surface" in next_scene_render_pixel
+        ):
+            next_scene_render_status = "outside_target_bounds"
+    next_scene_render_frame_path = run_dir / "map-call-next-scene-render-frame.ppm"
+    legacy_next_lock_frame_path = run_dir / "map-call-next-lock-frame.ppm"
+    if not next_scene_render_frame_path.is_file() and legacy_next_lock_frame_path.is_file():
+        next_scene_render_frame_path = legacy_next_lock_frame_path
+    next_scene_render_frame_marker = next(
+        (line.strip() for line in debug_text.splitlines()
+         if line.startswith("MCR06_NEXT_SCENE_RENDER_FRAME_CAPTURE=")
+         or line.startswith("MCR06_NEXT_LOCK_FRAME_CAPTURE=")),
+        None,
+    )
+    next_scene_render_frame_capture: dict[str, object] = {
+        "status": "not_captured",
+        "path": next_scene_render_frame_path.name,
+        "gdb_marker": next_scene_render_frame_marker,
+    }
+    if next_scene_render_frame_path.is_file():
+        try:
+            next_scene_render_image = Image.open(next_scene_render_frame_path).convert("RGB")
+            xy = (
+                [int(next_scene_render_fields["x"]), int(next_scene_render_fields["y"])]
+                if "x" in next_scene_render_fields and "y" in next_scene_render_fields
+                else None
+            )
+            next_scene_render_frame_capture.update({
+                "status": "captured",
+                "byte_count": next_scene_render_frame_path.stat().st_size,
+                "sha256": sha256(next_scene_render_frame_path.read_bytes()),
+                "dimensions": list(next_scene_render_image.size),
+                "target_pixel_rgb": (
+                    list(next_scene_render_image.getpixel(tuple(xy)))
+                    if xy is not None
+                    and 0 <= xy[0] < next_scene_render_image.width
+                    and 0 <= xy[1] < next_scene_render_image.height
+                    else None
+                ),
+            })
+        except OSError as error:
+            next_scene_render_frame_capture["reason"] = str(error)
 
     surface_transfer_calls: list[dict[str, str]] = []
     for marker_name, operation, callsite in (
@@ -615,7 +717,7 @@ def parse_directdraw_flip_capture(
         )
         if marker is None:
             continue
-        fields: dict[str, str] = {
+        transfer_fields: dict[str, str] = {
             "operation": operation,
             "callsite_va": callsite,
             "status": "captured",
@@ -625,20 +727,103 @@ def parse_directdraw_flip_capture(
             if "=" in token:
                 key, value = token.split("=", 1)
                 if key:
-                    fields[key] = value
+                    transfer_fields[key] = value
                 else:
-                    fields["capture_status"] = value
-        fields["gdb_marker"] = marker
-        surface_transfer_calls.append(fields)
+                    transfer_fields["capture_status"] = value
+        transfer_fields["gdb_marker"] = marker
+        surface_transfer_calls.append(transfer_fields)
+
+    bltfast_return = next(
+        (line.strip() for line in debug_text.splitlines()
+         if line.startswith("MCR06_BLTFAST_RETURN ")
+         or line.startswith("MCR06_BLTFAST_RETURN=")),
+        None,
+    )
+    bltfast_return_fields: dict[str, str] = {}
+    if bltfast_return is not None:
+        payload = bltfast_return.removeprefix("MCR06_BLTFAST_RETURN").lstrip(" =")
+        for token in payload.split():
+            if "=" in token:
+                key, value = token.split("=", 1)
+                bltfast_return_fields[key] = value
+    bltfast_return_status = "not_captured"
+    if bltfast_return is not None:
+        if "hresult" in bltfast_return_fields:
+            bltfast_return_status = "captured"
+        elif "target_outside_bound" in bltfast_return:
+            bltfast_return_status = "captured_target_outside_bound"
+    bltfast_frame_path = run_dir / "map-call-post-bltfast-return-frame.ppm"
+    bltfast_frame_marker = next(
+        (line.strip() for line in debug_text.splitlines()
+         if line.startswith("MCR06_BLTFAST_RETURN_FRAME_CAPTURE=")),
+        None,
+    )
+    bltfast_frame_capture: dict[str, object] = {
+        "status": "not_captured",
+        "path": bltfast_frame_path.name,
+        "gdb_marker": bltfast_frame_marker,
+    }
+    if bltfast_frame_path.is_file():
+        try:
+            bltfast_image = Image.open(bltfast_frame_path).convert("RGB")
+            xy = (
+                [int(bltfast_return_fields["x"]), int(bltfast_return_fields["y"])]
+                if "x" in bltfast_return_fields and "y" in bltfast_return_fields
+                else None
+            )
+            bltfast_frame_capture.update({
+                "status": "captured",
+                "byte_count": bltfast_frame_path.stat().st_size,
+                "sha256": sha256(bltfast_frame_path.read_bytes()),
+                "dimensions": list(bltfast_image.size),
+                "target_pixel_rgb": (
+                    list(bltfast_image.getpixel(tuple(xy)))
+                    if xy is not None
+                    and 0 <= xy[0] < bltfast_image.width
+                    and 0 <= xy[1] < bltfast_image.height
+                    else None
+                ),
+            })
+        except OSError as error:
+            bltfast_frame_capture["reason"] = str(error)
 
     path = run_dir / "map-call-post-flip-frame.ppm"
     report: dict[str, object] = {
         "status": "not_captured" if flip is None else "failed",
         "function_wrapper_va": "0x441650",
         "directdraw_flip_call_site_va": "0x42190e",
-        "return_site_va": fields.get("return_site", "0x421913"),
-        "program_counter": fields.get("pc"),
-        "wrapper_return_eax": fields.get("wrapper_return_eax"),
+        "return_site_va": flip_fields.get("return_site", "0x421913"),
+        "program_counter": flip_fields.get("pc"),
+        "wrapper_return_eax": flip_fields.get("wrapper_return_eax"),
+        "resolved_target_pixel_at_flip": {
+            "status": target_pixel_status,
+            "screen_xy": (
+                [int(target_pixel_fields["x"]), int(target_pixel_fields["y"])]
+                if "x" in target_pixel_fields and "y" in target_pixel_fields
+                else None
+            ),
+            "fields": target_pixel_fields,
+            "gdb_marker": target_pixel,
+            "capture_boundary": (
+                "renderer RGB565 target word sampled at main-view Flip return; "
+                "the target pointer is correlated to renderer +0x104/+0x108"
+            ),
+        },
+        "same_screen_pixel_at_next_scene_render": {
+            "status": next_scene_render_status,
+            "screen_xy": (
+                [int(next_scene_render_fields["x"]), int(next_scene_render_fields["y"])]
+                if "x" in next_scene_render_fields and "y" in next_scene_render_fields
+                else None
+            ),
+            "fields": next_scene_render_fields,
+            "gdb_marker": next_scene_render_pixel,
+            "capture_boundary": (
+                "same screen coordinate sampled from the render-target pointer passed "
+                "to the next FUN_00423c50 scene-render call after the traced Flip return"
+            ),
+        },
+        "next_scene_render_root_capture": next_scene_render_frame_capture,
         "surface_chain_gdb_marker": surface_chain,
         "surface_chain": {
             "manager": surface_fields.get("manager"),
@@ -646,12 +831,25 @@ def parse_directdraw_flip_capture(
             "lock_surface_com": surface_fields.get("lock_surface_com"),
             "other_surface_com": surface_fields.get("other_surface_com"),
             "current_unlock_surface_com": surface_fields.get("current_unlock_surface_com"),
-            "locked_pixel_pointer": surface_fields.get("locked_pixel_pointer"),
+            "render_target_pointer": surface_fields.get(
+                "render_target_pointer",
+                surface_fields.get("locked_pixel_pointer"),
+            ),
             "flip_equals_lock": surface_fields.get("flip_equals_lock"),
             "flip_equals_other": surface_fields.get("flip_equals_other"),
             "status": "captured" if surface_chain else "not_captured",
         },
         "surface_transfer_calls": surface_transfer_calls,
+        "bltfast_return": {
+            "status": bltfast_return_status,
+            "fields": bltfast_return_fields,
+            "gdb_marker": bltfast_return,
+            "capture_boundary": (
+                "HRESULT and tracked resolve-target word sampled at the caller's "
+                "first instruction after the pinned BltFast vtable call"
+            ),
+        },
+        "post_bltfast_return_root_capture": bltfast_frame_capture,
         "surface_transfer_capture_boundary": (
             "one-shot BltFast and Blt callsite breakpoints were enabled after "
             "the gated FUN_0044c0c0 entry and before the main-view Flip return; "
@@ -814,10 +1012,11 @@ def parse_textured_face_consumer_trace(
     }
 
 
-def parse_view_queue_surface_binding(debug_text: str) -> dict[str, object]:
+def parse_scene_render_target_binding(debug_text: str) -> dict[str, object]:
     line = next(
         (line.strip() for line in debug_text.splitlines()
-         if line.startswith("MCR06_VIEW_QUEUE_CORRELATION ")),
+         if line.startswith("MCR06_SCENE_RENDER_TARGET_CORRELATION ")
+         or line.startswith("MCR06_VIEW_QUEUE_CORRELATION ")),
         None,
     )
     if line is None:
@@ -827,32 +1026,41 @@ def parse_view_queue_surface_binding(debug_text: str) -> dict[str, object]:
         if "=" in token:
             key, value = token.split("=", 1)
             values[key] = value
-    matches = {
-        "scene_matches": values.get("scene_matches") == "1",
-        "surface_pointer_matches": values.get("surface_matches") == "1",
-        "pitch_matches": values.get("pitch_matches") == "1",
-    }
+    scene_matches = values.get("scene_matches") == "1"
+    target_matches = values.get("target_matches", values.get("surface_matches")) == "1"
+    pitch_matches = values.get("pitch_matches") == "1"
+    render_target_pointer = values.get(
+        "render_target_pointer",
+        values.get("locked_surface_pointer"),
+    )
+    target_pitch_words = values.get("target_pitch_words", values.get("half_pitch"))
     return {
-        "status": "matched" if all(matches.values()) else "partial_match",
-        "view_call_this": values.get("view_this"),
-        "view_call_return_address": values.get("return_address"),
-        "locked_surface_pointer_argument": values.get("locked_surface_pointer"),
-        "half_pitch_argument": values.get("half_pitch"),
+        "status": "matched" if scene_matches and target_matches and pitch_matches else "partial_match",
+        "scene_render_call_this": values.get("caller_this", values.get("view_this")),
+        "scene_render_call_return_address": values.get("return_address"),
+        "render_target_pointer_argument": render_target_pointer,
+        "target_pitch_words_argument": target_pitch_words,
         "map_helper_scene_this": values.get("helper_scene"),
         "renderer_plus_0x104_pointer": values.get("renderer_target_pointer"),
         "renderer_plus_0x108_pitch_words": values.get("renderer_pitch_words"),
-        "matches": matches,
+        "matches": {
+            "scene_this_matches_helper": scene_matches,
+            "target_pointer_matches_renderer": target_matches,
+            "target_pitch_matches_renderer": pitch_matches,
+        },
         "static_basis": {
             "FUN_004215c0_evidence": "ev_14d228ca4e6502b423204254e9ebddbcdd7bb34a503dcb32bcc2cdcba72eb735",
             "FUN_00423c50_evidence": "ev_5afaa2bf77421059a956b405fcf33ad293a018666b85efe91e3e6f89f71ab71a",
             "FUN_00441710_evidence": "ev_9fe633a7b6322b8a0f2d3c9c4ec8fbdfc8969b51a4bbe0b464bd17b907823614",
+            "callsite_va": "0x421880",
             "caller_return_address_va": "0x421885",
+            "canonical_executable_sha256": EXPECTED_EXE_SHA256,
         },
         "gdb_marker": line,
         "interpretation_boundary": (
-            "live equality check between FUN_00423c50's incoming DirectDraw lock "
-            "pointer/half-pitch and the renderer fields read by FUN_00417050; "
-            "surface presentation timing remains separate"
+            "live equality check between FUN_00423c50's incoming scene render-target "
+            "pointer/word pitch and renderer fields read by FUN_00417050; this callsite "
+            "is not a DirectDraw Lock call, and surface presentation timing remains separate"
         ),
     }
 
@@ -3779,7 +3987,7 @@ def main() -> int:
         capture = captures[-1]
 
         report = {
-            "schema": "mcr06-race-renderer-visibility-probe.v17",
+            "schema": "mcr06-race-renderer-visibility-probe.v19",
             "run_dir": str(run_dir),
             "course_choice": args.course,
             "model_row": model_row,
@@ -3983,7 +4191,7 @@ def main() -> int:
                 else None,
             ),
             "projected_face_target_buffers": projected_face_target_buffers,
-            "view_queue_surface_binding": parse_view_queue_surface_binding(
+            "scene_render_target_binding": parse_scene_render_target_binding(
                 debug_text
             ),
             "breakpoint_frame_capture": {

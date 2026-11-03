@@ -27,6 +27,8 @@ EXPECTED_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab
 EXPECTED_DAT_SHA256 = "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
 TILE_SIZE = 32
 MAX_OUTPUT_ROWS = 65_536
+COURSE_RESOURCE_IDS = {"initial": 0, "desert": 1, "second-next": 2}
+MODEL_VARIANT_8_DAT_IDS = (274, 287, 261, 300, 313, 352, 326, 339)
 
 
 class ComparisonError(ValueError):
@@ -67,11 +69,19 @@ def read_runtime_sample(run_dir: Path) -> dict[str, Any]:
         raise ComparisonError(f"{run_dir.name} post-run hashes differ from the pinned build")
     if report.get("canonical_dat_sha256") != EXPECTED_DAT_SHA256:
         raise ComparisonError(f"{run_dir.name} report is not bound to the pinned DAT")
-    if report.get("model_row") != 0 or report.get("course_choice") != "second-next":
-        raise ComparisonError(f"{run_dir.name} is not the expected Micro / DAT 2 sample")
+    model_row = report.get("model_row")
+    course_choice = report.get("course_choice")
+    if type(model_row) is not int or not 0 <= model_row < len(MODEL_VARIANT_8_DAT_IDS):
+        raise ComparisonError(f"{run_dir.name} has no supported picker model row")
+    if not isinstance(course_choice, str) or course_choice not in COURSE_RESOURCE_IDS:
+        raise ComparisonError(f"{run_dir.name} has no supported course resource selection")
     variants = report.get("model_dat_ids_by_variant", [])
-    if len(variants) <= 8 or variants[8] != 274:
-        raise ComparisonError(f"{run_dir.name} does not bind row 0 variant 8 to DAT 274")
+    expected_model_dat_id = MODEL_VARIANT_8_DAT_IDS[model_row]
+    if len(variants) <= 8 or variants[8] != expected_model_dat_id:
+        raise ComparisonError(
+            f"{run_dir.name} does not bind row {model_row} variant 8 "
+            f"to DAT {expected_model_dat_id}"
+        )
 
     helper = report.get("map_helper_call_entry", {})
     if helper.get("status") != "captured" or helper.get("function_va") != "0x44c0c0":
@@ -122,8 +132,9 @@ def read_runtime_sample(run_dir: Path) -> dict[str, Any]:
             raise ComparisonError(f"{run_dir.name} has no raw projected offset {name}")
         offsets.append(signed_i32(int(value, 16)))
 
+    course_resource_id = COURSE_RESOURCE_IDS[course_choice]
     # The call-local renderer and post-render sample must both identify the
-    # exact DAT 2 grid before its bytes are used for replay.
+    # exact course grid before its bytes are used for replay.
     correlations = helper.get("post_render_map_pointer_correlations", [])
     if not correlations or not all(item.get("matches_call_entry_map_object") for item in correlations):
         raise ComparisonError(f"{run_dir.name} call map does not match its renderer samples")
@@ -137,25 +148,28 @@ def read_runtime_sample(run_dir: Path) -> dict[str, Any]:
         for renderer in capture.get("renderers", []):
             if renderer.get("renderer_address") == renderer_address:
                 matching_renderers.append(renderer)
-    dat2_matches = []
+    course_matches = []
     for renderer in matching_renderers:
         grid = (
             renderer.get("visibility_map_call", {})
             .get("visibility_map_object", {})
             .get("grid_summary", {})
         )
-        dat2_matches.extend(
+        course_matches.extend(
             item
             for item in grid.get("decoded_dat_candidate_comparisons", [])
-            if item.get("resource_id") == 2
+            if item.get("resource_id") == course_resource_id
         )
-    if not dat2_matches or not all(
+    if not course_matches or not all(
         item.get("cell_bytes_match_exactly")
         and item.get("bounds_match")
         and item.get("dimensions_match")
-        for item in dat2_matches
+        and item.get("resource_id_matches_owner_candidate")
+        for item in course_matches
     ):
-        raise ComparisonError(f"{run_dir.name} runtime grid is not an exact DAT 2 match")
+        raise ComparisonError(
+            f"{run_dir.name} runtime grid is not an exact DAT {course_resource_id} match"
+        )
 
     returned = helper.get("observed_return", {})
     buffers = returned.get("output_buffers", {})
@@ -213,9 +227,10 @@ def read_runtime_sample(run_dir: Path) -> dict[str, Any]:
         "run_dir": str(run_dir),
         "report_sha256": sha256(report_bytes),
         "helper_log_sha256": helper.get("log_sha256"),
-        "model_row": report["model_row"],
+        "model_row": model_row,
         "vehicle_dat_variant_8": variants[8],
-        "course_choice": report["course_choice"],
+        "course_choice": course_choice,
+        "course_resource_id": course_resource_id,
         "movement_input_method": controlled_input.get("input_method"),
         "movement_input_sent": movement_input_sent,
         "race_gate_evidence": gate_evidence,
@@ -231,7 +246,7 @@ def read_runtime_sample(run_dir: Path) -> dict[str, Any]:
             name: {"bytes": len(data), "sha256": sha256(data)}
             for name, data in captured.items()
         },
-        "runtime_dat2_grid_sha256": dat2_matches[0].get("payload_grid_sha256"),
+        "runtime_course_grid_sha256": course_matches[0].get("payload_grid_sha256"),
     }
 
 
@@ -359,6 +374,8 @@ def compare_sample(sample: dict[str, Any], visibility: Any) -> dict[str, Any]:
     )
     valid_rows = [row for row in sample["rows"] if row["contiguous_output_row"]]
     compared = min(len(valid_rows), len(replay["rows"]))
+    if compared == 0:
+        raise ComparisonError(f"{sample['run_id']} has no contiguous current-call rows to compare")
     row_comparisons = []
     for row_slot in range(compared):
         actual = valid_rows[row_slot]["triples_left_right_code"]
@@ -396,10 +413,17 @@ def compare_sample(sample: dict[str, Any], visibility: Any) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dat", type=Path, default=Path("extracted/asphalt-duell/datfile.dat"))
-    parser.add_argument("--moving-run", type=Path, required=True)
-    parser.add_argument("--no-input-run", type=Path, required=True)
+    parser.add_argument("--moving-run", type=Path)
+    parser.add_argument("--no-input-run", type=Path)
+    parser.add_argument("--single-run", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+
+    pair_selected = args.moving_run is not None or args.no_input_run is not None
+    if args.single_run is not None and pair_selected:
+        parser.error("--single-run cannot be combined with --moving-run or --no-input-run")
+    if args.single_run is None and (args.moving_run is None or args.no_input_run is None):
+        parser.error("provide --single-run or both --moving-run and --no-input-run")
 
     archive = args.dat.read_bytes()
     archive_sha256 = sha256(archive)
@@ -407,30 +431,53 @@ def main() -> int:
         raise ComparisonError("local DAT SHA-256 does not match the pinned archive")
     if len(archive) < 425 * 8:
         raise ComparisonError("canonical DAT index is truncated")
-    offset, length = struct.unpack_from("<II", archive, 2 * 8)
+    if args.single_run is not None:
+        samples = [read_runtime_sample(args.single_run)]
+        comparison_mode = "single-runtime-call"
+    else:
+        moving = read_runtime_sample(args.moving_run)
+        no_input = read_runtime_sample(args.no_input_run)
+        if moving["model_row"] != no_input["model_row"]:
+            raise ComparisonError("moving and no-input runs select different vehicle rows")
+        if moving["course_choice"] != no_input["course_choice"]:
+            raise ComparisonError("moving and no-input runs select different courses")
+        if moving["course_resource_id"] != no_input["course_resource_id"]:
+            raise ComparisonError("moving and no-input runs select different map resources")
+        if moving["movement_input_sent"] is not True or no_input["movement_input_sent"] is not False:
+            raise ComparisonError("the selected run pair does not separate gated input from no input")
+        samples = [moving, no_input]
+        comparison_mode = "matched-input-no-input"
+
+    resource_id = samples[0]["course_resource_id"]
+    if any(
+        sample["model_row"] != samples[0]["model_row"]
+        or sample["course_choice"] != samples[0]["course_choice"]
+        or sample["course_resource_id"] != resource_id
+        for sample in samples
+    ):
+        raise ComparisonError("runtime samples do not select the same vehicle row and course")
+    offset, length = struct.unpack_from("<II", archive, resource_id * 8)
     if offset < 425 * 8 or length == 0 or offset + length > len(archive):
-        raise ComparisonError("DAT 2 extent is invalid")
+        raise ComparisonError(f"DAT {resource_id} extent is invalid")
     visibility = parse_visibility_payload(archive[offset : offset + length])
     local_grid_sha256 = sha256(bytes(cell.code & 0xFF for cell in visibility.cells))
 
-    moving = read_runtime_sample(args.moving_run)
-    no_input = read_runtime_sample(args.no_input_run)
-    if any(
-        sample["runtime_dat2_grid_sha256"] != local_grid_sha256
-        for sample in (moving, no_input)
-    ):
-        raise ComparisonError("local DAT 2 grid bytes differ from a runtime map match")
-    comparisons = [compare_sample(moving, visibility), compare_sample(no_input, visibility)]
-    if moving["movement_input_sent"] is not True or no_input["movement_input_sent"] is not False:
-        raise ComparisonError("the selected run pair does not separate gated input from no input")
+    if any(sample["runtime_course_grid_sha256"] != local_grid_sha256 for sample in samples):
+        raise ComparisonError(
+            f"local DAT {resource_id} grid bytes differ from a runtime map match"
+        )
+    comparisons = [compare_sample(sample, visibility) for sample in samples]
     if any(not item["row_comparison"]["all_compared_rows_match"] for item in comparisons):
-        raise ComparisonError("one or more contiguous runtime rows differ from DAT 2 replay")
+        raise ComparisonError(
+            f"one or more contiguous runtime rows differ from DAT {resource_id} replay"
+        )
 
     result = {
-        "schema": "mcr06-map-call-output-comparison.v1",
+        "schema": "mcr06-map-call-output-comparison.v2",
+        "comparison_mode": comparison_mode,
         "canonical_executable_sha256": EXPECTED_EXE_SHA256,
         "canonical_dat_sha256": archive_sha256,
-        "dat_resource_id": 2,
+        "dat_resource_id": resource_id,
         "dat_resource_payload_bytes": length,
         "dat_resource_grid_sha256": local_grid_sha256,
         "dat_resource_tile_bounds": [
@@ -451,25 +498,44 @@ def main() -> int:
         },
         "samples": comparisons,
         "summary": {
-            "same_vehicle_row": moving["model_row"] == no_input["model_row"],
-            "same_course": moving["course_choice"] == no_input["course_choice"],
-            "same_map_resource": 2,
+            "vehicle_row": samples[0]["model_row"],
+            "course_choice": samples[0]["course_choice"],
+            "same_map_resource": resource_id,
             "direct_raw_offsets_replay_exactly": True,
-            "moving_exact_rows": comparisons[0]["row_comparison"]["exact_rows"],
-            "moving_compared_rows": comparisons[0]["row_comparison"]["captured_contiguous_rows_compared"],
-            "no_input_exact_rows": comparisons[1]["row_comparison"]["exact_rows"],
-            "no_input_compared_rows": comparisons[1]["row_comparison"]["captured_contiguous_rows_compared"],
+            "sample_row_counts": [
+                {
+                    "run_id": item["run_id"],
+                    "movement_input_sent": item["movement_input_sent"],
+                    "exact_rows": item["row_comparison"]["exact_rows"],
+                    "compared_rows": item["row_comparison"]["captured_contiguous_rows_compared"],
+                    "replay_expected_rows": item["replay"]["expected_output_rows"],
+                    "nonzero_source_tiles": sorted(
+                        {
+                            tuple(source["tile_xy"])
+                            for source in item["row_comparison"]["nonzero_run_source_cells"]
+                        }
+                    ),
+                }
+                for item in comparisons
+            ],
             "no_input_nonzero_source_tiles": sorted(
                 {
                     tuple(source["tile_xy"])
-                    for source in comparisons[1]["row_comparison"]["nonzero_run_source_cells"]
+                    for item in comparisons
+                    if item["movement_input_sent"] is False
+                    for source in item["row_comparison"]["nonzero_run_source_cells"]
                 }
             ),
-            "input_gate_boundary": (
-                "The moving run report records a green-to-dark race-start gate, "
-                "advancing HUD clock, then Win32 SendInput Up; the no-input run "
-                "passed the active-clock gate and sent no driving input."
+            "moving_nonzero_source_tiles": sorted(
+                {
+                    tuple(source["tile_xy"])
+                    for item in comparisons
+                    if item["movement_input_sent"] is True
+                    for source in item["row_comparison"]["nonzero_run_source_cells"]
+                }
             ),
+            "input_gate_boundary": "Every runtime sample passed its reported active-race gate; "
+            "movement inputs, if any, were recorded after the gate.",
         },
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

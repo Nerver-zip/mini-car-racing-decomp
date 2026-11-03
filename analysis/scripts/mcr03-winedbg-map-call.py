@@ -16,13 +16,20 @@ import time
 
 
 FUNCTION_ENTRY = 0x0044C0C0
-VIEW_QUEUE_CALL_SITE = 0x00421880
+# FUN_004215c0 calls FUN_00423c50 at VA 0x421880 with the render target and
+# word pitch. This is a scene-render callsite, not a DirectDraw Lock call.
+SCENE_RENDER_CALL_SITE = 0x00421880
 # FUN_004215c0 calls FUN_00441650 at 0x42190e and resumes here after the
 # wrapper's IDirectDrawSurface::Flip call at vtable offset 0x2c.
 DIRECTDRAW_FLIP_RETURN_SITE = 0x00421913
 # Surface wrappers call DirectDraw BltFast/Blt at these pinned-build sites.
 # These breakpoints are armed only after the gated map-helper entry.
 DIRECTDRAW_BLTFAST_CALL_SITE = 0x00441B8B
+# In canonical Asphalt Duell SHA-256
+# 75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af, the
+# indirect vtable call at 0x441b8b is three bytes long; 0x441b8e is its
+# immediate HRESULT return site.
+DIRECTDRAW_BLTFAST_RETURN_SITE = 0x00441B8E
 DIRECTDRAW_BLT_CALL_SITE = 0x00441E39
 # Directly read from [ESP] at the canonical-build call entry in the previous
 # row-0 runtime sample. The return-site breakpoint is confirmed again on each
@@ -352,7 +359,7 @@ set $mcr06_resolve_target = *(unsigned int *)($ecx + 0x104)
 set $mcr06_resolve_target_pitch = *(unsigned int *)($ecx + 0x108)
 set $mcr06_resolve_origin_x = *(int *)($ecx + 0x144)
 set $mcr06_resolve_origin_y = *(int *)($ecx + 0x148)
-printf "MCR06_TEXTURE_RESOLVE_ENTRY renderer=%#x mode=%u source=%#x source_pitch_words=%u source_width=%u source_height=%u target=%#x target_pitch_words=%u origin_x=%d origin_y=%d target_matches_view_lock=%u\n", $ecx, $mcr06_resolve_mode, $mcr06_resolve_source, $mcr06_resolve_source_pitch, $mcr06_resolve_source_width, $mcr06_resolve_source_height, $mcr06_resolve_target, $mcr06_resolve_target_pitch, $mcr06_resolve_origin_x, $mcr06_resolve_origin_y, $mcr06_resolve_target == $mcr06_view_surface
+printf "MCR06_TEXTURE_RESOLVE_ENTRY renderer=%#x mode=%u source=%#x source_pitch_words=%u source_width=%u source_height=%u target=%#x target_pitch_words=%u origin_x=%d origin_y=%d target_matches_scene_render_target=%u\n", $ecx, $mcr06_resolve_mode, $mcr06_resolve_source, $mcr06_resolve_source_pitch, $mcr06_resolve_source_width, $mcr06_resolve_source_height, $mcr06_resolve_target, $mcr06_resolve_target_pitch, $mcr06_resolve_origin_x, $mcr06_resolve_origin_y, $mcr06_resolve_target == $mcr06_scene_target_pointer
 if $mcr06_resolve_mode == 1 && $mcr06_resolve_source_pitch > 0 && $mcr06_resolve_target_pitch > 0 && $mcr06_face_probe_output >= $mcr06_resolve_source && $mcr06_face_probe_output < $mcr06_resolve_source + $mcr06_resolve_source_pitch * $mcr06_resolve_source_height * 2 && $mcr06_resolve_target >= 0x10000 && $mcr06_resolve_target + 640 * 480 * 2 <= 0x4000000
 set $mcr06_resolve_output_offset = $mcr06_face_probe_output - $mcr06_resolve_source
 set $mcr06_resolve_source_y = $mcr06_resolve_output_offset / ($mcr06_resolve_source_pitch * 2)
@@ -492,6 +499,7 @@ printf "MCR06_TEXTURE_FACE_TARGET=not_found screen_x={target_x} screen_y={target
 end
 '''
     run_dir = capture_path.parent
+    next_scene_render_capture_path = run_dir / "map-call-next-scene-render-frame.ppm"
     records_dump_path = run_dir / "map-call-return-records.bin"
     row_pointers_dump_path = run_dir / "map-call-return-row-pointers.bin"
     row_word_counts_dump_path = run_dir / "map-call-return-row-word-counts.bin"
@@ -526,10 +534,18 @@ end
 set confirm off
 target remote localhost:{port}
 handle SIGSEGV nostop noprint nopass
-set $mcr06_view_this = 0
-set $mcr06_view_return = 0
-set $mcr06_view_surface = 0
-set $mcr06_view_pitch = 0
+set $mcr06_scene_caller_this = 0
+set $mcr06_scene_call_return = 0
+set $mcr06_scene_target_pointer = 0
+set $mcr06_scene_target_pitch_words = 0
+set $mcr06_scene_render_call_count = 0
+set $mcr06_first_scene_target_pointer = 0
+set $mcr06_first_scene_target_pitch_words = 0
+set $mcr06_resolve_target_address = 0
+set $mcr06_resolve_expected = 0
+set $mcr06_flip_target_x = -1
+set $mcr06_flip_target_y = -1
+set $mcr06_flip_target_word = 0
 break *0x{CALL_RETURN_SITE:08x}
 commands 1
 silent
@@ -547,16 +563,34 @@ commands 2
 silent
 {post_consumer_commands}
 end
-break *0x{VIEW_QUEUE_CALL_SITE:08x}
+break *0x{SCENE_RENDER_CALL_SITE:08x}
 commands 3
 silent
-set $mcr06_view_this = $ecx
-set $mcr06_view_return = 0x00421885
-set $mcr06_view_surface = *(unsigned int *)$esp
-set $mcr06_view_pitch = *(unsigned int *)($esp + 4)
-printf "MCR06_VIEW_CALLSITE callsite=%#x this=%#x return_address=%#x locked_surface_pointer=%#x half_pitch=%u\\n", $pc, $mcr06_view_this, $mcr06_view_return, $mcr06_view_surface, $mcr06_view_pitch
+set $mcr06_scene_render_call_count = $mcr06_scene_render_call_count + 1
+set $mcr06_scene_caller_this = $ecx
+set $mcr06_scene_call_return = 0x00421885
+set $mcr06_scene_target_pointer = *(unsigned int *)$esp
+set $mcr06_scene_target_pitch_words = *(unsigned int *)($esp + 4)
+printf "MCR06_SCENE_RENDER_CALLSITE callsite=%#x function=0x423c50 this=%#x return_address=%#x render_target_pointer=%#x target_pitch_words=%u call_count=%u\\n", $pc, $mcr06_scene_caller_this, $mcr06_scene_call_return, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words, $mcr06_scene_render_call_count
+if $mcr06_scene_render_call_count == 1
+set $mcr06_first_scene_target_pointer = $mcr06_scene_target_pointer
+set $mcr06_first_scene_target_pitch_words = $mcr06_scene_target_pitch_words
 disable 3
 continue
+else
+if $mcr06_resolve_target_address >= 0x10000 && $mcr06_flip_target_x >= 0 && $mcr06_flip_target_x < $mcr06_scene_target_pitch_words && $mcr06_flip_target_y >= 0 && $mcr06_flip_target_y < 480 && $mcr06_scene_target_pointer >= 0x10000 && $mcr06_scene_target_pitch_words > 0 && $mcr06_scene_target_pointer + $mcr06_scene_target_pitch_words * 480 * 2 <= 0x4000000
+set $mcr06_next_scene_target_address = $mcr06_scene_target_pointer + (($mcr06_flip_target_y * $mcr06_scene_target_pitch_words + $mcr06_flip_target_x) * 2)
+set $mcr06_next_scene_target_word = *(unsigned short *)$mcr06_next_scene_target_address
+printf "MCR06_TEXTURE_PIXEL_AT_NEXT_SCENE_RENDER x=%u y=%u address=%#x word=%#x pitch_words=%u render_target_pointer=%#x previous_render_target_pointer=%#x previous_flip_word=%#x resolve_word=%#x matches_resolve=%u\\n", $mcr06_flip_target_x, $mcr06_flip_target_y, $mcr06_next_scene_target_address, $mcr06_next_scene_target_word, $mcr06_scene_target_pitch_words, $mcr06_scene_target_pointer, $mcr06_first_scene_target_pointer, $mcr06_flip_target_word, $mcr06_resolve_expected, $mcr06_next_scene_target_word == $mcr06_resolve_expected
+else
+printf "MCR06_TEXTURE_PIXEL_AT_NEXT_SCENE_RENDER=outside_target_bounds address=%#x x=%d y=%d pointer=%#x pitch_words=%u\\n", $mcr06_resolve_target_address, $mcr06_flip_target_x, $mcr06_flip_target_y, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words
+end
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{next_scene_render_capture_path}"
+printf "MCR06_NEXT_SCENE_RENDER_FRAME_CAPTURE=attempted path={next_scene_render_capture_path}\\n"
+disable 3
+detach
+quit
+end
 end
 break *0x{FUNCTION_ENTRY:08x}
 commands 4
@@ -583,7 +617,7 @@ printf \"MCR06_RECT ptr=%#x x0=%d y0=%d x1=%d y1=%d\\n\", $mcr06_rect, *(int *)$
 shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 \"ppm:{capture_path}\"
 {surface_commands}
 {entry_target_commands}
-printf "MCR06_VIEW_QUEUE_CORRELATION view_this=%#x return_address=%#x locked_surface_pointer=%#x half_pitch=%u helper_scene=%#x renderer_target_pointer=%#x renderer_pitch_words=%u scene_matches=%u surface_matches=%u pitch_matches=%u\\n", $mcr06_view_this, $mcr06_view_return, $mcr06_view_surface, $mcr06_view_pitch, $mcr06_scene_this, $mcr06_entry_target, $mcr06_entry_pitch, $mcr06_view_this == $mcr06_scene_this, $mcr06_view_surface == $mcr06_entry_target, $mcr06_view_pitch == $mcr06_entry_pitch
+printf "MCR06_SCENE_RENDER_TARGET_CORRELATION caller_this=%#x return_address=%#x render_target_pointer=%#x target_pitch_words=%u helper_scene=%#x renderer_target_pointer=%#x renderer_pitch_words=%u scene_matches=%u target_matches=%u pitch_matches=%u\\n", $mcr06_scene_caller_this, $mcr06_scene_call_return, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words, $mcr06_scene_this, $mcr06_entry_target, $mcr06_entry_pitch, $mcr06_scene_caller_this == $mcr06_scene_this, $mcr06_scene_target_pointer == $mcr06_entry_target, $mcr06_scene_target_pitch_words == $mcr06_entry_pitch
 disable 4
 enable 6
 enable 7
@@ -599,14 +633,24 @@ set $mcr06_flip_surface_com = *(unsigned int *)($mcr06_flip_manager + 0x18)
 set $mcr06_lock_surface_com = *(unsigned int *)($mcr06_flip_manager + 0x1c)
 set $mcr06_other_surface_com = *(unsigned int *)($mcr06_flip_manager + 0x20)
 set $mcr06_unlocked_surface_com = *(unsigned int *)($mcr06_flip_manager + 0x34)
-printf "MCR06_DIRECTDRAW_SURFACE_CHAIN manager=%#x flip_surface_com=%#x lock_surface_com=%#x other_surface_com=%#x current_unlock_surface_com=%#x locked_pixel_pointer=%#x flip_equals_lock=%u flip_equals_other=%u\\n", $mcr06_flip_manager, $mcr06_flip_surface_com, $mcr06_lock_surface_com, $mcr06_other_surface_com, $mcr06_unlocked_surface_com, $mcr06_view_surface, $mcr06_flip_surface_com == $mcr06_lock_surface_com, $mcr06_flip_surface_com == $mcr06_other_surface_com
+printf "MCR06_DIRECTDRAW_SURFACE_CHAIN manager=%#x flip_surface_com=%#x lock_surface_com=%#x other_surface_com=%#x current_unlock_surface_com=%#x render_target_pointer=%#x flip_equals_lock=%u flip_equals_other=%u\\n", $mcr06_flip_manager, $mcr06_flip_surface_com, $mcr06_lock_surface_com, $mcr06_other_surface_com, $mcr06_unlocked_surface_com, $mcr06_scene_target_pointer, $mcr06_flip_surface_com == $mcr06_lock_surface_com, $mcr06_flip_surface_com == $mcr06_other_surface_com
 else
 printf "MCR06_DIRECTDRAW_SURFACE_CHAIN=manager_outside_bound manager=%#x\\n", $mcr06_flip_manager
 end
 printf "MCR06_DIRECTDRAW_FLIP_RETURN pc=%#x return_site=0x421913 flip_call_site=0x42190e wrapper=0x441650 wrapper_return_eax=%#x\\n", $pc, $eax
+if $mcr06_resolve_target_address >= $mcr06_scene_target_pointer && $mcr06_scene_target_pointer >= 0x10000 && $mcr06_scene_target_pitch_words > 0 && $mcr06_resolve_target_address + 2 <= $mcr06_scene_target_pointer + $mcr06_scene_target_pitch_words * 480 * 2
+set $mcr06_flip_target_offset = $mcr06_resolve_target_address - $mcr06_scene_target_pointer
+set $mcr06_flip_target_x = ($mcr06_flip_target_offset % ($mcr06_scene_target_pitch_words * 2)) / 2
+set $mcr06_flip_target_y = $mcr06_flip_target_offset / ($mcr06_scene_target_pitch_words * 2)
+set $mcr06_flip_target_word = *(unsigned short *)$mcr06_resolve_target_address
+printf "MCR06_TEXTURE_PIXEL_AT_FLIP_RETURN address=%#x x=%u y=%u render_target_pointer=%#x word=%#x resolve_word=%#x matches_resolve=%u\\n", $mcr06_resolve_target_address, $mcr06_flip_target_x, $mcr06_flip_target_y, $mcr06_scene_target_pointer, $mcr06_flip_target_word, $mcr06_resolve_expected, $mcr06_flip_target_word == $mcr06_resolve_expected
+else
+printf "MCR06_TEXTURE_PIXEL_AT_FLIP_RETURN=outside_scene_render_target address=%#x render_target_pointer=%#x pitch_words=%u\\n", $mcr06_resolve_target_address, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words
+end
 shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{post_flip_capture_path}"
-detach
-quit
+disable 5
+enable 3
+continue
 end
 disable 5
 break *0x{DIRECTDRAW_BLTFAST_CALL_SITE:08x}
@@ -627,6 +671,7 @@ else
 printf "MCR06_BLTFAST_CALL=wrapper_outside_bound pc=%#x wrapper=%#x\\n", $pc, $mcr06_bltfast_wrapper
 end
 disable 6
+enable 13
 continue
 end
 disable 6
@@ -653,6 +698,21 @@ continue
 end
 disable 7
 {textured_face_trace_breakpoints(texture_target_xy)}
+break *0x{DIRECTDRAW_BLTFAST_RETURN_SITE:08x}
+commands 13
+silent
+if $mcr06_resolve_target_address >= 0x10000 && $mcr06_resolve_target_address + 2 <= 0x4000000
+set $mcr06_bltfast_target_word = *(unsigned short *)$mcr06_resolve_target_address
+printf "MCR06_BLTFAST_RETURN pc=%#x hresult=%#x destination_surface=%#x source_surface=%#x x=%u y=%u target_address=%#x target_word=%#x resolve_word=%#x target_matches_resolve=%u\\n", $pc, $eax, $mcr06_bltfast_this, $mcr06_bltfast_source, $mcr06_flip_target_x, $mcr06_flip_target_y, $mcr06_resolve_target_address, $mcr06_bltfast_target_word, $mcr06_resolve_expected, $mcr06_bltfast_target_word == $mcr06_resolve_expected
+else
+printf "MCR06_BLTFAST_RETURN=target_outside_bound pc=%#x hresult=%#x destination_surface=%#x source_surface=%#x target_address=%#x\\n", $pc, $eax, $mcr06_bltfast_this, $mcr06_bltfast_source, $mcr06_resolve_target_address
+end
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{capture_path.parent / 'map-call-post-bltfast-return-frame.ppm'}"
+printf "MCR06_BLTFAST_RETURN_FRAME_CAPTURE=attempted path={capture_path.parent / 'map-call-post-bltfast-return-frame.ppm'}\\n"
+disable 13
+continue
+end
+disable 13
 continue
 """
 
@@ -812,7 +872,7 @@ def main() -> int:
                     stdout=gdb_log,
                     stderr=subprocess.STDOUT,
                     text=True,
-                    timeout=35 if texture_target_xy is not None else 12,
+                    timeout=35 if texture_target_xy is not None else 30,
                 )
         except subprocess.TimeoutExpired as error:
             output = gdb_log_path.read_text(errors="replace")
