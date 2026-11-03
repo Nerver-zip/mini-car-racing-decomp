@@ -2097,8 +2097,8 @@ near-time captures. They do not mark the 104-resource viewer-to-original-image
 matrix as compared; that matrix remains `NOT_COMPARED`, and per-resource
 course visibility remains `NOT_APPLIED`.
 
-PR #8 remains Draft. At the current check recorded for head `0932830`, GitHub
-reported no check runs; the latest recorded CI run on prior head `21eaace`
-concluded `skipped` under `main`'s Draft-PR policy. This is not a build or test
-pass. Protected remote validation remains unavailable because no protected
-asset workflow, runner, or branch protection is configured.
+PR #8 remains Draft. At head `0932830`, GitHub reported no check runs; after
+the follow-up documentation push, head `7dba6bd` reported `linux: SKIPPED`
+under `main`'s Draft-PR policy. Neither state is a build or test pass.
+Protected remote validation remains unavailable because no protected asset
+workflow, runner, or branch protection is configured.

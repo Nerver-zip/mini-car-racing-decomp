@@ -3303,5 +3303,6 @@ captions. The repository is private, so no public accessibility claim is made.
 The PR remains open and Draft. At head `0932830`, GitHub returned an empty
 check rollup; the most recent recorded `CI` run was on prior head `21eaace` and
 concluded `skipped` under `main`'s Draft-PR condition. Neither is validation.
-The current head has no protected build/test result, and no merge was
-performed.
+After the follow-up documentation push, head `7dba6bd` reports `linux:
+SKIPPED` under the same Draft condition; this also is not validation. No
+protected build/test result is available, and no merge was performed.
