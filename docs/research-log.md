@@ -2072,3 +2072,1233 @@ and roadmap. The next high-value cycle should capture runtime angle and frame
 more tightly while comparing textured appearance, or vary the automated input
 delivery path before using movement as visibility evidence. The PR remains
 Draft; no merge was performed.
+
+## MCR-06: compare a live race surface with DirectDraw pixels
+
+2026-11-03. Isolated Wine run `20261103T001101Z-1220728` passed the private
+Xvfb smoke and canonical EXE/DAT checks, reached the active race clock, and
+sampled the Micro / row-0 / variant-8 mode-1 renderer. Its 110×30 RGB565
+offscreen surface projects to `[302,206,357,236]`. Against the near-time
+DirectDraw screenshot, the existing horizontal RGB565 pair resolve matches
+805 of 1,121 fully covered pixels exactly; all 1,121 are within one channel
+level, with mean absolute channel error 0.142. This is direct evidence for
+one vehicle/frame's projection rectangle and pixel conversion, not all-row
+parity. Screenshot and memory reads are not frame-locked, and pairs containing
+zero are excluded because the DirectDraw underlay was not captured.
+
+The post-start Arrow Up helper now treats the lamp transition and two
+successive HUD-clock changes as one bounded gate, so no key is sent when the
+active race cannot be verified within the configured wait. The gated XTEST
+retry still produced no observed motion; the manually confirmed control
+mapping stands, while automated game-side receipt remains unresolved. The
+next useful runtime comparison is a different model row; an identical XTEST
+retry is not justified by the current evidence. The focused race probe now
+selects Kleinwagen explicitly and records its picker label for that cycle.
+
+The 104-resource viewer pipeline remains unchanged at 104/104 required stages;
+original-image comparisons remain `NOT_COMPARED` and viewer course masks
+remain `NOT_APPLIED`. Draft PR #8 was not merged or marked ready.
+
+## MCR-06: correct picker target origin and compare five live rows
+
+The picker probe initially compared bytes from the locked target pointer base.
+The pinned `FUN_00414d00` pseudocode (RVA `0x14d00`, evidence
+`ev_5fdc3fa7108670b2ec9ee9d6b1fe5fa243253e726a2d13cac7bdf18125fea2bd`)
+shows its destination write starts at that base plus renderer origin fields
+`+0x144/+0x148`, using pitch `+0x14`. I fixed the bounded sampler to read and
+score the actual origin-offset rectangle, with a regression for padded pitch.
+The earlier originless 100% Micro panel match is withdrawn as vehicle-pixel
+evidence.
+
+Isolated run `20261103T011959Z-1236635` used the canonical hash-pinned EXE/DAT,
+passed private-Xvfb smoke and post-run checks, and completed five picker rows
+with matching visible labels and sampled memory rows. Mode-2 output extents
+range from 45×48 through 127×45; each target sample is within 7.846 ms of its
+screenshot file mtime. Corrected best ROI placements overlap the cars, with
+19.63–45.47% exact RGB888 pixels and mean channel errors 23.96–69.93. The
+comparison includes destination underlay and is partial evidence, not parity.
+Report SHA-256 is
+`fd4e9cd0c3e5f0f5efa0556f9fc45052ed07dec0b61807d38c4982fc3f8e005a`; the
+buffer-free file-access trace SHA-256 is
+`0aa44da55d2a42f5716b54930c99c9e23b75f41c6b2292a89bb8b919e6fd26b3`. All
+captures and traces remain ignored under `analysis/raw/`.
+
+The origin correction establishes the live destination layout and plausible
+screen placement but leaves substantial pixel error. The next focused work is
+to reduce screenshot/presentation phase uncertainty and separate underlay from
+vehicle coverage. The owner-confirmed Up control will be sampled only after a
+race-start gate observes cleared lamps and advancing HUD time. The 104-resource
+pipeline remains 104/104 required stages passing; original-image comparisons
+remain `NOT_COMPARED`, course visibility remains `NOT_APPLIED`, and PR #8
+remains Draft.
+
+## MCR-06: replicate active race projection on three model rows
+
+2026-11-03. Added an explicitly selected Kleinwagen / row-1 path to the race
+probe and a fail-closed active-clock check for appearance captures. The
+initial-course probe captures the HUD clock at 106, 109, 112, and 115 seconds
+and refuses the final renderer sample unless two successive intervals change
+at least eight pixels in the clock region. No key is sent in these appearance
+runs. The Kleinwagen run passed with deltas `[331,143,98]`; its picker label is
+visually confirmed, all eight live material buffers match DAT 287 variant 8,
+and its 126 source vertices match the DAT sequence after translation
+`[0,208,0]`. Its 64 generated wheel vertices are within one coordinate unit,
+with all group markers matching.
+
+The default Straßenkreuzer / row-2 run passed the same clock check with
+`[271,143,98]`, and its picker label is visibly confirmed. All seven live
+material buffers match DAT 261 variant 8; 134 source vertices match the DAT
+sequence after translation `[0,138,0]`, and all 64 generated wheel vertices
+are within one unit with group markers matching. Both rows report live mode 1,
+mask `0x6`, and zero suppressed row runs. Along with Micro / row 0 / DAT 274
+from run `20261103T001101Z-1220728`, this gives three distinct runtime model
+selections that use variant 8 and reproduce the source mesh after an exact
+row-specific translation.
+
+At their measured screen rectangles, the native RGB565 horizontal-pair
+resolve matches 979/1,301 Kleinwagen pixels and 1,213/1,758 Straßenkreuzer
+pixels exactly; every compared pixel is within one channel level (mean
+absolute errors 0.109 and 0.159; max error 1). The prior Micro result is
+805/1,121 exact, also with max error 1. These near-time captures provide new
+verified geometry and appearance behavior for three models; they do not
+recover picker projection, explain zero-pixel underlay, attribute individual
+face corners/UVs, or apply course masks. The 104-resource original-image
+matrix remains `NOT_COMPARED` even though these three live race frames now
+have direct surface-to-screenshot comparisons. The 104-resource viewer
+pipeline remains unchanged at 104/104 required stages. Next investigate the
+picker's final projection/pixel consumer using the same live-surface method.
+
+## MCR-06: named-desktop SendInput and post-start movement check
+
+2026-11-03. The owner confirmed Arrow Up accelerates after the race starts.
+The prior XTEST attempt had passed an active-race gate but showed no movement,
+so I changed the input delivery route to Win32 `SendInput`. A first helper
+attempt returned zero events, error 5, and a null foreground HWND because it
+started outside the game's Wine desktop. The helper now launches on the same
+`mcr03` desktop as `AsphaltDuell`, logs its foreground window and key counts,
+and refuses to send when no Win32 foreground window exists.
+
+Isolated run `20261103T013916Z-1241358` passed private-Xvfb isolation. The
+race-start gate observed 74 green-lamp pixels followed by cleared lamps and
+two advancing HUD-clock samples (149 and 447 changed pixels). Wine identified
+the foreground as class/title `AsphaltDuell`; `SendInput` accepted one Up
+key-down and one key-up over 10,000 ms. This verifies the delivery target and
+API event, not game-side control processing.
+
+All six later screen samples through runner second 130 are pixel-identical to
+the second-106 baseline inside the car ROI `(270,180)-(390,260)`. The 640×480
+viewport has 1,016–1,366 differing pixels before masking; after excluding the
+race-clock and start-lamp regions, zero changed pixels remain. Runtime memory
+continues to identify Micro / row 0 / DAT 274 variant 8, and sampled steering
+and wheel-spin angles remain 0.0. This produced no measurable visual response
+to automated input even though the target game window accepted the API event.
+It does not contradict the owner's manual observation. Because the
+foreground-targeted path is now observed and the scene still does not respond,
+further repetitions of the same hold are low-value; the next cycle returns to
+runtime row selection and projected appearance.
+
+The v9 renderer report SHA-256 is
+`1e7a4113d4cfeeb5057db6a481faabd6e7f35306f20b4d7df5d63a3b4eb78801`; the
+buffer-free file-access trace SHA-256 is
+`e4abb369e8a6a905bdb46395177d25b1ba375b8fc1c3dbb585f24313e6564b84`; and the
+derived ROI/viewport comparison SHA-256 is
+`f2a572dceb0c8c32b64dc9a31d05cd759b36b08ad254dfe7c2e8788d821d6350`. All
+screenshots and traces remain under ignored `analysis/raw/`. The 104-resource
+pipeline remains 104/104 required stages; original-image comparisons stay
+`NOT_COMPARED`, course visibility stays `NOT_APPLIED`, and PR #8 remains Draft.
+
+## MCR-06: active-race Kleinlaster selection and pixel comparison
+
+2026-11-03. Extended the race probe to select picker row 3 with one right-arrow
+click from the default Straßenkreuzer row, record the selection attempt, and
+capture the visible label before race entry. The new focused test checks that
+the scheduled click and label capture match that path.
+
+Isolated run `20261103T014508Z-1242752` visibly shows `Kleinlaster` at picker
+second 90; the sampled live row is 3. Its active-clock gate passes with pixel
+deltas `[405,273,228]`. The mode-1 renderer has 347 faces, 8/8 material buffers
+uniquely matching DAT 300 variant 8, and a 146-vertex DAT mesh match after
+translation `[0,187,0]`. The 64 generated wheel vertices are within one
+coordinate unit with all markers matching. The 42-row visibility table has
+132 nonempty runs, flags 0/1, mask `0x6`, and no suppressed rows.
+
+The 162×42 RGB565 surface resolves to `[289,197,370,239]`; 1,368 of 1,952
+covered pixels match exactly and all are within one channel level (mean
+absolute error 0.139). This adds a fourth live vehicle row with measured
+geometry, selection, and appearance behavior. Report SHA-256 is
+`995fc05ce1fe3c46fd7797fff37670bffa752f3873ae7b9665e2f6b7ef9ff6fb`, the
+buffer-free file-access trace SHA-256 is
+`217aa58a678d6ce348cd7117e4f432fb65463e91a7a59b5998459f6856cd41c3`, and
+picker/race screenshot hashes are
+`341b1f65d31d4cc6d01ff0c04f5955158de195bc2342e37844ab00690841b57b` and
+`2aeb326199a421ddaead34caa79fa840f273eb176fa182df8c36f2f1475b16ee`.
+The screenshots and traces remain under ignored `analysis/raw/`. The 104-resource
+pipeline remains unchanged at 104/104 required stages; all original-image
+comparisons remain `NOT_COMPARED`, course visibility remains `NOT_APPLIED`,
+and PR #8 remains Draft.
+
+## MCR-06: reconcile live race transforms and complete picker mode-2 row coverage
+
+2026-11-03. Reviewed the raw renderer reports for all eight selected race
+rows before extending the projection probe. The runtime samples match the
+visible picker row and uniquely match variant 8 for each DAT model. Source XYZ
+arrays match their corresponding live vertex prefixes under identity plus a
+row-specific translation: Micro `[0,190,0]`, Kleinwagen `[0,208,0]`,
+Straßenkreuzer `[0,138,0]`, Kleinlaster `[0,187,0]`, Transporter `[0,240,0]`,
+Multi `[0,144,0]`, Meloreas `[0,235,172]`, and Hengst `[0,268,0]`. A prior
+stage-matrix transcription incorrectly recorded Multi as zero; its raw report
+and the appearance evidence now give `[0,144,0]`.
+
+The hash-pinned `AsphaltDuell.exe` SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+Ghidra 12.1.2 pseudocode Evidence `ev_1239811d938c85a0d3ca10e3fbbd32d864e02255a2a4fd4bc88175c13df6b4e5`
+and assembly Evidence `ev_18e91e64197993af327f4e5132a891eed9de6414d1feaea0a7a69f43037f612c`
+show `FUN_004176d0` at RVA `0x176d0` scanning 28-byte vertex records at
+`this+0x40`, then subtracting model-derived offsets from coordinate words 1
+and 2. `FUN_00417690` Evidence
+`ev_5e8c4db014612cecfe35d44fe6644245a58d99117ceefd22330d74bfd0b4b24e`
+calls that adjustment when its mode field is 1. The runtime transforms agree
+with that static behavior, but these reports are post-adjustment snapshots;
+the function entry and caller are not directly traced in the per-row runs.
+
+Across all eight active-race mode-1 samples, variant-8 material buffers
+match their DAT source. Their horizontal RGB565 pair resolve matches every
+fully covered screenshot pixel within one channel level. Exact counts range
+from 805/1,121 to 1,427/1,972 for the earlier rows and 1,110/1,432, 1,231/1,549,
+and 1,248/1,485 for Multi, Meloreas, and Hengst. These are near-time, not
+frame-locked comparisons; source-face corner and UV attribution remain open.
+The direct values and reports are linked in the
+[stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#active-race-mode-1-comparison-across-all-eight-vehicle-rows).
+
+The picker probe now accepts `--rows` subsets and calculates the row-click,
+capture, and bounded-timeout schedule. Focused verification passed:
+
+```sh
+python3 -m py_compile analysis/scripts/probe_mcr06_picker_material_visibility.py
+python3 -m unittest discover -s tests -p 'test_mcr06_picker_geometry.py'
+git diff --check
+```
+
+The tests cover the rows 5–7 timing, the capture bounds, and invalid row sets.
+Isolated run `20261103T021101Z-1248761` used the pinned read-only ISO; its
+private-Xvfb smoke and post-run canonical hashes passed. Visible screenshots
+read Multi, Meloreas, and Hengst while sampled memory rows agree at 5, 6, and
+7. Each stable mode-2 RGB565 surface and DirectDraw target was sampled within
+9 ms of its screenshot mtime. The origin-aware target alignment search scores
+283/2,548 (11.11%) for Multi, 1,606/5,332 (30.12%) for Meloreas, and 870/3,354
+(25.94%) for Hengst. Maximum channel error is 255 in each; these observations
+extend runtime coverage to all eight picker rows without establishing pixel
+parity.
+
+The v12 report SHA-256 is
+`85af42023cf28ce2ed11ba4716ec283f3a1783d1f2cc10d30e14e6983deab79c`; its
+buffer-free file-access trace SHA-256 is
+`17a25a2a024034805905eeff6babc26f68010130d9579dbd1ee5cf29b49761f5`. The
+three screenshots and hashes are recorded in the appearance evidence; all
+runtime outputs remain ignored under `analysis/raw/`.
+
+This cycle adds direct row and surface observations for the remaining picker
+models and corrects a stale transform entry. The 104-resource viewer pipeline
+remains 104/104 required stages passing; all original-image rows remain
+`NOT_COMPARED` and course visibility remains `NOT_APPLIED`. The next visual
+investigation should isolate the mode-2 target-to-screen color/placement error
+or sample face/corner/UV contributions from a matched frame; repeating another
+row-5-to-7 capture with the same alignment search would be low-value.
+
+## MCR-06: pair picker coverage scores at shared screen placements
+
+2026-11-03. The schema-v13 score added a source-covered mask but let the
+whole-target and covered-pixel searches independently optimize their screen
+positions. Their match rates could not be compared as an underlay test. Added
+schema-v14 field `covered_source_pixels_at_full_target_placements`: it scores
+the covered subset at the exact top placements selected by the full-target
+search, while retaining the independent covered-pixel search for localization.
+Focused tests verify that the shared-placement score does not re-optimize its
+position.
+
+The private-Xvfb run `20261103T022415Z-1251341` passed its smoke test and
+post-run canonical EXE/DAT checks, using the pinned read-only ISO. It captured
+Multi / row 5, Meloreas / row 6, and Hengst / row 7, with matching live row
+samples and visible picker labels. The source and destination buffers were
+stable on immediate repeat. Angle samples were within 0.75 ms and source
+surface samples within 9.73 ms of screenshot file mtimes; file mtimes do not
+mark presentation time.
+
+| Row / label | Full target exact | Covered at full-target winner | Independent covered exact |
+| --- | ---: | ---: | ---: |
+| 5 / Multi | 708 / 3,111 (22.76%) | 1 / 2,301 (0.04%) at `[412,279,473,330]` | 98 / 2,301 (4.26%) at `[452,257,513,308]` |
+| 6 / Meloreas | 1,188 / 4,640 (25.60%) | 261 / 3,382 (7.72%) at `[429,268,545,308]` | 267 / 3,382 (7.89%) at `[428,269,544,309]` |
+| 7 / Hengst | 767 / 3,010 (25.48%) | 330 / 2,252 (14.65%) at `[454,268,524,311]` | 344 / 2,252 (15.28%) at `[455,267,525,310]` |
+
+The v14 whole-target winner for Multi was 40 pixels from the independent
+source-covered winner, but the capture did not include an X11 request interval
+and therefore did not isolate underlay as the cause. The schema-v16 matched-
+request Multi capture below scores 98.52% of covered pixels at the full-target
+winner and places the independently aligned winner one pixel away. This makes
+sample timing a plausible v14 confounder; the changed view and angle leave the
+causal explanation open. Meloreas and Hengst retain low v14 covered scores,
+but their captures also lack request-level timing. Broadly repeating those
+same alignment searches is low-value. The planned X11 interval measurement is
+now complete; the next cycle should add full selected-row face/material state
+to a matched frame or sample a specific embedded mesh consumer.
+
+The owner reiterated that any race-driving test must wait until the race has
+started. This picker-only cycle sent no driving input. Any future Arrow Up
+probe must retain the existing gate for cleared start lamps and advancing HUD
+time; the prior foreground-targeted SendInput run already passed that gate but
+showed no vehicle movement, so another identical input run would not add
+evidence.
+
+Focused verification passed:
+
+```sh
+python3 -m py_compile analysis/scripts/probe_mcr06_race_visibility.py analysis/scripts/probe_mcr06_picker_material_visibility.py
+python3 -m unittest discover -s tests -p 'test_mcr06_race_wheel_geometry.py'
+python3 -m unittest discover -s tests -p 'test_mcr06_picker_geometry.py'
+git diff --check
+```
+
+The results were 15 race visibility/geometry tests and 14 picker geometry
+tests, both passing. The v14 report SHA-256 is
+`e80f175a42a7aedb57dc2b6d80fd2c2207588afcae77212c77d1747fde3926de`; its
+buffer-free file-access trace SHA-256 is
+`9a4e634a094232f49e6fa50b50b17c12bb6930221f92550aa572eb935481f836`. The
+three screenshot hashes are in the appearance evidence. Runtime output remains
+ignored under `analysis/raw/`.
+
+The canonical 104-resource pipeline is unchanged at 104/104 required stages
+passing. Reference-image statuses remain `NOT_COMPARED`, course visibility
+remains `NOT_APPLIED`, and PR #8 remains Draft; no merge or PR update occurred.
+
+## MCR-06: correlate picker pixels with runtime surface samples
+
+2026-11-03. Updated the picker probe's evidence description to reflect its
+fixed-placement midpoint and end checks: after one full panel search on the
+first burst screenshot, later samples are scored at the same winner without
+re-optimizing placement. A four-frame PPM run on Micro / row 0
+(`20261103T024824Z-1258508`) passed the private-Xvfb smoke and post-run pinned
+EXE/DAT checks. The visible label and sampled row both identify Micro.
+
+The four isolated X11 capture requests took 202.493, 187.580, 240.869, and
+194.734 ms. Stable memory samples were retained at a 23.386 ms median
+interval. For frame 0 the screenshot best matches the first stable sample
+inside the request, at angle 112° and 20.200 ms after request start. At
+`[455,263,537,306]`, full-target RGB888 matching is 2,617 / 3,526 exact
+(74.22%), all within one channel level; the source-covered score at that
+placement is 1,480 / 2,349 (63.01%). At the same location the midpoint sample
+falls to 1,572 / 3,526 (44.58%) and 512 / 2,349 (21.74%) for covered pixels.
+The end and midpoint buffers match in this frame. The request-start buffer is
+thus a better pixel explanation for this capture than the later samples, but
+the X11 request does not mark the actual DirectDraw presentation time.
+
+Frames 1–3 show two-degree angle changes within some request intervals. Frame
+0 changes its source and target hashes between request-start and midpoint
+while the sampled angle remains 112°, so angle is not a complete render-state
+key. The specific additional state is unresolved. The measured requests were
+188–241 ms despite a requested 50 ms minimum interval; file mtime remains too
+late to stand in for frame time. This cycle adds useful capture-to-buffer
+association for one vehicle and does not generalize the result to other rows.
+Full details, screenshot hashes, and run limitations are in the
+[stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#schema-v16-picker-capture-interval-calibration).
+
+The canonical 104-resource pipeline remains at its documented 104/104 state;
+this cycle changed only capture instrumentation and evidence documents, and
+did not run the catalog pipeline. Original-image comparisons remain
+`NOT_COMPARED`, course visibility remains `NOT_APPLIED`, and PR #8 remains
+Draft with no PR mutation or merge.
+
+## MCR-06: verify capture-to-buffer timing on Meloreas
+
+2026-11-03. To check that the Micro result generalized beyond one geometry,
+captured a four-frame PPM burst for the visibly labeled Meloreas / row 6. The
+isolated smoke and post-run canonical EXE/DAT checks passed; all four live
+samples report row 6. No driving input was sent.
+
+The first request lasted 55.701 ms. Its first in-request sample, 7.917 ms
+after request start at angle 122°, matches the screenshot's mode-2 DirectDraw
+pixels at `[434,268,557,309]`: 4,144 / 5,043 full-target pixels (82.17%) and
+2,534 / 3,372 source-covered pixels (75.15%) are exact, with max channel
+error 1. At the same top-left the request-end sample, angle 124°, matches
+2,087 / 4,920 full-target pixels (42.42%) and 739 / 3,404 covered pixels
+(21.71%). Its output height decreases one pixel; the end image was not
+re-aligned. The start and midpoint buffer hashes match, so only the differing
+end sample was rescored.
+
+This reproduces the start-sample association on a second vehicle and shows
+that request lengths can vary substantially: 56–62 ms for this four-frame
+burst versus 188–241 ms for Micro. The actual X11 request and sampled-memory
+times therefore need to remain explicit; file mtime and nominal interval
+cannot act as frame timestamps. The exact presentation event and all-row
+generalization remain unverified. Detailed row data and screenshot hashes are
+in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#meloreas-cross-check).
+Report SHA-256 is
+`409097ce4597d4c79cc1dbb9b311bfff9134841c9d5f9d21e48ded988e16d3f1`; the
+file-access trace SHA-256 is
+`217b85aa980123bc4a3bf9d8aed10f8063396a4b0c3758a488e189cba87a907d`.
+
+This was the first cross-check after Micro; the subsequent Multi / row-5
+matched-request measurement is recorded below. Three representative rows now
+show request-to-surface alignment, so another identical timing burst would be
+lower value. Vehicle driving tests remain separately gated: send Arrow Up
+only after the start lamps clear and the race clock advances, as the owner
+confirmed is necessary for the car to move.
+
+## MCR-06: matched-request Multi capture resolves the large placement gap
+
+2026-11-03. The prior schema-v14 Multi full-target and independently
+covered-pixel winners were 40 pixels apart. That capture did not log the X11
+request interval, so I ran a bounded PPM burst on Multi / row 5 with start,
+midpoint, and end surface samples. The private-Xvfb smoke and canonical
+post-run EXE/DAT checks passed; all four visible labels and sampled rows
+identify Multi / 5. No movement input was sent.
+
+Frame 0's stable in-request sample is 0.073 ms after request start at 188°.
+Its 206×96 mode-2 surface and origin `[36,12]` produce 103×48 output pixels.
+At `[482,285,585,333]`, the full-target match is 4,183 / 4,944 pixels
+(84.61%). Of the 2,906 covered source pixels, 2,863 match exactly at that
+same location (98.52%). An independent covered-pixel search selects
+`[483,286,586,334]` and matches 2,889 / 2,906 (99.42%), only one pixel away.
+The previous 40-pixel gap is therefore not evidence by itself that underlay
+pulled the vehicle location; a frame mismatch is a plausible confounder.
+
+At the same top-left, request-midpoint/end samples match only 1,176 full-target
+pixels (23.76%) and zero covered pixels. Their source and target hashes differ
+from the request-start sample even though the sampled angle remains 188°.
+This directly confirms that angle is not a complete draw-state identifier.
+It does not prove timing alone caused the earlier gap, because the view and
+angle differed between runs. The exact cause, 43 residual covered-pixel
+mismatches, and underlay comparison remain open. Report SHA-256 is
+`1a6be681666280c581a3dae6611b27e632ae2e9e4dbf6ecbcd6467f213946edd`; the
+file-access trace SHA-256 is
+`889ec72b47010df3b04cc90c45e6d124c98de1366b4c7819eba03281bca68170`. Full
+measurements and all four screenshot hashes are in the
+[stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#multi-matched-capture-cross-check).
+
+This cycle produced a meaningful re-evaluation of the old placement
+hypothesis and strong direct pixel evidence for one synchronized Multi frame.
+Further repeated timing bursts would be low-value; the next cycle should use
+this frame association to target unresolved picker projection/appearance on a
+different representative row or directly sample one embedded mesh consumer.
+
+## MCR-06 continuation: scan-code motion and exact native course-map buffers (2026-11-03)
+
+### Forward input after the active-race gate
+
+The owner confirmed that physical Arrow Up accelerates forward in Wine. The
+isolated probe now waits for green lamps, two dark frames, and two successive
+HUD-clock changes before sending a key. Run
+`20261103T032458Z-1268057` passed that gate (74 green pixels; clock changes
+226/496) and sent Win32 `SendInput` scan code `0x48` with E0 extended flag for
+10 seconds. The helper reported one key-down, one key-up, no key-up error, and
+the focused `AsphaltDuell` window.
+
+The car ROI remained unchanged through runner second 121, then changed by
+17,384/18,438/18,247 pixels at seconds 124/127/133. The screenshots show the
+vehicle past the bridge and then along later track sections, with `LAP 1` at
+124. The live wheel-spin field changed from `0.0` to `5.767767`, `4.442408`,
+and `0.147262`; the mode-1 output origin moved up six pixels at the first
+moving sample. This verifies forward movement for the gated Win32 scan-code
+path. The older XTEST attempt remains a separate failure.
+
+### DAT 0/1/2 selection resolves to the live builder map
+
+The pinned `FUN_00423c50` callsite at VA `0x423d9d` passes the map object from
+caller `+0x414` to `FUN_0044c0c0`. The schema-12 probe derives that caller from
+both live renderer arrays (`+0x29c` row pointers and `+0x2a0` run counts) and
+requires the `-0x450` and `-0x754` base calculations to agree. It then reads
+the map object's cell pointer (`+0x27b0`), span pointer table (`+0x27b4`),
+bounds, stride, and row count. `FUN_0044c6f0` loader evidence establishes
+max-minus-min bounds for stride and row count. The probe stores bounded
+hashes/counts only, never raw map bytes.
+
+Three isolated runs keep Multi / row 5 selected and compare the entire live
+cell buffer against each decoded candidate DAT payload. The picker screenshots
+visually show Multi. The initial course passes the active-clock screenshot
+gate; the desert and two-arrow race screenshots show HUD clocks `00:09.65`
+and `00:04.57`. No driving input was sent in these map-only runs.
+
+| Course choice | Run / sample | Exact live map match | DAT read | Runtime row runs; mask |
+| --- | --- | --- | --- | --- |
+| Initial | `20261103T034450Z-1272501`, 118s | DAT 0; bounds `[116,257,47,75]`, 3,948 bytes, SHA `14c6c287ed68d76960ff67390f904b3fb64794c4d0c067b916596dd3421170f2` | 3,088,384 bytes / 31 reads | 114, flags 0:50 / 1:64; `0x6` |
+| One arrow, desert | `20261103T034722Z-1273408`, 119s | DAT 1; bounds `[139,273,31,93]`, 8,308 bytes, SHA `362b2a23ee1c85277957c636b0742f14b86e536f8a5db40d8825d13ae63101e1` | 4,026,544 bytes / 41 reads | 82, flags 0:40 / 1:42; `0x6` |
+| Two arrows | `20261103T034208Z-1271649`, 121s | DAT 2; bounds `[112,263,52,88]`, 5,436 bytes, SHA `8133773e825efb18b858bc2df5319afc173113b844514bc9b0453ceac5d85ec8` | 3,430,440 bytes / 35 reads | 109, flags 0:48 / 1:61; `0x6` |
+
+All three file traces have zero failed reads, and every cell byte, bound, and
+dimension matches exactly. This resolves the native map input for the three
+tested course choices. It does not expose the selector-pair fields themselves
+or prove a causal row-run count difference: HUD clock and projected geometry
+differ among captures. All sampled flags are 0/1, so no run overlaps mask
+`0x6` and none is suppressed. The 104-resource viewer visibility stages
+remain `NOT_APPLIED`; original-image comparisons remain `NOT_COMPARED`.
+
+The first schema-11 map read in run `20261103T033327Z-1269916` treated the
+loader's absolute maximum Y as a relative count and read beyond the decoded
+grid size. Its clock gate failed and the scan-code helper was correctly
+withheld. That sample is excluded. The probe now derives both extents from
+the loader's max-minus-min fields, and the three schema-12 full-grid matches
+above validate the corrected bound.
+
+### Second selected race vehicle under gated movement
+
+Run `20261103T040213Z-1276330` sampled the visibly selected Straßenkreuzer
+(row 2) on the same two-arrow course. Its live race renderer's seven texture
+buffers all match DAT 261 / variant 8. Its 134 source vertices align with the
+198-record live table at exact translation `[0,138,0]`; the final 64 records
+match the generated wheel profile within one unit. This directly confirms the
+active race model and variant for a second selected row, beyond DAT read
+timing.
+
+The gated scan-code path again waited for green lamps, their clearance, and
+two advancing HUD-clock samples before sending Up. A 110×80 vehicle-region
+crop remains unchanged through second 118, then changes by 7,344/8,642/8,615
+pixels. Wheel spin becomes nonzero. Across the same seven captures, the full
+DAT 2 grid hash and bounds remain exact and stable, while the row-run count
+changes from 121 to 46 and then 36. This is new runtime evidence that the
+selected map remains bound during car/camera progression. The sampled flags
+still do not overlap mask `0x6`, so mask suppression is not yet observed.
+
+The pixel-surface comparison remains non-frame-locked and is excluded from
+fidelity claims. The research cycle produced a verified second race model and
+variant, motion after the race-start gate, and a map-stable row-run change;
+the 104-resource pipeline was not changed or rerun. The report and trace
+hashes, and all private-display captures, are recorded in the
+[stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#row-2-runtime-selection-during-gated-forward-motion).
+
+The next run adds an opt-in 100 Hz sampler for the validated root/child
+objects. In 2,600 readable samples, the root `+0x3054/+0x3058` fields remained
+`(0,0)` as the picker child changed rows `0 → 1 → 2`; those fields are not the
+vehicle-row selector, and their relationship to the DAT-map selector remains
+unproven. This run also observed 16 flag-`4` rows suppressed by mask `0x6` at
+second 124, followed by 36 flag-`0` rows at second 130, while the DAT 2 grid
+stayed exact. The movement screenshot crop changed by 7,496 and 8,150 pixels
+over 121→124 and 124→130 after the active-race gate.
+
+The next high-value step is to identify the actual DAT-map selection owner and
+recover the `FUN_0044c0c0` frame-local projected rectangle and camera offsets.
+The live caller base, persistent map object, and output arrays are recovered;
+the 104-resource viewer still does not apply the mask, and the current
+mode-1-surface comparison is not frame-locked. Keep the viewer baseline
+unchanged until a frame-locked map-to-pixel comparison can measure an
+implementation against the isolated game capture. Python compilation and
+`git diff --check` pass; the full unit suite and 104-resource pipeline were not
+rerun.
+
+## MCR-06 continuation: reject the row-run caller pair as the DAT-map selector
+
+The race probe now reads candidate selector fields at the caller base recovered
+from the live row-pointer and run-count arrays and applies the pinned
+`FUN_0044ed60` table formula. The static relationship between that base and the
+lookup function's `this` object remains unverified, so the probe labels the
+result a candidate.
+
+Two new isolated row-2 captures hold `Straßenkreuzer` fixed. The initial course
+reports `(0,0) → DAT 0` from the candidate lookup and its live grid matches DAT
+0 exactly. The desert control reports the same `(0,0) → DAT 0`, but its live
+grid matches DAT 1 byte-for-byte. That cross-course control rejects this
+caller-base pair as the selector for the active visibility map. The root pair
+sampled earlier is likewise constant across courses and remains unrelated to
+the visible picker row. The native map identity is confirmed, but the field
+that chooses it is still unresolved.
+
+The isolated DAT 0 run passed its active-clock captures before any control
+input. The DAT 1 race screenshot visibly shows an advancing clock at `00:09.31`;
+no driving input was sent in either run. Both matching DAT entries were read
+exactly in the buffer-free traces (3,088,384 bytes / 31 reads for DAT 0 and
+4,026,544 bytes / 41 reads for DAT 1). The DAT 0 report/trace hashes are
+`a4441971ea24622e4a4ea58029ae6c50e858a5fb56d0d22d625606313ee63e85` /
+`e53a6d3f22d3f1d4294666e749a438ffdea38c46ec67d7949ec0ce413ab76ea3`; DAT 1 is
+`b8cec18a17b97102f7a510e8025bc8b55c1b3735f8a07e4b325339c1e01367c5` /
+`1495798130146985bfb102df8800f12792950ac047a91a80752294c892fe7695`.
+
+This cycle resolves a candidate's meaning by direct contradiction rather than
+repeating the same poll. The next high-value attempt should observe the
+resource ID at the loader boundary or trace the DAT-backed buffer through
+`FUN_0041dd00` into `FUN_0044c6f0`, then recover the frame-local projection
+rectangle/camera arguments. The 104-resource viewer was not changed or rerun;
+its course-visibility stage remains `NOT_APPLIED`, original-image comparisons
+remain `NOT_COMPARED`, and PR #8 stays Draft.
+
+## MCR-06 continuation: triangulate map-owner lineage and call layout
+
+Fresh Ghidra inspection of the pinned EXE confirms that `FUN_004215c0` is the
+only resolved direct caller of `FUN_00423c50`. At VA `0x421880`, it passes
+`param_1 + 0x843c` as scene-renderer `this`; the same function passes
+`param_1 + 0x44c0` as `this` to `FUN_0044bd80`. `FUN_00423c50` reads its
+`FUN_0044c0c0` map pointer from `this + 0x414`, then calls the helper at
+`0x423d9d`. Function evidence, instruction references, and the canonical EXE
+SHA-256 are indexed in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-triangulate-the-visibility-map-owner-and-call-inputs).
+
+The post-render memory samples give a two-way runtime derivation. The caller
+base comes independently from row-pointer-table `- 0x450` and run-count-table
+`- 0x754`; subtracting `0x843c` yields `0x1f715c`. The map pointer sampled
+from caller `+ 0x414` is `0x1fb61c`; subtracting `0x44c0` yields the same
+address. This repeats on DAT 0 and DAT 1 and for row-2 and row-3 vehicles. It
+confirms the sampled map subobject's owner relationship. It does not reveal
+the course resource ID or the field that selects it.
+
+The live probe now records the independently derived owner lineage and stops
+reading the rejected pair at `+0x3054/+0x3058` and guessed owner ID fields. The
+row-3 report contains runtime helper pointers for map, row records, row-pointer
+output, scratch storage, and run-count output. Static assembly identifies the
+`0x180`-word scratch stride and the remaining helper arguments: a four-int
+projected region on the caller stack, followed by projected object X/Y minus
+half viewport width/height. The current read-only probe does not stop at the
+call instruction, so those stack values remain unobserved at entry.
+
+This cycle provides a verified structural pointer match and more precise call
+semantics, but no new visual improvement. The next targeted runtime attempt is
+a bounded call-entry capture at `0x423d9d` under the existing isolated Wine
+runner, limited to the rectangle and projected X/Y values plus the map pointer.
+Do not repeat selector-pair polling or the rejected ID offsets. The 104-resource
+pipeline remains unchanged and was not rerun; race visibility stays
+`NOT_APPLIED`, original-image comparisons stay `NOT_COMPARED`, PR #8 remains
+Draft, and these runs sent no movement input.
+
+### 2026-11-03: observe `FUN_0044c0c0` arguments at race time
+
+The focused WineDbg/GDB action passed the active-race gate after 22.21 seconds:
+92 green-lamp pixels followed by cleared lamps and HUD-clock changes of 514
+and 339 pixels. It sent no input. The picker screenshot confirms row 2 is
+Straßenkreuzer; the same run loads DAT 261 variant 8 in mode 1. At VA
+`0x44c0c0`, the one-shot breakpoint observed `ECX=0x1fb61c`, then stack
+arguments `0x1f8b9fc`, `0x1ff9e8`, `0x1f939fc`, `0x180`, `0x1ffcec`, rectangle
+pointer `0x1f51e0`, X `0x1677`, and Y `0x8d5`. The rectangle's four signed
+values were `[286,214,374,242]`. X/Y units and rectangle endpoint semantics
+remain unresolved.
+
+The row-pointer and count outputs match the later memory sample and independently
+recover caller base `0x1ff598`; the map/caller offset derivations still match at
+`0x1f715c`. The live grid hash exactly matches DAT 1, bounds `[139,273,31,93]`,
+134×62 cells. The screenshot at 130 seconds shows the selected vehicle at the
+desert start after the HUD clock advanced. This closes the missing function
+entry observation for this row/course without claiming a pixel-perfect
+projected rectangle or changing the viewer. The v14 report, breakpoint log,
+and capture hashes are indexed in the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-capture-active-race-map-helper-arguments).
+
+The next high-value visual measurement is to capture the private Xvfb root
+while execution is stopped at this breakpoint, then compare the call-local
+rectangle to the original game's car pixels in the same frame. Keep the raw
+projected X/Y units unresolved until a second runtime comparison establishes
+their scale. The DAT-map selector still needs a loader-boundary trace. The
+104-resource pipeline remains unchanged, visibility stays `NOT_APPLIED`, and
+original-image parity stays `NOT_COMPARED`.
+
+### 2026-11-03: same-frame rectangle-to-pixel measurement
+
+The next isolated run captured the Xvfb root from inside the GDB breakpoint
+commands while the game was stopped at `FUN_0044c0c0`. It passed the start gate
+(92 green pixels and two advancing race-clock samples), sent no movement input,
+and captured the same selected row 2 / desert setup. The breakpoint frame and
+runner-second-130 capture have identical PPM hashes:
+`17eae3dc3c8d30094d5061ef5578cfbdbf1001b20e71297cb38513958013dbb9`.
+
+The observed rectangle `[286,214,374,242]` is not the full visible yellow-car
+bounds in this frame. In ROI `[280,200,380,245]`, the fixed mask
+`R>170 && G>145 && B<105 && R-G<70` selects 511 pixels; 398 (77.89%) are inside
+the rectangle. The main body clusters are inside, while an 85-pixel roof
+cluster at `[336,206,359,215]` has only five pixels inside. This is a
+color-threshold measurement, not a full-car silhouette or an inferred
+semantic for `param_6`. The raw calculation and connected-component table are
+in ignored `map-call-entry-rectangle-pixel-comparison.json`; its SHA-256 and
+the v15 runtime report are indexed in the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-compare-the-map-helper-rectangle-with-its-paused-frame).
+
+This produces a repeatable same-frame coordinate relation, but no renderer
+change or original-vs-reconstruction score. The next test holds the desert
+camera and map constant while selecting row 3; a different helper rectangle
+would show model dependence, while a matching rectangle would point to a
+course/camera or helper-region role. Keep that interpretation as a hypothesis
+until the corresponding runtime capture is measured. The 104-resource viewer
+remains unchanged and its course visibility stays `NOT_APPLIED`.
+
+### 2026-11-03: cross-row rectangle probe
+
+Holding the desert course constant, a race-gated row-3 run visually confirms
+Kleinlaster / DAT 300 variant 8. Its 8,308-byte map grid is byte-identical to
+row 2's DAT 1 grid. At the same helper entry, the row-3 rectangle is
+`[292,216,372,240]`, 80×24 centered at `[332,228]`; row 2 was
+`[286,214,374,242]`, 88×28 centered at `[330,228]`. Projected X/Y change by
+only `+2/-1` raw units. On a shared ROI and yellow threshold, 272/439 row-3
+pixels and 398/514 row-2 pixels fall inside the helper rectangles; the roof
+component is mostly outside in both. The byte-identical paused and scheduled
+frames make this a same-frame geometry comparison. It verifies row-dependent
+rectangle values while the map and course remain fixed, but not a full vehicle
+bounds interpretation. The row-2/row-3 report hashes and machine-readable
+calculation are indexed in the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-cross-row-map-helper-projection-on-desert-dat-1).
+
+The same selector-field guesses remain contradicted by the live grid. The next
+high-value trace is the DAT-backed initialization path through
+`FUN_0041dd00`/`FUN_0044c6f0`, captured before course rendering, to identify the
+resource/buffer handoff that chooses DAT 0/1/2. No viewer visibility behavior
+was changed; the 104-resource pipeline remains intact and `NOT_APPLIED`.
+
+### 2026-11-03: correlate the loader resource ID and confirm gated motion
+
+A one-shot WineDbg/GDB breakpoint at `FUN_0044c6f0` recorded
+`owner+0x414b0 = 1`, map object `this=0x1fb61c`, and payload `0x21ebbd8` for
+the desert selection. The same run's later memory sample used the same map
+object and matched its complete 8,308-byte grid to DAT 1. Read-only samples
+then recorded owner-field values 0 on the initial course and 2 on the two-arrow
+course; each matched the full live cell grid to DAT 0 and DAT 2 respectively.
+Together with the loader-entry capture, this identifies the field as the
+course resource ID for these three tested selections. The guessed
+`+0x3054/+0x3058` pair remains rejected. The loader run later displayed a Wine
+error modal, so its later screenshot is excluded from visual evidence.
+
+I also repeated the row-2 / two-arrow race with the Wine Win32 scan-code path.
+The gate initially proved too strict because its total wait expired just after
+the start lamps cleared; it correctly sent no key in that attempt. The revised
+gate captures a pre-countdown clock baseline, then requires the green-to-dark
+lamp sequence, a clock change from baseline, and another active-play change.
+In the successful run Wine reported the game window foreground and successful
+Up scan-code `0x48/E0` key-down/up. A same-second no-input control matches the
+car neighborhood at 118/121; at 124/130 the viewport differs by 282,511 and
+288,497 pixels, and the original screenshots show lap 1 and subsequent course
+movement. Runtime wheel spin also changes from zero while steering remains
+zero. The machine-readable pixel-diff report is in the ignored run directory;
+`analysis/scripts/compare_mcr06_race_motion.py` reproduces the pixel counts.
+
+These cycles provide direct resource selection and input/movement observations,
+without changing the 104-resource viewer. Course visibility remains
+`NOT_APPLIED`, original-image parity remains `NOT_COMPARED`, and PR #8 stays
+Draft. The follow-up held the desert course fixed and changed the picker from
+Straßenkreuzer / DAT 261 to Kleinlaster / DAT 300. The 90-second picker frame
+visibly confirms Kleinlaster. The later race sample reads DAT 300 variant 8,
+210 vertices, 347 faces, and `owner+0x414b0 = 1`; its 8,308 live map bytes
+still exactly match DAT 1. The row table has 96 valid runs, flags 0/1, and no
+mask suppression. This cross-row result supports the field's course meaning
+independently of model selection. The row-3 schema-v16 report SHA-256 is
+`aea58e46cdbf9ca44d73f028ad34407eabc37deb5ab644928b8f1eb71e372988`.
+
+The next useful comparison is a healthy frame-matched sample that follows the
+call-local rectangle and projected X/Y while the selected car moves; the
+loader GDB run's later Wine error modal remains excluded from visual evidence.
+
+### 2026-11-03: row-0 gated motion and same-second no-input control
+
+The new isolated race pair keeps picker row 0 / Micro and the two-arrow course
+fixed. The input run `20261103T071937Z-1347788` passes the green-lamp, dark-frame,
+and advancing-clock gate before Win32 `SendInput` holds Up scan code `0x48/E0`
+for 10 seconds. The gate saw 74 green pixels and clock-region changes of 332
+and 459 pixels over 12.06 seconds; key-down and key-up both succeeded. Its
+picker capture visibly shows Micro, while live memory samples renderer
+`0x20bbeac`, 132 vertices, 184 faces, and exact variant-8 matches for all eight
+texture buffers. The body records fit DAT 274's source geometry after a
+row-specific translation, and its generated 64-vertex wheel suffix matches
+the source profile within one coordinate unit. The live course field is 2;
+all 5,436 cell bytes match DAT 2 exactly.
+
+The no-input control `20261103T072540Z-1350582` repeats the selection and course
+clicks with the same scheduled image seconds. At 106, 112, 115, 118, and 121,
+the 100×60 car ROI is identical between runs (0/6,000 changed pixels), while
+only 0–249 viewport pixels differ, in the clock region. At 124 the viewport
+diff is 287,256/307,200 and the car ROI is 5,673/6,000; at 130 they are
+288,813/307,200 and 4,934/6,000. The input screenshot shows `LAP 1` on a later
+course segment; the no-input image stays at the bridge on `LAP 0`. Runtime
+wheel spin is 0.0 through second 118 and then 4.761476, 5.154175, and 5.325981
+at seconds 121/124/130, with steering 0.0. This directly verifies the gated
+input/movement result on another vehicle row, but the memory reads follow the
+screenshot schedule and are not frame-locked.
+
+The row-run state changes in the same memory timeline: flags 0/1 with 45 runs
+and no mask-suppression before movement, flags 0/4 with 112 runs and 50
+suppressed entries at second 121, then 30 flag-0 runs with no suppression at
+124/130. The mask stays `0x6`. This is a runtime state transition, but the
+single post-capture samples do not establish the meaning of flag 4 or its
+relationship to visibility. The mode-1 surface-to-screen comparison also
+loses its close RGB match after movement, but it is not frame-locked and cannot
+be treated as an appearance regression.
+
+`compare_mcr06_race_motion.py` now accepts all eight picker rows and supports
+either a normal no-input probe report or a hash-checked direct-run manifest.
+The same-second report is reproducible for this pair. The comparison and
+capture hashes are indexed in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-row-0-gated-acceleration-with-a-same-second-no-input-control).
+This cycle adds verified runtime behavior and a reusable comparison path; no
+vehicle-viewer or 104-resource-pipeline code changed. Original-image parity
+remains `NOT_COMPARED`, per-resource course visibility remains `NOT_APPLIED`,
+and PR #8 remains Draft. Next, capture helper rectangle, projected inputs, and
+the DirectDraw surface within one moving frame, then repeat the short-lived
+row-run flag transition to establish whether it is stable.
+
+### 2026-11-03: capture map-helper projection inputs during gated motion
+
+The row-0 Micro run already passed the green-lamp, dark-frame, and advancing
+clock gate before Win32 `SendInput` sent Up (`0x48/E0`) for ten seconds. A
+second active-clock gate then permitted WineDbg to stop at
+`FUN_0044c0c0` during the drive window. At entry, `ECX=0x1fb61c`, the output
+arrays derive caller base `0x1ff598`, the projected rectangle is
+`[303,219,359,237]`, and raw X/Y are `0x16d5/0x5a6`. The paused capture visibly
+shows `LAP 1`, while the same-run owner field and full grid match course map
+DAT 2.
+
+The paused-frame threshold mask contains 211 bright-yellow pixels; 84 fall
+inside the half-open rectangle and 127 outside. The largest 58-pixel roof
+component is outside. This measures the helper rectangle against pixels from
+the exact paused display frame, but does not establish a full car box, native
+endpoint semantics, or X/Y units. Seven post-render memory samples match the
+call-entry map pointer, but those samples are not frame-locked and receive no
+copied call-local rectangle/offset values. The runtime probe was corrected
+after this run to preserve that evidence boundary; the saved report was
+repaired and rehashed. Full hashes, raw path, and reproduction command are in
+the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-moving-frame-fun_0044c0c0-entry-for-micro).
+
+This is a useful projection/visibility input capture and confirms the
+Win32-scancode movement route. It produced no measurable viewer improvement;
+the 104-resource pipeline is unchanged, course visibility remains
+`NOT_APPLIED`, original-image parity remains `NOT_COMPARED`, and PR #8 remains
+Draft. The next comparison should pause a later moving call while sampling the
+DirectDraw surface in that same frame.
+
+### 2026-11-03: repeat the moving projection sample later in the race
+
+The later call-entry run keeps Micro / DAT 274 variant 8, course-map DAT 2,
+and the same gated scan-code input, then starts the debugger's active-clock
+gate at runner second 124 instead of 120. `FUN_0044c0c0` again receives map
+object `0x1fb61c`, the same output buffers and caller base, and exactly the
+same signed rectangle `[303,219,359,237]`. Its raw projected X changes by two
+(`0x16d5 → 0x16d7`) while Y stays `0x5a6`. The live course grid remains an
+exact DAT 2 match.
+
+The two direct paused frames differ by 280,957/307,200 viewport pixels and
+4,967/5,250 pixels in the comparison ROI. The repeatable yellow mask puts
+84/211 pixels inside the rectangle in the earlier frame and 96/210 in the
+later frame; in both, the largest color component is outside. The helper
+rectangle remains stable while the scene changes, but its native purpose is
+still unresolved. Both frames show active `LAP 1` clocks and are not
+simulation-tick-locked. The checked comparison tool, exact hashes, commands,
+and limits are in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-repeat-the-moving-helper-entry-at-runner-second-124).
+
+This cycle produces one verified dynamic-argument delta and repeats the
+same-rectangle result, with no viewer improvement. The next focused pass binds
+the projected writer to DirectDraw Lock and follows execution through Flip.
+
+### 2026-11-03: DirectDraw-locked target and Flip surface chain
+
+Run `20261103T094746Z-1410795` visually confirms picker `Micro` / row 0 / DAT
+274 and matches all eight live texture buffers to variant 8. The active-race
+gate saw 74 green pixels, two dark frames, and an advancing HUD clock before
+the 10-second Win32 Up scan-code hold. At `FUN_0044c0c0`, the helper rectangle
+is `[302,225,358,235]`, raw X/Y are `0x138d/0x63c`, and row 0 returns
+`(275,371,0)`; row 1 returns `(275,318,0),(318,320,4),(320,371,0)`.
+
+Pinned `FUN_004413a0` Evidence
+`ev_1785941200998ff58f507cdf1c11533c40206099c93472be3072cd1157764dbd`
+confirms its vtable `+0x64` call is DirectDraw Lock and returns pixel pointer
+plus half-pitch. At caller VA `0x421880`, runtime values `0x2d20020/640`
+match renderer `+0x104/+0x108`, the fields `FUN_00417050` reads as its target
+base and word pitch. The target region changes 235/560 words after the helper
+and `FUN_00413a10`.
+
+The main view then calls `FUN_00441650` (VA `0x441650`), whose vtable `+0x2c`
+Flip succeeds (`EAX=1`) at return VA `0x421913`. The live Flip, Lock, and other
+surface COM pointers are distinct (`0x12e0f24`, `0x13bfb7c`, `0x13bfec4`);
+the current-unlock slot is zero. The Xvfb root PPM hashes are identical across
+helper entry and Flip return, with 0 changed pixels in the 640×480 viewport
+and 0 in the helper rectangle. This does not prove the locked target reaches
+the displayed frame; its attachment or Blt path is still open.
+
+The full trace and hashes are in the [MCR-06 stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-bind-projected-vehicle-writes-to-directdraw-lock-and-flip).
+The viewer and 104-resource pipeline are unchanged; course visibility remains
+`NOT_APPLIED`, original-image parity remains `NOT_COMPARED`, and PR #8 remains
+Draft. A bounded follow-up below arms the static Blt/BltFast callsites after
+the helper entry and records a same-course no-input comparison. Neither
+transfer call is observed in the helper-to-Flip interval.
+
+### 2026-11-03: test DirectDraw transfer sites and verify gated forward motion
+
+Run `20261103T095847Z-1413386` repeats the canonical executable
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. The
+second-90 image visibly confirms Micro; the live row is 0, and its sampled
+texture buffers match variant 8 / DAT 274. The selected course is DAT 2.
+Before Up was sent, the gate observed 74 green-lamp pixels, two dark frames,
+and two advancing HUD-clock intervals from the pre-countdown frame. Wine
+`SendInput` then reported successful key-down and key-up for the extended Up
+scan code `0x48/E0` held for 10 seconds.
+
+The gated call-entry sample has rectangle `[303,213,359,237]`, raw X/Y
+`0x11da/0x6d0`, and renderer target pointer/pitch equal to the DirectDraw Lock
+output (`0x2d20020/640`). The bounded comparison finds 544/1,344 target words
+changed after the helper and `FUN_00413a10` (40.476%), while the separate
+640×24 mode-1 surface remains byte-identical. Main-view Flip succeeds at
+`0x421913`, but the Xvfb root remains byte-identical across the pause
+boundaries. The Flip, Lock, and other COM pointers are distinct.
+
+The pinned executable has direct DirectDraw transfer sites at
+`FUN_00441b60` RVA `0x41b60` / BltFast call VA `0x441b8b` RVA `0x41b8b`, and
+`FUN_00441de0` RVA `0x41de0` / Blt call VA `0x441e39` RVA `0x41e39` (binary
+SHA-256 above; static REA listings are indexed in
+`analysis/evidence/startup-and-platform.md`). One-shot breakpoints at those
+instructions were armed after the moving `FUN_0044c0c0` entry. Neither fired
+before the main-view Flip return. This bounds the negative result to that
+interval; it does not rule out transfer calls elsewhere. Repeating these exact
+breakpoints without another static or runtime call-graph lead is low yield.
+
+The same gated input run was compared to no-input controls at runner second
+118 and 130. The second-118 neighborhood is identical (0/6,000 pixels); the
+start gate had consumed 11.23 seconds from the schedule point, so that capture
+is only about one second into Up. At second 130, after the 10-second hold and
+release, the input capture visibly shows `LAP 1`; the no-input capture remains
+`LAP 0` at the start section despite a later race clock. The comparator finds
+5,747/6,000 changed pixels in the neighborhood and 286,198/307,200 in the
+viewport. These scheduled images are not frame-locked, but the lap/scene
+change supports the owner's manual observation that Up accelerates forward.
+
+The no-input second-130 run captured its screenshot and verified canonical
+hashes, but its optional map-helper GDB attach timed out after 12 seconds and
+returned status 1; no memory claim uses that trace. The same-second comparison
+report hashes are `54e067166edfebfead254d2a9da51ceb62f88253dea6331e9922b328686114a2`
+at 118 and `19d93a30ff86fc79b52b50f70f391caf2a9de967b83d9ec5963a017345e7d283`
+at 130. Runtime report, GDB log, screenshots, controls, and full reproduction
+commands are indexed in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-bound-the-transfer-call-interval-and-compare-gated-forward-motion).
+
+The 104-resource pipeline is unchanged; this validates input-driven scene
+motion, not viewer appearance. A fresh picker-to-viewer comparison below
+confirms the live Micro variant candidate and adds one normalized silhouette
+score. The next high-value trace is a single textured face's corner and UV
+values through the projected pixel consumer; the DirectDraw transfer path
+should only be revisited with a new call-graph lead.
+
+### 2026-11-03: compare the live-confirmed Micro variant against the picker
+
+The second-90 image from run `20261103T095847Z-1413386` visibly labels the
+selected car `Micro` / row 0. In the later same-run race memory sample, all
+eight row-0 texture descriptors byte-match variant 8 / DAT 274. The v26 viewer
+capture `model-0-variant-8-dat-274.ppm` has SHA-256
+`d40c67f471f1dacb2c3dfbd64226fc5e65043c10cc1cfe6aec23a34b091f062b`. A
+current picker crop ranked DAT 274 first across four hue-histogram settings,
+corroborating the directly sampled variant but not proving texture placement
+or lighting. The color report SHA-256 is
+`1ad848b929d9ecf775964b2548ce6deb89d9eab47e676b5aa7d2fb073b50f664`.
+
+An existing v25 angle sweep gives angle 0° as the best match for both variant
+0 and variant 8. Variant 8's normalized silhouette IoU is 0.844442; the
+scale-preserving IoU is 0.838557, with bounding-box ratios 0.974359 wide and
+0.976744 high and a center alignment shift of `(-3,+1.5)` pixels. Variant 0
+scores 0.845839, showing the metric mostly captures shared body geometry. The
+review is normalized and omits native camera placement, lighting, raster
+parity, and visibility; it supplies a useful baseline but is not a pixel match.
+The silhouette report SHA-256 is
+`50fc46c32aa0827220051747c5a4e82bb7267a545a347276d6632c7fc215711f`; the
+angle sheet SHA-256 is
+`2cd04985edfcc25eb5a824926ac87d5336baffaa702e4fb7a0dfce2a94fe1465`.
+
+The all-variant contact sheet, scripts, full hashes, and comparison limits are
+in the [MCR-06 stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-compare-the-live-confirmed-micro-variant-against-a-fresh-picker-image).
+No 104-resource viewer code changed or reran; the full-catalog pixel-parity
+status remains `NOT_COMPARED`. The next cycle captured one live textured face
+per vehicle through the mode-1 target resolve; the remaining presentation
+boundary is whether that target reaches a changing displayed frame.
+
+## MCR-06 continuation: two gated vehicle-face consumers and map-call inputs
+
+2026-11-03. Added a bounded GDB trace at `FUN_004142e0` and the pinned texel
+read/store sites (`0x41480a` / `0x41481c`), then followed the optional
+`FUN_00414d00` mode-1 resolve. The two isolated runs passed the private-Xvfb
+smoke and canonical SHA checks. In each, the active-race gate saw 74 green
+pixels and advancing race-clock samples before the breakpoint. No input was
+sent; these runs sampled active race rendering state but did not test car
+movement.
+
+The Micro run (`20261103T103056Z-1421599`, row 0) visually confirms its picker
+label and directly matches live face 53's selector 2, three corner indices,
+and UVs to DAT 274 / variant 8. Indexed sample offset 1981 / byte 118 yields
+palette word `0xbde0`, which survives at scratch `(74,3)`. The mode-1 pair
+resolve writes `0xb580` to DirectDraw-locked screen coordinate `(339,209)`;
+the screen RGB differs from its expansion by one red level.
+
+The Straßenkreuzer run (`20261103T103659Z-1422956`, row 2) matches live face
+118's selector 4, corners, and UVs to DAT 261 / variant 8. Offset 321 / byte
+194 yields palette word `0xc605`, but that face's scratch value is overwritten
+before resolve. The resolve writes `0xffe6` at `(344,209)` and matches its
+two-lane expected value; the captured screen RGB equals the floor-scaled
+RGB565 expansion of that word.
+This establishes one local scratch-overwrite case, not the identity of the
+writer or full-frame parity.
+
+The same runs stop at `FUN_0044c0c0` entry and expose a caller-bound map
+pointer, row/run output buffers, projected rectangle, and raw X/Y offsets for
+each selected vehicle. The offsets' units and full rectangle semantics remain
+unresolved. In the row-2 interval the locked and Flip surface COM pointers
+differ, no Blt/BltFast transfer site fires, and the private-Xvfb root frame is
+byte-identical at helper entry and after Flip. Thus the single-pixel color
+agreement is not causal evidence that the resolved locked target was
+presented.
+
+Full commands, source-payload cross-checks, report/log/frame hashes and the
+evidence boundaries are recorded in the [MCR-06 stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-gate-runtime-face-samples-through-the-projected-pixel-consumer).
+This cycle resolves the live face sample and conversion chain for two
+representative resources but produces no change to the viewer. The 104-resource
+pipeline remains 104/104 required stages; source-image parity stays
+`NOT_COMPARED`, per-resource course visibility stays `NOT_APPLIED`, and PR #8
+remains Draft. The moving-frame follow-up below captures the same Micro face
+after the start gate; the remaining question is how the locked target reaches
+the visible surface.
+
+## MCR-06 continuation: moving Micro face sample after the start gate
+
+2026-11-03. A first runner-second-124 request (`20261103T104653Z-1425897`)
+passed the green/dark/advancing-clock race-start gate and Wine `SendInput`
+delivered Up, but GDB did not capture the render call before the fixed
+136-second process timeout. Same-second screenshots against the no-input
+control still showed movement from second 121 onward. The missed call exposed
+that the 124-second gate left only 12 seconds for the debugger attach.
+
+Updated `race_command` so during-drive call captures set a process deadline of
+`min(180, max(136 + row_schedule_shift, effective_gate_second + 45))`. The
+retry `20261103T105126Z-1427244` passed the same isolated headless checks and
+again confirmed active play before sending the extended Up scan code
+`0x48/E0` for 10 seconds. The gate observed 74 green pixels, two dark frames,
+and two advancing HUD-clock intervals (208 and 414 pixels); key-down and
+key-up both succeeded. The run's second-130 screenshot shows `LAP 1`. Against
+the same-course/row no-input control `20261103T072540Z-1350582`, the
+car-neighborhood changes are 4,217/6,000 at second 121, 4,419/6,000 at 124,
+and 4,945/6,000 at 130, with zero car ROI differences at 106–118.
+
+At the post-start runner-second-124 helper entry, `FUN_0044c0c0` captures
+rectangle `[303,219,359,237]` and raw offsets `0x16c5/0x5a4`; the earlier
+non-driving row-0 call had the same rectangle and offsets `0xf85/0x7cb`. Their
+units remain unknown. In the same moving run, the face-53 trace repeats DAT
+274 / variant 8 selector 2, corner indices `(40,17,47)`, UVs, texture sample
+offset 1981 / byte 118, and palette store `0xbde0`. The face store survives at
+scratch `(74,3)` and `FUN_00414d00` resolves `0xb580` at `(339,209)`, changing
+the target from `0xa469` to the expected pair average.
+
+The 640x18 mode-1 surface is captured after `FUN_00413a10`; the target matches
+DirectDraw Lock and the main-view Flip succeeds. The Lock and Flip COM pointers
+are still distinct and neither Blt nor BltFast fired in the traced interval.
+The private-Xvfb images at helper entry and after Flip are identical, and the
+one screen pixel remains within one level of the floor-scaled resolve. Motion
+and the live face-to-target path are now directly observed in the same run, but
+the locked-to-visible surface path is not resolved.
+
+The full evidence is in the [MCR-06 stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-trace-the-same-micro-face-during-gated-forward-motion). The moving comparison SHA-256 is
+`59034ce9ba52ea135ea260b0b1feebd96d8e2787342ce5bdb9e2fa01ebf5b946`; the
+runtime report is
+`2f3caa54f4f45634d09d8e9a4957b63c0e61e43bc36d798a15d36778e24ce400` and GDB
+log is `817a7325271455e65647b3928a21612e4dcc1649f41c0849da519247000a56fd`.
+Only the analysis probe timeout changed; the 104-resource viewer was not
+changed or rerun, its viewer stages remain 104/104, and parity/visibility stay
+`NOT_COMPARED` / `NOT_APPLIED`. PR #8 remains Draft. Next isolate the surface
+attachment or transfer relation instead of repeating the same movement hold.
+
+## MCR-06 continuation: replay the moving and no-input map-call outputs
+
+2026-11-03. The moving run `20261103T105126Z-1427244` and no-input control
+`20261103T110608Z-1429528` both select Micro / DAT 274 variant 8, use the
+two-arrow DAT 2 course, and stop at `FUN_0044c0c0` after an active-clock gate
+at runner second 124. The moving run sent Win32 Up only after the green lamps,
+two dark frames, and advancing HUD clock; the control sent no movement key.
+Both post-run hash checks retain the pinned EXE/DAT digests.
+
+Added `analysis/scripts/compare_mcr06_map_call_output.py` to replay the bounded
+row arrays against the exact DAT 2 payload and verify the captured row-pointer
+and count buffers. Applying raw stack offsets `0xf85/0x7cb` directly reproduces
+the control's first 26 contiguous output rows. Its later six captured slots
+have discontinuous pointers and are not treated as this call's result. Those
+26 rows map to tile columns 133–135 at tile row 69; the 34 nonzero spans come
+from cells `(133,69)` and `(134,69)`, with linear indices 2588 and 2589.
+
+Applying `0x16c5/0x5a4` directly reproduces the moving call's first 32 captured
+rows from a 33-row range. Its in-map cells are `(191,52)`–`(193,52)` and all
+are zero; tile row 51 is outside DAT 2. This is a matched runtime observation
+that the call's row output tracks a different grid region while the DAT 2
+payload stays unchanged. It supports direct integer application of the raw
+offsets for these two samples, not a universal unit convention or the visual
+meaning of code 1.
+
+Wine's `+ddraw` trace now links the main Flip surface to the exact attached
+backbuffer object whose Surface4 interface is locked for the renderer target.
+This resolves attachment identity, but the private root image remains byte-
+identical across the bounded helper-to-Flip interval, and no captured
+code-1-aligned face pixel distinguishes its output on screen. The next useful
+runtime cycle should target a projected face sample inside one recovered
+code-1 interval and compare its palette/resolve values to the locked backbuffer
+and following frame. Do not infer a visibility or material semantic from the
+code alone.
+
+The comparator report SHA-256 is
+`2a8df0b3b6509432aec10bb67f7499510aedec04e4f608239c4971160104edfc`. Its
+script command, exact source cells, and capture boundary are in the
+[MCR-06 stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-replay-matched-helper-rows-against-exact-dat-2-cells). No
+viewer code or 104-resource report changed or reran; parity/visibility remain
+`NOT_COMPARED` / `NOT_APPLIED`, and PR #8 remains Draft.
+
+## MCR-06 continuation: verify Transporter row selection and gated motion (2026-11-03)
+
+Repeated the row-4 `Transporter` selection with a 100-Hz scene-memory poll in
+no-input run `20261103T115038Z-1438751` and gated-drive run
+`20261103T115943Z-1440549`. Re-reading the JSONL corrected an incomplete
+selector summary: the child field at `+0x1820` transitions through 0–4, is row
+2 at the second-84 frame, and is row 4 when the second-90 picker visibly reads
+`Transporter`. The separate `+0x3054/+0x3058` pair stays `(0,0)` and does not
+track this selection. Updated the probe aggregate to include candidate child
+row counts and transitions, while keeping a per-run screenshot/renderer
+cross-check as its semantic boundary. The counts above were derived from the
+existing raw JSONL; the stored aggregate predates this instrumentation update,
+so a later runtime report will exercise the new fields.
+
+At runner second 130 in the active race, seven live material descriptors match
+DAT 313 variant 8, the row-4 variant, and the 68 source body vertices match
+the live sequence under `[0,240,0]`; 64 generated wheel vertices follow the
+body. The transformed signed-Q16.16 fields give the same affine fit at no-input
+second 118 and gated second 130, with zero residual over all 68 body vertices.
+Final screen-origin and clip offsets remain unresolved. The near-time RGB565
+surface comparison at second 130 has 1,433/1,975 exact fully covered pixels,
+1,974 within one channel level, and one larger outlier (maximum error 148);
+this is not a frame-locked comparison.
+
+The row-4 Up run passed the race-start gate before sending input: 74 green
+lamp pixels, two dark captures, then two advancing HUD-clock intervals (269
+and 449 changed pixels) after an 11.31-second wait. Wine `SendInput` delivered
+extended scan code `0x48/E0` for 10 seconds with successful key-down and
+key-up. Against a hash-checked no-input run with identical row/course clicks,
+car-neighborhood differences are 0/6,000 at second 118, then 3,580/6,000,
+5,649/6,000 and 4,163/6,000 at 121, 124 and 130. The driven capture reaches
+`LAP 1`; the control stays at `LAP 0`. This independently repeats the owner's
+manual Arrow Up observation on Transporter while keeping the start gate
+explicit.
+
+The live second-130 visibility table has 40 nonempty runs, all flag 0 under
+mask `0x6`, with no suppressed runs; the 5,436-byte map grid exactly matches
+DAT 2. The earlier no-input second-118 renderer sample has 131 runs with flags
+0/1 and also suppresses none. Since they differ in run time and were not
+captured at the helper entry, the pair does not identify what caused the
+run-table difference or assign semantics to either flag.
+
+Three attempts to stop at a textured face targeting `(305,230)` reached the
+helper entry and post-`FUN_00413a10` surface, then repeated GDB 18.1's
+`finish_step_over` assertion at `infrun.c:6830` before a face marker or Flip
+return. Face-to-screen attribution remains unknown. This route is parked after
+three identical failures while runtime memory captures continue to make
+progress on selection, transformed geometry, active movement and course-grid
+identity.
+
+Reproduce the movement sample and comparison with:
+
+```sh
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' --course second-next \
+  --advance-race-start --drive-forward \
+  --drive-input-method win32-scancode --select-row 4 \
+  --trace-resource-selectors
+
+python3 analysis/scripts/compare_mcr06_race_motion.py \
+  --input-run analysis/raw/runtime-traces/mcr03/followup/20261103T115943Z-1440549 \
+  --control-run analysis/raw/runtime-traces/mcr03/followup/20261103T120412Z-1441899 \
+  --seconds 106 112 115 118 121 124 130 \
+  --output analysis/raw/runtime-traces/mcr03/followup/20261103T115943Z-1440549/same-second-transport-motion.json
+```
+
+Full artifact hashes, the direct-run control command/manifest, and remaining
+limits are in the [MCR-06 stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-correlate-runtime-picker-row-transporter-renderer-and-gated-motion).
+No viewer code or 104-resource output changed or reran. Its 104/104 required
+stages are preserved; full parity and per-resource visibility stay
+`NOT_COMPARED` and `NOT_APPLIED`, and PR #8 remains Draft.
+
+## MCR-06 continuation: compare row-4 visibility with a no-input timeline (2026-11-03)
+
+Added no-input `second-next` visibility sampling to
+`probe_mcr06_race_visibility.py`, with a checked active-race HUD clock and the
+same seven capture seconds as the gated Transporter run. A first attempt
+exposed a capture-delay/row-shift calculation error and produced no renderer
+samples; after correcting the schedule calculation, the successful run wrote
+all seven memory samples before its bounded timeout. Its exit status 1 is the
+timeout cleanup, not a game failure. Added
+`compare_mcr06_race_visibility.py` to validate the pinned EXE/DAT hashes, run
+identity, screenshots and active-input/control gates before comparing row
+counts, flags, mask-overlap counts and map-grid hashes.
+
+The exact DAT 2 grid and DAT 313 variant 8 renderer persist in both Transporter
+runs. At second 121, four seconds after the gated Up hold begins, the driven
+table has one flag-4 record that overlaps mask `0x6`; its same-second no-input
+control has 131 rows with flags 0/1 and no overlap. The driven table returns
+to all-zero flags at seconds 124 and 130. This extends the independently
+observed 50-overlap row-0 Micro sample: movement correlates with transient
+row-table changes across two vehicle rows, but flag meaning and pixel-level
+draw omission remain unknown. The complete per-second comparison and hashes
+are recorded in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-compare-the-row-4-visibility-timeline-with-an-active-no-input-control).
+
+The updated row-4 appearance note records the matched control. No viewer code
+or 104-resource output changed. Visibility remains `NOT_APPLIED`, full image
+parity remains `NOT_COMPARED`, and PR #8 remains Draft. The GDB face-pixel
+route remains parked after three identical GDB 18.1 assertions; next work
+should target a different runtime path to link live row state to pixel output,
+or improve a measured projection discrepancy, rather than repeat that route.
+
+## MCR-06 continuation: measure the moving Transporter's screen-space position (2026-11-03)
+
+Extended `compare_mcr06_race_motion.py` so the same-second movement report
+separates whole-ROI pixel changes from a diagnostic bright-yellow livery
+component. The mask is bounded to the known car neighborhood and largest
+8-connected component; it is useful for this yellow Transporter only and is
+not semantic segmentation. The comparator records its area, bounding box and
+pixel centroid for the gated-input and no-input screenshots.
+
+The control candidate stays at 664 pixels, bbox `[302,200,371,232]`, centroid
+`[336.974,215.000]` across all seven sampled times. It matches exactly through
+second 118 in the driven run. At seconds 121, 124 and 130, the gated candidate
+centroids move only `[-0.070,0.351]`, `[-0.993,0.450]` and `[-0.033,0.239]`
+pixels relative to control; bbox changes remain within one pixel horizontally
+and six vertically. At those times, 280,803, 288,513 and 287,773 of 307,200
+viewport pixels differ. In the inspected contact sheet the yellow vehicle
+stays nearly fixed while road/scene pixels move substantially. This is direct
+pixel evidence for a screen-tracking vehicle/camera relationship on the
+Transporter / DAT 2 run, but it does not identify the camera implementation or
+provide the vehicle's full silhouette.
+
+Reproduce with the seven-second motion comparator command above. The updated
+JSON SHA-256 is
+`91f3f8a67fa3836eabc7f4ddc4e13e5b597583a91bbcc02b69dd05793b5b8af0`; the
+ignored contact sheet is
+`analysis/raw/runtime-traces/mcr03/followup/20261103T115943Z-1440549/transport-motion-contact.png`
+with SHA-256
+`0dc20e8696de3e94409348f81ed790292616dc6a908cfc6f338e6b8e022a1567`. The
+full measurements and caveats are in the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-separate-transporter-screen-position-from-course-scene-change).
+The 104-resource pipeline remains unchanged and PR #8 remains Draft.
+
+## MCR-06 continuation: cross-check screen tracking on Micro (2026-11-03)
+
+Applied the updated motion comparator to row-0 Micro / DAT 274 variant 8 using
+the existing same-second runner-130 captures from gated run
+`20261103T105126Z-1427244` and no-input control `20261103T110608Z-1429528`.
+The report validates row/course/hash identity, the active-race input gate and
+successful scan-code delivery. The images show `LAP 7` versus `LAP 0` and
+288,899/307,200 changed viewport pixels. The largest bright-yellow connected
+component moves only `[0.089,-0.253]` pixels in centroid, with a `[-2,0]`
+change to its vertical bbox endpoints. Visual inspection shows the component
+is central livery detail, not a full car mask. This cross-row observation
+supports a screen-tracking relationship for the vehicle/scene in both Micro
+and Transporter captures; it does not prove a shared camera matrix or full
+silhouette coordinates.
+
+The comparator output SHA-256 is
+`0a479d800241ca0de5e9692edd8ad8b9fdef97f3071ba994a1d285d8116684e7`; the
+crop inspection is ignored at
+`analysis/raw/runtime-traces/mcr03/followup/20261103T105126Z-1427244/micro-vehicle-mask-check.png`.
+The per-pixel measurements and boundaries are in the [stage
+matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-cross-check-screen-tracking-on-micro).
+This was a read-only analysis of existing captures: no Wine input or 104-row
+viewer output was changed, and PR #8 remains Draft.
+
+## MCR-06 Draft PR evidence refresh (2026-11-03)
+
+Refreshed PR #8's status and remaining-gates text to distinguish the earlier
+negative X11 XTEST attempt from the now-verified post-start Wine Win32
+scan-code path, and to record the observed transient mask overlaps without
+assigning them a draw meaning. The body now also summarizes eight active-race
+mode-1 comparisons: 12,570 fully covered pixels, 9,381 exact, all within one
+channel level, clearly separated from the 104-row viewer-to-original parity
+matrix that remains open. Added the matched Transporter time-series crop and
+the row-0 Micro LAP 0/LAP 7 comparison. `gh` 2.102.1 uploaded both through
+`gh pr edit --attach`; a fresh `gh pr view` confirmed GitHub-hosted attachment
+URLs replaced the local references and the two images appear with their
+captions. The repository is private, so no public accessibility claim is made.
+
+The PR remains open and Draft. `gh pr checks 8` reports `linux: skipping` under
+the `main` Draft-PR policy; this is not validation. No merge was performed.

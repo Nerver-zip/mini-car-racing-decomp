@@ -107,6 +107,17 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertIn("--capture-at delay must be at most 140 seconds", result.stderr)
         self.assertFalse(self.marker.exists())
 
+    def test_capture_burst_count_is_bounded_before_setup(self):
+        result = self.run_runner(
+            "--capture-burst-after", "20", "21", "50", "/not-a-disc"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "--capture-burst-after count must be from 2 through 20",
+            result.stderr,
+        )
+        self.assertFalse(self.marker.exists())
+
     def test_file_io_trace_flag_is_bounded_before_setup(self):
         result = self.run_runner("/not-a-disc", MCR03_TRACE_FILE_IO="true")
         self.assertNotEqual(result.returncode, 0)

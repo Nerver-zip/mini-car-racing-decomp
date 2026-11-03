@@ -5,17 +5,24 @@ import ctypes.util
 from io import BytesIO
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 
 RACE_START_LAMP_REGION = (270, 80, 360, 155)
 RACE_START_MIN_GREEN_PIXELS = 40
 RACE_START_MAX_RED_PIXELS = 9
 RACE_START_MAX_OFF_PIXELS = 9
+RACE_CLOCK_REGION = (500, 39, 610, 65)
+RACE_CLOCK_MIN_CHANGED_PIXELS = 8
+RACE_CLOCK_SAMPLE_INTERVAL_SECONDS = 1.1
+RACE_CLOCK_ADVANCES_REQUIRED = 2
+RACE_CLOCK_TIMEOUT_SECONDS = 8
+_race_start_clock_baseline: Image.Image | None = None
 
 
 def main() -> int:
@@ -30,6 +37,7 @@ def main() -> int:
     arguments = sys.argv[2:]
     hold_ms = 0
     wait_for_green_start_seconds = 0
+    sendinput_helper = None
     if "--hold-ms" in arguments:
         hold_index = arguments.index("--hold-ms")
         if hold_index + 1 >= len(arguments):
@@ -52,12 +60,27 @@ def main() -> int:
         if not 1 <= wait_for_green_start_seconds <= 60:
             raise SystemExit("--wait-for-green-start must be from 1 through 60 seconds")
         arguments = arguments[:gate_index] + arguments[gate_index + 2 :]
+    if "--sendinput-helper" in arguments:
+        helper_index = arguments.index("--sendinput-helper")
+        if helper_index + 1 >= len(arguments):
+            raise SystemExit("--sendinput-helper requires a path")
+        sendinput_helper = os.path.abspath(arguments[helper_index + 1])
+        arguments = arguments[:helper_index] + arguments[helper_index + 2 :]
     if len(arguments) == 0:
         x, y = 320, 240
     elif len(arguments) == 2 and all(re.fullmatch(r"[0-9]+", part) for part in arguments):
         x, y = map(int, arguments)
     else:
         raise SystemExit("usage: mcr03-x11-key.py KEY [X Y] [--hold-ms MILLISECONDS]")
+    if sendinput_helper and (
+        not wait_for_green_start_seconds
+        or not hold_ms
+        or not os.path.isfile(sendinput_helper)
+        or not os.access(sendinput_helper, os.X_OK)
+    ):
+        raise SystemExit(
+            "--sendinput-helper requires a gated hold and an executable Wine helper"
+        )
     if not re.fullmatch(r":[0-9]+", os.environ.get("DISPLAY", "")):
         raise SystemExit("expected a private numbered X11 display")
     authority = os.environ.get("XAUTHORITY", "")
@@ -154,18 +177,76 @@ def main() -> int:
             raise SystemExit("selected X11 window did not receive input focus")
         gate_detail = ""
         if wait_for_green_start_seconds:
-            gate_seconds, green_pixels = wait_for_race_start(
+            gate_seconds, green_pixels, clock_seconds, clock_changes = wait_for_race_start(
                 wait_for_green_start_seconds
             )
             gate_detail = (
                 f"race-start gate saw {green_pixels} green lamp pixels then two "
-                f"dark frames after {gate_seconds:.2f}s"
+                f"dark frames and verified HUD clock advances from the "
+                f"pre-countdown frame and during active play "
+                f"({clock_changes[0]}, {clock_changes[1]} changed pixels) "
+                f"after {gate_seconds:.2f}s; clock check took {clock_seconds:.2f}s"
             )
             x11.XSync(display, 0)
             if not x11.XGetInputFocus(display, ctypes.byref(focus), ctypes.byref(revert)):
                 raise SystemExit("cannot re-verify focus after the race-start gate")
             if focus.value in (0, 1):
                 raise SystemExit("selected X11 window lost input focus before key press")
+        if sendinput_helper:
+            run_dir = os.environ.get("MCR03_RUN_DIR")
+            sendinput_log_path = (
+                os.path.join(run_dir, "tmp", "mcr03-sendinput-result.txt")
+                if run_dir
+                else None
+            )
+            if sendinput_log_path:
+                try:
+                    os.unlink(sendinput_log_path)
+                except FileNotFoundError:
+                    pass
+            wine = shutil.which("wine")
+            if wine is None:
+                raise SystemExit("Wine is required to launch the SendInput helper")
+            try:
+                helper_result = subprocess.run(
+                    [
+                        wine,
+                        "explorer",
+                        "/desktop=mcr03,640x480",
+                        sendinput_helper,
+                        key_name,
+                        str(hold_ms),
+                    ],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=hold_ms / 1000 + 20,
+                )
+            except subprocess.TimeoutExpired as error:
+                raise SystemExit(
+                    "Wine SendInput helper exceeded its bounded hold timeout"
+                ) from error
+            helper_log = ""
+            if sendinput_log_path and os.path.isfile(sendinput_log_path):
+                with open(sendinput_log_path, encoding="utf-8", errors="replace") as f:
+                    helper_log = f.read().strip()
+            if helper_result.returncode != 0:
+                detail = (
+                    helper_log
+                    or helper_result.stdout.strip()
+                    or helper_result.stderr.strip()
+                    or "helper emitted no result log or process output"
+                )
+                raise SystemExit(
+                    f"{gate_detail}; Wine SendInput helper failed "
+                    f"({helper_result.returncode}): {detail}"
+                )
+            print(
+                f"{gate_detail}; focused X11 window 0x{focus.value:x}; "
+                f"Wine SendInput helper completed for {key_name} held {hold_ms} ms; "
+                f"{helper_log or 'helper returned success without a result log'}"
+            )
+            return 0
         if not xtst.XTestFakeKeyEvent(display, keycode, 1, 0):
             raise SystemExit("XTEST rejected key press")
         try:
@@ -186,23 +267,19 @@ def main() -> int:
     return 0
 
 
-def wait_for_race_start(timeout_seconds: int) -> tuple[float, int]:
-    """Wait for green lamps, followed by two captures with the lights extinguished."""
+def wait_for_race_start(timeout_seconds: int) -> tuple[float, int, float, list[int]]:
+    """Wait for the start lamps to clear and the active race clock to advance."""
+    global _race_start_clock_baseline
     started = time.monotonic()
+    deadline = started + timeout_seconds
+    _race_start_clock_baseline = capture_root_window()
     green_observations = 0
     dark_observations = 0
     green_signal_seen = False
     last_green_pixels = 0
-    while time.monotonic() - started < timeout_seconds:
-        result = subprocess.run(
-            ["import", "-window", "root", "png:-"],
-            check=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=4,
-        )
-        with Image.open(BytesIO(result.stdout)) as captured:
-            red_pixels, green_pixels = race_start_lamp_pixel_counts(captured)
+    while time.monotonic() < deadline:
+        captured = capture_root_window()
+        red_pixels, green_pixels = race_start_lamp_pixel_counts(captured)
         signal_phase = race_start_signal_phase(red_pixels, green_pixels)
         if signal_phase == "green":
             green_observations += 1
@@ -213,7 +290,21 @@ def wait_for_race_start(timeout_seconds: int) -> tuple[float, int]:
         elif signal_phase == "dark" and green_signal_seen:
             dark_observations += 1
             if dark_observations >= 2:
-                return time.monotonic() - started, last_green_pixels
+                remaining_seconds = deadline - time.monotonic()
+                if remaining_seconds <= 0:
+                    raise SystemExit(
+                        "start lamps cleared but the active race clock did not "
+                        "advance before the overall gate timeout"
+                    )
+                clock_seconds, clock_changes = wait_for_active_race_clock(
+                    min(RACE_CLOCK_TIMEOUT_SECONDS, remaining_seconds)
+                )
+                return (
+                    time.monotonic() - started,
+                    last_green_pixels,
+                    clock_seconds,
+                    clock_changes,
+                )
         else:
             if not green_signal_seen:
                 green_observations = 0
@@ -221,6 +312,70 @@ def wait_for_race_start(timeout_seconds: int) -> tuple[float, int]:
         time.sleep(0.2)
     raise SystemExit(
         "race-start gate timed out before green lamps were followed by two dark frames"
+    )
+
+
+def wait_for_active_race_clock(timeout_seconds: float) -> tuple[float, list[int]]:
+    """Require two clock changes, including any change since the pre-start frame."""
+    started = time.monotonic()
+    deadline = started + timeout_seconds
+    previous = capture_root_window()
+    advancing_intervals = []
+    if _race_start_clock_baseline is not None:
+        baseline_change = race_clock_changed_pixels(
+            _race_start_clock_baseline, previous
+        )
+        if baseline_change >= RACE_CLOCK_MIN_CHANGED_PIXELS:
+            advancing_intervals.append(baseline_change)
+    while True:
+        remaining_seconds = deadline - time.monotonic()
+        if remaining_seconds <= 0:
+            break
+        time.sleep(min(RACE_CLOCK_SAMPLE_INTERVAL_SECONDS, remaining_seconds))
+        if time.monotonic() >= deadline:
+            break
+        current = capture_root_window()
+        if time.monotonic() >= deadline:
+            break
+        changed_pixels = race_clock_changed_pixels(previous, current)
+        if changed_pixels >= RACE_CLOCK_MIN_CHANGED_PIXELS:
+            advancing_intervals.append(changed_pixels)
+            if len(advancing_intervals) >= RACE_CLOCK_ADVANCES_REQUIRED:
+                return time.monotonic() - started, advancing_intervals[-2:]
+        else:
+            advancing_intervals.clear()
+        previous = current
+    raise SystemExit(
+        "start lamps went dark but the HUD race clock did not advance "
+        "in two consecutive observation intervals"
+    )
+
+
+def capture_root_window() -> Image.Image:
+    result = subprocess.run(
+        ["import", "-window", "root", "png:-"],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=4,
+    )
+    with Image.open(BytesIO(result.stdout)) as captured:
+        return captured.convert("RGB").copy()
+
+
+def race_clock_changed_pixels(before: Image.Image, after: Image.Image) -> int:
+    """Count changed RGB pixels only within the current race-time digits."""
+    if before.size != after.size:
+        return 0
+    if before.width < RACE_CLOCK_REGION[2] or before.height < RACE_CLOCK_REGION[3]:
+        return 0
+    difference = ImageChops.difference(
+        before.convert("RGB").crop(RACE_CLOCK_REGION),
+        after.convert("RGB").crop(RACE_CLOCK_REGION),
+    )
+    return sum(
+        pixel != (0, 0, 0)
+        for pixel in difference.get_flattened_data()
     )
 
 
