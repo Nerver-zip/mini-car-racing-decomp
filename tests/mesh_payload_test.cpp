@@ -68,7 +68,7 @@ void write_u32(std::vector<std::byte>& bytes, std::size_t offset,
     append_u32(bytes, 2); // height
     append_u32(bytes, 0x12345678U); // opaque texture word
     bytes.insert(bytes.end(), {std::byte{0}, std::byte{1}, std::byte{1}, std::byte{0}});
-    bytes.push_back(std::byte{0xee}); // bytes beyond the decoder's cursor
+    bytes.push_back(std::byte{0xee}); // one per-face component-group byte
     return bytes;
 }
 
@@ -126,6 +126,9 @@ int main() {
         mesh->palette_entry(1) != 0x00445566U || mesh->palette_entry(2)) {
         return 4;
     }
+    if (mesh->component_group_id(0) != 0xee || mesh->component_group_id(1)) {
+        return 22;
+    }
     const auto& texture = mesh->textures.front();
     if (texture.width != 2 || texture.height != 2 ||
         texture.opaque_word != 0x12345678U || texture.samples.size() != 4 ||
@@ -141,7 +144,8 @@ int main() {
         std::get_if<AsphaltDuellMeshPayloadView>(&mode_zero_result);
     if (mode_zero_mesh == nullptr || mode_zero_mesh->mode != 0 ||
         mode_zero_mesh->header_word_count != 9 ||
-        mode_zero_mesh->vertices_offset != 36 || mode_zero_mesh->vertex(0)->x != 1) {
+        mode_zero_mesh->vertices_offset != 36 || mode_zero_mesh->vertex(0)->x != 1 ||
+        mode_zero_mesh->component_group_id(0)) {
         return 6;
     }
 

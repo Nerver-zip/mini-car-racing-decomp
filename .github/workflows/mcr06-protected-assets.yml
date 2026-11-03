@@ -1,0 +1,39 @@
+name: MCR-06 protected asset validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canonical-assets:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, mcr-private-assets]
+    environment: original-asset-validation
+    timeout-minutes: 20
+    env:
+      MCR_PRIVATE_ASSET_ROOT: /srv/mcr-private-assets
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require read-only canonical inputs
+        run: |
+          test -f "$MCR_PRIVATE_ASSET_ROOT/AsphaltDuell.exe"
+          test -f "$MCR_PRIVATE_ASSET_ROOT/datfile.dat"
+          if test -w "$MCR_PRIVATE_ASSET_ROOT/AsphaltDuell.exe" || \
+             test -w "$MCR_PRIVATE_ASSET_ROOT/datfile.dat"; then
+            echo "Canonical assets must be mounted read-only outside the checkout." >&2
+            exit 1
+          fi
+          python3 analysis/scripts/verify_vehicle_resources.py \
+            "$MCR_PRIVATE_ASSET_ROOT/AsphaltDuell.exe" \
+            "$MCR_PRIVATE_ASSET_ROOT/datfile.dat"
+      - name: Configure with protected DAT location
+        run: >-
+          cmake --preset dev
+          -DMCR_DAT_ASSET="$MCR_PRIVATE_ASSET_ROOT/datfile.dat"
+          -DMCR_EXE_ASSET="$MCR_PRIVATE_ASSET_ROOT/AsphaltDuell.exe"
+      - name: Build
+        run: cmake --build --preset dev --parallel 2
+      - name: Run public and canonical-asset checks
+        run: ctest --preset dev --output-on-failure

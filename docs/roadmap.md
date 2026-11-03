@@ -20,9 +20,9 @@ See [ADR-0001](decisions/0001-asphalt-duell-reference.md).
       C++ decoder and synthetic tests.
 
 **Exit:** the Asphalt Duell static baseline, subsystem map, and bounded archive
-index parser are ready for review. The bounded startup check is recorded under
-MCR-03; gameplay observation remains a later fidelity gate. Cross-edition
-comparison is not required.
+index parser are ready for review. Bounded startup and one isolated race-start
+capture are recorded under MCR-03; live renderer-state and gameplay-fidelity
+gates remain open. Cross-edition comparison is not required.
 
 ## M1 — Content archaeology (several sessions to weeks)
 
@@ -77,7 +77,7 @@ loader. Individual vehicle names, exact runtime selection, and track-resource
 identity remain unknown. M1 remains open until track data and required
 textures/audio are identified and inspected.
 
-## MCR-05 — Native vehicle rendering and catalog viewer (active)
+## MCR-05 — Native vehicle rendering and catalog viewer (complete)
 
 - [x] Start from updated `main` after MCR-04 PR #6 merged.
 - [x] Select SDL3 plus OpenGL 3.3 Core and isolate graphics behind a renderer
@@ -93,24 +93,86 @@ textures/audio are identified and inspected.
       context smoke test, and a local JSON batch-validation command.
 - [x] Trace original texture-sample palette indexing, palette-ramp generation,
       face-channel width reduction, and generated face normals in the loader
-      helpers; their final DirectDraw submission remains unresolved.
-- [x] Attempt visual comparisons for representative model families; original
+      helpers. At MCR-05 completion their DirectDraw submission remained
+      unresolved; the MCR-06 follow-up now traces the projected scanline and
+      view-specific DirectDraw resolve paths.
+- [x] Compare representative picker models against isolated captures. Original
       picker captures directly confirm rows 0/1, and six-/seven-step captures
-      show `Meloreas`/`Hengst`. Associations of those later choices with
-      rows 6/7 remain inferred from picker steps and lookup order.
-- [ ] Trace the helper outputs through the final DirectDraw texture/face
-      submission path; UV sampling and channel-to-mask mapping remain unknown.
-- [ ] Run clean Linux CI and keep the single MCR-05 PR Draft until all target
-      work and limitations have been reviewed.
+      show `Meloreas`/`Hengst`. The pinned-build selector and text table derive
+      all eight rows. A focused process-memory sample observes the live row at
+      embedded preview child `+0x1820` and integer angle at `+0x1824`; its
+      selected renderer and face-table pointer are recorded. A follow-up
+      samples the selected material descriptors and compares their indexed
+      bytes against the corresponding DAT variants.
+- [x] MCR-06 follow-up traced helper outputs through the DirectDraw
+      texture/face submission path and implemented UV sampling and
+      channel-to-mask mapping for the observed RGB565 mode. Span-buffer alias
+      and other display formats remain open in MCR-06.
+- [x] Run clean Linux CI and review the MCR-05 limits. PR #7 merged on
+      2026-11-01 after two successful `linux` checks.
 
 The implementation and current evidence are documented in
 [ADR-0002](decisions/0002-native-vehicle-renderer.md), the
 [viewer guide](mcr-05-native-vehicle-viewer.md), and the
 [MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md).
 
-MCR-05 does not complete M2: the vehicle viewer has no track, race loop,
-physics, audio, or compatibility claim. Continue the full native game vertical
-slice under M2 after the vehicle-rendering milestone is reviewed.
+MCR-05 PR #7 merged into `main` on 2026-11-01. Its diagnostic vehicle viewer
+is the baseline for MCR-06. MCR-06 has traced selector binding, indexed texture
+sampling, projected face geometry, and native face-normal/intensity arithmetic.
+Picker lighting inputs, live wheel-angle values, exact quad rasterization,
+and matched visual parity remain open.
+
+## MCR-06 — Original vehicle appearance reconstruction (complete)
+
+MCR-06 completes the evidence-supported native vehicle-appearance viewer for
+all 8 model rows and 13 DAT variants. It does not claim a playable game or
+full original-image parity. The current result and validation boundaries are
+summarized in the [MCR-06 handoff](mcr-06-handoff.md).
+
+- [x] Preserve the pinned Asphalt Duell EXE/DAT identities and bounded parser
+      behavior. The viewer builds on the portable C++20 render-data library
+      and keeps SDL3/OpenGL in the native renderer.
+- [x] Reconstruct and implement signed face-selector binding, packed UV
+      addressing, indexed samples, palette conversion, and the observed
+      RGB565 path. Keep the GPU texture view and the optional integer
+      scanline/resolve preview available alongside diagnostic modes.
+- [x] Add the mode-1 four-wheel geometry and the hash-checked executable-owned
+      cap texture. Steering and spin are available as diagnostic poses; live
+      wheel-angle values are not sampled by the viewer.
+- [x] Observe all eight picker rows and match their sampled material buffers
+      to variant 8. Started-race samples bind rows 0–7 to DAT geometry and
+      compare covered mode-1 output to near-time screenshots. Those
+      comparisons are not frame-locked and do not establish viewer parity.
+- [x] Resolve tested course-resource selection for DAT 0/1/2 and match the
+      runtime map grids and sampled helper output to those payloads. The
+      viewer does not apply the native course row masks, and flag suppression
+      semantics remain unverified.
+- [x] Run the local development and graphics-free suites and the canonical
+      104-resource validation. The local schema-9 report has 104/104 passes for
+      its declared pipeline stages; all original-image rows remain
+      `NOT_COMPARED`.
+- [x] Preserve the feature branch and Draft PR #8. The public `linux` check is
+      skipped under the Draft policy. The protected workflow is not on `main`,
+      and the repository has no protected environment, self-hosted runner, or
+      branch protection configured.
+
+### Deferred beyond MCR-06
+
+1. Frame-matched viewer comparisons for exact projection, lighting, quad
+   coverage, and final pixels.
+2. Native course row-mask application after the flag and suppression
+   semantics are resolved.
+3. Picker vertex-buffer lifecycle and complete live face/corner/UV matching.
+4. Exact DirectDraw/root-pixel provenance and other original display formats.
+5. Live wheel-angle sampling and nonzero-angle pixel comparison.
+6. Protected remote canonical-asset CI setup, if the project needs it.
+
+These items are recorded for a later milestone; **MCR-07 has not started**.
+The detailed static/runtime evidence and dated research chronology remain in
+[vehicle appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md),
+[the stage matrix](../analysis/evidence/mcr-06-stage-matrix.md),
+[the validation guide](mcr-06-appearance-validation.md), and
+[the research log](research-log.md).
 
 ## M2 — Native vertical slice (weeks)
 
@@ -123,10 +185,12 @@ slice under M2 after the vehicle-rendering milestone is reviewed.
       [the runtime evidence](../analysis/evidence/mcr-03-headless-wine.md).
       A controlled follow-up sent one Return at 15 seconds and captured the
       driver setup panel/dialog at 20 seconds. The maintainer identifies this
-      post-trailer destination as the main menu. The captured screen confirms
-      the driver setup/menu state, while further navigation, gameplay,
-      controls, audio, timing, and full graphical compatibility remain
-      unverified; behavioral fidelity is not yet established.
+      post-trailer destination as the main menu. A later bounded input sequence
+      reached track selection and captured the Kleinwagen at a race start in
+      `analysis/raw/runtime-traces/mcr03/followup/20261102T063859Z-1002774/`.
+      The race-start screenshot does not read live renderer or visibility
+      state; controls, audio, timing, and full graphical compatibility remain
+      unverified, so behavioral fidelity is not yet established.
 - [x] Add SDL3 window, event, keyboard, and mouse handling for the MCR-05
       vehicle viewer. Game timing and audio services remain open.
 - [x] Select OpenGL 3.3 Core for the MCR-05 viewer in ADR-0002; full native

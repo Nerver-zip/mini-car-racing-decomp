@@ -24,7 +24,11 @@ target_compile_features(mcr_core PUBLIC cxx_std_20)
 add_library(mcr_vehicle_render_data STATIC
   src/render/catalog_selection.cpp
   src/render/material_diagnostic.cpp
+  src/render/native_scanline.cpp
+  src/render/native_projection.cpp
+  src/render/native_visibility_runs.cpp
   src/render/orbit_camera.cpp
+  src/render/pinned_wheel_texture.cpp
   src/render/vehicle_mesh.cpp
 )
 target_include_directories(mcr_vehicle_render_data
@@ -180,7 +184,10 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_mesh_payload_asset_tests PRIVATE mcr_core)
 
     if(Python3_Interpreter_FOUND)
-      set(MCR_DAT_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat")
+      set(MCR_DAT_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat"
+        CACHE FILEPATH "Optional canonical Asphalt Duell DAT used by local asset tests")
+      set(MCR_EXE_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/original/asphalt-duell/AsphaltDuell.exe"
+        CACHE FILEPATH "Optional hash-pinned Asphalt Duell executable used for embedded wheel material")
       set(MCR_DAT_ASSET_GATE
         "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_canonical_dat_asset_test.py")
       add_test(NAME datfile-index-local-asset
@@ -195,12 +202,30 @@ if(MCR_BUILD_TESTS)
       set_tests_properties(datfile-index-local-asset record-chain-local-asset
         mesh-payload-local-asset PROPERTIES SKIP_RETURN_CODE 77)
 
+      if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)
+        add_test(NAME mcr06-canonical-appearance-validation
+          COMMAND "${Python3_EXECUTABLE}"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_mcr06_asset_validation.py"
+                  --viewer "$<TARGET_FILE:mcr_vehicle_viewer>"
+                  --dat "${MCR_DAT_ASSET}"
+                  --exe "${MCR_EXE_ASSET}"
+                  --xvfb-run "${MCR_XVFB_RUN}")
+        set_tests_properties(mcr06-canonical-appearance-validation
+          PROPERTIES SKIP_RETURN_CODE 77)
+      endif()
+
       add_test(NAME inventory-tool
         COMMAND "${Python3_EXECUTABLE}" -m unittest discover
                 -s "${CMAKE_CURRENT_SOURCE_DIR}/tests" -p "test_inventory.py")
       add_test(NAME vehicle-resource-map-verifier
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vehicle_resource_verifier.py")
+      add_test(NAME mcr06-visibility-resource-decoder
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mcr06_visibility_decoder.py")
+      add_test(NAME mcr03-dat-read-trace
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mcr03_dat_read_trace.py")
       add_test(NAME datfile-catalog-cli
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/datfile_catalog_cli_test.py"

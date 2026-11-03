@@ -71,6 +71,10 @@ class VehicleResourceVerifierTest(unittest.TestCase):
         self.assertEqual(mesh.texture_headers, b"")
         self.assertEqual(mesh.texture_samples, b"")
         self.assertEqual(mesh.tail, b"\xaa")
+        self.assertEqual(
+            mesh.component_group_geometry,
+            (verifier.ComponentGroupGeometry(0xAA, 1, 3, (-4, 7, -8, 5, 3, 9)),),
+        )
 
     def test_cpp_resource_rows_are_extracted_as_eight_by_thirteen(self):
         rows = "\n".join(

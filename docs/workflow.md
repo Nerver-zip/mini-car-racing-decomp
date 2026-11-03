@@ -65,6 +65,181 @@ MCR03_TIMEOUT_SECONDS=40 MCR03_CAPTURE_DELAY_SECONDS=25 MCR03_CAPTURE_SCREEN=1 \
   bash analysis/scripts/run-mcr03-wine.sh '/path/to/ISO mount'
 ```
 
+For a headless time-series observation, pass `--capture-at SECONDS` more than
+once. The runner saves `picker-<SECONDS>s.ppm` for each requested time in the
+same ignored run directory; set `MCR03_CAPTURE_DELAY_SECONDS` to the first
+capture time to also choose the conventional `screen.png` frame. Each time
+must be before the bounded timeout. Scheduled captures are available only in
+headless mode and still require the isolation smoke test to pass.
+
+For a bounded syscall trace of file reads, set `MCR03_TRACE_FILE_IO=1`. The
+runner then adds `read`, `pread64`, and seek calls to its existing open trace;
+the default remains open-only. It filters to the read-only `Y:/datfile.dat`
+path. Read calls omit their buffer contents with `strace -s 0`, while `-yy`
+keeps file paths visible. The resulting
+`file-access.log` stays in the ignored per-run directory and should not be
+published.
+
+```sh
+MCR03_TIMEOUT_SECONDS=58 MCR03_CAPTURE_DELAY_SECONDS=52 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --click-after 15 82 110 --click-after 17 82 110 \
+    --click-after 23 82 398 --click-after 25 82 398 \
+    --click-after 32 530 410 --click-after 34 530 410 \
+    --click-after 37 443 449 --click-after 39 443 449 \
+    --click-after 47 530 373 \
+    --capture-at 53 --capture-at 54 --capture-at 55 --capture-at 56 \
+    '/path/to/read-only/ISO mount'
+```
+
+That sequence produced the latest five-frame `Kleinwagen` series in this
+environment. Startup timing varies, so verify the visible picker label before
+using a capture as vehicle evidence.
+
+For a keyboard control documented by the reference or confirmed in the
+in-game mapping, `--key-hold-after SECONDS KEY MILLISECONDS` holds and releases
+one X11 key on the same private display. The hold is capped at 10 seconds,
+requires a captured headless run, and cannot extend past the runner timeout.
+For race controls, use
+`--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS`.
+At the scheduled time it captures a pre-countdown HUD-clock baseline, then
+waits for green start lamps and two dark captures. Before sending the key, the
+HUD clock must differ from that baseline and change again during active play.
+Clock samples are about 1.1 seconds apart. The maximum wait covers the complete
+gate; the clock check is limited to eight seconds within that budget. If the
+lights or active clock do not meet the gate, the helper exits without sending
+the key. For example,
+`--key-hold-after-race-start 106 16 Up 3000` waits for a confirmed active race
+and then holds Up for three seconds. Schedule a later capture to observe the
+result, and use the isolated headless runner. The mandatory Xvfb smoke
+exercises key-down and key-up for a bounded hold before any game launch.
+
+For the Wine Win32 scan-code path, use
+`--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS Up MILLISECONDS`.
+Its bounded helper calls `SendInput` with the Up scan code (`0x48`) and the
+extended-key flag. It uses the same green-lamp, dark-frame, and baseline-plus-
+advancing-clock gate; the isolated MCR-06 run verified forward movement after
+that gate. The current helper supports Up only and caps holds at 10 seconds.
+
+To compare same-second captures from a gated-input run and its no-input
+control, use `analysis/scripts/compare_mcr06_race_motion.py`. It supports
+picker rows 0 through 7, validates the canonical EXE/DAT checks and matching
+course/model selection, then reports exact pixel counts for the viewport, a
+car-neighborhood ROI, and the HUD clock. A direct runner control without a
+memory-probe report can be recorded in a `no-input-control-metadata.json`
+manifest beside its hash checks and scheduled images; record the selection,
+course actions, exact command, environment, and capture seconds. The
+comparison checks that the manifest names a no-input run and matches the
+canonical hashes. The screenshots are scheduled samples, not frame-locked
+simulation captures. The 2026-11-03 Micro sample found no car-neighborhood
+change at second 118 because the start gate delayed Up until about second 117;
+at second 130, after the full hold, the input image showed LAP 1 while the
+same-runner-second no-input control remained at LAP 0. Inspect HUD time and
+course/model identity with the pixel counts; same runner time does not mean the
+same simulation tick.
+
+For a direct `FUN_0044c0c0` call-entry sample, run
+`probe_mcr06_race_visibility.py` with `--trace-map-call-entry`. The probe
+starts its one-shot breakpoint after a green-light, lamp-clearance, and
+advancing-clock gate; it sends no driving input. It records the map pointer,
+eight stack arguments, and caller-local rectangle, then captures the private
+Xvfb root while execution is stopped there. The breakpoint itself must fire
+before the selected Wine PID is
+considered the game process; Wine may list it only as an unnamed Explorer
+child. The result is runtime evidence for that selected vehicle/course, not a
+viewer-visibility or image-parity result.
+
+```sh
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/path/to/ISO mount' --course desert --select-row 2 \
+  --trace-map-call-entry
+```
+
+To compare helper outputs at runner second 124 without movement input, add
+`--map-call-entry-after-runner-second 124`. The probe waits for an active HUD
+clock before attaching and sends no driving key:
+
+```sh
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/path/to/read-only ISO mount' --course second-next --select-row 0 \
+  --advance-race-start --trace-map-call-entry \
+  --map-call-entry-after-runner-second 124
+```
+
+To collect the helper arguments while the selected car moves, add
+`--advance-race-start --drive-forward --drive-input-method win32-scancode`
+and `--trace-map-call-entry-during-drive`. The first gate waits for the lamps
+to clear and the active HUD clock to advance before sending Up. The later
+debugger gate independently checks that the race clock is still advancing
+before attaching. Use `map-call-entry-frame.ppm` with the top-level
+`map_helper_call_entry.observed_call` rectangle for a same-paused-frame pixel
+comparison. Scheduled memory captures are later samples; the call-local
+rectangle and projected X/Y must not be assigned to those samples.
+
+To sample later in the same drive timeline, add
+`--map-call-entry-drive-after-second 124`; this is a runner second before the
+selected-row schedule shift. The default is 120. The runner still enforces the
+capture and timeout bounds. Recompute the same-frame color-mask overlap, or
+compare two paused frames, with:
+
+```sh
+python3 analysis/scripts/compare_mcr06_map_call_rectangle.py \
+  --run-dir analysis/raw/runtime-traces/mcr03/followup/<run-id> \
+  --reference-run analysis/raw/runtime-traces/mcr03/followup/<earlier-run-id>
+```
+
+The comparison crops the configured 640×480 game viewport from the private
+Xvfb root capture, verifies each paused-frame hash, and uses a documented
+bright-yellow threshold in a fixed game-space ROI. Its half-open rectangle
+calculation is for repeatable analysis only; the game's endpoint convention
+and a full vehicle silhouette remain unverified.
+
+To replay matched input/no-input `FUN_0044c0c0` return rows against the pinned
+DAT 2 cells, pass the two ignored run directories to:
+
+```sh
+python3 analysis/scripts/compare_mcr06_map_call_output.py \
+  --moving-run analysis/raw/runtime-traces/mcr03/followup/<moving-run-id> \
+  --no-input-run analysis/raw/runtime-traces/mcr03/followup/<control-run-id> \
+  --output analysis/raw/runtime-traces/mcr03/followup/<moving-run-id>/map-call-dat2-output-comparison.json
+```
+
+The comparator verifies the pinned hashes and exact runtime DAT 2 grid match,
+then treats only the pointer-contiguous prefix as current-call output. This
+prevents old row-pointer slots from being mistaken for rows returned by the
+current helper call.
+
+To bind the projected writer to DirectDraw Lock and compare its later display
+boundary, keep the `--advance-race-start --drive-forward --drive-input-method
+win32-scancode --trace-map-call-entry-during-drive` gate enabled. It waits for
+the green lamps to clear and the active HUD clock to advance before sending
+Up, then independently checks the advancing clock before attaching WineDbg.
+The one-shot breakpoint at caller VA `0x421880` captures the `FUN_00423c50`
+Lock output pointer/pitch alongside the `FUN_0044c0c0` owner. The probe saves
+the bounded renderer target before the helper and after `FUN_00413a10`, then
+continues to the main-view `FUN_00441650` Flip return at VA `0x421913` and
+captures the private Xvfb root there.
+
+```sh
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/path/to/read-only ISO mount' --course second-next --select-row 0 \
+  --advance-race-start --drive-forward --drive-input-method win32-scancode \
+  --trace-map-call-entry-during-drive --map-call-entry-drive-after-second 116
+python3 analysis/scripts/compare_mcr06_call_consumer_surface.py \
+  --run-dir analysis/raw/runtime-traces/mcr03/followup/<run-id>
+```
+
+The comparison reports pointer/pitch equality, changed target words, and
+viewport pixels changed between helper entry and Flip return. It also arms
+one-shot breakpoints at the pinned `BltFast` call VA `0x441b8b` and `Blt` call
+VA `0x441e39` after helper entry. In the latest run neither call occurred
+before Flip return; treat this as an interval-bounded result, not evidence that
+the binary never uses those methods. The locked target and Flip COM objects can
+be distinct; do not infer that target-buffer changes appeared on screen. Their
+Wine's `+ddraw` trace identifies the locked target as the backbuffer attached
+to the main Flip surface. The root capture remains byte-identical across the
+bounded helper-to-Flip interval, so pixel causality and parity remain open.
+
 The smoke test checks the private Xauthority cookie, X11 connection, display
 geometry, and Wine's `DISPLAY` before game execution. When Tk and libXtst are
 available it also sends keyboard and mouse events to its own virtual test
@@ -75,7 +250,9 @@ including before a game launch; this smoke capture is independent of
 `MCR03_CAPTURE_SCREEN` and never captures the host desktop. Optional gameplay
 capture writes `screen.png` from that same virtual display only when
 `MCR03_CAPTURE_SCREEN=1`; it is disabled by default. Both images stay under the
-ignored per-run directory. Runtime is limited to 120 seconds.
+ignored per-run directory. Standard observations are limited to 120 seconds.
+The focused MCR-06 map-call capture can use an extended 185-second bound so
+its post-start gate and debugger detach finish before cleanup.
 The runner creates Xvfb and its cookie inside bubblewrap, masks host graphical
 sockets, and never falls back to a host display. See the
 [headless runtime evidence](../analysis/evidence/mcr-03-headless-wine.md) for

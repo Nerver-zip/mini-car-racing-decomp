@@ -1,0 +1,1046 @@
+#!/usr/bin/env python3
+"""Capture a gated map call, DirectDraw transfer calls, and Flip via WineDbg."""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+
+FUNCTION_ENTRY = 0x0044C0C0
+# FUN_004215c0 calls FUN_00423c50 at VA 0x421880 with the render target and
+# word pitch. This is a scene-render callsite, not a DirectDraw Lock call.
+SCENE_RENDER_CALL_SITE = 0x00421880
+# FUN_004215c0 calls FUN_00441650 at 0x42190e and resumes here after the
+# wrapper's IDirectDrawSurface::Flip call at vtable offset 0x2c.
+DIRECTDRAW_FLIP_RETURN_SITE = 0x00421913
+# Surface wrappers call DirectDraw BltFast/Blt at these pinned-build sites.
+# These breakpoints are armed only after the gated map-helper entry.
+DIRECTDRAW_BLTFAST_CALL_SITE = 0x00441B8B
+# In canonical Asphalt Duell SHA-256
+# 75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af, the
+# indirect vtable call at 0x441b8b is three bytes long; 0x441b8e is its
+# immediate HRESULT return site.
+DIRECTDRAW_BLTFAST_RETURN_SITE = 0x00441B8E
+DIRECTDRAW_BLT_CALL_SITE = 0x00441E39
+# Directly read from [ESP] at the canonical-build call entry in the previous
+# row-0 runtime sample. The return-site breakpoint is confirmed again on each
+# run before its output buffers are sampled.
+CALL_RETURN_SITE = 0x00423EA0
+# The caller invokes FUN_00413a10 immediately after the map helper returns;
+# this is the instruction following that call in the canonical build.
+POST_PROJECTED_FACE_RETURN_SITE = 0x00423EBA
+# FUN_00413df0 dispatches textured polygons to FUN_004142e0. The sample
+# breakpoint is immediately before the indexed texture-byte read; the store
+# breakpoint is immediately after the resulting RGB565 word is written.
+TEXTURED_FACE_ENTRY = 0x004142E0
+TEXTURED_FACE_SAMPLE_SITE = 0x0041480A
+TEXTURED_FACE_STORE_RETURN_SITE = 0x0041481C
+# FUN_004137a0 calls the native mode-dependent resolve at 0x4138bd and resumes
+# at 0x4138c2. These sites bound one sampled face through its final target.
+NATIVE_RESOLVE_ENTRY = 0x00414D00
+NATIVE_RESOLVE_RETURN_SITE = 0x004138C2
+RETURN_ROW_SLOTS = 32
+MAX_RETURN_RECORD_BYTES = RETURN_ROW_SLOTS * 0x180 * 2
+GAME_NAME = "asphaltduell.exe"
+
+
+def load_race_gate_helpers():
+    gate_path = Path(__file__).with_name("mcr03-x11-key.py")
+    spec = importlib.util.spec_from_file_location("mcr03_x11_key_gate", gate_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("could not load the isolated race-start gate")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def run_command(command: list[str], timeout_seconds: float) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        command,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=timeout_seconds,
+    )
+
+
+def find_game_wpid(winedbg: str) -> tuple[str, str]:
+    result = run_command([winedbg, "--command", "info proc"], 15)
+    listing = result.stdout + result.stderr
+    print("MCR06_WINE_PROCESS_LIST_BEGIN")
+    print(listing.rstrip())
+    print("MCR06_WINE_PROCESS_LIST_END")
+    if result.returncode != 0:
+        raise RuntimeError(f"winedbg info proc failed with exit {result.returncode}")
+
+    for line in listing.splitlines():
+        if GAME_NAME not in line.lower():
+            continue
+        match = re.search(r"(?<![A-Za-z0-9])(?:0x)?([0-9a-fA-F]{4,8})(?![A-Za-z0-9])", line)
+        if match:
+            return match.group(1), line.strip()
+
+    lines = listing.splitlines()
+    unnamed_children = []
+    for index, line in enumerate(lines[:-1]):
+        if "explorer.exe" not in line.lower():
+            continue
+        child = lines[index + 1]
+        if "\\_ ''" not in child:
+            continue
+        match = re.match(r"\s*([0-9a-fA-F]{4,8})\b", child)
+        if match:
+            unnamed_children.append((match.group(1), child.strip()))
+    if len(unnamed_children) == 1:
+        wpid, line = unnamed_children[0]
+        return wpid, f"{line} [only unnamed explorer child; attach candidate]"
+    raise RuntimeError(
+        "winedbg info proc did not name AsphaltDuell.exe or expose one unique "
+        "unnamed explorer child"
+    )
+
+
+def wait_for_surface_hint(run_dir: Path, timeout_seconds: float) -> dict[str, object] | None:
+    hint_path = run_dir / "map-call-mode1-surface-hint.json"
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        if hint_path.is_file():
+            try:
+                hint = json.loads(hint_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                time.sleep(0.1)
+                continue
+            width = hint.get("surface_width")
+            height = hint.get("surface_height")
+            byte_count = hint.get("byte_count")
+            pointer = hint.get("surface_pointer")
+            renderer = hint.get("renderer_address")
+            try:
+                pointer_value = int(pointer, 16)
+                renderer_value = int(renderer, 16)
+            except (TypeError, ValueError):
+                return None
+            if (
+                hint.get("schema") == "mcr06-paused-mode1-surface-hint.v1"
+                and isinstance(width, int)
+                and isinstance(height, int)
+                and isinstance(byte_count, int)
+                and 0 < width <= 2048
+                and 0 < height <= 2048
+                and byte_count == width * height * 2
+                and byte_count <= 4 * 1024 * 1024
+                and 0x10000 <= pointer_value < 0x4000000
+                and 0x10000 <= renderer_value < 0x4000000
+            ):
+                return hint
+            return None
+        time.sleep(0.1)
+    return None
+
+
+def projected_face_target_dump(stage: str, path: Path) -> str:
+    """Capture the bounded helper rectangle in the renderer target candidate."""
+    prefix = f"mcr06_{stage.lower()}"
+    target = f"${prefix}_target"
+    pitch = f"${prefix}_pitch"
+    height = f"${prefix}_height"
+    mode = f"${prefix}_mode"
+    x0 = f"${prefix}_x0"
+    y0 = f"${prefix}_y0"
+    x1 = f"${prefix}_x1"
+    y1 = f"${prefix}_y1"
+    width = f"${prefix}_width"
+    rows = f"${prefix}_rows"
+    start = f"${prefix}_start"
+    end = f"${prefix}_end"
+    byte_count = f"${prefix}_bytes"
+    marker = f"MCR06_PROJECTED_FACE_TARGET_{stage}"
+    return f'''set {target} = *(unsigned int *)($mcr06_object_renderer + 0x104)
+set {pitch} = *(unsigned int *)($mcr06_object_renderer + 0x108)
+set {height} = *(unsigned int *)($mcr06_object_renderer + 0x290)
+set {mode} = *(unsigned int *)($mcr06_object_renderer + 0x100)
+set {x0} = *(int *)$mcr06_rect
+set {y0} = *(int *)($mcr06_rect + 4)
+set {x1} = *(int *)($mcr06_rect + 8)
+set {y1} = *(int *)($mcr06_rect + 12)
+set {width} = {x1} - {x0}
+set {rows} = {y1} - {y0}
+set {start} = {target} + (({y0} * {pitch} + {x0}) * 2)
+set {end} = {target} + ((({y1} - 1) * {pitch} + {x1}) * 2)
+set {byte_count} = {end} - {start}
+printf "{marker} pointer=%#x pitch_words=%u row_limit=%u mode=%u region_xyxy=%d,%d,%d,%d region_width=%u region_height=%u bytes=%u\\n", {target}, {pitch}, {height}, {mode}, {x0}, {y0}, {x1}, {y1}, {width}, {rows}, {byte_count}
+if {target} >= 0x10000 && {target} + {height} * {pitch} * 2 <= 0x4000000 && {pitch} > 0 && {pitch} <= 2048 && {height} > 0 && {height} <= 2048 && {width} > 0 && {width} <= 1024 && {rows} > 0 && {rows} <= 1024 && {x0} >= 0 && {x1} <= {pitch} && {y0} >= 0 && {y1} <= {height} && {start} >= {target} && {end} > {start} && {byte_count} <= 4194304
+dump binary memory {path} {start} {end}
+printf "{marker}_DUMP=passed bytes=%u\\n", {byte_count}
+else
+printf "{marker}_DUMP=layout_outside_bound\\n"
+end
+'''
+
+
+def textured_face_trace_breakpoints(
+    target_screen_xy: tuple[int, int] | None = None,
+) -> str:
+    """Trace one submitted textured face through a texel and resolve pixel."""
+    if target_screen_xy is not None:
+        target_x, target_y = target_screen_xy
+        if not (0 <= target_x < 640 and 0 <= target_y < 480):
+            raise ValueError("texture target must be inside the 640x480 game viewport")
+    commands = r'''set $mcr06_face_probe_renderer = 0
+set $mcr06_face_probe_record = 0
+set $mcr06_face_probe_index = -1
+set $mcr06_face_probe_texel = 0
+set $mcr06_face_probe_output = 0
+set $mcr06_face_probe_output_word = 0
+set $mcr06_face_probe_resolve_active = 0
+set $mcr06_face_probe_target_enabled = 0
+set $mcr06_face_probe_target_found = 0
+set $mcr06_face_probe_target_buffer = 0
+set $mcr06_face_probe_target_pitch = 0
+set $mcr06_face_probe_target_height = 0
+set $mcr06_face_probe_target_origin_x = 0
+set $mcr06_face_probe_target_origin_y = 0
+break *0x4142e0
+commands 8
+silent
+if $ecx == $mcr06_object_renderer && $ecx >= 0x10000 && $ecx + 0x2a8 <= 0x4000000
+set $mcr06_candidate_face = *(unsigned int *)($esp + 4)
+set $mcr06_candidate_face_table = *(unsigned int *)($ecx + 0x3c)
+set $mcr06_candidate_face_count = *(unsigned int *)($ecx + 0x44)
+set $mcr06_candidate_vertex_table = *(unsigned int *)($ecx + 0x40)
+set $mcr06_candidate_vertex_count = *(unsigned int *)($ecx + 0x48)
+if $mcr06_candidate_face_table >= 0x10000 && $mcr06_candidate_face_count > 0 && $mcr06_candidate_face_count <= 4096 && $mcr06_candidate_face_table + $mcr06_candidate_face_count * 0x34 <= 0x4000000 && $mcr06_candidate_face >= $mcr06_candidate_face_table && $mcr06_candidate_face < $mcr06_candidate_face_table + $mcr06_candidate_face_count * 0x34 && ($mcr06_candidate_face - $mcr06_candidate_face_table) % 0x34 == 0 && $mcr06_candidate_vertex_table >= 0x10000 && $mcr06_candidate_vertex_count > 0 && $mcr06_candidate_vertex_count <= 65536 && $mcr06_candidate_vertex_table + $mcr06_candidate_vertex_count * 0x1c <= 0x4000000
+set $mcr06_face_probe_renderer = $ecx
+set $mcr06_face_probe_record = $mcr06_candidate_face
+set $mcr06_face_probe_index = ($mcr06_candidate_face - $mcr06_candidate_face_table) / 0x34
+set $mcr06_face_probe_target_buffer = *(unsigned int *)($ecx + 0x14c)
+set $mcr06_face_probe_target_pitch = *(unsigned int *)($ecx + 0x28c)
+set $mcr06_face_probe_target_height = *(unsigned int *)($ecx + 0x154)
+set $mcr06_face_probe_target_origin_x = *(int *)($ecx + 0x144)
+set $mcr06_face_probe_target_origin_y = *(int *)($ecx + 0x148)
+set $mcr06_candidate_corners = *(signed char *)($mcr06_candidate_face + 0x2b)
+set $mcr06_candidate_selector = *(signed char *)($mcr06_candidate_face + 0x2c)
+set $mcr06_candidate_corner0 = *(unsigned int *)$mcr06_candidate_face
+set $mcr06_candidate_corner1 = *(unsigned int *)($mcr06_candidate_face + 4)
+set $mcr06_candidate_corner2 = *(unsigned int *)($mcr06_candidate_face + 8)
+set $mcr06_candidate_corner3 = *(unsigned int *)($mcr06_candidate_face + 12)
+set $mcr06_candidate_texture_table = *(unsigned int *)($ecx + 0x50)
+set $mcr06_candidate_descriptor = $mcr06_candidate_texture_table + $mcr06_candidate_selector * 0x18
+printf "MCR06_TEXTURE_FACE_ENTRY renderer=%#x face=%#x face_table=%#x face_index=%u face_count=%u face_stride=52 vertex_table=%#x vertex_count=%u corner_count=%d selector=%d face_byte_2d=%u component_group=%u mode=%u scratch=%#x scratch_pitch_words=%u directdraw_target=%#x directdraw_pitch_words=%u\n", $mcr06_face_probe_renderer, $mcr06_candidate_face, $mcr06_candidate_face_table, $mcr06_face_probe_index, $mcr06_candidate_face_count, $mcr06_candidate_vertex_table, $mcr06_candidate_vertex_count, $mcr06_candidate_corners, $mcr06_candidate_selector, *(unsigned char *)($mcr06_candidate_face + 0x2d), *(unsigned char *)($mcr06_candidate_face + 0x31), *(unsigned int *)($ecx + 0x174), *(unsigned int *)($ecx + 0x14c), *(unsigned int *)($ecx + 0x28c), *(unsigned int *)($ecx + 0x104), *(unsigned int *)($ecx + 0x108)
+if $mcr06_candidate_selector >= 0 && $mcr06_candidate_selector < 64 && $mcr06_candidate_corners >= 3 && $mcr06_candidate_corners <= 4 && $mcr06_candidate_descriptor >= 0x10000 && $mcr06_candidate_descriptor + 0x18 <= 0x4000000
+printf "MCR06_TEXTURE_FACE_DESCRIPTOR address=%#x width=%u height=%u field_08=%#x field_0c=%u sample_pointer=%#x field_14=%u\n", $mcr06_candidate_descriptor, *(unsigned int *)$mcr06_candidate_descriptor, *(unsigned int *)($mcr06_candidate_descriptor + 4), *(unsigned int *)($mcr06_candidate_descriptor + 8), *(unsigned char *)($mcr06_candidate_descriptor + 0xc), *(unsigned int *)($mcr06_candidate_descriptor + 0x10), *(unsigned int *)($mcr06_candidate_descriptor + 0x14)
+printf "MCR06_TEXTURE_FACE_UV uv0=%d,%d uv1=%d,%d uv2=%d,%d uv3=%d,%d\n", *(short *)($mcr06_candidate_face + 0x14), *(short *)($mcr06_candidate_face + 0x16), *(short *)($mcr06_candidate_face + 0x18), *(short *)($mcr06_candidate_face + 0x1a), *(short *)($mcr06_candidate_face + 0x1c), *(short *)($mcr06_candidate_face + 0x1e), *(short *)($mcr06_candidate_face + 0x20), *(short *)($mcr06_candidate_face + 0x22)
+if $mcr06_candidate_corner0 >= $mcr06_candidate_vertex_table && $mcr06_candidate_corner0 + 0x1c <= $mcr06_candidate_vertex_table + $mcr06_candidate_vertex_count * 0x1c && ($mcr06_candidate_corner0 - $mcr06_candidate_vertex_table) % 0x1c == 0
+printf "MCR06_TEXTURE_FACE_CORNER corner=0 live_vertex_index=%u vertex=%#x x_field_0c=%d y_short_field_18=%d\n", ($mcr06_candidate_corner0 - $mcr06_candidate_vertex_table) / 0x1c, $mcr06_candidate_corner0, *(int *)($mcr06_candidate_corner0 + 0xc), *(short *)($mcr06_candidate_corner0 + 0x18)
+end
+if $mcr06_candidate_corner1 >= $mcr06_candidate_vertex_table && $mcr06_candidate_corner1 + 0x1c <= $mcr06_candidate_vertex_table + $mcr06_candidate_vertex_count * 0x1c && ($mcr06_candidate_corner1 - $mcr06_candidate_vertex_table) % 0x1c == 0
+printf "MCR06_TEXTURE_FACE_CORNER corner=1 live_vertex_index=%u vertex=%#x x_field_0c=%d y_short_field_18=%d\n", ($mcr06_candidate_corner1 - $mcr06_candidate_vertex_table) / 0x1c, $mcr06_candidate_corner1, *(int *)($mcr06_candidate_corner1 + 0xc), *(short *)($mcr06_candidate_corner1 + 0x18)
+end
+if $mcr06_candidate_corner2 >= $mcr06_candidate_vertex_table && $mcr06_candidate_corner2 + 0x1c <= $mcr06_candidate_vertex_table + $mcr06_candidate_vertex_count * 0x1c && ($mcr06_candidate_corner2 - $mcr06_candidate_vertex_table) % 0x1c == 0
+printf "MCR06_TEXTURE_FACE_CORNER corner=2 live_vertex_index=%u vertex=%#x x_field_0c=%d y_short_field_18=%d\n", ($mcr06_candidate_corner2 - $mcr06_candidate_vertex_table) / 0x1c, $mcr06_candidate_corner2, *(int *)($mcr06_candidate_corner2 + 0xc), *(short *)($mcr06_candidate_corner2 + 0x18)
+end
+if $mcr06_candidate_corners == 4 && $mcr06_candidate_corner3 >= $mcr06_candidate_vertex_table && $mcr06_candidate_corner3 + 0x1c <= $mcr06_candidate_vertex_table + $mcr06_candidate_vertex_count * 0x1c && ($mcr06_candidate_corner3 - $mcr06_candidate_vertex_table) % 0x1c == 0
+printf "MCR06_TEXTURE_FACE_CORNER corner=3 live_vertex_index=%u vertex=%#x x_field_0c=%d y_short_field_18=%d\n", ($mcr06_candidate_corner3 - $mcr06_candidate_vertex_table) / 0x1c, $mcr06_candidate_corner3, *(int *)($mcr06_candidate_corner3 + 0xc), *(short *)($mcr06_candidate_corner3 + 0x18)
+end
+if $mcr06_face_probe_target_enabled == 0
+condition 9 *(unsigned int *)($esp + 0x110) == $mcr06_face_probe_record
+disable 8
+enable 9
+else
+condition 9 *(unsigned int *)($esp + 0x110) >= $mcr06_candidate_face_table && *(unsigned int *)($esp + 0x110) < $mcr06_candidate_face_table + $mcr06_candidate_face_count * 0x34 && (*(unsigned int *)($esp + 0x110) - $mcr06_candidate_face_table) % 0x34 == 0 && $mcr06_face_probe_target_buffer >= 0x10000 && $mcr06_face_probe_target_pitch > 0 && $mcr06_face_probe_target_pitch <= 2048 && $mcr06_face_probe_target_height > 0 && $mcr06_face_probe_target_height <= 2048 && *(unsigned int *)($esp + 0x28) >= $mcr06_face_probe_target_buffer && *(unsigned int *)($esp + 0x28) < $mcr06_face_probe_target_buffer + $mcr06_face_probe_target_pitch * $mcr06_face_probe_target_height * 2 && $mcr06_face_probe_target_origin_y + ((*(unsigned int *)($esp + 0x28) - $mcr06_face_probe_target_buffer) / ($mcr06_face_probe_target_pitch * 2)) == $mcr06_texture_target_y && $mcr06_face_probe_target_origin_x + (((*(unsigned int *)($esp + 0x28) - $mcr06_face_probe_target_buffer) % ($mcr06_face_probe_target_pitch * 2)) / 4) == $mcr06_texture_target_x
+disable 8
+enable 9
+end
+else
+printf "MCR06_TEXTURE_FACE_ENTRY=selector_or_corner_layout_unresolved face=%#x selector=%d corner_count=%d\n", $mcr06_candidate_face, $mcr06_candidate_selector, $mcr06_candidate_corners
+end
+else
+printf "MCR06_TEXTURE_FACE_ENTRY=face_outside_validated_tables renderer=%#x face=%#x face_table=%#x vertex_table=%#x\n", $ecx, $mcr06_candidate_face, $mcr06_candidate_face_table, $mcr06_candidate_vertex_table
+end
+end
+continue
+end
+disable 8
+break *0x41480a
+commands 9
+silent
+set $mcr06_face_probe_sample_pointer = $edx
+set $mcr06_face_probe_sample_offset = $ecx
+set $mcr06_face_probe_texel = *(unsigned char *)($edx + $ecx)
+set $mcr06_face_probe_output = *(unsigned int *)($esp + 0x28)
+if $mcr06_face_probe_target_enabled
+set $mcr06_candidate_face = *(unsigned int *)($esp + 0x110)
+set $mcr06_face_probe_record = $mcr06_candidate_face
+set $mcr06_face_probe_index = ($mcr06_candidate_face - $mcr06_candidate_face_table) / 0x34
+set $mcr06_candidate_corners = *(signed char *)($mcr06_candidate_face + 0x2b)
+set $mcr06_candidate_selector = *(signed char *)($mcr06_candidate_face + 0x2c)
+set $mcr06_candidate_corner0 = *(unsigned int *)$mcr06_candidate_face
+set $mcr06_candidate_corner1 = *(unsigned int *)($mcr06_candidate_face + 4)
+set $mcr06_candidate_corner2 = *(unsigned int *)($mcr06_candidate_face + 8)
+set $mcr06_candidate_corner3 = *(unsigned int *)($mcr06_candidate_face + 12)
+set $mcr06_candidate_descriptor = $mcr06_candidate_texture_table + $mcr06_candidate_selector * 0x18
+set $mcr06_face_probe_target_offset = $mcr06_face_probe_output - $mcr06_face_probe_target_buffer
+set $mcr06_face_probe_target_scratch_x = ($mcr06_face_probe_target_offset % ($mcr06_face_probe_target_pitch * 2)) / 2
+set $mcr06_face_probe_target_scratch_y = $mcr06_face_probe_target_offset / ($mcr06_face_probe_target_pitch * 2)
+set $mcr06_face_probe_target_screen_x = $mcr06_face_probe_target_origin_x + $mcr06_face_probe_target_scratch_x / 2
+set $mcr06_face_probe_target_screen_y = $mcr06_face_probe_target_origin_y + $mcr06_face_probe_target_scratch_y
+set $mcr06_face_probe_target_found = 1
+printf "MCR06_TEXTURE_FACE_TARGET_MATCH screen_x=%d screen_y=%d scratch_x=%u scratch_y=%u renderer=%#x face=%#x face_index=%u output_pointer=%#x\n", $mcr06_face_probe_target_screen_x, $mcr06_face_probe_target_screen_y, $mcr06_face_probe_target_scratch_x, $mcr06_face_probe_target_scratch_y, $mcr06_face_probe_renderer, $mcr06_face_probe_record, $mcr06_face_probe_index, $mcr06_face_probe_output
+printf "MCR06_TEXTURE_FACE_ENTRY renderer=%#x face=%#x face_table=%#x face_index=%u face_count=%u face_stride=52 vertex_table=%#x vertex_count=%u corner_count=%d selector=%d face_byte_2d=%u component_group=%u mode=%u scratch=%#x scratch_pitch_words=%u directdraw_target=%#x directdraw_pitch_words=%u\n", $mcr06_face_probe_renderer, $mcr06_candidate_face, $mcr06_candidate_face_table, $mcr06_face_probe_index, $mcr06_candidate_face_count, $mcr06_candidate_vertex_table, $mcr06_candidate_vertex_count, $mcr06_candidate_corners, $mcr06_candidate_selector, *(unsigned char *)($mcr06_candidate_face + 0x2d), *(unsigned char *)($mcr06_candidate_face + 0x31), *(unsigned int *)($mcr06_face_probe_renderer + 0x174), *(unsigned int *)($mcr06_face_probe_renderer + 0x14c), *(unsigned int *)($mcr06_face_probe_renderer + 0x28c), *(unsigned int *)($mcr06_face_probe_renderer + 0x104), *(unsigned int *)($mcr06_face_probe_renderer + 0x108)
+if $mcr06_candidate_selector >= 0 && $mcr06_candidate_selector < 64 && $mcr06_candidate_corners >= 3 && $mcr06_candidate_corners <= 4 && $mcr06_candidate_descriptor >= 0x10000 && $mcr06_candidate_descriptor + 0x18 <= 0x4000000
+printf "MCR06_TEXTURE_FACE_DESCRIPTOR address=%#x width=%u height=%u field_08=%#x field_0c=%u sample_pointer=%#x field_14=%u\n", $mcr06_candidate_descriptor, *(unsigned int *)$mcr06_candidate_descriptor, *(unsigned int *)($mcr06_candidate_descriptor + 4), *(unsigned int *)($mcr06_candidate_descriptor + 8), *(unsigned char *)($mcr06_candidate_descriptor + 0xc), *(unsigned int *)($mcr06_candidate_descriptor + 0x10), *(unsigned int *)($mcr06_candidate_descriptor + 0x14)
+printf "MCR06_TEXTURE_FACE_UV uv0=%d,%d uv1=%d,%d uv2=%d,%d uv3=%d,%d\n", *(short *)($mcr06_candidate_face + 0x14), *(short *)($mcr06_candidate_face + 0x16), *(short *)($mcr06_candidate_face + 0x18), *(short *)($mcr06_candidate_face + 0x1a), *(short *)($mcr06_candidate_face + 0x1c), *(short *)($mcr06_candidate_face + 0x1e), *(short *)($mcr06_candidate_face + 0x20), *(short *)($mcr06_candidate_face + 0x22)
+if $mcr06_candidate_corner0 >= $mcr06_candidate_vertex_table && $mcr06_candidate_corner0 + 0x1c <= $mcr06_candidate_vertex_table + $mcr06_candidate_vertex_count * 0x1c && ($mcr06_candidate_corner0 - $mcr06_candidate_vertex_table) % 0x1c == 0
+printf "MCR06_TEXTURE_FACE_CORNER corner=0 live_vertex_index=%u vertex=%#x x_field_0c=%d y_short_field_18=%d\n", ($mcr06_candidate_corner0 - $mcr06_candidate_vertex_table) / 0x1c, $mcr06_candidate_corner0, *(int *)($mcr06_candidate_corner0 + 0xc), *(short *)($mcr06_candidate_corner0 + 0x18)
+end
+if $mcr06_candidate_corner1 >= $mcr06_candidate_vertex_table && $mcr06_candidate_corner1 + 0x1c <= $mcr06_candidate_vertex_table + $mcr06_candidate_vertex_count * 0x1c && ($mcr06_candidate_corner1 - $mcr06_candidate_vertex_table) % 0x1c == 0
+printf "MCR06_TEXTURE_FACE_CORNER corner=1 live_vertex_index=%u vertex=%#x x_field_0c=%d y_short_field_18=%d\n", ($mcr06_candidate_corner1 - $mcr06_candidate_vertex_table) / 0x1c, $mcr06_candidate_corner1, *(int *)($mcr06_candidate_corner1 + 0xc), *(short *)($mcr06_candidate_corner1 + 0x18)
+end
+if $mcr06_candidate_corner2 >= $mcr06_candidate_vertex_table && $mcr06_candidate_corner2 + 0x1c <= $mcr06_candidate_vertex_table + $mcr06_candidate_vertex_count * 0x1c && ($mcr06_candidate_corner2 - $mcr06_candidate_vertex_table) % 0x1c == 0
+printf "MCR06_TEXTURE_FACE_CORNER corner=2 live_vertex_index=%u vertex=%#x x_field_0c=%d y_short_field_18=%d\n", ($mcr06_candidate_corner2 - $mcr06_candidate_vertex_table) / 0x1c, $mcr06_candidate_corner2, *(int *)($mcr06_candidate_corner2 + 0xc), *(short *)($mcr06_candidate_corner2 + 0x18)
+end
+if $mcr06_candidate_corners == 4 && $mcr06_candidate_corner3 >= $mcr06_candidate_vertex_table && $mcr06_candidate_corner3 + 0x1c <= $mcr06_candidate_vertex_table + $mcr06_candidate_vertex_count * 0x1c && ($mcr06_candidate_corner3 - $mcr06_candidate_vertex_table) % 0x1c == 0
+printf "MCR06_TEXTURE_FACE_CORNER corner=3 live_vertex_index=%u vertex=%#x x_field_0c=%d y_short_field_18=%d\n", ($mcr06_candidate_corner3 - $mcr06_candidate_vertex_table) / 0x1c, $mcr06_candidate_corner3, *(int *)($mcr06_candidate_corner3 + 0xc), *(short *)($mcr06_candidate_corner3 + 0x18)
+end
+else
+printf "MCR06_TEXTURE_FACE_ENTRY=selector_or_corner_layout_unresolved face=%#x selector=%d corner_count=%d\n", $mcr06_candidate_face, $mcr06_candidate_selector, $mcr06_candidate_corners
+end
+disable 8
+end
+set $mcr06_face_probe_palette = *(unsigned int *)($esp + 0x78)
+set $mcr06_face_probe_palette_word = *(unsigned short *)($mcr06_face_probe_palette + $mcr06_face_probe_texel * 2)
+set $mcr06_face_probe_uv_accumulator = $esi
+set $mcr06_face_probe_uv_step = $ebp
+printf "MCR06_TEXTURE_SAMPLE face=%#x face_index=%u uv_accumulator=%#x uv_step=%#x sample_pointer=%#x sample_offset=%u sample_byte=%u palette_pointer=%#x palette_word=%#x output_pointer=%#x\n", $mcr06_face_probe_record, $mcr06_face_probe_index, $mcr06_face_probe_uv_accumulator, $mcr06_face_probe_uv_step, $mcr06_face_probe_sample_pointer, $mcr06_face_probe_sample_offset, $mcr06_face_probe_texel, $mcr06_face_probe_palette, $mcr06_face_probe_palette_word, $mcr06_face_probe_output
+disable 9
+enable 10
+continue
+end
+disable 9
+break *0x41481c
+commands 10
+silent
+set $mcr06_face_probe_output_word = *(unsigned short *)$ecx
+set $mcr06_face_probe_scratch_base = *(unsigned int *)($mcr06_face_probe_renderer + 0x14c)
+set $mcr06_face_probe_scratch_pitch = *(unsigned int *)($mcr06_face_probe_renderer + 0x28c)
+set $mcr06_face_probe_scratch_width = *(unsigned int *)($mcr06_face_probe_renderer + 0x150)
+set $mcr06_face_probe_scratch_height = *(unsigned int *)($mcr06_face_probe_renderer + 0x154)
+printf "MCR06_TEXTURE_PIXEL_STORE renderer=%#x face=%#x face_index=%u sample_byte=%u sample_offset=%u palette_word=%#x output_pointer=%#x output_word=%#x scratch=%#x scratch_pitch_words=%u scratch_width=%u scratch_height=%u directdraw_target=%#x directdraw_pitch_words=%u mode=%u\n", $mcr06_face_probe_renderer, $mcr06_face_probe_record, $mcr06_face_probe_index, $mcr06_face_probe_texel, $mcr06_face_probe_sample_offset, $mcr06_face_probe_palette_word, $ecx, $mcr06_face_probe_output_word, $mcr06_face_probe_scratch_base, $mcr06_face_probe_scratch_pitch, $mcr06_face_probe_scratch_width, $mcr06_face_probe_scratch_height, *(unsigned int *)($mcr06_face_probe_renderer + 0x104), *(unsigned int *)($mcr06_face_probe_renderer + 0x108), *(unsigned int *)($mcr06_face_probe_renderer + 0x174)
+if $mcr06_face_probe_scratch_pitch > 0 && $ecx >= $mcr06_face_probe_scratch_base && $ecx < $mcr06_face_probe_scratch_base + $mcr06_face_probe_scratch_pitch * $mcr06_face_probe_scratch_height * 2
+set $mcr06_face_probe_scratch_byte_offset = $ecx - $mcr06_face_probe_scratch_base
+set $mcr06_face_probe_scratch_row = $mcr06_face_probe_scratch_byte_offset / ($mcr06_face_probe_scratch_pitch * 2)
+set $mcr06_face_probe_scratch_column = ($mcr06_face_probe_scratch_byte_offset % ($mcr06_face_probe_scratch_pitch * 2)) / 2
+printf "MCR06_TEXTURE_PIXEL_COORD face_index=%u scratch_x=%u scratch_y=%u sample_store_matches_palette=%u\n", $mcr06_face_probe_index, $mcr06_face_probe_scratch_column, $mcr06_face_probe_scratch_row, $mcr06_face_probe_output_word == $mcr06_face_probe_palette_word
+end
+disable 10
+enable 11
+continue
+end
+disable 10
+break *0x414d00
+commands 11
+silent
+if $ecx == $mcr06_face_probe_renderer && *(unsigned int *)$esp == 0x4138c2
+set $mcr06_resolve_mode = *(unsigned int *)($ecx + 0x174)
+set $mcr06_resolve_source = *(unsigned int *)($ecx + 0x14c)
+set $mcr06_resolve_source_pitch = *(unsigned int *)($ecx + 0x28c)
+set $mcr06_resolve_source_width = *(unsigned int *)($ecx + 0x150)
+set $mcr06_resolve_source_height = *(unsigned int *)($ecx + 0x154)
+set $mcr06_resolve_target = *(unsigned int *)($ecx + 0x104)
+set $mcr06_resolve_target_pitch = *(unsigned int *)($ecx + 0x108)
+set $mcr06_resolve_origin_x = *(int *)($ecx + 0x144)
+set $mcr06_resolve_origin_y = *(int *)($ecx + 0x148)
+printf "MCR06_TEXTURE_RESOLVE_ENTRY renderer=%#x mode=%u source=%#x source_pitch_words=%u source_width=%u source_height=%u target=%#x target_pitch_words=%u origin_x=%d origin_y=%d target_matches_scene_render_target=%u\n", $ecx, $mcr06_resolve_mode, $mcr06_resolve_source, $mcr06_resolve_source_pitch, $mcr06_resolve_source_width, $mcr06_resolve_source_height, $mcr06_resolve_target, $mcr06_resolve_target_pitch, $mcr06_resolve_origin_x, $mcr06_resolve_origin_y, $mcr06_resolve_target == $mcr06_scene_target_pointer
+if $mcr06_resolve_mode == 1 && $mcr06_resolve_source_pitch > 0 && $mcr06_resolve_target_pitch > 0 && $mcr06_face_probe_output >= $mcr06_resolve_source && $mcr06_face_probe_output < $mcr06_resolve_source + $mcr06_resolve_source_pitch * $mcr06_resolve_source_height * 2 && $mcr06_resolve_target >= 0x10000 && $mcr06_resolve_target + 640 * 480 * 2 <= 0x4000000
+set $mcr06_resolve_output_offset = $mcr06_face_probe_output - $mcr06_resolve_source
+set $mcr06_resolve_source_y = $mcr06_resolve_output_offset / ($mcr06_resolve_source_pitch * 2)
+set $mcr06_resolve_source_x = ($mcr06_resolve_output_offset % ($mcr06_resolve_source_pitch * 2)) / 2
+set $mcr06_resolve_pair_x = $mcr06_resolve_source_x & 0xfffffffe
+set $mcr06_resolve_dest_x = $mcr06_resolve_origin_x + $mcr06_resolve_source_x / 2
+set $mcr06_resolve_dest_y = $mcr06_resolve_origin_y + $mcr06_resolve_source_y
+set $mcr06_resolve_source_pair_address = $mcr06_resolve_source + (($mcr06_resolve_source_y * $mcr06_resolve_source_pitch + $mcr06_resolve_pair_x) * 2)
+set $mcr06_resolve_target_address = $mcr06_resolve_target + (($mcr06_resolve_dest_y * $mcr06_resolve_target_pitch + $mcr06_resolve_dest_x) * 2)
+set $mcr06_resolve_source_a = *(unsigned short *)$mcr06_resolve_source_pair_address
+set $mcr06_resolve_source_b = *(unsigned short *)($mcr06_resolve_source_pair_address + 2)
+set $mcr06_resolve_target_before = *(unsigned short *)$mcr06_resolve_target_address
+if $mcr06_resolve_source_a == 0
+set $mcr06_resolve_source_a = $mcr06_resolve_target_before
+end
+if $mcr06_resolve_source_b == 0
+set $mcr06_resolve_source_b = $mcr06_resolve_target_before
+end
+set $mcr06_resolve_expected = (((($mcr06_resolve_source_a & 0xf800) + ($mcr06_resolve_source_b & 0xf800)) >> 1) & 0xf800) | (((($mcr06_resolve_source_a & 0x07e0) + ($mcr06_resolve_source_b & 0x07e0)) >> 1) & 0x07e0) | (((($mcr06_resolve_source_a & 0x001f) + ($mcr06_resolve_source_b & 0x001f)) >> 1) & 0x001f)
+set $mcr06_resolve_sample_survived = *(unsigned short *)$mcr06_face_probe_output == $mcr06_face_probe_output_word
+printf "MCR06_TEXTURE_RESOLVE_PIXEL_PENDING face_index=%u source_x=%u source_y=%u destination_x=%d destination_y=%d face_store_survived=%u source_pair_a=%#x source_pair_b=%#x target_before=%#x expected_rgb565=%#x target_address=%#x\n", $mcr06_face_probe_index, $mcr06_resolve_source_x, $mcr06_resolve_source_y, $mcr06_resolve_dest_x, $mcr06_resolve_dest_y, $mcr06_resolve_sample_survived, $mcr06_resolve_source_a, $mcr06_resolve_source_b, $mcr06_resolve_target_before, $mcr06_resolve_expected, $mcr06_resolve_target_address
+set $mcr06_face_probe_resolve_active = 1
+enable 12
+disable 11
+else
+printf "MCR06_TEXTURE_RESOLVE_PIXEL_PENDING=outside_mode1_pixel_bounds mode=%u sample_output=%#x source=%#x source_pitch=%u target=%#x target_pitch=%u\n", $mcr06_resolve_mode, $mcr06_face_probe_output, $mcr06_resolve_source, $mcr06_resolve_source_pitch, $mcr06_resolve_target, $mcr06_resolve_target_pitch
+disable 11
+end
+end
+continue
+end
+disable 11
+break *0x4138c2
+commands 12
+silent
+if $mcr06_face_probe_resolve_active
+set $mcr06_resolve_target_after = *(unsigned short *)$mcr06_resolve_target_address
+printf "MCR06_TEXTURE_RESOLVE_PIXEL_RETURN face_index=%u target_address=%#x target_before=%#x expected_rgb565=%#x target_after=%#x expected_matches=%u face_store_survived=%u\n", $mcr06_face_probe_index, $mcr06_resolve_target_address, $mcr06_resolve_target_before, $mcr06_resolve_expected, $mcr06_resolve_target_after, $mcr06_resolve_target_after == $mcr06_resolve_expected, $mcr06_resolve_sample_survived
+set $mcr06_face_probe_resolve_active = 0
+disable 12
+end
+continue
+end
+disable 12
+'''
+    if target_screen_xy is None:
+        return commands
+
+    target_x, target_y = target_screen_xy
+    commands = commands.replace(
+        "set $mcr06_face_probe_target_origin_y = 0\n",
+        "set $mcr06_face_probe_target_origin_y = 0\n"
+        f"set $mcr06_texture_target_x = {target_x}\n"
+        f"set $mcr06_texture_target_y = {target_y}\n"
+        "set $mcr06_face_probe_target_enabled = 1\n",
+        1,
+    )
+    face_setup, sample_trace = commands.split("break *0x41480a", 1)
+    filtered = []
+    for line in face_setup.splitlines():
+        if line.startswith('printf "MCR06_TEXTURE_FACE_ENTRY') or line.startswith(
+            'printf "MCR06_TEXTURE_FACE_DESCRIPTOR '
+        ) or line.startswith('printf "MCR06_TEXTURE_FACE_UV '):
+            filtered.extend(("if $mcr06_face_probe_target_enabled == 0", line, "end"))
+        elif line.startswith('printf "MCR06_TEXTURE_FACE_CORNER '):
+            filtered.extend(("if $mcr06_face_probe_target_enabled == 0", line, "end"))
+        else:
+            filtered.append(line)
+    return "\n".join(filtered) + "\nbreak *0x41480a" + sample_trace
+
+
+def gdb_commands(
+    port: int,
+    capture_path: Path,
+    surface_dump_path: Path | None = None,
+    post_surface_dump_path: Path | None = None,
+    post_capture_path: Path | None = None,
+    post_flip_capture_path: Path | None = None,
+    surface_hint: dict[str, object] | None = None,
+    texture_target_xy: tuple[int, int] | None = None,
+) -> str:
+    entry_target_commands = projected_face_target_dump(
+        "ENTRY",
+        capture_path.parent / "map-call-entry-projected-face-target.rgb565",
+    )
+    surface_commands = ""
+    if surface_dump_path is not None and surface_hint is not None:
+        renderer = int(str(surface_hint["renderer_address"]), 16)
+        surface_commands = f'''set $mcr06_renderer = 0x{renderer:x}
+set $mcr06_surface = *(unsigned int *)($mcr06_renderer + 0x14c)
+set $mcr06_width = *(int *)($mcr06_renderer + 0x150)
+set $mcr06_height = *(int *)($mcr06_renderer + 0x154)
+set $mcr06_clipped_width = *(int *)($mcr06_renderer + 0x158)
+set $mcr06_origin_x = *(int *)($mcr06_renderer + 0x144)
+set $mcr06_origin_y = *(int *)($mcr06_renderer + 0x148)
+set $mcr06_byte_count = $mcr06_width * $mcr06_height * 2
+printf "MCR06_MODE1_SURFACE_ENTRY renderer=%#x pointer=%#x width=%d height=%d clipped_width=%d origin_x=%d origin_y=%d\\n", $mcr06_renderer, $mcr06_surface, $mcr06_width, $mcr06_height, $mcr06_clipped_width, $mcr06_origin_x, $mcr06_origin_y
+if $mcr06_surface >= 0x10000 && $mcr06_surface + $mcr06_byte_count <= 0x4000000 && $mcr06_width > 0 && $mcr06_width <= 2048 && $mcr06_height > 0 && $mcr06_height <= 2048 && $mcr06_byte_count <= 4194304 && $mcr06_clipped_width > 0 && $mcr06_clipped_width <= $mcr06_width && $mcr06_clipped_width % 2 == 0 && $mcr06_origin_x >= 0 && $mcr06_origin_x < 640 && $mcr06_origin_y >= 0 && $mcr06_origin_y + $mcr06_height <= 480
+dump binary memory {surface_dump_path} $mcr06_surface ($mcr06_surface + $mcr06_byte_count)
+printf "MCR06_MODE1_SURFACE_DUMP=passed pointer=%#x bytes=%d width=%d height=%d clipped_width=%d origin_x=%d origin_y=%d\\n", $mcr06_surface, $mcr06_byte_count, $mcr06_width, $mcr06_height, $mcr06_clipped_width, $mcr06_origin_x, $mcr06_origin_y
+else
+printf "MCR06_MODE1_SURFACE_DUMP=layout_outside_bound\\n"
+end
+'''
+    post_consumer_commands = ""
+    if post_surface_dump_path is not None and post_capture_path is not None:
+        post_consumer_commands = f'''printf "MCR06_POST_413A10 pc=%#x node=%#x renderer=%#x group=%u\\n", $pc, $mcr06_object_node, $mcr06_object_renderer, $mcr06_object_group
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{post_capture_path}"
+if $mcr06_object_renderer >= 0x10000 && $mcr06_object_renderer + 0x15c <= 0x4000000
+set $mcr06_post_surface = *(unsigned int *)($mcr06_object_renderer + 0x14c)
+set $mcr06_post_width = *(int *)($mcr06_object_renderer + 0x150)
+set $mcr06_post_height = *(int *)($mcr06_object_renderer + 0x154)
+set $mcr06_post_clipped_width = *(int *)($mcr06_object_renderer + 0x158)
+set $mcr06_post_origin_x = *(int *)($mcr06_object_renderer + 0x144)
+set $mcr06_post_origin_y = *(int *)($mcr06_object_renderer + 0x148)
+set $mcr06_post_byte_count = $mcr06_post_width * $mcr06_post_height * 2
+printf "MCR06_POST_413A10_SURFACE pointer=%#x width=%d height=%d clipped_width=%d origin_x=%d origin_y=%d bytes=%d\\n", $mcr06_post_surface, $mcr06_post_width, $mcr06_post_height, $mcr06_post_clipped_width, $mcr06_post_origin_x, $mcr06_post_origin_y, $mcr06_post_byte_count
+if $mcr06_post_surface >= 0x10000 && $mcr06_post_surface + $mcr06_post_byte_count <= 0x4000000 && $mcr06_post_width > 0 && $mcr06_post_width <= 2048 && $mcr06_post_height > 0 && $mcr06_post_height <= 2048 && $mcr06_post_byte_count <= 4194304 && $mcr06_post_clipped_width > 0 && $mcr06_post_clipped_width <= $mcr06_post_width && $mcr06_post_clipped_width % 2 == 0 && $mcr06_post_origin_x >= 0 && $mcr06_post_origin_x < 640 && $mcr06_post_origin_y >= 0 && $mcr06_post_origin_y + $mcr06_post_height <= 480
+dump binary memory {post_surface_dump_path} $mcr06_post_surface ($mcr06_post_surface + $mcr06_post_byte_count)
+printf "MCR06_POST_413A10_SURFACE_DUMP=passed pointer=%#x bytes=%d width=%d height=%d clipped_width=%d origin_x=%d origin_y=%d\\n", $mcr06_post_surface, $mcr06_post_byte_count, $mcr06_post_width, $mcr06_post_height, $mcr06_post_clipped_width, $mcr06_post_origin_x, $mcr06_post_origin_y
+else
+printf "MCR06_POST_413A10_SURFACE_DUMP=layout_outside_bound\\n"
+end
+else
+printf "MCR06_POST_413A10_SURFACE_DUMP=renderer_outside_bound\\n"
+end
+{projected_face_target_dump("POST", post_surface_dump_path.parent / "map-call-post-413a10-projected-face-target.rgb565")}
+disable 2
+enable 5
+continue
+'''
+    target_not_found_command = ""
+    if texture_target_xy is not None:
+        target_x, target_y = texture_target_xy
+        target_not_found_command = f'''if $mcr06_face_probe_target_found == 0
+printf "MCR06_TEXTURE_FACE_TARGET=not_found screen_x={target_x} screen_y={target_y} renderer=%#x\n", $mcr06_object_renderer
+end
+'''
+    run_dir = capture_path.parent
+    next_scene_render_capture_path = run_dir / "map-call-next-scene-render-frame.ppm"
+    records_dump_path = run_dir / "map-call-return-records.bin"
+    row_pointers_dump_path = run_dir / "map-call-return-row-pointers.bin"
+    row_word_counts_dump_path = run_dir / "map-call-return-row-word-counts.bin"
+    row_table_bytes = RETURN_ROW_SLOTS * 4
+    return_output_commands = f'''if $mcr06_row_pointers >= 0x10000 && $mcr06_row_pointers + {row_table_bytes} <= 0x4000000 && $mcr06_run_count >= 0x10000 && $mcr06_run_count + {row_table_bytes} <= 0x4000000 && $mcr06_records >= 0x10000 && $mcr06_records + {MAX_RETURN_RECORD_BYTES} <= 0x4000000
+dump binary memory {row_pointers_dump_path} $mcr06_row_pointers ($mcr06_row_pointers + {row_table_bytes})
+dump binary memory {row_word_counts_dump_path} $mcr06_run_count ($mcr06_run_count + {row_table_bytes})
+set $mcr06_row_index = 0
+set $mcr06_records_end = $mcr06_records
+while $mcr06_row_index < {RETURN_ROW_SLOTS}
+set $mcr06_row_pointer = *(unsigned int *)($mcr06_row_pointers + $mcr06_row_index * 4)
+set $mcr06_row_words = *(unsigned int *)($mcr06_run_count + $mcr06_row_index * 4)
+if $mcr06_row_pointer >= $mcr06_records && $mcr06_row_pointer <= $mcr06_records + {MAX_RETURN_RECORD_BYTES} && $mcr06_row_words <= 0x180 && $mcr06_row_pointer + $mcr06_row_words * 2 <= $mcr06_records + {MAX_RETURN_RECORD_BYTES}
+if $mcr06_row_pointer + $mcr06_row_words * 2 > $mcr06_records_end
+set $mcr06_records_end = $mcr06_row_pointer + $mcr06_row_words * 2
+end
+end
+set $mcr06_row_index = $mcr06_row_index + 1
+end
+set $mcr06_records_bytes = $mcr06_records_end - $mcr06_records
+if $mcr06_records_bytes > 0 && $mcr06_records_bytes <= {MAX_RETURN_RECORD_BYTES}
+dump binary memory {records_dump_path} $mcr06_records $mcr06_records_end
+printf "MCR06_RETURN_CAPTURE=passed records_bytes=%d row_slots={RETURN_ROW_SLOTS} row_word_count_slot0=%u\\n", $mcr06_records_bytes, *(unsigned int *)$mcr06_run_count
+else
+printf "MCR06_RETURN_CAPTURE=empty_or_outside_bound bytes=%d\\n", $mcr06_records_bytes
+end
+else
+printf "MCR06_RETURN_CAPTURE=layout_outside_bound\\n"
+end
+'''
+    return f"""set pagination off
+set confirm off
+target remote localhost:{port}
+handle SIGSEGV nostop noprint nopass
+set $mcr06_scene_caller_this = 0
+set $mcr06_scene_call_return = 0
+set $mcr06_scene_target_pointer = 0
+set $mcr06_scene_target_pitch_words = 0
+set $mcr06_scene_render_call_count = 0
+set $mcr06_first_scene_target_pointer = 0
+set $mcr06_first_scene_target_pitch_words = 0
+set $mcr06_resolve_target_address = 0
+set $mcr06_resolve_expected = 0
+set $mcr06_flip_target_x = -1
+set $mcr06_flip_target_y = -1
+set $mcr06_flip_target_word = 0
+break *0x{CALL_RETURN_SITE:08x}
+commands 1
+silent
+if $mcr06_run_count >= 0x10000 && $mcr06_run_count + 4 <= 0x4000000
+printf \"MCR06_CALL_RETURN return_address=%#x pc=%#x eax=%#x row_word_count_slot0=%u row_word_count_pointer=%#x\\n\", $mcr06_return_address, $pc, $eax, *(unsigned int *)$mcr06_run_count, $mcr06_run_count
+else
+printf \"MCR06_CALL_RETURN=run_count_pointer_outside_bound address=%#x\\n\", $mcr06_run_count
+end
+{return_output_commands}
+disable 1
+continue
+end
+break *0x{POST_PROJECTED_FACE_RETURN_SITE:08x}
+commands 2
+silent
+{post_consumer_commands}
+end
+break *0x{SCENE_RENDER_CALL_SITE:08x}
+commands 3
+silent
+set $mcr06_scene_render_call_count = $mcr06_scene_render_call_count + 1
+set $mcr06_scene_caller_this = $ecx
+set $mcr06_scene_call_return = 0x00421885
+set $mcr06_scene_target_pointer = *(unsigned int *)$esp
+set $mcr06_scene_target_pitch_words = *(unsigned int *)($esp + 4)
+printf "MCR06_SCENE_RENDER_CALLSITE callsite=%#x function=0x423c50 this=%#x return_address=%#x render_target_pointer=%#x target_pitch_words=%u call_count=%u\\n", $pc, $mcr06_scene_caller_this, $mcr06_scene_call_return, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words, $mcr06_scene_render_call_count
+if $mcr06_scene_render_call_count == 1
+set $mcr06_first_scene_target_pointer = $mcr06_scene_target_pointer
+set $mcr06_first_scene_target_pitch_words = $mcr06_scene_target_pitch_words
+disable 3
+continue
+else
+if $mcr06_resolve_target_address >= 0x10000 && $mcr06_flip_target_x >= 0 && $mcr06_flip_target_x < $mcr06_scene_target_pitch_words && $mcr06_flip_target_y >= 0 && $mcr06_flip_target_y < 480 && $mcr06_scene_target_pointer >= 0x10000 && $mcr06_scene_target_pitch_words > 0 && $mcr06_scene_target_pointer + $mcr06_scene_target_pitch_words * 480 * 2 <= 0x4000000
+set $mcr06_next_scene_target_address = $mcr06_scene_target_pointer + (($mcr06_flip_target_y * $mcr06_scene_target_pitch_words + $mcr06_flip_target_x) * 2)
+set $mcr06_next_scene_target_word = *(unsigned short *)$mcr06_next_scene_target_address
+printf "MCR06_TEXTURE_PIXEL_AT_NEXT_SCENE_RENDER x=%u y=%u address=%#x word=%#x pitch_words=%u render_target_pointer=%#x previous_render_target_pointer=%#x previous_flip_word=%#x resolve_word=%#x matches_resolve=%u\\n", $mcr06_flip_target_x, $mcr06_flip_target_y, $mcr06_next_scene_target_address, $mcr06_next_scene_target_word, $mcr06_scene_target_pitch_words, $mcr06_scene_target_pointer, $mcr06_first_scene_target_pointer, $mcr06_flip_target_word, $mcr06_resolve_expected, $mcr06_next_scene_target_word == $mcr06_resolve_expected
+else
+printf "MCR06_TEXTURE_PIXEL_AT_NEXT_SCENE_RENDER=outside_target_bounds address=%#x x=%d y=%d pointer=%#x pitch_words=%u\\n", $mcr06_resolve_target_address, $mcr06_flip_target_x, $mcr06_flip_target_y, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words
+end
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{next_scene_render_capture_path}"
+printf "MCR06_NEXT_SCENE_RENDER_FRAME_CAPTURE=attempted path={next_scene_render_capture_path}\\n"
+disable 3
+detach
+quit
+end
+end
+break *0x{FUNCTION_ENTRY:08x}
+commands 4
+silent
+printf \"MCR06_CALL_ENTRY eip=%#x ecx=%#x esp=%#x a1=%#x a2=%#x a3=%#x a4=%#x a5=%#x a6=%#x a7=%#x a8=%#x\\n\", $eip, $ecx, $esp, *(unsigned int *)($esp + 4), *(unsigned int *)($esp + 8), *(unsigned int *)($esp + 12), *(unsigned int *)($esp + 16), *(unsigned int *)($esp + 20), *(unsigned int *)($esp + 24), *(unsigned int *)($esp + 28), *(unsigned int *)($esp + 32)
+set $mcr06_scene_this = $esi
+set $mcr06_object_node = $edi
+if $mcr06_scene_this >= 0x10000 && $mcr06_scene_this + 0x418 <= 0x4000000 && $mcr06_object_node >= 0x10000 && $mcr06_object_node + 0x18 <= 0x4000000
+set $mcr06_object_renderer = *(unsigned int *)($mcr06_object_node + 0x14)
+set $mcr06_object_group = *(unsigned char *)($mcr06_object_node + 0x0c)
+set $mcr06_scene_map = *(unsigned int *)($mcr06_scene_this + 0x414)
+printf \"MCR06_CALL_OWNER scene_this=%#x scene_map=%#x node=%#x renderer=%#x group=%u\\n\", $mcr06_scene_this, $mcr06_scene_map, $mcr06_object_node, $mcr06_object_renderer, $mcr06_object_group
+else
+printf \"MCR06_CALL_OWNER=pointer_outside_bound scene_this=%#x node=%#x\\n\", $mcr06_scene_this, $mcr06_object_node
+end
+set $mcr06_return_address = *(unsigned int *)$esp
+set $mcr06_records = *(unsigned int *)($esp + 4)
+set $mcr06_row_pointers = *(unsigned int *)($esp + 8)
+set $mcr06_scratch = *(unsigned int *)($esp + 12)
+set $mcr06_run_count = *(unsigned int *)($esp + 20)
+printf \"MCR06_CALL_RETURN_PC address=%#x\\n\", $mcr06_return_address
+set $mcr06_rect = *(unsigned int *)($esp + 24)
+printf \"MCR06_RECT ptr=%#x x0=%d y0=%d x1=%d y1=%d\\n\", $mcr06_rect, *(int *)$mcr06_rect, *(int *)($mcr06_rect + 4), *(int *)($mcr06_rect + 8), *(int *)($mcr06_rect + 12)
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 \"ppm:{capture_path}\"
+{surface_commands}
+{entry_target_commands}
+printf "MCR06_SCENE_RENDER_TARGET_CORRELATION caller_this=%#x return_address=%#x render_target_pointer=%#x target_pitch_words=%u helper_scene=%#x renderer_target_pointer=%#x renderer_pitch_words=%u scene_matches=%u target_matches=%u pitch_matches=%u\\n", $mcr06_scene_caller_this, $mcr06_scene_call_return, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words, $mcr06_scene_this, $mcr06_entry_target, $mcr06_entry_pitch, $mcr06_scene_caller_this == $mcr06_scene_this, $mcr06_scene_target_pointer == $mcr06_entry_target, $mcr06_scene_target_pitch_words == $mcr06_entry_pitch
+disable 4
+enable 6
+enable 7
+enable 8
+continue
+end
+break *0x{DIRECTDRAW_FLIP_RETURN_SITE:08x}
+commands 5
+silent
+{target_not_found_command}set $mcr06_flip_manager = $ebp
+if $mcr06_flip_manager >= 0x10000 && $mcr06_flip_manager + 0x38 <= 0x4000000
+set $mcr06_flip_surface_com = *(unsigned int *)($mcr06_flip_manager + 0x18)
+set $mcr06_lock_surface_com = *(unsigned int *)($mcr06_flip_manager + 0x1c)
+set $mcr06_other_surface_com = *(unsigned int *)($mcr06_flip_manager + 0x20)
+set $mcr06_unlocked_surface_com = *(unsigned int *)($mcr06_flip_manager + 0x34)
+printf "MCR06_DIRECTDRAW_SURFACE_CHAIN manager=%#x flip_surface_com=%#x lock_surface_com=%#x other_surface_com=%#x current_unlock_surface_com=%#x render_target_pointer=%#x flip_equals_lock=%u flip_equals_other=%u\\n", $mcr06_flip_manager, $mcr06_flip_surface_com, $mcr06_lock_surface_com, $mcr06_other_surface_com, $mcr06_unlocked_surface_com, $mcr06_scene_target_pointer, $mcr06_flip_surface_com == $mcr06_lock_surface_com, $mcr06_flip_surface_com == $mcr06_other_surface_com
+else
+printf "MCR06_DIRECTDRAW_SURFACE_CHAIN=manager_outside_bound manager=%#x\\n", $mcr06_flip_manager
+end
+printf "MCR06_DIRECTDRAW_FLIP_RETURN pc=%#x return_site=0x421913 flip_call_site=0x42190e wrapper=0x441650 wrapper_return_eax=%#x\\n", $pc, $eax
+if $mcr06_resolve_target_address >= $mcr06_scene_target_pointer && $mcr06_scene_target_pointer >= 0x10000 && $mcr06_scene_target_pitch_words > 0 && $mcr06_resolve_target_address + 2 <= $mcr06_scene_target_pointer + $mcr06_scene_target_pitch_words * 480 * 2
+set $mcr06_flip_target_offset = $mcr06_resolve_target_address - $mcr06_scene_target_pointer
+set $mcr06_flip_target_x = ($mcr06_flip_target_offset % ($mcr06_scene_target_pitch_words * 2)) / 2
+set $mcr06_flip_target_y = $mcr06_flip_target_offset / ($mcr06_scene_target_pitch_words * 2)
+set $mcr06_flip_target_word = *(unsigned short *)$mcr06_resolve_target_address
+printf "MCR06_TEXTURE_PIXEL_AT_FLIP_RETURN address=%#x x=%u y=%u render_target_pointer=%#x word=%#x resolve_word=%#x matches_resolve=%u\\n", $mcr06_resolve_target_address, $mcr06_flip_target_x, $mcr06_flip_target_y, $mcr06_scene_target_pointer, $mcr06_flip_target_word, $mcr06_resolve_expected, $mcr06_flip_target_word == $mcr06_resolve_expected
+else
+printf "MCR06_TEXTURE_PIXEL_AT_FLIP_RETURN=outside_scene_render_target address=%#x render_target_pointer=%#x pitch_words=%u\\n", $mcr06_resolve_target_address, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words
+end
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{post_flip_capture_path}"
+disable 5
+enable 3
+continue
+end
+disable 5
+break *0x{DIRECTDRAW_BLTFAST_CALL_SITE:08x}
+commands 6
+silent
+set $mcr06_bltfast_wrapper = $esi
+set $mcr06_bltfast_this = *(unsigned int *)$esp
+set $mcr06_bltfast_x = *(unsigned int *)($esp + 4)
+set $mcr06_bltfast_y = *(unsigned int *)($esp + 8)
+set $mcr06_bltfast_source = *(unsigned int *)($esp + 12)
+set $mcr06_bltfast_flags = *(unsigned int *)($esp + 20)
+if $mcr06_bltfast_wrapper >= 0x10000 && $mcr06_bltfast_wrapper + 0x24 <= 0x4000000
+set $mcr06_bltfast_slot18 = *(unsigned int *)($mcr06_bltfast_wrapper + 0x18)
+set $mcr06_bltfast_slot1c = *(unsigned int *)($mcr06_bltfast_wrapper + 0x1c)
+set $mcr06_bltfast_slot20 = *(unsigned int *)($mcr06_bltfast_wrapper + 0x20)
+printf "MCR06_BLTFAST_CALL pc=%#x wrapper=%#x wrapper_slot18=%#x wrapper_slot1c=%#x wrapper_slot20=%#x surface_this=%#x x=%u y=%u source_surface=%#x flags=%#x\\n", $pc, $mcr06_bltfast_wrapper, $mcr06_bltfast_slot18, $mcr06_bltfast_slot1c, $mcr06_bltfast_slot20, $mcr06_bltfast_this, $mcr06_bltfast_x, $mcr06_bltfast_y, $mcr06_bltfast_source, $mcr06_bltfast_flags
+else
+printf "MCR06_BLTFAST_CALL=wrapper_outside_bound pc=%#x wrapper=%#x\\n", $pc, $mcr06_bltfast_wrapper
+end
+disable 6
+enable 13
+continue
+end
+disable 6
+break *0x{DIRECTDRAW_BLT_CALL_SITE:08x}
+commands 7
+silent
+set $mcr06_blt_wrapper = $esi
+set $mcr06_blt_this = *(unsigned int *)$esp
+set $mcr06_blt_arg2 = *(unsigned int *)($esp + 4)
+set $mcr06_blt_arg3 = *(unsigned int *)($esp + 8)
+set $mcr06_blt_arg4 = *(unsigned int *)($esp + 12)
+set $mcr06_blt_arg5 = *(unsigned int *)($esp + 16)
+set $mcr06_blt_arg6 = *(unsigned int *)($esp + 20)
+if $mcr06_blt_wrapper >= 0x10000 && $mcr06_blt_wrapper + 0x24 <= 0x4000000
+set $mcr06_blt_slot18 = *(unsigned int *)($mcr06_blt_wrapper + 0x18)
+set $mcr06_blt_slot1c = *(unsigned int *)($mcr06_blt_wrapper + 0x1c)
+set $mcr06_blt_slot20 = *(unsigned int *)($mcr06_blt_wrapper + 0x20)
+printf "MCR06_BLT_CALL pc=%#x wrapper=%#x wrapper_slot18=%#x wrapper_slot1c=%#x wrapper_slot20=%#x surface_this=%#x arg2=%#x arg3=%#x arg4=%#x arg5=%#x arg6=%#x\\n", $pc, $mcr06_blt_wrapper, $mcr06_blt_slot18, $mcr06_blt_slot1c, $mcr06_blt_slot20, $mcr06_blt_this, $mcr06_blt_arg2, $mcr06_blt_arg3, $mcr06_blt_arg4, $mcr06_blt_arg5, $mcr06_blt_arg6
+else
+printf "MCR06_BLT_CALL=wrapper_outside_bound pc=%#x wrapper=%#x\\n", $pc, $mcr06_blt_wrapper
+end
+disable 7
+continue
+end
+disable 7
+{textured_face_trace_breakpoints(texture_target_xy)}
+break *0x{DIRECTDRAW_BLTFAST_RETURN_SITE:08x}
+commands 13
+silent
+if $mcr06_resolve_target_address >= 0x10000 && $mcr06_resolve_target_address + 2 <= 0x4000000
+set $mcr06_bltfast_target_word = *(unsigned short *)$mcr06_resolve_target_address
+printf "MCR06_BLTFAST_RETURN pc=%#x hresult=%#x destination_surface=%#x source_surface=%#x x=%u y=%u target_address=%#x target_word=%#x resolve_word=%#x target_matches_resolve=%u\\n", $pc, $eax, $mcr06_bltfast_this, $mcr06_bltfast_source, $mcr06_flip_target_x, $mcr06_flip_target_y, $mcr06_resolve_target_address, $mcr06_bltfast_target_word, $mcr06_resolve_expected, $mcr06_bltfast_target_word == $mcr06_resolve_expected
+else
+printf "MCR06_BLTFAST_RETURN=target_outside_bound pc=%#x hresult=%#x destination_surface=%#x source_surface=%#x target_address=%#x\\n", $pc, $eax, $mcr06_bltfast_this, $mcr06_bltfast_source, $mcr06_resolve_target_address
+end
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{capture_path.parent / 'map-call-post-bltfast-return-frame.ppm'}"
+printf "MCR06_BLTFAST_RETURN_FRAME_CAPTURE=attempted path={capture_path.parent / 'map-call-post-bltfast-return-frame.ppm'}\\n"
+disable 13
+continue
+end
+disable 13
+continue
+"""
+
+
+def main() -> int:
+    active_clock_gate = len(sys.argv) == 3 and sys.argv[1] == "--active-clock-gate"
+    timeout_argument = sys.argv[2] if active_clock_gate else sys.argv[1] if len(sys.argv) == 2 else ""
+    if not re.fullmatch(r"[1-9][0-9]*", timeout_argument):
+        raise SystemExit(
+            "usage: mcr03-winedbg-map-call.py "
+            "[--active-clock-gate] GATE_TIMEOUT_SECONDS"
+        )
+    gate_timeout = int(timeout_argument)
+    if not 1 <= gate_timeout <= 60:
+        raise SystemExit("race-start gate timeout must be from 1 through 60 seconds")
+
+    if not re.fullmatch(r":[0-9]+", os.environ.get("DISPLAY", "")):
+        raise SystemExit("expected the runner's private numbered X11 display")
+    authority = os.environ.get("XAUTHORITY", "")
+    if not authority or not os.path.isfile(authority):
+        raise SystemExit("expected the runner's isolated Xauthority file")
+    if not os.environ.get("WINEPREFIX") or not os.environ.get("MCR03_RUN_DIR"):
+        raise SystemExit("expected the dedicated Wine prefix and per-run directory")
+
+    gate_helpers = load_race_gate_helpers()
+    if active_clock_gate:
+        clock_elapsed, clock_changes = gate_helpers.wait_for_active_race_clock(
+            gate_timeout
+        )
+        print(
+            "MCR06_ACTIVE_RACE_CLOCK_GATE "
+            f"elapsed={clock_elapsed:.2f}s clock_changes={clock_changes}; "
+            "race-start lamps already cleared; no input sent"
+        )
+    else:
+        gate_helpers.RACE_CLOCK_TIMEOUT_SECONDS = min(20, gate_timeout)
+        elapsed, green_pixels, clock_elapsed, clock_changes = (
+            gate_helpers.wait_for_race_start(gate_timeout)
+        )
+        print(
+            "MCR06_ACTIVE_RACE_GATE "
+            f"elapsed={elapsed:.2f}s green_pixels={green_pixels} "
+            f"clock_elapsed={clock_elapsed:.2f}s clock_changes={clock_changes}; "
+            "no input sent"
+        )
+
+    run_dir = Path(os.environ["MCR03_RUN_DIR"])
+    surface_hint = wait_for_surface_hint(run_dir, 3.0) if active_clock_gate else None
+    texture_target_xy = None
+    texture_target_request_path = run_dir / "map-call-face-target-request.json"
+    if texture_target_request_path.is_file():
+        request = json.loads(texture_target_request_path.read_text(encoding="utf-8"))
+        screen_xy = request.get("screen_xy") if isinstance(request, dict) else None
+        if (
+            not isinstance(screen_xy, list)
+            or len(screen_xy) != 2
+            or any(isinstance(value, bool) or not isinstance(value, int) for value in screen_xy)
+            or not (0 <= screen_xy[0] < 640 and 0 <= screen_xy[1] < 480)
+        ):
+            raise RuntimeError("map-call face target request is malformed or outside 640x480")
+        texture_target_xy = (screen_xy[0], screen_xy[1])
+        print(
+            "MCR06_TEXTURE_FACE_TARGET_REQUESTED "
+            f"screen_x={screen_xy[0]} screen_y={screen_xy[1]}"
+        )
+    if surface_hint is not None:
+        hint_used_path = run_dir / "map-call-mode1-surface-hint-used.json"
+        hint_used_path.write_text(json.dumps(surface_hint, indent=2) + "\n", encoding="utf-8")
+        hint_used_path.chmod(0o600)
+        print(
+            "MCR06_MODE1_SURFACE_HINT "
+            f"renderer={surface_hint['renderer_address']} "
+            f"pointer={surface_hint['surface_pointer']} "
+            f"bytes={surface_hint['byte_count']} "
+            f"width={surface_hint['surface_width']} height={surface_hint['surface_height']} "
+            f"source_second={surface_hint['source_capture_second']} "
+            f"source_screenshot_sha256={surface_hint['source_screenshot_sha256']}"
+        )
+    elif active_clock_gate:
+        print("MCR06_MODE1_SURFACE_HINT=unavailable; continuing with call-entry capture")
+
+    winedbg = shutil.which("winedbg")
+    gdb = shutil.which("gdb")
+    if winedbg is None or gdb is None:
+        raise RuntimeError("winedbg and gdb are required for call-entry capture")
+    wpid, process_line = find_game_wpid(winedbg)
+    print(f"MCR06_TARGET_WPID={wpid} {process_line}")
+
+    with socket.socket() as port_probe:
+        port_probe.bind(("127.0.0.1", 0))
+        port = port_probe.getsockname()[1]
+
+    server = subprocess.Popen(
+        [winedbg, "--gdb", "--no-start", "--port", str(port), f"0x{wpid}"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    commands_path = run_dir / "tmp" / "mcr06-map-call.gdb"
+    capture_path = run_dir / "map-call-entry-frame.ppm"
+    surface_dump_path = run_dir / "map-call-entry-mode1-surface.rgb565"
+    post_capture_path = run_dir / "map-call-post-413a10-frame.ppm"
+    post_flip_capture_path = run_dir / "map-call-post-flip-frame.ppm"
+    post_surface_dump_path = run_dir / "map-call-post-413a10-mode1-surface.rgb565"
+    entry_target_dump_path = run_dir / "map-call-entry-projected-face-target.rgb565"
+    post_target_dump_path = run_dir / "map-call-post-413a10-projected-face-target.rgb565"
+    gdb_log_path = run_dir / "map-call-gdb.log"
+    capture_path.unlink(missing_ok=True)
+    post_capture_path.unlink(missing_ok=True)
+    post_flip_capture_path.unlink(missing_ok=True)
+    if surface_hint is not None:
+        surface_dump_path.write_bytes(b"")
+        surface_dump_path.chmod(0o600)
+    else:
+        surface_dump_path.unlink(missing_ok=True)
+    post_surface_dump_path.write_bytes(b"")
+    post_surface_dump_path.chmod(0o600)
+    for target_path in (entry_target_dump_path, post_target_dump_path):
+        target_path.write_bytes(b"")
+        target_path.chmod(0o600)
+    for output_path in (
+        run_dir / "map-call-return-records.bin",
+        run_dir / "map-call-return-row-pointers.bin",
+        run_dir / "map-call-return-row-word-counts.bin",
+    ):
+        output_path.write_bytes(b"")
+        output_path.chmod(0o600)
+    commands_path.write_text(
+        gdb_commands(
+            port,
+            capture_path,
+            surface_dump_path if surface_hint is not None else None,
+            post_surface_dump_path,
+            post_capture_path,
+            post_flip_capture_path,
+            surface_hint=surface_hint,
+            texture_target_xy=texture_target_xy,
+        ),
+        encoding="utf-8",
+    )
+    commands_path.chmod(0o600)
+    time.sleep(0.25)
+    if server.poll() is not None:
+        server_output = server.stdout.read() if server.stdout else ""
+        raise RuntimeError(
+            f"WineDbg GDB proxy exited before attach ({server.returncode}): {server_output.strip()}"
+        )
+
+    try:
+        try:
+            with gdb_log_path.open("w", encoding="utf-8") as gdb_log:
+                result = subprocess.run(
+                    [gdb, "-q", "-nx", "-batch", "-x", str(commands_path)],
+                    check=False,
+                    stdout=gdb_log,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    timeout=35 if texture_target_xy is not None else 30,
+                )
+        except subprocess.TimeoutExpired as error:
+            output = gdb_log_path.read_text(errors="replace")
+            print("MCR06_GDB_CAPTURE_BEGIN")
+            print(output.rstrip())
+            print("MCR06_GDB_CAPTURE_END")
+            raise RuntimeError(f"bounded GDB call-entry capture timed out: {error}") from error
+        output = gdb_log_path.read_text(errors="replace")
+        print("MCR06_GDB_CAPTURE_BEGIN")
+        print(output.rstrip())
+        print("MCR06_GDB_CAPTURE_END")
+        if "MCR06_CALL_ENTRY " not in output or "MCR06_RECT " not in output:
+            if result.returncode != 0:
+                raise RuntimeError(f"GDB call-entry capture exited {result.returncode}")
+            raise RuntimeError("GDB detached without capturing the map-helper entry and rectangle")
+        print(
+            "MCR06_CALL_ENTRY_CAPTURE=passed; call-entry arguments were recorded "
+            "at one helper entry"
+        )
+        if capture_path.is_file() and capture_path.stat().st_size > 12:
+            frame_sha256 = hashlib.sha256(capture_path.read_bytes()).hexdigest()
+            print(
+                "MCR06_CALL_SCREEN_CAPTURE=passed "
+                f"path={capture_path} sha256={frame_sha256}"
+            )
+        else:
+            print("MCR06_CALL_SCREEN_CAPTURE=failed; breakpoint data remains valid")
+        if surface_hint is not None:
+            dump_line = next(
+                (line for line in output.splitlines() if "MCR06_MODE1_SURFACE_DUMP=" in line),
+                "",
+            )
+            dump_fields = {}
+            for token in dump_line.split()[1:]:
+                if "=" in token:
+                    key, value = token.split("=", 1)
+                    dump_fields[key] = value
+            expected_bytes = int(dump_fields.get("bytes", "0"))
+            if (
+                "MCR06_MODE1_SURFACE_DUMP=passed" in dump_line
+                and expected_bytes > 0
+                and surface_dump_path.is_file()
+                and surface_dump_path.stat().st_size == expected_bytes
+            ):
+                surface_dump_path.chmod(0o600)
+                dump_sha256 = hashlib.sha256(surface_dump_path.read_bytes()).hexdigest()
+                print(
+                    "MCR06_MODE1_SURFACE_CAPTURE=passed "
+                    f"path={surface_dump_path} sha256={dump_sha256} "
+                    f"renderer={surface_hint['renderer_address']} "
+                    f"pointer={dump_fields['pointer']} bytes={expected_bytes} "
+                    f"width={dump_fields['width']} height={dump_fields['height']} "
+                    f"clipped_width={dump_fields['clipped_width']} "
+                    f"origin_x={dump_fields['origin_x']} origin_y={dump_fields['origin_y']} "
+                    f"source_second={surface_hint['source_capture_second']} "
+                    f"source_screenshot_sha256={surface_hint['source_screenshot_sha256']}"
+                )
+            else:
+                print(
+                    "MCR06_MODE1_SURFACE_CAPTURE=failed "
+                    f"reason={dump_line or 'dump file missing or size mismatch'}"
+                )
+        post_dump_line = next(
+            (
+                line
+                for line in output.splitlines()
+                if "MCR06_POST_413A10_SURFACE_DUMP=" in line
+            ),
+            "",
+        )
+        post_dump_fields = {}
+        for token in post_dump_line.split()[1:]:
+            if "=" in token:
+                key, value = token.split("=", 1)
+                post_dump_fields[key] = value
+        post_expected_bytes = int(post_dump_fields.get("bytes", "0"))
+        if (
+            "MCR06_POST_413A10_SURFACE_DUMP=passed" in post_dump_line
+            and post_expected_bytes > 0
+            and post_surface_dump_path.is_file()
+            and post_surface_dump_path.stat().st_size == post_expected_bytes
+        ):
+            post_surface_dump_path.chmod(0o600)
+            post_surface_hash = hashlib.sha256(post_surface_dump_path.read_bytes()).hexdigest()
+            print(
+                "MCR06_POST_413A10_SURFACE_CAPTURE=passed "
+                f"path={post_surface_dump_path} sha256={post_surface_hash} "
+                f"pointer={post_dump_fields['pointer']} bytes={post_expected_bytes} "
+                f"width={post_dump_fields['width']} height={post_dump_fields['height']} "
+                f"clipped_width={post_dump_fields['clipped_width']} "
+                f"origin_x={post_dump_fields['origin_x']} origin_y={post_dump_fields['origin_y']}"
+            )
+        else:
+            print(
+                "MCR06_POST_413A10_SURFACE_CAPTURE=failed "
+                f"reason={post_dump_line or 'dump file missing or size mismatch'}"
+            )
+        for stage, target_path in (
+            ("ENTRY", entry_target_dump_path),
+            ("POST", post_target_dump_path),
+        ):
+            dump_line = next(
+                (
+                    line
+                    for line in output.splitlines()
+                    if line.startswith(f"MCR06_PROJECTED_FACE_TARGET_{stage}_DUMP=")
+                ),
+                "",
+            )
+            dump_fields = {}
+            for token in dump_line.split()[1:]:
+                if "=" in token:
+                    key, value = token.split("=", 1)
+                    dump_fields[key] = value
+            expected_bytes = int(dump_fields.get("bytes", "0"))
+            if (
+                "=passed" in dump_line
+                and expected_bytes > 0
+                and target_path.is_file()
+                and target_path.stat().st_size == expected_bytes
+            ):
+                target_path.chmod(0o600)
+                target_hash = hashlib.sha256(target_path.read_bytes()).hexdigest()
+                print(
+                    f"MCR06_PROJECTED_FACE_TARGET_{stage}_CAPTURE=passed "
+                    f"path={target_path} sha256={target_hash} bytes={expected_bytes}"
+                )
+            else:
+                print(
+                    f"MCR06_PROJECTED_FACE_TARGET_{stage}_CAPTURE=failed "
+                    f"reason={dump_line or 'dump file missing or size mismatch'}"
+                )
+        if post_capture_path.is_file() and post_capture_path.stat().st_size > 12:
+            post_frame_hash = hashlib.sha256(post_capture_path.read_bytes()).hexdigest()
+            print(
+                "MCR06_POST_413A10_SCREEN_CAPTURE=passed "
+                f"path={post_capture_path} sha256={post_frame_hash}"
+            )
+        else:
+            print("MCR06_POST_413A10_SCREEN_CAPTURE=failed")
+        if post_flip_capture_path.is_file() and post_flip_capture_path.stat().st_size > 12:
+            post_flip_hash = hashlib.sha256(post_flip_capture_path.read_bytes()).hexdigest()
+            print(
+                "MCR06_DIRECTDRAW_FLIP_FRAME_CAPTURE=passed "
+                f"path={post_flip_capture_path} sha256={post_flip_hash}"
+            )
+        else:
+            print("MCR06_DIRECTDRAW_FLIP_FRAME_CAPTURE=failed")
+    finally:
+        if server.poll() is None:
+            server.terminate()
+            try:
+                server.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait(timeout=2)
+        if server.stdout:
+            trailing = server.stdout.read().strip()
+            if trailing:
+                print("MCR06_WINEDEBUGGER_PROXY", trailing)
+        # Keep the private per-run GDB script and output log for diagnosis.
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except subprocess.TimeoutExpired as error:
+        raise SystemExit(f"bounded WineDbg call-entry capture timed out: {error}") from error
+    except RuntimeError as error:
+        raise SystemExit(str(error)) from error

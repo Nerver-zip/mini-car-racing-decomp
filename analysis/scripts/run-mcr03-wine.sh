@@ -14,7 +14,7 @@ readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a301
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -34,6 +34,9 @@ verify_sha256() {
   printf '%s  %s\n' "$actual" "$label"
 }
 
+TRACE_FILE_IO="${MCR03_TRACE_FILE_IO:-0}"
+[[ "$TRACE_FILE_IO" == 0 || "$TRACE_FILE_IO" == 1 ]] || fail 'MCR03_TRACE_FILE_IO must be 0 or 1'
+
 for command_name in bwrap env findmnt flock python3 rg sha256sum strace timeout wine wineboot wineserver winepath; do
   command -v "$command_name" >/dev/null 2>&1 || fail "required command not found: $command_name"
 done
@@ -42,8 +45,20 @@ DISPLAY_MODE=headless
 SMOKE_ONLY=0
 SKIP_TRAILER_AFTER=0
 declare -a CLICK_ACTIONS=()
+declare -a KEY_HOLD_ACTIONS=()
+declare -a RACE_START_KEY_ACTIONS=()
+declare -a RACE_START_SENDINPUT_ACTIONS=()
+declare -a RACE_START_MAP_CALL_ACTIONS=()
+declare -a ACTIVE_RACE_MAP_CALL_ACTIONS=()
+declare -a MAP_LOADER_ACTIONS=()
+declare -a CAPTURE_ACTIONS=()
+declare -a CAPTURE_BURST_ACTIONS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --help|-h)
+      usage
+      exit 0
+      ;;
     --display-mode)
       [[ $# -ge 2 ]] || { usage; exit 2; }
       DISPLAY_MODE="$2"
@@ -68,6 +83,104 @@ while [[ $# -gt 0 ]]; do
       (( click_after <= 120 )) || fail '--click-after delay must be at most 120 seconds'
       (( click_x < 1024 && click_y < 768 )) || fail '--click-after coordinates must fit the 1024x768 private display'
       CLICK_ACTIONS+=("$click_after:$click_x:$click_y")
+      shift 4
+      ;;
+    --key-hold-after)
+      [[ $# -ge 4 ]] || { usage; exit 2; }
+      key_after="$2"
+      key_name="$3"
+      key_hold_ms="$4"
+      [[ "$key_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--key-hold-after delay must be a positive integer'
+      [[ "$key_name" =~ ^[A-Za-z0-9_]+$ ]] || fail '--key-hold-after key must contain only letters, digits, or underscores'
+      [[ "$key_hold_ms" =~ ^[1-9][0-9]{0,4}$ ]] || fail '--key-hold-after duration must be a positive integer'
+      (( key_after <= 120 )) || fail '--key-hold-after delay must be at most 120 seconds'
+      (( key_hold_ms <= 10000 )) || fail '--key-hold-after duration must be at most 10000 milliseconds'
+      KEY_HOLD_ACTIONS+=("hold:$key_after:$key_name:$key_hold_ms")
+      shift 4
+      ;;
+    --key-hold-after-race-start)
+      [[ $# -ge 5 ]] || { usage; exit 2; }
+      gate_after="$2"
+      gate_timeout="$3"
+      key_name="$4"
+      key_hold_ms="$5"
+      [[ "$gate_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--key-hold-after-race-start delay must be a positive integer'
+      [[ "$gate_timeout" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--key-hold-after-race-start wait must be a positive integer'
+      [[ "$key_name" =~ ^[A-Za-z0-9_]+$ ]] || fail '--key-hold-after-race-start key must contain only letters, digits, or underscores'
+      [[ "$key_hold_ms" =~ ^[1-9][0-9]{0,4}$ ]] || fail '--key-hold-after-race-start duration must be a positive integer'
+      (( gate_after <= 120 )) || fail '--key-hold-after-race-start delay must be at most 120 seconds'
+      (( gate_timeout <= 60 )) || fail '--key-hold-after-race-start wait must be at most 60 seconds'
+      (( key_hold_ms <= 10000 )) || fail '--key-hold-after-race-start duration must be at most 10000 milliseconds'
+      RACE_START_KEY_ACTIONS+=("race-start-hold:$gate_after:$gate_timeout:$key_name:$key_hold_ms")
+      shift 5
+      ;;
+    --win32-key-hold-after-race-start)
+      [[ $# -ge 5 ]] || { usage; exit 2; }
+      gate_after="$2"
+      gate_timeout="$3"
+      key_name="$4"
+      key_hold_ms="$5"
+      [[ "$gate_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--win32-key-hold-after-race-start delay must be a positive integer'
+      [[ "$gate_timeout" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--win32-key-hold-after-race-start wait must be a positive integer'
+      [[ "$key_name" =~ ^[A-Za-z0-9_]+$ ]] || fail '--win32-key-hold-after-race-start key must contain only letters, digits, or underscores'
+      [[ "$key_hold_ms" =~ ^[1-9][0-9]{0,4}$ ]] || fail '--win32-key-hold-after-race-start duration must be a positive integer'
+      (( gate_after <= 120 )) || fail '--win32-key-hold-after-race-start delay must be at most 120 seconds'
+      (( gate_timeout <= 60 )) || fail '--win32-key-hold-after-race-start wait must be at most 60 seconds'
+      (( key_hold_ms <= 10000 )) || fail '--win32-key-hold-after-race-start duration must be at most 10000 milliseconds'
+      RACE_START_SENDINPUT_ACTIONS+=("race-start-sendinput-hold:$gate_after:$gate_timeout:$key_name:$key_hold_ms")
+      shift 5
+      ;;
+    --trace-map-call-after-race-start)
+      [[ $# -ge 3 ]] || { usage; exit 2; }
+      gate_after="$2"
+      gate_timeout="$3"
+      [[ "$gate_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--trace-map-call-after-race-start delay must be a positive integer'
+      [[ "$gate_timeout" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--trace-map-call-after-race-start wait must be a positive integer'
+      (( gate_after <= 120 )) || fail '--trace-map-call-after-race-start delay must be at most 120 seconds'
+      (( gate_timeout <= 60 )) || fail '--trace-map-call-after-race-start wait must be at most 60 seconds'
+      RACE_START_MAP_CALL_ACTIONS+=("$gate_after:$gate_timeout")
+      shift 3
+      ;;
+    --trace-map-call-after-active-race)
+      [[ $# -ge 3 ]] || { usage; exit 2; }
+      gate_after="$2"
+      gate_timeout="$3"
+      [[ "$gate_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--trace-map-call-after-active-race delay must be a positive integer'
+      [[ "$gate_timeout" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--trace-map-call-after-active-race wait must be a positive integer'
+      (( gate_after <= 180 )) || fail '--trace-map-call-after-active-race delay must be at most 180 seconds'
+      (( gate_timeout <= 60 )) || fail '--trace-map-call-after-active-race wait must be at most 60 seconds'
+      ACTIVE_RACE_MAP_CALL_ACTIONS+=("$gate_after:$gate_timeout")
+      shift 3
+      ;;
+    --trace-map-loader-after)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      trace_after="$2"
+      [[ "$trace_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--trace-map-loader-after delay must be a positive integer'
+      (( trace_after <= 140 )) || fail '--trace-map-loader-after delay must be at most 140 seconds'
+      MAP_LOADER_ACTIONS+=("$trace_after")
+      shift 2
+      ;;
+    --capture-at)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      capture_after="$2"
+      [[ "$capture_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--capture-at delay must be a positive integer'
+      (( capture_after <= 140 )) || fail '--capture-at delay must be at most 140 seconds'
+      CAPTURE_ACTIONS+=("$capture_after")
+      shift 2
+      ;;
+    --capture-burst-after)
+      [[ $# -ge 4 ]] || { usage; exit 2; }
+      burst_after="$2"
+      burst_count="$3"
+      burst_interval_ms="$4"
+      [[ "$burst_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--capture-burst-after delay must be a positive integer'
+      [[ "$burst_count" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--capture-burst-after count must be a positive integer'
+      [[ "$burst_interval_ms" =~ ^[1-9][0-9]{0,3}$ ]] || fail '--capture-burst-after interval must be a positive integer'
+      (( burst_after <= 120 )) || fail '--capture-burst-after delay must be at most 120 seconds'
+      (( burst_count >= 2 && burst_count <= 20 )) || fail '--capture-burst-after count must be from 2 through 20'
+      (( burst_interval_ms >= 25 && burst_interval_ms <= 1000 )) || fail '--capture-burst-after interval must be from 25 through 1000 milliseconds'
+      (( (burst_count - 1) * burst_interval_ms <= 2000 )) || fail '--capture-burst-after burst span must be at most 2000 milliseconds'
+      CAPTURE_BURST_ACTIONS+=("$burst_after:$burst_count:$burst_interval_ms")
       shift 4
       ;;
     *) break ;;
@@ -96,7 +209,7 @@ if [[ "$DISPLAY_MODE" == headless ]]; then
     HOST_AUTH_PATH="$(readlink -m -- "$HOST_AUTH_PATH")"
     [[ ( "$HOST_AUTH_PATH" == /home/* && "$HOST_AUTH_PATH" != "$REPO_ROOT"/* ) || "$HOST_AUTH_PATH" == /run/user/* || "$HOST_AUTH_PATH" == /tmp/* ]] || fail 'cannot safely mask host Xauthority'
   fi
-  for command_name in Xvfb xauth mcookie import; do
+  for command_name in Xvfb xauth mcookie import date; do
     command -v "$command_name" >/dev/null 2>&1 || fail "headless dependency not found: $command_name"
   done
 elif [[ -n "${WAYLAND_DISPLAY:-}" && -n "${XDG_RUNTIME_DIR:-}" && -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]; then
@@ -130,13 +243,25 @@ TIMEOUT_SECONDS="${MCR03_TIMEOUT_SECONDS:-20}"
 [[ "$TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_TIMEOUT_SECONDS must be a positive integer'
 CAPTURE_DELAY="${MCR03_CAPTURE_DELAY_SECONDS:-6}"
 [[ "$CAPTURE_DELAY" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_CAPTURE_DELAY_SECONDS must be a positive integer'
-[[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail 'runtime and capture delay must be at most 120 seconds'
-(( TIMEOUT_SECONDS <= 120 && CAPTURE_DELAY <= 120 )) || fail 'runtime and capture delay must be at most 120 seconds'
+[[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail 'runtime and capture delay must be at most 185 seconds'
+(( TIMEOUT_SECONDS <= 185 && CAPTURE_DELAY <= 185 )) || fail 'runtime and capture delay must be at most 185 seconds'
 CAPTURE_SCREEN="${MCR03_CAPTURE_SCREEN:-0}"
 [[ "$CAPTURE_SCREEN" == 0 || "$CAPTURE_SCREEN" == 1 ]] || fail 'MCR03_CAPTURE_SCREEN must be 0 or 1'
+if ((${#CAPTURE_ACTIONS[@]} > 0 || ${#CAPTURE_BURST_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--capture-at is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--capture-at requires a game run'
+  CAPTURE_SCREEN=1
+fi
 if [[ "$CAPTURE_SCREEN" == 1 ]]; then
   (( CAPTURE_DELAY <= TIMEOUT_SECONDS )) || fail 'capture delay must not exceed runtime'
 fi
+for capture_after in "${CAPTURE_ACTIONS[@]}"; do
+  (( capture_after < TIMEOUT_SECONDS )) || fail '--capture-at delay must be before runtime timeout'
+done
+for action in "${CAPTURE_BURST_ACTIONS[@]}"; do
+  IFS=: read -r burst_after burst_count burst_interval_ms <<<"$action"
+  (( burst_after * 1000 + (burst_count - 1) * burst_interval_ms < TIMEOUT_SECONDS * 1000 )) || fail '--capture-burst-after burst must finish before runtime timeout'
+done
 [[ "$DISPLAY_MODE" == headless || "$CAPTURE_SCREEN" == 0 ]] || fail 'screen capture is available only in headless mode'
 [[ "$DISPLAY_MODE" == headless || "$SMOKE_ONLY" == 0 ]] || fail 'smoke-only requires headless mode'
 if (( SKIP_TRAILER_AFTER > 0 )); then
@@ -153,6 +278,72 @@ if ((${#CLICK_ACTIONS[@]} > 0)); then
     IFS=: read -r click_after _ _ <<<"$action"
     (( click_after < CAPTURE_DELAY )) || fail 'mouse input must occur before screen capture'
     (( click_after < TIMEOUT_SECONDS )) || fail 'mouse input must occur before runtime timeout'
+  done
+fi
+if ((${#KEY_HOLD_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--key-hold-after is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--key-hold-after requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--key-hold-after requires MCR03_CAPTURE_SCREEN=1 or --capture-at'
+  for action in "${KEY_HOLD_ACTIONS[@]}"; do
+    IFS=: read -r _ key_after _ key_hold_ms <<<"$action"
+    (( key_after < CAPTURE_DELAY )) || fail 'key hold must start before the main screenshot'
+    (( key_after * 1000 + key_hold_ms < TIMEOUT_SECONDS * 1000 )) || fail 'key hold must end before runtime timeout'
+  done
+fi
+if ((${#RACE_START_KEY_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--key-hold-after-race-start is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--key-hold-after-race-start requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--key-hold-after-race-start requires a screen capture or --capture-at'
+  for action in "${RACE_START_KEY_ACTIONS[@]}"; do
+    IFS=: read -r _ gate_after gate_timeout _ key_hold_ms <<<"$action"
+    (( gate_after < CAPTURE_DELAY )) || fail 'race-start gated key must be scheduled before the main screenshot'
+    (( (gate_after + gate_timeout) * 1000 + key_hold_ms < TIMEOUT_SECONDS * 1000 )) || fail 'race-start gated key may exceed the bounded runtime'
+  done
+fi
+if ((${#RACE_START_SENDINPUT_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--win32-key-hold-after-race-start is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--win32-key-hold-after-race-start requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--win32-key-hold-after-race-start requires a screen capture or --capture-at'
+  [[ -x "$REPO_ROOT/analysis/raw/mcr03-win32-sendinput.exe" && -s "$REPO_ROOT/analysis/raw/mcr03-win32-sendinput.exe.so" ]] || fail 'build analysis/raw/mcr03-win32-sendinput.exe before using Win32 SendInput'
+  for action in "${RACE_START_SENDINPUT_ACTIONS[@]}"; do
+    IFS=: read -r _ gate_after gate_timeout _ key_hold_ms <<<"$action"
+    (( gate_after < CAPTURE_DELAY )) || fail 'race-start gated Win32 key must be scheduled before the main screenshot'
+    (( (gate_after + gate_timeout) * 1000 + key_hold_ms < TIMEOUT_SECONDS * 1000 )) || fail 'race-start gated Win32 key may exceed the bounded runtime'
+  done
+fi
+if ((${#RACE_START_MAP_CALL_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--trace-map-call-after-race-start is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--trace-map-call-after-race-start requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--trace-map-call-after-race-start requires a screen capture or --capture-at'
+  command -v gdb >/dev/null 2>&1 || fail 'gdb is required for the bounded call-entry capture'
+  command -v winedbg >/dev/null 2>&1 || fail 'winedbg is required for the bounded call-entry capture'
+  for action in "${RACE_START_MAP_CALL_ACTIONS[@]}"; do
+    IFS=: read -r gate_after gate_timeout <<<"$action"
+    (( gate_after < CAPTURE_DELAY )) || fail 'map-call trace must start before the main screenshot'
+    (( gate_after + gate_timeout < TIMEOUT_SECONDS )) || fail 'map-call trace gate may exceed the bounded runtime'
+  done
+fi
+if ((${#ACTIVE_RACE_MAP_CALL_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--trace-map-call-after-active-race is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--trace-map-call-after-active-race requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--trace-map-call-after-active-race requires a screen capture or --capture-at'
+  command -v gdb >/dev/null 2>&1 || fail 'gdb is required for the bounded call-entry capture'
+  command -v winedbg >/dev/null 2>&1 || fail 'winedbg is required for the bounded call-entry capture'
+  for action in "${ACTIVE_RACE_MAP_CALL_ACTIONS[@]}"; do
+    IFS=: read -r gate_after gate_timeout <<<"$action"
+    (( gate_after < CAPTURE_DELAY )) || fail 'active-race map-call trace must start before the main screenshot'
+    (( gate_after + gate_timeout < TIMEOUT_SECONDS )) || fail 'active-race map-call trace gate may exceed the bounded runtime'
+  done
+fi
+if ((${#MAP_LOADER_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--trace-map-loader-after is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--trace-map-loader-after requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--trace-map-loader-after requires a screen capture or --capture-at'
+  command -v gdb >/dev/null 2>&1 || fail 'gdb is required for the map-loader entry capture'
+  command -v winedbg >/dev/null 2>&1 || fail 'winedbg is required for the map-loader entry capture'
+  for trace_after in "${MAP_LOADER_ACTIONS[@]}"; do
+    (( trace_after < CAPTURE_DELAY )) || fail 'map-loader trace must start before the main screenshot'
+    (( trace_after + 65 < TIMEOUT_SECONDS )) || fail 'map-loader trace may exceed the bounded runtime'
   done
 fi
 
@@ -233,6 +424,7 @@ run_isolated() {
     --setenv TMPDIR /tmp \
     --setenv TEMP /tmp \
     --setenv TMP /tmp \
+    --setenv MCR03_TRACE_FILE_IO "$TRACE_FILE_IO" \
     "$@"
 }
 
@@ -291,7 +483,23 @@ cleanup_prefix
 
 set +e
 if [[ "$DISPLAY_MODE" == headless ]]; then
-  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" game "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" "$SKIP_TRAILER_AFTER" "${CLICK_ACTIONS[@]}" \
+  session_actions=("${CLICK_ACTIONS[@]}" "${KEY_HOLD_ACTIONS[@]}" "${RACE_START_KEY_ACTIONS[@]}" "${RACE_START_SENDINPUT_ACTIONS[@]}")
+  for action in "${RACE_START_MAP_CALL_ACTIONS[@]}"; do
+    session_actions+=("race-start-map-call:$action")
+  done
+  for action in "${ACTIVE_RACE_MAP_CALL_ACTIONS[@]}"; do
+    session_actions+=("active-race-map-call:$action")
+  done
+  for trace_after in "${MAP_LOADER_ACTIONS[@]}"; do
+    session_actions+=("map-loader:$trace_after")
+  done
+  for capture_after in "${CAPTURE_ACTIONS[@]}"; do
+    session_actions+=("capture:$capture_after")
+  done
+  for action in "${CAPTURE_BURST_ACTIONS[@]}"; do
+    session_actions+=("capture-burst:$action")
+  done
+  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" game "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" "$SKIP_TRAILER_AFTER" "${session_actions[@]}" \
     >"$RUN_DIR/session.log" 2>&1
   RUN_STATUS=$?
 else

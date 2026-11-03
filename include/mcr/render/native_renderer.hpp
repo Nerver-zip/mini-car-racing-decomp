@@ -27,6 +27,10 @@ struct NativeFrameOptions {
     bool backface_culling{};
     bool show_texture_atlas{true};
     bool grayscale_texture_indices{};
+    bool show_native_wheels{true};
+    // Optional CPU edge/span path backed by FUN_004142e0's recovered integer
+    // scan conversion. The GL-triangle view remains available for diagnostics.
+    bool native_scanline_preview{};
 };
 
 class NativeRenderer {
@@ -48,6 +52,7 @@ public:
     void present();
     [[nodiscard]] std::vector<std::uint8_t> read_rgba(int& width, int& height);
     [[nodiscard]] std::size_t read_geometry_coverage_pixels(int width, int height);
+    [[nodiscard]] bool native_viewport_clipping_succeeded() const noexcept;
 
 private:
     struct Impl;

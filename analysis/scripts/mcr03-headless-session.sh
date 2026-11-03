@@ -8,9 +8,37 @@ set -euo pipefail
 bounded_log() {
   python3 "$(dirname "$0")/mcr03-bounded-log.py" "$1"
 }
+capture_root_with_timing() {
+  local capture_path="$1"
+  local started_ns finished_ns capture_status
+  printf 'capture_path=%s\n' "$capture_path"
+  started_ns="$(date +%s%N)"
+  printf 'capture_started_wall_clock_ns=%s\n' "$started_ns"
+  if timeout --signal=TERM --kill-after=1s 5s \
+    import -window root -depth 8 "ppm:$capture_path"; then
+    capture_status=0
+  else
+    capture_status=$?
+  fi
+  finished_ns="$(date +%s%N)"
+  printf 'capture_finished_wall_clock_ns=%s\n' "$finished_ns"
+  printf 'capture_status=%s\n' "$capture_status"
+  return "$capture_status"
+}
 check_x11() {
   python3 "$(dirname "$0")/mcr03-x11-smoke.py"
   import -window root "$MCR03_RUN_DIR/smoke.png"
+  timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 \
+    "ppm:$MCR03_RUN_DIR/smoke.ppm"
+  python3 - "$MCR03_RUN_DIR/smoke.ppm" <<'PY'
+from PIL import Image
+import sys
+
+with Image.open(sys.argv[1]) as image:
+    image.load()
+    if image.size != (1024, 768):
+        raise SystemExit(f"unexpected PPM capture extent: {image.size}")
+PY
   # A client without the Xvfb cookie must not be admitted.
   if XAUTHORITY=/dev/null import -window root "$MCR03_RUN_DIR/unauthorized.png" >/dev/null 2>&1; then
     echo 'Xvfb accepted a client without its authority cookie' >&2
@@ -31,6 +59,17 @@ case "${1:-}" in
     delay="${4:?}"
     skip_after="${5:-0}"
     [[ "$skip_after" == 0 || "$skip_after" =~ ^[1-9][0-9]*$ ]]
+    trace_filter='open,openat'
+    trace_string_limit=200
+    trace_path_args=()
+    if [[ "${MCR03_TRACE_FILE_IO:-0}" == 1 ]]; then
+      trace_filter='open,openat,read,pread64,lseek,_llseek'
+      trace_string_limit=0
+      trace_path_args=(-P "$WINEPREFIX/dosdevices/y:/datfile.dat")
+    elif [[ "${MCR03_TRACE_FILE_IO:-0}" != 0 ]]; then
+      echo 'MCR03_TRACE_FILE_IO must be 0 or 1' >&2
+      exit 2
+    fi
     shift 5
     check_x11 >"$MCR03_RUN_DIR/game-display-check.log" 2>&1
     exec {trace_fd}> >(bounded_log "$MCR03_RUN_DIR/file-access.log")
@@ -38,8 +77,8 @@ case "${1:-}" in
     exec {wine_fd}> >(bounded_log "$MCR03_RUN_DIR/wine.log")
     wine_logger=$!
     timeout --verbose --signal=TERM --kill-after=3s "$seconds" \
-      strace -f -tt -yy -s 200 \
-      -e trace=open,openat \
+      strace -f -tt -yy -s "$trace_string_limit" \
+      -e "trace=$trace_filter" "${trace_path_args[@]}" \
       -o "/proc/self/fd/$trace_fd" \
       env WINEDEBUG=+file,+process,+ddraw wine explorer /desktop=mcr03,640x480 'Y:\AsphaltDuell.exe' >&"$wine_fd" 2>&1 &
     game_pid=$!
@@ -55,12 +94,102 @@ case "${1:-}" in
     fi
     click_index=0
     for action in "$@"; do
-      IFS=: read -r click_after click_x click_y <<<"$action"
-      (
-        sleep "$click_after"
-        python3 "$(dirname "$0")/mcr03-x11-click.py" "$click_x" "$click_y"
-      ) >"$MCR03_RUN_DIR/click-input-$click_index.log" 2>&1 &
-      input_pids+=("$!")
+      if [[ "$action" == capture:* ]]; then
+        capture_after="${action#capture:}"
+        (
+          sleep "$capture_after"
+          if kill -0 "$game_pid" 2>/dev/null; then
+            capture_root_with_timing \
+              "$MCR03_RUN_DIR/picker-${capture_after}s.ppm"
+          else
+            echo 'game process exited before scheduled capture' >&2
+            exit 1
+          fi
+        ) >"$MCR03_RUN_DIR/capture-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == capture-burst:* ]]; then
+        IFS=: read -r _ burst_after burst_count burst_interval_ms <<<"$action"
+        printf -v burst_sleep_seconds '%d.%03d' \
+          "$((burst_interval_ms / 1000))" "$((burst_interval_ms % 1000))"
+        (
+          sleep "$burst_after"
+          for ((frame_index = 0; frame_index < burst_count; frame_index++)); do
+            printf -v frame_label '%02d' "$frame_index"
+            if kill -0 "$game_pid" 2>/dev/null; then
+              capture_root_with_timing \
+                "$MCR03_RUN_DIR/picker-${burst_after}s-burst-${frame_label}.ppm"
+            else
+              echo 'game process exited before scheduled capture burst completed' >&2
+              exit 1
+            fi
+            if ((frame_index + 1 < burst_count)); then
+              sleep "$burst_sleep_seconds"
+            fi
+          done
+        ) >"$MCR03_RUN_DIR/capture-burst-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == hold:* ]]; then
+        IFS=: read -r hold_after key_name hold_ms <<<"${action#hold:}"
+        (
+          sleep "$hold_after"
+          python3 "$(dirname "$0")/mcr03-x11-key.py" \
+            "$key_name" 320 240 --hold-ms "$hold_ms"
+        ) >"$MCR03_RUN_DIR/key-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == race-start-hold:* ]]; then
+        IFS=: read -r _ gate_after gate_timeout key_name key_hold_ms <<<"$action"
+        (
+          sleep "$gate_after"
+          python3 "$(dirname "$0")/mcr03-x11-key.py" \
+            "$key_name" 320 240 --hold-ms "$key_hold_ms" \
+            --wait-for-green-start "$gate_timeout"
+        ) >"$MCR03_RUN_DIR/race-start-key-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == race-start-sendinput-hold:* ]]; then
+        IFS=: read -r _ gate_after gate_timeout key_name key_hold_ms <<<"$action"
+        sendinput_helper="$(dirname "$0")/../raw/mcr03-win32-sendinput.exe.so"
+        (
+          sleep "$gate_after"
+          python3 "$(dirname "$0")/mcr03-x11-key.py" \
+            "$key_name" 320 240 --hold-ms "$key_hold_ms" \
+            --wait-for-green-start "$gate_timeout" \
+            --sendinput-helper "$sendinput_helper"
+        ) >"$MCR03_RUN_DIR/race-start-key-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == race-start-map-call:* ]]; then
+        IFS=: read -r _ gate_after gate_timeout <<<"$action"
+        (
+          sleep "$gate_after"
+          timeout --signal=TERM --kill-after=2s 75s \
+            python3 -u "$(dirname "$0")/mcr03-winedbg-map-call.py" "$gate_timeout"
+        ) >"$MCR03_RUN_DIR/map-call-entry.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == active-race-map-call:* ]]; then
+        IFS=: read -r _ gate_after gate_timeout <<<"$action"
+        (
+          sleep "$gate_after"
+          timeout --signal=TERM --kill-after=2s 75s \
+            python3 -u "$(dirname "$0")/mcr03-winedbg-map-call.py" \
+              --active-clock-gate "$gate_timeout"
+        ) >"$MCR03_RUN_DIR/map-call-entry.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == map-loader:* ]]; then
+        trace_after="${action#map-loader:}"
+        (
+          sleep "$trace_after"
+          timeout --signal=TERM --kill-after=2s 60s \
+            python3 -u "$(dirname "$0")/mcr03-winedbg-map-loader.py" \
+              "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
+        ) >"$MCR03_RUN_DIR/map-loader-entry.log" 2>&1 &
+        input_pids+=("$!")
+      else
+        IFS=: read -r click_after click_x click_y <<<"$action"
+        (
+          sleep "$click_after"
+          python3 "$(dirname "$0")/mcr03-x11-click.py" "$click_x" "$click_y"
+        ) >"$MCR03_RUN_DIR/click-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
+      fi
       ((click_index += 1))
     done
     trap 'kill "$game_pid" "$watchdog_pid" "${input_pids[@]}" 2>/dev/null || true; wait "$game_pid" "$watchdog_pid" "${input_pids[@]}" 2>/dev/null || true' EXIT INT TERM

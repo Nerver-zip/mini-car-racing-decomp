@@ -75,6 +75,10 @@ struct AsphaltDuellMeshPayloadView {
         std::size_t index) const noexcept;
     [[nodiscard]] std::optional<std::uint32_t> palette_entry(
         std::size_t index) const noexcept;
+    // Canonical vehicle payloads carry one component-group byte per face
+    // after the texture samples. Other payload shapes remain opaque.
+    [[nodiscard]] std::optional<std::uint8_t> component_group_id(
+        std::size_t face_index) const noexcept;
     [[nodiscard]] std::span<const std::byte> unconsumed_bytes() const noexcept;
 };
 

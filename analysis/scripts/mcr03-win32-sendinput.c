@@ -1,0 +1,102 @@
+/* Send one bounded arrow-key scan-code hold through Wine's Win32 SendInput API. */
+#include <windows.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void write_result(const char *format, ...)
+{
+    char result_path[MAX_PATH * 8];
+    const char *run_dir = getenv("MCR03_RUN_DIR");
+    int path_length = run_dir == NULL
+        ? -1
+        : snprintf(result_path, sizeof(result_path),
+                   "%s/tmp/mcr03-sendinput-result.txt", run_dir);
+    if (path_length < 0 || (size_t)path_length >= sizeof(result_path)) {
+        char temp_path[MAX_PATH];
+        DWORD length = GetTempPathA(MAX_PATH, temp_path);
+        if (length == 0 || length >= MAX_PATH)
+            return;
+        strncat(temp_path, "mcr03-sendinput-result.txt",
+                MAX_PATH - strlen(temp_path) - 1);
+        strncpy(result_path, temp_path, sizeof(result_path) - 1);
+        result_path[sizeof(result_path) - 1] = '\0';
+    }
+
+    FILE *output = fopen(result_path, "w");
+    if (output == NULL)
+        return;
+
+    va_list arguments;
+    va_start(arguments, format);
+    vfprintf(output, format, arguments);
+    va_end(arguments);
+    fclose(output);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 3 || strcmp(argv[1], "Up") != 0) {
+        write_result("usage: mcr03-win32-sendinput.exe Up MILLISECONDS\n");
+        return 2;
+    }
+
+    char *end = NULL;
+    unsigned long hold_ms = strtoul(argv[2], &end, 10);
+    if (end == argv[2] || *end != '\0' || hold_ms == 0 || hold_ms > 10000) {
+        write_result("invalid bounded Up hold duration: %s\n", argv[2]);
+        return 2;
+    }
+
+    HWND foreground = GetForegroundWindow();
+    char window_title[256] = {0};
+    char window_class[256] = {0};
+    if (foreground != NULL) {
+        GetWindowTextA(foreground, window_title, sizeof(window_title));
+        GetClassNameA(foreground, window_class, sizeof(window_class));
+    } else {
+        write_result("no foreground Win32 window in the mcr03 desktop\n");
+        fprintf(stderr, "no foreground Win32 window in the mcr03 desktop\n");
+        return 1;
+    }
+
+    INPUT input;
+    memset(&input, 0, sizeof(input));
+    input.type = INPUT_KEYBOARD;
+    input.ki.wVk = 0;
+    input.ki.wScan = (WORD)MapVirtualKeyA(VK_UP, MAPVK_VK_TO_VSC);
+    input.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY;
+    SetLastError(0);
+    UINT key_down_count = SendInput(1, &input, sizeof(input));
+    DWORD key_down_error = GetLastError();
+    if (key_down_count != 1) {
+        write_result(
+            "SendInput scan-code key-down failed: count=%u error=%lu foreground=%p "
+            "class=%s title=%s\n",
+            key_down_count, (unsigned long)key_down_error, foreground, window_class,
+            window_title);
+        fprintf(stderr, "SendInput scan-code key-down failed: count=%u error=%lu\n",
+                key_down_count, (unsigned long)key_down_error);
+        return 1;
+    }
+
+    Sleep((DWORD)hold_ms);
+    input.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
+    SetLastError(0);
+    UINT key_up_count = SendInput(1, &input, sizeof(input));
+    DWORD key_up_error = GetLastError();
+    write_result(
+        "SendInput Up scan-code=0x%02x extended=1 hold requested=%lu ms key-down=%u key-up=%u "
+        "key-up-error=%lu foreground=%p class=%s title=%s\n",
+        input.ki.wScan, hold_ms, key_down_count, key_up_count,
+        (unsigned long)key_up_error, foreground,
+        window_class, window_title);
+    printf("SendInput Up scan-code=0x%02x extended=1 hold requested=%lu ms key-down=%u key-up=%u "
+           "key-up-error=%lu foreground=%p class=%s title=%s\n",
+           input.ki.wScan, hold_ms, key_down_count, key_up_count,
+           (unsigned long)key_up_error, foreground,
+           window_class, window_title);
+    fflush(stdout);
+    return key_up_count == 1 ? 0 : 1;
+}

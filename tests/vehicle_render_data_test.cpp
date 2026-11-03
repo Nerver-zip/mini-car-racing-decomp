@@ -2,7 +2,11 @@
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/material_diagnostic.hpp"
+#include "mcr/render/native_scanline.hpp"
+#include "mcr/render/native_projection.hpp"
+#include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
+#include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
 #include <array>
@@ -11,7 +15,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <span>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -55,7 +61,14 @@ std::vector<std::byte> make_payload(std::array<std::int16_t, 4> quad,
                                     bool invalid_index = false) {
     std::vector<std::byte> bytes;
     append_u32(bytes, 1);
-    for (unsigned i = 0; i < 8; ++i) append_u32(bytes, 0);
+    append_u32(bytes, 1);
+    append_u32(bytes, std::bit_cast<std::uint32_t>(0.05F));
+    append_u32(bytes, std::bit_cast<std::uint32_t>(-0.05F));
+    append_u32(bytes, 0);
+    append_u32(bytes, std::bit_cast<std::uint32_t>(0.1F));
+    append_u32(bytes, std::bit_cast<std::uint32_t>(0.02F));
+    append_u32(bytes, std::bit_cast<std::uint32_t>(0.02F));
+    append_u32(bytes, std::bit_cast<std::uint32_t>(0.1F));
     append_u32(bytes, 4);
     append_vertex(bytes, -10, -20, 0);
     append_vertex(bytes, 10, -20, 0);
@@ -67,10 +80,12 @@ std::vector<std::byte> make_payload(std::array<std::int16_t, 4> quad,
     append_face(bytes, triangle, 3);
     append_u32(bytes, 0);
     append_u32(bytes, 0);
+    bytes.push_back(std::byte{1});
+    bytes.push_back(std::byte{2});
     return bytes;
 }
 
-std::vector<std::byte> make_material_payload() {
+std::vector<std::byte> make_material_payload(bool invalid_sample = false) {
     std::vector<std::byte> bytes;
     append_u32(bytes, 1);
     for (unsigned i = 0; i < 8; ++i) append_u32(bytes, 0);
@@ -81,8 +96,9 @@ std::vector<std::byte> make_material_payload() {
     append_vertex(bytes, 1, 1, 0);
     append_u32(bytes, 1);
     append_face(bytes, {0, 1, 2, 0}, 3, 0);
-    append_u32(bytes, 256);
-    for (std::uint32_t i = 0; i < 256; ++i) {
+    const std::uint32_t palette_count = invalid_sample ? 1U : 256U;
+    append_u32(bytes, palette_count);
+    for (std::uint32_t i = 0; i < palette_count; ++i) {
         append_u32(bytes, (0x7fU << 16U) | (i << 8U) | i);
     }
     append_u32(bytes, 1);
@@ -91,6 +107,22 @@ std::vector<std::byte> make_material_payload() {
     append_u32(bytes, 0x12345678U);
     bytes.push_back(std::byte{0});
     bytes.push_back(std::byte{1});
+    return bytes;
+}
+
+std::vector<std::byte> make_wheel_material_region(bool invalid_sample = false) {
+    std::vector<std::byte> bytes;
+    append_u32(bytes, 6U);
+    append_u32(bytes, 4U);
+    append_u32(bytes, 0x0fffU);
+    append_u32(bytes, 16U);
+    for (std::uint32_t i = 0; i < 16U; ++i) {
+        append_u32(bytes, (i << 16U) | (i << 8U) | i);
+    }
+    for (std::uint32_t i = 0; i < 1024U; ++i) {
+        bytes.push_back(static_cast<std::byte>(i % 16U));
+    }
+    if (invalid_sample) bytes.back() = std::byte{16};
     return bytes;
 }
 
@@ -110,6 +142,40 @@ bool finite_matrix(const std::array<float, 16>& matrix) {
 
 int main() {
     bool ok = true;
+    auto wheel_region = make_wheel_material_region();
+    const auto wheel_texture_result =
+        mcr::render::decode_pinned_wheel_texture_region(wheel_region);
+    ok &= check(std::holds_alternative<mcr::render::PinnedWheelTexture>(
+                    wheel_texture_result),
+                "synthetic executable wheel descriptor decodes without asset files");
+    if (std::holds_alternative<mcr::render::PinnedWheelTexture>(wheel_texture_result)) {
+        auto wheel_texture =
+            std::get<mcr::render::PinnedWheelTexture>(wheel_texture_result);
+        ok &= check(wheel_texture.texture.width == 64U &&
+                    wheel_texture.texture.height == 16U &&
+                    wheel_texture.texture.opaque_word == 0x0fffU &&
+                    wheel_texture.palette_words.size() == 16U &&
+                    wheel_texture.texture.sample_bytes.size() == 1024U,
+                    "embedded wheel material retains its bounded indexed descriptor");
+        mcr::render::DiagnosticMaterial combined_material;
+        combined_material.raw_palette_words.push_back(0x000000ffU);
+        ok &= check(mcr::render::append_pinned_wheel_texture(
+                        combined_material, std::move(wheel_texture)) &&
+                    combined_material.textures.size() == 1U &&
+                    combined_material.raw_palette_words.size() == 17U &&
+                    combined_material.textures[0].palette_base == 1U &&
+                    combined_material.textures[0].palette_count == 16U,
+                    "embedded wheel material binds its own palette after the DAT table");
+    }
+    auto invalid_wheel_region = make_wheel_material_region(true);
+    const auto invalid_wheel_result =
+        mcr::render::decode_pinned_wheel_texture_region(invalid_wheel_region);
+    ok &= check(std::holds_alternative<mcr::render::PinnedWheelTextureError>(
+                    invalid_wheel_result) &&
+                std::get<mcr::render::PinnedWheelTextureError>(invalid_wheel_result).code ==
+                    mcr::render::PinnedWheelTextureErrorCode::invalid_descriptor,
+                "embedded wheel material rejects palette indexes outside its table");
+
     auto encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0});
     const auto decoded = mcr::formats::decode_asphalt_duell_mesh_payload(encoded);
     ok &= check(std::holds_alternative<mcr::formats::AsphaltDuellMeshPayloadView>(decoded),
@@ -130,11 +196,91 @@ int main() {
                 "wireframe keeps unique polygon boundaries and omits the quad diagonal");
     ok &= check(mesh.source_vertices[0].x == -10 && mesh.source_vertices[0].y == -20,
                 "signed source coordinates are preserved");
+    ok &= check(mesh.faces[0].component_group_id == 1U &&
+                    mesh.faces[1].component_group_id == 2U,
+                "per-face component-group bytes are retained separately from texture selectors");
     const auto minimum = mcr::render::viewer_position(mesh, 0);
     const auto maximum = mcr::render::viewer_position(mesh, 2);
     ok &= check(std::abs(minimum[1] + 0.5F) < 1e-6F &&
                 std::abs(maximum[1] - 0.5F) < 1e-6F,
                 "viewer transform centers and normalizes without changing source integers");
+    ok &= check(mesh.native_wheels.has_value(),
+                "mode-1 header and native generator evidence produce a wheel assembly");
+    if (mesh.native_wheels) {
+        const auto& assembly = *mesh.native_wheels;
+        ok &= check(assembly.wheels.size() == 4U && assembly.vertices.size() == 64U &&
+                    assembly.faces.size() == 52U,
+                    "native assembly retains four wheel groups, 64 vertices, and 52 faces");
+        ok &= check(assembly.wheels[0].center == std::array<double, 3>{-12.0, 13.0, 0.0} &&
+                    assembly.wheels[1].center == std::array<double, 3>{13.0, 13.0, 0.0} &&
+                    assembly.wheels[2].center == std::array<double, 3>{-12.0, -12.0, 0.0},
+                    "wheel placement uses header axle/track values with the traced alternating reflection");
+        ok &= check(assembly.vertices[0].position == std::array<double, 3>{-25.0, 18.0, 5.0} &&
+                    assembly.vertices[0].wheel_id == 1U &&
+                    assembly.vertices[1].position[0] == 0.0,
+                    "generated vertices reproduce the upward wheel profile and native x87 rounding");
+        ok &= check(assembly.faces[0].corner_count == 4U &&
+                    assembly.faces[0].vertex_indices ==
+                        std::array<std::uint32_t, 4>{0U, 1U, 3U, 2U} &&
+                    assembly.faces[0].wheel_id == 1U &&
+                    assembly.faces[0].texture_selector == 0xffU &&
+                    assembly.faces[12].texture_selector == 0U &&
+                    assembly.faces[12].packed_corner_words ==
+                        std::array<std::uint32_t, 4>{0U, 0x4000U,
+                            0x04004000U, 0x04000000U},
+                    "wheel face generator keeps grouped tire quads and extra cap selector");
+        const auto cap_uv = mcr::render::native_texture_coordinate(
+            assembly.faces[12].packed_corner_words[2]);
+        ok &= check(cap_uv.u == 64.0F && cap_uv.v == 16.0F,
+                    "embedded cap UV corners cover the traced 64 by 16 descriptor");
+        const auto first_wheel_vertex =
+            mcr::render::viewer_native_wheel_position(mesh, 0U);
+        ok &= check(std::abs(first_wheel_vertex[0] + 0.625F) < 1e-6F &&
+                    mesh.display_minimum[0] <= first_wheel_vertex[0],
+                    "viewer transform includes native wheel bounds and preserves source geometry");
+
+        const auto zero_pose = mcr::render::pose_native_wheel_assembly(
+            assembly, 0.0, 0.0);
+        bool zero_pose_preserves_geometry = true;
+        for (std::size_t i = 0; i < assembly.vertices.size(); ++i) {
+            zero_pose_preserves_geometry = zero_pose_preserves_geometry &&
+                zero_pose.vertices[i].position == assembly.vertices[i].position;
+        }
+        ok &= check(zero_pose_preserves_geometry,
+                    "zero-angle wheel pose preserves the traced static assembly exactly");
+
+        constexpr double native_wheel_angle_step = 0.024543691;
+        const auto spin_pose = mcr::render::pose_native_wheel_assembly(
+            assembly, 0.0, native_wheel_angle_step);
+        const auto spin_angle = static_cast<float>(-native_wheel_angle_step);
+        const auto spin_cosine = static_cast<double>(std::cos(spin_angle));
+        const auto spin_sine = static_cast<double>(std::sin(spin_angle));
+        const auto spin_center = assembly.wheels[0].radius * 256.0;
+        const auto local_y = assembly.vertices[0].position[1] -
+                             assembly.wheels[0].center[1];
+        const auto local_z = assembly.vertices[0].position[2] -
+                             assembly.wheels[0].center[2] - spin_center;
+        const auto expected_spin_y = assembly.wheels[0].center[1] +
+            spin_cosine * local_y - spin_sine * local_z;
+        const auto expected_spin_z = assembly.wheels[0].center[2] + spin_sine * local_y +
+            spin_cosine * local_z + spin_center;
+        ok &= check(std::abs(spin_pose.vertices[0].position[1] - expected_spin_y) < 1e-5 &&
+                    std::abs(spin_pose.vertices[0].position[2] - expected_spin_z) < 1e-5,
+                    "positive spin uses the traced negative X-axis matrix angle");
+
+        const auto steer_pose = mcr::render::pose_native_wheel_assembly(
+            assembly, native_wheel_angle_step, 0.0);
+        const auto steer_x = -13.0 * std::cos(native_wheel_angle_step) -
+                              5.0 * std::sin(native_wheel_angle_step);
+        const auto steer_y = -13.0 * std::sin(native_wheel_angle_step) +
+                              5.0 * std::cos(native_wheel_angle_step);
+        ok &= check(std::abs(steer_pose.vertices[0].position[0] -
+                                  (assembly.wheels[0].center[0] + steer_x)) < 1e-5 &&
+                    std::abs(steer_pose.vertices[0].position[1] -
+                                  (assembly.wheels[0].center[1] + steer_y)) < 1e-5 &&
+                    steer_pose.vertices[32].position == assembly.vertices[32].position,
+                    "steering rotates front groups after reflection and leaves rear groups unchanged");
+    }
 
     auto invalid_encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0}, true);
     const auto invalid_decoded = mcr::formats::decode_asphalt_duell_mesh_payload(invalid_encoded);
@@ -198,6 +344,506 @@ int main() {
     camera.reset();
     ok &= check(std::abs(camera.distance() - initial_distance) < 1e-6,
                 "camera reset restores automatic framing");
+    const auto picker_transform =
+        mcr::render::native_picker_transform_matrix(90.0);
+    const auto picker_coefficients =
+        mcr::render::native_picker_transform_coefficients_8_8(90.0);
+    ok &= check(std::abs(picker_transform[0] - 1.4142134F) < 2.0e-4F &&
+                    std::abs(picker_transform[1] - 0.4353212F) < 2.0e-4F &&
+                    std::abs(picker_transform[4] + 1.4142137F) < 2.0e-4F &&
+                    std::abs(picker_transform[5] - 0.4353211F) < 2.0e-4F &&
+                    std::abs(picker_transform[9] - 1.6914463F) < 2.0e-4F &&
+                    std::abs(picker_transform[10] - 0.3420206F) < 2.0e-4F,
+                "native picker body matrix keeps mode-2 body ratios when the picker transform flag bypasses half-scale");
+    bool picker_coefficients_quantized = true;
+    for (const auto index : {0U, 1U, 2U, 4U, 5U, 6U, 8U, 9U, 10U}) {
+        const auto coefficient =
+            static_cast<double>(picker_transform[index]) * 6400.0;
+        picker_coefficients_quantized &=
+            std::abs(coefficient - std::round(coefficient)) < 0.002;
+    }
+    ok &= check(picker_coefficients_quantized,
+                "picker matrix coefficients follow the pinned 8.8 conversion after common-scale normalization");
+    bool picker_integer_matrix_matches = true;
+    for (std::size_t row = 0; row < 3U; ++row) {
+        for (std::size_t column = 0; column < 4U; ++column) {
+            const auto index = row * 4U + column;
+            picker_integer_matrix_matches &=
+                std::abs(static_cast<double>(picker_transform[column * 4U + row]) -
+                         static_cast<double>(picker_coefficients[index]) / 6400.0) <
+                1.0e-7;
+        }
+    }
+    ok &= check(picker_integer_matrix_matches,
+                "viewer camera and integer projection share the same pinned 8.8 coefficients");
+    ok &= check(mcr::render::native_picker_coefficient_to_8_8(0.5F) == 128 &&
+                    mcr::render::native_picker_coefficient_to_8_8(-0.5F) == -127 &&
+                    mcr::render::native_picker_coefficient_to_8_8(-1.0F) == -255,
+                "native 8.8 conversion adds one half before truncating both positive and negative values toward zero");
+    const std::array<mcr::formats::AsphaltDuellMeshVertex, 4> projection_box{{
+        {-256, -256, -5}, {512, -256, 10},
+        {512, 512, 20}, {-256, 512, 30},
+    }};
+    constexpr std::array<std::int32_t, 12> identity_8_8{{
+        256, 0, 0, 0,
+        0, 256, 0, 0,
+        0, 0, 256, 0,
+    }};
+    const auto native_projection =
+        mcr::render::project_native_picker_geometry(
+            projection_box, identity_8_8);
+    if (const auto* projected =
+            std::get_if<mcr::render::NativePickerProjection>(&native_projection)) {
+        ok &= check(projected->vertices.size() == 4U &&
+                        projected->bounds.x_origin == -2 &&
+                        projected->bounds.y_origin == -2 &&
+                        projected->bounds.width == 4 &&
+                        projected->bounds.height == 4,
+                    "native picker projection rounds bounds and applies mode-2 even-origin parity");
+        ok &= check(projected->vertices[0].x_16_16 == 65'536 &&
+                        projected->vertices[1].x_16_16 == 262'144 &&
+                        projected->vertices[0].y == 3 &&
+                        projected->vertices[3].y == 0 &&
+                        projected->vertices[0].z_16_16 == -1'280,
+                    "native picker vertices retain wrapped 16.16 products and signed projected rows");
+    } else {
+        ok &= check(false, "native picker projection accepts a nonempty vertex set");
+    }
+    ok &= check(std::holds_alternative<mcr::render::NativePickerProjectionError>(
+                    mcr::render::project_native_picker_geometry(
+                        std::span<const mcr::formats::AsphaltDuellMeshVertex>{},
+                        identity_8_8)),
+                "native picker projection rejects an empty vertex set");
+    mcr::render::NativePickerProjection placed_projection{
+        {{65'536, 0, 5}}, {4, 6, 40, 30}};
+    ok &= check(mcr::render::apply_native_picker_viewport_mode2(
+                    placed_projection, 32, 24, 3, 2) &&
+                    placed_projection.bounds.x_origin == 5 &&
+                    placed_projection.bounds.y_origin == 5 &&
+                    placed_projection.bounds.width == 40 &&
+                    placed_projection.bounds.height == 30 &&
+                    placed_projection.vertices[0].x_16_16 == 65'536 &&
+                    placed_projection.vertices[0].y == 5,
+                "native mode-2 viewport placement halves doubled offsets into logical bounds");
+    mcr::render::NativePickerProjection left_top_clipped{
+        {{65'536, 0, 10}}, {6, 8, 30, 28}};
+    ok &= check(mcr::render::apply_native_picker_viewport_mode2(
+                    left_top_clipped, 32, 24, -5, -6) &&
+                    left_top_clipped.bounds.x_origin == 0 &&
+                    left_top_clipped.bounds.y_origin == 0 &&
+                    left_top_clipped.bounds.width == 26 &&
+                    left_top_clipped.bounds.height == 24 &&
+                    left_top_clipped.vertices[0].x_16_16 == -196'608 &&
+                    left_top_clipped.vertices[0].y == 6,
+                "native mode-2 left and top clipping translates vertices and trims even extents");
+    mcr::render::NativePickerProjection right_bottom_clipped{
+        {{65'536, 0, 5}}, {6, 4, 40, 30}};
+    ok &= check(mcr::render::apply_native_picker_viewport_mode2(
+                    right_bottom_clipped, 20, 16, 0, 0) &&
+                    right_bottom_clipped.bounds.x_origin == 3 &&
+                    right_bottom_clipped.bounds.y_origin == 2 &&
+                    right_bottom_clipped.bounds.width == 34 &&
+                    right_bottom_clipped.bounds.height == 28 &&
+                    right_bottom_clipped.vertices[0].x_16_16 == 65'536 &&
+                    right_bottom_clipped.vertices[0].y == 5,
+                "native mode-2 right and bottom clipping limits intermediate dimensions");
+    mcr::render::NativePickerProjection negative_odd_half{
+        {{65'536, 0, 10}}, {-1, -1, 30, 30}};
+    ok &= check(mcr::render::apply_native_picker_viewport_mode2(
+                    negative_odd_half, 32, 24, 0, 0) &&
+                    negative_odd_half.bounds.x_origin == 0 &&
+                    negative_odd_half.bounds.y_origin == 0 &&
+                    negative_odd_half.bounds.width == 30 &&
+                    negative_odd_half.bounds.height == 30 &&
+                    negative_odd_half.vertices[0].x_16_16 == 65'536 &&
+                    negative_odd_half.vertices[0].y == 10,
+                "native mode-2 negative odd half-coordinates truncate toward zero");
+    mcr::render::NativePickerProjection odd_clipped_extent{
+        {{65'536, 0, 10}}, {-3, -3, 30, 30}};
+    ok &= check(mcr::render::apply_native_picker_viewport_mode2(
+                    odd_clipped_extent, 32, 24, 0, 0) &&
+                    odd_clipped_extent.bounds.width == 28 &&
+                    odd_clipped_extent.bounds.height == 28 &&
+                    odd_clipped_extent.vertices[0].x_16_16 == -131'072 &&
+                    odd_clipped_extent.vertices[0].y == 7,
+                "native mode-2 negative clipping restores even intermediate extents");
+    mcr::render::NativePickerProjection outside_view{
+        {{0, 0, 0}}, {4, 4, 8, 8}};
+    ok &= check(!mcr::render::apply_native_picker_viewport_mode2(
+                    outside_view, 10, 10, 12, 12) &&
+                    outside_view.bounds.width < 1 &&
+                    outside_view.bounds.height < 1,
+                "native mode-2 viewport rejects an object fully beyond the right and bottom edges");
+    auto translated_8_8 = identity_8_8;
+    translated_8_8[3] = 128;
+    const std::array<mcr::formats::AsphaltDuellMeshVertex, 1> origin_vertex{{
+        {0, 0, 0},
+    }};
+    const auto translated_projection =
+        mcr::render::project_native_picker_geometry(
+            origin_vertex, translated_8_8);
+    const auto* translated_result = std::get_if<mcr::render::NativePickerProjection>(
+        &translated_projection);
+    ok &= check(translated_result &&
+                    translated_result->vertices[0].x_16_16 == 32'768,
+                "native transform adds the 8.8 translation column shifted into 16.16");
+    auto wrapping_8_8 = identity_8_8;
+    wrapping_8_8[0] = std::numeric_limits<std::int32_t>::max();
+    const std::array<mcr::formats::AsphaltDuellMeshVertex, 1> wrap_vertex{{
+        {2, 0, 0},
+    }};
+    const auto wrapping_projection =
+        mcr::render::project_native_picker_geometry(wrap_vertex, wrapping_8_8);
+    const auto* wrapping_result = std::get_if<mcr::render::NativePickerProjection>(
+        &wrapping_projection);
+    ok &= check(wrapping_result &&
+                    wrapping_result->vertices[0].x_16_16 == 131'070,
+                "native 32-bit matrix products wrap before bounds normalization");
+    camera.set_native_picker_view(true);
+    camera.set_native_picker_angle_degrees(450.0);
+    const auto picker_camera = camera.matrices(800, 600);
+    ok &= check(camera.native_picker_view_enabled() &&
+                    camera.native_picker_angle_degrees() == 90.0 &&
+                    finite_matrix(picker_camera.view) &&
+                    finite_matrix(picker_camera.projection),
+                "native picker camera wraps its dynamic angle and fits orthographic bounds");
+    camera.adjust_native_picker_angle_degrees(2.0);
+    ok &= check(camera.native_picker_angle_degrees() == 92.0,
+                "native picker angle can follow the observed two-degree update step");
+    camera.set_native_picker_angle_offset_degrees(-16.0);
+    camera.set_native_picker_angle_degrees(340.0);
+    ok &= check(camera.native_picker_angle_offset_degrees() == -16.0 &&
+                    camera.native_picker_transform_angle_degrees() == 324.0,
+                "empirical picker calibration shifts the transform angle without changing the live angle");
+    camera.set_native_picker_angle_degrees(20.0);
+    ok &= check(camera.native_picker_transform_angle_degrees() == 4.0,
+                "empirical picker calibration wraps across zero degrees");
+
+    const auto native_uv = mcr::render::native_texture_coordinate(0x18002300U);
+    ok &= check(native_uv.u == 35.0F && native_uv.v == 96.0F,
+                "native UV fixed-point scales resolve to texel coordinates");
+    const auto native_index = mcr::render::native_texture_sample_index(
+        0x18002300U, 4U * 64U * 128U - 1U, 64U * 128U);
+    ok &= check(native_index && *native_index == 96U * 64U + 35U,
+                "native scanline address places the second coordinate in rows and wraps by the descriptor mask");
+    const auto wrapped_index = mcr::render::native_texture_sample_index(
+        0xffc0ff00U, 4U * 64U * 128U - 1U, 64U * 128U);
+    ok &= check(wrapped_index && *wrapped_index == 64U * 128U - 1U,
+                "negative signed UV coordinates retain native power-of-two wrapping");
+    const std::array<mcr::render::NativeProjectedVertex, 3> scanline_triangle{{
+        {32'768, 0, 0, 0},
+        {294'912, 0, 1'024, 256},
+        {32'768, 4, 0, 0},
+    }};
+    const auto native_spans = mcr::render::rasterize_native_projected_polygon(
+        scanline_triangle, 8, 8);
+    ok &= check(std::holds_alternative<std::vector<mcr::render::NativeScanlineSpan>>(
+                    native_spans),
+                "native projected triangle produces integer scanline spans");
+    if (std::holds_alternative<std::vector<mcr::render::NativeScanlineSpan>>(
+            native_spans)) {
+        const auto& spans = std::get<std::vector<mcr::render::NativeScanlineSpan>>(
+            native_spans);
+        ok &= check(spans.size() == 4U && spans[0].y == 0 &&
+                        spans[0].left_x == 0 && spans[0].right_x == 4 &&
+                        spans[3].y == 3 && spans[3].right_x == 1,
+                    "native edge walk is top-inclusive, bottom-exclusive, and uses floored 16.16 endpoints");
+        ok &= check(!spans.empty() && spans[0].packed_uv_step == 0x04000100U,
+                    "native U/V span increments use signed IDIV in the packed accumulator");
+        if (!spans.empty()) {
+            auto uv = spans[0].packed_uv;
+            std::array<std::size_t, 4> sample_indices{};
+            bool valid_samples = true;
+            for (std::size_t x = 0; x < sample_indices.size(); ++x) {
+                const auto index = mcr::render::native_scanline_sample_index(
+                    uv, 4U * 64U * 64U - 1U, 64U * 64U);
+                if (!index) valid_samples = false;
+                else sample_indices[x] = *index;
+                uv += spans[0].packed_uv_step;
+            }
+            ok &= check(valid_samples && sample_indices ==
+                            std::array<std::size_t, 4>{0U, 65U, 130U, 195U},
+                        "per-pixel packed UV stepping reproduces row-major indexed samples");
+        }
+    }
+    const std::array<mcr::render::NativeProjectedVertex, 3> clipped_triangle{{
+        {-98'304, 0, 0, 0},
+        {163'840, 0, 1'024, 0},
+        {-98'304, 2, 0, 0},
+    }};
+    const auto clipped_spans = mcr::render::rasterize_native_projected_polygon(
+        clipped_triangle, 8, 8);
+    if (std::holds_alternative<std::vector<mcr::render::NativeScanlineSpan>>(
+            clipped_spans)) {
+        const auto& spans = std::get<std::vector<mcr::render::NativeScanlineSpan>>(
+            clipped_spans);
+        const auto first_sample = spans.empty()
+            ? std::optional<std::size_t>{}
+            : mcr::render::native_scanline_sample_index(
+                  spans[0].packed_uv, 4U * 64U * 64U - 1U, 64U * 64U);
+        ok &= check(!spans.empty() && spans[0].left_x == 0 &&
+                        spans[0].right_x == 2 && first_sample && *first_sample == 2U,
+                    "negative-left clipping advances packed UV before clamping the pixel span");
+    } else {
+        ok &= check(false, "negative-left clipped triangle is accepted");
+    }
+    const std::array<mcr::render::NativeProjectedVertex, 3> truncation_triangle{{
+        {32'768, 0, 0, 0},
+        {294'912, 0, 0, 0},
+        {32'768, 3, -1, 0},
+    }};
+    const auto truncation_spans = mcr::render::rasterize_native_projected_polygon(
+        truncation_triangle, 8, 8);
+    if (std::holds_alternative<std::vector<mcr::render::NativeScanlineSpan>>(
+            truncation_spans)) {
+        const auto& spans = std::get<std::vector<mcr::render::NativeScanlineSpan>>(
+            truncation_spans);
+        ok &= check(spans.size() == 3U &&
+                        (spans[1].packed_uv >> 16U) == 0xffffU,
+                    "negative edge UV slope truncates toward zero as x86 IDIV does");
+    } else {
+        ok &= check(false, "signed-division regression triangle is accepted");
+    }
+    ok &= check(std::holds_alternative<mcr::render::NativeScanlineError>(
+                    mcr::render::rasterize_native_projected_polygon(
+                        scanline_triangle, 0, 8)) &&
+                    std::holds_alternative<mcr::render::NativeScanlineError>(
+                        mcr::render::rasterize_native_projected_polygon(
+                            std::span<const mcr::render::NativeProjectedVertex>(
+                                scanline_triangle.data(), 2U), 8, 8)),
+                "scanline helper rejects invalid viewport and polygon arity");
+
+    std::array<mcr::render::NativeVisibilityCell, 2> solid_cells{};
+    solid_cells[0].code = 4;
+    solid_cells[1].code = 6;
+    const mcr::render::NativeVisibilityGrid solid_grid{
+        0, 1, 0, 0, 2U,
+        std::span<const mcr::render::NativeVisibilityCell>(solid_cells)};
+    const auto solid_runs = mcr::render::build_native_visibility_runs(
+        solid_grid, {0, 0, 32, 31}, 0, 0);
+    const auto* solid_result =
+        std::get_if<mcr::render::NativeVisibilityRuns>(&solid_runs);
+    ok &= check(solid_result && solid_result->rows.size() == 32U &&
+                    solid_result->left_x == 0 && solid_result->right_x == 64 &&
+                    solid_result->rows[0].size() == 2U &&
+                    solid_result->rows[0][0].left_x == 0 &&
+                    solid_result->rows[0][0].right_x == 32 &&
+                    solid_result->rows[0][0].code == 4U &&
+                    solid_result->rows[0][1].left_x == 32 &&
+                    solid_result->rows[0][1].right_x == 64 &&
+                    solid_result->rows[0][1].code == 6U &&
+                    solid_result->rows[31][0].code == 4U &&
+                    solid_result->rows[31][1].code == 6U,
+                "native visibility grid expands adjacent tile codes into ordered 32-pixel runs");
+
+    const mcr::render::NativeVisibilityGrid offset_grid{
+        0, 0, 0, 0, 1U,
+        std::span<const mcr::render::NativeVisibilityCell>(solid_cells.data(), 1U)};
+    const auto offset_runs = mcr::render::build_native_visibility_runs(
+        offset_grid, {0, 0, 0, 0}, 9, 9);
+    const auto* offset_result =
+        std::get_if<mcr::render::NativeVisibilityRuns>(&offset_runs);
+    ok &= check(offset_result && offset_result->rows.size() == 23U &&
+                    offset_result->left_x == -9 &&
+                    offset_result->right_x == 23 &&
+                    offset_result->rows[0].size() == 1U &&
+                    offset_result->rows[0][0].left_x == -9 &&
+                    offset_result->rows[0][0].right_x == 23 &&
+                    offset_result->rows[0][0].code == 4U &&
+                    offset_result->rows[22][0].code == 4U,
+                "native row-run output clips the leading tile band after applying offsets");
+
+    std::array<mcr::render::NativeVisibilityCell, 1> span_cells{};
+    span_cells[0].code = -1;
+    span_cells[0].spans = {
+        {0U, 0x24U, 0x08U},
+        {0U, 0x4cU, 0x90U},
+    };
+    const mcr::render::NativeVisibilityGrid span_grid{
+        0, 0, 0, 0, 1U,
+        std::span<const mcr::render::NativeVisibilityCell>(span_cells)};
+    const auto variable_runs = mcr::render::build_native_visibility_runs(
+        span_grid, {0, 0, 31, 31}, 0, 0);
+    const auto* variable_result =
+        std::get_if<mcr::render::NativeVisibilityRuns>(&variable_runs);
+    ok &= check(variable_result && variable_result->rows.size() == 32U &&
+                    variable_result->rows[0].size() == 5U &&
+                    variable_result->rows[0][0].left_x == 0 &&
+                    variable_result->rows[0][0].right_x == 4 &&
+                    variable_result->rows[0][0].code == 0U &&
+                    variable_result->rows[0][1].code == 1U &&
+                    variable_result->rows[0][2].left_x == 8 &&
+                    variable_result->rows[0][2].right_x == 12 &&
+                    variable_result->rows[0][2].code == 0U &&
+                    variable_result->rows[0][3].code == 2U &&
+                    variable_result->rows[0][4].left_x == 16 &&
+                    variable_result->rows[0][4].right_x == 32 &&
+                    variable_result->rows[0][4].code == 0U &&
+                    variable_result->rows[1].size() == 1U &&
+                    variable_result->rows[1][0].code == 0U,
+                "packed native spans preserve row codes and synthesize clear gaps");
+    const auto capacity_error =
+        mcr::render::build_native_visibility_runs(
+            span_grid, {0, 0, 31, 31}, 0, 0, 4U);
+    ok &= check(std::holds_alternative<
+                    mcr::render::NativeVisibilityRunError>(capacity_error) &&
+                    std::get<mcr::render::NativeVisibilityRunError>(
+                        capacity_error) ==
+                        mcr::render::NativeVisibilityRunError::
+                            row_capacity_exceeded,
+                "native row-run helper rejects a span list larger than its caller buffer");
+
+    std::array<mcr::render::NativeVisibilityCell, 4> negative_cells{};
+    negative_cells[0].code = 4;
+    negative_cells[1].code = 6;
+    negative_cells[2].code = 4;
+    negative_cells[3].code = 6;
+    const mcr::render::NativeVisibilityGrid negative_grid{
+        -1, 0, -1, 1, 2U,
+        std::span<const mcr::render::NativeVisibilityCell>(negative_cells)};
+    const auto negative_runs = mcr::render::build_native_visibility_runs(
+        negative_grid, {-1, -1, 0, 0}, 0, 0);
+    const auto* negative_result =
+        std::get_if<mcr::render::NativeVisibilityRuns>(&negative_runs);
+    ok &= check(negative_result && negative_result->rows.size() == 33U &&
+                    negative_result->left_x == -32 &&
+                    negative_result->right_x == 32 &&
+                    negative_result->rows[0].size() == 2U &&
+                    negative_result->rows[0][0].code == 4U &&
+                    negative_result->rows[0][1].code == 6U &&
+                    negative_result->rows[32].size() == 2U,
+                "native row-run tiling uses signed floor division and keeps the final tile band");
+
+    auto missing_terminator_cells = span_cells;
+    missing_terminator_cells[0].spans.back().end_and_final = 0x10U;
+    const mcr::render::NativeVisibilityGrid missing_terminator_grid{
+        0, 0, 0, 0, 1U,
+        std::span<const mcr::render::NativeVisibilityCell>(
+            missing_terminator_cells)};
+    const auto missing_terminator =
+        mcr::render::build_native_visibility_runs(
+            missing_terminator_grid, {0, 0, 31, 31}, 0, 0);
+    ok &= check(std::holds_alternative<
+                    mcr::render::NativeVisibilityRunError>(
+                    missing_terminator) &&
+                    std::get<mcr::render::NativeVisibilityRunError>(
+                        missing_terminator) ==
+                        mcr::render::NativeVisibilityRunError::
+                            span_list_missing_terminator,
+                "native row-run helper bounds unterminated packed span lists");
+
+    ok &= check(!mcr::render::native_texture_sample_index(
+                    0x3200ff00U, 0xffffffffU, 64U * 128U),
+                "native sample addressing rejects a descriptor mask outside the sample data");
+    const auto wine_rgb565 = mcr::render::native_pixel_format_from_masks(
+        16U, 0x0000f800U, 0x000007e0U, 0x0000001fU);
+    ok &= check(wine_rgb565 && wine_rgb565->red_shift == 11U &&
+                    wine_rgb565->green_shift == 5U &&
+                    wine_rgb565->blue_shift == 0U &&
+                    wine_rgb565->red_width == 5U &&
+                    wine_rgb565->green_width == 6U &&
+                    wine_rgb565->blue_width == 5U,
+                "captured DirectDraw RGB565 masks resolve to their native shifts and widths");
+    if (wine_rgb565) {
+        const std::array<std::uint8_t, 3> red_rgb{255U, 0U, 0U};
+        const std::array<std::uint8_t, 3> native_red_rgb{255U, 0U, 0U};
+        const auto packed_red = mcr::render::pack_native_rgb_to_16(
+            *wine_rgb565, red_rgb);
+        ok &= check(packed_red == 0xf800U &&
+                        mcr::render::unpack_native_rgb_from_16(
+                            *wine_rgb565, packed_red) == native_red_rgb,
+                    "RGB8 face colors pack to and expand from the observed DirectDraw RGB565 target");
+        ok &= check(mcr::render::pack_native_rgb_to_16(
+                        *wine_rgb565, {0U, 0U, 0U}) == 0x0821U,
+                    "native face-color conversion preserves its low-bit zero fallback");
+
+        const std::array<std::uint16_t, 4> supersamples{
+            0xf800U, 0x07e0U, 0x001fU, 0xffffU,
+        };
+        std::array<std::uint16_t, 8> destination{};
+        const auto resolved = mcr::render::resolve_native_2x_rgb16(
+            supersamples, 2U, 2U, destination, 4U, 1U, 1U, *wine_rgb565);
+        ok &= check(resolved && destination[5] == 0x7befU,
+                    "native 2x compositor averages four masked RGB565 samples into the target rectangle");
+
+        const std::array<std::uint16_t, 4> covered_samples{
+            0xf800U, 0U, 0xf800U, 0U,
+        };
+        std::array<std::uint16_t, 1> underlay{0x001fU};
+        const auto blended = mcr::render::resolve_native_2x_rgb16(
+            covered_samples, 2U, 2U, underlay, 1U, 0U, 0U, *wine_rgb565);
+        ok &= check(blended && underlay[0] == 0x780fU,
+                    "native zero subsamples retain the DirectDraw underlay before mask averaging");
+
+        const std::array<std::uint16_t, 4> empty_samples{};
+        std::array<std::uint16_t, 1> untouched{0x1234U};
+        const auto empty_resolve = mcr::render::resolve_native_2x_rgb16(
+            empty_samples, 2U, 2U, untouched, 1U, 0U, 0U, *wine_rgb565);
+        ok &= check(empty_resolve && untouched[0] == 0x1234U,
+                    "native empty spans leave the locked target unchanged");
+        ok &= check(!mcr::render::resolve_native_2x_rgb16(
+                        supersamples, 3U, 2U, destination, 4U, 0U, 0U,
+                        *wine_rgb565) &&
+                        !mcr::render::resolve_native_2x_rgb16(
+                            supersamples, 2U, 2U, destination, 4U, 4U, 0U,
+                            *wine_rgb565),
+                    "native 2x resolve rejects odd source dimensions and clipped target overflow");
+
+        const std::array<std::uint32_t, 2> one_axis_samples{
+            0x07e0f800U, 0x0000001fU,
+        };
+        std::array<std::uint16_t, 6> one_axis_target{};
+        const auto one_axis_resolved = mcr::render::resolve_native_2x1_rgb16(
+            one_axis_samples, 2U, 1U, one_axis_target, 6U, 2U, 0U,
+            *wine_rgb565);
+        ok &= check(one_axis_resolved && one_axis_target[2] == 0x7be0U &&
+                        one_axis_target[3] == 0x000fU,
+                    "native one-axis compositor averages each packed RGB565 pair into one target pixel");
+
+        const std::array<std::uint32_t, 1> one_axis_covered{0x0000f800U};
+        std::array<std::uint16_t, 1> one_axis_underlay{0x001fU};
+        const auto one_axis_blended = mcr::render::resolve_native_2x1_rgb16(
+            one_axis_covered, 1U, 1U, one_axis_underlay, 1U, 0U, 0U,
+            *wine_rgb565);
+        ok &= check(one_axis_blended && one_axis_underlay[0] == 0x780fU,
+                    "native one-axis zero samples retain the DirectDraw underlay before mask averaging");
+
+        const std::array<std::uint32_t, 1> one_axis_empty{};
+        std::array<std::uint16_t, 1> one_axis_untouched{0x1234U};
+        const auto one_axis_empty_resolve = mcr::render::resolve_native_2x1_rgb16(
+            one_axis_empty, 1U, 1U, one_axis_untouched, 1U, 0U, 0U,
+            *wine_rgb565);
+        ok &= check(one_axis_empty_resolve && one_axis_untouched[0] == 0x1234U,
+                    "native one-axis empty spans leave the locked target unchanged");
+        ok &= check(!mcr::render::resolve_native_2x1_rgb16(
+                        one_axis_samples, 3U, 1U, one_axis_target, 6U, 0U, 0U,
+                        *wine_rgb565) &&
+                        !mcr::render::resolve_native_2x1_rgb16(
+                            one_axis_samples, 3U, 1U, one_axis_target, 3U, 2U,
+                            0U, *wine_rgb565),
+                    "native one-axis resolve rejects short packed input and clipped target overflow");
+    }
+    ok &= check(!mcr::render::native_pixel_format_from_masks(
+                    16U, 0x0000f800U, 0x0000f800U, 0x0000001fU) &&
+                    !mcr::render::native_pixel_format_from_masks(
+                    16U, 0x0000a800U, 0x000007e0U, 0x0000001fU) &&
+                    !mcr::render::native_pixel_format_from_masks(
+                    24U, 0x00ff0000U, 0x0000ff00U, 0x000000ffU),
+                "native pixel-format decoding rejects overlapping, non-contiguous, and over-16-bit masks");
+    mcr::render::VehicleFace textured_face;
+    textured_face.texture_selector = 0;
+    ok &= check(mcr::render::native_face_uses_texture(textured_face),
+                "a nonnegative source selector reaches the native textured branch");
+    textured_face.texture_selector = 0xffU;
+    ok &= check(!mcr::render::native_face_uses_texture(textured_face),
+                "the signed negative 0xff sentinel follows the native flat-color branch");
+    textured_face.texture_selector = 0x80U;
+    ok &= check(!mcr::render::native_face_uses_texture(textured_face),
+                "other signed negative selector bytes also follow the native flat-color branch");
+    textured_face.raw_color_components = {1, 0, 0};
+    textured_face.texture_selector = 0;
+    ok &= check(mcr::render::native_face_uses_texture(textured_face),
+                "positive source selector binding is independent of the three color bytes");
 
     auto material_encoded = make_material_payload();
     const auto material_decoded =
@@ -221,8 +867,65 @@ int main() {
                         "grayscale diagnostic exposes sample-index bytes");
             ok &= check(material.textures[0].opaque_word == 0x12345678U,
                         "opaque texture header word is retained");
+            const auto ramp = mcr::render::expand_native_rgb565_intensity_ramp(
+                material.raw_palette_words);
+            ok &= check(ramp.size() == 32U * 256U * 3U,
+                        "native intensity ramp contains 32 RGB rows for every palette entry");
         }
     }
+    const std::array<std::uint32_t, 4> channel_palette{
+        0U, 0x00ff0000U, 0x0000ff00U, 0x000000ffU};
+    const auto channel_ramp =
+        mcr::render::expand_native_rgb565_intensity_ramp(channel_palette);
+    ok &= check(channel_ramp.size() == 32U * channel_palette.size() * 3U &&
+                channel_ramp[0] == 8U && channel_ramp[1] == 4U &&
+                channel_ramp[2] == 8U,
+                "all-zero native palette entries use the channel-low-bit fallback");
+    const auto last_level = 31U * channel_palette.size() * 3U;
+    ok &= check(channel_ramp[last_level + 3U] == 255U &&
+                channel_ramp[last_level + 4U] == 0U &&
+                channel_ramp[last_level + 5U] == 0U &&
+                channel_ramp[last_level + 6U] == 0U &&
+                channel_ramp[last_level + 7U] == 255U &&
+                channel_ramp[last_level + 8U] == 0U &&
+                channel_ramp[last_level + 9U] == 0U &&
+                channel_ramp[last_level + 10U] == 0U &&
+                channel_ramp[last_level + 11U] == 255U,
+                "native palette word high, middle, and low bytes map to RGB channels");
+    const auto rgb555 = mcr::render::native_pixel_format_from_masks(
+        16U, 0x00007c00U, 0x000003e0U, 0x0000001fU);
+    if (rgb555) {
+        const std::array<std::uint32_t, 3> generic_palette{
+            0x00ff0000U, 0x0000ff00U, 0x000000ffU};
+        const auto generic_ramp = mcr::render::expand_native_intensity_ramp(
+            generic_palette, *rgb555);
+        constexpr std::size_t last_level = 31U * 3U * 3U;
+        ok &= check(generic_ramp.size() == 32U * 3U * 3U &&
+                        generic_ramp[last_level] == 255U &&
+                        generic_ramp[last_level + 1U] == 0U &&
+                        generic_ramp[last_level + 2U] == 0U &&
+                        generic_ramp[last_level + 3U] == 0U &&
+                        generic_ramp[last_level + 4U] == 255U &&
+                        generic_ramp[last_level + 5U] == 0U &&
+                        generic_ramp[last_level + 6U] == 0U &&
+                        generic_ramp[last_level + 7U] == 0U &&
+                        generic_ramp[last_level + 8U] == 255U,
+                    "native palette byte order follows caller-supplied contiguous RGB masks");
+    } else {
+        ok &= check(false, "RGB555 test mask layout is accepted");
+    }
+    const auto native_flat = mcr::render::expand_native_face_color(
+        mcr::render::observed_wine_rgb565_pixel_format(), {255U, 0U, 0U}, 31U);
+    ok &= check(native_flat == std::array<std::uint8_t, 3>{247U, 0U, 0U},
+                "flat-face channel reduction and level/32 packing match native integer order");
+    material_encoded[120] = std::byte{0x80};
+    const auto negative_selector_decoded =
+        mcr::formats::decode_asphalt_duell_mesh_payload(material_encoded);
+    const auto negative_selector = mcr::render::prepare_material_diagnostic(
+        std::get<mcr::formats::AsphaltDuellMeshPayloadView>(negative_selector_decoded));
+    ok &= check(std::holds_alternative<mcr::render::DiagnosticMaterial>(negative_selector),
+                "signed-negative selector bypasses texture-table validation like the native flat branch");
+
     material_encoded[120] = std::byte{4};
     const auto bad_selector_decoded =
         mcr::formats::decode_asphalt_duell_mesh_payload(material_encoded);
@@ -232,6 +935,21 @@ int main() {
                 std::get<mcr::render::MaterialDiagnosticError>(bad_selector).code ==
                     mcr::render::MaterialDiagnosticErrorCode::invalid_texture_selector,
                 "material diagnostic rejects an invalid texture selector");
+
+    auto invalid_sample_encoded = make_material_payload(true);
+    const auto invalid_sample_decoded =
+        mcr::formats::decode_asphalt_duell_mesh_payload(invalid_sample_encoded);
+    const auto invalid_sample = mcr::render::prepare_material_diagnostic(
+        std::get<mcr::formats::AsphaltDuellMeshPayloadView>(invalid_sample_decoded));
+    ok &= check(std::holds_alternative<mcr::render::MaterialDiagnosticError>(invalid_sample) &&
+                std::get<mcr::render::MaterialDiagnosticError>(invalid_sample).code ==
+                    mcr::render::MaterialDiagnosticErrorCode::palette_index_out_of_range,
+                "material preparation rejects a sample outside the decoded palette");
+    if (std::holds_alternative<mcr::render::MaterialDiagnosticError>(invalid_sample)) {
+        const auto& error = std::get<mcr::render::MaterialDiagnosticError>(invalid_sample);
+        ok &= check(error.index == 0 && error.sample_index == 1,
+                    "out-of-range palette error identifies its texture and sample offset");
+    }
 
     mcr::render::VehicleCatalogSelection selection;
     std::size_t catalog_pairs = 0;

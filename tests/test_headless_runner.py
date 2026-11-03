@@ -10,6 +10,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "analysis/scripts/run-mcr03-wine.sh"
 LOGGER = ROOT / "analysis/scripts/mcr03-bounded-log.py"
+KEY_HELPER = ROOT / "analysis/scripts/mcr03-x11-key.py"
 
 
 @unittest.skipUnless(os.name == "posix" and shutil.which("bash"), "requires POSIX bash")
@@ -58,6 +59,69 @@ class RunnerSafetyTest(unittest.TestCase):
         result = self.run_runner("--click-after", "10", "1024", "100", "/not-a-disc")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--click-after coordinates must fit the 1024x768 private display", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_key_hold_duration_is_bounded_before_setup(self):
+        result = self.run_runner("--key-hold-after", "10", "Up", "10001", "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--key-hold-after duration must be at most 10000 milliseconds", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_key_hold_name_is_bounded_before_setup(self):
+        result = self.run_runner("--key-hold-after", "10", "Up;id", "1000", "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--key-hold-after key must contain only letters, digits, or underscores", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_race_start_gate_wait_is_bounded_before_setup(self):
+        result = self.run_runner(
+            "--key-hold-after-race-start", "10", "61", "Up", "1000", "/not-a-disc"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--key-hold-after-race-start wait must be at most 60 seconds", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_key_helper_rejects_long_hold_before_display_access(self):
+        result = subprocess.run(
+            [sys.executable, str(KEY_HELPER), "Up", "--hold-ms", "10001"],
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--hold-ms must be at most 10000 milliseconds", result.stderr)
+
+    def test_key_helper_bounds_race_start_gate_before_display_access(self):
+        result = subprocess.run(
+            [sys.executable, str(KEY_HELPER), "Up", "--wait-for-green-start", "61"],
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--wait-for-green-start must be from 1 through 60 seconds", result.stderr)
+
+    def test_scheduled_capture_is_bounded_before_setup(self):
+        result = self.run_runner("--capture-at", "141", "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--capture-at delay must be at most 140 seconds", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_capture_burst_count_is_bounded_before_setup(self):
+        result = self.run_runner(
+            "--capture-burst-after", "20", "21", "50", "/not-a-disc"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "--capture-burst-after count must be from 2 through 20",
+            result.stderr,
+        )
+        self.assertFalse(self.marker.exists())
+
+    def test_file_io_trace_flag_is_bounded_before_setup(self):
+        result = self.run_runner("/not-a-disc", MCR03_TRACE_FILE_IO="true")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MCR03_TRACE_FILE_IO must be 0 or 1", result.stderr)
         self.assertFalse(self.marker.exists())
 
     def test_log_sink_caps_and_drains_output(self):

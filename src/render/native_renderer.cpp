@@ -2,13 +2,18 @@
 #include <GL/glcorearb.h>
 
 #include "mcr/render/native_renderer.hpp"
+#include "mcr/render/native_scanline.hpp"
+#include "mcr/render/native_projection.hpp"
+#include "mcr/render/material_diagnostic.hpp"
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -105,11 +110,26 @@ struct GpuVertex {
     float position[3]{};
     float color[3]{};
     float normal[3]{};
+    float texel_coordinate[2]{};
+    std::int32_t texture_layer{-1};
+    std::int32_t shade_level{31};
 };
 
 struct TextureVertex {
     float position[2]{};
     float texcoord[2]{};
+};
+
+struct ScanlineCpuFace {
+    std::array<std::array<float, 3>, 4> positions{};
+    std::array<std::uint32_t, 4> projection_indices{};
+    std::array<std::int16_t, 4> u{};
+    std::array<std::int16_t, 4> v{};
+    std::array<std::uint8_t, 3> flat_rgb{};
+    std::uint8_t corner_count{};
+    std::int32_t texture_layer{-1};
+    std::int32_t shade_level{31};
+    bool wheel{};
 };
 
 [[nodiscard]] std::array<float, 3> face_normal(
@@ -134,15 +154,24 @@ constexpr const char* mesh_vertex_shader = R"glsl(
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aColor;
 layout(location = 2) in vec3 aNormal;
+layout(location = 3) in vec2 aTexelCoordinate;
+layout(location = 4) in int aTextureLayer;
+layout(location = 5) in int aShadeLevel;
 uniform mat4 uMvp;
 uniform int uLighting;
 out vec3 vColor;
 out vec3 vNormal;
+noperspective out vec2 vTexelCoordinate;
+flat out int vTextureLayer;
+flat out int vShadeLevel;
 flat out int vLighting;
 void main() {
     gl_Position = uMvp * vec4(aPosition, 1.0);
     vColor = aColor;
     vNormal = aNormal;
+    vTexelCoordinate = aTexelCoordinate;
+    vTextureLayer = aTextureLayer;
+    vShadeLevel = aShadeLevel;
     vLighting = uLighting;
 }
 )glsl";
@@ -150,16 +179,30 @@ void main() {
 constexpr const char* mesh_fragment_shader = R"glsl(
 #version 330 core
 in vec3 vColor;
-in vec3 vNormal;
-flat in int vLighting;
+noperspective in vec2 vTexelCoordinate;
+flat in int vTextureLayer;
+flat in int vShadeLevel;
+uniform sampler2DArray uIndexedTextures;
+uniform sampler2D uPalette;
+uniform int uTextureMasks[9];
+uniform int uTexturePaletteBases[9];
 out vec4 outColor;
 void main() {
-    float shade = 1.0;
-    if (vLighting != 0) {
-        vec3 lightDirection = normalize(vec3(0.36, -0.42, 0.83));
-        shade = 0.30 + 0.70 * abs(dot(normalize(vNormal), lightDirection));
+    if (vTextureLayer >= 0) {
+        int uCoordinate = int(floor(vTexelCoordinate.x));
+        int vCoordinate = int(floor(vTexelCoordinate.y));
+        int address = ((vCoordinate & 255) << 6) | (uCoordinate & 63);
+        int sampleIndex = address & uTextureMasks[vTextureLayer];
+        ivec2 coordinate = ivec2(sampleIndex & 63, sampleIndex >> 6);
+        float sampleValue = texelFetch(uIndexedTextures,
+            ivec3(coordinate, vTextureLayer), 0).r;
+        int paletteIndex = clamp(int(sampleValue * 255.0 + 0.5), 0, 255);
+        int level = clamp(vShadeLevel, 0, 31);
+        paletteIndex += uTexturePaletteBases[vTextureLayer];
+        outColor = vec4(texelFetch(uPalette, ivec2(paletteIndex, level), 0).rgb, 1.0);
+        return;
     }
-    outColor = vec4(vColor * shade, 1.0);
+    outColor = vec4(vColor, 1.0);
 }
 )glsl";
 
@@ -180,6 +223,8 @@ in vec2 vTexcoord;
 uniform sampler2D uIndices;
 uniform sampler2D uPalette;
 uniform int uGrayscale;
+uniform int uPaletteLevel;
+uniform int uPaletteBase;
 out vec4 outColor;
 void main() {
     float sampleValue = texture(uIndices, vTexcoord).r;
@@ -187,8 +232,19 @@ void main() {
         outColor = vec4(sampleValue, sampleValue, sampleValue, 1.0);
     } else {
         int paletteIndex = clamp(int(sampleValue * 255.0 + 0.5), 0, 255);
-        outColor = vec4(texelFetch(uPalette, ivec2(paletteIndex, 0), 0).rgb, 1.0);
+        outColor = vec4(texelFetch(uPalette,
+            ivec2(uPaletteBase + paletteIndex, uPaletteLevel), 0).rgb, 1.0);
     }
+}
+)glsl";
+
+constexpr const char* scanline_frame_fragment_shader = R"glsl(
+#version 330 core
+in vec2 vTexcoord;
+uniform sampler2D uFrame;
+out vec4 outColor;
+void main() {
+    outColor = texture(uFrame, vTexcoord);
 }
 )glsl";
 
@@ -204,13 +260,26 @@ struct NativeRenderer::Impl {
         GLuint wire_vbo{};
         GLuint wire_ebo{};
         GLsizei wire_count{};
+        GLuint wheel_vao{};
+        GLuint wheel_vbo{};
+        GLuint wheel_ebo{};
+        GLsizei wheel_count{};
+        std::size_t wheel_instance_count{};
         GLuint palette_texture{};
+        GLuint indexed_texture_array{};
         std::vector<GLuint> index_textures;
         std::vector<std::array<std::uint32_t, 2>> texture_sizes;
+        std::vector<GLint> texture_masks;
+        std::vector<GLint> texture_palette_bases;
+        std::vector<ScanlineCpuFace> scanline_faces;
+        std::vector<formats::AsphaltDuellMeshVertex> projection_vertices;
+        std::vector<DiagnosticTexture> scanline_textures;
+        std::vector<std::uint8_t> scanline_palette;
 
         ~GpuScene() {
             if (!index_textures.empty())
                 glDeleteTextures(static_cast<GLsizei>(index_textures.size()), index_textures.data());
+            if (indexed_texture_array != 0U) glDeleteTextures(1, &indexed_texture_array);
             if (palette_texture != 0U) glDeleteTextures(1, &palette_texture);
             if (solid_ebo != 0U) glDeleteBuffers(1, &solid_ebo);
             if (solid_vbo != 0U) glDeleteBuffers(1, &solid_vbo);
@@ -218,6 +287,9 @@ struct NativeRenderer::Impl {
             if (wire_ebo != 0U) glDeleteBuffers(1, &wire_ebo);
             if (wire_vbo != 0U) glDeleteBuffers(1, &wire_vbo);
             if (wire_vao != 0U) glDeleteVertexArrays(1, &wire_vao);
+            if (wheel_ebo != 0U) glDeleteBuffers(1, &wheel_ebo);
+            if (wheel_vbo != 0U) glDeleteBuffers(1, &wheel_vbo);
+            if (wheel_vao != 0U) glDeleteVertexArrays(1, &wheel_vao);
         }
     };
 
@@ -225,11 +297,16 @@ struct NativeRenderer::Impl {
     SDL_GLContext context{};
     GLuint mesh_program{};
     GLuint texture_program{};
+    GLuint scanline_frame_program{};
+    GLuint scanline_frame_texture{};
     GLuint texture_vao{};
     GLuint texture_vbo{};
     GLuint texture_ebo{};
     std::unique_ptr<GpuScene> scene;
     std::string graphics_info;
+    bool last_draw_was_scanline{};
+    bool scanline_native_viewport_clipping_succeeded{};
+    std::size_t scanline_geometry_pixels{};
 
     explicit Impl(const NativeRendererConfig& config) {
         // The diagnostic renderer does not require a particular transfer function.
@@ -270,11 +347,22 @@ struct NativeRenderer::Impl {
 
             mesh_program = make_program(mesh_vertex_shader, mesh_fragment_shader);
             texture_program = make_program(texture_vertex_shader, texture_fragment_shader);
+            scanline_frame_program = make_program(
+                texture_vertex_shader, scanline_frame_fragment_shader);
             glGenVertexArrays(1, &texture_vao);
             glGenBuffers(1, &texture_vbo);
             glGenBuffers(1, &texture_ebo);
             if (texture_vao == 0U || texture_vbo == 0U || texture_ebo == 0U)
                 throw std::runtime_error("OpenGL texture preview buffer allocation failed");
+            glGenTextures(1, &scanline_frame_texture);
+            if (scanline_frame_texture == 0U)
+                throw std::runtime_error("OpenGL scanline frame texture allocation failed");
+            glBindTexture(GL_TEXTURE_2D, scanline_frame_texture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glBindTexture(GL_TEXTURE_2D, 0);
             glBindVertexArray(texture_vao);
             glBindBuffer(GL_ARRAY_BUFFER, texture_vbo);
             glBufferData(GL_ARRAY_BUFFER, 4 * sizeof(TextureVertex), nullptr, GL_DYNAMIC_DRAW);
@@ -308,6 +396,8 @@ struct NativeRenderer::Impl {
         if (texture_ebo != 0U) glDeleteBuffers(1, &texture_ebo);
         if (texture_vbo != 0U) glDeleteBuffers(1, &texture_vbo);
         if (texture_vao != 0U) glDeleteVertexArrays(1, &texture_vao);
+        if (scanline_frame_texture != 0U) glDeleteTextures(1, &scanline_frame_texture);
+        if (scanline_frame_program != 0U) glDeleteProgram(scanline_frame_program);
         if (texture_program != 0U) glDeleteProgram(texture_program);
         if (mesh_program != 0U) glDeleteProgram(mesh_program);
         if (context != nullptr) SDL_GL_DestroyContext(context);
@@ -324,8 +414,11 @@ struct NativeRenderer::Impl {
     [[nodiscard]] std::unique_ptr<GpuScene> make_scene(
         const VehicleMesh& mesh, const DiagnosticMaterial& material) {
         auto gpu = std::make_unique<GpuScene>();
+        gpu->projection_vertices = mesh.source_vertices;
         std::vector<GpuVertex> expanded;
         std::vector<std::uint32_t> expanded_indices;
+        gpu->scanline_faces.reserve(mesh.faces.size() +
+            (mesh.native_wheels ? mesh.native_wheels->faces.size() : 0U));
         expanded.reserve(mesh.triangle_indices.size());
         expanded_indices.reserve(mesh.triangle_indices.size());
         constexpr std::array<std::array<std::size_t, 3>, 2> triangulation{{
@@ -333,23 +426,73 @@ struct NativeRenderer::Impl {
         }};
         for (const auto& face : mesh.faces) {
             const auto raw = face.raw_color_components;
-            const auto is_zero = raw[0] == 0U && raw[1] == 0U && raw[2] == 0U;
-            const std::array<float, 3> color = is_zero
-                ? std::array<float, 3>{0.68F, 0.70F, 0.73F}
-                : std::array<float, 3>{raw[0] / 255.0F, raw[1] / 255.0F, raw[2] / 255.0F};
+            const auto is_textured = native_face_uses_texture(face);
+            if (is_textured && face.texture_selector >= material.textures.size()) {
+                throw std::runtime_error("textured face selects a missing indexed texture");
+            }
+            const auto texture_layer = is_textured
+                ? static_cast<std::int32_t>(face.texture_selector) : -1;
             const auto triangles = face.corner_count == 3U ? 1U : 2U;
+            std::array<std::array<float, 3>, 3> face_positions{};
+            for (std::size_t corner = 0; corner < 3U; ++corner) {
+                face_positions[corner] = viewer_position(mesh, face.vertex_indices[corner]);
+            }
+            const auto normal = face_normal(
+                face_positions[0], face_positions[1], face_positions[2]);
+            constexpr std::array<float, 3> light_direction{0.36F, -0.42F, 0.83F};
+            const auto light_length = std::sqrt(
+                light_direction[0] * light_direction[0] +
+                light_direction[1] * light_direction[1] +
+                light_direction[2] * light_direction[2]);
+            const auto diffuse = std::abs(
+                normal[0] * light_direction[0] +
+                normal[1] * light_direction[1] +
+                normal[2] * light_direction[2]) / light_length;
+            const auto brightness = 0.30F + 0.70F * diffuse;
+            const auto shade_level = static_cast<std::int32_t>(std::clamp(
+                std::lround(brightness * 36.0F - 5.0F), 5L, 31L));
+            const auto flat_rgb = expand_native_face_color(
+                observed_wine_rgb565_pixel_format(), raw,
+                static_cast<std::uint32_t>(shade_level));
+            ScanlineCpuFace scanline_face;
+            scanline_face.corner_count = face.corner_count;
+            scanline_face.texture_layer = texture_layer;
+            scanline_face.shade_level = shade_level;
+            scanline_face.flat_rgb = flat_rgb;
+            for (std::size_t corner = 0; corner < face.corner_count; ++corner) {
+                scanline_face.positions[corner] = viewer_position(
+                    mesh, face.vertex_indices[corner]);
+                scanline_face.projection_indices[corner] = face.vertex_indices[corner];
+                const auto packed = face.packed_corner_words[corner];
+                scanline_face.u[corner] = std::bit_cast<std::int16_t>(
+                    static_cast<std::uint16_t>(packed & 0xffffU));
+                scanline_face.v[corner] = std::bit_cast<std::int16_t>(
+                    static_cast<std::uint16_t>(packed >> 16U));
+            }
+            gpu->scanline_faces.push_back(scanline_face);
+            const std::array<float, 3> color{
+                flat_rgb[0] / 255.0F, flat_rgb[1] / 255.0F,
+                flat_rgb[2] / 255.0F,
+            };
             for (std::size_t t = 0; t < triangles; ++t) {
                 std::array<std::array<float, 3>, 3> positions{};
                 for (std::size_t corner = 0; corner < 3; ++corner) {
+                    const auto face_corner = triangulation[t][corner];
                     positions[corner] = viewer_position(
-                        mesh, face.vertex_indices[triangulation[t][corner]]);
+                        mesh, face.vertex_indices[face_corner]);
                 }
-                const auto normal = face_normal(positions[0], positions[1], positions[2]);
                 for (std::size_t corner = 0; corner < 3; ++corner) {
+                    const auto face_corner = triangulation[t][corner];
                     GpuVertex vertex;
                     std::copy(positions[corner].begin(), positions[corner].end(), vertex.position);
                     std::copy(color.begin(), color.end(), vertex.color);
                     std::copy(normal.begin(), normal.end(), vertex.normal);
+                    const auto texcoord = native_texture_coordinate(
+                        face.packed_corner_words[face_corner]);
+                    vertex.texel_coordinate[0] = texcoord.u;
+                    vertex.texel_coordinate[1] = texcoord.v;
+                    vertex.texture_layer = texture_layer;
+                    vertex.shade_level = shade_level;
                     expanded.push_back(vertex);
                     expanded_indices.push_back(static_cast<std::uint32_t>(expanded_indices.size()));
                 }
@@ -382,6 +525,15 @@ struct NativeRenderer::Impl {
         glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
             reinterpret_cast<void*>(offsetof(GpuVertex, normal)));
         glEnableVertexAttribArray(2);
+        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+            reinterpret_cast<void*>(offsetof(GpuVertex, texel_coordinate)));
+        glEnableVertexAttribArray(3);
+        glVertexAttribIPointer(4, 1, GL_INT, sizeof(GpuVertex),
+            reinterpret_cast<void*>(offsetof(GpuVertex, texture_layer)));
+        glEnableVertexAttribArray(4);
+        glVertexAttribIPointer(5, 1, GL_INT, sizeof(GpuVertex),
+            reinterpret_cast<void*>(offsetof(GpuVertex, shade_level)));
+        glEnableVertexAttribArray(5);
         glBindVertexArray(0);
 
         std::vector<GpuVertex> wire(mesh.source_vertices.size());
@@ -418,21 +570,176 @@ struct NativeRenderer::Impl {
         glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
             reinterpret_cast<void*>(offsetof(GpuVertex, normal)));
         glEnableVertexAttribArray(2);
+        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+            reinterpret_cast<void*>(offsetof(GpuVertex, texel_coordinate)));
+        glEnableVertexAttribArray(3);
+        glVertexAttribIPointer(4, 1, GL_INT, sizeof(GpuVertex),
+            reinterpret_cast<void*>(offsetof(GpuVertex, texture_layer)));
+        glEnableVertexAttribArray(4);
+        glVertexAttribIPointer(5, 1, GL_INT, sizeof(GpuVertex),
+            reinterpret_cast<void*>(offsetof(GpuVertex, shade_level)));
+        glEnableVertexAttribArray(5);
         glBindVertexArray(0);
 
-        std::array<std::uint8_t, 256U * 3U> palette{};
-        for (std::size_t i = 0; i < 256; ++i) {
-            if (i < material.raw_palette_words.size()) {
-                const auto word = material.raw_palette_words[i];
-                palette[i * 3U] = static_cast<std::uint8_t>(word & 0xffU);
-                palette[i * 3U + 1U] = static_cast<std::uint8_t>((word >> 8U) & 0xffU);
-                palette[i * 3U + 2U] = static_cast<std::uint8_t>((word >> 16U) & 0xffU);
-            } else {
-                palette[i * 3U] = static_cast<std::uint8_t>(i);
-                palette[i * 3U + 1U] = static_cast<std::uint8_t>(i);
-                palette[i * 3U + 2U] = static_cast<std::uint8_t>(i);
+        if (mesh.native_wheels) {
+            std::vector<GpuVertex> wheels;
+            std::vector<std::uint32_t> wheel_indices;
+            const auto& assembly = *mesh.native_wheels;
+            const auto wheel_projection_base = static_cast<std::uint32_t>(
+                gpu->projection_vertices.size());
+            for (const auto& vertex : assembly.vertices) {
+                formats::AsphaltDuellMeshVertex source;
+                std::array<std::int32_t*, 3> coordinates{
+                    &source.x, &source.y, &source.z};
+                for (std::size_t axis = 0; axis < coordinates.size(); ++axis) {
+                    const auto value = vertex.position[axis];
+                    const auto native_integer = std::trunc(value + 0.5);
+                    if (!std::isfinite(native_integer) ||
+                        native_integer < std::numeric_limits<std::int32_t>::min() ||
+                        native_integer > std::numeric_limits<std::int32_t>::max()) {
+                        throw std::runtime_error(
+                            "generated wheel coordinate exceeds native integer range");
+                    }
+                    *coordinates[axis] = static_cast<std::int32_t>(native_integer);
+                }
+                gpu->projection_vertices.push_back(source);
             }
+            wheels.reserve(assembly.faces.size() * 6U);
+            wheel_indices.reserve(assembly.faces.size() * 6U);
+            for (const auto& face : assembly.faces) {
+                if (face.corner_count != 3U && face.corner_count != 4U) {
+                    throw std::runtime_error("native wheel face has an unsupported corner count");
+                }
+                const bool is_textured = face.texture_selector < material.textures.size();
+                const auto texture_layer = is_textured
+                    ? static_cast<std::int32_t>(face.texture_selector) : -1;
+                const std::array<float, 3> color = face.texture_selector == 0xffU
+                    ? std::array<float, 3>{0.018F, 0.019F, 0.020F}
+                    : std::array<float, 3>{0.105F, 0.108F, 0.112F};
+                const std::array<std::array<std::size_t, 3>, 2> triangles{{
+                    {{0U, 1U, 2U}}, {{0U, 2U, 3U}},
+                }};
+                const auto triangle_count = face.corner_count == 3U ? 1U : 2U;
+                for (std::size_t triangle_index = 0; triangle_index < triangle_count;
+                     ++triangle_index) {
+                    const auto& triangle = triangles[triangle_index];
+                    std::array<std::array<float, 3>, 3> positions{};
+                    for (std::size_t corner = 0; corner < 3U; ++corner) {
+                        const auto vertex_index = face.vertex_indices[triangle[corner]];
+                        positions[corner] = viewer_native_wheel_position(mesh, vertex_index);
+                    }
+                    const auto normal = face_normal(positions[0], positions[1], positions[2]);
+                    constexpr std::array<float, 3> light_direction{0.36F, -0.42F, 0.83F};
+                    const auto light_length = std::sqrt(
+                        light_direction[0] * light_direction[0] +
+                        light_direction[1] * light_direction[1] +
+                        light_direction[2] * light_direction[2]);
+                    const auto diffuse = std::abs(
+                        normal[0] * light_direction[0] +
+                        normal[1] * light_direction[1] +
+                        normal[2] * light_direction[2]) / light_length;
+                    const auto brightness = 0.30F + 0.70F * diffuse;
+                    const auto shade_level = static_cast<std::int32_t>(std::clamp(
+                        std::lround(brightness * 36.0F - 5.0F), 5L, 31L));
+                    if (triangle_index == 0U) {
+                        ScanlineCpuFace scanline_face;
+                        scanline_face.corner_count = face.corner_count;
+                        scanline_face.texture_layer = is_textured
+                            ? static_cast<std::int32_t>(face.texture_selector) : -1;
+                        scanline_face.shade_level = shade_level;
+                        scanline_face.flat_rgb = {
+                            static_cast<std::uint8_t>(std::lround(color[0] * 255.0F)),
+                            static_cast<std::uint8_t>(std::lround(color[1] * 255.0F)),
+                            static_cast<std::uint8_t>(std::lround(color[2] * 255.0F)),
+                        };
+                        scanline_face.wheel = true;
+                        for (std::size_t face_corner = 0;
+                             face_corner < face.corner_count; ++face_corner) {
+                            const auto vertex_index = face.vertex_indices[face_corner];
+                            scanline_face.positions[face_corner] =
+                                viewer_native_wheel_position(mesh, vertex_index);
+                            scanline_face.projection_indices[face_corner] =
+                                wheel_projection_base + vertex_index;
+                            const auto packed = face.packed_corner_words[face_corner];
+                            scanline_face.u[face_corner] = std::bit_cast<std::int16_t>(
+                                static_cast<std::uint16_t>(packed & 0xffffU));
+                            scanline_face.v[face_corner] = std::bit_cast<std::int16_t>(
+                                static_cast<std::uint16_t>(packed >> 16U));
+                        }
+                        gpu->scanline_faces.push_back(scanline_face);
+                    }
+                    for (std::size_t corner = 0; corner < positions.size(); ++corner) {
+                        GpuVertex vertex;
+                        std::copy(positions[corner].begin(), positions[corner].end(),
+                                  vertex.position);
+                        std::copy(color.begin(), color.end(), vertex.color);
+                        std::copy(normal.begin(), normal.end(), vertex.normal);
+                        const auto face_corner = triangle[corner];
+                        const auto texcoord = native_texture_coordinate(
+                            face.packed_corner_words[face_corner]);
+                        vertex.texel_coordinate[0] = texcoord.u;
+                        vertex.texel_coordinate[1] = texcoord.v;
+                        vertex.texture_layer = texture_layer;
+                        vertex.shade_level = shade_level;
+                        wheel_indices.push_back(static_cast<std::uint32_t>(wheels.size()));
+                        wheels.push_back(vertex);
+                    }
+                }
+            }
+            if (wheel_indices.size() >
+                static_cast<std::size_t>(std::numeric_limits<GLsizei>::max())) {
+                throw std::runtime_error("native wheel geometry exceeds OpenGL draw limits");
+            }
+            gpu->wheel_count = static_cast<GLsizei>(wheel_indices.size());
+            gpu->wheel_instance_count = assembly.wheels.size();
+            glGenVertexArrays(1, &gpu->wheel_vao);
+            glGenBuffers(1, &gpu->wheel_vbo);
+            glGenBuffers(1, &gpu->wheel_ebo);
+            glBindVertexArray(gpu->wheel_vao);
+            glBindBuffer(GL_ARRAY_BUFFER, gpu->wheel_vbo);
+            glBufferData(GL_ARRAY_BUFFER,
+                static_cast<GLsizeiptr>(wheels.size() * sizeof(GpuVertex)),
+                wheels.data(), GL_STATIC_DRAW);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu->wheel_ebo);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                static_cast<GLsizeiptr>(wheel_indices.size() * sizeof(std::uint32_t)),
+                wheel_indices.data(), GL_STATIC_DRAW);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, position)));
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, color)));
+            glEnableVertexAttribArray(1);
+            glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, normal)));
+            glEnableVertexAttribArray(2);
+            glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, texel_coordinate)));
+            glEnableVertexAttribArray(3);
+            glVertexAttribIPointer(4, 1, GL_INT, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, texture_layer)));
+            glEnableVertexAttribArray(4);
+            glVertexAttribIPointer(5, 1, GL_INT, sizeof(GpuVertex),
+                reinterpret_cast<void*>(offsetof(GpuVertex, shade_level)));
+            glEnableVertexAttribArray(5);
+            glBindVertexArray(0);
         }
+
+        if (material.textures.size() > 9U) {
+            throw std::runtime_error("vehicle exceeds the renderer's nine texture layers");
+        }
+        std::vector<std::uint32_t> palette_words = material.raw_palette_words;
+        if (palette_words.empty()) {
+            palette_words.reserve(256U);
+            for (std::uint32_t i = 0; i < 256U; ++i)
+                palette_words.push_back((i << 16U) | (i << 8U) | i);
+        }
+        if (palette_words.size() > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()))
+            throw std::runtime_error("vehicle palette exceeds OpenGL texture limits");
+        const auto palette = expand_native_intensity_ramp(
+            palette_words, observed_wine_rgb565_pixel_format());
+        gpu->scanline_palette = palette;
+        gpu->scanline_textures = material.textures;
         glGenTextures(1, &gpu->palette_texture);
         glBindTexture(GL_TEXTURE_2D, gpu->palette_texture);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -440,22 +747,55 @@ struct NativeRenderer::Impl {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 256, 1, 0, GL_RGB,
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8,
+                     static_cast<GLsizei>(palette_words.size()), 32, 0, GL_RGB,
                      GL_UNSIGNED_BYTE, palette.data());
 
         gpu->index_textures.resize(material.textures.size(), 0U);
         gpu->texture_sizes.reserve(material.textures.size());
+        gpu->texture_masks.reserve(material.textures.size());
+        gpu->texture_palette_bases.reserve(material.textures.size());
         if (!gpu->index_textures.empty()) {
             glGenTextures(static_cast<GLsizei>(gpu->index_textures.size()),
                           gpu->index_textures.data());
+            glGenTextures(1, &gpu->indexed_texture_array);
+            glBindTexture(GL_TEXTURE_2D_ARRAY, gpu->indexed_texture_array);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R8, 64, 128,
+                         static_cast<GLsizei>(material.textures.size()), 0,
+                         GL_RED, GL_UNSIGNED_BYTE, nullptr);
         }
         for (std::size_t i = 0; i < material.textures.size(); ++i) {
             const auto& texture = material.textures[i];
-            if (texture.width == 0U || texture.height == 0U ||
+            if (texture.width != 64U || texture.height == 0U || texture.height > 128U ||
+                !std::has_single_bit(texture.height) ||
                 static_cast<std::uint64_t>(texture.width) * texture.height !=
                     texture.sample_bytes.size()) {
-                throw std::runtime_error("texture dimensions do not match sample data");
+                throw std::runtime_error("native texture dimensions do not match indexed data");
             }
+            glBindTexture(GL_TEXTURE_2D_ARRAY, gpu->indexed_texture_array);
+            const auto mask = texture.opaque_word >> 2U;
+            const auto sample_count = static_cast<std::uint64_t>(texture.width) * texture.height;
+            if (mask >= sample_count || mask >
+                    static_cast<std::uint32_t>(std::numeric_limits<GLint>::max()) ||
+                texture.palette_count == 0U ||
+                texture.palette_base > palette_words.size() ||
+                texture.palette_count > palette_words.size() - texture.palette_base) {
+                throw std::runtime_error("native texture address mask exceeds indexed data");
+            }
+            if (std::any_of(texture.sample_bytes.begin(), texture.sample_bytes.end(),
+                [&texture](std::uint8_t sample) { return sample >= texture.palette_count; })) {
+                throw std::runtime_error("native texture sample exceeds its palette table");
+            }
+            gpu->texture_masks.push_back(static_cast<GLint>(mask));
+            gpu->texture_palette_bases.push_back(
+                static_cast<GLint>(texture.palette_base));
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0,
+                static_cast<GLint>(i), 64, static_cast<GLsizei>(texture.height), 1,
+                GL_RED, GL_UNSIGNED_BYTE, texture.sample_bytes.data());
             glBindTexture(GL_TEXTURE_2D, gpu->index_textures[i]);
             gpu->texture_sizes.push_back({texture.width, texture.height});
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -474,6 +814,310 @@ struct NativeRenderer::Impl {
         return gpu;
     }
 
+    void draw_scanline_preview(const std::array<float, 16>& mvp,
+                               const OrbitCamera& camera,
+                               int viewport_width, int viewport_height,
+                               bool backface_culling,
+                               bool show_native_wheels) {
+        scanline_native_viewport_clipping_succeeded = false;
+        struct ScreenPoint {
+            double x{};
+            double y{};
+            double depth{};
+        };
+
+        if (viewport_width <= 0 || viewport_height <= 0 ||
+            viewport_width > std::numeric_limits<std::int16_t>::max() / 2 ||
+            viewport_height > std::numeric_limits<std::int16_t>::max() / 2) {
+            throw std::runtime_error(
+                "native 2x scanline preview viewport exceeds signed coordinates");
+        }
+        const auto render_width = viewport_width * 2;
+        const auto render_height = viewport_height * 2;
+        std::optional<NativePickerProjection> native_projection;
+        double native_min_z = 0.0;
+        double native_max_z = 0.0;
+        if (camera.native_picker_view_enabled()) {
+            auto result = project_native_picker_geometry(
+                scene->projection_vertices,
+                native_picker_transform_coefficients_8_8(
+                    camera.native_picker_transform_angle_degrees()), 2);
+            if (const auto* projection =
+                    std::get_if<NativePickerProjection>(&result)) {
+                native_projection = *projection;
+                auto minimum_z = std::numeric_limits<double>::infinity();
+                auto maximum_z = -std::numeric_limits<double>::infinity();
+                for (const auto& vertex : native_projection->vertices) {
+                    const auto z = static_cast<double>(vertex.z_16_16) / 65'536.0;
+                    minimum_z = std::min(minimum_z, z);
+                    maximum_z = std::max(maximum_z, z);
+                }
+                native_min_z = minimum_z;
+                native_max_z = maximum_z;
+                // The catalog preview centers each native projected bound in
+                // its own logical viewport. These are viewer placement inputs;
+                // FUN_004156c0 then applies the observed mode-2 offsets and
+                // clipping without rescaling the projected vehicle.
+                const auto target_left =
+                    (viewport_width - native_projection->bounds.width / 2) / 2;
+                const auto target_top =
+                    (viewport_height - native_projection->bounds.height / 2) / 2;
+                const auto offset_x =
+                    target_left - native_projection->bounds.x_origin / 2;
+                const auto offset_y =
+                    target_top - native_projection->bounds.y_origin / 2;
+                scanline_native_viewport_clipping_succeeded =
+                    apply_native_picker_viewport_mode2(
+                    *native_projection, viewport_width, viewport_height,
+                    offset_x, offset_y);
+            } else {
+                throw std::runtime_error(
+                    "native picker projection has no source vertices");
+            }
+        }
+        const auto pixel_count = static_cast<std::size_t>(viewport_width) *
+                                 static_cast<std::size_t>(viewport_height);
+        const auto render_pixel_count = static_cast<std::size_t>(render_width) *
+                                        static_cast<std::size_t>(render_height);
+        std::vector<std::uint8_t> rgba(pixel_count * 4U);
+        std::vector<std::uint8_t> covered(render_pixel_count, 0U);
+        std::vector<double> depth(render_pixel_count, 1.0);
+        std::vector<std::uint16_t> supersample_pixels(render_pixel_count, 0U);
+        const auto pixel_format = observed_wine_rgb565_pixel_format();
+        const auto background_pixel = pack_native_rgb_to_16(
+            pixel_format, {14U, 18U, 23U});
+        std::vector<std::uint16_t> resolved_pixels(
+            pixel_count, background_pixel);
+        scanline_geometry_pixels = 0U;
+
+        for (const auto& face : scene->scanline_faces) {
+            if (face.wheel && !show_native_wheels) continue;
+            std::array<NativeProjectedVertex, 4> projected{};
+            std::array<ScreenPoint, 4> screen{};
+            bool projectable = true;
+            for (std::size_t corner = 0; corner < face.corner_count; ++corner) {
+                double screen_x = 0.0;
+                double screen_y = 0.0;
+                double screen_depth = 0.5;
+                if (native_projection) {
+                    const auto vertex_index = face.projection_indices[corner];
+                    if (vertex_index >= native_projection->vertices.size()) {
+                        projectable = false;
+                        break;
+                    }
+                    const auto& point = native_projection->vertices[vertex_index];
+                    const auto native_x =
+                        static_cast<double>(point.x_16_16) / 65'536.0;
+                    const auto native_y = static_cast<double>(point.y);
+                    const auto native_z =
+                        static_cast<double>(point.z_16_16) / 65'536.0;
+                    screen_x =
+                        static_cast<double>(native_projection->bounds.x_origin) * 2.0 +
+                        native_x;
+                    screen_y =
+                        static_cast<double>(native_projection->bounds.y_origin) * 2.0 +
+                        native_y;
+                    const auto z_range = std::max(native_max_z - native_min_z, 1.0);
+                    screen_depth = 0.1 + (native_z - native_min_z) / z_range * 0.8;
+                } else {
+                    const auto& p = face.positions[corner];
+                    const double clip_x = static_cast<double>(mvp[0]) * p[0] +
+                        static_cast<double>(mvp[4]) * p[1] +
+                        static_cast<double>(mvp[8]) * p[2] + mvp[12];
+                    const double clip_y = static_cast<double>(mvp[1]) * p[0] +
+                        static_cast<double>(mvp[5]) * p[1] +
+                        static_cast<double>(mvp[9]) * p[2] + mvp[13];
+                    const double clip_z = static_cast<double>(mvp[2]) * p[0] +
+                        static_cast<double>(mvp[6]) * p[1] +
+                        static_cast<double>(mvp[10]) * p[2] + mvp[14];
+                    const double clip_w = static_cast<double>(mvp[3]) * p[0] +
+                        static_cast<double>(mvp[7]) * p[1] +
+                        static_cast<double>(mvp[11]) * p[2] + mvp[15];
+                    if (!std::isfinite(clip_x) || !std::isfinite(clip_y) ||
+                        !std::isfinite(clip_z) || !std::isfinite(clip_w) ||
+                        clip_w <= 1.0e-9) {
+                        projectable = false;
+                        break;
+                    }
+                    const auto ndc_x = clip_x / clip_w;
+                    const auto ndc_y = clip_y / clip_w;
+                    const auto ndc_z = clip_z / clip_w;
+                    if (ndc_z < -1.0 || ndc_z > 1.0) {
+                        projectable = false;
+                        break;
+                    }
+                    screen_x = (ndc_x * 0.5 + 0.5) * render_width;
+                    screen_y = (0.5 - ndc_y * 0.5) * render_height;
+                    screen_depth = ndc_z * 0.5 + 0.5;
+                }
+                const auto fixed_x = std::trunc(screen_x * 65'536.0);
+                const auto integer_y = std::trunc(screen_y);
+                if (!std::isfinite(fixed_x) ||
+                    fixed_x < std::numeric_limits<std::int32_t>::min() ||
+                    fixed_x > std::numeric_limits<std::int32_t>::max() ||
+                    integer_y < std::numeric_limits<std::int16_t>::min() ||
+                    integer_y > std::numeric_limits<std::int16_t>::max()) {
+                    projectable = false;
+                    break;
+                }
+                projected[corner] = {
+                    static_cast<std::int32_t>(fixed_x),
+                    static_cast<std::int16_t>(integer_y),
+                    face.u[corner], face.v[corner],
+                };
+                screen[corner] = {screen_x, screen_y, screen_depth};
+            }
+            if (!projectable) continue;
+
+            if (backface_culling) {
+                const auto area_top_down =
+                    (screen[1].x - screen[0].x) *
+                        (screen[2].y - screen[0].y) -
+                    (screen[1].y - screen[0].y) *
+                        (screen[2].x - screen[0].x);
+                // OpenGL's default front face is CCW in bottom-left window
+                // coordinates, the inverse sign of this top-left image space.
+                if (area_top_down >= 0.0) continue;
+            }
+
+            const auto raster = rasterize_native_projected_polygon(
+                std::span<const NativeProjectedVertex>(projected.data(),
+                                                       face.corner_count),
+                render_width, render_height);
+            if (!std::holds_alternative<std::vector<NativeScanlineSpan>>(raster)) {
+                throw std::runtime_error(
+                    "native scanline preview encountered an unsupported projected face");
+            }
+            const auto& spans = std::get<std::vector<NativeScanlineSpan>>(raster);
+            const auto triangle_depth = [&](std::size_t a, std::size_t b,
+                                            std::size_t c, double x, double y)
+                -> std::optional<double> {
+                const auto& p0 = screen[a];
+                const auto& p1 = screen[b];
+                const auto& p2 = screen[c];
+                const auto denominator =
+                    (p1.y - p2.y) * (p0.x - p2.x) +
+                    (p2.x - p1.x) * (p0.y - p2.y);
+                if (std::abs(denominator) < 1.0e-12) return std::nullopt;
+                const auto w0 = ((p1.y - p2.y) * (x - p2.x) +
+                                 (p2.x - p1.x) * (y - p2.y)) / denominator;
+                const auto w1 = ((p2.y - p0.y) * (x - p2.x) +
+                                 (p0.x - p2.x) * (y - p2.y)) / denominator;
+                const auto w2 = 1.0 - w0 - w1;
+                return w0 * p0.depth + w1 * p1.depth + w2 * p2.depth;
+            };
+
+            for (const auto& span : spans) {
+                for (auto x = static_cast<std::int32_t>(span.left_x);
+                     x < span.right_x; ++x) {
+                    const auto sample_x = static_cast<double>(x) + 0.5;
+                    const auto sample_y = static_cast<double>(span.y) + 0.5;
+                    auto interpolated_depth = triangle_depth(
+                        0U, 1U, 2U, sample_x, sample_y);
+                    if (!interpolated_depth && face.corner_count == 4U) {
+                        interpolated_depth = triangle_depth(
+                            0U, 2U, 3U, sample_x, sample_y);
+                    }
+                    if (!interpolated_depth) continue;
+                    const auto pixel = static_cast<std::size_t>(span.y) *
+                        static_cast<std::size_t>(render_width) +
+                        static_cast<std::size_t>(x);
+                    if (*interpolated_depth > depth[pixel]) continue;
+
+                    std::array<std::uint8_t, 3> color = face.flat_rgb;
+                    if (face.texture_layer >= 0) {
+                        const auto layer = static_cast<std::size_t>(face.texture_layer);
+                        if (layer >= scene->scanline_textures.size()) continue;
+                        const auto& texture = scene->scanline_textures[layer];
+                        auto packed_uv = span.packed_uv +
+                            span.packed_uv_step *
+                                static_cast<std::uint32_t>(x - span.left_x);
+                        const auto sample_index = native_scanline_sample_index(
+                            packed_uv, texture.opaque_word,
+                            texture.sample_bytes.size());
+                        if (!sample_index) continue;
+                        const auto palette_index =
+                            static_cast<std::size_t>(texture.palette_base) +
+                            texture.sample_bytes[*sample_index];
+                        const auto palette_width = scene->scanline_palette.size() /
+                                                   (32U * 3U);
+                        if (palette_index >= palette_width) continue;
+                        const auto palette_offset =
+                            (static_cast<std::size_t>(std::clamp(
+                                 face.shade_level, 0, 31)) * palette_width +
+                             palette_index) * 3U;
+                        color = {scene->scanline_palette[palette_offset],
+                                 scene->scanline_palette[palette_offset + 1U],
+                                 scene->scanline_palette[palette_offset + 2U]};
+                    }
+                    covered[pixel] = 1U;
+                    depth[pixel] = *interpolated_depth;
+                    supersample_pixels[pixel] =
+                        pack_native_rgb_to_16(pixel_format, color);
+                }
+            }
+        }
+
+        if (!resolve_native_2x_rgb16(
+                supersample_pixels, static_cast<std::size_t>(render_width),
+                static_cast<std::size_t>(render_height), resolved_pixels,
+                static_cast<std::size_t>(viewport_width), 0U, 0U,
+                pixel_format)) {
+            throw std::runtime_error(
+                "native 2x RGB565 scanline resolve rejected its frame buffers");
+        }
+        for (int y = 0; y < viewport_height; ++y) {
+            for (int x = 0; x < viewport_width; ++x) {
+                const auto pixel = static_cast<std::size_t>(y) *
+                    static_cast<std::size_t>(viewport_width) +
+                    static_cast<std::size_t>(x);
+                const auto source_x = static_cast<std::size_t>(x) * 2U;
+                const auto source_y = static_cast<std::size_t>(y) * 2U;
+                const auto source_row = source_y *
+                    static_cast<std::size_t>(render_width) + source_x;
+                if (covered[source_row] != 0U ||
+                    covered[source_row + 1U] != 0U ||
+                    covered[source_row + static_cast<std::size_t>(render_width)] != 0U ||
+                    covered[source_row + static_cast<std::size_t>(render_width) + 1U] != 0U) {
+                    ++scanline_geometry_pixels;
+                }
+                const auto color = unpack_native_rgb_from_16(
+                    pixel_format, resolved_pixels[pixel]);
+                rgba[pixel * 4U] = color[0];
+                rgba[pixel * 4U + 1U] = color[1];
+                rgba[pixel * 4U + 2U] = color[2];
+                rgba[pixel * 4U + 3U] = 255U;
+            }
+        }
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, scanline_frame_texture);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, viewport_width, viewport_height,
+                     0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glUseProgram(scanline_frame_program);
+        glUniform1i(glGetUniformLocation(scanline_frame_program, "uFrame"), 0);
+        glViewport(0, 0, viewport_width, viewport_height);
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        glBindVertexArray(texture_vao);
+        const std::array<TextureVertex, 4> quad{{
+            {{-1.0F, -1.0F}, {0.0F, 1.0F}},
+            {{ 1.0F, -1.0F}, {1.0F, 1.0F}},
+            {{ 1.0F,  1.0F}, {1.0F, 0.0F}},
+            {{-1.0F,  1.0F}, {0.0F, 0.0F}},
+        }};
+        glBindBuffer(GL_ARRAY_BUFFER, texture_vbo);
+        glBufferSubData(GL_ARRAY_BUFFER, 0,
+            static_cast<GLsizeiptr>(quad.size() * sizeof(TextureVertex)), quad.data());
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+        glBindVertexArray(0);
+        glDepthMask(GL_TRUE);
+        glEnable(GL_DEPTH_TEST);
+        glUseProgram(0);
+    }
+
     void draw_atlas(int width, int height, bool grayscale) {
         if (scene == nullptr || scene->index_textures.empty()) return;
         const int panel_x = width * 3 / 4;
@@ -488,6 +1132,7 @@ struct NativeRenderer::Impl {
         glUniform1i(glGetUniformLocation(texture_program, "uIndices"), 0);
         glUniform1i(glGetUniformLocation(texture_program, "uPalette"), 1);
         glUniform1i(glGetUniformLocation(texture_program, "uGrayscale"), grayscale ? 1 : 0);
+        glUniform1i(glGetUniformLocation(texture_program, "uPaletteLevel"), 31);
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, scene->palette_texture);
         glActiveTexture(GL_TEXTURE0);
@@ -499,6 +1144,8 @@ struct NativeRenderer::Impl {
         const float cell_width = static_cast<float>(panel_width) / static_cast<float>(columns);
         const float cell_height = static_cast<float>(height) / static_cast<float>(rows);
         for (std::size_t i = 0; i < count; ++i) {
+            glUniform1i(glGetUniformLocation(texture_program, "uPaletteBase"),
+                        scene->texture_palette_bases[i]);
             const auto column = i % columns;
             const auto row = i / columns;
             const float margin = 8.0F;
@@ -572,20 +1219,52 @@ void NativeRenderer::draw(const OrbitCamera& camera,
 
     const auto matrices = camera.matrices(main_width, height);
     const auto mvp = multiply(matrices.projection, matrices.view);
+    impl_->scanline_native_viewport_clipping_succeeded = false;
+    impl_->last_draw_was_scanline = options.native_scanline_preview &&
+                                    !options.wireframe;
+    if (impl_->last_draw_was_scanline) {
+        impl_->draw_scanline_preview(mvp, camera, main_width, height,
+                                     options.backface_culling,
+                                     options.show_native_wheels);
+    } else {
     glUseProgram(impl_->mesh_program);
     glUniformMatrix4fv(glGetUniformLocation(impl_->mesh_program, "uMvp"),
                        1, GL_FALSE, mvp.data());
     glUniform1i(glGetUniformLocation(impl_->mesh_program, "uLighting"),
                 options.wireframe ? 0 : 1);
+    glUniform1i(glGetUniformLocation(impl_->mesh_program, "uIndexedTextures"), 0);
+    glUniform1i(glGetUniformLocation(impl_->mesh_program, "uPalette"), 1);
+    std::array<GLint, 9> texture_masks{};
+    std::copy(impl_->scene->texture_masks.begin(), impl_->scene->texture_masks.end(),
+              texture_masks.begin());
+    glUniform1iv(glGetUniformLocation(impl_->mesh_program, "uTextureMasks[0]"),
+                 static_cast<GLsizei>(texture_masks.size()), texture_masks.data());
+    std::array<GLint, 9> texture_palette_bases{};
+    std::copy(impl_->scene->texture_palette_bases.begin(),
+              impl_->scene->texture_palette_bases.end(),
+              texture_palette_bases.begin());
+    glUniform1iv(glGetUniformLocation(impl_->mesh_program, "uTexturePaletteBases[0]"),
+                 static_cast<GLsizei>(texture_palette_bases.size()),
+                 texture_palette_bases.data());
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, impl_->scene->indexed_texture_array);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, impl_->scene->palette_texture);
     if (options.wireframe) {
         glBindVertexArray(impl_->scene->wire_vao);
         glDrawElements(GL_LINES, impl_->scene->wire_count, GL_UNSIGNED_INT, nullptr);
     } else {
         glBindVertexArray(impl_->scene->solid_vao);
         glDrawElements(GL_TRIANGLES, impl_->scene->solid_count, GL_UNSIGNED_INT, nullptr);
+        if (options.show_native_wheels && impl_->scene->wheel_count > 0) {
+            glBindVertexArray(impl_->scene->wheel_vao);
+            glDrawElements(GL_TRIANGLES, impl_->scene->wheel_count,
+                           GL_UNSIGNED_INT, nullptr);
+        }
     }
     glBindVertexArray(0);
     glUseProgram(0);
+    }
     if (options.show_texture_atlas) {
         glViewport(0, 0, width, height);
         impl_->draw_atlas(width, height, options.grayscale_texture_indices);
@@ -624,6 +1303,7 @@ std::vector<std::uint8_t> NativeRenderer::read_rgba(int& width, int& height) {
 
 std::size_t NativeRenderer::read_geometry_coverage_pixels(int width, int height) {
     impl_->make_current();
+    if (impl_->last_draw_was_scanline) return impl_->scanline_geometry_pixels;
     const auto main_width = std::clamp(width * 3 / 4, 1, std::max(width, 1));
     const auto safe_height = std::max(height, 1);
     std::vector<float> depth(static_cast<std::size_t>(main_width) * safe_height, 1.0F);
@@ -632,6 +1312,11 @@ std::size_t NativeRenderer::read_geometry_coverage_pixels(int width, int height)
     if (glGetError() != GL_NO_ERROR) throw std::runtime_error("OpenGL depth read failed");
     return static_cast<std::size_t>(std::count_if(depth.begin(), depth.end(),
         [](float value) { return value < 0.99999F; }));
+}
+
+bool NativeRenderer::native_viewport_clipping_succeeded() const noexcept {
+    return impl_ != nullptr &&
+           impl_->scanline_native_viewport_clipping_succeeded;
 }
 
 } // namespace mcr::render

@@ -18,9 +18,10 @@ its executable, textures, sounds, or other proprietary assets.
 | --- | --- |
 | Research scaffold, CMake and tests | Ready |
 | Asphalt Duell artifact identity | Verified locally; canonical reference build |
-| REA/Ghidra investigation | Static startup/archive/DirectDraw/DirectSound paths plus MCR-04 vehicle loading and MCR-05 palette, face-channel, and normal helpers; final draw path remains open |
+| REA/Ghidra investigation | Hash-bound startup, archive, vehicle-material, projected-face, scanline, and DirectDraw evidence; final presentation and visibility semantics remain open |
 | `datfile.dat` content | 425-entry reader; bounded decoders include all 104 known vehicle resources |
-| MCR-05 native vehicle viewer | Active; SDL3/OpenGL viewer renders and validates all 104 resources; material fidelity is diagnostic |
+| MCR-05 native vehicle viewer | Complete; SDL3/OpenGL viewer renders the 104-resource catalog |
+| MCR-06 vehicle appearance reconstruction | Complete; indexed body textures, supported wheel assembly, and reproducible 104-resource pipeline; full original-image comparison remains open |
 | Native game window/input/audio | Vehicle-viewer window and controls exist; game timing/audio/gameplay are not implemented |
 | Gameplay-compatible vertical slice | Not started |
 | Full campaign and mod tooling | Not started |
@@ -53,6 +54,9 @@ cmake --build --preset core
 ctest --preset core
 ```
 
+See the [MCR-06 handoff](docs/mcr-06-handoff.md) for the current evidence
+boundary, 104-resource status, validation results, and deferred fidelity work.
+
 To regenerate the metadata-only catalog from your local extracted archive:
 
 ```sh
@@ -80,10 +84,12 @@ as an image, track or vehicle format.
    [historical MCR-00 goal](docs/goal-00.md), and
    [evidence workflow](docs/workflow.md).
 
-The static startup baseline and isolated Wine workflow have captured the
-driver and vehicle picker, including `Micro` and `Kleinwagen`; later picker
-choices are recorded as step-based inferences. No full gameplay or renderer
-compatibility is claimed. Start with
+The isolated picker workflow and process-memory probes cover all eight
+displayed vehicle rows and match each sampled row's indexed material buffers
+to variant 8. Started-race samples also bind all eight rows to their DAT
+geometry and compare covered mode-1 pixels with near-time original captures.
+These results do not establish full viewer-to-original image parity or a
+playable port. Start with
 the [artifact inventory](analysis/evidence/asphalt-duell-artifacts.md),
 [reader evidence](analysis/evidence/datfile-reader.md),
 [format specification](formats/datfile.md), and

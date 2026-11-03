@@ -1,8 +1,10 @@
 #include "mcr/render/vehicle_mesh.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
+#include <numbers>
 #include <set>
 
 namespace mcr::render {
@@ -37,7 +39,104 @@ namespace {
     return nx == 0.0 && ny == 0.0 && nz == 0.0;
 }
 
+// FUN_00451f30 sets the x87 rounding mode to truncate toward zero. The wheel
+// generator adds 0.5 before calling it, so keep that order (including for
+// negative values) instead of using std::round().
+[[nodiscard]] double native_truncate_after_half(double value) noexcept {
+    return std::trunc(value + 0.5);
+}
+
 } // namespace
+
+NativeTextureCoordinate native_texture_coordinate(
+    std::uint32_t packed_corner_word) noexcept {
+    const auto u = static_cast<std::int16_t>(packed_corner_word & 0xffffU);
+    const auto v = static_cast<std::int16_t>(packed_corner_word >> 16U);
+    return {static_cast<float>(u) / 256.0F,
+            static_cast<float>(v) / 64.0F};
+}
+
+std::optional<std::size_t> native_texture_sample_index(
+    std::uint32_t packed_corner_word, std::uint32_t opaque_word,
+    std::size_t sample_count) noexcept {
+    if (sample_count == 0U) return std::nullopt;
+    const auto u = static_cast<std::uint16_t>(packed_corner_word & 0xffffU);
+    const auto v = static_cast<std::uint16_t>(packed_corner_word >> 16U);
+    const auto address =
+        ((static_cast<std::uint32_t>(v >> 6U) & 0xffU) << 6U) |
+        (static_cast<std::uint32_t>(u >> 8U) & 0x3fU);
+    const auto index = static_cast<std::size_t>(address & (opaque_word >> 2U));
+    if (index >= sample_count) return std::nullopt;
+    return index;
+}
+
+bool native_face_uses_texture(const VehicleFace& face) noexcept {
+    // FUN_00417ae0 copies source byte +28 into internal face byte +44. The
+    // visible-face path uses a signed-char selector in FUN_00413e40; negative
+    // values take the flat-color path, while nonnegative selectors index the
+    // texture descriptor table in FUN_004142e0. Compare the byte directly so
+    // the signed-byte meaning does not depend on implementation-defined casts.
+    return face.texture_selector < 0x80U;
+}
+
+NativeWheelAssembly pose_native_wheel_assembly(
+    const NativeWheelAssembly& zero_angle_assembly,
+    double steering_radians, double spin_radians) noexcept {
+    auto result = zero_angle_assembly;
+    if (!std::isfinite(steering_radians) || !std::isfinite(spin_radians) ||
+        (steering_radians == 0.0 && spin_radians == 0.0)) {
+        return result;
+    }
+
+    // FUN_00416470 builds the pose in this order: X rotation by negative
+    // spin around the wheel center, odd-group X reflection, Z steering for
+    // groups 1/2, then static vehicle-space translation. The original matrix
+    // helper stores float coefficients after x87 trigonometry; this viewer
+    // pose is a geometric diagnostic and does not claim the later 8.8 pixel
+    // projection quantization.
+    const auto spin_angle = static_cast<float>(-spin_radians);
+    const auto spin_cosine = static_cast<double>(std::cos(spin_angle));
+    const auto spin_sine = static_cast<double>(std::sin(spin_angle));
+    const auto steering_angle = static_cast<float>(steering_radians);
+    const auto steering_cosine = static_cast<double>(std::cos(steering_angle));
+    const auto steering_sine = static_cast<double>(std::sin(steering_angle));
+
+    for (auto& vertex : result.vertices) {
+        if (vertex.wheel_id == 0U ||
+            vertex.wheel_id > zero_angle_assembly.wheels.size()) {
+            continue;
+        }
+        const auto& wheel = zero_angle_assembly.wheels[vertex.wheel_id - 1U];
+        const auto side_sign = (vertex.wheel_id & 1U) != 0U ? -1.0 : 1.0;
+        auto local_x = (vertex.position[0] - wheel.center[0]) * side_sign;
+        auto local_y = vertex.position[1] - wheel.center[1];
+        auto local_z = vertex.position[2] - wheel.center[2];
+
+        const auto spin_center = wheel.radius * 256.0;
+        local_z -= spin_center;
+        const auto spun_y = spin_cosine * local_y - spin_sine * local_z;
+        const auto spun_z = spin_sine * local_y + spin_cosine * local_z;
+        local_y = spun_y;
+        local_z = spun_z + spin_center;
+
+        local_x *= side_sign;
+        if (vertex.wheel_id < 3U) {
+            const auto steered_x = steering_cosine * local_x -
+                                   steering_sine * local_y;
+            const auto steered_y = steering_sine * local_x +
+                                   steering_cosine * local_y;
+            local_x = steered_x;
+            local_y = steered_y;
+        }
+
+        vertex.position = {
+            wheel.center[0] + local_x,
+            wheel.center[1] + local_y,
+            wheel.center[2] + local_z,
+        };
+    }
+    return result;
+}
 
 VehicleMeshResult prepare_vehicle_mesh(
     const formats::AsphaltDuellMeshPayloadView& payload) {
@@ -68,6 +167,123 @@ VehicleMeshResult prepare_vehicle_mesh(
         (static_cast<double>(bounds->minimum.y) + bounds->maximum.y) * 0.5,
         (static_cast<double>(bounds->minimum.z) + bounds->maximum.z) * 0.5,
     };
+    // The pinned mode-1 loader creates these four wheel groups in
+    // FUN_00415d20/FUN_00415ec0 and transforms them in FUN_00416470. The
+    // source-space values below follow the generated vertex writes and the
+    // wheel matrix's static translation/reflection. The batch baseline uses
+    // zero angle bytes. Interactive diagnostic poses step the traced steering
+    // and spin inputs, but this offline viewer does not import live game state.
+    if (payload.mode == 1U && payload.header_word_count >= 10U &&
+        payload.header_words[1] == 1U) {
+        const auto axle_front = static_cast<double>(
+            std::bit_cast<float>(payload.header_words[2]));
+        const auto axle_rear = static_cast<double>(
+            std::bit_cast<float>(payload.header_words[3]));
+        const auto vertical_offset = static_cast<double>(
+            std::bit_cast<float>(payload.header_words[4]));
+        const auto track_width = static_cast<double>(
+            std::bit_cast<float>(payload.header_words[5]));
+        const auto front_radius = static_cast<double>(
+            std::bit_cast<float>(payload.header_words[6]));
+        const auto rear_radius = static_cast<double>(
+            std::bit_cast<float>(payload.header_words[7]));
+        const auto wheel_width = static_cast<double>(
+            std::bit_cast<float>(payload.header_words[8]));
+        const std::array<double, 7> dimensions{
+            axle_front, axle_rear, vertical_offset, track_width,
+            front_radius, rear_radius, wheel_width};
+        const auto finite = std::all_of(dimensions.begin(), dimensions.end(),
+                                       [](double value) { return std::isfinite(value); });
+        if (finite && track_width > 0.0 && front_radius > 0.0 &&
+            rear_radius > 0.0 && wheel_width > 0.0) {
+            NativeWheelAssembly assembly;
+            const auto cap_selector = static_cast<std::uint8_t>(payload.textures.size());
+            constexpr double pixels_per_turn = 2.0 * std::numbers::pi_v<double>;
+            for (std::size_t wheel_index = 0; wheel_index < assembly.wheels.size();
+                 ++wheel_index) {
+                const auto wheel_id = static_cast<std::uint8_t>(wheel_index + 1U);
+                const auto radius = wheel_index < 2U ? front_radius : rear_radius;
+                const auto axle = wheel_index < 2U ? axle_front : axle_rear;
+                const auto side_sign = (wheel_id & 1U) != 0U ? -1.0 : 1.0;
+                auto& instance = assembly.wheels[wheel_index];
+                instance.center = {
+                    native_truncate_after_half(side_sign * track_width * 128.0),
+                    native_truncate_after_half(axle * 256.0),
+                    native_truncate_after_half(vertical_offset * 256.0),
+                };
+                instance.radius = radius;
+                instance.width = wheel_width;
+
+                const auto local_x_positive = native_truncate_after_half(
+                    wheel_width * 128.0);
+                const auto local_x_negative = native_truncate_after_half(
+                    -wheel_width * 128.0);
+                const auto translated_x = instance.center[0];
+                const auto translated_y = instance.center[1];
+                const auto translated_z = instance.center[2];
+                const auto wheel_vertex_base = static_cast<std::uint32_t>(wheel_index * 16U);
+                for (std::size_t segment = 0; segment < 8U; ++segment) {
+                    const auto angle = static_cast<double>(segment) *
+                                       (pixels_per_turn / 8.0);
+                    const auto local_y = native_truncate_after_half(
+                        radius * 256.0 * std::cos(angle));
+                    const auto local_z = native_truncate_after_half(
+                        radius * 256.0 * (std::sin(angle) + 1.0));
+                    for (std::size_t side = 0; side < 2U; ++side) {
+                        const auto raw_x = side == 0U ? local_x_positive : local_x_negative;
+                        const auto reflected_x = side_sign * raw_x;
+                        const auto local_index = segment * 2U + side;
+                        assembly.vertices[wheel_vertex_base + local_index] = {
+                            {translated_x + reflected_x,
+                             translated_y + local_y,
+                             translated_z + local_z},
+                            wheel_id};
+                    }
+                }
+
+                const auto first_face = static_cast<std::size_t>(wheel_index * 13U);
+                for (std::size_t segment = 0; segment < 8U; ++segment) {
+                    const auto current = static_cast<std::uint32_t>(segment * 2U);
+                    const auto next = static_cast<std::uint32_t>(((segment + 1U) % 8U) * 2U);
+                    assembly.faces[first_face + segment] = {
+                        {wheel_vertex_base + current,
+                         wheel_vertex_base + current + 1U,
+                         wheel_vertex_base + next + 1U,
+                         wheel_vertex_base + next},
+                        4U, wheel_id, 0xffU};
+                }
+
+                // The loader tessellates the exposed octagonal side into four
+                // tire triangles and a center quad. The quad selects the
+                // extra executable-owned material descriptor; its pixels are
+                // intentionally represented by a dark diagnostic fallback.
+                const auto cap_corner = [&](std::size_t angle_index) {
+                    return wheel_vertex_base +
+                           static_cast<std::uint32_t>(angle_index * 2U);
+                };
+                const auto triangle_base = first_face + 8U;
+                const std::array<std::array<std::size_t, 3>, 4> cap_triangles{{
+                    {{0U, 1U, 2U}}, {{2U, 3U, 4U}},
+                    {{4U, 5U, 6U}}, {{6U, 7U, 0U}},
+                }};
+                for (std::size_t i = 0; i < cap_triangles.size(); ++i) {
+                    const auto& indices = cap_triangles[i];
+                    assembly.faces[triangle_base + i] = {
+                        {cap_corner(indices[0]), cap_corner(indices[1]),
+                         cap_corner(indices[2]), cap_corner(indices[2])},
+                        3U, wheel_id, 0xffU};
+                }
+                constexpr std::uint32_t cap_u = 64U << 8U;
+                constexpr std::uint32_t cap_v = 16U << 6U;
+                assembly.faces[first_face + 12U] = {
+                    {cap_corner(0U), cap_corner(2U), cap_corner(4U), cap_corner(6U)},
+                    4U, wheel_id, cap_selector,
+                    {0U, cap_u, cap_u | (cap_v << 16U), cap_v << 16U}};
+            }
+            result.native_wheels = assembly;
+        }
+    }
+
     const auto extent_x = static_cast<double>(bounds->maximum.x) - bounds->minimum.x;
     const auto extent_y = static_cast<double>(bounds->maximum.y) - bounds->minimum.y;
     const auto extent_z = static_cast<double>(bounds->maximum.z) - bounds->minimum.z;
@@ -83,6 +299,16 @@ VehicleMeshResult prepare_vehicle_mesh(
         (static_cast<double>(bounds->maximum.y) - result.display_center[1]) * result.display_scale,
         (static_cast<double>(bounds->maximum.z) - result.display_center[2]) * result.display_scale,
     };
+    if (result.native_wheels) {
+        for (const auto& vertex : result.native_wheels->vertices) {
+            for (std::size_t axis = 0; axis < 3U; ++axis) {
+                const auto display = (vertex.position[axis] - result.display_center[axis]) *
+                                     result.display_scale;
+                result.display_minimum[axis] = std::min(result.display_minimum[axis], display);
+                result.display_maximum[axis] = std::max(result.display_maximum[axis], display);
+            }
+        }
+    }
 
     result.faces.reserve(payload.face_count);
     result.triangle_indices.reserve(static_cast<std::size_t>(payload.face_count) * 6U);
@@ -105,6 +331,7 @@ VehicleMeshResult prepare_vehicle_mesh(
         face.texture_selector = source_face->texture_selector;
         face.unknown_word = source_face->unknown_word;
         face.source_byte_31 = source_face->source_byte_31;
+        face.component_group_id = payload.component_group_id(face_index);
         for (std::size_t corner = 0; corner < source_face->corner_count; ++corner) {
             const auto source_index = source_face->vertex_indices[corner];
             if (source_index < 0) {
@@ -164,6 +391,19 @@ std::array<float, 3> viewer_position(const VehicleMesh& mesh,
         return {};
     }
     const auto point = as_double(mesh.source_vertices[vertex_index]);
+    return {
+        static_cast<float>((point[0] - mesh.display_center[0]) * mesh.display_scale),
+        static_cast<float>((point[1] - mesh.display_center[1]) * mesh.display_scale),
+        static_cast<float>((point[2] - mesh.display_center[2]) * mesh.display_scale),
+    };
+}
+
+std::array<float, 3> viewer_native_wheel_position(
+    const VehicleMesh& mesh, std::size_t vertex_index) noexcept {
+    if (!mesh.native_wheels || vertex_index >= mesh.native_wheels->vertices.size()) {
+        return {};
+    }
+    const auto& point = mesh.native_wheels->vertices[vertex_index].position;
     return {
         static_cast<float>((point[0] - mesh.display_center[0]) * mesh.display_scale),
         static_cast<float>((point[1] - mesh.display_center[1]) * mesh.display_scale),
