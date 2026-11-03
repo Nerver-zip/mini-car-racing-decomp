@@ -17,17 +17,20 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - name: Install pinned graphical build dependencies
+      - name: Install graphical and Python test dependencies
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
             libsdl3-dev=3.4.2+ds-1ubuntu1 \
-            libgl-dev libgl1-mesa-dri libglx-mesa0 mesa-utils xserver-xorg-core xvfb xauth
-      - name: Record graphics dependency versions
+            libgl-dev libgl1-mesa-dri libglx-mesa0 mesa-utils python3-pil \
+            xserver-xorg-core xvfb xauth
+      - name: Record graphics and Python dependency versions
         run: |
           dpkg-query -W -f='${Package} ${Version}\n' libsdl3-dev libgl-dev libgl1-mesa-dri libglx-mesa0 xvfb
           dpkg-query -W -f='${Package} ${Version}\n' xserver-xorg-core
+          dpkg-query -W -f='${Package} ${Version}\n' python3-pil
           dpkg-query -W mesa-utils
+          python3 -c "import PIL; print(f'Pillow {PIL.__version__}')"
       - name: Configure
         run: cmake --preset dev
       - name: Build

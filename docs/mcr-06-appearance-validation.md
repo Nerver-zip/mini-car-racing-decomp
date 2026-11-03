@@ -13,9 +13,10 @@ disposition.
 
 The existing public `ci.yml` remains asset-free. It builds the native viewer
 and graphics-free core, runs synthetic decoder/material tests, and performs a
-synthetic OpenGL smoke draw. Optional local-asset CTest cases return skip code
-77 when the canonical DAT is absent. No public workflow downloads the game or
-receives asset credentials.
+synthetic OpenGL smoke draw. It installs `python3-pil` for the headless input
+helper's bounded-argument safety tests and verifies the import before CTest.
+Optional local-asset CTest cases return skip code 77 when the canonical DAT is
+absent. No public workflow downloads the game or receives asset credentials.
 
 ## Protected canonical-asset workflow
 
