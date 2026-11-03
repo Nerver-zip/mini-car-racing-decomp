@@ -34,7 +34,7 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
 - [MCR-05 native vehicle renderer evidence](MCR-05-NATIVE-VEHICLE-RENDERER.md)
 - [MCR-06 vehicle appearance evidence](MCR-06-VEHICLE-APPEARANCE.md) (large
   dated record; search by `FUN_` name or date), with its
-  [generated 104-resource stage matrix](MCR-06-STAGE-MATRIX.md) and the
+  [104-resource stage matrix](MCR-06-STAGE-MATRIX.md) (generated block between markers, dated evidence maintained by hand) and the
   [visibility-resource audit](mcr06-visibility-resource-audit.json)
 - [Archive reader baseline](DATFILE-READER.md)
 

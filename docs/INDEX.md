@@ -105,7 +105,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md](../analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md) | Vehicle-model resource reconstruction. |
 | [analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md](../analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md) | Native renderer evidence. |
 | [analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md) | MCR-06 appearance evidence (large; search by `FUN_` name). |
-| [analysis/evidence/MCR-06-STAGE-MATRIX.md](../analysis/evidence/MCR-06-STAGE-MATRIX.md) | Generated 104-resource stage matrix. |
+| [analysis/evidence/MCR-06-STAGE-MATRIX.md](../analysis/evidence/MCR-06-STAGE-MATRIX.md) | 104-resource stage matrix: one generator-owned marked block plus hand-maintained dated evidence; regeneration refuses to overwrite manual content. |
 
 ## Architecture decisions
 

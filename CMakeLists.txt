@@ -226,6 +226,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME mcr03-dat-read-trace
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mcr03_dat_read_trace.py")
+      add_test(NAME mcr06-stage-matrix-preservation
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mcr06_stage_matrix_preservation.py")
       add_test(NAME datfile-catalog-cli
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/datfile_catalog_cli_test.py"
