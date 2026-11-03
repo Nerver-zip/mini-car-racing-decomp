@@ -230,6 +230,13 @@ if(MCR_BUILD_TESTS)
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/datfile_catalog_cli_test.py"
                 "$<TARGET_FILE:mcr_datfile_catalog>")
+      add_test(NAME docs-validation
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/check_docs.py"
+                --root "${CMAKE_CURRENT_SOURCE_DIR}")
+      add_test(NAME docs-validator-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_check_docs.py")
       if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_test(NAME headless-runner-safety
           COMMAND "${Python3_EXECUTABLE}"
