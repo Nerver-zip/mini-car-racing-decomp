@@ -55,18 +55,18 @@ row-code meaning or apply masks to the native viewer.
   allocation still has a source-XYZ lifecycle discrepancy; that is separate
   from the started-race geometry match.
 
-**Regeneration:** rewrite only the marked block, with
+**Regeneration:** the marked block regenerates in place with
 `analysis/scripts/render_mcr06_stage_matrix.py --output analysis/evidence/MCR-06-STAGE-MATRIX.md`
 and the sidecar options used by the most recent regeneration in
 [the appearance validation notes](../../docs/MCR-06-APPEARANCE-VALIDATION.md)
 (`--help` lists them). The script never touches the frontmatter, the sections
-before the block or the sections after it. It refuses a target without exactly
-one valid marker pair, and it refuses a block that holds lines the current
-generator cannot reproduce, because regenerating would erase them. At present
-two paragraphs in the block (the picker-model paragraph and the
-component-group paragraph) hold sentences that the generator text does not
-produce, so regenerating this file is refused until those sentences are
-reconciled with the generator.
+before the block or the sections after it. Before writing, it checks that the
+target has exactly one valid marker pair and that the block holds only lines the
+current generator reproduces; a target that fails either check is left unchanged.
+Hand-written amendments live in the labelled section `### Manual amendments to the
+generated block above`, which follows the `END GENERATED` marker. Each amendment
+names the generated paragraph it amends. Where an amendment supersedes a generated
+sentence or clause, the block keeps the generator's text.
 
 See the [appearance evidence](MCR-06-VEHICLE-APPEARANCE.md) for the pinned
 binary identity, function mappings, and dated run records.
@@ -478,7 +478,7 @@ Buffer-free trace SHA-256 values are `7ede2e4d1fab9d50dba93c10aea6da704c4c21125a
 
 ## Picker model, variant candidate, and projection review
 
-Runtime labels map to model rows through the pinned MCR-04 text table. The picker setup/preload loop indexes eight 108-byte table records through child `+0x16cc` and reads each record's `+0x10` model/variant selector. In the isolated run, the eight corresponding variant-8 DAT payloads are the final eight distinct first-read resources, consecutively in the same row order. This supports variant-8 preload for each row. A later memory sample observes the live row separately at child `+0x1820` and identifies the selected preview renderer and face-table pointer, but does not map the pointer to a DAT variant. Color ranking independently places variant 8 first in 30/32 comparisons, with the Kleinwagen 8/12 split noted above.
+Runtime labels map to model rows through the pinned MCR-04 text table. The picker loop updates one preview child's row field through rows 0–7; its resource lookup reads the current 108-byte table record's `+0x10` model/variant selector. In the isolated run, the eight corresponding variant-8 DAT payloads are the final eight distinct first-read resources, consecutively in the same row order. This supports variant 8 being loaded for each row update in this run, while the live field value and submitted render pointer remain unsampled. Color ranking independently places variant 8 first in 30/32 comparisons, with the Kleinwagen 8/12 split noted above.
 
 A focused 2-degree sweep samples 11 yaws within ±10° of each model's prior 10-degree candidate. Mean normalized silhouette IoU is 0.775730 with projected-winding culling off and 0.785714 on. Culling-on wins 6 rows and loses 2; this local search does not establish a global best angle or native visibility. The scores also do not compare screen scale, position, lighting, occlusion, or pixels.
 
@@ -634,10 +634,19 @@ Pipeline order: Geometry / Decode / Pixel / UV / Material / Apply / Groups / Whe
 
 The mode-1 loader generates two 16-vertex front/rear wheel pairs using the header radii and width, then emits eight side quads, four tire-side triangles, and one cap quad per wheel. `FUN_00416470` selects the front/rear axle offsets and alternates lateral reflection. The same function applies field `+0x284` as steering to wheel group markers 1-2 and field `+0x288` as spin to all four markers; `FUN_00423c50` fills these fields from angle bytes in both type-0 render queues. The viewer steps those byte inputs through its geometric diagnostic but does not sample live game state. `FUN_00415ec0` maps the cap quad across the embedded 64×16 descriptor. The viewer reads its 16-entry palette and indexed pixels from the hash-pinned executable at file offset 397432 and binds them as a separate palette-backed layer. Live per-frame values, matched nonzero-angle projection, native lighting, and exact raster parity remain open.
 
-The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Native per-face orientation checks are traced, while the course row-run mask, runtime viewport offsets, exact lighting, and full geometry-byte match remain open. The process-memory probe directly matches the displayed row at `+0x1820`, its complete live texture set to variant 8, and the source face-selector/group sequences to the live array prefixes for rows 0–7; it does not compare vertices, corner indices, UVs, colors, or generated-face contents. Paired isolated race-entry traces load visibility candidate DAT 0 for the initial green/hillside course and DAT 1 after one next-arrow step to the desert course, while both runs load vehicle DAT 287. The selector pair and applied course group mask remain unknown. Protected remote validation is unavailable: the protected workflow is on `main` since PR #8, but GitHub reports no branch protection, environment, or self-hosted runner, and no protected run exists. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/MCR-06-APPEARANCE-VALIDATION.md).
+The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Runtime offsets, renderer row-span masks, exact lighting, live angle values, and the current row's submitted DAT-to-pixel pointer remain open. The ordered runtime/static trace supports variant 8 for each row update in the captured picker setup; Paired isolated race-entry traces load visibility candidate DAT 0 for the initial green/hillside course and DAT 1 after one next-arrow step to the desert course, while both runs load vehicle DAT 287. The selector pair and applied group mask remain unknown. Two Straßenkreuzer race-entry runs read DAT 261 twice and DAT 287 once each; the initial course loads candidate DAT 0, and one course-arrow step changes it to candidate DAT 1. The exact submitted pointer and applied row-run mask remain unobserved. Protected remote validation is unavailable: the protected workflow is on `main` since PR #8, but GitHub reports no branch protection, environment, or self-hosted runner, and no protected run exists. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/MCR-06-APPEARANCE-VALIDATION.md).
 The 104 PPM captures in `analysis/raw/mcr06-native-all-variants-v26-angle-trace` are byte-identical to `analysis/raw/mcr06-native-all-variants-v25-native-viewport`.
 
 <!-- END GENERATED: analysis/scripts/render_mcr06_stage_matrix.py -->
+
+### Manual amendments to the generated block above
+
+Hand-written sentences moved out of the generated block, verbatim. Each names the generated paragraph it amends; where it supersedes a generated sentence or clause, the block keeps the generator's text.
+
+(Amends the picker-model paragraph; supersedes the generated picker-loop sentence:) The picker setup/preload loop indexes eight 108-byte table records through child `+0x16cc` and reads each record's `+0x10` model/variant selector. (Amends the picker-model paragraph; supersedes the generated variant-8 loading sentence:) This supports variant-8 preload for each row. (Amends the picker-model paragraph:) A later memory sample observes the live row separately at child `+0x1820` and identifies the selected preview renderer and face-table pointer, but does not map the pointer to a DAT variant.
+
+(Amends the component-group paragraph; supersedes the generated open-items sentence:) Native per-face orientation checks are traced, while the course row-run mask, runtime viewport offsets, exact lighting, and full geometry-byte match remain open. (Amends the component-group paragraph; supersedes the generated `ordered runtime/static trace` clause:) The process-memory probe directly matches the displayed row at `+0x1820`, its complete live texture set to variant 8, and the source face-selector/group sequences to the live array prefixes for rows 0–7; it does not compare vertices, corner indices, UVs, colors, or generated-face contents. (Amends the component-group paragraph; supersedes the generated selector-pair sentence:) The selector pair and applied course group mask remain unknown.
+
 ## 2026-11-02 runtime picker angle calibration across all rows
 
 An isolated follow-up filled the timing gap in the first Micro sample. Run

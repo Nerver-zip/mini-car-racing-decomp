@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Preservation regressions for the marker-delimited MCR-06 stage matrix.
 
-Synthetic tests only: no game assets, raw run reports or Pillow are needed.
+The synthetic tests need no game assets, raw run reports or Pillow. The final test
+regenerates a temporary copy of the tracked matrix from the locally cited report when
+that ignored run output is present, and skips with a message when it is absent.
 """
 
 import importlib.util
@@ -236,6 +238,68 @@ class GeneratorHelpTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("BEGIN/END", result.stdout)
         self.assertIn("refused", result.stdout)
+
+
+# Inputs of the latest regeneration documented in docs/MCR-06-APPEARANCE-VALIDATION.md
+# (2026-11-02 selected model and picker projection section), as repository-relative paths.
+CITED_REPORT = "analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json"
+CITED_OPTIONS = (
+    ("--capture-dir", "analysis/raw/mcr06-native-all-variants-v26-angle-trace"),
+    ("--previous-capture-dir", "analysis/raw/mcr06-native-all-variants-v25-native-viewport"),
+    ("--color-ranking-report",
+     "analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/variant-color-ranking.json"),
+    ("--runtime-dat-read-report",
+     "analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/dat-read-summary.json"),
+    ("--race-entry-dat-read-report",
+     "analysis/raw/runtime-traces/mcr03/followup/20261102T154348Z-1104517/dat-read-summary.json"),
+    ("--alternate-course-dat-read-report",
+     "analysis/raw/runtime-traces/mcr03/followup/20261102T160102Z-1107036/dat-read-summary.json"),
+    ("--alternate-vehicle-dat-read-report",
+     "analysis/raw/runtime-traces/mcr03/followup/20261102T161245Z-1109065/dat-read-summary.json"),
+    ("--alternate-vehicle-course-dat-read-report",
+     "analysis/raw/runtime-traces/mcr03/followup/20261102T162846Z-1111593/dat-read-summary.json"),
+    ("--selected-model-projection-report",
+     "analysis/raw/runtime-traces/mcr03/followup/20261102T161245Z-1109065/variant-projection-fit.json"),
+    ("--picker-angle-off-report", "analysis/raw/mcr06-picker-fine-angle-v1/angle-review-v8-culling-off.json"),
+    ("--picker-angle-on-report", "analysis/raw/mcr06-picker-fine-angle-v1/angle-review-v8-culling-on.json"),
+    ("--projection-fit-report", "analysis/raw/mcr06-picker-fine-angle-v1/global-projection-fit-v2.json"),
+)
+
+
+class CitedReportRegenerationTest(unittest.TestCase):
+    def test_tracked_block_regenerates_in_place_from_the_cited_report(self):
+        if not (ROOT / CITED_REPORT).exists():
+            self.skipTest(
+                f"cited report {CITED_REPORT} is absent (ignored local run output); "
+                "the in-place regeneration check is skipped"
+            )
+        missing = [path for _, path in CITED_OPTIONS if not (ROOT / path).exists()]
+        if missing:
+            self.skipTest("cited sidecar inputs are absent, so the in-place regeneration check "
+                          "is skipped: " + ", ".join(missing))
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = pathlib.Path(tmp) / "MCR-06-STAGE-MATRIX.md"
+            copy.write_bytes(TRACKED.read_bytes())
+            command = [sys.executable, str(GENERATOR), "--report", CITED_REPORT, "--output", str(copy)]
+            for flag, path in CITED_OPTIONS:
+                command += [flag, path]
+            result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            regenerated = copy.read_bytes()
+
+        tracked = TRACKED.read_bytes()
+        begin_marker, end_marker = BEGIN.encode("utf-8"), END.encode("utf-8")
+        self.assertEqual(
+            regenerated[:regenerated.index(begin_marker)],
+            tracked[:tracked.index(begin_marker)],
+            "text before the BEGIN marker changed",
+        )
+        self.assertEqual(
+            regenerated[regenerated.index(end_marker):],
+            tracked[tracked.index(end_marker):],
+            "text from the END marker onward changed",
+        )
+        self.assertEqual(regenerated, tracked)
 
 
 if __name__ == "__main__":
