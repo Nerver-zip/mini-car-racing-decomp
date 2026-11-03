@@ -1,3 +1,14 @@
+---
+title: "Native Vehicle Viewer Guide"
+summary: "How to build and run the SDL3/OpenGL vehicle viewer, its controls, material caveats and the complete-catalog validation command."
+category: guide
+status: current
+tags:
+  - viewer
+  - usage
+  - rendering
+---
+
 # MCR-05 — Native vehicle viewer
 
 The viewer is an SDL3 window with an OpenGL 3.3 Core renderer. It reads the
@@ -51,7 +62,7 @@ The viewer defaults to `extracted/asphalt-duell/datfile.dat` if `--dat` is
 omitted. It validates the DAT index and each selected payload before upload.
 The current executable does not independently calculate the archive SHA-256;
 the model map must only be used with the canonical DAT identified in
-[ADR-0001](decisions/0001-asphalt-duell-reference.md).
+[ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
 ## Controls and status
 
@@ -108,7 +119,7 @@ lighting, exact quad-edge rounding, row orientation relative to the picker,
 live wheel-angle values, and original pixel parity remain unresolved. The
 wheel pose controls visualize the statically traced matrix order but do not
 apply the native 8.8 dynamic-wheel projection. See the
-[MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
+[MCR-06 evidence note](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md).
 
 ## Repeatable local catalog validation
 
@@ -136,7 +147,7 @@ passes. Selector binding and the captured RGB565 masks are applied; other
 display modes, live wheel-angle values, light direction, exact quad
 interpolation, and original pixel comparison remain open. `unverified` and
 `not_compared` do not count as appearance passes. See the
-[MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md).
+[MCR-06 evidence note](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md).
 `--capture-defaults` writes the eight default-variant PPMs; `--capture-all`
 writes captures for all 104 pairs. The reports and full-resolution PPMs remain
 under ignored `analysis/raw/` and must not be committed. Curated visual sheets
@@ -173,4 +184,4 @@ unread. The selector-to-texture binding is traced and implemented. Remaining
 fidelity work is to read the selected runtime DAT variant, match the recovered
 picker projection and rotation in the viewer, recover lighting and exact quad
 rasterization, and establish matched pixel parity. See the current
-[MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
+[MCR-06 appearance evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md).

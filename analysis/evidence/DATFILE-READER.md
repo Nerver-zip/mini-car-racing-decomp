@@ -1,3 +1,13 @@
+---
+title: "datfile.dat Index and Reader Evidence"
+summary: "Static analysis of how the executable reads the datfile.dat offset/length index, with RVAs and the local bounded reads used to confirm it."
+category: evidence
+status: current
+tags:
+  - datfile
+  - reader
+---
+
 # Evidence: `datfile.dat` index and reader
 
 - Investigation date: 2026-10-31
@@ -76,7 +86,7 @@ layout is established strongly enough for a small reconstruction experiment?
 
 ## Reproduction
 
-The layout reproduction in `formats/datfile.md` reads the first 3,400 bytes
+The layout reproduction in `formats/DATFILE.md` reads the first 3,400 bytes
 plus a 24-byte header at entry 139; it does not extract or write a payload.
 Ghidra procedures can be revisited on the hash-pinned executable with:
 

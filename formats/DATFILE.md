@@ -1,3 +1,13 @@
+---
+title: "datfile.dat Index Specification"
+summary: "Specification of the fixed 425-entry little-endian offset/length index for the pinned Asphalt Duell archive."
+category: specification
+status: current
+tags:
+  - format
+  - datfile
+---
+
 # Asphalt Duell `datfile.dat` index
 
 ## Scope and identity
@@ -72,7 +82,7 @@ recognized signature, RIFF/WAVE at entry 366; the other 424 entry starts are
 7.116328 bits per byte, with a mean of 4.660824. These features do not identify
 a compression codec or prove that other entries are uncompressed. The index
 itself contains only offsets and lengths; track and vehicle payloads remain
-unresolved. See the [catalog evidence](../analysis/evidence/datfile-catalog.md)
+unresolved. See the [catalog evidence](../analysis/evidence/DATFILE-CATALOG.md)
 for exact methodology and per-entry metadata.
 
 Entry 139 has a verified bounded structure for this exact specimen: 8,757
@@ -84,8 +94,8 @@ many three-byte records. It converts the final two bytes as a source 5:6:5
 color and leaves the first byte unchanged. On the local specimen, 512 rows
 contain 2,719 records, including 167 zero-count rows, and the parser consumes
 all 8,757 bytes. Row-count semantics beyond the number of records are unknown.
-See the [resource-139 specification](resource139.md) and
-[evidence note](../analysis/evidence/resource-139.md).
+See the [resource-139 specification](RESOURCE139.md) and
+[evidence note](../analysis/evidence/RESOURCE-139.md).
 
 The color path is more specific: `FUN_00440fd0` obtains the DirectDraw
 surface's pixel format, and `FUN_00450040` passes the three masks into

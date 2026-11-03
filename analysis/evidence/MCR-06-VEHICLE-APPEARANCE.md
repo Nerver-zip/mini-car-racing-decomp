@@ -1,3 +1,16 @@
+---
+title: "MCR-06 Vehicle Appearance Reconstruction Evidence"
+summary: "Large dated evidence record of the MCR-06 investigation: DAT-to-texture path, projection, scanline, RGB565 resolve, wheel geometry, visibility rows, runtime observations and remaining parity gaps. Search by FUN_ name or date rather than reading linearly."
+category: evidence
+status: current
+tags:
+  - rendering
+  - vehicles
+  - textures
+  - runtime
+  - mcr-06
+---
+
 # MCR-06 — Vehicle appearance reconstruction evidence
 
 ## Scope and artifact identity
@@ -60,14 +73,14 @@ Canonical inputs:
 
 The files remain local under ignored `original/` and `extracted/` paths. The
 canonical identities were checked with `sha256sum` in this work session and
-match [ADR-0001](../../docs/decisions/0001-asphalt-duell-reference.md).
+match [ADR-0001](../../docs/decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
 ## DAT bytes through native objects
 
 | Source bytes or behavior | Native interpretation | Confidence and evidence boundary |
 | --- | --- | --- |
 | DAT IDs 253–356 | `FUN_0044ee10` (RVA `0x4ee10`) indexes an 8 × 13 model/variant table; `DAT_0046c990` supplies variant offsets and `DAT_0046c9c4` the resource IDs. | Observed in MCR-04 static evidence. Numeric variant correspondence across rows is not proof of shared named skins. |
-| Mode-1 resource header, signed coordinate words, 32-byte face records, palette words, texture headers, and indexed sample bytes | `FUN_00417ae0` (RVA `0x17ae0`) advances the resource cursor and builds native arrays. The C++ parser preserves opaque bytes and exposes the same bounded layout. | Observed in the pinned executable; see [MCR-04](mcr-04-semantic-resource-reconstruction.md) and [the format specification](../../formats/asphalt-duell-mesh-payload.md). |
+| Mode-1 resource header, signed coordinate words, 32-byte face records, palette words, texture headers, and indexed sample bytes | `FUN_00417ae0` (RVA `0x17ae0`) advances the resource cursor and builds native arrays. The C++ parser preserves opaque bytes and exposes the same bounded layout. | Observed in the pinned executable; see [MCR-04](MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md) and [the format specification](../../formats/ASPHALT-DUELL-MESH-PAYLOAD.md). |
 | Texture sample byte `s` | Loader reads the palette word at `palette + 4*s`. The textured-face path reads that one-byte sample and then a 16-bit palette-ramp entry. | Lookup is observed in `FUN_00417ae0` and `FUN_004142e0`; the portable preparation rejects samples outside the decoded palette. |
 | Face bytes `+8..+23` | `FUN_00416b40` copies four packed pairs to the internal face. `FUN_004142e0` reads each pair as two signed 16-bit coordinates. | Static code identifies them as texture coordinates: the low halfword supplies horizontal U at 1/256 texel; the high halfword supplies vertical V at 1/64 texel. The preview keeps the pairs unwrapped for interpolation. |
 | Face bytes `+24..+26` | `FUN_00415550` (`0x15550`) truncates the three source bytes to the red, green, and blue channel widths obtained from DirectDraw. `FUN_00413e40` (`0x13e40`) multiplies these quantized values by the face level and packs them at the corresponding mask shifts for the flat-color path. | Channel order and integer operations are observed. The viewer uses the same order and operations after deriving a face level from its inferred light direction. |
@@ -736,7 +749,7 @@ surface's `GetPixelFormat` call is visible at line 10956. This verifies the
 mask layout for that Wine run. Other display modes and drivers can return
 different masks; the conversion API accepts validated contiguous RGB masks.
 DirectDraw surface `Blt`, `BltFast`, and `Flip` calls are documented in
-[startup/platform evidence](startup-and-platform.md).
+[startup/platform evidence](STARTUP-AND-PLATFORM.md).
 
 The old picker screenshot shows textured bodies, windows, and wheels, but a
 screenshot alone cannot identify their resource origin or transform path.
@@ -1077,7 +1090,7 @@ sample rate strongly suggest a positional sound-event request, but no traced
 consumer yet proves the queue ID is resolved through that DAT entry. This path
 is not evidence for wheel geometry or a wheel mesh binding. The WAV metadata
 and its interpretation limits are recorded in the
-[archive catalog evidence](datfile-catalog.md).
+[archive catalog evidence](DATFILE-CATALOG.md).
 
 `FUN_0040e960` also derives coordinates using `+0x7dc`, then fills 16-byte
 records in a caller-provided buffer; its only observed caller is
@@ -1359,7 +1372,7 @@ hash-pinned DAT and EXE. All 104 model/variant pairs pass geometry, texture
 decode, pixel conversion, UV addressing, material binding, texture
 application, component-group metadata, generated wheel geometry, GPU draw,
 visible geometry, and integer scanline render stages. Every row remains
-`NOT_COMPARED` against original imagery. The full [104-row stage matrix](mcr-06-stage-matrix.md)
+`NOT_COMPARED` against original imagery. The full [104-row stage matrix](MCR-06-STAGE-MATRIX.md)
 includes the new integer-scanline result. The 104-vehicle catalog and
 four-vehicle picker review show the optional integer preview next to the
 isolated original crops; they are qualitative comparisons because camera,
@@ -1395,7 +1408,7 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --report analysis/raw/mcr06-stage-matrix-textured-v18-scanline.json \
   --capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v17-picker-camera \
-  --output analysis/evidence/mcr-06-stage-matrix.md
+  --output analysis/evidence/MCR-06-STAGE-MATRIX.md
 ```
 
 The v18 batch completed with 104 resources visible and zero failures under
@@ -1529,7 +1542,7 @@ visible with zero failures. Schema 7 reports the wheel geometry stage as
 all other reported viewer stages also pass 104/104. The reference status
 remains `not_compared` for every model/variant because camera, scale, lighting,
 runtime variant, and rasterization are not matched. The new report and PPMs
-remain ignored under `analysis/raw/`; the tracked [full matrix](mcr-06-stage-matrix.md)
+remain ignored under `analysis/raw/`; the tracked [full matrix](MCR-06-STAGE-MATRIX.md)
 contains only summaries and per-resource pipeline counts.
 
 The refreshed eight-row sheet (`vehicle-variant-review-v16.png`), rows 2–5
@@ -1693,7 +1706,7 @@ Rechecked the schema-9 v19 report and captures bound to the canonical
 executable and DAT hashes above. Both v18 and v19 contain the same 104 PPM
 filenames, and every capture is byte-identical across runs. The v19 report
 records 104 visible resources and zero failures. Regenerating
-`analysis/evidence/mcr-06-stage-matrix.md` from the v19 report and captures
+`analysis/evidence/MCR-06-STAGE-MATRIX.md` from the v19 report and captures
 produced no diff.
 
 Regenerated the eight-label picker sheet, rows 2–5 variant sheet, 104-vehicle
@@ -1728,7 +1741,7 @@ cell counts, span-pointer bounds, row indices, and list terminators. Across
 the candidates it decoded 551,660 cells, 61,109 indirect-span cells, and
 1,821,529 packed records with zero bounds or termination failures. No source
 payload bytes are written to the report. The format subset and exact field
-limits are documented in formats/asphalt-duell-visibility-map.md.
+limits are documented in formats/ASPHALT-DUELL-VISIBILITY-MAP.md.
 
 This resolves static run-code expansion and decodes every resource reachable
 from the lookup table. It does not identify which resource or view mask was
@@ -1898,7 +1911,7 @@ variant sheet from v21; each is byte-identical to the corresponding v18 image.
 The refreshed six-pose row-2 sheet is also byte-identical to the v4 sheet
 already attached to Draft PR #8, so no duplicate media upload was needed.
 
-The tracked [stage matrix](mcr-06-stage-matrix.md) now points to the v21 report
+The tracked [stage matrix](MCR-06-STAGE-MATRIX.md) now points to the v21 report
 and contains all 104 rows. Visibility masks remain `NOT_APPLIED` and all
 original-reference comparisons remain `NOT_COMPARED`; these local pipeline
 passes and qualitative sheets do not establish pixel parity.
@@ -1921,7 +1934,7 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --report analysis/raw/mcr06-stage-matrix-textured-v21-20261102.json \
   --capture-dir analysis/raw/mcr06-native-all-variants-v21-rowrun \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v18-scanline \
-  --output analysis/evidence/mcr-06-stage-matrix.md
+  --output analysis/evidence/MCR-06-STAGE-MATRIX.md
 ```
 
 ## 2026-11-02 update: trace the type-3 projected line overlay
@@ -2832,7 +2845,7 @@ vehicle picker. One row cycle captured the visible labels at 52, 56, 60, 64,
 68, 72, 76, and 80 seconds: `Kleinwagen`, `Straßenkreuzer`, `Kleinlaster`,
 `Transporter`, `Multi`, `Meloreas`, `Hengst`, then `Micro`. The screenshots and
 input logs are local under the ignored run directory. Their hashes and
-label-to-row mapping are recorded in the [updated stage matrix](mcr-06-stage-matrix.md).
+label-to-row mapping are recorded in the [updated stage matrix](MCR-06-STAGE-MATRIX.md).
 A later scheduled repeat, `20261102T140735Z-1088123`, remained at the main menu
 and read only startup/profile resources; it is excluded from the picker sample.
 
@@ -2921,7 +2934,7 @@ projected-winding culling off and 0.775150 on. Culling-on improves five rows
 and reduces three; the best yaw is unchanged for each row. The small mixed
 change does not establish native visibility behavior, so the 104-resource
 baseline stays culling-off. The per-row angles, scores, deltas, and screenshot
-hashes are in the [stage matrix](mcr-06-stage-matrix.md).
+hashes are in the [stage matrix](MCR-06-STAGE-MATRIX.md).
 
 A scale-preserving comparison then keeps each viewer silhouette at its
 captured pixel dimensions and aligns only its bounding-box center to the
@@ -2934,7 +2947,7 @@ and -4 to +6 vertically. This indicates that the viewer's captured model
 scale is already close to the picker thumbnails, while the remaining center
 offset varies by row. It does not recover the native viewport transform or
 establish pixel parity. The measurement method and per-row values are recorded
-in the [stage matrix](mcr-06-stage-matrix.md).
+in the [stage matrix](MCR-06-STAGE-MATRIX.md).
 
 A shared-fit diagnostic applies one scale and one center-relative translation
 to all eight matching variant-8 sweeps, while allowing each row to select its
@@ -2944,7 +2957,7 @@ no added fit (`+0.010548`, six rows improved). Independent per-row centering
 scores `0.767115`, showing that a common transform explains some but not all
 of the row offsets and shape differences. This is an empirical screenshot fit,
 not a recovered native projection. Per-row yaws and scores are recorded in the
-[stage matrix](mcr-06-stage-matrix.md).
+[stage matrix](MCR-06-STAGE-MATRIX.md).
 
 ### Evidence status
 
@@ -2986,7 +2999,7 @@ to `0.774340` off and from `0.770136` to `0.783577` on. These are measured
 shape/placement diagnostics against the eight isolated game screenshots; they
 do not compare lighting, visibility masks, texture pixels, or rasterization.
 The detailed row scores and selected angles are in the [refreshed stage
-matrix](mcr-06-stage-matrix.md).
+matrix](MCR-06-STAGE-MATRIX.md).
 
 Re-fitting one shared scale and translation over the focused candidates selects
 scale `1.0050` and center-relative translation `(-2.0, +0.0)` pixels. Within
@@ -3070,7 +3083,7 @@ original-image row remains `NOT_COMPARED`.
 The machine-readable DAT summary is
 `analysis/raw/runtime-traces/mcr03/followup/20261102T154348Z-1104517/dat-read-summary.json`;
 the screenshots, full trace, pre/post hash checks, and runner logs stay under
-ignored `analysis/raw/`. The [stage matrix](mcr-06-stage-matrix.md) records the
+ignored `analysis/raw/`. The [stage matrix](MCR-06-STAGE-MATRIX.md) records the
 race-entry read counts and screenshot hashes.
 
 ## 2026-11-02 follow-up: course choice and visibility-resource selection
@@ -3107,7 +3120,7 @@ render pointer, mask, and hidden face set remain unobserved. As a result, all
 remain `NOT_COMPARED`.
 
 The alternate run's summary, screenshots, read trace, hash checks, and runner
-logs remain under ignored `analysis/raw/`. The [stage matrix](mcr-06-stage-matrix.md)
+logs remain under ignored `analysis/raw/`. The [stage matrix](MCR-06-STAGE-MATRIX.md)
 checks both run summaries and screenshot hashes before recording the paired
 course/resource result.
 
@@ -3240,7 +3253,7 @@ matched textured pixels remain open.
 
 The 104-resource v26 textured render pipeline is unchanged and its PPM captures
 remain byte-identical to v25. The regenerated [stage
-matrix](mcr-06-stage-matrix.md) retains all 12 viewer stages at 104/104
+matrix](MCR-06-STAGE-MATRIX.md) retains all 12 viewer stages at 104/104
 `PASS`, while the original-image comparisons remain `NOT_COMPARED` and every
 visibility mask remains `NOT_APPLIED`. The stage matrix now checks the
 selected-car trace, click timing, candidate 0/8 sweep manifests, and the
@@ -3427,7 +3440,7 @@ This describes picker frames. A separate race probe below reads the active
 race renderer arrays, but does not directly link DAT 0/1/2 bytes to the shared
 visibility-map builder.
 
-The original-image measurements are in the [focused stage-matrix section](mcr-06-stage-matrix.md#focused-runtime-selection-picker-pose-and-visibility-checks).
+The original-image measurements are in the [focused stage-matrix section](MCR-06-STAGE-MATRIX.md#focused-runtime-selection-picker-pose-and-visibility-checks).
 On the row-0/1 captures, the nearest 10° viewer poses (240°/350°, each within
 2° of the recorded runtime angle) slightly favor variant 0 on the untransformed
 shape and captured-scale metrics. A bounded fixed-yaw fit of variant 8 improves
@@ -3625,7 +3638,7 @@ records have flag zero, so no picker runs are suppressed. The all-row
 projection review pairs each isolated screenshot with variant 0 and 8 sweeps
 for the same model and centers the score on the sampled angle. The nearest
 pose normalized-shape IoU and bounded variant-8 screen-fit IoU are recorded
-in the [stage matrix](mcr-06-stage-matrix.md#eight-row-runtime-selection-and-picker-projection-review).
+in the [stage matrix](MCR-06-STAGE-MATRIX.md#eight-row-runtime-selection-and-picker-projection-review).
 The fitted IoU improves over unit projection for all eight rows, while the
 unadjusted nearest pose slightly favors variant 0 for several captures. These
 are binary-silhouette measurements; their fit does not recover camera
@@ -3653,7 +3666,7 @@ component groups after the last texture sample. For every selected row, the
 runtime prefix selector at internal face byte `+0x2c` and the runtime group
 array exactly match the corresponding source sequences. The complete result
 is in the
-[runtime matrix](mcr-06-stage-matrix.md#direct-runtime-face-metadata-and-refined-multi-picker-pose).
+[runtime matrix](MCR-06-STAGE-MATRIX.md#direct-runtime-face-metadata-and-refined-multi-picker-pose).
 
 Run `20261102T211925Z-1176495` passed the headless private-Xvfb isolation
 smoke; post-run repository and mounted EXE/DAT hashes match the pinned build.
@@ -3842,7 +3855,7 @@ RGB565 horizontal-pair resolve: 805 exact RGB888 values, all within one
 channel level, mean absolute channel error 0.142. The live projected vertex
 extents and pinned `FUN_00413700` → `FUN_004137a0` → `FUN_00414d00` path
 support this projection and conversion match. See the
-[run evidence and caveats](mcr-06-stage-matrix.md#active-race-mode-1-surface-matches-the-directdraw-frame).
+[run evidence and caveats](MCR-06-STAGE-MATRIX.md#active-race-mode-1-surface-matches-the-directdraw-frame).
 
 This establishes a strong single-frame race-render match, not general
 appearance parity: the screenshot and memory read are near-time rather than
@@ -3886,7 +3899,7 @@ Each live source mesh has an exact identity-plus-translation relationship to
 its corresponding DAT XYZ sequence, and the current RGB565 resolve matches
 each screenshot within one channel level for every fully covered comparison
 pixel. The exact values, run hashes, and remaining caveats are in the
-[stage-matrix comparison](mcr-06-stage-matrix.md#active-race-mode-1-comparison-across-six-vehicle-rows).
+[stage-matrix comparison](MCR-06-STAGE-MATRIX.md#active-race-mode-1-comparison-across-all-eight-vehicle-rows).
 These matches are not frame-locked; the zero-sample underlay, other model and
 variant combinations, picker projection, per-face UV attribution, and course
 mask application remain unresolved. The 104-resource viewer pipeline remains
@@ -4082,7 +4095,7 @@ identity-plus-translation matches agree with those operations, but these race
 samples do not trace a per-run call into either function.
 
 The complete eight-row mode-1 measurements are in the
-[stage matrix](mcr-06-stage-matrix.md#active-race-mode-1-comparison-across-all-eight-vehicle-rows).
+[stage matrix](MCR-06-STAGE-MATRIX.md#active-race-mode-1-comparison-across-all-eight-vehicle-rows).
 The Meloreas report, trace, picker frame, and race frame hashes are
 `7ccab4f68f48f1dfa56df8eb8e7e70f77076e32a4fb0d6d9e344d85711216cb4`,
 `b4687240fdd7d59b6b106a07a868f6cf2cf644836f82017c8e022babb8926d30`,
@@ -4204,7 +4217,7 @@ Schema-v16 report SHA-256 is
 buffer-free file-access trace SHA-256 is
 `58684d6de5196a9709b4276518c963cd3795a5cd93527df4709579040567961a`. The
 four screenshots and image hashes are recorded in the
-[stage matrix](mcr-06-stage-matrix.md#schema-v16-picker-capture-interval-calibration).
+[stage matrix](MCR-06-STAGE-MATRIX.md#schema-v16-picker-capture-interval-calibration).
 All run artifacts remain ignored under `analysis/raw/`.
 
 ## 2026-11-03 follow-up: request-interval cross-check on Meloreas
@@ -4232,7 +4245,7 @@ association for this capture. The request took 56 ms here, compared with
 must still be measured per request. Neither measurement supplies a true
 DirectDraw presentation timestamp, and neither covers every row, variant, or
 original-game view. The report and four screenshot hashes are in the
-[stage matrix](mcr-06-stage-matrix.md#meloreas-cross-check). The report
+[stage matrix](MCR-06-STAGE-MATRIX.md#meloreas-cross-check). The report
 SHA-256 is
 `409097ce4597d4c79cc1dbb9b311bfff9134841c9d5f9d21e48ded988e16d3f1`; the
 buffer-free trace SHA-256 is
@@ -4269,7 +4282,7 @@ unresolved. Report SHA-256 is
 SHA-256 is
 `889ec72b47010df3b04cc90c45e6d124c98de1366b4c7819eba03281bca68170`. The
 four screenshots and hashes are listed in the
-[stage matrix](mcr-06-stage-matrix.md#multi-matched-capture-cross-check).
+[stage matrix](MCR-06-STAGE-MATRIX.md#multi-matched-capture-cross-check).
 
 ## 2026-11-03 follow-up: gated forward input and runtime course-map resolution
 
@@ -4362,7 +4375,7 @@ buffer-free access-trace SHA-256 is
 screenshots and contact sheet remain ignored under `analysis/raw/`.
 
 The report and trace hashes, per-run screenshots, and reproduction commands
-are in the [focused stage-matrix section](mcr-06-stage-matrix.md#2026-11-03-follow-up-gated-scan-code-motion-and-exact-course-map-identity).
+are in the [focused stage-matrix section](MCR-06-STAGE-MATRIX.md#2026-11-03-follow-up-gated-scan-code-motion-and-exact-course-map-identity).
 All runtime reports and captures remain under ignored `analysis/raw/`.
 
 ## 2026-11-03: sampled root fields and visibility suppression during row-2 motion
@@ -4390,7 +4403,7 @@ The repeated map-builder observation reconstructs the `0x423d9d`
 matches the resulting cell grid to DAT 2. Persistent arguments and the map
 object are observed; the frame-local projected rectangle and camera offsets
 remain unavailable. The selector trace, hashes, and full measurements are in
-the [stage matrix](mcr-06-stage-matrix.md#2026-11-03-root-field-trace-live-dat-2-suppression-and-gated-motion).
+the [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-root-field-trace-live-dat-2-suppression-and-gated-motion).
 The 104-resource pipeline was not changed or rerun; its viewer-visibility and
 original-image comparison stages remain `NOT_APPLIED` and `NOT_COMPARED`.
 
@@ -4401,7 +4414,7 @@ reconstructed from the live row-pointer and run-count arrays, and evaluates
 the candidate with the `FUN_0044ed60` lookup formula. It labels that read as a
 candidate: static evidence has not established that this caller base is the
 lookup function's `this` object. The pinned EXE hash and instruction evidence
-are recorded in the [stage matrix](mcr-06-stage-matrix.md#2026-11-03-cross-course-control-rejects-the-row-run-caller-pair).
+are recorded in the [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-cross-course-control-rejects-the-row-run-caller-pair).
 
 Two isolated row-2 captures held the vehicle selection constant. The initial
 course produced pair `(0,0)`, table value 0, and an exact DAT 0 live grid. The
@@ -4410,7 +4423,7 @@ grid matched DAT 1. The candidate therefore does not select the active map.
 The prior root-object pair also remained `(0,0)` across DAT 0/1/2 and is not a
 vehicle-row field. The actual DAT-map selector remains unresolved. The exact
 grid hashes, buffer-free file traces, report hashes, and reproduction commands
-are in the [focused stage-matrix section](mcr-06-stage-matrix.md#2026-11-03-cross-course-control-rejects-the-row-run-caller-pair).
+are in the [focused stage-matrix section](MCR-06-STAGE-MATRIX.md#2026-11-03-cross-course-control-rejects-the-row-run-caller-pair).
 
 This is a useful negative result: another sample of the same caller pair is
 unlikely to help. The next selector experiment should observe the resource ID
@@ -4426,7 +4439,7 @@ The pinned `FUN_004215c0` assembly passes its owner plus `0x843c` to
 `0x44c0` to `FUN_0044bd80`. `FUN_00423c50` then loads the map-helper `this`
 pointer from its `+0x414` field and calls `FUN_0044c0c0` at VA `0x423d9d`.
 These facts are tied to the canonical EXE SHA-256 and Evidence IDs recorded in
-the [stage matrix](mcr-06-stage-matrix.md#2026-11-03-triangulate-the-visibility-map-owner-and-call-inputs).
+the [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-triangulate-the-visibility-map-owner-and-call-inputs).
 
 In four isolated samples spanning DAT 0 and DAT 1 and selected rows 2 and 3,
 the caller base recovered independently from both output arrays was
@@ -4472,7 +4485,7 @@ helper call are now directly linked in one runtime sample. The map-selector
 field remains unknown, the breakpoint rectangle has not yet been frame-locked
 to the visible car pixels, and the viewer still does not apply visibility.
 Exact hashes and the race-start gate are recorded in the [stage
-matrix](mcr-06-stage-matrix.md#2026-11-03-capture-active-race-map-helper-arguments).
+matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-capture-active-race-map-helper-arguments).
 
 ## 2026-11-03 update: same-frame rectangle measurement
 
@@ -4486,7 +4499,7 @@ inside). Thus this rectangle is not the whole visible yellow-car bounds for
 this frame. This is a color-mask measurement, not a full silhouette or a
 semantic interpretation of the helper's rectangle. The machine-readable
 measurements and hashes are in the [stage
-matrix](mcr-06-stage-matrix.md#2026-11-03-compare-the-map-helper-rectangle-with-its-paused-frame).
+matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-compare-the-map-helper-rectangle-with-its-paused-frame).
 
 ## 2026-11-03 update: row-3 projection inputs
 
@@ -4499,7 +4512,7 @@ X/Y words change from `0x1677/0x8d5` to `0x1679/0x8d4`. Both same-frame color
 masks leave most of the roof cluster outside the rectangle, so the rectangle
 is not a full visible-car box in either capture. This establishes row-dependent
 helper input, not its semantic. The exact cross-row measurements are in the
-[stage matrix](mcr-06-stage-matrix.md#2026-11-03-cross-row-map-helper-projection-on-desert-dat-1).
+[stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-cross-row-map-helper-projection-on-desert-dat-1).
 
 ## 2026-11-03 update: course resource field and repeated forward motion
 
@@ -4514,7 +4527,7 @@ live grids. Together the three observations identify the tested
 loader run's later frame was covered by a Wine Debugger/Program Error modal;
 its loader entry and memory correlation are retained, while that frame is
 excluded from visual claims. See the [stage-matrix selector
-record](mcr-06-stage-matrix.md#2026-11-03-loader-resource-id-matches-all-three-live-course-grids).
+record](MCR-06-STAGE-MATRIX.md#2026-11-03-loader-resource-id-matches-all-three-live-course-grids).
 
 A matched no-input control and a repeated gated scan-code run give a cleaner
 forward-motion check for row 2 / DAT 261 variant 8. The race-start gate now
@@ -4530,7 +4543,7 @@ also advances from `0.0` to `1.472621` and `2.72435`; steering remains `0.0`.
 This directly confirms the automated Win32 path moves the car after the race
 has started. The sample timing is close but not frame-locked, and none of these
 scores measures viewer parity. Per-run hashes and the reproducible pixel
-comparison are in the [stage matrix](mcr-06-stage-matrix.md#2026-11-03-repeat-gated-scan-code-motion-against-a-same-second-control).
+comparison are in the [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-repeat-gated-scan-code-motion-against-a-same-second-control).
 
 The 104-resource viewer pipeline remains unchanged and was not rerun. Course
 visibility remains `NOT_APPLIED`, original-image parity remains
@@ -4589,7 +4602,7 @@ compared pixels before motion, but only 65/1,115 pixels at second 124. Because
 the memory sample is not locked to the screenshot, the latter score is not a
 parity result. No viewer rendering code changed, and no original-vs-viewer
 image score was produced. The input run, direct no-input manifest, screenshots,
-and comparison hashes are recorded in the [stage matrix](mcr-06-stage-matrix.md#2026-11-03-row-0-gated-acceleration-with-a-same-second-no-input-control).
+and comparison hashes are recorded in the [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-row-0-gated-acceleration-with-a-same-second-no-input-control).
 
 ## 2026-11-03 update: moving helper-entry rectangle for Micro
 
@@ -4608,7 +4621,7 @@ scheduled post-render samples retain the same map-object pointer as call-entry
 `ECX`. Call-local geometry is now kept separate from those scheduled samples
 in the machine-readable report. The pause-frame, threshold-comparison, WineDbg,
 and corrected report hashes are recorded in the [stage
-matrix](mcr-06-stage-matrix.md#2026-11-03-moving-frame-fun_0044c0c0-entry-for-micro). The
+matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-moving-frame-fun_0044c0c0-entry-for-micro). The
 104-resource pipeline and viewer were not changed or rerun; race visibility is
 still `NOT_APPLIED`, and original-image parity remains `NOT_COMPARED`.
 
@@ -4625,7 +4638,7 @@ evidence that the helper inputs update during the moving run; it does not
 establish rectangle semantics or provide a pixel match for the viewer.
 
 The runtime log, paused frame, report, and two-frame comparison are indexed in
-the [stage matrix](mcr-06-stage-matrix.md#2026-11-03-repeat-the-moving-helper-entry-at-runner-second-124). The
+the [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-repeat-the-moving-helper-entry-at-runner-second-124). The
 comparison script now reproduces threshold overlap from the paused root and
 can compare two paused captures. No vehicle rendering or 104-resource
 pipeline code changed; course visibility remains `NOT_APPLIED`, and
@@ -4704,7 +4717,7 @@ earlier second-118 comparator report
 `54e067166edfebfead254d2a9da51ceb62f88253dea6331e9922b328686114a2`
 documents why that first scheduled sample is too early. Full commands,
 canonical asset hashes, report hashes, and limitations are in the [stage
-matrix](mcr-06-stage-matrix.md#2026-11-03-bound-the-transfer-call-interval-and-compare-gated-forward-motion).
+matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-bound-the-transfer-call-interval-and-compare-gated-forward-motion).
 
 The no-input second-130 run's optional map-helper debugger attach timed out
 after 12 seconds; its scheduled screenshot and canonical hash checks were
@@ -4732,7 +4745,7 @@ ratios 0.974359 wide and 0.976744 high. The score aligns box centers by
 scores 0.845839, showing that this comparison primarily measures the shared
 body shape. The contact sheet and report hashes,
 commands, and individual capture hashes are in the [stage
-matrix](mcr-06-stage-matrix.md#2026-11-03-compare-the-live-confirmed-micro-variant-against-a-fresh-picker-image).
+matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-compare-the-live-confirmed-micro-variant-against-a-fresh-picker-image).
 
 This confirms the candidate variant and gives a useful one-row silhouette
 reference, but it does not close the camera, lighting, rasterization, or
@@ -4762,7 +4775,7 @@ level of its resolve under floor-scaled 8-bit channel expansion in the Micro
 run and exactly equals the expanded RGB565 word in the Straßenkreuzer run,
 but those static color matches are not causal presentation evidence. Full
 artifact hashes, pinned DAT payload cross-checks, commands and boundaries are
-in the [stage matrix](mcr-06-stage-matrix.md#2026-11-03-gate-runtime-face-samples-through-the-projected-pixel-consumer).
+in the [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-gate-runtime-face-samples-through-the-projected-pixel-consumer).
 
 No viewer rendering code or 104-resource report changed or reran. The catalog
 remains 104/104 on required viewer stages; all original-image comparisons stay
@@ -4789,7 +4802,7 @@ Flip COM objects differ, and no transfer call was seen. The screen color at the
 sample coordinate is within one level of the floor-scaled RGB565 value, so
 the moving sample still does not identify the presentation path. The gate,
 trace, comparator hashes, timeout correction, command and limits are in the
-[stage matrix](mcr-06-stage-matrix.md#2026-11-03-trace-the-same-micro-face-during-gated-forward-motion).
+[stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-trace-the-same-micro-face-during-gated-forward-motion).
 The viewer and 104-resource report were not changed or rerun.
 
 ## 2026-11-03 update: map captured row runs to DAT 2 cells
@@ -4810,7 +4823,7 @@ helper-to-Flip interval, so a row span or resolved pixel has not yet been
 shown to cause a displayed-pixel change. The comparison JSON hash is
 `2a8df0b3b6509432aec10bb67f7499510aedec04e4f608239c4971160104edfc`; full
 cell indices, source span bytes, gates, commands, and caveats are recorded in
-the [stage matrix](mcr-06-stage-matrix.md#2026-11-03-replay-matched-helper-rows-against-exact-dat-2-cells).
+the [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-replay-matched-helper-rows-against-exact-dat-2-cells).
 No viewer code or 104-resource output changed or reran.
 
 ## 2026-11-03 update: correlate Transporter selection, live transform, and motion
@@ -4863,7 +4876,7 @@ cross-check boundary; this capture's aggregate predates that code change. The
 three repeated GDB face-target attempts remain blocked by the same GDB 18.1
 internal assertion before face attribution; they are not treated as game
 failures. Detailed commands, hashes, screenshots and all evidence limits are
-in the [stage matrix](mcr-06-stage-matrix.md#2026-11-03-correlate-runtime-picker-row-transporter-renderer-and-gated-motion).
+in the [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-correlate-runtime-picker-row-transporter-renderer-and-gated-motion).
 The 104-resource viewer remains unchanged at its existing 104/104 required
 stages; full image parity is still `NOT_COMPARED`, per-resource race visibility
 is still `NOT_APPLIED`, and PR #8 remains Draft.
@@ -4890,7 +4903,7 @@ game assertion. The successful report SHA-256 is
 paired comparison SHA-256 is
 `b01cf6bf849d473468e0123df418524ff2c759ad8d982182924fca1008840c16`. The
 comparison command and complete boundaries are in the [stage
-matrix](mcr-06-stage-matrix.md#2026-11-03-compare-the-row-4-visibility-timeline-with-an-active-no-input-control).
+matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-compare-the-row-4-visibility-timeline-with-an-active-no-input-control).
 No viewer code or 104-resource output changed; `NOT_APPLIED` visibility and
 `NOT_COMPARED` full image parity remain unchanged.
 
@@ -4912,7 +4925,7 @@ The same-second comparison JSON SHA-256 is
 zoomed crop inspection remains ignored at
 `analysis/raw/runtime-traces/mcr03/followup/20261103T105126Z-1427244/micro-vehicle-mask-check.png`.
 Full evidence and the bounded-mask definition are in the [stage
-matrix](mcr-06-stage-matrix.md#2026-11-03-cross-check-screen-tracking-on-micro).
+matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-cross-check-screen-tracking-on-micro).
 
 ## 2026-11-03 update: row-3 projection and visibility under gated motion
 
@@ -4968,7 +4981,7 @@ annotated local contact sheet is
 (SHA-256
 `136c4497b81ecfcc621540042887827623b33a28f52eabe4f4dbd38f323d7f69`). Report
 hashes, commands, frame hashes, and interpretation limits are in the [stage
-matrix](mcr-06-stage-matrix.md#2026-11-03-row-3-helper-output-and-projection-under-gated-motion).
+matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-row-3-helper-output-and-projection-under-gated-motion).
 The 104-resource viewer pipeline was not changed or rerun; original-image
 parity remains `NOT_COMPARED`, per-resource visibility remains `NOT_APPLIED`,
 and PR #8 remains Draft.
@@ -5005,7 +5018,7 @@ runtime report SHA-256 is
 first attempt exceeded the old 12-second GDB wrapper window after recording
 the call and was excluded; the clean repeat used a 30-second bound and outer
 probe status 0. Full commands and interpretation boundaries are in the
-[stage matrix](mcr-06-stage-matrix.md#2026-11-03-direct-row-3-output-replay-on-initial-course-dat-0).
+[stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-direct-row-3-output-replay-on-initial-course-dat-0).
 The 104-resource viewer pipeline was not changed or rerun.
 
 ## 2026-11-03 update: follow the target coordinate to the next scene-render call
@@ -5026,7 +5039,7 @@ origin `(0,0)`, flags `0x10`. Its return/result was not sampled in this DAT 0
 run. The two scene-render target pointers and words differ, but do not identify
 front/back semantics or link either word to the root pixel. See the corrected
 contact sheet and full evidence in the [stage
-matrix](mcr-06-stage-matrix.md#2026-11-03-correction-sample-the-target-at-the-next-scene-render-call).
+matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-correction-sample-the-target-at-the-next-scene-render-call).
 The viewer renderer and 104-resource pipeline were not changed.
 
 ## 2026-11-03 update: match the row-3 desert visibility output to DAT 1
@@ -5045,7 +5058,7 @@ At Flip return, `(337,204)` contains `0xc600` in render-target pointer
 `0x2d20020` contains `0x5acb`, while the root screenshot reads `(197,194,0)`.
 This repeats the DAT 0 observation with the target pointer values reversed.
 The DAT 1 helper replay and exact runtime evidence are in the [stage
-matrix](mcr-06-stage-matrix.md#2026-11-03-direct-row-3-output-replay-on-desert-course-dat-1).
+matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-direct-row-3-output-replay-on-desert-course-dat-1).
 The viewer and 104-resource pipeline remain unchanged.
 The ignored three-course reference sheet is
 `analysis/raw/runtime-traces/mcr03/followup/20261103T134648Z-1462921/row3-three-course-entry-pixel-comparison.png`
@@ -5063,5 +5076,5 @@ next-call root captures have RGB `(197,194,0)` at the sampled coordinate. The
 post-transfer and next-call root images are byte-identical, while 315 viewport
 pixels differ from the Flip capture. This gives a successful transfer result
 and direct Wine backbuffer metadata, but the exact root-pixel source remains
-unproven. The [stage matrix](mcr-06-stage-matrix.md#2026-11-03-sample-successful-bltfast-return-and-the-wine-backbuffer-trace)
+unproven. The [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-sample-successful-bltfast-return-and-the-wine-backbuffer-trace)
 records hashes, runtime and static boundaries, and reproduction commands.

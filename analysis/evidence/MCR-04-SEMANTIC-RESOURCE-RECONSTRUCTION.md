@@ -1,3 +1,14 @@
+---
+title: "MCR-04 Vehicle Model Resource Reconstruction"
+summary: "Evidence behind the model/variant to resource mapping and the vehicle mesh payload structure parsed by FUN_00417ae0."
+category: evidence
+status: current
+tags:
+  - vehicles
+  - resources
+  - mcr-04
+---
+
 # Evidence: MCR-04 vehicle-model resource reconstruction
 
 - Investigation date: 2026-11-01
@@ -271,7 +282,7 @@ possible.
 
 The 425-entry bounded catalog groups IDs 253–356 by a repeated eight-byte
 sample prefix, but such a prefix alone does not establish a format or shared
-role (`datfile-catalog.md`). Decoding the full indexed extents under the
+role (`DATFILE-CATALOG.md`). Decoding the full indexed extents under the
 Ghidra-derived cursor layout gives 104 mode-1 payloads in eight structural
 families of 13 entries. Within each family the 13 extents have the same length
 and the decoded vertex, face, and texture counts match the following values:
@@ -320,7 +331,7 @@ selection-to-text mapping above identifies these as model rows 0 and 1 and
 connects their default variants to DAT IDs 266 and 279. In the latest
 focus-helper experiment, Return was sent at 15 seconds but the 22-second
 capture still showed a trailer scene, so that run is not counted as a
-successful skip. See [the runtime note](mcr-03-headless-wine.md) for isolated
+successful skip. See [the runtime note](MCR-03-HEADLESS-WINE.md) for isolated
 runner details and artifact hashes.
 
 ## Classification and remaining uncertainty
@@ -368,7 +379,7 @@ behavior, the track resource behind the menu scene, and gameplay compatibility.
 ## Implementation and validation
 
 The portable parser is specified in
-[`asphalt-duell-mesh-payload.md`](../../formats/asphalt-duell-mesh-payload.md)
+[`ASPHALT-DUELL-MESH-PAYLOAD.md`](../../formats/ASPHALT-DUELL-MESH-PAYLOAD.md)
 and implemented by `decode_asphalt_duell_mesh_payload()` in
 `src/formats/asphalt_duell_mesh_payload.cpp`. It uses explicit little-endian
 reads, bounded count/extent checks, borrowed spans for opaque/sample data, and
@@ -377,7 +388,7 @@ typed errors. Defensive limits (64 MiB per payload, 1,048,576 palette entries,
 the function's observed cursor are surfaced as unconsumed data.
 
 The 8-by-13 selection map is specified in
-[`asphalt-duell-vehicle-resource-map.md`](../../formats/asphalt-duell-vehicle-resource-map.md)
+[`ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md`](../../formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md)
 and implemented by `asphalt_duell_vehicle_model_resource_id()` in
 `src/formats/asphalt_duell_vehicle_resource_map.cpp`. The synthetic
 `asphalt-duell-vehicle-resource-map` test checks the full table, default

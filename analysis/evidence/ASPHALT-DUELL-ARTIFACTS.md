@@ -1,3 +1,14 @@
+---
+title: "Asphalt Duell Disc and Executable Inventory"
+summary: "Hashes and inventory of the Asphalt Duell disc image, game executable and launcher that define the canonical reference build. Consult for artifact identity (verification level 1)."
+category: evidence
+status: current
+tags:
+  - artifacts
+  - hashes
+  - provenance
+---
+
 # Evidence: Asphalt Duell disc and executable inventory
 
 - Investigation date: 2026-10-31
@@ -39,7 +50,7 @@
   independent proof of release date. Linker version is 6.0. Its entry point is
   RVA `0x5326e` (VA `0x45326e`). It has 7 imported DLLs and 102 imports, with
   no delay imports. The import inventory is in
-  `analysis/evidence/startup-and-platform.md`.
+  `analysis/evidence/STARTUP-AND-PLATFORM.md`.
 - Section layout from the PE header:
 
   | Section | RVA | Virtual size | File offset | Raw size |

@@ -1,3 +1,13 @@
+---
+title: "Evidence Note Template"
+summary: "Template for a new evidence note: investigation date, exact edition, hashes, tool versions, RVAs, observations versus hypotheses and comparison vectors."
+category: template
+status: current
+tags:
+  - evidence
+  - template
+---
+
 # Evidence: <subsystem / hypothesis>
 
 - Investigation date:

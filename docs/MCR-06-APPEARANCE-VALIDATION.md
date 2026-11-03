@@ -1,9 +1,21 @@
+---
+title: "MCR-06 Appearance Validation Guide and History"
+summary: "Asset-validation commands, isolated-runtime safety constraints, protected-CI limits and the dated validation history of MCR-06. Use for reproduction; current state is in docs/HANDOFF.md."
+category: guide
+status: historical
+tags:
+  - validation
+  - mcr-06
+  - runtime
+  - reproduction
+---
+
 # MCR-06 appearance validation
 
 ## Current handoff
 
 For the milestone result, verified behavior, stage-status meaning, and deferred
-work, start with the [MCR-06 handoff](mcr-06-handoff.md). This guide retains
+work, start with the [MCR-06 handoff](MCR-06-HANDOFF.md). This guide retains
 the detailed local commands and protected-CI setup requirements. Historical
 run notes below describe what was known at each capture date; the handoff and
 the opening summaries of the evidence report and stage matrix give the current
@@ -167,11 +179,11 @@ marker to `FUN_00416470`; that consumer applies `+0x284` to markers 1–2 and
 `+0x288` to all four markers. The viewer's U/O and I/K controls step these
 native byte inputs, but they remain diagnostics and do not read live game
 state. Full evidence IDs, exact instructions, and hash references are in the
-[wheel-angle producer and consumer trace](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-resolve-wheel-angle-producers-and-mesh-consumer).
+[wheel-angle producer and consumer trace](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md#2026-11-02-follow-up-resolve-wheel-angle-producers-and-mesh-consumer).
 
 Reference comparison remains `not_compared` for every resource because the
 captures are not matched in camera and scale. See the [full 104-row stage
-matrix](../analysis/evidence/mcr-06-stage-matrix.md) for per-resource payload
+matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md) for per-resource payload
 counts and pipeline results.
 
 ## Wheel pose diagnostic capture
@@ -328,7 +340,7 @@ python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --angle-review-report analysis/raw/mcr06-angle-review-four-representatives-native-viewport-v25.json \
   --culling-diagnostic-report analysis/raw/mcr06-angle-review-four-representatives-culling-v25.json \
   --runtime-dat-read-report analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/dat-read-summary.json \
-  --output analysis/evidence/mcr-06-stage-matrix.md
+  --output analysis/evidence/MCR-06-STAGE-MATRIX.md
 python3 analysis/scripts/render_mcr06_vehicle_catalog.py \
   --capture-dir analysis/raw/mcr06-native-all-variants-v26-angle-trace \
   --output analysis/raw/mcr06-pr-evidence/vehicle-catalog-104-v26-angle-trace.png
@@ -463,8 +475,8 @@ failure. GitHub lists only the public CI workflow on `main`; the protected
 workflow is present only on the feature branch. GitHub reports no branch
 protection, no environment, and zero self-hosted runners, so no remote
 protected result is available. See the
-[evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md) and
-[roadmap](../docs/roadmap.md) for the remaining native and infrastructure gates.
+[evidence report](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md) and
+[roadmap](../docs/ROADMAP.md) for the remaining native and infrastructure gates.
 
 ## 2026-11-02 v22 RGB565-resolve follow-up
 
@@ -573,7 +585,7 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --report analysis/raw/mcr06-stage-matrix-textured-v23-20261102.json \
   --capture-dir analysis/raw/mcr06-native-all-variants-v23-fixed-matrix \
-  --output analysis/evidence/mcr-06-stage-matrix.md
+  --output analysis/evidence/MCR-06-STAGE-MATRIX.md
 ```
 
 The refreshed catalog and review images are under the ignored
@@ -678,7 +690,7 @@ zero failed**, with geometry, texture decode, pixel conversion, UV addressing,
 material binding, texture application, component groups, generated wheel
 geometry, wheel-cap UV/material, GPU draw, visible geometry, and integer
 scanline stages passing for all 104 model/variant resources. The full matrix
-is checked in at `analysis/evidence/mcr-06-stage-matrix.md`.
+is checked in at `analysis/evidence/MCR-06-STAGE-MATRIX.md`.
 
 The optional scanline path now uses the evidenced 8.8 matrix coefficients,
 wrapped fixed-point vertex products, rounded origin, signed-short row
@@ -759,7 +771,7 @@ after the picker appeared, installed a hardware breakpoint at
 `FUN_0044ee10` (RVA `0x4ee10`), and continued. The target exited with
 `0xc0000005` before the breakpoint fired. No selector value was recorded, and
 the cause of the exit is undetermined. Detailed run evidence is in
-[the MCR-06 evidence record](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-delayed-picker-selector-probe).
+[the MCR-06 evidence record](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md#2026-11-02-follow-up-delayed-picker-selector-probe).
 
 The v25 stage matrix regenerated without a diff: all 104 resources pass each
 viewer stage and retain `NOT_COMPARED` original-image status. Fresh local
@@ -778,7 +790,7 @@ that `FUN_0044ee10` (RVA `0x4ee10`) is a 13-entry-per-row lookup called from
 `FUN_00407ce0` during scene-object initialization. Its base result or indexed
 override is stored at object `+0xb00`; the lookup is not established as the
 picker's input callback. The call chain, Evidence IDs, and limits are recorded
-in the [primary evidence log](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-selector-lookup-and-wow64-attach-failure) and retained in
+in the [primary evidence log](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md#2026-11-02-follow-up-selector-lookup-and-wow64-attach-failure) and retained in
 `analysis/raw/evidence-bundles/mcr06/mcr06-selector-render-followup-20261102-v1.json`.
 
 Private-Xvfb runs `20261102T104926Z-1050781`, `20261102T105125Z-1051657`,
@@ -918,7 +930,7 @@ alignment scores 0.767115. The shared fit demonstrates a measurable global
 projection adjustment while the remaining per-row gap stays visible. It is an
 empirical fit, not recovered native parameters.
 The per-row labels, candidate ranks, best yaw/IoU, culling delta, and capture
-hashes are in the [updated stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
+hashes are in the [updated stage matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md).
 Neither metric recovers the native camera transform, lighting, rasterization,
 visibility mask, or pixel parity. All 104
 original-reference statuses remain `NOT_COMPARED`; all 104 visibility-mask
@@ -930,7 +942,7 @@ with the single shared fit and records each row's yaw/IoU. The PNG is ignored
 under `analysis/raw/` and is attached to Draft PR #8 through `gh --attach`.
 
 The picker row/table binding is documented with pinned EXE RVA/instruction
-evidence in the [primary appearance log](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-follow-up-eight-row-runtime-picker-and-projection-review).
+evidence in the [primary appearance log](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md#2026-11-02-follow-up-eight-row-runtime-picker-and-projection-review).
 The comparison sheet is retained locally at
 `analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/eight-model-variant-review.png`
 and published to PR #8 using GitHub CLI `--attach`.
@@ -1006,7 +1018,7 @@ python3 analysis/scripts/render_mcr06_picker_projection_fit.py \
 
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --report analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json \
-  --output analysis/evidence/mcr-06-stage-matrix.md \
+  --output analysis/evidence/MCR-06-STAGE-MATRIX.md \
   --capture-dir analysis/raw/mcr06-native-all-variants-v26-angle-trace \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
   --color-ranking-report "$picker_run_dir/variant-color-ranking.json" \
@@ -1045,7 +1057,7 @@ The shared fit remains scale 1.0050 and translation (-2, +0) pixels. Within the
 focused windows, its mean silhouette score rises from 0.711344 without an added
 transform to 0.726777 (+0.015433), improving seven of eight rows. The fit is
 limited to the local yaw windows and is an empirical screenshot calibration,
-not native camera parameters. The refreshed [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md)
+not native camera parameters. The refreshed [stage matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md)
 contains the per-row 2° yaw scores and the 104-resource statuses.
 
 Recreate the focused captures and comparisons under a new ignored output path
@@ -1333,7 +1345,7 @@ reports in addition to the prior 104-resource and course-selection reports:
 ```sh
 python3 analysis/scripts/render_mcr06_stage_matrix.py \
   --report analysis/raw/mcr06-stage-matrix-textured-v26-angle-trace-20261102.json \
-  --output analysis/evidence/mcr-06-stage-matrix.md \
+  --output analysis/evidence/MCR-06-STAGE-MATRIX.md \
   --capture-dir analysis/raw/mcr06-native-all-variants-v26-angle-trace \
   --previous-capture-dir analysis/raw/mcr06-native-all-variants-v25-native-viewport \
   --color-ranking-report analysis/raw/runtime-traces/mcr03/followup/20261102T135021Z-1083342/variant-color-ranking.json \
@@ -1773,7 +1785,7 @@ buffer-free DAT trace SHA-256 is
 `2763a24ede123d2fbc1fa5b604a77d9c071c319c93d37346cc523f3f9f77de70`, with
 zero failed reads. The private Xvfb smoke passed, post-run canonical hashes
 matched, and Wine ended at the 120-second timeout (124). Full report hashes
-and the bounded interpretation are in the [appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md#2026-11-02-matched-initial-course-micro-race-visibility-sample).
+and the bounded interpretation are in the [appearance evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md#2026-11-02-matched-initial-course-micro-race-visibility-sample).
 
 The stable two-arrow capture is run `20261102T195154Z-1157612`. Its screenshot
 SHA-256 is `28d98848353656a11361d1074432201e8768eb3a8fff50eedab7ac7bcb22568e`;
@@ -1840,7 +1852,7 @@ Screenshots and memory samples are close in time but not frame-locked; the
 process report retains screenshot and sample hashes without raw texture bytes.
 
 Pose-centered comparison reports for all eight rows are listed in the [stage
-matrix](../analysis/evidence/mcr-06-stage-matrix.md#eight-row-runtime-selection-and-picker-projection-review).
+matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md#eight-row-runtime-selection-and-picker-projection-review).
 For rows 3–5, capture focused two-degree viewer windows around the sampled
 runtime angles with:
 
@@ -2088,7 +2100,7 @@ Transporter run reaches LAP 1 while its same-course no-input control remains
 at LAP 0; the row-0 Micro run reaches LAP 7 while its control remains at LAP 0.
 Both runs preserve the exact DAT 2 grid and match the selected renderer to
 variant 8. Full commands and raw hashes remain in the [stage
-matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-correlate-runtime-picker-row-transporter-renderer-and-gated-motion).
+matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md#2026-11-03-correlate-runtime-picker-row-transporter-renderer-and-gated-motion).
 
 The updated same-second comparator also measures a diagnostic bright-yellow
 livery component. Across the Transporter timeline its centroid stays within
@@ -2158,7 +2170,7 @@ cells `(133,69)` and `(134,69)`; the moving sample intersects only zero-valued
 cells. This provides a second model row with movement-associated helper and
 projection state, while separate-run timing and unresolved code semantics
 remain limitations. The full report and mask measurements are in the [stage
-matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-row-3-helper-output-and-projection-under-gated-motion).
+matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md#2026-11-03-row-3-helper-output-and-projection-under-gated-motion).
 The 104-resource viewer pipeline remains unchanged and its image-parity and
 viewer-visibility states remain `NOT_COMPARED` and `NOT_APPLIED`.
 
@@ -2198,7 +2210,7 @@ reads `(197,194,0)` there. Disassembly confirms `0x421880` is a call to
 
 The trace orders a `BltFast` call after Flip return and before the next
 scene-render call. Its source/destination objects, origin, and flags are
-recorded in the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-correction-sample-the-target-at-the-next-scene-render-call).
+recorded in the [stage matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md#2026-11-03-correction-sample-the-target-at-the-next-scene-render-call).
 This DAT 0 trace did not capture the return value or prove which surface
 supplied the root pixel. The 104-resource pipeline remains unchanged.
 
@@ -2218,7 +2230,7 @@ This closes the direct row-3 helper-output replay gap for course resources
 DAT 0, DAT 1, and DAT 2. It verifies this sampled runtime selection and output
 prefix; it does not assign visual meaning to signed grid values or implement
 per-resource visibility in the viewer. See the [stage
-matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-direct-row-3-output-replay-on-desert-course-dat-1).
+matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md#2026-11-03-direct-row-3-output-replay-on-desert-course-dat-1).
 The ignored three-course original-game capture sheet is
 `analysis/raw/runtime-traces/mcr03/followup/20261103T134648Z-1462921/row3-three-course-entry-pixel-comparison.png`
 (SHA-256 `5fa37c408078232f30822ae61a010f7e0be0fe02265d3b14ede42a103ddb030f`).
@@ -2235,5 +2247,5 @@ and next-call root captures are byte-identical and their marked pixel is
 `(197,194,0)`, matching RGB565 `0xc600`; 315 viewport pixels differ from the
 post-Flip capture. These observations improve the surface binding and return
 status evidence, but do not identify the exact pixel source. See the [stage
-matrix](../analysis/evidence/mcr-06-stage-matrix.md#2026-11-03-sample-successful-bltfast-return-and-the-wine-backbuffer-trace).
+matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md#2026-11-03-sample-successful-bltfast-return-and-the-wine-backbuffer-trace).
 The 104-resource pipeline remains unchanged.

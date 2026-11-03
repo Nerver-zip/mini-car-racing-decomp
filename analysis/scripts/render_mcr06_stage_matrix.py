@@ -1207,9 +1207,21 @@ def render(
         )
     report_label = report_path.as_posix()
     lines = [
+        "---",
+        'title: "MCR-06 Full Stage Matrix (Generated)"',
+        'summary: "Generated 104-resource pipeline stage matrix (PASS, NOT_COMPARED, NOT_APPLIED per stage). Do not edit by hand; regenerate with analysis/scripts/render_mcr06_stage_matrix.py."',
+        "category: evidence",
+        "status: current",
+        "tags:",
+        "  - rendering",
+        "  - validation",
+        "  - generated",
+        "  - mcr-06",
+        "---",
+        "",
         "# MCR-06 full stage matrix",
         "",
-        f"This tracked matrix is generated from the fresh schema-9 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](mcr-06-vehicle-appearance.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. The optional picker camera applies the traced 8.8 matrix conversion, fixed-point vertex transform, and `FUN_004156c0` mode-2 viewport clipping at viewer-chosen centered offsets. The integer preview then applies recovered edge/span and UV stepping, and resolves a 2× RGB565 sample buffer through the traced mode-2 compositor; pipeline passes do not establish native-appearance compatibility or the runtime's picker offsets. A graphics-free port of the native visibility-grid-to-row-run builder passes synthetic regressions, and a hash-pinned metadata audit decodes all 50 table candidates with their static cell/span meanings resolved. {race_entry_summary}",
+        f"This tracked matrix is generated from the fresh schema-9 report at `{report_label}` (ignored local run output). The report is bound to the canonical executable and DAT hashes recorded in [the appearance evidence](MCR-06-VEHICLE-APPEARANCE.md). It records component-group metadata separately from texture selectors, plus per-resource face counts for each group and generated wheel geometry. The optional picker camera applies the traced 8.8 matrix conversion, fixed-point vertex transform, and `FUN_004156c0` mode-2 viewport clipping at viewer-chosen centered offsets. The integer preview then applies recovered edge/span and UV stepping, and resolves a 2× RGB565 sample buffer through the traced mode-2 compositor; pipeline passes do not establish native-appearance compatibility or the runtime's picker offsets. A graphics-free port of the native visibility-grid-to-row-run builder passes synthetic regressions, and a hash-pinned metadata audit decodes all 50 table candidates with their static cell/span meanings resolved. {race_entry_summary}",
         "",
         "## Aggregate results",
         "",
@@ -1285,7 +1297,7 @@ def render(
             "",
             "The mode-1 loader generates two 16-vertex front/rear wheel pairs using the header radii and width, then emits eight side quads, four tire-side triangles, and one cap quad per wheel. `FUN_00416470` selects the front/rear axle offsets and alternates lateral reflection. The same function applies field `+0x284` as steering to wheel group markers 1-2 and field `+0x288` as spin to all four markers; `FUN_00423c50` fills these fields from angle bytes in both type-0 render queues. The viewer steps those byte inputs through its geometric diagnostic but does not sample live game state. `FUN_00415ec0` maps the cap quad across the embedded 64×16 descriptor. The viewer reads its 16-entry palette and indexed pixels from the hash-pinned executable at file offset 397432 and binds them as a separate palette-backed layer. Live per-frame values, matched nonzero-angle projection, native lighting, and exact raster parity remain open.",
             "",
-            f"The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Runtime offsets, renderer row-span masks, exact lighting, live angle values, and the current row's submitted DAT-to-pixel pointer remain open. The ordered runtime/static trace supports variant 8 for each row update in the captured picker setup; {race_entry_summary} The exact submitted pointer and applied row-run mask remain unobserved. Protected remote validation is unavailable: the protected workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).",
+            f"The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Runtime offsets, renderer row-span masks, exact lighting, live angle values, and the current row's submitted DAT-to-pixel pointer remain open. The ordered runtime/static trace supports variant 8 for each row update in the captured picker setup; {race_entry_summary} The exact submitted pointer and applied row-run mask remain unobserved. Protected remote validation is unavailable: the protected workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/MCR-06-APPEARANCE-VALIDATION.md).",
             capture_comparison,
             "",
         ]

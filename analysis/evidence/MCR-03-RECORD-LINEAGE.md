@@ -1,3 +1,14 @@
+---
+title: "MCR-03 Record Lineage and Consumer Tracing"
+summary: "Traces how variable-step records flow from the archive to gameplay consumers; supports the record-chain specification."
+category: evidence
+status: current
+tags:
+  - records
+  - lineage
+  - mcr-03
+---
+
 # Evidence: MCR-03 record lineage and gameplay consumer tracing
 
 - Investigation date: 2026-10-31
@@ -263,7 +274,7 @@ the requested decompilation or the instruction/caller analysis recorded here.
 Ghidra pseudocode remains a hypothesis: the machine-level copies and field
 accesses above are cross-checked against instruction evidence rather than
 treated as faithful source decompilation. The existing
-[startup/platform report](startup-and-platform.md) records the imported
+[startup/platform report](STARTUP-AND-PLATFORM.md) records the imported
 library inventory. The 59-record evidence bundle (zero unknowns) was exported
 locally to the ignored `analysis/raw/rea/mcr-03-evidence-20261031.json`. REA
 reported the target closed with no cleanup pending; Ghidra 12.1.2's
@@ -324,14 +335,14 @@ mode masks `/run/user`, uses a private `/tmp`, and isolates the network, PID,
 and IPC namespaces. Its Xvfb server, authority file, and screenshot client
 run inside bubblewrap; the host display is not exposed. Explicit host mode
 shares the selected graphical session and does not capture screenshots. See
-the [headless runtime evidence](mcr-03-headless-wine.md).
+the [headless runtime evidence](MCR-03-HEADLESS-WINE.md).
 
 ## Implementation / tests
 
 No parser or game logic was added. The observed in-memory writers are not
 enough to define the serialized format, resource origin, or expected output.
 Existing CMake and CTest gates were run for repository regression coverage;
-results are recorded in `docs/research-log.md`.
+results are recorded in `docs/RESEARCH-LOG.md`.
 
 ## Evidence references
 
@@ -339,7 +350,7 @@ results are recorded in `docs/research-log.md`.
 | --- | --- |
 | Small `FUN_0041b0f0` initializer decompilation | `ev_70a3e0fa311046d86f87f589f573f9a1577968b31ef7e5f3706d58629e4d82a8` |
 | Dispatcher copies, mode call sites, and exact instructions | `ev_246edc1b2c7d07e5412e73153592854d2081c8bd1eab36cd65fdc5e4b9499e28`, `ev_fe3eb5091a856426bc02a81d76b28038f2b9d23e50aad5506f333b98da3a7cce`, `ev_70a3e0fa311046d86f87f589f573f9a1577968b31ef7e5f3706d58629e4d82a8` |
-| Loader staging wrapper and callers | `ev_1e2d8149f11c81c3d66374aaaa1c3a782bec286fe908a8f2a41d95b0ed52e290`; MCR-02 loader evidence in [the structured resource map](mcr-02-structured-resource-map.md) |
+| Loader staging wrapper and callers | `ev_1e2d8149f11c81c3d66374aaaa1c3a782bec286fe908a8f2a41d95b0ed52e290`; MCR-02 loader evidence in [the structured resource map](MCR-02-STRUCTURED-RESOURCE-MAP.md) |
 | `FUN_00421f10` fields and helpers | `ev_d07fe1249f09bc566cb7167c847e2f8df5d70fc235055fa1721b8cec20a686b0`, `ev_cd3cb9e2a4e145f150e2c13c9d3cd473e1ced55ea1fd54cb9653b6bbf1bfaa91`, `ev_bff03ce619ae8318fae09d0ac4874b74c8c9e7143e85e3a0c8022b95ec0a6520`, `ev_d1e122c53dbc8928617e9eff56d4248a08d3c82c8e1e1caa1c92b9a8e7e1295b` |
 | Three-slot and four-field writers; static lookup bases | `ev_cd7471e98364e0a0df4c1fc1d62ac3f10c81a799d583db18909c6bd1ff430cd1`, `ev_e63fce0cf1630032cfb704a13aa2db1b929510435a7ee2578776f2f7fc18c851`, `ev_84e9cb7218ded23c946da8c349adfd36984ea4cdb55b1ff9ac905487163d6d5c`, `ev_d5d1541dac6c8feb8dd2a98c8575507467fef563620239ab68cb4c3ddf1b7908`, `ev_a0ca81182fe24eef6e42dd06ecd68f9663572b3db621d2e8d29d243faed25576`, `ev_12390a5011706fa171535b18f4836329a97c7c2c77b7b1d6008df17d1012af6b` |
 | Mode 3 and modes 7–9 consumers | `ev_3897835b65077dd84e842ad5d1d36d320545854dff0d19c766430c7ddc14a2c4`, `ev_f46c61e67cab886ad74f994bb312cac871aeb484f51a2130e7074abb89b04fa4`, `ev_3c4e0bb69c5ce2e3f0807956e13ccd0ab5bbbba1738d0d9377e5b2f60fc1e82d`, `ev_60057c6b805c98d4d36fa1bfb60e85ce66f591dfef2c89907e3e47ffe74959b4` |

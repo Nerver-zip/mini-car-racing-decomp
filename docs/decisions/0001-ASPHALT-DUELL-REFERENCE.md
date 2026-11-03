@@ -1,3 +1,13 @@
+---
+title: "ADR-0001: Asphalt Duell as Canonical Reference"
+summary: "Accepted decision making the hash-pinned Asphalt Duell build the sole reference; eGames Mini Car Racing is out of scope."
+category: decision
+status: current
+tags:
+  - adr
+  - scope
+---
+
 # ADR-0001 — Asphalt Duell as the canonical reference
 
 - **Status:** Accepted

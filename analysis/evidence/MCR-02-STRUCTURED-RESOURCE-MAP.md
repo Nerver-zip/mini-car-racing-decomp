@@ -1,3 +1,14 @@
+---
+title: "MCR-02 Structured Resource Consumers"
+summary: "Evidence for which executable routines consume structured archive resources, with RVAs and call relationships from the MCR-02 investigation."
+category: evidence
+status: current
+tags:
+  - resources
+  - consumers
+  - mcr-02
+---
+
 # Evidence: MCR-02 structured resource consumers
 
 - Investigation date: 2026-10-31

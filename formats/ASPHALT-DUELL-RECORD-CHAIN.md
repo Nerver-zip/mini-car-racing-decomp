@@ -1,3 +1,13 @@
+---
+title: "Variable-Step Record Chain Specification"
+summary: "Structural specification of the variable-step record chain in the pinned archive, with scope and identity."
+category: specification
+status: current
+tags:
+  - format
+  - records
+---
+
 # Asphalt Duell variable-step record chain
 
 ## Scope and identity
@@ -127,4 +137,4 @@ is missing.
 - `FUN_0043fd70` Ghidra pseudocode: `ev_3f3d3751ef030417ca72587f651b90b84558fd9570f2cf3056f0eb9d6fb23c98`
 - Direct callers: `ev_0ecdb59d26cf7fa61f3e88c7538098bd2c56b2a9dadd52bfac47e37c1a98a37f`
 - The complete consumer paths and semantic limits are documented in
-  [`mcr-02-structured-resource-map.md`](../analysis/evidence/mcr-02-structured-resource-map.md).
+  [`MCR-02-STRUCTURED-RESOURCE-MAP.md`](../analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md).

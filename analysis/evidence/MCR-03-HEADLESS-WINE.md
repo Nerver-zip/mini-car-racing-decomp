@@ -1,3 +1,15 @@
+---
+title: "Isolated Headless Wine Runtime Evidence"
+summary: "Records the isolated Wine/Xvfb/Bubblewrap runner, its safety checks, DAT read traces and the controlled input sequences used to reach later game screens."
+category: evidence
+status: current
+tags:
+  - wine
+  - headless
+  - runtime
+  - isolation
+---
+
 # Evidence: isolated headless Wine runtime
 
 - Date: 2026-10-31 local time
@@ -89,7 +101,7 @@ setup, and the car picker. `20261101T135829Z-720630/screen.png` shows the
 picker description `Micro`; `20261101T140149Z-721594/screen.png` follows one
 right-arrow click at `(530, 373)` and shows `Kleinwagen`. The click helper
 reports the focused X11 window and coordinates. Static Ghidra analysis in the
-[MCR-04 evidence note](mcr-04-semantic-resource-reconstruction.md#visible-vehicle-choice-to-model-row)
+[MCR-04 evidence note](MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md#visible-vehicle-choice-to-model-row)
 maps these descriptions to model rows 0 and 1 and default DAT IDs 266 and
 279. The screenshots do not read live selection memory or establish the exact
 variant stored for either choice.
@@ -131,7 +143,7 @@ that all Wine/Xvfb configurations render correctly.
 
 ## Reproduction and future interaction
 
-See [the workflow](../../docs/workflow.md#3-dynamic-reference-observation-isolated-environment)
+See [the workflow](../../docs/WORKFLOW.md#3-dynamic-reference-observation-isolated-environment)
 for smoke, headless capture, and explicit host-mode commands. The headless
 runner caps each diagnostic stream at 16 MiB while continuing to drain it.
 Its screenshot client connects only to the private X server. XTEST and Xlib
@@ -142,7 +154,7 @@ Multiple `--click-after` actions can be scheduled in one run. The recorded
 input logs show the menu navigation, and the final click at `(530, 373)` on the
 private display changes the visible description from `Micro` to
 `Kleinwagen`. The static label-to-row and row-to-ID correlation is documented
-in the [MCR-04 evidence note](mcr-04-semantic-resource-reconstruction.md#visible-vehicle-choice-to-model-row).
+in the [MCR-04 evidence note](MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md#visible-vehicle-choice-to-model-row).
 `xdotool`, `xwininfo`, and `xdpyinfo` were unavailable on this host. No
 additional tools were installed.
 

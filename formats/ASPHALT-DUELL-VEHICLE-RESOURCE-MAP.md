@@ -1,3 +1,14 @@
+---
+title: "Vehicle Model Resource Map"
+summary: "Model-index/variant lookup that maps the 8x13 vehicle table to indexed datfile.dat resources."
+category: specification
+status: current
+tags:
+  - format
+  - vehicles
+  - resources
+---
+
 # Asphalt Duell vehicle model resource map
 
 This specification records the bounded model/variant lookup used by the

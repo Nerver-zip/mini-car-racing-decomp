@@ -1,11 +1,21 @@
+---
+title: "MCR-00 Historical Research Brief"
+summary: "Original MCR-00 instructions written before the canonical edition was chosen. Historical; the current scope is Asphalt Duell only (ADR-0001)."
+category: guide
+status: historical
+tags:
+  - history
+  - mcr-00
+---
+
 # /goal — MCR-00: Establish a reproducible reverse-engineering baseline
 
 > **Historical research brief.** This document records the original MCR-00
 > instructions, written before selecting a canonical edition. The current
 > project scope is **Asphalt Duell only** per
-> [ADR-0001](decisions/0001-asphalt-duell-reference.md). Cross-edition
+> [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md). Cross-edition
 > comparison is not required, and runtime observation is deferred until
-> separately authorized. Follow `docs/roadmap.md` for active milestone gates.
+> separately authorized. Follow `docs/ROADMAP.md` for active milestone gates.
 
 ## Objective
 
@@ -42,7 +52,7 @@ run, and deliver a prioritized implementation plan **without inventing code**.
 
 ## Deliverables
 
-- `docs/research-log.md` updated with findings and explicit uncertainty.
+- `docs/RESEARCH-LOG.md` updated with findings and explicit uncertainty.
 - Evidence notes in `analysis/evidence/`, with checksums and source RVAs.
 - An inventory summary (filenames/hashes only after review).
 - A small subsystem map and one proposed executable regression test.

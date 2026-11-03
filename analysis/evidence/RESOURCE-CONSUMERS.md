@@ -1,3 +1,14 @@
+---
+title: "Prioritized Archive Consumers"
+summary: "RVA-level list of executable routines that consume archive resources, used to choose what to investigate next. Ghidra default names are retained."
+category: evidence
+status: current
+tags:
+  - resources
+  - consumers
+  - rva
+---
+
 # Evidence: prioritized archive consumers for MCR-02
 
 All RVAs below use the image base `0x400000` and the executable SHA-256
@@ -31,7 +42,7 @@ direct caller references are
 `ev_0ecdb59d26cf7fa61f3e88c7538098bd2c56b2a9dadd52bfac47e37c1a98a37f`.
 The call sites include VA `0x43b0a0` (RVA `0x3b0a0`) in
 `FUN_0043ab10` and VA `0x4484c0` (RVA `0x484c0`) in `FUN_004481f0`. See the
-[MCR-02 structured-resource map](mcr-02-structured-resource-map.md) for the
+[MCR-02 structured-resource map](MCR-02-STRUCTURED-RESOURCE-MAP.md) for the
 complete loader paths, indexed extents, candidate ranking, and limitations.
 
 Evidence for IDs 218–252: `FUN_0043ab10` pseudocode
@@ -68,6 +79,6 @@ and direct ID call-site listings
 and `ev_fd0ebeb4bd0d467333d337331e3a9c432226ffc2bcad1af0e77ec64e4c384074`.
 
 The resource-139 evidence and remaining semantic unknowns are in
-[`resource-139.md`](resource-139.md). No track or vehicle resource has yet been
+[`RESOURCE-139.md`](RESOURCE-139.md). No track or vehicle resource has yet been
 identified. The RIFF/WAVE signature at ID 366 has not been linked to the
 DirectSound consumer.

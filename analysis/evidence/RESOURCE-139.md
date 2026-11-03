@@ -1,3 +1,13 @@
+---
+title: "Resource 139 Evidence"
+summary: "Evidence for the structural decoding of archive resource 139; its image, track or vehicle role remains unknown."
+category: evidence
+status: current
+tags:
+  - resource-139
+  - datfile
+---
+
 # Evidence: Asphalt Duell resource 139
 
 - Investigation date: 2026-10-31

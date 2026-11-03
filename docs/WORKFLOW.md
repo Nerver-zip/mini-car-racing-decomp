@@ -1,3 +1,15 @@
+---
+title: "REA and Ghidra Investigation Workflow"
+summary: "Repeatable process: host prerequisites, artifact admission, static analysis, isolated dynamic observation, evidence-to-implementation rules and low-level reconstruction rules."
+category: workflow
+status: current
+tags:
+  - workflow
+  - ghidra
+  - rea
+  - runtime
+---
+
 # REA + Ghidra investigation workflow
 
 ## 0. Host prerequisites
@@ -255,7 +267,7 @@ The focused MCR-06 map-call capture can use an extended 185-second bound so
 its post-start gate and debugger detach finish before cleanup.
 The runner creates Xvfb and its cookie inside bubblewrap, masks host graphical
 sockets, and never falls back to a host display. See the
-[headless runtime evidence](../analysis/evidence/mcr-03-headless-wine.md) for
+[headless runtime evidence](../analysis/evidence/MCR-03-HEADLESS-WINE.md) for
 the measured startup and limitations.
 
 The startup trailer precedes the game's main menu. Skipping the trailer takes
@@ -274,8 +286,8 @@ car picker showed `Micro`, then changed to `Kleinwagen` after one right-arrow
 click at `(530, 373)`. The MCR-04 static UI/dataflow analysis maps these
 captured descriptions to model rows 0 and 1 and default DAT IDs 266 and 279.
 The variant `-1` is inferred from new-driver initialization; no live selection
-memory or committed purchase was read. See the [runtime evidence](../analysis/evidence/mcr-03-headless-wine.md)
-and [MCR-04 correlation](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md#visible-vehicle-choice-to-model-row).
+memory or committed purchase was read. See the [runtime evidence](../analysis/evidence/MCR-03-HEADLESS-WINE.md)
+and [MCR-04 correlation](../analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md#visible-vehicle-choice-to-model-row).
 
 For user-authorized manual debugging on the host display, select it explicitly:
 
@@ -293,6 +305,49 @@ For each recovered behavior, add one file based on
 instruction/RVA/strings references and comparison vectors. Write the C++ code
 in an isolated subsystem, then compare to captured outputs. If original vs
 reconstruction results diverge, log the delta; do not hide it.
+
+After each change, update the function's row in [FUNCTION_MAP.md](FUNCTION_MAP.md)
+(link the evidence note, do not copy it), state the comparison level reached
+using [COMPARISON.md](COMPARISON.md), record any intentional difference in
+[DEVIATIONS.md](DEVIATIONS.md), and refresh [HANDOFF.md](HANDOFF.md) if the
+current state or next step changed.
+
+## Low-level reconstruction rules
+
+These apply to every reconstructed routine. `AGENTS.md` holds the short
+normative form; this section holds the procedure.
+
+1. **Instruction semantics come from the instructions.** Decompiler output is
+   a hypothesis. Before encoding a comparison, shift, widening or arithmetic
+   step, read the x86 and confirm:
+   - signed versus unsigned conditions (`jl`/`jg`/`jle`/`jge` versus
+     `jb`/`ja`/`jbe`/`jae`) and the width of the operands compared;
+   - sign versus zero extension (`movsx`/`cbw`/`cwde` versus `movzx`) and
+     whether a byte or word is read as signed;
+   - arithmetic (`sar`) versus logical (`shr`) shifts, and shift counts;
+   - overflow and wraparound at the register width actually used (`imul`
+     forms, `mul`/`div`/`idiv` remainders, truncation toward zero);
+   - fixed-point scaling and rounding: where the bias is added, which
+     operand is shifted, and x87 control-word rounding (for example the
+     truncate-toward-zero helper behind `FUN_00451f30`).
+   Cite the instruction addresses in the evidence note and put a regression
+   vector in the test that exercises the sign/overflow edge.
+2. **Recover the whole routine.** Walk the function to its returns, including
+   later instructions that update other fields, flags or counters after the
+   first recognizable output. If only part is reconstructed, mark the row
+   `PARTIALLY_IMPLEMENTED` and list the omitted portion under *Known
+   limitations*. Do not stop at the first consumer you recognize.
+3. **Verify the calling context.** A correct helper fed wrong state is still
+   wrong. For each reconstructed helper inspect, in the original:
+   - how its state is initialized and which fields are its inputs;
+   - call ordering relative to sibling routines;
+   - where results are published and which downstream routines consume them;
+   - the frame/tick relationship (what runs once per frame versus per event);
+   - dependencies on other subsystems.
+   Isolated unit tests do not establish integration; say which was tested.
+4. **Keep the evidence discipline.** Label statements *observed*, *inferred*
+   or *unverified*, bind them to the executable SHA-256 and RVA, and record
+   negative results and unresolved questions rather than deleting them.
 
 ## 5. Suggested first questions to ask an REA-enabled agent
 

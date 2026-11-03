@@ -10,7 +10,7 @@ int main(int argc, char** argv) {
 
     std::cout << "Mini Car Racing reconstruction " << mcr::project_version() << '\n'
               << "Research scaffold only. No original game code or assets are bundled.\n"
-              << "See docs/roadmap.md to begin the first analysis milestone.\n";
+              << "See docs/ROADMAP.md to begin the first analysis milestone.\n";
     return 0;
 }
 

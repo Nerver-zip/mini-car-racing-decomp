@@ -1,11 +1,22 @@
+---
+title: "Mode Resource Payload Specification"
+summary: "Bounded structure of the mode resource payload read by FUN_00417ae0: vertices, face records, palettes, textures and group bytes."
+category: specification
+status: current
+tags:
+  - format
+  - mesh
+  - vehicles
+---
+
 # Asphalt Duell mode resource payload view
 
 This specification describes the bounded prefix consumed by
 `FUN_00417ae0` (RVA `0x17ae0`) in the hash-pinned Asphalt Duell executable.
 The C++ parser is a structural reader, not a complete resource decoder. The
 model/variant lookup that selects IDs 253–356 for per-driver records is
-specified in the [vehicle resource map](asphalt-duell-vehicle-resource-map.md).
-See the [MCR-04 evidence note](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md)
+specified in the [vehicle resource map](ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md).
+See the [MCR-04 evidence note](../analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md)
 for Ghidra references, local archive checks, and unresolved semantics.
 
 All integers are little-endian. The parser accepts mode words 0 and 1. It
@@ -46,7 +57,7 @@ unused: 39 quad records in the 104 canonical assets use it. The MCR-06 static
 trace identifies each low halfword in `+8..+23` as signed U at 1/256 texel and
 each high halfword as signed V at 1/64 texel. The parser still retains the
 original packed words without normalizing them. See the
-[MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md)
+[MCR-06 appearance evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md)
 for the address mask, palette ramp, and rendering limits. A successful parse
 means only that these bounds fit inside the supplied span. It
 does not prove that the payload is a renderable mesh, that vertex indices have
@@ -73,8 +84,8 @@ remain opaque. The loader copies these bytes to object `+0x4c`; MCR-06 traces
 the component builder that selects matching face subsets. Group names and a
 wheel binding remain unknown. The bounded parser and the earlier MCR-04
 resource-slot review do not make executable-wide claims; see the
-[MCR-06 evidence note](../analysis/evidence/mcr-06-vehicle-appearance.md#embedded-meshes-and-wheel-status) and the
-[MCR-04 resource review](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md#geometry-and-native-bounds-correlation).
+[MCR-06 evidence note](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md#embedded-meshes-and-wheel-status) and the
+[MCR-04 resource review](../analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md#geometry-and-native-bounds-correlation).
 `AsphaltDuellMeshPayloadView::vertex_bounds()` computes min/max
 from the three signed coordinate words in the source payload. Native
 preparation copies them to 28-byte records, then the mode-1 path recenters
@@ -87,7 +98,7 @@ axis bounds for resource 266 (`-191..192`) predict the native first pair
 the raw bound without the object-specific recentering input. The C++ parser
 does not reproduce that native transform or write the native object fields.
 Evidence and the exact function path are recorded in the
-[MCR-04 evidence note](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md#geometry-and-native-bounds-correlation).
+[MCR-04 evidence note](../analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md#geometry-and-native-bounds-correlation).
 
 Within each 13-resource family, all nondefault variants change the palette
 and texture sample bytes while keeping texture headers and trailing bytes
@@ -128,5 +139,5 @@ negative selectors follow the flat-color path through the prepared face-color
 word. The viewer implements this traced binding and retains its wireframe,
 atlas, grayscale, and raw-palette diagnostic modes. Exact native quad span
 rounding and transformed light inputs remain unresolved.
-See the [MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md)
+See the [MCR-05 evidence note](../analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md)
 for the current investigation, render results, and remaining questions.

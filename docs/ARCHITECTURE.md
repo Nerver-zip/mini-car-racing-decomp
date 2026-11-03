@@ -1,16 +1,27 @@
+---
+title: "Architecture Assessment"
+summary: "Evidence-supported architecture: canonical reference, implementation boundaries, confirmed constraints, recommended design and fidelity policy. Consult before adding subsystems or platform interfaces."
+category: architecture
+status: current
+tags:
+  - architecture
+  - design
+  - fidelity
+---
+
 # Architecture assessment after the first static baseline
 
 This assessment records the architecture after the first static baseline. The Asphalt Duell build confirms a
 Win32/DirectDraw/DirectSound platform boundary and a separate 425-entry
 `datfile.dat` index. It does not yet establish vehicle simulation, track data,
 the full frame-render path, or Direct3D usage. See the
-[startup/platform map](../analysis/evidence/startup-and-platform.md) and
-[datfile specification](../formats/datfile.md).
+[startup/platform map](../analysis/evidence/STARTUP-AND-PLATFORM.md) and
+[datfile specification](../formats/DATFILE.md).
 
 MCR-05 has since added a native SDL3/OpenGL vehicle viewer. It does not claim
 to reconstruct the game's complete frame renderer or simulation; see
-[ADR-0002](decisions/0002-native-vehicle-renderer.md) and the
-[MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md).
+[ADR-0002](decisions/0002-NATIVE-VEHICLE-RENDERER.md) and the
+[MCR-05 evidence note](../analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md).
 
 ## Canonical reference
 
@@ -20,7 +31,7 @@ porting, pinned by `AsphaltDuell.exe` SHA-256
 The project does not require comparison or compatibility with the eGames Mini
 Car Racing edition. Their relationship is unverified; no cross-edition claims
 may be inferred from Asphalt Duell findings. See
-[ADR-0001](decisions/0001-asphalt-duell-reference.md).
+[ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
 ```text
 Application / state processing (candidate)
@@ -118,7 +129,7 @@ not load the whole archive or claim game compatibility.
   DAT staging area, the records' exact resource origin, and their gameplay
   roles remain unresolved. Their consumers reach static lookup tables,
   per-object tables, trigonometric transforms, strings, and output records;
-  see the [MCR-03 trace](../analysis/evidence/mcr-03-record-lineage.md).
+  see the [MCR-03 trace](../analysis/evidence/MCR-03-RECORD-LINEAGE.md).
 - The launcher and game executable are separate. The disc autorun names
   `StartUp.exe`; the launcher calls `CreateProcessA` for `AsphaltDuell.exe`.
 - Direct3D interface GUID constants are present but have no Ghidra xrefs in

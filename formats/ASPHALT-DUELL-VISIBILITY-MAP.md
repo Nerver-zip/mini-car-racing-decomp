@@ -1,3 +1,14 @@
+---
+title: "Selector-Backed Visibility Payload"
+summary: "Visibility-grid subset consumed by the pinned executable, its row-run encoding and evidence limits."
+category: specification
+status: current
+tags:
+  - format
+  - visibility
+  - rendering
+---
+
 # Asphalt Duell selector-backed visibility payload
 
 ## Scope and evidence
@@ -21,7 +32,7 @@ Evidence ev_6907161dbb0f1d596252d9440382b99c960cde578bf07813a44b3aa968f039d7,
 assembly Evidence
 ev_dba2e6b25c6381087aaa85ef86b543a544fbbde4cd6a27657778ebe81770d277)
 expands the grid into row runs. It is called by the scene submission path
-traced in the [MCR-06 appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md).
+traced in the [MCR-06 appearance evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md).
 
 In the assembly evidence, VA `0x44c231` loads the signed cell byte;
 `0x44c234` branches on `-1`, and `0x44c238` skips zero. The nonzero,

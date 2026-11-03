@@ -1,3 +1,14 @@
+---
+title: "MCR-05 Native Vehicle Renderer Evidence"
+summary: "Scope, artifact identity and local all-catalog validation of the first SDL3/OpenGL vehicle viewer. Does not claim original-renderer parity."
+category: evidence
+status: current
+tags:
+  - rendering
+  - viewer
+  - mcr-05
+---
+
 # MCR-05 — Native vehicle renderer evidence
 
 ## Scope and artifact identity
@@ -49,10 +60,10 @@ format and resource lookup:
   sample layout, orientation, transparency, filtering, wrapping, and the
   face-to-texture draw path are not yet fully traced.
 
-References: [MCR-04 evidence](mcr-04-semantic-resource-reconstruction.md),
-[payload specification](../../formats/asphalt-duell-mesh-payload.md),
-[vehicle map](../../formats/asphalt-duell-vehicle-resource-map.md), and
-[platform evidence](startup-and-platform.md). MCR-05 added focused
+References: [MCR-04 evidence](MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md),
+[payload specification](../../formats/ASPHALT-DUELL-MESH-PAYLOAD.md),
+[vehicle map](../../formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md), and
+[platform evidence](STARTUP-AND-PLATFORM.md). MCR-05 added focused
 loader/helper traces below, but did not complete a trace through the final
 DirectDraw face/texture submission path. The renderer's material display must
 therefore remain labeled diagnostic.

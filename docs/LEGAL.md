@@ -1,3 +1,14 @@
+---
+title: "Copyright, Preservation and Distribution Boundary"
+summary: "Legal and distribution boundary for an unaffiliated research project: what may and may not be committed or released. Read before adding assets or publishing."
+category: policy
+status: current
+tags:
+  - legal
+  - distribution
+  - provenance
+---
+
 # Copyright, preservation and distribution boundary
 
 This project is an unaffiliated research and interoperability effort. The

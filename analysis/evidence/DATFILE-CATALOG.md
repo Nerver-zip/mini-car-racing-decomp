@@ -1,3 +1,13 @@
+---
+title: "Bounded datfile.dat Catalog Evidence"
+summary: "Metadata-only catalog of the 425 datfile.dat resources (extents, signatures, bounded entropy samples) and how to regenerate it."
+category: evidence
+status: current
+tags:
+  - datfile
+  - catalog
+---
+
 # Evidence: bounded `datfile.dat` catalog
 
 - Investigation date: 2026-10-31
@@ -73,6 +83,6 @@ container and media signatures. `unknown` means no supported signature was
 recognized there. Entropy and shared prefixes are descriptive features only;
 they do not establish compression, a resource type, or shared semantics. The
 mapping of IDs 253–356 to per-driver model selections is established
-separately in the [MCR-04 evidence note](mcr-04-semantic-resource-reconstruction.md);
+separately in the [MCR-04 evidence note](MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md);
 other prioritized consumer paths are recorded in
-[`resource-consumers.md`](resource-consumers.md).
+[`RESOURCE-CONSUMERS.md`](RESOURCE-CONSUMERS.md).

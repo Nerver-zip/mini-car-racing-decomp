@@ -1,3 +1,14 @@
+---
+title: "Startup, Platform and Graphics Boundaries"
+summary: "Static evidence for Win32/DirectDraw/DirectSound use, startup flow and the launcher versus game executable split."
+category: evidence
+status: current
+tags:
+  - platform
+  - startup
+  - directdraw
+---
+
 # Evidence: startup, platform and graphics boundaries
 
 - Investigation date: 2026-10-31
@@ -40,7 +51,7 @@ an RGB mask converter, then reads archive resource 139 and sends it to
 `FUN_0043f2b0`. It then loops through functions including `FUN_00418c10`,
 `FUN_00450260` and `FUN_00418da0`. It is a startup/state consumer candidate;
 its visible resource does not prove that it is specifically a menu or the
-whole racing loop. See the [entry-139 reader trace](datfile-reader.md) for the
+whole racing loop. See the [entry-139 reader trace](DATFILE-READER.md) for the
 payload structure and its remaining unknowns.
 
 ## Graphics and multimedia evidence

@@ -1,9 +1,23 @@
+---
+title: "Mini Car Racing Reconstruction — Project Overview"
+summary: "Human-facing introduction: scope (Asphalt Duell reference), project status, quick start, layout and credits. Points to docs/INDEX.md for all other documentation."
+category: overview
+status: current
+tags:
+  - overview
+  - quick-start
+---
+
 # Mini Car Racing — decompilation & native Linux port
 
 > **Research scaffold — not a playable game yet.** This is an independent,
 > evidence-driven reconstruction of **Asphalt Duell**, the project's canonical
 > reference game. Compatibility with the eGames **Mini Car Racing** edition is
 > outside the initial scope; equivalence between editions is unverified.
+
+> **Documentation:** start at the [documentation index](docs/INDEX.md). To
+> resume work, read the [project handoff](docs/HANDOFF.md); agents also read
+> [AGENTS.md](AGENTS.md).
 
 ## Goal
 
@@ -43,7 +57,7 @@ ctest --preset dev
 
 The CLI still only identifies the reconstruction project. The viewer is a
 separate native Linux application; it does not run the original executable.
-See the [MCR-05 viewer guide](docs/mcr-05-native-vehicle-viewer.md) for
+See the [MCR-05 viewer guide](docs/MCR-05-NATIVE-VEHICLE-VIEWER.md) for
 controls, material caveats, and the complete catalog-validation command.
 
 To test the graphics-free build independently:
@@ -54,8 +68,9 @@ cmake --build --preset core
 ctest --preset core
 ```
 
-See the [MCR-06 handoff](docs/mcr-06-handoff.md) for the current evidence
-boundary, 104-resource status, validation results, and deferred fidelity work.
+See the [project handoff](docs/HANDOFF.md) for the current state and the
+[MCR-06 handoff](docs/MCR-06-HANDOFF.md) for the evidence boundary,
+104-resource status, validation results, and deferred fidelity work.
 
 To regenerate the metadata-only catalog from your local extracted archive:
 
@@ -80,9 +95,9 @@ as an image, track or vehicle format.
    python3 tools/inventory.py original/asphalt-duell --out analysis/asphalt-inventory.json
    ```
 
-4. Read the [canonical-edition decision](docs/decisions/0001-asphalt-duell-reference.md),
-   [historical MCR-00 goal](docs/goal-00.md), and
-   [evidence workflow](docs/workflow.md).
+4. Read the [canonical-edition decision](docs/decisions/0001-ASPHALT-DUELL-REFERENCE.md),
+   [historical MCR-00 goal](docs/GOAL-00.md), and
+   [evidence workflow](docs/WORKFLOW.md).
 
 The isolated picker workflow and process-memory probes cover all eight
 displayed vehicle rows and match each sampled row's indexed material buffers
@@ -90,10 +105,10 @@ to variant 8. Started-race samples also bind all eight rows to their DAT
 geometry and compare covered mode-1 pixels with near-time original captures.
 These results do not establish full viewer-to-original image parity or a
 playable port. Start with
-the [artifact inventory](analysis/evidence/asphalt-duell-artifacts.md),
-[reader evidence](analysis/evidence/datfile-reader.md),
-[format specification](formats/datfile.md), and
-[platform map](analysis/evidence/startup-and-platform.md). The original
+the [artifact inventory](analysis/evidence/ASPHALT-DUELL-ARTIFACTS.md),
+[reader evidence](analysis/evidence/DATFILE-READER.md),
+[format specification](formats/DATFILE.md), and
+[platform map](analysis/evidence/STARTUP-AND-PLATFORM.md). The original
 executable has only been run through the isolated Wine workflow; this
 repository does not claim a playable port.
 
@@ -106,7 +121,7 @@ original payload bytes. Review report contents before publication.
 - C++20, CMake, CTest (already active).
 - REA + Ghidra for Windows PE investigation (external tools, not vendored).
 - SDL3 for viewer window/input/events and OpenGL 3.3 Core for the native 3D
-  vehicle viewer; see [ADR-0002](docs/decisions/0002-native-vehicle-renderer.md).
+  vehicle viewer; see [ADR-0002](docs/decisions/0002-NATIVE-VEHICLE-RENDERER.md).
 - Keep portable parsing and mesh preparation independent from SDL3/OpenGL.
 - Data-driven content and versioned mod manifests **after** we understand the
   game's resource formats and loading behavior.
@@ -127,9 +142,9 @@ original payload bytes. Review report contents before publication.
 | `tools/` | Static inventory and research helper scripts |
 | `original/`, `extracted/` | Local game bytes, **ignored by Git** |
 
-See [roadmap](docs/roadmap.md), [architecture](docs/architecture.md),
-[legal/release boundary](docs/legal.md), [contribution policy](CONTRIBUTING.md),
-and [REA workflow](docs/workflow.md).
+See the [documentation index](docs/INDEX.md), [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md),
+[legal/release boundary](docs/LEGAL.md), [contribution policy](CONTRIBUTING.md),
+and [REA workflow](docs/WORKFLOW.md).
 
 ## Upstream information and credits
 
@@ -140,5 +155,5 @@ Research pointers, not copied code: [REA](https://github.com/morluto/rea),
 [game background](https://www.pcgamingwiki.com/wiki/Mini_Car_Racing).
 Mini Car Racing and Asphalt Duell are trademarks/names of their respective
 owners; this project is not affiliated with them. No open-source license is
-selected for reconstructed code yet; see `docs/legal.md` before distribution.
+selected for reconstructed code yet; see `docs/LEGAL.md` before distribution.
 

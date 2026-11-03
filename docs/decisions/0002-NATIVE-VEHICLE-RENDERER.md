@@ -1,3 +1,14 @@
+---
+title: "ADR-0002: SDL3 and OpenGL for the Native Vehicle Viewer"
+summary: "Accepted decision to use SDL3 and OpenGL 3.3 Core for the viewer, keeping portable data preparation separate from the graphics backend."
+category: decision
+status: current
+tags:
+  - adr
+  - rendering
+  - sdl3
+---
+
 # ADR-0002 — SDL3 and OpenGL for the native vehicle viewer
 
 - **Status:** Accepted
@@ -18,8 +29,8 @@ The final DirectDraw face/texture submission, channel-to-mask mapping, and UV
 sampling behavior remain unresolved. Existing platform evidence confirms
 DirectDraw surface creation and presentation operations; it has not
 established a Direct3D render path. See the
-[MCR-04 evidence](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md)
-and the [MCR-05 renderer evidence](../analysis/evidence/mcr-05-native-vehicle-renderer.md).
+[MCR-04 evidence](../../analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md)
+and the [MCR-05 renderer evidence](../../analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md).
 
 ## Decision
 

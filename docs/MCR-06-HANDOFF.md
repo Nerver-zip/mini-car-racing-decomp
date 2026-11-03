@@ -1,3 +1,14 @@
+---
+title: "MCR-06 Milestone Handoff"
+summary: "Verified MCR-06 result, what the original-build evidence establishes, viewer implementation, status meanings and deferred fidelity work. Historical record; the current project handoff is docs/HANDOFF.md."
+category: handoff
+status: historical
+tags:
+  - mcr-06
+  - vehicles
+  - handoff
+---
+
 # MCR-06 handoff
 
 ## Milestone result
@@ -53,8 +64,8 @@ references.
   semantics and their effect on drawn pixels remain unknown.
 
 The source hash, evidence IDs, callsites, run IDs, and limitations are in the
-[appearance evidence report](../analysis/evidence/mcr-06-vehicle-appearance.md)
-and the [stage matrix](../analysis/evidence/mcr-06-stage-matrix.md).
+[appearance evidence report](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md)
+and the [stage matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md).
 
 ## What the native viewer implements
 
@@ -107,9 +118,9 @@ core preset builds without SDL3/OpenGL. If local canonical assets are absent,
 the asset-dependent checks skip with code 77.
 
 For an interactive native viewer, see the
-[viewer guide](mcr-05-native-vehicle-viewer.md). The detailed asset-validation
+[viewer guide](MCR-05-NATIVE-VEHICLE-VIEWER.md). The detailed asset-validation
 commands, isolated-runtime safety constraints, and protected-CI limits are in
-the [validation guide](mcr-06-appearance-validation.md).
+the [validation guide](MCR-06-APPEARANCE-VALIDATION.md).
 
 ## Remaining work for a later milestone
 
@@ -128,7 +139,7 @@ These are documented fidelity gaps, not hidden MCR-06 pipeline failures:
    the project needs remote asset-backed CI.
 
 MCR-07 has not started. The research log preserves the dated investigation
-chronology; the [roadmap](roadmap.md) marks MCR-06 complete and lists only
+chronology; the [roadmap](ROADMAP.md) marks MCR-06 complete and lists only
 deferred work.
 
 ## Review and merge state

@@ -1,3 +1,13 @@
+---
+title: "Resource 139 Structure Specification"
+summary: "Structural decoding of archive resource 139 with confidence limits; semantic role unknown."
+category: specification
+status: current
+tags:
+  - format
+  - resource-139
+---
+
 # Asphalt Duell resource 139 structure
 
 ## Scope and confidence
@@ -82,5 +92,5 @@ absent.
   unresolved.
 - No track or vehicle resource has been identified.
 
-See the [resource-139 evidence note](../analysis/evidence/resource-139.md) for
+See the [resource-139 evidence note](../analysis/evidence/RESOURCE-139.md) for
 the Ghidra references and validation details.

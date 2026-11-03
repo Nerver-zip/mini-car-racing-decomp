@@ -1,3 +1,13 @@
+---
+title: "Roadmap"
+summary: "Gated milestones from static baseline through native vertical slice, gameplay parity, mods and release, with exit gates, deferred items and risks."
+category: plan
+status: current
+tags:
+  - roadmap
+  - milestones
+---
+
 # Roadmap — from unknown Windows binary to a moddable Linux game
 
 These are **gated milestones**, not promises of automatic decompilation.
@@ -6,7 +16,7 @@ below are ranges for one committed developer/agent workflow, not commitments.
 
 **Canonical target:** Asphalt Duell, using the SHA-256-pinned reference build.
 Compatibility with the eGames Mini Car Racing edition is not a milestone gate.
-See [ADR-0001](decisions/0001-asphalt-duell-reference.md).
+See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
 ## M0 — Preserve and identify (static baseline)
 
@@ -59,15 +69,15 @@ gates remain open. Cross-edition comparison is not required.
 parsed and inspected without rendering. No proprietary bytes are included in Git.
 
 The MCR-02 results are recorded in the
-[structured-resource consumer map](../analysis/evidence/mcr-02-structured-resource-map.md)
-and [record-chain specification](../formats/asphalt-duell-record-chain.md).
+[structured-resource consumer map](../analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md)
+and [record-chain specification](../formats/ASPHALT-DUELL-RECORD-CHAIN.md).
 The MCR-03 record lineage and consumer trace is recorded in
-[mcr-03-record-lineage.md](../analysis/evidence/mcr-03-record-lineage.md).
+[MCR-03-RECORD-LINEAGE.md](../analysis/evidence/MCR-03-RECORD-LINEAGE.md).
 The MCR-04 vehicle-model resource mapping, candidate payload layout, and tests
 are recorded in
-[mcr-04-semantic-resource-reconstruction.md](../analysis/evidence/mcr-04-semantic-resource-reconstruction.md),
-[the mode-payload specification](../formats/asphalt-duell-mesh-payload.md),
-and [the model/variant map](../formats/asphalt-duell-vehicle-resource-map.md).
+[MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md](../analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md),
+[the mode-payload specification](../formats/ASPHALT-DUELL-MESH-PAYLOAD.md),
+and [the model/variant map](../formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md).
 The variable-step record-chain structure is reproducible, but its semantic
 role is unresolved. Initialization, selected-ID population, reset,
 construction, and bulk-update writers for the MCR-03 108-byte records are
@@ -112,9 +122,9 @@ textures/audio are identified and inspected.
       2026-11-01 after two successful `linux` checks.
 
 The implementation and current evidence are documented in
-[ADR-0002](decisions/0002-native-vehicle-renderer.md), the
-[viewer guide](mcr-05-native-vehicle-viewer.md), and the
-[MCR-05 evidence note](../analysis/evidence/mcr-05-native-vehicle-renderer.md).
+[ADR-0002](decisions/0002-NATIVE-VEHICLE-RENDERER.md), the
+[viewer guide](MCR-05-NATIVE-VEHICLE-VIEWER.md), and the
+[MCR-05 evidence note](../analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md).
 
 MCR-05 PR #7 merged into `main` on 2026-11-01. Its diagnostic vehicle viewer
 is the baseline for MCR-06. MCR-06 has traced selector binding, indexed texture
@@ -127,7 +137,7 @@ and matched visual parity remain open.
 MCR-06 completes the evidence-supported native vehicle-appearance viewer for
 all 8 model rows and 13 DAT variants. It does not claim a playable game or
 full original-image parity. The current result and validation boundaries are
-summarized in the [MCR-06 handoff](mcr-06-handoff.md).
+summarized in the [MCR-06 handoff](MCR-06-HANDOFF.md).
 
 - [x] Preserve the pinned Asphalt Duell EXE/DAT identities and bounded parser
       behavior. The viewer builds on the portable C++20 render-data library
@@ -169,10 +179,10 @@ summarized in the [MCR-06 handoff](mcr-06-handoff.md).
 
 These items are recorded for a later milestone; **MCR-07 has not started**.
 The detailed static/runtime evidence and dated research chronology remain in
-[vehicle appearance evidence](../analysis/evidence/mcr-06-vehicle-appearance.md),
-[the stage matrix](../analysis/evidence/mcr-06-stage-matrix.md),
-[the validation guide](mcr-06-appearance-validation.md), and
-[the research log](research-log.md).
+[vehicle appearance evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md),
+[the stage matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md),
+[the validation guide](MCR-06-APPEARANCE-VALIDATION.md), and
+[the research log](RESEARCH-LOG.md).
 
 ## M2 — Native vertical slice (weeks)
 
@@ -182,7 +192,7 @@ The detailed static/runtime evidence and dated research chronology remain in
       the introduction. The later PR #5 headless replay used isolated Xvfb,
       initialized DirectDraw at 640×480×16, read `datfile.dat`, and captured
       the introductory trailer from the virtual display; see
-      [the runtime evidence](../analysis/evidence/mcr-03-headless-wine.md).
+      [the runtime evidence](../analysis/evidence/MCR-03-HEADLESS-WINE.md).
       A controlled follow-up sent one Return at 15 seconds and captured the
       driver setup panel/dialog at 20 seconds. The maintainer identifies this
       post-trailer destination as the main menu. A later bounded input sequence

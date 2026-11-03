@@ -1,3 +1,15 @@
+---
+title: "MCR-06 Full Stage Matrix (Generated)"
+summary: "Generated 104-resource pipeline stage matrix (PASS, NOT_COMPARED, NOT_APPLIED per stage). Do not edit by hand; regenerate with analysis/scripts/render_mcr06_stage_matrix.py."
+category: evidence
+status: current
+tags:
+  - rendering
+  - validation
+  - generated
+  - mcr-06
+---
+
 # MCR-06 full stage matrix
 
 ## Current authoritative status
@@ -28,7 +40,7 @@ Runtime evidence now establishes these sampled behaviors:
   allocation still has a source-XYZ lifecycle discrepancy; that is separate
   from the started-race geometry match.
 
-See the [appearance evidence](mcr-06-vehicle-appearance.md) for the pinned
+See the [appearance evidence](MCR-06-VEHICLE-APPEARANCE.md) for the pinned
 binary identity, function mappings, and dated run records.
 
 ## Focused runtime selection, picker pose, and visibility checks
@@ -257,7 +269,7 @@ the parallel per-row run-word-count array at `+0x2a0`, and the active mask at
 variant 8. The native setup stores the array pointers at VAs `0x4137b4` and
 `0x4137c3`, then loads each row's count and record pointer at VAs
 `0x4137fd`–`0x41380e`. See the detailed
-[race renderer evidence](mcr-06-vehicle-appearance.md#2026-11-02-live-race-renderer-and-course-row-run-comparison).
+[race renderer evidence](MCR-06-VEHICLE-APPEARANCE.md#2026-11-02-live-race-renderer-and-course-row-run-comparison).
 
 | Course | Race clock | Vehicle | Course DAT read | Mode / height | Rows / runs | Flags | Mask / suppressed |
 | --- | ---: | --- | --- | --- | --- | --- | --- |
@@ -593,7 +605,7 @@ Pipeline order: Geometry / Decode / Pixel / UV / Material / Apply / Groups / Whe
 
 The mode-1 loader generates two 16-vertex front/rear wheel pairs using the header radii and width, then emits eight side quads, four tire-side triangles, and one cap quad per wheel. `FUN_00416470` selects the front/rear axle offsets and alternates lateral reflection. The same function applies field `+0x284` as steering to wheel group markers 1-2 and field `+0x288` as spin to all four markers; `FUN_00423c50` fills these fields from angle bytes in both type-0 render queues. The viewer steps those byte inputs through its geometric diagnostic but does not sample live game state. `FUN_00415ec0` maps the cap quad across the embedded 64×16 descriptor. The viewer reads its 16-entry palette and indexed pixels from the hash-pinned executable at file offset 397432 and binds them as a separate palette-backed layer. Live per-frame values, matched nonzero-angle projection, native lighting, and exact raster parity remain open.
 
-The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Native per-face orientation checks are traced, while the course row-run mask, runtime viewport offsets, exact lighting, and full geometry-byte match remain open. The process-memory probe directly matches the displayed row at `+0x1820`, its complete live texture set to variant 8, and the source face-selector/group sequences to the live array prefixes for rows 0–7; it does not compare vertices, corner indices, UVs, colors, or generated-face contents. Paired isolated race-entry traces load visibility candidate DAT 0 for the initial green/hillside course and DAT 1 after one next-arrow step to the desert course, while both runs load vehicle DAT 287. The selector pair and applied course group mask remain unknown. Protected remote validation is unavailable: the protected workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/mcr-06-appearance-validation.md).
+The component-group byte is separate from the texture selector; canonical resources use group values 0–4. All 104 local PPM captures and the full report remain ignored under `analysis/raw/`. The isolated RGB565 masks describe one Wine 640×480×16 run. The picker preview applies the native fixed-point vertex transform and `FUN_004156c0` mode-2 clipping at viewer-centered offsets, then uses the recovered scanline edge and UV divisions, writes RGB565 pixels, and applies the mode-2 2× resolve before OpenGL upload. Native per-face orientation checks are traced, while the course row-run mask, runtime viewport offsets, exact lighting, and full geometry-byte match remain open. The process-memory probe directly matches the displayed row at `+0x1820`, its complete live texture set to variant 8, and the source face-selector/group sequences to the live array prefixes for rows 0–7; it does not compare vertices, corner indices, UVs, colors, or generated-face contents. Paired isolated race-entry traces load visibility candidate DAT 0 for the initial green/hillside course and DAT 1 after one next-arrow step to the desert course, while both runs load vehicle DAT 287. The selector pair and applied course group mask remain unknown. Protected remote validation is unavailable: the protected workflow is absent from `main`, GitHub reports no branch protection, environment, or self-hosted runner. The public Draft check is skipped by policy and is not counted as validation. See [reproduction and protected-CI status](../../docs/MCR-06-APPEARANCE-VALIDATION.md).
 The 104 PPM captures in `analysis/raw/mcr06-native-all-variants-v26-angle-trace` are byte-identical to `analysis/raw/mcr06-native-all-variants-v25-native-viewport`.
 
 ## 2026-11-02 runtime picker angle calibration across all rows
@@ -1036,7 +1048,7 @@ confounder in v14; the earlier result remains historical data, not proof that
 the underlay displaced the vehicle. Meloreas and Hengst retain their low v14
 covered scores; neither those runs nor the new Multi sample establishes
 all-row appearance parity. Full v14 details remain in the
-[appearance evidence](mcr-06-vehicle-appearance.md#2026-11-03-follow-up-score-picker-coverage-at-shared-placements).
+[appearance evidence](MCR-06-VEHICLE-APPEARANCE.md#2026-11-03-follow-up-score-picker-coverage-at-shared-placements).
 
 Schema-v14 report SHA-256 is
 `e80f175a42a7aedb57dc2b6d80fd2c2207588afcae77212c77d1747fde3926de`; the
