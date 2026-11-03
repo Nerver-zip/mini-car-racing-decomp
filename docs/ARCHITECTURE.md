@@ -1,6 +1,6 @@
 ---
 title: "Architecture Assessment"
-summary: "Evidence-supported architecture: canonical reference, implementation boundaries, confirmed constraints, recommended design and fidelity policy. Consult before adding subsystems or platform interfaces."
+summary: "Current architecture reference after MCR-06: what the code layout confirms, library and viewer boundaries, evidence-bound platform constraints, open questions and proposed components. Consult before adding subsystems or platform interfaces."
 category: architecture
 status: current
 tags:
@@ -9,203 +9,284 @@ tags:
   - fidelity
 ---
 
-# Architecture assessment after the first static baseline
+# Architecture assessment
 
-> **Current state:** the body was written at the static baseline and has MCR-05
-> additions. For the latest integrated state (MCR-06, PR #8 merged as
-> `a9e11c5`), read [HANDOFF.md](HANDOFF.md) first. Where "Confirmed constraints",
-> "Alternatives and open decisions" or "Next design gate" describe the earlier
-> view, the evidence notes govern. For example, MCR-04 static picker-text
-> mapping labels rows 0 and 1 (`Micro`, `Kleinwagen`); MCR-05 added the portable
-> `mcr_vehicle_render_data` library and the viewer, so a renderable portable
-> representation now exists; MCR-05 and MCR-06 traced the vehicle face, palette
-> and UV consumers; and the MCR-06 follow-up traced parts of the DirectDraw
-> submission path.
+> **Current milestone state:** see [HANDOFF.md](HANDOFF.md). This document
+> describes the code and evidence as of MCR-06 (merged to `main` as `a9e11c5`).
 
-This assessment records the architecture after the first static baseline. The Asphalt Duell build confirms a
-Win32/DirectDraw/DirectSound platform boundary and a separate 425-entry
-`datfile.dat` index. It does not yet establish vehicle simulation, track data,
-the full frame-render path, or Direct3D usage. See the
-[startup/platform map](../analysis/evidence/STARTUP-AND-PLATFORM.md) and
-[datfile specification](../formats/DATFILE.md).
-
-MCR-05 has since added a native SDL3/OpenGL vehicle viewer. It does not claim
-to reconstruct the game's complete frame renderer or simulation; see
-[ADR-0002](decisions/0002-NATIVE-VEHICLE-RENDERER.md) and the
-[MCR-05 evidence note](../analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md).
+This is the high-level architecture reference. It separates what the repository
+builds today (`src/`, `include/mcr/` and the CMake targets) from proposed
+components, and it links to the evidence rather than repeating it. The
+repository contains portable DAT and content readers, a portable vehicle
+render-data library, and a native SDL3/OpenGL vehicle viewer. It does not
+implement gameplay, vehicle physics, track loading, audio, game timing or a
+game frame loop.
 
 ## Canonical reference
 
 **Asphalt Duell** is the sole reference build for reconstruction and Linux
-porting, pinned by `AsphaltDuell.exe` SHA-256
-`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+porting, pinned by these SHA-256 values:
+
+- `AsphaltDuell.exe` `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+- `datfile.dat` `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`
+
 The project does not require comparison or compatibility with the eGames Mini
 Car Racing edition. Their relationship is unverified; no cross-edition claims
 may be inferred from Asphalt Duell findings. See
 [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
 
 ```text
-Application / state processing (candidate)
-    |
-    +-- Game state / rules (not yet mapped)
-    |      +-- Simulation: vehicle state, physics, collision (unknown)
-    |      +-- Content model: per-driver vehicle-model IDs mapped; tracks/items unknown
-    |
-    +-- Content service
-    |      +-- Asphalt Duell datfile index reader and bounded catalog
-    |      +-- Resource-139 and variable-step record-chain views
-    |      +-- MCR-04 vehicle model/variant lookup and bounded mode-payload view
-    |
-    +-- Platform interfaces
-           +-- Window / input / timing / audio adapters
-           +-- Replaceable rendering backend
-           +-- Native filesystem
+Application (src/app; present)
+    +-- mini-car-racing        CLI: --version and a scaffold message only
+    +-- mcr_vehicle_viewer     SDL3/OpenGL vehicle viewer (MCR_BUILD_VIEWER=ON)
+    +-- analysis tools         mcr_datfile_catalog, mcr_vehicle_mesh_inspect
+
+Game state and rules (proposed; not implemented)
+    +-- Simulation: vehicle state, physics, collision (unknown)
+    +-- Content model: vehicle model IDs mapped; track and item data unknown
+
+Content readers (present; mcr_core, no SDL or OpenGL)
+    +-- DAT index reader and bounded catalog
+    +-- Resource-139 and variable-step record-chain views
+    +-- Vehicle model/variant lookup and bounded mode-payload view
+
+Render data (present; mcr_vehicle_render_data, no SDL or OpenGL)
+    +-- Mesh and material preparation, camera, picker and scanline helpers
+
+Native renderer (present; mcr_native_renderer)
+    +-- SDL3 window and context, OpenGL 3.3 Core programs and GPU objects
+
+Platform services (proposed; not implemented)
+    +-- Audio, game timing, game-state services
 ```
 
 The portable archive-index parser, resource-139 structural decoder,
-variable-step record-chain view, vehicle model/variant lookup,
-mode-resource payload view, and renderer-independent vehicle-mesh preparation
-are the current reconstructed content readers.
-They validate observed payload shapes and preserve unknown fields. The
-record-chain view does not rebase pointer values; the mode-resource view does
-not load the whole archive or claim game compatibility.
+variable-step record-chain view, vehicle model/variant lookup, mode-resource
+payload view and vehicle-mesh preparation are the current reconstructed content
+readers. They validate observed payload shapes and preserve unknown fields. The
+record-chain view does not rebase pointer values, and the mode-resource view
+does not load the whole archive or claim game compatibility.
 
 ## Implementation boundaries
 
-1. `include/mcr/core/`, `src/core/`: portable game-logic primitives and
-   deterministic state transitions, not coupled to platform calls.
-2. `src/platform/` (future): window/input/audio/timer adapters; keep graphics
-   backend replaceable.
-3. `formats/` and future `src/formats/`: safe binary parsers; explicit field
-   widths, endian conversions, bounds and version tests.
-4. `src/content/` (future): normalized content model, legacy-resource loading
-   and eventual mod resolution.
-5. `tests/`: compare recovered functions against fixtures, golden traces or
-   captured original behavior; distinguish unit from compatibility tests.
+Present in the repository (checked against `CMakeLists.txt`, `src/` and
+`include/mcr/`):
+
+| Area | Source locations | CMake target | Notes |
+| --- | --- | --- | --- |
+| Core | `include/mcr/core/version.hpp`, `src/core/version.cpp` | `mcr_core` | The only core module today; no game-logic primitives yet |
+| Format readers | `include/mcr/formats/`, `src/formats/` | `mcr_core` | Platform-independent parsers; specifications are in `formats/` |
+| Render data | `include/mcr/render/` and `src/render/`, excluding the two `native_renderer` files | `mcr_vehicle_render_data` | No SDL or OpenGL. One file reader, `load_pinned_wheel_texture`, opens the hash-checked executable |
+| Native renderer | `include/mcr/render/native_renderer.hpp`, `src/render/native_renderer.cpp` | `mcr_native_renderer` | SDL 3.2 or newer and OpenGL; built only when `MCR_BUILD_VIEWER=ON` (the default; the `core` preset turns it off) |
+| Applications | `src/app/` | `mini-car-racing`, `mcr_vehicle_viewer` | The CLI links `mcr_core` only |
+| Tools | `tools/`, `include/mcr/tools/` | `mcr_datfile_catalog`, `mcr_vehicle_mesh_inspect`, `mcr_vehicle_mesh_obj_export` (library) | Local-asset inspection and OBJ export |
+| Tests | `tests/`, `analysis/scripts/` | CTest presets `dev` and `core` | Asset-dependent tests skip with code 77 when local files are absent |
+
+Proposed, not implemented:
+
+1. Game-logic primitives and deterministic state transitions in
+   `include/mcr/core/`, not coupled to platform calls.
+2. A `src/platform/` adapter layer for window, input, audio and timing. Today
+   SDL3 is used only inside the viewer (`mcr_native_renderer` and
+   `mcr_vehicle_viewer`).
+3. A `src/content/` normalized content model with legacy-resource loading and
+   mod resolution (see the [roadmap](ROADMAP.md), M4).
+
+Tests should compare recovered functions with fixtures, golden traces or
+captured original behavior, and keep unit tests separate from compatibility
+tests.
 
 ## MCR-05 native vehicle viewer
 
-- `mcr_vehicle_render_data` owns source-index validation, deterministic
-  triangle/quad preparation, reversible viewer bounds normalization, catalog
-  selection, camera math, and byte-preserving material diagnostics. It has no
-  SDL, OpenGL, or filesystem dependency.
-- `mcr_native_renderer` owns the SDL3 window/context and OpenGL programs,
-  vertex/index buffers, and diagnostic palette/texture preview objects.
-  Replacement scenes are uploaded before the prior GPU scene is released;
-  the renderer destroys GPU objects before destroying its context.
-- `mcr_vehicle_viewer` owns local DAT file I/O, resource selection, event
-  handling, metadata display, and optional 104-resource validation. The
-  parser continues to receive bounded spans and remains independent of the
-  filesystem.
-- OpenGL 3.3 Core is the selected vehicle-viewer backend. Its current
-  diagnostic shader and gallery do not establish the original face-color,
-  palette-channel, UV, filtering, or lighting semantics.
+MCR-05 added the viewer, and MCR-06 completed the vehicle-appearance pipeline it
+uses. The viewer is a diagnostic inspection tool, not a playable port. Its
+responsibilities are split across three layers:
+
+- `mcr_vehicle_render_data` (portable) owns source-index validation,
+  deterministic triangle and quad preparation, bounds normalization, catalog
+  selection, camera math and byte-preserving material diagnostics. The MCR-06
+  additions cover observed RGB565 and palette conversion, the picker vertex
+  transform, the integer edge/span and UV walker, visibility-grid row-run
+  expansion and wheel geometry. It has no SDL or OpenGL dependency. Its one file
+  read is `load_pinned_wheel_texture`, which checks the executable SHA-256
+  before using the wheel-cap region. The library is therefore not
+  filesystem-free.
+- `mcr_native_renderer` (SDL3 and OpenGL 3.3 Core) owns the window and context,
+  OpenGL programs, vertex and index buffers, and the diagnostic palette and
+  texture previews. Replacement scenes are uploaded before the prior GPU scene
+  is released, and GPU objects are destroyed before the context.
+- `mcr_vehicle_viewer` owns local DAT file I/O, resource selection, SDL event
+  handling, metadata display and the optional 104-resource validation. The
+  parser receives bounded spans and does not touch the filesystem.
+
+Current scope: all 104 mapped resources (8 model rows × 13 variants) load,
+prepare and draw. The viewer provides wireframe, solid, texture-atlas,
+grayscale-index, raw-palette and wheel-pose diagnostics, plus an optional
+integer scanline preview. It does not read live game memory and does not apply
+course row masks. It has no frame-matched comparison with the original; every
+row is `NOT_COMPARED`. Its diagnostic OpenGL shader does not establish the
+original lighting, filtering or quad-coverage rules. Validation commands and
+limits are in the [MCR-06 handoff](MCR-06-HANDOFF.md#build-and-reproduce) and
+the [viewer guide](MCR-05-NATIVE-VEHICLE-VIEWER.md).
 
 ## Confirmed constraints
 
-- The game is a 32-bit x86 GUI PE. Its main executable imports DirectDraw,
-  DirectInput and DirectSound. The DirectDraw path queries an
-  `IDirectDraw4` interface and creates/configures display surfaces.
-- The game uses an indexed `datfile.dat` reader with 425 file-relative extents
-  in the tested Asphalt Duell build. The table can be decoded without SDL or
-  filesystem access.
-- A read-only catalog samples each indexed extent with a bounded limit and
-  reports metadata without copying payload bytes into the repository.
-- REA/Ghidra's `FUN_00417ae0` (RVA `0x17ae0`) cursor sequence is represented by
-  a bounded mode-0/mode-1 payload parser. `FUN_0044ee10` maps eight
-  per-driver model indices and thirteen variants to IDs 253–356; the selected
-  ID is stored in each driver record and reaches the payload parser. This is
-  strong static evidence for vehicle-model resources, but no individual car
-  names or track IDs are recovered. The portable parser does not render them.
-- The DirectDraw path creates 640x480 surfaces, queries surface pixel masks,
-  and calls Blt, BltFast and Flip. Entry 139 has a 16-by-32-row packed-color
-  consumer and a bounded C++ structure decoder; it converts 5:6:5 source
-  values for the selected display format, but its exact resource role remains
-  unknown.
-- `FUN_0043fd70` (RVA `0x3fd70`) rewrites `count` slots at `+0x08`, then
-  walks records from `+0x08 + count * 4` using the dword at each record's
-  `+0x0c`. A bounded C++ view validates that chain for 28 local resources
-  without changing serialized slots into process pointers. The resources'
-  semantic role and the meaning of the step field remain unknown.
-- Priority-A resources 218–252 flow through mode-specific consumers and
-  coordinate/color transforms. Priority-B resources 158–189 and 120–124 are
-  loaded through descriptor and surface operations; an interface/setup role
-  is an inference. The MCR-04 path maps vehicle-model resources, while a track,
-  checkpoint, collision structure, and vehicle-physics record remain unknown.
-- The mode consumers receive a stack descriptor around an 864-byte copy of
-  eight 108-byte records from object offset `+0x33a0`; the DAT staging buffer
-  is a separate pointer. Initialization, selected-ID population, reset,
-  construction, and bulk-update writers for these records are now identified.
-  Some setup values come from a fixed executable table. A direct copy from the
-  DAT staging area, the records' exact resource origin, and their gameplay
-  roles remain unresolved. Their consumers reach static lookup tables,
-  per-object tables, trigonometric transforms, strings, and output records;
-  see the [MCR-03 trace](../analysis/evidence/MCR-03-RECORD-LINEAGE.md).
-- The launcher and game executable are separate. The disc autorun names
-  `StartUp.exe`; the launcher calls `CreateProcessA` for `AsphaltDuell.exe`.
-- Direct3D interface GUID constants are present but have no Ghidra xrefs in
-  the observed image. This does not eliminate all dynamic or indirect use.
-- No runtime timing, fixed-step behavior, physics precision, track schema,
-  car names, or render operation order is known.
+These facts are observed in the pinned build or in a recorded isolated run.
+Details, RVAs and run references are in the linked evidence.
+
+- **Platform.** The game is a 32-bit x86 GUI PE. Its main executable imports
+  DirectDraw, DirectInput and DirectSound, plus three DirectPlay ordinal imports
+  whose use is not mapped. The DirectDraw path queries `IDirectDraw4`, creates
+  640x480 surfaces, reads surface pixel masks and calls `Blt`, `BltFast` and
+  `Flip` ([startup/platform map](../analysis/evidence/STARTUP-AND-PLATFORM.md)).
+- **Archive.** The `datfile.dat` index has 425 file-relative extents in the
+  tested build. The portable index parser and a bounded, read-only catalog
+  sample the extents without copying payload bytes into the repository
+  ([datfile specification](../formats/DATFILE.md)).
+- **Vehicle resources.** The per-driver lookup `FUN_0044ee10` (RVA `0x4ee10`)
+  maps eight model indices and thirteen variants to DAT IDs 253–356. The
+  selected ID is stored in each driver record and reaches the mode-payload
+  parser, which mirrors the cursor sequence of `FUN_00417ae0` (RVA `0x17ae0`)
+  as a bounded mode-0/mode-1 reader ([model/variant map](../formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md),
+  [payload format](../formats/ASPHALT-DUELL-MESH-PAYLOAD.md)). All 104 resources
+  are parsed and displayed by the native viewer.
+- **Names.** Rows 0 (`Micro`) and 1 (`Kleinwagen`) are verified from the static
+  text table (IDs `0xb0` and `0xb1`). The MCR-06 evidence also tabulates labels
+  for rows 2–7 from isolated picker captures ([MCR-06 evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md)).
+  Their row association is inferred from the text table and the picker input
+  sequence. No track IDs have been recovered.
+- **Observed vehicle output.** In started-race samples, rows 0–7 select variant 8,
+  and their live geometry matches the corresponding DAT geometry under
+  row-specific translations. Mode-1 original surfaces match near-time
+  screenshots within the stated tolerance. These are original-buffer samples,
+  not frame-locked tests of the viewer ([COMPARISON baseline](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary)).
+- **Mode-1 wheels and cap texture.** The mode-1 loader generates four wheel
+  groups (64 vertices, 52 faces). The wheel cap uses an executable-owned indexed
+  texture at file offset 397432, which the viewer reads only after an
+  executable hash check. Live wheel-angle values are not sampled
+  ([MCR-06 handoff](MCR-06-HANDOFF.md)).
+- **Entry 139.** Resource 139 has a 16-by-32-row packed-color consumer and a
+  bounded C++ structure decoder. It converts 5:6:5 source values for the
+  selected display format, but its exact resource role remains unknown
+  ([resource-139 evidence](../analysis/evidence/RESOURCE-139.md)).
+- **Record chain.** `FUN_0043fd70` (RVA `0x3fd70`) rewrites `count` slots at
+  `+0x08`, then walks records from `+0x08 + count * 4` using the dword at each
+  record's `+0x0c`. A bounded C++ view validates the chain for 28 local
+  resources without converting slots into process pointers. The semantic role
+  of the resources and the meaning of the step field remain unknown.
+- **Priority resources.** Priority-A resources 218–252 flow through
+  mode-specific consumers and coordinate/color transforms. Priority-B resources
+  158–189 and 120–124 are loaded through descriptor and surface operations; an
+  interface or setup role is an inference. Track, checkpoint, collision and
+  vehicle-physics records remain unknown.
+- **Mode consumer records.** The mode consumers receive a stack descriptor
+  around an 864-byte copy of eight 108-byte records from object offset
+  `+0x33a0`. Their initialization, selected-ID population, reset, construction
+  and bulk-update writers are identified. Their exact DAT origin and gameplay
+  role are unresolved ([MCR-03 trace](../analysis/evidence/MCR-03-RECORD-LINEAGE.md)).
+- **Launcher.** The disc autorun names `StartUp.exe`, which calls
+  `CreateProcessA` for `AsphaltDuell.exe`. The launcher and the game are
+  separate executables.
+- **Direct3D.** The Direct3D IID constants are present, but no xrefs, imports or
+  observed interface calls use them (see [open decisions](#alternatives-and-open-decisions)).
+- **Unknowns.** No runtime timing, fixed-step behavior, physics precision, track
+  schema or complete frame-render operation order is known.
 
 ## Recommended design
 
-- Keep format parsing in platform-independent `mcr::formats` code. Pass the
-  index/payload spans and archive size explicitly; use fixed-width types,
-  bounded arithmetic and caller-owned I/O.
-- Preserve an interface between state/game logic and platform services.
-  SDL3 is integrated for the MCR-05 viewer's window, input, and events; audio,
-  game timing, and game-state services remain future work.
-- Keep rendering behind its own interface. OpenGL 3.3 Core is selected for
-  the MCR-05 viewer after the DirectDraw/Direct3D audit; this choice does not
-  assert that OpenGL matches the original renderer. See ADR-0002.
+- Keep format parsing in `include/mcr/formats` and `src/formats`:
+  platform-independent code with fixed-width types, bounded arithmetic and
+  caller-owned I/O. Pass the index and payload spans and the archive size
+  explicitly, and preserve unknown fields.
+- Preserve an interface between game logic and platform services. SDL3 is
+  integrated only for the viewer's window, input and events (`mcr_native_renderer`
+  and `mcr_vehicle_viewer`). Audio, game timing and game-state services remain
+  proposed.
+- Keep rendering behind `mcr_native_renderer`; the render-data library stays free
+  of SDL and OpenGL. OpenGL 3.3 Core is selected for the viewer after the
+  DirectDraw/Direct3D audit ([ADR-0002](decisions/0002-NATIVE-VEHICLE-RENDERER.md)).
+  This choice does not assert that OpenGL matches the original renderer.
 - Normalize resources after local decoding. Keep the original numeric archive
-  ID as source metadata; assign human-readable track/car identities only
+  ID as source metadata, and assign human-readable track and car identities only
   after their payloads are identified.
 - Treat deterministic simulation as a goal for the reconstruction, not as an
-  observed property of the original. Recover time/update order before fixing a
-  compatibility timestep.
-- Keep original assets local. A future import/conversion tool should not
-  require proprietary bytes in source or CI.
+  observed property of the original. Recover time and update order before
+  fixing a compatibility timestep.
+- Keep original assets local. The viewer reads a local `datfile.dat` and the
+  hash-checked executable region at run time. Extracted assets are not
+  committed, and a future import or conversion tool should not require
+  proprietary bytes in source or CI.
 
 ## Alternatives and open decisions
 
-- Direct3D use is not confirmed: the executable has dormant, unreferenced
-  Direct3D IID constants but no Direct3D imports or observed interface calls.
-  DirectDraw surfaces are confirmed with Blt, BltFast and Flip, though the full
-  frame path is not mapped.
-- Directly loading some original assets may be possible. One WAVE file is
-  signature-validated; entry 139 has an inferred image-like packed-color path,
-  but its type and role remain unknown. The variable-step chain has no
-  established semantic type. IDs 253–356 are mapped to per-driver vehicle
-  model selections, though individual model names and rendering behavior are
-  unresolved. Track, checkpoint, and collision data remain unresolved. A
-  local conversion stage may be needed for other content.
-- No game audio/timing adapter, mod API, or game rules are implemented. The
-  vehicle viewer is not a playable native port.
+- **Direct3D use is not confirmed.** The executable has dormant, unreferenced
+  Direct3D IID constants but no Direct3D import, string or observed interface
+  call. This does not rule out dynamically constructed GUIDs. DirectDraw surface
+  operations are confirmed, but the frame path that uses them is only partly
+  mapped ([startup/platform map](../analysis/evidence/STARTUP-AND-PLATFORM.md)).
+- **Asset loading.** The viewer reads vehicle resources directly from a local
+  `datfile.dat`; no conversion stage exists for them. The viewer does not check
+  the DAT hash; the canonical hash checks run in the asset tests and validation
+  scripts. Whether other content (tracks, menus, audio) can be loaded directly
+  or needs a local-only conversion is still undecided ([roadmap](ROADMAP.md), M1).
+  One RIFF/WAVE entry (ID 366) is signature-validated, but its role is not
+  linked to a consumer ([DATFILE reader](../analysis/evidence/DATFILE-READER.md)).
+- **Track and course data.** Track, checkpoint and collision data are
+  unresolved. For the three tested courses, runtime owner field `+0x414b0`
+  selects DAT resources 0, 1 and 2, and the live visibility grids byte-match
+  them. The meaning of the row codes, including whether they change drawn
+  pixels, is unresolved. The viewer does not apply the row masks (`NOT_APPLIED`)
+  ([visibility map](../formats/ASPHALT-DUELL-VISIBILITY-MAP.md)).
+- **Audio.** Original DirectSound setup (`FUN_00442b50`) and an
+  archive-to-buffer path (`FUN_00442d00`, `FUN_00442e50`) are observed. No
+  native audio exists, and the sound resources' semantics and playback timing
+  are unmapped.
+- **Frame loop and timing.** `FUN_00450040` contains a repeated state-processing
+  loop, but it is not identified as the racing frame loop. No fixed-step, tick
+  rate or timer behavior is known. Runtime captures are not tick-locked.
+- **Frame-matched comparison.** No frame-matched original-versus-viewer
+  comparison exists; every row is `NOT_COMPARED`.
+- **Vehicle simulation.** There is no evidence yet for car controls, collision,
+  steering as physics, or track boundaries.
+- **Scope.** No game audio or timing adapter, mod API or game rules are
+  implemented. The viewer is not a playable native port.
 
 ## Next design gate
 
-1. Trace the frame-level DirectDraw path, clipping, palettes and lock behavior;
-   continue searching for constructed or indirect Direct3D interfaces.
-2. Continue tracing remaining indirect writer and consumer paths; connect the
-   108-byte records to individual resource starts and identify track data.
-   MCR-04 maps vehicle model IDs but does not yet provide named models or a
-   renderable portable vehicle representation.
-3. Continue runtime observation only within authorized isolated runs. The
-   bounded replay captured the trailer; a follow-up Return reached a driver
-   setup panel with a creation dialog, which the user identifies as the
-   post-trailer main-menu state. Further menu navigation and gameplay remain
-   unverified.
-4. Trace the vehicle face-color, palette, UV, texture, and geometry consumers
-   beyond the MCR-04 loader path. Use the local MCR-05 viewer as a diagnostic
-   comparison tool, not as evidence of original rendering semantics.
+No milestone after MCR-06 has started. The [handoff](HANDOFF.md) asks that the
+next scope be chosen with the maintainer before investigation. The open gates,
+in dependency order:
+
+1. **Complete the DirectDraw frame path.** Attribute the observed
+   DirectDraw/root pixel to its exact presentation source. Map the clipping,
+   palette and lock behavior beyond the traced vehicle and picker submissions,
+   and characterize other display formats. Continue searching for constructed or
+   indirect Direct3D interfaces ([MCR-06 remaining work](MCR-06-HANDOFF.md#remaining-work-for-a-later-milestone), item 4).
+2. **Track data and simulation (M2 gate).** Identify track and checkpoint
+   resources, connect the 108-byte records to individual resource starts, and
+   obtain evidence for car controls, collision, steering and track boundaries.
+   These are required before a native vertical slice ([roadmap](ROADMAP.md), M2).
+3. **Frame-matched viewer comparison.** Compare viewer output with frame-matched
+   original images, including exact projection, lighting and quad coverage.
+   Resolve the course row-mask and flag semantics, the picker vertex-buffer
+   lifecycle, and live wheel-angle sampling ([MCR-06 remaining work](MCR-06-HANDOFF.md#remaining-work-for-a-later-milestone),
+   items 1–3 and 5).
+4. **Runtime observation, authorized isolated runs only.** Race-start captures
+   exist for the Kleinwagen. Controls, audio, timing and full graphical
+   compatibility remain unverified ([HANDOFF open questions](HANDOFF.md#open-questions)).
 
 ## Fidelity policy
 
 Recovered logic and modern interfaces should be separated. Name functions and
-fields conservatively; use `unknown_...` where identity is uncertain. For every
-algorithm, state original source RVA, input/output observations, test vectors,
-and any intended difference from the original. Do not silently "improve" game
-rules during the parity stage.
+fields conservatively, and use `unknown_...` where identity is uncertain. For
+every algorithm, state the original source RVA, input and output observations,
+test vectors, and any intended difference from the original. Do not silently
+"improve" game rules during the parity stage.
 
+Fidelity levels, status words and tolerances are defined in
+[COMPARISON.md](COMPARISON.md), and the current boundary is in its
+[MCR-06 baseline](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary).
+Intentional differences are recorded in [DEVIATIONS.md](DEVIATIONS.md), and
+per-function status is in [FUNCTION_MAP.md](FUNCTION_MAP.md). A `PASS` in a
+pipeline report means that a stage ran; it is not proof of original-renderer
+parity.
