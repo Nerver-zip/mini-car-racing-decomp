@@ -1,13 +1,3 @@
----
-title: "Mini Car Racing Reconstruction — Project Overview"
-summary: "Human-facing introduction: scope (Asphalt Duell reference), project status, quick start, layout and credits. Points to docs/INDEX.md for all other documentation."
-category: overview
-status: current
-tags:
-  - overview
-  - quick-start
----
-
 # Mini Car Racing — decompilation & native Linux port
 
 > **Research scaffold — not a playable game yet.** This is an independent,

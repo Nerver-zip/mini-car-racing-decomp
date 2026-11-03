@@ -1,14 +1,3 @@
----
-title: "Asphalt Duell Agent Instructions"
-summary: "Mandatory rules for evidence-driven reconstruction, artifact provenance, local testing, headless runtime isolation, low-level verification and PR delivery. Read before any change."
-category: agent-instructions
-status: current
-tags:
-  - agents
-  - workflow
-  - reverse-engineering
----
-
 # Agent instructions — Asphalt Duell reconstruction
 
 This is an evidence-driven reverse-engineering and source-port project. Work
@@ -59,8 +48,8 @@ one testable milestone at a time; distinguish **observed**, **inferred**, and
 historical records; read them for chronology, not current state. Do not add a
 chapter to `docs/HANDOFF.md` per session: replace outdated current-state text
 and keep dated detail in evidence notes. Markdown filenames are uppercase and
-every tracked `.md` file carries the frontmatter schema defined in
-`docs/INDEX.md`; run `python3 analysis/scripts/check_docs.py` after
+every tracked `.md` file outside the repository root carries the
+frontmatter schema defined in `docs/INDEX.md` (root documents carry none); run `python3 analysis/scripts/check_docs.py` after
 documentation changes.
 
 ## Low-level reconstruction rules

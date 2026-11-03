@@ -32,7 +32,7 @@ def good_repo():
     r.write("docs/INDEX.md", doc(body="# Index\n\n[a](A.md) [r](../README.md)\n",
                                  category="index"))
     r.write("docs/A.md", doc(body="# A\n\nSee [index](INDEX.md#index).\n"))
-    r.write("README.md", doc(body="# R\n"))
+    r.write("README.md", "# R\n")
     return r
 
 
@@ -91,6 +91,13 @@ class CheckDocsTest(unittest.TestCase):
         self.addCleanup(r.cleanup)
         r.write("docs/A.md", doc(body="# A\n\n```\n[x](NOPE.md)\n```\n`[y](NOPE.md)`\n"))
         self.assertEqual(check_docs.check(Path(r.name)), [])
+
+    def test_root_documents_must_not_have_frontmatter(self):
+        r = good_repo()
+        self.addCleanup(r.cleanup)
+        r.write("README.md", doc(body="# R\n"))
+        errors = "\n".join(check_docs.check(Path(r.name)))
+        self.assertIn("README.md: repository-root documents must not have frontmatter", errors)
 
     def test_index_must_list_every_document(self):
         r = good_repo()

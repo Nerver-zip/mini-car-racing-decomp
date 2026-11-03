@@ -4,9 +4,10 @@
 Checks, for every tracked ``*.md`` file:
 
 * the file stem is uppercase (``[A-Z0-9_-]+``) with a lowercase ``.md`` suffix;
-* it starts with a YAML frontmatter block using the small project schema
-  (title, summary, category, status, tags) and the controlled vocabulary
-  documented in docs/INDEX.md;
+* documents in subdirectories start with a YAML frontmatter block using the
+  small project schema (title, summary, category, status, tags) and the
+  controlled vocabulary documented in docs/INDEX.md, while repository-root
+  documents (README.md, AGENTS.md, CONTRIBUTING.md) must have none;
 * relative Markdown links resolve to tracked files/directories with exact
   case, and ``#anchor`` fragments match a heading in the target document;
 * every tracked document other than docs/INDEX.md is linked from it.
@@ -212,7 +213,10 @@ def check(root: Path) -> list[str]:
         if not (name.endswith(".md") and _STEM.fullmatch(name[:-3])):
             errors.append(f"{path}: Markdown filename must be uppercase (e.g. {name[:-3].upper()}.md)")
         text = (root / path).read_text(encoding="utf-8")
-        errors += validate_frontmatter(path, text)
+        if "/" in path:
+            errors += validate_frontmatter(path, text)
+        elif split_frontmatter(text)[0] is not None:
+            errors.append(f"{path}: repository-root documents must not have frontmatter")
         link_errors, linked = check_links(root, path, text, tracked, dirs, cache)
         errors += link_errors
         if path == INDEX:
