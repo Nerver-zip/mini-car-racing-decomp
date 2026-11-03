@@ -84,7 +84,12 @@ construction, and bulk-update writers for the MCR-03 108-byte records are
 identified, but their DAT origin remains unresolved. MCR-04 ties IDs 253–356
 to an 8-by-13 per-driver vehicle-model lookup and its structured-payload
 loader. Individual vehicle names, exact runtime selection, and track-resource
-identity remain unknown. M1 remains open until track data and required
+identity remain unknown. The picker-text evidence narrows the naming gap. MCR-04
+verifies the static text lookup for rows 0 and 1 (`Micro`, `Kleinwagen`). MCR-05
+screen captures show `Meloreas` and `Hengst` at six and seven picker steps, and
+their row 6 and row 7 association is inferred. The MCR-05 roadmap states that
+the pinned text table derives all eight rows; the MCR-04 table itself enumerates
+only text IDs `0xb0` and `0xb1`. M1 remains open until track data and required
 textures/audio are identified and inspected.
 
 ## MCR-05 — Native vehicle rendering and catalog viewer (complete)
@@ -161,10 +166,12 @@ summarized in the [MCR-06 handoff](MCR-06-HANDOFF.md).
       104-resource validation. The local schema-9 report has 104/104 passes for
       its declared pipeline stages; all original-image rows remain
       `NOT_COMPARED`.
-- [x] Preserve the feature branch and Draft PR #8. The public `linux` check is
-      skipped under the Draft policy. The protected workflow is not on `main`,
-      and the repository has no protected environment, self-hosted runner, or
-      branch protection configured.
+- [x] Merge MCR-06 to `main` through PR #8 as `a9e11c5` (2026-11-03). The PR
+      was kept Draft during review, so its public `linux` check was skipped
+      under the Draft policy; it was later marked ready and its `linux` runs
+      reported `SUCCESS`. The protected workflow is now on `main`, but the
+      repository has no `original-asset-validation` environment, self-hosted
+      runner, or branch protection (checked 2026-11-03).
 
 ### Deferred beyond MCR-06
 
@@ -175,7 +182,9 @@ summarized in the [MCR-06 handoff](MCR-06-HANDOFF.md).
 3. Picker vertex-buffer lifecycle and complete live face/corner/UV matching.
 4. Exact DirectDraw/root-pixel provenance and other original display formats.
 5. Live wheel-angle sampling and nonzero-angle pixel comparison.
-6. Protected remote canonical-asset CI setup, if the project needs it.
+6. Protected remote canonical-asset CI setup, if the project needs it: the
+   workflow is on `main`; the environment, dedicated runner and branch
+   protection are not configured.
 
 These items are recorded for a later milestone; **MCR-07 has not started**.
 The detailed static/runtime evidence and dated research chronology remain in

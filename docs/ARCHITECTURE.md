@@ -11,6 +11,17 @@ tags:
 
 # Architecture assessment after the first static baseline
 
+> **Current state:** the body was written at the static baseline and has MCR-05
+> additions. For the latest integrated state (MCR-06, PR #8 merged as
+> `a9e11c5`), read [HANDOFF.md](HANDOFF.md) first. Where "Confirmed constraints",
+> "Alternatives and open decisions" or "Next design gate" describe the earlier
+> view, the evidence notes govern. For example, MCR-04 static picker-text
+> mapping labels rows 0 and 1 (`Micro`, `Kleinwagen`); MCR-05 added the portable
+> `mcr_vehicle_render_data` library and the viewer, so a renderable portable
+> representation now exists; MCR-05 and MCR-06 traced the vehicle face, palette
+> and UV consumers; and the MCR-06 follow-up traced parts of the DirectDraw
+> submission path.
+
 This assessment records the architecture after the first static baseline. The Asphalt Duell build confirms a
 Win32/DirectDraw/DirectSound platform boundary and a separate 425-entry
 `datfile.dat` index. It does not yet establish vehicle simulation, track data,

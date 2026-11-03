@@ -21,6 +21,13 @@ run notes below describe what was known at each capture date; the handoff and
 the opening summaries of the evidence report and stage matrix give the current
 disposition.
 
+> **Status note (after merge):** PR #8 was merged to `main` as squash commit
+> `a9e11c525bfd331157e83cf1b081a2d03940f5d2` on 2026-11-03. Dated sections below
+> that say PR #8 "remains Draft", that its `linux` check is skipped, or that the
+> protected workflow is absent from `main` describe the state on their own
+> capture dates, before the merge. They are kept unchanged as history. The current
+> disposition is in the [MCR-06 handoff](MCR-06-HANDOFF.md#review-and-merge-state).
+
 ## Public CI
 
 The existing public `ci.yml` remains asset-free. It builds the native viewer
@@ -33,10 +40,11 @@ absent. No public workflow downloads the game or receives asset credentials.
 ## Protected canonical-asset workflow
 
 `.github/workflows/mcr06-protected-assets.yml` is manually dispatched and
-runs only when the selected ref is `main`. Before using it, the maintainer
-must publish the workflow on `main`, configure branch protection and a GitHub
-environment named `original-asset-validation` with required reviewers, and
-register a dedicated self-hosted Linux runner carrying labels `linux` and
+runs only when the selected ref is `main`. The workflow has been on `main`
+since PR #8 was merged as `a9e11c5`. Before a remote protected run can use the
+canonical assets, the maintainer must still configure branch protection and a
+GitHub environment named `original-asset-validation` with required reviewers,
+and register a dedicated self-hosted Linux runner carrying labels `linux` and
 `mcr-private-assets`.
 
 Mount the canonical files read-only outside the runner checkout at:
@@ -55,16 +63,16 @@ upload. The report is held in a temporary directory,
 only per-stage counts are printed, and no proprietary artifact is uploaded.
 There are no asset credentials in the job.
 
-The workflow has not been exercised on GitHub. It exists on the MCR-06 feature
-branch but is not present on `main`; GitHub currently lists only the public
-`CI` workflow there. GitHub reports zero environments, zero self-hosted
-runners, and no branch protection for `main`. The current PR remains Draft.
-Updated `main` intentionally skips public CI for Draft PRs, so the PR's
-`linux` check is `SKIPPED` by design. This is expected Draft behavior, not a
-failure or a validation result. Publish and configure the protected workflow,
-environment, runner, read-only mounts, and branch protection before treating
-a remote protected job as available. No skipped or absent check is a
-104-resource pass.
+The workflow has not been exercised on GitHub: `gh run list --workflow
+mcr06-protected-assets.yml` returned no runs when checked on 2026-11-03. The
+workflow file is on `main`, and GitHub lists it as `active`. Checked read-only
+on 2026-11-03, GitHub reports zero environments, zero self-hosted runners, and
+no branch protection or rulesets for `main`. The public `ci.yml` skips Draft
+PRs. PR #8 was Draft during review, so its public `linux` check was `SKIPPED`
+by design; that was expected Draft behavior, not a failure or a validation
+result. Configure the environment, runner, read-only mounts, and branch
+protection before treating a remote protected job as available. No skipped or
+absent check is a 104-resource pass.
 
 ## Local canonical-asset run
 
@@ -197,7 +205,8 @@ Xlib, Pillow, ImageMagick `magick import`, Xvfb with XTest, and the built viewer
 are required. This is Linux viewer evidence, not a capture of the original
 game or evidence of live angle values.
 
-The comparison currently attached to Draft PR #8 is reproducible with:
+The comparison attached to PR #8 (Draft during review; merged as `a9e11c5`) is
+reproducible with:
 
 ```sh
 env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \

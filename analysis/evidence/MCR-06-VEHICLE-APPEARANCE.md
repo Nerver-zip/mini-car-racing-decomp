@@ -13,6 +13,11 @@ tags:
 
 # MCR-06 — Vehicle appearance reconstruction evidence
 
+> **Status note (after merge):** MCR-06 was merged to `main` via PR #8 as
+> `a9e11c5`. Dated sections below that describe PR #8 as Draft or the protected
+> workflow as absent from `main` record the pre-merge state and are kept
+> unchanged. Current state: [HANDOFF.md](../../docs/HANDOFF.md).
+
 ## Scope and artifact identity
 
 MCR-06 implements a portable native viewer for the pinned 8 × 13 vehicle

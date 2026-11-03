@@ -1,6 +1,6 @@
 ---
 title: "Evidence Directory Guide"
-summary: "Explains how evidence notes are written from TEMPLATE.md and lists the MCR-01 to MCR-04 evidence records. Global navigation lives in docs/INDEX.md."
+summary: "Explains how evidence notes are written from TEMPLATE.md and lists the MCR-01 to MCR-06 evidence records. Global navigation lives in docs/INDEX.md."
 category: directory-guide
 status: current
 tags:
@@ -11,12 +11,17 @@ tags:
 # Evidence records
 
 Create one Markdown note per investigated algorithm/format/subsystem, copying
-`TEMPLATE.md`. Only commit provenance, your own analysis and non-copyrighted
-test vectors; keep large snapshots and proprietary binary excerpts local.
+[TEMPLATE.md](TEMPLATE.md). Only commit provenance, your own analysis and
+non-copyrighted test vectors; keep large snapshots and proprietary binary
+excerpts local.
 
-## Current MCR-01 through MCR-04 evidence
+This list covers only this directory. The global map of all documents, with
+ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
+
+## Evidence records (MCR-01 through MCR-06)
 
 - [Startup, platform architecture/imports, and REA/Ghidra capability](STARTUP-AND-PLATFORM.md)
+- [Asphalt Duell disc and executable inventory](ASPHALT-DUELL-ARTIFACTS.md)
 - [Catalog methodology and results](DATFILE-CATALOG.md) and
   [metadata-only catalog](datfile-catalog.json)
 - [Resource-139 structure and REA/Ghidra evidence](RESOURCE-139.md)
@@ -26,5 +31,14 @@ test vectors; keep large snapshots and proprietary binary excerpts local.
   [isolated Wine runtime/screens](MCR-03-HEADLESS-WINE.md)
 - [MCR-04 vehicle model resource mapping, payload layout, and parser evidence](MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md) and
   [portable resource-map specification](../../formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md)
+- [MCR-05 native vehicle renderer evidence](MCR-05-NATIVE-VEHICLE-RENDERER.md)
+- [MCR-06 vehicle appearance evidence](MCR-06-VEHICLE-APPEARANCE.md) (large
+  dated record; search by `FUN_` name or date), with its
+  [generated 104-resource stage matrix](MCR-06-STAGE-MATRIX.md) and the
+  [visibility-resource audit](mcr06-visibility-resource-audit.json)
 - [Archive reader baseline](DATFILE-READER.md)
+
+Current project state and the MCR-06 milestone record are in
+[HANDOFF.md](../../docs/HANDOFF.md) and
+[MCR-06-HANDOFF.md](../../docs/MCR-06-HANDOFF.md).
 

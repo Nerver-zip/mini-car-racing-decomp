@@ -135,8 +135,10 @@ These are documented fidelity gaps, not hidden MCR-06 pipeline failures:
 4. Attribute the observed DirectDraw/root pixel to its exact presentation
    source and characterize any additional native pixel formats.
 5. Sample live wheel-angle inputs and verify their nonzero-angle projection.
-6. Configure the protected canonical-asset workflow on a dedicated runner if
-   the project needs remote asset-backed CI.
+6. Provision the protected canonical-asset path if the project needs remote
+   asset-backed CI. The workflow is on `main` (PR #8, `a9e11c5`), but the
+   `original-asset-validation` environment, a dedicated `mcr-private-assets`
+   runner and branch protection are not configured (checked 2026-11-03).
 
 MCR-07 has not started. The research log preserves the dated investigation
 chronology; the [roadmap](ROADMAP.md) marks MCR-06 complete and lists only
@@ -144,10 +146,33 @@ deferred work.
 
 ## Review and merge state
 
-**Technical recommendation: READY FOR REVIEW.** The local canonical dev/core
-builds and suites pass, the 104-resource pipeline runs on the pinned inputs,
-and the remaining differences above are documented research gaps. PR #8 is
-kept Draft as instructed and has not been merged. GitHub currently skips the
-public `linux` job for this Draft PR. The protected workflow is on the feature
-branch only; current repository settings have no main branch protection,
-environment, or self-hosted runner, so no remote protected result exists.
+**Current state (checked 2026-11-03): merged.** PR #8 was squash-merged into
+`main` as `a9e11c525bfd331157e83cf1b081a2d03940f5d2` at 2026-11-03T15:18:00Z.
+Its timeline shows that it was Draft during the review recorded below, was
+marked ready for review at 15:07:19Z, returned to Draft at 15:12:18Z, was
+marked ready again at 15:16:15Z, and was merged at 15:18:00Z. Its public
+`linux` check runs started at 15:11:57Z and 15:16:30Z and completed with
+`SUCCESS`; they were not skipped.
+
+Remote infrastructure, checked read-only with `gh` on 2026-11-03:
+
+- `.github/workflows/mcr06-protected-assets.yml` is on `main` and `active`.
+- No repository environments are configured, so `original-asset-validation`
+  does not exist and has no reviewers.
+- The repository has zero self-hosted runners, so none carries the
+  `mcr-private-assets` label.
+- `main` has no branch protection and no rulesets.
+- `gh run list --workflow mcr06-protected-assets.yml` returns no runs.
+
+No protected remote 104-resource result therefore exists. The public `linux`
+check does not verify the canonical-asset path.
+
+**Historical pre-merge record (superseded by the merge above; kept verbatim as
+written at review time):** **Technical recommendation: READY FOR REVIEW.** The
+local canonical dev/core builds and suites pass, the 104-resource pipeline runs
+on the pinned inputs, and the remaining differences above are documented
+research gaps. PR #8 is kept Draft as instructed and has not been merged. GitHub
+currently skips the public `linux` job for this Draft PR. The protected workflow
+is on the feature branch only; current repository settings have no main branch
+protection, environment, or self-hosted runner, so no remote protected result
+exists.

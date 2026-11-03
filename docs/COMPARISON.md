@@ -73,19 +73,31 @@ hide them.
 Established (see [MCR-06 handoff](MCR-06-HANDOFF.md) and the
 [stage matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md)):
 
-- **Level 1:** canonical EXE and DAT hashes are pinned and checked by the
-  asset-dependent tests.
+- **Level 1:** canonical EXE and DAT hashes are pinned. The hash-gated asset
+  tests and the canonical validation scripts check the DAT hash before reading
+  it. The viewer checks only the executable hash, and only for the wheel-cap
+  region.
 - **Level 2:** 104 supported vehicle resources (8 model rows × 13 variants)
-  parse and prepare; the schema-9 matrix reports 104/104 `PASS` for the
-  native pipeline stages (geometry, texture decoding, pixel-format conversion,
-  UV addressing, material binding, wheel assembly, GPU draw, integer scanline,
-  mode-2 viewport helper).
+  parse and prepare. The schema-9 matrix, the current authoritative
+  per-resource report, shows 104/104 `PASS` for each native pipeline stage
+  (geometry, texture decoding, pixel-format conversion, UV addressing, material
+  binding, texture application, component-group metadata, wheel assembly, cap
+  UV/material, GPU draw, visible geometry, integer scanline and mode-2 viewport
+  helper). The mode-2 helper uses viewer-centered offsets. A `PASS` means the
+  stage ran; it is not a comparison with original output.
 - **Level 3/5, limited samples:** isolated picker captures bind all eight rows
-  to variant 8 indexed buffers; started-race samples compare live mode-1
-  surfaces with near-time screenshots (9,381 of 12,570 fully covered pixels
-  exact, all within one RGB channel level) — original game buffers, not the
-  native viewer; visibility grids byte-match DAT resources 0/1/2 for the three
-  tested courses.
+  to variant 8 indexed buffers. Eight near-time started-race pairs compare live
+  mode-1 surfaces with screenshots: 9,381 of 12,570 fully covered pixels match
+  exactly, and every compared pixel is within one RGB channel level after the
+  observed horizontal RGB565 resolve (a tolerance-bounded result). These are
+  original game buffers, not the native viewer, and they are not frame-locked.
+  Live visibility grids byte-match DAT resources 0, 1 and 2 for the three tested
+  courses, and sampled `FUN_0044c0c0` row outputs replay against the selected
+  grids (pointer-contiguous rows only).
+- **Reference environment:** the original-game observations come from isolated
+  headless Wine/Xvfb runs at 640×480×16. One such run reports RGB565 masks
+  `f800/07e0/001f`. This environment is the observation boundary; it is not an
+  implementation difference.
 
 Not established:
 
@@ -95,6 +107,8 @@ Not established:
 - Runtime renderer/material binding details: the submitted DAT-to-pixel
   pointer, picker vertex-buffer lifecycle, runtime picker offsets, native
   lighting, live wheel-angle values, other display formats.
+- Meaning of the visibility row codes (including code 1), and whether the
+  replayed row runs change displayed pixels.
 - Level 4 (persistence): not attempted.
 
 The resulting claim: the viewer is an evidence-based reconstruction with

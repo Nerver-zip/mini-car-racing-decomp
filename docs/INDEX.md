@@ -20,13 +20,27 @@ tracked `.md` file is listed here, has valid frontmatter, and has working links.
 | Document | Purpose |
 | --- | --- |
 | [README.md](../README.md) | Human-facing introduction, status, quick start. |
-| [AGENTS.md](../AGENTS.md) | Mandatory agent rules and safety invariants (status: current). |
+| [AGENTS.md](../AGENTS.md) | Mandatory agent rules and safety invariants (current). |
 | [HANDOFF.md](HANDOFF.md) | Current state, open questions, next step, reproduction commands. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | PR requirements and test categories with commands. |
 
 Agent reading order: `AGENTS.md` → `HANDOFF.md` → this index → the documents
 for your subsystem (see sections below) → [FUNCTION_MAP.md](FUNCTION_MAP.md)
 rows for the functions you touch. Read the research log only for chronology.
+
+Subsystem starting points: archive/resources → `formats/DATFILE.md` and
+`DATFILE-READER.md`; vehicle data → `ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md` and
+`ASPHALT-DUELL-MESH-PAYLOAD.md`; vehicle rendering → `MCR-06-HANDOFF.md`, then
+`MCR-06-VEHICLE-APPEARANCE.md` searched by `FUN_` name; original-runtime
+observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
+
+## Current project state
+
+| Document | Purpose |
+| --- | --- |
+| [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
+| [ROADMAP.md](ROADMAP.md) | Milestone status and exit gates (current). |
+| [COMPARISON.md](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary) | Current fidelity boundary (current). |
 
 ## Architecture and development
 
@@ -128,7 +142,9 @@ rows for the functions you touch. Read the research log only for chronology.
 
 ## Frontmatter
 
-Every tracked Markdown file starts with:
+Every tracked Markdown file below the repository root starts with the block
+below. Root documents (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`) carry no
+frontmatter; the validator rejects it there.
 
 ```yaml
 ---

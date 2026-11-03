@@ -85,8 +85,13 @@ Asset-dependent tests skip with code 77 when the canonical files are absent.
 
 - Original-runtime experiments use the isolated headless runner only; see
   [AGENTS.md](../AGENTS.md) and the [workflow](WORKFLOW.md).
-- Remote CI skips Draft PRs; local runs are the verification. No protected
-  canonical-asset workflow or self-hosted runner is configured.
+- Remote CI skips Draft PRs; local runs are the verification.
+- The protected canonical-asset workflow (`.github/workflows/mcr06-protected-assets.yml`)
+  is on `main` since PR #8, but no remote protected run exists. Checked with
+  read-only `gh` on 2026-11-03: no repository environments (so
+  `original-asset-validation` is not configured), zero repository self-hosted
+  runners (none with `mcr-private-assets`), and no branch protection or rulesets
+  on `main`. These checks cover repository-level settings only.
 - Canonical assets and captures are local and ignored by Git.
 
 ## Where history lives
