@@ -1,0 +1,266 @@
+---
+title: "Roadmap"
+summary: "Gated milestones from static baseline through native vertical slice, gameplay parity, mods and release, with exit gates, deferred items and risks."
+category: plan
+status: current
+tags:
+  - roadmap
+  - milestones
+---
+
+# Roadmap — from unknown Windows binary to a moddable Linux game
+
+These are **gated milestones**, not promises of automatic decompilation.
+Advance only with artifacts that a second developer can reproduce. Estimates
+below are ranges for one committed developer/agent workflow, not commitments.
+
+**Canonical target:** Asphalt Duell, using the SHA-256-pinned reference build.
+Compatibility with the eGames Mini Car Racing edition is not a milestone gate.
+See [ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md).
+
+## M0 — Preserve and identify (static baseline)
+
+- [x] Identify the Asphalt Duell ISO, game executable, launcher and archive;
+      keep all original/extracted bytes under ignored paths.
+- [x] Inventory the local edition, PE type, hashes, file sizes, launcher path
+      and disc-level DirectX/Manual payloads.
+- [x] Demonstrate REA/Ghidra static analysis and trace startup into the
+      archive, DirectDraw and DirectSound setup paths.
+- [x] Confirm and document the 425-entry `datfile.dat` index; add a bounded
+      C++ decoder and synthetic tests.
+
+**Exit:** the Asphalt Duell static baseline, subsystem map, and bounded archive
+index parser are ready for review. Bounded startup and one isolated race-start
+capture are recorded under MCR-03; live renderer-state and gameplay-fidelity
+gates remain open. Cross-edition comparison is not required.
+
+## M1 — Content archaeology (several sessions to weeks)
+
+- [x] Catalog all 425 archive entries and add a bounded structural decoder for
+      resource 139; its semantic type remains unknown.
+- [x] MCR-02: trace the prioritized ID 218–252 and Priority-B state-resource
+      load paths through the deepest consumers established by static evidence;
+      keep game roles unassigned where usage does not identify them.
+- [x] MCR-03: trace the 108-byte in-memory record fields and mode-specific
+      consumers; keep their DAT origin and gameplay role unresolved where the
+      evidence does not identify them.
+- [x] Document the `FUN_0043fd70` variable-step chain and add a bounded
+      platform-independent view with synthetic and optional local-archive tests.
+- [x] MCR-04: map IDs 253–356 to the executable's per-driver model/variant
+      lookup, trace them through the native loader, and add a bounded portable
+      C++ lookup linked to the payload parser.
+- [ ] Identify track and menu resources through additional signatures,
+      references, and consumer behavior.
+- [ ] Identify remaining readers/decompressors and trace additional coordinate
+      transforms using REA/Ghidra; MCR-02 covers only selected loader paths.
+- [x] Write initial evidence-supported specs and bounded parsers for the
+      archive index, resource 139, the variable-step record chain, and the
+      MCR-04 mode payload layout found in IDs 253–356.
+- [x] MCR-04: decode all 104 mode-1 resources in eight 13-entry per-driver
+      model rows as bounded vertex/face/palette/texture payloads; retain
+      opaque fields and keep individual model names and variant semantics
+      unresolved.
+- [ ] Recover and test additional payload formats, including count/hash
+      comparisons against their local original resources.
+- [ ] Decide whether original files can be loaded directly on Linux or require
+      a **local-only** conversion step.
+
+**Exit:** at least one track and one car, plus required textures/audio, can be
+parsed and inspected without rendering. No proprietary bytes are included in Git.
+
+The MCR-02 results are recorded in the
+[structured-resource consumer map](../analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md)
+and [record-chain specification](../formats/ASPHALT-DUELL-RECORD-CHAIN.md).
+The MCR-03 record lineage and consumer trace is recorded in
+[MCR-03-RECORD-LINEAGE.md](../analysis/evidence/MCR-03-RECORD-LINEAGE.md).
+The MCR-04 vehicle-model resource mapping, candidate payload layout, and tests
+are recorded in
+[MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md](../analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md),
+[the mode-payload specification](../formats/ASPHALT-DUELL-MESH-PAYLOAD.md),
+and [the model/variant map](../formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md).
+The variable-step record-chain structure is reproducible, but its semantic
+role is unresolved. Initialization, selected-ID population, reset,
+construction, and bulk-update writers for the MCR-03 108-byte records are
+identified, but their DAT origin remains unresolved. MCR-04 ties IDs 253–356
+to an 8-by-13 per-driver vehicle-model lookup and its structured-payload
+loader. Individual vehicle names, exact runtime selection, and track-resource
+identity remain unknown. The picker-text evidence narrows the naming gap. MCR-04
+verifies the static text lookup for rows 0 and 1 (`Micro`, `Kleinwagen`). MCR-05
+screen captures show `Meloreas` and `Hengst` at six and seven picker steps, and
+their row 6 and row 7 association is inferred. The MCR-05 roadmap states that
+the pinned text table derives all eight rows; the MCR-04 table itself enumerates
+only text IDs `0xb0` and `0xb1`. M1 remains open until track data and required
+textures/audio are identified and inspected.
+
+## MCR-05 — Native vehicle rendering and catalog viewer (complete)
+
+- [x] Start from updated `main` after MCR-04 PR #6 merged.
+- [x] Select SDL3 plus OpenGL 3.3 Core and isolate graphics behind a renderer
+      library; preserve a graphics-free core preset.
+- [x] Load original DAT resources through the existing index/map/payload
+      readers and preserve source integer coordinates and face fields.
+- [x] Add reusable camera, interactive model/variant selection, solid and
+      wireframe display, and a diagnostic texture/palette gallery.
+- [x] Render all 104 mapped resources through GPU upload and draw under Mesa
+      llvmpipe; the local depth-coverage report records visible geometry for
+      every resource.
+- [x] Add synthetic geometry/material/camera/selection tests, a real graphics
+      context smoke test, and a local JSON batch-validation command.
+- [x] Trace original texture-sample palette indexing, palette-ramp generation,
+      face-channel width reduction, and generated face normals in the loader
+      helpers. At MCR-05 completion their DirectDraw submission remained
+      unresolved; the MCR-06 follow-up now traces the projected scanline and
+      view-specific DirectDraw resolve paths.
+- [x] Compare representative picker models against isolated captures. Original
+      picker captures directly confirm rows 0/1, and six-/seven-step captures
+      show `Meloreas`/`Hengst`. The pinned-build selector and text table derive
+      all eight rows. A focused process-memory sample observes the live row at
+      embedded preview child `+0x1820` and integer angle at `+0x1824`; its
+      selected renderer and face-table pointer are recorded. A follow-up
+      samples the selected material descriptors and compares their indexed
+      bytes against the corresponding DAT variants.
+- [x] MCR-06 follow-up traced helper outputs through the DirectDraw
+      texture/face submission path and implemented UV sampling and
+      channel-to-mask mapping for the observed RGB565 mode. Span-buffer alias
+      and other display formats remain open in MCR-06.
+- [x] Run clean Linux CI and review the MCR-05 limits. PR #7 merged on
+      2026-11-01 after two successful `linux` checks.
+
+The implementation and current evidence are documented in
+[ADR-0002](decisions/0002-NATIVE-VEHICLE-RENDERER.md), the
+[viewer guide](MCR-05-NATIVE-VEHICLE-VIEWER.md), and the
+[MCR-05 evidence note](../analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md).
+
+MCR-05 PR #7 merged into `main` on 2026-11-01. Its diagnostic vehicle viewer
+is the baseline for MCR-06. MCR-06 has traced selector binding, indexed texture
+sampling, projected face geometry, and native face-normal/intensity arithmetic.
+Picker lighting inputs, live wheel-angle values, exact quad rasterization,
+and matched visual parity remain open.
+
+## MCR-06 — Original vehicle appearance reconstruction (complete)
+
+MCR-06 completes the evidence-supported native vehicle-appearance viewer for
+all 8 model rows and 13 DAT variants. It does not claim a playable game or
+full original-image parity. The current result and validation boundaries are
+summarized in the [MCR-06 handoff](MCR-06-HANDOFF.md).
+
+- [x] Preserve the pinned Asphalt Duell EXE/DAT identities and bounded parser
+      behavior. The viewer builds on the portable C++20 render-data library
+      and keeps SDL3/OpenGL in the native renderer.
+- [x] Reconstruct and implement signed face-selector binding, packed UV
+      addressing, indexed samples, palette conversion, and the observed
+      RGB565 path. Keep the GPU texture view and the optional integer
+      scanline/resolve preview available alongside diagnostic modes.
+- [x] Add the mode-1 four-wheel geometry and the hash-checked executable-owned
+      cap texture. Steering and spin are available as diagnostic poses; live
+      wheel-angle values are not sampled by the viewer.
+- [x] Observe all eight picker rows and match their sampled material buffers
+      to variant 8. Started-race samples bind rows 0–7 to DAT geometry and
+      compare covered mode-1 output to near-time screenshots. Those
+      comparisons are not frame-locked and do not establish viewer parity.
+- [x] Resolve tested course-resource selection for DAT 0/1/2 and match the
+      runtime map grids and sampled helper output to those payloads. The
+      viewer does not apply the native course row masks, and flag suppression
+      semantics remain unverified.
+- [x] Run the local development and graphics-free suites and the canonical
+      104-resource validation. The local schema-9 report has 104/104 passes for
+      its declared pipeline stages; all original-image rows remain
+      `NOT_COMPARED`.
+- [x] Merge MCR-06 to `main` through PR #8 as `a9e11c5` (2026-11-03). The PR
+      was kept Draft during review, so its public `linux` check was skipped
+      under the Draft policy; it was later marked ready and its `linux` runs
+      reported `SUCCESS`. The protected workflow is now on `main`, but the
+      repository has no `original-asset-validation` environment, self-hosted
+      runner, or branch protection (checked 2026-11-03).
+
+### Deferred beyond MCR-06
+
+1. Frame-matched viewer comparisons for exact projection, lighting, quad
+   coverage, and final pixels.
+2. Native course row-mask application after the flag and suppression
+   semantics are resolved.
+3. Picker vertex-buffer lifecycle and complete live face/corner/UV matching.
+4. Exact DirectDraw/root-pixel provenance and other original display formats.
+5. Live wheel-angle sampling and nonzero-angle pixel comparison.
+6. Protected remote canonical-asset CI setup, if the project needs it: the
+   workflow is on `main`; the environment, dedicated runner and branch
+   protection are not configured.
+
+These items are recorded for a later milestone; **MCR-07 has not started**.
+The detailed static/runtime evidence and dated research chronology remain in
+[vehicle appearance evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md),
+[the stage matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md),
+[the validation guide](MCR-06-APPEARANCE-VALIDATION.md), and
+[the research log](RESEARCH-LOG.md).
+
+## M2 — Native vertical slice (weeks)
+
+- [ ] Establish an isolated Asphalt Duell runtime reference for graphics,
+      timing and controls. The original MCR-03 bounded Wine replay, with `Y:`
+      registered as a CD-ROM, opened and read `datfile.dat` but did not capture
+      the introduction. The later PR #5 headless replay used isolated Xvfb,
+      initialized DirectDraw at 640×480×16, read `datfile.dat`, and captured
+      the introductory trailer from the virtual display; see
+      [the runtime evidence](../analysis/evidence/MCR-03-HEADLESS-WINE.md).
+      A controlled follow-up sent one Return at 15 seconds and captured the
+      driver setup panel/dialog at 20 seconds. The maintainer identifies this
+      post-trailer destination as the main menu. A later bounded input sequence
+      reached track selection and captured the Kleinwagen at a race start in
+      `analysis/raw/runtime-traces/mcr03/followup/20261102T063859Z-1002774/`.
+      The race-start screenshot does not read live renderer or visibility
+      state; controls, audio, timing, and full graphical compatibility remain
+      unverified, so behavioral fidelity is not yet established.
+- [x] Add SDL3 window, event, keyboard, and mouse handling for the MCR-05
+      vehicle viewer. Game timing and audio services remain open.
+- [x] Select OpenGL 3.3 Core for the MCR-05 viewer in ADR-0002; full native
+      frame-render parity remains unverified.
+- [x] Add viewer camera/projection and direct DAT vehicle display. Game scene
+      reconstruction and track rendering remain open.
+- [ ] Reconstruct car controls, collision, steering and track boundaries.
+- [ ] Build deterministic, fixed-timestep replays for matching reference runs.
+
+**Exit:** native Linux build runs a single authentic track/car, accepts input,
+finishes a lap, and produces comparable reference traces.
+
+## M3 — Gameplay parity (weeks to months)
+
+- [ ] Race state, lap/checkpoint logic, opponents/AI, physics tuning.
+- [ ] Combat/weapons, pickups, damage, menu flow, saves and progression.
+- [ ] Audio, split-screen and optional network features only when scoped.
+- [ ] Compare position, timing, race results and other measured outputs with
+      reference captures; track differences explicitly.
+
+**Exit:** a playable, repeatable Linux port with documented deviations.
+
+## M4 — Mods and content tools (weeks, after stable loaders)
+
+- [ ] Versioned human-readable manifests for maps, cars and mod dependencies.
+- [ ] Virtual filesystem precedence: base game, selected mods, user overrides;
+      validate paths and avoid arbitrary script execution by default.
+- [ ] Track and vehicle import/export, preview, validation and error messages.
+- [ ] Package a **redistributable** free test track/car to exercise the mod API.
+- [ ] Data migration and mod compatibility tests across releases.
+
+**Exit:** user-created maps and cars load without rebuilding the engine.
+
+## M5 — Release and preservation (ongoing)
+
+- [ ] Reproducible Linux build and packaging (initially Arch, then other distros).
+- [ ] Clear instructions for supplying one's own original assets locally.
+- [ ] Licenses and provenance review before publishing code or artifacts.
+- [ ] Automated regression suite and sample mod documentation.
+
+## Critical risks / mitigation
+
+| Risk | Mitigation |
+| --- | --- |
+| Unknown archive or model format | Work from a small verified sample and bounded parser |
+| Decompiler inference is wrong | Instruction/RVA evidence + observable cross-check |
+| Old frame-based/fixed-point mechanics | Preserve precision, tick order, RNG, and golden tests |
+| Renderer mismatch | Decide after original API import/runtime inspection |
+| Original runtime cannot start in Wine/VM | Preserve the static baseline; investigate the canonical build in an isolated environment if authorized |
+| Intellectual-property concerns | Separate local assets from redistributable code/tools |
+
+**Prioritize M0 → M1 → one thin M2 slice.** Do not simultaneously rewrite all
+physics, menus, content formats, and networking without a baseline.
+

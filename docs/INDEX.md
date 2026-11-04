@@ -1,0 +1,169 @@
+---
+title: "Documentation Index"
+summary: "Single global map of every tracked Markdown document, grouped by purpose, with the frontmatter vocabulary and document ownership table. Start here to find what to read before working on a subsystem."
+category: index
+status: current
+tags:
+  - navigation
+  - index
+  - agents
+---
+
+# Documentation index
+
+This file owns the global documentation map. Directory READMEs give local
+navigation only. `python3 analysis/scripts/check_docs.py` verifies that every
+tracked `.md` file is listed here, has valid frontmatter, and has working links.
+
+## Start here
+
+| Document | Purpose |
+| --- | --- |
+| [README.md](../README.md) | Human-facing introduction, status, quick start. |
+| [AGENTS.md](../AGENTS.md) | Mandatory agent rules and safety invariants (current). |
+| [HANDOFF.md](HANDOFF.md) | Current state, open questions, next step, reproduction commands. |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | PR requirements and test categories with commands. |
+
+Agent reading order: `AGENTS.md` → `HANDOFF.md` → this index → the documents
+for your subsystem (see sections below) → [FUNCTION_MAP.md](FUNCTION_MAP.md)
+rows for the functions you touch. Read the research log only for chronology.
+
+Subsystem starting points: archive/resources → `formats/DATFILE.md` and
+`DATFILE-READER.md`; vehicle data → `ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md` and
+`ASPHALT-DUELL-MESH-PAYLOAD.md`; vehicle rendering → `MCR-06-HANDOFF.md`, then
+`MCR-06-VEHICLE-APPEARANCE.md` searched by `FUN_` name; original-runtime
+observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
+
+## Current project state
+
+| Document | Purpose |
+| --- | --- |
+| [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
+| [ROADMAP.md](ROADMAP.md) | Milestone status and exit gates (current). |
+| [COMPARISON.md](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary) | Current fidelity boundary (current). |
+
+## Architecture and development
+
+| Document | Purpose |
+| --- | --- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Evidence-supported architecture and implementation boundaries. |
+| [ROADMAP.md](ROADMAP.md) | Milestones and exit gates. |
+| [MCR-05-NATIVE-VEHICLE-VIEWER.md](MCR-05-NATIVE-VEHICLE-VIEWER.md) | Viewer usage, controls and catalog-validation command. |
+| [LEGAL.md](LEGAL.md) | Copyright and distribution boundary. |
+| [assets/README.md](../assets/README.md) | Rules for redistributable assets. |
+| [mods/README.md](../mods/README.md) | Future modding design (no format exists). |
+
+## Reconstruction workflow
+
+| Document | Purpose |
+| --- | --- |
+| [WORKFLOW.md](WORKFLOW.md) | REA/Ghidra workflow, isolated runtime, low-level reconstruction rules. |
+| [analysis/evidence/TEMPLATE.md](../analysis/evidence/TEMPLATE.md) | Template for an evidence note. |
+| [analysis/baselines/README.md](../analysis/baselines/README.md) | Where baseline scenario descriptions go. |
+
+## Binary formats
+
+| Document | Purpose |
+| --- | --- |
+| [formats/README.md](../formats/README.md) | Format overview. |
+| [formats/DATFILE.md](../formats/DATFILE.md) | `datfile.dat` index specification. |
+| [formats/RESOURCE139.md](../formats/RESOURCE139.md) | Resource 139 structure. |
+| [formats/ASPHALT-DUELL-RECORD-CHAIN.md](../formats/ASPHALT-DUELL-RECORD-CHAIN.md) | Variable-step record chain. |
+| [formats/ASPHALT-DUELL-MESH-PAYLOAD.md](../formats/ASPHALT-DUELL-MESH-PAYLOAD.md) | Mode resource payload read by `FUN_00417ae0`. |
+| [formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md](../formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md) | Model/variant to resource lookup. |
+| [formats/ASPHALT-DUELL-VISIBILITY-MAP.md](../formats/ASPHALT-DUELL-VISIBILITY-MAP.md) | Selector-backed visibility payload. |
+
+## Function and subsystem maps
+
+| Document | Purpose |
+| --- | --- |
+| [FUNCTION_MAP.md](FUNCTION_MAP.md) | Investigated functions: RVA, role, C++ counterpart, status. |
+| [DEVIATIONS.md](DEVIATIONS.md) | Intentional differences from the original. |
+| [analysis/evidence/RESOURCE-CONSUMERS.md](../analysis/evidence/RESOURCE-CONSUMERS.md) | Prioritized archive consumers. |
+| [analysis/evidence/STARTUP-AND-PLATFORM.md](../analysis/evidence/STARTUP-AND-PLATFORM.md) | Startup, platform and graphics boundaries. |
+
+## Verification and fidelity
+
+| Document | Purpose |
+| --- | --- |
+| [COMPARISON.md](COMPARISON.md) | Fidelity levels, status words, MCR-06 baseline. |
+| [MCR-06-APPEARANCE-VALIDATION.md](MCR-06-APPEARANCE-VALIDATION.md) | Asset-validation commands and dated validation history (historical). |
+
+## Evidence and research history
+
+| Document | Purpose |
+| --- | --- |
+| [analysis/evidence/README.md](../analysis/evidence/README.md) | Evidence directory guide. |
+| [RESEARCH-LOG.md](RESEARCH-LOG.md) | Dated investigation chronology (historical). |
+| [analysis/evidence/ASPHALT-DUELL-ARTIFACTS.md](../analysis/evidence/ASPHALT-DUELL-ARTIFACTS.md) | Disc and executable inventory, hashes. |
+| [analysis/evidence/DATFILE-READER.md](../analysis/evidence/DATFILE-READER.md) | DAT index reader evidence. |
+| [analysis/evidence/DATFILE-CATALOG.md](../analysis/evidence/DATFILE-CATALOG.md) | Bounded DAT catalog. |
+| [analysis/evidence/RESOURCE-139.md](../analysis/evidence/RESOURCE-139.md) | Resource 139 evidence. |
+| [analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md](../analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md) | MCR-02 structured resource consumers. |
+| [analysis/evidence/MCR-03-HEADLESS-WINE.md](../analysis/evidence/MCR-03-HEADLESS-WINE.md) | Isolated headless Wine runtime. |
+| [analysis/evidence/MCR-03-RECORD-LINEAGE.md](../analysis/evidence/MCR-03-RECORD-LINEAGE.md) | Record lineage and consumer tracing. |
+| [analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md](../analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md) | Vehicle-model resource reconstruction. |
+| [analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md](../analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md) | Native renderer evidence. |
+| [analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md) | MCR-06 appearance evidence (large; search by `FUN_` name). |
+| [analysis/evidence/MCR-06-STAGE-MATRIX.md](../analysis/evidence/MCR-06-STAGE-MATRIX.md) | 104-resource stage matrix: one generator-owned marked block plus hand-maintained dated evidence; regeneration refuses to overwrite manual content. |
+
+## Architecture decisions
+
+| Document | Purpose |
+| --- | --- |
+| [decisions/0001-ASPHALT-DUELL-REFERENCE.md](decisions/0001-ASPHALT-DUELL-REFERENCE.md) | Asphalt Duell as canonical reference. |
+| [decisions/0002-NATIVE-VEHICLE-RENDERER.md](decisions/0002-NATIVE-VEHICLE-RENDERER.md) | SDL3 and OpenGL for the viewer. |
+
+## Historical milestones
+
+| Document | Purpose |
+| --- | --- |
+| [GOAL-00.md](GOAL-00.md) | Original MCR-00 brief (historical). |
+| [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md) | MCR-06 milestone record (historical; current state is in [HANDOFF.md](HANDOFF.md)). |
+
+## Document ownership
+
+| Document | Single responsibility |
+| --- | --- |
+| `AGENTS.md` | Mandatory agent rules and safety invariants |
+| `README.md` | Human-facing introduction |
+| `docs/INDEX.md` | Documentation discovery |
+| `docs/HANDOFF.md` | Current state and immediate next steps |
+| `docs/ROADMAP.md` | Milestones and exit gates |
+| `docs/WORKFLOW.md` | Repeatable reconstruction process |
+| `docs/ARCHITECTURE.md` | Evidence-supported architecture |
+| `docs/FUNCTION_MAP.md` | Function inventory and reconstruction state |
+| `docs/COMPARISON.md` | Fidelity verification methodology |
+| `docs/DEVIATIONS.md` | Intentional differences |
+| `docs/RESEARCH-LOG.md` | Historical investigation record |
+| `analysis/evidence/` | Detailed evidence and provenance |
+| `formats/` | Binary format specifications |
+| `docs/decisions/` | Architecture decision records |
+
+## Frontmatter
+
+Every tracked Markdown file below the repository root starts with the block
+below. Root documents (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`) carry no
+frontmatter; the validator rejects it there.
+
+```yaml
+---
+title: "Human-readable title"
+summary: "What it contains and when to read it."
+category: evidence
+status: current
+tags:
+  - rendering
+---
+```
+
+`category` is one of: `agent-instructions`, `overview`, `index`, `handoff`,
+`plan`, `workflow`, `architecture`, `tracking`, `methodology`, `evidence`,
+`specification`, `decision`, `guide`, `policy`, `template`, `directory-guide`.
+
+`status` is one of: `current` (maintained, authoritative), `historical` (dated
+record; its current-state statements may be superseded), `superseded` (replaced
+by another document, which the summary names), `in-progress`.
+
+Filenames of tracked `.md` files use uppercase letters (digits, hyphens and
+underscores are kept). Keep volatile results out of frontmatter.

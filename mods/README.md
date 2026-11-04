@@ -1,3 +1,13 @@
+---
+title: "Modding Design Directory Guide"
+summary: "Future-looking modding goals; no mod format exists yet and no public contract should be defined before formats are understood."
+category: directory-guide
+status: current
+tags:
+  - mods
+  - future
+---
+
 # Modding design (future)
 
 Target: add new tracks, vehicles and modifications without recompiling the

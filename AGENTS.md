@@ -33,6 +33,39 @@ one testable milestone at a time; distinguish **observed**, **inferred**, and
     check is never verification. Never rely on remote CI to catch build breaks,
     test regressions, or runtime issues.
 
+## Reading order
+
+1. This file, then `docs/HANDOFF.md` (current state and next step).
+2. `docs/INDEX.md` (global map; choose documents by subsystem).
+3. `docs/decisions/0001-ASPHALT-DUELL-REFERENCE.md`, `docs/ROADMAP.md`,
+   `docs/WORKFLOW.md`.
+4. For a function or subsystem: its row in `docs/FUNCTION_MAP.md`, then the
+   linked evidence note and `formats/` specification.
+5. Before claiming a match with the original: `docs/COMPARISON.md`; for known
+   differences: `docs/DEVIATIONS.md`.
+
+`docs/RESEARCH-LOG.md`, `docs/GOAL-00.md` and `docs/MCR-06-HANDOFF.md` are
+historical records; read them for chronology, not current state. Do not add a
+chapter to `docs/HANDOFF.md` per session: replace outdated current-state text
+and keep dated detail in evidence notes. Markdown filenames are uppercase and
+every tracked `.md` file outside the repository root carries the
+frontmatter schema defined in `docs/INDEX.md` (root documents carry none); run `python3 analysis/scripts/check_docs.py` after
+documentation changes.
+
+## Low-level reconstruction rules
+
+Detailed procedure: `docs/WORKFLOW.md#low-level-reconstruction-rules`.
+
+- Verify signedness, extension, shift kind, overflow and fixed-point rounding
+  against the original x86 instructions, not Ghidra pseudocode alone.
+- Recover the complete routine; record any unreconstructed portion explicitly
+  (`PARTIALLY_IMPLEMENTED` in `docs/FUNCTION_MAP.md`).
+- Verify the actual calling context (state initialization, inputs, call order,
+  publication, consumers, frame/tick relationship). Isolated helper tests do not
+  prove integration.
+- Passing tests, an implemented feature, a plausible result and a match with the
+  original are different claims; use the levels in `docs/COMPARISON.md`.
+
 ## Runtime display isolation
 
 - For authorized Wine experiments, use the runner's default headless mode.
@@ -56,9 +89,6 @@ one testable milestone at a time; distinguish **observed**, **inferred**, and
 - Because remote CI checks are skipped for draft pull requests, remote CI cannot be relied upon to validate changes. A skipped check is never proof of correctness.
 - When local canonical assets are present, execute the corresponding asset validation targets and report their results clearly.
 
-**Start here:** `docs/decisions/0001-asphalt-duell-reference.md`,
-`docs/roadmap.md` and `docs/workflow.md`. `docs/goal-00.md` is the historical
-initial research brief.
 
 ## GitHub PR Evidence and Media Attachments
 
