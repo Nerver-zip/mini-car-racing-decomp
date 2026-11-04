@@ -1,6 +1,6 @@
 ---
 title: "Fidelity Verification Methodology"
-summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and the current MCR-06 fidelity boundary. Consult it before claiming that anything matches the original."
+summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and the current MCR-06 vehicle and MCR-07 course fidelity boundaries. Consult it before claiming that anything matches the original."
 category: methodology
 status: current
 tags:
@@ -113,3 +113,36 @@ Not established:
 
 The resulting claim: the viewer is an evidence-based reconstruction with
 verified resource and formula fragments, not a pixel-equivalent renderer.
+
+## Current baseline: MCR-07 course-world boundary
+
+Established for the course-world viewer:
+
+- **Level 1:** the canonical executable and archive hashes were verified for
+  this investigation. The viewer itself does not hash the DAT; see D-03 in
+  [DEVIATIONS.md](DEVIATIONS.md).
+- **Level 2, three resources:** resources 0, 1, and 2 from the pinned DAT
+  decode as 64×64 float grids plus bounded vertex and face arrays. Synthetic
+  boundary/error cases exercise the portable parser and render-data builder.
+  The loader layout is supported by x86 instructions, and runtime course IDs
+  0–2 correlate with the existing live-grid observations. This is not a
+  byte-for-byte comparison of the original process's height/triangle object.
+- The viewer produces a plausible spatial visualization directly from those
+  decoded resource samples and source triangle indices, with interactive
+  camera controls. This is a visible, data-derived result; the colors and
+  lighting are diagnostic.
+
+Not established:
+
+- **Level 3:** exact height interpolation, conversion behavior in
+  `FUN_00451f30`, face-cell lookup results, and course-object initialization
+  side effects are not compared with captured original values.
+- **Level 5:** no frame-matched scene, material, texture, camera, movement,
+  terrain, or triangle comparison with the original renderer exists.
+- Whether the triangle records are visible road surfaces, query/collision
+  geometry, or one of several world layers; original scenery, materials,
+  visibility-mask effects, and complete environment submission.
+
+The resulting claim: MCR-07 provides a portable decoder and an explorable
+spatial reconstruction tied to original course data. It does not yet establish
+the original course drawing path or visual equivalence.

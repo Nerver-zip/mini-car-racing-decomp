@@ -31,7 +31,8 @@ rows for the functions you touch. Read the research log only for chronology.
 Subsystem starting points: archive/resources → `formats/DATFILE.md` and
 `DATFILE-READER.md`; vehicle data → `ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md` and
 `ASPHALT-DUELL-MESH-PAYLOAD.md`; vehicle rendering → `MCR-06-HANDOFF.md`, then
-`MCR-06-VEHICLE-APPEARANCE.md` searched by `FUN_` name; original-runtime
+`MCR-06-VEHICLE-APPEARANCE.md` searched by `FUN_` name; course world →
+`ASPHALT-DUELL-COURSE-WORLD.md` and `MCR-07-COURSE-WORLD.md`; original-runtime
 observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 
 ## Current project state
@@ -40,7 +41,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
 | [ROADMAP.md](ROADMAP.md) | Milestone status and exit gates (current). |
-| [COMPARISON.md](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary) | Current fidelity boundary (current). |
+| [COMPARISON.md](COMPARISON.md#current-baseline-mcr-07-course-world-boundary) | Current course fidelity boundary (current); includes the MCR-06 vehicle baseline. |
 
 ## Architecture and development
 
@@ -49,6 +50,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Evidence-supported architecture and implementation boundaries. |
 | [ROADMAP.md](ROADMAP.md) | Milestones and exit gates. |
 | [MCR-05-NATIVE-VEHICLE-VIEWER.md](MCR-05-NATIVE-VEHICLE-VIEWER.md) | Viewer usage, controls and catalog-validation command. |
+| [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md) | Course viewer build, controls, and headless capture. |
 | [LEGAL.md](LEGAL.md) | Copyright and distribution boundary. |
 | [assets/README.md](../assets/README.md) | Rules for redistributable assets. |
 | [mods/README.md](../mods/README.md) | Future modding design (no format exists). |
@@ -72,6 +74,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [formats/ASPHALT-DUELL-MESH-PAYLOAD.md](../formats/ASPHALT-DUELL-MESH-PAYLOAD.md) | Mode resource payload read by `FUN_00417ae0`. |
 | [formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md](../formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md) | Model/variant to resource lookup. |
 | [formats/ASPHALT-DUELL-VISIBILITY-MAP.md](../formats/ASPHALT-DUELL-VISIBILITY-MAP.md) | Selector-backed visibility payload. |
+| [formats/ASPHALT-DUELL-COURSE-WORLD.md](../formats/ASPHALT-DUELL-COURSE-WORLD.md) | Course height field and triangle prefix. |
 
 ## Function and subsystem maps
 
@@ -106,6 +109,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md](../analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md) | Native renderer evidence. |
 | [analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md) | MCR-06 appearance evidence (large; search by `FUN_` name). |
 | [analysis/evidence/MCR-06-STAGE-MATRIX.md](../analysis/evidence/MCR-06-STAGE-MATRIX.md) | 104-resource stage matrix: one generator-owned marked block plus hand-maintained dated evidence; regeneration refuses to overwrite manual content. |
+| [analysis/evidence/MCR-07-COURSE-WORLD.md](../analysis/evidence/MCR-07-COURSE-WORLD.md) | Course loader, height field, triangle spatial consumers, native viewer, and evidence limits. |
 
 ## Architecture decisions
 

@@ -1,0 +1,203 @@
+#include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/render/free_camera.hpp"
+#include "mcr/render/track_world_mesh.hpp"
+
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <variant>
+#include <vector>
+
+namespace {
+
+using mcr::formats::AsphaltDuellCourseErrorCode;
+using mcr::formats::AsphaltDuellCourseParseResult;
+using mcr::formats::AsphaltDuellCoursePayloadView;
+using mcr::formats::decode_asphalt_duell_course_payload;
+using mcr::render::TrackWorldMeshErrorCode;
+using mcr::render::TrackWorldMeshResult;
+using mcr::render::prepare_track_world_mesh;
+
+void write_u16(std::vector<std::byte>& bytes, std::size_t offset,
+               std::uint16_t value) {
+    bytes[offset] = static_cast<std::byte>(value & 0xffU);
+    bytes[offset + 1U] = static_cast<std::byte>((value >> 8U) & 0xffU);
+}
+
+void write_u32(std::vector<std::byte>& bytes, std::size_t offset,
+               std::uint32_t value) {
+    for (std::size_t i = 0; i < sizeof(value); ++i) {
+        bytes[offset + i] =
+            static_cast<std::byte>((value >> (8U * i)) & 0xffU);
+    }
+}
+
+void write_float(std::vector<std::byte>& bytes, std::size_t offset,
+                 float value) {
+    write_u32(bytes, offset, std::bit_cast<std::uint32_t>(value));
+}
+
+[[nodiscard]] std::vector<std::byte> make_course() {
+    constexpr std::size_t pointer_table = 0x200U;
+    constexpr std::size_t geometry_base = 0x280U;
+    constexpr std::size_t table_end = pointer_table + 4U;
+    constexpr std::size_t grid_dimension_offset = geometry_base + 0x104U;
+    constexpr std::size_t height_samples_offset = grid_dimension_offset + 4U;
+    constexpr std::size_t metadata_offset = height_samples_offset + 4U * 4U;
+    constexpr std::size_t aligned_metadata_offset = metadata_offset + 41U * 4U;
+    constexpr std::size_t geometry_words_offset = aligned_metadata_offset;
+    constexpr std::size_t vertices_offset = geometry_words_offset + 5U * 4U;
+    constexpr std::size_t face_count_offset = vertices_offset + 3U * 12U;
+    constexpr std::size_t faces_offset = face_count_offset + 4U;
+    std::vector<std::byte> bytes(faces_offset + 28U);
+
+    write_u32(bytes, 20U, static_cast<std::uint32_t>(pointer_table));
+    write_u32(bytes, 24U, 1U);
+    write_u32(bytes, 28U, 32U);
+    write_u32(bytes, pointer_table, 0xffffffffU);
+    const auto relative = static_cast<std::int32_t>(
+        geometry_base - (table_end - 0xf8U));
+    write_u32(bytes, table_end + 4U, std::bit_cast<std::uint32_t>(relative));
+
+    write_u32(bytes, geometry_base + 0x100U, 0U);
+    write_u32(bytes, grid_dimension_offset, 2U);
+    write_float(bytes, height_samples_offset, 0.0F);
+    write_float(bytes, height_samples_offset + 4U, 0.25F);
+    write_float(bytes, height_samples_offset + 8U, 0.5F);
+    write_float(bytes, height_samples_offset + 12U, 0.75F);
+    for (std::size_t i = 0; i < 41U; ++i) {
+        write_u32(bytes, metadata_offset + i * 4U,
+                  static_cast<std::uint32_t>(0xdead0000U + i));
+    }
+    write_u32(bytes, geometry_words_offset, 0x7202U);
+    write_u32(bytes, geometry_words_offset + 4U, 32U);
+    write_float(bytes, geometry_words_offset + 8U, 0.9375F);
+    write_float(bytes, geometry_words_offset + 12U, 15.0F);
+    write_u32(bytes, geometry_words_offset + 16U, 3U);
+
+    write_float(bytes, vertices_offset, 0.0F);
+    write_float(bytes, vertices_offset + 4U, 0.0F);
+    write_float(bytes, vertices_offset + 8U, 0.0F);
+    write_float(bytes, vertices_offset + 12U, 1.0F);
+    write_float(bytes, vertices_offset + 16U, 0.0F);
+    write_float(bytes, vertices_offset + 20U, 0.0F);
+    write_float(bytes, vertices_offset + 24U, 0.0F);
+    write_float(bytes, vertices_offset + 28U, 1.0F);
+    write_float(bytes, vertices_offset + 32U, 1.0F);
+
+    write_u32(bytes, face_count_offset, 1U);
+    write_u16(bytes, faces_offset, 0U);
+    write_u16(bytes, faces_offset + 2U, 1U);
+    write_u16(bytes, faces_offset + 4U, 2U);
+    write_u16(bytes, faces_offset + 6U, 0xffffU);
+    for (std::size_t i = 8U; i < 28U; ++i) {
+        bytes[faces_offset + i] = static_cast<std::byte>(0xa0U + i);
+    }
+    return bytes;
+}
+
+[[nodiscard]] bool has_parse_error(const AsphaltDuellCourseParseResult& result,
+                                   AsphaltDuellCourseErrorCode code) {
+    const auto* error = std::get_if<mcr::formats::AsphaltDuellCourseError>(&result);
+    return error != nullptr && error->code == code;
+}
+
+} // namespace
+
+int main() {
+    const auto bytes = make_course();
+    const auto parsed = decode_asphalt_duell_course_payload(bytes);
+    const auto* course = std::get_if<AsphaltDuellCoursePayloadView>(&parsed);
+    if (course == nullptr || course->header_words[5] != 0x200U ||
+        course->height_grid_dimension != 2U || course->opaque_prefix_record_count != 0U ||
+        course->height_sample(1U, 1U) != 0.75F || course->height_sample(2U, 0U) ||
+        course->world_half_extent() != 15.0F || course->face_grid_dimension() != 32U ||
+        course->face_grid_cell_size() != 0.9375F || course->vertex_count != 3U ||
+        course->face_count != 1U) {
+        return 1;
+    }
+    if (course->metadata_words.front() != 0xdead0000U ||
+        course->geometry_words[0] != 0x7202U) {
+        return 2;
+    }
+    const auto vertex = course->vertex(2U);
+    const auto face = course->face(0U);
+    if (!vertex || vertex->x != 0.0F || vertex->y != 1.0F || vertex->z != 1.0F ||
+        course->vertex(3U) || !face ||
+        face->index_words != std::array<std::int16_t, 4>{0, 1, 2, -1} ||
+        face->opaque_fields.size() != 20U || face->opaque_fields.front() != std::byte{0xa8}) {
+        return 3;
+    }
+
+    const auto prepared = prepare_track_world_mesh(*course);
+    const auto* world = std::get_if<mcr::render::TrackWorldMesh>(&prepared);
+    if (world == nullptr || world->terrain_vertices.size() != 4U ||
+        world->terrain_indices != std::vector<std::uint32_t>{0, 1, 3, 0, 3, 2} ||
+        world->terrain_triangle_count != 2U || world->triangle_vertices.size() != 3U ||
+        world->minimum_elevation != 0.0F || world->maximum_elevation != 0.75F ||
+        world->minimum[0] != -15.0 || world->maximum[0] != 1.0) {
+        return 4;
+    }
+
+    auto bad_header = bytes;
+    bad_header.resize(12U);
+    if (!has_parse_error(decode_asphalt_duell_course_payload(bad_header),
+                         AsphaltDuellCourseErrorCode::truncated_header)) {
+        return 5;
+    }
+    auto bad_table = bytes;
+    write_u32(bad_table, 20U, std::numeric_limits<std::uint32_t>::max());
+    if (!has_parse_error(decode_asphalt_duell_course_payload(bad_table),
+                         AsphaltDuellCourseErrorCode::invalid_pointer_table)) {
+        return 6;
+    }
+    auto bad_relative = bytes;
+    write_u32(bad_relative, 0x208U, 0x7fffffffU);
+    if (!has_parse_error(decode_asphalt_duell_course_payload(bad_relative),
+                         AsphaltDuellCourseErrorCode::invalid_geometry_relative_offset)) {
+        return 7;
+    }
+    auto bad_indices = bytes;
+    write_u16(bad_indices, course->faces_offset, 3U);
+    if (!has_parse_error(decode_asphalt_duell_course_payload(bad_indices),
+                         AsphaltDuellCourseErrorCode::face_index_out_of_range)) {
+        return 8;
+    }
+    auto non_finite_height = bytes;
+    write_u32(non_finite_height, course->height_samples_offset,
+              std::bit_cast<std::uint32_t>(std::numeric_limits<float>::quiet_NaN()));
+    const auto non_finite_parse = decode_asphalt_duell_course_payload(non_finite_height);
+    const auto* non_finite_course =
+        std::get_if<AsphaltDuellCoursePayloadView>(&non_finite_parse);
+    if (non_finite_course == nullptr) return 9;
+    const auto non_finite_mesh = prepare_track_world_mesh(*non_finite_course);
+    const auto* mesh_error = std::get_if<mcr::render::TrackWorldMeshError>(&non_finite_mesh);
+    if (mesh_error == nullptr ||
+        mesh_error->code != TrackWorldMeshErrorCode::non_finite_height_sample) {
+        return 10;
+    }
+
+    mcr::render::FreeCamera camera;
+    camera.reset();
+    const auto initial_position = camera.position();
+    camera.move(1.0F, 0.0F, 0.0F, 1.0F, false);
+    const auto moved_position = camera.position();
+    if (initial_position == moved_position || moved_position[1] <= initial_position[1]) {
+        return 11;
+    }
+    camera.look(10.0F, -10000.0F);
+    if (camera.pitch_degrees() != 89.0) return 12;
+    const auto matrices = camera.matrices(1280, 800);
+    for (const auto value : matrices.view) {
+        if (!std::isfinite(value)) return 13;
+    }
+    camera.reset();
+    if (camera.position() != initial_position || camera.yaw_degrees() != 90.0 ||
+        camera.pitch_degrees() != -22.0) {
+        return 14;
+    }
+    return 0;
+}

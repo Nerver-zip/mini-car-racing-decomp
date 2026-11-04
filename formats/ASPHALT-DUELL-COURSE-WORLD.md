@@ -1,0 +1,136 @@
+---
+title: "Asphalt Duell Course World Payload"
+summary: "Evidence-supported height-field and triangle prefix loaded from course-associated DAT resources 0, 1, and 2, with unknown fields retained."
+category: specification
+status: current
+tags:
+  - asphalt-duell
+  - course
+  - height-field
+  - geometry
+---
+
+# Asphalt Duell course world payload
+
+## Scope and confidence
+
+This specification covers the prefix of the resource passed to
+`FUN_0044c6f0` (RVA `0x4c6f0`) that contains a regular float height grid and a
+float-vertex / 28-byte-face table. It applies to the canonical Asphalt Duell
+build only:
+
+- `AsphaltDuell.exe` SHA-256
+  `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+- `datfile.dat` SHA-256
+  `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`
+
+Resources 0, 1, and 2 are tied to three observed race courses by the runtime
+owner field and exact live visibility-grid matches (see the
+[MCR-06 course selector evidence](../analysis/evidence/MCR-06-STAGE-MATRIX.md#2026-11-03-loader-resource-id-matches-all-three-live-course-grids)).
+The static loader builds an object with both a height-sample pointer and a
+separate vertex/face representation. The latter is used by course spatial
+queries during initialization and the vehicle update path. Its precise role in
+the original drawing pipeline is **unknown**. The viewer therefore calls it
+course spatial geometry and displays its source triangles diagnostically; it
+does not label the triangles as the original road renderer.
+
+The layout below is supported by instruction-level analysis and successful
+decoding of all three canonical resources. It is a partial format: the eight
+header words, 41-word metadata prefix, fourth face word, remaining face bytes,
+visibility data, and resource suffix are not fully interpreted. The bounded
+decoder retains those bytes or words.
+
+## Layout
+
+All integer values are little-endian. Offsets are relative to the start of the
+course resource. Let `word[i]` name the eight 32-bit header words.
+
+| Field | Interpretation and evidence |
+| --- | --- |
+| `word[5]` | Signed 32-bit relative offset used to locate the cell pointer table. |
+| `word[6]` | Cell count and number of 32-bit entries in that table. |
+| other header words | Retained; their meanings are outside this specification. |
+
+The loader computes `table_end = word[5] + 4 * word[6]`, reads a signed
+relative value at `table_end + 4`, and computes
+`geometry_base = table_end - 0xf8 + relative`. At
+`geometry_base + 0x100` is a 32-bit opaque-prefix record count. The records
+begin at `geometry_base + 0x104` and use a 28-byte stride. The next 32-bit
+word after those records is the height-grid dimension `N`, followed by `N*N`
+IEEE-754 single-precision samples in row-major order.
+
+After the samples are 41 uninterpreted 32-bit words. The next four-byte
+aligned position begins five 32-bit geometry words:
+
+| Index | Current interpretation | Evidence boundary |
+| ---: | --- | --- |
+| 0 | Unknown marker, retained. |
+| 1 | Face-grid dimension. The original query bounds against this count. |
+| 2 | Face-grid cell size. The original face query divides coordinates by it. |
+| 3 | Height-sampler half extent `E`. The sampler adds `E` and scales by `2E`. |
+| 4 | Vertex count. |
+
+The words are followed by `vertex_count` triples of 32-bit floats, then a
+32-bit face count and that many 28-byte face records. The first three signed
+16-bit words of each record index the vertex array. The fourth signed word
+and bytes `+8..+27` remain opaque in the C++ view. The original loader writes
+derived values into parts of its in-memory face records; the parser preserves
+the resource bytes and does not reproduce those writes.
+
+## Coordinate and query behavior
+
+`FUN_0044cf80` (RVA `0x4cf80`) reads `N` from object offset `+0x3848` and `E`
+from `+0x3f4c`. Its x87 instructions at VAs `0x44cf94–0x44cfbe` compute the
+two sample coordinates as `(coordinate + E) * N / (2 * E)`, then pass each
+through `FUN_00451f30` (RVA `0x51f30`). It accepts only indices below `N-1`
+and bilinearly samples the float array at `+0x384c`. The exact conversion and
+edge behavior inside `FUN_00451f30` is not reconstructed by this decoder.
+
+The native diagnostic view places sample `(row, column)` at
+`x = -E + column * (2E/N)`, `y = -E + row * (2E/N)`, with the decoded sample
+as vertical display height. For the observed resources, `N=64` and `E=15`.
+This placement uses the spacing implied by the sampler transform; it is not a
+claim about original rasterization or about how the game closes the positive
+edge of the grid.
+
+`FUN_0044c640` (RVA `0x4c640`) divides the first two query coordinates, after
+adding `E`, by geometry word 2, bounds them by geometry word 1, then reads
+face-cell data. In all three decoded resources, word 1 is 32 and word 2 is
+`0.9375`, which spans the observed 30-unit width (`2E`).
+
+The native viewer maps each face's first three indices to a triangle at the
+source float coordinates. It computes display normals and assigns a fixed
+orange diagnostic color. The terrain elevation ramp, generated normals,
+triangle color, axes, and free-camera projection are viewer conveniences;
+they are not decoded game materials.
+
+## Observed canonical resources
+
+| DAT ID | Bytes | Height grid | Elevation range | Vertices | Faces |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 3,088,384 | 64 x 64 | `[-0.425, 1.2813653]` | 268 | 270 |
+| 1 | 4,026,544 | 64 x 64 | `[-0.1798077, 1.2924515]` | 458 | 558 |
+| 2 | 3,430,440 | 64 x 64 | `[-1.1442307, 1.1745133]` | 452 | 542 |
+
+All three report half extent 15, face-grid dimension 32, and cell size 0.9375.
+All triangle indices fall within the decoded vertex array. Resource identity
+does not imply that every later resource section or every face field is
+understood.
+
+## Implementation and validation
+
+The portable decoder is
+[`asphalt_duell_course.hpp`](../include/mcr/formats/asphalt_duell_course.hpp)
+and `src/formats/asphalt_duell_course.cpp`. It bounds the payload, relative
+pointer arithmetic, counts and extents; rejects invalid active triangle
+indices; and preserves unknown fields. Synthetic parser, malformed-input,
+geometry-preparation and camera checks live in
+`tests/course_payload_test.cpp`. Canonical resources are loaded by
+`mcr_track_viewer` from the user-supplied local DAT file. The viewer does not
+hash that file at runtime; verify the canonical SHA-256 before use.
+
+Static call relationships, runtime resource selection, visual evidence and
+reproduction commands are recorded in the
+[MCR-07 course-world evidence note](../analysis/evidence/MCR-07-COURSE-WORLD.md).
+The visibility-grid subset remains specified separately in
+[ASPHALT-DUELL-VISIBILITY-MAP.md](ASPHALT-DUELL-VISIBILITY-MAP.md).

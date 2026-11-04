@@ -11,8 +11,8 @@ tags:
 
 # Project handoff
 
-Last updated after: **MCR-06** (PR #8, squash commit
-`a9e11c525bfd331157e83cf1b081a2d03940f5d2`) and the documentation refactor.
+Last updated after: **MCR-07** (Draft PR in progress) and the MCR-06
+documentation refactor.
 
 ## Maintenance contract
 
@@ -37,10 +37,14 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
 - Native SDL3/OpenGL vehicle viewer for all 104 known vehicle resources
   (8 model rows × 13 variants), with indexed textures, supported wheel
   assembly and an optional integer scanline preview.
-- Portable, graphics-free C++ libraries for the DAT index, record chain,
-  resource 139, mesh payload, vehicle resource map and render data.
+- Native SDL3/OpenGL free-camera course viewer for DAT resources 0, 1, and 2.
+  It draws decoded 64×64 elevation grids and source triangle records in
+  diagnostic colors.
+- Portable C++ libraries for the DAT index, record chain, resource 139,
+  vehicle and course payloads, plus graphics-free render data.
 - Isolated headless Wine/Xvfb runner for original-game observation.
-- Not a playable game. No gameplay, physics, audio, tracks or save files.
+- Not a playable game. Vehicle physics, collision response, race logic, audio,
+  scenery, and original course materials remain unimplemented.
 
 ## Verified capabilities
 
@@ -51,24 +55,35 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
 - 104/104 resources pass the native pipeline stages in the schema-9 report.
 - Sampled live original vehicle geometry and mode-1 pixels match within the
   stated tolerances; see the MCR-06 baseline in [COMPARISON.md](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary).
+- The pinned executable loads a course object from DAT resources selected as
+  IDs 0, 1, and 2 in three isolated race samples. Each resource includes a
+  64×64 height grid and indexed triangle records; the viewer decodes and
+  displays both. See the [MCR-07 evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
+- The triangles are proven course spatial data, but their original visible
+  draw role is not established. Diagnostic colors and camera projection do
+  not claim renderer parity.
 
 ## Open questions
 
-Deferred from MCR-06 (full list in [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md)):
+Remaining MCR-06 items are listed in [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md).
+MCR-07 follow-up questions:
 
-1. Frame-matched original-versus-viewer image comparison (all rows
-   `NOT_COMPARED`).
-2. Course row-mask application (`NOT_APPLIED`) and native flag semantics.
-3. Picker vertex-buffer lifecycle; exact submitted DAT-to-pixel pointer.
-4. Live wheel-angle sampling and nonzero-angle projection.
-5. Other original display formats beyond the observed RGB565 run.
+1. Trace decoded course triangles and height samples to original scene drawing
+   submissions; identify whether additional DAT resources supply visible road,
+   markings, scenery, or objects.
+2. Determine the precise world axis convention and compare identifiable
+   original landmarks and geometry with the diagnostic scene.
+3. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
+   vertex-buffer lifecycle, and other original display formats as separately
+   scoped work.
 
 ## Next technical milestone
 
-Not yet chosen: **MCR-07 has not started.** The [roadmap](ROADMAP.md) M2
-(native vertical slice) is the next gate: car controls, collision and track
-boundaries need new evidence. Choose the scope with the maintainer before
-investigating, and record it here.
+MCR-07 establishes a bounded course-world decoder and a native inspection
+viewer. The next technical step is to follow one decoded triangle or a sampled
+ground point through the original drawing path, then identify any additional
+environment resources required to render visible road and scenery. Continue
+to defer gameplay and physics until their own evidence and scope are ready.
 
 ## Reproduce
 
@@ -77,6 +92,8 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-
 cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
 python3 analysis/scripts/check_docs.py        # documentation validation
 ```
+
+Viewer build and controls: [MCR-07 track viewer guide](MCR-07-TRACK-WORLD-VIEWER.md).
 
 Test categories and per-category commands: [CONTRIBUTING.md](../CONTRIBUTING.md#test-categories).
 Asset-dependent tests skip with code 77 when the canonical files are absent.

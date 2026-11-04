@@ -186,12 +186,43 @@ summarized in the [MCR-06 handoff](MCR-06-HANDOFF.md).
    workflow is on `main`; the environment, dedicated runner and branch
    protection are not configured.
 
-These items are recorded for a later milestone; **MCR-07 has not started**.
+These items are recorded for later work; MCR-07 investigated course data
+without changing the MCR-06 vehicle comparison boundary.
 The detailed static/runtime evidence and dated research chronology remain in
 [vehicle appearance evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md),
 [the stage matrix](../analysis/evidence/MCR-06-STAGE-MATRIX.md),
 [the validation guide](MCR-06-APPEARANCE-VALIDATION.md), and
 [the research log](RESEARCH-LOG.md).
+
+## MCR-07 — Course world archaeology and native viewer
+
+MCR-07 identifies a course-world prefix in the three DAT resources already
+associated with observed courses. The prefix contains a 64×64 height field
+and a separate indexed triangle set. A bounded portable decoder and an
+SDL3/OpenGL free-camera viewer display those source values. The triangles are
+course spatial geometry used by original spatial queries; their exact role in
+the original draw path remains unresolved. Diagnostic output is not a claim of
+original renderer parity.
+
+- [x] Trace `FUN_0041dd00` → `FUN_0044c6f0` and the height/face consumers using
+      instruction-level evidence from the pinned executable.
+- [x] Decode the common height-field and triangle prefix for DAT resources 0,
+      1, and 2 in portable C++20; retain opaque fields and add synthetic
+      bounds/error tests.
+- [x] Add a native free-camera viewer, interactive course selection, wireframe
+      and diagnostic layer toggles, and headless screenshot capture.
+- [x] Validate the same decoder and viewer against the three canonical local
+      resources; add the MCR-07 format specification, evidence note, guide,
+      and function-map rows.
+- [ ] Run the required full `dev` and `core` local gates and open the
+      evidence-backed Draft PR with directly attached native captures.
+
+The current schema and evidence are in the
+[course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
+[MCR-07 evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md), and
+[viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next investigation should
+trace one decoded point or triangle to original scene submission and identify
+additional resources for visible road surfaces and scenery.
 
 ## M2 — Native vertical slice (weeks)
 
