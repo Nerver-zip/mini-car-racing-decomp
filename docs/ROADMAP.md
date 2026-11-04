@@ -214,8 +214,11 @@ original renderer parity.
 - [x] Validate the same decoder and viewer against the three canonical local
       resources; add the MCR-07 format specification, evidence note, guide,
       and function-map rows.
-- [ ] Run the required full `dev` and `core` local gates and open the
-      evidence-backed Draft PR with directly attached native captures.
+- [x] Pass the required full local gates: `dev` 24/24 and graphics-free
+      `core` 22/22, including the available canonical-asset checks.
+- [x] Open [Draft PR #10](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10)
+      with four native viewer captures attached through `gh --attach`. Remote
+      Draft checks are skipped and are not counted as verification.
 
 The current schema and evidence are in the
 [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),

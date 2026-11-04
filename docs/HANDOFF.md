@@ -11,8 +11,8 @@ tags:
 
 # Project handoff
 
-Last updated after: **MCR-07** (Draft PR in progress) and the MCR-06
-documentation refactor.
+Last updated after: **MCR-07**, currently under review in
+[Draft PR #10](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10).
 
 ## Maintenance contract
 
