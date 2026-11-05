@@ -221,8 +221,14 @@ runs correlate stages 1–5 with complete resources 15–19. Five Liga E
 preview/race/read runs correlate stages 1–5 with complete resources 20–24.
 All five E isolation smokes and pre/post asset hashes passed; each complete
 resource read had zero failed reads. E stages 1, 2, and 4 returned unresolved
-status 1, while stages 3 and 5 returned 124 at the deadline. Twenty-five
-qualitative original/native panels are
+status 1, while stages 3 and 5 returned 124 at the deadline. Five Liga F and
+five Liga G preview/race/read runs correlate stages 1–5 to complete resources
+25–29 and 30–34. All ten F/G isolation smokes and pre/post hashes passed with
+zero failed reads; F3 and F4 logged X11 `BadWindow` at shutdown; F stages 1–3 and all G
+stages returned unresolved status 124, while F stages 4–5 returned status 1.
+The first F5 attempt was excluded
+because it remained at the main menu; the delayed-start rerun is the accepted
+evidence. Thirty-five qualitative original/native panels are
 attached to Draft PR #10. Liga A stages 1, 4, and 5 show shared road/terrain
 content at the native viewer camera, while stages 2 and 3 have visible
 road/scenery omissions.
@@ -236,8 +242,11 @@ unchanged; clicking `Zufall` changes the displayed selection to Liga F in that
 sample. Liga D stages 1 and 3 share snow, stage 2's native raster is mostly
 unfilled, and stages 4–5 share green terrain, fencing, or road details in
 qualitative comparisons. Liga E stages 1–5 share road and terrain features
-including bridge/railings, snow/ice, foliage, curbs, and volcanic terrain. The
-total category and choice counts, mappings for
+including bridge/railings, snow/ice, foliage, curbs, and volcanic terrain.
+Liga F stage 1 misses most of the original road and stage 5's native raster is
+mostly unfilled; F stages 2–4 share road or terrain features. Liga G stages
+1–5 share road, snow, curb, volcanic, or desert features. The total category
+and choice counts, mappings for
 other categories, and
 remaining static labels are unresolved. The live row/slot fields were not
 sampled. Per owner confirmation, each Liga has five stages, matching the five
@@ -245,8 +254,8 @@ distinct table triples per ordinary row. The full
 triples repeat in slots 5–9, while one handler indexes ten positions per row;
 the duplicate half's role is unresolved. A no-input capture shows that the
 blue route highlight animates; input-stepped five-stage sequences and
-race/resource correlations map Liga A through Liga E to candidate resources
-0–4, 5–9, 10–14, 15–19, and 20–24, respectively.
+race/resource correlations map Liga A through Liga G to candidate resources
+0–4, 5–9, 10–14, 15–19, 20–24, 25–29, and 30–34, respectively.
 
 Static analysis traces a resource-0 face record into the face-cell query and
 point-to-face selection path. The generic scene pass uses the course visibility
@@ -284,8 +293,9 @@ selection and a course-face raster path remain unestablished.
 - [x] Implement clipped RGB565 surface composition and match all 99 visible
       pixels from one top-left edge tile against the captured course target.
 - [x] Record 50 static selector-table candidate IDs; add a hash-gated optional
-      map/geometry audit. Five stages each in Liga A through Liga E map to
-      candidate resources 0–4, 5–9, 10–14, 15–19, and 20–24; category count and other
+      map/geometry audit. Five stages each in Liga A through Liga G map to
+      candidate resources 0–4, 5–9, 10–14, 15–19, 20–24, 25–29, and 30–34;
+      category count and other
       mappings remain unresolved.
 - [x] Extend the native viewer to browse candidate IDs 0–39 and 41–50 and
       capture a partial tile raster for each at the shared default camera.
@@ -315,6 +325,12 @@ selection and a course-face raster path remain unestablished.
 - [x] Capture five Liga E selector states and correlate all five stages in
       order with complete DAT resources 20–24 after race confirmation; attach
       qualitative comparisons. Live row/slot fields remain unsampled.
+- [x] Capture five Liga F selector states and correlate all five stages in
+      order with complete DAT resources 25–29 after race confirmation; attach
+      qualitative comparisons. Live row/slot fields remain unsampled.
+- [x] Capture five Liga G selector states and correlate all five stages in
+      order with complete DAT resources 30–34 after race confirmation; attach
+      qualitative comparisons. Live row/slot fields remain unsampled.
 - [ ] Connect the observed vehicle pose and render data to the native course
       background, and inspect additional queue states for separate scenery.
 - [ ] Capture a non-empty live point/face sample and trace queued scene objects
@@ -326,7 +342,7 @@ selection and a course-face raster path remain unestablished.
 - [ ] Investigate the 1,319 remaining pixels and compare more camera and clip
       states; other tracks and display formats remain unverified.
 - [ ] Continue selector traversal and race/resource checks across categories
-      beyond Liga E, preserving five-stage coverage for each Liga.
+      beyond Liga G, preserving five-stage coverage for each Liga.
 - [ ] Improve native map-camera coverage for Liga A stages 2 and 3, then
       extend source-derived original/native comparisons to remaining categories.
 - [x] Pass the full local `dev` 28/28 and graphics-free `core` 26/26 gates for
@@ -340,7 +356,7 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
 step is to extend stage/resource mapping across selector categories beyond
-Liga E and improve default map-camera coverage for the visibly incomplete Liga
+Liga G and improve default map-camera coverage for the visibly incomplete Liga
 A rasters and Liga B stage 1. In parallel, connect the attributed vehicle pose to
 the native course background, capture a non-empty runtime face query, and
 trace additional scene submissions. Then compare each verified track and

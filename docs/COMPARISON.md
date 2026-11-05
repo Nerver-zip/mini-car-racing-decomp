@@ -171,19 +171,22 @@ Established for the pinned course resources and renderer path:
   headless raster capture at the shared default camera, but some captures have
   unfilled black map regions. Candidate-table membership does not establish UI
   track selection. Runtime evidence maps Liga A stages 1–5 to candidate
-  resources 0–4 and correlates Liga B, Liga C, and Liga D stages 1–5 with
-  resources 5–9, 10–14, and 15–19 using complete post-confirmation DAT entry
-  reads. Twenty-five qualitative original/native panels are attached to Draft PR
-  #10. Liga A stages 1, 4, and 5 share visible road/terrain content; stages 2
-  and 3 miss prominent
-  road/scenery. Liga B stage 1 shares road and markings but misses volcanic
-  terrain and the race gantry; stages 2–5 show shared road or terrain features.
-  Liga C stages 1–5 show qualitative shared road, terrain, curb, or snow-scene
-  content. Liga D stages 1 and 3 share snow, stage 2's native raster is mostly
+  resources 0–4 and correlates Liga B through Liga G stages 1–5 with resources
+  5–9, 10–14, 15–19, 20–24, 25–29, and 30–34 using complete post-confirmation
+  DAT entry reads. Thirty-five qualitative original/native panels are attached
+  to Draft PR #10. Liga A stages 1, 4, and 5 share visible road/terrain
+  content; stages 2 and 3 miss prominent road/scenery in the default raster.
+  Liga B stage 1 shares road and markings but misses volcanic terrain and the
+  race gantry; stages 2–5 show shared road or terrain features. Liga C stages
+  1–5 show qualitative shared road, terrain, curb, or snow-scene content. Liga
+  D stages 1 and 3 share snow, stage 2's native raster is mostly
   unfilled, and stages 4–5 share green terrain, fencing, or road details. The
   panels are not camera-aligned. Liga E stages 1–5 share road and terrain
   features including bridge/railings, snow/ice, foliage, curbs, and volcanic
-  terrain. The live row/slot fields remain
+  terrain. Liga F stage 1 misses most of the original road and stage 5's native
+  raster is mostly unfilled; F stages 2–4 share road or terrain features. Liga
+  G stages 1–5 share road, snow, curb, volcanic, or desert features. The live
+  row/slot fields remain
   unsampled. Only course 0 at the captured camera has an RGB565 word-by-word
   runtime comparison; display masks are fixed to the observed RGB565 mode.
 
@@ -200,18 +203,21 @@ Not established:
   confirmation, each Liga has five stages. Isolated selector/race evidence maps
   Liga A stages 1–5 to candidate IDs 0–4; post-confirmation full-entry reads
   correlate Liga B stages 1–5 with IDs 5–9, Liga C stages 1–5 with IDs
-  10–14, Liga D stages 1–5 with IDs 15–19, and Liga E stages 1–5 with IDs
-  20–24. Live row/slot fields were not sampled. Original race captures and
-  resource correlations for categories beyond Liga E remain open. The static
-  50-candidate matrix is in
+  10–14, Liga D stages 1–5 with IDs 15–19, Liga E stages 1–5 with IDs
+  20–24, Liga F stages 1–5 with IDs 25–29, and Liga G stages 1–5 with IDs
+  30–34. Live row/slot fields were not sampled. Original race captures and
+  resource correlations for categories beyond Liga G remain open. Ordinary
+  row 7 candidates 35–39, special-row candidates 41–50, and the strings `Liga
+  I`, `Liga J`, and `Fun-Strecken` remain uncorrelated with the visible UI.
+  The static 50-candidate matrix is in
   [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 - **Level 5:** the first 460 rows of an original active-race target captured at
   the first generic scene call match the earlier course-0 background target
   byte-for-byte. The native tile raster matches 293,081 of 294,400 RGB565
   words (99.5526%); the PR includes an original/native background pair. The
   separate full race screenshot shows the car and HUD, which are not part of
-  that background comparison. Twenty Liga A–D stage panels provide qualitative
-  visual evidence only; they are not frame-matched. Other
+  that background comparison. Thirty-five Liga A–G stage panels provide
+  qualitative visual evidence only; they are not frame-matched. Other
   tracks and complete native race-scene comparisons remain open.
 - Runtime selection and semantics of individual face records, any visual draw
   path that consumes the course face table, and the complete environment's
@@ -221,7 +227,7 @@ The resulting claim: the visible course tile-raster path runs before generic
 object submission in an active-race frame and is partially reconstructed in
 the native viewer. One original race-background state matches 293,081 of
 294,400 RGB565 words, with 1,319 differences still open. Liga A through Liga
-D's five stages map in order to candidate resources 0–4, 5–9, 10–14, and
-15–19 through complete post-confirmation entry reads. The live row/slot fields,
-car, HUD, remaining track inventory, and per-track full-scene comparisons
-remain open.
+G stages 1–5 map in order to candidate resources 0–4, 5–9, 10–14, 15–19,
+20–24, 25–29, and 30–34 through complete post-confirmation entry reads. The
+live row/slot fields, car, HUD, remaining track inventory, and per-track
+full-scene comparisons remain open.
