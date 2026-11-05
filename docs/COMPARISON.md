@@ -126,11 +126,15 @@ Established for the pinned course resources and renderer path:
   bounded vertex/face arrays, then prepares diagnostic geometry. Synthetic
   malformed-input tests cover the parser and tile-pattern decoder. This
   establishes layout/preparation only; it does not establish 50 UI tracks.
-- **Level 3, one tile-pattern sample:** the portable `FUN_00406b20` decoder's
-  first 256 signed 16-bit output words match the captured original helper
-  buffer for one course-0 pattern in isolated run
-  `20261105T020040Z-2022641`. The GDB capture includes only the first 512 bytes
-  of the original output, and this is not a whole-resource or renderer match.
+- **Level 3, one full-tile sample and one lookup state:** the portable
+  `FUN_00406b20` decoder's first 256 signed 16-bit words, `FUN_00406da0`'s
+  768-byte working-color buffer, all 256 output pixels from the
+  `FUN_004073c0` full-tile path, and every byte of the generated 131,072-byte
+  pattern lookup and 1,048,576-byte pixel-format lookup match the original
+  capture in isolated run `20261105T042318Z-2116696`. Lookup generation uses
+  the captured helper inputs; it does not yet load and initialize them from a
+  course resource. This proves those paths for one course-0 state, not a
+  whole-resource, clipped-tile, or full-renderer match.
 - **Observed original path:** the frame calls `FUN_0044bd80` before generic
   scene submission. The original process rendered a recognizable course
   background into a captured 640×460 RGB565 target; tile pattern, intermediate
@@ -140,10 +144,12 @@ Established for the pinned course resources and renderer path:
 
 Not established:
 
-- **Level 3:** complete decoder output across tiles, palette arithmetic,
-  working-color generation, RGB565 tile output, camera mapping, exact height
-  interpolation, `FUN_00451f30`, face-cell lookup, and original object
-  initialization side effects.
+- **Level 3:** remapped runtime patterns beyond the captured state, clipped
+  RGB565 draws, map/camera placement, exact height interpolation,
+  face-cell lookup, auxiliary table initialization, and original object
+  initialization side effects. `FUN_00407770` format-field resolution is
+  also unported. `FUN_00451f30` truncation is reproduced only for conversions
+  exercised by the table-generation path.
 - **Track inventory:** full UI choice count, every row/slot-to-name mapping,
   and original race captures/resource correlations for all choices. The
   static 50-candidate matrix is in
@@ -154,7 +160,8 @@ Not established:
 - The exact role of every 28-byte face record and the complete environment's
   additional scenery/material/object submissions.
 
-The resulting claim: the visible original course-background path is identified
-and one decompression prefix is compared against runtime output. MCR-07 has
-not yet produced a recognizable native environment reconstruction or met its
-track-coverage and visual-comparison gates.
+The resulting claim: the visible original course-background path is identified;
+one captured state's lookup tables and one tile's decode, working colors, and
+full RGB565 output are compared against runtime buffers. The native viewer
+still has no source-derived environment, and MCR-07 has not met its
+track-coverage or visual-comparison gates.

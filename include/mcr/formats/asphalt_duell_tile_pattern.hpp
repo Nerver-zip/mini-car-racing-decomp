@@ -19,6 +19,7 @@ struct AsphaltDuellTilePatternGroup {
 
 struct AsphaltDuellTilePattern {
     std::uint8_t prefix_word_count{};
+    std::vector<std::uint16_t> prefix_words;
     std::vector<AsphaltDuellTilePatternGroup> groups;
     std::size_t bits_consumed{};
 };

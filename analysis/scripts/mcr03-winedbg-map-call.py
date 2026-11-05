@@ -527,13 +527,18 @@ def environment_only_gdb_commands(port: int, run_dir: Path) -> str:
     decoded_samples_path = run_dir / "mcr07-first-tile-decoded-samples.bin"
     tile_working_colors_path = run_dir / "mcr07-first-tile-working-colors.bin"
     tile_lookup_path = run_dir / "mcr07-tile-render-lookup.bin"
+    tile_pixel_lookup_path = run_dir / "mcr07-tile-pixel-format-lookup.bin"
+    tile_palette_inputs_path = run_dir / "mcr07-tile-palette-inputs.bin"
+    tile_format_fields_path = run_dir / "mcr07-tile-format-fields.bin"
     return f'''set pagination off
 set confirm off
 target remote localhost:{port}
+set scheduler-locking step
 handle SIGSEGV nostop noprint nopass
 set $mcr07_map_object = 0
 set $mcr07_frame_flips_without_map = 0
 set $mcr07_tile_workspace_dumped = 0
+set $mcr07_render_tables_dumped = 0
 break *0x4215ef
 commands 1
 silent
@@ -596,6 +601,29 @@ printf "MCR07_TILE_PATTERN_ENTRY function=0x406f10 helper=%#x pattern=%#x patter
 if $mcr07_pattern >= 0x10000 && $mcr07_pattern + 0x400 <= 0x4000000
 dump binary memory {pattern_path} $mcr07_pattern ($mcr07_pattern + 0x400)
 printf "MCR07_TILE_PATTERN_DUMP=passed bytes=1024 path={pattern_path}\\n"
+end
+if $mcr07_render_tables_dumped == 0
+set $mcr07_pattern_lookup = *(unsigned int *)($ecx + 0x394)
+set $mcr07_pixel_lookup = *(unsigned int *)($ecx + 0x6f8)
+printf "MCR07_RENDER_TABLES helper=%#x course_palette_parameter=%d pattern_lookup=%#x pixel_format_lookup=%#x\\n", $ecx, *(short *)($mcr07_map_object + 0x37f8), $mcr07_pattern_lookup, $mcr07_pixel_lookup
+if $mcr07_pattern_lookup >= 0x10000 && $mcr07_pattern_lookup + 0x20000 <= 0x4000000
+dump binary memory {tile_lookup_path} $mcr07_pattern_lookup ($mcr07_pattern_lookup + 0x20000)
+printf "MCR07_PATTERN_LOOKUP_DUMP=passed bytes=131072 path={tile_lookup_path}\\n"
+end
+if $mcr07_pixel_lookup >= 0x10000 && $mcr07_pixel_lookup + 0x100000 <= 0x4000000
+dump binary memory {tile_pixel_lookup_path} $mcr07_pixel_lookup ($mcr07_pixel_lookup + 0x100000)
+printf "MCR07_PIXEL_FORMAT_LOOKUP_DUMP=passed bytes=1048576 path={tile_pixel_lookup_path}\\n"
+end
+if $ecx >= 0x10000 && $ecx + 0x714 <= 0x4000000
+set $mcr07_palette_input_begin = $ecx + 0x334
+set $mcr07_palette_input_end = $ecx + 0x374
+set $mcr07_format_fields_begin = $ecx + 0x6fc
+set $mcr07_format_fields_end = $ecx + 0x714
+dump binary memory {tile_palette_inputs_path} $mcr07_palette_input_begin $mcr07_palette_input_end
+dump binary memory {tile_format_fields_path} $mcr07_format_fields_begin $mcr07_format_fields_end
+printf "MCR07_RENDER_INPUTS_DUMP=passed palette_input_bytes=64 format_field_bytes=24 paths={tile_palette_inputs_path},{tile_format_fields_path}\\n"
+end
+set $mcr07_render_tables_dumped = 1
 end
 disable 6
 end
@@ -700,6 +728,14 @@ else
 printf "MCR07_COURSE_RENDER_TARGET_DUMP=layout_outside_bound pointer=%#x pitch_words=%u height=%u\\n", $mcr07_render_target, $mcr07_render_pitch, $mcr07_render_height
 end
 disable 11
+continue
+end
+break *0x406bf0
+commands 12
+silent
+printf "MCR07_X87_PALETTE_ENTRY function=0x406bf0 helper=%#x\\n", $ecx
+info float
+disable 12
 continue
 end
 continue

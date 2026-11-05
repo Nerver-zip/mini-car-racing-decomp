@@ -198,11 +198,13 @@ The detailed static/runtime evidence and dated research chronology remain in
 
 The original course background renderer is now traced: `FUN_0044bd80` draws
 course tile patterns to a 640×460 RGB565 target before the generic scene pass.
-The current native viewer still draws only height/triangle diagnostics. The
-portable pattern decoder reproduces the first 256 decoded words from one
-captured runtime tile, but the color/raster stages and camera-dependent map
-path are not implemented. MCR-07 is in progress; recognizable native
-environment reconstruction and original/native comparison remain open.
+The current native viewer still draws only height/triangle diagnostics.
+Portable code generates the full 128 KiB pattern lookup and 1 MiB pixel-format
+lookup from captured helper inputs and matches every byte for one state; it
+also matches one captured course-0 tile through its final 16×16 pixels.
+Course-loader input supply, clipped draws, and the camera-dependent map path
+remain incomplete. MCR-07 is in progress; recognizable native environment
+reconstruction and original/native comparison remain open.
 
 - [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
       visible background path through `FUN_0044bd80` and the tile helpers.
@@ -210,22 +212,28 @@ environment reconstruction and original/native comparison remain open.
       working-color buffer, and lookup table in isolated Wine/Xvfb.
 - [x] Add a bounded portable pattern-bitstream decoder and synthetic tests;
       match its first 256 output words against one runtime buffer.
+- [x] Implement working-color expansion and the full-tile RGB565 rasterizer;
+      match the 768-byte working buffer and 256 output pixels for one runtime
+      tile.
+- [x] Generate the 128 KiB pattern lookup and 1 MiB pixel-format lookup from
+      captured helper inputs and compare every output byte with one runtime
+      state. Course-loader initialization and auxiliary metadata remain open.
 - [x] Record 50 static selector-table candidate IDs; add a hash-gated optional
       parser/geometry audit. UI count, labels, per-track captures, and native
       scene coverage are still unverified.
 - [x] Preserve the existing diagnostic free-camera viewer and its prior
       verified resource 0–2 support.
-- [ ] Port the working-color, full/clipped RGB565 tile draw, course-map row
-      lookup, and camera mapping; integrate source-derived environment pixels
-      into the native viewer.
+- [ ] Supply lookup inputs from parsed course-loader state, port clipped tile
+      drawing, and recover course-map row/camera mapping; integrate
+      source-derived environment pixels into the native viewer.
 - [ ] Complete original selector traversal and correlate each displayed
       choice with a row/slot and DAT resource; obtain race captures for every
       verified choice.
 - [ ] Produce source-derived native comparison captures for every supported
       track and document missing scenery/materials.
-- [x] Pass full local `dev` 26/26 and graphics-free `core` 24/24 gates for the
-      current changes, including the canonical 50-candidate DAT audit and
-      MCR-06 appearance validation in `dev`; docs validation passed.
+- [x] Pass the full local `dev` 27/27 and graphics-free `core` 25/25 gates for
+      the current changes, including the canonical 50-candidate DAT audit and
+      docs validation.
 - [ ] Update the existing Draft PR #10 with the current evidence and preserve
       its Draft state.
 
@@ -233,8 +241,9 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to reproduce one complete tile's color and RGB565 output from its
-canonical resource data, then expand to the map and camera path.
+step is to feed the verified lookup generators from course-loader state,
+implement clipped draws, and recover map and camera placement so the native
+viewer can compose source-derived course pixels.
 
 ## M2 — Native vertical slice (weeks)
 

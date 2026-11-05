@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Native Course Viewer"
-summary: "Build and operate the diagnostic SDL3/OpenGL free-camera viewer for course resources 0, 1, and 2 while the original tile-raster renderer is being ported."
+summary: "Build and operate the diagnostic SDL3/OpenGL free-camera viewer for course resources 0, 1, and 2 while the verified standalone tile rasterizer is being integrated."
 category: guide
 status: current
 tags:
@@ -13,12 +13,15 @@ tags:
 
 `mcr_track_viewer` currently renders the height-field and indexed-triangle
 prefix decoded from an Asphalt Duell course-associated DAT resource. Colors,
-generated normals, axes, and camera projection are diagnostic. The original
-course background is traced to a separate compressed tile-raster path, but
-that renderer has not yet been integrated into this viewer. The visible
-triangle table is spatial geometry from the course resource; its full role in
-the original scene remains unresolved. This viewer does not yet show a
-recognizable native reconstruction of the original race environment.
+generated normals, axes, and camera projection are diagnostic. Portable code
+generates the 128 KiB pattern lookup and 1 MiB pixel-format lookup from one
+captured set of runtime inputs and matches every byte, then matches one tile's
+decoded prefix, working colors, and RGB565 pixels. It still does not obtain
+those inputs from the course loader or run inside this viewer. The original
+course map and camera mapping remain open. The visible triangle table is
+spatial geometry from the course resource; its full role in the original scene
+remains unresolved. This viewer does not yet show a recognizable native
+reconstruction of the original race environment.
 
 ## Build and run
 
@@ -73,7 +76,8 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
 Use `--track 1` or `--track 2` for the other observed course resources. Use
 `--camera` to produce an alternate view. Captures belong under ignored
 `analysis/raw/`; they are not source assets and should not be committed for
-PR presentation. The separate pattern decoder is a core-format stage only; it
-does not render the captured course background. See the
+PR presentation. The standalone tile decoder and full-tile rasterizer are not
+integrated into this viewer. Lookup generation is verified only from captured
+helper inputs for one runtime state. See the
 [MCR-07 evidence note](../analysis/evidence/MCR-07-COURSE-WORLD.md) for the
 original runtime correlation, format evidence, and fidelity limits.

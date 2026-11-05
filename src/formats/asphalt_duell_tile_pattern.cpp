@@ -74,6 +74,14 @@ AsphaltDuellTilePatternResult decode_asphalt_duell_tile_pattern(
     MostSignificantBitReader reader(encoded.subspan(bitstream_offset));
     AsphaltDuellTilePattern result;
     result.prefix_word_count = prefix_words;
+    result.prefix_words.reserve(prefix_words);
+    for (std::size_t i = 0; i < prefix_words; ++i) {
+        const auto byte_index = 1U + i * 2U;
+        const auto low = std::to_integer<std::uint16_t>(encoded[byte_index]);
+        const auto high = std::to_integer<std::uint16_t>(encoded[byte_index + 1U]);
+        result.prefix_words.push_back(
+            static_cast<std::uint16_t>(low | (high << 8U)));
+    }
     result.groups.reserve(asphalt_duell_tile_pattern_group_count);
 
     for (std::size_t group_index = 0;

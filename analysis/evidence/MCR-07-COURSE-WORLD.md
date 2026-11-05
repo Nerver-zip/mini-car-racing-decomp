@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Course World Evidence"
-summary: "Course loader and spatial-query evidence, the traced visible tile-raster path, its first portable decoder stage, selector-table candidates, and remaining rendering work."
+summary: "Course loader evidence, traced tile-raster path, portable lookup and full-tile code verified against one original runtime capture, selector candidates, and remaining rendering work."
 category: evidence
 status: current
 tags:
@@ -16,18 +16,23 @@ tags:
 
 The primary MCR-07 objective is still open. The native viewer remains a
 diagnostic height-field and triangle viewer; it does not yet reconstruct the
-recognizable race environment. A new isolated trace located the original
-course background renderer and captured its 640 x 460 RGB565 output. A
-portable C++ decoder now reproduces the first compressed tile-pattern stage,
-but palette expansion, tile rasterization, map/camera behavior, and native
-scene integration remain to be implemented.
+recognizable race environment. An isolated trace located the original course
+background renderer and captured its 640 x 460 RGB565 output. Portable C++
+now decodes a tile pattern, expands its working-color buffer, and rasterizes
+the full RGB565 tile. One captured course-0 tile matches the original decoded
+prefix, working colors, and all 256 output pixels exactly. The two lookup
+tables also match every byte when generated from captured helper inputs.
+Course-loader input supply, clipped draws, map/camera behavior, and native
+scene integration remain open.
 
 **Observed:** the pinned executable calls `FUN_0044bd80` before the generic
 scene pass. That routine submits course tile patterns to `FUN_00406f10` and
 `FUN_00406f50`; the traced RGB565 target contains a recognizable road,
 markings, barriers, banners, starting gantry, terrain, and trees. For one
 runtime tile, the portable `FUN_00406b20` decoder's first 256 decoded 16-bit
-values match the original process buffer exactly.
+values, `FUN_00406da0`'s 768-byte working-color buffer, and all pixels from
+`FUN_004073c0` match the original process and target exactly. The portable
+lookup generators match both complete captured lookup buffers for that state.
 
 **Inferred:** the 28-byte indexed face table is a spatial-query representation
 separate from the visible background raster in the captured scene. Its
@@ -108,9 +113,9 @@ MCR-06 runtime comparison remain separate evidence.
 ## Visible course raster and tile decompression
 
 All addresses below are for the pinned EXE and use image base `0x400000`.
-The isolated run `20261105T020040Z-2022641` verified both file hashes and
-captured local-only artifacts under
-`analysis/raw/runtime-traces/mcr03/followup/20261105T020040Z-2022641/`.
+The isolated run `20261105T042318Z-2116696` verified the canonical EXE and DAT
+hashes and the headless Xvfb smoke check. It captured local-only artifacts
+under `analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696/`.
 
 1. `FUN_004215c0` reaches `FUN_0044bd80` from two frame gates, with call VAs
    `0x421718` and `0x42176e`, before the generic scene call at VA `0x421880`.
@@ -133,24 +138,76 @@ captured local-only artifacts under
    selector and a signed payload of `2 + 2 * selector` bits. The wrapper
    initializer at RVA `0x6fa0` sets the group count to 24.
 5. `src/formats/asphalt_duell_tile_pattern.cpp` implements this bounded
-   bitstream stage as groups without assigning higher-level meaning. The
-   synthetic regression test covers signed 2/4/6/8-bit residuals and malformed
-   input. A one-off comparison against the original tile in this run matched
-   the first 256 decoded 16-bit words. The GDB artifact is a 512-byte prefix of
-   the original helper buffer; this is one tile sample, not a full resource
-   audit or a full renderer comparison.
-6. The trace captured the tile pattern (1,024 bytes), the helper's decoded
-   sample prefix (512 bytes), working-color buffer (768 bytes), lookup table
-   (131,072 bytes), and the complete target (588,800 bytes). The target dump
-   occurs at `0x42171d`, after the course rasterizer and before generic scene
-   drawing. It was converted locally for inspection; all such binaries and
-   images remain ignored under `analysis/raw/`.
+   bitstream stage as groups and retains the 16-bit prefix words. The
+   synthetic regression test covers signed 2/4/6/8-bit residuals, prefix
+   storage, and malformed input. The optional local runtime comparison also
+   checks the captured 512-byte decoded prefix.
+6. `src/render/asphalt_duell_tile_renderer.cpp` implements the working-color
+   expansion in `FUN_00406da0` and the full-tile RGB565 conversion in
+   `FUN_004073c0`. It reads the generated tables as explicit inputs and keeps
+   SDL and filesystem access outside the renderer. The synthetic test covers
+   signed residual addition, zero residuals, prefix remapping, bounds, and
+   representative RGB565 output.
+7. The runtime trace captured the encoded pattern (1,024 bytes), decoded
+   sample prefix (512 bytes), working colors (768 bytes), pattern lookup
+   (131,072 bytes), pixel-format lookup (1,048,576 bytes), palette inputs
+   (64 bytes), pixel-format fields (24 bytes), and full target (588,800
+   bytes). At VA `0x42171d`, the target was dumped after the course rasterizer
+   and before generic scene drawing. The optional comparison command
+   `build/core/mcr_course_tile_renderer_tests --runtime-capture
+   analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696`
+   generated both lookup tables from the captured inputs and matched every
+   byte: 131,072 bytes for the pattern lookup and 1,048,576 bytes for the
+   pixel-format lookup. It also matched the 512-byte decoded prefix, 768-byte
+   working-color buffer, and all 256 pixels of the 16 x 16 tile at origin
+   `(9, 11)` with pitch 640. GDB detached cleanly after capture; the bounded
+   game process later ended with runner timeout status 124. All captured
+   binaries and images remain ignored under `analysis/raw/`.
+8. The pinned binary's `FUN_00406da0` instructions at VA `0x406dcc` sign-extend
+   each seed; `0x406dd8–0x406ded` select its 8-dword row and add baseline
+   `0x40804080`. Residual zero is skipped at `0x406e1e–0x406e21`; nonzero
+   residuals use signed row offsets at `0x406e23–0x406e29`, add eight dwords
+   at `0x406e2b–0x406e56`, then advance the residual plane at `0x406e59`.
+   Optional halfword remapping is evidenced by `0x406e91–0x406eb5`. The
+   portable code reproduces these operations with explicit little-endian
+   reads and unsigned 32-bit wraparound.
+9. `FUN_004073c0` clamps the first working-color channel and forms the
+   pixel-format lookup base at `0x407510–0x40754a`. It reads four lookup
+   channels at `0x407550`, `0x407563`, `0x407570`, and `0x40757b`, and writes
+   the 2 x 2 RGB565 result at `0x40755a`, `0x407567`, `0x407574`, and
+   `0x40758e`. The C++ routine reconstructs that full-tile walk and matches
+   the runtime target for one sample. These instruction references are for
+   the pinned EXE SHA-256 recorded above; the dynamic correlation is run
+   `20261105T042318Z-2116696`.
 
-The traced target demonstrates that the course rasterizer draws recognizable
-environment pixels. It does not yet show that the native viewer draws them.
-The sample helper's color and tile raster stages (`FUN_00406da0`,
-`FUN_004073c0`, `FUN_00407610`) and the map's camera-dependent coordinate
-mapping remain unresolved in portable code.
+10. `FUN_0044c6f0` calls `FUN_00407080` (RVA `0x7080`) at VA `0x44cc2b`,
+    passing the short course field at object offset `+0x37f8`; the captured
+    value is 64. `FUN_00406ed0` (RVA `0x6ed0`) derives the 16-entry palette
+    remap from helper data at `+0x334` and writes its 32-byte result at
+    `+0x374`, using the passed parameter in the indexed calculation.
+    `FUN_00406bf0` (RVA `0x6bf0`) builds the 128 KiB pattern lookup from the
+    palette inputs with x87 cosine-basis calculations and 256-row loops.
+    `FUN_004070a0` (RVA `0x70a0`) fills the 1 MiB pixel-format lookup in a
+    64×64×128 loop; it also initializes dimensions and auxiliary metadata not
+    included in the portable generator. `FUN_00407770` (RVA `0x7770`) resolves
+    mask/shift values from three channel inputs and is not ported.
+11. The captured x87 control word at entry to `FUN_00406bf0` was `0x027f`
+    (53-bit precision, round-to-nearest). The portable GNU x86 implementation
+    sets those control-word fields temporarily, uses x87 `FPATAN`, `FSQRT`,
+    and `FCOS`, then restores the prior control word. At `FUN_00451f30` (RVA
+    `0x51f30`), instructions `0x451f3a–0x451f46` prepare a temporary x87
+    control word, `FISTP` at `0x451f49` converts with round-toward-zero, and
+    `0x451f4c` restores the saved word. The portable float-to-integer cast
+    uses the same truncation rule. Hosts without the supported GNU x86 path
+    report that exact lookup generation is unsupported.
+
+The exact comparison verifies one captured helper-input state and one full
+tile only; it is not a full-resource render comparison. The portable code now
+generates both lookup tables from those captured inputs, but it does not yet
+obtain them from a portable course loader. Auxiliary initialization in
+`FUN_004070a0`, format-field resolution in `FUN_00407770`, clipped drawing in
+`FUN_00407610`, and map row/camera mapping in `FUN_0044bd80` remain incomplete.
+The native viewer does not yet display these source-derived pixels.
 
 ## Selector-table candidates
 
@@ -259,10 +316,10 @@ reconstructed. The native output is a diagnostic spatial visualization, not
 an original-renderer match. No vehicle physics, race behavior, texture or
 scenery reconstruction was added.
 
-The next implementation step is to port the captured tile color/raster stages
-and map-row lookup from the pinned instructions, then compare a native tile
-and complete reference frame against the captured original buffers. In
-parallel, correlate ordinary selector rows and the special row with the
-visible names and determine the complete UI track count. MCR-07 remains in
-progress until at least one source-derived native environment is recognizable
-and the inventory and comparison requirements are met.
+The next implementation step is to feed the verified lookup generators from
+course-loader state, port clipped drawing and map-row/camera placement, then
+integrate a source-derived native environment and compare it against original
+captures. In parallel, correlate ordinary selector rows and the special row
+with visible names and determine the complete UI track count. MCR-07 remains
+in progress until a recognizable native environment, inventory coverage, and
+comparison requirements are met.

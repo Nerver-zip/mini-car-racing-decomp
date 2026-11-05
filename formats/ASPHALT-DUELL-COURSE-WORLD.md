@@ -169,15 +169,18 @@ length and rejects truncated prefixes and bitstreams.
 
 ### Observed sample and limits
 
-For course resource 0 in isolated run `20261105T020040Z-2022641`, a 1,024-byte
+For course resource 0 in isolated run `20261105T042318Z-2116696`, a 1,024-byte
 pattern and the first 512 bytes of the game's decoded helper buffer were
 captured locally. Portable C++ decoding matches the first 256 signed 16-bit
 values exactly. The original buffer capture is a prefix, so this comparison
 does not independently verify every output word.
 
 The game next builds a 768-byte working-color buffer and uses a 131,072-byte
-lookup table before writing RGB565 pixels. `FUN_00406da0`, `FUN_004073c0`, and
-`FUN_00407610` remain unported. The complete map-row lookup, camera-dependent
-tile selection, clipping/pitch behavior, and presentation are also outside the
-current format implementation. A decoded pattern is not yet a rendered tile
-or course scene.
+lookup table before writing RGB565 pixels. Portable code implements
+`FUN_00406da0` and the full-tile `FUN_004073c0` path, including generators for
+the 128 KiB pattern lookup and 1 MiB pixel-format lookup from captured runtime
+inputs. The generated tables and one full tile match a single captured
+course-0 state; course-loader input supply remains open. `FUN_00407610`
+clipping, complete map-row lookup, camera-dependent tile selection, and viewer
+presentation are not implemented. A standalone rendered tile is not yet a
+complete course scene.

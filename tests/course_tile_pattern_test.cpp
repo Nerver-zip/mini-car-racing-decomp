@@ -73,6 +73,7 @@ int main() {
     const auto decoded = decode_asphalt_duell_tile_pattern(encoded);
     const auto* pattern = std::get_if<AsphaltDuellTilePattern>(&decoded);
     if (pattern == nullptr || pattern->prefix_word_count != 1U ||
+        pattern->prefix_words != std::vector<std::uint16_t>{0x55aaU} ||
         pattern->groups.size() != 24U || pattern->groups[0].seed_value != -35 ||
         pattern->groups[0].run_count != 3U ||
         pattern->groups[0].residual_values !=
