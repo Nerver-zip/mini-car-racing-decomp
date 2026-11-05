@@ -101,10 +101,15 @@ aligned position begins five 32-bit geometry words:
 
 The words are followed by `vertex_count` triples of 32-bit floats, then a
 32-bit face count and that many 28-byte face records. The first three signed
-16-bit words of each record index the vertex array. The fourth signed word
-and bytes `+8..+27` remain opaque in the C++ view. The original loader writes
-derived values into parts of its in-memory face records; the parser preserves
-the resource bytes and does not reproduce those writes.
+16-bit words of each record index the vertex array. The fourth signed word has
+an observed query role: `FUN_0044d300` (RVA `0x4d300`) checks it as signed at VA
+`0x44d3b2`; a negative value enables three directed edge-side tests for that
+record. This does not identify the word as winding, material, or a normal
+flag. Bytes `+8..+27` remain opaque in the C++ view. The per-frame candidate
+collector `FUN_0044c4c0` (RVA `0x4c4c0`) also tests and sets byte `+0x10` while
+deduplicating candidates, then clears the temporary marks on its normal exit
+(VAs `0x44c5be–0x44c628`). The parser preserves the original resource bytes and
+does not reproduce these in-memory query writes.
 
 ## Coordinate and query behavior
 
@@ -127,6 +132,22 @@ adding `E`, by geometry word 2, bounds them by geometry word 1, then reads
 face-cell data. In all three decoded resources, word 1 is 32 and word 2 is
 `0.9375`, which spans the observed 30-unit width (`2E`).
 
+`FUN_00421d70` (RVA `0x21d70`) calls this lookup at VA `0x421db4`, tests the
+sample against the three indexed triangle edges, and calls `FUN_00409ee0`
+(RVA `0x9ee0`) for candidates passing those tests. Its returned float is
+compared with the sample's third coordinate at `0x421e7e–0x421e8e`; the
+selected face byte at `+0x0c` is stored in the sample record at `+0x1a`.
+Static disassembly shows the helper reading the indexed XYZ values and using
+the supplied first two coordinates to derive its result. This supports a
+triangle third-coordinate interpretation, but no live point/face pair has
+been captured and the result has not been matched with the original frame.
+
+For DAT resource 0, the first face record begins at payload offset `0x2d33f4`
+and starts `(0, 1, 2, 32)`. Its three indexed vertices are
+`(-0.6208971, -2.25, 0)`, `(0.3791029, -2.25, 0)`, and
+`(-0.6208971, -2.75, 0)`. This is a source-data example only; it is not proof
+that a particular runtime sample selected face 0.
+
 The native viewer maps each face's first three indices to a triangle at the
 source float coordinates. It computes display normals and assigns a fixed
 orange diagnostic color. The terrain elevation ramp, generated normals,
@@ -140,6 +161,20 @@ they are not decoded game materials.
 | 0 | 3,088,384 | 64 x 64 | `[-0.425, 1.2813653]` | 268 | 270 |
 | 1 | 4,026,544 | 64 x 64 | `[-0.1798077, 1.2924515]` | 458 | 558 |
 | 2 | 3,430,440 | 64 x 64 | `[-1.1442307, 1.1745133]` | 452 | 542 |
+
+The indexed vertex coordinates have separate ranges from the height-grid
+samples above:
+
+| DAT ID | X range | Y range | Third-coordinate range | Nonzero third-coordinate vertices |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | `[-6.3791, 6.3791]` | `[-5.7500, 5.7500]` | `[0, 0]` | 0 / 268 |
+| 1 | `[-8.3182, 8.3182]` | `[-7.9483, 7.9483]` | `[0, 1.25]` | 80 / 458 |
+| 2 | `[-5.4825, 5.4825]` | `[-7.9007, 7.9007]` | `[0, 0.25]` | 44 / 452 |
+
+These are source-float bounds, not calibrated world units or proof of rendered
+terrain height. The original query path compares a value derived from a
+candidate face with the sample's third coordinate; runtime parity remains
+unverified.
 
 All three report half extent 15, face-grid dimension 32, and cell size 0.9375.
 All triangle indices fall within the decoded vertex array. Resource identity

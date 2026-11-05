@@ -207,6 +207,13 @@ in patterns with nonzero prefix-word counts. The cause is unresolved. This is
 one background state, not a complete race-scene match. The complete UI track
 inventory and per-track original/native comparison remain open.
 
+Static analysis now traces a resource-0 face record into the face-cell query
+and point-to-face selection path. The generic scene pass uses the course
+visibility map for object queues and does not read the course vertex/face
+pointers in its analyzed body. This separates established spatial use from an
+unproven visual draw path; runtime point/face selection and scene-object
+resource provenance remain open.
+
 - [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
       visible background path through `FUN_0044bd80` and the tile helpers.
 - [x] Capture one original course raster, tile pattern, decoder prefix,
@@ -231,6 +238,13 @@ inventory and per-track original/native comparison remain open.
       scene coverage are still unverified.
 - [x] Decode the 512-row map bounds and flattened tile-pattern offsets; audit
       all 50 candidates and match two course-0 map cells to runtime captures.
+- [x] Trace one source face through `FUN_0044c640` and
+      `FUN_00421d70`, inspect the per-frame candidate consumer, and compare
+      that query path with generic scene submission. This is static evidence;
+      no live point/face pair or course-face raster call is established.
+- [ ] Capture a live point/face query and trace each visible scene-object type
+      to its resource source; establish whether any path rasterizes the course
+      face table or separate course scenery.
 - [x] Connect the parsed course parameter to pattern lookup, use the captured
       RGB565 masks, implement the camera-driven map tile loop, and display the
       partial course raster while retaining diagnostic free-camera support.
@@ -251,9 +265,10 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to isolate the remaining raster differences and verify additional
-camera/clip cases, then finish original selector inventory and collect
-original/native comparisons for each identified track.
+step is to capture the runtime face query and map visible object submissions to
+their resources, while continuing selector inventory and per-track original/
+native captures. Then isolate the remaining raster differences and verify
+additional camera/clip cases.
 
 ## M2 — Native vertical slice (weeks)
 

@@ -124,6 +124,81 @@ The course loader's geometry prefix is only one portion of the resource.
 this parser does not decode. The existing visibility specification and
 MCR-06 runtime comparison remain separate evidence.
 
+## Face-table query path and scene-draw boundary
+
+The course face table has an observed spatial-query path. Its relationship to
+the visible course raster remains unproven.
+
+**Observed in the pinned EXE** (`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`):
+
+- For resource 0, the canonical DAT entry is `(offset=3400, length=3088384)`.
+  The course payload's face array starts at relative offset `0x2d33f4`, or
+  archive offset `0x2d413c`. Face 0 begins with signed words `(0, 1, 2, 32)`.
+  Its first three words select vertices `(-0.6208971, -2.25, 0)`,
+  `(0.3791029, -2.25, 0)`, and `(-0.6208971, -2.75, 0)`. Face 1 selects
+  `(2, 1, 3)` and shares two of those vertices. These are source values, not a
+  runtime-selected face or a material assignment.
+- `FUN_0044c640` (RVA `0x4c640`) converts the first two query coordinates to
+  bounded face-grid indices, then reads the cell's face-index list. At VAs
+  `0x44c6b8–0x44c6cf`, it expands each 16-bit face index through the 28-byte
+  face base at object `+0x3854` and writes candidate pointers at `+0x3858`.
+  `FUN_00421d70` calls it at VA `0x421db4` with each sample point from the
+  owner array at `+0x83dc`.
+- In `FUN_00421d70` (RVA `0x21d70`), the first three signed face words select
+  three XYZ vertices. The loop at VAs `0x421df2–0x421e48` tests the sample
+  against all three directed triangle edges. If it passes, the caller invokes
+  `FUN_00409ee0` at VA `0x421e65` with that face, the vertex array, and the
+  sample's first two coordinates. It compares the returned float with the
+  sample's third coordinate at `0x421e7e–0x421e8e`, then stores the selected
+  face byte at `+0x0c` into the sample record at `+0x1a` (`0x421ed7–0x421ee3`).
+- The `FUN_00409ee0` x86 body (RVA `0x9ee0`) reads the same indexed XYZ
+  vertices and derives a float from the supplied first two coordinates. The
+  caller's comparison supports interpreting this as a candidate third-axis
+  value, but no live sample or output value was captured.
+- `FUN_0044c4c0` collects candidate faces over a bounded grid rectangle. At
+  VAs `0x44c5be–0x44c5d6`, it tests and sets a byte at face `+0x10` while
+  collecting pointers at object `+0x3858`; the normal exit clears those bytes
+  at `0x44c616–0x44c628`. Its caller `FUN_004201b0` invokes it at
+  `0x42031d`, then passes the returned candidate count to `FUN_0040a0a0` and
+  `FUN_00409650`. The transient byte is an observed query side effect; its
+  wider meaning is unknown.
+- The lookup builder `FUN_0044d300` (RVA `0x4d300`) calls `FUN_0044c640` at
+  `0x44d370` for a 64×64 set of sample positions. At `0x44d3b2–0x44d3b7`, it
+  tests face word `+0x06` as signed; only a negative value enters its three
+  edge-side checks. This gives the fourth signed word an observed query role,
+  but does not identify it as winding, material, or a normal flag.
+- The view renderer follows a separate path in the analyzed frame function.
+  `FUN_004215c0` calls the tile raster `FUN_0044bd80` at VA `0x421718` or
+  `0x42176e`, then calls the generic object submission function
+  `FUN_00423c50` at `0x421880`. Its Ghidra dossier
+  (`ev_07d90aae37b8284343c5d2aa3542ebf53b06717c1e43f3294c53c8458a06f745`)
+  shows the course visibility-map helper at `this+0x414` feeding
+  `FUN_0044c0c0` and type-specific object renderers. This body has no observed
+  direct access to the course vertex/face arrays or call to their spatial
+  query functions. That does not exclude a downstream or separate draw path.
+
+The x86 disassembly commands for these boundaries are reproducible against
+the pinned local executable:
+
+```sh
+objdump -d -Mintel --start-address=0x44c640 --stop-address=0x44c6f0 original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x44c4c0 --stop-address=0x44c640 original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x44d300 --stop-address=0x44d4fc original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x421d70 --stop-address=0x421f0c original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x409ee0 --stop-address=0x40a0a0 original/asphalt-duell/AsphaltDuell.exe
+```
+
+**Inferred:** this table supports course-space candidate lookup and point-to-face
+sampling. For resource 0 face 0, every point inside the projected triangle has
+third coordinate 0 by its three source vertices. This analytical example does
+not establish that the original selected face 0 in a particular frame.
+
+**Unverified:** runtime coordinates and selected face indices for
+`FUN_00421d70`, the exact semantics of the face byte at `+0x0c`, the full
+meaning of the fourth word, and any draw call that consumes these course faces.
+The separate generic object queues may draw track scenery from other data;
+their resource source and relation to this course face table remain unknown.
+
 ## Course map row/cell index and viewport traversal
 
 Static instruction Evidence for the pinned executable:

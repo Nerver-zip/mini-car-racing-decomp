@@ -70,8 +70,11 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   stated tolerances; see the MCR-06 baseline in [COMPARISON.md](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary).
 - The pinned executable loads resources 0, 1, and 2 in three isolated race
   samples. Its visible background is a camera-dependent tile raster drawn
-  before the generic scene pass. The height/triangle data is consumed by
-  spatial routines; its complete role in visible drawing is unresolved.
+  before the generic scene pass. The 28-byte course face table now has a static
+  spatial path through `FUN_0044c640`, `FUN_00421d70`, and per-frame candidate
+  collection in `FUN_0044c4c0`. The generic scene pass uses the course
+  visibility map with separate object queues; no draw path from the course
+  face table has been established.
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
   50 pass the portable map, height/triangle parser and geometry-preparation audit.
   This does not prove 50 UI-selectable tracks: row labels, exact UI traversal,
@@ -90,8 +93,10 @@ MCR-07 follow-up questions:
    than acquiring a host format.
 2. Traverse the original course selector, correlate every displayed choice
    with its row/slot and resource ID, and collect race captures for each.
-3. Compare native renders with original course frames and document missing
-   scenery, materials, and environment objects.
+3. Trace generic scene objects to their source resources, compare native renders
+   with original course frames, and document missing scenery/materials. The
+   course face table's spatial consumers are now known statically, but no
+   runtime face selection or visual draw link has been captured.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -101,9 +106,10 @@ MCR-07 follow-up questions:
 MCR-07 has identified the visible course background renderer and connected
 the portable map traversal to the native viewer. One course-0 state matches
 293,081/294,400 RGB565 pixels; the remaining tile differences are unresolved.
-Track-selector coverage, original/native pairs for every identified track,
-additional camera and clipping comparisons, and the role of the diagnostic
-geometry in visible drawing remain open acceptance items.
+Static analysis now traces course faces through spatial lookup and point-to-face
+selection, but does not connect them to raster output. Track-selector coverage,
+generic scene-object resource provenance, original/native pairs for every
+identified track, and additional camera/clipping comparisons remain open.
 Continue to defer gameplay and physics until their own evidence and scope are
 ready.
 

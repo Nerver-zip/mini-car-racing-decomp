@@ -147,6 +147,12 @@ Established for the pinned course resources and renderer path:
   scene submission. The original process rendered a recognizable course
   background into a captured 640×460 RGB565 target; tile pattern, intermediate
   color data, and lookup buffers were also captured locally.
+- **Static course-face path:** `FUN_0044c640` expands cell indices into
+  28-byte face candidates. `FUN_00421d70` tests those triangles against sample
+  points and compares `FUN_00409ee0`'s result with each point's third
+  coordinate; `FUN_0044c4c0` also collects face candidates on the per-frame
+  update path. These static relationships establish spatial consumers, not
+  visible triangle drawing or a runtime point/face match.
 - **Native output:** the viewer displays a partial source-derived tile raster
   for resources 0–2 and retains the diagnostic height/triangle free-camera
   view. Only course 0 at the captured camera is runtime-compared; display masks
@@ -156,11 +162,11 @@ Not established:
 
 - **Level 3:** the cause of the 1,319 remaining full-frame differences,
   remapped patterns outside the captured state, other camera positions and
-  clip edges, exact height interpolation, face-cell lookup, auxiliary table
-  initialization, and original object initialization side effects. DirectDraw
-  mask acquisition and formats other than the captured RGB565 mode are not
-  reproduced. `FUN_00451f30` truncation is reproduced only for conversions
-  exercised by table generation.
+  clip edges, runtime parity for height interpolation and face-cell lookup,
+  auxiliary table initialization, and original object initialization side
+  effects. DirectDraw mask acquisition and formats other than the captured
+  RGB565 mode are not reproduced. `FUN_00451f30` truncation is reproduced only
+  for conversions exercised by table generation.
 - **Track inventory:** full UI choice count, every row/slot-to-name mapping,
   and original race captures/resource correlations for all choices. The
   static 50-candidate matrix is in
@@ -170,7 +176,8 @@ Not established:
   not a full race screenshot pair. The rest of the visible race scene, all
   other track backgrounds, and per-track original/native screenshot pairs
   remain open.
-- The exact role of every 28-byte face record and the complete environment's
+- Runtime selection and semantics of individual face records, any visual draw
+  path that consumes the course face table, and the complete environment's
   additional scenery/material/object submissions.
 
 The resulting claim: the visible original course-background path is identified
