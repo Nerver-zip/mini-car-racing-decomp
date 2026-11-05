@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Course World Evidence"
-summary: "Course loader evidence, traced tile-raster path, portable lookup and full-tile code verified against one original runtime capture, selector candidates, and remaining rendering work."
+summary: "Course loader and tile-map evidence, exact runtime pattern correlations, portable tile raster stages, selector candidates, and remaining rendering work."
 category: evidence
 status: current
 tags:
@@ -18,13 +18,14 @@ The primary MCR-07 objective is still open. The native viewer remains a
 diagnostic height-field and triangle viewer; it does not yet reconstruct the
 recognizable race environment. An isolated trace located the original course
 background renderer and captured its 640 x 460 RGB565 output. Portable C++
-now decodes a tile pattern, expands its working-color buffer, and rasterizes
-the full RGB565 tile. One captured course-0 tile matches the original decoded
-prefix, working colors, and all 256 output pixels exactly. The two lookup
-tables also match every byte when generated from captured helper inputs. A
-top-left clipped tile matches its 99 visible pixels. Course-loader input
-supply, other clip bounds, map/camera behavior, and native scene integration
-remain open.
+now decodes the course-map row/cell index, a tile pattern, its working-color
+buffer, and a full RGB565 tile. All 50 static selector-table candidates pass
+the bounded map and geometry parser. Two course-0 map cells match the first
+captured clipped and full tile patterns byte-for-byte. The standalone tile
+path still matches its decoded prefix, working colors, both lookup tables,
+256 full-tile pixels, and 99 pixels from one clipped edge tile. Loader-derived
+lookup inputs, other clip bounds, complete camera-driven drawing, and native
+viewer integration remain open.
 
 **Observed:** the pinned executable calls `FUN_0044bd80` before the generic
 scene pass. That routine submits course tile patterns to `FUN_00406f10` and
@@ -34,17 +35,21 @@ runtime tile, the portable `FUN_00406b20` decoder's first 256 decoded 16-bit
 values, `FUN_00406da0`'s 768-byte working-color buffer, and all pixels from
 `FUN_004073c0` match the original process and target exactly. The portable
 lookup generators match both complete captured lookup buffers for that state.
+Static instructions in `FUN_0044c6f0` establish the 512-row bounds table and
+flattened cell-offset list, and the two course-0 cells selected by the
+captured starting camera match their 1,024-byte runtime pattern buffers.
 
 **Inferred:** the 28-byte indexed face table is a spatial-query representation
 separate from the visible background raster in the captured scene. Its
 complete role is not proven; the sampled renderer mesh used separate vertex
 and face buffers.
 
-**Unverified:** a source-derived native course scene, original materials and
-scenery outside the captured background, selector-to-display-name mapping,
-complete selectable-track coverage, and original-versus-native visual
-comparison. No screenshot or runtime buffer is used as a substitute for a
-portable implementation.
+**Unverified:** a source-derived native course scene, loader-derived palette
+and pixel-format inputs, other clipped edges and camera states, original
+materials and scenery outside the captured background, selector-to-display
+name mapping, complete selectable-track coverage, and original-versus-native
+visual comparison. No screenshot or runtime buffer is used as a substitute
+for a portable implementation.
 
 ## Reference identity and runtime correlation
 
@@ -110,6 +115,60 @@ The course loader's geometry prefix is only one portion of the resource.
 `FUN_0044c6f0` also reads visibility-related structures and other data that
 this parser does not decode. The existing visibility specification and
 MCR-06 runtime comparison remain separate evidence.
+
+## Course map row/cell index and viewport traversal
+
+Static instruction Evidence for the pinned executable:
+
+- `FUN_0044c6f0`: `ev_c5dd9d1622b72b0b8fc5d997ce80cd9ca9173eff2e3e2ee1a610b2dc44f73b07`
+- `FUN_0044bd80`: `ev_e7171df1431651c423ec3de86d5dc0d5d0dbb05748364409a39d2c24847acf66`
+
+In `FUN_0044c6f0`, VA `0x44c6fd` sets the row loop count to `0x200`. The
+instructions at `0x44c749–0x44c753` rebase header word 4 as the signed row
+bounds array and header word 3 as the flattened cell-offset list. The first
+512 minimum columns are copied into object `+0x810`; the next 512 maxima are
+copied from bounds offset `+0x800` into object `+0x1010` (`0x44c758–0x44c7a3`).
+Row cell pointers are stored at `+0x10`. A negative minimum marks an empty
+row. For each other non-inverted range, the loader consumes
+`maximum - minimum + 1` signed offsets in row order; negative offsets become
+null cell pointers, and non-negative offsets are rebased by the resource
+base (`0x44c7b2–0x44c88a`). A non-negative range with maximum below minimum
+consumes no entries.
+
+The portable course decoder represents these 512 rows and the flattened cell
+offsets as bounded views. On the canonical local DAT, the optional asset audit
+passed all 50 static candidates and counted 7,965 populated rows, 2,113,227
+mapped cell slots and 2,069,287 non-null tile-pattern references. The audit
+does not establish that all candidates are UI-selectable.
+
+In `FUN_0044bd80`, instructions `0x44bdcf–0x44bde4` calculate the first tile
+indices with signed floor division by 16. The y row range is clamped to
+`0..511` at `0x44bdeb–0x44be37`. Row bounds and row pointers are read from the
+loader-built object at `0x44be8d`, `0x44becf`, and `0x44bf41–0x44bf63`; cell
+entries are selected by `column - minimum`. Fully contained 16×16 tiles call
+`FUN_00406f10` at `0x44bfab`, while edge tiles use `FUN_00406f50` at
+`0x44c034`. The address arithmetic implies a screen origin of
+`(tile_column * 16 - camera_x, tile_row * 16 - camera_y)` for the observed
+viewport. The loop is not yet implemented as a portable renderer.
+
+The course-0 runtime trace in run `20261105T042318Z-2116696` logged viewport
+`(0,0)..(639,459)`, pitch 640, and camera `(5143,1925)`. Thus the first
+top-left clipped tile is row 120, column 321, at screen origin `(-7,-5)`;
+the next captured full tile is row 121, column 322, at `(9,11)`. The decoded
+resource-0 map cells point to offsets `0x13edcf` and `0x148224`; each
+resource-relative pattern start matches its corresponding 1,024-byte runtime
+pattern capture exactly. Reproduce the canonical resource and these local
+capture comparisons with:
+
+```sh
+build/core/mcr_course_payload_asset_tests \
+  extracted/asphalt-duell/datfile.dat \
+  --runtime-capture analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696
+```
+
+The signed tile-index arithmetic and these two map-cell correlations are
+verified for this function state. Other camera positions, clipped edges,
+lookup-input initialization and whole-frame output remain open.
 
 ## Visible course raster and tile decompression
 
@@ -225,9 +284,9 @@ and one top-left clipped tile; it is not a full-resource render comparison.
 The portable code generates both lookup tables from those captured inputs,
 but it does not yet obtain them from a portable course loader. Auxiliary
 initialization in `FUN_004070a0`, format-field resolution in
-`FUN_00407770`, clip cases beyond the one verified edge tile, and map
-row/camera mapping in `FUN_0044bd80` remain incomplete. The native viewer does
-not yet display these source-derived pixels.
+`FUN_00407770`, the `FUN_0044bd80` tile loop, clip cases beyond the one
+verified edge tile, and additional camera positions remain incomplete. The
+native viewer does not yet display these source-derived pixels.
 
 ## Selector-table candidates
 
@@ -242,8 +301,8 @@ Strings include league labels and a runtime screenshot shows “Liga G” and
 “Zufall”, but no complete row/slot-to-label or click-procedure correlation has
 been made. Only resource IDs 0, 1, and 2 have isolated started-race captures
 and runtime resource-selection evidence. All 50 table candidates pass the
-hash-gated `course-candidate-local-asset` parser and geometry-preparation
-audit; only IDs 0–2 can be
+hash-gated `course-candidate-local-asset` map/geometry parser and
+geometry-preparation audit; only IDs 0–2 can be
 opened by the current native diagnostic viewer. The per-candidate matrix is
 in [MCR-07 track inventory](MCR-07-TRACK-INVENTORY.md).
 
@@ -337,9 +396,9 @@ an original-renderer match. No vehicle physics, race behavior, texture or
 scenery reconstruction was added.
 
 The next implementation step is to feed the verified lookup generators from
-course-loader state, verify the remaining clipped-draw cases, and recover
-map-row/camera placement. Then integrate a source-derived native environment
-and compare it against original captures. In parallel, correlate ordinary
-selector rows and the special row with visible names and determine the complete
-UI track count. MCR-07 remains in progress until a recognizable native
-environment, inventory coverage, and comparison requirements are met.
+course-loader state, implement the `FUN_0044bd80` tile loop, and verify further
+clipped-draw and camera cases. Then integrate a source-derived native
+environment and compare it against original captures. In parallel, correlate
+ordinary selector rows and the special row with visible names and determine
+the complete UI track count. MCR-07 remains in progress until a recognizable
+native environment, inventory coverage, and comparison requirements are met.

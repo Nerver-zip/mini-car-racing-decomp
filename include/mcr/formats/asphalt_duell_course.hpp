@@ -14,6 +14,27 @@ inline constexpr std::size_t asphalt_duell_course_max_payload_size =
 inline constexpr std::size_t asphalt_duell_course_face_record_size = 28U;
 inline constexpr std::size_t asphalt_duell_course_opaque_prefix_record_size = 28U;
 inline constexpr std::size_t asphalt_duell_course_metadata_word_count = 41U;
+inline constexpr std::size_t asphalt_duell_course_tile_map_row_count = 0x200U;
+
+struct AsphaltDuellCourseTileMapRowView {
+    // Signed course-map columns from the row-minimum/row-maximum tables.
+    std::int32_t minimum_column{-1};
+    std::int32_t maximum_column{};
+    std::size_t cell_offsets_offset{};
+    std::size_t cell_count{};
+
+    [[nodiscard]] bool has_cells() const noexcept {
+        return minimum_column >= 0 && maximum_column >= minimum_column &&
+               cell_count != 0U;
+    }
+};
+
+struct AsphaltDuellCourseTilePatternView {
+    // Resource-relative offset and all remaining bytes in the borrowed payload.
+    // The original map stores pointers but no per-pattern byte lengths.
+    std::size_t resource_offset{};
+    std::span<const std::byte> encoded;
+};
 
 struct AsphaltDuellCoursePoint {
     float x{};
@@ -31,6 +52,12 @@ struct AsphaltDuellCoursePayloadView {
     // Borrows input storage; retain encoded while using this view.
     std::span<const std::byte> encoded;
     std::array<std::uint32_t, 8> header_words{};
+
+    // The loader expands 512 signed row bounds and a flattened list of
+    // resource-relative pattern offsets from header words 3 and 4.
+    std::array<AsphaltDuellCourseTileMapRowView,
+               asphalt_duell_course_tile_map_row_count> tile_map_rows{};
+    std::size_t tile_map_cell_count{};
 
     std::uint32_t opaque_prefix_record_count{};
     std::size_t opaque_prefix_records_offset{};
@@ -54,6 +81,10 @@ struct AsphaltDuellCoursePayloadView {
         std::size_t index) const noexcept;
     [[nodiscard]] std::optional<AsphaltDuellCourseFaceView> face(
         std::size_t index) const noexcept;
+    [[nodiscard]] std::optional<AsphaltDuellCourseTileMapRowView>
+    tile_map_row(std::size_t row) const noexcept;
+    [[nodiscard]] std::optional<AsphaltDuellCourseTilePatternView>
+    tile_pattern(std::size_t row, std::int32_t column) const noexcept;
 
     // FUN_0044cf80 scales coordinates by this value when indexing the
     // height grid. It is stored as geometry_words[3] in the payload.
@@ -70,6 +101,9 @@ enum class AsphaltDuellCourseErrorCode {
     truncated_header,
     invalid_pointer_table,
     invalid_geometry_relative_offset,
+    invalid_course_tile_map_bounds,
+    truncated_course_tile_map_cells,
+    course_tile_pattern_offset_out_of_bounds,
     truncated_opaque_prefix_records,
     invalid_height_grid_dimension,
     truncated_height_samples,
@@ -89,9 +123,9 @@ struct AsphaltDuellCourseError {
 using AsphaltDuellCourseParseResult =
     std::variant<AsphaltDuellCoursePayloadView, AsphaltDuellCourseError>;
 
-// Parses the height grid and triangle prefix reached from DAT resource words
-// 5 and 6 by FUN_0044c6f0. The visibility payload and later resource bytes
-// remain available through encoded but are not decoded here.
+// Parses the course tile-map row/cell index and height/triangle prefix reached
+// from the resource by FUN_0044c6f0. Visibility payloads and other later
+// sections remain available through encoded but are not decoded here.
 [[nodiscard]] AsphaltDuellCourseParseResult decode_asphalt_duell_course_payload(
     std::span<const std::byte> payload);
 

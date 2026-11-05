@@ -1,6 +1,6 @@
 ---
 title: "Asphalt Duell Course World Payload"
-summary: "Course height/triangle prefix and the partially recovered visible tile-pattern bitstream, with map, palette, and raster stages unresolved."
+summary: "Course tile-map row/cell index, height/triangle prefix, and partially recovered visible tile-pattern bitstream; palette and camera raster integration remain open."
 category: specification
 status: current
 tags:
@@ -13,10 +13,10 @@ tags:
 
 # Asphalt Duell course world payload
 
-This specification covers the bounded height/triangle prefix and one
-compressed-pattern stage used by the original course background renderer. It
-does not yet describe the full course-map row/cell layout, palette generation,
-or camera-dependent rasterization.
+This specification covers the bounded course-map row/cell index, height and
+triangle prefix, and one compressed-pattern stage used by the original course
+background renderer. Palette inputs and camera-dependent rasterization remain
+incomplete.
 
 ## Scope and confidence
 
@@ -53,11 +53,31 @@ course resource. Let `word[i]` name the eight 32-bit header words.
 
 | Field | Interpretation and evidence |
 | --- | --- |
-| `word[5]` | Signed 32-bit relative offset used to locate the cell pointer table. |
-| `word[6]` | Cell count and number of 32-bit entries in that table. |
+| `word[3]` | Resource-relative offset to the flattened signed tile-pattern offset list used by the map rows. |
+| `word[4]` | Resource-relative offset to the 512 signed minimum-column values, followed by 512 signed maximum-column values at `+0x800`. |
+| `word[5]` | Resource-relative offset used with `word[6]` to locate the geometry prefix pointer table. |
+| `word[6]` | Count of 32-bit entries in that geometry pointer table. |
 | other header words | Retained; their meanings are outside this specification. |
 
-The loader computes `table_end = word[5] + 4 * word[6]`, reads a signed
+## Course tile-map rows and cells
+
+`FUN_0044c6f0` (RVA `0x4c6f0`) constructs 512 map rows. `word[4]` points to
+512 signed 32-bit minimum columns, immediately followed by 512 signed
+32-bit maximum columns. A negative minimum marks an empty row. For a
+non-negative minimum with `maximum >= minimum`, the row consumes
+`maximum - minimum + 1` signed 32-bit values from the flattened list at
+`word[3]`, in row order. A negative cell value is empty; a non-negative value
+is a resource-relative offset to a compressed tile-pattern stream.
+
+The stream has no length field in the map cell. The portable view therefore
+returns the pattern offset and the bounded remainder of the course payload;
+the tile bitstream decoder consumes only the fields it understands. This
+layout is tied to the pinned build and is supported by loader instructions,
+the 50-candidate local resource audit, and two exact course-0 runtime pattern
+matches. See the [MCR-07 evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md)
+for instruction addresses and the run identity.
+
+The geometry loader computes `table_end = word[5] + 4 * word[6]`, reads a signed
 relative value at `table_end + 4`, and computes
 `geometry_base = table_end - 0xf8 + relative`. At
 `geometry_base + 0x100` is a 32-bit opaque-prefix record count. The records
@@ -128,10 +148,11 @@ understood.
 The portable decoder is
 [`asphalt_duell_course.hpp`](../include/mcr/formats/asphalt_duell_course.hpp)
 and `src/formats/asphalt_duell_course.cpp`. It bounds the payload, relative
-pointer arithmetic, counts and extents; rejects invalid active triangle
-indices; and preserves unknown fields. Synthetic parser, malformed-input,
-geometry-preparation and camera checks live in
-`tests/course_payload_test.cpp`. Canonical resources are loaded by
+pointer arithmetic, map rows and cells, counts and extents; rejects invalid
+active triangle indices and out-of-range map pattern offsets; and preserves
+unknown fields. Synthetic parser, malformed-input, geometry-preparation and
+camera checks live in `tests/course_payload_test.cpp`. The optional canonical
+asset test checks all 50 selector-table candidates. Canonical resources are loaded by
 `mcr_track_viewer` from the user-supplied local DAT file. The viewer does not
 hash that file at runtime; verify the canonical SHA-256 before use.
 
@@ -181,6 +202,7 @@ lookup table before writing RGB565 pixels. Portable code implements
 the 128 KiB pattern lookup and 1 MiB pixel-format lookup from captured runtime
 inputs. The generated tables and one full tile match a single captured
 course-0 state; one top-left `FUN_00407610` clipped call also matches its 99
-visible pixels. Course-loader input supply, other clip bounds, complete
-map-row lookup, camera-dependent tile selection, and viewer presentation
-remain open. A standalone rendered tile is not yet a complete course scene.
+visible pixels. Course-map row/cell lookup is now decoded; lookup-input supply
+from the course loader, other clip bounds, camera-dependent tile selection,
+and viewer presentation remain open. A standalone rendered tile is not yet a
+complete course scene.

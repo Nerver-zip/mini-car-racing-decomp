@@ -74,7 +74,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [formats/ASPHALT-DUELL-MESH-PAYLOAD.md](../formats/ASPHALT-DUELL-MESH-PAYLOAD.md) | Mode resource payload read by `FUN_00417ae0`. |
 | [formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md](../formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md) | Model/variant to resource lookup. |
 | [formats/ASPHALT-DUELL-VISIBILITY-MAP.md](../formats/ASPHALT-DUELL-VISIBILITY-MAP.md) | Selector-backed visibility payload. |
-| [formats/ASPHALT-DUELL-COURSE-WORLD.md](../formats/ASPHALT-DUELL-COURSE-WORLD.md) | Course height/triangle prefix and partial visible tile-pattern bitstream. |
+| [formats/ASPHALT-DUELL-COURSE-WORLD.md](../formats/ASPHALT-DUELL-COURSE-WORLD.md) | Course map row/cell index, height/triangle prefix and partial visible tile-pattern bitstream. |
 
 ## Function and subsystem maps
 

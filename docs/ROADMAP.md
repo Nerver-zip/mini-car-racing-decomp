@@ -201,9 +201,11 @@ course tile patterns to a 640×460 RGB565 target before the generic scene pass.
 The current native viewer still draws only height/triangle diagnostics.
 Portable code generates the full 128 KiB pattern lookup and 1 MiB pixel-format
 lookup from captured helper inputs and matches every byte for one state; it
-also matches one captured course-0 tile through its final 16×16 pixels.
-Course-loader input supply, clip bounds beyond one top-left tile, and the
-camera-dependent map path remain incomplete. MCR-07 is in progress; recognizable native environment
+also matches one captured course-0 tile through its final 16×16 pixels. The
+512-row course map now decodes for all 50 static candidates, and two map-cell
+patterns match runtime captures byte-for-byte. Course-loader lookup inputs,
+the portable camera-driven tile loop, and clip bounds beyond one top-left tile
+remain incomplete. MCR-07 is in progress; recognizable native environment
 reconstruction and original/native comparison remain open.
 
 - [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
@@ -221,13 +223,15 @@ reconstruction and original/native comparison remain open.
 - [x] Implement clipped RGB565 surface composition and match all 99 visible
       pixels from one top-left edge tile against the captured course target.
 - [x] Record 50 static selector-table candidate IDs; add a hash-gated optional
-      parser/geometry audit. UI count, labels, per-track captures, and native
+      map/geometry audit. UI count, labels, per-track captures, and native
       scene coverage are still unverified.
+- [x] Decode the 512-row map bounds and flattened tile-pattern offsets; audit
+      all 50 candidates and match two course-0 map cells to runtime captures.
 - [x] Preserve the existing diagnostic free-camera viewer and its prior
       verified resource 0–2 support.
-- [ ] Supply lookup inputs from parsed course-loader state, verify other
-      clipped-draw cases, and recover course-map row/camera mapping; integrate
-      source-derived environment pixels into the native viewer.
+- [ ] Supply lookup inputs from parsed course-loader state, implement the
+      camera-driven map tile loop, verify other clipped-draw cases, and
+      integrate source-derived environment pixels into the native viewer.
 - [ ] Complete original selector traversal and correlate each displayed
       choice with a row/slot and DAT resource; obtain race captures for every
       verified choice.
@@ -244,8 +248,8 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
 step is to feed the verified lookup generators from course-loader state,
-verify other clipped-draw cases, and recover map and camera placement so the
-native viewer can compose source-derived course pixels.
+implement the camera-driven tile loop, verify other clipped-draw cases, and
+integrate source-derived course pixels into the native viewer.
 
 ## M2 — Native vertical slice (weeks)
 

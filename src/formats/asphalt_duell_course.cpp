@@ -62,6 +62,77 @@ constexpr std::uint32_t maximum_height_grid_dimension = 4096U;
     return {code, offset};
 }
 
+[[nodiscard]] std::optional<AsphaltDuellCourseError> decode_tile_map(
+    AsphaltDuellCoursePayloadView& result) noexcept {
+    constexpr auto row_table_bytes =
+        asphalt_duell_course_tile_map_row_count * sizeof(std::uint32_t);
+    const auto bounds_offset =
+        static_cast<std::size_t>(result.header_words[4]);
+    if (!range_fits(result.encoded.size(), bounds_offset,
+                    static_cast<std::uint32_t>(
+                        asphalt_duell_course_tile_map_row_count * 2U),
+                    sizeof(std::uint32_t))) {
+        return fail(AsphaltDuellCourseErrorCode::
+                        invalid_course_tile_map_bounds,
+                    bounds_offset);
+    }
+
+    auto cell_cursor = static_cast<std::size_t>(result.header_words[3]);
+    if (cell_cursor > result.encoded.size()) {
+        return fail(AsphaltDuellCourseErrorCode::
+                        truncated_course_tile_map_cells,
+                    cell_cursor);
+    }
+
+    for (std::size_t row_index = 0;
+         row_index < asphalt_duell_course_tile_map_row_count; ++row_index) {
+        auto& row = result.tile_map_rows[row_index];
+        const auto minimum_offset = bounds_offset + row_index * sizeof(std::uint32_t);
+        const auto maximum_offset = bounds_offset + row_table_bytes +
+                                   row_index * sizeof(std::uint32_t);
+        row.minimum_column = read_i32_le(result.encoded, minimum_offset);
+        row.maximum_column = read_i32_le(result.encoded, maximum_offset);
+        row.cell_offsets_offset = cell_cursor;
+
+        // The original loader marks a negative minimum as an empty row. For a
+        // non-negative but inverted range, its cell loop also consumes no
+        // entries; preserve the bounds and model that row as empty.
+        if (row.minimum_column < 0 ||
+            row.maximum_column < row.minimum_column) {
+            continue;
+        }
+
+        const auto count = static_cast<std::uint64_t>(
+            static_cast<std::int64_t>(row.maximum_column) -
+            static_cast<std::int64_t>(row.minimum_column) + 1);
+        if (count > (result.encoded.size() - cell_cursor) /
+                        sizeof(std::uint32_t)) {
+            return fail(AsphaltDuellCourseErrorCode::
+                            truncated_course_tile_map_cells,
+                        cell_cursor);
+        }
+        row.cell_count = static_cast<std::size_t>(count);
+        for (std::size_t cell_index = 0; cell_index < row.cell_count;
+             ++cell_index) {
+            const auto cell_offset =
+                cell_cursor + cell_index * sizeof(std::uint32_t);
+            const auto pattern_offset =
+                read_i32_le(result.encoded, cell_offset);
+            if (pattern_offset >= 0 &&
+                static_cast<std::size_t>(pattern_offset) >=
+                    result.encoded.size()) {
+                return fail(AsphaltDuellCourseErrorCode::
+                                course_tile_pattern_offset_out_of_bounds,
+                            static_cast<std::size_t>(pattern_offset));
+            }
+        }
+        const auto row_bytes = row.cell_count * sizeof(std::uint32_t);
+        cell_cursor += row_bytes;
+        result.tile_map_cell_count += row.cell_count;
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 std::optional<float> AsphaltDuellCoursePayloadView::height_sample(
@@ -114,6 +185,43 @@ std::optional<AsphaltDuellCourseFaceView> AsphaltDuellCoursePayloadView::face(
                                asphalt_duell_course_face_record_size - 8U)};
 }
 
+std::optional<AsphaltDuellCourseTileMapRowView>
+AsphaltDuellCoursePayloadView::tile_map_row(std::size_t row) const noexcept {
+    if (row >= tile_map_rows.size()) return std::nullopt;
+    return tile_map_rows[row];
+}
+
+std::optional<AsphaltDuellCourseTilePatternView>
+AsphaltDuellCoursePayloadView::tile_pattern(
+    std::size_t row_index, std::int32_t column) const noexcept {
+    const auto row = tile_map_row(row_index);
+    if (!row || !row->has_cells() || column < row->minimum_column ||
+        column > row->maximum_column) {
+        return std::nullopt;
+    }
+
+    const auto cell_index = static_cast<std::size_t>(
+        static_cast<std::int64_t>(column) - row->minimum_column);
+    if (cell_index >= row->cell_count ||
+        row->cell_offsets_offset > encoded.size() ||
+        cell_index > (encoded.size() - row->cell_offsets_offset) /
+                         sizeof(std::uint32_t) ||
+        (encoded.size() - row->cell_offsets_offset) /
+                sizeof(std::uint32_t) <= cell_index) {
+        return std::nullopt;
+    }
+    const auto cell_offset = row->cell_offsets_offset +
+                             cell_index * sizeof(std::uint32_t);
+    const auto pattern_offset = read_i32_le(encoded, cell_offset);
+    if (pattern_offset < 0 ||
+        static_cast<std::size_t>(pattern_offset) >= encoded.size()) {
+        return std::nullopt;
+    }
+    const auto resource_offset = static_cast<std::size_t>(pattern_offset);
+    return AsphaltDuellCourseTilePatternView{
+        resource_offset, encoded.subspan(resource_offset)};
+}
+
 float AsphaltDuellCoursePayloadView::world_half_extent() const noexcept {
     return std::bit_cast<float>(geometry_words[3]);
 }
@@ -137,6 +245,10 @@ AsphaltDuellCourseParseResult decode_asphalt_duell_course_payload(
     result.encoded = payload;
     for (std::size_t i = 0; i < header_word_count; ++i) {
         result.header_words[i] = read_u32_le(payload, i * word_size);
+    }
+
+    if (const auto map_error = decode_tile_map(result)) {
+        return *map_error;
     }
 
     const auto pointer_table_offset =

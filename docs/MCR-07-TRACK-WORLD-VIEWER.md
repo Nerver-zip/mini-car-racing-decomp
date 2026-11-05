@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Native Course Viewer"
-summary: "Build and operate the diagnostic SDL3/OpenGL free-camera viewer for course resources 0, 1, and 2 while the verified standalone tile rasterizer is being integrated."
+summary: "Build and operate the diagnostic SDL3/OpenGL free-camera viewer for course resources 0, 1, and 2 while the verified course-map and standalone tile raster stages are being integrated."
 category: guide
 status: current
 tags:
@@ -18,11 +18,15 @@ generates the 128 KiB pattern lookup and 1 MiB pixel-format lookup from one
 captured set of runtime inputs and matches every byte, then matches one tile's
 decoded prefix, working colors, and RGB565 pixels. A separate top-left edge
 tile also matches all 99 visible pixels in one captured clipped call. The
-renderer still does not obtain inputs from the course loader or run inside
-this viewer. The original course map and camera mapping remain open. The visible triangle table is
-spatial geometry from the course resource; its full role in the original scene
-remains unresolved. This viewer does not yet show a recognizable native
-reconstruction of the original race environment.
+course decoder now reads the 512-row map bounds and tile-pattern offsets for
+all 50 static candidates; two course-0 map cells match captured runtime
+patterns. Raw x86 also establishes the signed tile-index arithmetic, which is
+correlated for one camera state. The renderer still does not obtain lookup
+inputs from the course loader or run inside this viewer, and the camera-driven
+tile loop is not ported. The visible triangle table is spatial geometry from
+the course resource; its full role in the original scene remains unresolved.
+This viewer does not yet show a recognizable native reconstruction of the
+original race environment.
 
 ## Build and run
 
@@ -83,3 +87,13 @@ inputs for one runtime state; clipped drawing is verified for one top-left
 edge tile. See the
 [MCR-07 evidence note](../analysis/evidence/MCR-07-COURSE-WORLD.md) for the
 original runtime correlation, format evidence, and fidelity limits.
+
+With the local canonical archive and runtime-capture directory available, the
+optional asset test also checks the two decoded map cells against their
+1,024-byte original pattern captures:
+
+```sh
+build/dev/mcr_course_payload_asset_tests \
+  extracted/asphalt-duell/datfile.dat \
+  --runtime-capture analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696
+```

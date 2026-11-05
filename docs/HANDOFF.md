@@ -46,7 +46,9 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
   generates both complete lookup tables from captured helper inputs and
   matches all table bytes, the first 256 decoded words, working colors, and
   the tile's 256 RGB565 pixels. One top-left clipped tile also matches all 99
-  visible pixels. No course raster is rendered by the native viewer yet.
+  visible pixels. The 512-row course map is decoded for all 50 static
+  candidates; two course-0 map cells match captured tile patterns exactly.
+  No course raster is rendered by the native viewer yet.
 - Portable C++ libraries for the DAT index, record chain, resource 139,
   vehicle and course payloads, plus graphics-free render data.
 - Isolated headless Wine/Xvfb runner for original-game observation.
@@ -67,7 +69,7 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   before the generic scene pass. The height/triangle data is consumed by
   spatial routines; its complete role in visible drawing is unresolved.
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
-  50 pass the portable height/triangle parser and geometry-preparation audit.
+  50 pass the portable map, height/triangle parser and geometry-preparation audit.
   This does not prove 50 UI-selectable tracks: row labels, exact UI traversal,
   remaining resource correlations, original captures, and native visual
   support are incomplete. See the
@@ -78,9 +80,9 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
 Remaining MCR-06 items are listed in [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md).
 MCR-07 follow-up questions:
 
-1. Feed the lookup generators from parsed course-loader state, verify the
-   remaining clipped-draw cases, then recover course-map row/cell lookup and
-   camera mapping so the native viewer can compose the environment.
+1. Feed the lookup generators from parsed course-loader state, implement the
+   `FUN_0044bd80` tile loop, and verify further clipped-draw and camera cases
+   so the native viewer can compose the environment.
 2. Traverse the original course selector, correlate every displayed choice
    with its row/slot and resource ID, and collect race captures for each.
 3. Compare native renders with original course frames and document missing
@@ -95,9 +97,11 @@ MCR-07 has identified the visible course background renderer and matched one
 captured state: the portable code generates both full lookup tables from
 captured helper inputs, then matches one tile's decoded prefix, working colors,
 and full RGB565 output. It also matches 99 pixels from one clipped edge tile.
-Course-loader input supply, other clip bounds, map/camera placement, and viewer
-integration remain open. Track inventory and original/native comparisons
-remain acceptance blockers.
+The course map tables are now decoded for all 50 static candidates, and two
+map cell patterns match the capture exactly. Course-loader lookup inputs, the
+portable tile loop, other clip bounds and camera cases, and viewer integration
+remain open. Track inventory and original/native comparisons remain
+acceptance blockers.
 Continue to defer gameplay and physics until their own evidence and scope are
 ready.
 

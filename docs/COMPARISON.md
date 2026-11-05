@@ -123,9 +123,10 @@ Established for the pinned course resources and renderer path:
   [DEVIATIONS.md](DEVIATIONS.md).
 - **Level 2, 50 selector-table candidates:** the optional canonical-asset test
   parses each static candidate ID (0–39, 41–50) as a 64×64 height grid plus
-  bounded vertex/face arrays, then prepares diagnostic geometry. Synthetic
-  malformed-input tests cover the parser and tile-pattern decoder. This
-  establishes layout/preparation only; it does not establish 50 UI tracks.
+  bounded vertex/face arrays and the 512-row tile-map bounds/cell offsets,
+  then prepares diagnostic geometry. Synthetic malformed-input tests cover
+  the parser and tile-pattern decoder. This establishes layout/preparation
+  only; it does not establish 50 UI tracks.
 - **Level 3, one full-tile sample, one clipped tile and one lookup state:** the portable
   `FUN_00406b20` decoder's first 256 signed 16-bit words, `FUN_00406da0`'s
   768-byte working-color buffer, all 256 output pixels from the
@@ -136,7 +137,8 @@ Established for the pinned course resources and renderer path:
   generation uses the captured helper inputs; it does not yet load and
   initialize them from a course resource. This proves those paths for one
   course-0 state, not a whole-resource, broader clipped-tile, or full-renderer
-  match.
+  match. The course-0 map entries for row 120/column 321 and row 121/column
+  322 also match their 1,024-byte runtime pattern captures exactly.
 - **Observed original path:** the frame calls `FUN_0044bd80` before generic
   scene submission. The original process rendered a recognizable course
   background into a captured 640×460 RGB565 target; tile pattern, intermediate
@@ -147,8 +149,8 @@ Established for the pinned course resources and renderer path:
 Not established:
 
 - **Level 3:** remapped runtime patterns beyond the captured state, clipped
-  RGB565 draws beyond the one tested top-left crop, map/camera placement,
-  exact height interpolation,
+  RGB565 draws beyond the one tested top-left crop, a complete camera-driven
+  map draw loop (only one state is correlated), exact height interpolation,
   face-cell lookup, auxiliary table initialization, and original object
   initialization side effects. `FUN_00407770` format-field resolution is
   also unported. `FUN_00451f30` truncation is reproduced only for conversions

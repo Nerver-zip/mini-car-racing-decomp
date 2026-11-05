@@ -21,6 +21,10 @@ using mcr::render::TrackWorldMeshErrorCode;
 using mcr::render::TrackWorldMeshResult;
 using mcr::render::prepare_track_world_mesh;
 
+constexpr std::size_t tile_map_cells_offset = 0x1000U;
+constexpr std::size_t tile_map_bounds_offset = 0x1100U;
+constexpr std::size_t tile_pattern_offset = 0x2100U;
+
 void write_u16(std::vector<std::byte>& bytes, std::size_t offset,
                std::uint16_t value) {
     bytes[offset] = static_cast<std::byte>(value & 0xffU);
@@ -52,8 +56,10 @@ void write_float(std::vector<std::byte>& bytes, std::size_t offset,
     constexpr std::size_t vertices_offset = geometry_words_offset + 5U * 4U;
     constexpr std::size_t face_count_offset = vertices_offset + 3U * 12U;
     constexpr std::size_t faces_offset = face_count_offset + 4U;
-    std::vector<std::byte> bytes(faces_offset + 28U);
+    std::vector<std::byte> bytes(tile_pattern_offset + 4U);
 
+    write_u32(bytes, 12U, static_cast<std::uint32_t>(tile_map_cells_offset));
+    write_u32(bytes, 16U, static_cast<std::uint32_t>(tile_map_bounds_offset));
     write_u32(bytes, 20U, static_cast<std::uint32_t>(pointer_table));
     write_u32(bytes, 24U, 1U);
     write_u32(bytes, 28U, 32U);
@@ -96,6 +102,22 @@ void write_float(std::vector<std::byte>& bytes, std::size_t offset,
     for (std::size_t i = 8U; i < 28U; ++i) {
         bytes[faces_offset + i] = static_cast<std::byte>(0xa0U + i);
     }
+
+    for (std::size_t row = 0;
+         row < mcr::formats::asphalt_duell_course_tile_map_row_count; ++row) {
+        write_u32(bytes, tile_map_bounds_offset + row * 4U, 0xffffffffU);
+    }
+    constexpr std::size_t mapped_row = 120U;
+    write_u32(bytes, tile_map_bounds_offset + mapped_row * 4U, 321U);
+    write_u32(bytes, tile_map_bounds_offset + 0x800U + mapped_row * 4U,
+              322U);
+    write_u32(bytes, tile_map_cells_offset,
+              static_cast<std::uint32_t>(tile_pattern_offset));
+    write_u32(bytes, tile_map_cells_offset + 4U, 0xffffffffU);
+    bytes[tile_pattern_offset] = std::byte{0x00};
+    bytes[tile_pattern_offset + 1U] = std::byte{0xaa};
+    bytes[tile_pattern_offset + 2U] = std::byte{0xbb};
+    bytes[tile_pattern_offset + 3U] = std::byte{0xcc};
     return bytes;
 }
 
@@ -119,9 +141,20 @@ int main() {
         course->face_count != 1U) {
         return 1;
     }
+    const auto row = course->tile_map_row(120U);
+    const auto pattern = course->tile_pattern(120U, 321);
+    if (course->tile_map_cell_count != 2U || !row || !row->has_cells() ||
+        row->minimum_column != 321 || row->maximum_column != 322 ||
+        row->cell_count != 2U || !pattern ||
+        pattern->resource_offset != 0x2100U ||
+        pattern->encoded.size() != 4U || pattern->encoded[1] != std::byte{0xaa} ||
+        course->tile_pattern(120U, 322) || course->tile_pattern(119U, 321) ||
+        course->tile_map_row(mcr::formats::asphalt_duell_course_tile_map_row_count)) {
+        return 2;
+    }
     if (course->metadata_words.front() != 0xdead0000U ||
         course->geometry_words[0] != 0x7202U) {
-        return 2;
+        return 3;
     }
     const auto vertex = course->vertex(2U);
     const auto face = course->face(0U);
@@ -129,7 +162,7 @@ int main() {
         course->vertex(3U) || !face ||
         face->index_words != std::array<std::int16_t, 4>{0, 1, 2, -1} ||
         face->opaque_fields.size() != 20U || face->opaque_fields.front() != std::byte{0xa8}) {
-        return 3;
+        return 4;
     }
 
     const auto prepared = prepare_track_world_mesh(*course);
@@ -139,26 +172,53 @@ int main() {
         world->terrain_triangle_count != 2U || world->triangle_vertices.size() != 3U ||
         world->minimum_elevation != 0.0F || world->maximum_elevation != 0.75F ||
         world->minimum[0] != -15.0 || world->maximum[0] != 1.0) {
-        return 4;
+        return 5;
     }
 
     auto bad_header = bytes;
     bad_header.resize(12U);
     if (!has_parse_error(decode_asphalt_duell_course_payload(bad_header),
                          AsphaltDuellCourseErrorCode::truncated_header)) {
-        return 5;
+        return 6;
     }
     auto bad_table = bytes;
     write_u32(bad_table, 20U, std::numeric_limits<std::uint32_t>::max());
     if (!has_parse_error(decode_asphalt_duell_course_payload(bad_table),
                          AsphaltDuellCourseErrorCode::invalid_pointer_table)) {
-        return 6;
+        return 7;
     }
     auto bad_relative = bytes;
     write_u32(bad_relative, 0x208U, 0x7fffffffU);
     if (!has_parse_error(decode_asphalt_duell_course_payload(bad_relative),
                          AsphaltDuellCourseErrorCode::invalid_geometry_relative_offset)) {
-        return 7;
+        return 8;
+    }
+
+    auto bad_map_bounds = bytes;
+    write_u32(bad_map_bounds, 16U, std::numeric_limits<std::uint32_t>::max());
+    if (!has_parse_error(
+            decode_asphalt_duell_course_payload(bad_map_bounds),
+            AsphaltDuellCourseErrorCode::invalid_course_tile_map_bounds)) {
+        return 9;
+    }
+    auto short_map_cells = bytes;
+    write_u32(short_map_cells,
+              tile_map_bounds_offset + 120U * 4U, 321U);
+    write_u32(short_map_cells,
+              tile_map_bounds_offset + 0x800U + 120U * 4U,
+              0x7fffffffU);
+    if (!has_parse_error(
+            decode_asphalt_duell_course_payload(short_map_cells),
+            AsphaltDuellCourseErrorCode::truncated_course_tile_map_cells)) {
+        return 10;
+    }
+    auto bad_tile_pattern = bytes;
+    write_u32(bad_tile_pattern, tile_map_cells_offset, 0x3000U);
+    if (!has_parse_error(
+            decode_asphalt_duell_course_payload(bad_tile_pattern),
+            AsphaltDuellCourseErrorCode::
+                course_tile_pattern_offset_out_of_bounds)) {
+        return 11;
     }
     auto bad_indices = bytes;
     write_u16(bad_indices, course->faces_offset, 3U);
@@ -172,12 +232,12 @@ int main() {
     const auto non_finite_parse = decode_asphalt_duell_course_payload(non_finite_height);
     const auto* non_finite_course =
         std::get_if<AsphaltDuellCoursePayloadView>(&non_finite_parse);
-    if (non_finite_course == nullptr) return 9;
+    if (non_finite_course == nullptr) return 12;
     const auto non_finite_mesh = prepare_track_world_mesh(*non_finite_course);
     const auto* mesh_error = std::get_if<mcr::render::TrackWorldMeshError>(&non_finite_mesh);
     if (mesh_error == nullptr ||
         mesh_error->code != TrackWorldMeshErrorCode::non_finite_height_sample) {
-        return 10;
+        return 13;
     }
 
     mcr::render::FreeCamera camera;
@@ -186,18 +246,18 @@ int main() {
     camera.move(1.0F, 0.0F, 0.0F, 1.0F, false);
     const auto moved_position = camera.position();
     if (initial_position == moved_position || moved_position[1] <= initial_position[1]) {
-        return 11;
+        return 14;
     }
     camera.look(10.0F, -10000.0F);
-    if (camera.pitch_degrees() != 89.0) return 12;
+    if (camera.pitch_degrees() != 89.0) return 15;
     const auto matrices = camera.matrices(1280, 800);
     for (const auto value : matrices.view) {
-        if (!std::isfinite(value)) return 13;
+        if (!std::isfinite(value)) return 16;
     }
     camera.reset();
     if (camera.position() != initial_position || camera.yaw_degrees() != 90.0 ||
         camera.pitch_degrees() != -22.0) {
-        return 14;
+        return 17;
     }
     return 0;
 }
