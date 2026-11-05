@@ -244,7 +244,7 @@ inventory and per-track original/native comparison remain open.
 - [x] Pass the full local `dev` 28/28 and graphics-free `core` 26/26 gates for
       the current changes, including the canonical 50-candidate DAT audit and
       docs validation.
-- [ ] Update the existing Draft PR #10 with the current evidence and preserve
+- [x] Update the existing Draft PR #10 with the current evidence and preserve
       its Draft state.
 
 See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
