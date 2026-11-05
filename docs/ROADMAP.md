@@ -207,15 +207,18 @@ in patterns with nonzero prefix-word counts. The cause is unresolved. This is
 one background state, not a complete race-scene match. The complete UI track
 inventory and per-track original/native comparison remain open.
 
-Static analysis now traces a resource-0 face record into the face-cell query
-and point-to-face selection path. The generic scene pass uses the course
-visibility map for object queues and does not read the course vertex/face
-pointers in its analyzed body. An isolated pre-race entry for resource 0 had
-zero point samples, so no face was selected in that call. A later course
-confirmation showed a Wine debugger program-error dialog before an active race
-frame could be captured. This establishes a runtime loader entry, not runtime
-face selection or a visual draw path; scene-object resource provenance remains
-open.
+Static analysis traces a resource-0 face record into the face-cell query and
+point-to-face selection path. The generic scene pass uses the course visibility
+map for object queues and does not read the course vertex/face pointers in its
+analyzed body. An isolated pre-race entry for resource 0 had zero point
+samples, so no face was selected in that call. A separate no-debug run later
+captured an active-race frame near the start area. An active-race trace
+captured one type-0 queued mesh with 198 vertices and 318 faces; its renderer tables differ from the
+loaded course object's 268-vertex and 270-face tables. The source resource and
+relationship to course geometry remain unknown. The debugger-assisted trace
+later showed a Wine program-error dialog after the call and queue data had
+been captured. Runtime course-face selection and a course-face raster path
+remain unestablished.
 
 - [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
       visible background path through `FUN_0044bd80` and the tile helpers.
@@ -245,9 +248,13 @@ open.
       `FUN_00421d70`, inspect the per-frame candidate consumer, and compare
       that query path with generic scene submission. This is static evidence;
       no live point/face pair or course-face raster call is established.
-- [ ] Capture a non-empty live point/face sample and trace each visible
-      scene-object type to its resource source; establish whether any path
-      rasterizes the course face table or separate course scenery.
+- [x] Capture a no-debug active-race frame near the start area and one
+      active-race `FUN_0044c0c0`/scene-queue entry; record a mesh renderer
+      whose tables differ from the loaded course object's. Its source resource
+      remains unknown.
+- [ ] Capture a non-empty live point/face sample and trace queued scene objects
+      to their source resources; establish whether any path rasterizes the
+      course face table or separate course scenery.
 - [x] Connect the parsed course parameter to pattern lookup, use the captured
       RGB565 masks, implement the camera-driven map tile loop, and display the
       partial course raster while retaining diagnostic free-camera support.
@@ -268,10 +275,10 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to capture the runtime face query and map visible object submissions to
-their resources, while continuing selector inventory and per-track original/
-native captures. Then isolate the remaining raster differences and verify
-additional camera/clip cases.
+step is to map the captured mesh to its source resource and capture a
+non-empty runtime face query, while continuing selector inventory and per-track
+original/native captures. Then isolate the remaining raster differences and
+verify additional camera/clip cases.
 
 ## M2 — Native vertical slice (weeks)
 

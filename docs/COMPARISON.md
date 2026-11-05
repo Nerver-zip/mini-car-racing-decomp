@@ -152,10 +152,15 @@ Established for the pinned course resources and renderer path:
   points and compares `FUN_00409ee0`'s result with each point's third
   coordinate; `FUN_0044c4c0` also collects face candidates on the per-frame
   update path. A pre-race runtime entry for resource 0 was captured with a
-  zero sample count, so it produced no runtime point or face result. After the
-  course confirmation, the isolated screen showed a Wine debugger program-error
-  dialog before any race frame. These relationships establish spatial use, not
-  visible triangle drawing or a runtime match. See the
+  zero sample count, so it produced no runtime point or face result. A separate
+  no-debug run captured one active-race frame near the start area. A separate
+  active-race trace captured a type-0 queued mesh with 198 vertices and
+  318 faces, separate from the
+  loaded course object's 268-vertex and 270-face tables. Its source resource
+  and relationship to course geometry remain unknown. The debugger-assisted
+  trace later displayed a Wine program-error dialog, after the call and queue
+  data had been captured. These observations establish neither runtime course-
+  face selection nor a course-face raster path. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - **Native output:** the viewer displays a partial source-derived tile raster
   for resources 0–2 and retains the diagnostic height/triangle free-camera
@@ -177,9 +182,10 @@ Not established:
   [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 - **Level 5:** one source-derived course background state matches 293,081 of
   294,400 RGB565 pixels. The comparison is against the original render target,
-  not a full race screenshot pair. The rest of the visible race scene, all
-  other track backgrounds, and per-track original/native screenshot pairs
-  remain open.
+  not a full race screenshot pair. A separate no-debug original active-race
+  screenshot has been captured, but it has no native comparison. The rest of
+  the visible race scene, all other track backgrounds, and per-track
+  original/native screenshot pairs remain open.
 - Runtime selection and semantics of individual face records, any visual draw
   path that consumes the course face table, and the complete environment's
   additional scenery/material/object submissions.

@@ -74,7 +74,11 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   spatial path through `FUN_0044c640`, `FUN_00421d70`, and per-frame candidate
   collection in `FUN_0044c4c0`. The generic scene pass uses the course
   visibility map with separate object queues; no draw path from the course
-  face table has been established.
+  face table has been established. A later no-debug run reached an active-race
+  frame near the start area; one active-race queue capture found a type-0 mesh
+  with 198 vertices and 318 faces, distinct from the course object's
+  268-vertex and 270-face tables. Its source resource and relationship to the
+  course geometry remain unresolved.
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
   50 pass the portable map, height/triangle parser and geometry-preparation audit.
   This does not prove 50 UI-selectable tracks: row labels, exact UI traversal,
@@ -96,7 +100,8 @@ MCR-07 follow-up questions:
 3. Trace generic scene objects to their source resources, compare native renders
    with original course frames, and document missing scenery/materials. The
    course face table's spatial consumers are now known statically, but no
-   runtime face selection or visual draw link has been captured.
+   runtime face selection or course-face draw link has been captured. One
+   active-race queue entry is now recorded, but its source resource is unknown.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -109,11 +114,14 @@ the portable map traversal to the native viewer. One course-0 state matches
 Static analysis now traces course faces through spatial lookup and point-to-face
 selection, but does not connect them to raster output. One isolated pre-race
 entry for course resource 0 had zero point samples, so it yielded no selected
-face. The debugger detached cleanly, but the subsequent course confirmation
-showed a Wine program-error dialog; no active race frame was captured.
+face. A separate no-debug run captured an active-race frame near the start
+area. One active-race trace recorded `FUN_0044c0c0` and a single type-0 queued
+mesh whose renderer tables differ from the loaded course object's tables; its
+source resource is unknown. The debugger-assisted trace later showed a Wine
+program-error dialog after the call and queue data had been captured.
 Track-selector coverage, generic scene-object resource provenance,
-original/native pairs for every identified track, and additional
-camera/clipping comparisons remain open. Continue to defer gameplay and
+original/native pairs for every identified track, and additional camera/clipping
+comparisons remain open. Continue to defer gameplay and
 physics until their own evidence and scope are ready.
 
 ## Reproduce

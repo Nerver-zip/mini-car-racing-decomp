@@ -211,8 +211,10 @@ Static x86 at `0x421d8b–0x421da3` tests the zero count and takes the early
 return at `0x421ef8`; `mov al,1` at `0x421efb` means a successful return is
 **inferred from instructions**, not observed dynamically. After the scheduled
 course confirmation, the 115-second isolated capture showed a Wine debugger
-program-error dialog, and no active race frame was captured. Its cause is
-unresolved; this run does not establish race-scene behavior.
+program-error dialog, and this debugger-assisted run did not capture a clean
+active race frame. Its cause is unresolved. A separate no-debug run below
+reached active racing near the start line, so this result does not establish a
+general failure to start a race.
 
 For a bounded repeat with the opt-in entry probe and recorded menu route:
 
@@ -614,8 +616,79 @@ diagnostic spatial visualization, not an original-renderer match. No vehicle
 physics, race behavior, texture or additional scenery reconstruction was
 added.
 
-The next technical steps are to isolate the remaining tile-color differences,
-verify additional clipped-draw and camera cases, correlate ordinary selector
-rows and the special row with visible names, determine the UI track inventory,
-and capture original/native pairs for each identified track. MCR-07 remains in
-progress until inventory coverage and comparison requirements are met.
+The next technical steps are to trace the queued mesh tables to their source
+resource, capture a non-empty live point/face sample, isolate the remaining
+tile-color differences, verify additional clipped-draw and camera cases,
+correlate ordinary selector rows and the special row with visible names,
+determine the UI track inventory, and capture original/native pairs for each
+identified track. MCR-07 remains in progress until inventory coverage and
+comparison requirements are met.
+
+## Active-race runtime captures (2026-11-05)
+
+**Observed in a no-debug isolated run:** run
+`20261105T091404Z-2247967` verified the canonical ISO SHA-256
+`13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee`, EXE
+SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+and DAT SHA-256
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. The
+headless isolation smoke passed. Its 115-second `screen.png` has SHA-256
+`a7bca8bab67fb8061606001454e621b0b0d2192b172b0c937b89e324210b9ea8` and
+shows the course road, start gantry, yellow car, roadside scenery, lap
+indicator, and advancing race timer. This establishes one original active-race
+frame near the start line; it does not show vehicle movement or a native-render
+comparison. The bounded Wine process ended with status 124 as configured,
+without a debugger dialog in this capture.
+
+Reproduce the no-debug route and capture:
+
+```sh
+MCR03_TIMEOUT_SECONDS=125 MCR03_CAPTURE_DELAY_SECONDS=115 MCR03_CAPTURE_SCREEN=1 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --skip-trailer-after 15 \
+    --click-after 37 82 110 --click-after 39 82 110 \
+    --click-after 47 82 398 --click-after 49 82 398 \
+    --click-after 56 530 410 --click-after 58 530 410 \
+    --click-after 65 443 449 --click-after 67 443 449 \
+    --click-after 78 530 373 --click-after 81 530 373 \
+    --click-after 92 438 432 --capture-at 95 \
+    --click-after 103 443 449 \
+    '/run/media/nerver/Asphalt Duell'
+```
+
+**Observed in one active-race debugger trace:** run
+`20261105T092120Z-2249268` passed the same canonical hash checks and the
+headless isolation smoke. The race-clock gate passed at runner seconds 106,
+109, 112, and 130, with 271, 143, and 2,859 changed pixels in the HUD clock
+region. No driving input was sent. At the first generic scene render call
+(VA `0x421880`), `FUN_0044c0c0` (RVA `0x4c0c0`, entry VA `0x44c0c0`) was
+called for course/map object `0x1fb61c`; its observed return had EAX `0x15`
+and the bounded row output recorded six words in row slot 0.
+
+At the first `FUN_00423c50` scene call, the `depth_sorted` queue contained
+one node (`0x1fffec`): type 0, group 0, position `(5463,2155,-21591)`,
+renderer `0x20bbeac`. That renderer was mode 2, with 198 vertices at
+`0x20bc194` (stride 28) and 318 faces at `0x20c43fc` (stride 52). The
+`unflagged` queue was empty. The same course object exposed 268 vertices at
+`0x24be338` and 270 faces at `0x24befcc`; neither renderer table pointer
+matched the course-object pointer. This establishes distinct runtime tables
+for this submitted mesh and the loaded course object. It does not establish
+whether the renderer tables were generated from course data, which DAT
+resource supplied them, or whether any renderer face is a course face. The
+trace also recorded one mode-1 textured-face sample and a resolved RGB565
+target write, but that sample was not mapped to a source resource.
+
+The entry frame was captured at the breakpoint with SHA-256
+`187c6509d75f69a7911a433ebc0d1efc9a4afdaa73c73e791fd920292e65b03b`.
+The debugger-assisted run later displayed Wine's program-error dialog, so
+this trace establishes the call and queue state up to the breakpoint. The
+clean no-debug screenshot above supplies the race-frame observation.
+
+Reproduce the bounded active-race trace:
+
+```sh
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' \
+  --course initial --trace-map-call-entry \
+  --map-call-entry-after-runner-second 106
+```
