@@ -23,21 +23,22 @@ Strings in the executable include `Liga A` through `Liga G`, `Liga I`, `Liga
 J`, `Fun-Strecken`, and `Zufall`. A bounded no-debug UI traversal directly
 reached Liga A through Liga G with the `>>` control; three further presses at
 Liga G left the visible category unchanged. A separate click on the `Zufall`
-button changed the displayed selection to Liga F in that sample. `>` changed
-the captured thumbnail state within Liga A, but a timed no-input control shows
-that its blue route highlight animates on its own. The preview sequence is not
-evidence for a stage count. **User-provided context for this continuation:**
-there are five stages per Liga. The ordinary table's five distinct candidate
-triples per row are consistent with that count; all five triples repeat
-identically in slots 5–9. Static menu code nevertheless indexes ten positions
-per row before advancing the row, so the repeated half's purpose and its
-relationship to visible stages remain unresolved. No UI stage has yet been
-mapped to a row, slot, or DAT ID. This is still partial UI evidence: it does
-not establish that Liga A–G are the only selectable categories or map each
-stage to a resource. The strings Liga I, Liga J, and Fun-Strecken have not been
-reached in the current route. Do not infer the complete track inventory from
-the candidate table alone. ID 40 is absent from these two tables; this does
-not prove it is unavailable through every possible game path.
+button changed the displayed selection to Liga F in that sample. The owner
+reports five stages per Liga, and a clean selector run captured five
+successive Liga A states: the initial choice and four `>` changes. Race
+evidence maps those Liga A stages in order to candidate resources 0–4, matching
+row 0's five distinct candidate IDs. The runtime row/slot fields are not
+sampled, so the mapping does not establish their live values. The no-input
+control shows that the blue route highlight animates independently; it does
+not affect the five input-stepped states.
+All five triples repeat identically in slots 5–9, and static menu code indexes
+ten positions per row before advancing, so the duplicated half's purpose
+remains unresolved. The broader UI traversal does not establish that Liga
+A–G are the only selectable categories or map other stages to resources. The
+strings Liga I, Liga J, and Fun-Strecken have not been reached. Do not infer
+the complete track inventory from the candidate table alone. ID 40 is absent
+from these two tables; this does not prove it is unavailable through every
+possible game path.
 
 `FUN_0044ed60` (RVA `0x4ed60`) reads 12-byte triples from ordinary table VA
 `0x46cbb8` (RVA `0x2cbb8`) for row indices 0–7, and from special table VA
@@ -66,11 +67,11 @@ excluded_resource=40`.
 
 | Candidate ID | Selector row / slots | Display name and UI procedure | Original runtime / capture | Geometry PASS* | Native visual scene | Original/native comparison |
 | ---: | --- | --- | --- | --- | --- | --- |
-| 0 | 0 / 0, 5 | Unknown | Selected ID observed in `20261103T134051Z-1461740`; active-race target in `20261105T113016Z-2313413` matches the prior course-0 raster; UI row/slot uncorrelated | PASS | Course-0 tile raster (99.5526% in one target state); vehicle/HUD not rendered | PARTIAL: background raster only |
-| 1 | 0 / 1, 6 | Unknown | Selected ID observed; local race capture `20261103T134648Z-1462921`; UI row/slot uncorrelated | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
-| 2 | 0 / 2, 7 | Unknown | Selected ID observed; local race capture `20261103T143322Z-1469380`; UI row/slot uncorrelated | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
-| 3 | 0 / 3, 8 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
-| 4 | 0 / 4, 9 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 0 | 0 / 0, 5 | Liga A, stage 1; initial choice | UI preview and active race in `20261103T134051Z-1461740`; owner `+0x414b0` selected ID 0 | PASS | Candidate 0 partial raster shows road, start markings/gantry, and green terrain | QUALITATIVE: shared background elements; camera differs |
+| 1 | 0 / 1, 6 | Liga A, stage 2; one `>` | UI preview and active race in `20261103T134648Z-1462921`; owner `+0x414b0` selected ID 1 | PASS | Candidate 1 default raster shows dry terrain; most race road/bridge absent | QUALITATIVE: visible mismatch; raster incomplete |
+| 2 | 0 / 2, 7 | Liga A, stage 3; two `>` | UI preview and active race in `20261103T143322Z-1469380`; owner `+0x414b0` selected ID 2 | PASS | Candidate 2 default raster shows dry terrain; race road/bridge/cacti absent | QUALITATIVE: visible mismatch; raster incomplete |
+| 3 | 0 / 3, 8 | Liga A, stage 4; three `>` | UI preview and active race in `20261105T184700Z-2378987`; complete resource 3 DAT read after confirmation | PASS | Candidate 3 raster shows road, barriers, green terrain, and trees | QUALITATIVE: shared background elements; camera differs |
+| 4 | 0 / 4, 9 | Liga A, stage 5; four `>` | UI preview and active race in `20261105T183657Z-2371589`; complete resource 4 DAT read after confirmation | PASS | Candidate 4 raster shows road, markings, desert, barriers, and cacti | QUALITATIVE: shared background elements; camera differs |
 | 5 | 1 / 0, 5 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
 | 6 | 1 / 1, 6 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
 | 7 | 1 / 2, 7 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
@@ -344,49 +345,89 @@ with status 1. The isolation smoke and post-run asset hash checks passed. This
 probe is inconclusive and does not establish whether the preview action calls
 the loader.
 
-## Five-snapshot Liga A follow-up (2026-11-05)
+## Liga A stage-to-resource mapping and visual comparison (2026-11-05)
 
-**Observed in clean isolated no-debug run** `20261105T125015Z-2340643`. The
-canonical EXE, DAT, ISO, and launcher hashes matched; the Xvfb isolation smoke
-passed. The game stayed in the track selector and the bounded process exited
-with status 124 as configured; no race was started. The initial capture and
-four single-right (`>`) clicks two seconds apart all show the `Liga A` label.
-The thumbnail contents change across the snapshots, including changes in the
-landscape and route image. This is consistent with the owner-provided
-five-stage-per-Liga count, but it does not independently verify that count or
-map any preview to a getter row, slot, or DAT ID. The route overlay also
-animates without input, as shown by the control above.
+**Observed:** a clean, no-debug isolated selector run
+`20261105T125015Z-2340643` captured the initial Liga A preview and the four
+states after one through four `>` clicks. All five captures visibly read
+`Liga A`; the sequence matches the owner's report of five stages per Liga.
+This run stayed in the selector, passed the Xvfb isolation smoke and canonical
+hash checks, and ended at its configured timeout. The no-input control above
+shows that the blue route highlight animates independently, so the stage count
+is based on the five input-stepped preview states, not route animation.
 
-| Runner second | Action before capture | Visible category | Local capture SHA-256 |
-| ---: | --- | --- | --- |
-| 95 | Initial selection | Liga A | `3255bbfc2b682adb5a19c9d35a59397414dec64d9f1fa5f3c17fb65532a5f9b9` |
-| 97 | Single-right at 96 | Liga A | `3c273a73a165dce75a2053a1b41f6050a366394ac97e49b04325ec55546cf8a6` |
-| 99 | Single-right at 98 | Liga A | `51014217d35a9f96f2a9d1f7a437ac11a99e11899cef379c3727a7ced60ae2cd` |
-| 101 | Single-right at 100 | Liga A | `de7af2af081608f9f90f023fb5f7d8d409544200c9a709596c73e0e6459297f1` |
-| 103 | Single-right at 102 | Liga A | `5e56a49cfd78886af0266a33748004d416f96baae87609e7eae8510514181f19` |
+Race and file-read evidence now maps Liga A stages 1–5 in order to candidate
+resources 0–4. Stages 1–3 reuse MCR-06 isolated race traces whose course owner
+field `+0x414b0` selected IDs 0, 1, and 2; their selector captures show Liga A
+after zero, one, and two `>` clicks. New isolated runs `20261105T184700Z-2378987`
+and `20261105T183657Z-2371589` selected stages 4 and 5 with three and four
+`>` clicks. After confirmation, the path-filtered DAT trace read the complete
+resource 3 entry (3,574,328 bytes at archive offset 10,548,768) and resource 4
+entry (3,581,200 bytes at offset 14,123,096), respectively. Each was read in
+36 calls with no failed reads. These IDs occupy the first five distinct
+entries in ordinary static table row 0 and repeat at slots 5–9. The live
+`+0x3054/+0x3058` row/slot fields were not sampled, so their live values remain
+unknown. Small
+entries 52–56 are also read in step
+with the selector previews; their format and role are unresolved and they are
+not treated as the race-world resources.
 
-The ignored full-screen PPM files are under
-`analysis/raw/runtime-traces/mcr03/followup/20261105T125015Z-2340643/` as
-`picker-{95,97,99,101,103}s.ppm`. A local, cropped preview contact sheet is
-`liga-a-five-previews.png` in that directory (SHA-256
-`ad362f3ee33d12d681625bf80c3b1ff170e3c6e22fa26ada056bc07c919fb3eb`). It is
-derived from original-game captures and remains local-only.
+| Liga A stage | Selector action and capture | Race capture and resource evidence | Static row / candidate slots | Native raster and comparison |
+| ---: | --- | --- | --- | --- |
+| 1 | Initial choice; `20261103T134051Z-1461740/picker-95s.ppm` | `20261103T134051Z-1461740/screen.png`; live owner field `+0x414b0` = DAT 0 | Row 0; ID 0 at slots 0/5 | Candidate 0; partial match of road, start markings/gantry, and green terrain |
+| 2 | One `>`; `20261103T134648Z-1462921/picker-101s.ppm` | `20261103T134648Z-1462921/screen.png`; live owner field `+0x414b0` = DAT 1 | Row 0; ID 1 at slots 1/6 | Candidate 1; default partial raster misses most of the race road and bridge |
+| 3 | Two `>`; `20261103T143322Z-1469380/picker-102s.ppm` | `20261103T143322Z-1469380/screen.png`; live owner field `+0x414b0` = DAT 2 | Row 0; ID 2 at slots 2/7 | Candidate 2; default partial raster shows dry terrain but misses the race road, bridge, and cacti |
+| 4 | Three `>`; `20261105T184700Z-2378987/picker-101s.ppm` | `20261105T184700Z-2378987/picker-115s.png`; complete DAT 3 read after confirmation | Row 0; ID 3 at slots 3/8 | Candidate 3; road, barriers, green terrain, and trees are visible in both |
+| 5 | Four `>`; `20261105T183657Z-2371589/picker-103s.ppm` | `20261105T183657Z-2371589/picker-117s.png`; complete DAT 4 read after confirmation | Row 0; ID 4 at slots 4/9 | Candidate 4; road, lane markings, desert, barriers, and cacti are visible in both |
 
-Reproduce the bounded five-snapshot route:
+The 2026-11-05 runs verified the canonical ISO SHA-256
+`13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee`, EXE
+SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+and DAT SHA-256
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. Both
+headless isolation smokes passed; both bounded processes ended with status
+124 as configured. The race screenshots show the active start area and HUD.
+The native captures use the viewer's partial tile raster at its shared map
+camera `(5143,1925)`, so they are not camera-matched or pixel-level parity
+claims. Original/native panels are kept under the ignored path
+`analysis/raw/mcr07/liga-a-comparisons/` and were attached to Draft PR #10:
+
+| Stage | Comparison panel | SHA-256 |
+| ---: | --- | --- |
+| 1 | `liga-a-stage-1-resource-0.png` | `35c72065fa431f3ceaa00dadcf57f8b3aab4afb2680ab834eb2152487ac54b5c` |
+| 2 | `liga-a-stage-2-resource-1.png` | `2f3adec2ae88452cd1403a623d88bd3ce7e767759150a305d8a0cb2731352ce7` |
+| 3 | `liga-a-stage-3-resource-2.png` | `f822891c5458780728d0ea520e26fefb94500f4c0fd7daad7f2bb7c2d324eef3` |
+| 4 | `liga-a-stage-4-resource-3.png` | `68190a54120bdc54955bb268ce87e1b18fedd4af11572c377890761543312499` |
+| 5 | `liga-a-stage-5-resource-4.png` | `6337803d2357401028bdd663c9f3e5b6f22b4d8fa74b41ea7a5169b0a25b724a` |
+
+These comparisons establish recognizable source-derived road/terrain content
+for Liga A stages 1, 4, and 5 at the native viewer's default camera. Stages 2
+and 3 have visibly incomplete default-map captures, including road portions
+and scenery seen in the original race screenshots. All five omit the original
+vehicle and HUD; all are still missing camera-aligned comparison and full
+scene objects/materials. The remaining Liga categories, their stage-to-row
+mapping, and resource correlations are still open. The broader UI traversal
+reached labels Liga A–G, but has not established whether there are additional
+categories or how the unused strings `Liga I`, `Liga J`, and `Fun-Strecken`
+relate to the selector.
+
+The earlier five-preview-only route is reproducible with the command in the
+preceding evidence record. The two race-resource trace routes used the same
+menu setup; stage 4 confirms after three single-right clicks, and stage 5
+after four. The complete command schedules and raw logs are retained in the
+two run directories above. To capture the corresponding native source raster
+for either new candidate:
 
 ```sh
-MCR03_TIMEOUT_SECONDS=106 MCR03_CAPTURE_DELAY_SECONDS=104 \
-  bash analysis/scripts/run-mcr03-wine.sh \
-    --skip-trailer-after 15 \
-    --click-after 37 82 110 --click-after 39 82 110 \
-    --click-after 47 82 398 --click-after 49 82 398 \
-    --click-after 56 530 410 --click-after 58 530 410 \
-    --click-after 65 443 449 --click-after 67 443 449 \
-    --click-after 78 530 373 --click-after 81 530 373 \
-    --click-after 92 438 432 --capture-at 95 \
-    --click-after 96 513 238 --capture-at 97 \
-    --click-after 98 513 238 --capture-at 99 \
-    --click-after 100 513 238 --capture-at 101 \
-    --click-after 102 513 238 --capture-at 103 \
-    '/run/media/nerver/Asphalt Duell'
+env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY \
+  SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+  SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
+  timeout --signal=TERM --kill-after=3s 30s xvfb-run -a \
+  -s '-screen 0 1280x800x24 +extension GLX +render -noreset' \
+  build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat \
+    --track 3 --capture analysis/raw/mcr07/stage-4-native.ppm
 ```
+
+Use `--track 4` for stage 5. The output remains a partial map raster; it does
+not reproduce the race camera or the missing road segments seen for stages 2
+and 3.

@@ -27,8 +27,12 @@ table's role in the original scene remains unresolved. The viewer accepts all
 50 static selector-table candidate IDs (0–39 and 41–50), and a headless capture
 was produced for each at the shared default camera. These IDs are not all
 established as UI-selectable tracks. Some candidate captures contain black,
-unfilled map regions. Only resource 0 has an original-raster comparison; the
-other 49 candidate IDs have no original/native comparison.
+unfilled map regions. Only resource 0 has a pixel-level original-raster
+comparison. UI and race evidence now maps the five Liga A stages to resources
+0–4; qualitative original/native panels cover all five in Draft PR #10. The
+default raster for stages 2 and 3 misses prominent road/scenery seen in the
+original screenshots, and none of the five pairs is camera-aligned. Other
+candidate IDs have no original/native comparison yet.
 
 ## Build and run
 

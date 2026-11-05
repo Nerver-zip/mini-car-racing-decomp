@@ -201,9 +201,9 @@ tile patterns to a 640×460 RGB565 target before the generic scene pass. The
 native viewer now displays the portable tile-map composition by default and
 retains its diagnostic free-camera view. The viewer now browses and captures
 the partial raster for all 50 static selector-table candidates (0–39 and
-41–50) at one shared default camera; candidate membership is not a verified
-UI track mapping, and some captures contain unfilled black regions. The compositor gets the palette
-parameter from resource header word 2 and uses the captured RGB565 masks. For
+41–50) at one shared default camera; most candidates still lack UI mapping,
+and some captures contain unfilled black regions. The compositor gets the
+palette parameter from resource header word 2 and uses the captured RGB565 masks. For
 course 0 at camera `(5143,1925)`, it matches 293,081 of 294,400 pixels in one
 captured background target; 1,319 pixels differ across 67 tile cells, mostly
 in patterns with nonzero prefix-word counts. The cause is unresolved. An
@@ -211,18 +211,20 @@ active-race capture at the first generic scene call has a 640×460 background
 crop identical to the earlier original course-0 target; the native output
 matches 293,081/294,400 RGB565 words there as well. This confirms the tile
 raster as the visible road/terrain layer in one race state; the car, HUD, and
-full scene remain open. The complete UI track inventory and per-track
-original/native comparison remain open. A bounded
-no-debug selector traversal shows Liga A through Liga G in sequence with the
+full scene remain open. Five Liga A stages are now mapped in order to DAT
+resources 0–4, and five qualitative original/native panels are attached to
+Draft PR #10. Stages 1, 4, and 5 show shared road/terrain content at the
+native viewer's default map camera; stages 2 and 3 have visible road/scenery
+omissions. A bounded no-debug selector traversal shows Liga A through Liga G in sequence with the
 double-right control. Three further presses at G leave the visible label
 unchanged; clicking `Zufall` changes the displayed selection to Liga F in that
-sample. The total category and choice counts, preview-to-resource mapping, and
-remaining static labels are unresolved. The owner notes five stages per Liga,
-a count consistent with the five distinct table triples per ordinary row. The full
+sample. The total category and choice counts, stage mappings beyond Liga A,
+and remaining static labels are unresolved. The owner reports five stages per
+Liga, matching the five distinct table triples per ordinary row. The full
 triples repeat in slots 5–9, while one handler indexes ten positions per row;
 the duplicate half's role is unresolved. A no-input capture shows that the
-blue route highlight animates, so the timed single-right sequence does not
-measure stage count.
+blue route highlight animates; the input-stepped five-state run and race
+resource correlations provide the Liga A stage mapping.
 
 Static analysis traces a resource-0 face record into the face-cell query and
 point-to-face selection path. The generic scene pass uses the course visibility
@@ -260,8 +262,8 @@ selection and a course-face raster path remain unestablished.
 - [x] Implement clipped RGB565 surface composition and match all 99 visible
       pixels from one top-left edge tile against the captured course target.
 - [x] Record 50 static selector-table candidate IDs; add a hash-gated optional
-      map/geometry audit. UI count, labels, and original per-track captures
-      are still unverified.
+      map/geometry audit. Five stages in Liga A are UI-mapped; category count
+      and remaining labels/resource correlations are still unresolved.
 - [x] Extend the native viewer to browse candidate IDs 0–39 and 41–50 and
       capture a partial tile raster for each at the shared default camera.
       This verifies loading/render invocation only; UI mapping and original
@@ -275,6 +277,9 @@ selection and a course-face raster path remain unestablished.
 - [x] Capture a no-debug active-race frame near the start area and one
       active-race `FUN_0044c0c0`/scene-queue entry; attribute the sole queued
       mesh to DAT 261 (row 2, variant 8) from geometry and material comparisons.
+- [x] Verify five Liga A selector states and map stages 1–5 in order to
+      resources 0–4; preserve original race captures and attach qualitative
+      native comparisons for all five. Live row/slot fields remain unsampled.
 - [ ] Connect the observed vehicle pose and render data to the native course
       background, and inspect additional queue states for separate scenery.
 - [ ] Capture a non-empty live point/face sample and trace queued scene objects
@@ -285,11 +290,10 @@ selection and a course-face raster path remain unestablished.
       partial course raster while retaining diagnostic free-camera support.
 - [ ] Investigate the 1,319 remaining pixels and compare more camera and clip
       states; other tracks and display formats remain unverified.
-- [ ] Complete original selector traversal and correlate each displayed
-      choice with a row/slot and DAT resource; obtain race captures for every
-      verified choice.
-- [ ] Produce source-derived native comparison captures for every UI-verified
-      track and document missing scenery/materials.
+- [ ] Complete selector traversal outside Liga A and correlate every stage
+      with a row/slot and DAT resource; obtain original race captures.
+- [ ] Improve native map-camera coverage for Liga A stages 2 and 3, then
+      extend source-derived original/native comparisons to remaining categories.
 - [x] Pass the full local `dev` 28/28 and graphics-free `core` 26/26 gates for
       the current changes, including the canonical 50-candidate DAT audit and
       docs validation.
@@ -300,9 +304,10 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to complete original selector traversal and map each UI choice to its
-row, slot, and DAT resource. In parallel, connect the attributed vehicle pose
-to the native course background, capture a non-empty runtime face query, and
+step is to extend the five-stage mapping from Liga A to the remaining selector
+categories and improve default map-camera coverage for the two visibly
+incomplete Liga A rasters. In parallel, connect the attributed vehicle pose to
+the native course background, capture a non-empty runtime face query, and
 trace additional scene submissions. Then compare each verified track and
 isolate the remaining raster differences across camera/clip states.
 

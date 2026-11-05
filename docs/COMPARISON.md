@@ -170,8 +170,13 @@ Established for the pinned course resources and renderer path:
   the diagnostic height/triangle free-camera view. Each candidate produced a
   headless raster capture at the shared default camera, but some captures have
   unfilled black map regions. Candidate-table membership does not establish UI
-  track selection. Only course 0 at the captured camera is runtime-compared;
-  display masks are fixed to the observed RGB565 mode.
+  track selection. Runtime evidence now maps Liga A stages 1–5 to candidate
+  resources 0–4. Five qualitative original/native panels are attached to Draft
+  PR #10: the default rasters for stages 1, 4, and 5 share visible road/terrain
+  content with their race captures, while stages 2 and 3 miss prominent road
+  and scenery. These panels are not camera-aligned. Only course 0 at the
+  captured camera has an RGB565 word-by-word runtime comparison; display masks
+  are fixed to the observed RGB565 mode.
 
 Not established:
 
@@ -182,8 +187,12 @@ Not established:
   effects. DirectDraw mask acquisition and formats other than the captured
   RGB565 mode are not reproduced. `FUN_00451f30` truncation is reproduced only
   for conversions exercised by table generation.
-- **Track inventory:** full UI choice count, every row/slot-to-name mapping,
-  and original race captures/resource correlations for all choices. The
+- **Track inventory:** category count and complete coverage beyond Liga A are
+  open. The owner reports five stages per Liga; isolated selector/race evidence
+  maps Liga A stages 1–5 to candidate IDs 0–4, and their qualitative comparison
+  panels are in Draft PR #10. The five distinct IDs in static row 0 align with
+  the observed order, but live row/slot field values were not sampled. Original race
+  captures and resource correlations for the other categories remain open. The
   static 50-candidate matrix is in
   [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 - **Level 5:** the first 460 rows of an original active-race target captured at
@@ -191,8 +200,9 @@ Not established:
   byte-for-byte. The native tile raster matches 293,081 of 294,400 RGB565
   words (99.5526%); the PR includes an original/native background pair. The
   separate full race screenshot shows the car and HUD, which are not part of
-  that background comparison. Other tracks and complete native race-scene
-  comparisons remain open.
+  that background comparison. The five Liga A panels provide qualitative
+  visual evidence only; they are not frame-matched. Other tracks and complete
+  native race-scene comparisons remain open.
 - Runtime selection and semantics of individual face records, any visual draw
   path that consumes the course face table, and the complete environment's
   additional scenery/material/object submissions.
@@ -200,5 +210,6 @@ Not established:
 The resulting claim: the visible course tile-raster path runs before generic
 object submission in an active-race frame and is partially reconstructed in
 the native viewer. One original race-background state matches 293,081 of
-294,400 RGB565 words, with 1,319 differences still open. The car, HUD, complete
-original-track inventory, and per-track full-scene comparisons remain open.
+294,400 RGB565 words, with 1,319 differences still open. Liga A's five stages
+map to candidate resources 0–4, but the car, HUD, remaining track inventory,
+and per-track full-scene comparisons remain open.
