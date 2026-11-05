@@ -28,11 +28,14 @@ table's role in the original scene remains unresolved. The viewer accepts all
 was produced for each at the shared default camera. These IDs are not all
 established as UI-selectable tracks. Some candidate captures contain black,
 unfilled map regions. Only resource 0 has a pixel-level original-raster
-comparison. UI and race evidence now maps the five Liga A stages to resources
-0–4; qualitative original/native panels cover all five in Draft PR #10. The
-default raster for stages 2 and 3 misses prominent road/scenery seen in the
-original screenshots, and none of the five pairs is camera-aligned. Other
-candidate IDs have no original/native comparison yet.
+comparison. UI and race/read evidence maps the five Liga A stages to resources
+0–4 and correlates all five Liga B stages in order with resources 5–9. Ten
+qualitative original/native panels are attached to Draft PR #10. Liga A stages
+2 and 3 miss prominent road/scenery in the default map views; Liga B stage 1
+misses volcanic terrain and the race gantry, while stages 2–5 show shared road
+or terrain features. These pairs are not camera-aligned. The live Liga B
+row/slot fields and other categories remain unverified; most other candidate
+IDs have no original/native comparison.
 
 ## Build and run
 
