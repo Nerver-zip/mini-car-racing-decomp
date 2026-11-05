@@ -25,6 +25,7 @@ target_compile_features(mcr_core PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_render_data STATIC
   src/render/catalog_selection.cpp
+  src/render/asphalt_duell_course_tile_map_renderer.cpp
   src/render/asphalt_duell_tile_renderer.cpp
   src/render/material_diagnostic.cpp
   src/render/native_scanline.cpp
@@ -175,6 +176,19 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME asphalt-duell-course-tile-renderer
       COMMAND mcr_course_tile_renderer_tests)
+
+    add_executable(mcr_course_tile_map_renderer_tests
+      tests/course_tile_map_renderer_test.cpp)
+    target_link_libraries(mcr_course_tile_map_renderer_tests
+      PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_course_tile_map_renderer_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_tile_map_renderer_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME asphalt-duell-course-tile-map-renderer
+      COMMAND mcr_course_tile_map_renderer_tests)
 
     add_executable(mcr_course_payload_asset_tests
       tests/course_payload_asset_test.cpp)

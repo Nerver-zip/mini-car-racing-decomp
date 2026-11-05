@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Course World Evidence"
-summary: "Course loader and tile-map evidence, exact runtime pattern correlations, portable tile raster stages, selector candidates, and remaining rendering work."
+summary: "Course loader and tile-map evidence, one-state portable raster comparison, exact runtime tile correlations, selector candidates, and remaining rendering work."
 category: evidence
 status: current
 tags:
@@ -14,21 +14,25 @@ tags:
 
 ## Result
 
-The primary MCR-07 objective is still open. The native viewer remains a
-diagnostic height-field and triangle viewer; it does not yet reconstruct the
-recognizable race environment. An isolated trace located the original course
-background renderer and captured its 640 x 460 RGB565 output. Portable C++
-now decodes the course-map row/cell index, a tile pattern, its working-color
-buffer, and a full RGB565 tile. All 50 static selector-table candidates pass
-the bounded map and geometry parser. Two course-0 map cells match the first
-captured clipped and full tile patterns byte-for-byte. The standalone tile
-path still matches its decoded prefix, working colors, both lookup tables,
-256 full-tile pixels, and 99 pixels from one clipped edge tile. The default
-16-entry palette swizzle is now reconstructed from the scene-owner constructor
-and compared with the runtime helper bytes. RGB565 channel masks now resolve to
-the captured helper shifts and widths. The course parameter is still supplied
-from the runtime capture; other pixel formats, clip bounds, complete
-camera-driven drawing, and native viewer integration remain open.
+The primary MCR-07 objective is still open. The native viewer now opens on a
+portable composition of the visible course tile map and retains its diagnostic
+free-camera geometry view. For the captured course-0 viewport and camera, the
+composed image matches 293,081 of 294,400 RGB565 pixels; 1,319 differ. The
+remaining differences occur across 67 tile cells and are concentrated in
+patterns with nonzero prefix-word counts, but the cause is not established.
+This is one camera-state comparison, not a complete rendering match.
+
+Portable C++ decodes the course-map row/cell index, a tile pattern, its
+working-color buffer, and a full RGB565 tile. All 50 static selector-table
+candidates pass the bounded map and geometry parser. Two course-0 map cells
+match the first captured clipped and full tile patterns byte-for-byte. The
+standalone tile path matches its decoded prefix, working colors, both lookup
+tables, 256 full-tile pixels, and 99 pixels from one clipped edge tile. The
+default 16-entry palette swizzle is reconstructed from the scene-owner
+constructor and compared with the runtime helper bytes. RGB565 channel masks
+resolve to the captured helper shifts and widths. Other pixel formats, clip
+bounds, camera states, complete selectable-track coverage, and original/native
+capture pairs remain open.
 
 **Observed:** the pinned executable calls `FUN_0044bd80` before the generic
 scene pass. That routine submits course tile patterns to `FUN_00406f10` and
@@ -47,13 +51,13 @@ separate from the visible background raster in the captured scene. Its
 complete role is not proven; the sampled renderer mesh used separate vertex
 and face buffers.
 
-**Unverified:** a source-derived native course scene, portable connection of
-the course palette parameter to lookup generation, DirectDraw mask acquisition
-outside the captured RGB565 mode, other clipped edges and camera states,
-original materials and scenery outside the captured background,
-selector-to-display name mapping, complete selectable-track coverage, and
-original-versus-native visual comparison. No screenshot or runtime buffer is
-used as a substitute for a portable implementation.
+**Unverified:** the cause of the 1,319 remaining pixel differences, other
+clipped edges and camera states, DirectDraw mask acquisition outside the
+captured RGB565 mode, original materials and scenery outside the captured
+background, selector-to-display name mapping, complete selectable-track
+coverage, and original/native screenshot pairs for every identified track.
+The diagnostic height/triangle view is not claimed to reproduce the original
+scene geometry.
 
 ## Reference identity and runtime correlation
 
@@ -146,14 +150,23 @@ mapped cell slots and 2,069,287 non-null tile-pattern references. The audit
 does not establish that all candidates are UI-selectable.
 
 In `FUN_0044bd80`, instructions `0x44bdcf–0x44bde4` calculate the first tile
-indices with signed floor division by 16. The y row range is clamped to
+indices with signed division by 16 rounded toward zero. The x86 sequence uses
+`CDQ`, masks the sign extension to `0xf`, adds that bias, then arithmetic-
+shifts by four; this differs from mathematical floor for negative values. The
+same pattern calculates inclusive last indices at `0x44be04–0x44be27`. The y row range is clamped to
 `0..511` at `0x44bdeb–0x44be37`. Row bounds and row pointers are read from the
 loader-built object at `0x44be8d`, `0x44becf`, and `0x44bf41–0x44bf63`; cell
 entries are selected by `column - minimum`. Fully contained 16×16 tiles call
 `FUN_00406f10` at `0x44bfab`, while edge tiles use `FUN_00406f50` at
 `0x44c034`. The address arithmetic implies a screen origin of
 `(tile_column * 16 - camera_x, tile_row * 16 - camera_y)` for the observed
-viewport. The loop is not yet implemented as a portable renderer.
+viewport. The portable compositor in
+`src/render/asphalt_duell_course_tile_map_renderer.cpp` follows this traversal,
+uses signed resource header word 2 for the pattern lookup, and uses the
+captured RGB565 masks for format-field resolution. It writes a packed 640×460
+RGB565 surface. The native viewer displays this partial raster by default and
+supports 16-pixel panning. The pixel-format masks are still fixed to the one
+observed display mode.
 
 The course-0 runtime trace in run `20261105T042318Z-2116696` logged viewport
 `(0,0)..(639,459)`, pitch 640, and camera `(5143,1925)`. Thus the first
@@ -170,9 +183,42 @@ build/core/mcr_course_payload_asset_tests \
   --runtime-capture analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696
 ```
 
+## Portable raster comparison
+
+The 640×460 `mcr07-course-render-target.rgb565` in run
+`20261105T042318Z-2116696` was captured after `FUN_0044bd80` and before the
+generic scene pass. At camera `(5143,1925)`, the portable compositor produced
+293,081 exact pixels out of 294,400 (99.5526%); 1,319 pixels differ.
+Differences occur in 67 tile cells and are concentrated in cells whose
+compressed pattern has a nonzero prefix-word count. The first mismatch is at
+`(548,6)` (`0xffff` portable, `0x0020` captured). This observation does not
+identify the responsible operation, and no additional original-runtime run
+was used to isolate it.
+The corresponding original screenshot is from the course-selection UI, not a
+race frame; it establishes the course background at this render call, not
+vehicle, HUD, or complete scene-object parity.
+
+Reproduce the full RGB565 comparison with the local canonical DAT and ignored
+capture directory. The command also writes the portable PPM and raw RGB565
+surface under `analysis/raw/`. Exit status 0 confirms the recorded 293,081-pixel
+baseline; it does not mean the image fully matches the original.
+
+```sh
+build/dev/mcr_course_tile_map_renderer_tests \
+  --runtime-compare extracted/asphalt-duell/datfile.dat \
+  analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696 \
+  analysis/raw/mcr07/course0-native-replay.ppm
+```
+
+The native viewer now displays this raster path by default; `--diagnostic`
+selects the geometry view. See
+[MCR-07 native course viewer](../../docs/MCR-07-TRACK-WORLD-VIEWER.md) for
+build and control details.
+
 The signed tile-index arithmetic and these two map-cell correlations are
 verified for this function state. Other camera positions, clipped edges,
-lookup-input initialization and whole-frame output remain open.
+lookup-input initialization, and fidelity beyond this one full-frame
+comparison remain open.
 
 ## Visible course raster and tile decompression
 
@@ -326,18 +372,15 @@ under `analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696/`.
     capture. Other display formats and DirectDraw acquisition remain
     unverified.
 
-The exact comparison verifies one captured helper-input state, one full tile,
-and one top-left clipped tile; it is not a full-resource render comparison.
-The pattern lookup now uses the constructor-derived palette swizzle; its
-course parameter is still supplied from the runtime capture (the course loader
-copies resource header word 2 to object `+0x37f8`). The pixel-format lookup
-uses masks from the captured RGB565 DirectDraw mode, resolved by the portable
-field helper and compared against the six captured helper fields. Connecting
-the parsed course parameter to the pattern generator and selecting format
-masks in the native viewer remain open. Auxiliary initialization in
-`FUN_004070a0`, the `FUN_0044bd80` tile loop, clip cases beyond the one
-verified edge tile, and additional camera positions remain incomplete. The
-native viewer does not yet display these source-derived pixels.
+The helper-level comparisons verify one captured input state, one full tile,
+and one top-left clipped tile. The portable course compositor additionally
+matches 293,081 pixels in one 640×460 runtime target. Its course parameter is
+read from resource header word 2; its RGB565 masks remain the captured
+`f800/07e0/001f` values rather than being acquired from DirectDraw. Auxiliary
+initialization in `FUN_004070a0`, the cause of remaining mismatches, clip cases
+beyond the captured edges, and additional camera positions remain incomplete.
+The native viewer displays the composed raster and retains the diagnostic
+geometry view; this does not establish a complete original scene match.
 
 ## Selector-table candidates
 
@@ -354,7 +397,7 @@ been made. Only resource IDs 0, 1, and 2 have isolated started-race captures
 and runtime resource-selection evidence. All 50 table candidates pass the
 hash-gated `course-candidate-local-asset` map/geometry parser and
 geometry-preparation audit; only IDs 0–2 can be
-opened by the current native diagnostic viewer. The per-candidate matrix is
+opened by the current native course viewer. The per-candidate matrix is
 in [MCR-07 track inventory](MCR-07-TRACK-INVENTORY.md).
 
 ## Canonical decode results
@@ -366,20 +409,22 @@ in [MCR-07 track inventory](MCR-07-TRACK-INVENTORY.md).
 | 2 | 3,430,440 | 64 x 64 | `[-1.1442307, 1.1745133]` | 452 | 542 | half extent 15; grid 32; cell 0.9375 |
 
 Every first-three face index is signed, nonnegative, and within its resource's
-vertex count. The native viewer composes one height-field surface and all
-source triangles. It uses a false-color height ramp, generated display
-normals, a fixed orange triangle color, axes, and a diagnostic camera. These
-choices aid inspection and are not recovered original rendering behavior.
+vertex count. The native viewer displays the partial tile-map raster by
+default and retains the height-field/triangle free-camera view. That 3D view
+uses a false-color height ramp, generated display normals, a fixed orange
+triangle color, axes, and a diagnostic camera. Those choices aid inspection
+and are not recovered original rendering behavior.
 
 ## Native viewer and visual evidence
 
 Build target: `mcr_track_viewer`. The viewer opens the user's local canonical
 DAT path, loads resource 0 by default, and accepts resources 0, 1, or 2. It
 shows the loaded resource ID, byte size, grid and mesh counts, elevation
-range, and graphics implementation. Controls are WASD movement, Q/E vertical
-movement, right-mouse look, Shift for faster movement, R to reset, keys 0–2
-for resource selection, F wireframe, H height field, M triangle data, X axes,
-and Escape to quit.
+range, and graphics implementation. Arrow keys pan the course raster by 16
+pixels; V switches to the diagnostic 3D view. There, WASD moves the camera,
+Q/E moves vertically, right-mouse turns the view, Shift moves faster, and R
+resets the camera. Keys 0–2 select resources; F toggles wireframe, H the
+height field, M triangle data, X axes; Escape quits.
 
 The ignored native captures produced during this milestone are
 `analysis/raw/mcr07-ghidra/track0-default.png`, `track0-alt.png`,
@@ -388,12 +433,15 @@ default and an alternate pose; the other two resources show distinct
 height-field and triangle layouts. The PR uses GitHub-hosted attachments for
 review; the local capture files are not committed.
 
-Representative resource-0 original-game capture:
+Representative resource-0 original-game screenshot:
 `analysis/raw/runtime-traces/mcr03/followup/20261103T134051Z-1461740/screen.png`.
 It depicts the lush initial race environment. Resource 1's run capture shows
-the distinct desert course. The original screenshots provide course identity
-and visual context only; there is no frame-matched image or coordinate
-comparison against the diagnostic viewer.
+the distinct desert course. The screenshots provide course identity and visual
+context. They are not paired frame-for-frame with the native viewer. Separately,
+the 640×460 course background target from run
+`20261105T042318Z-2116696` is compared with the portable compositor at one
+captured camera state; the rest of the race scene and other tracks remain
+unmatched.
 
 ## Reproduction
 
@@ -442,14 +490,14 @@ ctest --preset dev -R asphalt-duell-course-tile-pattern --output-on-failure
 
 The parser follows the traced layout and is bounds checked; successful
 canonical decoding is not proof that every field or call side effect has been
-reconstructed. The native output is a diagnostic spatial visualization, not
-an original-renderer match. No vehicle physics, race behavior, texture or
-scenery reconstruction was added.
+reconstructed. The course raster matches most pixels for one captured
+background state but still has 1,319 differences. The 3D output is a
+diagnostic spatial visualization, not an original-renderer match. No vehicle
+physics, race behavior, texture or additional scenery reconstruction was
+added.
 
-The next implementation step is to feed the verified lookup generators from
-course-loader state, implement the `FUN_0044bd80` tile loop, and verify further
-clipped-draw and camera cases. Then integrate a source-derived native
-environment and compare it against original captures. In parallel, correlate
-ordinary selector rows and the special row with visible names and determine
-the complete UI track count. MCR-07 remains in progress until a recognizable
-native environment, inventory coverage, and comparison requirements are met.
+The next technical steps are to isolate the remaining tile-color differences,
+verify additional clipped-draw and camera cases, correlate ordinary selector
+rows and the special row with visible names, determine the UI track inventory,
+and capture original/native pairs for each identified track. MCR-07 remains in
+progress until inventory coverage and comparison requirements are met.

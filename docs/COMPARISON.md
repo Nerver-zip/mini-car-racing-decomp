@@ -135,40 +135,46 @@ Established for the pinned course resources and renderer path:
   131,072-byte pattern lookup and 1,048,576-byte pixel-format lookup match the
   original capture in isolated run `20261105T042318Z-2116696`. Pattern lookup
   generation constructs the default 4×4 swizzle from the owner constructor;
-  its course parameter still comes from the runtime capture. The pixel-format
-  fields are derived from the RGB565 masks logged for that run and match all
-  six captured helper values. This proves those paths for one
-  course-0 state, not a whole-resource, broader clipped-tile, or full-renderer
-  match. The course-0 map entries for row 120/column 321 and row 121/column
-  322 also match their 1,024-byte runtime pattern captures exactly.
+  the map compositor supplies the signed palette parameter from resource
+  header word 2. The pixel-format fields use the captured RGB565 masks and
+  match all six captured helper values. A portable 640×460 course-0 composition
+  matches 293,081/294,400 pixels at camera `(5143,1925)`; the remaining 1,319
+  pixels span 67 tile cells and are concentrated in nonzero-prefix patterns.
+  This is one background state, not a whole-resource or full-renderer match.
+  The map entries for row 120/column 321 and row 121/column 322 also match
+  their 1,024-byte runtime pattern captures exactly.
 - **Observed original path:** the frame calls `FUN_0044bd80` before generic
   scene submission. The original process rendered a recognizable course
   background into a captured 640×460 RGB565 target; tile pattern, intermediate
   color data, and lookup buffers were also captured locally.
-- **Native diagnostic output:** the viewer still shows only decoded height and
-  triangle data for resources 0–2. Colors and lighting remain diagnostic.
+- **Native output:** the viewer displays a partial source-derived tile raster
+  for resources 0–2 and retains the diagnostic height/triangle free-camera
+  view. Only course 0 at the captured camera is runtime-compared; display masks
+  are fixed to the observed RGB565 mode.
 
 Not established:
 
-- **Level 3:** remapped runtime patterns beyond the captured state, clipped
-  RGB565 draws beyond the one tested top-left crop, a complete camera-driven
-  map draw loop (only one state is correlated), exact height interpolation,
-  face-cell lookup, auxiliary table initialization, and original object
-  initialization side effects. DirectDraw mask acquisition and formats other
-  than the captured RGB565 mode are not reproduced. `FUN_00451f30` truncation
-  is reproduced only for conversions exercised by the table-generation path.
+- **Level 3:** the cause of the 1,319 remaining full-frame differences,
+  remapped patterns outside the captured state, other camera positions and
+  clip edges, exact height interpolation, face-cell lookup, auxiliary table
+  initialization, and original object initialization side effects. DirectDraw
+  mask acquisition and formats other than the captured RGB565 mode are not
+  reproduced. `FUN_00451f30` truncation is reproduced only for conversions
+  exercised by table generation.
 - **Track inventory:** full UI choice count, every row/slot-to-name mapping,
   and original race captures/resource correlations for all choices. The
   static 50-candidate matrix is in
   [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
-- **Level 5:** no source-derived native course background or original/native
-  comparison exists. The original raster capture is not a native render, and
-  the current diagnostic viewer is not a substitute.
+- **Level 5:** one source-derived course background state matches 293,081 of
+  294,400 RGB565 pixels. The comparison is against the original render target,
+  not a full race screenshot pair. The rest of the visible race scene, all
+  other track backgrounds, and per-track original/native screenshot pairs
+  remain open.
 - The exact role of every 28-byte face record and the complete environment's
   additional scenery/material/object submissions.
 
-The resulting claim: the visible original course-background path is identified;
-one captured state's lookup tables and one tile's decode, working colors, and
-full RGB565 output are compared against runtime buffers. The native viewer
-still has no source-derived environment, and MCR-07 has not met its
-track-coverage or visual-comparison gates.
+The resulting claim: the visible original course-background path is identified
+and partially reconstructed in the native viewer. Helpers and one composed
+background state have runtime comparisons, with 1,319 pixel differences still
+open. The full original-track inventory, race-scene reconstruction and
+per-track visual-comparison gates are not met.

@@ -50,7 +50,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Evidence-supported architecture and implementation boundaries. |
 | [ROADMAP.md](ROADMAP.md) | Milestones and exit gates. |
 | [MCR-05-NATIVE-VEHICLE-VIEWER.md](MCR-05-NATIVE-VEHICLE-VIEWER.md) | Viewer usage, controls and catalog-validation command. |
-| [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md) | Diagnostic course viewer build, controls, and headless capture; visible tile-raster port is pending. |
+| [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md) | Partial source-derived course-raster viewer plus diagnostic free-camera controls and headless capture. |
 | [LEGAL.md](LEGAL.md) | Copyright and distribution boundary. |
 | [assets/README.md](../assets/README.md) | Rules for redistributable assets. |
 | [mods/README.md](../mods/README.md) | Future modding design (no format exists). |
@@ -109,7 +109,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md](../analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md) | Native renderer evidence. |
 | [analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md) | MCR-06 appearance evidence (large; search by `FUN_` name). |
 | [analysis/evidence/MCR-06-STAGE-MATRIX.md](../analysis/evidence/MCR-06-STAGE-MATRIX.md) | 104-resource stage matrix: one generator-owned marked block plus hand-maintained dated evidence; regeneration refuses to overwrite manual content. |
-| [analysis/evidence/MCR-07-COURSE-WORLD.md](../analysis/evidence/MCR-07-COURSE-WORLD.md) | Course loader, spatial consumers, traced visible tile-raster path, decoder evidence, and remaining gaps. |
+| [analysis/evidence/MCR-07-COURSE-WORLD.md](../analysis/evidence/MCR-07-COURSE-WORLD.md) | Course loader and spatial consumers, visible tile-raster implementation, one-state runtime comparison, and remaining gaps. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
 
 ## Architecture decisions

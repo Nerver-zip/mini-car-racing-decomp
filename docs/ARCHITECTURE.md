@@ -135,11 +135,13 @@ the [viewer guide](MCR-05-NATIVE-VEHICLE-VIEWER.md).
 
 The course viewer follows the same boundary: `mcr_core` owns the bounded
 course payload decoder, `mcr_vehicle_render_data` prepares graphics-free
-height-field and triangle vertices, `mcr_native_track_renderer` owns SDL3 and
-OpenGL 3.3 Core objects, and `mcr_track_viewer` owns local DAT reads, resource
-selection, input, and camera state. Its source data is limited to the decoded
-course prefix for resources 0–2. The diagnostic terrain ramp and triangle
-color do not establish the original materials or drawing path. See the
+height-field and triangle vertices plus the partial course tile-map rasterizer,
+`mcr_native_track_renderer` owns SDL3 and OpenGL 3.3 Core objects, and
+`mcr_track_viewer` owns local DAT reads, resource selection, input, and camera
+state. Its source data is limited to decoded course resources 0–2. The raster
+matches 293,081/294,400 pixels for one course-0 background state; its RGB565
+masks are fixed to the captured mode. The diagnostic terrain ramp and triangle
+color do not establish the original spatial geometry's visible role. See the
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md) and
 [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md).
 

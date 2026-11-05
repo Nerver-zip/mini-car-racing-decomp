@@ -1,6 +1,6 @@
 ---
 title: "Asphalt Duell Course World Payload"
-summary: "Course tile-map row/cell index, height/triangle prefix, and partially recovered visible tile-pattern bitstream; palette and camera raster integration remain open."
+summary: "Course tile-map row/cell index, height/triangle prefix, and partially recovered visible tile-pattern bitstream with one camera-state raster comparison."
 category: specification
 status: current
 tags:
@@ -15,9 +15,10 @@ tags:
 
 This specification covers the bounded course-map row/cell index, height and
 triangle prefix, and one compressed-pattern stage used by the original course
-background renderer. The default palette swizzle is constructor state; the
-course palette parameter and camera-dependent rasterization are not yet
-connected to the portable renderer.
+background renderer. The native compositor now feeds resource header word 2
+into pattern-lookup generation and follows the visible map traversal. It
+matches 293,081 of 294,400 pixels in one captured course-0 background state;
+other camera positions, clip bounds and resources remain unverified.
 
 ## Scope and confidence
 
@@ -202,10 +203,13 @@ The game next builds a 768-byte working-color buffer and uses a 131,072-byte
 lookup table before writing RGB565 pixels. Portable code implements
 `FUN_00406da0` and the full-tile `FUN_004073c0` path, constructs the default
 palette swizzle from the owner constructor, and resolves RGB565 masks to
-pixel-format shifts and widths. The pattern-table course parameter is still
-supplied from the runtime capture. The generated tables and one full tile
-match a single captured course-0 state; one top-left `FUN_00407610` clipped
-call also matches its 99 visible pixels. Course-map row/cell lookup is now
-decoded; connecting the course parameter to lookup generation, other clip
-bounds, camera-dependent tile selection, and viewer presentation remain open.
-A standalone rendered tile is not yet a complete course scene.
+pixel-format shifts and widths. The compositor supplies the course parameter
+from resource header word 2; it uses the RGB565 masks observed in the captured
+DirectDraw mode. The generated tables and one full tile match a captured
+course-0 state; one top-left `FUN_00407610` clipped call also matches its 99
+visible pixels. The camera-driven map loop is connected to the viewer. Its
+640×460 output has 1,319 pixel differences from the captured background,
+across 67 tile cells and concentrated in patterns with nonzero prefix-word
+counts. The cause remains unverified. Other camera positions, clip bounds,
+display formats and additional track resources remain open. A background
+comparison at one state does not establish the complete race scene.

@@ -37,8 +37,9 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
 - Native SDL3/OpenGL vehicle viewer for all 104 known vehicle resources
   (8 model rows × 13 variants), with indexed textures, supported wheel
   assembly and an optional integer scanline preview.
-- Native SDL3/OpenGL free-camera course viewer for DAT resources 0, 1, and 2.
-  It draws decoded 64×64 elevation grids and source triangle records in
+- Native SDL3/OpenGL course viewer for DAT resources 0, 1, and 2. It opens on
+  the partial course tile raster; `V` switches to the retained free-camera
+  view of decoded 64×64 elevation grids and source triangle records in
   diagnostic colors.
 - The original course background path is traced through `FUN_0044bd80` and
   its tile helpers. One isolated run captured the complete 640×460 RGB565
@@ -47,15 +48,16 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
   RGB565 masks to the channel shifts and widths. It uses those results with
   the captured course parameter to generate both lookup tables and matches
   all table bytes, the first 256 decoded words, working colors, and the tile's
-  256 RGB565 pixels. One top-left clipped tile also matches all 99
-  visible pixels. The 512-row course map is decoded for all 50 static
-  candidates; two course-0 map cells match captured tile patterns exactly.
-  No course raster is rendered by the native viewer yet.
+  256 RGB565 pixels. One top-left clipped tile also matches all 99 visible
+  pixels. The portable 512-row map compositor reproduces 293,081 of 294,400
+  pixels for one captured course-0 camera state. It has 1,319 mismatches over
+  67 tile cells; the concentration in nonzero-prefix patterns is observed but
+  its cause is unknown. The compositor is displayed in the native viewer.
 - Portable C++ libraries for the DAT index, record chain, resource 139,
   vehicle and course payloads, plus graphics-free render data.
 - Isolated headless Wine/Xvfb runner for original-game observation.
 - Not a playable game. Vehicle physics, collision response, race logic, audio,
-  scenery, and original course materials remain unimplemented.
+  and the complete race-scene object/material pipeline remain unimplemented.
 
 ## Verified capabilities
 
@@ -82,11 +84,10 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
 Remaining MCR-06 items are listed in [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md).
 MCR-07 follow-up questions:
 
-1. Connect resource header word 2 to the pattern lookup, provide the selected
-   pixel-format masks to the field resolver, implement the `FUN_0044bd80` tile
-   loop, and verify further clipped-draw and camera cases so the native viewer
-   can compose the environment. The default 4×4 palette swizzle and the
-   captured RGB565 field derivation are already implemented and compared.
+1. Isolate the remaining 1,319 course-0 raster differences and verify more
+   clipped-edge and camera states. The parsed course parameter now feeds the
+   pattern lookup; the viewer currently uses the captured RGB565 masks rather
+   than acquiring a host format.
 2. Traverse the original course selector, correlate every displayed choice
    with its row/slot and resource ID, and collect race captures for each.
 3. Compare native renders with original course frames and document missing
@@ -97,17 +98,12 @@ MCR-07 follow-up questions:
 
 ## Next technical milestone
 
-MCR-07 has identified the visible course background renderer and matched one
-captured state: the portable code constructs the default palette swizzle from
-the owner constructor, resolves the RGB565 channel masks, and uses the
-captured course parameter to generate both full lookup tables. It matches
-those outputs plus one tile's decoded prefix, working colors, and full RGB565
-output. It also matches 99 pixels from one clipped edge tile.
-The course map tables are decoded for all 50 static candidates, and two map
-cell patterns match the capture exactly. Connecting the course parameter and
-selected format masks to lookup generation, the portable tile loop, other
-clip bounds and camera cases, and viewer integration remain open. Track
-inventory and original/native comparisons remain acceptance blockers.
+MCR-07 has identified the visible course background renderer and connected
+the portable map traversal to the native viewer. One course-0 state matches
+293,081/294,400 RGB565 pixels; the remaining tile differences are unresolved.
+Track-selector coverage, original/native pairs for every identified track,
+additional camera and clipping comparisons, and the role of the diagnostic
+geometry in visible drawing remain open acceptance items.
 Continue to defer gameplay and physics until their own evidence and scope are
 ready.
 

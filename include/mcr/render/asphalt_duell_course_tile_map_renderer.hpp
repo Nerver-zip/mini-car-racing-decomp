@@ -1,0 +1,59 @@
+#pragma once
+
+#include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/render/asphalt_duell_tile_renderer.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <variant>
+#include <vector>
+
+namespace mcr::render {
+
+struct AsphaltDuellCourseTileMapRequest {
+    std::size_t width{};
+    std::size_t height{};
+    std::int32_t camera_x{};
+    std::int32_t camera_y{};
+    std::uint16_t clear_pixel{};
+};
+
+struct AsphaltDuellCourseTileMapImage {
+    std::size_t width{};
+    std::size_t height{};
+    std::vector<std::uint16_t> pixels;
+};
+
+enum class AsphaltDuellCourseTileMapErrorCode {
+    invalid_dimensions,
+    camera_extent_overflow,
+    unsupported_pattern_lookup,
+    tile_pattern_decode_failed,
+    tile_color_expansion_failed,
+    tile_rasterization_failed,
+};
+
+struct AsphaltDuellCourseTileMapError {
+    AsphaltDuellCourseTileMapErrorCode code{};
+    std::size_t row{};
+    std::int32_t column{};
+    std::size_t resource_offset{};
+    std::size_t detail_code{};
+};
+
+using AsphaltDuellCourseTileMapResult =
+    std::variant<AsphaltDuellCourseTileMapImage,
+                 AsphaltDuellCourseTileMapError>;
+
+// Reconstructs the visible RGB565 course background through the tile-map
+// traversal in FUN_0044bd80. Coordinates are course-raster pixels; the target
+// is tightly packed with pitch equal to width. The palette parameter comes
+// from resource header word 2. The caller supplies display fields resolved
+// from a supported pixel format.
+[[nodiscard]] AsphaltDuellCourseTileMapResult
+render_asphalt_duell_course_tile_map_rgb565(
+    const mcr::formats::AsphaltDuellCoursePayloadView& course,
+    const AsphaltDuellPixelFormatFields& pixel_format,
+    const AsphaltDuellCourseTileMapRequest& request);
+
+} // namespace mcr::render

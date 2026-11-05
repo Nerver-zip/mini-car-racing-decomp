@@ -130,6 +130,27 @@ void main() {
 }
 )glsl";
 
+constexpr const char* raster_vertex_shader = R"glsl(
+#version 330 core
+layout(location = 0) in vec2 aPosition;
+layout(location = 1) in vec2 aTexCoord;
+out vec2 vTexCoord;
+void main() {
+    gl_Position = vec4(aPosition, 0.0, 1.0);
+    vTexCoord = aTexCoord;
+}
+)glsl";
+
+constexpr const char* raster_fragment_shader = R"glsl(
+#version 330 core
+in vec2 vTexCoord;
+uniform sampler2D uRaster;
+out vec4 outColor;
+void main() {
+    outColor = texture(uRaster, vTexCoord);
+}
+)glsl";
+
 struct GpuVertex {
     float position[3]{};
     float color[3]{};
@@ -167,12 +188,28 @@ struct NativeTrackRenderer::Impl {
         }
     };
 
+    struct GpuRaster {
+        GLuint vao{};
+        GLuint vbo{};
+        GLuint texture{};
+        GLsizei width{};
+        GLsizei height{};
+
+        ~GpuRaster() {
+            if (texture != 0U) glDeleteTextures(1, &texture);
+            if (vbo != 0U) glDeleteBuffers(1, &vbo);
+            if (vao != 0U) glDeleteVertexArrays(1, &vao);
+        }
+    };
+
     SDL_Window* window{};
     SDL_GLContext context{};
     GLuint program{};
+    GLuint raster_program{};
     bool sdl_initialized{};
     std::string graphics_info;
     std::unique_ptr<GpuScene> scene;
+    std::unique_ptr<GpuRaster> course_raster;
 
     explicit Impl(const NativeTrackRendererConfig& config) {
         (void)SDL_SetHint(SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER, "skip");
@@ -207,6 +244,8 @@ struct NativeTrackRenderer::Impl {
                 std::to_string(minor) + " / " +
                 reinterpret_cast<const char*>(renderer);
             program = make_program(vertex_shader, fragment_shader);
+            raster_program = make_program(raster_vertex_shader,
+                                          raster_fragment_shader);
             glEnable(GL_DEPTH_TEST);
             glDepthFunc(GL_LEQUAL);
             glDisable(GL_CULL_FACE);
@@ -222,7 +261,10 @@ struct NativeTrackRenderer::Impl {
     void cleanup() noexcept {
         if (context != nullptr && window != nullptr)
             (void)SDL_GL_MakeCurrent(window, context);
+        course_raster.reset();
         scene.reset();
+        if (raster_program != 0U) glDeleteProgram(raster_program);
+        raster_program = 0U;
         if (program != 0U) glDeleteProgram(program);
         program = 0U;
         if (context != nullptr) SDL_GL_DestroyContext(context);
@@ -304,6 +346,65 @@ struct NativeTrackRenderer::Impl {
         glBindVertexArray(0);
         return replacement;
     }
+
+    [[nodiscard]] std::unique_ptr<GpuRaster> make_course_raster(
+        std::size_t width, std::size_t height,
+        std::span<const std::uint16_t> pixels) {
+        if (width == 0U || height == 0U ||
+            width > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) ||
+            height > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) ||
+            width > std::numeric_limits<std::size_t>::max() / height ||
+            pixels.size() != width * height ||
+            width * height > std::numeric_limits<std::size_t>::max() / 3U) {
+            throw std::runtime_error("course raster dimensions or storage are invalid");
+        }
+
+        std::vector<std::uint8_t> rgb(width * height * 3U);
+        for (std::size_t pixel = 0; pixel < pixels.size(); ++pixel) {
+            const auto packed = pixels[pixel];
+            const auto red = static_cast<std::uint8_t>((packed >> 11U) & 0x1fU);
+            const auto green = static_cast<std::uint8_t>((packed >> 5U) & 0x3fU);
+            const auto blue = static_cast<std::uint8_t>(packed & 0x1fU);
+            rgb[pixel * 3U] = static_cast<std::uint8_t>((red << 3U) | (red >> 2U));
+            rgb[pixel * 3U + 1U] =
+                static_cast<std::uint8_t>((green << 2U) | (green >> 4U));
+            rgb[pixel * 3U + 2U] = static_cast<std::uint8_t>((blue << 3U) | (blue >> 2U));
+        }
+
+        auto replacement = std::make_unique<GpuRaster>();
+        replacement->width = static_cast<GLsizei>(width);
+        replacement->height = static_cast<GLsizei>(height);
+        constexpr std::array<float, 16> quad{
+            -1.0F, -1.0F, 0.0F, 1.0F,
+             1.0F, -1.0F, 1.0F, 1.0F,
+            -1.0F,  1.0F, 0.0F, 0.0F,
+             1.0F,  1.0F, 1.0F, 0.0F,
+        };
+        glGenVertexArrays(1, &replacement->vao);
+        glGenBuffers(1, &replacement->vbo);
+        glBindVertexArray(replacement->vao);
+        glBindBuffer(GL_ARRAY_BUFFER, replacement->vbo);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad.data(), GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
+                              reinterpret_cast<const void*>(2U * sizeof(float)));
+        glGenTextures(1, &replacement->texture);
+        glBindTexture(GL_TEXTURE_2D, replacement->texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8,
+                     replacement->width, replacement->height, 0,
+                     GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glBindVertexArray(0);
+        return replacement;
+    }
 };
 
 NativeTrackRenderer::NativeTrackRenderer(const NativeTrackRendererConfig& config)
@@ -326,6 +427,14 @@ void NativeTrackRenderer::replace_scene(const TrackWorldMesh& mesh) {
     impl_->scene.swap(replacement);
 }
 
+void NativeTrackRenderer::replace_course_raster_rgb565(
+    std::size_t width, std::size_t height,
+    std::span<const std::uint16_t> pixels) {
+    impl_->make_current();
+    auto replacement = impl_->make_course_raster(width, height, pixels);
+    impl_->course_raster.swap(replacement);
+}
+
 void NativeTrackRenderer::draw(const FreeCamera& camera,
                                const NativeTrackFrameOptions& options) {
     impl_->make_current();
@@ -334,6 +443,43 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
     const auto height = std::max(options.height, 1);
     glViewport(0, 0, width, height);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    if (options.show_course_raster) {
+        if (impl_->course_raster == nullptr)
+            throw std::runtime_error("no course raster is loaded");
+        const auto raster_aspect =
+            static_cast<double>(impl_->course_raster->width) /
+            static_cast<double>(impl_->course_raster->height);
+        const auto viewport_aspect = static_cast<double>(width) /
+                                     static_cast<double>(height);
+        int raster_width = width;
+        int raster_height = height;
+        if (raster_aspect > viewport_aspect) {
+            raster_height = std::max(
+                1, static_cast<int>(static_cast<double>(width) / raster_aspect));
+        } else {
+            raster_width = std::max(
+                1, static_cast<int>(static_cast<double>(height) * raster_aspect));
+        }
+        glViewport((width - raster_width) / 2, (height - raster_height) / 2,
+                   raster_width, raster_height);
+        glDisable(GL_DEPTH_TEST);
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        glUseProgram(impl_->raster_program);
+        glUniform1i(glGetUniformLocation(impl_->raster_program, "uRaster"), 0);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, impl_->course_raster->texture);
+        glBindVertexArray(impl_->course_raster->vao);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glBindVertexArray(0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glUseProgram(0);
+        glEnable(GL_DEPTH_TEST);
+        const auto error = glGetError();
+        if (error != GL_NO_ERROR)
+            throw std::runtime_error("OpenGL course raster draw failed with error " +
+                                     std::to_string(error));
+        return;
+    }
     glPolygonMode(GL_FRONT_AND_BACK, options.wireframe ? GL_LINE : GL_FILL);
     const auto matrices = camera.matrices(width, height);
     const auto mvp = multiply(matrices.projection, matrices.view);

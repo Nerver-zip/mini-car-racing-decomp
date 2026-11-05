@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,7 @@ struct NativeTrackFrameOptions {
     bool show_heightfield{true};
     bool show_triangle_mesh{true};
     bool show_world_axes{true};
+    bool show_course_raster{};
 };
 
 class NativeTrackRenderer {
@@ -41,6 +43,9 @@ public:
     [[nodiscard]] SDL_Window* window() const noexcept;
     [[nodiscard]] std::string graphics_description() const;
     void replace_scene(const TrackWorldMesh& mesh);
+    void replace_course_raster_rgb565(
+        std::size_t width, std::size_t height,
+        std::span<const std::uint16_t> pixels);
     void draw(const FreeCamera& camera,
               const NativeTrackFrameOptions& options = {});
     void present();

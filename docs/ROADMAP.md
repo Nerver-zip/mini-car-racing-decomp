@@ -196,20 +196,16 @@ The detailed static/runtime evidence and dated research chronology remain in
 
 ## MCR-07 — Reconstruct the actual race environment
 
-The original course background renderer is now traced: `FUN_0044bd80` draws
-course tile patterns to a 640×460 RGB565 target before the generic scene pass.
-The current native viewer still draws only height/triangle diagnostics.
-Portable code builds the default palette swizzle from the owner constructor
-and resolves the captured RGB565 channel masks to shifts and widths. It uses
-those fields with the captured course parameter to generate the full 128 KiB
-pattern lookup and 1 MiB pixel-format lookup, matching every byte for one
-state. It also matches one captured course-0 tile through its final 16×16
-pixels. The 512-row course map decodes for all 50 static candidates; two
-map-cell patterns match runtime captures byte-for-byte. Portable connection
-of the course parameter and selected display masks, the camera-driven tile
-loop, and clip bounds beyond one top-left tile remain incomplete. MCR-07 is in
-progress; recognizable native environment reconstruction and original/native
-comparison remain open.
+The original course background renderer is traced: `FUN_0044bd80` draws course
+tile patterns to a 640×460 RGB565 target before the generic scene pass. The
+native viewer now displays the portable tile-map composition by default and
+retains its diagnostic free-camera view. The compositor gets the palette
+parameter from resource header word 2 and uses the captured RGB565 masks. For
+course 0 at camera `(5143,1925)`, it matches 293,081 of 294,400 pixels in one
+captured background target; 1,319 pixels differ across 67 tile cells, mostly
+in patterns with nonzero prefix-word counts. The cause is unresolved. This is
+one background state, not a complete race-scene match. The complete UI track
+inventory and per-track original/native comparison remain open.
 
 - [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
       visible background path through `FUN_0044bd80` and the tile helpers.
@@ -235,18 +231,17 @@ comparison remain open.
       scene coverage are still unverified.
 - [x] Decode the 512-row map bounds and flattened tile-pattern offsets; audit
       all 50 candidates and match two course-0 map cells to runtime captures.
-- [x] Preserve the existing diagnostic free-camera viewer and its prior
-      verified resource 0–2 support.
-- [ ] Connect the parsed course parameter and selected display masks to the
-      lookup generators, implement the camera-driven map tile loop, verify
-      other clipped-draw cases, and integrate source-derived environment
-      pixels into the native viewer.
+- [x] Connect the parsed course parameter to pattern lookup, use the captured
+      RGB565 masks, implement the camera-driven map tile loop, and display the
+      partial course raster while retaining diagnostic free-camera support.
+- [ ] Investigate the 1,319 remaining pixels and compare more camera and clip
+      states; other tracks and display formats remain unverified.
 - [ ] Complete original selector traversal and correlate each displayed
       choice with a row/slot and DAT resource; obtain race captures for every
       verified choice.
 - [ ] Produce source-derived native comparison captures for every supported
       track and document missing scenery/materials.
-- [x] Pass the full local `dev` 27/27 and graphics-free `core` 25/25 gates for
+- [x] Pass the full local `dev` 28/28 and graphics-free `core` 26/26 gates for
       the current changes, including the canonical 50-candidate DAT audit and
       docs validation.
 - [ ] Update the existing Draft PR #10 with the current evidence and preserve
@@ -256,10 +251,9 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to connect the course parameter and selected display masks to the
-verified lookup generators, implement the camera-driven tile loop, verify
-other clipped-draw cases, and integrate source-derived course pixels into the
-native viewer.
+step is to isolate the remaining raster differences and verify additional
+camera/clip cases, then finish original selector inventory and collect
+original/native comparisons for each identified track.
 
 ## M2 — Native vertical slice (weeks)
 

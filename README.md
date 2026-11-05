@@ -26,6 +26,7 @@ its executable, textures, sounds, or other proprietary assets.
 | `datfile.dat` content | 425-entry reader; bounded decoders include all 104 known vehicle resources |
 | MCR-05 native vehicle viewer | Complete; SDL3/OpenGL viewer renders the 104-resource catalog |
 | MCR-06 vehicle appearance reconstruction | Complete; indexed body textures, supported wheel assembly, and reproducible 104-resource pipeline; full original-image comparison remains open |
+| MCR-07 course environment reconstruction | In progress; partial course-0 tile background is connected to the native viewer; full race scene, selectable-track inventory, and per-track comparisons remain open |
 | Native game window/input/audio | Vehicle-viewer window and controls exist; game timing/audio/gameplay are not implemented |
 | Gameplay-compatible vertical slice | Not started |
 | Full campaign and mod tooling | Not started |
