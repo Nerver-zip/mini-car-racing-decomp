@@ -173,7 +173,7 @@ Established for the pinned course resources and renderer path:
   track selection. Runtime evidence maps Liga A stages 1–5 to candidate
   resources 0–4 and correlates Liga B, Liga C, and Liga D stages 1–5 with
   resources 5–9, 10–14, and 15–19 using complete post-confirmation DAT entry
-  reads. Twenty qualitative original/native panels are attached to Draft PR
+  reads. Twenty-five qualitative original/native panels are attached to Draft PR
   #10. Liga A stages 1, 4, and 5 share visible road/terrain content; stages 2
   and 3 miss prominent
   road/scenery. Liga B stage 1 shares road and markings but misses volcanic
@@ -181,7 +181,9 @@ Established for the pinned course resources and renderer path:
   Liga C stages 1–5 show qualitative shared road, terrain, curb, or snow-scene
   content. Liga D stages 1 and 3 share snow, stage 2's native raster is mostly
   unfilled, and stages 4–5 share green terrain, fencing, or road details. The
-  panels are not camera-aligned. The live row/slot fields remain
+  panels are not camera-aligned. Liga E stages 1–5 share road and terrain
+  features including bridge/railings, snow/ice, foliage, curbs, and volcanic
+  terrain. The live row/slot fields remain
   unsampled. Only course 0 at the captured camera has an RGB565 word-by-word
   runtime comparison; display masks are fixed to the observed RGB565 mode.
 
@@ -197,10 +199,10 @@ Not established:
 - **Track inventory:** category count and complete coverage are open. Per owner
   confirmation, each Liga has five stages. Isolated selector/race evidence maps
   Liga A stages 1–5 to candidate IDs 0–4; post-confirmation full-entry reads
-  correlate Liga B stages 1–5 with IDs 5–9 and Liga C stages 1–5 with IDs
-  10–14; Liga D stages 1–5 correlate with IDs 15–19. Live row/slot fields were
-  not sampled. Original race captures and resource correlations for categories
-  beyond Liga D remain open. The static
+  correlate Liga B stages 1–5 with IDs 5–9, Liga C stages 1–5 with IDs
+  10–14, Liga D stages 1–5 with IDs 15–19, and Liga E stages 1–5 with IDs
+  20–24. Live row/slot fields were not sampled. Original race captures and
+  resource correlations for categories beyond Liga E remain open. The static
   50-candidate matrix is in
   [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 - **Level 5:** the first 460 rows of an original active-race target captured at

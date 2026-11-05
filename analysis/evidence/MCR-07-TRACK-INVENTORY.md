@@ -37,8 +37,10 @@ remains unresolved. The broader UI traversal does not establish that Liga A–G 
 selectable categories. Five input-stepped Liga B states and post-confirmation
 full-entry reads correlate stages 1–5 in order with candidate IDs 5–9; the
 same evidence correlates Liga C stages 1–5 with candidate IDs 10–14 and Liga D
-stages 1–5 with candidate IDs 15–19. The live owner row/slot fields remain
-unsampled, and categories beyond Liga D remain uncorrelated. The strings Liga
+stages 1–5 with candidate IDs 15–19. Five more labeled previews and complete
+post-confirmation reads correlate Liga E stages 1–5 with candidate IDs 20–24.
+The live owner row/slot fields remain unsampled, and categories beyond Liga E
+remain uncorrelated. The strings Liga
 I, Liga J, and Fun-Strecken have not
 been reached. Do not infer
 the complete track inventory from the candidate table alone. ID 40 is absent
@@ -92,11 +94,11 @@ excluded_resource=40`.
 | 17 | 3 / 2, 7 | Liga D, stage 3; three `>>`, two `>` | Run `20261105T212352Z-2502979`; complete DAT 17 entry after confirmation | PASS | Candidate 17 raster shows mostly snow terrain and a small road edge | QUALITATIVE: shared snow; original curve and gantry are not shown in the default native view |
 | 18 | 3 / 3, 8 | Liga D, stage 4; three `>>`, three `>` | Run `20261105T212739Z-2509687`; complete DAT 18 entry after confirmation | PASS | Candidate 18 raster shows a green slope, water, fencing, and a road edge | QUALITATIVE: shared green terrain, fencing, and asphalt; cameras show different sections |
 | 19 | 3 / 4, 9 | Liga D, stage 5; three `>>`, four `>` | Run `20261105T213127Z-2515038`; complete DAT 19 entry after confirmation | PASS | Candidate 19 raster shows a paved bend with fencing and green terrain | QUALITATIVE: shared road, fencing, and green terrain; cameras differ |
-| 20 | 4 / 0, 5 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
-| 21 | 4 / 1, 6 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
-| 22 | 4 / 2, 7 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
-| 23 | 4 / 3, 8 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
-| 24 | 4 / 4, 9 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 20 | 4 / 0, 5 | Liga E, stage 1; four `>>` advances from the initial Liga A state | Run `20261105T215409Z-2529620`; complete DAT 20 entry after confirmation | PASS | Candidate 20 raster shows road, bridge, railings, water, and dry terrain | QUALITATIVE: shared road, railings, and dry terrain; different sections and cameras |
+| 21 | 4 / 1, 6 | Liga E, stage 2; four `>>`, one `>` | Run `20261105T215801Z-2531782`; complete DAT 21 entry after confirmation | PASS | Candidate 21 raster shows snow/ice, a paved curve, red-white curbs, and fencing | QUALITATIVE: shared road, snow/ice, and red-white curbs; cameras differ |
+| 22 | 4 / 2, 7 | Liga E, stage 3; four `>>`, two `>` | Run `20261105T220141Z-2533950`; complete DAT 22 entry after confirmation | PASS | Candidate 22 raster shows road, green foliage, and rocky terrain | QUALITATIVE: shared road, foliage, and rocky terrain; cameras differ |
+| 23 | 4 / 3, 8 | Liga E, stage 4; four `>>`, three `>` | Run `20261105T220520Z-2536354`; complete DAT 23 entry after confirmation | PASS | Candidate 23 raster shows snow, a paved curve, and red-white curbs | QUALITATIVE: shared snow, road, and curb; cameras differ |
+| 24 | 4 / 4, 9 | Liga E, stage 5; four `>>`, four `>` | Run `20261105T221033Z-2541385`; complete DAT 24 entry after confirmation | PASS | Candidate 24 raster shows paved road, yellow markings, and volcanic terrain | QUALITATIVE: shared road markings and volcanic terrain; cameras differ |
 | 25 | 5 / 0, 5 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
 | 26 | 5 / 1, 6 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
 | 27 | 5 / 2, 7 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
@@ -412,8 +414,9 @@ and scenery seen in the original race screenshots. All five omit the original
 vehicle and HUD; all are still missing camera-aligned comparison and full
 scene objects/materials. Liga B stages 1–5 have post-confirmation full-entry
 correlations to DAT resources 5–9, Liga C stages 1–5 correlate to resources
-10–14, and Liga D stages 1–5 correlate to resources 15–19. The live row/slot
-fields, categories beyond Liga D, their stage-to-row mapping, and remaining
+10–14, Liga D stages 1–5 correlate to resources 15–19, and Liga E stages 1–5
+correlate to resources 20–24. The live row/slot fields, categories beyond
+Liga E, their stage-to-row mapping, and remaining
 resource correlations are still open. The broader UI traversal
 reached labels Liga A–G, but has not established whether there are additional
 categories or how the unused strings `Liga I`, `Liga J`, and `Fun-Strecken`
@@ -585,3 +588,47 @@ These are qualitative comparisons against the native viewer's shared partial
 tile-map camera `(5143,1925)`. They do not show camera alignment, pixel parity,
 the original car and HUD in the native viewer, or full-scene reconstruction.
 All five Liga D panels were attached to Draft PR #10.
+
+## Liga E five-stage sequence and resource correlations (2026-11-05)
+
+Per owner confirmation, Liga E has five stages. Five isolated runs started
+from the initial Liga A preview, advanced four times with `>>` to the visible
+Liga E category, then used zero through four `>` actions for stages 1–5.
+Each saved selector capture visibly reads `Liga E`; after confirmation, each
+run produced an active-race frame and a path-filtered read of one complete DAT
+entry. The sequence correlates Liga E stages 1–5 with candidate resources
+20–24 in order. This is a UI-action and resource-read correlation; the live
+owner row and slot fields `+0x3054/+0x3058` were not sampled. Ordinary static
+row 4 contains IDs 20–24 in its five distinct triples and repeats them in
+slots 5–9.
+
+| Liga E stage | Run ID | Selector preview (sec; PNG SHA-256) | Confirm / race capture (sec; PNG SHA-256) | DAT entry (offset; length; reads) | Trace SHA-256 | Runner exit |
+| ---: | --- | --- | --- | --- | --- | --- |
+| 1 | `20261105T215409Z-2529620` | 107; `7c4a7c2a3c714a0515ddf10fefb6b5a9b2479aecfdc91b0e58d0bb2f50acaa66` | 108 / 121; `0291c8420e99e01241963fcb17a2980cc9480b763fb70723def2336cd78cf9fe` | ID 20; 97,836,916; 5,830,640 bytes; 59 | `11098e9a9e15e7d7f00e2cbae42cfcfa5d27776ed1576e0f12bc9c9001cf8e7a` | 1; deadline marker present; unresolved |
+| 2 | `20261105T215801Z-2531782` | 109; `b24c4a0793d02d64a9f32a0fb259327ea7a20c9add03235a1bfb7d0e29d4353b` | 110 / 123; `6320da41357a2def4181e9cd99b6f1e832b9f0afbf0fc53f2bdf55224692797f` | ID 21; 103,667,556; 5,925,756 bytes; 60 | `79c3c30bd14c9d80c482096145d1e594b744955e37120bd4a6a9167048e3a304` | 1; deadline marker present; unresolved |
+| 3 | `20261105T220141Z-2533950` | 111; `4f7da94ea42277dd3e9d49c3b95423a77044734b2186c12a4a49fd87da77081f` | 112 / 125; `a67b471bf9c88e4edcd377568cf0cff2464485a10940f88284ec49acade8138f` | ID 22; 109,593,312; 4,548,480 bytes; 46 | `0fd3ca8e4f6a6d6bdc066a352012db4411bc6cf7250bf33981f1c443ae2f1812` | 124; deadline |
+| 4 | `20261105T220520Z-2536354` | 113; `d060b21c3a212557ff674eb2c2f2ad3e8695aa726f1e1f557952d8da9379fad1` | 114 / 127; `2dca3420b15d86c64a07ac2e5bc6e20537a2bf8879c2f5fc503ddca121ba9007` | ID 23; 114,141,792; 7,268,484 bytes; 73 | `6729c8adc6c92e51a36d30ab468f1c7c2fd67f8af3738ee8a5ac468c0b67b0f3` | 1; deadline marker present; unresolved |
+| 5 | `20261105T221033Z-2541385` | 115; `b4f4e891a6cd73d23801e3d02a5c51962023bd88a0f7ebc5296e4315cf36dca0` | 116 / 129; `febb54ab403c0146351e13de7564e3f0117625d931d6f7771e1028cb92fcfa7f` | ID 24; 121,410,276; 6,337,728 bytes; 64 | `258f7fdaf00b73d9ac4b02ece8bf39c40c39eed8ed66f1e759e5dda8545729b9` | 124; deadline |
+
+All five traces had zero failed reads and 3,400 unmapped bytes outside mapped
+resource ranges. For each candidate, `unique_bytes` equals the complete entry
+length and the read covers one contiguous range. All five Xvfb isolation
+smokes passed, and repository and mounted EXE/DAT hashes matched the pinned
+reference before and after each run. Stages 1, 2, and 4 returned status 1
+with a deadline marker; stages 3 and 5 returned 124 at the deadline. These
+statuses remain unresolved and are not reported as clean exits.
+
+The local original/native panels are ignored by Git:
+
+| Liga E stage | Panel | SHA-256 | Visual finding |
+| ---: | --- | --- | --- |
+| 1 | `liga-e-stage-1-resource-20.png` | `7ed3803de1f5aa5c819df4c91ca08e4a07385d5a2a66c47155b1facac466896c` | Shared road, railings, and dry terrain; the native view also shows a bridge over water. |
+| 2 | `liga-e-stage-2-resource-21.png` | `f68e64ea1774435df7d3169d7dcbec2be8ccbd596ebadd910f0e32bb0b9a86f3` | Shared road, red-white curbs, fencing, and snow or ice; cameras differ. |
+| 3 | `liga-e-stage-3-resource-22.png` | `96274cf6145f74edfeb7942c51954ba91652eb58893140cf19a75697a70bcd8a` | Shared road, green foliage, and rocky terrain; cameras differ. |
+| 4 | `liga-e-stage-4-resource-23.png` | `169f3ca8537bbd996edaad146bb74d1cfbb92442adde5c6eb4be570fcac5d385` | Shared snow, road, and red-white curbs; the native view omits the original gantry. |
+| 5 | `liga-e-stage-5-resource-24.png` | `62b571068d495e92e749004c4081b4f8624a0094ad36b62653b896d37df257a0` | Shared road markings and volcanic terrain; cameras differ. |
+
+These are qualitative comparisons against the native viewer's shared partial
+tile-map camera `(5143,1925)`. They do not show camera alignment, pixel parity,
+the original car and HUD in the native viewer, or full-scene reconstruction.
+All five Liga E panels were attached to Draft PR #10.
