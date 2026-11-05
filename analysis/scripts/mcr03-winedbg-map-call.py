@@ -516,7 +516,9 @@ def scene_queue_dump_commands() -> str:
     return "\n".join(commands) + "\n"
 
 
-def environment_only_gdb_commands(port: int, run_dir: Path) -> str:
+def environment_only_gdb_commands(
+    port: int, run_dir: Path, trace_point_query: bool = False
+) -> str:
     """Trace the course tile blitter without the broader MCR-06 probes."""
     entry_capture_path = run_dir / "mcr07-environment-entry-frame.ppm"
     fallback_capture_path = run_dir / "mcr07-environment-no-map-entry-frame.ppm"
@@ -530,6 +532,36 @@ def environment_only_gdb_commands(port: int, run_dir: Path) -> str:
     tile_pixel_lookup_path = run_dir / "mcr07-tile-pixel-format-lookup.bin"
     tile_palette_inputs_path = run_dir / "mcr07-tile-palette-inputs.bin"
     tile_format_fields_path = run_dir / "mcr07-tile-format-fields.bin"
+    point_query_commands = ""
+    if trace_point_query:
+        point_query_commands = '''set $mcr07_point_query_seen = 0
+break *0x421d70 if $mcr07_point_query_seen == 0
+commands 13
+silent
+set $mcr07_point_query_seen = 1
+set $mcr07_point_query_owner = $ecx
+set $mcr07_point_query_samples = *(unsigned int *)($ecx + 0x83dc)
+set $mcr07_point_query_count = *(int *)($ecx + 0x83e4)
+printf "MCR07_POINT_FACE_QUERY_ENTRY owner=%#x course_object=%#x selected_course_resource_raw=%#x sample_array=%#x sample_count=%d vertex_table=%#x face_table=%#x return=%#x\\n", $ecx, $ecx + 0x44c0, *(unsigned int *)($ecx + 0x414b0), $mcr07_point_query_samples, $mcr07_point_query_count, *(unsigned int *)($ecx + 0x7d10), *(unsigned int *)($ecx + 0x44c0 + 0x3854), *(unsigned int *)$esp
+if $mcr07_point_query_count == 0
+printf "MCR07_POINT_FACE_SAMPLES=empty\\n"
+else
+if $mcr07_point_query_count > 0 && $mcr07_point_query_count <= 4096 && $mcr07_point_query_samples >= 0x10000 && $mcr07_point_query_samples + 16 * 0x1c <= 0x4000000
+set $mcr07_point_query_index = 0
+while $mcr07_point_query_index < $mcr07_point_query_count && $mcr07_point_query_index < 16
+set $mcr07_point_query_record = $mcr07_point_query_samples + $mcr07_point_query_index * 0x1c
+printf "MCR07_POINT_FACE_SAMPLE phase=entry index=%u address=%#x x_bits=%#x y_bits=%#x z_bits=%#x selected_face_before=%d\\n", $mcr07_point_query_index, $mcr07_point_query_record, *(unsigned int *)$mcr07_point_query_record, *(unsigned int *)($mcr07_point_query_record + 4), *(unsigned int *)($mcr07_point_query_record + 8), *(short *)($mcr07_point_query_record + 0x1a)
+set $mcr07_point_query_index = $mcr07_point_query_index + 1
+end
+else
+printf "MCR07_POINT_FACE_SAMPLES=outside_bound\\n"
+end
+end
+printf "MCR07_POINT_FACE_QUERY_CAPTURE=entry_only; detaching before target resumes\\n"
+detach
+quit
+end
+'''
     return f'''set pagination off
 set confirm off
 target remote localhost:{port}
@@ -738,6 +770,7 @@ info float
 disable 12
 continue
 end
+{point_query_commands}
 continue
 '''
 
@@ -753,7 +786,11 @@ def gdb_commands(
     texture_target_xy: tuple[int, int] | None = None,
 ) -> str:
     if os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1":
-        return environment_only_gdb_commands(port, capture_path.parent)
+        return environment_only_gdb_commands(
+            port,
+            capture_path.parent,
+            trace_point_query=os.environ.get("MCR07_POINT_QUERY_TRACE") == "1",
+        )
 
     entry_target_commands = projected_face_target_dump(
         "ENTRY",
@@ -1034,6 +1071,9 @@ continue
 
 def main() -> int:
     environment_only = os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1"
+    point_query_trace = os.environ.get("MCR07_POINT_QUERY_TRACE") == "1"
+    if point_query_trace and not environment_only:
+        raise RuntimeError("point-to-face query tracing requires MCR07_ENVIRONMENT_TRACE=1")
     active_clock_gate = len(sys.argv) == 3 and sys.argv[1] == "--active-clock-gate"
     environment_before_race = (
         len(sys.argv) == 3 and sys.argv[1] == "--environment-before-race"
@@ -1220,6 +1260,8 @@ def main() -> int:
                     "MCR07_ENVIRONMENT_TRACE_CAPTURE=partial; bounded wait ended "
                     "without a course tile entry"
                 )
+                if point_query_trace:
+                    print("MCR07_POINT_FACE_QUERY=not_observed_before_bounded_wait")
                 return 0
             raise RuntimeError(f"bounded GDB call-entry capture timed out: {error}") from error
         output = gdb_log_path.read_text(errors="replace")
@@ -1227,6 +1269,22 @@ def main() -> int:
         print(output.rstrip())
         print("MCR06_GDB_CAPTURE_END")
         if environment_only:
+            if point_query_trace and "MCR07_POINT_FACE_QUERY_ENTRY " in output:
+                if "MCR07_POINT_FACE_QUERY_CAPTURE=entry_only;" not in output:
+                    raise RuntimeError(
+                        "GDB observed the point-to-face query entry but did not "
+                        "complete the bounded entry-only detach"
+                    )
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        "GDB point-to-face entry capture exited "
+                        f"{result.returncode} after the detach marker"
+                    )
+                print(
+                    "MCR07_POINT_FACE_QUERY_CAPTURE=passed; entry state recorded "
+                    "and target resumed after debugger detach"
+                )
+                return 0
             frame_capture = "MCR07_ENVIRONMENT_FRAME_CAPTURE " in output
             map_entry = "MCR07_ENVIRONMENT_RENDER_ENTRY " in output
             tile_entry = "MCR07_TILE_PATTERN_ENTRY " in output
@@ -1272,6 +1330,10 @@ def main() -> int:
                     "MCR07_ENVIRONMENT_TRACE_CAPTURE=partial; frame was recorded "
                     "after five flips, but FUN_0044bd80 was not entered; see the "
                     "frame-body and caller-site observations"
+                )
+            if point_query_trace:
+                print(
+                    "MCR07_POINT_FACE_QUERY=not_observed_before_environment_trace_completed"
                 )
             return 0
         if "MCR06_CALL_ENTRY " not in output or "MCR06_RECT " not in output:

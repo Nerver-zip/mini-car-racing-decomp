@@ -193,11 +193,54 @@ sampling. For resource 0 face 0, every point inside the projected triangle has
 third coordinate 0 by its three source vertices. This analytical example does
 not establish that the original selected face 0 in a particular frame.
 
-**Unverified:** runtime coordinates and selected face indices for
-`FUN_00421d70`, the exact semantics of the face byte at `+0x0c`, the full
-meaning of the fourth word, and any draw call that consumes these course faces.
-The separate generic object queues may draw track scenery from other data;
-their resource source and relation to this course face table remain unknown.
+**Observed in one isolated runtime:** after the canonical EXE/DAT/ISO hashes
+and the headless isolation smoke passed, the recorded menu route reached the
+course selector. At 95 seconds the captured screen showed `Wähle eine Strecke`
+and the first course selection. The GDB entry probe hit `FUN_00421d70` for
+selected course resource 0, with owner `0x1f715c`, course object `0x1fb61c`,
+vertex table `0x24be338`, and face table `0x24befcc`. The runtime sample count
+at owner `+0x83e4` was zero, so this call supplied no point coordinates and
+selected no face. Its sample-array pointer was `0x24ba27b`; the probe did not
+dereference it because the count was zero. The entry log and generated GDB
+commands are retained under
+`analysis/raw/runtime-traces/mcr03/followup/20261105T085935Z-2245551/`.
+
+The probe detached at function entry. An attempt to single-step through this
+call caused a GDB internal assertion, so the function return was not captured.
+Static x86 at `0x421d8b–0x421da3` tests the zero count and takes the early
+return at `0x421ef8`; `mov al,1` at `0x421efb` means a successful return is
+**inferred from instructions**, not observed dynamically. After the scheduled
+course confirmation, the 115-second isolated capture showed a Wine debugger
+program-error dialog, and no active race frame was captured. Its cause is
+unresolved; this run does not establish race-scene behavior.
+
+For a bounded repeat with the opt-in entry probe and recorded menu route:
+
+```sh
+MCR03_TIMEOUT_SECONDS=125 MCR03_CAPTURE_DELAY_SECONDS=115 \
+MCR03_CAPTURE_SCREEN=1 bash analysis/scripts/run-mcr03-wine.sh \
+  --skip-trailer-after 15 \
+  --click-after 37 82 110 --click-after 39 82 110 \
+  --click-after 47 82 398 --click-after 49 82 398 \
+  --click-after 56 530 410 --click-after 58 530 410 \
+  --click-after 65 443 449 --click-after 67 443 449 \
+  --click-after 78 530 373 --click-after 81 530 373 \
+  --click-after 92 438 432 --capture-at 95 \
+  --click-after 103 443 449 \
+  --trace-course-point-query-before-race 75 45 \
+  '/run/media/nerver/Asphalt Duell'
+```
+
+The dedicated option is headless-only and runs the standard isolation smoke
+before launching Wine. It records at most the first 16 sample records and
+detaches at the first `FUN_00421d70` entry to avoid the GDB resume failure.
+No screenshot or other runtime capture from this run is tracked.
+
+**Unverified:** non-empty runtime samples, selected face indices, the exact
+semantics of the face byte at `+0x0c`, the full meaning of the fourth word, and
+any draw call that consumes these course faces. The separate generic object
+queues may draw track scenery from other data; their resource source and
+relation to this course face table remain unknown.
 
 ## Course map row/cell index and viewport traversal
 

@@ -151,8 +151,12 @@ Established for the pinned course resources and renderer path:
   28-byte face candidates. `FUN_00421d70` tests those triangles against sample
   points and compares `FUN_00409ee0`'s result with each point's third
   coordinate; `FUN_0044c4c0` also collects face candidates on the per-frame
-  update path. These static relationships establish spatial consumers, not
-  visible triangle drawing or a runtime point/face match.
+  update path. A pre-race runtime entry for resource 0 was captured with a
+  zero sample count, so it produced no runtime point or face result. After the
+  course confirmation, the isolated screen showed a Wine debugger program-error
+  dialog before any race frame. These relationships establish spatial use, not
+  visible triangle drawing or a runtime match. See the
+  [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - **Native output:** the viewer displays a partial source-derived tile raster
   for resources 0–2 and retains the diagnostic height/triangle free-camera
   view. Only course 0 at the captured camera is runtime-compared; display masks

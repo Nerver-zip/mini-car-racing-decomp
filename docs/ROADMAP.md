@@ -210,9 +210,12 @@ inventory and per-track original/native comparison remain open.
 Static analysis now traces a resource-0 face record into the face-cell query
 and point-to-face selection path. The generic scene pass uses the course
 visibility map for object queues and does not read the course vertex/face
-pointers in its analyzed body. This separates established spatial use from an
-unproven visual draw path; runtime point/face selection and scene-object
-resource provenance remain open.
+pointers in its analyzed body. An isolated pre-race entry for resource 0 had
+zero point samples, so no face was selected in that call. A later course
+confirmation showed a Wine debugger program-error dialog before an active race
+frame could be captured. This establishes a runtime loader entry, not runtime
+face selection or a visual draw path; scene-object resource provenance remains
+open.
 
 - [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
       visible background path through `FUN_0044bd80` and the tile helpers.
@@ -242,9 +245,9 @@ resource provenance remain open.
       `FUN_00421d70`, inspect the per-frame candidate consumer, and compare
       that query path with generic scene submission. This is static evidence;
       no live point/face pair or course-face raster call is established.
-- [ ] Capture a live point/face query and trace each visible scene-object type
-      to its resource source; establish whether any path rasterizes the course
-      face table or separate course scenery.
+- [ ] Capture a non-empty live point/face sample and trace each visible
+      scene-object type to its resource source; establish whether any path
+      rasterizes the course face table or separate course scenery.
 - [x] Connect the parsed course parameter to pattern lookup, use the captured
       RGB565 masks, implement the camera-driven map tile loop, and display the
       partial course raster while retaining diagnostic free-camera support.

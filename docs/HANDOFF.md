@@ -107,11 +107,14 @@ MCR-07 has identified the visible course background renderer and connected
 the portable map traversal to the native viewer. One course-0 state matches
 293,081/294,400 RGB565 pixels; the remaining tile differences are unresolved.
 Static analysis now traces course faces through spatial lookup and point-to-face
-selection, but does not connect them to raster output. Track-selector coverage,
-generic scene-object resource provenance, original/native pairs for every
-identified track, and additional camera/clipping comparisons remain open.
-Continue to defer gameplay and physics until their own evidence and scope are
-ready.
+selection, but does not connect them to raster output. One isolated pre-race
+entry for course resource 0 had zero point samples, so it yielded no selected
+face. The debugger detached cleanly, but the subsequent course confirmation
+showed a Wine program-error dialog; no active race frame was captured.
+Track-selector coverage, generic scene-object resource provenance,
+original/native pairs for every identified track, and additional
+camera/clipping comparisons remain open. Continue to defer gameplay and
+physics until their own evidence and scope are ready.
 
 ## Reproduce
 
