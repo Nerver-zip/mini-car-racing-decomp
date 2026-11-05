@@ -126,15 +126,17 @@ Established for the pinned course resources and renderer path:
   bounded vertex/face arrays, then prepares diagnostic geometry. Synthetic
   malformed-input tests cover the parser and tile-pattern decoder. This
   establishes layout/preparation only; it does not establish 50 UI tracks.
-- **Level 3, one full-tile sample and one lookup state:** the portable
+- **Level 3, one full-tile sample, one clipped tile and one lookup state:** the portable
   `FUN_00406b20` decoder's first 256 signed 16-bit words, `FUN_00406da0`'s
   768-byte working-color buffer, all 256 output pixels from the
-  `FUN_004073c0` full-tile path, and every byte of the generated 131,072-byte
-  pattern lookup and 1,048,576-byte pixel-format lookup match the original
-  capture in isolated run `20261105T042318Z-2116696`. Lookup generation uses
-  the captured helper inputs; it does not yet load and initialize them from a
-  course resource. This proves those paths for one course-0 state, not a
-  whole-resource, clipped-tile, or full-renderer match.
+  `FUN_004073c0` full-tile path, all 99 visible pixels from one
+  `FUN_00407610` top-left clipped tile, and every byte of the generated
+  131,072-byte pattern lookup and 1,048,576-byte pixel-format lookup match the
+  original capture in isolated run `20261105T042318Z-2116696`. Lookup
+  generation uses the captured helper inputs; it does not yet load and
+  initialize them from a course resource. This proves those paths for one
+  course-0 state, not a whole-resource, broader clipped-tile, or full-renderer
+  match.
 - **Observed original path:** the frame calls `FUN_0044bd80` before generic
   scene submission. The original process rendered a recognizable course
   background into a captured 640×460 RGB565 target; tile pattern, intermediate
@@ -145,7 +147,8 @@ Established for the pinned course resources and renderer path:
 Not established:
 
 - **Level 3:** remapped runtime patterns beyond the captured state, clipped
-  RGB565 draws, map/camera placement, exact height interpolation,
+  RGB565 draws beyond the one tested top-left crop, map/camera placement,
+  exact height interpolation,
   face-cell lookup, auxiliary table initialization, and original object
   initialization side effects. `FUN_00407770` format-field resolution is
   also unported. `FUN_00451f30` truncation is reproduced only for conversions

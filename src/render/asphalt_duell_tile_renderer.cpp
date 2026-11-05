@@ -584,4 +584,102 @@ AsphaltDuellRgb565TileResult rasterize_asphalt_duell_tile_rgb565(
     return result;
 }
 
+AsphaltDuellTileClippedDrawResult draw_asphalt_duell_tile_rgb565_clipped(
+    const AsphaltDuellTileWorkingColors& working_colors,
+    std::span<const std::byte> pixel_lookup_table,
+    std::span<std::uint16_t> target, std::size_t target_width,
+    std::size_t target_height, std::size_t target_pitch_words,
+    std::int32_t tile_origin_x, std::int32_t tile_origin_y,
+    AsphaltDuellTileClipBounds clip_bounds) {
+    const auto error = [](AsphaltDuellTileClippedDrawErrorCode code,
+                          std::size_t sample_index = 0U) {
+        return AsphaltDuellTileClippedDrawResult{
+            AsphaltDuellTileClippedDrawError{code, sample_index}};
+    };
+
+    if (target_width == 0U || target_height == 0U ||
+        target_width > static_cast<std::size_t>(
+                           std::numeric_limits<std::int64_t>::max()) ||
+        target_height > static_cast<std::size_t>(
+                            std::numeric_limits<std::int64_t>::max()) ||
+        target_pitch_words < target_width ||
+        target_pitch_words > std::numeric_limits<std::size_t>::max() /
+                                 target_height) {
+        return error(
+            AsphaltDuellTileClippedDrawErrorCode::invalid_target_dimensions);
+    }
+    const auto required_target_words = target_pitch_words * target_height;
+    if (target.size() < required_target_words) {
+        return error(
+            AsphaltDuellTileClippedDrawErrorCode::target_storage_too_small);
+    }
+
+    if (clip_bounds.left > clip_bounds.right ||
+        clip_bounds.top > clip_bounds.bottom ||
+        clip_bounds.right > asphalt_duell_tile_pixel_dimension ||
+        clip_bounds.bottom > asphalt_duell_tile_pixel_dimension) {
+        return error(AsphaltDuellTileClippedDrawErrorCode::invalid_clip_bounds);
+    }
+    if (clip_bounds.left == clip_bounds.right ||
+        clip_bounds.top == clip_bounds.bottom) {
+        return std::monostate{};
+    }
+
+    const auto destination_left =
+        static_cast<std::int64_t>(tile_origin_x) +
+        static_cast<std::int64_t>(clip_bounds.left);
+    const auto destination_top =
+        static_cast<std::int64_t>(tile_origin_y) +
+        static_cast<std::int64_t>(clip_bounds.top);
+    const auto destination_right =
+        static_cast<std::int64_t>(tile_origin_x) +
+        static_cast<std::int64_t>(clip_bounds.right - 1U);
+    const auto destination_bottom =
+        static_cast<std::int64_t>(tile_origin_y) +
+        static_cast<std::int64_t>(clip_bounds.bottom - 1U);
+    if (destination_left < 0 || destination_top < 0 ||
+        destination_right >= static_cast<std::int64_t>(target_width) ||
+        destination_bottom >= static_cast<std::int64_t>(target_height)) {
+        return error(
+            AsphaltDuellTileClippedDrawErrorCode::clip_outside_target);
+    }
+
+    const auto raster_result =
+        rasterize_asphalt_duell_tile_rgb565(working_colors,
+                                             pixel_lookup_table);
+    const auto* tile = std::get_if<AsphaltDuellRgb565Tile>(&raster_result);
+    if (tile == nullptr) {
+        const auto* raster_failure =
+            std::get_if<AsphaltDuellTileRasterError>(&raster_result);
+        if (raster_failure != nullptr &&
+            raster_failure->code ==
+                AsphaltDuellTileRasterErrorCode::pixel_lookup_table_too_small) {
+            return error(
+                AsphaltDuellTileClippedDrawErrorCode::
+                    pixel_lookup_table_too_small);
+        }
+        return error(AsphaltDuellTileClippedDrawErrorCode::
+                         pixel_lookup_index_out_of_range,
+                     raster_failure != nullptr ? raster_failure->sample_index
+                                               : 0U);
+    }
+
+    for (std::size_t y = clip_bounds.top; y < clip_bounds.bottom; ++y) {
+        const auto destination_y = static_cast<std::size_t>(
+            static_cast<std::int64_t>(tile_origin_y) +
+            static_cast<std::int64_t>(y));
+        for (std::size_t x = clip_bounds.left; x < clip_bounds.right; ++x) {
+            const auto destination_x = static_cast<std::size_t>(
+                static_cast<std::int64_t>(tile_origin_x) +
+                static_cast<std::int64_t>(x));
+            const auto source_index =
+                y * asphalt_duell_tile_pixel_dimension + x;
+            target[destination_y * target_pitch_words + destination_x] =
+                (*tile)[source_index];
+        }
+    }
+
+    return std::monostate{};
+}
+
 } // namespace mcr::render

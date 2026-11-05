@@ -105,4 +105,41 @@ using AsphaltDuellRgb565TileResult =
     const AsphaltDuellTileWorkingColors& working_colors,
     std::span<const std::byte> pixel_lookup_table);
 
+struct AsphaltDuellTileClipBounds {
+    // Half-open coordinates within the 16 x 16 tile.
+    std::size_t left{};
+    std::size_t top{};
+    std::size_t right{asphalt_duell_tile_pixel_dimension};
+    std::size_t bottom{asphalt_duell_tile_pixel_dimension};
+};
+
+enum class AsphaltDuellTileClippedDrawErrorCode {
+    pixel_lookup_table_too_small,
+    pixel_lookup_index_out_of_range,
+    invalid_clip_bounds,
+    invalid_target_dimensions,
+    target_storage_too_small,
+    clip_outside_target,
+};
+
+struct AsphaltDuellTileClippedDrawError {
+    AsphaltDuellTileClippedDrawErrorCode code{};
+    std::size_t sample_index{};
+};
+
+using AsphaltDuellTileClippedDrawResult =
+    std::variant<std::monostate, AsphaltDuellTileClippedDrawError>;
+
+// Composes the selected half-open tile rectangle into an RGB565 surface.
+// Tile origins may be negative when the original draw is clipped by the
+// surface boundary. Pitch is measured in uint16_t pixels.
+[[nodiscard]] AsphaltDuellTileClippedDrawResult
+draw_asphalt_duell_tile_rgb565_clipped(
+    const AsphaltDuellTileWorkingColors& working_colors,
+    std::span<const std::byte> pixel_lookup_table,
+    std::span<std::uint16_t> target, std::size_t target_width,
+    std::size_t target_height, std::size_t target_pitch_words,
+    std::int32_t tile_origin_x, std::int32_t tile_origin_y,
+    AsphaltDuellTileClipBounds clip_bounds);
+
 } // namespace mcr::render

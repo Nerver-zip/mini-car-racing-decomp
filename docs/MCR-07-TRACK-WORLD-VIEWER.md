@@ -16,9 +16,10 @@ prefix decoded from an Asphalt Duell course-associated DAT resource. Colors,
 generated normals, axes, and camera projection are diagnostic. Portable code
 generates the 128 KiB pattern lookup and 1 MiB pixel-format lookup from one
 captured set of runtime inputs and matches every byte, then matches one tile's
-decoded prefix, working colors, and RGB565 pixels. It still does not obtain
-those inputs from the course loader or run inside this viewer. The original
-course map and camera mapping remain open. The visible triangle table is
+decoded prefix, working colors, and RGB565 pixels. A separate top-left edge
+tile also matches all 99 visible pixels in one captured clipped call. The
+renderer still does not obtain inputs from the course loader or run inside
+this viewer. The original course map and camera mapping remain open. The visible triangle table is
 spatial geometry from the course resource; its full role in the original scene
 remains unresolved. This viewer does not yet show a recognizable native
 reconstruction of the original race environment.
@@ -76,8 +77,9 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
 Use `--track 1` or `--track 2` for the other observed course resources. Use
 `--camera` to produce an alternate view. Captures belong under ignored
 `analysis/raw/`; they are not source assets and should not be committed for
-PR presentation. The standalone tile decoder and full-tile rasterizer are not
-integrated into this viewer. Lookup generation is verified only from captured
-helper inputs for one runtime state. See the
+PR presentation. The standalone tile decoder and rasterizer are not integrated
+into this viewer. Lookup generation is verified only from captured helper
+inputs for one runtime state; clipped drawing is verified for one top-left
+edge tile. See the
 [MCR-07 evidence note](../analysis/evidence/MCR-07-COURSE-WORLD.md) for the
 original runtime correlation, format evidence, and fidelity limits.

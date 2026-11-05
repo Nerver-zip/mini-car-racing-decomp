@@ -45,8 +45,8 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
   background and a tile's decoder/color/lookup buffers. Portable code now
   generates both complete lookup tables from captured helper inputs and
   matches all table bytes, the first 256 decoded words, working colors, and
-  the tile's 256 RGB565 pixels. No course raster is rendered by the native
-  viewer yet.
+  the tile's 256 RGB565 pixels. One top-left clipped tile also matches all 99
+  visible pixels. No course raster is rendered by the native viewer yet.
 - Portable C++ libraries for the DAT index, record chain, resource 139,
   vehicle and course payloads, plus graphics-free render data.
 - Isolated headless Wine/Xvfb runner for original-game observation.
@@ -78,9 +78,9 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
 Remaining MCR-06 items are listed in [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md).
 MCR-07 follow-up questions:
 
-1. Feed the lookup generators from parsed course-loader state, port clipped
-   draws, then recover course-map row/cell lookup and camera mapping so the
-   native viewer can compose the environment.
+1. Feed the lookup generators from parsed course-loader state, verify the
+   remaining clipped-draw cases, then recover course-map row/cell lookup and
+   camera mapping so the native viewer can compose the environment.
 2. Traverse the original course selector, correlate every displayed choice
    with its row/slot and resource ID, and collect race captures for each.
 3. Compare native renders with original course frames and document missing
@@ -94,9 +94,10 @@ MCR-07 follow-up questions:
 MCR-07 has identified the visible course background renderer and matched one
 captured state: the portable code generates both full lookup tables from
 captured helper inputs, then matches one tile's decoded prefix, working colors,
-and full RGB565 output. Course-loader input supply, clipped drawing, map/camera
-placement, and viewer integration remain open. Track inventory and
-original/native comparisons remain acceptance blockers.
+and full RGB565 output. It also matches 99 pixels from one clipped edge tile.
+Course-loader input supply, other clip bounds, map/camera placement, and viewer
+integration remain open. Track inventory and original/native comparisons
+remain acceptance blockers.
 Continue to defer gameplay and physics until their own evidence and scope are
 ready.
 

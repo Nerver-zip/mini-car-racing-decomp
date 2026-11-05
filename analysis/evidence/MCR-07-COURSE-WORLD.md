@@ -21,9 +21,10 @@ background renderer and captured its 640 x 460 RGB565 output. Portable C++
 now decodes a tile pattern, expands its working-color buffer, and rasterizes
 the full RGB565 tile. One captured course-0 tile matches the original decoded
 prefix, working colors, and all 256 output pixels exactly. The two lookup
-tables also match every byte when generated from captured helper inputs.
-Course-loader input supply, clipped draws, map/camera behavior, and native
-scene integration remain open.
+tables also match every byte when generated from captured helper inputs. A
+top-left clipped tile matches its 99 visible pixels. Course-loader input
+supply, other clip bounds, map/camera behavior, and native scene integration
+remain open.
 
 **Observed:** the pinned executable calls `FUN_0044bd80` before the generic
 scene pass. That routine submits course tile patterns to `FUN_00406f10` and
@@ -148,11 +149,12 @@ under `analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696/`.
    SDL and filesystem access outside the renderer. The synthetic test covers
    signed residual addition, zero residuals, prefix remapping, bounds, and
    representative RGB565 output.
-7. The runtime trace captured the encoded pattern (1,024 bytes), decoded
-   sample prefix (512 bytes), working colors (768 bytes), pattern lookup
-   (131,072 bytes), pixel-format lookup (1,048,576 bytes), palette inputs
-   (64 bytes), pixel-format fields (24 bytes), and full target (588,800
-   bytes). At VA `0x42171d`, the target was dumped after the course rasterizer
+7. The runtime trace captured the encoded pattern (1,024 bytes), a clipped
+   pattern (1,024 bytes), decoded sample prefix (512 bytes), working colors
+   (768 bytes), pattern lookup (131,072 bytes), pixel-format lookup
+   (1,048,576 bytes), palette inputs (64 bytes), pixel-format fields (24
+   bytes), and full target (588,800 bytes). At VA `0x42171d`, the target was
+   dumped after the course rasterizer
    and before generic scene drawing. The optional comparison command
    `build/core/mcr_course_tile_renderer_tests --runtime-capture
    analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696`
@@ -200,14 +202,32 @@ under `analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696/`.
     `0x451f4c` restores the saved word. The portable float-to-integer cast
     uses the same truncation rule. Hosts without the supported GNU x86 path
     report that exact lookup generation is unsupported.
+12. `FUN_00406f50` calls the clipped helper `FUN_00407610` (RVA `0x7610`) at
+    VA `0x406f96`, passing four clip bounds after decoding the pattern and
+    preparing working colors. In `FUN_00407610`, the row bound is tested at
+    `0x4076b9–0x4076c6`, the column bound at `0x4076e4–0x4076e6`, and a
+    halfword pixel is stored at `0x407723`; the corresponding Ghidra assembly
+    Evidence is `ev_79732c3dccdf60bf3b1786eabaa4c2774125bef196cda7459a93b561a5e79bbb`.
+    The run log observed the first course-map clipped call in `FUN_00406f50`
+    with target `0x2d1e712`, pitch 640, and bounds `(7, 5, 16, 16)`. The
+    render surface began at `0x2d20020`; adding `5 * 640 + 7` RGB565 words to
+    the clipped target pointer reaches that surface origin. Thus the observed
+    crop covers 9×11 = 99 tile pixels, with tile origin `(-7, -5)`.
+13. `draw_asphalt_duell_tile_rgb565_clipped` composes the checked full-tile
+    result at a signed tile origin and writes only the selected half-open
+    rectangle. Runtime comparison using the captured clipped pattern and
+    final 640×460 target matched all 99 pixels. This validates one top-left
+    edge crop only; other clip edges and the original helper's complete call
+    sequence are not established.
 
-The exact comparison verifies one captured helper-input state and one full
-tile only; it is not a full-resource render comparison. The portable code now
-generates both lookup tables from those captured inputs, but it does not yet
-obtain them from a portable course loader. Auxiliary initialization in
-`FUN_004070a0`, format-field resolution in `FUN_00407770`, clipped drawing in
-`FUN_00407610`, and map row/camera mapping in `FUN_0044bd80` remain incomplete.
-The native viewer does not yet display these source-derived pixels.
+The exact comparison verifies one captured helper-input state, one full tile,
+and one top-left clipped tile; it is not a full-resource render comparison.
+The portable code generates both lookup tables from those captured inputs,
+but it does not yet obtain them from a portable course loader. Auxiliary
+initialization in `FUN_004070a0`, format-field resolution in
+`FUN_00407770`, clip cases beyond the one verified edge tile, and map
+row/camera mapping in `FUN_0044bd80` remain incomplete. The native viewer does
+not yet display these source-derived pixels.
 
 ## Selector-table candidates
 
@@ -317,9 +337,9 @@ an original-renderer match. No vehicle physics, race behavior, texture or
 scenery reconstruction was added.
 
 The next implementation step is to feed the verified lookup generators from
-course-loader state, port clipped drawing and map-row/camera placement, then
-integrate a source-derived native environment and compare it against original
-captures. In parallel, correlate ordinary selector rows and the special row
-with visible names and determine the complete UI track count. MCR-07 remains
-in progress until a recognizable native environment, inventory coverage, and
-comparison requirements are met.
+course-loader state, verify the remaining clipped-draw cases, and recover
+map-row/camera placement. Then integrate a source-derived native environment
+and compare it against original captures. In parallel, correlate ordinary
+selector rows and the special row with visible names and determine the complete
+UI track count. MCR-07 remains in progress until a recognizable native
+environment, inventory coverage, and comparison requirements are met.

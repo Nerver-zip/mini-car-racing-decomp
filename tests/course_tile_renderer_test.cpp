@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -28,6 +29,9 @@ using mcr::render::AsphaltDuellTilePatternLookupError;
 using mcr::render::AsphaltDuellTilePatternLookupErrorCode;
 using mcr::render::AsphaltDuellTileColorError;
 using mcr::render::AsphaltDuellTileColorErrorCode;
+using mcr::render::AsphaltDuellTileClipBounds;
+using mcr::render::AsphaltDuellTileClippedDrawError;
+using mcr::render::AsphaltDuellTileClippedDrawErrorCode;
 using mcr::render::AsphaltDuellTileRasterError;
 using mcr::render::AsphaltDuellTileRasterErrorCode;
 using mcr::render::AsphaltDuellTileWorkingColors;
@@ -36,6 +40,7 @@ using mcr::render::asphalt_duell_tile_pixel_lookup_table_size;
 using mcr::render::make_asphalt_duell_tile_working_colors;
 using mcr::render::make_asphalt_duell_tile_pattern_lookup_table;
 using mcr::render::make_asphalt_duell_tile_pixel_format_lookup_table;
+using mcr::render::draw_asphalt_duell_tile_rgb565_clipped;
 using mcr::render::rasterize_asphalt_duell_tile_rgb565;
 
 int fail(const char* message) {
@@ -73,6 +78,30 @@ int fail(const char* message) {
     } catch (...) {
         return std::nullopt;
     }
+}
+
+[[nodiscard]] std::optional<std::array<std::int32_t, 4U>> parse_clip_bounds(
+    std::string_view line) {
+    constexpr std::string_view key = "clip=";
+    const auto field_start = line.find(key);
+    if (field_start == std::string_view::npos) return std::nullopt;
+
+    auto value_start = field_start + key.size();
+    std::array<std::int32_t, 4U> result{};
+    for (std::size_t index = 0; index < result.size(); ++index) {
+        const auto delimiter = index + 1U == result.size() ? ' '
+                                                           : ',';
+        const auto value_end = line.find(delimiter, value_start);
+        if (value_end == std::string_view::npos) return std::nullopt;
+        const auto token = line.substr(value_start, value_end - value_start);
+        const auto [parsed_end, error] = std::from_chars(
+            token.data(), token.data() + token.size(), result[index]);
+        if (error != std::errc{} || parsed_end != token.data() + token.size()) {
+            return std::nullopt;
+        }
+        value_start = value_end + 1U;
+    }
+    return result;
 }
 
 void write_u32_le(std::vector<std::byte>& bytes, std::size_t offset,
@@ -326,6 +355,79 @@ int test_rgb565_raster() {
         return fail("RGB565 tile traversal should cover all 256 output pixels");
     }
 
+    constexpr std::size_t target_width = 20U;
+    constexpr std::size_t target_height = 18U;
+    constexpr std::size_t target_pitch = 23U;
+    constexpr std::uint16_t sentinel = 0xbeefU;
+    std::vector<std::uint16_t> target(target_pitch * target_height, sentinel);
+    const AsphaltDuellTileClipBounds clip{5U, 4U, 14U, 12U};
+    const auto clipped_result = draw_asphalt_duell_tile_rgb565_clipped(
+        working_colors, pixel_lookup, target, target_width, target_height,
+        target_pitch, 3, 2, clip);
+    if (!std::holds_alternative<std::monostate>(clipped_result)) {
+        return fail("valid clipped RGB565 draw should succeed");
+    }
+    for (std::size_t y = 0; y < target_height; ++y) {
+        for (std::size_t x = 0; x < target_pitch; ++x) {
+            const auto inside_clip =
+                x >= 8U && x < 17U && y >= 6U && y < 14U;
+            const auto expected_pixel =
+                inside_clip
+                    ? (*tile)[(y - 2U) *
+                                  mcr::render::asphalt_duell_tile_pixel_dimension +
+                              (x - 3U)]
+                    : sentinel;
+            if (target[y * target_pitch + x] != expected_pixel) {
+                return fail("clipped draw should write only its translated half-open rectangle");
+            }
+        }
+    }
+
+    std::vector<std::uint16_t> edge_target(9U * 11U, sentinel);
+    const AsphaltDuellTileClipBounds edge_clip{7U, 5U, 16U, 16U};
+    const auto edge_result = draw_asphalt_duell_tile_rgb565_clipped(
+        working_colors, pixel_lookup, edge_target, 9U, 11U, 9U, -7, -5,
+        edge_clip);
+    if (!std::holds_alternative<std::monostate>(edge_result)) {
+        return fail("negative tile origin should draw when the clipped portion fits");
+    }
+    for (std::size_t y = edge_clip.top; y < edge_clip.bottom; ++y) {
+        for (std::size_t x = edge_clip.left; x < edge_clip.right; ++x) {
+            const auto target_index = (y - edge_clip.top) * 9U +
+                                      (x - edge_clip.left);
+            const auto source_index =
+                y * mcr::render::asphalt_duell_tile_pixel_dimension + x;
+            if (edge_target[target_index] != (*tile)[source_index]) {
+                return fail("edge-clipped draw should preserve source tile coordinates");
+            }
+        }
+    }
+
+    auto invalid_clip = clip;
+    invalid_clip.right =
+        mcr::render::asphalt_duell_tile_pixel_dimension + 1U;
+    const auto invalid_clip_result = draw_asphalt_duell_tile_rgb565_clipped(
+        working_colors, pixel_lookup, target, target_width, target_height,
+        target_pitch, 3, 2, invalid_clip);
+    const auto* invalid_clip_error =
+        std::get_if<AsphaltDuellTileClippedDrawError>(&invalid_clip_result);
+    if (invalid_clip_error == nullptr ||
+        invalid_clip_error->code !=
+            AsphaltDuellTileClippedDrawErrorCode::invalid_clip_bounds) {
+        return fail("clip rectangles outside the 16x16 tile should be rejected");
+    }
+
+    const auto outside_result = draw_asphalt_duell_tile_rgb565_clipped(
+        working_colors, pixel_lookup, target, target_width, target_height,
+        target_pitch, -1, 2, AsphaltDuellTileClipBounds{0U, 0U, 16U, 16U});
+    const auto* outside_error =
+        std::get_if<AsphaltDuellTileClippedDrawError>(&outside_result);
+    if (outside_error == nullptr ||
+        outside_error->code !=
+            AsphaltDuellTileClippedDrawErrorCode::clip_outside_target) {
+        return fail("clipped rectangles outside the target should be rejected");
+    }
+
     const auto short_lookup = std::span<const std::byte>(pixel_lookup).first(
         pixel_lookup.size() - 1U);
     const auto short_result =
@@ -391,15 +493,23 @@ int test_runtime_capture(const std::filesystem::path& directory) {
     }
     std::uint64_t surface_pointer{};
     std::uint64_t tile_pointer{};
+    std::uint64_t clipped_tile_pointer{};
     std::size_t pitch_words{};
     std::size_t surface_height{};
     std::optional<std::int32_t> palette_parameter;
+    std::optional<std::array<std::int32_t, 4U>> clipped_bounds;
     std::string line;
     while (std::getline(log, line)) {
         if (line.starts_with("MCR07_TILE_PATTERN_ENTRY function=0x406f10 ")) {
             if (const auto value = parse_field(line, "target")) {
                 tile_pointer = *value;
             }
+        } else if (line.starts_with(
+                       "MCR07_TILE_PATTERN_ENTRY function=0x406f50 ")) {
+            if (const auto value = parse_field(line, "target")) {
+                clipped_tile_pointer = *value;
+            }
+            clipped_bounds = parse_clip_bounds(line);
         } else if (line.starts_with("MCR07_COURSE_RENDER_TARGET pointer=")) {
             const auto pointer = parse_field(line, "pointer");
             const auto pitch = parse_field(line, "pitch_words");
@@ -596,6 +706,111 @@ int test_runtime_capture(const std::filesystem::path& directory) {
                   << '\n';
         return 1;
     }
+
+    const auto clipped_pattern_bytes =
+        read_bytes(directory / "mcr07-first-clipped-tile-pattern.bin");
+    const auto has_clipped_evidence = clipped_pattern_bytes.has_value() ||
+                                      clipped_tile_pointer != 0U ||
+                                      clipped_bounds.has_value();
+    std::size_t clipped_pixel_count{};
+    if (has_clipped_evidence) {
+        if (!clipped_pattern_bytes || clipped_tile_pointer == 0U ||
+            !clipped_bounds) {
+            return fail("clipped runtime capture is missing its pattern or call bounds");
+        }
+        const auto& raw_clip = *clipped_bounds;
+        if (std::any_of(raw_clip.begin(), raw_clip.end(),
+                        [](std::int32_t value) { return value < 0; })) {
+            return fail("clipped runtime bounds should be nonnegative tile coordinates");
+        }
+        const auto clip = AsphaltDuellTileClipBounds{
+            static_cast<std::size_t>(raw_clip[0]),
+            static_cast<std::size_t>(raw_clip[1]),
+            static_cast<std::size_t>(raw_clip[2]),
+            static_cast<std::size_t>(raw_clip[3]),
+        };
+        const auto clipped_decoded =
+            decode_asphalt_duell_tile_pattern(*clipped_pattern_bytes);
+        const auto* clipped_pattern = std::get_if<AsphaltDuellTilePattern>(
+            &clipped_decoded);
+        if (clipped_pattern == nullptr) {
+            return fail("captured clipped tile pattern did not decode");
+        }
+        const auto clipped_working_result =
+            make_asphalt_duell_tile_working_colors(
+                *clipped_pattern, *generated_pattern_lookup);
+        const auto* clipped_working = std::get_if<AsphaltDuellTileWorkingColors>(
+            &clipped_working_result);
+        if (clipped_working == nullptr) {
+            return fail("captured clipped pattern did not build working colors");
+        }
+
+        const auto target_delta_bytes =
+            static_cast<std::int64_t>(clipped_tile_pointer) -
+            static_cast<std::int64_t>(surface_pointer);
+        if ((target_delta_bytes & 1) != 0) {
+            return fail("clipped tile target is not RGB565 aligned");
+        }
+        const auto target_delta_words = target_delta_bytes / 2;
+        const auto clip_start_words =
+            static_cast<std::int64_t>(clip.top) *
+                static_cast<std::int64_t>(pitch_words) +
+            static_cast<std::int64_t>(clip.left);
+        if (target_delta_words != -clip_start_words) {
+            return fail("captured clipped tile should begin above and left of the render target");
+        }
+
+        const auto tile_origin_x = -static_cast<std::int32_t>(clip.left);
+        const auto tile_origin_y = -static_cast<std::int32_t>(clip.top);
+        constexpr std::uint16_t untouched_pixel = 0xdeadU;
+        std::vector<std::uint16_t> generated_surface(
+            pitch_words * surface_height, untouched_pixel);
+        const auto clipped_draw_result = draw_asphalt_duell_tile_rgb565_clipped(
+            *clipped_working, generated_pixel_lookup, generated_surface,
+            pitch_words, surface_height, pitch_words, tile_origin_x,
+            tile_origin_y, clip);
+        if (!std::holds_alternative<std::monostate>(clipped_draw_result)) {
+            return fail("captured clipped tile should draw within the runtime surface");
+        }
+
+        std::size_t clipped_mismatches{};
+        std::size_t first_clipped_x{};
+        std::size_t first_clipped_y{};
+        for (std::size_t y = clip.top; y < clip.bottom; ++y) {
+            for (std::size_t x = clip.left; x < clip.right; ++x) {
+                const auto destination_x = static_cast<std::size_t>(
+                    tile_origin_x + static_cast<std::int32_t>(x));
+                const auto destination_y = static_cast<std::size_t>(
+                    tile_origin_y + static_cast<std::int32_t>(y));
+                const auto surface_word =
+                    destination_y * pitch_words + destination_x;
+                const auto byte_offset = surface_word * 2U;
+                const auto expected = read_u16_le(files[5], byte_offset);
+                const auto actual = generated_surface[surface_word];
+                if (actual != expected) {
+                    if (clipped_mismatches == 0U) {
+                        first_clipped_x = x;
+                        first_clipped_y = y;
+                    }
+                    ++clipped_mismatches;
+                }
+            }
+        }
+        if (clipped_mismatches != 0U) {
+            std::cerr << "FAIL: clipped runtime tile differs from the final surface; "
+                      << "pixels=" << clipped_mismatches << " first="
+                      << first_clipped_x << ',' << first_clipped_y << '\n';
+            return 1;
+        }
+        clipped_pixel_count = (clip.right - clip.left) *
+                              (clip.bottom - clip.top);
+        std::cout << "PASS: clipped runtime tile matched pixels="
+                  << clipped_pixel_count << " clip=" << clip.left << ','
+                  << clip.top << ',' << clip.right << ',' << clip.bottom
+                  << " origin=" << tile_origin_x << ',' << tile_origin_y
+                  << " pitch=" << pitch_words << '\n';
+    }
+
     std::cout << "PASS: runtime lookup and tile matched pattern_lookup="
               << generated_pattern_lookup->size() << " bytes pixel_lookup="
               << generated_pixel_lookup.size() << " bytes decoded_prefix="

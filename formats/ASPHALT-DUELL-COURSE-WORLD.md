@@ -180,7 +180,7 @@ lookup table before writing RGB565 pixels. Portable code implements
 `FUN_00406da0` and the full-tile `FUN_004073c0` path, including generators for
 the 128 KiB pattern lookup and 1 MiB pixel-format lookup from captured runtime
 inputs. The generated tables and one full tile match a single captured
-course-0 state; course-loader input supply remains open. `FUN_00407610`
-clipping, complete map-row lookup, camera-dependent tile selection, and viewer
-presentation are not implemented. A standalone rendered tile is not yet a
-complete course scene.
+course-0 state; one top-left `FUN_00407610` clipped call also matches its 99
+visible pixels. Course-loader input supply, other clip bounds, complete
+map-row lookup, camera-dependent tile selection, and viewer presentation
+remain open. A standalone rendered tile is not yet a complete course scene.
