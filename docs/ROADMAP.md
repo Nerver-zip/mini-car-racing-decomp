@@ -214,12 +214,16 @@ raster as the visible road/terrain layer in one race state; the car, HUD, and
 full scene remain open. Liga A's five stages map in order to DAT resources
 0–4. Five Liga B selector states are captured, and race/read evidence
 correlates all five states in order with resources 5–9 through complete
-post-confirmation DAT entry reads. Ten qualitative original/native panels are
-attached to Draft PR #10. Liga A stages 1, 4, and 5 show shared road/terrain
+post-confirmation DAT entry reads. Liga C stages 1–5 now correlate to candidate
+resources 10–14 from labeled selector previews and complete post-confirmation
+DAT entry reads. Fifteen qualitative original/native panels are attached to
+Draft PR #10. Liga A stages 1, 4, and 5 show shared road/terrain
 content at the native viewer camera, while stages 2 and 3 have visible
 road/scenery omissions.
 Liga B stage 1 misses volcanic terrain and the race gantry in the native raster;
-stages 2–5 show shared road or terrain features. A bounded no-debug selector
+stages 2–5 show shared road or terrain features. Liga C stages 1–5 have
+qualitative matches for road, terrain, curbs, and the snow scene, with the
+native and original cameras showing different sections. A bounded no-debug selector
 traversal shows Liga A through Liga G in sequence with the
 double-right control. Three further presses at G leave the visible label
 unchanged; clicking `Zufall` changes the displayed selection to Liga F in that
@@ -230,8 +234,8 @@ distinct table triples per ordinary row. The full
 triples repeat in slots 5–9, while one handler indexes ten positions per row;
 the duplicate half's role is unresolved. A no-input capture shows that the
 blue route highlight animates; input-stepped five-stage sequences and
-race/resource correlations map Liga A and Liga B to candidate resources 0–4
-and 5–9, respectively.
+race/resource correlations map Liga A, Liga B, and Liga C to candidate
+resources 0–4, 5–9, and 10–14, respectively.
 
 Static analysis traces a resource-0 face record into the face-cell query and
 point-to-face selection path. The generic scene pass uses the course visibility
@@ -269,9 +273,9 @@ selection and a course-face raster path remain unestablished.
 - [x] Implement clipped RGB565 surface composition and match all 99 visible
       pixels from one top-left edge tile against the captured course target.
 - [x] Record 50 static selector-table candidate IDs; add a hash-gated optional
-      map/geometry audit. Five stages each in Liga A and Liga B map to
-      candidate resources 0–4 and 5–9; category count and other mappings
-      remain unresolved.
+      map/geometry audit. Five stages each in Liga A, Liga B, and Liga C map
+      to candidate resources 0–4, 5–9, and 10–14; category count and other
+      mappings remain unresolved.
 - [x] Extend the native viewer to browse candidate IDs 0–39 and 41–50 and
       capture a partial tile raster for each at the shared default camera.
       This verifies loading/render invocation only; UI mapping and original
@@ -291,6 +295,9 @@ selection and a course-face raster path remain unestablished.
 - [x] Capture five Liga B selector states and correlate all five stages in
       order with complete DAT resources 5–9 after race confirmation; attach
       qualitative comparisons. Live row/slot fields remain unsampled.
+- [x] Capture five Liga C selector states and correlate all five stages in
+      order with complete DAT resources 10–14 after race confirmation; attach
+      qualitative comparisons. Live row/slot fields remain unsampled.
 - [ ] Connect the observed vehicle pose and render data to the native course
       background, and inspect additional queue states for separate scenery.
 - [ ] Capture a non-empty live point/face sample and trace queued scene objects
@@ -302,7 +309,7 @@ selection and a course-face raster path remain unestablished.
 - [ ] Investigate the 1,319 remaining pixels and compare more camera and clip
       states; other tracks and display formats remain unverified.
 - [ ] Continue selector traversal and race/resource checks across categories
-      beyond Liga B, preserving five-stage coverage for each Liga.
+      beyond Liga C, preserving five-stage coverage for each Liga.
 - [ ] Improve native map-camera coverage for Liga A stages 2 and 3, then
       extend source-derived original/native comparisons to remaining categories.
 - [x] Pass the full local `dev` 28/28 and graphics-free `core` 26/26 gates for
@@ -315,9 +322,9 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to extend stage/resource mapping across remaining selector categories
-and improve default map-camera coverage for the visibly incomplete Liga A
-rasters and Liga B stage 1. In parallel, connect the attributed vehicle pose to
+step is to extend stage/resource mapping across selector categories beyond
+Liga C and improve default map-camera coverage for the visibly incomplete Liga
+A rasters and Liga B stage 1. In parallel, connect the attributed vehicle pose to
 the native course background, capture a non-empty runtime face query, and
 trace additional scene submissions. Then compare each verified track and
 isolate the remaining raster differences across camera/clip states.

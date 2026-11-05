@@ -42,10 +42,10 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
   to the retained free-camera view of decoded 64×64 elevation grids and source
   triangle records in diagnostic colors. A headless batch captured all 50 at
   one shared camera; some show unfilled black map regions. Only candidate 0
-  has a pixel-level original raster comparison. Liga A stages 1–5 map to
-  candidates 0–4 and Liga B stages 1–5 correlate with candidates 5–9. Ten
-  qualitative panels cover both five-stage sequences; these are not
-  camera-aligned. Other categories remain uncorrelated.
+  has a pixel-level original raster comparison. Liga A, Liga B, and Liga C
+  stages 1–5 map in order to candidates 0–4, 5–9, and 10–14. Fifteen
+  qualitative panels cover these sequences; they are not camera-aligned.
+  Categories beyond Liga C remain uncorrelated.
 - The original course background path is traced through `FUN_0044bd80` and
   its tile helpers. One isolated run captured the complete 640×460 RGB565
   background and a tile's decoder/color/lookup buffers. Portable code now
@@ -97,18 +97,22 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   race evidence map Liga A stages 1–5 to DAT resources 0–4, matching the five
   distinct IDs in ordinary static table row 0. Five Liga B selector states
   and separate post-confirmation race/read runs correlate stages 1–5 in order
-  with complete DAT resources 5–9. The live row/slot fields were not sampled.
-  Ten original/native panels are attached to Draft PR #10. Liga A stages 1,
+  with complete DAT resources 5–9. Five Liga C selector states and separate
+  post-confirmation race/read runs now correlate stages 1–5 with complete DAT
+  resources 10–14. The live row/slot fields were not sampled. Fifteen
+  original/native panels are attached to Draft PR #10. Liga A stages 1,
   4, and 5 share road/terrain content, while the default partial rasters for
   stages 2 and 3 miss road portions. Liga B stage 1's default raster misses
   volcanic terrain and the race gantry; stages 2–5 show shared road or terrain
-  features in qualitative, non-aligned comparisons. Static analysis finds
+  features in qualitative, non-aligned comparisons. Liga C stages 1–5 have
+  qualitative pairs for road, terrain, curbs, and the snow scene; camera
+  alignment and full-scene content remain open. Static analysis finds
   five distinct triples in each of eight ordinary rows, repeated identically
   in slots 5–9; one handler still indexes ten positions before advancing rows,
   so the duplicate half's purpose is unresolved. Another bounded route shows
   Liga A–G; three more `>>` presses at G left the label unchanged, and
   `Zufall` showed Liga F in one sample. The full category inventory and all
-  remaining stage/resource mappings are open. See the
+  stage/resource mappings beyond Liga C are open. See the
   [MCR-07 candidate matrix](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 
 ## Open questions
@@ -120,10 +124,10 @@ MCR-07 follow-up questions:
    clipped-edge and camera states. The parsed course parameter now feeds the
    pattern lookup; the viewer currently uses the captured RGB565 masks rather
    than acquiring a host format.
-2. Extend the observed five-stage sequences across the remaining selectable
-   categories. Confirm each visible label, correlate stages with their runtime
-   resource reads, and collect original race captures. The Liga B live
-   row/slot fields and the total category count remain open.
+2. Extend the observed five-stage sequences across selectable categories
+   beyond Liga C. Confirm each visible label, correlate stages with their
+   runtime resource reads, and collect original race captures. The live
+   row/slot fields and total category count remain open.
 3. Connect the selected vehicle's observed mode-1 render data and placement to
    the native course background, then inspect other scene submissions for
    separate scenery. The sole queue entry captured so far is attributed to
@@ -141,18 +145,20 @@ call in active-race run `20261105T113016Z-2313413`, the pre-generic target's
 first 460 rows match the earlier original course-0 target byte-for-byte; the
 native raster matches 293,081/294,400 RGB565 words (99.5526%). A background-only
 original/native pair demonstrates the recognizable road, terrain, trees,
-gantry, and trackside signs for one course-0 state. Ten additional qualitative
-panels cover Liga A and Liga B stages 1–5. Liga A stages 1, 4, and 5 share
+gantry, and trackside signs for one course-0 state. Fifteen additional qualitative
+panels cover Liga A, Liga B, and Liga C stages 1–5. Liga A stages 1, 4, and 5 share
 road and terrain; stages 2 and 3 remain incomplete at the default map camera.
 Liga B stage 1 misses volcanic terrain and the race gantry; stages 2–5 show
-shared road or terrain features. These comparisons are not camera-aligned.
+shared road or terrain features. Liga C stages 1–5 show qualitative shared
+road, terrain, curb, and snow-scene features in non-aligned comparisons. These
+comparisons are not camera-aligned.
 The 1,319 differing pixels remain unresolved.
 Static analysis traces course faces through spatial lookup and point-to-face
 selection, but they are still separate from the demonstrated visible raster.
 One isolated pre-race entry for resource 0 had zero point samples. The sampled
 generic pass contains the vehicle mesh attributed to DAT 261, row 2, variant 8;
 the other two scene-list heads were null. Connecting its placement, recovering
-other scene objects, establishing the complete track inventory beyond Liga B,
+other scene objects, establishing the complete track inventory beyond Liga C,
 producing a full-scene native view and camera-aligned comparisons, and testing
 additional camera states remain open.
 Continue to defer gameplay and physics

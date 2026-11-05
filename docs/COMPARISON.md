@@ -171,13 +171,14 @@ Established for the pinned course resources and renderer path:
   headless raster capture at the shared default camera, but some captures have
   unfilled black map regions. Candidate-table membership does not establish UI
   track selection. Runtime evidence maps Liga A stages 1–5 to candidate
-  resources 0–4 and correlates all five Liga B stages in order with resources
-  5–9 using complete post-confirmation DAT entry reads. Ten qualitative
-  original/native panels are attached to Draft PR #10. Liga A stages 1, 4, and
+  resources 0–4 and correlates Liga B and Liga C stages 1–5 with resources
+  5–9 and 10–14 using complete post-confirmation DAT entry reads. Fifteen
+  qualitative original/native panels are attached to Draft PR #10. Liga A stages 1, 4, and
   5 share visible road/terrain content; stages 2 and 3 miss prominent
   road/scenery. Liga B stage 1 shares road and markings but misses volcanic
   terrain and the race gantry; stages 2–5 show shared road or terrain features.
-  The panels are not camera-aligned. The live row/slot fields remain
+  Liga C stages 1–5 show qualitative shared road, terrain, curb, or snow-scene
+  content. The panels are not camera-aligned. The live row/slot fields remain
   unsampled. Only course 0 at the captured camera has an RGB565 word-by-word
   runtime comparison; display masks are fixed to the observed RGB565 mode.
 
@@ -193,18 +194,19 @@ Not established:
 - **Track inventory:** category count and complete coverage are open. Per owner
   confirmation, each Liga has five stages. Isolated selector/race evidence maps
   Liga A stages 1–5 to candidate IDs 0–4; post-confirmation full-entry reads
-  correlate Liga B stages 1–5 with IDs 5–9. Live row/slot fields were not
-  sampled. Original race captures and resource correlations for the remaining
-  categories remain open. The static 50-candidate matrix is in
+  correlate Liga B stages 1–5 with IDs 5–9 and Liga C stages 1–5 with IDs
+  10–14. Live row/slot fields were not sampled. Original race captures and
+  resource correlations for categories beyond Liga C remain open. The static
+  50-candidate matrix is in
   [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 - **Level 5:** the first 460 rows of an original active-race target captured at
   the first generic scene call match the earlier course-0 background target
   byte-for-byte. The native tile raster matches 293,081 of 294,400 RGB565
   words (99.5526%); the PR includes an original/native background pair. The
   separate full race screenshot shows the car and HUD, which are not part of
-  that background comparison. Ten Liga A and Liga B stage panels provide
-  qualitative visual evidence only; they are not frame-matched. Other tracks
-  and complete native race-scene comparisons remain open.
+  that background comparison. Fifteen Liga A, Liga B, and Liga C stage panels
+  provide qualitative visual evidence only; they are not frame-matched. Other
+  tracks and complete native race-scene comparisons remain open.
 - Runtime selection and semantics of individual face records, any visual draw
   path that consumes the course face table, and the complete environment's
   additional scenery/material/object submissions.
@@ -212,7 +214,8 @@ Not established:
 The resulting claim: the visible course tile-raster path runs before generic
 object submission in an active-race frame and is partially reconstructed in
 the native viewer. One original race-background state matches 293,081 of
-294,400 RGB565 words, with 1,319 differences still open. Liga A's five stages
-map to candidate resources 0–4; post-confirmation full-entry reads correlate
-Liga B's five stages with resources 5–9. The live row/slot fields, car, HUD,
-remaining track inventory, and per-track full-scene comparisons remain open.
+294,400 RGB565 words, with 1,319 differences still open. Liga A, Liga B, and
+Liga C's five stages map in order to candidate resources 0–4, 5–9, and 10–14
+through complete post-confirmation entry reads. The live row/slot fields, car,
+HUD, remaining track inventory, and per-track full-scene comparisons remain
+open.
