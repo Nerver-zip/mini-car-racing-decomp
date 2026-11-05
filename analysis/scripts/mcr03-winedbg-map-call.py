@@ -431,6 +431,281 @@ disable 12
     return "\n".join(filtered) + "\nbreak *0x41480a" + sample_trace
 
 
+def scene_queue_dump_commands() -> str:
+    """Capture bounded scene-queue nodes and their generic mesh tables."""
+    commands = [
+        # FUN_00423c50 receives the subobject at root + 0x843c, while the
+        # course object is at root + 0x44c0. Keep this adjustment explicit so
+        # these pointers are not accidentally compared as if they shared a
+        # base.
+        "set $mcr07_course_candidate = $mcr06_scene_caller_this - 0x3f7c",
+        "set $mcr07_course_vertices = 0",
+        "set $mcr07_course_faces = 0",
+        "set $mcr07_course_vertex_count = 0",
+        "set $mcr07_course_face_count = 0",
+        "set $mcr07_course_cell_records = 0",
+        "set $mcr07_course_cell_record_count = 0",
+        "if $mcr06_scene_caller_this >= 0x10000 && $mcr06_scene_caller_this + 0x83f4 <= 0x4000000",
+        "set $mcr07_course_vertices = *(unsigned int *)($mcr07_course_candidate + 0x3850)",
+        "set $mcr07_course_faces = *(unsigned int *)($mcr07_course_candidate + 0x3854)",
+        "set $mcr07_course_vertex_count = *(unsigned int *)($mcr07_course_candidate + 0x3f2c)",
+        "set $mcr07_course_face_count = *(unsigned int *)($mcr07_course_candidate + 0x3f30)",
+        "set $mcr07_course_cell_records = *(unsigned int *)($mcr07_course_candidate + 0x3e98)",
+        "set $mcr07_course_cell_record_count = *(unsigned int *)($mcr07_course_candidate + 0x3f50)",
+        'printf "MCR07_COURSE_OBJECT_CANDIDATE scene_context=%#x selector_state_raw=%#x object=%#x vertices=%#x vertex_count=%u faces=%#x face_count=%u cell_records=%#x cell_record_count=%u\\n", $mcr06_scene_caller_this, *(unsigned int *)($mcr06_scene_caller_this + 0x3d674), $mcr07_course_candidate, $mcr07_course_vertices, $mcr07_course_vertex_count, $mcr07_course_faces, $mcr07_course_face_count, $mcr07_course_cell_records, $mcr07_course_cell_record_count',
+        "else",
+        'printf "MCR07_COURSE_OBJECT_CANDIDATE=outside_bound scene=%#x\\n", $mcr06_scene_caller_this',
+        "end",
+        "if $mcr06_scene_caller_this >= 0x10000 && $mcr06_scene_caller_this + 0x1ac10 <= 0x4000000",
+    ]
+
+    for queue_id, (queue_name, offset) in enumerate(
+        (("depth_sorted", 0x1AC04), ("unflagged", 0x1AC0C))
+    ):
+        head = f"$mcr07_q{queue_id}_head"
+        count = f"$mcr07_q{queue_id}_count"
+        commands.extend(
+            (
+                f"set {head} = *(unsigned int *)($mcr06_scene_caller_this + 0x{offset:x})",
+                f"set {count} = 0",
+                f'printf "MCR07_SCENE_QUEUE_BEGIN queue={queue_name} head=%#x\\n", {head}',
+            )
+        )
+        for _ in range(64):
+            commands.extend(
+                (
+                    f"if {head} != 0",
+                    f"if {head} >= 0x10000 && {head} + 0x18 <= 0x4000000",
+                    f"set $mcr07_node = {head}",
+                    "set $mcr07_next = *(unsigned int *)($mcr07_node + 0x10)",
+                    "set $mcr07_type = *(unsigned char *)($mcr07_node + 0x0d)",
+                    "set $mcr07_group = *(unsigned char *)($mcr07_node + 0x0c)",
+                    "set $mcr07_renderer = *(unsigned int *)($mcr07_node + 0x14)",
+                    f'printf "MCR07_SCENE_QUEUE_ITEM queue={queue_name} index=%u node=%#x next=%#x type=%u group=%u x=%d y=%d z=%d angles=%u,%u,%u renderer=%#x\\n", {count}, $mcr07_node, $mcr07_next, $mcr07_type, $mcr07_group, *(short *)($mcr07_node + 4), *(short *)($mcr07_node + 6), *(short *)($mcr07_node + 8), *(unsigned short *)($mcr07_node + 0x18), *(unsigned short *)($mcr07_node + 0x1a), *(unsigned short *)($mcr07_node + 0x1c), $mcr07_renderer',
+                    "if $mcr07_type == 0 && $mcr07_renderer >= 0x10000 && $mcr07_renderer + 0x10c <= 0x4000000",
+                    "set $mcr07_render_faces = *(unsigned int *)($mcr07_renderer + 0x3c)",
+                    "set $mcr07_render_vertices = *(unsigned int *)($mcr07_renderer + 0x40)",
+                    "set $mcr07_render_face_count = *(unsigned int *)($mcr07_renderer + 0x44)",
+                    "set $mcr07_render_vertex_count = *(unsigned int *)($mcr07_renderer + 0x48)",
+                    f'printf "MCR07_SCENE_MESH queue={queue_name} index=%u renderer=%#x mode=%u face_table=%#x face_count=%u face_stride=52 vertex_table=%#x vertex_count=%u vertex_stride=28 texture_table=%#x target=%#x target_pitch_words=%u matches_course_vertices=%u matches_course_faces=%u\\n", {count}, $mcr07_renderer, *(unsigned int *)($mcr07_renderer + 0x100), $mcr07_render_faces, $mcr07_render_face_count, $mcr07_render_vertices, $mcr07_render_vertex_count, *(unsigned int *)($mcr07_renderer + 0x50), *(unsigned int *)($mcr07_renderer + 0x104), *(unsigned int *)($mcr07_renderer + 0x108), $mcr07_render_vertices == $mcr07_course_vertices, $mcr07_render_faces == $mcr07_course_faces',
+                    "end",
+                    f"set {head} = $mcr07_next",
+                    f"set {count} = {count} + 1",
+                    "else",
+                    f'printf "MCR07_SCENE_QUEUE_ITEM queue={queue_name} index=%u pointer_outside_bound=%#x\\n", {count}, {head}',
+                    f"set {head} = 0",
+                    "end",
+                    "end",
+                )
+            )
+        commands.extend(
+            (
+                f"if {head} != 0",
+                f'printf "MCR07_SCENE_QUEUE_TRUNCATED queue={queue_name} limit=64 next=%#x\\n", {head}',
+                "end",
+                f'printf "MCR07_SCENE_QUEUE_END queue={queue_name} count=%u\\n", {count}',
+            )
+        )
+    commands.extend(
+        (
+            "else",
+            'printf "MCR07_SCENE_QUEUES=owner_outside_bound scene=%#x\\n", $mcr06_scene_caller_this',
+            "end",
+        )
+    )
+    return "\n".join(commands) + "\n"
+
+
+def environment_only_gdb_commands(port: int, run_dir: Path) -> str:
+    """Trace the course tile blitter without the broader MCR-06 probes."""
+    entry_capture_path = run_dir / "mcr07-environment-entry-frame.ppm"
+    fallback_capture_path = run_dir / "mcr07-environment-no-map-entry-frame.ppm"
+    pattern_path = run_dir / "mcr07-first-tile-pattern.bin"
+    clipped_pattern_path = run_dir / "mcr07-first-clipped-tile-pattern.bin"
+    decoded_tile_path = run_dir / "mcr07-first-tile-rgb565.bin"
+    course_surface_path = run_dir / "mcr07-course-render-target.rgb565"
+    decoded_samples_path = run_dir / "mcr07-first-tile-decoded-samples.bin"
+    tile_working_colors_path = run_dir / "mcr07-first-tile-working-colors.bin"
+    tile_lookup_path = run_dir / "mcr07-tile-render-lookup.bin"
+    return f'''set pagination off
+set confirm off
+target remote localhost:{port}
+handle SIGSEGV nostop noprint nopass
+set $mcr07_map_object = 0
+set $mcr07_frame_flips_without_map = 0
+set $mcr07_tile_workspace_dumped = 0
+break *0x4215ef
+commands 1
+silent
+printf "MCR07_FRAME_BODY_ENTER owner=%#x selected_course_resource_raw=%#x scene_item_count=%d\\n", $esi, *(unsigned int *)($esi + 0x414b0), *(int *)($esi + 0x41000)
+disable 1
+continue
+end
+break *0x421712
+commands 2
+silent
+printf "MCR07_MAP_CALL_SITE site=0x421712 owner=%#x course_object=%#x selected_course_resource_raw=%#x scene_item_count=%d stack_args=%#x,%#x,%#x,%#x,%#x,%#x,%#x,%#x\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(int *)($esi + 0x41000), *(unsigned int *)($esp + 4), *(unsigned int *)($esp + 8), *(unsigned int *)($esp + 12), *(unsigned int *)($esp + 16), *(unsigned int *)($esp + 20), *(unsigned int *)($esp + 24), *(unsigned int *)($esp + 28), *(unsigned int *)($esp + 32)
+disable 2
+continue
+end
+break *0x421768
+commands 3
+silent
+printf "MCR07_MAP_CALL_SITE site=0x421768 owner=%#x course_object=%#x selected_course_resource_raw=%#x scene_item_count=%d stack_args=%#x,%#x,%#x,%#x,%#x,%#x,%#x,%#x\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(int *)($esi + 0x41000), *(unsigned int *)($esp + 4), *(unsigned int *)($esp + 8), *(unsigned int *)($esp + 12), *(unsigned int *)($esp + 16), *(unsigned int *)($esp + 20), *(unsigned int *)($esp + 24), *(unsigned int *)($esp + 28), *(unsigned int *)($esp + 32)
+disable 3
+continue
+end
+break *0x421880
+commands 4
+silent
+printf "MCR07_GENERIC_SCENE_CALL owner=%#x scene_context=%#x selected_course_resource_raw=%#x scene_item_count=%d\\n", $esi, $esi + 0x843c, *(unsigned int *)($esi + 0x414b0), *(int *)($esi + 0x41000)
+disable 4
+continue
+end
+break *0x44bd80
+commands 5
+silent
+if $mcr07_map_object == 0 && $ecx >= 0x10000 && $ecx + 0x3f84 <= 0x4000000
+set $mcr07_map_object = $ecx
+set $mcr07_vertices = *(unsigned int *)($ecx + 0x3850)
+set $mcr07_faces = *(unsigned int *)($ecx + 0x3854)
+set $mcr07_vertex_count = *(unsigned int *)($ecx + 0x3f2c)
+set $mcr07_face_count = *(unsigned int *)($ecx + 0x3f30)
+set $mcr07_aux_face_list = *(unsigned int *)($ecx + 0x3f20)
+set $mcr07_aux_face_count = *(unsigned int *)($ecx + 0x3f28)
+set $mcr07_cell_records = *(unsigned int *)($ecx + 0x3e98)
+set $mcr07_cell_record_count = *(unsigned int *)($ecx + 0x3f50)
+set $mcr07_row_pointer = *(unsigned int *)($ecx + 0x10)
+set $mcr07_row_min = *(int *)($ecx + 0x810)
+set $mcr07_row_max = *(int *)($ecx + 0x1010)
+set $mcr07_render_target = *(unsigned int *)($esp + 4)
+set $mcr07_render_pitch = *(int *)($esp + 24)
+set $mcr07_render_height = *(int *)($esp + 20) + 1
+printf "MCR07_ENVIRONMENT_RENDER_ENTRY function=0x44bd80 course_object=%#x selected_course_resource_raw=%#x target=%#x x0=%d y0=%d x1=%d y1=%d pitch=%d camera_x=%d camera_y=%d row0_pointer=%#x row0_min=%d row0_max=%d vertex_table=%#x vertex_count=%u face_table=%#x face_count=%u auxiliary_face_list=%#x auxiliary_face_count=%u cell_records=%#x cell_record_count=%u\\n", $ecx, *(unsigned int *)(($ecx - 0x44c0) + 0x414b0), *(unsigned int *)($esp + 4), *(int *)($esp + 8), *(int *)($esp + 12), *(int *)($esp + 16), *(int *)($esp + 20), *(int *)($esp + 24), *(int *)($esp + 28), *(int *)($esp + 32), $mcr07_row_pointer, $mcr07_row_min, $mcr07_row_max, $mcr07_vertices, $mcr07_vertex_count, $mcr07_faces, $mcr07_face_count, $mcr07_aux_face_list, $mcr07_aux_face_count, $mcr07_cell_records, $mcr07_cell_record_count
+disable 5
+end
+continue
+end
+break *0x406f10
+commands 6
+silent
+if $mcr07_map_object != 0 && $ecx == $mcr07_map_object + 0x27dc
+set $mcr07_pattern = *(unsigned int *)($esp + 4)
+set $mcr07_tile_target = *(unsigned int *)($esp + 8)
+printf "MCR07_TILE_PATTERN_ENTRY function=0x406f10 helper=%#x pattern=%#x pattern_header=%u target=%#x pitch=%d belongs_to_course_map=1\\n", $ecx, $mcr07_pattern, *(unsigned char *)$mcr07_pattern, $mcr07_tile_target, *(int *)($esp + 12)
+if $mcr07_pattern >= 0x10000 && $mcr07_pattern + 0x400 <= 0x4000000
+dump binary memory {pattern_path} $mcr07_pattern ($mcr07_pattern + 0x400)
+printf "MCR07_TILE_PATTERN_DUMP=passed bytes=1024 path={pattern_path}\\n"
+end
+disable 6
+end
+continue
+end
+break *0x406f50
+commands 7
+silent
+if $mcr07_map_object != 0 && $ecx == $mcr07_map_object + 0x27dc
+set $mcr07_pattern = *(unsigned int *)($esp + 4)
+set $mcr07_tile_target = *(unsigned int *)($esp + 8)
+printf "MCR07_TILE_PATTERN_ENTRY function=0x406f50 helper=%#x pattern=%#x pattern_header=%u target=%#x pitch=%d clip=%d,%d,%d,%d belongs_to_course_map=1\\n", $ecx, $mcr07_pattern, *(unsigned char *)$mcr07_pattern, $mcr07_tile_target, *(int *)($esp + 12), *(int *)($esp + 16), *(int *)($esp + 20), *(int *)($esp + 24), *(int *)($esp + 28)
+if $mcr07_pattern >= 0x10000 && $mcr07_pattern + 0x400 <= 0x4000000
+dump binary memory {clipped_pattern_path} $mcr07_pattern ($mcr07_pattern + 0x400)
+printf "MCR07_TILE_PATTERN_DUMP=passed bytes=1024 path={clipped_pattern_path}\\n"
+end
+disable 7
+end
+continue
+end
+break *0x406f47
+commands 8
+silent
+if $mcr07_map_object != 0 && $esi == $mcr07_map_object + 0x27dc
+set $mcr07_decoded_target = *(unsigned int *)($esi + 0x6f4)
+set $mcr07_decoded_pitch = *(int *)($esi + 0x6d4) + *(int *)($esi + 0x6e4)
+set $mcr07_decoded_width = *(int *)($esi + 0x6dc)
+set $mcr07_decoded_height = *(int *)($esi + 0x6e0)
+set $mcr07_tile_count = *(unsigned int *)($esi + 0x39c)
+set $mcr07_tile_lookup = *(unsigned int *)($esi + 0x394)
+printf "MCR07_TILE_RGB565_ENTRY target=%#x pitch_words=%d width=%d height=%d\\n", $mcr07_decoded_target, $mcr07_decoded_pitch, $mcr07_decoded_width, $mcr07_decoded_height
+if $mcr07_tile_workspace_dumped == 0
+printf "MCR07_TILE_WORKSPACE helper=%#x pattern=%#x output_count=%u lookup=%#x\\n", $esi, *(unsigned int *)($esi + 0x6d0), $mcr07_tile_count, $mcr07_tile_lookup
+if $mcr07_tile_count > 0 && $mcr07_tile_count <= 256 && $esi + 0x202 <= 0x4000000
+dump binary memory {decoded_samples_path} $esi+2 $esi+0x202
+dump binary memory {tile_working_colors_path} $esi+0x3a0 $esi+0x3a0+$mcr07_tile_count*32
+printf "MCR07_TILE_WORKSPACE_DUMP=passed samples_bytes=512 working_color_bytes=%u paths={decoded_samples_path},{tile_working_colors_path}\\n", $mcr07_tile_count * 32
+else
+printf "MCR07_TILE_WORKSPACE_DUMP=layout_outside_bound count=%u helper=%#x\\n", $mcr07_tile_count, $esi
+end
+if $mcr07_tile_lookup >= 0x10000 && $mcr07_tile_lookup + 0x20000 <= 0x4000000
+dump binary memory {tile_lookup_path} $mcr07_tile_lookup $mcr07_tile_lookup+0x20000
+printf "MCR07_TILE_LOOKUP_DUMP=passed bytes=131072 path={tile_lookup_path}\\n"
+else
+printf "MCR07_TILE_LOOKUP_DUMP=pointer_outside_bound pointer=%#x\\n", $mcr07_tile_lookup
+end
+set $mcr07_tile_workspace_dumped = 1
+end
+if $mcr07_decoded_target >= 0x10000 && $mcr07_decoded_pitch > 0 && $mcr07_decoded_pitch <= 2048 && $mcr07_decoded_width > 0 && $mcr07_decoded_width <= 256 && $mcr07_decoded_height > 0 && $mcr07_decoded_height <= 256 && $mcr07_decoded_pitch * $mcr07_decoded_height * 2 <= 1048576 && $mcr07_decoded_target + $mcr07_decoded_pitch * $mcr07_decoded_height * 2 <= 0x4000000
+dump binary memory {decoded_tile_path} $mcr07_decoded_target ($mcr07_decoded_target + $mcr07_decoded_pitch * $mcr07_decoded_height * 2)
+printf "MCR07_TILE_RGB565_DUMP=passed bytes=%u path={decoded_tile_path}\\n", $mcr07_decoded_pitch * $mcr07_decoded_height * 2
+end
+disable 8
+end
+continue
+end
+break *0x406f9b
+commands 9
+silent
+if $mcr07_map_object != 0 && $esi == $mcr07_map_object + 0x27dc
+set $mcr07_decoded_target = *(unsigned int *)($esi + 0x6f4)
+set $mcr07_decoded_pitch = *(int *)($esi + 0x6d4) + *(int *)($esi + 0x6e4)
+set $mcr07_decoded_width = *(int *)($esi + 0x6dc)
+set $mcr07_decoded_height = *(int *)($esi + 0x6e0)
+printf "MCR07_CLIPPED_TILE_RGB565_ENTRY target=%#x pitch_words=%d width=%d height=%d\\n", $mcr07_decoded_target, $mcr07_decoded_pitch, $mcr07_decoded_width, $mcr07_decoded_height
+if $mcr07_decoded_target >= 0x10000 && $mcr07_decoded_pitch > 0 && $mcr07_decoded_pitch <= 2048 && $mcr07_decoded_width > 0 && $mcr07_decoded_width <= 256 && $mcr07_decoded_height > 0 && $mcr07_decoded_height <= 256 && $mcr07_decoded_pitch * $mcr07_decoded_height * 2 <= 1048576 && $mcr07_decoded_target + $mcr07_decoded_pitch * $mcr07_decoded_height * 2 <= 0x4000000
+dump binary memory {decoded_tile_path} $mcr07_decoded_target ($mcr07_decoded_target + $mcr07_decoded_pitch * $mcr07_decoded_height * 2)
+printf "MCR07_CLIPPED_TILE_RGB565_DUMP=passed bytes=%u path={decoded_tile_path}\\n", $mcr07_decoded_pitch * $mcr07_decoded_height * 2
+end
+disable 9
+end
+continue
+end
+break *0x421913
+commands 10
+silent
+if $mcr07_map_object != 0
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{entry_capture_path}"
+printf "MCR07_ENVIRONMENT_FRAME_CAPTURE path={entry_capture_path}\\n"
+detach
+quit
+else
+set $mcr07_frame_flips_without_map = $mcr07_frame_flips_without_map + 1
+if $mcr07_frame_flips_without_map == 5
+printf "MCR07_ENVIRONMENT_RENDER_PENDING frame_flips=%u; no 0x44bd80 entry observed yet\\n", $mcr07_frame_flips_without_map
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{fallback_capture_path}"
+printf "MCR07_ENVIRONMENT_FRAME_CAPTURE path={fallback_capture_path}\\n"
+continue
+else
+continue
+end
+end
+end
+break *0x42171d
+commands 11
+silent
+if $mcr07_map_object != 0 && $mcr07_render_target >= 0x10000 && $mcr07_render_pitch > 0 && $mcr07_render_pitch <= 2048 && $mcr07_render_height > 0 && $mcr07_render_height <= 1024 && $mcr07_render_pitch * $mcr07_render_height * 2 <= 1048576 && $mcr07_render_target + $mcr07_render_pitch * $mcr07_render_height * 2 <= 0x4000000
+dump binary memory {course_surface_path} $mcr07_render_target ($mcr07_render_target + $mcr07_render_pitch * $mcr07_render_height * 2)
+printf "MCR07_COURSE_RENDER_TARGET pointer=%#x pitch_words=%u height=%u bytes=%u path={course_surface_path}\\n", $mcr07_render_target, $mcr07_render_pitch, $mcr07_render_height, $mcr07_render_pitch * $mcr07_render_height * 2
+printf "MCR07_COURSE_RENDER_TARGET_DUMP=passed\\n"
+else
+printf "MCR07_COURSE_RENDER_TARGET_DUMP=layout_outside_bound pointer=%#x pitch_words=%u height=%u\\n", $mcr07_render_target, $mcr07_render_pitch, $mcr07_render_height
+end
+disable 11
+continue
+end
+continue
+'''
+
+
 def gdb_commands(
     port: int,
     capture_path: Path,
@@ -441,6 +716,9 @@ def gdb_commands(
     surface_hint: dict[str, object] | None = None,
     texture_target_xy: tuple[int, int] | None = None,
 ) -> str:
+    if os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1":
+        return environment_only_gdb_commands(port, capture_path.parent)
+
     entry_target_commands = projected_face_target_dump(
         "ENTRY",
         capture_path.parent / "map-call-entry-projected-face-target.rgb565",
@@ -575,6 +853,7 @@ printf "MCR06_SCENE_RENDER_CALLSITE callsite=%#x function=0x423c50 this=%#x retu
 if $mcr06_scene_render_call_count == 1
 set $mcr06_first_scene_target_pointer = $mcr06_scene_target_pointer
 set $mcr06_first_scene_target_pitch_words = $mcr06_scene_target_pitch_words
+{scene_queue_dump_commands()}
 disable 3
 continue
 else
@@ -718,8 +997,18 @@ continue
 
 
 def main() -> int:
+    environment_only = os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1"
     active_clock_gate = len(sys.argv) == 3 and sys.argv[1] == "--active-clock-gate"
-    timeout_argument = sys.argv[2] if active_clock_gate else sys.argv[1] if len(sys.argv) == 2 else ""
+    environment_before_race = (
+        len(sys.argv) == 3 and sys.argv[1] == "--environment-before-race"
+    )
+    timeout_argument = (
+        sys.argv[2]
+        if active_clock_gate or environment_before_race
+        else sys.argv[1]
+        if len(sys.argv) == 2
+        else ""
+    )
     if not re.fullmatch(r"[1-9][0-9]*", timeout_argument):
         raise SystemExit(
             "usage: mcr03-winedbg-map-call.py "
@@ -738,7 +1027,12 @@ def main() -> int:
         raise SystemExit("expected the dedicated Wine prefix and per-run directory")
 
     gate_helpers = load_race_gate_helpers()
-    if active_clock_gate:
+    if environment_before_race:
+        print(
+            "MCR07_ENVIRONMENT_PRE_RACE_ATTACH "
+            f"wait_seconds={gate_timeout}; attaching before the course scene"
+        )
+    elif active_clock_gate:
         clock_elapsed, clock_changes = gate_helpers.wait_for_active_race_clock(
             gate_timeout
         )
@@ -872,18 +1166,78 @@ def main() -> int:
                     stdout=gdb_log,
                     stderr=subprocess.STDOUT,
                     text=True,
-                    timeout=35 if texture_target_xy is not None else 30,
+                    timeout=(
+                        65
+                        if environment_only
+                        else 35
+                        if texture_target_xy is not None
+                        else 30
+                    ),
                 )
         except subprocess.TimeoutExpired as error:
             output = gdb_log_path.read_text(errors="replace")
             print("MCR06_GDB_CAPTURE_BEGIN")
             print(output.rstrip())
             print("MCR06_GDB_CAPTURE_END")
+            if environment_only and "MCR07_ENVIRONMENT_RENDER_PENDING " in output:
+                print(
+                    "MCR07_ENVIRONMENT_TRACE_CAPTURE=partial; bounded wait ended "
+                    "without a course tile entry"
+                )
+                return 0
             raise RuntimeError(f"bounded GDB call-entry capture timed out: {error}") from error
         output = gdb_log_path.read_text(errors="replace")
         print("MCR06_GDB_CAPTURE_BEGIN")
         print(output.rstrip())
         print("MCR06_GDB_CAPTURE_END")
+        if environment_only:
+            frame_capture = "MCR07_ENVIRONMENT_FRAME_CAPTURE " in output
+            map_entry = "MCR07_ENVIRONMENT_RENDER_ENTRY " in output
+            tile_entry = "MCR07_TILE_PATTERN_ENTRY " in output
+            surface_dump = "MCR07_COURSE_RENDER_TARGET_DUMP=passed" in output
+            workspace_dump = "MCR07_TILE_WORKSPACE_DUMP=passed" in output
+            lookup_dump = "MCR07_TILE_LOOKUP_DUMP=passed" in output
+            not_reached = (
+                "MCR07_ENVIRONMENT_RENDER_NOT_REACHED " in output
+                or "MCR07_ENVIRONMENT_RENDER_PENDING " in output
+            )
+            missing_markers = []
+            if not frame_capture:
+                missing_markers.append("MCR07_ENVIRONMENT_FRAME_CAPTURE ")
+            if not (map_entry and tile_entry) and not not_reached:
+                missing_markers.append(
+                    "MCR07_ENVIRONMENT_RENDER_ENTRY and MCR07_TILE_PATTERN_ENTRY "
+                    "or MCR07_ENVIRONMENT_RENDER_NOT_REACHED "
+                )
+            if map_entry and not surface_dump:
+                missing_markers.append("MCR07_COURSE_RENDER_TARGET_DUMP=passed ")
+            if tile_entry and not workspace_dump:
+                missing_markers.append("MCR07_TILE_WORKSPACE_DUMP=passed ")
+            if tile_entry and not lookup_dump:
+                missing_markers.append("MCR07_TILE_LOOKUP_DUMP=passed ")
+            if missing_markers:
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        f"GDB environment trace exited {result.returncode}; "
+                        f"missing markers: {', '.join(missing_markers)}"
+                    )
+                raise RuntimeError(
+                    "GDB detached without completing the course tile trace; "
+                    f"missing markers: {', '.join(missing_markers)}"
+                )
+            if map_entry and tile_entry:
+                print(
+                    "MCR07_ENVIRONMENT_TRACE_CAPTURE=passed; course tile draw, "
+                    "compressed pattern, decoded tile workspace, render lookup, "
+                    "rendered target buffer, and isolated frame were recorded"
+                )
+            else:
+                print(
+                    "MCR07_ENVIRONMENT_TRACE_CAPTURE=partial; frame was recorded "
+                    "after five flips, but FUN_0044bd80 was not entered; see the "
+                    "frame-body and caller-site observations"
+                )
+            return 0
         if "MCR06_CALL_ENTRY " not in output or "MCR06_RECT " not in output:
             if result.returncode != 0:
                 raise RuntimeError(f"GDB call-entry capture exited {result.returncode}")

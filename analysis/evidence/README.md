@@ -1,6 +1,6 @@
 ---
 title: "Evidence Directory Guide"
-summary: "Explains how evidence notes are written from TEMPLATE.md and lists the MCR-01 to MCR-06 evidence records. Global navigation lives in docs/INDEX.md."
+summary: "Explains how evidence notes are written from TEMPLATE.md and lists the MCR-01 to MCR-07 evidence records. Global navigation lives in docs/INDEX.md."
 category: directory-guide
 status: current
 tags:
@@ -18,7 +18,7 @@ excerpts local.
 This list covers only this directory. The global map of all documents, with
 ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
 
-## Evidence records (MCR-01 through MCR-06)
+## Evidence records (MCR-01 through MCR-07)
 
 - [Startup, platform architecture/imports, and REA/Ghidra capability](STARTUP-AND-PLATFORM.md)
 - [Asphalt Duell disc and executable inventory](ASPHALT-DUELL-ARTIFACTS.md)
@@ -36,6 +36,9 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
   dated record; search by `FUN_` name or date), with its
   [104-resource stage matrix](MCR-06-STAGE-MATRIX.md) (generated block between markers, dated evidence maintained by hand) and the
   [visibility-resource audit](mcr06-visibility-resource-audit.json)
+- [MCR-07 course-world evidence](MCR-07-COURSE-WORLD.md), including the
+  visible tile-raster trace and decoder boundary, and the
+  [selector candidate inventory](MCR-07-TRACK-INVENTORY.md)
 - [Archive reader baseline](DATFILE-READER.md)
 
 Current project state and the MCR-06 milestone record are in

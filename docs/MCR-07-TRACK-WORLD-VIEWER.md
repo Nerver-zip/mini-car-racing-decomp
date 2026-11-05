@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Native Course Viewer"
-summary: "Build and operate the SDL3/OpenGL free-camera viewer for course resources 0, 1, and 2 in the pinned local Asphalt Duell DAT archive."
+summary: "Build and operate the diagnostic SDL3/OpenGL free-camera viewer for course resources 0, 1, and 2 while the original tile-raster renderer is being ported."
 category: guide
 status: current
 tags:
@@ -11,12 +11,14 @@ tags:
 
 # MCR-07 native course viewer
 
-`mcr_track_viewer` renders the height-field and indexed-triangle prefix decoded
-from an Asphalt Duell course-associated DAT resource. Colors, generated
-normals, axes, and camera projection are diagnostic. The visible triangle
-table is spatial geometry from the course resource; its exact role in the
-original draw pipeline remains unknown. This viewer is not a game or a
-pixel-matched reproduction.
+`mcr_track_viewer` currently renders the height-field and indexed-triangle
+prefix decoded from an Asphalt Duell course-associated DAT resource. Colors,
+generated normals, axes, and camera projection are diagnostic. The original
+course background is traced to a separate compressed tile-raster path, but
+that renderer has not yet been integrated into this viewer. The visible
+triangle table is spatial geometry from the course resource; its full role in
+the original scene remains unresolved. This viewer does not yet show a
+recognizable native reconstruction of the original race environment.
 
 ## Build and run
 
@@ -30,7 +32,7 @@ build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 ```
 
 The viewer defaults to that local path and resource 0. It can load resources
-0, 1, and 2. Press the matching number key to change the course while the
+0, 1, and 2. Press the matching number key to change the diagnostic resource while the
 viewer is open. The title and console report show the selected resource, grid
 size, vertex and face counts, elevation range, and graphics driver.
 
@@ -71,6 +73,7 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
 Use `--track 1` or `--track 2` for the other observed course resources. Use
 `--camera` to produce an alternate view. Captures belong under ignored
 `analysis/raw/`; they are not source assets and should not be committed for
-PR presentation. See the
+PR presentation. The separate pattern decoder is a core-format stage only; it
+does not render the captured course background. See the
 [MCR-07 evidence note](../analysis/evidence/MCR-07-COURSE-WORLD.md) for the
 original runtime correlation, format evidence, and fidelity limits.

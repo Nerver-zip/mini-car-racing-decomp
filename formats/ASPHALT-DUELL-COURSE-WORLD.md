@@ -1,6 +1,6 @@
 ---
 title: "Asphalt Duell Course World Payload"
-summary: "Evidence-supported height-field and triangle prefix loaded from course-associated DAT resources 0, 1, and 2, with unknown fields retained."
+summary: "Course height/triangle prefix and the partially recovered visible tile-pattern bitstream, with map, palette, and raster stages unresolved."
 category: specification
 status: current
 tags:
@@ -8,9 +8,15 @@ tags:
   - course
   - height-field
   - geometry
+  - tile-raster
 ---
 
 # Asphalt Duell course world payload
+
+This specification covers the bounded height/triangle prefix and one
+compressed-pattern stage used by the original course background renderer. It
+does not yet describe the full course-map row/cell layout, palette generation,
+or camera-dependent rasterization.
 
 ## Scope and confidence
 
@@ -134,3 +140,44 @@ reproduction commands are recorded in the
 [MCR-07 course-world evidence note](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 The visibility-grid subset remains specified separately in
 [ASPHALT-DUELL-VISIBILITY-MAP.md](ASPHALT-DUELL-VISIBILITY-MAP.md).
+
+## Visible tile-pattern bitstream (partial)
+
+### Evidence boundary
+
+The pinned executable's `FUN_00406f10` (RVA `0x6f10`) calls
+`FUN_00406b20` (RVA `0x6b20`) before palette setup and tile drawing. The
+wrapper initializer at RVA `0x6fa0` sets the pattern group count to 24. Runtime
+buffers and instruction references are recorded in the
+[MCR-07 course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
+
+### Decoded framing
+
+For one encoded pattern span:
+
+1. Byte 0 is a prefix-word count `N`.
+2. Skip `1 + 2 * N` bytes to reach the bitstream.
+3. Decode 24 groups. Each group contains a signed 10-bit seed, a 4-bit run
+   count, then that many residuals. Each residual starts with a 2-bit selector
+   `S`, followed by a signed payload of `2 + 2 * S` bits. Fields are read
+   most-significant-bit first.
+
+The portable decoder retains each group as `seed_value`, `run_count`, and
+`residual_values`. These names describe recovered fields only; they do not
+assign texture, height, or color meaning. The implementation bounds input
+length and rejects truncated prefixes and bitstreams.
+
+### Observed sample and limits
+
+For course resource 0 in isolated run `20261105T020040Z-2022641`, a 1,024-byte
+pattern and the first 512 bytes of the game's decoded helper buffer were
+captured locally. Portable C++ decoding matches the first 256 signed 16-bit
+values exactly. The original buffer capture is a prefix, so this comparison
+does not independently verify every output word.
+
+The game next builds a 768-byte working-color buffer and uses a 131,072-byte
+lookup table before writing RGB565 pixels. `FUN_00406da0`, `FUN_004073c0`, and
+`FUN_00407610` remain unported. The complete map-row lookup, camera-dependent
+tile selection, clipping/pitch behavior, and presentation are also outside the
+current format implementation. A decoded pattern is not yet a rendered tile
+or course scene.

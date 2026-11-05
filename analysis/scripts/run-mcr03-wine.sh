@@ -14,7 +14,7 @@ readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a301
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -50,6 +50,8 @@ declare -a RACE_START_KEY_ACTIONS=()
 declare -a RACE_START_SENDINPUT_ACTIONS=()
 declare -a RACE_START_MAP_CALL_ACTIONS=()
 declare -a ACTIVE_RACE_MAP_CALL_ACTIONS=()
+declare -a COURSE_ENVIRONMENT_ACTIONS=()
+declare -a COURSE_ENVIRONMENT_START_ACTIONS=()
 declare -a MAP_LOADER_ACTIONS=()
 declare -a CAPTURE_ACTIONS=()
 declare -a CAPTURE_BURST_ACTIONS=()
@@ -150,6 +152,28 @@ while [[ $# -gt 0 ]]; do
       (( gate_after <= 180 )) || fail '--trace-map-call-after-active-race delay must be at most 180 seconds'
       (( gate_timeout <= 60 )) || fail '--trace-map-call-after-active-race wait must be at most 60 seconds'
       ACTIVE_RACE_MAP_CALL_ACTIONS+=("$gate_after:$gate_timeout")
+      shift 3
+      ;;
+    --trace-course-environment-after-active-race)
+      [[ $# -ge 3 ]] || { usage; exit 2; }
+      gate_after="$2"
+      gate_timeout="$3"
+      [[ "$gate_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--trace-course-environment-after-active-race delay must be a positive integer'
+      [[ "$gate_timeout" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--trace-course-environment-after-active-race wait must be a positive integer'
+      (( gate_after <= 180 )) || fail '--trace-course-environment-after-active-race delay must be at most 180 seconds'
+      (( gate_timeout <= 60 )) || fail '--trace-course-environment-after-active-race wait must be at most 60 seconds'
+      COURSE_ENVIRONMENT_ACTIONS+=("$gate_after:$gate_timeout")
+      shift 3
+      ;;
+    --trace-course-environment-before-race)
+      [[ $# -ge 3 ]] || { usage; exit 2; }
+      gate_after="$2"
+      gate_timeout="$3"
+      [[ "$gate_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--trace-course-environment-before-race delay must be a positive integer'
+      [[ "$gate_timeout" =~ ^[1-9][0-9]?$ ]] || fail '--trace-course-environment-before-race wait must be from 1 through 60 seconds'
+      (( gate_after <= 120 )) || fail '--trace-course-environment-before-race delay must be at most 120 seconds'
+      (( gate_timeout <= 60 )) || fail '--trace-course-environment-before-race wait must be at most 60 seconds'
+      COURSE_ENVIRONMENT_START_ACTIONS+=("$gate_after:$gate_timeout")
       shift 3
       ;;
     --trace-map-loader-after)
@@ -335,6 +359,30 @@ if ((${#ACTIVE_RACE_MAP_CALL_ACTIONS[@]} > 0)); then
     (( gate_after + gate_timeout < TIMEOUT_SECONDS )) || fail 'active-race map-call trace gate may exceed the bounded runtime'
   done
 fi
+if ((${#COURSE_ENVIRONMENT_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--trace-course-environment-after-active-race is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--trace-course-environment-after-active-race requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--trace-course-environment-after-active-race requires a screen capture or --capture-at'
+  command -v gdb >/dev/null 2>&1 || fail 'gdb is required for the bounded course-environment trace'
+  command -v winedbg >/dev/null 2>&1 || fail 'winedbg is required for the bounded course-environment trace'
+  for action in "${COURSE_ENVIRONMENT_ACTIONS[@]}"; do
+    IFS=: read -r gate_after gate_timeout <<<"$action"
+    (( gate_after < CAPTURE_DELAY )) || fail 'course-environment trace must start before the main screenshot'
+    (( gate_after + gate_timeout < TIMEOUT_SECONDS )) || fail 'course-environment trace gate may exceed the bounded runtime'
+  done
+fi
+if ((${#COURSE_ENVIRONMENT_START_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--trace-course-environment-before-race is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--trace-course-environment-before-race requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--trace-course-environment-before-race requires a screen capture or --capture-at'
+  command -v gdb >/dev/null 2>&1 || fail 'gdb is required for the bounded course-environment trace'
+  command -v winedbg >/dev/null 2>&1 || fail 'winedbg is required for the bounded course-environment trace'
+  for action in "${COURSE_ENVIRONMENT_START_ACTIONS[@]}"; do
+    IFS=: read -r gate_after gate_timeout <<<"$action"
+    (( gate_after < CAPTURE_DELAY )) || fail 'course-environment trace must start before the main screenshot'
+    (( gate_after + gate_timeout < TIMEOUT_SECONDS )) || fail 'course-environment trace wait may exceed the bounded runtime'
+  done
+fi
 if ((${#MAP_LOADER_ACTIONS[@]} > 0)); then
   [[ "$DISPLAY_MODE" == headless ]] || fail '--trace-map-loader-after is available only in headless mode'
   [[ "$SMOKE_ONLY" == 0 ]] || fail '--trace-map-loader-after requires a game run'
@@ -489,6 +537,12 @@ if [[ "$DISPLAY_MODE" == headless ]]; then
   done
   for action in "${ACTIVE_RACE_MAP_CALL_ACTIONS[@]}"; do
     session_actions+=("active-race-map-call:$action")
+  done
+  for action in "${COURSE_ENVIRONMENT_ACTIONS[@]}"; do
+    session_actions+=("course-environment:$action")
+  done
+  for action in "${COURSE_ENVIRONMENT_START_ACTIONS[@]}"; do
+    session_actions+=("course-environment-before-race:$action")
   done
   for trace_after in "${MAP_LOADER_ACTIONS[@]}"; do
     session_actions+=("map-loader:$trace_after")

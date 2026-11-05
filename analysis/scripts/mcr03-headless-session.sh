@@ -173,6 +173,24 @@ case "${1:-}" in
               --active-clock-gate "$gate_timeout"
         ) >"$MCR03_RUN_DIR/map-call-entry.log" 2>&1 &
         input_pids+=("$!")
+      elif [[ "$action" == course-environment:* ]]; then
+        IFS=: read -r _ gate_after gate_timeout <<<"$action"
+        (
+          sleep "$gate_after"
+          MCR07_ENVIRONMENT_TRACE=1 timeout --signal=TERM --kill-after=2s 75s \
+            python3 -u "$(dirname "$0")/mcr03-winedbg-map-call.py" \
+              --active-clock-gate "$gate_timeout"
+        ) >"$MCR03_RUN_DIR/map-call-entry.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == course-environment-before-race:* ]]; then
+        IFS=: read -r _ gate_after gate_timeout <<<"$action"
+        (
+          sleep "$gate_after"
+          MCR07_ENVIRONMENT_TRACE=1 timeout --signal=TERM --kill-after=2s 75s \
+            python3 -u "$(dirname "$0")/mcr03-winedbg-map-call.py" \
+              --environment-before-race "$gate_timeout"
+        ) >"$MCR03_RUN_DIR/map-call-entry.log" 2>&1 &
+        input_pids+=("$!")
       elif [[ "$action" == map-loader:* ]]; then
         trace_after="${action#map-loader:}"
         (

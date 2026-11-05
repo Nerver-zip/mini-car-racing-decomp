@@ -40,6 +40,11 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
 - Native SDL3/OpenGL free-camera course viewer for DAT resources 0, 1, and 2.
   It draws decoded 64×64 elevation grids and source triangle records in
   diagnostic colors.
+- The original course background path is traced through `FUN_0044bd80` and
+  its tile helpers. One isolated run captured the complete 640×460 RGB565
+  background and a tile's decoder/color buffers. A portable bitstream decoder
+  matches the first 256 decoded words from that runtime tile, but no course
+  raster is rendered by the native viewer yet.
 - Portable C++ libraries for the DAT index, record chain, resource 139,
   vehicle and course payloads, plus graphics-free render data.
 - Isolated headless Wine/Xvfb runner for original-game observation.
@@ -55,35 +60,42 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
 - 104/104 resources pass the native pipeline stages in the schema-9 report.
 - Sampled live original vehicle geometry and mode-1 pixels match within the
   stated tolerances; see the MCR-06 baseline in [COMPARISON.md](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary).
-- The pinned executable loads a course object from DAT resources selected as
-  IDs 0, 1, and 2 in three isolated race samples. Each resource includes a
-  64×64 height grid and indexed triangle records; the viewer decodes and
-  displays both. See the [MCR-07 evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
-- The triangles are proven course spatial data, but their original visible
-  draw role is not established. Diagnostic colors and camera projection do
-  not claim renderer parity.
+- The pinned executable loads resources 0, 1, and 2 in three isolated race
+  samples. Its visible background is a camera-dependent tile raster drawn
+  before the generic scene pass. The height/triangle data is consumed by
+  spatial routines; its complete role in visible drawing is unresolved.
+- Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
+  50 pass the portable height/triangle parser and geometry-preparation audit.
+  This does not prove 50 UI-selectable tracks: row labels, exact UI traversal,
+  remaining resource correlations, original captures, and native visual
+  support are incomplete. See the
+  [MCR-07 candidate matrix](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 
 ## Open questions
 
 Remaining MCR-06 items are listed in [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md).
 MCR-07 follow-up questions:
 
-1. Trace decoded course triangles and height samples to original scene drawing
-   submissions; identify whether additional DAT resources supply visible road,
-   markings, scenery, or objects.
-2. Determine the precise world axis convention and compare identifiable
-   original landmarks and geometry with the diagnostic scene.
-3. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
+1. Port the traced tile working-color and RGB565 raster stages, then the
+   course map row/cell lookup and camera transform, and integrate a source-
+   derived environment into the native viewer.
+2. Traverse the original course selector, correlate every displayed choice
+   with its row/slot and resource ID, and collect race captures for each.
+3. Compare native renders with original course frames and document missing
+   scenery, materials, and environment objects.
+4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
 
 ## Next technical milestone
 
-MCR-07 establishes a bounded course-world decoder and a native inspection
-viewer. The next technical step is to follow one decoded triangle or a sampled
-ground point through the original drawing path, then identify any additional
-environment resources required to render visible road and scenery. Continue
-to defer gameplay and physics until their own evidence and scope are ready.
+MCR-07 has identified the visible course background renderer and validated one
+tile decompression prefix. The next technical step is to reproduce the
+captured working-color and RGB565 tile output from canonical source data, then
+port the map/camera path so the native viewer can explore the environment.
+Track inventory and original/native comparisons remain acceptance blockers.
+Continue to defer gameplay and physics until their own evidence and scope are
+ready.
 
 ## Reproduce
 

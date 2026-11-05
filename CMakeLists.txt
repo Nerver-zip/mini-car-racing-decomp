@@ -15,6 +15,7 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
   src/formats/asphalt_duell_course.cpp
+  src/formats/asphalt_duell_tile_pattern.cpp
   src/formats/asphalt_duell_vehicle_resource_map.cpp
   src/formats/datfile_catalog.cpp
   src/formats/datfile_index.cpp
@@ -149,6 +150,29 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME asphalt-duell-course-payload COMMAND mcr_course_payload_tests)
 
+    add_executable(mcr_course_tile_pattern_tests
+      tests/course_tile_pattern_test.cpp)
+    target_link_libraries(mcr_course_tile_pattern_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_course_tile_pattern_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_tile_pattern_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME asphalt-duell-course-tile-pattern
+      COMMAND mcr_course_tile_pattern_tests)
+
+    add_executable(mcr_course_payload_asset_tests
+      tests/course_payload_asset_test.cpp)
+    target_link_libraries(mcr_course_payload_asset_tests
+      PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_course_payload_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_payload_asset_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
     add_executable(mcr_vehicle_resource_map_tests tests/vehicle_resource_map_test.cpp)
     target_link_libraries(mcr_vehicle_resource_map_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-vehicle-resource-map
@@ -227,8 +251,12 @@ if(MCR_BUILD_TESTS)
       add_test(NAME mesh-payload-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_mesh_payload_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME course-candidate-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_course_payload_asset_tests>" "${MCR_DAT_ASSET}")
       set_tests_properties(datfile-index-local-asset record-chain-local-asset
-        mesh-payload-local-asset PROPERTIES SKIP_RETURN_CODE 77)
+        mesh-payload-local-asset course-candidate-local-asset
+        PROPERTIES SKIP_RETURN_CODE 77)
 
       if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)
         add_test(NAME mcr06-canonical-appearance-validation

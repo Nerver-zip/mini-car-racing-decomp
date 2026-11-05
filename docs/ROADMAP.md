@@ -194,38 +194,47 @@ The detailed static/runtime evidence and dated research chronology remain in
 [the validation guide](MCR-06-APPEARANCE-VALIDATION.md), and
 [the research log](RESEARCH-LOG.md).
 
-## MCR-07 — Course world archaeology and native viewer
+## MCR-07 — Reconstruct the actual race environment
 
-MCR-07 identifies a course-world prefix in the three DAT resources already
-associated with observed courses. The prefix contains a 64×64 height field
-and a separate indexed triangle set. A bounded portable decoder and an
-SDL3/OpenGL free-camera viewer display those source values. The triangles are
-course spatial geometry used by original spatial queries; their exact role in
-the original draw path remains unresolved. Diagnostic output is not a claim of
-original renderer parity.
+The original course background renderer is now traced: `FUN_0044bd80` draws
+course tile patterns to a 640×460 RGB565 target before the generic scene pass.
+The current native viewer still draws only height/triangle diagnostics. The
+portable pattern decoder reproduces the first 256 decoded words from one
+captured runtime tile, but the color/raster stages and camera-dependent map
+path are not implemented. MCR-07 is in progress; recognizable native
+environment reconstruction and original/native comparison remain open.
 
-- [x] Trace `FUN_0041dd00` → `FUN_0044c6f0` and the height/face consumers using
-      instruction-level evidence from the pinned executable.
-- [x] Decode the common height-field and triangle prefix for DAT resources 0,
-      1, and 2 in portable C++20; retain opaque fields and add synthetic
-      bounds/error tests.
-- [x] Add a native free-camera viewer, interactive course selection, wireframe
-      and diagnostic layer toggles, and headless screenshot capture.
-- [x] Validate the same decoder and viewer against the three canonical local
-      resources; add the MCR-07 format specification, evidence note, guide,
-      and function-map rows.
-- [x] Pass the required full local gates: `dev` 24/24 and graphics-free
-      `core` 22/22, including the available canonical-asset checks.
-- [x] Open [Draft PR #10](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10)
-      with four native viewer captures attached through `gh --attach`. Remote
-      Draft checks are skipped and are not counted as verification.
+- [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
+      visible background path through `FUN_0044bd80` and the tile helpers.
+- [x] Capture one original course raster, tile pattern, decoder prefix,
+      working-color buffer, and lookup table in isolated Wine/Xvfb.
+- [x] Add a bounded portable pattern-bitstream decoder and synthetic tests;
+      match its first 256 output words against one runtime buffer.
+- [x] Record 50 static selector-table candidate IDs; add a hash-gated optional
+      parser/geometry audit. UI count, labels, per-track captures, and native
+      scene coverage are still unverified.
+- [x] Preserve the existing diagnostic free-camera viewer and its prior
+      verified resource 0–2 support.
+- [ ] Port the working-color, full/clipped RGB565 tile draw, course-map row
+      lookup, and camera mapping; integrate source-derived environment pixels
+      into the native viewer.
+- [ ] Complete original selector traversal and correlate each displayed
+      choice with a row/slot and DAT resource; obtain race captures for every
+      verified choice.
+- [ ] Produce source-derived native comparison captures for every supported
+      track and document missing scenery/materials.
+- [x] Pass full local `dev` 26/26 and graphics-free `core` 24/24 gates for the
+      current changes, including the canonical 50-candidate DAT audit and
+      MCR-06 appearance validation in `dev`; docs validation passed.
+- [ ] Update the existing Draft PR #10 with the current evidence and preserve
+      its Draft state.
 
-The current schema and evidence are in the
-[course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
-[MCR-07 evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md), and
-[viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next investigation should
-trace one decoded point or triangle to original scene submission and identify
-additional resources for visible road surfaces and scenery.
+See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
+[course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
+[selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
+and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
+step is to reproduce one complete tile's color and RGB565 output from its
+canonical resource data, then expand to the map and camera path.
 
 ## M2 — Native vertical slice (weeks)
 

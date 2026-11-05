@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Course World Evidence"
-summary: "Static loader and spatial-query evidence, canonical resources, diagnostic viewer results, reproducible commands, and remaining rendering questions."
+summary: "Course loader and spatial-query evidence, the traced visible tile-raster path, its first portable decoder stage, selector-table candidates, and remaining rendering work."
 category: evidence
 status: current
 tags:
@@ -14,28 +14,31 @@ tags:
 
 ## Result
 
-The primary MCR-07 deliverable is an evidence-supported native spatial view
-of course-associated data in DAT resources 0, 1, and 2. Each contains a 64 x
-64 height field and a separate indexed triangle set. The portable C++20 parser
-and SDL3/OpenGL viewer show the decoded elevations and triangles in a
-free-camera scene. This is more than the previously decoded visibility grid:
-the displayed positions and topology come from the original course resource.
+The primary MCR-07 objective is still open. The native viewer remains a
+diagnostic height-field and triangle viewer; it does not yet reconstruct the
+recognizable race environment. A new isolated trace located the original
+course background renderer and captured its 640 x 460 RGB565 output. A
+portable C++ decoder now reproduces the first compressed tile-pattern stage,
+but palette expansion, tile rasterization, map/camera behavior, and native
+scene integration remain to be implemented.
 
-**Observed:** the pinned executable initializes a course object from the
-resource; its object fields are consumed by height and face spatial routines;
-and the three resource IDs are selected for three started-race scenes in the
-existing isolated runtime evidence. The current viewer loads those same
-resource payloads and successfully renders all three.
+**Observed:** the pinned executable calls `FUN_0044bd80` before the generic
+scene pass. That routine submits course tile patterns to `FUN_00406f10` and
+`FUN_00406f50`; the traced RGB565 target contains a recognizable road,
+markings, barriers, banners, starting gantry, terrain, and trees. For one
+runtime tile, the portable `FUN_00406b20` decoder's first 256 decoded 16-bit
+values match the original process buffer exactly.
 
-**Inferred:** the height samples encode course elevation and the indexed
-triangles are related course spatial geometry. Their placement in a viewer
-produces useful, visibly different course outlines.
+**Inferred:** the 28-byte indexed face table is a spatial-query representation
+separate from the visible background raster in the captured scene. Its
+complete role is not proven; the sampled renderer mesh used separate vertex
+and face buffers.
 
-**Unverified:** whether these triangles are the original visible road surface,
-collision-only geometry, or one layer among several; original materials,
-texture mapping, scenery, visibility-mask effects, and exact axis semantics;
-and pixel-level parity with the game. The native colors and lighting are
-diagnostic.
+**Unverified:** a source-derived native course scene, original materials and
+scenery outside the captured background, selector-to-display-name mapping,
+complete selectable-track coverage, and original-versus-native visual
+comparison. No screenshot or runtime buffer is used as a substitute for a
+portable implementation.
 
 ## Reference identity and runtime correlation
 
@@ -102,6 +105,71 @@ The course loader's geometry prefix is only one portion of the resource.
 this parser does not decode. The existing visibility specification and
 MCR-06 runtime comparison remain separate evidence.
 
+## Visible course raster and tile decompression
+
+All addresses below are for the pinned EXE and use image base `0x400000`.
+The isolated run `20261105T020040Z-2022641` verified both file hashes and
+captured local-only artifacts under
+`analysis/raw/runtime-traces/mcr03/followup/20261105T020040Z-2022641/`.
+
+1. `FUN_004215c0` reaches `FUN_0044bd80` from two frame gates, with call VAs
+   `0x421718` and `0x42176e`, before the generic scene call at VA `0x421880`.
+   The course-0 trace observed the first call; VA `0x42171d` is immediately
+   after it. The dynamic trace logged selected course resource 0 at the frame
+   body and map call site.
+2. `FUN_0044bd80` (RVA `0x4bd80`) resolves visible row/cell entries and calls
+   the full-tile wrapper `FUN_00406f10` at VA `0x44bfab`, or the clipped wrapper
+   `FUN_00406f50` at VA `0x44c034`. The trace observed both calls against the
+   course object's tile helper and the same target surface.
+3. `FUN_00406f10` (RVA `0x6f10`) calls `FUN_00406b20` at VA `0x406f18`,
+   `FUN_00406da0` at `0x406f1f`, and `FUN_004073c0` at `0x406f42`. The clipped
+   wrapper at RVA `0x6f50` uses the same decode and palette setup, then calls
+   `FUN_00407610` at `0x406f96`. The wrapper returns at `0x406f47` or
+   `0x406f9b`.
+4. In `FUN_00406b20` (RVA `0x6b20`), VA `0x406b2d` reads the pattern's first
+   byte and VA `0x406b33` skips `1 + 2 * prefix_word_count` bytes. Instructions
+   `0x406b67–0x406b96` read a signed 10-bit seed and a 4-bit run count.
+   Instructions `0x406bab–0x406bc9` read each residual using a 2-bit width
+   selector and a signed payload of `2 + 2 * selector` bits. The wrapper
+   initializer at RVA `0x6fa0` sets the group count to 24.
+5. `src/formats/asphalt_duell_tile_pattern.cpp` implements this bounded
+   bitstream stage as groups without assigning higher-level meaning. The
+   synthetic regression test covers signed 2/4/6/8-bit residuals and malformed
+   input. A one-off comparison against the original tile in this run matched
+   the first 256 decoded 16-bit words. The GDB artifact is a 512-byte prefix of
+   the original helper buffer; this is one tile sample, not a full resource
+   audit or a full renderer comparison.
+6. The trace captured the tile pattern (1,024 bytes), the helper's decoded
+   sample prefix (512 bytes), working-color buffer (768 bytes), lookup table
+   (131,072 bytes), and the complete target (588,800 bytes). The target dump
+   occurs at `0x42171d`, after the course rasterizer and before generic scene
+   drawing. It was converted locally for inspection; all such binaries and
+   images remain ignored under `analysis/raw/`.
+
+The traced target demonstrates that the course rasterizer draws recognizable
+environment pixels. It does not yet show that the native viewer draws them.
+The sample helper's color and tile raster stages (`FUN_00406da0`,
+`FUN_004073c0`, `FUN_00407610`) and the map's camera-dependent coordinate
+mapping remain unresolved in portable code.
+
+## Selector-table candidates
+
+`FUN_0044ed60` (RVA `0x4ed60`) reads 12-byte triples from executable table
+VA `0x46cbb8` for ordinary rows 0–7 and VA `0x46cf78` for row `-1`. The first
+dword gives 40 distinct ordinary candidate IDs 0–39 (five per row, repeated
+in slots 5–9), plus 10 row-`-1` candidates 41–50. ID 40 is absent from these
+tables. The second and third dwords are retained as unresolved fields.
+
+This is a static candidate inventory, not proof of the exact UI track count.
+Strings include league labels and a runtime screenshot shows “Liga G” and
+“Zufall”, but no complete row/slot-to-label or click-procedure correlation has
+been made. Only resource IDs 0, 1, and 2 have isolated started-race captures
+and runtime resource-selection evidence. All 50 table candidates pass the
+hash-gated `course-candidate-local-asset` parser and geometry-preparation
+audit; only IDs 0–2 can be
+opened by the current native diagnostic viewer. The per-candidate matrix is
+in [MCR-07 track inventory](MCR-07-TRACK-INVENTORY.md).
+
 ## Canonical decode results
 
 | DAT ID | Resource length | Grid | Height range | Vertices | Face records | Geometry metadata |
@@ -166,6 +234,23 @@ Repeat with `--track 1` and `--track 2`; use
 not launch Wine or read the original executable. The full local `dev` and
 `core` configure/build/CTest commands and outcomes are recorded in the PR.
 
+To reproduce the 50-candidate geometry-preparation audit without copying
+proprietary data into the repository, configure the preset with the mounted
+canonical DAT and run the optional hash-gated test:
+
+```sh
+cmake --preset dev \
+  -DMCR_DAT_ASSET='/run/media/nerver/Asphalt Duell/datfile.dat'
+cmake --build --preset dev --target mcr_course_payload_asset_tests
+ctest --preset dev -R course-candidate-local-asset --output-on-failure
+```
+
+The tile-pattern regression is graphics-free and uses synthetic input:
+
+```sh
+ctest --preset dev -R asphalt-duell-course-tile-pattern --output-on-failure
+```
+
 ## Fidelity boundary and next investigation
 
 The parser follows the traced layout and is bounds checked; successful
@@ -174,9 +259,10 @@ reconstructed. The native output is a diagnostic spatial visualization, not
 an original-renderer match. No vehicle physics, race behavior, texture or
 scenery reconstruction was added.
 
-The next useful experiment is to follow a known source triangle or a
-height-sampled ground point through the game's scene submission and drawing
-consumer, while identifying the additional scene resources needed for visible
-road surface, markings, and scenery. This would distinguish render geometry
-from query or collision geometry and provide a measurable point for a later
-original-versus-native comparison.
+The next implementation step is to port the captured tile color/raster stages
+and map-row lookup from the pinned instructions, then compare a native tile
+and complete reference frame against the captured original buffers. In
+parallel, correlate ordinary selector rows and the special row with the
+visible names and determine the complete UI track count. MCR-07 remains in
+progress until at least one source-derived native environment is recognizable
+and the inventory and comparison requirements are met.

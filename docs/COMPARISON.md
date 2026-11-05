@@ -114,35 +114,47 @@ Not established:
 The resulting claim: the viewer is an evidence-based reconstruction with
 verified resource and formula fragments, not a pixel-equivalent renderer.
 
-## Current baseline: MCR-07 course-world boundary
+## Current baseline: MCR-07 course environment boundary
 
-Established for the course-world viewer:
+Established for the pinned course resources and renderer path:
 
 - **Level 1:** the canonical executable and archive hashes were verified for
-  this investigation. The viewer itself does not hash the DAT; see D-03 in
+  the investigation. The viewer itself does not hash the DAT; see D-03 in
   [DEVIATIONS.md](DEVIATIONS.md).
-- **Level 2, three resources:** resources 0, 1, and 2 from the pinned DAT
-  decode as 64×64 float grids plus bounded vertex and face arrays. Synthetic
-  boundary/error cases exercise the portable parser and render-data builder.
-  The loader layout is supported by x86 instructions, and runtime course IDs
-  0–2 correlate with the existing live-grid observations. This is not a
-  byte-for-byte comparison of the original process's height/triangle object.
-- The viewer produces a plausible spatial visualization directly from those
-  decoded resource samples and source triangle indices, with interactive
-  camera controls. This is a visible, data-derived result; the colors and
-  lighting are diagnostic.
+- **Level 2, 50 selector-table candidates:** the optional canonical-asset test
+  parses each static candidate ID (0–39, 41–50) as a 64×64 height grid plus
+  bounded vertex/face arrays, then prepares diagnostic geometry. Synthetic
+  malformed-input tests cover the parser and tile-pattern decoder. This
+  establishes layout/preparation only; it does not establish 50 UI tracks.
+- **Level 3, one tile-pattern sample:** the portable `FUN_00406b20` decoder's
+  first 256 signed 16-bit output words match the captured original helper
+  buffer for one course-0 pattern in isolated run
+  `20261105T020040Z-2022641`. The GDB capture includes only the first 512 bytes
+  of the original output, and this is not a whole-resource or renderer match.
+- **Observed original path:** the frame calls `FUN_0044bd80` before generic
+  scene submission. The original process rendered a recognizable course
+  background into a captured 640×460 RGB565 target; tile pattern, intermediate
+  color data, and lookup buffers were also captured locally.
+- **Native diagnostic output:** the viewer still shows only decoded height and
+  triangle data for resources 0–2. Colors and lighting remain diagnostic.
 
 Not established:
 
-- **Level 3:** exact height interpolation, conversion behavior in
-  `FUN_00451f30`, face-cell lookup results, and course-object initialization
-  side effects are not compared with captured original values.
-- **Level 5:** no frame-matched scene, material, texture, camera, movement,
-  terrain, or triangle comparison with the original renderer exists.
-- Whether the triangle records are visible road surfaces, query/collision
-  geometry, or one of several world layers; original scenery, materials,
-  visibility-mask effects, and complete environment submission.
+- **Level 3:** complete decoder output across tiles, palette arithmetic,
+  working-color generation, RGB565 tile output, camera mapping, exact height
+  interpolation, `FUN_00451f30`, face-cell lookup, and original object
+  initialization side effects.
+- **Track inventory:** full UI choice count, every row/slot-to-name mapping,
+  and original race captures/resource correlations for all choices. The
+  static 50-candidate matrix is in
+  [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
+- **Level 5:** no source-derived native course background or original/native
+  comparison exists. The original raster capture is not a native render, and
+  the current diagnostic viewer is not a substitute.
+- The exact role of every 28-byte face record and the complete environment's
+  additional scenery/material/object submissions.
 
-The resulting claim: MCR-07 provides a portable decoder and an explorable
-spatial reconstruction tied to original course data. It does not yet establish
-the original course drawing path or visual equivalence.
+The resulting claim: the visible original course-background path is identified
+and one decompression prefix is compared against runtime output. MCR-07 has
+not yet produced a recognizable native environment reconstruction or met its
+track-coverage and visual-comparison gates.
