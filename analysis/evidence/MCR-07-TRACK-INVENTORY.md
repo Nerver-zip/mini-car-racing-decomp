@@ -24,13 +24,20 @@ J`, `Fun-Strecken`, and `Zufall`. A bounded no-debug UI traversal directly
 reached Liga A through Liga G with the `>>` control; three further presses at
 Liga G left the visible category unchanged. A separate click on the `Zufall`
 button changed the displayed selection to Liga F in that sample. `>` changed
-the preview within Liga A. This is still partial UI evidence: it does not
-establish that Liga A–G are the only selectable categories, count every choice
-within each category, or map any displayed choice to a getter row, slot, or DAT
-ID. The strings Liga I, Liga J, and Fun-Strecken have not been reached in the
-current route. Do not infer the number of selectable tracks from the candidate
-table alone. ID 40 is absent from these two tables; this does not prove it is
-unavailable through every possible game path.
+the captured thumbnail state within Liga A, but a timed no-input control shows
+that its blue route highlight animates on its own. The preview sequence is not
+evidence for a stage count. **User-provided context for this continuation:**
+there are five stages per Liga. The ordinary table's five distinct candidate
+triples per row are consistent with that count; all five triples repeat
+identically in slots 5–9. Static menu code nevertheless indexes ten positions
+per row before advancing the row, so the repeated half's purpose and its
+relationship to visible stages remain unresolved. No UI stage has yet been
+mapped to a row, slot, or DAT ID. This is still partial UI evidence: it does
+not establish that Liga A–G are the only selectable categories or map each
+stage to a resource. The strings Liga I, Liga J, and Fun-Strecken have not been
+reached in the current route. Do not infer the complete track inventory from
+the candidate table alone. ID 40 is absent from these two tables; this does
+not prove it is unavailable through every possible game path.
 
 `FUN_0044ed60` (RVA `0x4ed60`) reads 12-byte triples from ordinary table VA
 `0x46cbb8` (RVA `0x2cbb8`) for row indices 0–7, and from special table VA
@@ -38,6 +45,14 @@ unavailable through every possible game path.
 the candidate course resource ID. The other two dwords are unresolved. All
 references are for EXE SHA-256
 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+## Row and slot indexing
+
+**Observed in the pinned EXE** (`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`): a complete 960-byte read at VA `0x46cbb8` contains eight rows of ten 12-byte triples. Each row's slots 0–4 are five distinct triples; slots 5–9 repeat those same triples byte-for-byte. REA evidence `ev_32ff7e927d9d2510c6277d4c1847afc9d24914eb13c093cc51cfe0f768326058` records the complete read and per-row comparison. The first dword is the candidate resource ID. The second and third dwords have concrete values but unresolved meanings.
+
+`FUN_0041ac40` (RVA `0x1ac40`) calls `FUN_0044ed60` at VA `0x41ade2` and `0x41aea7` using owner fields `+0x3054` and `+0x3058`. Its instructions at VA `0x41aebc` and `0x41aec5` calculate `row * 10 + slot`. Evidence IDs: pseudocode `ev_a143bceda5f65484fa39503f4268e95f7f728acf54bd067ac31ef6e757bdcf47`; assembly `ev_c93b8d846115c54254d1e2f7f704eb4ba97e1e78c317de94153f2764aaa20d3f`; and the two call and index instructions `ev_19dd7c330521c17dcae925395e03d151450505206204fde1f1211ab31999cedb`, `ev_eb22c48e712eb843f2d3611ed94605a61efc48b2808aa0bf2843f59e27ca751b`, `ev_7bb177f774d62e817653322e3e1d9fd387ed8c63e7dbcd495494d920c151b862`, and `ev_8c877ee2f4718a4a3a8177f4847ce1e2214c45a335be65f2154731a68bf7b431`.
+
+In `FUN_00419580` (RVA `0x19580`), event values 1 and 5 enter the slot-update path at VA `0x419f3c–0x419f5c`: it increments owner `+0x3058`, compares the result with 10, and takes the within-row branch for values below 10. At VA `0x419fa6–0x419fa7` it increments `+0x3054`; at `0x419fe0` it resets `+0x3058` to zero. This establishes a ten-position index in that handler path. It does not establish that every position is a different visible stage or that those event values correspond to the selector's `>` control. Instruction evidence IDs are `ev_54336bf030a0a64fc68241a2e119793cc524335e9138a6f8f8bcc50cf6e81b57`, `ev_f768a2f3bb19f0be32e5baf53f4997ed3a77f23c8595b8bb5bcf40794bb24e1c`, `ev_acf41a351d533e021f20f6679537936f0876c40bd52c9bd766a30582ff79b936`, `ev_ec812f245436c5669b9727ae8698ae0636a3789fc094041113be25998cef5309`, `ev_6725e0f0de05a16c69911566b79dad684d3ea37263b6a2cb8d3a373f13409d76`, `ev_af4746d5f87c1418386697834f87ce547323e2e706531625f6c2538af2ba3bda`, and `ev_ff7a0ad64380ac4a65d664db843d97abadcbad5125ae8c3b6dc0042968673bac`.
 
 ## Per-candidate coverage
 
@@ -181,8 +196,8 @@ runner's configured timeout (status 124), and no race was started. The
 
 | Runner second | Action before capture | Visible category | Observation | Local capture SHA-256 |
 | ---: | --- | --- | --- | --- |
-| 97 | Single-right at 96 | Liga A | Preview changed | `525cdba1f3194314a3bae6e4f3b66b5bf68ade43ec3e714822a0b2a4c309538f` |
-| 99 | Single-right at 98 | Liga A | Preview changed | `fc7c668a20295075c40b85afcbcf64f09d53561e110f82643ad661bea35b9b2a` |
+| 97 | Single-right at 96 | Liga A | Preview captured; animation not isolated | `525cdba1f3194314a3bae6e4f3b66b5bf68ade43ec3e714822a0b2a4c309538f` |
+| 99 | Single-right at 98 | Liga A | Preview captured; animation not isolated | `fc7c668a20295075c40b85afcbcf64f09d53561e110f82643ad661bea35b9b2a` |
 | 101 | `>>` at 100 | Liga B | Category advanced | `727c99b35f7c17cc59e6e8a1707d6c091d526f140eb378c4215f5eff9a498138` |
 | 103 | `>>` at 102 | Liga C | Category advanced | `5f60170faf96a81a8354e24c655882aaec2ce4ad7003442530a7c6f8defc54f2` |
 | 105 | `>>` at 104 | Liga D | Category advanced | `0d1c8a256bf9eb269dada1b3b564315b295b7a2606c3afb26fffc8c3a42b7786` |
@@ -192,14 +207,16 @@ runner's configured timeout (status 124), and no race was started. The
 | 113 | `>>` at 112 | Liga G | No visible category change | `84eee964bb81b049ca9d1a6eb51b0bfb7c32ed74ae5915788c6295896ad9e43f` |
 | 115 | `>>` at 114 | Liga G | No visible category change | `906bbbb6e1ab0ea89068966f286232970fc3618777ef1ed64465de3c505f6ee2` |
 | 117 | `>>` at 116 | Liga G | No visible category change | `8a7ddfc51b7232907b9f845a0b46709c14fa00f6557297eb41642a531a5ed853` |
-| 119 | Click `Zufall` at 118 | Liga F | Selection preview changed | `7f156a04a67dda6ade4446c1dd8e8f189cb4189ed6d06cf3f9fe1b3bd448cf2b` |
+| 119 | Click `Zufall` at 118 | Liga F | Displayed selection after button press | `7f156a04a67dda6ade4446c1dd8e8f189cb4189ed6d06cf3f9fe1b3bd448cf2b` |
 
 The ignored PPM captures are under
 `analysis/raw/runtime-traces/mcr03/followup/20261105T103330Z-2281431/` as
 `picker-{97,99,101,103,105,107,109,111,113,115,117,119}s.ppm`. The inputs
-support an observed A→B→C→D→E→F→G sequence and a sampled `Zufall` action. They
-do not establish the total category count, the number of course choices within
-a category, or the resource ID behind a preview.
+support an observed A→B→C→D→E→F→G sequence and a sampled `Zufall` action. The
+timed Liga A previews are confounded by thumbnail animation, as shown in the
+no-input control below. The owner-provided five-stage count is not established
+by this run. The total category count and stage-to-resource mapping remain
+open.
 
 Reproduce the bounded traversal:
 
@@ -230,36 +247,77 @@ MCR03_TIMEOUT_SECONDS=125 MCR03_CAPTURE_DELAY_SECONDS=120 \
 
 The canonical assets remained unchanged.
 
-## Liga A preview progression (2026-11-05)
+## Timed Liga A preview sequence (2026-11-05)
 
 **Observed in isolated no-debug run** `20261105T104026Z-2287334`, with the
 same verified pinned assets and selector-entry route. The initial Liga A
 preview was captured, followed by 11 single-right (`>`) clicks two seconds
 apart. All captures still show Liga A; the preview image kept changing and did
-not visibly return to the initial image within those 11 clicks. This is a
-lower-bound observation about displayed preview states, not a count of unique
-tracks or resources.
+not visibly return to the initial image within those 11 clicks. The five-stage
+count is owner-provided context, not a result of this run. The timed no-input
+control below shows that the route highlight animates independently, so these
+frames do not establish how many distinct stages the clicks selected or whether
+any previews repeat.
 
 | Runner second | `>` clicks completed | Observation | Local capture SHA-256 |
 | ---: | ---: | --- | --- |
 | 95 | 0 | Initial preview | `46e42471f823697619cd18e53a8afba575ef4dd0c4d9061285d9b353064734b7` |
-| 97 | 1 | Preview changed | `ca4e7fda7e98e0ce49caffee690a0bff86035d0f19b0bce4943e1356874f3515` |
-| 99 | 2 | Preview changed | `ca98947258225319988924ab685205f12c446641f1e67cd8baf7c8a4ca68df91` |
-| 101 | 3 | Preview changed | `beae6510df8b3d16e2cf7c6e3dd46c510787cef10fe04f0e7b6afa6753fb6ded` |
-| 103 | 4 | Preview changed | `0dd8ed84f2fd2332d7f3f3b23915e0385c236ce762af01fc6e0f21351a4efd0b` |
-| 105 | 5 | Preview changed | `6d73cd516d6a17f104146abb95b6757db68dcbcfd18e36e6128d1c7ef9fbbc88` |
-| 107 | 6 | Preview changed | `d67623c5ad24064ad4d5507fcf026149f759284cffc1144e0eedcd6107ee59f7` |
-| 109 | 7 | Preview changed | `6405c82db940310a17d5fa3c7a8fdf60ccb6dcf62830ac59cd81418fe6aaecfe` |
-| 111 | 8 | Preview changed | `d942d5364023701a1e46a29e79cce9481d37869cf28ba79c72f9c6e4e6507ea7` |
-| 113 | 9 | Preview changed | `0b6671749ca62b88dd20bda0a57ef8ac09d35f1a3c74d460c4d955837669b56e` |
-| 115 | 10 | Preview changed | `d3dd736f43ad4f225488fb3b2946b925e5236ae8ef733950ad1030f5f672222d` |
-| 117 | 11 | Preview changed | `53225a544c1fb0432c2a39af2e5dea937848d7704a8ad24232b4e21c5ef38c3c` |
+| 97 | 1 | Thumbnail captured; input effect confounded by animation | `ca4e7fda7e98e0ce49caffee690a0bff86035d0f19b0bce4943e1356874f3515` |
+| 99 | 2 | Thumbnail captured; input effect confounded by animation | `ca98947258225319988924ab685205f12c446641f1e67cd8baf7c8a4ca68df91` |
+| 101 | 3 | Thumbnail captured; input effect confounded by animation | `beae6510df8b3d16e2cf7c6e3dd46c510787cef10fe04f0e7b6afa6753fb6ded` |
+| 103 | 4 | Thumbnail captured; input effect confounded by animation | `0dd8ed84f2fd2332d7f3f3b23915e0385c236ce762af01fc6e0f21351a4efd0b` |
+| 105 | 5 | Thumbnail captured; input effect confounded by animation | `6d73cd516d6a17f104146abb95b6757db68dcbcfd18e36e6128d1c7ef9fbbc88` |
+| 107 | 6 | Thumbnail captured; input effect confounded by animation | `d67623c5ad24064ad4d5507fcf026149f759284cffc1144e0eedcd6107ee59f7` |
+| 109 | 7 | Thumbnail captured; input effect confounded by animation | `6405c82db940310a17d5fa3c7a8fdf60ccb6dcf62830ac59cd81418fe6aaecfe` |
+| 111 | 8 | Thumbnail captured; input effect confounded by animation | `d942d5364023701a1e46a29e79cce9481d37869cf28ba79c72f9c6e4e6507ea7` |
+| 113 | 9 | Thumbnail captured; input effect confounded by animation | `0b6671749ca62b88dd20bda0a57ef8ac09d35f1a3c74d460c4d955837669b56e` |
+| 115 | 10 | Thumbnail captured; input effect confounded by animation | `d3dd736f43ad4f225488fb3b2946b925e5236ae8ef733950ad1030f5f672222d` |
+| 117 | 11 | Thumbnail captured; input effect confounded by animation | `53225a544c1fb0432c2a39af2e5dea937848d7704a8ad24232b4e21c5ef38c3c` |
 
 The ignored PPM files are
 `analysis/raw/runtime-traces/mcr03/followup/20261105T104026Z-2287334/picker-{95,97,99,101,103,105,107,109,111,113,115,117}s.ppm`.
 This sequence does not establish whether adjacent previews use distinct DAT
 IDs or whether the UI eventually wraps; do not use it to assign the repeated
 static table slots to choices.
+
+## No-input preview control (2026-11-05)
+
+**Observed in isolated no-debug run** `20261105T105211Z-2296651`. After entering
+the selector, no mouse or keyboard input was sent. Five captures two seconds
+apart all show Liga A and the same terrain/course backdrop. The blue-highlighted
+portion of the route line changes position between frames. This establishes
+that at least part of the thumbnail is animated without user input and
+confounds the earlier timed `>` sequence as a stage-count measurement.
+
+| Runner second | Input after entering selector | Visible category | Local capture SHA-256 |
+| ---: | --- | --- | --- |
+| 95 | None | Liga A | `62f7a3904d26cca3737715f74b6241b7a392909b6d5153b17fb350b496b9cc23` |
+| 97 | None | Liga A | `4073116dbceccb11cd9e64269e5a7b55ff2a7393504ed8175983eacf0f8742da` |
+| 99 | None | Liga A | `62e988f561ee60a6bf7c1d15c3a201bb5da62e7dfc85f40ca704776d1fa97129` |
+| 101 | None | Liga A | `7e4967ec5ee2bbf1f151cd2542784e4859ed0b59e8f956ada62414c3fafddafc` |
+| 103 | None | Liga A | `126b1f0385853318e6a41dff04f5758172f49472c0fe8a80ff7afeae91d8eb16` |
+
+The ignored PPM files are
+`analysis/raw/runtime-traces/mcr03/followup/20261105T105211Z-2296651/picker-{95,97,99,101,103}s.ppm`.
+The canonical hashes were verified before and after this run, Xvfb isolation
+smoke passed, and the bounded process exited with status 124 as configured.
+
+Reproduce the no-input capture after selector entry:
+
+```sh
+MCR03_TIMEOUT_SECONDS=106 MCR03_CAPTURE_DELAY_SECONDS=104 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --skip-trailer-after 15 \
+    --click-after 37 82 110 --click-after 39 82 110 \
+    --click-after 47 82 398 --click-after 49 82 398 \
+    --click-after 56 530 410 --click-after 58 530 410 \
+    --click-after 65 443 449 --click-after 67 443 449 \
+    --click-after 78 530 373 --click-after 81 530 373 \
+    --click-after 92 438 432 \
+    --capture-at 95 --capture-at 97 --capture-at 99 \
+    --capture-at 101 --capture-at 103 \
+    '/run/media/nerver/Asphalt Duell'
+```
 
 ### Loader-boundary probe status
 

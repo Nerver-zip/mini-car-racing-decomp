@@ -210,7 +210,12 @@ no-debug selector traversal shows Liga A through Liga G in sequence with the
 double-right control. Three further presses at G leave the visible label
 unchanged; clicking `Zufall` changes the displayed selection to Liga F in that
 sample. The total category and choice counts, preview-to-resource mapping, and
-remaining static labels are unresolved.
+remaining static labels are unresolved. The owner notes five stages per Liga,
+a count consistent with the five distinct table triples per ordinary row. The full
+triples repeat in slots 5–9, while one handler indexes ten positions per row;
+the duplicate half's role is unresolved. A no-input capture shows that the
+blue route highlight animates, so the timed single-right sequence does not
+measure stage count.
 
 Static analysis traces a resource-0 face record into the face-cell query and
 point-to-face selection path. The generic scene pass uses the course visibility

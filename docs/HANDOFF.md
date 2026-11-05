@@ -85,10 +85,14 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   unresolved.
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
   50 pass the portable map, height/triangle parser and geometry-preparation audit.
-  A bounded no-debug selector route now shows Liga A through Liga G in sequence;
-  three more `>>` presses at G left the label unchanged, and `Zufall` changed the
-  preview to a Liga F selection. The complete inventory, number of choices per
-  category, and row/slot/resource mapping remain open. See the
+  The owner notes five stages per Liga. Static analysis finds five distinct
+  triples in each of eight ordinary rows, repeated identically in slots 5–9;
+  one selector handler still indexes ten positions before advancing rows, so
+  the duplicate half's purpose is unresolved. A bounded UI route shows Liga A–G
+  in sequence; three more `>>` presses at G left the label unchanged, and
+  `Zufall` showed Liga F in one sample. A no-input control shows the blue route
+  highlight animating, so timed `>` captures do not count stages. Category and
+  row/slot/resource mapping remain open. See the
   [MCR-07 candidate matrix](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 
 ## Open questions
