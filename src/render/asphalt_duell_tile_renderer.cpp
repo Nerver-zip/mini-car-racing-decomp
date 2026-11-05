@@ -184,6 +184,60 @@ private:
 
 } // namespace
 
+std::array<std::uint32_t, 16U>
+make_asphalt_duell_tile_palette_indices() noexcept {
+    // The constructor's local 32-dword coordinate table, consumed as
+    // (x, y) pairs by FUN_00406990. The helper stores each sequence index at
+    // y + 4*x in its +0x334 palette-index array.
+    constexpr std::array<std::array<std::uint32_t, 2U>, 16U> coordinates{{
+        {0U, 0U}, {0U, 1U}, {1U, 0U}, {2U, 0U},
+        {1U, 1U}, {0U, 2U}, {0U, 3U}, {1U, 2U},
+        {2U, 1U}, {3U, 0U}, {1U, 3U}, {2U, 2U},
+        {3U, 1U}, {2U, 3U}, {3U, 2U}, {3U, 3U},
+    }};
+
+    std::array<std::uint32_t, 16U> palette_indices{};
+    for (std::size_t index = 0U; index < coordinates.size(); ++index) {
+        const auto x = coordinates[index][0U];
+        const auto y = coordinates[index][1U];
+        const auto slot = y + x * 4U;
+        palette_indices[slot] = static_cast<std::uint32_t>(index);
+    }
+    return palette_indices;
+}
+
+AsphaltDuellPixelFormatFieldResult make_asphalt_duell_pixel_format_fields(
+    const std::array<std::uint32_t, 3U>& channel_masks) noexcept {
+    AsphaltDuellPixelFormatFields fields;
+    for (std::size_t channel = 0U; channel < channel_masks.size(); ++channel) {
+        const auto mask = channel_masks[channel];
+        std::uint32_t first_set_bit{};
+        while (first_set_bit < 32U &&
+               ((mask >> first_set_bit) & 1U) == 0U) {
+            ++first_set_bit;
+        }
+
+        auto position = first_set_bit;
+        std::uint32_t bit_width{};
+        while (position < 32U && ((mask >> position) & 1U) != 0U) {
+            ++position;
+            ++bit_width;
+        }
+        for (; position < 32U; ++position) {
+            if (((mask >> position) & 1U) != 0U) {
+                return AsphaltDuellPixelFormatFieldError{
+                    AsphaltDuellPixelFormatFieldErrorCode::
+                        non_contiguous_channel_mask,
+                    channel};
+            }
+        }
+
+        fields.channel_left_shifts[channel] = first_set_bit;
+        fields.channel_bit_widths[channel] = bit_width;
+    }
+    return fields;
+}
+
 std::vector<std::byte> make_asphalt_duell_tile_pixel_format_lookup_table(
     const AsphaltDuellPixelFormatFields& fields) {
     constexpr std::int32_t initial_diagonal = 0x102ad7e0;
@@ -233,13 +287,13 @@ std::vector<std::byte> make_asphalt_duell_tile_pixel_format_lookup_table(
                 const auto third = clamp_pixel_channel(channel_two);
                 const auto packed = static_cast<std::uint16_t>(
                     encode_pixel_channel(
-                        first, fields.channel_right_shifts[0],
+                        first, fields.channel_bit_widths[0],
                         fields.channel_left_shifts[0]) |
                     encode_pixel_channel(
-                        second, fields.channel_right_shifts[1],
+                        second, fields.channel_bit_widths[1],
                         fields.channel_left_shifts[1]) |
                     encode_pixel_channel(
-                        third, fields.channel_right_shifts[2],
+                        third, fields.channel_bit_widths[2],
                         fields.channel_left_shifts[2]));
                 const auto output_index =
                     ((major * minor_axis_count + minor) * channel_steps) +

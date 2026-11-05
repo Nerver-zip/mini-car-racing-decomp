@@ -26,16 +26,41 @@ using AsphaltDuellRgb565Tile =
     std::array<std::uint16_t, asphalt_duell_tile_pixel_count>;
 
 struct AsphaltDuellPixelFormatFields {
-    // The original stores the three output shifts first, then the three input
-    // right shifts, at helper offsets +0x6fc..+0x714.
+    // FUN_00407770 stores each mask's trailing-zero position first, then its
+    // contiguous bit width, at helper offsets +0x6fc..+0x714.
     std::array<std::uint32_t, 3U> channel_left_shifts{};
-    std::array<std::uint32_t, 3U> channel_right_shifts{};
+    std::array<std::uint32_t, 3U> channel_bit_widths{};
 };
+
+enum class AsphaltDuellPixelFormatFieldErrorCode {
+    non_contiguous_channel_mask,
+};
+
+struct AsphaltDuellPixelFormatFieldError {
+    AsphaltDuellPixelFormatFieldErrorCode code{};
+    std::size_t channel_index{};
+};
+
+using AsphaltDuellPixelFormatFieldResult =
+    std::variant<AsphaltDuellPixelFormatFields,
+                 AsphaltDuellPixelFormatFieldError>;
+
+// Resolves the three RGB masks using the bit-position and contiguous-width
+// rules in FUN_00407770, FUN_004256f0 and FUN_00425710. A zero mask retains
+// the original result (position 32, width 0).
+[[nodiscard]] AsphaltDuellPixelFormatFieldResult
+make_asphalt_duell_pixel_format_fields(
+    const std::array<std::uint32_t, 3U>& channel_masks) noexcept;
 
 struct AsphaltDuellTilePaletteInputs {
     std::array<std::uint32_t, 16U> palette_indices{};
     std::int32_t palette_parameter{};
 };
+
+// Reconstructs the default 4 x 4 palette swizzle written by FUN_00406990
+// during the scene-owner constructor's tile-helper initialization.
+[[nodiscard]] std::array<std::uint32_t, 16U>
+make_asphalt_duell_tile_palette_indices() noexcept;
 
 enum class AsphaltDuellTilePatternLookupErrorCode {
     palette_indices_not_a_permutation,

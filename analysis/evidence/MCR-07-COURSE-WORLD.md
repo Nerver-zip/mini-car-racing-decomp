@@ -23,9 +23,12 @@ buffer, and a full RGB565 tile. All 50 static selector-table candidates pass
 the bounded map and geometry parser. Two course-0 map cells match the first
 captured clipped and full tile patterns byte-for-byte. The standalone tile
 path still matches its decoded prefix, working colors, both lookup tables,
-256 full-tile pixels, and 99 pixels from one clipped edge tile. Loader-derived
-lookup inputs, other clip bounds, complete camera-driven drawing, and native
-viewer integration remain open.
+256 full-tile pixels, and 99 pixels from one clipped edge tile. The default
+16-entry palette swizzle is now reconstructed from the scene-owner constructor
+and compared with the runtime helper bytes. RGB565 channel masks now resolve to
+the captured helper shifts and widths. The course parameter is still supplied
+from the runtime capture; other pixel formats, clip bounds, complete
+camera-driven drawing, and native viewer integration remain open.
 
 **Observed:** the pinned executable calls `FUN_0044bd80` before the generic
 scene pass. That routine submits course tile patterns to `FUN_00406f10` and
@@ -44,12 +47,13 @@ separate from the visible background raster in the captured scene. Its
 complete role is not proven; the sampled renderer mesh used separate vertex
 and face buffers.
 
-**Unverified:** a source-derived native course scene, loader-derived palette
-and pixel-format inputs, other clipped edges and camera states, original
-materials and scenery outside the captured background, selector-to-display
-name mapping, complete selectable-track coverage, and original-versus-native
-visual comparison. No screenshot or runtime buffer is used as a substitute
-for a portable implementation.
+**Unverified:** a source-derived native course scene, portable connection of
+the course palette parameter to lookup generation, DirectDraw mask acquisition
+outside the captured RGB565 mode, other clipped edges and camera states,
+original materials and scenery outside the captured background,
+selector-to-display name mapping, complete selectable-track coverage, and
+original-versus-native visual comparison. No screenshot or runtime buffer is
+used as a substitute for a portable implementation.
 
 ## Reference identity and runtime correlation
 
@@ -217,10 +221,12 @@ under `analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696/`.
    and before generic scene drawing. The optional comparison command
    `build/core/mcr_course_tile_renderer_tests --runtime-capture
    analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696`
-   generated both lookup tables from the captured inputs and matched every
-   byte: 131,072 bytes for the pattern lookup and 1,048,576 bytes for the
-   pixel-format lookup. It also matched the 512-byte decoded prefix, 768-byte
-   working-color buffer, and all 256 pixels of the 16 x 16 tile at origin
+   generated the pattern lookup using the constructor swizzle and captured
+   course parameter, then generated the pixel-format lookup from resolved
+   RGB565 masks. Both tables matched every byte: 131,072 bytes for the pattern
+   lookup and 1,048,576 bytes for the pixel-format lookup. It also matched the
+   512-byte decoded prefix, 768-byte working-color buffer, and all 256 pixels
+   of the 16 x 16 tile at origin
    `(9, 11)` with pitch 640. GDB detached cleanly after capture; the bounded
    game process later ended with runner timeout status 124. All captured
    binaries and images remain ignored under `analysis/raw/`.
@@ -251,7 +257,8 @@ under `analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696/`.
     `FUN_004070a0` (RVA `0x70a0`) fills the 1 MiB pixel-format lookup in a
     64×64×128 loop; it also initializes dimensions and auxiliary metadata not
     included in the portable generator. `FUN_00407770` (RVA `0x7770`) resolves
-    mask/shift values from three channel inputs and is not ported.
+    mask positions and widths; the pure calculation is ported, while mask
+    acquisition and DirectDraw setup remain outside the portable code.
 11. The captured x87 control word at entry to `FUN_00406bf0` was `0x027f`
     (53-bit precision, round-to-nearest). The portable GNU x86 implementation
     sets those control-word fields temporarily, uses x87 `FPATAN`, `FSQRT`,
@@ -278,13 +285,57 @@ under `analysis/raw/runtime-traces/mcr03/followup/20261105T042318Z-2116696/`.
     final 640×460 target matched all 99 pixels. This validates one top-left
     edge crop only; other clip edges and the original helper's complete call
     sequence are not established.
+14. `FUN_0041d9a0` (RVA `0x1d9a0`) calls `FUN_00406990` (RVA `0x6990`) at VA
+    `0x41da19`, passing the scene course object at `owner + 0x44c0` and its
+    tile helper at `+0x27dc`. In `FUN_00406990`, the loop at VAs
+    `0x406a44–0x406a5a` reads sixteen `(x, y)` coordinate pairs and writes
+    each sequence index to helper slot `y + 4*x` at `+0x334`. The assembly
+    Evidence IDs are `ev_1e2f50e9946772b1e22d16c322a4237254f2687a56a68a38dc08e227c04ca7fa`
+    and `ev_e5934da09efab47801ac844735d280a83ffc3a20651628df2968cdd38fbd0dd3`.
+    `make_asphalt_duell_tile_palette_indices()` ports this bounded swizzle
+    computation. The test compares its 16 dwords with
+    `mcr07-tile-palette-inputs.bin` from run `20261105T042318Z-2116696`, then
+    uses the computed mapping when regenerating the captured pattern lookup.
+    This establishes the swizzle as constructor state rather than a field
+    decoded from the course resource; other helper defaults are not ported.
+15. `FUN_0041ed10` (RVA `0x1ed10`) forms and passes an initialization record
+    containing three global channel-mask values to `FUN_004234f0`. The
+    returned object is saved at owner `+0x16c8`. `FUN_0041fbf0` (RVA
+    `0x1fbf0`) reads the object's mask fields at `+0x334`, `+0x338`, and
+    `+0x33c`, then passes them through `FUN_0044bd50` and `FUN_00406fa0` to
+    `FUN_00407770` (RVA `0x7770`). At `0x40779a–0x4077a7`, the helper derives
+    each mask's first set-bit position with `FUN_004256f0`; at
+    `0x4077a7–0x4077b4`, `FUN_00425710` derives its contiguous width and
+    rejects masks with later set bits after a gap. The assembly Evidence IDs
+    for `FUN_0041ed10`, `FUN_0041fbf0`, `FUN_0044bd50`, `FUN_00406fa0`, and
+    `FUN_00407770` are respectively
+    `ev_4c96eca1f067eff9d58e317be3e0b0735ee4162ab328266d0de2bfd1c21fa84d`,
+    `ev_17b1bf59f708a70750e03fe65ffc2951264525e957b498e6a536e1ad05321792`,
+    `ev_4e9c55566da89175f1d80fcd663b5d516cfdf0e55fa61e05d047c4ff325660a7`,
+    `ev_64021dad71288e000ff7f5ef06e411fe7f15856c73a52bc73a95e4b33be8a8cf`,
+    and `ev_df31c861844808a3d559cc5fc3e51ad2000f7342530f3c338b822043395f91b9`.
+    In the same Wine run, the 640×480 DirectDraw surface is logged as RGB565
+    with masks `0xf800`, `0x07e0`, and `0x001f`. The portable
+    `make_asphalt_duell_pixel_format_fields()` maps those to shifts
+    `(11, 5, 0)` and widths `(5, 6, 5)`. The runtime comparison asserts all
+    six values against `mcr07-tile-format-fields.bin`, then generates the
+    1 MiB lookup from them and matches every byte. This verifies the resolver
+    for the captured RGB565 format. The mask arguments were not captured
+    directly at this call site; this is a same-run correlation among the
+    static mask path, DirectDraw log, and helper output, not a direct argument
+    capture. Other display formats and DirectDraw acquisition remain
+    unverified.
 
 The exact comparison verifies one captured helper-input state, one full tile,
 and one top-left clipped tile; it is not a full-resource render comparison.
-The portable code generates both lookup tables from those captured inputs,
-but it does not yet obtain them from a portable course loader. Auxiliary
-initialization in `FUN_004070a0`, format-field resolution in
-`FUN_00407770`, the `FUN_0044bd80` tile loop, clip cases beyond the one
+The pattern lookup now uses the constructor-derived palette swizzle; its
+course parameter is still supplied from the runtime capture (the course loader
+copies resource header word 2 to object `+0x37f8`). The pixel-format lookup
+uses masks from the captured RGB565 DirectDraw mode, resolved by the portable
+field helper and compared against the six captured helper fields. Connecting
+the parsed course parameter to the pattern generator and selecting format
+masks in the native viewer remain open. Auxiliary initialization in
+`FUN_004070a0`, the `FUN_0044bd80` tile loop, clip cases beyond the one
 verified edge tile, and additional camera positions remain incomplete. The
 native viewer does not yet display these source-derived pixels.
 

@@ -15,8 +15,9 @@ tags:
 
 This specification covers the bounded course-map row/cell index, height and
 triangle prefix, and one compressed-pattern stage used by the original course
-background renderer. Palette inputs and camera-dependent rasterization remain
-incomplete.
+background renderer. The default palette swizzle is constructor state; the
+course palette parameter and camera-dependent rasterization are not yet
+connected to the portable renderer.
 
 ## Scope and confidence
 
@@ -53,6 +54,7 @@ course resource. Let `word[i]` name the eight 32-bit header words.
 
 | Field | Interpretation and evidence |
 | --- | --- |
+| `word[2]` | 32-bit course palette parameter copied by `FUN_0044c6f0` to object `+0x37f8`, then passed as a signed 16-bit value to `FUN_00407080`; captured course-0 value is 64. |
 | `word[3]` | Resource-relative offset to the flattened signed tile-pattern offset list used by the map rows. |
 | `word[4]` | Resource-relative offset to the 512 signed minimum-column values, followed by 512 signed maximum-column values at `+0x800`. |
 | `word[5]` | Resource-relative offset used with `word[6]` to locate the geometry prefix pointer table. |
@@ -198,11 +200,12 @@ does not independently verify every output word.
 
 The game next builds a 768-byte working-color buffer and uses a 131,072-byte
 lookup table before writing RGB565 pixels. Portable code implements
-`FUN_00406da0` and the full-tile `FUN_004073c0` path, including generators for
-the 128 KiB pattern lookup and 1 MiB pixel-format lookup from captured runtime
-inputs. The generated tables and one full tile match a single captured
-course-0 state; one top-left `FUN_00407610` clipped call also matches its 99
-visible pixels. Course-map row/cell lookup is now decoded; lookup-input supply
-from the course loader, other clip bounds, camera-dependent tile selection,
-and viewer presentation remain open. A standalone rendered tile is not yet a
-complete course scene.
+`FUN_00406da0` and the full-tile `FUN_004073c0` path, constructs the default
+palette swizzle from the owner constructor, and resolves RGB565 masks to
+pixel-format shifts and widths. The pattern-table course parameter is still
+supplied from the runtime capture. The generated tables and one full tile
+match a single captured course-0 state; one top-left `FUN_00407610` clipped
+call also matches its 99 visible pixels. Course-map row/cell lookup is now
+decoded; connecting the course parameter to lookup generation, other clip
+bounds, camera-dependent tile selection, and viewer presentation remain open.
+A standalone rendered tile is not yet a complete course scene.

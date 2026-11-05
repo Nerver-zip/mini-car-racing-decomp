@@ -43,9 +43,11 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
 - The original course background path is traced through `FUN_0044bd80` and
   its tile helpers. One isolated run captured the complete 640×460 RGB565
   background and a tile's decoder/color/lookup buffers. Portable code now
-  generates both complete lookup tables from captured helper inputs and
-  matches all table bytes, the first 256 decoded words, working colors, and
-  the tile's 256 RGB565 pixels. One top-left clipped tile also matches all 99
+  builds the default palette swizzle from the owner constructor and resolves
+  RGB565 masks to the channel shifts and widths. It uses those results with
+  the captured course parameter to generate both lookup tables and matches
+  all table bytes, the first 256 decoded words, working colors, and the tile's
+  256 RGB565 pixels. One top-left clipped tile also matches all 99
   visible pixels. The 512-row course map is decoded for all 50 static
   candidates; two course-0 map cells match captured tile patterns exactly.
   No course raster is rendered by the native viewer yet.
@@ -80,9 +82,11 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
 Remaining MCR-06 items are listed in [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md).
 MCR-07 follow-up questions:
 
-1. Feed the lookup generators from parsed course-loader state, implement the
-   `FUN_0044bd80` tile loop, and verify further clipped-draw and camera cases
-   so the native viewer can compose the environment.
+1. Connect resource header word 2 to the pattern lookup, provide the selected
+   pixel-format masks to the field resolver, implement the `FUN_0044bd80` tile
+   loop, and verify further clipped-draw and camera cases so the native viewer
+   can compose the environment. The default 4×4 palette swizzle and the
+   captured RGB565 field derivation are already implemented and compared.
 2. Traverse the original course selector, correlate every displayed choice
    with its row/slot and resource ID, and collect race captures for each.
 3. Compare native renders with original course frames and document missing
@@ -94,14 +98,16 @@ MCR-07 follow-up questions:
 ## Next technical milestone
 
 MCR-07 has identified the visible course background renderer and matched one
-captured state: the portable code generates both full lookup tables from
-captured helper inputs, then matches one tile's decoded prefix, working colors,
-and full RGB565 output. It also matches 99 pixels from one clipped edge tile.
-The course map tables are now decoded for all 50 static candidates, and two
-map cell patterns match the capture exactly. Course-loader lookup inputs, the
-portable tile loop, other clip bounds and camera cases, and viewer integration
-remain open. Track inventory and original/native comparisons remain
-acceptance blockers.
+captured state: the portable code constructs the default palette swizzle from
+the owner constructor, resolves the RGB565 channel masks, and uses the
+captured course parameter to generate both full lookup tables. It matches
+those outputs plus one tile's decoded prefix, working colors, and full RGB565
+output. It also matches 99 pixels from one clipped edge tile.
+The course map tables are decoded for all 50 static candidates, and two map
+cell patterns match the capture exactly. Connecting the course parameter and
+selected format masks to lookup generation, the portable tile loop, other
+clip bounds and camera cases, and viewer integration remain open. Track
+inventory and original/native comparisons remain acceptance blockers.
 Continue to defer gameplay and physics until their own evidence and scope are
 ready.
 

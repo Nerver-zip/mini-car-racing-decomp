@@ -24,6 +24,8 @@ using mcr::formats::AsphaltDuellTilePatternGroup;
 using mcr::formats::decode_asphalt_duell_tile_pattern;
 using mcr::render::AsphaltDuellRgb565Tile;
 using mcr::render::AsphaltDuellPixelFormatFields;
+using mcr::render::AsphaltDuellPixelFormatFieldError;
+using mcr::render::AsphaltDuellPixelFormatFieldErrorCode;
 using mcr::render::AsphaltDuellTilePaletteInputs;
 using mcr::render::AsphaltDuellTilePatternLookupError;
 using mcr::render::AsphaltDuellTilePatternLookupErrorCode;
@@ -39,9 +41,14 @@ using mcr::render::asphalt_duell_tile_lookup_table_size;
 using mcr::render::asphalt_duell_tile_pixel_lookup_table_size;
 using mcr::render::make_asphalt_duell_tile_working_colors;
 using mcr::render::make_asphalt_duell_tile_pattern_lookup_table;
+using mcr::render::make_asphalt_duell_tile_palette_indices;
 using mcr::render::make_asphalt_duell_tile_pixel_format_lookup_table;
+using mcr::render::make_asphalt_duell_pixel_format_fields;
 using mcr::render::draw_asphalt_duell_tile_rgb565_clipped;
 using mcr::render::rasterize_asphalt_duell_tile_rgb565;
+
+constexpr std::array<std::uint32_t, 3U> captured_rgb565_channel_masks{
+    0xf800U, 0x07e0U, 0x001fU};
 
 int fail(const char* message) {
     std::cerr << "FAIL: " << message << '\n';
@@ -141,11 +148,18 @@ void write_row(std::vector<std::byte>& table, std::size_t offset,
 }
 
 int test_pixel_format_lookup_generation() {
-    const AsphaltDuellPixelFormatFields fields{
-        {11U, 5U, 0U},
-        {5U, 6U, 5U},
-    };
-    const auto lookup = make_asphalt_duell_tile_pixel_format_lookup_table(fields);
+    const auto resolved =
+        make_asphalt_duell_pixel_format_fields(captured_rgb565_channel_masks);
+    const auto* fields = std::get_if<AsphaltDuellPixelFormatFields>(&resolved);
+    if (fields == nullptr ||
+        fields->channel_left_shifts !=
+            std::array<std::uint32_t, 3U>{11U, 5U, 0U} ||
+        fields->channel_bit_widths !=
+            std::array<std::uint32_t, 3U>{5U, 6U, 5U}) {
+        return fail(
+            "RGB565 masks should resolve to their bit positions and widths");
+    }
+    const auto lookup = make_asphalt_duell_tile_pixel_format_lookup_table(*fields);
     if (lookup.size() != asphalt_duell_tile_pixel_lookup_table_size) {
         return fail("pixel-format lookup should contain 1 MiB");
     }
@@ -158,10 +172,44 @@ int test_pixel_format_lookup_generation() {
     return 0;
 }
 
+int test_pixel_format_mask_validation() {
+    const auto invalid = make_asphalt_duell_pixel_format_fields(
+        {0x0015U, 0x07e0U, 0x001fU});
+    const auto* error = std::get_if<AsphaltDuellPixelFormatFieldError>(&invalid);
+    if (error == nullptr ||
+        error->code != AsphaltDuellPixelFormatFieldErrorCode::
+                           non_contiguous_channel_mask ||
+        error->channel_index != 0U) {
+        return fail("non-contiguous RGB masks should be rejected by channel");
+    }
+
+    const auto zero = make_asphalt_duell_pixel_format_fields(
+        {0U, 0x07e0U, 0x001fU});
+    const auto* zero_fields =
+        std::get_if<AsphaltDuellPixelFormatFields>(&zero);
+    if (zero_fields == nullptr ||
+        zero_fields->channel_left_shifts[0U] != 32U ||
+        zero_fields->channel_bit_widths[0U] != 0U) {
+        return fail("zero channel masks should retain original helper results");
+    }
+    return 0;
+}
+
+int test_palette_index_initialization() {
+    constexpr std::array<std::uint32_t, 16U> expected{
+        0U, 1U, 5U, 6U, 2U, 4U, 7U, 10U,
+        3U, 8U, 11U, 13U, 9U, 12U, 14U, 15U,
+    };
+    if (make_asphalt_duell_tile_palette_indices() != expected) {
+        return fail(
+            "tile palette swizzle should match constructor initialization");
+    }
+    return 0;
+}
+
 int test_pattern_lookup_generation() {
     AsphaltDuellTilePaletteInputs inputs;
-    inputs.palette_indices = {0U, 1U, 2U, 3U, 4U, 5U, 6U, 7U,
-                              8U, 9U, 10U, 11U, 12U, 13U, 14U, 15U};
+    inputs.palette_indices = make_asphalt_duell_tile_palette_indices();
     inputs.palette_parameter = 64;
     const auto result = make_asphalt_duell_tile_pattern_lookup_table(inputs);
     const auto* lookup =
@@ -175,7 +223,7 @@ int test_pattern_lookup_generation() {
             std::cerr << "SKIP: x87 palette generation requires GNU x86 extended precision\n";
             return 0;
         }
-        return fail("palette lookup should build for the identity remap");
+        return fail("palette lookup should build for the constructor swizzle");
     }
     if (lookup->size() != asphalt_duell_tile_lookup_table_size) {
         return fail("palette lookup should contain 128 KiB");
@@ -555,13 +603,22 @@ int test_runtime_capture(const std::filesystem::path& directory) {
     if (files[6].size() != 6U * sizeof(std::uint32_t)) {
         return fail("captured pixel-format fields must contain six dwords");
     }
-    AsphaltDuellPixelFormatFields fields;
+    const auto resolved_fields =
+        make_asphalt_duell_pixel_format_fields(captured_rgb565_channel_masks);
+    const auto* fields =
+        std::get_if<AsphaltDuellPixelFormatFields>(&resolved_fields);
+    if (fields == nullptr) {
+        return fail("captured DirectDraw RGB masks should resolve");
+    }
     for (std::size_t i = 0; i < 3U; ++i) {
-        fields.channel_left_shifts[i] = read_u32_le(files[6], i * 4U);
-        fields.channel_right_shifts[i] = read_u32_le(files[6], (i + 3U) * 4U);
+        if (read_u32_le(files[6], i * 4U) != fields->channel_left_shifts[i] ||
+            read_u32_le(files[6], (i + 3U) * 4U) !=
+                fields->channel_bit_widths[i]) {
+            return fail("DirectDraw masks should match captured helper fields");
+        }
     }
     const auto generated_pixel_lookup =
-        make_asphalt_duell_tile_pixel_format_lookup_table(fields);
+        make_asphalt_duell_tile_pixel_format_lookup_table(*fields);
     if (generated_pixel_lookup.size() != files[3].size()) {
         return fail("generated pixel-format lookup has the wrong size");
     }
@@ -584,8 +641,13 @@ int test_runtime_capture(const std::filesystem::path& directory) {
         return fail("captured palette inputs must contain sixteen dwords");
     }
     AsphaltDuellTilePaletteInputs palette_inputs;
+    palette_inputs.palette_indices = make_asphalt_duell_tile_palette_indices();
     for (std::size_t i = 0; i < palette_inputs.palette_indices.size(); ++i) {
-        palette_inputs.palette_indices[i] = read_u32_le(files[7], i * 4U);
+        if (read_u32_le(files[7], i * 4U) !=
+            palette_inputs.palette_indices[i]) {
+            return fail(
+                "runtime palette inputs should match constructor swizzle");
+        }
     }
     palette_inputs.palette_parameter = *palette_parameter;
     const auto pattern_lookup_result =
@@ -831,7 +893,9 @@ int main(int argc, char** argv) {
         std::cerr << "usage: mcr_course_tile_renderer_tests [--runtime-capture DIR]\n";
         return 2;
     }
+    if (test_palette_index_initialization() != 0) return 1;
     if (test_pattern_lookup_generation() != 0) return 1;
+    if (test_pixel_format_mask_validation() != 0) return 1;
     if (test_pixel_format_lookup_generation() != 0) return 1;
     if (test_working_colors() != 0) return 2;
     if (test_rgb565_raster() != 0) return 3;

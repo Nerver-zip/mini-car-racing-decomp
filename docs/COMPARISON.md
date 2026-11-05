@@ -133,9 +133,11 @@ Established for the pinned course resources and renderer path:
   `FUN_004073c0` full-tile path, all 99 visible pixels from one
   `FUN_00407610` top-left clipped tile, and every byte of the generated
   131,072-byte pattern lookup and 1,048,576-byte pixel-format lookup match the
-  original capture in isolated run `20261105T042318Z-2116696`. Lookup
-  generation uses the captured helper inputs; it does not yet load and
-  initialize them from a course resource. This proves those paths for one
+  original capture in isolated run `20261105T042318Z-2116696`. Pattern lookup
+  generation constructs the default 4×4 swizzle from the owner constructor;
+  its course parameter still comes from the runtime capture. The pixel-format
+  fields are derived from the RGB565 masks logged for that run and match all
+  six captured helper values. This proves those paths for one
   course-0 state, not a whole-resource, broader clipped-tile, or full-renderer
   match. The course-0 map entries for row 120/column 321 and row 121/column
   322 also match their 1,024-byte runtime pattern captures exactly.
@@ -152,9 +154,9 @@ Not established:
   RGB565 draws beyond the one tested top-left crop, a complete camera-driven
   map draw loop (only one state is correlated), exact height interpolation,
   face-cell lookup, auxiliary table initialization, and original object
-  initialization side effects. `FUN_00407770` format-field resolution is
-  also unported. `FUN_00451f30` truncation is reproduced only for conversions
-  exercised by the table-generation path.
+  initialization side effects. DirectDraw mask acquisition and formats other
+  than the captured RGB565 mode are not reproduced. `FUN_00451f30` truncation
+  is reproduced only for conversions exercised by the table-generation path.
 - **Track inventory:** full UI choice count, every row/slot-to-name mapping,
   and original race captures/resource correlations for all choices. The
   static 50-candidate matrix is in
