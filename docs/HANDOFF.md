@@ -91,15 +91,18 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   shared default camera; the ignored manifest and contact sheet are under
   `analysis/raw/mcr07/candidate-raster-captures/`. This broadens renderer
   coverage, not the verified original-track inventory.
-  The owner notes five stages per Liga. Static analysis finds five distinct
+  The owner reports five stages per Liga. Static analysis finds five distinct
   triples in each of eight ordinary rows, repeated identically in slots 5–9;
   one selector handler still indexes ten positions before advancing rows, so
-  the duplicate half's purpose is unresolved. A bounded UI route shows Liga A–G
-  in sequence; three more `>>` presses at G left the label unchanged, and
-  `Zufall` showed Liga F in one sample. A no-input control shows the blue route
-  highlight animating, so timed `>` captures do not count stages. Category and
-  row/slot/resource mapping remain open. See the
-  [MCR-07 candidate matrix](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
+  the duplicate half's purpose is unresolved. Clean no-debug run
+  `20261105T125015Z-2340643` captured the initial Liga A preview and four
+  successive `>` states, all still labeled Liga A. This is consistent with the
+  reported count, but the preview states remain unmapped to getter rows, slots,
+  and DAT IDs. The no-input control shows that the route highlight animates.
+  Another bounded UI route shows Liga A–G in sequence; three more `>>` presses
+  at G left the label unchanged, and `Zufall` showed Liga F in one sample.
+  Remaining category labels and the row/slot/resource mapping remain open.
+  See the [MCR-07 candidate matrix](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 
 ## Open questions
 
@@ -111,8 +114,9 @@ MCR-07 follow-up questions:
    pattern lookup; the viewer currently uses the captured RGB565 masks rather
    than acquiring a host format.
 2. Continue the original course-selector traversal beyond the observed A–G
-   sequence, count all choices within each category, correlate them with getter
-   rows/slots and resource IDs, and collect race captures for each.
+   sequence, use the owner-reported five-stage count as the expected length,
+   correlate each choice with getter rows/slots and resource IDs, and collect
+   race captures for each.
 3. Connect the selected vehicle's observed mode-1 render data and placement to
    the native course background, then inspect other scene submissions for
    separate scenery. The sole queue entry captured so far is attributed to

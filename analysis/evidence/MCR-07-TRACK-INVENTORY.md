@@ -228,9 +228,9 @@ The ignored PPM captures are under
 `picker-{97,99,101,103,105,107,109,111,113,115,117,119}s.ppm`. The inputs
 support an observed A→B→C→D→E→F→G sequence and a sampled `Zufall` action. The
 timed Liga A previews are confounded by thumbnail animation, as shown in the
-no-input control below. The owner-provided five-stage count is not established
-by this run. The total category count and stage-to-resource mapping remain
-open.
+no-input control below. This category traversal does not independently verify
+the owner-provided five-stage count. The total category count and
+stage-to-resource mapping remain open.
 
 Reproduce the bounded traversal:
 
@@ -343,3 +343,50 @@ timed out without reaching the breakpoint and the Wine game process exited
 with status 1. The isolation smoke and post-run asset hash checks passed. This
 probe is inconclusive and does not establish whether the preview action calls
 the loader.
+
+## Five-snapshot Liga A follow-up (2026-11-05)
+
+**Observed in clean isolated no-debug run** `20261105T125015Z-2340643`. The
+canonical EXE, DAT, ISO, and launcher hashes matched; the Xvfb isolation smoke
+passed. The game stayed in the track selector and the bounded process exited
+with status 124 as configured; no race was started. The initial capture and
+four single-right (`>`) clicks two seconds apart all show the `Liga A` label.
+The thumbnail contents change across the snapshots, including changes in the
+landscape and route image. This is consistent with the owner-provided
+five-stage-per-Liga count, but it does not independently verify that count or
+map any preview to a getter row, slot, or DAT ID. The route overlay also
+animates without input, as shown by the control above.
+
+| Runner second | Action before capture | Visible category | Local capture SHA-256 |
+| ---: | --- | --- | --- |
+| 95 | Initial selection | Liga A | `3255bbfc2b682adb5a19c9d35a59397414dec64d9f1fa5f3c17fb65532a5f9b9` |
+| 97 | Single-right at 96 | Liga A | `3c273a73a165dce75a2053a1b41f6050a366394ac97e49b04325ec55546cf8a6` |
+| 99 | Single-right at 98 | Liga A | `51014217d35a9f96f2a9d1f7a437ac11a99e11899cef379c3727a7ced60ae2cd` |
+| 101 | Single-right at 100 | Liga A | `de7af2af081608f9f90f023fb5f7d8d409544200c9a709596c73e0e6459297f1` |
+| 103 | Single-right at 102 | Liga A | `5e56a49cfd78886af0266a33748004d416f96baae87609e7eae8510514181f19` |
+
+The ignored full-screen PPM files are under
+`analysis/raw/runtime-traces/mcr03/followup/20261105T125015Z-2340643/` as
+`picker-{95,97,99,101,103}s.ppm`. A local, cropped preview contact sheet is
+`liga-a-five-previews.png` in that directory (SHA-256
+`ad362f3ee33d12d681625bf80c3b1ff170e3c6e22fa26ada056bc07c919fb3eb`). It is
+derived from original-game captures and remains local-only.
+
+Reproduce the bounded five-snapshot route:
+
+```sh
+MCR03_TIMEOUT_SECONDS=106 MCR03_CAPTURE_DELAY_SECONDS=104 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --skip-trailer-after 15 \
+    --click-after 37 82 110 --click-after 39 82 110 \
+    --click-after 47 82 398 --click-after 49 82 398 \
+    --click-after 56 530 410 --click-after 58 530 410 \
+    --click-after 65 443 449 --click-after 67 443 449 \
+    --click-after 78 530 373 --click-after 81 530 373 \
+    --click-after 92 438 432 --capture-at 95 \
+    --click-after 96 513 238 --capture-at 97 \
+    --click-after 98 513 238 --capture-at 99 \
+    --click-after 100 513 238 --capture-at 101 \
+    --click-after 102 513 238 --capture-at 103 \
+    '/run/media/nerver/Asphalt Duell'
+```
