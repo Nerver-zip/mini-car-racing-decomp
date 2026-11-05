@@ -37,10 +37,13 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
 - Native SDL3/OpenGL vehicle viewer for all 104 known vehicle resources
   (8 model rows × 13 variants), with indexed textures, supported wheel
   assembly and an optional integer scanline preview.
-- Native SDL3/OpenGL course viewer for DAT resources 0, 1, and 2. It opens on
-  the partial course tile raster; `V` switches to the retained free-camera
-  view of decoded 64×64 elevation grids and source triangle records in
-  diagnostic colors.
+- Native SDL3/OpenGL course viewer for the 50 static selector-table candidate
+  IDs (0–39 and 41–50). It opens on the partial course tile raster; `V` switches
+  to the retained free-camera view of decoded 64×64 elevation grids and source
+  triangle records in diagnostic colors. A headless batch captured all 50 at
+  one shared camera; some show unfilled black map regions. Only candidate 0 is
+  compared to an original raster, and no candidate ID is yet mapped to a
+  visible UI choice.
 - The original course background path is traced through `FUN_0044bd80` and
   its tile helpers. One isolated run captured the complete 640×460 RGB565
   background and a tile's decoder/color/lookup buffers. Portable code now
@@ -84,6 +87,10 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
   50 pass the portable map, height/triangle parser and geometry-preparation audit.
+  The native viewer also renders a partial tile-map capture for each at its
+  shared default camera; the ignored manifest and contact sheet are under
+  `analysis/raw/mcr07/candidate-raster-captures/`. This broadens renderer
+  coverage, not the verified original-track inventory.
   The owner notes five stages per Liga. Static analysis finds five distinct
   triples in each of eight ordinary rows, repeated identically in slots 5–9;
   one selector handler still indexes ten positions before advancing rows, so

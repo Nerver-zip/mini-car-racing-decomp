@@ -166,9 +166,12 @@ Established for the pinned course resources and renderer path:
   face raster path. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - **Native output:** the viewer displays a partial source-derived tile raster
-  for resources 0–2 and retains the diagnostic height/triangle free-camera
-  view. Only course 0 at the captured camera is runtime-compared; display masks
-  are fixed to the observed RGB565 mode.
+  for all 50 static selector-table candidate IDs (0–39 and 41–50) and retains
+  the diagnostic height/triangle free-camera view. Each candidate produced a
+  headless raster capture at the shared default camera, but some captures have
+  unfilled black map regions. Candidate-table membership does not establish UI
+  track selection. Only course 0 at the captured camera is runtime-compared;
+  display masks are fixed to the observed RGB565 mode.
 
 Not established:
 

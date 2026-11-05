@@ -138,7 +138,9 @@ course payload decoder, `mcr_vehicle_render_data` prepares graphics-free
 height-field and triangle vertices plus the partial course tile-map rasterizer,
 `mcr_native_track_renderer` owns SDL3 and OpenGL 3.3 Core objects, and
 `mcr_track_viewer` owns local DAT reads, resource selection, input, and camera
-state. Its source data is limited to decoded course resources 0–2. The raster
+state. Its source data includes decoded course resources for the 50 static
+selector-table candidates (0–39 and 41–50). Candidate-table membership does
+not establish UI track selection. The raster
 matches 293,081/294,400 pixels for one course-0 background state; its RGB565
 masks are fixed to the captured mode. The diagnostic terrain ramp and triangle
 color do not establish the original spatial geometry's visible role. See the

@@ -15,8 +15,9 @@ tags:
 ## Result
 
 The primary MCR-07 objective is still open. The native viewer now opens on a
-portable composition of the visible course tile map and retains its diagnostic
-free-camera geometry view. For the captured course-0 viewport and camera, the
+portable composition of the visible course tile map, supports all 50 static
+selector-table candidate IDs, and retains its diagnostic free-camera geometry
+view. For the captured course-0 viewport and camera, the
 composed image matches 293,081 of 294,400 RGB565 pixels; 1,319 differ. The
 remaining differences occur across 67 tile cells and are concentrated in
 patterns with nonzero prefix-word counts, but the cause is not established.
@@ -285,8 +286,12 @@ viewport. The portable compositor in
 uses signed resource header word 2 for the pattern lookup, and uses the
 captured RGB565 masks for format-field resolution. It writes a packed 640×460
 RGB565 surface. The native viewer displays this partial raster by default and
-supports 16-pixel panning. The pixel-format masks are still fixed to the one
-observed display mode.
+supports 16-pixel panning. Headless captures for all 50 candidate IDs use the
+same default camera; some have unfilled black map regions. The ignored PNGs,
+manifest, and contact sheet are under
+`analysis/raw/mcr07/candidate-raster-captures/`. The pixel-format masks are
+still fixed to the one observed display mode. Candidate-table membership does
+not establish UI selection or complete scene coverage.
 
 The course-0 runtime trace in run `20261105T042318Z-2116696` logged viewport
 `(0,0)..(639,459)`, pitch 640, and camera `(5143,1925)`. Thus the first
@@ -516,8 +521,10 @@ Strings include league labels and a runtime screenshot shows “Liga G” and
 been made. Only resource IDs 0, 1, and 2 have isolated started-race captures
 and runtime resource-selection evidence. All 50 table candidates pass the
 hash-gated `course-candidate-local-asset` map/geometry parser and
-geometry-preparation audit; only IDs 0–2 can be
-opened by the current native course viewer. The per-candidate matrix is
+geometry-preparation audit. The native viewer now loads all 50 candidates and
+captures their partial tile raster at a shared default camera; some outputs
+contain unfilled black regions. This is not a complete-scene comparison or a
+UI mapping. The per-candidate matrix is
 in [MCR-07 track inventory](MCR-07-TRACK-INVENTORY.md).
 
 ## Canonical decode results
@@ -538,20 +545,23 @@ and are not recovered original rendering behavior.
 ## Native viewer and visual evidence
 
 Build target: `mcr_track_viewer`. The viewer opens the user's local canonical
-DAT path, loads resource 0 by default, and accepts resources 0, 1, or 2. It
-shows the loaded resource ID, byte size, grid and mesh counts, elevation
-range, and graphics implementation. Arrow keys pan the course raster by 16
-pixels; V switches to the diagnostic 3D view. There, WASD moves the camera,
-Q/E moves vertically, right-mouse turns the view, Shift moves faster, and R
-resets the camera. Keys 0–2 select resources; F toggles wireframe, H the
-height field, M triangle data, X axes; Escape quits.
+DAT path, loads candidate resource 0 by default, and accepts static selector
+candidate IDs 0–39 and 41–50. It shows the candidate ID, byte size, grid and
+mesh counts, elevation range, and graphics implementation. Arrow keys pan the
+course raster by 16 pixels; V switches to the diagnostic 3D view. There,
+WASD moves the camera, Q/E moves vertically, right-mouse turns the view, Shift
+moves faster, and R resets the camera. Keys 0–9 select IDs directly; comma and
+period browse previous/next candidates. F toggles wireframe, H the height
+field, M triangle data, X axes; Escape quits.
 
-The ignored native captures produced during this milestone are
+The ignored native captures produced during this milestone include
 `analysis/raw/mcr07-ghidra/track0-default.png`, `track0-alt.png`,
-`track1-default.png`, and `track2-default.png`. Track 0 was inspected from the
-default and an alternate pose; the other two resources show distinct
-height-field and triangle layouts. The PR uses GitHub-hosted attachments for
-review; the local capture files are not committed.
+`track1-default.png`, and `track2-default.png`, plus the 50-candidate raster
+batch under `analysis/raw/mcr07/candidate-raster-captures/`. Track 0 was
+inspected from the default and an alternate pose; resources 1 and 2 show
+distinct height-field and triangle layouts. The PR uses GitHub-hosted
+attachments for the resource-0 comparison; the local capture files are not
+committed.
 
 Representative resource-0 original-game screenshot:
 `analysis/raw/runtime-traces/mcr03/followup/20261103T134051Z-1461740/screen.png`.
@@ -583,7 +593,7 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   --track 0 --capture analysis/raw/mcr07/track0-default.ppm
 ```
 
-Repeat with `--track 1` and `--track 2`; use
+Repeat with any candidate ID from 0–39 or 41–50; use
 `--camera 18 -20 13 132 -25` for the alternate resource-0 view. The
 `--capture` option writes a PPM into the chosen local path and exits. It does
 not launch Wine or read the original executable. The full local `dev` and

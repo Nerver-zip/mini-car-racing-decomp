@@ -199,7 +199,10 @@ The detailed static/runtime evidence and dated research chronology remain in
 The original course background renderer is traced: `FUN_0044bd80` draws course
 tile patterns to a 640×460 RGB565 target before the generic scene pass. The
 native viewer now displays the portable tile-map composition by default and
-retains its diagnostic free-camera view. The compositor gets the palette
+retains its diagnostic free-camera view. The viewer now browses and captures
+the partial raster for all 50 static selector-table candidates (0–39 and
+41–50) at one shared default camera; candidate membership is not a verified
+UI track mapping, and some captures contain unfilled black regions. The compositor gets the palette
 parameter from resource header word 2 and uses the captured RGB565 masks. For
 course 0 at camera `(5143,1925)`, it matches 293,081 of 294,400 pixels in one
 captured background target; 1,319 pixels differ across 67 tile cells, mostly
@@ -257,8 +260,12 @@ selection and a course-face raster path remain unestablished.
 - [x] Implement clipped RGB565 surface composition and match all 99 visible
       pixels from one top-left edge tile against the captured course target.
 - [x] Record 50 static selector-table candidate IDs; add a hash-gated optional
-      map/geometry audit. UI count, labels, per-track captures, and native
-      scene coverage are still unverified.
+      map/geometry audit. UI count, labels, and original per-track captures
+      are still unverified.
+- [x] Extend the native viewer to browse candidate IDs 0–39 and 41–50 and
+      capture a partial tile raster for each at the shared default camera.
+      This verifies loading/render invocation only; UI mapping and original
+      comparisons remain open.
 - [x] Decode the 512-row map bounds and flattened tile-pattern offsets; audit
       all 50 candidates and match two course-0 map cells to runtime captures.
 - [x] Trace one source face through `FUN_0044c640` and
@@ -281,7 +288,7 @@ selection and a course-face raster path remain unestablished.
 - [ ] Complete original selector traversal and correlate each displayed
       choice with a row/slot and DAT resource; obtain race captures for every
       verified choice.
-- [ ] Produce source-derived native comparison captures for every supported
+- [ ] Produce source-derived native comparison captures for every UI-verified
       track and document missing scenery/materials.
 - [x] Pass the full local `dev` 28/28 and graphics-free `core` 26/26 gates for
       the current changes, including the canonical 50-candidate DAT audit and
@@ -293,10 +300,11 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to connect the attributed vehicle pose to the native course background
-and capture a non-empty runtime face query, while continuing selector
-inventory and per-track original/native captures. Then isolate the remaining
-raster differences and verify additional camera/clip cases.
+step is to complete original selector traversal and map each UI choice to its
+row, slot, and DAT resource. In parallel, connect the attributed vehicle pose
+to the native course background, capture a non-empty runtime face query, and
+trace additional scene submissions. Then compare each verified track and
+isolate the remaining raster differences across camera/clip states.
 
 ## M2 — Native vertical slice (weeks)
 

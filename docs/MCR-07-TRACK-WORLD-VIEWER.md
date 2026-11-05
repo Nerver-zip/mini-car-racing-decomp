@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Native Course Viewer"
-summary: "Build and operate the partial course-raster viewer and diagnostic free-camera view for DAT resources 0, 1, and 2."
+summary: "Build and operate the partial course-raster viewer across 50 static selector candidates, with a diagnostic free-camera view."
 category: guide
 status: current
 tags:
@@ -23,9 +23,12 @@ RGB565 masks captured from the original 640×480 DirectDraw mode. It does not
 query the host display for masks. The viewer also retains the free-camera view
 of the decoded elevation grid and indexed triangles. That view's colors,
 normals, axes, and projection are diagnostic, and the visible triangle
-table's role in the original scene remains unresolved. The 50 static selector
-candidates are not all established as UI-selectable tracks; resources 0–2
-remain the supported viewer choices.
+table's role in the original scene remains unresolved. The viewer accepts all
+50 static selector-table candidate IDs (0–39 and 41–50), and a headless capture
+was produced for each at the shared default camera. These IDs are not all
+established as UI-selectable tracks. Some candidate captures contain black,
+unfilled map regions. Only resource 0 has an original-raster comparison; the
+other 49 candidate IDs have no original/native comparison.
 
 ## Build and run
 
@@ -38,12 +41,12 @@ cmake --build --preset dev --target mcr_track_viewer
 build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 ```
 
-The viewer defaults to that local path and resource 0. It can load resources
-0, 1, and 2. Press the matching number key to change resources while the
-viewer is open. The raster view starts at `(5143,1925)` for each resource;
-that camera is runtime-compared only for resource 0. The console reports the
-selected resource, grid size, vertex and face counts, elevation range, and
-graphics driver.
+The viewer defaults to that local path and candidate resource 0. `--track`
+accepts candidate IDs 0–39 and 41–50; resource 40 is not in the audited
+selector tables. The shared raster camera is `(5143,1925)` for every candidate
+and is runtime-compared only for resource 0. The console reports the selected
+candidate ID, grid size, vertex and face counts, elevation range, and graphics
+driver. Candidate ID does not establish a displayed track name or UI mapping.
 
 ## Controls
 
@@ -56,7 +59,8 @@ graphics driver.
 | Q / E | In diagnostic view, move down and up. |
 | Hold right mouse button | In diagnostic view, turn the camera with mouse movement. |
 | Shift | In diagnostic view, move faster while held. |
-| 0, 1, 2 | Load the matching course resource. |
+| 0–9 | Load that candidate ID directly. |
+| Comma / period | Load the previous / next candidate, wrapping at either end. |
 | F | Toggle wireframe. |
 | H | Toggle the height field. |
 | M | Toggle the source triangle set. |
@@ -82,15 +86,17 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   --track 0 --capture analysis/raw/mcr07/track0-default.ppm
 ```
 
-Use `--track 1` or `--track 2` for the other observed course resources. The
+Use `--track 41` or `--track 50` to inspect special-table candidates. The
 default capture is the partial raster at `(5143,1925)`; add `--diagnostic` to
 capture the 3D geometry view. Use `--camera` for an alternate diagnostic view.
 Captures belong under ignored `analysis/raw/`; they are not source assets and
-should not be committed for PR presentation. The raster path connects the
-portable tile-map traversal to the viewer, but complete rendering parity
-remains unverified. The standalone tile decoder and rasterizer match one full
-tile and 99 pixels from one top-left clipped tile; the full composed frame has
-1,319 pixel differences. See the
+should not be committed for PR presentation. A local batch produced raster
+captures for all 50 candidates; see the ignored manifest and contact sheet at
+`analysis/raw/mcr07/candidate-raster-captures/`. That batch verifies candidate
+loading and capture at one shared camera, not original selection, complete map
+coverage, or rendering parity. The standalone tile decoder and rasterizer
+match one full tile and 99 pixels from one top-left clipped tile; the full
+composed course-0 frame has 1,319 pixel differences. See the
 [MCR-07 evidence note](../analysis/evidence/MCR-07-COURSE-WORLD.md) for the
 runtime correlation, format evidence, and remaining fidelity limits.
 

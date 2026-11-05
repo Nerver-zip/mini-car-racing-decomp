@@ -67,55 +67,69 @@ excluded_resource=40`.
 | Candidate ID | Selector row / slots | Display name and UI procedure | Original runtime / capture | Geometry PASS* | Native visual scene | Original/native comparison |
 | ---: | --- | --- | --- | --- | --- | --- |
 | 0 | 0 / 0, 5 | Unknown | Selected ID observed in `20261103T134051Z-1461740`; active-race target in `20261105T113016Z-2313413` matches the prior course-0 raster; UI row/slot uncorrelated | PASS | Course-0 tile raster (99.5526% in one target state); vehicle/HUD not rendered | PARTIAL: background raster only |
-| 1 | 0 / 1, 6 | Unknown | Selected ID observed; local race capture `20261103T134648Z-1462921`; UI row/slot uncorrelated | PASS | Diagnostic height/triangles only | NOT_COMPARED |
-| 2 | 0 / 2, 7 | Unknown | Selected ID observed; local race capture `20261103T143322Z-1469380`; UI row/slot uncorrelated | PASS | Diagnostic height/triangles only | NOT_COMPARED |
-| 3 | 0 / 3, 8 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 4 | 0 / 4, 9 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 5 | 1 / 0, 5 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 6 | 1 / 1, 6 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 7 | 1 / 2, 7 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 8 | 1 / 3, 8 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 9 | 1 / 4, 9 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 10 | 2 / 0, 5 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 11 | 2 / 1, 6 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 12 | 2 / 2, 7 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 13 | 2 / 3, 8 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 14 | 2 / 4, 9 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 15 | 3 / 0, 5 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 16 | 3 / 1, 6 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 17 | 3 / 2, 7 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 18 | 3 / 3, 8 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 19 | 3 / 4, 9 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 20 | 4 / 0, 5 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 21 | 4 / 1, 6 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 22 | 4 / 2, 7 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 23 | 4 / 3, 8 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 24 | 4 / 4, 9 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 25 | 5 / 0, 5 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 26 | 5 / 1, 6 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 27 | 5 / 2, 7 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 28 | 5 / 3, 8 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 29 | 5 / 4, 9 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 30 | 6 / 0, 5 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 31 | 6 / 1, 6 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 32 | 6 / 2, 7 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 33 | 6 / 3, 8 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 34 | 6 / 4, 9 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 35 | 7 / 0, 5 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 36 | 7 / 1, 6 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 37 | 7 / 2, 7 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 38 | 7 / 3, 8 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 39 | 7 / 4, 9 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |
-| 41 | -1 / 0 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Not reconstructed | NOT_COMPARED |
-| 42 | -1 / 1 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Not reconstructed | NOT_COMPARED |
-| 43 | -1 / 2 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Not reconstructed | NOT_COMPARED |
-| 44 | -1 / 3 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Not reconstructed | NOT_COMPARED |
-| 45 | -1 / 4 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Not reconstructed | NOT_COMPARED |
-| 46 | -1 / 5 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Not reconstructed | NOT_COMPARED |
-| 47 | -1 / 6 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Not reconstructed | NOT_COMPARED |
-| 48 | -1 / 7 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Not reconstructed | NOT_COMPARED |
-| 49 | -1 / 8 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Not reconstructed | NOT_COMPARED |
-| 50 | -1 / 9 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Not reconstructed | NOT_COMPARED |
+| 1 | 0 / 1, 6 | Unknown | Selected ID observed; local race capture `20261103T134648Z-1462921`; UI row/slot uncorrelated | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 2 | 0 / 2, 7 | Unknown | Selected ID observed; local race capture `20261103T143322Z-1469380`; UI row/slot uncorrelated | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 3 | 0 / 3, 8 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 4 | 0 / 4, 9 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 5 | 1 / 0, 5 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 6 | 1 / 1, 6 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 7 | 1 / 2, 7 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 8 | 1 / 3, 8 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 9 | 1 / 4, 9 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 10 | 2 / 0, 5 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 11 | 2 / 1, 6 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 12 | 2 / 2, 7 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 13 | 2 / 3, 8 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 14 | 2 / 4, 9 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 15 | 3 / 0, 5 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 16 | 3 / 1, 6 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 17 | 3 / 2, 7 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 18 | 3 / 3, 8 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 19 | 3 / 4, 9 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 20 | 4 / 0, 5 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 21 | 4 / 1, 6 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 22 | 4 / 2, 7 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 23 | 4 / 3, 8 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 24 | 4 / 4, 9 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 25 | 5 / 0, 5 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 26 | 5 / 1, 6 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 27 | 5 / 2, 7 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 28 | 5 / 3, 8 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 29 | 5 / 4, 9 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 30 | 6 / 0, 5 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 31 | 6 / 1, 6 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 32 | 6 / 2, 7 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 33 | 6 / 3, 8 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 34 | 6 / 4, 9 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 35 | 7 / 0, 5 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 36 | 7 / 1, 6 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 37 | 7 / 2, 7 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 38 | 7 / 3, 8 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 39 | 7 / 4, 9 | Unknown | Static table only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 41 | -1 / 0 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 42 | -1 / 1 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 43 | -1 / 2 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 44 | -1 / 3 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 45 | -1 / 4 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 46 | -1 / 5 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 47 | -1 / 6 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 48 | -1 / 7 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 49 | -1 / 8 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+| 50 | -1 / 9 | Unknown; `Zufall` association is unverified | Special table candidate only | PASS | Partial tile raster captured; not original-compared | NOT_COMPARED |
+
+## Native candidate raster batch (2026-11-05)
+
+The native viewer loaded and produced a 1280×800 headless capture for every
+static candidate ID (0–39 and 41–50) from the canonical DAT SHA-256
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. All use
+the shared raster camera `(5143,1925)`. The ignored local directory
+`analysis/raw/mcr07/candidate-raster-captures/` contains each PNG, a SHA-256
+manifest, and `candidate-raster-contact-sheet.png`. Several captures show
+unfilled black map regions, so these are partial raster outputs, not complete
+track scenes. This verifies that the audited candidates can pass through the
+current loader/raster/capture path; it does not establish which resources the
+UI selects, adapt the camera to each resource, or compare the other 49
+candidates with the original.
 
 ## Partial original UI traversal (2026-11-05)
 
