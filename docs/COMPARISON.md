@@ -153,14 +153,17 @@ Established for the pinned course resources and renderer path:
   coordinate; `FUN_0044c4c0` also collects face candidates on the per-frame
   update path. A pre-race runtime entry for resource 0 was captured with a
   zero sample count, so it produced no runtime point or face result. A separate
-  no-debug run captured one active-race frame near the start area. A separate
-  active-race trace captured a type-0 queued mesh with 198 vertices and
-  318 faces, separate from the
-  loaded course object's 268-vertex and 270-face tables. Its source resource
-  and relationship to course geometry remain unknown. The debugger-assisted
-  trace later displayed a Wine program-error dialog, after the call and queue
-  data had been captured. These observations establish neither runtime course-
-  face selection nor a course-face raster path. See the
+  no-debug run captured one active-race frame near the start area. An active-
+  race trace captured the sole type-0, mode-1 queued mesh with 198 vertices and
+  318 faces, separate from the loaded course object's 268-vertex and 270-face
+  tables. Its 134 body vertices match DAT 261 (row 2, variant 8) after a
+  `(0,138,0)` translation; its 64 generated wheel vertices match within one
+  coordinate unit, and all seven texture samples match variant 8. This supports
+  attribution to the selected vehicle. No separate scenery mesh was present in
+  that captured queue. The debugger-assisted trace later displayed a Wine
+  program-error dialog, after the call and queue data had been captured. These
+  observations establish neither runtime course-face selection nor a course-
+  face raster path. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - **Native output:** the viewer displays a partial source-derived tile raster
   for resources 0–2 and retains the diagnostic height/triangle free-camera

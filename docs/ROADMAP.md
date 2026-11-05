@@ -205,7 +205,12 @@ course 0 at camera `(5143,1925)`, it matches 293,081 of 294,400 pixels in one
 captured background target; 1,319 pixels differ across 67 tile cells, mostly
 in patterns with nonzero prefix-word counts. The cause is unresolved. This is
 one background state, not a complete race-scene match. The complete UI track
-inventory and per-track original/native comparison remain open.
+inventory and per-track original/native comparison remain open. A bounded
+no-debug selector traversal shows Liga A through Liga G in sequence with the
+double-right control. Three further presses at G leave the visible label
+unchanged; clicking `Zufall` changes the displayed selection to Liga F in that
+sample. The total category and choice counts, preview-to-resource mapping, and
+remaining static labels are unresolved.
 
 Static analysis traces a resource-0 face record into the face-cell query and
 point-to-face selection path. The generic scene pass uses the course visibility
@@ -213,12 +218,15 @@ map for object queues and does not read the course vertex/face pointers in its
 analyzed body. An isolated pre-race entry for resource 0 had zero point
 samples, so no face was selected in that call. A separate no-debug run later
 captured an active-race frame near the start area. An active-race trace
-captured one type-0 queued mesh with 198 vertices and 318 faces; its renderer tables differ from the
-loaded course object's 268-vertex and 270-face tables. The source resource and
-relationship to course geometry remain unknown. The debugger-assisted trace
-later showed a Wine program-error dialog after the call and queue data had
-been captured. Runtime course-face selection and a course-face raster path
-remain unestablished.
+captured the sole type-0, mode-1 queued mesh with 198 vertices and 318 faces.
+Its 134 body vertices match DAT 261 (row 2, variant 8) after a `(0,138,0)`
+translation; the 64 generated wheel vertices match within one unit, and all
+seven texture samples match variant 8. This supports attributing the queue
+entry to the selected vehicle. Its renderer tables differ from the loaded
+course object's 268-vertex and 270-face tables; no separate scenery mesh was
+captured. The debugger-assisted trace later showed a Wine program-error
+dialog after the call and queue data had been captured. Runtime course-face
+selection and a course-face raster path remain unestablished.
 
 - [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
       visible background path through `FUN_0044bd80` and the tile helpers.
@@ -249,9 +257,10 @@ remain unestablished.
       that query path with generic scene submission. This is static evidence;
       no live point/face pair or course-face raster call is established.
 - [x] Capture a no-debug active-race frame near the start area and one
-      active-race `FUN_0044c0c0`/scene-queue entry; record a mesh renderer
-      whose tables differ from the loaded course object's. Its source resource
-      remains unknown.
+      active-race `FUN_0044c0c0`/scene-queue entry; attribute the sole queued
+      mesh to DAT 261 (row 2, variant 8) from geometry and material comparisons.
+- [ ] Connect the observed vehicle pose and render data to the native course
+      background, and inspect additional queue states for separate scenery.
 - [ ] Capture a non-empty live point/face sample and trace queued scene objects
       to their source resources; establish whether any path rasterizes the
       course face table or separate course scenery.
@@ -275,10 +284,10 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to map the captured mesh to its source resource and capture a
-non-empty runtime face query, while continuing selector inventory and per-track
-original/native captures. Then isolate the remaining raster differences and
-verify additional camera/clip cases.
+step is to connect the attributed vehicle pose to the native course background
+and capture a non-empty runtime face query, while continuing selector
+inventory and per-track original/native captures. Then isolate the remaining
+raster differences and verify additional camera/clip cases.
 
 ## M2 — Native vertical slice (weeks)
 

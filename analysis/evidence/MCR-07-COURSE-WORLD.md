@@ -616,13 +616,15 @@ diagnostic spatial visualization, not an original-renderer match. No vehicle
 physics, race behavior, texture or additional scenery reconstruction was
 added.
 
-The next technical steps are to trace the queued mesh tables to their source
-resource, capture a non-empty live point/face sample, isolate the remaining
-tile-color differences, verify additional clipped-draw and camera cases,
-correlate ordinary selector rows and the special row with visible names,
-determine the UI track inventory, and capture original/native pairs for each
-identified track. MCR-07 remains in progress until inventory coverage and
-comparison requirements are met.
+The sole queued mesh is now attributed to the selected vehicle (DAT 261, row 2,
+variant 8) from the geometry and material comparisons below. Next steps are to
+connect its placement to the native course background, capture a non-empty live
+point/face sample, inspect additional queue states for separate scenery,
+isolate the remaining tile-color differences, verify more clipped-draw and
+camera cases, correlate selector rows with visible names, determine the full UI
+inventory, and capture original/native pairs for every identified track.
+MCR-07 remains in progress until inventory coverage and comparison requirements
+are met.
 
 ## Active-race runtime captures (2026-11-05)
 
@@ -667,16 +669,44 @@ and the bounded row output recorded six words in row slot 0.
 
 At the first `FUN_00423c50` scene call, the `depth_sorted` queue contained
 one node (`0x1fffec`): type 0, group 0, position `(5463,2155,-21591)`,
-renderer `0x20bbeac`. That renderer was mode 2, with 198 vertices at
+renderer `0x20bbeac`. That renderer was mode 1, with 198 vertices at
 `0x20bc194` (stride 28) and 318 faces at `0x20c43fc` (stride 52). The
 `unflagged` queue was empty. The same course object exposed 268 vertices at
 `0x24be338` and 270 faces at `0x24befcc`; neither renderer table pointer
-matched the course-object pointer. This establishes distinct runtime tables
-for this submitted mesh and the loaded course object. It does not establish
-whether the renderer tables were generated from course data, which DAT
-resource supplied them, or whether any renderer face is a course face. The
-trace also recorded one mode-1 textured-face sample and a resolved RGB565
-target write, but that sample was not mapped to a source resource.
+matched the course-object pointer.
+
+**Vehicle resource attribution:** the raw report
+`runtime-race-renderer-visibility-probe.json` records the live model row as 2
+and maps its 13 variants to DAT IDs 253–265. Its vertex comparison identifies
+resource 261 (variant 8): the first 134 live body vertices are an exact
+coordinate translation of the DAT source vertices by `(0,138,0)`. The remaining
+64 live vertices match the generated four-wheel source profile within one
+coordinate unit; all 64 group markers match. Each of the seven live texture
+descriptor samples matches variant 8 exactly. These geometry and material
+matches support attributing the sole queued mesh to the selected vehicle.
+They do not establish a separate course-scenery submission: none was present
+in this captured queue, and the course object's own tables remain distinct.
+The trace also recorded one mode-1 textured-face sample and a resolved RGB565
+target write.
+
+**Static dispatch cross-check:** in the pinned executable,
+`FUN_00423c50` (RVA `0x23c50`) dispatches the type-0 case to
+`FUN_004137a0` at VA `0x4242c8` (RVA `0x242c8`). `inspect_native_instruction`
+decoded that instruction as bytes `e8 d3 f4 fe ff`, a direct `CALL` to VA
+`0x4137a0` (RVA `0x137a0`), Evidence
+`ev_ad01bff0a59ff35bf92f08111da49b244aa8a0831637d66567ce80868a95bba4`.
+The mode-1 projection and scanline/resolve path is documented in the
+[MCR-06 vehicle evidence](MCR-06-VEHICLE-APPEARANCE.md), including its known
+frame-matching limits. The runtime type-0 entry therefore reaches the original
+projected-mesh path; this does not mean the native course viewer draws the car.
+
+The trace used the pinned EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT
+SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+The relevant generic-scene entry is `FUN_00423c50` (RVA `0x23c50`, entry VA
+`0x421880`); its dispatch still does not read the course face pointers at
+`+0x3850/+0x3854`. The debugger-assisted trace later displayed a Wine
+program-error dialog, after the call and queue data had been captured.
 
 The entry frame was captured at the breakpoint with SHA-256
 `187c6509d75f69a7911a433ebc0d1efc9a4afdaa73c73e791fd920292e65b03b`.

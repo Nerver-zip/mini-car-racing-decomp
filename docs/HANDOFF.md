@@ -75,15 +75,20 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   collection in `FUN_0044c4c0`. The generic scene pass uses the course
   visibility map with separate object queues; no draw path from the course
   face table has been established. A later no-debug run reached an active-race
-  frame near the start area; one active-race queue capture found a type-0 mesh
-  with 198 vertices and 318 faces, distinct from the course object's
-  268-vertex and 270-face tables. Its source resource and relationship to the
-  course geometry remain unresolved.
+  frame near the start area. In a separate queue trace, the sole type-0,
+  mode-1 mesh (198 vertices, 318 faces) maps to DAT resource 261, row 2,
+  variant 8: its first 134 body vertices match after a `(0,138,0)` translation,
+  its 64 generated wheel vertices match within one coordinate unit, and all
+  seven texture samples match variant 8. This supports attribution to the
+  selected vehicle; no separate scenery mesh was captured. The course object's
+  own 268-vertex and 270-face tables remain distinct, and their draw path is
+  unresolved.
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
   50 pass the portable map, height/triangle parser and geometry-preparation audit.
-  This does not prove 50 UI-selectable tracks: row labels, exact UI traversal,
-  remaining resource correlations, original captures, and native visual
-  support are incomplete. See the
+  A bounded no-debug selector route now shows Liga A through Liga G in sequence;
+  three more `>>` presses at G left the label unchanged, and `Zufall` changed the
+  preview to a Liga F selection. The complete inventory, number of choices per
+  category, and row/slot/resource mapping remain open. See the
   [MCR-07 candidate matrix](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 
 ## Open questions
@@ -95,13 +100,14 @@ MCR-07 follow-up questions:
    clipped-edge and camera states. The parsed course parameter now feeds the
    pattern lookup; the viewer currently uses the captured RGB565 masks rather
    than acquiring a host format.
-2. Traverse the original course selector, correlate every displayed choice
-   with its row/slot and resource ID, and collect race captures for each.
-3. Trace generic scene objects to their source resources, compare native renders
-   with original course frames, and document missing scenery/materials. The
-   course face table's spatial consumers are now known statically, but no
-   runtime face selection or course-face draw link has been captured. One
-   active-race queue entry is now recorded, but its source resource is unknown.
+2. Continue the original course-selector traversal beyond the observed A–G
+   sequence, count all choices within each category, correlate them with getter
+   rows/slots and resource IDs, and collect race captures for each.
+3. Connect the selected vehicle's observed mode-1 render data and placement to
+   the native course background, then inspect other scene submissions for
+   separate scenery. The sole queue entry captured so far is attributed to
+   DAT 261; no runtime course-face selection or course-face draw link has been
+   captured.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -115,14 +121,16 @@ Static analysis now traces course faces through spatial lookup and point-to-face
 selection, but does not connect them to raster output. One isolated pre-race
 entry for course resource 0 had zero point samples, so it yielded no selected
 face. A separate no-debug run captured an active-race frame near the start
-area. One active-race trace recorded `FUN_0044c0c0` and a single type-0 queued
-mesh whose renderer tables differ from the loaded course object's tables; its
-source resource is unknown. The debugger-assisted trace later showed a Wine
-program-error dialog after the call and queue data had been captured.
-Track-selector coverage, generic scene-object resource provenance,
-original/native pairs for every identified track, and additional camera/clipping
-comparisons remain open. Continue to defer gameplay and
-physics until their own evidence and scope are ready.
+area. The active-race queue trace records `FUN_0044c0c0` and a sole type-0,
+mode-1 mesh whose body geometry and seven texture samples identify DAT 261,
+row 2, variant 8; its generated wheel vertices match within one coordinate
+unit. This supports identifying that queued object as the selected vehicle,
+not scenery. The debugger-assisted trace later showed a Wine program-error
+dialog after the call and queue data had been captured. Track-selector
+coverage, connecting the vehicle placement to the native background, other
+scene-object provenance, original/native pairs for every identified track,
+and additional camera/clipping comparisons remain open. Continue to defer
+gameplay and physics until their own evidence and scope are ready.
 
 ## Reproduce
 
