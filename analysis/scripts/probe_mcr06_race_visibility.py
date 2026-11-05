@@ -4232,6 +4232,12 @@ def main() -> int:
                     "MCR06_TEXTURE_RESOLVE_ENTRY ",
                     "MCR06_TEXTURE_RESOLVE_PIXEL_PENDING ",
                     "MCR06_TEXTURE_RESOLVE_PIXEL_RETURN ",
+                    "MCR07_COURSE_OBJECT_CANDIDATE",
+                    "MCR07_SCENE_TARGET_DUMP=",
+                    "MCR07_SCENE_QUEUE_BEGIN",
+                    "MCR07_SCENE_QUEUE_ITEM",
+                    "MCR07_SCENE_MESH",
+                    "MCR07_SCENE_QUEUE_END",
                 ))
             ],
         }

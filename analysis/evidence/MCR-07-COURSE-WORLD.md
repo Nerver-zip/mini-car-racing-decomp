@@ -722,3 +722,55 @@ python3 analysis/scripts/probe_mcr06_race_visibility.py \
   --course initial --trace-map-call-entry \
   --map-call-entry-after-runner-second 106
 ```
+
+## Active-race background target and scene lists (2026-11-05)
+
+**Static call order in the pinned EXE:** `FUN_004215c0` calls the course tile
+renderer `FUN_0044bd80` at VAs `0x421718` and `0x42176e`, then calls the generic
+scene pass `FUN_00423c50` at `0x421880`. `FUN_0044bd80` calls the full and
+clipped tile helpers at `0x44bfab` and `0x44c034`. Evidence IDs are
+`ev_0ee71939b4bc0c2a3174bec71a8c2b2d4cc58c9788bb6353d98706be1641595d`
+(orchestrator pseudocode),
+`ev_c24e860faefef18a42944849bb00e4f01f2f391ae76e13d16fbb5dbe98180cfe`
+(call-site assembly),
+`ev_4f752e13cdb1dfcaa45a4d896b22eed1b11a14ec8240e960b95bad7fa08344bb`
+(tile-renderer pseudocode), and
+`ev_f0dd789b0c6baa0f734b1dd75828c35c2b73b702df058a8e058c1a86914e7e37`
+(tile-helper call assembly). `FUN_00423c50` reads list heads at scene offsets
+`+0x1ac04` (`0x423dbc`, `0x42410a`), `+0x1ac0c` (`0x423ec5`), and `+0x1ac08`
+(`0x424093`); assembly evidence is
+`ev_7903b290185c22fd502f4558ccadd524a7ab5bf83adf34b23001e2fecb166032`.
+All findings use EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+**Observed in isolated active-race run** `20261105T113016Z-2313413`: the
+canonical ISO, executable, and DAT hashes matched; the Xvfb isolation smoke
+passed; the race-clock gate passed; no driving input was sent. At the first
+generic-scene call, the bounded recorder captured the target pointer
+`0x2d20020` with pitch 640 for 480 rows (614,400 bytes; SHA-256
+`20c22fb2e082d51100bf406cb5961a0fa4b15efeb2c220cc3ace26427af31846`). Its
+first 460 rows have SHA-256
+`d98c998942880dab8e1b226ab7c64e2f0b3c48736ee2e0fb72e5da8618eac691`, exactly
+matching the earlier original course-0 background target from run
+`20261105T042318Z-2116696` (294,400/294,400 RGB565 words). The native course-0
+output matches those active-race target words at 293,081/294,400 pixels
+(99.5526%); 1,319 pixels differ across the same 67 tile cells. This is a
+direct original/native comparison of the environment raster at one captured
+state. The selected loader ID and UI row/slot remain unobserved in this run;
+the cross-run match establishes output identity, not selector identity.
+
+At that scene call, the list head at `+0x1ac04` contained one type-0 mesh
+(`0x20bbeac`, 198 vertices, 318 faces); the heads at `+0x1ac0c` and `+0x1ac08`
+were null. The mesh matches the previously attributed selected vehicle; the
+course object's 268-vertex and 270-face tables remain separate. The target
+capture and list-head observations are in the run's ignored
+`map-call-entry.log` and
+`map-call-scene-target-before-generic.rgb565`. The capture supports the
+background tile raster as the visible road/terrain/trackside layer before
+generic object submission. It does not establish that the 28-byte face table
+has no other role, nor does it reconstruct the car, HUD, every camera state,
+or all selectable tracks.
+
+The GDB recorder now includes the previously omitted `+0x1ac08` list and dumps
+the bounded pre-generic target. The reproduction command above produces these
+files; the Wine process ends with status 124 under its configured timeout.

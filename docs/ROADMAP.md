@@ -203,9 +203,13 @@ retains its diagnostic free-camera view. The compositor gets the palette
 parameter from resource header word 2 and uses the captured RGB565 masks. For
 course 0 at camera `(5143,1925)`, it matches 293,081 of 294,400 pixels in one
 captured background target; 1,319 pixels differ across 67 tile cells, mostly
-in patterns with nonzero prefix-word counts. The cause is unresolved. This is
-one background state, not a complete race-scene match. The complete UI track
-inventory and per-track original/native comparison remain open. A bounded
+in patterns with nonzero prefix-word counts. The cause is unresolved. An
+active-race capture at the first generic scene call has a 640×460 background
+crop identical to the earlier original course-0 target; the native output
+matches 293,081/294,400 RGB565 words there as well. This confirms the tile
+raster as the visible road/terrain layer in one race state; the car, HUD, and
+full scene remain open. The complete UI track inventory and per-track
+original/native comparison remain open. A bounded
 no-debug selector traversal shows Liga A through Liga G in sequence with the
 double-right control. Three further presses at G leave the visible label
 unchanged; clicking `Zufall` changes the displayed selection to Liga F in that

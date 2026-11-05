@@ -183,18 +183,19 @@ Not established:
   and original race captures/resource correlations for all choices. The
   static 50-candidate matrix is in
   [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
-- **Level 5:** one source-derived course background state matches 293,081 of
-  294,400 RGB565 pixels. The comparison is against the original render target,
-  not a full race screenshot pair. A separate no-debug original active-race
-  screenshot has been captured, but it has no native comparison. The rest of
-  the visible race scene, all other track backgrounds, and per-track
-  original/native screenshot pairs remain open.
+- **Level 5:** the first 460 rows of an original active-race target captured at
+  the first generic scene call match the earlier course-0 background target
+  byte-for-byte. The native tile raster matches 293,081 of 294,400 RGB565
+  words (99.5526%); the PR includes an original/native background pair. The
+  separate full race screenshot shows the car and HUD, which are not part of
+  that background comparison. Other tracks and complete native race-scene
+  comparisons remain open.
 - Runtime selection and semantics of individual face records, any visual draw
   path that consumes the course face table, and the complete environment's
   additional scenery/material/object submissions.
 
-The resulting claim: the visible original course-background path is identified
-and partially reconstructed in the native viewer. Helpers and one composed
-background state have runtime comparisons, with 1,319 pixel differences still
-open. The full original-track inventory, race-scene reconstruction and
-per-track visual-comparison gates are not met.
+The resulting claim: the visible course tile-raster path runs before generic
+object submission in an active-race frame and is partially reconstructed in
+the native viewer. One original race-background state matches 293,081 of
+294,400 RGB565 words, with 1,319 differences still open. The car, HUD, complete
+original-track inventory, and per-track full-scene comparisons remain open.

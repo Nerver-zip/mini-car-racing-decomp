@@ -66,7 +66,7 @@ excluded_resource=40`.
 
 | Candidate ID | Selector row / slots | Display name and UI procedure | Original runtime / capture | Geometry PASS* | Native visual scene | Original/native comparison |
 | ---: | --- | --- | --- | --- | --- | --- |
-| 0 | 0 / 0, 5 | Unknown | Selected ID observed; local race capture `20261103T134051Z-1461740`; UI row/slot uncorrelated | PASS | Diagnostic height/triangles only | NOT_COMPARED |
+| 0 | 0 / 0, 5 | Unknown | Selected ID observed in `20261103T134051Z-1461740`; active-race target in `20261105T113016Z-2313413` matches the prior course-0 raster; UI row/slot uncorrelated | PASS | Course-0 tile raster (99.5526% in one target state); vehicle/HUD not rendered | PARTIAL: background raster only |
 | 1 | 0 / 1, 6 | Unknown | Selected ID observed; local race capture `20261103T134648Z-1462921`; UI row/slot uncorrelated | PASS | Diagnostic height/triangles only | NOT_COMPARED |
 | 2 | 0 / 2, 7 | Unknown | Selected ID observed; local race capture `20261103T143322Z-1469380`; UI row/slot uncorrelated | PASS | Diagnostic height/triangles only | NOT_COMPARED |
 | 3 | 0 / 3, 8 | Unknown | Static table only | PASS | Not reconstructed | NOT_COMPARED |

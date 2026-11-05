@@ -431,7 +431,7 @@ disable 12
     return "\n".join(filtered) + "\nbreak *0x41480a" + sample_trace
 
 
-def scene_queue_dump_commands() -> str:
+def scene_queue_dump_commands(scene_target_dump_path: Path) -> str:
     """Capture bounded scene-queue nodes and their generic mesh tables."""
     commands = [
         # FUN_00423c50 receives the subobject at root + 0x843c, while the
@@ -456,11 +456,22 @@ def scene_queue_dump_commands() -> str:
         "else",
         'printf "MCR07_COURSE_OBJECT_CANDIDATE=outside_bound scene=%#x\\n", $mcr06_scene_caller_this',
         "end",
+        "set $mcr07_scene_target_byte_count = $mcr06_scene_target_pitch_words * 480 * 2",
+        "if $mcr06_scene_target_pointer >= 0x10000 && $mcr06_scene_target_pitch_words > 0 && $mcr06_scene_target_pitch_words <= 2048 && $mcr07_scene_target_byte_count <= 4194304 && $mcr06_scene_target_pointer + $mcr07_scene_target_byte_count <= 0x4000000",
+        f"dump binary memory {scene_target_dump_path} $mcr06_scene_target_pointer ($mcr06_scene_target_pointer + $mcr07_scene_target_byte_count)",
+        'printf "MCR07_SCENE_TARGET_DUMP=passed pointer=%#x pitch_words=%u rows=480 bytes=%u\\n", $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words, $mcr07_scene_target_byte_count',
+        "else",
+        'printf "MCR07_SCENE_TARGET_DUMP=outside_bound pointer=%#x pitch_words=%u bytes=%u\\n", $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words, $mcr07_scene_target_byte_count',
+        "end",
         "if $mcr06_scene_caller_this >= 0x10000 && $mcr06_scene_caller_this + 0x1ac10 <= 0x4000000",
     ]
 
     for queue_id, (queue_name, offset) in enumerate(
-        (("depth_sorted", 0x1AC04), ("unflagged", 0x1AC0C))
+        (
+            ("depth_sorted", 0x1AC04),
+            ("unflagged", 0x1AC0C),
+            ("list_1ac08", 0x1AC08),
+        )
     ):
         head = f"$mcr07_q{queue_id}_head"
         count = f"$mcr07_q{queue_id}_count"
@@ -851,6 +862,7 @@ end
 '''
     run_dir = capture_path.parent
     next_scene_render_capture_path = run_dir / "map-call-next-scene-render-frame.ppm"
+    scene_target_dump_path = run_dir / "map-call-scene-target-before-generic.rgb565"
     records_dump_path = run_dir / "map-call-return-records.bin"
     row_pointers_dump_path = run_dir / "map-call-return-row-pointers.bin"
     row_word_counts_dump_path = run_dir / "map-call-return-row-word-counts.bin"
@@ -926,7 +938,7 @@ printf "MCR06_SCENE_RENDER_CALLSITE callsite=%#x function=0x423c50 this=%#x retu
 if $mcr06_scene_render_call_count == 1
 set $mcr06_first_scene_target_pointer = $mcr06_scene_target_pointer
 set $mcr06_first_scene_target_pitch_words = $mcr06_scene_target_pitch_words
-{scene_queue_dump_commands()}
+{scene_queue_dump_commands(scene_target_dump_path)}
 disable 3
 continue
 else

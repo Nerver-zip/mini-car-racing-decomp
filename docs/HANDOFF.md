@@ -69,20 +69,19 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
 - Sampled live original vehicle geometry and mode-1 pixels match within the
   stated tolerances; see the MCR-06 baseline in [COMPARISON.md](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary).
 - The pinned executable loads resources 0, 1, and 2 in three isolated race
-  samples. Its visible background is a camera-dependent tile raster drawn
-  before the generic scene pass. The 28-byte course face table now has a static
-  spatial path through `FUN_0044c640`, `FUN_00421d70`, and per-frame candidate
-  collection in `FUN_0044c4c0`. The generic scene pass uses the course
-  visibility map with separate object queues; no draw path from the course
-  face table has been established. A later no-debug run reached an active-race
-  frame near the start area. In a separate queue trace, the sole type-0,
-  mode-1 mesh (198 vertices, 318 faces) maps to DAT resource 261, row 2,
-  variant 8: its first 134 body vertices match after a `(0,138,0)` translation,
-  its 64 generated wheel vertices match within one coordinate unit, and all
-  seven texture samples match variant 8. This supports attribution to the
-  selected vehicle; no separate scenery mesh was captured. The course object's
-  own 268-vertex and 270-face tables remain distinct, and their draw path is
-  unresolved.
+  samples. `FUN_004215c0` calls the course tile raster before generic scene
+  submission. In active-race run `20261105T113016Z-2313413`, the first 460 rows
+  of the pre-generic scene target match the earlier original course-0 target
+  byte-for-byte; the native raster matches 293,081/294,400 RGB565 words
+  (99.5526%). This confirms the viewer's recognizable road/terrain/trackside
+  background for one race state. At that generic pass, one queued mesh matches
+  the selected vehicle (DAT 261, row 2, variant 8); the other two sampled list
+  heads were empty. The 28-byte course face table has a static spatial path
+  through `FUN_0044c640`, `FUN_00421d70`, and per-frame candidate collection in
+  `FUN_0044c4c0`, but no draw path from those faces is established. The course
+  object's 268-vertex and 270-face tables remain distinct from the vehicle;
+  its relationship to visible rendering is unresolved. See the
+  [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
   50 pass the portable map, height/triangle parser and geometry-preparation audit.
   The owner notes five stages per Liga. Static analysis finds five distinct
@@ -119,22 +118,21 @@ MCR-07 follow-up questions:
 ## Next technical milestone
 
 MCR-07 has identified the visible course background renderer and connected
-the portable map traversal to the native viewer. One course-0 state matches
-293,081/294,400 RGB565 pixels; the remaining tile differences are unresolved.
-Static analysis now traces course faces through spatial lookup and point-to-face
-selection, but does not connect them to raster output. One isolated pre-race
-entry for course resource 0 had zero point samples, so it yielded no selected
-face. A separate no-debug run captured an active-race frame near the start
-area. The active-race queue trace records `FUN_0044c0c0` and a sole type-0,
-mode-1 mesh whose body geometry and seven texture samples identify DAT 261,
-row 2, variant 8; its generated wheel vertices match within one coordinate
-unit. This supports identifying that queued object as the selected vehicle,
-not scenery. The debugger-assisted trace later showed a Wine program-error
-dialog after the call and queue data had been captured. Track-selector
-coverage, connecting the vehicle placement to the native background, other
-scene-object provenance, original/native pairs for every identified track,
-and additional camera/clipping comparisons remain open. Continue to defer
-gameplay and physics until their own evidence and scope are ready.
+the portable map traversal to the native viewer. At the first generic scene
+call in active-race run `20261105T113016Z-2313413`, the pre-generic target's
+first 460 rows match the earlier original course-0 target byte-for-byte; the
+native raster matches 293,081/294,400 RGB565 words (99.5526%). A background-only
+original/native pair now demonstrates the recognizable road, terrain, trees,
+gantry, and trackside signs. The 1,319 differing pixels remain unresolved.
+Static analysis traces course faces through spatial lookup and point-to-face
+selection, but they are still separate from the demonstrated visible raster.
+One isolated pre-race entry for resource 0 had zero point samples. The sampled
+generic pass contains the vehicle mesh attributed to DAT 261, row 2, variant 8;
+the other two scene-list heads were null. Connecting its placement, recovering
+other scene objects, establishing the full track inventory, producing a full
+scene native view and per-track comparisons, and testing additional camera
+states remain open. Continue to defer gameplay and physics until their own
+evidence and scope are ready.
 
 ## Reproduce
 
