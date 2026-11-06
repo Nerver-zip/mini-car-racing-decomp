@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -388,6 +389,91 @@ int compare_runtime_scene(const std::filesystem::path& dat_path,
     return exact_pixels == expected_exact_pixels ? 0 : 1;
 }
 
+template <typename Integer>
+[[nodiscard]] bool parse_integer(std::string_view text, Integer& value) {
+    if (text.empty()) return false;
+    Integer parsed{};
+    const auto result = std::from_chars(text.data(), text.data() + text.size(),
+                                        parsed);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size())
+        return false;
+    value = parsed;
+    return true;
+}
+
+int compare_runtime_target(const std::filesystem::path& dat_path,
+                           std::size_t resource_id,
+                           const std::filesystem::path& target_path,
+                           std::int32_t camera_x,
+                           std::int32_t camera_y,
+                           const std::filesystem::path& ppm_path) {
+    constexpr std::size_t width = 640U;
+    constexpr std::size_t height = 460U;
+    constexpr std::size_t row_bytes = width * sizeof(std::uint16_t);
+    constexpr std::size_t compare_bytes = height * row_bytes;
+
+    auto payload_bytes = read_dat_resource(dat_path, resource_id);
+    const auto parsed = formats::decode_asphalt_duell_course_payload(payload_bytes);
+    const auto* course =
+        std::get_if<formats::AsphaltDuellCoursePayloadView>(&parsed);
+    if (course == nullptr) return fail("selected course resource should decode");
+
+    const auto target_bytes = read_file(target_path);
+    if (target_bytes.size() < compare_bytes ||
+        target_bytes.size() % row_bytes != 0U) {
+        return fail("target should contain at least 460 rows at 640 RGB565 words per row");
+    }
+    const auto fields = rgb565_fields();
+    const auto result = render::render_asphalt_duell_course_tile_map_rgb565(
+        *course, fields, {width, height, camera_x, camera_y, 0U});
+    const auto* image = std::get_if<render::AsphaltDuellCourseTileMapImage>(
+        &result);
+    if (image == nullptr) {
+        const auto& error = std::get<render::AsphaltDuellCourseTileMapError>(
+            result);
+        std::cerr << "course map renderer failed code="
+                  << static_cast<int>(error.code) << " row=" << error.row
+                  << " column=" << error.column
+                  << " resource_offset=" << error.resource_offset
+                  << " detail=" << error.detail_code << '\n';
+        return 1;
+    }
+
+    std::size_t exact_pixels{};
+    std::size_t first_difference = image->pixels.size();
+    std::uint16_t native_first{};
+    std::uint16_t target_first{};
+    for (std::size_t index = 0U; index < image->pixels.size(); ++index) {
+        const auto original = read_u16_le(target_bytes, index * 2U);
+        if (image->pixels[index] == original) {
+            ++exact_pixels;
+        } else if (first_difference == image->pixels.size()) {
+            first_difference = index;
+            native_first = image->pixels[index];
+            target_first = original;
+        }
+    }
+
+    if (!ppm_path.empty()) {
+        write_ppm_rgb565(ppm_path, *image);
+        auto raw_path = ppm_path;
+        raw_path.replace_extension(".rgb565");
+        write_raw_rgb565(raw_path, *image);
+    }
+    std::cout << "runtime_scene_pixels_exact=" << exact_pixels << '/'
+              << image->pixels.size() << " resource=" << resource_id
+              << " camera=" << camera_x << ',' << camera_y
+              << " target_rows=" << target_bytes.size() / row_bytes;
+    if (first_difference != image->pixels.size()) {
+        std::cout << " first_difference_xy=" << first_difference % width << ','
+                  << first_difference / width << " native=0x" << std::hex
+                  << native_first << " original=0x" << target_first << std::dec;
+    }
+    if (!ppm_path.empty()) std::cout << " native_ppm=" << ppm_path.string();
+    std::cout << '\n';
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -410,7 +496,31 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+    if ((argc == 7 || argc == 8) &&
+        std::string_view(argv[1]) == "--compare-target") {
+        try {
+            std::size_t resource_id{};
+            std::int32_t camera_x{};
+            std::int32_t camera_y{};
+            if (!parse_integer(argv[3], resource_id) ||
+                !parse_integer(argv[5], camera_x) ||
+                !parse_integer(argv[6], camera_y)) {
+                throw std::runtime_error(
+                    "--compare-target expects a numeric resource ID and signed camera coordinates");
+            }
+            const auto ppm_path = argc == 8
+                                      ? std::filesystem::path(argv[7])
+                                      : std::filesystem::path{};
+            return compare_runtime_target(argv[2], resource_id, argv[4],
+                                          camera_x, camera_y, ppm_path);
+        } catch (const std::exception& error) {
+            std::cerr << "FAIL: " << error.what() << '\n';
+            return 1;
+        }
+    }
     std::cerr << "usage: mcr_course_tile_map_renderer_tests"
-                 " [--runtime-compare DAT_PATH CAPTURE_DIR [OUTPUT.ppm]]\n";
+                 " [--runtime-compare DAT_PATH CAPTURE_DIR [OUTPUT.ppm]]"
+                 " [--compare-target DAT_PATH RESOURCE TARGET.rgb565"
+                 " CAMERA_X CAMERA_Y [OUTPUT.ppm]]\n";
     return 2;
 }

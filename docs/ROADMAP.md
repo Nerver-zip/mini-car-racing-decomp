@@ -206,7 +206,11 @@ and some captures contain unfilled black regions. The compositor gets the
 palette parameter from resource header word 2 and uses the captured RGB565 masks. For
 course 0 at camera `(5143,1925)`, it matches 293,081 of 294,400 pixels in one
 captured background target; 1,319 pixels differ across 67 tile cells, mostly
-in patterns with nonzero prefix-word counts. The cause is unresolved. An
+in patterns with nonzero prefix-word counts. The cause is unresolved. For
+Liga A stage 3/resource 2, a follow-up active-race trace captured both tile
+redraw gates active at camera `(5914,1463)`. The portable compositor matches
+294,350/294,400 visible RGB565 pixels (99.9830%) from the original target's
+first 460 rows; 50 differences remain unclassified. An
 active-race capture at the first generic scene call has a 640×460 background
 crop identical to the earlier original course-0 target; the native output
 matches 293,081/294,400 RGB565 words there as well. This confirms the tile
@@ -238,10 +242,12 @@ zero failed reads; F3 and F4 logged X11 `BadWindow` at shutdown; F stages 1–3 
 stages returned unresolved status 124, while F stages 4–5 returned status 1.
 The first F5 attempt was excluded
 because it remained at the main menu; the delayed-start rerun is the accepted
-evidence. Thirty-five qualitative original/native panels are
-attached to Draft PR #10. Liga A stages 1, 4, and 5 show shared road/terrain
-content at the native viewer camera, while stages 2 and 3 have visible
-road/scenery omissions.
+evidence. Thirty-five qualitative original/native panels and four
+supplemental resource-2 comparison captures are attached to Draft PR #10.
+Liga A stages 1, 4, and 5 show shared road/terrain
+content at the native viewer's default camera, while stages 2 and 3 have
+visible road/scenery omissions there. The targeted stage-3 comparison above
+uses its observed race camera and does not include car, HUD, or dynamic objects.
 Liga B stage 1 misses volcanic terrain and the race gantry in the native raster;
 stages 2–5 show shared road or terrain features. Liga C stages 1–5 have
 qualitative matches for road, terrain, curbs, and the snow scene, with the
@@ -387,14 +393,17 @@ open.
 - [x] Connect the parsed course parameter to pattern lookup, use the captured
       RGB565 masks, implement the camera-driven map tile loop, and display the
       partial course raster while retaining diagnostic free-camera support.
-- [ ] Investigate the 1,319 remaining pixels and compare more camera and clip
-      states; other tracks and display formats remain unverified.
+- [ ] Investigate the 1,319 resource-0 differences and 50 resource-2
+      differences; compare more camera and clip states, then extend
+      camera-aligned background comparisons across the other five-stage
+      Liga A–G resources. Other tracks and display formats remain unverified.
 - [ ] Probe alternate selector paths and live row/slot state for static row 7;
       continue race/resource checks beyond Liga G while preserving five-stage
       coverage for each Liga.
-- [ ] Recover the camera/window state for the Liga A stage-3/resource-2
-      pre-generic target, compare it with the native candidate-2 raster, then
-      improve map-camera coverage for stages 2 and 3 and extend comparisons.
+- [x] Capture the Liga A stage-3/resource-2 raster camera and clipped redraws;
+      compare its pre-generic background with the native compositor at
+      `(5914,1463)`. The visible 640×460 comparison matches 294,350/294,400
+      RGB565 pixels; 50 differences remain unclassified.
 - [x] Pass the full local `dev` 28/28 and graphics-free `core` 26/26 gates for
       the current changes, including the canonical 50-candidate DAT audit and
       docs validation.
@@ -405,18 +414,19 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to recover the camera/window state for the Liga A stage-3/resource-2
-pre-generic target and compare it with the native candidate-2 raster. That
-target already showed the road, bridge, gantry, and cacti, but both course-tile
-gates returned `AL=0`, so it may retain prior-frame pixels; its camera is not
-aligned with the viewer's shared default. Then inspect the remaining scene
-inputs for environment submissions. The sampled type-2 path is a dynamic
+step is to classify the 50 resource-2 differences and establish when the
+background target is first populated. The original camera-aligned comparison
+now covers the road, bridge, gantry, cacti, and surrounding course raster; the
+older no-input stage-3 sample had both tile gates at `AL=0` and may retain
+prior-frame pixels. Then inspect the remaining scene inputs for environment
+submissions. The sampled type-2 path is a dynamic
 race-owner table entry and does not identify the missing static environment
 source. In parallel, connect the moving vehicle pose to the native course
 background, capture a non-empty runtime face query, and inspect alternate
 access to static row 7. Extend stage/resource mapping beyond Liga G, preserving
-five stages per Liga; improve the incomplete Liga A and Liga B default map
-views, and isolate the remaining raster differences across camera/clip states.
+five stages per Liga; capture camera-aligned background comparisons across all
+known Liga A–G stages, improve incomplete default map views, and inspect
+remaining raster differences across camera/clip states.
 
 ## M2 — Native vertical slice (weeks)
 

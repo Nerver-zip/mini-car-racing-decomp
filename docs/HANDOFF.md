@@ -41,8 +41,11 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
   IDs (0–39 and 41–50). It opens on the partial course tile raster; `V` switches
   to the retained free-camera view of decoded 64×64 elevation grids and source
   triangle records in diagnostic colors. A headless batch captured all 50 at
-  one shared camera; some show unfilled black map regions. Only candidate 0
-  has a pixel-level original raster comparison. Liga A through Liga G stages
+  one shared default camera; some show unfilled black map regions. Camera-
+  aligned RGB565 background comparisons now cover resource 0 and Liga A stage
+  3/resource 2: resource 0 matches 293,081/294,400 pixels, and resource 2 at
+  `(5914,1463)` matches 294,350/294,400. The other 50 resource-2 pixels remain
+  unexplained. Liga A through Liga G stages
   1–5 map in order to candidates 0–4, 5–9, 10–14, 15–19, 20–24, 25–29,
   and 30–34. Thirty-five qualitative
   panels cover these sequences; they are not
@@ -110,8 +113,11 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   pre-generic target showed desert ground, road, bridge, gantry, and cacti.
   The generic queues held one vehicle-compatible type-0 mesh and no other
   type-1–4 nodes. Both tile gates returned `AL=0`, so the target may retain
-  earlier-frame pixels; the native candidate-2 view is not camera-aligned.
-  The course face table's collision/query paths are static and still do not
+  earlier-frame pixels. A follow-up run `20261106T171906Z-3011821` activated
+  both redraw gates and captured camera `(5914,1463)`; the portable resource-2
+  background matches 294,350/294,400 visible RGB565 pixels there (99.9830%),
+  leaving 50 unclassified differences. This background comparison excludes
+  the car, HUD, and dynamic objects. The course face table's collision/query paths are static and still do not
   establish any course-face draw path. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
@@ -134,8 +140,10 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   isolation smoke and hash checks and read each complete resource with zero
   failed reads. Their deadline statuses remain unresolved; F3 and F4 logged X11
   `BadWindow` at shutdown, and the first F5 attempt was excluded because it
-  stayed on the main menu. Thirty-five original/native panels are
-  attached to Draft PR #10. Liga A stages 1,
+  stayed on the main menu. Thirty-five qualitative original/native panels are
+  attached to Draft PR #10; four supplemental images now show the Liga A
+  stage-3 race viewport and camera-aligned background comparison. The PR
+  remains open and Draft. Liga A stages 1,
   4, and 5 share road/terrain content, while the default partial rasters for
   stages 2 and 3 miss road portions. Liga B stage 1's default raster misses
   volcanic terrain and the race gantry; stages 2–5 show shared road or terrain
@@ -171,8 +179,9 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
 Remaining MCR-06 items are listed in [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md).
 MCR-07 follow-up questions:
 
-1. Isolate the remaining 1,319 course-0 raster differences and verify more
-   clipped-edge and camera states. The parsed course parameter now feeds the
+1. Isolate the remaining 1,319 course-0 raster differences and the 50
+   resource-2 differences, then verify more clipped-edge and camera states.
+   The parsed course parameter now feeds the
    pattern lookup; the viewer currently uses the captured RGB565 masks rather
    than acquiring a host format. A local x86 disassembly confirms the
    implemented prefix-word remapping rule, but the nonzero-prefix runtime
@@ -196,8 +205,9 @@ MCR-07 follow-up questions:
 3. The course-face table is connected to collision, ground-contact, and entity
    transform queries, but no course-face-to-draw path is established. A G1
    movement sample confirms that nonzero coordinate deltas reach both
-   `FUN_0044bd80` calls and that DirectDraw Lock succeeds; the updated target
-   still has no aligned native comparison. Runs `20261106T123741Z-2892438` and
+   `FUN_0044bd80` calls and that DirectDraw Lock succeeds. The resource-2
+   background now matches 294,350/294,400 visible pixels at the observed
+   camera, with 50 differences still open. Runs `20261106T123741Z-2892438` and
    `20261106T153326Z-2975014` reached `FUN_0043a090` on the main scene target.
    The latter's type-2 node is now matched to slot 3 of an 80-entry runtime
    table initialized and updated with race entities. Its exact visual subject
@@ -205,9 +215,9 @@ MCR-07 follow-up questions:
    not identify static course scenery. The new Liga A stage 3/resource 2
    sample found the road, bridge, gantry, and cacti in the pre-generic target,
    while both tile gates returned `AL=0` and the generic queues held only the
-   vehicle-compatible mesh. Next recover a camera/window state for a native
-   comparison and establish when that background target is first populated;
-   then inspect remaining scene inputs and capture a live face
+   vehicle-compatible mesh. Establish when that background target is first
+   populated; then classify the 50 differences, inspect remaining scene
+   inputs, and capture a live face
    candidate/contact before making any course-face rendering claim.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
@@ -219,9 +229,11 @@ MCR-07 has identified the visible course background renderer and connected
 the portable map traversal to the native viewer. At the first generic scene
 call in active-race run `20261105T113016Z-2313413`, the pre-generic target's
 first 460 rows match the earlier original course-0 target byte-for-byte; the
-native raster matches 293,081/294,400 RGB565 words (99.5526%). A background-only
-original/native pair demonstrates the recognizable road, terrain, trees,
-gantry, and trackside signs for one course-0 state. Thirty-five qualitative
+native raster matches 293,081/294,400 RGB565 words (99.5526%). A separate
+camera-aligned Liga A stage-3/resource-2 background comparison matches
+294,350/294,400 visible pixels at `(5914,1463)`, with 50 differences not yet
+classified. Both comparisons exclude the car, HUD, and dynamic scene objects.
+Thirty-five qualitative
 panels cover Liga A through Liga G stages 1–5. Liga A stages 1, 4, and 5 share
 road and terrain; stages 2 and 3 remain incomplete at the default map camera.
 Liga B stage 1 misses volcanic terrain and the race gantry; stages 2–5 show
@@ -234,7 +246,8 @@ terrain. Liga F stage 1 misses most of the original road and stage 5 has a
 mostly unfilled native raster; F stages 2–4 share road or terrain details.
 Liga G stages 1–5 share road, snow, curb, volcanic, or desert features. These
 comparisons are not camera-aligned.
-The 1,319 course-0 differences remain unresolved. Static analysis connects the
+The 1,319 course-0 differences and 50 resource-2 differences remain
+unresolved. Static analysis connects the
 28-byte course-face table to collision and ground-contact queries, but no draw
 consumer is established. The tile path now has both observations: a no-input
 G1 frame with zero deltas and skipped tile calls, and a validated Up frame
@@ -248,10 +261,11 @@ full before/after image. This does not identify static scenery. The first
 frame that populated the background target also remains open. In Liga A stage
 3/resource 2 run `20261106T164821Z-3005578`, the pre-generic target showed a
 diagonal road, bridge, gantry, and cacti even though both tile gates returned
-`AL=0`; that target may retain earlier-frame pixels. The candidate-2 native
-raster uses a different, unaligned camera. Next recover camera/window state
-for this target, compare it with the viewer, and establish when the background
-is first populated. Continue selector investigation beyond Liga G while
+`AL=0`; that target may retain earlier-frame pixels. A later bounded run
+passed both tile gates and captured the camera and edge clips; the portable
+comparison now has 294,350/294,400 exact visible pixels. Next classify its 50
+differences and establish when the background is first populated. Continue
+selector investigation beyond Liga G while
 preserving five stages per Liga. One isolated pre-race entry for resource 0
 had zero point samples; a live face candidate/contact remains open.
 Continue to defer gameplay and physics

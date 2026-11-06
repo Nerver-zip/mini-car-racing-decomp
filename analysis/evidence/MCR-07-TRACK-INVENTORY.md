@@ -395,7 +395,7 @@ not treated as the race-world resources.
 | ---: | --- | --- | --- | --- |
 | 1 | Initial choice; `20261103T134051Z-1461740/picker-95s.ppm` | `20261103T134051Z-1461740/screen.png`; live owner field `+0x414b0` = DAT 0 | Row 0; ID 0 at slots 0/5 | Candidate 0; partial match of road, start markings/gantry, and green terrain |
 | 2 | One `>`; `20261103T134648Z-1462921/picker-101s.ppm` | `20261103T134648Z-1462921/screen.png`; live owner field `+0x414b0` = DAT 1 | Row 0; ID 1 at slots 1/6 | Candidate 1; default partial raster misses most of the race road and bridge |
-| 3 | Two `>`; `20261103T143322Z-1469380/picker-102s.ppm` | `20261103T143322Z-1469380/screen.png`; live owner field `+0x414b0` = DAT 2 | Row 0; ID 2 at slots 2/7 | Candidate 2; default partial raster shows dry terrain but misses the race road, bridge, and cacti |
+| 3 | Two `>`; `20261103T143322Z-1469380/picker-102s.ppm` | `20261103T143322Z-1469380/screen.png`; live owner field `+0x414b0` = DAT 2 | Row 0; ID 2 at slots 2/7 | Default partial raster shows dry terrain but misses the race road, bridge, and cacti; a later camera-aligned background comparison is 294,350/294,400 exact pixels |
 | 4 | Three `>`; `20261105T184700Z-2378987/picker-101s.ppm` | `20261105T184700Z-2378987/picker-115s.png`; complete DAT 3 read after confirmation | Row 0; ID 3 at slots 3/8 | Candidate 3; road, barriers, green terrain, and trees are visible in both |
 | 5 | Four `>`; `20261105T183657Z-2371589/picker-103s.ppm` | `20261105T183657Z-2371589/picker-117s.png`; complete DAT 4 read after confirmation | Row 0; ID 4 at slots 4/9 | Candidate 4; road, lane markings, desert, barriers, and cacti are visible in both |
 
@@ -422,8 +422,10 @@ claims. Original/native panels are kept under the ignored path
 These comparisons establish recognizable source-derived road/terrain content
 for Liga A stages 1, 4, and 5 at the native viewer's default camera. Stages 2
 and 3 have visibly incomplete default-map captures, including road portions
-and scenery seen in the original race screenshots. All five omit the original
-vehicle and HUD; all are still missing camera-aligned comparison and full
+and scenery seen in the original race screenshots. All five default panels
+omit the original vehicle and HUD and are not camera-aligned. A separate
+resource-2 background comparison at its observed race camera matches
+294,350/294,400 visible pixels; it does not compare the vehicle, HUD, or full
 scene objects/materials. Liga B stages 1–5 have post-confirmation full-entry
 correlations to DAT resources 5–9, Liga C stages 1–5 correlate to resources
 10–14, Liga D stages 1–5 correlate to resources 15–19, Liga E stages 1–5
@@ -435,6 +437,23 @@ resource correlations are still open. The broader UI traversal
 reached labels Liga A–G, but has not established whether there are additional
 categories or how the unused strings `Liga I`, `Liga J`, and `Fun-Strecken`
 relate to the selector.
+
+## Liga A stage 3 camera-aligned background comparison (2026-11-06)
+
+The Liga A stage-3/resource-2 follow-up trace is detailed in the
+[course-world evidence](MCR-07-COURSE-WORLD.md#camera-aligned-liga-a-stage-3-background-comparison-2026-11-06).
+The bounded run `20261106T171906Z-3011821` selected resource 2, the third of
+five stages per Liga, and sent a validated 10-second Up hold after the start
+gate. Both course-tile redraw gates returned `AL=1`; both DirectDraw Locks
+succeeded. The incremental calls used camera `(5914,1463)` with bottom-edge
+and right-edge clips. The portable raster at that camera exactly matches
+294,350 of 294,400 visible RGB565 pixels from the original target's first 460
+rows (99.9830%). Fifty pixels differ and are not yet classified. The target
+was captured before generic scene submission; car, HUD, and dynamic objects
+are excluded from this comparison. This confirms a camera-aligned background
+comparison for this stage only, not full race-scene equivalence.
+Four supporting images for this sample were uploaded to Draft PR #10 using
+`gh pr edit --attach`; the PR remains open and Draft.
 
 The earlier five-preview-only route is reproducible with the command in the
 preceding evidence record. The two race-resource trace routes used the same

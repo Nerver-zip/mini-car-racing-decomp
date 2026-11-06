@@ -1532,3 +1532,73 @@ Ghidra evidence IDs for this analysis:
 
 This preserves the explicit five-stage-per-Liga mapping: Liga A stages 1–5
 are resources 0–4, and this sample is stage 3/resource 2.
+
+## Camera-aligned Liga A stage-3 background comparison (2026-11-06)
+
+The pinned isolated smoke passed in run `20261106T171847Z-3011605`. The
+following bounded race trace, `20261106T171906Z-3011821`, selected raw course
+resource `2` (`second-next`), which is Liga A stage 3 under the five-stage
+mapping. The selected-car row was 2. The runtime probe exited successfully;
+the Wine process reached its configured deadline with status 124 after all
+captures. Post-run repository and mounted EXE/DAT hashes still match the
+canonical values above.
+
+The start gate observed 74 green-lamp pixels, two dark frames, and an
+advancing race clock. It then sent one 10-second Up hold through the isolated
+Wine `SendInput` helper (`0x48` extended scan code; key-down and key-up both
+succeeded). At the ensuing frame path, `FUN_004215c0` (RVA `0x215c0`) took
+both tile-update branches: the gates at VAs `0x4216ee` and `0x421744` returned
+`AL=1`. Both DirectDraw Locks succeeded with HRESULT 0.
+
+The first `FUN_0044bd80` call at VA `0x421718` used target `0x2d20020`, pitch
+640 words, clip `(0,458)..(639,459)`, and camera `(5914,1463)`. The second call
+at VA `0x42176e` used the same target, pitch, and camera with clip
+`(636,0)..(639,458)`. These are bottom-edge and right-edge incremental redraws,
+not full-screen redraws. At the same `FUN_004215c0` iteration, the target was
+captured before generic scene submission at VA `0x421880`; its 640×480 RGB565
+dump is 614,400 bytes. The generic queues held one vehicle-compatible type-0
+mesh and four type-2 runtime objects; the unflagged queue was empty. Those
+type-2 objects' visual meanings remain unresolved.
+
+The native viewer now accepts `--raster-camera X Y`; this passes the original
+course-raster pixel coordinates to the same portable tile-map compositor and
+preserves them on reset and candidate switching. Rendering resource 2 at
+`(5914,1463)` produced a 640×460 RGB565 background. Compared with the first
+460 rows of the captured original target, `294350/294400` pixels match exactly
+(`99.9830%`); 50 RGB565 words differ. This is a background-only comparison at
+one observed camera state. It does not compare the car, HUD, or dynamic scene
+objects, and the 50 differences are not yet classified.
+
+The original race viewport capture is
+`analysis/raw/mcr03/followup/20261106T171906Z-3011821/screen.png`; its isolated
+game-viewport crop used in PR #10 has SHA-256
+`f17227cc70444ebf38c6e0cbcd7909f01f47b166a13538d363cf24d1010ede7a`. The
+cropped native viewer screenshot at the same raster camera is
+`analysis/raw/mcr07/evidence/liga-a-stage-3-camera-5914-1463/native-viewer.png`
+with SHA-256
+`8e0f55037305878d353a3b64ea80fe61da081f483e63f5db1152be4fd43bd8e9`.
+The original pre-generic target's visible 640×460 PNG has SHA-256
+`a0ee0b1277afb0f4db9db54858e7dc8d7eff692d27fd68b823fb7166a4caad54`; the
+portable compositor output at `(5914,1463)` has SHA-256
+`7ff405a427ac17260d84bf6bafadb4d17a7a04c57709688dbd68b9adfc841734`.
+Their source RGB565 hashes are `8b5c6d3195f79e207d077ed8f462a48579ab38d0606e37c5ae6e62c3eb07e7c8`
+and `3ded27f0f368db2db9810691cf96d1ecc32379eec10f8ae54283d220ffaa631e`,
+respectively. These generated images and raw captures remain ignored and
+local; the PR uses GitHub CLI media attachments.
+
+Reproduce the direct comparison with the canonical local DAT:
+
+```sh
+build/dev/mcr_course_tile_map_renderer_tests --compare-target \
+  extracted/asphalt-duell/datfile.dat 2 \
+  analysis/raw/runtime-traces/mcr03/followup/20261106T171906Z-3011821/map-call-scene-target-before-generic.rgb565 \
+  5914 1463 \
+  analysis/raw/runtime-traces/mcr03/followup/20261106T171906Z-3011821/liga-a-stage3-native-5914-1463.ppm
+```
+
+The log `map-call-entry.log` SHA-256 is
+`b9c67d311c146a53c244058328c99901e0aa47cfc31ad037dda1fa83d71c1d34`; the
+GDB trace `map-call-gdb.log` SHA-256 is
+`016521bf21ac3133fbdadaacc37e2be4fc07c4b165c585f156426de27bfe7e54`. The
+isolated gameplay screenshot SHA-256 is
+`9776b43d3706686e9debe3eae2e021e39720b974cd276d768eff1ae6a3778ea5`.
