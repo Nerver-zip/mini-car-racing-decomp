@@ -801,8 +801,31 @@ the pinned EXE and DAT hashes matched before and after the run. The GDB error
 output remains under the ignored run directory; the temporary prefix filter
 was not retained in the tracked helper. This is a debugger failure, not
 evidence that the game skips its course map or that portable prefix handling
-is wrong. Retry with a different attach/stop sequence before drawing
-conclusions about the 1,319 pixel differences.
+is wrong.
+
+## Follow-up debugger attempts (2026-11-06)
+
+Four more bounded runs passed the private Xvfb/Xauthority smoke and preserved
+the pinned EXE and DAT hashes, but none captured a nonzero-prefix tile:
+
+- In run `20261106T003525Z-2627062`, a temporary `scheduler-locking on`
+  setting allowed GDB to install its breakpoints but produced no application
+  breakpoint before the 65-second GDB timeout.
+- Runs `20261106T003930Z-2628330` and `20261106T004831Z-2631900` used the
+  default scheduler setting. In both, the first two scheduled clicks occurred
+  before the game window existed; GDB timed out without a course-map or tile
+  entry.
+- In run `20261106T004339Z-2629757`, the delayed clicks reached a frame whose
+  generic-scene trace reported raw course resource 0. GDB then hit the same
+  `finish_step_over` assertion at `gdb/infrun.c:6830`, before
+  `FUN_0044bd80` or a tile entry.
+
+These runs characterize the current debugger failure only. They do not
+distinguish prefix decoding, clipped-tile handling, or RGB565 conversion as a
+cause of the 1,319 pixel differences. **Inference:** the retries either
+attached after the picker had drawn its course map or stalled before that
+draw. A useful runtime capture needs a different stop mechanism and must
+attach as the picker triggers the course-map renderer.
 
 ## Prefix-word remapping instruction cross-check (2026-11-06)
 

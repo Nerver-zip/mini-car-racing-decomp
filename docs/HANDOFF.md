@@ -145,8 +145,11 @@ MCR-07 follow-up questions:
    than acquiring a host format. A local x86 disassembly confirms the
    implemented prefix-word remapping rule, but the nonzero-prefix runtime
    buffer capture in run `20261106T000916Z-2621579` failed inside GDB before
-   the course-map call. The evidence note records the cross-check, failure, and
-   next debugger experiment.
+   the course-map call. Four bounded retries also failed before capturing a
+   nonzero-prefix tile; one repeated the step-over assertion before the map
+   entry. The evidence note records their limits and marks the timing as an
+   inference. The next attempt needs a different stop mechanism timed to the
+   picker’s course-map draw.
 2. Extend the observed five-stage sequences across selectable categories
    beyond Liga G. Confirm each visible label, correlate stages with their
    runtime resource reads, and collect original race captures. The live
