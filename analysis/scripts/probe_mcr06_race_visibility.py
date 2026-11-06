@@ -3186,42 +3186,50 @@ def race_command(
     trace_map_call_entry_during_drive: bool = False,
     map_call_entry_drive_after_second: int | None = None,
     trace_map_loader: bool = False,
+    schedule_delay_seconds: int = 0,
 ) -> tuple[list[str], dict[str, str], int]:
+    if not 0 <= schedule_delay_seconds <= 20:
+        raise ValueError("schedule delay must be from 0 through 20 seconds")
     if drive_input_method not in {"x11", "win32-scancode"}:
         raise ValueError("drive input method must be x11 or win32-scancode")
     command = [
         "bash",
         str(REPO / "analysis/scripts/run-mcr03-wine.sh"),
         "--skip-trailer-after", "15",
-        "--click-after", "37", "82", "110",
-        "--click-after", "39", "82", "110",
-        "--click-after", "47", "82", "398",
-        "--click-after", "49", "82", "398",
-        "--click-after", "56", "530", "410",
-        "--click-after", "58", "530", "410",
-        "--click-after", "65", "443", "449",
-        "--click-after", "67", "443", "449",
-        "--click-after", "78", "530", "373",
-        "--click-after", "81", "530", "373",
-        "--capture-at", "84",
+        "--click-after", str(37 + schedule_delay_seconds), "82", "110",
+        "--click-after", str(39 + schedule_delay_seconds), "82", "110",
+        "--click-after", str(47 + schedule_delay_seconds), "82", "398",
+        "--click-after", str(49 + schedule_delay_seconds), "82", "398",
+        "--click-after", str(56 + schedule_delay_seconds), "530", "410",
+        "--click-after", str(58 + schedule_delay_seconds), "530", "410",
+        "--click-after", str(65 + schedule_delay_seconds), "443", "449",
+        "--click-after", str(67 + schedule_delay_seconds), "443", "449",
+        "--click-after", str(78 + schedule_delay_seconds), "530", "373",
+        "--click-after", str(81 + schedule_delay_seconds), "530", "373",
+        "--capture-at", str(84 + schedule_delay_seconds),
     ]
-    schedule_shift = 0
-    vehicle_confirm_second = 92
+    schedule_shift = schedule_delay_seconds
+    vehicle_confirm_second = 92 + schedule_delay_seconds
     if selected_model_row is not None:
         selection = picker_selection_schedule(selected_model_row)
-        schedule_shift = int(selection["race_schedule_shift_seconds"])
-        vehicle_confirm_second = int(selection["vehicle_confirm_second"])
+        schedule_shift += int(selection["race_schedule_shift_seconds"])
+        vehicle_confirm_second = (
+            int(selection["vehicle_confirm_second"]) + schedule_delay_seconds
+        )
         for second in selection["click_seconds"]:
             command.extend(
                 [
                     "--click-after",
-                    str(second),
+                    str(second + schedule_delay_seconds),
                     str(selection["direction_x"]),
                     "373",
                 ]
             )
         command.extend(
-            ["--capture-at", str(selection["picker_capture_second"])]
+            [
+                "--capture-at",
+                str(int(selection["picker_capture_second"]) + schedule_delay_seconds),
+            ]
         )
     command.extend(["--click-after", str(vehicle_confirm_second), "438", "432"])
     if course == "initial":
@@ -3377,7 +3385,7 @@ def race_command(
             visibility_timeline and course == "second-next"
         )
         timeout_seconds = min(
-            140,
+            180,
             (136 if drive_forward or no_input_visibility_timeline else 120)
             + schedule_shift,
         )
@@ -3391,7 +3399,7 @@ def race_command(
             180
             if trace_map_call_entry or trace_map_loader
             else min(
-                140,
+                160,
                 (
                     130
                     if drive_forward
@@ -3654,7 +3662,16 @@ def main() -> int:
     parser.add_argument(
         "--map-call-entry-drive-after-second",
         type=int,
-        help="runner second for the later active-clock gate when tracing a moving call entry (default 120, before row-schedule shift)",
+        help="runner second for the later active-clock gate when tracing a moving call entry (default 120, before any schedule delay or row shift)",
+    )
+    parser.add_argument(
+        "--schedule-delay-seconds",
+        type=int,
+        default=0,
+        help=(
+            "delay all scheduled route actions by 0 through 20 seconds; "
+            "use when the isolated game window starts late"
+        ),
     )
     parser.add_argument(
         "--trace-map-loader-before-course-confirm",
@@ -3662,6 +3679,8 @@ def main() -> int:
         help="attach before desert-course confirmation and capture FUN_0041dd00 to FUN_0044c6f0 resource selection",
     )
     args = parser.parse_args()
+    if not 0 <= args.schedule_delay_seconds <= 20:
+        parser.error("--schedule-delay-seconds must be from 0 through 20")
     if args.advance_race_start and args.course != "second-next":
         parser.error("--advance-race-start is only valid with --course second-next")
     if args.drive_forward and args.course != "second-next":
@@ -3728,19 +3747,19 @@ def main() -> int:
             int(picker_selection_schedule(selected_for_schedule)["race_schedule_shift_seconds"])
             if selected_for_schedule is not None
             else 0
-        )
+        ) + args.schedule_delay_seconds
         actual_gate_second = args.map_call_entry_after_runner_second + row_shift
         if not 1 <= actual_gate_second <= 180:
-            parser.error("active-race map-call gate second must be from 1 through 180 after row-schedule adjustment")
+            parser.error("active-race map-call gate second must be from 1 through 180 after schedule adjustment")
     if args.map_call_entry_drive_after_second is not None:
         row_shift = (
             int(picker_selection_schedule(selected_for_schedule)["race_schedule_shift_seconds"])
             if selected_for_schedule is not None
             else 0
-        )
+        ) + args.schedule_delay_seconds
         actual_gate_second = args.map_call_entry_drive_after_second + row_shift
         if not 1 <= actual_gate_second <= 180:
-            parser.error("moving map-call gate second must be from 1 through 180 after row-schedule adjustment")
+            parser.error("moving map-call gate second must be from 1 through 180 after schedule adjustment")
     if args.visibility_timeline and args.course not in {"initial", "second-next"}:
         parser.error("--visibility-timeline is only valid with --course initial or second-next")
     if (
@@ -3790,27 +3809,14 @@ def main() -> int:
         trace_map_call_entry_during_drive=args.trace_map_call_entry_during_drive,
         map_call_entry_drive_after_second=args.map_call_entry_drive_after_second,
         trace_map_loader=args.trace_map_loader_before_course_confirm,
+        schedule_delay_seconds=args.schedule_delay_seconds,
     )
     schedule_shift = (
-        int(picker_selection_schedule(selected_model_row)["race_schedule_shift_seconds"])
-        if (
-            args.trace_map_call_entry
-            or args.trace_map_call_entry_during_drive
-            or args.trace_map_loader_before_course_confirm
-        )
-        and selected_model_row is not None
-        else 0
-        if (
-            args.trace_map_call_entry
-            or args.trace_map_call_entry_during_drive
-            or args.trace_map_loader_before_course_confirm
-        )
-        else int(environment["MCR03_CAPTURE_DELAY_SECONDS"])
-        - (
-            130
-            if args.drive_forward
-            or (args.visibility_timeline and args.course == "second-next")
-            else 118
+        args.schedule_delay_seconds
+        + (
+            int(picker_selection_schedule(selected_model_row)["race_schedule_shift_seconds"])
+            if selected_model_row is not None
+            else 0
         )
     )
     map_call_entry_drive_scheduled_after_second = (

@@ -1297,8 +1297,88 @@ python3 analysis/scripts/probe_mcr06_race_visibility.py \
   --map-call-entry-drive-after-second 120
 ```
 
-The current trace does not show a visible change attributable to the captured
-polygon. The next useful scene experiment is to record the exact `+0x1ac08`
-node at VA `0x4240f6`, then capture a nondegenerate polygon's target before and
-after its rasterizer call. Continue to treat the course face table as a
-separate collision/query representation until a draw consumer is demonstrated.
+In run `20261106T123741Z-2892438`, the sampled polygon caused no net target-word
+change. The follow-up below records a changed word from a later polygon in a
+different run. The course face table remains a separate collision/query
+representation until a draw consumer is demonstrated.
+
+## Type-2 scene node reaches a changed RGB565 store (2026-11-06)
+
+Run `20261106T153326Z-2975014` used the pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT
+SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+The isolated Xvfb/Xauthority smoke passed, and pre/post checks matched both
+repository and read-only mounted EXE/DAT files. The race-start gate observed
+74 green-lamp pixels, two dark frames, and an advancing HUD clock before a
+10-second Win32 Up input. The owner candidate reported raw course resource
+`0x02`; this trace does not independently map it to a Liga or stage. The
+bounded Wine process ended at its configured deadline (status 124) after GDB
+detached; this is not a clean-exit claim.
+
+At generic-scene callsite VA `0x421880` in `FUN_004215c0`, the scene context
+was `0x1ff598`, the owner candidate was `0x1f715c`, and the scene target was
+`0x2c70020` with 640-word pitch. The pinned `FUN_00423c50` path loads list
+`+0x1ac08` at VA `0x424093` and conditionally calls `FUN_00439eb0` at VA
+`0x4240f6`. At that callsite, the captured list head was node `0x207ed0`:
+type 2/group 0, coordinates `(6026,2154,-29590)`, `field_0=0x22b694`, and
+`next=0x207eb4`. The list contained four nodes. Runtime category-2 array
+`0x207e7c` also had count four; this matches the pinned `FUN_00424610` setup,
+which reads the category-2 array/count from the scene subobject and prepends
+eligible nodes to `+0x1ac08` (array stride `0x1c`). These pointers are
+run-specific.
+
+The list-render path reached `FUN_0043a090` with raster context `0x20d488`;
+its scene-context candidate matched `0x1ff598`, and its output pointer matched
+the main scene target `0x2c70020`. The captured metadata reported 640-word
+pitch, 460 visible rows, seven polygons, and eight selected descriptors. The
+pinned wrapper calls `FUN_0043a090` at VA `0x439f25` (bytes `e8 66 01 00 00`),
+with return site `0x439f2a`; its object-render return was captured at
+`0x439f3b` for node `0x207ed0`.
+
+The first changed target-word store in this object call was on polygon loop
+index 1, polygon pointer `0x20d514` (four vertices). At rasterizer store VA
+`0x43a66c` (bytes `66 89 01`), address `0x2cb6782` mapped to pixel `(305,225)`
+using the captured target base and 640-word pitch. The before artifact contains
+RGB565 word `0x93ec`; the two-byte after artifact contains `0xc52b`. The next
+instruction is VA `0x43a66f`. This directly attributes one changed word in the
+main scene target to the sampled type-2 object-render path. It does not identify
+the object's DAT source, material, visible subject, or relation to the course
+face table, and it is not a full target-image comparison.
+
+The original GDB expression yielded `0xffffc52b` for the 16-bit register value
+and marked the equality flag false because it was compared without a 16-bit
+mask. The raw two-byte after-store artifact independently reads
+`0xc52b`. The helper has since masked the register value and comparison to 16
+bits, and its parser requires a matching post-store word. Two follow-up runs
+passed isolation preflight but did not reach a successful post-fix trace: run
+`20261106T154049Z-2979380` hit the bounded 30-second GDB attach timeout, and
+run `20261106T154544Z-2983370` failed the later advancing-clock gate. Neither
+changes the captured before/after memory evidence; neither verifies the revised
+logger end to end.
+
+The successful trace's ignored artifacts remain under
+`analysis/raw/runtime-traces/mcr03/followup/20261106T153326Z-2975014/`.
+`map-call-entry.log` SHA-256 is
+`8e6656bfaa4fe3d5ec4c1eaa64b146a20baa373d947f33415609198e9910675b`.
+The 80-byte changed-polygon capture SHA-256 is
+`542a901a4aca0e57ffc078198e7af83939b31ab7aa0016b23f4f02ae66645ccd`;
+the before and after two-byte word captures have SHA-256
+`1eba2f88d5b64740165d8e54df22edadbfae8adc46740e78c7140242c1dd41fd` and
+`dc55b207597c0e2d26d929949db882e96460ba39c188ff66b6d86ee6c02e617b`,
+respectively. These files remain local and ignored.
+
+Reproduce the successful pinned, isolated trace with:
+
+```sh
+MCR07_SCENE_OBJECT_TRACE=1 \
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' --course second-next \
+  --advance-race-start --drive-forward --drive-input-method win32-scancode \
+  --trace-map-call-entry-during-drive \
+  --map-call-entry-drive-after-second 120 --schedule-delay-seconds 20
+```
+
+Static callsite and instruction observations are bound to the pinned EXE hash
+above. They establish the route and the 16-bit store instruction; the runtime
+trace supplies the same-run queue-node, polygon, target, and word linkage. The
+resource/material source and full-scene visual meaning remain open.

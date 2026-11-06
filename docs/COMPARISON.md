@@ -182,12 +182,13 @@ Established for the pinned course resources and renderer path:
   Program Error dialog and the runner ended at its 155-second bound. The
   earlier 115-second race frame and trace outputs were captured before that
   dialog. The first target population and a camera-aligned native comparison
-  at the moved camera remain open. A later active-race trace for raw resource
-  `0x02` captured four type-2 records in `+0x1ac08` and reached
-  `FUN_0043a090` with the same pointer as the main scene target. The entry and
-  return targets for its first polygon were byte-identical (zero changed
-  words), so this establishes a software rasterizer route but no visible
-  change or object identity. See the
+  at the moved camera remain open. In run `20261106T123741Z-2892438`, four
+  type-2 records for raw course resource `0x02` reached `FUN_0043a090` on the
+  main scene target; the first sampled polygon had no net changed words. In
+  run `20261106T153326Z-2975014`, the queue head was captured at the render
+  callsite and a later polygon changed one target word at `(305,225)`, from
+  `0x93ec` to `0xc52b`. The target was not captured in full, and the object's
+  source, material and visible subject remain open. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - **Native output:** the viewer displays a partial source-derived tile raster
   for all 50 static selector-table candidate IDs (0–39 and 41–50) and retains

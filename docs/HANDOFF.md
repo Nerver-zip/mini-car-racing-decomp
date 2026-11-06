@@ -97,12 +97,14 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   124 after GDB detached. A separate Up run `20261106T075234Z-2854122` captured
   four type-2 records in scene list `+0x1ac08`; their resource source and
   visual role remain unknown. In `20261106T123741Z-2892438`, four such records
-  were present for raw course resource `0x02`, and the first captured
-  `FUN_0043a090` polygon call targeted the same buffer as the main scene pass.
-  Its entry/return targets were byte-identical, so no pixel change was
-  attributed to that polygon; the node, material and visible role remain
-  unidentified. The course face table's collision/query paths are static and
-  still do not establish any course-face draw path. See the
+  were present for raw course resource `0x02`; the first sampled polygon had no
+  net target-word change. Follow-up run `20261106T153326Z-2975014` tied the
+  `+0x1ac08` head node to the type-2 object-render return and captured a
+  16-bit store that changed main-target pixel `(305,225)` from `0x93ec` to
+  `0xc52b`. Resource/material ownership and visible subject remain unknown,
+  and the corrected GDB value logger has not passed a follow-up runtime trace.
+  The course face table's collision/query paths are static and still do not
+  establish any course-face draw path. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
   50 pass the portable map, height/triangle parser and geometry-preparation audit.
@@ -185,15 +187,15 @@ MCR-07 follow-up questions:
    open. The two earlier 2026-11-06 attempts at the main menu remain excluded.
 3. The course-face table is connected to collision, ground-contact, and entity
    transform queries, but no course-face-to-draw path is established. A G1
-   movement sample now confirms that nonzero coordinate deltas reach both
+   movement sample confirms that nonzero coordinate deltas reach both
    `FUN_0044bd80` calls and that DirectDraw Lock succeeds; the updated target
-   still has no aligned native comparison. A later run captured four type-2
-   records in `+0x1ac08` and reached `FUN_0043a090` on the main scene target;
-   the first polygon produced zero net changed words. Trace the exact queue
-   node at VA `0x4240f6`, identify its resource/material and visible content,
-   and capture a polygon with an attributable pixel change. The first
-   background-target population is still uncaptured; also capture a live face
-   candidate/contact and pair the moved course camera with the native viewer.
+   still has no aligned native comparison. Runs `20261106T123741Z-2892438` and
+   `20261106T153326Z-2975014` reached `FUN_0043a090` on the main scene target.
+   The latter captured the exact type-2 queue head and a changed RGB565 word at
+   `(305,225)`. Identify that object's resource/material and visible content,
+   compare the full scene against the native viewer, and capture the first
+   background-target population. Also capture a live face candidate/contact
+   before making any course-face rendering claim.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -224,15 +226,16 @@ The 1,319 course-0 differences remain unresolved. Static analysis connects the
 consumer is established. The tile path now has both observations: a no-input
 G1 frame with zero deltas and skipped tile calls, and a validated Up frame
 with nonzero deltas, AL=1 gates, successful Locks, and two redraw rectangles.
-The moved target has no aligned native comparison. One separate active-race
-queue captured four type-2 records in `+0x1ac08`; their source and visual role
-are unknown. The first frame that populated the background target remains
-open. Trace those objects to their source and compare the moved camera against
-the native viewer.
-One isolated pre-race entry for resource 0 had zero point samples. The next
-work is to connect car placement, trace more scene objects and resources,
-establish selectable categories beyond Liga G, and produce a full-scene view
-with camera-aligned comparisons across more camera states.
+The moved target has no aligned native comparison. A later active-race trace
+for raw course resource `0x02` tied the `+0x1ac08` type-2 head to a rasterizer
+call and observed one changed RGB565 word at `(305,225)`. The runtime source,
+material, and visible subject remain unknown; the target was not captured as a
+full before/after image. The first frame that populated the background target
+also remains open. Next, identify the queued object's source and content,
+connect vehicle placement to the native view, and compare camera-aligned full
+scenes. Continue selector investigation beyond Liga G while preserving five
+stages per Liga. One isolated pre-race entry for resource 0 had zero point
+samples; a live face candidate/contact remains open.
 Continue to defer gameplay and physics
 until their own evidence and scope are ready.
 

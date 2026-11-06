@@ -86,7 +86,7 @@ while [[ $# -gt 0 ]]; do
       click_y="$4"
       [[ "$click_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--click-after delay must be a positive integer'
       [[ "$click_x" =~ ^(0|[1-9][0-9]{0,3})$ && "$click_y" =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail '--click-after coordinates must be nonnegative integers'
-      (( click_after <= 120 )) || fail '--click-after delay must be at most 120 seconds'
+      (( click_after <= 140 )) || fail '--click-after delay must be at most 140 seconds'
       (( click_x < 1024 && click_y < 768 )) || fail '--click-after coordinates must fit the 1024x768 private display'
       CLICK_ACTIONS+=("$click_after:$click_x:$click_y")
       shift 4
@@ -114,7 +114,7 @@ while [[ $# -gt 0 ]]; do
       [[ "$gate_timeout" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--key-hold-after-race-start wait must be a positive integer'
       [[ "$key_name" =~ ^[A-Za-z0-9_]+$ ]] || fail '--key-hold-after-race-start key must contain only letters, digits, or underscores'
       [[ "$key_hold_ms" =~ ^[1-9][0-9]{0,4}$ ]] || fail '--key-hold-after-race-start duration must be a positive integer'
-      (( gate_after <= 120 )) || fail '--key-hold-after-race-start delay must be at most 120 seconds'
+      (( gate_after <= 140 )) || fail '--key-hold-after-race-start delay must be at most 140 seconds'
       (( gate_timeout <= 60 )) || fail '--key-hold-after-race-start wait must be at most 60 seconds'
       (( key_hold_ms <= 10000 )) || fail '--key-hold-after-race-start duration must be at most 10000 milliseconds'
       RACE_START_KEY_ACTIONS+=("race-start-hold:$gate_after:$gate_timeout:$key_name:$key_hold_ms")
@@ -130,7 +130,7 @@ while [[ $# -gt 0 ]]; do
       [[ "$gate_timeout" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--win32-key-hold-after-race-start wait must be a positive integer'
       [[ "$key_name" =~ ^[A-Za-z0-9_]+$ ]] || fail '--win32-key-hold-after-race-start key must contain only letters, digits, or underscores'
       [[ "$key_hold_ms" =~ ^[1-9][0-9]{0,4}$ ]] || fail '--win32-key-hold-after-race-start duration must be a positive integer'
-      (( gate_after <= 120 )) || fail '--win32-key-hold-after-race-start delay must be at most 120 seconds'
+      (( gate_after <= 140 )) || fail '--win32-key-hold-after-race-start delay must be at most 140 seconds'
       (( gate_timeout <= 60 )) || fail '--win32-key-hold-after-race-start wait must be at most 60 seconds'
       (( key_hold_ms <= 10000 )) || fail '--win32-key-hold-after-race-start duration must be at most 10000 milliseconds'
       RACE_START_SENDINPUT_ACTIONS+=("race-start-sendinput-hold:$gate_after:$gate_timeout:$key_name:$key_hold_ms")
@@ -215,7 +215,7 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 ]] || { usage; exit 2; }
       capture_after="$2"
       [[ "$capture_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--capture-at delay must be a positive integer'
-      (( capture_after <= 140 )) || fail '--capture-at delay must be at most 140 seconds'
+      (( capture_after <= 160 )) || fail '--capture-at delay must be at most 160 seconds'
       CAPTURE_ACTIONS+=("$capture_after")
       shift 2
       ;;

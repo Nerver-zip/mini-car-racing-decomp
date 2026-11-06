@@ -211,11 +211,14 @@ active-race capture at the first generic scene call has a 640×460 background
 crop identical to the earlier original course-0 target; the native output
 matches 293,081/294,400 RGB565 words there as well. This confirms the tile
 raster as the visible road/terrain layer in one race state; the car, HUD, and
-full scene remain open. A later active-race trace for raw resource `0x02`
-captured four type-2 records in `+0x1ac08` and reached `FUN_0043a090` with the
-same pointer as the main scene target. Entry and return captures for its first
-polygon were byte-identical, so object identity and visible output remain
-unresolved. Liga A's five stages map in order to DAT resources
+full scene remain open. A raw-resource-`0x02` trace first captured four type-2 records in
+`+0x1ac08` and reached `FUN_0043a090` on the main scene target, with no net
+change from its first sampled polygon. Follow-up run
+`20261106T153326Z-2975014` captured the exact queue head and a later polygon
+store changing one main-target RGB565 word at `(305,225)`, from `0x93ec` to
+`0xc52b`. This confirms one changed store through that object-render path for
+the sampled state; source/material identity and visible subject remain unknown,
+and no full target image was captured. Liga A's five stages map in order to DAT resources
 0–4. Five Liga B selector states are captured, and race/read evidence
 correlates all five states in order with resources 5–9 through complete
 post-confirmation DAT entry reads. Liga C stages 1–5 now correlate to candidate
