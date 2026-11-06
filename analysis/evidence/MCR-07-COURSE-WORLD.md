@@ -947,3 +947,51 @@ consistent with its separate scene-list path. This byte scan can miss
 register-relative or aliased accesses and is not proof that no other renderer
 can consume the face table. No live candidate index or selected face has been
 captured; its additional visual role remains open.
+
+## Moving vehicle pose sample (2026-11-06)
+
+Run `20261106T044427Z-2804639` used the pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT
+SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`;
+the post-run checks matched both hashes. The isolated Xvfb smoke test passed.
+The replayed route reached Liga G stage 1 (five stages per Liga); the race
+start gate saw 63 green lamp pixels, two dark frames, and HUD clock changes
+`(2829, 417)` before sending Win32 `SendInput` Up for 2,000 ms to the
+`AsphaltDuell` window. It reached the active race after 39.92 seconds. The
+scene queue trace and screenshot are in the ignored run directory.
+
+At `FUN_00423c50` (RVA `0x23c50`, entry callsite VA `0x421880`), the
+depth-sorted list held one type-0/group-0 node at `(8011, 1584, 22798)` with
+angles `(57681, 0, 0)`. It referenced a 198-vertex, 318-face model renderer.
+The course object candidate had 1,052 vertices, 1,186 faces, and 192 cell
+records; the queued mesh's vertex and face pointers did not match the course
+tables. The `+0x1ac0c` and `+0x1ac08` list heads were null. The trace therefore
+records a moving-race vehicle-like submission in the sampled depth-sorted
+list, with no separate scenery entry in the other sampled lists.
+
+For comparison, stationary run `20261106T042920Z-2800230` captured one
+depth-sorted node with the same mesh counts at `(6783, 2022, 3963)` and angles
+`(0, 0, 0)`. The different pose values across runs are consistent with the
+vehicle moving after the Up input; this is a cross-run comparison, not a
+within-run pose delta or a native-viewer match. The original capture
+`picker-140s.ppm` (SHA-256
+`16ae9af82da087a078fb505baaf3bf479fec5465d5db64cdfe79e8e666c68076`) shows
+the yellow vehicle at a different Lap 1 road section. A later `screen.png`
+(SHA-256
+`656ca9906e00d1a9deb50e421524db14815eaf04ee0457bc0572275a719c2c1b`) shows
+the volcanic bend, barriers, trees, and roadside sign, but no visible car.
+The queue trace is `map-call-entry.log` (SHA-256
+`385b5ca9ebd2e1cc6b3da0f6c24d169ae41f7edc29f4dc107d45887ac7171917`); its
+GDB continuation is `map-call-gdb.log` (SHA-256
+`4b78cf6db7b23728c24f65ab6b9bf92a9d70848c96d17b4fe6e1cc418746410c`).
+
+The process ended with status 124 at its configured 170-second bound after
+the queue, texture, resolve, and flip observations; this was not a clean game
+exit. The trace adds one moving pose observation and another sampled empty
+state for two lists. It does not identify a new object source resource,
+connect the pose to the native camera/background, show course scenery in a
+scene list, or establish full-scene fidelity. The start gate was narrowed to
+the lamp region and now classifies the start transition from green-lamp
+pixels alone because red checkerboard and curb pixels elsewhere in the prior
+region blocked the earlier green-to-dark gate. The advancing race clock is
+still required before input is sent.

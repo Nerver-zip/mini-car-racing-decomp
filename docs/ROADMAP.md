@@ -281,14 +281,16 @@ face edges. The ground path falls back to the separate height grid.
 transform state. A distinct static model path prepares five typed object
 arrays, builds three scene lists, and rasterizes queued type-0 geometry with
 indexed textures. Neither that path nor the captured generic-scene body
-establishes a course-face draw consumer. The one active-race list sample still
+establishes a course-face draw consumer. A stationary active-race list sample
 contains only the vehicle mesh attributed to DAT 261 (row 2, variant 8); its
 198 vertices and 318 faces are separate from the course object's 268 vertices
-and 270 faces. The other two scene-list heads were null. A resource-0 pre-race
-sample still had zero point samples. Thus collision/query use is established,
-while exclusive role, a live non-empty face selection, scenery submissions,
-and a course-face raster path remain open. The bounded debugger trace later
-showed a Wine program-error dialog after the queue had been captured.
+and 270 faces. A later sample after a 2-second Up input captured one
+vehicle-like node with a different position and angles; the other two lists
+were empty in both runs. This is a cross-run pose observation, not a
+same-run delta or native-viewer match. A resource-0 pre-race sample still had
+zero point samples. Thus collision/query use is established, while exclusive
+role, a live non-empty face selection, scenery submissions, and a course-face
+raster path remain open.
 
 - [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
       visible background path through `FUN_0044bd80` and the tile helpers.
@@ -327,6 +329,11 @@ showed a Wine program-error dialog after the queue had been captured.
 - [x] Capture a no-debug active-race frame near the start area and one
       active-race `FUN_0044c0c0`/scene-queue entry; attribute the sole queued
       mesh to DAT 261 (row 2, variant 8) from geometry and material comparisons.
+- [x] Capture a validated 2-second Up input and a later active-race scene
+      queue: the vehicle-like node pose differs from the stationary sample,
+      while the other two sampled scene lists remain empty (run
+      `20261106T044427Z-2804639`). This is a cross-run pose observation, not
+      a native-viewer match or full-scene comparison.
 - [x] Verify five Liga A selector states and map stages 1–5 in order to
       resources 0–4; preserve original race captures and attach qualitative
       native comparisons for all five. Live row/slot fields remain unsampled.
@@ -377,7 +384,7 @@ and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
 step is to inspect alternate access to static row 7 and sample live selector
 state, then extend stage/resource mapping across categories beyond Liga G and
 improve default map-camera coverage for the visibly incomplete Liga
-A rasters and Liga B stage 1. In parallel, connect the attributed vehicle pose to
+A rasters and Liga B stage 1. In parallel, connect the moving vehicle pose to
 the native course background, capture a non-empty runtime face query, and
 trace additional scene submissions. Then compare each verified track and
 isolate the remaining raster differences across camera/clip states.

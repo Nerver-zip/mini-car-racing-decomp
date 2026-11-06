@@ -89,7 +89,13 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   (99.5526%). This confirms the viewer's recognizable road/terrain/trackside
   background for one race state. At that generic pass, one queued mesh matches
   the selected vehicle (DAT 261, row 2, variant 8); the other two sampled list
-  heads were empty. The 28-byte course face table has a static spatial path
+  heads were empty. A later isolated run reached Liga G stage 1 after a
+  2-second Up input and captured the type-0 vehicle-like node at
+  `(8011, 1584, 22798)`, angles `(57681, 0, 0)`. This differs from the
+  stationary run's `(6783, 2022, 3963)`, angles `(0, 0, 0)`, a cross-run
+  observation consistent with vehicle motion. The other two list heads were
+  empty again; no additional object source or same-frame native pose match was
+  established. The 28-byte course face table has a static spatial path
   through `FUN_0044c640`, `FUN_00421d70`, and per-frame candidate collection in
   `FUN_0044c4c0`, but no draw path from those faces is established. The course
   object's 268-vertex and 270-face tables remain distinct from the vehicle;
@@ -179,10 +185,13 @@ MCR-07 follow-up questions:
    `FUN_00412ad0`), plus an entity transform update (`FUN_0040ab00`). The
    scene-list preparation path (`FUN_00423a20`/`FUN_00424610`) and model
    software raster path (`FUN_004137a0`/`FUN_004142e0`) are also traced, but
-   no course-face-to-draw path is established. The sampled active-race queue
-   still contains only the vehicle attributed to DAT 261. Capture a non-empty
-   live face candidate/contact, trace additional objects to their source
-   resources, and connect the vehicle pose to the native course background.
+   no course-face-to-draw path is established. Two active-race samples have
+   only the 198-vertex/318-face vehicle-like mesh in the depth-sorted list;
+   the other two lists are empty in both. One sample followed a 2-second Up
+   input and records a different node position from the stationary sample.
+   Capture a non-empty live face candidate/contact, trace additional objects
+   to their source resources, and connect the vehicle pose to the native
+   course background.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -214,11 +223,13 @@ collision and ground-contact queries, with the height grid used when no face
 candidate qualifies. The table is separate from the observed tile-map draw
 path; no renderer consumer is established, and an exclusive physics-only role
 is not proven. The frame builds five typed object arrays into three scene
-lists; type-0 models reach a software textured-polygon raster path. The one
-captured active-race list still contains only the vehicle mesh attributed to
-DAT 261, row 2, variant 8; the other two scene-list heads were null. One
-isolated pre-race entry for resource 0 had zero point samples. Connecting the
-car placement, finding further scene objects and their source resources,
+lists; type-0 models reach a software textured-polygon raster path. Two
+active-race samples contain one 198-vertex/318-face vehicle-like mesh in the
+depth-sorted list and null heads in the other two lists. A 2-second Up input
+preceded one sample whose node position differs from the stationary run; this
+is cross-run runtime evidence, not a native-viewer match. One isolated
+pre-race entry for resource 0 had zero point samples. Connecting the car
+placement, finding further scene objects and their source resources,
 establishing selectable categories beyond Liga G, producing a full-scene
 native view with camera-aligned comparisons, and testing additional camera
 states remain open.

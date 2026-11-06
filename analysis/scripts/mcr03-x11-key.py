@@ -14,9 +14,8 @@ from PIL import Image, ImageChops
 from mcr03_x11_window import wait_for_stable_pointer_window
 
 
-RACE_START_LAMP_REGION = (270, 80, 360, 155)
+RACE_START_LAMP_REGION = (294, 108, 365, 143)
 RACE_START_MIN_GREEN_PIXELS = 40
-RACE_START_MAX_RED_PIXELS = 9
 RACE_START_MAX_OFF_PIXELS = 9
 RACE_CLOCK_REGION = (500, 39, 610, 65)
 RACE_CLOCK_MIN_CHANGED_PIXELS = 8
@@ -377,16 +376,12 @@ def race_start_lamp_pixel_counts(image: Image.Image) -> tuple[int, int]:
     return red_pixels, green_pixels
 
 
-def race_start_signal_phase(red_pixels: int, green_pixels: int) -> str:
-    if (
-        green_pixels >= RACE_START_MIN_GREEN_PIXELS
-        and red_pixels <= RACE_START_MAX_RED_PIXELS
-    ):
+def race_start_signal_phase(_red_pixels: int, green_pixels: int) -> str:
+    # Course scenery can place red curbs or a checkerboard gantry behind the
+    # lamps. Only the isolated green-lamp count distinguishes these phases.
+    if green_pixels >= RACE_START_MIN_GREEN_PIXELS:
         return "green"
-    if (
-        red_pixels <= RACE_START_MAX_RED_PIXELS
-        and green_pixels <= RACE_START_MAX_OFF_PIXELS
-    ):
+    if green_pixels <= RACE_START_MAX_OFF_PIXELS:
         return "dark"
     return "other"
 
