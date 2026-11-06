@@ -154,11 +154,15 @@ MCR-07 follow-up questions:
    beyond Liga G. Confirm each visible label, correlate stages with their
    runtime resource reads, and collect original race captures. The live
    row/slot fields and total category count remain open.
-3. Connect the selected vehicle's observed mode-1 render data and placement to
-   the native course background, then inspect other scene submissions for
-   separate scenery. The sole queue entry captured so far is attributed to
-   DAT 261; no runtime course-face selection or course-face draw link has been
-   captured.
+3. The static course-face table is now connected to vehicle collision and
+   ground-contact queries (`FUN_004117c0`, `FUN_00412190`, and
+   `FUN_00412ad0`), plus an entity transform update (`FUN_0040ab00`). The
+   scene-list preparation path (`FUN_00423a20`/`FUN_00424610`) and model
+   software raster path (`FUN_004137a0`/`FUN_004142e0`) are also traced, but
+   no course-face-to-draw path is established. The sampled active-race queue
+   still contains only the vehicle attributed to DAT 261. Capture a non-empty
+   live face candidate/contact, trace additional objects to their source
+   resources, and connect the vehicle pose to the native course background.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -185,14 +189,19 @@ mostly unfilled native raster; F stages 2–4 share road or terrain details.
 Liga G stages 1–5 share road, snow, curb, volcanic, or desert features. These
 comparisons are not camera-aligned.
 The 1,319 differing pixels remain unresolved.
-Static analysis traces course faces through spatial lookup and point-to-face
-selection, but remains separate from the demonstrated visible raster. One
-isolated pre-race entry for resource 0 had zero point samples. The sampled
-generic pass contains the vehicle mesh attributed to DAT 261, row 2, variant 8;
-the other two scene-list heads were null. Connecting its placement, recovering
-other scene objects, establishing the complete track inventory beyond Liga G,
-producing a full-scene native view and camera-aligned comparisons, and testing
-additional camera states remain open.
+Static analysis now traces the 28-byte course-face table into vehicle
+collision and ground-contact queries, with the height grid used when no face
+candidate qualifies. The table is separate from the observed tile-map draw
+path; no renderer consumer is established, and an exclusive physics-only role
+is not proven. The frame builds five typed object arrays into three scene
+lists; type-0 models reach a software textured-polygon raster path. The one
+captured active-race list still contains only the vehicle mesh attributed to
+DAT 261, row 2, variant 8; the other two scene-list heads were null. One
+isolated pre-race entry for resource 0 had zero point samples. Connecting the
+car placement, finding further scene objects and their source resources,
+establishing selectable categories beyond Liga G, producing a full-scene
+native view with camera-aligned comparisons, and testing additional camera
+states remain open.
 Continue to defer gameplay and physics
 until their own evidence and scope are ready.
 

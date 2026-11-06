@@ -261,21 +261,22 @@ blue route highlight animates; input-stepped five-stage sequences and
 race/resource correlations map Liga A through Liga G to candidate resources
 0–4, 5–9, 10–14, 15–19, 20–24, 25–29, and 30–34, respectively.
 
-Static analysis traces a resource-0 face record into the face-cell query and
-point-to-face selection path. The generic scene pass uses the course visibility
-map for object queues and does not read the course vertex/face pointers in its
-analyzed body. An isolated pre-race entry for resource 0 had zero point
-samples, so no face was selected in that call. A separate no-debug run later
-captured an active-race frame near the start area. An active-race trace
-captured the sole type-0, mode-1 queued mesh with 198 vertices and 318 faces.
-Its 134 body vertices match DAT 261 (row 2, variant 8) after a `(0,138,0)`
-translation; the 64 generated wheel vertices match within one unit, and all
-seven texture samples match variant 8. This supports attributing the queue
-entry to the selected vehicle. Its renderer tables differ from the loaded
-course object's 268-vertex and 270-face tables; no separate scenery mesh was
-captured. The debugger-assisted trace later showed a Wine program-error
-dialog after the call and queue data had been captured. Runtime course-face
-selection and a course-face raster path remain unestablished.
+Static analysis now connects the 28-byte course-face table to vehicle
+collision and ground-contact queries: `FUN_004117c0` gathers candidate faces,
+`FUN_00412190` tests ground contact, and `FUN_00412ad0` checks movement against
+face edges. The ground path falls back to the separate height grid.
+`FUN_0040ab00` also uses course-face vertex indices while updating entity
+transform state. A distinct static model path prepares five typed object
+arrays, builds three scene lists, and rasterizes queued type-0 geometry with
+indexed textures. Neither that path nor the captured generic-scene body
+establishes a course-face draw consumer. The one active-race list sample still
+contains only the vehicle mesh attributed to DAT 261 (row 2, variant 8); its
+198 vertices and 318 faces are separate from the course object's 268 vertices
+and 270 faces. The other two scene-list heads were null. A resource-0 pre-race
+sample still had zero point samples. Thus collision/query use is established,
+while exclusive role, a live non-empty face selection, scenery submissions,
+and a course-face raster path remain open. The bounded debugger trace later
+showed a Wine program-error dialog after the queue had been captured.
 
 - [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
       visible background path through `FUN_0044bd80` and the tile helpers.
@@ -307,10 +308,10 @@ selection and a course-face raster path remain unestablished.
       comparisons remain open.
 - [x] Decode the 512-row map bounds and flattened tile-pattern offsets; audit
       all 50 candidates and match two course-0 map cells to runtime captures.
-- [x] Trace one source face through `FUN_0044c640` and
-      `FUN_00421d70`, inspect the per-frame candidate consumer, and compare
-      that query path with generic scene submission. This is static evidence;
-      no live point/face pair or course-face raster call is established.
+- [x] Trace the course-face grid/sample path and active vehicle collision and
+      ground-contact consumers; compare the query path with generic scene
+      dispatch. This is static evidence; no live non-empty candidate/face pair
+      or course-face draw call is established.
 - [x] Capture a no-debug active-race frame near the start area and one
       active-race `FUN_0044c0c0`/scene-queue entry; attribute the sole queued
       mesh to DAT 261 (row 2, variant 8) from geometry and material comparisons.
@@ -337,9 +338,9 @@ selection and a course-face raster path remain unestablished.
       qualitative comparisons. Live row/slot fields remain unsampled.
 - [ ] Connect the observed vehicle pose and render data to the native course
       background, and inspect additional queue states for separate scenery.
-- [ ] Capture a non-empty live point/face sample and trace queued scene objects
-      to their source resources; establish whether any path rasterizes the
-      course face table or separate course scenery.
+- [ ] Capture a non-empty live point/face sample and trace additional queued
+      objects to their source resources; establish whether another path
+      rasterizes the course face table or separate course scenery.
 - [x] Connect the parsed course parameter to pattern lookup, use the captured
       RGB565 masks, implement the camera-driven map tile loop, and display the
       partial course raster while retaining diagnostic free-camera support.

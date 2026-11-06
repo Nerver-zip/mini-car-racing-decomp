@@ -161,9 +161,14 @@ Established for the pinned course resources and renderer path:
   coordinate unit, and all seven texture samples match variant 8. This supports
   attribution to the selected vehicle. No separate scenery mesh was present in
   that captured queue. The debugger-assisted trace later displayed a Wine
-  program-error dialog, after the call and queue data had been captured. These
-  observations establish neither runtime course-face selection nor a course-
-  face raster path. See the
+  program-error dialog, after the call and queue data had been captured.
+  Fresh static analysis connects the course face table to vehicle collision
+  and ground-contact paths through `FUN_004117c0`, `FUN_00412190`, and
+  `FUN_00412ad0`; the height grid is used when no face qualifies. The type-0
+  scene-list model path reaches the separate software textured-polygon
+  renderer `FUN_004142e0`, but no flow from the course face table to that
+  renderer is established. This proves positive collision/query use, not an
+  exclusive role, live face selection, or course-face rendering. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - **Native output:** the viewer displays a partial source-derived tile raster
   for all 50 static selector-table candidate IDs (0–39 and 41–50) and retains

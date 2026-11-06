@@ -134,6 +134,19 @@ Evidence codes used in the last column. Search the cited document for the
 | `FUN_00451f30` (`0x51f30`) | Converts an x87 value to signed 64-bit integer with `FISTP` under temporary round-toward-zero control, then restores the saved control word. | `PARTIALLY_IMPLEMENTED` | `src/render/asphalt_duell_tile_renderer.cpp` (floating-to-integer conversion in the x87 lookup path) | `BEHAVIOR_VERIFIED` for conversions exercised by the generated lookup in run `20261105T042318Z-2116696` | The portable cast matches truncation toward zero for in-range values; the standalone helper's full calling and exceptional-value behavior is not reproduced. | T |
 | `FUN_00407610` (`0x7610`) | Draws a clipped course tile through the helper and lookup state. Tests row and column bounds, then writes selected RGB565 pixels. | `PARTIALLY_IMPLEMENTED` | `include/mcr/render/asphalt_duell_tile_renderer.hpp`, `src/render/asphalt_duell_tile_renderer.cpp` (`draw_asphalt_duell_tile_rgb565_clipped`, `tests/course_tile_renderer_test.cpp`) | `BEHAVIOR_VERIFIED` for all 99 visible pixels of the top-left clipped course-0 tile in run `20261105T042318Z-2116696`. | The portable path composes the full tile and writes a half-open crop; it does not reproduce the original helper's row-table setup. Other clip edges, zero-area calls and broader target cases remain unverified. | T |
 
+## MCR-07 scene submission and course-face consumers
+
+| Function (RVA) | Recovered responsibility | Impl. status | C++ counterpart | Fidelity | Known limitations | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| `FUN_00423a20` (`0x23a20`) | Projects five per-view object arrays (types 0–4) through `FUN_00423910`, then builds render-list heads with `FUN_00424610`. | `ANALYZED` | none | `NONE` | Arrays at owner offsets `+0xa54`, `+0x1b84`, `+0x88e4`, `+0x91a4`, and `+0xd024`; their identification as course scenery is not established. | T |
+| `FUN_00424610` (`0x24610`) | Routes eligible type-2 records to list `+0x1ac08`, other eligible records to `+0x1ac0c`, and depth-sorts flagged records into `+0x1ac04`. | `ANALYZED` | none | `NONE` | The list builder receives per-view arrays; the observed active-race queue contains only the DAT 261 vehicle. Other object sources and list states remain open. | T |
+| `FUN_004142e0` (`0x142e0`) | Textured software scanline rasterizer. Samples indexed texture and color-table data, then writes 16-bit output words into the per-view target. | `ANALYZED` | none | `NONE` | Reached through queued type-0 model rendering. Material descriptors, additional output formats, and any course-face-table input remain unresolved. | T |
+| `FUN_0040ab00` (`0xab00`) | Reads a selected course face and the course vertex table, then uses indexed coordinates while updating entity transform state. | `ANALYZED` | none | `NONE` | Face selection and the exact transform input semantics remain unobserved at runtime. | T |
+| `FUN_004117c0` (`0x117c0`) | Collects course-face candidates with `FUN_0044c4c0` and passes them with the vertex table to vehicle collision and ground-contact helpers. | `ANALYZED` | none | `NONE` | Positive collision/query consumer; live candidate indices and selected faces remain unobserved. | T |
+| `FUN_00412190` (`0x12190`) | Tests candidate triangle edges for ground contact, selects height, and updates per-contact state. Falls back to `FUN_0044cf80` height sampling when no face qualifies. | `ANALYZED` | none | `NONE` | Runtime contact values and exact face-byte semantics remain unknown. This supports a collision/query role, not exclusive use. | T |
+| `FUN_00412ad0` (`0x12ad0`) | Tests movement against indexed face edges and updates contact position/velocity. | `ANALYZED` | none | `NONE` | Runtime contact values and exact face-byte semantics remain unknown. | T |
+
+
 ## How to update
 
 - Add or change a row in the same PR that adds the evidence or code. One row

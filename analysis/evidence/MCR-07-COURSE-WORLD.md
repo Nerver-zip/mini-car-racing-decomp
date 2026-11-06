@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Course World Evidence"
-summary: "Course loader and tile-map evidence, one-state portable raster comparison, exact runtime tile correlations, selector candidates, and remaining rendering work."
+summary: "MCR-07 course resources, tile renderer, scene lists, face-table queries, raster comparison, and remaining environment work."
 category: evidence
 status: current
 tags:
@@ -47,13 +47,25 @@ Static instructions in `FUN_0044c6f0` establish the 512-row bounds table and
 flattened cell-offset list, and the two course-0 cells selected by the
 captured starting camera match their 1,024-byte runtime pattern buffers.
 
-**Inferred:** the 28-byte indexed face table is a spatial-query representation
-separate from the visible background raster in the captured scene. Its
-complete role is not proven; the sampled renderer mesh used separate vertex
+**Observed:** vehicle update code reaches the 28-byte indexed face records
+through candidate collection and triangle tests. `FUN_004117c0` passes course
+face candidates and the course vertex table into collision and ground-contact
+helpers; when no face qualifies, the path samples the separate height grid.
+`FUN_0040ab00` also reads the face and vertex tables while updating entity
+transform state. These are positive physics/query consumers. The generic
+scene dispatcher and the one captured active-race queue do not connect those
+face pointers to a draw call. The captured vehicle mesh uses separate vertex
 and face buffers.
 
-**Unverified:** the cause of the 1,319 remaining pixel differences, other
-clipped edges and camera states, DirectDraw mask acquisition outside the
+**Inference:** the indexed face table supports collision and ground queries.
+Its exclusive role is not proven, because aliased or indirect renderer uses
+have not been ruled out. The observed visible road, terrain, and trackside
+objects come from the course tile raster.
+
+**Unverified:** whether the 28-byte face table has any additional visual
+consumer, the source resources and placement of scenery beyond the tile-map
+raster and sampled vehicle, the cause of the 1,319 remaining pixel
+differences, other clipped edges and camera states, DirectDraw mask acquisition outside the
 captured RGB565 mode, original materials and scenery outside the captured
 background, selector-to-display name mapping, complete selectable-track
 coverage, and original/native screenshot pairs for every identified track.
@@ -86,8 +98,10 @@ and the [MCR-06 appearance evidence](MCR-06-VEHICLE-APPEARANCE.md).
 ## Static loader and consumers
 
 All addresses below refer to the hash-pinned PE with image base `0x400000`;
-RVA is VA minus `0x400000`. Ghidra instruction and call-graph exports are
-kept locally under ignored `analysis/raw/mcr07-ghidra/`.
+RVA is VA minus `0x400000`. Earlier instruction and call-graph exports are
+kept locally under ignored `analysis/raw/mcr07-ghidra/`. The 2026-11-06
+Ghidra 12.1.2 session bundle for the scene-list and collision-consumer trace
+is `analysis/raw/evidence-bundles/mcr07/mcr07-actual-render-path-20261106-v1.json`.
 
 1. `FUN_0041dd00` (RVA `0x1dd00`) calls `FUN_0044c6f0` (RVA `0x4c6f0`) at VA
    `0x41e689`, passing a course-object destination at owner offset `+0x44c0`
@@ -844,3 +858,92 @@ matches this instruction sequence. That does not verify the decoded bitstream
 for every nonzero-prefix pattern, its runtime inputs or the later RGB565
 conversion for those patterns, so it does not explain or close the 1,319
 full-frame differences.
+
+## Scene-list producer and software draw path (2026-11-06)
+
+This static trace uses the pinned EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` with
+REA/Ghidra 12.1.2. The complete retained session bundle is the ignored file
+`analysis/raw/evidence-bundles/mcr07/mcr07-actual-render-path-20261106-v1.json`.
+
+`FUN_004215c0` calls the course tile pass and then `FUN_00423c50`; the frame
+path calls `FUN_00423a20` before scene submission. Its resolved callers include
+`FUN_004215c0` (call-graph Evidence `ev_e6ceb0db713ad10401b3a0df98ef8ea7cfc8858cd5a0786a89d0971916e9a99c`).
+In `FUN_00423a20` (RVA `0x23a20`), category arrays at owner offsets `+0xa54`,
+`+0x1b84`, `+0x88e4`, `+0x91a4`, and `+0xd024` are tagged with types 0–4,
+respectively, then projected through `FUN_00423910` and linked by
+`FUN_00424610` (pseudocode Evidence `ev_2db3b37ff74ac5adb645a84a2d5d30d2c907327f452f5b6cb37f222a58a280ae`,
+instruction Evidence `ev_aa3d385194488022dd409d79e7e1a706e32ed935823e622ff50a7f83decc40a8`).
+`FUN_00423910` writes projected x/y/depth fields after float-to-integer
+conversion and screen-coordinate clamping (Evidence
+`ev_f37c75dc7bcaee49ca7e17fb9839a92cc5518125da7cfa9554a51d205cfdbc96`).
+
+`FUN_00424610` (RVA `0x24610`, pseudocode Evidence
+`ev_3ce1e5becafa0197b020ddad26df3c2fc31e6e69917340eff564e05d712818f6`)
+links eligible type-2 records to scene head `+0x1ac08`, other eligible records
+to `+0x1ac0c`, and depth-sorts flagged records into `+0x1ac04`. In
+`FUN_00423c50` (RVA `0x23c50`), the `+0x1ac0c` type-0 path reaches
+`FUN_004137a0`; type 1 reaches the clipped indexed-bitmap path
+`FUN_00401120`. The sorted `+0x1ac04` list has type-specific branches for
+model geometry and several other renderers. The trace identifies the queue
+and dispatch structure; it does not show that any of these arrays are
+course-specific scenery sources. See pseudocode Evidence
+`ev_e54b2f61698b53d0364cb3a9e7e639b6e824dc2598a2e166a31c1eaaacdaf204` and
+resolved callees Evidence
+`ev_fe985b5ec19abd30a848d44f492e460970f4fa847fe3de2f44f9f75db4c5ce4c`.
+
+The type-0 model path in `FUN_004137a0` (RVA `0x137a0`, Evidence
+`ev_6c410afb2d333ef2fe0ba4b4b5be71803424cd5d7df972910181c08e5d2ca22b`)
+prepares projected face rows and calls `FUN_00413df0` (RVA `0x13df0`,
+Evidence `ev_964a0b7ecd1cde99a6f732adbc70d401dc15ebd4f438273ec9495421adc802d4`).
+That dispatcher selects textured or flat-color face paths. In
+`FUN_004142e0` (RVA `0x142e0`, pseudocode Evidence
+`ev_4c6c23f3926bf5194490629c6b1ae87b5f4bd47e433c81a5142dad0564aa24d7`),
+the textured path walks polygon scanlines, samples indexed texture and
+color-table data, and writes 16-bit output words. VA `0x414819` is the
+halfword store to the destination span (assembly Evidence
+`ev_36db83f834eac8ecadabecc345778a2b87c7693116a694e82b55b66608bde9bb`).
+This establishes a software textured-polygon draw path for queued model
+objects. It does not establish that the course face table feeds that path;
+the active-race queue sample still contains only the vehicle mesh attributed
+to DAT 261.
+
+## Course face table: positive collision and ground-query consumers (2026-11-06)
+
+`FUN_004117c0` (RVA `0x117c0`) collects candidate faces using
+`FUN_0044c4c0`, then passes the course vertex pointer from `+0x3850`, the
+candidate pointer from `+0x3858`, and the candidate count to two vehicle
+collision/contact helpers. The instructions at VAs `0x411884–0x4118a2` call
+`FUN_00412ad0`; VAs `0x4118b4–0x4118c5` call `FUN_00412190` (assembly
+Evidence `ev_8da8120ff79553e6bdcffd9453890af3202ef4f44c3d845164df21019d579867`).
+
+`FUN_00412190` (RVA `0x12190`) tests candidate triangle edges, selects a
+ground height through `FUN_00412430`, and updates per-contact state through
+`FUN_004128f0`. If no candidate qualifies, it calls `FUN_0044cf80` to sample
+the course height field. The callsites are VAs `0x41225f`, `0x4123f1`, and
+`0x412410` (pseudocode Evidence
+`ev_aa773d80f9b37f66cd81de9a55db259a4395e631aed4e4ffeb03d92f6a564567`,
+assembly Evidence `ev_f71275249405d510bb5bfd1e99e24ddf33548ebf4339d2bc3d6fc2b9b65d7712`).
+`FUN_00412ad0` (RVA `0x12ad0`) checks movement against indexed face edges and
+updates contact position/velocity; VA `0x412e35` calls the contact-state
+helper `FUN_004128f0` (pseudocode Evidence
+`ev_462f0785d82a1d1ca4828e4fd82c61739e8813c0c384cfe440f2734dd3df4427`,
+assembly Evidence `ev_1b043b96d82e47d448e21a728e754077c0d90af3c8e4419005414e21592eb0fb`).
+
+`FUN_0040ab00` (RVA `0xab00`) also reads the course face pointer at `+0x3854`
+and vertex pointer at `+0x3850` (VAs `0x40ab9c` and `0x40aba2`), walks 28-byte
+face records, and uses their vertex indices while updating entity transform
+state (pseudocode Evidence
+`ev_f1392a1332601f755e4deb2f7253db3c5a911e8b6f19bb3f91a221998d25e6fb`,
+assembly Evidence `ev_3fa11f5ce2768c38bb2507ae142633cb0b95e4203318359436ff41727699ceda`).
+
+A bounded scan for the exact little-endian dword encodings of offsets
+`+0x3850` and `+0x3854` found references in the course loader, spatial lookup
+helpers, `FUN_0040ab00`, and `FUN_004117c0` (Evidence
+`ev_087ac089220290a5ca2c9e3fee2853e5d3211029ad0d2bdb0af48af259ed609e` and
+`ev_5cdb6ade5a800f8f5a6a3d1d0269c03023686de99038a1ec7acdb7d84e266d72`).
+The scan found no matching displacement byte pattern in `FUN_00423c50`,
+consistent with its separate scene-list path. This byte scan can miss
+register-relative or aliased accesses and is not proof that no other renderer
+can consume the face table. No live candidate index or selected face has been
+captured; its additional visual role remains open.
