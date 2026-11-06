@@ -292,8 +292,9 @@ native-viewer match. In the Liga G stage 1 route, run
 `20261106T071148Z-2843693` observed raw course resource 30 and zero AL returns
 at both tile-render gates before the generic pass. The indexed fields checked
 by both helpers were zero, matching x86 branches that return before the
-DirectDraw lock wrapper; its screenshot still shows the volcanic course. The
-field meanings and background source/lifetime are unresolved. A resource-0
+DirectDraw lock wrapper; the pre-generic target already contained the road,
+bridge, volcanic terrain, barriers, and gantry before the generic vehicle pass.
+The field meanings and background source/lifetime are unresolved. A resource-0
 pre-race sample still had zero point samples. Thus
 collision/query use is established, while exclusive role, a live non-empty
 face selection, scenery submissions, and a course-face raster path remain

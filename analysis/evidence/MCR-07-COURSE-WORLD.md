@@ -1103,13 +1103,16 @@ sample without attributing them to a DirectDraw Lock failure. The meanings
 and initialization of the indexed helper fields remain unknown.
 
 Both tile-render calls at VAs `0x421718` and `0x42176e` were skipped before
-the generic scene call at `0x421880`. That call again queued one
-type-0/group-0, 198-vertex/318-face mesh at `(6783, 2022, 3963)` with angles
-`(0, 0, 0)`; the other two lists were empty. The isolated screen capture
-shows the race road and bridge, volcanic terrain, gantry, vehicle, and HUD.
-This establishes that the screen presents an active course scene while these
-two tile-helper paths return early in this sampled update; it does not identify
-which earlier or alternate draw path supplied the background.
+the generic scene call at `0x421880`. Immediately before that call, the trace
+copied the full 640×480 RGB565 target at `0x2c70020` with 640-word pitch.
+Visual inspection of this pre-generic target shows the race road and bridge,
+volcanic terrain, barriers, and gantry already present, without the car. The
+generic scene call then queued one type-0/group-0, 198-vertex/318-face mesh at
+`(6783, 2022, 3963)` with angles `(0, 0, 0)`; the other two lists were empty.
+The later isolated screen capture shows the vehicle and HUD over that scene.
+This establishes that the background is present in the target before the
+generic object pass in this sampled update. It does not distinguish a retained
+previous-frame image from another earlier background draw path.
 
 A probe in run `20261106T070236Z-2841488` had stopped at the shared lock
 wrapper for an unrelated main-view call whose wrapper return address was
@@ -1122,6 +1125,8 @@ remains local under
 `336115a3401dd35aa467142bcdf1d8e9a549d81d85632cb301dc6c286917caa7`,
 `map-call-gdb.log` SHA-256
 `3563fe109e856728f0c67814de5e03c0158effe5be44323640ed98171a0dae15`,
+`map-call-scene-target-before-generic.rgb565` SHA-256
+`a948b2080829de2b77e4b939df1c7d095428e8df2ea0d60fab87e86a127a362d`,
 `picker-115s.ppm` SHA-256
 `b5e91a4a9c0324caadeba4c199498ebdfe8a891cb7cc6f6a7b9c62832fcd52c6`, and
 `screen.png` SHA-256

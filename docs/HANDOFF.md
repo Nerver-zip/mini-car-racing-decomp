@@ -99,8 +99,9 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   run `20261106T071148Z-2843693`, the active G1 route selected raw resource
   `0x1e`; both tile-render gates returned zero because their indexed helper
   fields were zero and the x86 paths returned before the lock wrapper, while
-  the captured screen still shows the volcanic course. The field meanings and
-  the source and lifetime of that visible background remain unresolved. The
+  the captured pre-generic target already contains the road, bridge, volcanic
+  terrain, barriers, and gantry. The field meanings and the source and lifetime
+  of that background remain unresolved. The
   28-byte course face table has a static spatial path
   through `FUN_0044c640`, `FUN_00421d70`, and per-frame candidate collection in
   `FUN_0044c4c0`, but no draw path from those faces is established. The course
@@ -240,9 +241,10 @@ share the same pose; one sample after a 2-second Up input has a different
 position. This is cross-run runtime evidence, not a native-viewer match. In
 G1 resource-30 run `20261106T071148Z-2843693`, both tile-render gates returned
 zero because their indexed helper fields were zero, and the x86 zero branches
-returned before the lock wrapper. The captured screen still shows the course
-background. The field meanings and the source or lifetime of that background
-remain open.
+returned before the lock wrapper. The target captured immediately before the
+generic pass already contained the course background; the later screen capture
+shows the vehicle and HUD over that scene. The field meanings and the source
+or lifetime of that background remain open.
 One isolated pre-race entry for resource 0 had zero point samples. The next
 work is to connect car placement, trace more scene objects and resources,
 establish selectable categories beyond Liga G, and produce a full-scene view
