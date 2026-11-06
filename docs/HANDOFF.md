@@ -95,7 +95,13 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   stationary run's `(6783, 2022, 3963)`, angles `(0, 0, 0)`, a cross-run
   observation consistent with vehicle motion. The other two list heads were
   empty again; no additional object source or same-frame native pose match was
-  established. The 28-byte course face table has a static spatial path
+  established. Five later no-input traces repeat the stationary pose. In
+  run `20261106T071148Z-2843693`, the active G1 route selected raw resource
+  `0x1e`; both tile-render gates returned zero because their indexed helper
+  fields were zero and the x86 paths returned before the lock wrapper, while
+  the captured screen still shows the volcanic course. The field meanings and
+  the source and lifetime of that visible background remain unresolved. The
+  28-byte course face table has a static spatial path
   through `FUN_0044c640`, `FUN_00421d70`, and per-frame candidate collection in
   `FUN_0044c4c0`, but no draw path from those faces is established. The course
   object's 268-vertex and 270-face tables remain distinct from the vehicle;
@@ -185,13 +191,17 @@ MCR-07 follow-up questions:
    `FUN_00412ad0`), plus an entity transform update (`FUN_0040ab00`). The
    scene-list preparation path (`FUN_00423a20`/`FUN_00424610`) and model
    software raster path (`FUN_004137a0`/`FUN_004142e0`) are also traced, but
-   no course-face-to-draw path is established. Three active-race samples have
+   no course-face-to-draw path is established. Seven active-race samples have
    only the 198-vertex/318-face vehicle-like mesh in the depth-sorted list;
-   the other two lists are empty in all three. Two no-input samples share the
+   the other two lists are empty in all seven. Six no-input samples share the
    stationary pose. One sample followed a 2-second Up input and records a
-   different node position. Capture a non-empty live face candidate/contact,
-   trace additional objects to their source resources, and connect the
-   vehicle pose to the native course background.
+   different node position. In run `20261106T071148Z-2843693`, both tile-call
+   gates returned zero for raw resource 30 because their indexed helper fields
+   were zero and the pinned x86 branches returned before the DirectDraw lock
+   wrapper; the screenshot still shows the volcanic scene. The meanings of
+   those fields and the background source remain open. Capture a non-empty
+   live face candidate/contact, trace additional objects to their resources,
+   and connect the vehicle pose to the native course background.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -223,16 +233,20 @@ collision and ground-contact queries, with the height grid used when no face
 candidate qualifies. The table is separate from the observed tile-map draw
 path; no renderer consumer is established, and an exclusive physics-only role
 is not proven. The frame builds five typed object arrays into three scene
-lists; type-0 models reach a software textured-polygon raster path. Three
+lists; type-0 models reach a software textured-polygon raster path. Seven
 active-race samples contain one 198-vertex/318-face vehicle-like mesh in the
-depth-sorted list and null heads in the other two lists. Two no-input samples
-share the same pose; a 2-second Up input preceded the third sample whose node
-position differs. This is cross-run runtime evidence, not a native-viewer
-match. One isolated pre-race entry for resource 0 had zero point samples.
-The next work is to connect car placement, trace additional scene objects and
-their source resources, establish selectable categories beyond Liga G, and
-produce a full-scene view with camera-aligned comparisons across more camera
-states.
+depth-sorted list and null heads in the other two lists. Six no-input samples
+share the same pose; one sample after a 2-second Up input has a different
+position. This is cross-run runtime evidence, not a native-viewer match. In
+G1 resource-30 run `20261106T071148Z-2843693`, both tile-render gates returned
+zero because their indexed helper fields were zero, and the x86 zero branches
+returned before the lock wrapper. The captured screen still shows the course
+background. The field meanings and the source or lifetime of that background
+remain open.
+One isolated pre-race entry for resource 0 had zero point samples. The next
+work is to connect car placement, trace more scene objects and resources,
+establish selectable categories beyond Liga G, and produce a full-scene view
+with camera-aligned comparisons across more camera states.
 Continue to defer gameplay and physics
 until their own evidence and scope are ready.
 

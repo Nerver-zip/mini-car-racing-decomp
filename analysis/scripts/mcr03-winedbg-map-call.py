@@ -1106,6 +1106,7 @@ disable 13
 continue
 end
 disable 13
+set $mcr07_lock_result_count = 0
 break *0x421712
 commands 14
 silent
@@ -1118,6 +1119,55 @@ commands 15
 silent
 printf "MCR07_COURSE_TILE_CALLSITE site=0x421768 owner=%#x course_object=%#x selected_course_resource_raw=%#x target=%#x x0=%d y0=%d x1=%d y1=%d pitch=%d camera_x=%d camera_y=%d\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(unsigned int *)$esp, *(int *)($esp + 4), *(int *)($esp + 8), *(int *)($esp + 12), *(int *)($esp + 16), *(int *)($esp + 20), *(int *)($esp + 24), *(int *)($esp + 28)
 disable 15
+continue
+end
+break *0x4216ee
+commands 16
+silent
+printf "MCR07_COURSE_TILE_GATE site=0x4216ee owner=%#x course_object=%#x selected_course_resource_raw=%#x loop_count=%u return_al=%u\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(unsigned int *)($esi + 0x41000), $al
+disable 16
+continue
+end
+break *0x421744
+commands 17
+silent
+printf "MCR07_COURSE_TILE_GATE site=0x421744 owner=%#x course_object=%#x selected_course_resource_raw=%#x loop_count=%u return_al=%u\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(unsigned int *)($esi + 0x41000), $al
+disable 17
+continue
+end
+break *0x4418c0
+commands 18
+silent
+set $mcr07_tile_helper_return = *(unsigned int *)$esp
+if $mcr07_tile_helper_return == 0x4216ee
+set $mcr07_tile_index = *(unsigned int *)($esp + 4)
+printf "MCR07_COURSE_TILE_HELPER site=0x4418c0 caller=%#x helper=%#x index=%u slot_3c8=%#x slot_3b8=%#x\\n", $mcr07_tile_helper_return, $ecx, $mcr07_tile_index, *(unsigned int *)($ecx + $mcr07_tile_index * 4 + 0x3c8), *(unsigned int *)($ecx + $mcr07_tile_index * 4 + 0x3b8)
+disable 18
+end
+continue
+end
+break *0x441960
+commands 19
+silent
+set $mcr07_tile_helper_return = *(unsigned int *)$esp
+if $mcr07_tile_helper_return == 0x421744
+set $mcr07_tile_index = *(unsigned int *)($esp + 4)
+printf "MCR07_COURSE_TILE_HELPER site=0x441960 caller=%#x helper=%#x index=%u slot_3b8=%#x slot_3c8=%#x\\n", $mcr07_tile_helper_return, $ecx, $mcr07_tile_index, *(unsigned int *)($ecx + $mcr07_tile_index * 4 + 0x3b8), *(unsigned int *)($ecx + $mcr07_tile_index * 4 + 0x3c8)
+disable 19
+end
+continue
+end
+break *0x4413e0
+commands 20
+silent
+set $mcr07_lock_return_site = *(unsigned int *)($esp + 0x8c)
+if $mcr07_lock_return_site == 0x441950 || $mcr07_lock_return_site == 0x441a28
+set $mcr07_lock_result_count = $mcr07_lock_result_count + 1
+printf "MCR07_DDRAW_LOCK_RESULT count=%u hresult=%#x surface=%#x wrapper_return=%#x\\n", $mcr07_lock_result_count, $eax, $edi, $mcr07_lock_return_site
+if $mcr07_lock_result_count >= 4
+disable 20
+end
+end
 continue
 end
 continue

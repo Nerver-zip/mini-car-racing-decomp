@@ -172,11 +172,17 @@ Established for the pinned course resources and renderer path:
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
   A later started-race trace after a validated 2-second Up input observed one
   type-0/group-0 node at `(8011,1584,22798)`, angles `(57681,0,0)`, with a
-  198-vertex/318-face renderer. Two no-input samples had the same mesh counts
+  198-vertex/318-face renderer. Six no-input samples had the same mesh counts
   and pose at `(6783,2022,3963)`, angles `(0,0,0)`. This cross-run pose
   difference is consistent with motion; it is not a same-run delta or
-  native-viewer match. The other two sampled lists were empty in all three
-  runs, so this adds no separate scenery submission evidence.
+  native-viewer match. The other two sampled lists were empty in all seven
+  runs, so this adds no separate scenery submission evidence. In the Liga G
+  stage 1 route, run `20261106T071148Z-2843693` read raw resource 30 and
+  observed zero AL returns at both course-tile gates before generic submission.
+  Both helpers had zero indexed gate fields and returned before their
+  DirectDraw lock wrapper; the captured screen still shows the volcanic course.
+  The field meanings and visible background source remain unresolved; see the
+  [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - **Native output:** the viewer displays a partial source-derived tile raster
   for all 50 static selector-table candidate IDs (0–39 and 41–50) and retains
   the diagnostic height/triangle free-camera view. Each candidate produced a

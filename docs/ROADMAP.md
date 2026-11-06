@@ -281,16 +281,23 @@ face edges. The ground path falls back to the separate height grid.
 transform state. A distinct static model path prepares five typed object
 arrays, builds three scene lists, and rasterizes queued type-0 geometry with
 indexed textures. Neither that path nor the captured generic-scene body
-establishes a course-face draw consumer. Two no-input active-race list samples
-contain the same 198-vertex/318-face vehicle-like mesh at the same pose; in
-one sample it is attributed to DAT 261 (row 2, variant 8). Its mesh tables are
-separate from the course object's 268 vertices and 270 faces. A later sample
-after a 2-second Up input captured a vehicle-like node with a different
-position and angles. The other two lists were empty in all three sampled runs.
-This is cross-run pose evidence, not a same-run delta or native-viewer match.
-A resource-0 pre-race sample still had zero point samples. Thus collision/query
-use is established, while exclusive role, a live non-empty face selection,
-scenery submissions, and a course-face raster path remain open.
+establishes a course-face draw consumer. Six no-input active-race list
+samples contain the same 198-vertex/318-face vehicle-like mesh at the same
+pose; in one sample it is attributed to DAT 261 (row 2, variant 8). Its mesh
+tables are separate from the course object's 268 vertices and 270 faces. A
+sample after a 2-second Up input captured a vehicle-like node with a
+different position and angles. The other two lists were empty in all seven
+sampled runs. This is cross-run pose evidence, not a same-run delta or
+native-viewer match. In the Liga G stage 1 route, run
+`20261106T071148Z-2843693` observed raw course resource 30 and zero AL returns
+at both tile-render gates before the generic pass. The indexed fields checked
+by both helpers were zero, matching x86 branches that return before the
+DirectDraw lock wrapper; its screenshot still shows the volcanic course. The
+field meanings and background source/lifetime are unresolved. A resource-0
+pre-race sample still had zero point samples. Thus
+collision/query use is established, while exclusive role, a live non-empty
+face selection, scenery submissions, and a course-face raster path remain
+open.
 
 - [x] Trace `FUN_0041dd00` → `FUN_0044c6f0`, the spatial consumers, and the
       visible background path through `FUN_0044bd80` and the tile helpers.

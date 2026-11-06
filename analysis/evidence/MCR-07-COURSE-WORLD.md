@@ -1032,3 +1032,97 @@ out, while GDB detached cleanly. Local-only logs and captures remain under
 `df8da180792647be161d73c2bd4091447007e5393547809c6d5748822c02867d`, and
 `picker-140s.ppm` SHA-256
 `f1e872d7b31e8caf68ab657d845e3b3a023063275c00f03dbb2ef420a7c26d0f`.
+
+## Active-race tile-render gate sample (2026-11-06)
+
+Run `20261106T064925Z-2838609` replayed the same verified Liga G stage 1
+selection route; each Liga has five stages. It used the pinned executable
+SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+The headless Xvfb smoke passed in run `20261106T064909Z-2838453`; mounted and
+repository hashes matched after the bounded game run. No game input was sent.
+The active-race clock gate observed changes `[468, 348]`.
+
+At `FUN_004215c0` (RVA `0x215c0`), the pinned x86 instructions call
+`FUN_004418c0` at VA `0x4216e9`, test AL at `0x4216ee`, then jump at
+`0x4216f0` to `0x421729` when AL is zero. The later `FUN_00441960` call is at
+`0x42173f`; its result is tested at `0x421744`, with a zero branch at
+`0x421746` to `0x42177f`. The conditional course-tile calls are at VAs
+`0x421718` and `0x42176e`, respectively. In the runtime trace, breakpoints at
+both test instructions reported `return_al=0`, `loop_count=1`, and
+`selected_course_resource_raw=0x1e` (DAT 30). Thus, for the sampled loop,
+both `FUN_0044bd80` calls were skipped before generic scene submission at
+`0x421880`. Both tile-call-site breakpoints were armed and neither fired
+before the two observed generic-scene calls.
+
+The first generic-scene sample again contained one type-0/group-0 node at
+`(6783, 2022, 3963)`, angles `(0, 0, 0)`; the other two sampled list heads
+were null. The 140-second Xvfb capture still shows the volcanic road,
+trackside terrain, car, and race HUD. This run did not inspect the helper
+inputs, so the reason for the zero returns was unresolved at this point. A
+later trace of the same route is described below.
+
+An earlier no-input trace `20261106T064038Z-2836414` armed both tile-call-site
+breakpoints and likewise observed two generic-scene calls without either tile
+call marker; it motivated probing the return tests. The latest run ended at
+its 150-second bound with status 124, while GDB detached cleanly. Raw evidence
+remains local under
+`analysis/raw/runtime-traces/mcr03/followup/20261106T064925Z-2838609/`:
+`map-call-entry.log` SHA-256
+`375b70bdb98048cf6d63229c730c652a4ace72d2ad94d40103357e328d6a4010`,
+`map-call-gdb.log` SHA-256
+`f7ffbbd60bdc317dc836c998af09bbb42fa08b536634181e1d5a6dd673598ecf`,
+`picker-115s.ppm` SHA-256
+`f0439e01a013f03dd9d7881f99d6ff70bef40396016610c47585a780fc6b96b2`, and
+`screen.png` SHA-256
+`3783bfb71d390591141078e03a6b636ed73229318cf223dc0021a6091b1d2757`.
+
+## Active-race tile-helper input trace (2026-11-06)
+
+Run `20261106T071148Z-2843693` repeated the verified Liga G stage 1 route
+(five stages per Liga), using the pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT
+SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+The isolation smoke passed in run `20261106T071127Z-2843510`; no game input
+was sent, the active-race clock gate observed changes `[279, 468]`, and
+post-run artifact hashes matched.
+
+At `FUN_004215c0` (RVA `0x215c0`), the trace again sampled raw course resource
+`0x1e` (DAT 30), loop count 1, and `return_al=0` at VAs `0x4216ee` and
+`0x421744`. This run also broke at each helper entry. At
+`FUN_004418c0` (VA `0x4418c0`, RVA `0x418c0`), index 0 had field
+`[helper+0x3c8]=0`. The pinned x86 instructions test that value at VA
+`0x4418cb` and return AL=0 at `0x4418cf–0x4418d1` when it is zero. At
+`FUN_00441960` (VA `0x441960`, RVA `0x41960`), index 0 had
+`[helper+0x3b8]=0`; instructions at `0x44196c–0x441973` take the same
+zero-return path. The nonzero paths call `FUN_004413a0` at VAs `0x44194a` and
+`0x441a23`; neither helper reached that wrapper in this sample. The
+`MCR07_DDRAW_LOCK_RESULT` filter for those two wrapper return sites logged no
+tile-helper lock result. This explains the observed gate returns for this
+sample without attributing them to a DirectDraw Lock failure. The meanings
+and initialization of the indexed helper fields remain unknown.
+
+Both tile-render calls at VAs `0x421718` and `0x42176e` were skipped before
+the generic scene call at `0x421880`. That call again queued one
+type-0/group-0, 198-vertex/318-face mesh at `(6783, 2022, 3963)` with angles
+`(0, 0, 0)`; the other two lists were empty. The isolated screen capture
+shows the race road and bridge, volcanic terrain, gantry, vehicle, and HUD.
+This establishes that the screen presents an active course scene while these
+two tile-helper paths return early in this sampled update; it does not identify
+which earlier or alternate draw path supplied the background.
+
+A probe in run `20261106T070236Z-2841488` had stopped at the shared lock
+wrapper for an unrelated main-view call whose wrapper return address was
+`0x441732`. That observation is not a result from either tile helper. The
+present run's caller-filtered probe avoids that ambiguity. Its bounded runner
+ended with status 124 at 150 seconds, while GDB detached cleanly. Raw evidence
+remains local under
+`analysis/raw/runtime-traces/mcr03/followup/20261106T071148Z-2843693/`:
+`map-call-entry.log` SHA-256
+`336115a3401dd35aa467142bcdf1d8e9a549d81d85632cb301dc6c286917caa7`,
+`map-call-gdb.log` SHA-256
+`3563fe109e856728f0c67814de5e03c0158effe5be44323640ed98171a0dae15`,
+`picker-115s.ppm` SHA-256
+`b5e91a4a9c0324caadeba4c199498ebdfe8a891cb7cc6f6a7b9c62832fcd52c6`, and
+`screen.png` SHA-256
+`14e14f956cd4603b14d801327338ecdcd0c045a9c53fa83e5501da9e080c3a1a`.
