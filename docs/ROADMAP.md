@@ -263,6 +263,12 @@ blue route highlight animates; input-stepped five-stage sequences and
 race/resource correlations map Liga A through Liga G to candidate resources
 0–4, 5–9, 10–14, 15–19, 20–24, 25–29, and 30–34, respectively.
 
+A stable-window selector run (`20261106T030414Z-2746599`) sent five further
+`>>` presses while the visible label remained Liga G. After confirmation, the
+DAT trace read candidate 30 (G stage 1) in full. This route did not expose
+row-7 candidate 35; alternate selector paths and live row/slot values remain
+unverified.
+
 Static analysis now connects the 28-byte course-face table to vehicle
 collision and ground-contact queries: `FUN_004117c0` gathers candidate faces,
 `FUN_00412190` tests ground contact, and `FUN_00412ad0` checks movement against
@@ -348,8 +354,9 @@ showed a Wine program-error dialog after the queue had been captured.
       partial course raster while retaining diagnostic free-camera support.
 - [ ] Investigate the 1,319 remaining pixels and compare more camera and clip
       states; other tracks and display formats remain unverified.
-- [ ] Continue selector traversal and race/resource checks across categories
-      beyond Liga G, preserving five-stage coverage for each Liga.
+- [ ] Probe alternate selector paths and live row/slot state for static row 7;
+      continue race/resource checks beyond Liga G while preserving five-stage
+      coverage for each Liga.
 - [ ] Improve native map-camera coverage for Liga A stages 2 and 3, then
       extend source-derived original/native comparisons to remaining categories.
 - [x] Pass the full local `dev` 28/28 and graphics-free `core` 26/26 gates for
@@ -362,8 +369,9 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to extend stage/resource mapping across selector categories beyond
-Liga G and improve default map-camera coverage for the visibly incomplete Liga
+step is to inspect alternate access to static row 7 and sample live selector
+state, then extend stage/resource mapping across categories beyond Liga G and
+improve default map-camera coverage for the visibly incomplete Liga
 A rasters and Liga B stage 1. In parallel, connect the attributed vehicle pose to
 the native course background, capture a non-empty runtime face query, and
 trace additional scene submissions. Then compare each verified track and

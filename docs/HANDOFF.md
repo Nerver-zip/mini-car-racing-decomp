@@ -49,7 +49,11 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
   camera-aligned.
   Static row 7 contains candidates 35–39, but its visible category and
   runtime availability are unknown; category mappings beyond Liga G remain
-  open.
+  open. The owner confirmed five stages per Liga. In stable run
+  `20261106T030414Z-2746599`, five more `>>` presses at the visible Liga G
+  selector left its label at G; confirmation loaded candidate 30 (G stage 1),
+  so this tested route did not expose row 7. Other selector paths and the live
+  row/slot fields remain unresolved.
 - The original course background path is traced through `FUN_0044bd80` and
   its tile helpers. One isolated run captured the complete 640×460 RGB565
   background and a tile's decoder/color/lookup buffers. Portable code now
@@ -131,13 +135,15 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   35–39, but its visible label and runtime availability are unknown. A
   separate text range includes Liga I/J and Moon/Mond strings without a
   proven link to row 7. Another bounded route shows Liga A–G; three more `>>`
-  presses at G left the label unchanged. Two bounded `Zufall` samples showed
-  F; confirming the repeated sample loaded candidate 28 (Liga F stage 4). An
+  presses at G left the label unchanged. A stable-window run with five more
+  `>>` presses at G also showed G; after confirmation it loaded candidate 30
+  (stage 1), not a row-7 candidate. Two bounded `Zufall` samples showed F;
+  confirming the repeated sample loaded candidate 28 (Liga F stage 4). An
   extra `>>` at G loaded candidate 30 (stage 1). A fast ten-click `>` probe
   ended at G stage 5 (candidate 34), but does not establish which clicks
-  registered. Two 2026-11-06 attempts stayed at the main menu and are excluded
-  from selector evidence. The full category inventory and all stage/resource
-  mappings beyond Liga G are open. See the
+  registered. Two earlier 2026-11-06 attempts that stayed at the main menu
+  remain excluded from selector evidence. Other routes and the live row/slot
+  fields are still unresolved. See the
   [MCR-07 candidate matrix](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 
 ## Open questions
@@ -159,11 +165,13 @@ MCR-07 follow-up questions:
 2. Extend the observed five-stage sequences across selectable categories
    beyond Liga G. Static row 7 contains candidates 35–39, but its visible
    label and runtime availability remain unknown; the text strings Liga I/J
-   and Moon/Mond are not linked to it. Confirm each visible label, sample the
-   live row/slot fields, correlate resource reads, and collect race captures.
-   The total category count remains open. The two 2026-11-06 attempts that
-   stayed at the main menu are excluded; stabilize the game window before the
-   next input sequence.
+   and Moon/Mond are not linked to it. A stable-window run reached Liga G;
+   five additional `>>` presses left the label at G, and confirmation loaded
+   candidate 30 (G stage 1). This tests one selector route and does not rule
+   out other entry paths. Sample the live row/slot fields, correlate any
+   newly reached category with resource reads, and collect race captures.
+   The owner confirmed five stages per Liga; the total category count remains
+   open. The two earlier 2026-11-06 attempts at the main menu remain excluded.
 3. The static course-face table is now connected to vehicle collision and
    ground-contact queries (`FUN_004117c0`, `FUN_00412190`, and
    `FUN_00412ad0`), plus an entity transform update (`FUN_0040ab00`). The

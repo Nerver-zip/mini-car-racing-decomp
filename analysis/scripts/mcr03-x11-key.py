@@ -11,6 +11,7 @@ import sys
 import time
 
 from PIL import Image, ImageChops
+from mcr03_x11_window import wait_for_stable_pointer_window
 
 
 RACE_START_LAMP_REGION = (270, 80, 360, 155)
@@ -147,26 +148,12 @@ def main() -> int:
         x11.XSync(display, 0)
 
         root = x11.XDefaultRootWindow(display)
-        target = root
-        for _ in range(32):
-            root_return = ctypes.c_ulong()
-            child_return = ctypes.c_ulong()
-            root_x = ctypes.c_int()
-            root_y = ctypes.c_int()
-            window_x = ctypes.c_int()
-            window_y = ctypes.c_int()
-            mask = ctypes.c_uint()
-            if not x11.XQueryPointer(
-                display, target, ctypes.byref(root_return), ctypes.byref(child_return),
-                ctypes.byref(root_x), ctypes.byref(root_y), ctypes.byref(window_x),
-                ctypes.byref(window_y), ctypes.byref(mask),
-            ):
-                break
-            if child_return.value in (0, target):
-                break
-            target = child_return.value
-        if target == root:
-            raise SystemExit("no application window is under the focus coordinate")
+        try:
+            target, stable_seconds = wait_for_stable_pointer_window(
+                x11, display, root
+            )
+        except TimeoutError as error:
+            raise SystemExit(str(error)) from error
         x11.XSetInputFocus(display, target, 2, 0)
         x11.XSync(display, 0)
         focus = ctypes.c_ulong()
@@ -242,6 +229,7 @@ def main() -> int:
                     f"({helper_result.returncode}): {detail}"
                 )
             print(
+                f"window 0x{target:x} stable for {stable_seconds:.2f}s; "
                 f"{gate_detail}; focused X11 window 0x{focus.value:x}; "
                 f"Wine SendInput helper completed for {key_name} held {hold_ms} ms; "
                 f"{helper_log or 'helper returned success without a result log'}"
@@ -258,6 +246,7 @@ def main() -> int:
         x11.XSync(display, 0)
         detail = f"held {key_name} for {hold_ms} ms" if hold_ms else f"sent {key_name}"
         print(
+            f"window 0x{target:x} stable for {stable_seconds:.2f}s; "
             f"{gate_detail + '; ' if gate_detail else ''}focused X11 window "
             f"0x{focus.value:x}; {detail} at ({x},{y}) "
             f"on private display {os.environ['DISPLAY']}"

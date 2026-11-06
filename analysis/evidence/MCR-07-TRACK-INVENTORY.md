@@ -803,10 +803,41 @@ Evidence IDs in the bundle:
   `ev_acfabca4b1ae443583f5fa184ef09b1c70057ab14c54872e93867fae4df15379`
   and `ev_a8e7e57cd6df2fa9b7bf473ffedbb4c49556c6c662fedaef5c1f806010359ed1`.
 
-Two follow-up headless runs, `20261106T020315Z-2696749` and
+Two earlier headless runs, `20261106T020315Z-2696749` and
 `20261106T020857Z-2701648`, passed isolation smoke and canonical hash checks
-but their captures remained at the main menu. In the second run, early clicks
-targeted transient X11 windows instead of the stable game window. Neither run
-is selector or track evidence. The next runtime probe must first confirm the
-stable game window, then record the visible label, live row/slot fields, and
-complete post-confirmation DAT resource reads.
+but remained at the main menu. In the second run, early clicks targeted
+transient X11 windows; neither run is selector or track evidence.
+
+## Stable selector navigation and post-G confirmation (2026-11-06)
+
+Run `20261106T030414Z-2746599` passed the Xvfb isolation smoke and verified
+the pinned executable and DAT hashes in both the repository and read-only
+mount. The updated input helpers waited for the same non-root X11 window to
+remain under the pointer for three observations before focusing it. All 25
+click logs identify game window `0x800042`, stable for 0.20–0.21 seconds.
+The accepted captures at runner seconds 117 and 118 visibly show `Liga G`
+after five additional clicks on the selector's `>>` control. The owner's
+five-stage-per-Liga clarification distinguishes these league-control inputs
+from extra stage choices.
+
+The run confirmed the selection at runner second 119 and entered the active
+race. A path-filtered DAT trace read candidate 30 in full: 7,187,504 bytes at
+offset 157,970,688, across 72 read calls and one contiguous range, with zero
+failed reads. The tracked matrix maps candidate 30 to Liga G stage 1. The
+five additional `>>` inputs therefore did not expose row-7 candidate 35 on
+this tested route, despite a changed route highlight in the small preview.
+This does not rule out another route to row 7 or establish the runtime role of
+all row-7 candidates. The live `+0x3054`/`+0x3058` row/slot values remain
+unsampled.
+
+The visible label was recorded in `picker-117s.png` (SHA-256
+`08f727c398b772fa9d4e779963edad42b177153b3f20fe6e2db2463aea534d58`) and
+`picker-118s.png` (SHA-256
+`3744ae192efb61f5a2fb771aef3507b4a6697f8a712228ed0e4b826c0ad39e1b`). The
+sanitized DAT summary is
+`analysis/raw/runtime-traces/mcr03/followup/20261106T030414Z-2746599/dat-read-summary.json`;
+the underlying trace SHA-256 is
+`2ca20ff7480ea589969c64ca2a10c8e95425aa368c5537fdc3be8f4464a8c924`.
+All captures and traces remain under the ignored runtime directory. The
+total visible category count, alternate selector paths, and row-7 mapping
+remain open.
