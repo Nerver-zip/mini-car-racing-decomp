@@ -31,10 +31,11 @@ establish its selection distribution or a special-row resource. The owner
 confirms five stages per Liga, and a clean selector run captured five
 successive Liga A states: the initial choice and four `>` changes. Race
 evidence maps those Liga A stages in order to candidate resources 0–4, matching
-row 0's five distinct candidate IDs. The runtime row/slot fields are not
-sampled, so the mapping does not establish their live values. The no-input
-control shows that the blue route highlight animates independently; it does
-not affect the five input-stepped states.
+row 0's five distinct candidate IDs. A direct selector-lookup trace later
+sampled Liga G stage 1 at row 6, slot 0, returning candidate 30; other live
+row/slot values remain unsampled. The no-input control shows that the blue
+route highlight animates independently; it does not affect the five
+input-stepped states.
 All five triples repeat identically in slots 5–9, and static menu code indexes
 ten positions per row before advancing; these are not ten Liga stages. The
 duplicated half's purpose remains unresolved. The broader UI traversal does
@@ -44,10 +45,11 @@ full-entry reads correlate stages 1–5 in order with candidate IDs 5–9; the
 same evidence correlates Liga C stages 1–5 with candidate IDs 10–14 and Liga D
 stages 1–5 with candidate IDs 15–19. Further labeled previews and complete
 post-confirmation reads correlate Liga E stages 1–5 with candidate IDs 20–24,
-Liga F with IDs 25–29, and Liga G with IDs 30–34. The live owner row/slot
-fields remain unsampled. A bounded UI traversal showed A–G, then three further
-`>>` presses left G visible; categories beyond G and possible special
-selections remain unresolved. The strings Liga
+Liga F with IDs 25–29, and Liga G with IDs 30–34. One live lookup sample
+confirms row 6, slot 0 for Liga G stage 1; other stages and row 7 remain
+unsampled. A bounded UI traversal showed A–G, then further `>>` presses left G
+visible; categories beyond G and possible special selections remain
+unresolved. The strings Liga
 I, Liga J, and Fun-Strecken have not
 been reached. Do not infer
 the complete track inventory from the candidate table alone. ID 40 is absent
@@ -111,7 +113,7 @@ excluded_resource=40`.
 | 27 | 5 / 2, 7 | Liga F, stage 3; five `>>`, two `>` | Run `20261105T223228Z-2560686`; complete DAT 27 entry after confirmation | PASS | Candidate 27 raster shows paved road, yellow markings, and volcanic terrain | QUALITATIVE: shared road markings and volcanic terrain; cameras differ |
 | 28 | 5 / 3, 8 | Liga F, stage 4; five `>>`, three `>` | Run `20261105T223543Z-2564805`; complete DAT 28 entry after confirmation | PASS | Candidate 28 raster shows a road curve, green terrain, and a water region | QUALITATIVE: shared road, dry hillside, and vegetation; cameras differ |
 | 29 | 5 / 4, 9 | Liga F, stage 5; five `>>`, four `>` | Delayed-start run `20261105T224446Z-2575006`; complete DAT 29 entry after confirmation | PASS | Candidate 29 raster is mostly unfilled, with partial road and green terrain | QUALITATIVE: shared road and green terrain; most of the native raster is unfilled |
-| 30 | 6 / 0, 5 | Liga G, stage 1; six `>>` from Liga A | Run `20261105T224822Z-2579819`; complete DAT 30 entry after confirmation | PASS | Candidate 30 raster shows paved road, red-white curbs, and volcanic terrain | QUALITATIVE: shared road, curbs, and volcanic terrain; cameras differ |
+| 30 | 6 / 0, 5 | Liga G, stage 1; six `>>` from Liga A | Run `20261105T224822Z-2579819`; live lookup row 6 / slot 0 returned ID 30 in `20261106T035826Z-2790066`; complete DAT 30 entry after confirmation | PASS | Candidate 30 raster shows paved road, red-white curbs, and volcanic terrain | QUALITATIVE: shared road, curbs, and volcanic terrain; cameras differ |
 | 31 | 6 / 1, 6 | Liga G, stage 2; six `>>`, one `>` | Run `20261105T225137Z-2584095`; complete DAT 31 entry after confirmation | PASS | Candidate 31 raster shows snowy road bends, curbs, and trackside signs | QUALITATIVE: shared snowy road and red-white curbs; cameras differ |
 | 32 | 6 / 2, 7 | Liga G, stage 3; six `>>`, two `>` | Run `20261105T225453Z-2587048`; complete DAT 32 entry after confirmation | PASS | Candidate 32 raster shows a paved bend, snow, and red-white curbs | QUALITATIVE: shared road, snow, and curbs; cameras differ |
 | 33 | 6 / 3, 8 | Liga G, stage 4; six `>>`, three `>` | Run `20261105T225801Z-2590443`; complete DAT 33 entry after confirmation | PASS | Candidate 33 raster shows a road, yellow markings, cacti, and dry terrain | QUALITATIVE: shared road, lane markings, cacti, and dry terrain; cameras differ |
@@ -426,7 +428,8 @@ scene objects/materials. Liga B stages 1–5 have post-confirmation full-entry
 correlations to DAT resources 5–9, Liga C stages 1–5 correlate to resources
 10–14, Liga D stages 1–5 correlate to resources 15–19, Liga E stages 1–5
 correlate to resources 20–24, Liga F stages 1–5 correlate to resources 25–29,
-and Liga G stages 1–5 correlate to resources 30–34. The live row/slot fields,
+and Liga G stages 1–5 correlate to resources 30–34. One direct lookup sample
+confirms row 6 / slot 0 for Liga G stage 1; other live row/slot fields,
 categories beyond Liga G, their stage-to-row mapping, and remaining
 resource correlations are still open. The broader UI traversal
 reached labels Liga A–G, but has not established whether there are additional
@@ -827,8 +830,8 @@ failed reads. The tracked matrix maps candidate 30 to Liga G stage 1. The
 five additional `>>` inputs therefore did not expose row-7 candidate 35 on
 this tested route, despite a changed route highlight in the small preview.
 This does not rule out another route to row 7 or establish the runtime role of
-all row-7 candidates. The live `+0x3054`/`+0x3058` row/slot values remain
-unsampled.
+all row-7 candidates. The live `+0x3054`/`+0x3058` row/slot values were not
+sampled in this run.
 
 The visible label was recorded in `picker-117s.png` (SHA-256
 `08f727c398b772fa9d4e779963edad42b177153b3f20fe6e2db2463aea534d58`) and
@@ -840,4 +843,41 @@ the underlying trace SHA-256 is
 `2ca20ff7480ea589969c64ca2a10c8e95425aa368c5537fdc3be8f4464a8c924`.
 All captures and traces remain under the ignored runtime directory. The
 total visible category count, alternate selector paths, and row-7 mapping
+remain open.
+
+## Direct live selector lookup for Liga G stage 1 (2026-11-06)
+
+Headless run `20261106T035826Z-2790066` followed the successful Xvfb isolation
+smoke `20261106T035029Z-2781538`; the runner verified the pinned executable
+and DAT hashes before and after the run. The accepted `picker-117s.ppm` and
+`picker-118s.ppm` captures show Liga G after five extra clicks on `>>`; their
+SHA-256 values are `2d92871e95aae3bebe469beec0f260ddbc22ea78c320c032825580a4a61e4b7a`
+and `c3f268be7b0273e201b0c010db5b11f4770614b0fac0cf6fbbf8cef4e4668e52`.
+
+The trace used the selector's actual lookup return at VA `0x41ade7` (RVA
+`0x1ade7`), immediately after `FUN_0041ac40` calls `FUN_0044ed60` at VA
+`0x41ade2`. At function entry, instruction `0x41ac61` copies `ECX` to `EBP`;
+the caller loads owner `+0x3054` and `+0x3058` as the lookup row and slot
+before the call. GDB recorded owner `0x252fc4`, row 6, slot 0, and returned
+course resource ID 30, then detached cleanly. The pinned executable SHA-256
+is `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`;
+static instruction and function evidence is listed above. The GDB log SHA-256
+is `0826e96f83c1cc2f7d4362f3ec7deff03bdb5a422dc6499e985c948b5820434d`.
+
+After the five extra `>>` presses, the visible label remained Liga G. The
+confirmation entered a race; the path-filtered DAT trace read resource 30 in
+full: 7,187,504 of 7,187,504 bytes, 72 calls, one contiguous range, and zero
+failed reads. Resource 30 begins at archive offset 157,970,688. The trace
+SHA-256 is
+`1a3393a0b5868459e8aa383aaaedb50e98724df5f028a35ce57ae1e45e6ed60d`.
+The race capture at runner second 122 is retained as `picker-122s.ppm` (SHA-256
+`807cd99e7db8f02dea621ba9dd648656478cc124c597b9979aeeb93c7bb4555c`). A
+The bounded run ended with status 124 at its 145-second limit. A later runner
+capture showed a Wine program-error dialog; no later frame is used as race
+evidence.
+
+This direct sample confirms the live selector values only for Liga G stage 1.
+The tracer detached at the first row-6/slot-0 match, before the five extra
+`>>` clicks; the subsequent label and full DAT read show that this tested
+route still ended at candidate 30. Row 7 and the live values for other stages
 remain open.

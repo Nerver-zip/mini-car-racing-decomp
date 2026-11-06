@@ -49,11 +49,11 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
   camera-aligned.
   Static row 7 contains candidates 35–39, but its visible category and
   runtime availability are unknown; category mappings beyond Liga G remain
-  open. The owner confirmed five stages per Liga. In stable run
-  `20261106T030414Z-2746599`, five more `>>` presses at the visible Liga G
-  selector left its label at G; confirmation loaded candidate 30 (G stage 1),
-  so this tested route did not expose row 7. Other selector paths and the live
-  row/slot fields remain unresolved.
+  open. The owner confirmed five stages per Liga. A direct lookup trace in
+  run `20261106T035826Z-2790066` sampled row 6, slot 0 returning candidate 30
+  when Liga G stage 1 was first reached. Five more `>>` presses left the label
+  at G, and confirmation read candidate 30 in full. That route did not expose
+  row 7. Other selector paths and live values for other stages remain open.
 - The original course background path is traced through `FUN_0044bd80` and
   its tile helpers. One isolated run captured the complete 640×460 RGB565
   background and a tile's decoder/color/lookup buffers. Portable code now
@@ -110,9 +110,10 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   resources 10–14. Five Liga D preview/race/read runs correlate stages 1–5
   with complete resources 15–19. Five Liga E preview/race/read runs correlate
   stages 1–5 with resources 20–24, Liga F with 25–29, and Liga G with 30–34.
-  The live row/slot fields were not sampled. All F/G runs passed isolation
-  smoke and hash checks and read each complete resource with zero failed
-  reads. Their deadline statuses remain unresolved; F3 and F4 logged X11
+  One direct lookup sample observed row 6, slot 0 returning candidate 30 for
+  G stage 1; other live row/slot values remain unsampled. All F/G runs passed
+  isolation smoke and hash checks and read each complete resource with zero
+  failed reads. Their deadline statuses remain unresolved; F3 and F4 logged X11
   `BadWindow` at shutdown, and the first F5 attempt was excluded because it
   stayed on the main menu. Thirty-five original/native panels are
   attached to Draft PR #10. Liga A stages 1,
@@ -166,10 +167,11 @@ MCR-07 follow-up questions:
    beyond Liga G. Static row 7 contains candidates 35–39, but its visible
    label and runtime availability remain unknown; the text strings Liga I/J
    and Moon/Mond are not linked to it. A stable-window run reached Liga G;
-   five additional `>>` presses left the label at G, and confirmation loaded
-   candidate 30 (G stage 1). This tests one selector route and does not rule
-   out other entry paths. Sample the live row/slot fields, correlate any
-   newly reached category with resource reads, and collect race captures.
+   a direct lookup sample observed row 6, slot 0 returning candidate 30 for
+   stage 1. Five additional `>>` presses left the label at G, and confirmation
+   read candidate 30 in full. This tests one selector route and does not rule
+   out other entry paths. Sample other stage slots, correlate any newly
+   reached category with resource reads, and collect race captures.
    The owner confirmed five stages per Liga; the total category count remains
    open. The two earlier 2026-11-06 attempts at the main menu remain excluded.
 3. The static course-face table is now connected to vehicle collision and

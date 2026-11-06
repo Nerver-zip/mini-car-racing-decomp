@@ -253,9 +253,11 @@ mostly unfilled; F stages 2–4 share road or terrain features. Liga G stages
 7 contains five distinct candidates, IDs 35–39, repeated in slots 5–9, but is
 not mapped to a visible category or runtime selection. A 512-byte data range
 contains Liga I/J and Moon/Mond strings but no Liga H; direct xref queries did
-not link the text to row 7. The total visible category and choice counts,
-other mappings, and the live row/slot fields remain open. Per owner
-confirmation, each Liga has five stages, matching the five distinct table
+not link the text to row 7. The total visible category and choice counts and
+other mappings remain open. One direct lookup sample for Liga G stage 1
+observed row 6, slot 0 returning candidate 30; other live stages and row 7
+remain unsampled. Per owner confirmation, each Liga has five stages, matching
+the five distinct table
 triples per ordinary row. The full
 triples repeat in slots 5–9, while one handler indexes ten positions per row;
 the duplicate half's role is unresolved. A no-input capture shows that the
@@ -264,9 +266,11 @@ race/resource correlations map Liga A through Liga G to candidate resources
 0–4, 5–9, 10–14, 15–19, 20–24, 25–29, and 30–34, respectively.
 
 A stable-window selector run (`20261106T030414Z-2746599`) sent five further
-`>>` presses while the visible label remained Liga G. After confirmation, the
-DAT trace read candidate 30 (G stage 1) in full. This route did not expose
-row-7 candidate 35; alternate selector paths and live row/slot values remain
+`>>` presses while the visible label remained Liga G. A later direct lookup
+trace (`20261106T035826Z-2790066`) observed row 6, slot 0 returning candidate
+30 when G stage 1 was first reached. After the five extra presses,
+confirmation read candidate 30 in full. This route did not expose row-7
+candidate 35; alternate selector paths and other live row/slot values remain
 unverified.
 
 Static analysis now connects the 28-byte course-face table to vehicle
@@ -343,7 +347,8 @@ showed a Wine program-error dialog after the queue had been captured.
       qualitative comparisons. Live row/slot fields remain unsampled.
 - [x] Capture five Liga G selector states and correlate all five stages in
       order with complete DAT resources 30–34 after race confirmation; attach
-      qualitative comparisons. Live row/slot fields remain unsampled.
+      qualitative comparisons. One direct lookup confirms row 6 / slot 0 for
+      stage 1; the remaining live stages and row 7 are unsampled.
 - [ ] Connect the observed vehicle pose and render data to the native course
       background, and inspect additional queue states for separate scenery.
 - [ ] Capture a non-empty live point/face sample and trace additional queued

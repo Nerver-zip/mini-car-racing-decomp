@@ -191,6 +191,15 @@ case "${1:-}" in
               --environment-before-race "$gate_timeout"
         ) >"$MCR03_RUN_DIR/map-call-entry.log" 2>&1 &
         input_pids+=("$!")
+      elif [[ "$action" == selector-state:* ]]; then
+        IFS=: read -r _ trace_after target_row target_slot <<<"$action"
+        (
+          sleep "$trace_after"
+          timeout --signal=TERM --kill-after=2s 50s \
+            python3 -u "$(dirname "$0")/mcr03-winedbg-map-call.py" \
+              --selector-state "$target_row" "$target_slot"
+        ) >"$MCR03_RUN_DIR/selector-state-trace.log" 2>&1 &
+        input_pids+=("$!")
       elif [[ "$action" == course-point-query-before-race:* ]]; then
         IFS=: read -r _ gate_after gate_timeout <<<"$action"
         (

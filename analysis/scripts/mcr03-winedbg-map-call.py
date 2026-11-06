@@ -786,6 +786,35 @@ continue
 '''
 
 
+def selector_state_gdb_commands(port: int, target_row: int, target_slot: int) -> str:
+    """Sample the row/slot at the selector's verified lookup callsite."""
+    return f'''set pagination off
+set confirm off
+target remote localhost:{port}
+handle SIGSEGV nostop noprint nopass
+set $mcr07_selector_last_row = -2147483648
+set $mcr07_selector_last_slot = -2147483648
+break *0x41ade7
+condition 1 (*(int *)($ebp + 0x3054) != $mcr07_selector_last_row) || (*(int *)($ebp + 0x3058) != $mcr07_selector_last_slot)
+commands 1
+silent
+set $mcr07_selector_owner = $ebp
+set $mcr07_selector_row = *(int *)($ebp + 0x3054)
+set $mcr07_selector_slot = *(int *)($ebp + 0x3058)
+printf "MCR07_SELECTOR_LOOKUP owner=%#x row=%d slot=%d returned_course_resource_id=%u\\n", $mcr07_selector_owner, $mcr07_selector_row, $mcr07_selector_slot, $eax
+set $mcr07_selector_last_row = $mcr07_selector_row
+set $mcr07_selector_last_slot = $mcr07_selector_slot
+if $mcr07_selector_row == {target_row} && $mcr07_selector_slot == {target_slot}
+printf "MCR07_SELECTOR_TARGET_SAMPLE=passed target_row=%d target_slot=%d\\n", $mcr07_selector_row, $mcr07_selector_slot
+detach
+quit
+end
+continue
+end
+continue
+'''
+
+
 def gdb_commands(
     port: int,
     capture_path: Path,
@@ -1086,25 +1115,35 @@ def main() -> int:
     point_query_trace = os.environ.get("MCR07_POINT_QUERY_TRACE") == "1"
     if point_query_trace and not environment_only:
         raise RuntimeError("point-to-face query tracing requires MCR07_ENVIRONMENT_TRACE=1")
+    selector_state_trace = len(sys.argv) == 4 and sys.argv[1] == "--selector-state"
+    selector_target_row = int(sys.argv[2]) if selector_state_trace else None
+    selector_target_slot = int(sys.argv[3]) if selector_state_trace else None
+    if selector_state_trace and (
+        selector_target_row not in range(8) or selector_target_slot not in range(10)
+    ):
+        raise SystemExit("selector target row must be 0-7 and slot must be 0-9")
     active_clock_gate = len(sys.argv) == 3 and sys.argv[1] == "--active-clock-gate"
     environment_before_race = (
         len(sys.argv) == 3 and sys.argv[1] == "--environment-before-race"
     )
-    timeout_argument = (
-        sys.argv[2]
-        if active_clock_gate or environment_before_race
-        else sys.argv[1]
-        if len(sys.argv) == 2
-        else ""
-    )
-    if not re.fullmatch(r"[1-9][0-9]*", timeout_argument):
-        raise SystemExit(
-            "usage: mcr03-winedbg-map-call.py "
-            "[--active-clock-gate] GATE_TIMEOUT_SECONDS"
+    if selector_state_trace:
+        gate_timeout = 45
+    else:
+        timeout_argument = (
+            sys.argv[2]
+            if active_clock_gate or environment_before_race
+            else sys.argv[1]
+            if len(sys.argv) == 2
+            else ""
         )
-    gate_timeout = int(timeout_argument)
-    if not 1 <= gate_timeout <= 60:
-        raise SystemExit("race-start gate timeout must be from 1 through 60 seconds")
+        if not re.fullmatch(r"[1-9][0-9]*", timeout_argument):
+            raise SystemExit(
+                "usage: mcr03-winedbg-map-call.py "
+                "[--active-clock-gate|--environment-before-race] GATE_TIMEOUT_SECONDS"
+            )
+        gate_timeout = int(timeout_argument)
+        if not 1 <= gate_timeout <= 60:
+            raise SystemExit("race-start gate timeout must be from 1 through 60 seconds")
 
     if not re.fullmatch(r":[0-9]+", os.environ.get("DISPLAY", "")):
         raise SystemExit("expected the runner's private numbered X11 display")
@@ -1119,6 +1158,12 @@ def main() -> int:
         print(
             "MCR07_ENVIRONMENT_PRE_RACE_ATTACH "
             f"wait_seconds={gate_timeout}; attaching before the course scene"
+        )
+    elif selector_state_trace:
+        print(
+            "MCR07_SELECTOR_STATE_ATTACH "
+            f"target_row={selector_target_row} target_slot={selector_target_slot}; "
+            "sampling the selector lookup during the scheduled UI route"
         )
     elif active_clock_gate:
         clock_elapsed, clock_changes = gate_helpers.wait_for_active_race_clock(
@@ -1195,7 +1240,9 @@ def main() -> int:
         text=True,
         bufsize=1,
     )
-    commands_path = run_dir / "tmp" / "mcr06-map-call.gdb"
+    commands_path = run_dir / "tmp" / (
+        "mcr07-selector-state.gdb" if selector_state_trace else "mcr06-map-call.gdb"
+    )
     capture_path = run_dir / "map-call-entry-frame.ppm"
     surface_dump_path = run_dir / "map-call-entry-mode1-surface.rgb565"
     post_capture_path = run_dir / "map-call-post-413a10-frame.ppm"
@@ -1203,7 +1250,9 @@ def main() -> int:
     post_surface_dump_path = run_dir / "map-call-post-413a10-mode1-surface.rgb565"
     entry_target_dump_path = run_dir / "map-call-entry-projected-face-target.rgb565"
     post_target_dump_path = run_dir / "map-call-post-413a10-projected-face-target.rgb565"
-    gdb_log_path = run_dir / "map-call-gdb.log"
+    gdb_log_path = run_dir / (
+        "selector-state-gdb.log" if selector_state_trace else "map-call-gdb.log"
+    )
     capture_path.unlink(missing_ok=True)
     post_capture_path.unlink(missing_ok=True)
     post_flip_capture_path.unlink(missing_ok=True)
@@ -1224,8 +1273,14 @@ def main() -> int:
     ):
         output_path.write_bytes(b"")
         output_path.chmod(0o600)
-    commands_path.write_text(
-        gdb_commands(
+    commands = (
+        selector_state_gdb_commands(
+            port,
+            selector_target_row,
+            selector_target_slot,
+        )
+        if selector_state_trace
+        else gdb_commands(
             port,
             capture_path,
             surface_dump_path if surface_hint is not None else None,
@@ -1234,9 +1289,9 @@ def main() -> int:
             post_flip_capture_path,
             surface_hint=surface_hint,
             texture_target_xy=texture_target_xy,
-        ),
-        encoding="utf-8",
+        )
     )
+    commands_path.write_text(commands, encoding="utf-8")
     commands_path.chmod(0o600)
     time.sleep(0.25)
     if server.poll() is not None:
@@ -1255,7 +1310,9 @@ def main() -> int:
                     stderr=subprocess.STDOUT,
                     text=True,
                     timeout=(
-                        65
+                        45
+                        if selector_state_trace
+                        else 65
                         if environment_only
                         else 35
                         if texture_target_xy is not None
@@ -1267,6 +1324,12 @@ def main() -> int:
             print("MCR06_GDB_CAPTURE_BEGIN")
             print(output.rstrip())
             print("MCR06_GDB_CAPTURE_END")
+            if selector_state_trace and "MCR07_SELECTOR_LOOKUP " in output:
+                print(
+                    "MCR07_SELECTOR_TRACE_CAPTURE=partial; bounded wait ended "
+                    "before the requested row/slot was observed"
+                )
+                return 0
             if environment_only and "MCR07_ENVIRONMENT_RENDER_PENDING " in output:
                 print(
                     "MCR07_ENVIRONMENT_TRACE_CAPTURE=partial; bounded wait ended "
@@ -1280,6 +1343,31 @@ def main() -> int:
         print("MCR06_GDB_CAPTURE_BEGIN")
         print(output.rstrip())
         print("MCR06_GDB_CAPTURE_END")
+        if selector_state_trace:
+            if "MCR07_SELECTOR_TARGET_SAMPLE=passed " not in output:
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        f"GDB selector-state trace exited {result.returncode} "
+                        "before the requested row/slot was observed"
+                    )
+                if "MCR07_SELECTOR_LOOKUP " in output:
+                    print(
+                        "MCR07_SELECTOR_TRACE_CAPTURE=partial; lookup samples "
+                        "were recorded but the requested row/slot was not reached"
+                    )
+                    return 0
+                raise RuntimeError(
+                    "GDB detached without observing the selector lookup call"
+                )
+            if result.returncode != 0:
+                raise RuntimeError(
+                    f"GDB selector-state trace exited {result.returncode} after detach"
+                )
+            print(
+                "MCR07_SELECTOR_TRACE_CAPTURE=passed; the live owner row and slot "
+                "matched the requested state at the selector lookup return"
+            )
+            return 0
         if environment_only:
             if point_query_trace and "MCR07_POINT_FACE_QUERY_ENTRY " in output:
                 if "MCR07_POINT_FACE_QUERY_CAPTURE=entry_only;" not in output:
