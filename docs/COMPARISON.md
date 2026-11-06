@@ -176,8 +176,10 @@ Established for the pinned course resources and renderer path:
   target in 281,934 RGB565 words across the visible rows. This directly shows
   that changed coordinates reach the tile-redraw path, not full renderer or
   native-view parity. Another Up run, `20261106T075234Z-2854122`, captured four
-  type-2 records in list `+0x1ac08`; their resource and visual roles are
-  unknown, and its debugger later asserted. The 10-second movement trace
+  type-2 records in list `+0x1ac08`; later static/runtime evidence links the
+  captured node pointer to slot 3 of an 80-entry race-owner table. Its exact
+  visual role and asset/material dependency remain unknown, and that debugger
+  later asserted. The 10-second movement trace
   detached cleanly, but the later 140-second screen capture showed a Wine
   Program Error dialog and the runner ended at its 155-second bound. The
   earlier 115-second race frame and trace outputs were captured before that
@@ -187,9 +189,20 @@ Established for the pinned course resources and renderer path:
   main scene target; the first sampled polygon had no net changed words. In
   run `20261106T153326Z-2975014`, the queue head was captured at the render
   callsite and a later polygon changed one target word at `(305,225)`, from
-  `0x93ec` to `0xc52b`. The target was not captured in full, and the object's
-  source, material and visible subject remain open. See the
+  `0x93ec` to `0xc52b`. The node pointer and index match slot 3 in the
+  race-owner table; the target was not captured in full, and the entry's exact
+  visual type and asset/material dependency remain open. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
+- **Liga A stage 3 background sample:** run `20261106T164821Z-3005578`
+  selected raw course resource 2, the third of five stages in Liga A. At the
+  first generic scene call, its pre-generic target showed desert ground, a
+  diagonal road, bridge, start gantry, and cacti. The queues held one
+  vehicle-compatible type-0 mesh and no other type-1–4 nodes. Both course-tile
+  gates returned `AL=0`, so the target may retain pixels from a previous
+  frame. The native resource-2 default raster is not camera-aligned with this
+  capture; the difference is qualitative and does not establish parity or the
+  source of each visible feature. See the
+  [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md#five-scene-categories-and-a-liga-a-stage-3-background-sample-2026-11-06).
 - **Native output:** the viewer displays a partial source-derived tile raster
   for all 50 static selector-table candidate IDs (0–39 and 41–50) and retains
   the diagnostic height/triangle free-camera view. Each candidate produced a
@@ -248,17 +261,17 @@ Not established:
   qualitative visual evidence only; they are not frame-matched. Other
   tracks and complete native race-scene comparisons remain open.
 - Runtime selection and semantics of individual face records, any visual draw
-  path that consumes the course face table, the source/material/visual role of
-  the observed type-2 scene objects, and the complete environment's additional
-  scenery/material/object submissions.
+  path that consumes the course face table, the asset/material dependency and
+  visual role of the car-associated type-2 runtime object, and the complete
+  environment's additional scenery/material/object submissions.
 
 The resulting claim: the visible course tile-raster path runs before generic
 object submission in an active-race frame and is partially reconstructed in
 the native viewer. One original race-background state matches 293,081 of
 294,400 RGB565 words, with 1,319 differences still open. Liga A through Liga
 G stages 1–5 map in order to candidate resources 0–4, 5–9, 10–14, 15–19,
-20–24, 25–29, and 30–34 through complete post-confirmation entry reads. The
+20–24, 25–29, and 30–34 through complete post-confirmation entry reads.
 Beyond the direct G-stage-1 row-6/slot-0 sample, live row/slot fields remain
 open. Native reproduction of the car and HUD, remaining track inventory,
-per-track full-scene comparisons, and identifying the scene object that
-reaches the projected-polygon rasterizer also remain open.
+per-track full-scene comparisons, and classifying the exact visual content and
+asset/material source of the dynamic type-2 object remain open.

@@ -47,6 +47,17 @@ candidates 35–39, special-row candidates 41–50, and the strings `Liga I`,
 `Liga J`, and `Fun-Strecken` remain uncorrelated; most other candidate IDs
 have no original/native comparison.
 
+A bounded active-race capture for Liga A stage 3/resource 2 records the
+640×480 target just before generic scene submission. It contains desert
+ground, a diagonal road, bridge, start gantry, and cacti; that scene call has
+one vehicle-compatible type-0 mesh and no type-1, type-2, type-3, or type-4
+nodes in the captured queues.
+Both course-tile update gates returned `AL=0`, so the target may retain pixels
+from an earlier frame. The native candidate-2 raster is a separate default
+camera composition. This new sample makes the missing road/scenery concrete,
+but it does not establish camera alignment, asset identity, or pixel parity.
+See the [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md#five-scene-categories-and-a-liga-a-stage-3-background-sample-2026-11-06).
+
 ## Build and run
 
 Use the locally supplied DAT file after checking that its SHA-256 is the

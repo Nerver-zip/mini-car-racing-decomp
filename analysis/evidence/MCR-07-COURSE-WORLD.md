@@ -55,19 +55,21 @@ helpers; when no face qualifies, the path samples the separate height grid.
 transform state. These are positive physics/query consumers. The generic
 scene dispatcher and sampled active-race queues do not connect those face
 pointers to a draw call. The selected vehicle mesh uses separate vertex and
-face buffers. Four other type-2 records appeared in one later queue sample,
-but their source and visual role are unresolved.
+face buffers. A later type-2 record was traced to a runtime table slot created
+and updated alongside per-car state; its exact visual role and asset source
+remain unresolved.
 
 **Inference:** the indexed face table supports collision and ground queries.
 Its exclusive role is not proven, because aliased or indirect renderer uses
 have not been ruled out. The observed visible road, terrain, and trackside
-background comes from the course tile raster. The type-2 scene-list snapshot
-is not identified as scenery or as any other particular object category.
+background comes from the course tile raster. The sampled type-2 pixel store
+comes through a car-associated runtime object table, not directly from the
+course-face table; the rendered object category is still unknown.
 
 **Unverified:** whether the 28-byte face table has any additional visual
-consumer, the resource source and rendering role of the type-2 records, the
-source resources and placement of scenery beyond the tile-map raster and
-sampled vehicle, the cause of the 1,319 remaining pixel
+consumer, the asset/model/material dependency and rendering role of the
+runtime type-2 records, the source resources and placement of scenery beyond
+the tile-map raster and sampled vehicle, the cause of the 1,319 remaining pixel
 differences, other clipped edges and camera states, DirectDraw mask acquisition outside the
 captured RGB565 mode, original materials and scenery outside the captured
 background, selector-to-display name mapping, complete selectable-track
@@ -1341,9 +1343,11 @@ index 1, polygon pointer `0x20d514` (four vertices). At rasterizer store VA
 using the captured target base and 640-word pitch. The before artifact contains
 RGB565 word `0x93ec`; the two-byte after artifact contains `0xc52b`. The next
 instruction is VA `0x43a66f`. This directly attributes one changed word in the
-main scene target to the sampled type-2 object-render path. It does not identify
-the object's DAT source, material, visible subject, or relation to the course
-face table, and it is not a full target-image comparison.
+main scene target to the sampled type-2 object-render path. Later static/runtime
+analysis resolves the node's `field_0` to slot 3 of the race-owner runtime
+table; it is not a direct DAT pointer. The underlying asset/material dependency,
+visible subject, and any relation to the course face table remain unknown, and
+this is not a full target-image comparison.
 
 The original GDB expression yielded `0xffffc52b` for the 16-bit register value
 and marked the equality flag false because it was compared without a 16-bit
@@ -1355,6 +1359,55 @@ passed isolation preflight but did not reach a successful post-fix trace: run
 run `20261106T154544Z-2983370` failed the later advancing-clock gate. Neither
 changes the captured before/after memory evidence; neither verifies the revised
 logger end to end.
+
+## Type-2 node resolves to a runtime owner-table slot (2026-11-06)
+
+This narrows the source pointer for the node sampled above. Static instruction
+observations are bound to the pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+At `FUN_0041fbf0` (RVA `0x1fbf0`), VA `0x41fc21` computes the table base as
+`owner+0x3405c`; VA `0x41fc2e` calls `FUN_00412f50` after passing `0x78`, the
+race entity count, and `4`. It then passes the same table to `FUN_00407ca0`
+for each entity. `FUN_00412f50` initializes 80 records with `0x13c`-byte
+stride. At `FUN_004201b0` (RVA `0x201b0`), VA `0x42040e` calls
+`FUN_00411390` in the per-entity update path; VA `0x420612` reloads
+`owner+0x3405c`, and VA `0x420618` calls `FUN_00413220` on that table.
+
+The x86 in `FUN_00420e80` (RVA `0x20e80`) builds the type-2 source array from
+active runtime records: VA `0x420efd` (`8d 97 84 41 03 00`) points EDX at
+`owner+0x34184`, VA `0x420f08` (`8a 42 0c`) checks the record's active byte,
+and VA `0x420f32` computes an array slot in the scene subobject at `+0x88e4`.
+The stores at `0x420f3d` (`89 68 14`) and `0x420f40` (`89 10`) write the
+record index to node `+0x14` and the record pointer to node `+0`. VA `0x420f4e`
+advances the record pointer by `0x13c`; VA `0x420f54` bounds the loop at 80
+slots. `FUN_00424610` then routes eligible type-2 records to `+0x1ac08`.
+
+This matches the same-run capture: owner `0x1f715c` gives table base
+`0x22b1b8`; the queue head's `field_0=0x22b694` equals
+`owner+0x34184+3*0x13c`, and its `renderer_field=3` is the same slot index.
+`FUN_00424c70` (RVA `0x24c70`) passes that index through `FUN_00413320` to
+populate the descriptor-pointer array at its `+0xe6ac` context. The captured
+list-render callsite at VA `0x4240f6` calls `FUN_00439eb0`; that wrapper calls
+`FUN_0043a090` at VA `0x439f25`, leading to the changed store already recorded
+above. This links the sampled word to a dynamic owner-table slot, rather than
+to a direct course-face pointer.
+
+The table's exact subject remains unknown. The static path shows initialization
+with race entities and updates from their processing routines, which supports
+calling it a car-associated runtime object pool; it does not prove whether a
+rendered entry is a vehicle part, a trail/effect, or another dynamic object.
+The canonical DAT read summary for this run reports a full read of resource 2
+and reads from vehicle-range resources, but its file-offset events do not map
+those bytes to this runtime table. An exact search of all 104 vehicle model
+payloads and course resource 2 found no selected 24-byte descriptor record or
+its first 12 bytes. This excludes direct copies of those byte sequences only;
+it does not rule out transformed or separately referenced data.
+
+This trace therefore does not identify static road, terrain, or scenery
+geometry. The next scene-object investigation should target another renderer
+category or the course background itself, and should preserve the five-stage
+per-Liga track mapping already established for Liga A through Liga G.
 
 The successful trace's ignored artifacts remain under
 `analysis/raw/runtime-traces/mcr03/followup/20261106T153326Z-2975014/`.
@@ -1382,3 +1435,100 @@ Static callsite and instruction observations are bound to the pinned EXE hash
 above. They establish the route and the 16-bit store instruction; the runtime
 trace supplies the same-run queue-node, polygon, target, and word linkage. The
 resource/material source and full-scene visual meaning remain open.
+
+
+## Five scene categories and a Liga A stage-3 background sample (2026-11-06)
+
+The runtime sample is bound to the pinned Asphalt Duell executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. The
+isolated headless smoke passed before launch; repository and mounted
+executable and DAT hashes matched after the run. The command selected the
+established second-next race choice, raw course resource `2`. The five-stage
+mapping in the [track inventory](MCR-07-TRACK-INVENTORY.md) identifies this as
+Liga A, stage 3. No driving input was sent.
+
+**Observed at runtime:** run `20261106T164821Z-3005578` stopped at the first
+generic-scene call, VA `0x421880` in `FUN_004215c0`. The course object was
+`0x1fb61c` with 452 vertices and 542 faces. The 640-word-pitch target
+`0x2c70020` was dumped immediately before generic scene submission (614,400
+bytes). Its RGB565 rendering shows desert ground, a diagonal road, bridge,
+start gantry, and cacti.
+
+At this same scene call, depth-sorted list `+0x1ac04` had one type-0/group-0
+node at `0x1fffec`, with renderer `0x20bbeac` and coordinates
+`(4282,2229,-20581)`. The captured renderer has 198 vertices and 318 faces.
+The unflagged list `+0x1ac0c` and type-2 list `+0x1ac08` were null. Thus this
+snapshot contains no queued type-1, type-2, type-3, or type-4 nodes. The
+single type-0 mesh is consistent with the previously identified selected-car
+mesh. This is one scene-call snapshot, not a census of every frame or track.
+
+Both course-tile update gates in this run returned `AL=0` before the
+conditional `FUN_0044bd80` calls. The target already contained the environment
+when the generic scene pass began, but may retain pixels drawn on a previous
+frame. The screenshot does not prove when each background pixel was written
+or that `FUN_0044bd80` alone supplies every visible environmental element.
+
+**Static x86 path:** the same pinned executable is analyzed with Ghidra
+12.1.2. `FUN_004215c0` (RVA `0x215c0`) calls `FUN_00420e80` at VA `0x4215de`,
+then `FUN_00423a20` at `0x4215ef`, and the generic renderer at `0x421880`. In
+`FUN_00420e80` (RVA `0x20e80`), VAs `0x420e8e–0x420ea6` clear the five
+scene-array counts at offsets `+0xdedc` through `+0xdeec`; VAs `0x420ee0`,
+`0x420eeb`, and `0x420ef6` call `FUN_004106e0`, `FUN_00411e10`, and
+`FUN_0040fb10`. It separately builds type 2 from the 80-slot runtime table,
+as documented above.
+
+The other producers write multiple arrays whose semantic roles are not yet
+established. `FUN_004106e0` (RVA `0x106e0`) populates type-0 records at scene
+offset `+0xa54` with `0x2c`-byte stride from a separate object-manager
+argument. `FUN_00411e10` (RVA `0x11e10`) populates type 0, 1, 3, and 4 arrays
+at offsets `+0xa54`, `+0x1b84`, `+0x91a4`, and `+0xd024`, based on per-record
+subtype fields. `FUN_0040fb10` (RVA `0xfb10`) traverses 64 linked-list heads
+and emits types 0 and 1. `FUN_00407a70` (RVA `0x7a70`), called separately
+from `FUN_00420e80`, also emits type-1 records. These data flows explain why
+the queue snapshot is a bounded observation; the source identity and
+course-scene role of these other inputs remain open.
+
+`FUN_00423a20` (RVA `0x23a20`) projects the five arrays before calling
+`FUN_00424610`. Its x86 at VA `0x423a31` uses the type-0 array at `+0xa54`;
+`0x423a60` uses type 1 at `+0x1b84`; `0x423a9c` uses type 2 at `+0x88e4`;
+`0x423ad9` uses type 3 at `+0x91a4`; and `0x423bb5` uses type 4 at `+0xd024`.
+`FUN_00424610` then routes eligible type-2 records to `+0x1ac08`, other
+unflagged records to `+0x1ac0c`, and depth-sorts flagged records into
+`+0x1ac04`. The run's complete queue snapshot therefore found one type-0
+mesh and no additional generic-scene submissions at that call.
+
+**Inference and limit:** the observed environment pixels precede the generic
+object queues, while the queue contains only the selected-car-compatible
+mesh. Combined with earlier call-order traces, this supports prioritizing the
+course/background raster and its captured camera/window state when explaining
+the missing stage-3 road and scenery in the viewer. It does not prove that
+these pixels came from course DAT resource 2 directly, identify individual
+scenery assets, or establish camera-aligned visual parity. The native
+candidate-2 default capture is a separate partial raster at camera
+`(5143,1925)` and remains qualitative.
+
+The bounded Wine process ended at its configured deadline with status 124
+after the debugger detached; the capture itself passed. Local ignored artifacts
+are under
+`analysis/raw/runtime-traces/mcr03/followup/20261106T164821Z-3005578/`.
+The map-call log SHA-256 is
+`eaa7379bee49a375fdc31cbd79b3312c826f2d05ecb976732209ae4e10347cae`; the
+pre-generic target SHA-256 is
+`7f4311919dbde6089c9fe6136310052ce6d249267d98b4af19550e2141da2d0c`; and the
+isolated screen capture SHA-256 is
+`ba175bea7cb4aee07be32c471ae844f58e215b0d895e87ef58e11a51afebc1dd`.
+The native candidate-2 capture SHA-256 is
+`17d05f02f241cbc6dc2e1d2458c8389b46e686535dc8ad465440bcc6132bace5`.
+
+Ghidra evidence IDs for this analysis:
+- `FUN_004215c0` pseudocode `ev_8f0b6da565075284bc1ca1424657e2921e608da73f97ac9f438b5d88b9a82994`; x86 `ev_2e34fed33de669c8ef63b885b52e28b5e11c9fe237e18776465bdfe3c6282d6d`.
+- `FUN_00420e80` pseudocode `ev_bf3f83e0b3dc1bfa48ebd2d03040dca5ed69069b2232182cd4c1c0607dcae75b`; x86 `ev_ebce9964963b46b2590f90cbd2cd00cd8f317636b8b83c0a5e6b0be9980e4a84`.
+- `FUN_004106e0` pseudocode `ev_1302fd51d5c07ffc7e25c3f72c4a8dda5f752ef9b377be5a2b333f35429c3bab`; x86 `ev_904b6938f82ce5b74166980e44bc56b436feccab898bec1896385bb6e0a9f99f`.
+- `FUN_00411e10` pseudocode `ev_4f8a8c28b0cbd2bfa9bac309c584b6ba8e13be2f6d7b6e393592ec1ac87fbd03`; x86 `ev_5091730351c3ad0eceeeb1c52a0433aae01dbc8a56804ba2e04e6979d72ef17a`.
+- `FUN_0040fb10` pseudocode `ev_a4072db02292321a61764a2db9c9eabc212bf8c5fc9a8c22339eef30fb43b194`; x86 `ev_d45822882d41df19f2925e86cc8129d12cf023cd9d3e33d4233d937e2624ba1a`.
+- `FUN_00407a70` pseudocode `ev_c516e59183c3e4563d0302cc36ef30159db840644b5f5102d0da73d2f4c27e32`; x86 `ev_c399d6f24057b73b55def945ea1f926cdda69799429b45f9f17b2052028b2494`.
+- `FUN_00423a20` pseudocode `ev_2db3b37ff74ac5adb645a84a2d5d30d2c907327f452f5b6cb37f222a58a280ae`; x86 `ev_aa3d385194488022dd409d79e7e1a706e32ed935823e622ff50a7f83decc40a8`.
+- `FUN_00424610` pseudocode `ev_3ce1e5becafa0197b020ddad26df3c2fc31e6e69917340eff564e05d712818f6`; x86 `ev_05cae9b839772e18baf48efe3ee01349af109392cc6b67c0941784471e1e74fa`.
+
+This preserves the explicit five-stage-per-Liga mapping: Liga A stages 1–5
+are resources 0–4, and this sample is stage 3/resource 2.

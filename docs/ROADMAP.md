@@ -217,8 +217,11 @@ change from its first sampled polygon. Follow-up run
 `20261106T153326Z-2975014` captured the exact queue head and a later polygon
 store changing one main-target RGB565 word at `(305,225)`, from `0x93ec` to
 `0xc52b`. This confirms one changed store through that object-render path for
-the sampled state; source/material identity and visible subject remain unknown,
-and no full target image was captured. Liga A's five stages map in order to DAT resources
+the sampled state. Static x86 analysis now ties the node pointer/index to slot
+3 of an 80-entry race-owner runtime table initialized and updated with race
+entities. The entry's exact visual type and asset/material dependency remain
+unknown, and no full target image was captured. This path does not identify
+static course scenery. Liga A's five stages map in order to DAT resources
 0–4. Five Liga B selector states are captured, and race/read evidence
 correlates all five states in order with resources 5–9 through complete
 post-confirmation DAT entry reads. Liga C stages 1–5 now correlate to candidate
@@ -389,8 +392,9 @@ open.
 - [ ] Probe alternate selector paths and live row/slot state for static row 7;
       continue race/resource checks beyond Liga G while preserving five-stage
       coverage for each Liga.
-- [ ] Improve native map-camera coverage for Liga A stages 2 and 3, then
-      extend source-derived original/native comparisons to remaining categories.
+- [ ] Recover the camera/window state for the Liga A stage-3/resource-2
+      pre-generic target, compare it with the native candidate-2 raster, then
+      improve map-camera coverage for stages 2 and 3 and extend comparisons.
 - [x] Pass the full local `dev` 28/28 and graphics-free `core` 26/26 gates for
       the current changes, including the canonical 50-candidate DAT audit and
       docs validation.
@@ -401,13 +405,17 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to trace the exact `+0x1ac08` node at VA `0x4240f6` to its
-resource/material and capture a projected polygon whose target pixels change;
-then compare that content with the original race frame and the native viewer.
-In parallel, connect the moving vehicle pose to the native course background,
-capture a non-empty runtime face query, and inspect alternate access to static
-row 7. Extend stage/resource mapping beyond Liga G where another visible
-category is established, improve the incomplete Liga A and Liga B default map
+step is to recover the camera/window state for the Liga A stage-3/resource-2
+pre-generic target and compare it with the native candidate-2 raster. That
+target already showed the road, bridge, gantry, and cacti, but both course-tile
+gates returned `AL=0`, so it may retain prior-frame pixels; its camera is not
+aligned with the viewer's shared default. Then inspect the remaining scene
+inputs for environment submissions. The sampled type-2 path is a dynamic
+race-owner table entry and does not identify the missing static environment
+source. In parallel, connect the moving vehicle pose to the native course
+background, capture a non-empty runtime face query, and inspect alternate
+access to static row 7. Extend stage/resource mapping beyond Liga G, preserving
+five stages per Liga; improve the incomplete Liga A and Liga B default map
 views, and isolate the remaining raster differences across camera/clip states.
 
 ## M2 — Native vertical slice (weeks)

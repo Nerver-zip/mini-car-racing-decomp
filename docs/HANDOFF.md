@@ -95,14 +95,22 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   native comparison. The 115-second race capture is clean; a later 140-second
   screen shows a Wine Program Error dialog, and the bounded run ended at status
   124 after GDB detached. A separate Up run `20261106T075234Z-2854122` captured
-  four type-2 records in scene list `+0x1ac08`; their resource source and
-  visual role remain unknown. In `20261106T123741Z-2892438`, four such records
-  were present for raw course resource `0x02`; the first sampled polygon had no
-  net target-word change. Follow-up run `20261106T153326Z-2975014` tied the
-  `+0x1ac08` head node to the type-2 object-render return and captured a
-  16-bit store that changed main-target pixel `(305,225)` from `0x93ec` to
-  `0xc52b`. Resource/material ownership and visible subject remain unknown,
-  and the corrected GDB value logger has not passed a follow-up runtime trace.
+  four type-2 records in scene list `+0x1ac08`. Static x86 analysis now shows
+  that `FUN_00420e80` fills this array from active slots in an 80-entry runtime
+  owner table; the table is initialized with race entities and updated from
+  per-entity processing. In `20261106T123741Z-2892438`, four such records were
+  present for raw course resource `0x02`; the first sampled polygon had no net
+  target-word change. Follow-up run `20261106T153326Z-2975014` tied the
+  `+0x1ac08` head node to slot 3 of that table, the type-2 object-render return,
+  and a 16-bit store that changed main-target pixel `(305,225)` from `0x93ec`
+  to `0xc52b`. The entry's visual type and asset/material dependency remain
+  unknown; this trace does not identify static course scenery, and the
+  corrected GDB value logger has not passed a follow-up runtime trace.
+  In Liga A stage 3/resource 2 run `20261106T164821Z-3005578`, the
+  pre-generic target showed desert ground, road, bridge, gantry, and cacti.
+  The generic queues held one vehicle-compatible type-0 mesh and no other
+  type-1–4 nodes. Both tile gates returned `AL=0`, so the target may retain
+  earlier-frame pixels; the native candidate-2 view is not camera-aligned.
   The course face table's collision/query paths are static and still do not
   establish any course-face draw path. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
@@ -191,11 +199,16 @@ MCR-07 follow-up questions:
    `FUN_0044bd80` calls and that DirectDraw Lock succeeds; the updated target
    still has no aligned native comparison. Runs `20261106T123741Z-2892438` and
    `20261106T153326Z-2975014` reached `FUN_0043a090` on the main scene target.
-   The latter captured the exact type-2 queue head and a changed RGB565 word at
-   `(305,225)`. Identify that object's resource/material and visible content,
-   compare the full scene against the native viewer, and capture the first
-   background-target population. Also capture a live face candidate/contact
-   before making any course-face rendering claim.
+   The latter's type-2 node is now matched to slot 3 of an 80-entry runtime
+   table initialized and updated with race entities. Its exact visual subject
+   and asset/material dependency remain unresolved, and this dynamic path does
+   not identify static course scenery. The new Liga A stage 3/resource 2
+   sample found the road, bridge, gantry, and cacti in the pre-generic target,
+   while both tile gates returned `AL=0` and the generic queues held only the
+   vehicle-compatible mesh. Next recover a camera/window state for a native
+   comparison and establish when that background target is first populated;
+   then inspect remaining scene inputs and capture a live face
+   candidate/contact before making any course-face rendering claim.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -227,15 +240,20 @@ consumer is established. The tile path now has both observations: a no-input
 G1 frame with zero deltas and skipped tile calls, and a validated Up frame
 with nonzero deltas, AL=1 gates, successful Locks, and two redraw rectangles.
 The moved target has no aligned native comparison. A later active-race trace
-for raw course resource `0x02` tied the `+0x1ac08` type-2 head to a rasterizer
-call and observed one changed RGB565 word at `(305,225)`. The runtime source,
-material, and visible subject remain unknown; the target was not captured as a
-full before/after image. The first frame that populated the background target
-also remains open. Next, identify the queued object's source and content,
-connect vehicle placement to the native view, and compare camera-aligned full
-scenes. Continue selector investigation beyond Liga G while preserving five
-stages per Liga. One isolated pre-race entry for resource 0 had zero point
-samples; a live face candidate/contact remains open.
+for raw course resource `0x02` tied the `+0x1ac08` type-2 head to slot 3 of an
+80-entry runtime owner table initialized and updated with race entities; its
+draw call changed one RGB565 word at `(305,225)`. The exact visual type and
+asset/material dependency remain unknown, and the target was not captured as a
+full before/after image. This does not identify static scenery. The first
+frame that populated the background target also remains open. In Liga A stage
+3/resource 2 run `20261106T164821Z-3005578`, the pre-generic target showed a
+diagonal road, bridge, gantry, and cacti even though both tile gates returned
+`AL=0`; that target may retain earlier-frame pixels. The candidate-2 native
+raster uses a different, unaligned camera. Next recover camera/window state
+for this target, compare it with the viewer, and establish when the background
+is first populated. Continue selector investigation beyond Liga G while
+preserving five stages per Liga. One isolated pre-race entry for resource 0
+had zero point samples; a live face candidate/contact remains open.
 Continue to defer gameplay and physics
 until their own evidence and scope are ready.
 
