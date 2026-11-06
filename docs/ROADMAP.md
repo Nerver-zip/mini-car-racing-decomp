@@ -238,11 +238,15 @@ qualitative matches for road, terrain, curbs, and the snow scene, with the
 native and original cameras showing different sections. A bounded no-debug selector
 traversal shows Liga A through Liga G in sequence with the
 double-right control. Three further presses at G leave the visible label
-unchanged; clicking `Zufall` changes the displayed selection to Liga F in that
-sample. Liga D stages 1 and 3 share snow, stage 2's native raster is mostly
-unfilled, and stages 4–5 share green terrain, fencing, or road details in
-qualitative comparisons. Liga E stages 1–5 share road and terrain features
-including bridge/railings, snow/ice, foliage, curbs, and volcanic terrain.
+unchanged. Two `Zufall` samples show Liga F; confirming the repeated sample
+loads candidate 28 (F stage 4). An extra `>>` at G followed by confirmation
+loads candidate 30 (G stage 1). A fast ten-click `>` probe still showed Liga G
+and loaded candidate 34 (G stage 5); one-second spacing does not establish
+that every click registered. Liga D stages 1 and 3 share snow, stage 2's
+native raster is mostly unfilled, and stages 4–5 share green terrain, fencing,
+or road details in qualitative comparisons. Liga E stages 1–5 share road and
+terrain features including bridge/railings, snow/ice, foliage, curbs, and
+volcanic terrain.
 Liga F stage 1 misses most of the original road and stage 5's native raster is
 mostly unfilled; F stages 2–4 share road or terrain features. Liga G stages
 1–5 share road, snow, curb, volcanic, or desert features. The total category

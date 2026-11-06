@@ -22,9 +22,12 @@ candidates**, not yet 50 UI-verified tracks.
 Strings in the executable include `Liga A` through `Liga G`, `Liga I`, `Liga
 J`, `Fun-Strecken`, and `Zufall`. A bounded no-debug UI traversal directly
 reached Liga A through Liga G with the `>>` control; three further presses at
-Liga G left the visible category unchanged. A separate click on the `Zufall`
-button changed the displayed selection to Liga F in that sample. The owner
-reports five stages per Liga, and a clean selector run captured five
+Liga G left the visible category unchanged. Two separate `Zufall` samples
+showed Liga F. In run `20261105T233618Z-2613965`, the repeated sample was
+confirmed and the trace read the complete DAT entry for candidate 28, mapped
+to Liga F stage 4. This confirms one Zufall-to-resource result, but does not
+establish its selection distribution or a special-row resource. The owner
+confirms five stages per Liga, and a clean selector run captured five
 successive Liga A states: the initial choice and four `>` changes. Race
 evidence maps those Liga A stages in order to candidate resources 0–4, matching
 row 0's five distinct candidate IDs. The runtime row/slot fields are not
@@ -32,9 +35,10 @@ sampled, so the mapping does not establish their live values. The no-input
 control shows that the blue route highlight animates independently; it does
 not affect the five input-stepped states.
 All five triples repeat identically in slots 5–9, and static menu code indexes
-ten positions per row before advancing, so the duplicated half's purpose
-remains unresolved. The broader UI traversal does not establish that Liga A–G are the only
-selectable categories. Five input-stepped Liga B states and post-confirmation
+ten positions per row before advancing; these are not ten Liga stages. The
+duplicated half's purpose remains unresolved. The broader UI traversal does
+not establish that Liga A–G are the only selectable categories. Five
+input-stepped Liga B states and post-confirmation
 full-entry reads correlate stages 1–5 in order with candidate IDs 5–9; the
 same evidence correlates Liga C stages 1–5 with candidate IDs 10–14 and Liga D
 stages 1–5 with candidate IDs 15–19. Further labeled previews and complete
@@ -195,15 +199,17 @@ attached and the race was not started.
 
 ## Evidence still required
 
-- Traverse the entire original selector UI and count the choices shown by the
-  executable, including all league/category labels and the special selection.
-- Correlate each visible choice and its exact input procedure to the getter's
-  row/slot and returned DAT resource ID; the partial navigation above has not
-  established that the static getter supplies these previews.
-- Capture one original gameplay frame per UI-verified track and preserve its
-  run ID and local ignored capture path.
-- Integrate a source-derived visual environment into the native viewer and
-  make a closest-practical comparison capture for each supported track.
+- Traverse the remaining original selector UI and identify all category labels
+  and special choices. The five stages within Liga A–G are mapped, but the
+  total category count and categories beyond G remain unresolved.
+- Correlate any newly reached category and its exact input procedure to the
+  getter's row/slot and returned DAT resource ID. The visible live row/slot
+  fields have not been sampled.
+- Capture an original gameplay frame for each newly verified track and
+  preserve its run ID and local ignored capture path.
+- Extend the native environment view and comparisons beyond the current
+  course-0 raster match; existing Liga A–G panels are qualitative and the
+  shared-camera rasters remain partial for several stages.
 
 Until those checks are done, this is a candidate resource inventory, not a
 complete original-track inventory. The background-raster trace and the current
@@ -236,11 +242,12 @@ runner's configured timeout (status 124), and no race was started. The
 The ignored PPM captures are under
 `analysis/raw/runtime-traces/mcr03/followup/20261105T103330Z-2281431/` as
 `picker-{97,99,101,103,105,107,109,111,113,115,117,119}s.ppm`. The inputs
-support an observed A→B→C→D→E→F→G sequence and a sampled `Zufall` action. The
+support an observed A→B→C→D→E→F→G sequence and one sampled `Zufall` action. The
 timed Liga A previews are confounded by thumbnail animation, as shown in the
-no-input control below. This category traversal does not independently verify
-the owner-provided five-stage count. The total category count and
-stage-to-resource mapping remain open.
+no-input control below. This traversal alone did not verify the owner-reported
+five-stage count or map resources; later input-stepped selector and race/read
+evidence below establishes stages 1–5 for Liga A–G. The total category count
+and categories beyond G remain open.
 
 Reproduce the bounded traversal:
 
@@ -716,3 +723,33 @@ The F and G panels are qualitative comparisons against the native viewer's
 shared partial tile-map camera `(5143,1925)`. They do not show camera
 alignment, pixel parity, the original car and HUD in the native viewer, or
 full-scene reconstruction. All ten F/G panels were attached to Draft PR #10.
+
+## Selector follow-up: Zufall and end-of-Liga inputs (2026-11-05)
+
+Two additional bounded runs passed the private-display smoke test and matched
+the pinned EXE and DAT hashes before and after execution. Both ended at the
+configured deadline (status 124), after captures showed an active race and its
+timer advancing; neither status is treated as a clean exit.
+
+| Run | Input and visible selector result | Confirmed race resource | Read evidence |
+| --- | --- | --- | --- |
+| `20261105T233618Z-2613965` | Six `>>` advances reached Liga G; clicking `Zufall` at runner second 112 changed the label to Liga F in the second sample (`picker-113s.png`, SHA-256 `1110a39152b884d6ad041948b2a7a63c3ed0cca9907c9cbeacb18f9f3dfcc42`). | Candidate 28, Liga F stage 4 | Full 5,783,572-byte entry at offset 144,867,272; 58 reads; one contiguous range; zero failed reads. Trace SHA-256 `a3efc35622d4a5141cb2df061644f90fa7a20f354d0a87ad9603b571e344c39d`. |
+| `20261105T234209Z-2615700` | One extra `>>` after six advances left the label at Liga G (`picker-113s.png`, SHA-256 `8b99fbe525e216a04384213fecc47b1650157aefaf86b66e62f3f585e7660f97`). | Candidate 30, Liga G stage 1 | Full 7,187,504-byte entry at offset 157,970,688; 72 reads; one contiguous range; zero failed reads. Trace SHA-256 `c732b82178349000dcabde22c7d8aabe556adfa68fc2930d42037dbac95e8f1f`. |
+
+An exploratory run (`20261105T234746Z-2617203`) sent ten single-right click
+actions one second apart after reaching Liga G. Captures at runner seconds 104
+and 115 both show the `Liga G` label; the latter SHA-256 is
+`14bf94c304c71b7fd44f259e9ac470f67982d0de3c031474c3d7316bf1c0906f`. After
+confirmation, the trace read complete candidate 34 (Liga G stage 5): 8,979,620
+bytes at offset 184,118,748 in 90 reads, one contiguous range, and zero failed
+reads. Trace SHA-256:
+`0abd3b88a2c18b03de221185433dbac703d96560ee4420b8ad9e98e4bf6e4d88`.
+Because the ten inputs were deliberately compressed to one-second intervals,
+this run does not establish that each click was accepted or reveal live
+row/slot values. It confirms one outcome at G stage 5; it does not add stages
+to a Liga's five-stage sequence.
+
+These observations do not establish a total category count, the meaning of
+the duplicated selector slots, or whether `Zufall` uses the special table.
+All run artifacts remain under the ignored
+`analysis/raw/runtime-traces/mcr03/followup/` tree.

@@ -784,3 +784,40 @@ or all selectable tracks.
 The GDB recorder now includes the previously omitted `+0x1ac08` list and dumps
 the bounded pre-generic target. The reproduction command above produces these
 files; the Wine process ends with status 124 under its configured timeout.
+
+## Nonzero-prefix tile capture attempt (2026-11-06)
+
+Run `20261106T000916Z-2621579` attempted to capture the first full tile whose
+encoded pattern has a nonzero prefix count. The private Xvfb/Xauthority smoke
+passed. The active-race clock gate observed changes `[318,360]`, and the
+frame-body/generic-scene breakpoints reported raw course resource 0. The
+debugger then hit GDB's internal `finish_step_over` assertion at
+`gdb/infrun.c:6830` before a `FUN_0044bd80` map entry or tile-pattern entry was
+observed. The runner ended with Wine status 1; no nonzero-prefix pattern,
+working-color buffer, rendered target, or race screenshot was captured.
+
+The launch ISO hash was `13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee`;
+the pinned EXE and DAT hashes matched before and after the run. The GDB error
+output remains under the ignored run directory; the temporary prefix filter
+was not retained in the tracked helper. This is a debugger failure, not
+evidence that the game skips its course map or that portable prefix handling
+is wrong. Retry with a different attach/stop sequence before drawing
+conclusions about the 1,319 pixel differences.
+
+## Prefix-word remapping instruction cross-check (2026-11-06)
+
+**Observed by disassembling the locally available pinned EXE** with
+`objdump -d -Mintel --start-address=0x406da0 --stop-address=0x406ec2`;
+EXE SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+In `FUN_00406da0` (RVA `0x6da0`), VA `0x406e91` sign-extends each prefix word.
+VAs `0x406e99–0x406ea1` mask bits 0–13 for the halfword destination and branch
+past the write for negative values. VAs `0x406ea6–0x406eb5` turn bit 14 into
+the stored halfword `0` or `0xffff`. This agrees with the portable handling in
+`src/render/asphalt_duell_tile_renderer.cpp`.
+
+**Inference:** the per-word prefix remapping rule implemented by the viewer
+matches this instruction sequence. That does not verify the decoded bitstream
+for every nonzero-prefix pattern, its runtime inputs or the later RGB565
+conversion for those patterns, so it does not explain or close the 1,319
+full-frame differences.

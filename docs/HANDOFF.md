@@ -126,9 +126,12 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   five distinct triples in each of eight ordinary rows, repeated identically
   in slots 5–9; one handler still indexes ten positions before advancing rows,
   so the duplicate half's purpose is unresolved. Another bounded route shows
-  Liga A–G; three more `>>` presses at G left the label unchanged, and
-  `Zufall` showed Liga F in one sample. The full category inventory and all
-  stage/resource mappings beyond Liga G are open. See the
+  Liga A–G; three more `>>` presses at G left the label unchanged. Two
+  bounded `Zufall` samples showed F; confirming the repeated sample loaded
+  candidate 28 (Liga F stage 4). An extra `>>` at G loaded candidate 30
+  (stage 1). A fast ten-click `>` probe ended at G stage 5 (candidate 34), but
+  does not establish which clicks registered. The full category inventory and
+  all stage/resource mappings beyond Liga G are open. See the
   [MCR-07 candidate matrix](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 
 ## Open questions
@@ -139,7 +142,11 @@ MCR-07 follow-up questions:
 1. Isolate the remaining 1,319 course-0 raster differences and verify more
    clipped-edge and camera states. The parsed course parameter now feeds the
    pattern lookup; the viewer currently uses the captured RGB565 masks rather
-   than acquiring a host format.
+   than acquiring a host format. A local x86 disassembly confirms the
+   implemented prefix-word remapping rule, but the nonzero-prefix runtime
+   buffer capture in run `20261106T000916Z-2621579` failed inside GDB before
+   the course-map call. The evidence note records the cross-check, failure, and
+   next debugger experiment.
 2. Extend the observed five-stage sequences across selectable categories
    beyond Liga G. Confirm each visible label, correlate stages with their
    runtime resource reads, and collect original race captures. The live
