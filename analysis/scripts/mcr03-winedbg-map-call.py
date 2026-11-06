@@ -1164,7 +1164,7 @@ set $mcr07_lock_return_site = *(unsigned int *)($esp + 0x8c)
 if $mcr07_lock_return_site == 0x441950 || $mcr07_lock_return_site == 0x441a28
 set $mcr07_lock_result_count = $mcr07_lock_result_count + 1
 printf "MCR07_DDRAW_LOCK_RESULT count=%u hresult=%#x surface=%#x wrapper_return=%#x\\n", $mcr07_lock_result_count, $eax, $edi, $mcr07_lock_return_site
-if $mcr07_lock_result_count >= 4
+if $mcr07_lock_result_count >= 2
 disable 20
 end
 end

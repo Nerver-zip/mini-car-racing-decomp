@@ -81,34 +81,23 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
 - 104/104 resources pass the native pipeline stages in the schema-9 report.
 - Sampled live original vehicle geometry and mode-1 pixels match within the
   stated tolerances; see the MCR-06 baseline in [COMPARISON.md](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary).
-- The pinned executable loads resources 0, 1, and 2 in three isolated race
-  samples. `FUN_004215c0` calls the course tile raster before generic scene
-  submission. In active-race run `20261105T113016Z-2313413`, the first 460 rows
-  of the pre-generic scene target match the earlier original course-0 target
-  byte-for-byte; the native raster matches 293,081/294,400 RGB565 words
-  (99.5526%). This confirms the viewer's recognizable road/terrain/trackside
-  background for one race state. At that generic pass, one queued mesh matches
-  the selected vehicle (DAT 261, row 2, variant 8); the other two sampled list
-  heads were empty. A later isolated run reached Liga G stage 1 after a
-  2-second Up input and captured the type-0 vehicle-like node at
-  `(8011, 1584, 22798)`, angles `(57681, 0, 0)`. This differs from the
-  stationary run's `(6783, 2022, 3963)`, angles `(0, 0, 0)`, a cross-run
-  observation consistent with vehicle motion. The other two list heads were
-  empty again; no additional object source or same-frame native pose match was
-  established. Five later no-input traces repeat the stationary pose. In
-  run `20261106T071148Z-2843693`, the active G1 route selected raw resource
-  `0x1e`; both tile-render gates returned zero because their indexed helper
-  coordinate deltas were zero and the x86 paths returned before the lock
-  wrapper. `FUN_00441740` computes those fields from current minus saved
-  per-index coordinates, so the no-input sample skipped redraw at an unchanged
-  position. The captured pre-generic target already contains the road, bridge,
-  volcanic terrain, barriers, and gantry; the frame that first populated it
-  remains unobserved. The
-  28-byte course face table has a static spatial path
-  through `FUN_0044c640`, `FUN_00421d70`, and per-frame candidate collection in
-  `FUN_0044c4c0`, but no draw path from those faces is established. The course
-  object's 268-vertex and 270-face tables remain distinct from the vehicle;
-  its relationship to visible rendering is unresolved. See the
+- The pinned executable renders the course tile background before generic
+  scene submission. In run `20261105T113016Z-2313413`, the pre-generic target's
+  first 460 rows match the earlier course-0 target byte-for-byte; the native
+  raster matches 293,081/294,400 RGB565 words (99.5526%). In no-input G1 run
+  `20261106T071148Z-2843693`, raw resource `0x1e` had zero coordinate deltas,
+  so both tile gates returned AL=0 before DirectDraw Lock. In G1 movement run
+  `20261106T081422Z-2860383`, the validated 10-second Up input was followed by
+  deltas `+0x3b8=639`, `+0x3c8=-153`; both gates returned AL=1 and both Locks
+  succeeded. `FUN_0044bd80` received two full-width clip regions covering the
+  visible 640×460 map target at camera `(8300,1403)`. The moving target differs
+  from the no-input target in 281,934 visible RGB565 words, with no aligned
+  native comparison. The 115-second race capture is clean; a later 140-second
+  screen shows a Wine Program Error dialog, and the bounded run ended at status
+  124 after GDB detached. A separate Up run `20261106T075234Z-2854122` captured
+  four type-2 records in scene list `+0x1ac08`; their resource source and
+  visual role remain unknown. The course face table's collision/query paths
+  are static and do not yet establish any course-face draw path. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
   50 pass the portable map, height/triangle parser and geometry-preparation audit.
@@ -189,23 +178,15 @@ MCR-07 follow-up questions:
    reached category with resource reads, and collect race captures.
    The owner confirmed five stages per Liga; the total category count remains
    open. The two earlier 2026-11-06 attempts at the main menu remain excluded.
-3. The static course-face table is now connected to vehicle collision and
-   ground-contact queries (`FUN_004117c0`, `FUN_00412190`, and
-   `FUN_00412ad0`), plus an entity transform update (`FUN_0040ab00`). The
-   scene-list preparation path (`FUN_00423a20`/`FUN_00424610`) and model
-   software raster path (`FUN_004137a0`/`FUN_004142e0`) are also traced, but
-   no course-face-to-draw path is established. Seven active-race samples have
-   only the 198-vertex/318-face vehicle-like mesh in the depth-sorted list;
-   the other two lists are empty in all seven. Six no-input samples share the
-   stationary pose. One sample followed a 2-second Up input and records a
-   different node position. In run `20261106T071148Z-2843693`, both tile-call
-   gates returned zero for raw resource 30 because their indexed coordinate
-   deltas were zero; `FUN_00441740` computes them from current minus saved
-   coordinates, so this no-input frame skipped redraw at an unchanged
-   position. The pre-generic target already contains the volcanic scene, but
-   its first population was not captured. Capture a non-empty live face
-   candidate/contact, trace additional objects to their resources, and connect
-   the vehicle pose to the native course background.
+3. The course-face table is connected to collision, ground-contact, and entity
+   transform queries, but no course-face-to-draw path is established. A G1
+   movement sample now confirms that nonzero coordinate deltas reach both
+   `FUN_0044bd80` calls and that DirectDraw Lock succeeds; the updated target
+   still has no aligned native comparison. A different Up run captured four
+   type-2 records in `+0x1ac08`, whose source and visual role remain unknown.
+   The first background-target population is still uncaptured. Trace those
+   records to their resources and visible content, capture a live face
+   candidate/contact, and pair the moved course camera with the native viewer.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -231,24 +212,16 @@ terrain. Liga F stage 1 misses most of the original road and stage 5 has a
 mostly unfilled native raster; F stages 2–4 share road or terrain details.
 Liga G stages 1–5 share road, snow, curb, volcanic, or desert features. These
 comparisons are not camera-aligned.
-The 1,319 differing pixels remain unresolved.
-Static analysis now traces the 28-byte course-face table into vehicle
-collision and ground-contact queries, with the height grid used when no face
-candidate qualifies. The table is separate from the observed tile-map draw
-path; no renderer consumer is established, and an exclusive physics-only role
-is not proven. The frame builds five typed object arrays into three scene
-lists; type-0 models reach a software textured-polygon raster path. Seven
-active-race samples contain one 198-vertex/318-face vehicle-like mesh in the
-depth-sorted list and null heads in the other two lists. Six no-input samples
-share the same pose; one sample after a 2-second Up input has a different
-position. This is cross-run runtime evidence, not a native-viewer match. In
-G1 resource-30 run `20261106T071148Z-2843693`, both tile-render gates returned
-zero because their indexed coordinate deltas were zero. `FUN_00441740` sets
-these to current minus saved coordinates, so the no-input frame skipped a
-tile redraw at an unchanged position. The target captured immediately before
-the generic pass already contained the course background; the later screen
-capture shows the vehicle and HUD over that scene. The initial saved-coordinate
-state and the frame that first populated the target remain open.
+The 1,319 course-0 differences remain unresolved. Static analysis connects the
+28-byte course-face table to collision and ground-contact queries, but no draw
+consumer is established. The tile path now has both observations: a no-input
+G1 frame with zero deltas and skipped tile calls, and a validated Up frame
+with nonzero deltas, AL=1 gates, successful Locks, and two redraw rectangles.
+The moved target has no aligned native comparison. One separate active-race
+queue captured four type-2 records in `+0x1ac08`; their source and visual role
+are unknown. The first frame that populated the background target remains
+open. Trace those objects to their source and compare the moved camera against
+the native viewer.
 One isolated pre-race entry for resource 0 had zero point samples. The next
 work is to connect car placement, trace more scene objects and resources,
 establish selectable categories beyond Liga G, and produce a full-scene view

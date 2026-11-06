@@ -53,18 +53,21 @@ face candidates and the course vertex table into collision and ground-contact
 helpers; when no face qualifies, the path samples the separate height grid.
 `FUN_0040ab00` also reads the face and vertex tables while updating entity
 transform state. These are positive physics/query consumers. The generic
-scene dispatcher and the one captured active-race queue do not connect those
-face pointers to a draw call. The captured vehicle mesh uses separate vertex
-and face buffers.
+scene dispatcher and sampled active-race queues do not connect those face
+pointers to a draw call. The selected vehicle mesh uses separate vertex and
+face buffers. Four other type-2 records appeared in one later queue sample,
+but their source and visual role are unresolved.
 
 **Inference:** the indexed face table supports collision and ground queries.
 Its exclusive role is not proven, because aliased or indirect renderer uses
 have not been ruled out. The observed visible road, terrain, and trackside
-objects come from the course tile raster.
+background comes from the course tile raster. The type-2 scene-list snapshot
+is not identified as scenery or as any other particular object category.
 
 **Unverified:** whether the 28-byte face table has any additional visual
-consumer, the source resources and placement of scenery beyond the tile-map
-raster and sampled vehicle, the cause of the 1,319 remaining pixel
+consumer, the resource source and rendering role of the type-2 records, the
+source resources and placement of scenery beyond the tile-map raster and
+sampled vehicle, the cause of the 1,319 remaining pixel
 differences, other clipped edges and camera states, DirectDraw mask acquisition outside the
 captured RGB565 mode, original materials and scenery outside the captured
 background, selector-to-display name mapping, complete selectable-track
@@ -904,9 +907,12 @@ color-table data, and writes 16-bit output words. VA `0x414819` is the
 halfword store to the destination span (assembly Evidence
 `ev_36db83f834eac8ecadabecc345778a2b87c7693116a694e82b55b66608bde9bb`).
 This establishes a software textured-polygon draw path for queued model
-objects. It does not establish that the course face table feeds that path;
-the active-race queue sample still contains only the vehicle mesh attributed
-to DAT 261.
+objects. It does not establish that the course face table feeds that path.
+The clean movement trace in run `20261106T081422Z-2860383` captured one
+type-0 vehicle-like mesh. A separate run `20261106T075234Z-2854122` captured
+four type-2 records in list `+0x1ac08`; their resource source and rendered
+content were not identified, and that debugger later hit an internal error.
+Neither sample connects course-face pointers to the model draw path.
 
 ## Course face table: positive collision and ground-query consumers (2026-11-06)
 
@@ -1143,3 +1149,81 @@ remains local under
 `b5e91a4a9c0324caadeba4c199498ebdfe8a891cb7cc6f6a7b9c62832fcd52c6`, and
 `screen.png` SHA-256
 `14e14f956cd4603b14d801327338ecdcd0c045a9c53fa83e5501da9e080c3a1a`.
+
+## Active-race tile redraw during movement (2026-11-06)
+
+Run `20261106T081422Z-2860383` repeated the verified Liga G stage 1 route
+(five stages per Liga) with the pinned EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT
+SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+The isolated smoke passed in run `20261106T081401Z-2860208`; post-run hashes
+for the repository and mounted EXE/DAT matched. The separate Win32 race-start
+gate saw 63 green-lamp pixels, two dark frames and advancing HUD-clock pixels
+`(2829, 446)`, then held Up for 10,000 ms. Key-down and key-up both succeeded.
+The game-owned course field at this trace was raw resource `0x1e` (DAT 30).
+
+At `FUN_004215c0` (RVA `0x215c0`), the first tile helper call at VA
+`0x4216ee` reported index-0 fields `+0x3c8=0xffffff67` and `+0x3b8=0x27f`;
+these are signed deltas -153 and 639. The gate returned AL=1 and the call at
+`0x421712` entered `FUN_0044bd80` with target `0x2c70020`, pitch 640, clip
+`(0,0)..(639,153)`, and camera arguments `(8300,1403)`. Its filtered
+DirectDraw Lock result was HRESULT 0 at wrapper return `0x441950`. The second
+helper gate at `0x421744` also returned AL=1; its call at `0x421768` used the
+same target, pitch, and camera, with clip `(0,153)..(639,459)`. Its Lock
+returned HRESULT 0 at wrapper return `0x441a28`. These calls cover the full
+640×460 visible map area in two full-width vertical portions. The earlier
+no-input run `20261106T080822Z-2858556` observed zero deltas and skipped both
+calls. The first call's capture target differs from that no-input target in
+281,934 of 294,400 RGB565 words across rows 0–459. This is a cross-run pixel
+comparison; the in-run nonzero coordinate deltas, AL returns and successful
+Locks are the direct evidence that movement reached the tile redraw path.
+
+Immediately before the generic scene pass at VA `0x421880`, the queue held one
+type-0/group-0, 198-vertex/318-face vehicle-like mesh at
+`(7473,1786,9028)`, angles `(0,0,0)`; the other two lists were null. This pose
+differs from the no-input pose `(6783,2022,3963)` across runs, consistent with
+vehicle movement but not a same-run pose delta or native-viewer match. Another
+10-second Up run, `20261106T075234Z-2854122`, captured four type-2/group-0
+records in list `+0x1ac08`, with renderer fields `3,2,1,0`. Their resources
+and visual role are not established; the present run's same list was empty.
+
+The map-call trace completed its capture and GDB detached without the earlier
+`finish_step_over` internal assertion. The 115-second `picker-115s.ppm`
+(SHA-256 `d2bfec08bf819cc7e3d54e522edc73e13bec7ed9d4bb11b013450ab021a01687`)
+shows the active Lap 1 scene after movement. The later 140-second `screen.png`
+(SHA-256 `bcf94fb33ea0d0d1b5004f37f29feb5b2397b07fc6ef0e1bea8cdb4a342b2d75`)
+shows a Wine Program Error dialog; the bounded runner ended at 155 seconds
+with status 124. That later UI capture is not used as a game frame. Raw logs,
+target and other captures remain local under
+`analysis/raw/runtime-traces/mcr03/followup/20261106T081422Z-2860383/`:
+`map-call-entry.log` SHA-256
+`0c3c4da7460dbfc1d381344b5a87b6442df8c208009a2b2cc513b64f88c614fb`,
+`map-call-gdb.log` SHA-256
+`b858b4e55e336673c35ecdfda8c18d8370afecee7dc5b978b8f54278bd53684d`,
+and `map-call-scene-target-before-generic.rgb565` SHA-256
+`7a296a98ffcbe72f502f7bb1c5b83b13ff7f20b01e50944b23545b2e4d4a3749`.
+
+Reproduce the runner configuration (the click sequence is the verified G1
+selector route; run the headless smoke first):
+
+```sh
+MCR03_TIMEOUT_SECONDS=155 MCR03_CAPTURE_DELAY_SECONDS=140 MCR03_CAPTURE_SCREEN=1 \
+analysis/scripts/run-mcr03-wine.sh \
+  --click-after 12 82 110 --click-after 14 82 110 \
+  --click-after 22 82 398 --click-after 24 82 398 \
+  --click-after 31 530 410 --click-after 33 530 410 \
+  --click-after 40 443 449 --click-after 42 443 449 \
+  --click-after 53 530 373 --click-after 56 530 373 \
+  --click-after 67 438 432 \
+  --click-after 71 513 238 --click-after 73 513 238 \
+  --click-after 76 580 238 --click-after 77 580 238 \
+  --click-after 80 580 238 --click-after 82 580 238 \
+  --click-after 84 580 238 --click-after 85 580 238 \
+  --click-after 86 580 238 --click-after 87 580 238 \
+  --click-after 89 580 238 --click-after 90 580 238 \
+  --click-after 91 580 238 --click-after 92 580 238 \
+  --click-after 95 443 449 \
+  --win32-key-hold-after-race-start 80 30 Up 10000 \
+  --trace-map-call-after-active-race 105 15 --capture-at 115 \
+  '/run/media/nerver/Asphalt Duell'
+```

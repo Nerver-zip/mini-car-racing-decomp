@@ -283,12 +283,15 @@ arrays, builds three scene lists, and rasterizes queued type-0 geometry with
 indexed textures. Neither that path nor the captured generic-scene body
 establishes a course-face draw consumer. Six no-input active-race list
 samples contain the same 198-vertex/318-face vehicle-like mesh at the same
-pose; in one sample it is attributed to DAT 261 (row 2, variant 8). Its mesh
-tables are separate from the course object's 268 vertices and 270 faces. A
-sample after a 2-second Up input captured a vehicle-like node with a
-different position and angles. The other two lists were empty in all seven
-sampled runs. This is cross-run pose evidence, not a same-run delta or
-native-viewer match. In the Liga G stage 1 route, run
+pose; one is attributed to DAT 261 (row 2, variant 8). Its mesh tables are
+separate from the course object's 268 vertices and 270 faces. A 2-second Up
+sample captured a vehicle-like node at a different position and angles. A
+separate 10-second Up run captured four type-2/group-0 nodes in list
+`+0x1ac08`, with renderer fields 3, 2, 1, 0; their resource source and visual
+role are unknown, and GDB later asserted. A clean 10-second Up trace captured
+one vehicle-like node at another pose and null heads in the other two lists.
+These cross-run observations are not same-run pose deltas or native-viewer
+matches. In the Liga G stage 1 route, run
 `20261106T071148Z-2843693` observed raw course resource 30 and zero AL returns
 at both tile-render gates before the generic pass. The indexed coordinate
 deltas checked by both helpers were zero. `FUN_00441740` sets them to current
