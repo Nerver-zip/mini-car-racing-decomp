@@ -249,12 +249,14 @@ terrain features including bridge/railings, snow/ice, foliage, curbs, and
 volcanic terrain.
 Liga F stage 1 misses most of the original road and stage 5's native raster is
 mostly unfilled; F stages 2–4 share road or terrain features. Liga G stages
-1–5 share road, snow, curb, volcanic, or desert features. The total category
-and choice counts, mappings for
-other categories, and
-remaining static labels are unresolved. The live row/slot fields were not
-sampled. Per owner confirmation, each Liga has five stages, matching the five
-distinct table triples per ordinary row. The full
+1–5 share road, snow, curb, volcanic, or desert features. Static ordinary row
+7 contains five distinct candidates, IDs 35–39, repeated in slots 5–9, but is
+not mapped to a visible category or runtime selection. A 512-byte data range
+contains Liga I/J and Moon/Mond strings but no Liga H; direct xref queries did
+not link the text to row 7. The total visible category and choice counts,
+other mappings, and the live row/slot fields remain open. Per owner
+confirmation, each Liga has five stages, matching the five distinct table
+triples per ordinary row. The full
 triples repeat in slots 5–9, while one handler indexes ten positions per row;
 the duplicate half's role is unresolved. A no-input capture shows that the
 blue route highlight animates; input-stepped five-stage sequences and

@@ -17,7 +17,8 @@ The pinned executable contains 40 distinct ordinary selector-table resource
 IDs (0–39) plus 10 distinct IDs (41–50) in the special row selected by the
 getter's `-1` branch. The ordinary table has eight numeric rows, five distinct
 IDs per row, and repeats those five in slots 5–9. These are **50 static
-candidates**, not yet 50 UI-verified tracks.
+candidates**, not yet 50 UI-verified tracks. Row 7 contains IDs 35–39, but
+their visible category label and runtime availability remain uncorrelated.
 
 Strings in the executable include `Liga A` through `Liga G`, `Liga I`, `Liga
 J`, `Fun-Strecken`, and `Zufall`. A bounded no-debug UI traversal directly
@@ -753,3 +754,59 @@ These observations do not establish a total category count, the meaning of
 the duplicated selector slots, or whether `Zufall` uses the special table.
 All run artifacts remain under the ignored
 `analysis/raw/runtime-traces/mcr03/followup/` tree.
+
+## Static selector tail and label data (2026-11-06)
+
+This pass uses the pinned `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+Evidence is retained in the ignored bundle
+`analysis/raw/evidence-bundles/mcr07/mcr07-selector-labels-20261106-v1.json`.
+
+`FUN_0044ed60` (VA `0x44ed60`, RVA `0x4ed60`) selects one 12-byte record from
+the ordinary table at VA `0x46cbb8` (RVA `0x2cbb8`) or, for row `-1`, the
+special table at VA `0x46cf78` (RVA `0x2cf78`). Its x86 instructions at
+`0x44ed69`–`0x44ed76` compute `row * 10 + slot`, scale by three dwords, and
+load the first dword of the record. `FUN_0041ac40` (VA `0x41ac40`, RVA
+`0x1ac40`) passes the state fields at `+0x3054` and `+0x3058`; instructions
+`0x41aebc`–`0x41aec5` independently form the same linear index. The complete
+ordinary table read is 960 bytes: eight ten-slot rows of 12-byte records.
+Each row has five distinct first-dword IDs repeated in slots 5–9. The handler
+`FUN_00419580` increments the slot field and compares it with 10 at
+`0x419f4a`–`0x419f59`; this is static control flow, not a runtime observation
+of which row or slot the visible picker reaches.
+
+Rows 0–6 already correlate by labeled selector previews and complete
+post-confirmation resource reads with Liga A–G stages 1–5. Row 7 contains
+IDs 35, 36, 37, 38, and 39, repeated in the second five slots. This is an
+observed five-entry table group. It is not yet evidence that the group is
+reachable in the UI or that it has a particular Liga name. The owner's
+five-stage clarification remains consistent with the five distinct IDs per
+row; duplicated slots do not constitute additional stages.
+
+A separate 512-byte initialized-data read beginning at VA `0x46a8d0` (RVA
+`0x2a8d0`) contains strings including `Liga I`, `League I`, `Liga J`,
+`League J`, `Mond`, `Moon`, Liga G–A, and localized season names. The observed
+range contains no `Liga H` string. Direct xref queries to the nearby pointer
+table at `0x46a000` and the text at `0x46a8d0` returned no references. This
+does not rule out computed or indirect access, and the text strings are not
+linked to row 7. In particular, the adjacency of `Moon`/`Mond` text to other
+labels is not evidence that row 7 selects a Moon course.
+
+Evidence IDs in the bundle:
+
+- Getter assembly: `ev_5dda80cca7c696e9bb708d6d88fe606e3c9f012ab0f87bd3fc3bb7c8e4769888`.
+- Caller assembly: `ev_c93b8d846115c54254d1e2f7f704eb4ba97e1e78c317de94153f2764aaa20d3f`.
+- Handler assembly: `ev_84b8c229b0edd993cf09d0406ad240662a06a5a1894dbc55de3948c2c8bf4b22`.
+- Full table read: `ev_32ff7e927d9d2510c6277d4c1847afc9d24914eb13c093cc51cfe0f768326058`.
+- Text read: `ev_8d76ed23405caaa6b3c811fae617e4df8da0d4c17c662aba5956f0d0b102b7e6`.
+- Empty xref results for `0x46a000` and `0x46a8d0`:
+  `ev_acfabca4b1ae443583f5fa184ef09b1c70057ab14c54872e93867fae4df15379`
+  and `ev_a8e7e57cd6df2fa9b7bf473ffedbb4c49556c6c662fedaef5c1f806010359ed1`.
+
+Two follow-up headless runs, `20261106T020315Z-2696749` and
+`20261106T020857Z-2701648`, passed isolation smoke and canonical hash checks
+but their captures remained at the main menu. In the second run, early clicks
+targeted transient X11 windows instead of the stable game window. Neither run
+is selector or track evidence. The next runtime probe must first confirm the
+stable game window, then record the visible label, live row/slot fields, and
+complete post-confirmation DAT resource reads.
