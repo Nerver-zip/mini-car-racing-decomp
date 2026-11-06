@@ -179,10 +179,12 @@ Established for the pinned course resources and renderer path:
   runs, so this adds no separate scenery submission evidence. In the Liga G
   stage 1 route, run `20261106T071148Z-2843693` read raw resource 30 and
   observed zero AL returns at both course-tile gates before generic submission.
-  Both helpers had zero indexed gate fields and returned before their
-  DirectDraw lock wrapper; the pre-generic target already contains the road,
-  bridge, volcanic terrain, barriers, and gantry. The field meanings and
-  background source/lifetime remain unresolved; see the
+  Both helpers had zero indexed deltas and returned before their DirectDraw
+  lock wrapper. `FUN_00441740` computes these as coordinate changes from saved
+  per-index values, so the no-input sample skipped tile redraw at an unchanged
+  position. The pre-generic target already contains the road, bridge, volcanic
+  terrain, barriers, and gantry. The frame that first populated the target
+  remains unobserved; see the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - **Native output:** the viewer displays a partial source-derived tile raster
   for all 50 static selector-table candidate IDs (0–39 and 41–50) and retains

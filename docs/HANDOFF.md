@@ -98,10 +98,12 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   established. Five later no-input traces repeat the stationary pose. In
   run `20261106T071148Z-2843693`, the active G1 route selected raw resource
   `0x1e`; both tile-render gates returned zero because their indexed helper
-  fields were zero and the x86 paths returned before the lock wrapper, while
-  the captured pre-generic target already contains the road, bridge, volcanic
-  terrain, barriers, and gantry. The field meanings and the source and lifetime
-  of that background remain unresolved. The
+  coordinate deltas were zero and the x86 paths returned before the lock
+  wrapper. `FUN_00441740` computes those fields from current minus saved
+  per-index coordinates, so the no-input sample skipped redraw at an unchanged
+  position. The captured pre-generic target already contains the road, bridge,
+  volcanic terrain, barriers, and gantry; the frame that first populated it
+  remains unobserved. The
   28-byte course face table has a static spatial path
   through `FUN_0044c640`, `FUN_00421d70`, and per-frame candidate collection in
   `FUN_0044c4c0`, but no draw path from those faces is established. The course
@@ -197,12 +199,13 @@ MCR-07 follow-up questions:
    the other two lists are empty in all seven. Six no-input samples share the
    stationary pose. One sample followed a 2-second Up input and records a
    different node position. In run `20261106T071148Z-2843693`, both tile-call
-   gates returned zero for raw resource 30 because their indexed helper fields
-   were zero and the pinned x86 branches returned before the DirectDraw lock
-   wrapper; the screenshot still shows the volcanic scene. The meanings of
-   those fields and the background source remain open. Capture a non-empty
-   live face candidate/contact, trace additional objects to their resources,
-   and connect the vehicle pose to the native course background.
+   gates returned zero for raw resource 30 because their indexed coordinate
+   deltas were zero; `FUN_00441740` computes them from current minus saved
+   coordinates, so this no-input frame skipped redraw at an unchanged
+   position. The pre-generic target already contains the volcanic scene, but
+   its first population was not captured. Capture a non-empty live face
+   candidate/contact, trace additional objects to their resources, and connect
+   the vehicle pose to the native course background.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -240,11 +243,12 @@ depth-sorted list and null heads in the other two lists. Six no-input samples
 share the same pose; one sample after a 2-second Up input has a different
 position. This is cross-run runtime evidence, not a native-viewer match. In
 G1 resource-30 run `20261106T071148Z-2843693`, both tile-render gates returned
-zero because their indexed helper fields were zero, and the x86 zero branches
-returned before the lock wrapper. The target captured immediately before the
-generic pass already contained the course background; the later screen capture
-shows the vehicle and HUD over that scene. The field meanings and the source
-or lifetime of that background remain open.
+zero because their indexed coordinate deltas were zero. `FUN_00441740` sets
+these to current minus saved coordinates, so the no-input frame skipped a
+tile redraw at an unchanged position. The target captured immediately before
+the generic pass already contained the course background; the later screen
+capture shows the vehicle and HUD over that scene. The initial saved-coordinate
+state and the frame that first populated the target remain open.
 One isolated pre-race entry for resource 0 had zero point samples. The next
 work is to connect car placement, trace more scene objects and resources,
 establish selectable categories beyond Liga G, and produce a full-scene view

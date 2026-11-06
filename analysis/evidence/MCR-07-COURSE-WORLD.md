@@ -1100,7 +1100,16 @@ zero-return path. The nonzero paths call `FUN_004413a0` at VAs `0x44194a` and
 `MCR07_DDRAW_LOCK_RESULT` filter for those two wrapper return sites logged no
 tile-helper lock result. This explains the observed gate returns for this
 sample without attributing them to a DirectDraw Lock failure. The meanings
-and initialization of the indexed helper fields remain unknown.
+of the indexed helper fields are established by `FUN_00441740` (VA `0x441740`,
+RVA `0x41740`) in the same pinned executable. Its x86 stores at VAs `0x44175b`
+and `0x441771` set `+0x3b8` and `+0x3c8` to the two current coordinate
+arguments minus their saved values at `+0x3d8` and `+0x3e8`; it then updates
+those saved values at `0x441778` and `0x44177f`. The helper clamps these deltas
+to the corresponding bounds before the two tile helpers test them. In this
+no-input sample, both deltas were zero, so both helpers took their zero-return
+paths without requesting a tile redraw. This is an unchanged-coordinate skip,
+not a DirectDraw failure. The initial saved-coordinate state and the frame
+that first populated this target were not captured.
 
 Both tile-render calls at VAs `0x421718` and `0x42176e` were skipped before
 the generic scene call at `0x421880`. Immediately before that call, the trace
@@ -1111,8 +1120,11 @@ generic scene call then queued one type-0/group-0, 198-vertex/318-face mesh at
 `(6783, 2022, 3963)` with angles `(0, 0, 0)`; the other two lists were empty.
 The later isolated screen capture shows the vehicle and HUD over that scene.
 This establishes that the background is present in the target before the
-generic object pass in this sampled update. It does not distinguish a retained
-previous-frame image from another earlier background draw path.
+generic object pass in this sampled update. **Inference:** the
+unchanged-coordinate skip is consistent with retaining a previously drawn
+background. This late debugger attachment does not distinguish that from a
+different earlier draw path or reveal the first frame that populated the
+target.
 
 A probe in run `20261106T070236Z-2841488` had stopped at the shared lock
 wrapper for an unrelated main-view call whose wrapper return address was
