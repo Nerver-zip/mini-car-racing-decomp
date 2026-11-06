@@ -182,7 +182,12 @@ Established for the pinned course resources and renderer path:
   Program Error dialog and the runner ended at its 155-second bound. The
   earlier 115-second race frame and trace outputs were captured before that
   dialog. The first target population and a camera-aligned native comparison
-  at the moved camera remain open; see the
+  at the moved camera remain open. A later active-race trace for raw resource
+  `0x02` captured four type-2 records in `+0x1ac08` and reached
+  `FUN_0043a090` with the same pointer as the main scene target. The entry and
+  return targets for its first polygon were byte-identical (zero changed
+  words), so this establishes a software rasterizer route but no visible
+  change or object identity. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - **Native output:** the viewer displays a partial source-derived tile raster
   for all 50 static selector-table candidate IDs (0–39 and 41–50) and retains
@@ -242,8 +247,9 @@ Not established:
   qualitative visual evidence only; they are not frame-matched. Other
   tracks and complete native race-scene comparisons remain open.
 - Runtime selection and semantics of individual face records, any visual draw
-  path that consumes the course face table, and the complete environment's
-  additional scenery/material/object submissions.
+  path that consumes the course face table, the source/material/visual role of
+  the observed type-2 scene objects, and the complete environment's additional
+  scenery/material/object submissions.
 
 The resulting claim: the visible course tile-raster path runs before generic
 object submission in an active-race frame and is partially reconstructed in
@@ -252,5 +258,6 @@ the native viewer. One original race-background state matches 293,081 of
 G stages 1–5 map in order to candidate resources 0–4, 5–9, 10–14, 15–19,
 20–24, 25–29, and 30–34 through complete post-confirmation entry reads. The
 Beyond the direct G-stage-1 row-6/slot-0 sample, live row/slot fields remain
-open. Native reproduction of the car and HUD, remaining track inventory, and
-per-track full-scene comparisons also remain open.
+open. Native reproduction of the car and HUD, remaining track inventory,
+per-track full-scene comparisons, and identifying the scene object that
+reaches the projected-polygon rasterizer also remain open.

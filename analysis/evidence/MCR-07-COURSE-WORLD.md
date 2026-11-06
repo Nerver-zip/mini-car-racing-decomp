@@ -1227,3 +1227,78 @@ analysis/scripts/run-mcr03-wine.sh \
   --trace-map-call-after-active-race 105 15 --capture-at 115 \
   '/run/media/nerver/Asphalt Duell'
 ```
+
+## Type-2 scene list reaches the projected-polygon rasterizer (2026-11-06)
+
+Run `20261106T123741Z-2892438` used the pinned EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT
+SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+The headless Xvfb/Xauthority smoke and pre/post repository and mounted
+EXE/DAT checks passed. The active-race gate observed the green lamps clear and
+the HUD clock advance before a 10-second Win32 Up input. The game process later
+reached its configured timeout (status 124); GDB detached after the bounded
+capture. The isolated 115-second screenshot
+`picker-115s.ppm` (SHA-256
+`c9a7d3d29a527238c2688b4ec9ee6c79eb94b831a67f7d44fcfa376f330f783a`)
+shows the road, bridge, gantry, terrain, cacti and vehicle. The owner field
+reported selected DAT resource raw `0x02` for this scene.
+
+At `FUN_00423c50` entry VA `0x421880`, the scene target was `0x2d20020`
+with 640-word pitch. The `+0x1ac08` list contained four type-2/group-0
+records, in order `(6036,2154,-29595)` / raw `+0x14=3`,
+`(6063,2105,23234)` / raw `+0x14=2`, `(6119,1999,-3910)` / raw `+0x14=1`, and
+`(6247,1682,-19294)` / raw `+0x14=0`. A breakpoint on the alternate depth-sorted
+type-2 call at VA `0x4243c4` did not fire before the captured rasterizer entry.
+Together with the pinned callsites below, this sample supports the
+`+0x1ac08` rendering route; the individual node that owns the captured polygon
+was not read at its callsite.
+
+At `FUN_0043a090` (RVA `0x3a090`) entry, ECX was `0x20d488`; its candidate
+scene context matched `0x1ff598`, and the target pointer at context `+0x2800`
+was again `0x2d20020`. Pitch was 640 words, height 460, polygon count 8, and
+selected-descriptor count 9. The four-vertex polygon was captured along with
+the 588,800-byte RGB565 target at entry and at return VA `0x439f2a`. Both
+target snapshots have SHA-256
+`ab5425db171a34a5e63b58e9dde19fa3c522fe11bbde4e118bdf2d9d4d46e3a4` and
+zero changed words. Thus this call made no net pixel change in the captured
+target; the cause (for example clipping, degeneracy, or writing existing
+colors) is unresolved. The pre-generic target differs from the rasterizer-entry
+snapshot in 963 words over x=286–372, y=215–240, but those changes cannot be
+assigned to this polygon. Raw captures and logs remain local under
+`analysis/raw/runtime-traces/mcr03/followup/20261106T123741Z-2892438/`.
+
+The pinned EXE disassembly supplies the static path: `FUN_00423c50` reads the
+`+0x1ac08` head at VA `0x424093`, calls `FUN_00424c70` at `0x4240ad`, then
+calls `FUN_00439c90` at `0x4240eb` and conditionally `FUN_00439eb0` at
+`0x4240f6`. `FUN_00439eb0` calls `FUN_0043a090` at VA `0x439f25`
+(instruction bytes `e8 66 01 00 00`); its next instruction is the captured
+return site `0x439f2a`. In `FUN_0043a090`, VA `0x43a260` loads the output
+pointer from context `+0x2800`, and VA `0x43a66c` stores a 16-bit word through
+the span pointer (`66 89 01`). The same-run pointer equality connects that
+software rasterizer's output to the main scene target. It does not identify
+the object's resource, material, or visual role, and does not connect the
+course face table at `+0x3850/+0x3854` to this path.
+
+The vertex trace has also been narrowed to the fields actually used for screen
+coordinates. In `FUN_00439f40`, VAs `0x439ff3` and `0x43a001` arithmetic-shift
+the fixed-point values at vertex offsets `+0x18` and `+0x1c` by 16. A short
+field at `+0x24`, printed by the initial probe, is not established as a screen
+coordinate and is excluded from interpretation.
+
+Reproduce the bounded trace (the specialized GDB helper is enabled by
+`MCR07_SCENE_OBJECT_TRACE=1`):
+
+```sh
+MCR07_SCENE_OBJECT_TRACE=1 \
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' --course second-next \
+  --advance-race-start --drive-forward --drive-input-method win32-scancode \
+  --trace-map-call-entry-during-drive \
+  --map-call-entry-drive-after-second 120
+```
+
+The current trace does not show a visible change attributable to the captured
+polygon. The next useful scene experiment is to record the exact `+0x1ac08`
+node at VA `0x4240f6`, then capture a nondegenerate polygon's target before and
+after its rasterizer call. Continue to treat the course face table as a
+separate collision/query representation until a draw consumer is demonstrated.

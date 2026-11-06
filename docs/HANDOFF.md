@@ -96,8 +96,13 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
   screen shows a Wine Program Error dialog, and the bounded run ended at status
   124 after GDB detached. A separate Up run `20261106T075234Z-2854122` captured
   four type-2 records in scene list `+0x1ac08`; their resource source and
-  visual role remain unknown. The course face table's collision/query paths
-  are static and do not yet establish any course-face draw path. See the
+  visual role remain unknown. In `20261106T123741Z-2892438`, four such records
+  were present for raw course resource `0x02`, and the first captured
+  `FUN_0043a090` polygon call targeted the same buffer as the main scene pass.
+  Its entry/return targets were byte-identical, so no pixel change was
+  attributed to that polygon; the node, material and visible role remain
+  unidentified. The course face table's collision/query paths are static and
+  still do not establish any course-face draw path. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - Static selector tables contain 50 candidate IDs (0–39 and 41–50), and all
   50 pass the portable map, height/triangle parser and geometry-preparation audit.
@@ -182,11 +187,13 @@ MCR-07 follow-up questions:
    transform queries, but no course-face-to-draw path is established. A G1
    movement sample now confirms that nonzero coordinate deltas reach both
    `FUN_0044bd80` calls and that DirectDraw Lock succeeds; the updated target
-   still has no aligned native comparison. A different Up run captured four
-   type-2 records in `+0x1ac08`, whose source and visual role remain unknown.
-   The first background-target population is still uncaptured. Trace those
-   records to their resources and visible content, capture a live face
-   candidate/contact, and pair the moved course camera with the native viewer.
+   still has no aligned native comparison. A later run captured four type-2
+   records in `+0x1ac08` and reached `FUN_0043a090` on the main scene target;
+   the first polygon produced zero net changed words. Trace the exact queue
+   node at VA `0x4240f6`, identify its resource/material and visible content,
+   and capture a polygon with an attributable pixel change. The first
+   background-target population is still uncaptured; also capture a live face
+   candidate/contact and pair the moved course camera with the native viewer.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.

@@ -211,7 +211,11 @@ active-race capture at the first generic scene call has a 640×460 background
 crop identical to the earlier original course-0 target; the native output
 matches 293,081/294,400 RGB565 words there as well. This confirms the tile
 raster as the visible road/terrain layer in one race state; the car, HUD, and
-full scene remain open. Liga A's five stages map in order to DAT resources
+full scene remain open. A later active-race trace for raw resource `0x02`
+captured four type-2 records in `+0x1ac08` and reached `FUN_0043a090` with the
+same pointer as the main scene target. Entry and return captures for its first
+polygon were byte-identical, so object identity and visible output remain
+unresolved. Liga A's five stages map in order to DAT resources
 0–4. Five Liga B selector states are captured, and race/read evidence
 correlates all five states in order with resources 5–9 through complete
 post-confirmation DAT entry reads. Liga C stages 1–5 now correlate to candidate
@@ -394,13 +398,14 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to inspect alternate access to static row 7 and sample live selector
-state, then extend stage/resource mapping across categories beyond Liga G and
-improve default map-camera coverage for the visibly incomplete Liga
-A rasters and Liga B stage 1. In parallel, connect the moving vehicle pose to
-the native course background, capture a non-empty runtime face query, and
-trace additional scene submissions. Then compare each verified track and
-isolate the remaining raster differences across camera/clip states.
+step is to trace the exact `+0x1ac08` node at VA `0x4240f6` to its
+resource/material and capture a projected polygon whose target pixels change;
+then compare that content with the original race frame and the native viewer.
+In parallel, connect the moving vehicle pose to the native course background,
+capture a non-empty runtime face query, and inspect alternate access to static
+row 7. Extend stage/resource mapping beyond Liga G where another visible
+category is established, improve the incomplete Liga A and Liga B default map
+views, and isolate the remaining raster differences across camera/clip states.
 
 ## M2 — Native vertical slice (weeks)
 
