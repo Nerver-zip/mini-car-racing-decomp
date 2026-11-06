@@ -1106,6 +1106,20 @@ disable 13
 continue
 end
 disable 13
+break *0x421712
+commands 14
+silent
+printf "MCR07_COURSE_TILE_CALLSITE site=0x421712 owner=%#x course_object=%#x selected_course_resource_raw=%#x target=%#x x0=%d y0=%d x1=%d y1=%d pitch=%d camera_x=%d camera_y=%d\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(unsigned int *)$esp, *(int *)($esp + 4), *(int *)($esp + 8), *(int *)($esp + 12), *(int *)($esp + 16), *(int *)($esp + 20), *(int *)($esp + 24), *(int *)($esp + 28)
+disable 14
+continue
+end
+break *0x421768
+commands 15
+silent
+printf "MCR07_COURSE_TILE_CALLSITE site=0x421768 owner=%#x course_object=%#x selected_course_resource_raw=%#x target=%#x x0=%d y0=%d x1=%d y1=%d pitch=%d camera_x=%d camera_y=%d\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(unsigned int *)$esp, *(int *)($esp + 4), *(int *)($esp + 8), *(int *)($esp + 12), *(int *)($esp + 16), *(int *)($esp + 20), *(int *)($esp + 24), *(int *)($esp + 28)
+disable 15
+continue
+end
 continue
 """
 

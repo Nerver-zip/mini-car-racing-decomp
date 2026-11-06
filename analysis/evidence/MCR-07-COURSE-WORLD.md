@@ -995,3 +995,40 @@ the lamp region and now classifies the start transition from green-lamp
 pixels alone because red checkerboard and curb pixels elsewhere in the prior
 region blocked the earlier green-to-dark gate. The advancing race clock is
 still required before input is sent.
+
+## Bounded race camera-callsite sample (2026-11-06)
+
+Run `20261106T055529Z-2824856` used the pinned Asphalt Duell executable
+SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`;
+both post-run checks matched. The isolated Xvfb smoke passed. The replayed
+route was the previously verified Liga G stage 1 route (five stages per Liga).
+The 115-second capture shows the race grid and the 140-second capture shows
+the volcanic road scene; neither capture displays the Liga label.
+
+After the active-race clock gate observed changes `[454, 343]`, the stable
+GDB trace installed breakpoint 14 at VA `0x421712` (RVA `0x21712`) in
+`FUN_004215c0` (RVA `0x215c0`). This instruction precedes the call to
+`FUN_0044bd80` at VA `0x421718`. The breakpoint did not fire before the
+second observed generic-scene call at VA `0x421880` to `FUN_00423c50` (RVA
+`0x23c50`). The queue sample contained one type-0/group-0 node at
+`(6783, 2022, 3963)`, angles `(0, 0, 0)`, with a 198-vertex, 318-face mesh;
+the other two sampled list heads were null. This repeats the earlier
+no-input pose. The separately scheduled Win32 Up gate timed out without
+sending input, so this run is not a movement sample.
+
+This is a bounded no-hit observation for the first tile-render branch only.
+`FUN_004215c0` also calls `FUN_0044bd80` at VA `0x42176e`; that branch was
+not instrumented here, and the trace does not cover frames before debugger
+attachment. It therefore does not show that the tile renderer is absent from
+the active race. The runner ended with status 1 after the late key gate timed
+out, while GDB detached cleanly. Local-only logs and captures remain under
+`analysis/raw/runtime-traces/mcr03/followup/20261106T055529Z-2824856/`:
+`map-call-entry.log` SHA-256
+`ee622ef9a5247c34f64cfffd5d3ba9c133184b1b0d78df2a8b154b0160e594ef`,
+`map-call-gdb.log` SHA-256
+`2d499b47ad8f49d198889b5a0f77b0ecb1dbfe1549f70b1c1ec3b87611f696da`,
+`picker-115s.ppm` SHA-256
+`df8da180792647be161d73c2bd4091447007e5393547809c6d5748822c02867d`, and
+`picker-140s.ppm` SHA-256
+`f1e872d7b31e8caf68ab657d845e3b3a023063275c00f03dbb2ef420a7c26d0f`.

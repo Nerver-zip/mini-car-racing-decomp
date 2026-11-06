@@ -185,13 +185,13 @@ MCR-07 follow-up questions:
    `FUN_00412ad0`), plus an entity transform update (`FUN_0040ab00`). The
    scene-list preparation path (`FUN_00423a20`/`FUN_00424610`) and model
    software raster path (`FUN_004137a0`/`FUN_004142e0`) are also traced, but
-   no course-face-to-draw path is established. Two active-race samples have
+   no course-face-to-draw path is established. Three active-race samples have
    only the 198-vertex/318-face vehicle-like mesh in the depth-sorted list;
-   the other two lists are empty in both. One sample followed a 2-second Up
-   input and records a different node position from the stationary sample.
-   Capture a non-empty live face candidate/contact, trace additional objects
-   to their source resources, and connect the vehicle pose to the native
-   course background.
+   the other two lists are empty in all three. Two no-input samples share the
+   stationary pose. One sample followed a 2-second Up input and records a
+   different node position. Capture a non-empty live face candidate/contact,
+   trace additional objects to their source resources, and connect the
+   vehicle pose to the native course background.
 4. Resolve MCR-06 row-mask semantics, live wheel-angle sampling, picker
    vertex-buffer lifecycle, and other original display formats as separately
    scoped work.
@@ -223,16 +223,16 @@ collision and ground-contact queries, with the height grid used when no face
 candidate qualifies. The table is separate from the observed tile-map draw
 path; no renderer consumer is established, and an exclusive physics-only role
 is not proven. The frame builds five typed object arrays into three scene
-lists; type-0 models reach a software textured-polygon raster path. Two
+lists; type-0 models reach a software textured-polygon raster path. Three
 active-race samples contain one 198-vertex/318-face vehicle-like mesh in the
-depth-sorted list and null heads in the other two lists. A 2-second Up input
-preceded one sample whose node position differs from the stationary run; this
-is cross-run runtime evidence, not a native-viewer match. One isolated
-pre-race entry for resource 0 had zero point samples. Connecting the car
-placement, finding further scene objects and their source resources,
-establishing selectable categories beyond Liga G, producing a full-scene
-native view with camera-aligned comparisons, and testing additional camera
-states remain open.
+depth-sorted list and null heads in the other two lists. Two no-input samples
+share the same pose; a 2-second Up input preceded the third sample whose node
+position differs. This is cross-run runtime evidence, not a native-viewer
+match. One isolated pre-race entry for resource 0 had zero point samples.
+The next work is to connect car placement, trace additional scene objects and
+their source resources, establish selectable categories beyond Liga G, and
+produce a full-scene view with camera-aligned comparisons across more camera
+states.
 Continue to defer gameplay and physics
 until their own evidence and scope are ready.
 

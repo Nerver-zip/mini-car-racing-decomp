@@ -172,11 +172,11 @@ Established for the pinned course resources and renderer path:
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
   A later started-race trace after a validated 2-second Up input observed one
   type-0/group-0 node at `(8011,1584,22798)`, angles `(57681,0,0)`, with a
-  198-vertex/318-face renderer. The stationary sample had the same mesh counts
-  at `(6783,2022,3963)`, angles `(0,0,0)`. This cross-run pose difference is
-  consistent with motion; it is not a same-run delta or native-viewer match.
-  The other two sampled lists were empty in both runs, so this adds no
-  separate scenery submission evidence.
+  198-vertex/318-face renderer. Two no-input samples had the same mesh counts
+  and pose at `(6783,2022,3963)`, angles `(0,0,0)`. This cross-run pose
+  difference is consistent with motion; it is not a same-run delta or
+  native-viewer match. The other two sampled lists were empty in all three
+  runs, so this adds no separate scenery submission evidence.
 - **Native output:** the viewer displays a partial source-derived tile raster
   for all 50 static selector-table candidate IDs (0–39 and 41–50) and retains
   the diagnostic height/triangle free-camera view. Each candidate produced a
