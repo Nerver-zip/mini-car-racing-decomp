@@ -350,6 +350,19 @@ int main() {
         (*low_angle_camera_pose)[4] != -20.0) {
         return 29;
     }
+    auto sloped_world = overlay_world;
+    sloped_world.terrain_vertices[0U].position[2] = 0.0F;
+    sloped_world.terrain_vertices[1U].position[2] = 1.0F;
+    sloped_world.terrain_vertices[2U].position[2] = 2.0F;
+    sloped_world.terrain_vertices[3U].position[2] = 3.0F;
+    const auto terrain_sample =
+        mcr::render::sample_course_terrain_height(sloped_world, {0.25, 0.75});
+    if (!terrain_sample || std::abs(*terrain_sample - 1.75) > 1.0e-9 ||
+        mcr::render::sample_course_terrain_height(sloped_world, {-0.01, 0.5}) ||
+        mcr::render::sample_course_terrain_height(
+            sloped_world, {std::numeric_limits<double>::infinity(), 0.5})) {
+        return 30;
+    }
     mcr::render::AsphaltDuellCourseTileMapOverview landscape_overview;
     landscape_overview.width = 2U;
     landscape_overview.height = 1U;

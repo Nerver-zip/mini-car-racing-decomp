@@ -113,7 +113,9 @@ Coordinate axes start hidden in the textured preview and `X` toggles them.
 Resources 0-2 use their observed raster cameras; resources 3-34 use the
 tile-coverage navigation starts described above. WASD moves across the
 heightfield, Q/E changes altitude, and right-mouse movement turns the camera.
-This is navigation support, not an original 3D camera state. Press `H` to
+In low-angle mode WASD follows the sampled heightfield and keeps at least 2.5
+world units of clearance; Q/E adjusts that clearance. This is navigation
+support, not an original 3D camera state. Press `H` to
 switch between the source-grid plane and heightfield. Press `M` to toggle the
 DAT face surface; a passing fit applies decoded tile texture, while a fallback
 track keeps the orange diagnostic faces. Pass `--camera X Y Z YAW PITCH` for an
@@ -137,7 +139,7 @@ that run.
 | R | In raster view, reset to the selected resource's observed camera or tile-coverage navigation start and starting zoom. In free-camera view, reset over its corresponding raster location using the inferred projection. |
 | V | Switch between the raster and free camera. |
 | G | In heightfield view, toggle the survey and low-angle terrain-following presets. |
-| Free-camera view: WASD, Q/E | Pan across the heightfield and change camera altitude. |
+| Free-camera view: WASD, Q/E | Move across the heightfield and change altitude; low-angle mode follows terrain while keeping at least 2.5 world units of clearance. |
 | Free-camera view: hold right mouse | Turn the camera with mouse movement. |
 | Shift | Move faster in free-camera view. |
 | F / H / M / X | Toggle wireframe / source-grid or heightfield / DAT course-face surface / axes. |

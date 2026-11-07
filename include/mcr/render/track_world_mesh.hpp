@@ -85,6 +85,8 @@ enum class CourseFreeCameraPreset {
     low_angle,
 };
 
+inline constexpr double course_low_angle_camera_clearance = 2.5;
+
 // Builds a diagnostic 3D view of the decoded height field and triangle records.
 // Terrain color encodes elevation for inspection; it is not a recovered game
 // palette or material assignment.
@@ -116,6 +118,12 @@ apply_course_tile_map_projection(
 apply_course_tile_map_grid_surface(
     TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview);
+
+// Bilinearly samples the decoded terrain grid in its native viewer coordinates.
+// Returns no value outside the grid or for malformed/non-finite samples.
+[[nodiscard]] std::optional<double> sample_course_terrain_height(
+    const TrackWorldMesh& mesh,
+    std::array<double, 2> world_position) noexcept;
 
 // Places a top-down camera over the source-grid location at the center of a
 // raster viewport. One world unit equals one map cell.

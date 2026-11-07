@@ -60,8 +60,9 @@ eGames Mini Car Racing remains out of scope
   a viewer heuristic, not an original camera pose. Coordinate axes start hidden
   and `X` toggles them. Switching back to the raster uses the inverse affine
   transform. `G` or `--low-view` selects a second camera 2.5 units above the
-  sampled terrain with a shallower pitch; this remains an inferred navigation
-  preset. `--source-grid` opens a
+  sampled terrain with a shallower pitch; low-angle WASD movement follows the
+  sampled terrain while keeping at least that clearance, and Q/E adjusts it.
+  This remains an inferred navigation preset. `--source-grid` opens a
   flat surface in direct DAT tile-grid coordinates, one world unit per map
   cell. `H` switches between that plane and the heightfield preview. `T`
   toggles decoded RGB565 source tiles; larger maps downsample each tile to stay

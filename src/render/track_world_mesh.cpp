@@ -473,6 +473,71 @@ apply_course_tile_map_grid_surface(
     };
 }
 
+std::optional<double> sample_course_terrain_height(
+    const TrackWorldMesh& mesh,
+    std::array<double, 2> world_position) noexcept {
+    for (const auto coordinate : world_position) {
+        if (!std::isfinite(coordinate)) return std::nullopt;
+    }
+    const auto dimension = static_cast<std::size_t>(std::sqrt(
+        static_cast<double>(mesh.terrain_vertices.size())));
+    if (dimension < 2U ||
+        dimension > std::numeric_limits<std::size_t>::max() / dimension ||
+        dimension * dimension != mesh.terrain_vertices.size()) {
+        return std::nullopt;
+    }
+    const auto x_start = static_cast<double>(
+        mesh.terrain_vertices.front().position[0]);
+    const auto x_end = static_cast<double>(
+        mesh.terrain_vertices[dimension - 1U].position[0]);
+    const auto y_start = static_cast<double>(
+        mesh.terrain_vertices.front().position[1]);
+    const auto y_end = static_cast<double>(
+        mesh.terrain_vertices[(dimension - 1U) * dimension].position[1]);
+    const auto x_extent = x_end - x_start;
+    const auto y_extent = y_end - y_start;
+    if (!std::isfinite(x_start) || !std::isfinite(x_end) ||
+        !std::isfinite(y_start) || !std::isfinite(y_end) ||
+        !std::isfinite(x_extent) || !std::isfinite(y_extent) ||
+        std::abs(x_extent) <= 1.0e-12 || std::abs(y_extent) <= 1.0e-12) {
+        return std::nullopt;
+    }
+    const auto maximum_index = static_cast<double>(dimension - 1U);
+    const auto grid_x =
+        (world_position[0] - x_start) / x_extent * maximum_index;
+    const auto grid_y =
+        (world_position[1] - y_start) / y_extent * maximum_index;
+    if (!std::isfinite(grid_x) || !std::isfinite(grid_y) ||
+        grid_x < 0.0 || grid_y < 0.0 ||
+        grid_x > maximum_index || grid_y > maximum_index) {
+        return std::nullopt;
+    }
+
+    const auto x0 = static_cast<std::size_t>(std::floor(grid_x));
+    const auto y0 = static_cast<std::size_t>(std::floor(grid_y));
+    const auto x1 = std::min(x0 + 1U, dimension - 1U);
+    const auto y1 = std::min(y0 + 1U, dimension - 1U);
+    const auto tx = grid_x - static_cast<double>(x0);
+    const auto ty = grid_y - static_cast<double>(y0);
+    const auto height_at = [&](std::size_t x, std::size_t y)
+        -> std::optional<double> {
+        const auto z = static_cast<double>(
+            mesh.terrain_vertices[y * dimension + x].position[2]);
+        if (!std::isfinite(z)) return std::nullopt;
+        return z;
+    };
+    const auto h00 = height_at(x0, y0);
+    const auto h10 = height_at(x1, y0);
+    const auto h01 = height_at(x0, y1);
+    const auto h11 = height_at(x1, y1);
+    if (!h00 || !h10 || !h01 || !h11) return std::nullopt;
+    const auto north = *h00 * (1.0 - tx) + *h10 * tx;
+    const auto south = *h01 * (1.0 - tx) + *h11 * tx;
+    const auto height = north * (1.0 - ty) + south * ty;
+    if (!std::isfinite(height)) return std::nullopt;
+    return height;
+}
+
 std::optional<std::array<double, 5>>
 make_course_tile_map_camera_pose(
     const AsphaltDuellCourseTileMapOverview& overview,
@@ -603,46 +668,20 @@ make_inferred_course_free_camera_pose(
         world_y = projection->map_bottom + normalized_y * projection->map_height;
     }
     if (!std::isfinite(world_x) || !std::isfinite(world_y)) return std::nullopt;
-    const auto dimension = static_cast<std::size_t>(std::sqrt(
-        static_cast<double>(mesh.terrain_vertices.size())));
-    if (dimension < 2U || dimension >
-                              std::numeric_limits<std::size_t>::max() / dimension ||
-        dimension * dimension != mesh.terrain_vertices.size()) {
-        return std::nullopt;
-    }
-
-    const auto grid_x = std::clamp(
-        (world_x - projection->terrain_left) / projection->terrain_width *
-            static_cast<double>(dimension - 1U),
-        0.0, static_cast<double>(dimension - 1U));
-    const auto grid_y = std::clamp(
-        (world_y - projection->terrain_bottom) / projection->terrain_height *
-            static_cast<double>(dimension - 1U),
-        0.0, static_cast<double>(dimension - 1U));
-    const auto x0 = static_cast<std::size_t>(std::floor(grid_x));
-    const auto y0 = static_cast<std::size_t>(std::floor(grid_y));
-    const auto x1 = std::min(x0 + 1U, dimension - 1U);
-    const auto y1 = std::min(y0 + 1U, dimension - 1U);
-    const auto tx = grid_x - static_cast<double>(x0);
-    const auto ty = grid_y - static_cast<double>(y0);
-    const auto height_at = [&](std::size_t x, std::size_t y)
-        -> std::optional<double> {
-        const auto z = static_cast<double>(
-            mesh.terrain_vertices[y * dimension + x].position[2]);
-        if (!std::isfinite(z)) return std::nullopt;
-        return z;
-    };
-    const auto h00 = height_at(x0, y0);
-    const auto h10 = height_at(x1, y0);
-    const auto h01 = height_at(x0, y1);
-    const auto h11 = height_at(x1, y1);
-    if (!h00 || !h10 || !h01 || !h11) return std::nullopt;
-    const auto north = *h00 * (1.0 - tx) + *h10 * tx;
-    const auto south = *h01 * (1.0 - tx) + *h11 * tx;
-    const auto terrain_height = north * (1.0 - ty) + south * ty;
+    const auto terrain_x = std::clamp(
+        world_x, projection->terrain_left,
+        projection->terrain_left + projection->terrain_width);
+    const auto terrain_y = std::clamp(
+        world_y, projection->terrain_bottom,
+        projection->terrain_bottom + projection->terrain_height);
+    const auto terrain_height =
+        sample_course_terrain_height(mesh, {terrain_x, terrain_y});
+    if (!terrain_height) return std::nullopt;
 
     const auto camera_clearance =
-        preset == CourseFreeCameraPreset::low_angle ? 2.5 : 8.0;
+        preset == CourseFreeCameraPreset::low_angle
+            ? course_low_angle_camera_clearance
+            : 8.0;
     auto navigation_yaw_degrees = 0.0;
     auto navigation_pitch_degrees =
         preset == CourseFreeCameraPreset::low_angle ? -20.0 : -52.0;
@@ -674,7 +713,7 @@ make_inferred_course_free_camera_pose(
         navigation_yaw_degrees = std::remainder(navigation_yaw_degrees, 360.0);
     }
     return std::array<double, 5>{
-        world_x, world_y, terrain_height + camera_clearance,
+        world_x, world_y, *terrain_height + camera_clearance,
         navigation_yaw_degrees, navigation_pitch_degrees};
 }
 

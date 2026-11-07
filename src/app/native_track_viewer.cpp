@@ -210,6 +210,8 @@ void print_usage(std::ostream& out, const char* executable) {
         throw std::runtime_error("--low-view cannot be combined with --camera");
     if (options.start_low_angle_view && options.show_course_map_surface)
         throw std::runtime_error("--low-view cannot be combined with --source-grid");
+    if (options.start_low_angle_view && !options.show_heightfield)
+        throw std::runtime_error("--low-view requires the heightfield");
     return options;
 }
 
@@ -827,7 +829,8 @@ int run_viewer(const Options& options) {
                   << " R resets to the track start. V toggles source raster/free camera."
                   << " Free camera: WASD across the course, Q/E altitude,"
                   << " RMB mouse look, Shift fast; G switches survey/low-angle"
-                  << " presets (terrain view only)."
+                  << " presets. Low-angle WASD follows sampled terrain; Q/E"
+                  << " adjusts clearance."
                   << " 0-9 selects a resource and"
                   << " comma/period browse Liga A-G stages (stop at A1/G5);"
                   << " F wireframe, H source-grid/heightfield surface,"
@@ -1293,8 +1296,38 @@ int run_viewer(const Options& options) {
                                   static_cast<float>(key_down[SDL_SCANCODE_Q]);
             const bool fast = key_down[SDL_SCANCODE_LSHIFT] ||
                               key_down[SDL_SCANCODE_RSHIFT];
-            camera.move(forward, right, vertical, elapsed, fast,
-                        show_course_map_surface);
+            if (low_angle_view && !show_course_map_surface) {
+                const auto previous_position = camera.position();
+                const auto previous_height =
+                    render::sample_course_terrain_height(
+                        loaded.world_mesh,
+                        {previous_position[0], previous_position[1]});
+                // Ground-level course navigation should let the tile-defined
+                // terrain pass at a pace that keeps nearby track detail usable.
+                camera.move(forward, right, vertical, elapsed * 0.25F, fast,
+                            true);
+                const auto moved_position = camera.position();
+                const auto moved_height =
+                    render::sample_course_terrain_height(
+                        loaded.world_mesh,
+                        {moved_position[0], moved_position[1]});
+                if (moved_height) {
+                    const auto previous_clearance = previous_height
+                        ? previous_position[2] - *previous_height
+                        : render::course_low_angle_camera_clearance;
+                    const auto clearance = std::max(
+                        render::course_low_angle_camera_clearance,
+                        previous_clearance +
+                            moved_position[2] - previous_position[2]);
+                    camera.set_pose(
+                        {moved_position[0], moved_position[1],
+                         *moved_height + clearance},
+                        camera.yaw_degrees(), camera.pitch_degrees());
+                }
+            } else {
+                camera.move(forward, right, vertical, elapsed, fast,
+                            show_course_map_surface);
+            }
         }
 
         int width = 0;
