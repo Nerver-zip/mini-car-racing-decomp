@@ -875,7 +875,7 @@ make_inferred_course_free_camera_pose(
             : 8.0;
     auto navigation_yaw_degrees = 0.0;
     auto navigation_pitch_degrees =
-        preset == CourseFreeCameraPreset::low_angle ? -20.0 : -52.0;
+        preset == CourseFreeCameraPreset::low_angle ? -34.0 : -52.0;
     // A landscape map is much easier to explore from a camera facing across
     // its short (row) axis; portrait maps use the short column axis. This is
     // a viewer navigation heuristic, not an original camera orientation.

@@ -415,7 +415,7 @@ int main() {
         std::abs((*low_angle_camera_pose)[1] - 0.25) > 1.0e-9 ||
         std::abs((*low_angle_camera_pose)[2] - 2.5) > 1.0e-9 ||
         (*low_angle_camera_pose)[3] != 0.0 ||
-        (*low_angle_camera_pose)[4] != -20.0) {
+        (*low_angle_camera_pose)[4] != -34.0) {
         return 29;
     }
     auto sloped_world = overlay_world;
