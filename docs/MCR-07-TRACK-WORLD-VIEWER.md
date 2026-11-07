@@ -73,13 +73,14 @@ three-dimensional course.
 
 | Input | Action |
 | --- | --- |
-| Arrow keys | Pan the raster by 16 pixels (one tile). |
-| WASD | Pan the raster by 128 pixels. |
-| Shift + arrows | Pan the raster by 512 pixels. |
+| Arrow keys | Pan the raster by 16 screen pixels (one tile at 100% zoom). |
+| WASD | Pan the raster by 128 screen pixels. |
+| Shift + arrows | Pan the raster by 512 screen pixels. |
 | Page Up / Page Down | Pan by one viewport height. |
+| Mouse wheel or + / - | Zoom from 50% to 400%, keeping the course point at the view center. |
 | Comma / period | Browse the previous / next confirmed A-G stage; browsing stops at A1 and G5. |
 | 0-9 | Load that resource directly. |
-| R | Reset the raster to the selected resource's preset or explicit override. |
+| R | Reset the raster to the selected resource's preset or explicit override and the starting zoom. |
 | V | Switch between the raster and diagnostic free-camera views. |
 | Diagnostic view: WASD, Q/E | Move the inspection camera. |
 | Diagnostic view: hold right mouse | Turn the inspection camera with mouse movement. |
@@ -107,7 +108,8 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
 ```
 
 Use `--raster-camera 5655 1925` for a 512-pixel horizontal pan from the A1
-preset. Use `--track 1 --raster-camera 5751 2261` or
+preset. Set the starting zoom with `--raster-zoom 2` (allowed range 0.5-4.0).
+Use `--track 1 --raster-camera 5751 2261` or
 `--track 2 --raster-camera 5914 1463` for the camera-aligned A2/A3 comparisons.
 The `--diagnostic` flag captures the inspection geometry instead.
 

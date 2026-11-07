@@ -1,8 +1,11 @@
 #pragma once
 
 #include <array>
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 
 namespace mcr::app {
@@ -43,6 +46,50 @@ struct CourseRasterCameraPreset {
 
     [[nodiscard]] constexpr std::array<std::int32_t, 2U> position() const noexcept {
         return {x, y};
+    }
+};
+
+inline constexpr double minimum_course_raster_zoom = 0.5;
+inline constexpr double maximum_course_raster_zoom = 4.0;
+
+struct CourseRasterView {
+    std::int32_t camera_x{};
+    std::int32_t camera_y{};
+    double zoom{1.0};
+
+    [[nodiscard]] std::array<std::size_t, 2U> extent(
+        std::size_t base_width, std::size_t base_height) const noexcept {
+        const auto safe_zoom = std::clamp(
+            std::isfinite(zoom) ? zoom : 1.0,
+            minimum_course_raster_zoom, maximum_course_raster_zoom);
+        const auto scaled = [safe_zoom](std::size_t dimension) {
+            return static_cast<std::size_t>(std::max<long long>(
+                1LL, std::llround(static_cast<double>(dimension) / safe_zoom)));
+        };
+        return {scaled(base_width), scaled(base_height)};
+    }
+
+    void set_zoom(double requested_zoom, std::size_t base_width,
+                  std::size_t base_height) noexcept {
+        if (!std::isfinite(requested_zoom)) return;
+        const auto next_zoom = std::clamp(requested_zoom,
+            minimum_course_raster_zoom, maximum_course_raster_zoom);
+        const auto old_extent = extent(base_width, base_height);
+        const CourseRasterView next_view{camera_x, camera_y, next_zoom};
+        const auto next_extent = next_view.extent(base_width, base_height);
+        const auto centered_coordinate = [](std::int32_t coordinate,
+                                            std::size_t old_size,
+                                            std::size_t new_size) {
+            const auto delta = (static_cast<std::int64_t>(old_size) -
+                                static_cast<std::int64_t>(new_size)) / 2;
+            const auto centered = static_cast<std::int64_t>(coordinate) + delta;
+            return static_cast<std::int32_t>(std::clamp<std::int64_t>(
+                centered, std::numeric_limits<std::int32_t>::min(),
+                std::numeric_limits<std::int32_t>::max()));
+        };
+        camera_x = centered_coordinate(camera_x, old_extent[0], next_extent[0]);
+        camera_y = centered_coordinate(camera_y, old_extent[1], next_extent[1]);
+        zoom = next_zoom;
     }
 };
 

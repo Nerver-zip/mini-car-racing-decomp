@@ -66,10 +66,31 @@ int test_observed_camera_presets() {
     return 0;
 }
 
+int test_raster_zoom_preserves_center() {
+    mcr::app::CourseRasterView view{1000, 2000, 1.0};
+    view.set_zoom(2.0, 640U, 460U);
+    if (view.zoom != 2.0 || view.camera_x != 1160 || view.camera_y != 2115 ||
+        view.extent(640U, 460U) != std::array<std::size_t, 2U>{320U, 230U}) {
+        return fail("zooming in should retain the course point at the viewport center");
+    }
+    view.set_zoom(0.5, 640U, 460U);
+    if (view.zoom != 0.5 || view.camera_x != 680 || view.camera_y != 1770 ||
+        view.extent(640U, 460U) != std::array<std::size_t, 2U>{1280U, 920U}) {
+        return fail("zooming out should preserve the same centered course point");
+    }
+    view.set_zoom(100.0, 640U, 460U);
+    if (view.zoom != mcr::app::maximum_course_raster_zoom ||
+        view.extent(640U, 460U) != std::array<std::size_t, 2U>{160U, 115U}) {
+        return fail("course raster zoom should be clamped to its supported range");
+    }
+    return 0;
+}
+
 } // namespace
 
 int main() {
     if (test_confirmed_liga_stages() != 0) return 1;
     if (test_confirmed_stage_navigation() != 0) return 1;
-    return test_observed_camera_presets();
+    if (test_observed_camera_presets() != 0) return 1;
+    return test_raster_zoom_preserves_center();
 }

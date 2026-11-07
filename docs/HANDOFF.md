@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated during **MCR-07**, in Draft PR #10:
+Last updated **2026-11-07** during **MCR-07**, in Draft PR #10:
 [decode and view Asphalt Duell course worlds](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10).
 
 ## Canonical reference
@@ -37,7 +37,9 @@ eGames Mini Car Racing remains out of scope
 - Observed raster cameras are resource 0 `(5143,1925)`, resource 1
   `(5751,2261)`, and resource 2 `(5914,1463)`. Other verified resources use
   a labeled resource-0 fallback until their cameras are observed. Arrow keys,
-  WASD, Shift+arrows, and PageUp/PageDown pan the raster; `R` resets it.
+  WASD, Shift+arrows, and PageUp/PageDown pan the raster. Mouse-wheel and
+  `+`/`-` zoom from 50%-400% around the viewport center; `R` restores the
+  selected resource camera and starting zoom. `--raster-zoom` sets that zoom.
 - At those three observed cameras, the original/native background comparison
   matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
   Their 1,319, 1,003, and 50 differences remain unexplained. The background
