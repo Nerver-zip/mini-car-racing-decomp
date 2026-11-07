@@ -47,17 +47,19 @@ eGames Mini Car Racing remains out of scope
   separately; clicking a tile recenters the detail raster. This overview is a
   navigation aid, not an original display mode or a 3D reconstruction. `V` or
   `--free-camera` opens the decoded heightfield with the RGB565 course tiles
-  projected over it using a centered, aspect-preserving transform. This
-  projection is inferred. With the tile texture on, terrain outside its map
-  footprint is marked slate blue; empty references remain magenta and
-  unpopulated map cells gray. `T` off returns the elevation-color diagnostic.
-  WASD pans across the heightfield, Q/E changes altitude, and right-mouse
-  movement turns the camera. The reset maps the raster viewport center into the
-  heightfield through that same inferred projection. On non-square map
-  footprints it faces across the shorter axis toward the map interior; this
-  heading is a viewer heuristic, not an original camera pose. Coordinate axes
-  start hidden and `X` toggles them. Switching back to the raster maps the
-  camera position through the inverse projection. `--source-grid` opens a
+  projected over it. On each track, an affine map is fitted between indexed
+  course-face XY and low-saturation road pixels in the decoded tile image; fits
+  below F1 0.30 use the centered aspect-preserving fallback. This is an
+  inferred registration, not a recovered game UV transform. With the tile
+  texture on, terrain outside its map footprint is slate blue; empty references
+  remain magenta and unpopulated map cells gray. `T` off returns the
+  elevation-color diagnostic. WASD moves across the heightfield, Q/E changes
+  altitude, and right-mouse movement turns the camera. Reset maps the raster
+  viewport center through the fitted affine transform when available. Its
+  heading faces along the map's shorter axis toward the interior; this remains
+  a viewer heuristic, not an original camera pose. Coordinate axes start hidden
+  and `X` toggles them. Switching back to the raster uses the inverse affine
+  transform. `--source-grid` opens a
   flat surface in direct DAT tile-grid coordinates, one world unit per map
   cell. `H` switches between that plane and the heightfield preview. `T`
   toggles decoded RGB565 source tiles; larger maps downsample each tile to stay
@@ -79,9 +81,9 @@ eGames Mini Car Racing remains out of scope
   uncovered black pixels. Any black pixels in those views come from valid tile
   output. These coverage results do not establish original camera positions
   for resources 3-34. Rendering errors report row, column, and resource offset.
-  The 3D preview uses actual height samples and decoded map textures, but its
-  map placement remains inferred and static scene objects/original materials
-  are not yet rendered.
+  The 3D preview uses actual height samples and decoded map textures. Its
+  face-to-raster placement is inferred; static scene objects and original
+  materials are not yet rendered.
 - The course tile path through `FUN_0044bd80` is partially implemented. No
   static scenery object's source resource, transform, and material/draw path
   has yet been connected to a native 3D scene. The course face table is
@@ -98,20 +100,21 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-Replace the inferred tile-map-to-heightfield projection only when a
-source-supported transform is recovered and validated against DAT 0's course
-geometry or a matching original view. Resource 0's map is 324×85 cells at
-origin (212,81), while its heightfield is 64×64 over half-extent 15; no shared
-transform is established. Native free-camera movement now links back to the
-matching source raster through the inverse of the inferred projection. Next,
-connect a traceable static scenery resource, placement, and material/draw path
-when its source is known. The type-2 runtime evidence is attached to a race
-entity but does not identify its visual asset. Keep the viewer focused on A-G;
-Moon remains deferred.
+The native one-frame sweep renders all 35 A-G resources. The affine face-to-road
+fit passes its F1 threshold on 26; resources 13, 15, 17, 21, 23, 25, 26, 31,
+and 32 use the centered fallback. Review those nine previews and compare more
+accepted fits against matching original backgrounds. The fit is inferred and
+does not recover the original engine UV transform. Next, connect a traceable
+static scenery resource, placement, and material/draw path when its source is
+known. The type-2 runtime evidence is attached to a race entity but does not
+identify its visual asset. Keep the viewer focused on A-G; Moon remains
+deferred.
 
 ## Open questions
 
-- What source transform maps tile-map rows/columns to heightfield world X/Y?
+- What original engine transform maps tile-map rows/columns to heightfield world
+  X/Y? The viewer currently uses an image-to-face affine registration as an
+  inferred visual placement.
 - Which static scenery object has a traceable source resource, transform, and
   material/draw path suitable for the first native 3D addition?
 - What causes the remaining 1,319, 1,003, and 50 pixel differences in the

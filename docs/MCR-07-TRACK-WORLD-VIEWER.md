@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Native Course Viewer"
-summary: "Navigate the 35 verified Liga A-G stages with the native raster, an inferred textured-heightfield preview, direct DAT tile-grid view, and coverage diagnostics."
+summary: "Navigate the 35 verified Liga A-G stages with the native raster, inferred course-textured heightfield preview, direct DAT tile-grid view, and coverage diagnostics."
 category: guide
 status: current
 tags:
@@ -70,34 +70,44 @@ build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 
 `--track` accepts only verified resources 0-34. `--overview` starts in the
 whole-course tile-map view. `--free-camera` opens the decoded 64×64 heightfield
-with the RGB565 course tiles projected over it. That centered,
-aspect-preserving placement is inferred; it is a navigable visual preview, not
-a recovered world transform or claim of original 3D parity. Terrain outside
-the projected tile-map footprint is marked slate blue, empty pattern references
-remain magenta, and unpopulated map cells remain gray. `T` toggles the tile
-texture. It uses 16 pixels per tile when that fits the 16M-pixel bound, then
-downsamples each tile to 8, 4, 2, or 1 pixel per side as needed. Unsupported
-GPU texture sizes use the per-cell average-color fallback. `--diagnostic` is an
-alias for this heightfield view. With the texture on, terrain outside the
-projected map is slate blue; turning `T` off returns the elevation-color
-heightfield diagnostic. `--source-grid` opens the earlier flat surface in
-direct DAT tile-grid coordinates, one world unit per map cell.
+with decoded RGB565 course tiles. The viewer fits an affine transform between
+the indexed course faces and low-saturation road pixels in the tile image. It
+uses that transform when the face-to-road F1 score is at least 0.30; otherwise
+it falls back to the centered, aspect-preserving placement. The score measures
+mask overlap only. On tracks that pass the threshold, this registration makes
+the original-looking road and terrain navigable, but does not recover the
+original engine UV transform or establish that the face table is used by the
+original draw path. Terrain
+outside the mapped tile image is slate blue, empty pattern references remain
+magenta, and unpopulated map cells remain gray. `T` toggles the tile texture.
+It uses 16 pixels per tile when that fits the 16M-pixel bound, then downsamples
+each tile to 8, 4, 2, or 1 pixel per side as needed. Unsupported GPU texture
+sizes use the per-cell average-color fallback. `--diagnostic` is an alias for
+this heightfield view; turning `T` off returns the elevation-color diagnostic.
+`--source-grid` opens the earlier flat surface in direct DAT tile-grid
+coordinates, one world unit per map cell.
+
+Captured native fits scored 0.731 for A1/resource 0, 0.775 for A3/resource 2,
+and 0.527 for G5/resource 34. An Xvfb/Mesa one-frame sweep rendered all 35
+verified A-G resources: 26 passed the fit threshold, while resources 13, 15,
+17, 21, 23, 25, 26, 31, and 32 used the centered fallback. A low score or
+missing face/map data leaves that fallback active; those previews are not
+claimed as face-aligned.
 
 The heightfield camera reset maps the center of the raster viewport through
-the same inferred projection. For non-square maps, its heading faces across
-the shorter projected axis toward the map interior; this navigation heuristic
-is not an original camera pose. Coordinate axes start hidden in the textured
-preview and `X` toggles them. Resources 0-2 use their observed raster cameras;
-resources 3-34 use the tile-coverage navigation starts described above. WASD
-moves across the heightfield, Q/E changes altitude, and right-mouse movement
-turns the camera. Switching from the free camera back to the raster projects
-the camera position through the inverse of that same inferred mapping, so the
-raster opens at the corresponding tile-map location. This is navigation
-support, not an original 3D camera state. Press `H` to switch between the
-source-grid plane and heightfield. Press `M` to enable the indexed course-face
-records; they start off because their alignment is not established. The face
-table is established on collision and spatial-query paths, so its display does
-not establish the original game's road draw path or material. Pass
+the fitted projection when available, then uses its inverse to return to the
+matching raster location. Otherwise it uses the prior inferred projection.
+For non-square maps, the heading follows the shorter raster axis toward the
+map interior; this navigation heuristic is not an original camera pose.
+Coordinate axes start hidden in the textured preview and `X` toggles them.
+Resources 0-2 use their observed raster cameras; resources 3-34 use the
+tile-coverage navigation starts described above. WASD moves across the
+heightfield, Q/E changes altitude, and right-mouse movement turns the camera.
+This is navigation support, not an original 3D camera state. Press `H` to
+switch between the source-grid plane and heightfield. Press `M` to show the
+indexed course-face records as an orange diagnostic. Their alignment to the
+raster is inferred; it does not establish the original game's road draw path
+or material. Pass
 `--camera X Y Z YAW PITCH` for an explicit camera pose or `--mesh` to start
 with the face diagnostic enabled.
 
@@ -124,11 +134,11 @@ with the face diagnostic enabled.
 | Escape | Close the viewer. |
 
 The raster view remains the camera-aligned two-dimensional background. The
-heightfield preview uses decoded terrain samples and source tile textures, but
-its tile placement is inferred. Source cells outside that projection are
-explicitly marked; no terrain scenery is synthesized to fill them. The direct
-source-grid plane is available with `--source-grid` or `H`. A faithful 3D race
-environment still needs a verified map-to-world transform and a traceable
+heightfield preview uses decoded terrain samples and source tile textures,
+placed with the inferred face-to-road registration when its score passes the
+threshold. Source cells outside the texture are explicitly marked; no scenery
+is synthesized to fill them. The direct source-grid plane is available with
+`--source-grid` or `H`. A complete 3D race environment still needs a traceable
 static scenery object's source resource, transform, and material/draw path. The
 course face table is established on collision and spatial-query paths only. See
 the [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).

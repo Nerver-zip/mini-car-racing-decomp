@@ -273,18 +273,61 @@ TrackWorldMeshResult prepare_track_world_mesh(
 std::optional<CourseTileTerrainOverlayStats>
 apply_course_tile_map_projection(
     TrackWorldMesh& mesh,
-    const AsphaltDuellCourseTileMapOverview& overview) noexcept {
-    const auto projection = make_course_tile_map_projection(mesh, overview);
-    if (!projection) return std::nullopt;
+    const AsphaltDuellCourseTileMapOverview& overview,
+    const CourseTileWorldProjection* world_projection) noexcept {
+    const auto projection = world_projection == nullptr
+        ? make_course_tile_map_projection(mesh, overview)
+        : std::optional<CourseTileMapProjection>{};
+    if (world_projection == nullptr && !projection) return std::nullopt;
+    if (world_projection != nullptr) {
+        if (overview.tile_texture_width == 0U ||
+            overview.tile_texture_height == 0U ||
+            overview.width == 0U || overview.height == 0U ||
+            !std::isfinite(world_projection->alignment_f1) ||
+            world_projection->alignment_f1 <= 0.0 ||
+            !std::isfinite(world_projection->world_to_texture[0]) ||
+            !std::isfinite(world_projection->world_to_texture[1]) ||
+            !std::isfinite(world_projection->world_to_texture[2]) ||
+            !std::isfinite(world_projection->world_to_texture[3]) ||
+            !std::isfinite(world_projection->world_center[0]) ||
+            !std::isfinite(world_projection->world_center[1]) ||
+            !std::isfinite(world_projection->texture_center[0]) ||
+            !std::isfinite(world_projection->texture_center[1])) {
+            return std::nullopt;
+        }
+        const auto determinant = world_projection->world_to_texture[0] *
+                                     world_projection->world_to_texture[3] -
+                                 world_projection->world_to_texture[1] *
+                                     world_projection->world_to_texture[2];
+        if (!std::isfinite(determinant) || std::abs(determinant) <= 1.0e-9)
+            return std::nullopt;
+    }
     CourseTileTerrainOverlayStats stats;
 
     for (auto& terrain_vertex : mesh.terrain_vertices) {
-        const auto map_x =
-            (static_cast<double>(terrain_vertex.position[0]) -
-             projection->map_left) / projection->map_width;
-        const auto map_y =
-            (static_cast<double>(terrain_vertex.position[1]) -
-             projection->map_bottom) / projection->map_height;
+        double map_x{};
+        double map_y{};
+        if (world_projection != nullptr) {
+            const auto world_x = static_cast<double>(terrain_vertex.position[0]) -
+                                 world_projection->world_center[0];
+            const auto world_y = static_cast<double>(terrain_vertex.position[1]) -
+                                 world_projection->world_center[1];
+            const auto texture_x = world_projection->texture_center[0] +
+                world_projection->world_to_texture[0] * world_x +
+                world_projection->world_to_texture[1] * world_y;
+            const auto texture_y = world_projection->texture_center[1] +
+                world_projection->world_to_texture[2] * world_x +
+                world_projection->world_to_texture[3] * world_y;
+            map_x = texture_x /
+                    static_cast<double>(overview.tile_texture_width);
+            map_y = texture_y /
+                    static_cast<double>(overview.tile_texture_height);
+        } else {
+            map_x = (static_cast<double>(terrain_vertex.position[0]) -
+                     projection->map_left) / projection->map_width;
+            map_y = (static_cast<double>(terrain_vertex.position[1]) -
+                     projection->map_bottom) / projection->map_height;
+        }
         if (!std::isfinite(map_x) || !std::isfinite(map_y) || map_x < 0.0 ||
             map_y < 0.0 || map_x > 1.0 || map_y > 1.0) {
             terrain_vertex.course_tile_color = terrain_vertex.color;
@@ -451,7 +494,8 @@ make_inferred_course_free_camera_pose(
     const TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview,
     std::array<std::int32_t, 2> raster_camera_pixels,
-    std::size_t viewport_width, std::size_t viewport_height) noexcept {
+    std::size_t viewport_width, std::size_t viewport_height,
+    const CourseTileWorldProjection* world_projection) noexcept {
     if (viewport_width == 0U || viewport_height == 0U) return std::nullopt;
     const auto projection = make_course_tile_map_projection(mesh, overview);
     if (!projection) return std::nullopt;
@@ -486,10 +530,47 @@ make_inferred_course_free_camera_pose(
         return std::nullopt;
     }
 
-    const auto world_x =
-        projection->map_left + normalized_x * projection->map_width;
-    const auto world_y =
-        projection->map_bottom + normalized_y * projection->map_height;
+    double world_x{};
+    double world_y{};
+    double map_y_direction_x{};
+    double map_y_direction_y{};
+    double map_x_direction_x{};
+    double map_x_direction_y{};
+    if (world_projection != nullptr) {
+        if (overview.tile_texture_width == 0U ||
+            overview.tile_texture_height == 0U) return std::nullopt;
+        const auto texture_scale_x =
+            static_cast<double>(overview.tile_texture_width) /
+            static_cast<double>(overview.width);
+        const auto texture_scale_y =
+            static_cast<double>(overview.tile_texture_height) /
+            static_cast<double>(overview.height);
+        const auto texture_x = map_x * texture_scale_x;
+        const auto texture_y = map_y * texture_scale_y;
+        const auto m00 = world_projection->world_to_texture[0];
+        const auto m01 = world_projection->world_to_texture[1];
+        const auto m10 = world_projection->world_to_texture[2];
+        const auto m11 = world_projection->world_to_texture[3];
+        const auto determinant = m00 * m11 - m01 * m10;
+        if (!std::isfinite(determinant) || std::abs(determinant) <= 1.0e-9)
+            return std::nullopt;
+        const auto pixel_delta_x = texture_x -
+                                   world_projection->texture_center[0];
+        const auto pixel_delta_y = texture_y -
+                                   world_projection->texture_center[1];
+        world_x = world_projection->world_center[0] +
+                  (m11 * pixel_delta_x - m01 * pixel_delta_y) / determinant;
+        world_y = world_projection->world_center[1] +
+                  (-m10 * pixel_delta_x + m00 * pixel_delta_y) / determinant;
+        map_y_direction_x = -m01 / determinant;
+        map_y_direction_y = m00 / determinant;
+        map_x_direction_x = m11 / determinant;
+        map_x_direction_y = -m10 / determinant;
+    } else {
+        world_x = projection->map_left + normalized_x * projection->map_width;
+        world_y = projection->map_bottom + normalized_y * projection->map_height;
+    }
+    if (!std::isfinite(world_x) || !std::isfinite(world_y)) return std::nullopt;
     const auto dimension = static_cast<std::size_t>(std::sqrt(
         static_cast<double>(mesh.terrain_vertices.size())));
     if (dimension < 2U || dimension >
@@ -541,6 +622,21 @@ make_inferred_course_free_camera_pose(
         navigation_yaw_degrees = normalized_x > 0.5 ? 180.0 : 0.0;
         navigation_pitch_degrees = -75.0;
     }
+    if (world_projection != nullptr && overview.width != overview.height) {
+        constexpr auto degrees_per_radian = 180.0 / std::numbers::pi_v<double>;
+        if (overview.width > overview.height) {
+            navigation_yaw_degrees =
+                std::atan2(map_y_direction_y, map_y_direction_x) *
+                degrees_per_radian;
+            if (normalized_y > 0.5) navigation_yaw_degrees += 180.0;
+        } else {
+            navigation_yaw_degrees =
+                std::atan2(map_x_direction_y, map_x_direction_x) *
+                degrees_per_radian;
+            if (normalized_x > 0.5) navigation_yaw_degrees += 180.0;
+        }
+        navigation_yaw_degrees = std::remainder(navigation_yaw_degrees, 360.0);
+    }
     return std::array<double, 5>{
         world_x, world_y, terrain_height + camera_clearance,
         navigation_yaw_degrees, navigation_pitch_degrees};
@@ -551,24 +647,47 @@ make_inferred_course_raster_camera_position(
     const TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview,
     std::array<double, 3> camera_position,
-    std::size_t viewport_width, std::size_t viewport_height) noexcept {
+    std::size_t viewport_width, std::size_t viewport_height,
+    const CourseTileWorldProjection* world_projection) noexcept {
     if (viewport_width == 0U || viewport_height == 0U) return std::nullopt;
     for (const auto coordinate : camera_position) {
         if (!std::isfinite(coordinate)) return std::nullopt;
     }
-    const auto projection = make_course_tile_map_projection(mesh, overview);
-    if (!projection) return std::nullopt;
+    const auto projection = world_projection == nullptr
+        ? make_course_tile_map_projection(mesh, overview)
+        : std::optional<CourseTileMapProjection>{};
+    if (world_projection == nullptr && !projection) return std::nullopt;
 
-    const auto normalized_x =
-        (camera_position[0] - projection->map_left) / projection->map_width;
-    const auto normalized_y =
-        (camera_position[1] - projection->map_bottom) / projection->map_height;
-    const auto source_column =
-        static_cast<double>(overview.minimum_column) +
-        normalized_x * static_cast<double>(overview.width);
-    const auto source_row =
-        static_cast<double>(overview.minimum_row) +
-        normalized_y * static_cast<double>(overview.height);
+    double normalized_x{};
+    double normalized_y{};
+    if (world_projection != nullptr) {
+        if (overview.tile_texture_width == 0U ||
+            overview.tile_texture_height == 0U || overview.width == 0U ||
+            overview.height == 0U) return std::nullopt;
+        const auto world_x = camera_position[0] - world_projection->world_center[0];
+        const auto world_y = camera_position[1] - world_projection->world_center[1];
+        const auto texture_x = world_projection->texture_center[0] +
+            world_projection->world_to_texture[0] * world_x +
+            world_projection->world_to_texture[1] * world_y;
+        const auto texture_y = world_projection->texture_center[1] +
+            world_projection->world_to_texture[2] * world_x +
+            world_projection->world_to_texture[3] * world_y;
+        normalized_x = texture_x /
+            static_cast<double>(overview.tile_texture_width);
+        normalized_y = texture_y /
+            static_cast<double>(overview.tile_texture_height);
+    } else {
+        normalized_x =
+            (camera_position[0] - projection->map_left) / projection->map_width;
+        normalized_y =
+            (camera_position[1] - projection->map_bottom) / projection->map_height;
+    }
+    const auto source_column = static_cast<double>(overview.minimum_column) +
+                               normalized_x *
+                                   static_cast<double>(overview.width);
+    const auto source_row = static_cast<double>(overview.minimum_row) +
+                            normalized_y *
+                                static_cast<double>(overview.height);
     constexpr auto tile_pixel_dimension =
         static_cast<double>(asphalt_duell_tile_pixel_dimension);
     const auto camera_x = source_column * tile_pixel_dimension -

@@ -1788,3 +1788,76 @@ camera-aligned A1/A2/A3 background comparisons above remain the only
 native-versus-original comparisons in this viewer. The actual map-to-world
 transform, static scenery source/material path, and complete race scene remain
 open.
+
+## Inferred face-to-raster course preview (2026-11-07)
+
+**Implementation:** the native viewer now fits an affine mapping between the
+indexed course-face XY surface and low-saturation gray road pixels in the
+decoded tile-map texture. It rasterizes the face records, searches candidate
+affine projections, and keeps the fit only when road-mask F1 is at least 0.30.
+The viewer applies the accepted transform to the heightfield texture UVs and
+uses its inverse for free-camera reset and raster return. Lower-scoring or
+missing data retains the earlier centered, aspect-preserving fallback. This is
+a visual registration based on two DAT-derived sources; it does not establish
+the original game's UV transform or prove that the face table is used by its
+road draw path.
+
+**Observed in native Xvfb/Mesa captures:** resource 0/A1 fit F1 0.731,
+resource 2/A3 0.775, and resource 34/G5 0.527. The A1 reset uses observed
+raster camera `(5143,1925)` and maps its viewport center to heightfield world
+`(-2.775,0.326)` at altitude 8.0. A second explicit camera pose shows the
+bridge and left loop from a different section. G5 uses its DAT-derived
+tile-coverage start. The native preview displays decoded road surfaces,
+bridges, water, and terrain; it remains a textured heightfield preview rather
+than a reconstructed static-object scene.
+
+An Xvfb/Mesa one-frame sweep rendered all 35 verified A-G resources to the
+native renderer. The fit passed F1 0.30 on 26 resources; 9 used the centered
+fallback: 13, 15, 17, 21, 23, 25, 26, 31, and 32. All 35 exited successfully
+after producing a 1280×800 frame. This checks broad loading and rendering; the
+nine fallback results are not face-alignment claims. The sweep command was:
+
+```sh
+xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 bash -c \
+  'set -e; for resource in {0..34}; do \
+    build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat \
+      --track "$resource" --free-camera --capture /dev/null; \
+  done'
+```
+
+The A1 full-map overview has 23,211 referenced cells, 768 empty references,
+and 3,561 unpopulated cells. Those absent cells keep their magenta/gray source
+markers. Outside the mapped texture the renderer uses its slate-blue
+diagnostic color. At the observed A1 raster camera, all 1,230 visible tile
+cells are referenced; 1,355 black pixels come from valid tile output and zero
+black pixels are uncovered. The camera-aligned original/native background
+comparison remains 293,081/294,400 exact RGB565 pixels for A1 at `(5143,1925)`;
+this compares the raster background only, not the full native preview against
+the original 3D race scene.
+
+The evidence images are kept under the ignored local path
+`analysis/raw/mcr07/pr-evidence/`:
+
+- `native-course-a1-navigation-affine.png` combines the reset A1 view and a
+  shifted view of its bridge/loop; SHA-256
+  `3e0000ed2baf1f0411af37c3f25a4933fd5a224aa323bdd13a40497da1bbc125`.
+- `native-course-g5-stage5-affine.png` shows the additional Liga G stage 5
+  preview; SHA-256
+  `268cfb608bf49e7775a03a2787fc69cd01c31beb9f129b7930415b497a3f7bc1`.
+
+The A-G comparison gallery remains 35 distinct stage panels, five per Liga;
+these are supplemental native-view evidence, not additional stage entries.
+
+**Validation:**
+
+```sh
+cmake --build --preset dev --target mcr_track_viewer mcr_course_payload_tests
+build/dev/mcr_course_payload_tests
+```
+
+The payload test covers affine UV placement, inverse camera/raster round-trip,
+and synthetic face-to-road registration. Native captures of A1, A3, and G5
+loaded the fitted projection. The original/native comparison and black-pixel
+classification above remain bounded to their observed raster camera; the
+original engine transform, static scenery draw/material path, and full-scene
+parity remain unresolved.

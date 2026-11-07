@@ -32,6 +32,7 @@ add_library(mcr_vehicle_render_data STATIC
   src/render/native_projection.cpp
   src/render/native_visibility_runs.cpp
   src/render/free_camera.cpp
+  src/render/course_map_projection.cpp
   src/render/track_world_mesh.cpp
   src/render/orbit_camera.cpp
   src/render/pinned_wheel_texture.cpp

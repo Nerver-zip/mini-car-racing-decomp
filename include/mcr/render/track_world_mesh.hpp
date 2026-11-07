@@ -66,19 +66,41 @@ struct CourseTileMapSurfaceStats {
     std::size_t unpopulated_cells{};
 };
 
+// Affine map from reconstructed course-face XY coordinates into the decoded
+// tile texture. The fit is inferred by aligning the indexed face surface with
+// low-saturation road pixels; it is not an original engine UV transform.
+struct CourseTileWorldProjection {
+    std::array<double, 2> world_center{};
+    std::array<double, 2> texture_center{};
+    // Row-major 2x2 matrix: texture pixels = M * (world_xy - world_center)
+    // + texture_center.
+    std::array<double, 4> world_to_texture{};
+    double alignment_f1{};
+};
+
 // Builds a diagnostic 3D view of the decoded height field and triangle records.
 // Terrain color encodes elevation for inspection; it is not a recovered game
 // palette or material assignment.
 [[nodiscard]] TrackWorldMeshResult prepare_track_world_mesh(
     const formats::AsphaltDuellCoursePayloadView& payload);
 
+// Estimates the per-course affine texture placement from the indexed faces
+// and decoded gray road pixels. Returns no transform when the evidence is too
+// weak or the face/map data cannot be registered.
+[[nodiscard]] std::optional<CourseTileWorldProjection>
+estimate_course_tile_world_projection(
+    const TrackWorldMesh& mesh,
+    const AsphaltDuellCourseTileMapOverview& overview);
+
 // Maps source tile pixels onto the heightfield with per-vertex UVs and keeps
-// averaged colors as a bounded-size fallback. Placement is centered and
-// aspect-preserving within terrain bounds; it is an inferred visualization.
+// averaged colors as a bounded-size fallback. When provided, the world
+// projection is the inferred face-to-road affine fit; otherwise placement is
+// centered and aspect-preserving within terrain bounds.
 [[nodiscard]] std::optional<CourseTileTerrainOverlayStats>
 apply_course_tile_map_projection(
     TrackWorldMesh& mesh,
-    const AsphaltDuellCourseTileMapOverview& overview) noexcept;
+    const AsphaltDuellCourseTileMapOverview& overview,
+    const CourseTileWorldProjection* world_projection = nullptr) noexcept;
 
 // Builds a directly navigable flat surface in source DAT tile-grid units.
 // This preserves the tile map's own coordinates and makes no heightfield
@@ -104,7 +126,8 @@ make_inferred_course_free_camera_pose(
     const TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview,
     std::array<std::int32_t, 2> raster_camera_pixels,
-    std::size_t viewport_width, std::size_t viewport_height) noexcept;
+    std::size_t viewport_width, std::size_t viewport_height,
+    const CourseTileWorldProjection* world_projection = nullptr) noexcept;
 
 // Maps the inferred heightfield-projection camera position back to the
 // source-raster camera used to render its tile-map location.
@@ -113,6 +136,7 @@ make_inferred_course_raster_camera_position(
     const TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview,
     std::array<double, 3> camera_position,
-    std::size_t viewport_width, std::size_t viewport_height) noexcept;
+    std::size_t viewport_width, std::size_t viewport_height,
+    const CourseTileWorldProjection* world_projection = nullptr) noexcept;
 
 } // namespace mcr::render

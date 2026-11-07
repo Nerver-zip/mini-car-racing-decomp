@@ -52,6 +52,7 @@ struct LoadedCourse {
     std::vector<std::byte> encoded;
     formats::AsphaltDuellCoursePayloadView payload;
     render::TrackWorldMesh world_mesh;
+    std::optional<render::CourseTileWorldProjection> world_projection;
 };
 
 [[nodiscard]] bool parse_size(std::string_view text, std::size_t& value) {
@@ -91,8 +92,11 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Loads one of the 35 verified Liga A-G course resources (0-34)\n"
         << "from a local datfile.dat; each Liga has five stages.\n"
         << "Default view: partial source-tile raster. Press V for a free camera"
-        << " over the decoded heightfield textured by the course tiles. The centered,"
-        << " aspect-preserving tile placement is inferred. --source-grid opens a"
+        << " over the decoded heightfield textured by the course tiles. The viewer"
+        << " fits an affine map from indexed course faces to gray road pixels;"
+        << " fits below F1 0.30 use the centered, aspect-preserving fallback."
+        << " This registration is inferred, not an original UV transform."
+        << " --source-grid opens a"
         << " flat surface in direct DAT tile-grid coordinates; --diagnostic is an"
         << " alias for the heightfield view.\n"
         << "Raster camera coordinates are course-raster pixels; --raster-camera"
@@ -111,8 +115,8 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Recorded background comparisons: resource 0 at (5143,1925),"
         << " 293081/294400 exact; resource 1 at (5751,2261), 293397/294400;"
         << " resource 2 at (5914,1463), 294350/294400. Remaining differences are open.\n"
-        << "The heightfield tile placement remains inferred; --source-grid uses"
-        << " source map coordinates directly. Triangle records are diagnostic.\n"
+        << "Heightfield placement is inferred; --source-grid uses source map"
+        << " coordinates directly. Triangle records are diagnostic.\n"
         << "DAT reference SHA-256: 0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4\n";
 }
 
@@ -386,7 +390,8 @@ void apply_course_tile_overlay(
     LoadedCourse& course,
     const render::AsphaltDuellCourseTileMapOverview& overview) {
     const auto stats = render::apply_course_tile_map_projection(
-        course.world_mesh, overview);
+        course.world_mesh, overview,
+        course.world_projection ? &*course.world_projection : nullptr);
     if (!stats) {
         std::cout << "course_3d_tile_overlay=unavailable"
                   << " reason=invalid-overview-or-heightfield-bounds\n";
@@ -399,8 +404,17 @@ void apply_course_tile_overlay(
               << course.payload.height_grid_dimension
               << " vertices_with_tiles=" << stats->vertices_with_tile_data
               << " vertices_without_tiles=" << stats->vertices_without_tile_data
-              << " mapping=normalized-centered-aspect-preserving"
-              << " map_alignment=inferred\n";
+              << " mapping="
+              << (course.world_projection ? "face-road-affine" :
+                                            "centered-aspect-preserving")
+              << " map_alignment="
+              << (course.world_projection ? "inferred-from-indexed-faces" :
+                                            "fallback-inferred");
+    if (course.world_projection) {
+        std::cout << " fit_f1=" << std::fixed << std::setprecision(3)
+                  << course.world_projection->alignment_f1;
+    }
+    std::cout << '\n';
 }
 
 void replace_course_scene(
@@ -420,6 +434,19 @@ void replace_course_scene(
               << " unpopulated=" << map_surface->unpopulated_cells
               << " coordinate_units=tile-cells"
               << " world_alignment=unknown\n";
+    course.world_projection = render::estimate_course_tile_world_projection(
+        course.world_mesh, overview);
+    if (course.world_projection) {
+        std::cout << "course_world_projection=face-road-affine"
+                  << " resource=" << course.resource_id
+                  << " fit_f1=" << std::fixed << std::setprecision(3)
+                  << course.world_projection->alignment_f1
+                  << " status=inferred-not-original-uv\n";
+    } else {
+        std::cout << "course_world_projection=unavailable"
+                  << " resource=" << course.resource_id
+                  << " fallback=centered-aspect-preserving\n";
+    }
     apply_course_tile_overlay(course, overview);
     const auto texture_uploaded = renderer.replace_scene(
         course.world_mesh, overview.tile_texture_width,
@@ -519,7 +546,8 @@ void reset_course_free_camera(
 
     const auto pose = render::make_inferred_course_free_camera_pose(
         course.world_mesh, overview, raster_camera,
-        course_raster_width, course_raster_height);
+        course_raster_width, course_raster_height,
+        course.world_projection ? &*course.world_projection : nullptr);
     if (!pose) {
         camera.reset();
         std::cout << "free_camera_reset=overview-fallback resource="
@@ -538,7 +566,10 @@ void reset_course_free_camera(
                   << " world=" << std::fixed << std::setprecision(3)
                   << (*pose)[0] << ',' << (*pose)[1] << ',' << (*pose)[2]
                   << " yaw_pitch=" << (*pose)[3] << ',' << (*pose)[4]
-                  << " transform=inferred\n";
+                  << " transform="
+                  << (course.world_projection ? "face-road-affine" :
+                                                "centered-aspect-inferred")
+                  << '\n';
     std::cout << reset_message.str();
 }
 
@@ -924,7 +955,10 @@ int run_viewer(const Options& options) {
                                 : render::make_inferred_course_raster_camera_position(
                                       loaded.world_mesh, *course_overview,
                                       camera_position, course_raster_width,
-                                      course_raster_height);
+                                      course_raster_height,
+                                      loaded.world_projection
+                                          ? &*loaded.world_projection
+                                          : nullptr);
                             if (linked_camera) {
                                 raster_view.camera_x = (*linked_camera)[0];
                                 raster_view.camera_y = (*linked_camera)[1];

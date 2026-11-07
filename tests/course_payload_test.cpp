@@ -210,6 +210,87 @@ int main() {
             std::array<float, 3>{1.0F, 1.0F, 1.0F}) {
         return 18;
     }
+    auto affine_overview = tile_overview;
+    affine_overview.minimum_column = 10;
+    affine_overview.minimum_row = 20U;
+    affine_overview.tile_texture_width = 32U;
+    affine_overview.tile_texture_height = 32U;
+    affine_overview.tile_texture_pixels_per_cell = 16U;
+    affine_overview.tile_texture_pixels.assign(32U * 32U, 0x7befU);
+    mcr::render::CourseTileWorldProjection affine_projection;
+    affine_projection.world_center = {0.5, 0.5};
+    affine_projection.texture_center = {16.0, 16.0};
+    affine_projection.world_to_texture = {8.0, 0.0, 0.0, 8.0};
+    affine_projection.alignment_f1 = 0.9;
+    auto affine_world = overlay_world;
+    const auto affine_overlay_stats =
+        mcr::render::apply_course_tile_map_projection(
+            affine_world, affine_overview, &affine_projection);
+    if (!affine_overlay_stats ||
+        affine_overlay_stats->vertices_with_tile_data != 3U ||
+        affine_overlay_stats->vertices_without_tile_data != 1U ||
+        affine_world.terrain_vertices[0U].course_tile_uv !=
+            std::array<float, 2>{0.375F, 0.375F} ||
+        affine_world.terrain_vertices[1U].course_tile_uv !=
+            std::array<float, 2>{0.625F, 0.375F} ||
+        affine_world.terrain_vertices[2U].course_tile_uv !=
+            std::array<float, 2>{0.375F, 0.625F} ||
+        affine_world.terrain_vertices[3U].course_tile_uv !=
+            std::array<float, 2>{0.625F, 0.625F} ||
+        affine_world.terrain_vertices[2U].course_tile_texture_coverage != 1.0F) {
+        return 25;
+    }
+    const auto affine_camera_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            affine_world, affine_overview, {168, 328}, 16U, 16U,
+            &affine_projection);
+    const auto affine_raster_camera = affine_camera_pose
+        ? mcr::render::make_inferred_course_raster_camera_position(
+              affine_world, affine_overview,
+              {(*affine_camera_pose)[0], (*affine_camera_pose)[1],
+               (*affine_camera_pose)[2]},
+              16U, 16U, &affine_projection)
+        : std::nullopt;
+    if (!affine_camera_pose ||
+        std::abs((*affine_camera_pose)[0] - 0.5) > 1.0e-9 ||
+        std::abs((*affine_camera_pose)[1] - 0.5) > 1.0e-9 ||
+        std::abs((*affine_camera_pose)[2] - 8.0) > 1.0e-9 ||
+        !affine_raster_camera || (*affine_raster_camera)[0] != 168 ||
+        (*affine_raster_camera)[1] != 328) {
+        return 26;
+    }
+    mcr::render::TrackWorldMesh fit_mesh;
+    const auto fit_vertex = [](float x, float y) {
+        mcr::render::TrackRenderVertex vertex;
+        vertex.position = {x, y, 0.0F};
+        return vertex;
+    };
+    fit_mesh.triangle_vertices = {
+        fit_vertex(-2.0F, -1.0F), fit_vertex(2.0F, -1.0F),
+        fit_vertex(2.0F, 1.0F), fit_vertex(-2.0F, -1.0F),
+        fit_vertex(2.0F, 1.0F), fit_vertex(-2.0F, 1.0F),
+    };
+    mcr::render::AsphaltDuellCourseTileMapOverview fit_overview;
+    fit_overview.width = 32U;
+    fit_overview.height = 16U;
+    fit_overview.tile_texture_width = 512U;
+    fit_overview.tile_texture_height = 256U;
+    fit_overview.tile_texture_pixels_per_cell = 16U;
+    fit_overview.tile_texture_pixels.assign(512U * 256U, 0x0000U);
+    for (std::size_t y = 11U * 8U; y < 21U * 8U; ++y) {
+        for (std::size_t x = 12U * 8U; x < 52U * 8U; ++x) {
+            fit_overview.tile_texture_pixels[y * 512U + x] = 0x7befU;
+        }
+    }
+    const auto estimated_projection =
+        mcr::render::estimate_course_tile_world_projection(
+            fit_mesh, fit_overview);
+    if (!estimated_projection ||
+        estimated_projection->alignment_f1 < 0.8 ||
+        std::abs(estimated_projection->world_center[0]) > 0.1 ||
+        std::abs(estimated_projection->world_center[1]) > 0.1) {
+        return 27;
+    }
     const auto inferred_camera_pose =
         mcr::render::make_inferred_course_free_camera_pose(
             overlay_world, tile_overview, {0, 0}, 16U, 16U);
