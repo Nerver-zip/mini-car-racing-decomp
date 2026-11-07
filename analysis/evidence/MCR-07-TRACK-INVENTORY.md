@@ -106,7 +106,7 @@ DAT catalog identifies resource 191 as 2,561 bytes (offset `304897323`);
 the raw entry hash is
 `0dbf6f831d60105c4b0e9f213ed4ca197f15ebd9b2ea69a590ab748d3d4831c4`.
 An ASCII scan found no `Moon` or `Season` string in that entry, which does not
-classify its non-text payload.
+classify its payload.
 
 The `FUN_00419580` assembly has a row-7-specific branch at VAs `0x419bb9`
 and `0x419c09`, then checks for row 8 at `0x41a0ea` and `0x41a149` after
