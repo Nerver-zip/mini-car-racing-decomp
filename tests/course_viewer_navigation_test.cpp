@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <vector>
 
 namespace {
 
@@ -59,9 +60,82 @@ int test_observed_camera_presets() {
         }
     }
     const auto fallback = mcr::app::course_raster_camera_preset(3U);
-    if (fallback.position() != std::array<std::int32_t, 2U>{5143, 1925} ||
+    if (fallback.position() != std::array<std::int32_t, 2U>{0, 0} ||
         fallback.observed) {
-        return fail("unobserved resources should retain the marked fallback camera");
+        return fail("unobserved resources must not inherit a game's camera state");
+    }
+    return 0;
+}
+
+int test_map_content_navigation_start() {
+    std::vector<std::byte> encoded(16U);
+    const auto write_u32 = [&encoded](std::size_t offset, std::uint32_t value) {
+        for (std::size_t byte = 0U; byte < 4U; ++byte) {
+            encoded[offset + byte] = static_cast<std::byte>(
+                (value >> (byte * 8U)) & 0xffU);
+        }
+    };
+    write_u32(0U, 8U);
+    write_u32(4U, 0xffffffffU);
+    write_u32(8U, 12U);
+    write_u32(12U, 4U);
+
+    mcr::formats::AsphaltDuellCoursePayloadView course;
+    course.encoded = encoded;
+    course.tile_map_rows[10U] = {3, 6, 0U, 4U};
+    const auto center = mcr::app::course_raster_best_covered_viewport(
+        course, 640U, 460U);
+    if (!center || *center != std::array<std::int32_t, 2U>{-240, -62}) {
+        return fail("unobserved course starts should center the best-covered viewport");
+    }
+    const auto start = mcr::app::course_raster_start(3U, course, 640U, 460U);
+    if (start.position != *center ||
+        start.source != mcr::app::CourseRasterStartSource::
+                            tile_coverage_navigation_start) {
+        return fail("derived navigation starts should be labeled as DAT-derived");
+    }
+    const auto observed = mcr::app::course_raster_start(0U, course, 640U, 460U);
+    if (observed.position != std::array<std::int32_t, 2U>{5143, 1925} ||
+        observed.source != mcr::app::CourseRasterStartSource::observed_game_camera) {
+        return fail("captured original cameras should take precedence over map centers");
+    }
+
+    write_u32(0U, 0xffffffffU);
+    write_u32(8U, 0xffffffffU);
+    write_u32(12U, 0xffffffffU);
+    if (mcr::app::course_raster_best_covered_viewport(course, 640U, 460U)) {
+        return fail("maps without referenced cells must not claim a content center");
+    }
+    return 0;
+}
+
+int test_navigation_start_avoids_empty_map_centroid() {
+    constexpr std::size_t cells_per_row = 40U;
+    constexpr std::size_t rows_per_patch = 29U;
+    constexpr std::size_t cells_per_patch = cells_per_row * rows_per_patch;
+    std::vector<std::byte> encoded(cells_per_patch * 2U * sizeof(std::uint32_t));
+    mcr::formats::AsphaltDuellCoursePayloadView course;
+    course.encoded = encoded;
+
+    for (std::size_t patch = 0U; patch < 2U; ++patch) {
+        const auto first_row = patch == 0U ? 100U : 300U;
+        const auto first_column = patch == 0U ? 100 : 300;
+        const auto first_cell = patch * cells_per_patch;
+        for (std::size_t row_offset = 0U; row_offset < rows_per_patch;
+             ++row_offset) {
+            course.tile_map_rows[first_row + row_offset] = {
+                first_column,
+                first_column + static_cast<std::int32_t>(cells_per_row - 1U),
+                (first_cell + row_offset * cells_per_row) *
+                    sizeof(std::uint32_t),
+                cells_per_row};
+        }
+    }
+
+    const auto start = mcr::app::course_raster_best_covered_viewport(
+        course, 640U, 460U);
+    if (!start || *start != std::array<std::int32_t, 2U>{1600, 1602}) {
+        return fail("navigation should select a tile-covered patch when the map centroid is empty");
     }
     return 0;
 }
@@ -116,6 +190,8 @@ int main() {
     if (test_confirmed_liga_stages() != 0) return 1;
     if (test_confirmed_stage_navigation() != 0) return 1;
     if (test_observed_camera_presets() != 0) return 1;
+    if (test_map_content_navigation_start() != 0) return 1;
+    if (test_navigation_start_avoids_empty_map_centroid() != 0) return 1;
     if (test_raster_zoom_preserves_center() != 0) return 1;
     return test_raster_drag_maps_screen_motion();
 }

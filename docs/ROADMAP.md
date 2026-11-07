@@ -202,7 +202,10 @@ native viewer now displays the portable tile-map composition by default and
 retains its diagnostic free-camera view. An earlier inventory captured 50
 static selector-table candidates; the current viewer intentionally exposes
 only the 35 owner-confirmed Liga A–G stages, five per Liga, as resources 0–34.
-Resources 0–2 use observed cameras and resources 3–34 use a marked fallback.
+Resources 0–2 use observed cameras. Resources 3–34 start at the viewport with
+the most referenced DAT tile cells, with ties favoring the whole-map centroid;
+these navigation starts are not claimed as original cameras. All 35 starting
+views currently have complete tile references and no uncovered black pixels.
 The raster supports keyboard and mouse-drag panning, plus view-centered zoom.
 The compositor gets the palette parameter from resource header word 2 and
 uses the captured RGB565 masks. For

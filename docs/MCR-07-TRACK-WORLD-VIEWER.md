@@ -26,9 +26,11 @@ The first three stages have captured original raster cameras:
 | A3 | 2 | `(5914,1463)` | 294,350 / 294,400 pixels match; 50 differ |
 
 These compare only the course background, not the race car, HUD, or dynamic
-objects. Resources 3-34 use the marked resource-0 camera fallback until an
-original camera is observed. Supplying `--raster-camera X Y` overrides the
-starting and reset camera for the selected resource.
+objects. Resources 3-34 start at a DAT-derived navigation view: the viewer
+selects the viewport with the most referenced tile cells, breaking ties toward
+the map centroid. These starts are not original game cameras. Supplying
+`--raster-camera X Y` overrides the starting and reset position for the
+selected resource.
 
 ## Black-region diagnostics
 
@@ -37,21 +39,16 @@ empty pattern references, black pixels produced by valid tiles, black pixels
 without tile coverage, and whether the camera viewport lies outside populated
 map bounds.
 At the three observed A1-A3 cameras, all visible cells have valid pattern
-references and black pixels come from valid tiles. A batch over resources
-0-34 at their viewer starting cameras (observed for 0-2, fallback for 3-34)
-found unpopulated cells in D2/resource 16 (626 cells) and empty pattern
-references in C4/resource 13 (235), D2/resource 16 (129), E1/resource 20
-(13), F1/resource 25 (287), and F5/resource 29 (1,057). Their uncovered
-black pixels number 52,660, 178,736, 2,624, 62,080, and 254,576 respectively;
-these are counted separately from black tile output. The other starting
-views have no uncovered black pixels. None of these 35
-starting cameras is outside the populated map bounds. A camera moved below
-the row grid or beyond all populated columns produces uncovered black pixels
-and is labeled outside the map grid. Decoder or
-compositor errors stop rendering with the row, column, and resource offset;
-missing data is not filled with invented scenery. Resources 3-34 use a
-fallback camera, so these coverage results do not establish the original
-camera position for those tracks.
+references and black pixels come from valid tiles. A batch check of all 35
+viewer starting views found complete tile references: 1,230/1,230 cells for
+resources 0-2 and 1,160/1,160 for resources 3-34. No starting view has
+unpopulated cells, empty references, or uncovered black pixels. Black pixels
+in these views come from valid tile output. A camera moved below the row grid
+or beyond all populated columns produces uncovered black pixels and is labeled
+outside the map grid. Decoder or compositor errors stop rendering with the
+row, column, and resource offset; missing data is not filled with invented
+scenery. Coverage at map-derived starts does not establish the original camera
+positions for resources 3-34.
 
 ## Build and run
 
@@ -81,7 +78,7 @@ three-dimensional course.
 | Mouse wheel or + / - | Zoom from 50% to 400%, keeping the course point at the view center. |
 | Comma / period | Browse the previous / next confirmed A-G stage; browsing stops at A1 and G5. |
 | 0-9 | Load that resource directly. |
-| R | Reset the raster to the selected resource's preset or explicit override and the starting zoom. |
+| R | Reset the raster to the selected resource's observed camera or tile-coverage navigation start, or to the explicit override, and the starting zoom. |
 | V | Switch between the raster and diagnostic free-camera views. |
 | Diagnostic view: WASD, Q/E | Move the inspection camera. |
 | Diagnostic view: hold right mouse | Turn the inspection camera with mouse movement. |

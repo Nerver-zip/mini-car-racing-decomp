@@ -332,12 +332,17 @@ constexpr std::array<std::uint32_t, 3U> observed_rgb565_masks{
 }
 
 [[nodiscard]] std::string camera_source_label(
-    std::size_t resource_id,
-    const std::optional<std::array<std::int32_t, 2U>>& override_camera) {
-    if (override_camera) return "manual override";
-    return app::course_raster_camera_preset(resource_id).observed
-        ? std::string("observed preset")
-        : std::string("fallback preset");
+    app::CourseRasterStartSource source, bool has_override) {
+    if (has_override) return "manual override";
+    switch (source) {
+    case app::CourseRasterStartSource::observed_game_camera:
+        return "observed game camera";
+    case app::CourseRasterStartSource::tile_coverage_navigation_start:
+        return "tile-coverage navigation start";
+    case app::CourseRasterStartSource::empty_map_fallback:
+        return "empty-map fallback";
+    }
+    return "unknown start";
 }
 
 [[nodiscard]] std::string make_title(const LoadedCourse& course,
@@ -391,13 +396,14 @@ void select_course_candidate(std::ifstream& dat_file,
     loaded = load_course(dat_file, index, resource_id);
     renderer.replace_scene(loaded.world_mesh);
     camera.reset();
-    const auto preset = app::course_raster_camera_preset(resource_id);
-    const auto reset_camera = raster_camera_override.value_or(preset.position());
+    const auto start = app::course_raster_start(
+        resource_id, loaded.payload, course_raster_width, course_raster_height);
+    const auto reset_camera = raster_camera_override.value_or(start.position);
     raster_view = {reset_camera[0], reset_camera[1], 1.0};
     raster_view.set_zoom(raster_zoom_default, course_raster_width,
                          course_raster_height);
-    raster_camera_source = camera_source_label(resource_id,
-                                                raster_camera_override);
+    raster_camera_source = camera_source_label(
+        start.source, raster_camera_override.has_value());
     raster_coverage = update_course_raster(
         renderer, loaded, raster_view, raster_camera_source);
     print_loaded_course(loaded);
@@ -413,16 +419,17 @@ int run_viewer(const Options& options) {
     renderer_config.hidden = options.capture_path.has_value();
     render::NativeTrackRenderer renderer(renderer_config);
     renderer.replace_scene(loaded.world_mesh);
-    const auto initial_preset = app::course_raster_camera_preset(
-        loaded.resource_id);
+    const auto initial_start = app::course_raster_start(
+        loaded.resource_id, loaded.payload, course_raster_width,
+        course_raster_height);
     const auto initial_raster_camera = options.raster_camera.value_or(
-        initial_preset.position());
+        initial_start.position);
     app::CourseRasterView raster_view{initial_raster_camera[0],
                                       initial_raster_camera[1], 1.0};
     raster_view.set_zoom(options.raster_zoom, course_raster_width,
                          course_raster_height);
-    auto raster_camera_source = camera_source_label(loaded.resource_id,
-                                                     options.raster_camera);
+    auto raster_camera_source = camera_source_label(
+        initial_start.source, options.raster_camera.has_value());
     auto raster_coverage = update_course_raster(
         renderer, loaded, raster_view, raster_camera_source);
     render::FreeCamera camera;
@@ -522,16 +529,17 @@ int run_viewer(const Options& options) {
                             dragging_raster = false;
                             raster_drag_remainder_x = 0.0;
                             raster_drag_remainder_y = 0.0;
-                            const auto preset = app::course_raster_camera_preset(
-                                loaded.resource_id);
+                            const auto start = app::course_raster_start(
+                                loaded.resource_id, loaded.payload,
+                                course_raster_width, course_raster_height);
                             const auto reset_camera = options.raster_camera.value_or(
-                                preset.position());
+                                start.position);
                             raster_view = {reset_camera[0], reset_camera[1], 1.0};
                             raster_view.set_zoom(options.raster_zoom,
                                                  course_raster_width,
                                                  course_raster_height);
                             raster_camera_source = camera_source_label(
-                                loaded.resource_id, options.raster_camera);
+                                start.source, options.raster_camera.has_value());
                             raster_coverage = update_course_raster(
                                 renderer, loaded, raster_view,
                                 raster_camera_source);

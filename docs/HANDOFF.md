@@ -35,27 +35,28 @@ eGames Mini Car Racing remains out of scope
   candidates. The owner describes Moon as special campaign Liga H, reached
   only after deep progress; Moon is deferred from this A-G pass.
 - Observed raster cameras are resource 0 `(5143,1925)`, resource 1
-  `(5751,2261)`, and resource 2 `(5914,1463)`. Other verified resources use
-  a labeled resource-0 fallback until their cameras are observed. Left-drag,
-  arrow keys, WASD, Shift+arrows, and PageUp/PageDown pan the raster. Mouse-wheel and
-  `+`/`-` zoom from 50%-400% around the viewport center; `R` restores the
-  selected resource camera and starting zoom. `--raster-zoom` sets that zoom.
+  `(5751,2261)`, and resource 2 `(5914,1463)`. Resources 3-34 start at a
+  viewport selected from their own DAT map: the viewer chooses the viewport
+  with the most referenced tile cells, breaking ties toward the map centroid.
+  This navigation start is not claimed as an original game camera. Left-drag,
+  arrow keys, WASD, Shift+arrows, and PageUp/PageDown pan the raster. Mouse-wheel
+  and `+`/`-` zoom from 50%-400% around the viewport center; `R` restores the
+  selected resource's observed camera or derived navigation start. `--raster-zoom`
+  sets that zoom.
 - At those three observed cameras, the original/native background comparison
   matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
   Their 1,319, 1,003, and 50 differences remain unexplained. The background
   comparison excludes cars, HUD, and dynamic objects.
 - Black-region metrics distinguish tile-covered black output, uncovered
   pixels, empty tile references, unpopulated map cells, and a viewport outside
-  populated map bounds. The observed A1-A3 camera views have complete cell coverage.
-  At the viewer's current starting cameras, D2/resource 16 has 626
-  unpopulated cells; C4/resource 13, D2/resource 16, E1/resource 20, F1/resource
-  25, and F5/resource 29 have 235, 129, 13, 287, and 1,057 empty references.
-  Those five fallback views have 52,660, 178,736, 2,624, 62,080, and 254,576
-  uncovered black pixels, respectively.
-  The latter views use fallback cameras, so their coverage does not identify
-  original camera positions. Rendering errors report row, column, and resource
-  offset. The diagnostic heightfield/triangle view remains an inspection aid,
-  not a reconstructed 3D course.
+  populated map bounds. All 35 A-G starting views currently have complete tile
+  references (1,230/1,230 cells at the three observed cameras; 1,160/1,160 at
+  the map-derived starts), with no unpopulated cells, empty references, or
+  uncovered black pixels. Any black pixels in those views come from valid tile
+  output. These coverage results do not establish original camera positions
+  for resources 3-34. Rendering errors report row, column, and resource offset;
+  the diagnostic heightfield/triangle view remains an inspection aid, not a
+  reconstructed 3D course.
 - The course tile path through `FUN_0044bd80` is partially implemented. No
   static scenery object's source resource, transform, and material/draw path
   has yet been connected to a native 3D scene. The course face table is
@@ -86,8 +87,8 @@ Moon or unverified selector rows during this milestone.
   material/draw path suitable for the first native 3D addition?
 - What causes the remaining 1,319, 1,003, and 50 pixel differences in the
   camera-aligned resource 0, 1, and 2 backgrounds?
-- Which original camera states should resources 3-34 use, and how do their
-  map/pixel coverage results change at those observed positions?
+- Which original camera states correspond to the map-derived starting views for
+  resources 3-34?
 
 ## Reproduce and validate
 

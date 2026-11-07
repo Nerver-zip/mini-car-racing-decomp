@@ -1,12 +1,17 @@
 #pragma once
 
+#include "mcr/formats/asphalt_duell_course.hpp"
+
 #include <array>
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace mcr::app {
 
@@ -47,6 +52,17 @@ struct CourseRasterCameraPreset {
     [[nodiscard]] constexpr std::array<std::int32_t, 2U> position() const noexcept {
         return {x, y};
     }
+};
+
+enum class CourseRasterStartSource {
+    observed_game_camera,
+    tile_coverage_navigation_start,
+    empty_map_fallback,
+};
+
+struct CourseRasterStart {
+    std::array<std::int32_t, 2U> position{};
+    CourseRasterStartSource source{CourseRasterStartSource::empty_map_fallback};
 };
 
 inline constexpr double minimum_course_raster_zoom = 0.5;
@@ -130,8 +146,180 @@ course_raster_camera_preset(std::size_t candidate_resource_id) noexcept {
     case 0U: return {5143, 1925, true};
     case 1U: return {5751, 2261, true};
     case 2U: return {5914, 1463, true};
-    default: return {5143, 1925, false};
+    default: return {0, 0, false};
     }
+}
+
+// Unobserved stages start on the viewport containing the most referenced
+// course-map cells. Ties favor the region nearest the whole-map centroid. This
+// is a navigation default derived from DAT map data, not a game camera state.
+[[nodiscard]] inline std::optional<std::array<std::int32_t, 2U>>
+course_raster_best_covered_viewport(
+    const formats::AsphaltDuellCoursePayloadView& course,
+    std::size_t viewport_width, std::size_t viewport_height) {
+    if (viewport_width == 0U || viewport_height == 0U ||
+        viewport_width > static_cast<std::size_t>(
+                             std::numeric_limits<std::int32_t>::max()) ||
+        viewport_height > static_cast<std::size_t>(
+                              std::numeric_limits<std::int32_t>::max())) {
+        return std::nullopt;
+    }
+
+    std::vector<std::vector<std::int32_t>> referenced_columns(
+        course.tile_map_rows.size());
+    long double sum_columns{};
+    long double sum_rows{};
+    std::size_t referenced_cell_count{};
+    for (std::size_t row_index = 0U;
+         row_index < course.tile_map_rows.size(); ++row_index) {
+        const auto row = course.tile_map_row(row_index);
+        if (!row || !row->has_cells()) continue;
+        for (auto column = static_cast<std::int64_t>(row->minimum_column);
+             column <= row->maximum_column; ++column) {
+            if (!course.tile_pattern(row_index,
+                                     static_cast<std::int32_t>(column))) {
+                continue;
+            }
+            const auto map_column = static_cast<std::int32_t>(column);
+            referenced_columns[row_index].push_back(map_column);
+            sum_columns += static_cast<long double>(map_column);
+            sum_rows += static_cast<long double>(row_index);
+            ++referenced_cell_count;
+        }
+    }
+    if (referenced_cell_count == 0U) return std::nullopt;
+
+    const auto columns_per_view = static_cast<std::int64_t>(
+        (viewport_width + 15U) / 16U);
+    const auto rows_per_view = std::min(
+        referenced_columns.size(), (viewport_height + 15U) / 16U);
+    std::map<std::int32_t, std::size_t> active_column_counts;
+    const auto update_active_rows = [&](std::size_t row_index, bool add) {
+        if (row_index >= referenced_columns.size()) return;
+        for (const auto column : referenced_columns[row_index]) {
+            if (add) {
+                ++active_column_counts[column];
+            } else {
+                const auto found = active_column_counts.find(column);
+                if (found == active_column_counts.end()) continue;
+                if (found->second <= 1U)
+                    active_column_counts.erase(found);
+                else
+                    --found->second;
+            }
+        }
+    };
+    for (std::size_t row_index = 0U; row_index < rows_per_view; ++row_index)
+        update_active_rows(row_index, true);
+
+    std::size_t best_reference_count{};
+    long double best_distance = std::numeric_limits<long double>::infinity();
+    std::size_t best_top_row{};
+    std::int32_t best_minimum_column{};
+    std::int32_t best_maximum_column{};
+    const auto whole_map_center_column =
+        sum_columns / static_cast<long double>(referenced_cell_count);
+    const auto whole_map_center_row =
+        sum_rows / static_cast<long double>(referenced_cell_count);
+
+    for (std::size_t top_row = 0U;
+         top_row < referenced_columns.size(); ++top_row) {
+        if (top_row != 0U) {
+            update_active_rows(top_row - 1U, false);
+            update_active_rows(top_row + rows_per_view - 1U, true);
+        }
+        const std::vector<std::pair<std::int32_t, std::size_t>> columns(
+            active_column_counts.begin(), active_column_counts.end());
+        std::size_t left{};
+        std::size_t references_in_window{};
+        for (std::size_t right = 0U; right < columns.size(); ++right) {
+            references_in_window += columns[right].second;
+            while (left <= right &&
+                   static_cast<std::int64_t>(columns[right].first) -
+                           columns[left].first >= columns_per_view) {
+                references_in_window -= columns[left].second;
+                ++left;
+            }
+            if (references_in_window == 0U) continue;
+
+            const auto center_column =
+                (static_cast<long double>(columns[left].first) +
+                 static_cast<long double>(columns[right].first)) / 2.0L;
+            const auto center_row = static_cast<long double>(top_row) +
+                static_cast<long double>(rows_per_view - 1U) / 2.0L;
+            const auto column_delta = center_column - whole_map_center_column;
+            const auto row_delta = center_row - whole_map_center_row;
+            const auto distance = column_delta * column_delta +
+                                 row_delta * row_delta;
+            if (references_in_window < best_reference_count ||
+                (references_in_window == best_reference_count &&
+                 distance >= best_distance)) {
+                continue;
+            }
+            best_reference_count = references_in_window;
+            best_distance = distance;
+            best_top_row = top_row;
+            best_minimum_column = columns[left].first;
+            best_maximum_column = columns[right].first;
+        }
+    }
+    if (best_reference_count == 0U) return std::nullopt;
+
+    auto minimum_row = referenced_columns.size();
+    std::size_t maximum_row{};
+    auto minimum_column = std::numeric_limits<std::int32_t>::max();
+    auto maximum_column = std::numeric_limits<std::int32_t>::min();
+    const auto row_end = std::min(referenced_columns.size(),
+                                  best_top_row + rows_per_view);
+    for (std::size_t row_index = best_top_row; row_index < row_end;
+         ++row_index) {
+        const auto& row_columns = referenced_columns[row_index];
+        const auto first = std::lower_bound(row_columns.begin(), row_columns.end(),
+                                            best_minimum_column);
+        const auto last = std::upper_bound(first, row_columns.end(),
+                                           best_maximum_column);
+        if (first == last) continue;
+        minimum_row = std::min(minimum_row, row_index);
+        maximum_row = std::max(maximum_row, row_index);
+        minimum_column = std::min(minimum_column, *first);
+        maximum_column = std::max(maximum_column, *(last - 1));
+    }
+    if (minimum_row == referenced_columns.size()) return std::nullopt;
+
+    const auto center_x =
+        (static_cast<std::int64_t>(minimum_column) + maximum_column) * 8 + 8;
+    const auto center_y =
+        (static_cast<std::int64_t>(minimum_row) +
+         static_cast<std::int64_t>(maximum_row)) * 8 + 8;
+    const auto camera_x = center_x -
+                          static_cast<std::int64_t>(viewport_width / 2U);
+    const auto camera_y = center_y -
+                          static_cast<std::int64_t>(viewport_height / 2U);
+    if (camera_x < std::numeric_limits<std::int32_t>::min() ||
+        camera_x > std::numeric_limits<std::int32_t>::max() ||
+        camera_y < std::numeric_limits<std::int32_t>::min() ||
+        camera_y > std::numeric_limits<std::int32_t>::max()) {
+        return std::nullopt;
+    }
+    return std::array<std::int32_t, 2U>{
+        static_cast<std::int32_t>(camera_x),
+        static_cast<std::int32_t>(camera_y)};
+}
+
+[[nodiscard]] inline CourseRasterStart course_raster_start(
+    std::size_t candidate_resource_id,
+    const formats::AsphaltDuellCoursePayloadView& course,
+    std::size_t viewport_width, std::size_t viewport_height) {
+    const auto preset = course_raster_camera_preset(candidate_resource_id);
+    if (preset.observed) {
+        return {preset.position(), CourseRasterStartSource::observed_game_camera};
+    }
+    if (const auto start = course_raster_best_covered_viewport(
+            course, viewport_width, viewport_height)) {
+        return {*start,
+                CourseRasterStartSource::tile_coverage_navigation_start};
+    }
+    return {{0, 0}, CourseRasterStartSource::empty_map_fallback};
 }
 
 } // namespace mcr::app

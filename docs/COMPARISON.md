@@ -228,16 +228,14 @@ Established for the pinned course resources and renderer path:
   a separate diagnostic height/triangle free-camera view. Stage browsing stops
   at A1 and G5; unverified selector candidates are outside this viewer pass.
   Resources 0, 1, and 2 start at their captured original camera states;
-  resources 3–34 use the explicitly marked resource-0 fallback. The viewer
-  reports cell and pixel coverage so valid black tile output can be separated
-  from empty references, unpopulated map cells, and uncovered pixels. The
-  observed A1-A3 cameras have complete cell references. At the viewer's
-  starting cameras, D2/resource 16 has 626 unpopulated cells; empty references
-  occur in C4/resource 13 (235), D2/resource 16 (129), E1/resource 20 (13),
-  F1/resource 25 (287), and F5/resource 29 (1,057). Resources 3-34 use
-  fallback cameras; these views contain 52,660, 178,736, 2,624, 62,080, and
-  254,576 uncovered black pixels, respectively. Other A-G starting views have
-  no uncovered black pixels. These results classify the current views only. The 35
+  resources 3–34 start at the viewport with the most referenced DAT tile cells,
+  with ties favoring the whole-map centroid. These map-derived navigation
+  starts are not original camera states. The viewer reports cell and pixel
+  coverage so valid black tile output can be separated from empty references,
+  unpopulated map cells, and uncovered pixels. All 35 current starting views
+  have complete tile references (1,230/1,230 cells for resources 0-2 and
+  1,160/1,160 for resources 3-34), with no unpopulated cells, empty references,
+  or uncovered black pixels. The 35
   per-stage original/native panels cover exactly five stages per Liga for
   A–G. Repeated selector-preview frames show one animated circuit and are not
   stage evidence. Supplemental resource-2 captures and camera-aligned
