@@ -2549,8 +2549,8 @@ read.
 The opt-in `MCR03_TRACE_FILE_IO=1` trace uses `strace -P` for the read-only
 `Y:/datfile.dat` path and `-s 0`, so it records offsets, lengths and return
 counts without recording buffer contents. The ignored
-`analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/file-access.log`
-has SHA-256
+`analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/file-access.log.gz`
+decompresses to a trace with SHA-256
 `1a6544e3632fc5e09fd0c1d399a3ea4c0b1ec574cdde0cf0a6e2ef063e9c5a5c`. It
 contains one DAT open, 1,021 read calls totaling 10,024,119 bytes, and 255
 seeks. The 850 four-byte reads at the beginning cover the 3,400-byte DAT index.
@@ -3419,7 +3419,7 @@ repeats the picker sequence under the canonical headless runner. Isolated run
 EXE/DAT hash checks, then ended at its configured timeout (Wine status 124).
 The process-memory read followed screenshot stabilization, so it is a nearby
 state sample rather than a frame-locked one. The buffer-free file trace is
-`analysis/raw/runtime-traces/mcr03/followup/20261102T183755Z-1141251/file-access.log`.
+`analysis/raw/runtime-traces/mcr03/followup/20261102T183755Z-1141251/file-access.log.gz`.
 
 Static `FUN_004142e0` (RVA `0x142e0`, fresh Evidence
 `ev_f49f4f85feb6cc17dff75a258861798819dfca502daea53213c911b5f99de4ec`) reads

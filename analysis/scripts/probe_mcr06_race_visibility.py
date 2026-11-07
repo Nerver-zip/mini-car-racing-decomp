@@ -10,6 +10,7 @@ store proprietary texture bytes.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import math
 import os
@@ -52,6 +53,22 @@ from probe_mcr06_picker_material_visibility import (
 
 REPO = Path(__file__).resolve().parents[2]
 EXPECTED_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
+
+
+def read_file_access_log(run_dir: Path) -> bytes:
+    """Read plain or archived logs, returning the original trace bytes."""
+    plain_path = run_dir / "file-access.log"
+    if plain_path.is_file():
+        return plain_path.read_bytes()
+    gzip_path = run_dir / "file-access.log.gz"
+    if gzip_path.is_file():
+        with gzip.open(gzip_path, "rb") as stream:
+            return stream.read()
+    raise FileNotFoundError(
+        f"missing file-access.log or file-access.log.gz in {run_dir}"
+    )
+
+
 SENDINPUT_HELPER_SOURCE = REPO / "analysis/scripts/mcr03-win32-sendinput.c"
 SENDINPUT_HELPER_WRAPPER = REPO / "analysis/raw/mcr03-win32-sendinput.exe"
 SENDINPUT_HELPER_BINARY = REPO / "analysis/raw/mcr03-win32-sendinput.exe.so"
@@ -4369,10 +4386,12 @@ def main() -> int:
             if sendinput_log.is_file()
             else None
         )
+    try:
+        trace_bytes = read_file_access_log(run_dir)
+    except FileNotFoundError:
+        trace_bytes = None
     report["file_access_log_sha256"] = (
-        sha256((run_dir / "file-access.log").read_bytes())
-        if (run_dir / "file-access.log").is_file()
-        else None
+        sha256(trace_bytes) if trace_bytes is not None else None
     )
     output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     log_path.unlink(missing_ok=True)

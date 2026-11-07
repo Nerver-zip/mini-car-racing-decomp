@@ -46,12 +46,15 @@ eGames Mini Car Racing remains out of scope
   color per decoded tile, with empty references and unpopulated cells marked
   separately; clicking a tile recenters the detail raster. This overview is a
   navigation aid, not an original display mode or a 3D reconstruction. In the
-  diagnostic free-camera view, `T` toggles those tile colors over a centered,
-  aspect-preserving area of the decoded heightfield. That placement is
-  inferred; the source map-to-heightfield transform and original 3D materials
-  remain unknown. `M` displays the indexed course faces as an orange diagnostic
-  surface; this view draws collision/query geometry and does not establish the
-  original road draw path or material.
+  free-camera course-surface view, `T` toggles full 16×16 RGB565 source tiles
+  over a centered, aspect-preserving area of the decoded heightfield. Empty
+  and unpopulated cells retain visible magenta and gray markers. That placement
+  is inferred; the source map-to-heightfield transform and original 3D
+  materials remain unknown. `M` displays the indexed course faces as an orange
+  diagnostic surface and starts off because its alignment with the tile map is
+  unknown. The face-table display does not establish the original road draw
+  path or material. The free-camera reset starts from an elevated oblique view
+  of the source-tile surface.
 - At those three observed cameras, the original/native background comparison
   matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
   Their 1,319, 1,003, and 50 differences remain unexplained. The background
@@ -64,8 +67,8 @@ eGames Mini Car Racing remains out of scope
   uncovered black pixels. Any black pixels in those views come from valid tile
   output. These coverage results do not establish original camera positions
   for resources 3-34. Rendering errors report row, column, and resource offset;
-  the diagnostic heightfield/triangle view and inferred tile-color projection
-  remain inspection aids, not a reconstructed 3D course.
+  the free-camera tile surface uses an inferred map-to-heightfield placement,
+  and no static scenery objects or original materials are rendered yet.
 - The course tile path through `FUN_0044bd80` is partially implemented. No
   static scenery object's source resource, transform, and material/draw path
   has yet been connected to a native 3D scene. The course face table is
@@ -82,16 +85,18 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-Continue from the visible raster viewer. The smallest step toward an actual
-three-dimensional course is to identify one static scenery object's original
-resource, placement transform, and material/draw path, then render that object
-beside resource 0 with the native scene renderer. Existing type-2 runtime
-evidence is attached to a race entity but does not identify its visual asset;
-it cannot yet serve as that object. Keep the viewer focused on A-G and avoid
-Moon or unverified selector rows during this milestone.
+Verify the source transform between the course tile-map grid and heightfield
+before treating the current centered projection as a course-world placement.
+Resource 0's map overview is 324×85 cells at origin (212,81), while its
+heightfield is 64×64 over half-extent 15; no shared transform is established.
+Once the resource-0 tile surface and face mesh align, connect one traceable
+static scenery resource, placement, and material/draw path. The type-2 runtime
+evidence is attached to a race entity but does not identify its visual asset.
+Keep the viewer focused on A-G; Moon remains deferred.
 
 ## Open questions
 
+- What source transform maps tile-map rows/columns to heightfield world X/Y?
 - Which static scenery object has a traceable source resource, transform, and
   material/draw path suitable for the first native 3D addition?
 - What causes the remaining 1,319, 1,003, and 50 pixel differences in the

@@ -46,7 +46,7 @@ using Vec3 = std::array<float, 3>;
 [[nodiscard]] TrackRenderVertex vertex(Vec3 position,
                                        std::array<float, 3> color,
                                        Vec3 normal) noexcept {
-    return {position, color, normalize(normal), color, 0.0F};
+    return {position, color, normalize(normal), color, 0.0F, {}, 0.0F};
 }
 
 [[nodiscard]] std::array<float, 3> expand_rgb565(std::uint16_t pixel) noexcept {
@@ -203,7 +203,7 @@ TrackWorldMeshResult prepare_track_world_mesh(
 }
 
 std::optional<CourseTileTerrainOverlayStats>
-apply_course_tile_map_average_colors(
+apply_course_tile_map_projection(
     TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview) noexcept {
     if (mesh.terrain_vertices.empty() ||
@@ -259,9 +259,15 @@ apply_course_tile_map_average_colors(
             map_y < 0.0 || map_x > 1.0 || map_y > 1.0) {
             terrain_vertex.course_tile_color = terrain_vertex.color;
             terrain_vertex.course_tile_coverage = 0.0F;
+            terrain_vertex.course_tile_uv = {};
+            terrain_vertex.course_tile_texture_coverage = 0.0F;
             ++stats.vertices_without_tile_data;
             continue;
         }
+
+        terrain_vertex.course_tile_uv = {
+            static_cast<float>(map_x), static_cast<float>(map_y)};
+        terrain_vertex.course_tile_texture_coverage = 1.0F;
 
         const auto column = std::min(
             overview.width - 1U,

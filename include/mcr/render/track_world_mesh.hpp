@@ -18,6 +18,8 @@ struct TrackRenderVertex {
     std::array<float, 3> normal{};
     std::array<float, 3> course_tile_color{};
     float course_tile_coverage{};
+    std::array<float, 2> course_tile_uv{};
+    float course_tile_texture_coverage{};
 };
 
 struct TrackWorldMesh {
@@ -59,11 +61,11 @@ struct CourseTileTerrainOverlayStats {
 [[nodiscard]] TrackWorldMeshResult prepare_track_world_mesh(
     const formats::AsphaltDuellCoursePayloadView& payload);
 
-// Maps averaged source tile colors onto the heightfield, preserving the
-// overview aspect ratio and centering it in the terrain bounds. This is an
-// inferred visualization mapping, not the original game's material path.
+// Maps source tile pixels onto the heightfield with per-vertex UVs and keeps
+// averaged colors as a bounded-size fallback. Placement is centered and
+// aspect-preserving within terrain bounds; it is an inferred visualization.
 [[nodiscard]] std::optional<CourseTileTerrainOverlayStats>
-apply_course_tile_map_average_colors(
+apply_course_tile_map_projection(
     TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview) noexcept;
 

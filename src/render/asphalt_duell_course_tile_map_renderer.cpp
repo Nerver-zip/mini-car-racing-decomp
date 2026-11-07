@@ -82,6 +82,37 @@ void classify_covered_and_black_pixels(
     return static_cast<std::uint16_t>((red << 11U) | (green << 5U) | blue);
 }
 
+void fill_overview_texture_cell(
+    AsphaltDuellCourseTileMapOverview& overview,
+    std::size_t cell_x, std::size_t cell_y, std::uint16_t pixel) {
+    if (overview.tile_texture_pixels.empty()) return;
+    const auto scale = asphalt_duell_tile_pixel_dimension;
+    for (std::size_t y = 0U; y < scale; ++y) {
+        const auto row_offset = (cell_y * scale + y) *
+                                overview.tile_texture_width + cell_x * scale;
+        std::fill_n(overview.tile_texture_pixels.begin() +
+                        static_cast<std::ptrdiff_t>(row_offset),
+                    scale, pixel);
+    }
+}
+
+void copy_overview_texture_cell(
+    AsphaltDuellCourseTileMapOverview& overview,
+    std::size_t cell_x, std::size_t cell_y,
+    const AsphaltDuellRgb565Tile& tile) {
+    if (overview.tile_texture_pixels.empty()) return;
+    const auto scale = asphalt_duell_tile_pixel_dimension;
+    for (std::size_t y = 0U; y < scale; ++y) {
+        const auto source_offset = y * scale;
+        const auto destination_offset = (cell_y * scale + y) *
+                                        overview.tile_texture_width + cell_x * scale;
+        std::copy_n(tile.begin() + static_cast<std::ptrdiff_t>(source_offset),
+                    scale,
+                    overview.tile_texture_pixels.begin() +
+                        static_cast<std::ptrdiff_t>(destination_offset));
+    }
+}
+
 } // namespace
 
 AsphaltDuellCourseTileMapResult render_asphalt_duell_course_tile_map_rgb565(
@@ -285,6 +316,8 @@ render_asphalt_duell_course_tile_map_overview_rgb565(
     const mcr::formats::AsphaltDuellCoursePayloadView& course,
     const AsphaltDuellPixelFormatFields& pixel_format) {
     constexpr std::size_t maximum_overview_pixels = 16U * 1024U * 1024U;
+    constexpr std::size_t maximum_overview_texture_pixels =
+        16U * 1024U * 1024U;
     auto minimum_row = course.tile_map_rows.size();
     std::size_t maximum_row{};
     auto minimum_column = std::numeric_limits<std::int32_t>::max();
@@ -339,7 +372,26 @@ render_asphalt_duell_course_tile_map_overview_rgb565(
         overview.width * overview.height,
         asphalt_duell_overview_unpopulated_pixel);
     overview.tile_cell_coverage.assign(overview.width * overview.height, 0U);
+    constexpr auto tile_dimension = asphalt_duell_tile_pixel_dimension;
+    if (overview.width <= std::numeric_limits<std::size_t>::max() /
+                              tile_dimension &&
+        overview.height <= std::numeric_limits<std::size_t>::max() /
+                               tile_dimension) {
+        const auto texture_width = overview.width * tile_dimension;
+        const auto texture_height = overview.height * tile_dimension;
+        if (texture_width <= std::numeric_limits<std::size_t>::max() /
+                                 texture_height &&
+            texture_width * texture_height <=
+                maximum_overview_texture_pixels) {
+            overview.tile_texture_width = texture_width;
+            overview.tile_texture_height = texture_height;
+            overview.tile_texture_pixels.assign(
+                texture_width * texture_height,
+                asphalt_duell_overview_unpopulated_pixel);
+        }
+    }
     std::unordered_map<std::size_t, std::uint16_t> average_color_cache;
+    std::unordered_map<std::size_t, AsphaltDuellRgb565Tile> tile_raster_cache;
 
     for (std::size_t row_index = minimum_row;
          row_index <= maximum_row; ++row_index) {
@@ -364,6 +416,9 @@ render_asphalt_duell_course_tile_map_overview_rgb565(
             if (!pattern) {
                 overview.pixels[destination] =
                     asphalt_duell_overview_empty_reference_pixel;
+                fill_overview_texture_cell(
+                    overview, overview_x, overview_y,
+                    asphalt_duell_overview_empty_reference_pixel);
                 ++overview.empty_pattern_reference_cells;
                 continue;
             }
@@ -421,8 +476,23 @@ render_asphalt_duell_course_tile_map_overview_rgb565(
                              .emplace(pattern->resource_offset,
                                       average_rgb565_tile(*raster))
                              .first;
+                if (!overview.tile_texture_pixels.empty()) {
+                    tile_raster_cache.emplace(pattern->resource_offset,
+                                              *raster);
+                }
             }
             overview.pixels[destination] = cached->second;
+            if (!overview.tile_texture_pixels.empty()) {
+                const auto tile = tile_raster_cache.find(pattern->resource_offset);
+                if (tile == tile_raster_cache.end())
+                    return make_error(
+                        AsphaltDuellCourseTileMapErrorCode::
+                            tile_rasterization_failed,
+                        row_index, static_cast<std::int32_t>(column),
+                        pattern->resource_offset);
+                copy_overview_texture_cell(
+                    overview, overview_x, overview_y, tile->second);
+            }
         }
     }
     return overview;

@@ -1163,7 +1163,7 @@ python3 analysis/scripts/summarize_mcr03_dat_reads.py \
   --picker-capture '70=Micro' \
   --picker-capture '80=Kleinwagen' \
   --output "$entry_run/dat-read-summary.json"
-sha256sum "$entry_run/file-access.log"
+gzip -cd "$entry_run/file-access.log.gz" | sha256sum
 ```
 
 The trace records two complete reads of DAT 287 / Kleinwagen variant 8. The
@@ -1219,7 +1219,7 @@ python3 analysis/scripts/summarize_mcr03_dat_reads.py \
   --picker-capture '101=Track selection after one next-arrow click' \
   --picker-capture '118=Race start' \
   --output "$course_run/dat-read-summary.json"
-sha256sum "$course_run/file-access.log"
+gzip -cd "$course_run/file-access.log.gz" | sha256sum
 ```
 
 The trace has 1,245 reads and no failures. It fully reads DAT 287 twice
@@ -1273,7 +1273,7 @@ python3 analysis/scripts/summarize_mcr03_dat_reads.py \
   --picker-capture '95=Track selection' \
   --picker-capture '115=Race start' \
   --output "$vehicle_run/dat-read-summary.json"
-sha256sum "$vehicle_run/file-access.log"
+gzip -cd "$vehicle_run/file-access.log.gz" | sha256sum
 ```
 
 The trace's second full DAT 261 read begins 0.113 seconds after final track
@@ -1313,7 +1313,7 @@ python3 analysis/scripts/summarize_mcr03_dat_reads.py \
   --picker-capture '101=Track selection after one next-arrow click' \
   --picker-capture '118=Race start' \
   --output "$desert_vehicle_run/dat-read-summary.json"
-sha256sum "$desert_vehicle_run/file-access.log"
+gzip -cd "$desert_vehicle_run/file-access.log.gz" | sha256sum
 ```
 
 The trace again reads DAT 261 twice and DAT 287 once, then fully reads DAT 1

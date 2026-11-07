@@ -189,7 +189,7 @@ int main() {
     tile_overview.height = 2U;
     tile_overview.pixels = {0xf800U, 0x07e0U, 0x001fU, 0xffffU};
     tile_overview.tile_cell_coverage = {1U, 1U, 0U, 1U};
-    const auto overlay_stats = mcr::render::apply_course_tile_map_average_colors(
+    const auto overlay_stats = mcr::render::apply_course_tile_map_projection(
         overlay_world, tile_overview);
     if (!overlay_stats || overlay_stats->vertices_with_tile_data != 3U ||
         overlay_stats->vertices_without_tile_data != 1U ||
@@ -199,6 +199,11 @@ int main() {
             std::array<float, 3>{0.0F, 1.0F, 0.0F} ||
         overlay_world.terrain_vertices[0U].course_tile_coverage != 1.0F ||
         overlay_world.terrain_vertices[2U].course_tile_coverage != 0.0F ||
+        overlay_world.terrain_vertices[0U].course_tile_uv !=
+            std::array<float, 2>{0.0F, 0.0F} ||
+        overlay_world.terrain_vertices[3U].course_tile_uv !=
+            std::array<float, 2>{1.0F, 1.0F} ||
+        overlay_world.terrain_vertices[2U].course_tile_texture_coverage != 1.0F ||
         overlay_world.terrain_vertices[3U].course_tile_color !=
             std::array<float, 3>{1.0F, 1.0F, 1.0F}) {
         return 18;
@@ -285,7 +290,7 @@ int main() {
     }
     camera.reset();
     if (camera.position() != initial_position || camera.yaw_degrees() != 90.0 ||
-        camera.pitch_degrees() != -22.0) {
+        camera.pitch_degrees() != -32.0) {
         return 17;
     }
     return 0;

@@ -90,7 +90,9 @@ the default remains open-only. It filters to the read-only `Y:/datfile.dat`
 path. Read calls omit their buffer contents with `strace -s 0`, while `-yy`
 keeps file paths visible. The resulting
 `file-access.log` stays in the ignored per-run directory and should not be
-published.
+published. Once a run is complete, it can be archived as
+`file-access.log.gz`; the trace summary and validation scripts transparently
+read either form and hash the uncompressed bytes.
 
 ```sh
 MCR03_TIMEOUT_SECONDS=58 MCR03_CAPTURE_DELAY_SECONDS=52 \

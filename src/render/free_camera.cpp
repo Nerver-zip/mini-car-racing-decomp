@@ -78,9 +78,9 @@ using Vec3 = std::array<double, 3>;
 } // namespace
 
 void FreeCamera::reset() noexcept {
-    position_ = {0.0, -20.0, 8.0};
+    position_ = {0.0, -14.0, 14.0};
     yaw_degrees_ = 90.0;
-    pitch_degrees_ = -22.0;
+    pitch_degrees_ = -32.0;
 }
 
 void FreeCamera::look(float delta_x, float delta_y) noexcept {

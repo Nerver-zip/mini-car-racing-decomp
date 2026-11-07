@@ -248,6 +248,16 @@ if(MCR_BUILD_TESTS)
         tests/native_renderer_smoke_test.cpp)
       target_link_libraries(mcr_native_renderer_smoke_tests
         PRIVATE mcr_native_renderer)
+      add_executable(mcr_native_track_renderer_smoke_tests
+        tests/native_track_renderer_smoke_test.cpp)
+      target_link_libraries(mcr_native_track_renderer_smoke_tests
+        PRIVATE mcr_native_track_renderer)
+      if(MSVC)
+        target_compile_options(mcr_native_track_renderer_smoke_tests PRIVATE /W4)
+      else()
+        target_compile_options(mcr_native_track_renderer_smoke_tests
+          PRIVATE -Wall -Wextra -Wpedantic)
+      endif()
       find_program(MCR_XVFB_RUN xvfb-run)
       if(MCR_XVFB_RUN)
         add_test(NAME native-renderer-smoke
@@ -257,8 +267,15 @@ if(MCR_BUILD_TESTS)
                   "${MCR_XVFB_RUN}" -a
                   -s "-screen 0 800x600x24 +extension GLX +render -noreset"
                   "$<TARGET_FILE:mcr_native_renderer_smoke_tests>")
+        add_test(NAME native-track-renderer-texture-smoke
+          COMMAND "${CMAKE_COMMAND}" -E env
+                  LIBGL_ALWAYS_SOFTWARE=1
+                  SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
+                  "${MCR_XVFB_RUN}" -a
+                  -s "-screen 0 800x600x24 +extension GLX +render -noreset"
+                  "$<TARGET_FILE:mcr_native_track_renderer_smoke_tests>")
       else()
-        message(WARNING "xvfb-run not found; native-renderer-smoke will not be registered")
+        message(WARNING "xvfb-run not found; native renderer smoke tests will not be registered")
       endif()
     endif()
 

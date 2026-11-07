@@ -41,7 +41,7 @@ struct Options {
     bool start_with_overview{};
     bool wireframe{};
     bool show_heightfield{true};
-    bool show_triangle_mesh{true};
+    bool show_triangle_mesh{};
     bool show_course_raster{true};
 };
 
@@ -84,13 +84,13 @@ struct LoadedCourse {
 void print_usage(std::ostream& out, const char* executable) {
     out << "Usage: " << executable
         << " [--dat PATH] [--track RESOURCE_ID] [--wireframe] [--no-heightfield]"
-        << " [--no-mesh] [--diagnostic] [--capture PATH.ppm]"
+        << " [--mesh] [--free-camera] [--capture PATH.ppm]"
         << " [--camera X Y Z YAW_DEG PITCH_DEG] [--raster-camera X Y]"
         << " [--raster-zoom FACTOR] [--overview]\n"
         << "Loads one of the 35 verified Liga A-G course resources (0-34)\n"
         << "from a local datfile.dat; each Liga has five stages.\n"
-        << "Default view: partial course tile raster. Press V for the diagnostic"
-        << " free-camera view.\n"
+        << "Default view: partial source-tile raster. Press V for the free-camera"
+        << " course-surface view. --diagnostic remains an alias for --free-camera.\n"
         << "Raster camera coordinates are course-raster pixels; --raster-camera"
         << " overrides the track preset. Arrow keys pan 16 screen px, WASD 128 px,"
         << " Shift+arrows 512 px, PageUp/PageDown one viewport. Mouse wheel or"
@@ -99,16 +99,16 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Observed raster cameras: resource 0 (5143,1925), 1 (5751,2261),"
         << " 2 (5914,1463); other starts use tile-coverage navigation views.\n"
         << "Comma/period browse adjacent A-G stages; browsing stops at A1/G5.\n"
-        << "Diagnostic controls: WASD move, Q/E lower/raise, mouse-look while holding"
+        << "Free-camera controls: WASD move, Q/E lower/raise, mouse-look while holding"
         << " right mouse, Shift moves faster; R resets the camera.\n"
         << "0-9 select resources 0-9 directly; comma/period browse adjacent A-G stages.\n"
-        << "F wireframe, H heightfield, T tile-average colors, M course-face mesh,"
+        << "F wireframe, H heightfield, T full tile pixels, M course-face mesh,"
         << " X axes; Escape exits.\n"
         << "Recorded background comparisons: resource 0 at (5143,1925),"
         << " 293081/294400 exact; resource 1 at (5751,2261), 293397/294400;"
         << " resource 2 at (5914,1463), 294350/294400. Remaining differences are open.\n"
-        << "Terrain uses an elevation color ramp; triangle records use a diagnostic"
-        << " color. Neither is a recovered game material.\n"
+        << "The tile-surface placement is inferred. Triangle records are drawn"
+        << " orange as a diagnostic; neither is a recovered game material.\n"
         << "DAT reference SHA-256: 0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4\n";
 }
 
@@ -159,9 +159,11 @@ void print_usage(std::ostream& out, const char* executable) {
             options.wireframe = true;
         } else if (arg == "--no-heightfield") {
             options.show_heightfield = false;
+        } else if (arg == "--mesh") {
+            options.show_triangle_mesh = true;
         } else if (arg == "--no-mesh") {
             options.show_triangle_mesh = false;
-        } else if (arg == "--diagnostic") {
+        } else if (arg == "--diagnostic" || arg == "--free-camera") {
             options.show_course_raster = false;
         } else {
             print_usage(std::cerr, argv[0]);
@@ -169,7 +171,7 @@ void print_usage(std::ostream& out, const char* executable) {
         }
     }
     if (options.start_with_overview && !options.show_course_raster)
-        throw std::runtime_error("--overview cannot be combined with --diagnostic");
+        throw std::runtime_error("--overview cannot be combined with --free-camera");
     return options;
 }
 
@@ -365,14 +367,14 @@ constexpr std::array<std::uint32_t, 3U> observed_rgb565_masks{
 void apply_course_tile_overlay(
     LoadedCourse& course,
     const render::AsphaltDuellCourseTileMapOverview& overview) {
-    const auto stats = render::apply_course_tile_map_average_colors(
+    const auto stats = render::apply_course_tile_map_projection(
         course.world_mesh, overview);
     if (!stats) {
         std::cout << "course_3d_tile_overlay=unavailable"
                   << " reason=invalid-overview-or-heightfield-bounds\n";
         return;
     }
-    std::cout << "course_3d_tile_overlay=average-RGB565-tile-colors"
+    std::cout << "course_3d_tile_overlay=tile-map-projection"
               << " overview=" << overview.width << 'x' << overview.height
               << " height_grid="
               << course.payload.height_grid_dimension << 'x'
@@ -381,6 +383,21 @@ void apply_course_tile_overlay(
               << " vertices_without_tiles=" << stats->vertices_without_tile_data
               << " mapping=normalized-centered-aspect-preserving"
               << " map_alignment=inferred\n";
+}
+
+void replace_course_scene(
+    render::NativeTrackRenderer& renderer,
+    LoadedCourse& course,
+    const render::AsphaltDuellCourseTileMapOverview& overview) {
+    apply_course_tile_overlay(course, overview);
+    const auto texture_uploaded = renderer.replace_scene(
+        course.world_mesh, overview.tile_texture_width,
+        overview.tile_texture_height, overview.tile_texture_pixels);
+    std::cout << "course_3d_tile_texture="
+              << (texture_uploaded ? "full-rgb565-source-tiles"
+                                   : "per-vertex-average-fallback")
+              << " size=" << overview.tile_texture_width << 'x'
+              << overview.tile_texture_height << '\n';
 }
 
 [[nodiscard]] std::vector<std::uint16_t> overview_pixels_with_viewport(
@@ -481,13 +498,13 @@ void display_course_overview(
         }
     } else {
         const auto position = camera.position();
-        out << "diagnostic camera " << std::fixed << std::setprecision(1)
+        out << "free camera " << std::fixed << std::setprecision(1)
             << position[0] << ',' << position[1] << ',' << position[2];
     }
     out << " | " << (wireframe ? "wire" : "fill")
         << " height " << (heightfield ? "on" : "off")
         << " course-face mesh " << (mesh ? "on" : "off")
-        << " tile colors " << (tile_map_overlay ? "on" : "off")
+        << " tile surface " << (tile_map_overlay ? "on" : "off")
         << " (placement inferred)";
     return out.str();
 }
@@ -510,8 +527,7 @@ void select_course_candidate(std::ifstream& dat_file,
     if (resource_id == loaded.resource_id) return;
     loaded = load_course(dat_file, index, resource_id);
     course_overview = make_course_overview(loaded);
-    apply_course_tile_overlay(loaded, *course_overview);
-    renderer.replace_scene(loaded.world_mesh);
+    replace_course_scene(renderer, loaded, *course_overview);
     camera.reset();
     const auto start = app::course_raster_start(
         resource_id, loaded.payload, course_raster_width, course_raster_height);
@@ -532,13 +548,12 @@ int run_viewer(const Options& options) {
     auto loaded = load_course(dat_file, index, options.candidate_resource_id);
     auto course_overview = std::optional<render::AsphaltDuellCourseTileMapOverview>{
         make_course_overview(loaded)};
-    apply_course_tile_overlay(loaded, *course_overview);
     print_loaded_course(loaded);
 
     render::NativeTrackRendererConfig renderer_config;
     renderer_config.hidden = options.capture_path.has_value();
     render::NativeTrackRenderer renderer(renderer_config);
-    renderer.replace_scene(loaded.world_mesh);
+    replace_course_scene(renderer, loaded, *course_overview);
     const auto initial_start = app::course_raster_start(
         loaded.resource_id, loaded.payload, course_raster_width,
         course_raster_height);
@@ -583,12 +598,12 @@ int run_viewer(const Options& options) {
                   << " PageUp/PageDown pan one viewport; Shift+arrows pan 512 px;"
                   << " left-drag pans; mouse wheel or +/- zoom around the center;"
                   << " O shows whole-course overview and click recenters;"
-                  << " R resets to the track start. V toggles diagnostic free camera."
-                  << " In diagnostic view: WASD, Q/E, RMB mouse look, Shift fast."
+                  << " R resets to the track start. V toggles the free-camera course surface."
+                  << " Free camera: WASD, Q/E, RMB mouse look, Shift fast."
                   << " 0-9 selects a resource and"
                   << " comma/period browse Liga A-G stages (stop at A1/G5);"
                   << " F wireframe, H heightfield,"
-                  << " T course tile colors (map alignment inferred),"
+                  << " T course tile surface (placement inferred),"
                   << " M course-face mesh, X axes, Esc quit.\n";
     }
 

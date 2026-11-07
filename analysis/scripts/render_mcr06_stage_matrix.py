@@ -15,10 +15,25 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime
+import gzip
 import hashlib
 import json
 from pathlib import Path
 import sys
+
+
+def read_file_access_log(run_dir: Path) -> bytes:
+    """Read plain or archived logs, returning the original trace bytes."""
+    plain_path = run_dir / "file-access.log"
+    if plain_path.is_file():
+        return plain_path.read_bytes()
+    gzip_path = run_dir / "file-access.log.gz"
+    if gzip_path.is_file():
+        with gzip.open(gzip_path, "rb") as stream:
+            return stream.read()
+    raise FileNotFoundError(
+        f"missing file-access.log or file-access.log.gz in {run_dir}"
+    )
 
 
 EXPECTED = {(model, variant) for model in range(8) for variant in range(13)}
@@ -478,8 +493,11 @@ def read_race_entry_report(
         raise ValueError(
             f"visibility resource was not first read after vehicle DAT {vehicle_dat_id}"
         )
-    trace_path = path.parent / "file-access.log"
-    if not trace_path.is_file() or hashlib.sha256(trace_path.read_bytes()).hexdigest() != data.get("trace_sha256"):
+    try:
+        trace_bytes = read_file_access_log(path.parent)
+    except FileNotFoundError:
+        trace_bytes = b""
+    if not trace_bytes or hashlib.sha256(trace_bytes).hexdigest() != data.get("trace_sha256"):
         raise ValueError("race-entry trace file does not match the summarized SHA-256")
     observed_captures = data.get("observed_picker_captures")
     if not isinstance(observed_captures, list):

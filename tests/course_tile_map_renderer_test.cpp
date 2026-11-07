@@ -202,6 +202,26 @@ int test_source_derived_tile_map_overview() {
         overview->unpopulated_map_cells != 3U) {
         return fail("overview should average valid tiles and expose empty or unpopulated cells");
     }
+    if (overview->tile_texture_width != 32U ||
+        overview->tile_texture_height != 48U ||
+        overview->tile_texture_pixels.size() != 1536U) {
+        return fail("overview should retain full-resolution RGB565 tile pixels");
+    }
+    for (std::size_t y = 0U; y < 16U; ++y) {
+        for (std::size_t x = 0U; x < 16U; ++x) {
+            if (overview->tile_texture_pixels[y * 32U + x] !=
+                tile[y * 16U + x]) {
+                return fail("full tile texture should preserve decoded source pixels");
+            }
+        }
+    }
+    if (overview->tile_texture_pixels[16U] !=
+            render::asphalt_duell_overview_empty_reference_pixel ||
+        overview->tile_texture_pixels[32U * 16U] !=
+            render::asphalt_duell_overview_unpopulated_pixel ||
+        overview->tile_texture_pixels[32U * 32U] != tile[0U]) {
+        return fail("full tile texture should mark empty cells and preserve map row order");
+    }
     return 0;
 }
 

@@ -26,7 +26,7 @@ struct NativeTrackFrameOptions {
     bool wireframe{};
     bool show_heightfield{true};
     bool show_course_tile_map_overlay{true};
-    bool show_triangle_mesh{true};
+    bool show_triangle_mesh{};
     bool show_world_axes{true};
     bool show_course_raster{};
 };
@@ -44,6 +44,11 @@ public:
     [[nodiscard]] SDL_Window* window() const noexcept;
     [[nodiscard]] std::string graphics_description() const;
     void replace_scene(const TrackWorldMesh& mesh);
+    [[nodiscard]] bool replace_scene(
+        const TrackWorldMesh& mesh,
+        std::size_t tile_texture_width,
+        std::size_t tile_texture_height,
+        std::span<const std::uint16_t> tile_texture_pixels);
     void replace_course_raster_rgb565(
         std::size_t width, std::size_t height,
         std::span<const std::uint16_t> pixels);

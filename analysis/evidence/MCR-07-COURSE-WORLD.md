@@ -16,10 +16,13 @@ tags:
 
 The primary MCR-07 objective is still open. The native viewer now opens on a
 portable composition of the visible course tile map, exposes the 35 confirmed
-Liga A-G stages (five stages per Liga), and retains its diagnostic free-camera
-geometry view. The bounded parser still accepts 50 static selector-table
-candidates. For the captured course-0 viewport and camera, the
-composed image matches 293,081 of 294,400 RGB565 pixels; 1,319 differ. The
+Liga A-G stages (five stages per Liga), and provides a free-camera course
+surface with decoded source tiles over the height field. Its reset pose frames
+the tile surface from an elevated oblique camera; WASD, Q/E, and mouse-look
+allow movement through the scene. Tile placement remains inferred. The bounded
+parser still accepts 50 static selector-table candidates. For the captured
+course-0 viewport and camera, the composed image matches 293,081 of 294,400
+RGB565 pixels; 1,319 differ. The
 remaining differences occur across 67 tile cells and are concentrated in
 patterns with nonzero prefix-word counts, but the cause is not established.
 For Liga A stage 2/resource 1, camera `(5751,2261)` matches 293,397/294,400
@@ -78,12 +81,11 @@ consumer, the asset/model/material dependency and rendering role of the
 runtime type-2 records, the source resources and placement of scenery beyond
 the tile-map raster and sampled vehicle, the causes of the 1,319 resource-0,
 1,003 resource-1, and 50 resource-2 pixel differences, other clipped edges and
-camera states, DirectDraw mask acquisition outside the
-captured RGB565 mode, original materials and scenery outside the captured
-background, selector-to-display name mapping, complete selectable-track
-coverage, and original/native screenshot pairs for every identified track.
-The diagnostic height/triangle view is not claimed to reproduce the original
-scene geometry.
+camera states, DirectDraw mask acquisition outside the captured RGB565 mode,
+original materials and scenery outside the captured background,
+selector-to-display name mapping, complete selectable-track coverage, and
+original/native screenshot pairs for every identified track. The inferred
+tile-map projection is not claimed to reproduce original 3D scene geometry.
 
 ## Reference identity and runtime correlation
 
@@ -362,8 +364,8 @@ build/dev/mcr_course_tile_map_renderer_tests \
   analysis/raw/mcr07/course0-native-replay.ppm
 ```
 
-The native viewer now displays this raster path by default; `--diagnostic`
-selects the geometry view. See
+The native viewer now displays this raster path by default; `--free-camera`
+selects the textured course-surface view (`--diagnostic` remains an alias). See
 [MCR-07 native course viewer](../../docs/MCR-07-TRACK-WORLD-VIEWER.md) for
 build and control details.
 
@@ -1660,23 +1662,31 @@ build/dev/mcr_course_tile_map_renderer_tests --compare-target \
 The isolated route and environment-trace options are reproducible from the
 matching run recipe in the [MCR-07 track inventory](MCR-07-TRACK-INVENTORY.md#liga-a-stage-2-camera-aligned-background-comparison-2026-11-06).
 
-## Native heightfield tile-color preview (2026-11-07)
+## Native heightfield course-tile surface (2026-11-07)
 
 **Observed in the native viewer:** Liga A stage 1/resource 0 decodes to a
 64×64 height grid with world half-extent 15. Its tile-map overview contains
 27,540 cells in a 324×85 rectangle starting at source column 212, row 81;
 23,211 cells reference decoded tiles, 768 are empty references, and 3,561
-are unpopulated. The viewer can display the decoded tile averages over the
-heightfield with `T` in diagnostic mode. In the captured run, 882 terrain
-vertices received tile data and 3,214 retained the elevation diagnostic color.
-The same resource-0 view draws its 270 indexed course faces as a loop-shaped
-orange surface with `M` enabled. This is a visible diagnostic of the existing
-course-face records, not evidence of their original material or draw path.
+are unpopulated. The viewer decodes the full 16×16 RGB565 pixels of each
+referenced tile into a 5,184×1,360 texture and draws that texture over a
+centered, aspect-preserving area of the heightfield with `T`. Empty and
+unpopulated cells use the same magenta and gray markers as the 2D overview.
+The free-camera reset uses an elevated oblique pose that shows the road and
+surrounding tile imagery together; navigation remains available through
+WASD, Q/E, and mouse-look.
+On resources 1 and 2, the corresponding full-resolution textures are
+4,960×2,528 and 5,488×1,664. The captured resource-0 view also showed its
+270 indexed course faces as a loop-shaped orange surface with `M` enabled.
+That is a diagnostic draw of the existing face records, not evidence of their
+original material or road draw path.
 
 **Inference, limited to the preview:** the source tile-map rectangle is mapped
 to a centered area of the heightfield while preserving its aspect ratio. The
 map origin and dimensions do not establish a shared coordinate system or the
-original terrain/material transform. The preview is an optional native
-inspection aid, not a recovered game render path. It does not resolve the
-static scenery resource, placement, or material/draw path needed for a native
-race environment.
+original terrain/material transform. The orange face mesh does not align with
+this projected tile texture, so the face mesh starts disabled. The exact
+blocker is the missing verified transform between tile-map row/column
+coordinates and heightfield world X/Y coordinates. Recovering that transform
+and validating it against the resource-0 face mesh is the smallest next
+implementation step before adding static scenery objects.
