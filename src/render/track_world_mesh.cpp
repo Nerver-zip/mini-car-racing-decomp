@@ -363,6 +363,37 @@ apply_course_tile_map_projection(
         terrain_vertex.course_tile_coverage = 1.0F;
         ++stats.vertices_with_tile_data;
     }
+
+    // An accepted face-to-road fit also maps the indexed course faces into
+    // the tile texture. Do not use the centered fallback here: it does not
+    // establish alignment between these faces and the source road pixels.
+    if (world_projection != nullptr) {
+        for (auto& face_vertex : mesh.triangle_vertices) {
+            const auto world_x = static_cast<double>(face_vertex.position[0]) -
+                                 world_projection->world_center[0];
+            const auto world_y = static_cast<double>(face_vertex.position[1]) -
+                                 world_projection->world_center[1];
+            const auto texture_x = world_projection->texture_center[0] +
+                world_projection->world_to_texture[0] * world_x +
+                world_projection->world_to_texture[1] * world_y;
+            const auto texture_y = world_projection->texture_center[1] +
+                world_projection->world_to_texture[2] * world_x +
+                world_projection->world_to_texture[3] * world_y;
+            const auto u = texture_x /
+                           static_cast<double>(overview.tile_texture_width);
+            const auto v = texture_y /
+                           static_cast<double>(overview.tile_texture_height);
+            if (!std::isfinite(u) || !std::isfinite(v)) return std::nullopt;
+            face_vertex.course_tile_uv = {static_cast<float>(u),
+                                          static_cast<float>(v)};
+            face_vertex.course_tile_texture_coverage =
+                u >= 0.0 && u <= 1.0 && v >= 0.0 && v <= 1.0 ? 1.0F : 0.0F;
+            if (face_vertex.course_tile_texture_coverage > 0.0F)
+                ++stats.face_vertices_with_tile_texture;
+            else
+                ++stats.face_vertices_without_tile_texture;
+        }
+    }
     return stats;
 }
 

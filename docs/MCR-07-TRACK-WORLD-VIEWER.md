@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Native Course Viewer"
-summary: "Navigate the 35 verified Liga A-G stages with the native raster, inferred course-textured heightfield preview, direct DAT tile-grid view, and coverage diagnostics."
+summary: "Navigate the 35 verified Liga A-G stages with the native raster, inferred course-textured heightfield and DAT face surfaces, direct DAT tile-grid view, and coverage diagnostics."
 category: guide
 status: current
 tags:
@@ -85,7 +85,12 @@ each tile to 8, 4, 2, or 1 pixel per side as needed. Unsupported GPU texture
 sizes use the per-cell average-color fallback. `--diagnostic` is an alias for
 this heightfield view; turning `T` off returns the elevation-color diagnostic.
 `--source-grid` opens the earlier flat surface in direct DAT tile-grid
-coordinates, one world unit per map cell.
+coordinates, one world unit per map cell. `M` toggles the indexed course-face
+surface over the heightfield. When the face-to-road fit passes F1 0.30 and the
+decoded texture is available, the surface samples the source tile map through
+that inferred projection. Low-confidence tracks keep the orange diagnostic
+faces. This visual registration does not recover original UVs or establish an
+original face-mesh draw path. Pass `--mesh` to start with the face surface on.
 
 Captured native fits scored 0.731 for A1/resource 0, 0.775 for A3/resource 2,
 and 0.527 for G5/resource 34. An Xvfb/Mesa one-frame sweep rendered all 35
@@ -104,12 +109,10 @@ Resources 0-2 use their observed raster cameras; resources 3-34 use the
 tile-coverage navigation starts described above. WASD moves across the
 heightfield, Q/E changes altitude, and right-mouse movement turns the camera.
 This is navigation support, not an original 3D camera state. Press `H` to
-switch between the source-grid plane and heightfield. Press `M` to show the
-indexed course-face records as an orange diagnostic. Their alignment to the
-raster is inferred; it does not establish the original game's road draw path
-or material. Pass
-`--camera X Y Z YAW PITCH` for an explicit camera pose or `--mesh` to start
-with the face diagnostic enabled.
+switch between the source-grid plane and heightfield. Press `M` to toggle the
+DAT face surface; a passing fit applies decoded tile texture, while a fallback
+track keeps the orange diagnostic faces. Pass `--camera X Y Z YAW PITCH` for an
+explicit camera pose or `--mesh` to start with the face surface enabled.
 
 ## Controls
 
@@ -129,18 +132,20 @@ with the face diagnostic enabled.
 | Free-camera view: WASD, Q/E | Pan across the heightfield and change camera altitude. |
 | Free-camera view: hold right mouse | Turn the camera with mouse movement. |
 | Shift | Move faster in free-camera view. |
-| F / H / M / X | Toggle wireframe / source-grid or heightfield surface / course-face mesh / axes. |
+| F / H / M / X | Toggle wireframe / source-grid or heightfield / DAT course-face surface / axes. |
 | T | Toggle decoded source-tile texture on the active map surface. |
 | Escape | Close the viewer. |
 
 The raster view remains the camera-aligned two-dimensional background. The
 heightfield preview uses decoded terrain samples and source tile textures,
 placed with the inferred face-to-road registration when its score passes the
-threshold. Source cells outside the texture are explicitly marked; no scenery
+threshold. `M` adds the decoded tile texture to the DAT face geometry on those
+tracks. The face table is established on collision and spatial-query paths;
+the texture overlay does not establish the original game's mesh draw path or
+materials. Source cells outside the texture are explicitly marked; no scenery
 is synthesized to fill them. The direct source-grid plane is available with
 `--source-grid` or `H`. A complete 3D race environment still needs a traceable
-static scenery object's source resource, transform, and material/draw path. The
-course face table is established on collision and spatial-query paths only. See
+static scenery object's source resource, transform, and material/draw path. See
 the [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 
 ## Headless raster capture
@@ -161,7 +166,8 @@ preset. Set the starting zoom with `--raster-zoom 2` (allowed range 0.5-4.0).
 Use `--track 1 --raster-camera 5751 2261` or
 `--track 2 --raster-camera 5914 1463` for the camera-aligned A2/A3 comparisons.
 The `--free-camera` flag captures the inferred textured-heightfield preview;
-`--source-grid` captures the direct source-grid plane.
+add `--mesh` to include the DAT face-surface overlay on tracks with an accepted
+face-to-road fit. `--source-grid` captures the direct source-grid plane.
 
 Captures and original-game data stay local and ignored. They are not source
 assets. The native map comparison commands and original runtime evidence are

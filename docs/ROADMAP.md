@@ -205,7 +205,9 @@ start. A bounded runtime sweep rendered all 35 confirmed A–G resources and
 uploaded source-tile textures, downsampling large maps per tile to stay within
 the texture-size bound. This navigable source map does not claim the original
 terrain, scene geometry, or tile-to-world transform. `H` opens the separate
-heightfield diagnostic, whose map placement remains inferred. An earlier inventory
+heightfield preview, whose placement remains inferred. `M` overlays the indexed
+DAT course faces and samples the decoded texture when the inferred face-to-road
+fit reaches F1 0.30; weak fits remain diagnostic. An earlier inventory
 captured 50 static selector-table candidates; the current viewer intentionally
 exposes only the 35 owner-confirmed Liga A–G stages, five per Liga, as resources 0–34.
 Resources 0–2 use observed cameras. Resources 3–34 start at the viewport with
@@ -452,13 +454,14 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation step
-is to recover a source-supported transform between the resource-0 tile map
-and heightfield, then replace the current inferred alignment only if the data
-supports it. The current type-2 scene sample has no identified visual
-asset or material binding, and the course face table is tied to collision and
-spatial queries only. A static scene-list entry must be traced to its DAT
-resource, transform, and texture/material input before the native renderer can
-add it faithfully. Keep the viewer and subsequent camera work
+is to improve face-to-road fit coverage on the nine tracks that still use the
+diagnostic fallback, retaining the fallback wherever evidence stays weak. The
+fit remains inferred and does not recover original UVs. The current type-2
+scene sample has no identified visual asset or material binding, and the
+indexed face table is established on collision and spatial-query paths only.
+A static scene-list entry must be traced to its DAT resource, transform, and
+texture/material input before the native renderer can add it faithfully. Keep
+the viewer and subsequent camera work
 within the confirmed A–G stages; the owner-described Moon track is deferred
 from this pass.
 

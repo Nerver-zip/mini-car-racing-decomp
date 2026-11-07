@@ -63,9 +63,12 @@ eGames Mini Car Racing remains out of scope
   flat surface in direct DAT tile-grid coordinates, one world unit per map
   cell. `H` switches between that plane and the heightfield preview. `T`
   toggles decoded RGB565 source tiles; larger maps downsample each tile to stay
-  within the 16M-pixel bound. `M` shows the indexed course faces as a diagnostic;
-  their display does not establish the original road draw path or material.
-  Neither camera mode claims the original 3D transform.
+  within the 16M-pixel bound. `M` overlays the indexed DAT course faces. When
+  the face-to-road fit passes F1 0.30 and the source texture is available, the
+  overlay samples the decoded tile texture; otherwise it remains the orange
+  diagnostic mesh. This inferred native visualization does not establish the
+  original road draw path, UVs, or material. Neither camera mode claims the
+  original 3D transform.
 - At those three observed cameras, the original/native background comparison
   matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
   Their 1,319, 1,003, and 50 differences remain unexplained. The background
@@ -81,9 +84,10 @@ eGames Mini Car Racing remains out of scope
   uncovered black pixels. Any black pixels in those views come from valid tile
   output. These coverage results do not establish original camera positions
   for resources 3-34. Rendering errors report row, column, and resource offset.
-  The 3D preview uses actual height samples and decoded map textures. Its
-  face-to-raster placement is inferred; static scene objects and original
-  materials are not yet rendered.
+  The 3D preview uses actual height samples and decoded map textures. On 26 of
+  35 tracks, `M` can also show the face records textured through the inferred
+  face-to-road registration. Static scene objects and original materials are
+  not yet rendered.
 - The course tile path through `FUN_0044bd80` is partially implemented. No
   static scenery object's source resource, transform, and material/draw path
   has yet been connected to a native 3D scene. The course face table is
@@ -100,15 +104,13 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-The native one-frame sweep renders all 35 A-G resources. The affine face-to-road
-fit passes its F1 threshold on 26; resources 13, 15, 17, 21, 23, 25, 26, 31,
-and 32 use the centered fallback. Review those nine previews and compare more
-accepted fits against matching original backgrounds. The fit is inferred and
-does not recover the original engine UV transform. Next, connect a traceable
-static scenery resource, placement, and material/draw path when its source is
-known. The type-2 runtime evidence is attached to a race entity but does not
-identify its visual asset. Keep the viewer focused on A-G; Moon remains
-deferred.
+The native viewer now has a textured DAT face-surface overlay for fits above
+F1 0.30. The next visible milestone is to improve map-to-face registration on
+the nine fallback tracks while retaining the diagnostic mesh when the fit is
+weak. The fit remains inferred and does not recover the original engine UV
+transform. Static scenery is still unconnected: the type-2 runtime evidence is
+attached to a race entity but does not identify its visual asset. Keep the
+viewer focused on A-G; Moon remains deferred.
 
 ## Open questions
 

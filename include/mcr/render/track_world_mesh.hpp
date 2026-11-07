@@ -57,6 +57,8 @@ using TrackWorldMeshResult =
 struct CourseTileTerrainOverlayStats {
     std::size_t vertices_with_tile_data{};
     std::size_t vertices_without_tile_data{};
+    std::size_t face_vertices_with_tile_texture{};
+    std::size_t face_vertices_without_tile_texture{};
 };
 
 struct CourseTileMapSurfaceStats {

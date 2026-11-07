@@ -695,12 +695,22 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
     if (options.show_triangle_mesh) {
         glUniform1i(glGetUniformLocation(impl_->program, "uLighting"), 0);
         glUniform1i(glGetUniformLocation(impl_->program, "uUseCourseTileColors"), 0);
-        glUniform1i(glGetUniformLocation(impl_->program, "uUseCourseTileTexture"), 0);
+        const bool use_course_face_texture =
+            options.show_course_face_texture &&
+            impl_->scene->course_tile_texture != 0U;
+        glUniform1i(glGetUniformLocation(impl_->program, "uUseCourseTileTexture"),
+                    use_course_face_texture ? 1 : 0);
+        glUniform1i(glGetUniformLocation(impl_->program, "uCourseTileMap"), 0);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D,
+                      use_course_face_texture
+                          ? impl_->scene->course_tile_texture : 0U);
         glPolygonOffset(-1.0F, -1.0F);
         glEnable(GL_POLYGON_OFFSET_FILL);
         glBindVertexArray(impl_->scene->mesh_vao);
         glDrawArrays(GL_TRIANGLES, 0, impl_->scene->mesh_vertex_count);
         glDisable(GL_POLYGON_OFFSET_FILL);
+        glBindTexture(GL_TEXTURE_2D, 0);
     }
     if (options.show_world_axes) {
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);

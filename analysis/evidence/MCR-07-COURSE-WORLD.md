@@ -1861,3 +1861,42 @@ loaded the fitted projection. The original/native comparison and black-pixel
 classification above remain bounded to their observed raster camera; the
 original engine transform, static scenery draw/material path, and full-scene
 parity remain unresolved.
+
+## Inferred DAT course-face texture overlay (2026-11-07)
+
+**Implementation:** pressing `M` now overlays the indexed course-face
+triangles on the heightfield. When the road-mask fit passes F1 0.30 and the
+decoded source texture was uploaded, the native renderer samples the tile map
+at each face vertex using that same inferred face-to-road projection. On a
+low-confidence track, `M` keeps the orange diagnostic mesh; the centered
+fallback is not used to assign face UVs. This exposes the existing DAT face
+geometry as a textured native surface, but the fit remains inferred. It does
+not establish that the original renderer draws this face table or uses these
+UVs or materials.
+
+**Observed on A1/resource 0:** the F1 0.731 fit placed all 810 triangle
+vertices inside the decoded 5,184×1,360 source texture. A captured 1280×800
+frame with `--mesh` differs from the heightfield-only frame at 249,894 pixels
+(24.4%), confirming that the face overlay contributes visible output. The
+native frame is
+`analysis/raw/mcr07/pr-evidence/native-course-a1-face-texture.png`, SHA-256
+`36d9aed17a75d5672cad4fbf97537b616bf35bd55f541e72ecb22260f7cc55a0`. Its
+caption identifies it as an inferred native visualization, not an original
+game capture.
+
+**Validation:** the focused course-payload test checks projected face UVs and
+that the centered fallback leaves face textures disabled. The native renderer
+smoke draws a two-triangle textured DAT-face surface and verifies all four
+RGB565 texture quadrants. An Xvfb/Mesa one-frame `--mesh` sweep rendered all 35
+A-G resources: 26 used fitted face textures and the nine low-confidence
+resources kept diagnostic faces. A1 uses the fitted face texture; the overlay
+does not change the existing raster comparison or black-region classification.
+The sweep command was:
+
+```sh
+xvfb-run -a -s '-screen 0 1280x800x24 +extension GLX +render -noreset' \
+  env LIBGL_ALWAYS_SOFTWARE=1 bash -c 'set -e; for resource in {0..34}; do \
+    build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat \
+      --track "$resource" --free-camera --mesh --capture /dev/null; \
+  done'
+```

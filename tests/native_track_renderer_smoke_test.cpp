@@ -28,6 +28,9 @@ int main() {
         mesh.terrain_vertices[3U].course_tile_uv = {1.0F, 1.0F};
         mesh.course_map_vertices = mesh.terrain_vertices;
         mesh.course_map_indices = mesh.terrain_indices;
+        for (const auto index : {0U, 1U, 3U, 0U, 3U, 2U}) {
+            mesh.triangle_vertices.push_back(mesh.terrain_vertices[index]);
+        }
 
         constexpr std::array<std::uint16_t, 4U> tile_texture{
             0xf800U, 0x07e0U, 0x001fU, 0xffffU};
@@ -72,9 +75,52 @@ int main() {
                       << height << '\n';
             return 1;
         }
+
+        for (auto& vertex : mesh.triangle_vertices) {
+            vertex.course_tile_texture_coverage = 1.0F;
+        }
+        mesh.triangle_vertices[0U].course_tile_uv = {0.0F, 0.0F};
+        mesh.triangle_vertices[1U].course_tile_uv = {1.0F, 0.0F};
+        mesh.triangle_vertices[2U].course_tile_uv = {1.0F, 1.0F};
+        mesh.triangle_vertices[3U].course_tile_uv = {0.0F, 0.0F};
+        mesh.triangle_vertices[4U].course_tile_uv = {1.0F, 1.0F};
+        mesh.triangle_vertices[5U].course_tile_uv = {0.0F, 1.0F};
+        if (!renderer.replace_scene(mesh, 2U, 2U, tile_texture)) {
+            std::cerr << "native track renderer did not retain the face texture\n";
+            return 1;
+        }
+        frame.show_course_map_surface = false;
+        frame.show_heightfield = false;
+        frame.show_triangle_mesh = true;
+        frame.show_course_face_texture = true;
+        renderer.draw(camera, frame);
+        const auto face_pixels = renderer.read_rgba(width, height);
+        std::size_t face_red{};
+        std::size_t face_green{};
+        std::size_t face_blue{};
+        std::size_t face_white{};
+        for (std::size_t i = 0U; i + 3U < face_pixels.size(); i += 4U) {
+            const auto red = face_pixels[i];
+            const auto green = face_pixels[i + 1U];
+            const auto blue = face_pixels[i + 2U];
+            if (red > 140U && green < 45U && blue < 45U) ++face_red;
+            if (green > 110U && red < 45U && blue < 45U) ++face_green;
+            if (blue > 110U && red < 45U && green < 45U) ++face_blue;
+            if (red > 120U && green > 120U && blue > 120U) ++face_white;
+        }
+        if (width != frame.width || height != frame.height ||
+            face_red < 100U || face_green < 100U || face_blue < 100U ||
+            face_white < 100U) {
+            std::cerr << "textured DAT-face draw produced incomplete RGB565 coverage: "
+                      << face_red << '/' << face_green << '/' << face_blue
+                      << '/' << face_white << '\n';
+            return 1;
+        }
         std::cout << renderer.graphics_description()
                   << " rgb565_texture_quadrants=" << red_pixels << '/'
                   << green_pixels << '/' << blue_pixels << '/' << white_pixels
+                  << " face_texture_quadrants=" << face_red << '/'
+                  << face_green << '/' << face_blue << '/' << face_white
                   << '\n';
         return 0;
     } catch (const std::exception& error) {

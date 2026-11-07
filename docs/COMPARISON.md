@@ -238,8 +238,11 @@ Established for the pinned course resources and renderer path:
   `(5143,1539)`, where the tile compositor displayed a bridge-area view; the
   camera began at observed raster position `(5143,1925)`. This demonstrates
   visible native movement and inverse projection only, not original camera or
-  world-transform parity. `R` resets to each track's selected start. A
-  canonical-hash-checked startup sweep rendered all 35 resources
+  world-transform parity. `R` resets to each track's selected start. `M` can
+  show the DAT face surface using the inferred face-to-road fit and decoded
+  tile texture on accepted tracks; low-confidence fits remain diagnostic.
+  This is inferred native output, not evidence of the original mesh renderer or
+  UV assignment. A canonical-hash-checked startup sweep rendered all 35 resources
   and uploaded decoded tile textures, downsampling large maps per tile when
   needed. The viewer reports cell and pixel coverage so valid black tile output
   can be separated from empty references, unpopulated map cells, and uncovered

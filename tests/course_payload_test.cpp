@@ -184,6 +184,10 @@ int main() {
     for (auto& terrain_vertex : overlay_world.terrain_vertices) {
         terrain_vertex.color = {0.25F, 0.25F, 0.25F};
     }
+    overlay_world.triangle_vertices.resize(3U);
+    overlay_world.triangle_vertices[0U].position = {0.5F, 0.5F, 0.0F};
+    overlay_world.triangle_vertices[1U].position = {1.5F, 0.5F, 0.0F};
+    overlay_world.triangle_vertices[2U].position = {0.5F, 1.5F, 0.0F};
     mcr::render::AsphaltDuellCourseTileMapOverview tile_overview;
     tile_overview.width = 2U;
     tile_overview.height = 2U;
@@ -207,7 +211,9 @@ int main() {
             std::array<float, 2>{1.0F, 1.0F} ||
         overlay_world.terrain_vertices[2U].course_tile_texture_coverage != 1.0F ||
         overlay_world.terrain_vertices[3U].course_tile_color !=
-            std::array<float, 3>{1.0F, 1.0F, 1.0F}) {
+            std::array<float, 3>{1.0F, 1.0F, 1.0F} ||
+        overlay_stats->face_vertices_with_tile_texture != 0U ||
+        overlay_world.triangle_vertices[0U].course_tile_texture_coverage != 0.0F) {
         return 18;
     }
     auto affine_overview = tile_overview;
@@ -237,7 +243,16 @@ int main() {
             std::array<float, 2>{0.375F, 0.625F} ||
         affine_world.terrain_vertices[3U].course_tile_uv !=
             std::array<float, 2>{0.625F, 0.625F} ||
-        affine_world.terrain_vertices[2U].course_tile_texture_coverage != 1.0F) {
+        affine_world.terrain_vertices[2U].course_tile_texture_coverage != 1.0F ||
+        affine_overlay_stats->face_vertices_with_tile_texture != 3U ||
+        affine_overlay_stats->face_vertices_without_tile_texture != 0U ||
+        affine_world.triangle_vertices[0U].course_tile_uv !=
+            std::array<float, 2>{0.5F, 0.5F} ||
+        affine_world.triangle_vertices[1U].course_tile_uv !=
+            std::array<float, 2>{0.75F, 0.5F} ||
+        affine_world.triangle_vertices[2U].course_tile_uv !=
+            std::array<float, 2>{0.5F, 0.75F} ||
+        affine_world.triangle_vertices[1U].course_tile_texture_coverage != 1.0F) {
         return 25;
     }
     const auto affine_camera_pose =

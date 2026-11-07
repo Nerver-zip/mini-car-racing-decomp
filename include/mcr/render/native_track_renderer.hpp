@@ -28,6 +28,7 @@ struct NativeTrackFrameOptions {
     bool show_course_map_surface{};
     bool show_course_tile_map_overlay{true};
     bool show_triangle_mesh{};
+    bool show_course_face_texture{};
     bool show_world_axes{true};
     bool show_course_raster{};
 };

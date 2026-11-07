@@ -53,6 +53,7 @@ struct LoadedCourse {
     formats::AsphaltDuellCoursePayloadView payload;
     render::TrackWorldMesh world_mesh;
     std::optional<render::CourseTileWorldProjection> world_projection;
+    bool source_texture_uploaded{};
 };
 
 [[nodiscard]] bool parse_size(std::string_view text, std::size_t& value) {
@@ -111,12 +112,14 @@ void print_usage(std::ostream& out, const char* executable) {
         << " mouse-look while holding right mouse, Shift moves faster; R resets.\n"
         << "0-9 select resources 0-9 directly; comma/period browse adjacent A-G stages.\n"
         << "F wireframe, H switches source-grid/heightfield surface, T source tile"
-        << " texture, M diagnostic course-face mesh, X axes; Escape exits.\n"
+        << " texture, M DAT course-face surface (fitted texture when available),"
+        << " X axes; Escape exits.\n"
         << "Recorded background comparisons: resource 0 at (5143,1925),"
         << " 293081/294400 exact; resource 1 at (5751,2261), 293397/294400;"
         << " resource 2 at (5914,1463), 294350/294400. Remaining differences are open.\n"
         << "Heightfield placement is inferred; --source-grid uses source map"
-        << " coordinates directly. Triangle records are diagnostic.\n"
+        << " coordinates directly. M textures DAT face records on accepted"
+        << " fits; the original draw path remains unverified.\n"
         << "DAT reference SHA-256: 0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4\n";
 }
 
@@ -404,6 +407,10 @@ void apply_course_tile_overlay(
               << course.payload.height_grid_dimension
               << " vertices_with_tiles=" << stats->vertices_with_tile_data
               << " vertices_without_tiles=" << stats->vertices_without_tile_data
+              << " face_texture_vertices="
+              << stats->face_vertices_with_tile_texture << '/'
+              << (stats->face_vertices_with_tile_texture +
+                  stats->face_vertices_without_tile_texture)
               << " mapping="
               << (course.world_projection ? "face-road-affine" :
                                             "centered-aspect-preserving")
@@ -451,6 +458,7 @@ void replace_course_scene(
     const auto texture_uploaded = renderer.replace_scene(
         course.world_mesh, overview.tile_texture_width,
         overview.tile_texture_height, overview.tile_texture_pixels);
+    course.source_texture_uploaded = texture_uploaded;
     std::cout << "course_3d_tile_texture="
               << (texture_uploaded ? "decoded-rgb565-source-tiles"
                                    : "per-vertex-average-fallback")
@@ -649,7 +657,8 @@ void display_course_overview(
                                      const render::AsphaltDuellCourseTileMapCoverage& coverage,
                                      bool wireframe, bool heightfield,
                                      bool map_surface, bool mesh,
-                                     bool tile_map_overlay) {
+                                     bool tile_map_overlay,
+                                     bool face_texture_available) {
     std::ostringstream out;
     out << "Asphalt Duell " << course_display_label(course.resource_id)
         << " | view ";
@@ -677,9 +686,12 @@ void display_course_overview(
             << (map_surface ? " | source tile-grid plane"
                             : " | heightfield diagnostic");
     }
+    const bool face_texture_on = mesh && tile_map_overlay &&
+                                 face_texture_available;
     out << " | " << (wireframe ? "wire" : "fill")
         << " heightfield " << (heightfield ? "on" : "off")
-        << " course-face mesh " << (mesh ? "on" : "off")
+        << " course-face mesh "
+        << (mesh ? (face_texture_on ? "textured" : "diagnostic") : "off")
         << " source tile texture " << (tile_map_overlay ? "on" : "off");
     if (!map_surface && heightfield)
         out << " (map-to-heightfield placement inferred)";
@@ -796,7 +808,8 @@ int run_viewer(const Options& options) {
                   << " 0-9 selects a resource and"
                   << " comma/period browse Liga A-G stages (stop at A1/G5);"
                   << " F wireframe, H source-grid/heightfield surface,"
-                  << " T source texture, M diagnostic course-face mesh,"
+                  << " T source texture, M DAT course-face surface"
+                  << " (fitted texture when available),"
                   << " X axes, Esc quit.\n";
     }
 
@@ -1239,6 +1252,9 @@ int run_viewer(const Options& options) {
         frame.show_course_map_surface = show_course_map_surface;
         frame.show_course_tile_map_overlay = show_course_tile_map_overlay;
         frame.show_triangle_mesh = show_triangle_mesh;
+        frame.show_course_face_texture =
+            show_course_tile_map_overlay && loaded.source_texture_uploaded &&
+            loaded.world_projection.has_value();
         frame.show_world_axes = show_axes;
         frame.show_course_raster = show_course_raster;
         renderer.draw(camera, frame);
@@ -1258,7 +1274,9 @@ int run_viewer(const Options& options) {
                            raster_coverage, wireframe,
                            show_heightfield, show_course_map_surface,
                            show_triangle_mesh,
-                           show_course_tile_map_overlay).c_str());
+                           show_course_tile_map_overlay,
+                           loaded.source_texture_uploaded &&
+                               loaded.world_projection.has_value()).c_str());
             next_title_update = now + std::chrono::milliseconds(250);
         }
     }
