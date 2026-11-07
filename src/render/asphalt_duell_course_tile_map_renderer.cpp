@@ -13,12 +13,19 @@
 namespace mcr::render {
 namespace {
 
-[[nodiscard]] AsphaltDuellCourseTileMapResult fail(
+[[nodiscard]] AsphaltDuellCourseTileMapError make_error(
     AsphaltDuellCourseTileMapErrorCode code, std::size_t row = 0U,
     std::int32_t column = 0, std::size_t resource_offset = 0U,
     std::size_t detail_code = 0U) {
     return AsphaltDuellCourseTileMapError{
         code, row, column, resource_offset, detail_code};
+}
+
+[[nodiscard]] AsphaltDuellCourseTileMapResult fail(
+    AsphaltDuellCourseTileMapErrorCode code, std::size_t row = 0U,
+    std::int32_t column = 0, std::size_t resource_offset = 0U,
+    std::size_t detail_code = 0U) {
+    return make_error(code, row, column, resource_offset, detail_code);
 }
 
 [[nodiscard]] std::int64_t truncate_divide_by_16(
@@ -55,6 +62,24 @@ void classify_covered_and_black_pixels(
                 ++image.coverage.black_pixels_without_tiles;
         }
     }
+}
+
+[[nodiscard]] std::uint16_t average_rgb565_tile(
+    const AsphaltDuellRgb565Tile& tile) noexcept {
+    std::uint32_t red_sum{};
+    std::uint32_t green_sum{};
+    std::uint32_t blue_sum{};
+    for (const auto pixel : tile) {
+        red_sum += (pixel >> 11U) & 0x1fU;
+        green_sum += (pixel >> 5U) & 0x3fU;
+        blue_sum += pixel & 0x1fU;
+    }
+    constexpr auto sample_count =
+        static_cast<std::uint32_t>(asphalt_duell_tile_pixel_count);
+    const auto red = (red_sum + sample_count / 2U) / sample_count;
+    const auto green = (green_sum + sample_count / 2U) / sample_count;
+    const auto blue = (blue_sum + sample_count / 2U) / sample_count;
+    return static_cast<std::uint16_t>((red << 11U) | (green << 5U) | blue);
 }
 
 } // namespace
@@ -253,6 +278,152 @@ AsphaltDuellCourseTileMapResult render_asphalt_duell_course_tile_map_rgb565(
         !overlaps_populated_map_bounds;
     classify_covered_and_black_pixels(image, covered_pixels);
     return image;
+}
+
+AsphaltDuellCourseTileMapOverviewResult
+render_asphalt_duell_course_tile_map_overview_rgb565(
+    const mcr::formats::AsphaltDuellCoursePayloadView& course,
+    const AsphaltDuellPixelFormatFields& pixel_format) {
+    constexpr std::size_t maximum_overview_pixels = 16U * 1024U * 1024U;
+    auto minimum_row = course.tile_map_rows.size();
+    std::size_t maximum_row{};
+    auto minimum_column = std::numeric_limits<std::int32_t>::max();
+    auto maximum_column = std::numeric_limits<std::int32_t>::min();
+    for (std::size_t row_index = 0U;
+         row_index < course.tile_map_rows.size(); ++row_index) {
+        const auto row = course.tile_map_row(row_index);
+        if (!row || !row->has_cells()) continue;
+        minimum_row = std::min(minimum_row, row_index);
+        maximum_row = std::max(maximum_row, row_index);
+        minimum_column = std::min(minimum_column, row->minimum_column);
+        maximum_column = std::max(maximum_column, row->maximum_column);
+    }
+    if (minimum_row == course.tile_map_rows.size())
+        return make_error(AsphaltDuellCourseTileMapErrorCode::invalid_dimensions);
+
+    const auto width64 = static_cast<std::int64_t>(maximum_column) -
+                         minimum_column + 1;
+    const auto height64 = static_cast<std::int64_t>(maximum_row) -
+                          static_cast<std::int64_t>(minimum_row) + 1;
+    if (width64 <= 0 || height64 <= 0 ||
+        width64 > static_cast<std::int64_t>(maximum_overview_pixels) ||
+        height64 > static_cast<std::int64_t>(maximum_overview_pixels) ||
+        width64 > static_cast<std::int64_t>(maximum_overview_pixels) /
+                      height64) {
+        return make_error(AsphaltDuellCourseTileMapErrorCode::invalid_dimensions);
+    }
+
+    AsphaltDuellTilePaletteInputs palette_inputs;
+    palette_inputs.palette_indices = make_asphalt_duell_tile_palette_indices();
+    palette_inputs.palette_parameter = resource_palette_parameter(course);
+    const auto pattern_lookup_result =
+        make_asphalt_duell_tile_pattern_lookup_table(palette_inputs);
+    const auto* pattern_lookup =
+        std::get_if<std::vector<std::byte>>(&pattern_lookup_result);
+    if (pattern_lookup == nullptr) {
+        const auto& error =
+            std::get<AsphaltDuellTilePatternLookupError>(pattern_lookup_result);
+        return make_error(AsphaltDuellCourseTileMapErrorCode::
+                        unsupported_pattern_lookup,
+                    0U, 0, 0U, static_cast<std::size_t>(error.code));
+    }
+    const auto pixel_lookup =
+        make_asphalt_duell_tile_pixel_format_lookup_table(pixel_format);
+
+    AsphaltDuellCourseTileMapOverview overview;
+    overview.width = static_cast<std::size_t>(width64);
+    overview.height = static_cast<std::size_t>(height64);
+    overview.minimum_column = minimum_column;
+    overview.minimum_row = minimum_row;
+    overview.pixels.assign(
+        overview.width * overview.height,
+        asphalt_duell_overview_unpopulated_pixel);
+    std::unordered_map<std::size_t, std::uint16_t> average_color_cache;
+
+    for (std::size_t row_index = minimum_row;
+         row_index <= maximum_row; ++row_index) {
+        const auto row = course.tile_map_row(row_index);
+        const auto overview_y = row_index - minimum_row;
+        if (!row || !row->has_cells()) {
+            overview.unpopulated_map_cells += overview.width;
+            continue;
+        }
+        if (row->cell_count > overview.width)
+            return make_error(AsphaltDuellCourseTileMapErrorCode::invalid_dimensions,
+                        row_index);
+        overview.unpopulated_map_cells += overview.width - row->cell_count;
+
+        for (auto column = static_cast<std::int64_t>(row->minimum_column);
+             column <= row->maximum_column; ++column) {
+            const auto overview_x = static_cast<std::size_t>(
+                column - minimum_column);
+            const auto destination = overview_y * overview.width + overview_x;
+            const auto pattern = course.tile_pattern(
+                row_index, static_cast<std::int32_t>(column));
+            if (!pattern) {
+                overview.pixels[destination] =
+                    asphalt_duell_overview_empty_reference_pixel;
+                ++overview.empty_pattern_reference_cells;
+                continue;
+            }
+            ++overview.referenced_tile_cells;
+
+            auto cached = average_color_cache.find(pattern->resource_offset);
+            if (cached == average_color_cache.end()) {
+                const auto decoded = mcr::formats::decode_asphalt_duell_tile_pattern(
+                    pattern->encoded.first(bounded_pattern_size(*pattern)));
+                const auto* decoded_pattern =
+                    std::get_if<mcr::formats::AsphaltDuellTilePattern>(&decoded);
+                if (decoded_pattern == nullptr) {
+                    const auto& error =
+                        std::get<mcr::formats::AsphaltDuellTilePatternError>(
+                            decoded);
+                    return make_error(
+                        AsphaltDuellCourseTileMapErrorCode::
+                            tile_pattern_decode_failed,
+                        row_index, static_cast<std::int32_t>(column),
+                        pattern->resource_offset,
+                        static_cast<std::size_t>(error.code));
+                }
+
+                const auto working_result =
+                    make_asphalt_duell_tile_working_colors(*decoded_pattern,
+                                                           *pattern_lookup);
+                const auto* working =
+                    std::get_if<AsphaltDuellTileWorkingColors>(&working_result);
+                if (working == nullptr) {
+                    const auto& error =
+                        std::get<AsphaltDuellTileColorError>(working_result);
+                    return make_error(
+                        AsphaltDuellCourseTileMapErrorCode::
+                            tile_color_expansion_failed,
+                        row_index, static_cast<std::int32_t>(column),
+                        pattern->resource_offset,
+                        static_cast<std::size_t>(error.code));
+                }
+                const auto raster_result = rasterize_asphalt_duell_tile_rgb565(
+                    *working, pixel_lookup);
+                const auto* raster =
+                    std::get_if<AsphaltDuellRgb565Tile>(&raster_result);
+                if (raster == nullptr) {
+                    const auto& error =
+                        std::get<AsphaltDuellTileRasterError>(raster_result);
+                    return make_error(
+                        AsphaltDuellCourseTileMapErrorCode::
+                            tile_rasterization_failed,
+                        row_index, static_cast<std::int32_t>(column),
+                        pattern->resource_offset,
+                        static_cast<std::size_t>(error.code));
+                }
+                cached = average_color_cache
+                             .emplace(pattern->resource_offset,
+                                      average_rgb565_tile(*raster))
+                             .first;
+            }
+            overview.pixels[destination] = cached->second;
+        }
+    }
+    return overview;
 }
 
 } // namespace mcr::render

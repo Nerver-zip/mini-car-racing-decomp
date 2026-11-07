@@ -207,6 +207,10 @@ the most referenced DAT tile cells, with ties favoring the whole-map centroid;
 these navigation starts are not claimed as original cameras. All 35 starting
 views currently have complete tile references and no uncovered black pixels.
 The raster supports keyboard and mouse-drag panning, plus view-centered zoom.
+`O` or `--overview` shows a whole-map, tile-average RGB565 overview with the
+detail viewport outlined; clicking a cell recenters the raster. Empty pattern
+references and unpopulated map cells have separate diagnostic colors. This is
+a navigation aid, not an original render mode.
 The compositor gets the palette parameter from resource header word 2 and
 uses the captured RGB565 masks. For
 course 0 at camera `(5143,1925)`, it matches 293,081 of 294,400 pixels in one

@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Native Course Viewer"
-summary: "Operate the native raster viewer for the 35 verified Liga A-G stages, including camera navigation and black-region coverage diagnostics."
+summary: "Navigate the 35 verified Liga A-G stages with the native raster viewer, whole-course tile overview, and black-region coverage diagnostics."
 category: guide
 status: current
 tags:
@@ -32,6 +32,13 @@ the map centroid. These starts are not original game cameras. Supplying
 `--raster-camera X Y` overrides the starting and reset position for the
 selected resource.
 
+Press `O` or pass `--overview` to show the whole course tile map. Each map cell
+is colored by the average RGB565 output of its decoded tile; empty pattern
+references are magenta, unpopulated cells are gray, and a cyan rectangle marks
+the current detail viewport. Click a map cell to center the detail raster on
+that tile. This is a source-derived navigation aid, not an original-game
+rendering mode or a reconstructed 3D scene.
+
 ## Black-region diagnostics
 
 The window title and console report visible map cells, unpopulated cells,
@@ -61,8 +68,9 @@ cmake --build --preset dev --target mcr_track_viewer
 build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 ```
 
-`--track` accepts only verified resources 0-34. `--diagnostic` opens the
-separate elevation/triangle inspection view. Its colors and projection remain
+`--track` accepts only verified resources 0-34. `--overview` starts in the
+whole-course tile-map view. `--diagnostic` opens the separate
+elevation/triangle inspection view. Its colors and projection remain
 diagnostic aids; they are not reconstructed game materials or a complete
 three-dimensional course.
 
@@ -78,6 +86,7 @@ three-dimensional course.
 | Mouse wheel or + / - | Zoom from 50% to 400%, keeping the course point at the view center. |
 | Comma / period | Browse the previous / next confirmed A-G stage; browsing stops at A1 and G5. |
 | 0-9 | Load that resource directly. |
+| O | Toggle the whole-course tile overview. Click a map cell to recenter the detail raster there. |
 | R | Reset the raster to the selected resource's observed camera or tile-coverage navigation start, or to the explicit override, and the starting zoom. |
 | V | Switch between the raster and diagnostic free-camera views. |
 | Diagnostic view: WASD, Q/E | Move the inspection camera. |

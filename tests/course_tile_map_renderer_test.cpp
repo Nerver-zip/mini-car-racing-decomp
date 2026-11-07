@@ -153,6 +153,58 @@ int test_single_tile_composition() {
     return 0;
 }
 
+int test_source_derived_tile_map_overview() {
+    std::vector<std::byte> encoded(12U + 43U);
+    write_u32_le(encoded, 0U, 12U);
+    write_u32_le(encoded, 4U, 0xffffffffU);
+    write_u32_le(encoded, 8U, 12U);
+    encoded[12U] = std::byte{0};
+    formats::AsphaltDuellCoursePayloadView course;
+    course.encoded = encoded;
+    course.header_words[2U] = 64U;
+    course.tile_map_rows[0U] = {0, 1, 0U, 2U};
+    course.tile_map_rows[2U] = {0, 0, 8U, 1U};
+
+    const auto fields = rgb565_fields();
+    const auto direct_encoded = make_zero_pattern_resource();
+    const auto tile = direct_tile(direct_encoded, fields);
+    std::uint32_t red_sum{};
+    std::uint32_t green_sum{};
+    std::uint32_t blue_sum{};
+    for (const auto pixel : tile) {
+        red_sum += (pixel >> 11U) & 0x1fU;
+        green_sum += (pixel >> 5U) & 0x3fU;
+        blue_sum += pixel & 0x1fU;
+    }
+    const auto average = static_cast<std::uint16_t>(
+        (((red_sum + 128U) / 256U) << 11U) |
+        (((green_sum + 128U) / 256U) << 5U) |
+        ((blue_sum + 128U) / 256U));
+
+    const auto result = render::render_asphalt_duell_course_tile_map_overview_rgb565(
+        course, fields);
+    const auto* overview = std::get_if<render::AsphaltDuellCourseTileMapOverview>(
+        &result);
+    if (overview == nullptr || overview->width != 2U || overview->height != 3U ||
+        overview->minimum_column != 0 || overview->minimum_row != 0U ||
+        overview->pixels.size() != 6U || overview->pixels[0U] != average ||
+        overview->pixels[1U] !=
+            render::asphalt_duell_overview_empty_reference_pixel ||
+        overview->pixels[2U] !=
+            render::asphalt_duell_overview_unpopulated_pixel ||
+        overview->pixels[3U] !=
+            render::asphalt_duell_overview_unpopulated_pixel ||
+        overview->pixels[4U] != average ||
+        overview->pixels[5U] !=
+            render::asphalt_duell_overview_unpopulated_pixel ||
+        overview->referenced_tile_cells != 2U ||
+        overview->empty_pattern_reference_cells != 1U ||
+        overview->unpopulated_map_cells != 3U) {
+        return fail("overview should average valid tiles and expose empty or unpopulated cells");
+    }
+    return 0;
+}
+
 int test_empty_references_and_unpopulated_map_cells() {
     std::vector<std::byte> encoded(12U + 43U);
     write_u32_le(encoded, 0U, 12U);
@@ -573,6 +625,7 @@ int compare_runtime_target(const std::filesystem::path& dat_path,
 
 int main(int argc, char** argv) {
     if (test_single_tile_composition() != 0) return 1;
+    if (test_source_derived_tile_map_overview() != 0) return 1;
     if (test_empty_references_and_unpopulated_map_cells() != 0) return 1;
     if (test_empty_and_malformed_cells() != 0) return 1;
 

@@ -235,7 +235,9 @@ Established for the pinned course resources and renderer path:
   unpopulated map cells, and uncovered pixels. All 35 current starting views
   have complete tile references (1,230/1,230 cells for resources 0-2 and
   1,160/1,160 for resources 3-34), with no unpopulated cells, empty references,
-  or uncovered black pixels. The 35
+  or uncovered black pixels. A whole-course overview averages each decoded
+  tile's RGB565 output into a map cell and supports click-to-recenter navigation;
+  it is not an original rendering mode or 3D output. The 35
   per-stage original/native panels cover exactly five stages per Liga for
   A–G. Repeated selector-preview frames show one animated circuit and are not
   stage evidence. Supplemental resource-2 captures and camera-aligned

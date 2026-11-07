@@ -160,6 +160,28 @@ int test_raster_zoom_preserves_center() {
     return 0;
 }
 
+int test_overview_cell_recenters_detail_view() {
+    mcr::app::CourseRasterView view{1000, 2000, 1.0};
+    auto centered = mcr::app::course_raster_camera_for_overview_cell(
+        5, 10U, 100U, 50U, 20U, 7U, view, 640U, 460U);
+    if (!centered || *centered != std::array<std::int32_t, 2U>{88, 50}) {
+        return fail("clicking an overview cell should center that course tile");
+    }
+    view.zoom = 2.0;
+    centered = mcr::app::course_raster_camera_for_overview_cell(
+        5, 10U, 100U, 50U, 20U, 7U, view, 640U, 460U);
+    if (!centered || *centered != std::array<std::int32_t, 2U>{248, 165}) {
+        return fail("overview recentering should preserve the selected zoom");
+    }
+    if (mcr::app::course_raster_camera_for_overview_cell(
+            5, 10U, 100U, 50U, 100U, 7U, view, 640U, 460U) ||
+        mcr::app::course_raster_camera_for_overview_cell(
+            5, 510U, 100U, 50U, 20U, 7U, view, 640U, 460U)) {
+        return fail("overview clicks outside map cells must be rejected");
+    }
+    return 0;
+}
+
 int test_raster_drag_maps_screen_motion() {
     double remainder{};
     auto delta = mcr::app::course_raster_camera_delta_for_drag(
@@ -193,5 +215,6 @@ int main() {
     if (test_map_content_navigation_start() != 0) return 1;
     if (test_navigation_start_avoids_empty_map_centroid() != 0) return 1;
     if (test_raster_zoom_preserves_center() != 0) return 1;
+    if (test_overview_cell_recenters_detail_view() != 0) return 1;
     return test_raster_drag_maps_screen_motion();
 }

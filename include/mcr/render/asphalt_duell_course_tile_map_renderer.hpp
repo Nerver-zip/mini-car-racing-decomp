@@ -37,6 +37,25 @@ struct AsphaltDuellCourseTileMapImage {
     AsphaltDuellCourseTileMapCoverage coverage;
 };
 
+inline constexpr std::uint16_t asphalt_duell_overview_unpopulated_pixel =
+    0x39e7U;
+inline constexpr std::uint16_t asphalt_duell_overview_empty_reference_pixel =
+    0xf81fU;
+
+// One source-derived average color per DAT tile cell. Empty references are
+// magenta and cells outside a row's map bounds are gray so missing data stays
+// visible in the overview.
+struct AsphaltDuellCourseTileMapOverview {
+    std::size_t width{};
+    std::size_t height{};
+    std::int32_t minimum_column{};
+    std::size_t minimum_row{};
+    std::vector<std::uint16_t> pixels;
+    std::size_t referenced_tile_cells{};
+    std::size_t empty_pattern_reference_cells{};
+    std::size_t unpopulated_map_cells{};
+};
+
 enum class AsphaltDuellCourseTileMapErrorCode {
     invalid_dimensions,
     camera_extent_overflow,
@@ -57,6 +76,9 @@ struct AsphaltDuellCourseTileMapError {
 using AsphaltDuellCourseTileMapResult =
     std::variant<AsphaltDuellCourseTileMapImage,
                  AsphaltDuellCourseTileMapError>;
+using AsphaltDuellCourseTileMapOverviewResult =
+    std::variant<AsphaltDuellCourseTileMapOverview,
+                 AsphaltDuellCourseTileMapError>;
 
 // Reconstructs the visible RGB565 course background through the tile-map
 // traversal in FUN_0044bd80. Coordinates are course-raster pixels; the target
@@ -68,5 +90,12 @@ render_asphalt_duell_course_tile_map_rgb565(
     const mcr::formats::AsphaltDuellCoursePayloadView& course,
     const AsphaltDuellPixelFormatFields& pixel_format,
     const AsphaltDuellCourseTileMapRequest& request);
+
+// Builds a coarse whole-course overview with one averaged RGB565 pixel per
+// tile. This is a navigation aid; it is not an original game rendering mode.
+[[nodiscard]] AsphaltDuellCourseTileMapOverviewResult
+render_asphalt_duell_course_tile_map_overview_rgb565(
+    const mcr::formats::AsphaltDuellCoursePayloadView& course,
+    const AsphaltDuellPixelFormatFields& pixel_format);
 
 } // namespace mcr::render

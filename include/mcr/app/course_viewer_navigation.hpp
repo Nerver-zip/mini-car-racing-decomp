@@ -109,6 +109,40 @@ struct CourseRasterView {
     }
 };
 
+[[nodiscard]] inline std::optional<std::array<std::int32_t, 2U>>
+course_raster_camera_for_overview_cell(
+    std::int32_t minimum_column, std::size_t minimum_row,
+    std::size_t overview_width, std::size_t overview_height,
+    std::size_t cell_x, std::size_t cell_y,
+    const CourseRasterView& view,
+    std::size_t base_width, std::size_t base_height) noexcept {
+    if (overview_width == 0U || overview_height == 0U ||
+        cell_x >= overview_width || cell_y >= overview_height ||
+        base_width == 0U || base_height == 0U ||
+        minimum_row >= formats::asphalt_duell_course_tile_map_row_count ||
+        cell_y >= formats::asphalt_duell_course_tile_map_row_count -
+                      minimum_row) {
+        return std::nullopt;
+    }
+    const auto extent = view.extent(base_width, base_height);
+    const auto column = static_cast<std::int64_t>(minimum_column) +
+                        static_cast<std::int64_t>(cell_x);
+    const auto row = static_cast<std::int64_t>(minimum_row + cell_y);
+    const auto center_x = column * 16 + 8;
+    const auto center_y = row * 16 + 8;
+    const auto camera_x = center_x -
+                          static_cast<std::int64_t>(extent[0] / 2U);
+    const auto camera_y = center_y -
+                          static_cast<std::int64_t>(extent[1] / 2U);
+    return std::array<std::int32_t, 2U>{
+        static_cast<std::int32_t>(std::clamp<std::int64_t>(
+            camera_x, std::numeric_limits<std::int32_t>::min(),
+            std::numeric_limits<std::int32_t>::max())),
+        static_cast<std::int32_t>(std::clamp<std::int64_t>(
+            camera_y, std::numeric_limits<std::int32_t>::min(),
+            std::numeric_limits<std::int32_t>::max()))};
+}
+
 // Convert pointer motion to course-raster camera motion while retaining
 // fractional movement across events. Positive pointer motion pans the image
 // with the pointer by moving the raster camera in the opposite direction.
