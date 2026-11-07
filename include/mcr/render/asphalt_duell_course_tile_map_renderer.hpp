@@ -51,6 +51,10 @@ struct AsphaltDuellCourseTileMapOverview {
     std::int32_t minimum_column{};
     std::size_t minimum_row{};
     std::vector<std::uint16_t> pixels;
+    // One for decoded tile references; zero for empty references and cells
+    // outside the row bounds. Kept separate because a real tile may average
+    // to either diagnostic marker color.
+    std::vector<std::uint8_t> tile_cell_coverage;
     std::size_t referenced_tile_cells{};
     std::size_t empty_pattern_reference_cells{};
     std::size_t unpopulated_map_cells{};

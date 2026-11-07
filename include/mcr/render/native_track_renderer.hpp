@@ -25,6 +25,7 @@ struct NativeTrackFrameOptions {
     int height{800};
     bool wireframe{};
     bool show_heightfield{true};
+    bool show_course_tile_map_overlay{true};
     bool show_triangle_mesh{true};
     bool show_world_axes{true};
     bool show_course_raster{};

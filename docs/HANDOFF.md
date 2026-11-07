@@ -45,7 +45,11 @@ eGames Mini Car Racing remains out of scope
   sets that zoom. `O` or `--overview` opens the full map as one average RGB565
   color per decoded tile, with empty references and unpopulated cells marked
   separately; clicking a tile recenters the detail raster. This overview is a
-  navigation aid, not an original display mode or a 3D reconstruction.
+  navigation aid, not an original display mode or a 3D reconstruction. In the
+  diagnostic free-camera view, `T` toggles those tile colors over a centered,
+  aspect-preserving area of the decoded heightfield. That placement is
+  inferred; the source map-to-heightfield transform and original 3D materials
+  remain unknown.
 - At those three observed cameras, the original/native background comparison
   matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
   Their 1,319, 1,003, and 50 differences remain unexplained. The background
@@ -58,8 +62,8 @@ eGames Mini Car Racing remains out of scope
   uncovered black pixels. Any black pixels in those views come from valid tile
   output. These coverage results do not establish original camera positions
   for resources 3-34. Rendering errors report row, column, and resource offset;
-  the diagnostic heightfield/triangle view remains an inspection aid, not a
-  reconstructed 3D course.
+  the diagnostic heightfield/triangle view and inferred tile-color projection
+  remain inspection aids, not a reconstructed 3D course.
 - The course tile path through `FUN_0044bd80` is partially implemented. No
   static scenery object's source resource, transform, and material/draw path
   has yet been connected to a native 3D scene. The course face table is

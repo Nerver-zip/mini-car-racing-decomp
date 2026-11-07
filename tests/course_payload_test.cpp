@@ -175,6 +175,35 @@ int main() {
         return 5;
     }
 
+    mcr::render::TrackWorldMesh overlay_world;
+    overlay_world.terrain_vertices.resize(4U);
+    overlay_world.terrain_vertices[0U].position = {0.0F, 0.0F, 0.0F};
+    overlay_world.terrain_vertices[1U].position = {1.0F, 0.0F, 0.0F};
+    overlay_world.terrain_vertices[2U].position = {0.0F, 1.0F, 0.0F};
+    overlay_world.terrain_vertices[3U].position = {1.0F, 1.0F, 0.0F};
+    for (auto& terrain_vertex : overlay_world.terrain_vertices) {
+        terrain_vertex.color = {0.25F, 0.25F, 0.25F};
+    }
+    mcr::render::AsphaltDuellCourseTileMapOverview tile_overview;
+    tile_overview.width = 2U;
+    tile_overview.height = 2U;
+    tile_overview.pixels = {0xf800U, 0x07e0U, 0x001fU, 0xffffU};
+    tile_overview.tile_cell_coverage = {1U, 1U, 0U, 1U};
+    const auto overlay_stats = mcr::render::apply_course_tile_map_average_colors(
+        overlay_world, tile_overview);
+    if (!overlay_stats || overlay_stats->vertices_with_tile_data != 3U ||
+        overlay_stats->vertices_without_tile_data != 1U ||
+        overlay_world.terrain_vertices[0U].course_tile_color !=
+            std::array<float, 3>{1.0F, 0.0F, 0.0F} ||
+        overlay_world.terrain_vertices[1U].course_tile_color !=
+            std::array<float, 3>{0.0F, 1.0F, 0.0F} ||
+        overlay_world.terrain_vertices[0U].course_tile_coverage != 1.0F ||
+        overlay_world.terrain_vertices[2U].course_tile_coverage != 0.0F ||
+        overlay_world.terrain_vertices[3U].course_tile_color !=
+            std::array<float, 3>{1.0F, 1.0F, 1.0F}) {
+        return 18;
+    }
+
     auto bad_header = bytes;
     bad_header.resize(12U);
     if (!has_parse_error(decode_asphalt_duell_course_payload(bad_header),

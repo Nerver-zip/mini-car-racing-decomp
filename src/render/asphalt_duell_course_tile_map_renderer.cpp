@@ -338,6 +338,7 @@ render_asphalt_duell_course_tile_map_overview_rgb565(
     overview.pixels.assign(
         overview.width * overview.height,
         asphalt_duell_overview_unpopulated_pixel);
+    overview.tile_cell_coverage.assign(overview.width * overview.height, 0U);
     std::unordered_map<std::size_t, std::uint16_t> average_color_cache;
 
     for (std::size_t row_index = minimum_row;
@@ -367,6 +368,7 @@ render_asphalt_duell_course_tile_map_overview_rgb565(
                 continue;
             }
             ++overview.referenced_tile_cells;
+            overview.tile_cell_coverage[destination] = 1U;
 
             auto cached = average_color_cache.find(pattern->resource_offset);
             if (cached == average_color_cache.end()) {

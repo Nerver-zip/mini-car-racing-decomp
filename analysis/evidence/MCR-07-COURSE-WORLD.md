@@ -15,9 +15,10 @@ tags:
 ## Result
 
 The primary MCR-07 objective is still open. The native viewer now opens on a
-portable composition of the visible course tile map, supports all 50 static
-selector-table candidate IDs, and retains its diagnostic free-camera geometry
-view. For the captured course-0 viewport and camera, the
+portable composition of the visible course tile map, exposes the 35 confirmed
+Liga A-G stages (five stages per Liga), and retains its diagnostic free-camera
+geometry view. The bounded parser still accepts 50 static selector-table
+candidates. For the captured course-0 viewport and camera, the
 composed image matches 293,081 of 294,400 RGB565 pixels; 1,319 differ. The
 remaining differences occur across 67 tile cells and are concentrated in
 patterns with nonzero prefix-word counts, but the cause is not established.
@@ -1658,3 +1659,21 @@ build/dev/mcr_course_tile_map_renderer_tests --compare-target \
 
 The isolated route and environment-trace options are reproducible from the
 matching run recipe in the [MCR-07 track inventory](MCR-07-TRACK-INVENTORY.md#liga-a-stage-2-camera-aligned-background-comparison-2026-11-06).
+
+## Native heightfield tile-color preview (2026-11-07)
+
+**Observed in the native viewer:** Liga A stage 1/resource 0 decodes to a
+64×64 height grid with world half-extent 15. Its tile-map overview contains
+27,540 cells in a 324×85 rectangle starting at source column 212, row 81;
+23,211 cells reference decoded tiles, 768 are empty references, and 3,561
+are unpopulated. The viewer can display the decoded tile averages over the
+heightfield with `T` in diagnostic mode. In the captured run, 882 terrain
+vertices received tile data and 3,214 retained the elevation diagnostic color.
+
+**Inference, limited to the preview:** the source tile-map rectangle is mapped
+to a centered area of the heightfield while preserving its aspect ratio. The
+map origin and dimensions do not establish a shared coordinate system or the
+original terrain/material transform. The preview is an optional native
+inspection aid, not a recovered game render path. It does not resolve the
+static scenery resource, placement, or material/draw path needed for a native
+race environment.

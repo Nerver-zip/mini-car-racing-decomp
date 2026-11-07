@@ -46,7 +46,18 @@ using Vec3 = std::array<float, 3>;
 [[nodiscard]] TrackRenderVertex vertex(Vec3 position,
                                        std::array<float, 3> color,
                                        Vec3 normal) noexcept {
-    return {position, color, normalize(normal)};
+    return {position, color, normalize(normal), color, 0.0F};
+}
+
+[[nodiscard]] std::array<float, 3> expand_rgb565(std::uint16_t pixel) noexcept {
+    const auto red = static_cast<std::uint8_t>((pixel >> 11U) & 0x1fU);
+    const auto green = static_cast<std::uint8_t>((pixel >> 5U) & 0x3fU);
+    const auto blue = static_cast<std::uint8_t>(pixel & 0x1fU);
+    return {
+        static_cast<float>((red << 3U) | (red >> 2U)) / 255.0F,
+        static_cast<float>((green << 2U) | (green >> 4U)) / 255.0F,
+        static_cast<float>((blue << 3U) | (blue >> 2U)) / 255.0F,
+    };
 }
 
 } // namespace
@@ -189,6 +200,91 @@ TrackWorldMeshResult prepare_track_world_mesh(
         vertex({0.0F, 0.0F,  axis_extent * 0.25F}, z_axis_color, {0.0F, 0.0F, 1.0F}),
     };
     return mesh;
+}
+
+std::optional<CourseTileTerrainOverlayStats>
+apply_course_tile_map_average_colors(
+    TrackWorldMesh& mesh,
+    const AsphaltDuellCourseTileMapOverview& overview) noexcept {
+    if (mesh.terrain_vertices.empty() ||
+        overview.width == 0U || overview.height == 0U ||
+        overview.width > std::numeric_limits<std::size_t>::max() /
+                             overview.height ||
+        overview.pixels.size() != overview.width * overview.height ||
+        overview.tile_cell_coverage.size() != overview.pixels.size()) {
+        return std::nullopt;
+    }
+
+    auto terrain_minimum_x = std::numeric_limits<double>::infinity();
+    auto terrain_maximum_x = -std::numeric_limits<double>::infinity();
+    auto terrain_minimum_y = std::numeric_limits<double>::infinity();
+    auto terrain_maximum_y = -std::numeric_limits<double>::infinity();
+    for (const auto& terrain_vertex : mesh.terrain_vertices) {
+        const auto x = static_cast<double>(terrain_vertex.position[0]);
+        const auto y = static_cast<double>(terrain_vertex.position[1]);
+        if (!std::isfinite(x) || !std::isfinite(y)) return std::nullopt;
+        terrain_minimum_x = std::min(terrain_minimum_x, x);
+        terrain_maximum_x = std::max(terrain_maximum_x, x);
+        terrain_minimum_y = std::min(terrain_minimum_y, y);
+        terrain_maximum_y = std::max(terrain_maximum_y, y);
+    }
+    const auto terrain_width = terrain_maximum_x - terrain_minimum_x;
+    const auto terrain_height = terrain_maximum_y - terrain_minimum_y;
+    if (!std::isfinite(terrain_width) || !std::isfinite(terrain_height) ||
+        terrain_width <= 0.0 || terrain_height <= 0.0) {
+        return std::nullopt;
+    }
+
+    const auto tile_world_scale = std::min(
+        terrain_width / static_cast<double>(overview.width),
+        terrain_height / static_cast<double>(overview.height));
+    const auto map_world_width =
+        tile_world_scale * static_cast<double>(overview.width);
+    const auto map_world_height =
+        tile_world_scale * static_cast<double>(overview.height);
+    const auto terrain_center_x = (terrain_minimum_x + terrain_maximum_x) * 0.5;
+    const auto terrain_center_y = (terrain_minimum_y + terrain_maximum_y) * 0.5;
+    const auto map_left = terrain_center_x - map_world_width * 0.5;
+    const auto map_bottom = terrain_center_y - map_world_height * 0.5;
+    CourseTileTerrainOverlayStats stats;
+
+    for (auto& terrain_vertex : mesh.terrain_vertices) {
+        const auto map_x =
+            (static_cast<double>(terrain_vertex.position[0]) - map_left) /
+            map_world_width;
+        const auto map_y =
+            (static_cast<double>(terrain_vertex.position[1]) - map_bottom) /
+            map_world_height;
+        if (!std::isfinite(map_x) || !std::isfinite(map_y) || map_x < 0.0 ||
+            map_y < 0.0 || map_x > 1.0 || map_y > 1.0) {
+            terrain_vertex.course_tile_color = terrain_vertex.color;
+            terrain_vertex.course_tile_coverage = 0.0F;
+            ++stats.vertices_without_tile_data;
+            continue;
+        }
+
+        const auto column = std::min(
+            overview.width - 1U,
+            static_cast<std::size_t>(map_x *
+                                     static_cast<double>(overview.width)));
+        const auto row = std::min(
+            overview.height - 1U,
+            static_cast<std::size_t>(map_y *
+                                     static_cast<double>(overview.height)));
+        const auto overview_index = row * overview.width + column;
+        if (overview.tile_cell_coverage[overview_index] == 0U) {
+            terrain_vertex.course_tile_color = terrain_vertex.color;
+            terrain_vertex.course_tile_coverage = 0.0F;
+            ++stats.vertices_without_tile_data;
+            continue;
+        }
+
+        terrain_vertex.course_tile_color =
+            expand_rgb565(overview.pixels[overview_index]);
+        terrain_vertex.course_tile_coverage = 1.0F;
+        ++stats.vertices_with_tile_data;
+    }
+    return stats;
 }
 
 } // namespace mcr::render

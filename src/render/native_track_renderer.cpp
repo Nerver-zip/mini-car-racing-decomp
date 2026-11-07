@@ -107,13 +107,19 @@ constexpr const char* vertex_shader = R"glsl(
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aColor;
 layout(location = 2) in vec3 aNormal;
+layout(location = 3) in vec3 aCourseTileColor;
+layout(location = 4) in float aCourseTileCoverage;
 uniform mat4 uMvp;
 out vec3 vColor;
 out vec3 vNormal;
+out vec3 vCourseTileColor;
+out float vCourseTileCoverage;
 void main() {
     gl_Position = uMvp * vec4(aPosition, 1.0);
     vColor = aColor;
     vNormal = aNormal;
+    vCourseTileColor = aCourseTileColor;
+    vCourseTileCoverage = aCourseTileCoverage;
 }
 )glsl";
 
@@ -122,11 +128,18 @@ constexpr const char* fragment_shader = R"glsl(
 in vec3 vColor;
 in vec3 vNormal;
 uniform int uLighting;
+uniform int uUseCourseTileColors;
+in vec3 vCourseTileColor;
+in float vCourseTileCoverage;
 out vec4 outColor;
 void main() {
     float diffuse = max(dot(normalize(vNormal), normalize(vec3(-0.4, -0.5, 0.8))), 0.0);
     float shade = uLighting != 0 ? (0.34 + 0.66 * diffuse) : 1.0;
-    outColor = vec4(vColor * shade, 1.0);
+    vec3 baseColor = vColor;
+    if (uUseCourseTileColors != 0) {
+        baseColor = mix(vColor, vCourseTileColor, vCourseTileCoverage);
+    }
+    outColor = vec4(baseColor * shade, 1.0);
 }
 )glsl";
 
@@ -155,12 +168,17 @@ struct GpuVertex {
     float position[3]{};
     float color[3]{};
     float normal[3]{};
+    float course_tile_color[3]{};
+    float course_tile_coverage{};
 };
 
 [[nodiscard]] GpuVertex gpu_vertex(const TrackRenderVertex& vertex) noexcept {
     return {{vertex.position[0], vertex.position[1], vertex.position[2]},
             {vertex.color[0], vertex.color[1], vertex.color[2]},
-            {vertex.normal[0], vertex.normal[1], vertex.normal[2]}};
+            {vertex.normal[0], vertex.normal[1], vertex.normal[2]},
+            {vertex.course_tile_color[0], vertex.course_tile_color[1],
+             vertex.course_tile_color[2]},
+            vertex.course_tile_coverage};
 }
 
 } // namespace
@@ -290,6 +308,14 @@ struct NativeTrackRenderer::Impl {
         glEnableVertexAttribArray(2);
         glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
                               reinterpret_cast<const void*>(offsetof(GpuVertex, normal)));
+        glEnableVertexAttribArray(3);
+        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+                              reinterpret_cast<const void*>(offsetof(
+                                  GpuVertex, course_tile_color)));
+        glEnableVertexAttribArray(4);
+        glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, sizeof(GpuVertex),
+                              reinterpret_cast<const void*>(offsetof(
+                                  GpuVertex, course_tile_coverage)));
     }
 
     [[nodiscard]] std::unique_ptr<GpuScene> make_scene(const TrackWorldMesh& mesh) {
@@ -488,12 +514,15 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
                        GL_FALSE, mvp.data());
     if (options.show_heightfield) {
         glUniform1i(glGetUniformLocation(impl_->program, "uLighting"), 1);
+        glUniform1i(glGetUniformLocation(impl_->program, "uUseCourseTileColors"),
+                    options.show_course_tile_map_overlay ? 1 : 0);
         glBindVertexArray(impl_->scene->terrain_vao);
         glDrawElements(GL_TRIANGLES, impl_->scene->terrain_index_count,
                        GL_UNSIGNED_INT, nullptr);
     }
     if (options.show_triangle_mesh) {
         glUniform1i(glGetUniformLocation(impl_->program, "uLighting"), 0);
+        glUniform1i(glGetUniformLocation(impl_->program, "uUseCourseTileColors"), 0);
         glPolygonOffset(-1.0F, -1.0F);
         glEnable(GL_POLYGON_OFFSET_FILL);
         glBindVertexArray(impl_->scene->mesh_vao);
@@ -503,6 +532,7 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
     if (options.show_world_axes) {
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         glUniform1i(glGetUniformLocation(impl_->program, "uLighting"), 0);
+        glUniform1i(glGetUniformLocation(impl_->program, "uUseCourseTileColors"), 0);
         glBindVertexArray(impl_->scene->axes_vao);
         glDrawArrays(GL_LINES, 0, 6);
     }
