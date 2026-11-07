@@ -80,6 +80,11 @@ struct CourseTileWorldProjection {
     double alignment_f1{};
 };
 
+enum class CourseFreeCameraPreset {
+    survey,
+    low_angle,
+};
+
 // Builds a diagnostic 3D view of the decoded height field and triangle records.
 // Terrain color encodes elevation for inspection; it is not a recovered game
 // palette or material assignment.
@@ -122,14 +127,16 @@ make_course_tile_map_camera_pose(
 
 // Places the free camera over the center of a source-raster viewport after
 // applying the same inferred tile-map projection used by the heightfield
-// texture. This is a navigation start, not a recovered game camera transform.
+// texture. Presets change terrain clearance and pitch only; neither pose is a
+// recovered game camera transform.
 [[nodiscard]] std::optional<std::array<double, 5>>
 make_inferred_course_free_camera_pose(
     const TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview,
     std::array<std::int32_t, 2> raster_camera_pixels,
     std::size_t viewport_width, std::size_t viewport_height,
-    const CourseTileWorldProjection* world_projection = nullptr) noexcept;
+    const CourseTileWorldProjection* world_projection = nullptr,
+    CourseFreeCameraPreset preset = CourseFreeCameraPreset::survey) noexcept;
 
 // Maps the inferred heightfield-projection camera position back to the
 // source-raster camera used to render its tile-map location.

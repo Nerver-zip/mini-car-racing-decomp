@@ -526,7 +526,8 @@ make_inferred_course_free_camera_pose(
     const AsphaltDuellCourseTileMapOverview& overview,
     std::array<std::int32_t, 2> raster_camera_pixels,
     std::size_t viewport_width, std::size_t viewport_height,
-    const CourseTileWorldProjection* world_projection) noexcept {
+    const CourseTileWorldProjection* world_projection,
+    CourseFreeCameraPreset preset) noexcept {
     if (viewport_width == 0U || viewport_height == 0U) return std::nullopt;
     const auto projection = make_course_tile_map_projection(mesh, overview);
     if (!projection) return std::nullopt;
@@ -640,18 +641,22 @@ make_inferred_course_free_camera_pose(
     const auto south = *h01 * (1.0 - tx) + *h11 * tx;
     const auto terrain_height = north * (1.0 - ty) + south * ty;
 
-    constexpr double camera_clearance = 8.0;
+    const auto camera_clearance =
+        preset == CourseFreeCameraPreset::low_angle ? 2.5 : 8.0;
     auto navigation_yaw_degrees = 0.0;
-    auto navigation_pitch_degrees = -52.0;
+    auto navigation_pitch_degrees =
+        preset == CourseFreeCameraPreset::low_angle ? -20.0 : -52.0;
     // A landscape map is much easier to explore from a camera facing across
     // its short (row) axis; portrait maps use the short column axis. This is
     // a viewer navigation heuristic, not an original camera orientation.
     if (overview.width > overview.height) {
         navigation_yaw_degrees = normalized_y > 0.5 ? -90.0 : 90.0;
-        navigation_pitch_degrees = -75.0;
+        if (preset == CourseFreeCameraPreset::survey)
+            navigation_pitch_degrees = -75.0;
     } else if (overview.height > overview.width) {
         navigation_yaw_degrees = normalized_x > 0.5 ? 180.0 : 0.0;
-        navigation_pitch_degrees = -75.0;
+        if (preset == CourseFreeCameraPreset::survey)
+            navigation_pitch_degrees = -75.0;
     }
     if (world_projection != nullptr && overview.width != overview.height) {
         constexpr auto degrees_per_radian = 180.0 / std::numbers::pi_v<double>;

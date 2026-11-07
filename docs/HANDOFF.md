@@ -47,10 +47,10 @@ eGames Mini Car Racing remains out of scope
   separately; clicking a tile recenters the detail raster. This overview is a
   navigation aid, not an original display mode or a 3D reconstruction. `V` or
   `--free-camera` opens the decoded heightfield with the RGB565 course tiles
-  projected over it. On each track, an affine map is fitted between indexed
-  course-face XY and low-saturation road pixels in the decoded tile image; fits
-  below F1 0.30 use the centered aspect-preserving fallback. This is an
-  inferred registration, not a recovered game UV transform. With the tile
+  projected over it. On each track, three color masks are tried to fit an
+  affine map between indexed course-face XY and road pixels in the decoded tile
+  image; all 35 current A-G fits pass F1 0.30. This is an inferred registration,
+  not a recovered game UV transform. With the tile
   texture on, terrain outside its map footprint is slate blue; empty references
   remain magenta and unpopulated map cells gray. `T` off returns the
   elevation-color diagnostic. WASD moves across the heightfield, Q/E changes
@@ -59,7 +59,9 @@ eGames Mini Car Racing remains out of scope
   heading faces along the map's shorter axis toward the interior; this remains
   a viewer heuristic, not an original camera pose. Coordinate axes start hidden
   and `X` toggles them. Switching back to the raster uses the inverse affine
-  transform. `--source-grid` opens a
+  transform. `G` or `--low-view` selects a second camera 2.5 units above the
+  sampled terrain with a shallower pitch; this remains an inferred navigation
+  preset. `--source-grid` opens a
   flat surface in direct DAT tile-grid coordinates, one world unit per map
   cell. `H` switches between that plane and the heightfield preview. `T`
   toggles decoded RGB565 source tiles; larger maps downsample each tile to stay

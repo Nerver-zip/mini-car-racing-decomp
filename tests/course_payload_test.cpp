@@ -338,6 +338,18 @@ int main() {
             overlay_world, tile_overview, {1024, 1024}, 16U, 16U)) {
         return 19;
     }
+    const auto low_angle_camera_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            overlay_world, tile_overview, {0, 0}, 16U, 16U, nullptr,
+            mcr::render::CourseFreeCameraPreset::low_angle);
+    if (!low_angle_camera_pose ||
+        std::abs((*low_angle_camera_pose)[0] - 0.25) > 1.0e-9 ||
+        std::abs((*low_angle_camera_pose)[1] - 0.25) > 1.0e-9 ||
+        std::abs((*low_angle_camera_pose)[2] - 2.5) > 1.0e-9 ||
+        (*low_angle_camera_pose)[3] != 0.0 ||
+        (*low_angle_camera_pose)[4] != -20.0) {
+        return 29;
+    }
     mcr::render::AsphaltDuellCourseTileMapOverview landscape_overview;
     landscape_overview.width = 2U;
     landscape_overview.height = 1U;

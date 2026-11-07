@@ -70,7 +70,11 @@ build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 
 `--track` accepts only verified resources 0-34. `--overview` starts in the
 whole-course tile-map view. `--free-camera` opens the decoded 64×64 heightfield
-with decoded RGB565 course tiles. The viewer fits an affine transform between
+with decoded RGB565 course tiles. Add `--low-view` to start with a lower,
+shallower terrain-following view. Press `G` in the heightfield view to switch
+between this preset and the higher survey view; reset and track browsing retain
+the selected preset. The low-angle pose is an inferred viewer camera, not a
+recovered game camera. The viewer fits an affine transform between
 the indexed course faces and near-neutral road pixels in the tile image. It
 tries narrow, medium, and broad color masks in that order and uses the first
 fit with F1 at least 0.30; otherwise it falls back to centered,
@@ -88,9 +92,10 @@ this heightfield view; turning `T` off returns the elevation-color diagnostic.
 coordinates, one world unit per map cell. `M` toggles the indexed course-face
 surface over the heightfield. When the face-to-road fit passes F1 0.30 and the
 decoded texture is available, the surface samples the source tile map through
-that inferred projection. Low-confidence tracks keep the orange diagnostic
-faces. This visual registration does not recover original UVs or establish an
-original face-mesh draw path. Pass `--mesh` to start with the face surface on.
+that inferred projection. Tracks without an accepted fit or decoded texture
+keep the orange diagnostic faces. This visual registration does not recover
+original UVs or establish an original face-mesh draw path. Pass `--mesh` to
+start with the face surface on.
 
 Captured native fits scored 0.731 for A1/resource 0, 0.775 for A3/resource 2,
 and 0.527 for G5/resource 34. The broader masks also fit resources 13, 15, 17,
@@ -112,7 +117,9 @@ This is navigation support, not an original 3D camera state. Press `H` to
 switch between the source-grid plane and heightfield. Press `M` to toggle the
 DAT face surface; a passing fit applies decoded tile texture, while a fallback
 track keeps the orange diagnostic faces. Pass `--camera X Y Z YAW PITCH` for an
-explicit camera pose or `--mesh` to start with the face surface enabled.
+explicit camera pose or `--mesh` to start with the face surface enabled. The
+explicit pose takes precedence over the automatic presets; `G` is disabled for
+that run.
 
 ## Controls
 
@@ -129,6 +136,7 @@ explicit camera pose or `--mesh` to start with the face surface enabled.
 | O | Toggle the whole-course tile overview. Click a map cell to recenter the detail raster there. |
 | R | In raster view, reset to the selected resource's observed camera or tile-coverage navigation start and starting zoom. In free-camera view, reset over its corresponding raster location using the inferred projection. |
 | V | Switch between the raster and free camera. |
+| G | In heightfield view, toggle the survey and low-angle terrain-following presets. |
 | Free-camera view: WASD, Q/E | Pan across the heightfield and change camera altitude. |
 | Free-camera view: hold right mouse | Turn the camera with mouse movement. |
 | Shift | Move faster in free-camera view. |
