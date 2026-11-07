@@ -1,5 +1,6 @@
 #include "mcr/app/course_viewer_navigation.hpp"
 #include "mcr/render/course_minimap_layout.hpp"
+#include "mcr/render/liga_stage_selector.hpp"
 
 #include <array>
 #include <cmath>
@@ -48,6 +49,45 @@ int test_confirmed_stage_navigation() {
         adjacent_confirmed_liga_course_resource(34U, false) != 33U ||
         adjacent_confirmed_liga_course_resource(35U, true)) {
         return fail("stage browsing should follow the confirmed A-G resource order only");
+    }
+    return 0;
+}
+
+int test_liga_stage_selector_hit_mapping() {
+    for (const auto viewport :
+         std::array<std::array<int, 2U>, 2U>{{{1280, 800}, {256, 260}}}) {
+        const auto layout = mcr::render::liga_stage_selector_layout(
+            viewport[0], viewport[1]);
+        if (layout.width <= 0 || layout.height <= 0) {
+            return fail("the Liga selector should fit ordinary and compact viewports");
+        }
+        for (std::size_t resource = 0U;
+             resource < mcr::app::confirmed_liga_stage_count; ++resource) {
+            const auto row = resource / mcr::app::stages_per_liga;
+            const auto column = resource % mcr::app::stages_per_liga;
+            const auto x = layout.x +
+                (54.0 + static_cast<double>(column) * 38.0 + 17.0) *
+                    layout.scale;
+            const auto y = layout.y +
+                (58.0 + static_cast<double>(row) * 25.0 + 10.0) *
+                    layout.scale;
+            if (mcr::render::liga_stage_selector_resource_at(layout, x, y) !=
+                resource) {
+                return fail("each selector button should map to its A-G resource in order");
+            }
+        }
+        const auto gap_x = layout.x + (54.0 + 35.0) * layout.scale;
+        const auto first_row_y = layout.y + (58.0 + 10.0) * layout.scale;
+        if (mcr::render::liga_stage_selector_resource_at(layout, gap_x,
+                                                          first_row_y) ||
+            mcr::render::liga_stage_selector_resource_at(
+                layout, layout.x + 20.0 * layout.scale,
+                layout.y + 20.0 * layout.scale)) {
+            return fail("selector gutters and headings should not select a stage");
+        }
+    }
+    if (mcr::render::liga_stage_selector_layout(0, 0).contains(0.0, 0.0)) {
+        return fail("an invalid viewport must not produce an interactive selector");
     }
     return 0;
 }
@@ -255,6 +295,7 @@ int test_raster_drag_maps_screen_motion() {
 int main() {
     if (test_confirmed_liga_stages() != 0) return 1;
     if (test_confirmed_stage_navigation() != 0) return 1;
+    if (test_liga_stage_selector_hit_mapping() != 0) return 1;
     if (test_observed_camera_presets() != 0) return 1;
     if (test_map_content_navigation_start() != 0) return 1;
     if (test_navigation_start_avoids_empty_map_centroid() != 0) return 1;

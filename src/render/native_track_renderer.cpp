@@ -2,6 +2,7 @@
 #include <GL/glcorearb.h>
 
 #include "mcr/render/course_minimap_layout.hpp"
+#include "mcr/render/liga_stage_selector.hpp"
 #include "mcr/render/native_track_renderer.hpp"
 
 #include <algorithm>
@@ -198,6 +199,120 @@ void main() {
 }
 )glsl";
 
+[[nodiscard]] constexpr std::uint16_t selector_rgb565(
+    std::uint8_t red, std::uint8_t green, std::uint8_t blue) noexcept {
+    return static_cast<std::uint16_t>(
+        ((static_cast<std::uint16_t>(red) >> 3U) << 11U) |
+        ((static_cast<std::uint16_t>(green) >> 2U) << 5U) |
+        (static_cast<std::uint16_t>(blue) >> 3U));
+}
+
+[[nodiscard]] std::array<std::uint8_t, 7U> selector_glyph(char character) noexcept {
+    switch (character) {
+    case 'A': return {0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11};
+    case 'B': return {0x1e, 0x11, 0x11, 0x1e, 0x11, 0x11, 0x1e};
+    case 'C': return {0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e};
+    case 'D': return {0x1e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1e};
+    case 'E': return {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f};
+    case 'F': return {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x10};
+    case 'G': return {0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0f};
+    case 'I': return {0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x1f};
+    case 'L': return {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f};
+    case '1': return {0x04, 0x0c, 0x04, 0x04, 0x04, 0x04, 0x0e};
+    case '2': return {0x0e, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1f};
+    case '3': return {0x1e, 0x01, 0x01, 0x0e, 0x01, 0x01, 0x1e};
+    case '4': return {0x02, 0x06, 0x0a, 0x12, 0x1f, 0x02, 0x02};
+    case '5': return {0x1f, 0x10, 0x10, 0x1e, 0x01, 0x01, 0x1e};
+    case '-': return {0x00, 0x00, 0x00, 0x1f, 0x00, 0x00, 0x00};
+    default: return {};
+    }
+}
+
+void selector_fill_rect(std::vector<std::uint16_t>& pixels, int x, int y,
+                        int width, int height, std::uint16_t color) {
+    for (int row = std::max(y, 0);
+         row < std::min(y + height, liga_stage_selector_art_height); ++row) {
+        for (int column = std::max(x, 0);
+             column < std::min(x + width, liga_stage_selector_art_width);
+             ++column) {
+            pixels[static_cast<std::size_t>(row) *
+                       liga_stage_selector_art_width +
+                   static_cast<std::size_t>(column)] = color;
+        }
+    }
+}
+
+void selector_draw_glyph(std::vector<std::uint16_t>& pixels, char character,
+                         int x, int y, std::uint16_t color,
+                         int pixel_scale = 2) {
+    const auto rows = selector_glyph(character);
+    for (std::size_t row = 0U; row < rows.size(); ++row) {
+        for (int column = 0; column < 5; ++column) {
+            if ((rows[row] & (1U << (4 - column))) == 0U) continue;
+            selector_fill_rect(pixels, x + column * pixel_scale,
+                               y + static_cast<int>(row) * pixel_scale,
+                               pixel_scale, pixel_scale, color);
+        }
+    }
+}
+
+[[nodiscard]] std::vector<std::uint16_t> make_liga_stage_selector_pixels(
+    std::size_t selected_resource) {
+    constexpr auto background = selector_rgb565(12U, 19U, 29U);
+    constexpr auto border = selector_rgb565(68U, 88U, 105U);
+    constexpr auto header = selector_rgb565(134U, 163U, 182U);
+    constexpr auto button = selector_rgb565(35U, 51U, 66U);
+    constexpr auto selected = selector_rgb565(22U, 116U, 111U);
+    constexpr auto label = selector_rgb565(225U, 235U, 242U);
+    std::vector<std::uint16_t> pixels(
+        static_cast<std::size_t>(liga_stage_selector_art_width) *
+            liga_stage_selector_art_height,
+        background);
+    selector_fill_rect(pixels, 0, 0, liga_stage_selector_art_width, 1, border);
+    selector_fill_rect(pixels, 0, liga_stage_selector_art_height - 1,
+                       liga_stage_selector_art_width, 1, border);
+    selector_fill_rect(pixels, 0, 0, 1, liga_stage_selector_art_height, border);
+    selector_fill_rect(pixels, liga_stage_selector_art_width - 1, 0, 1,
+                       liga_stage_selector_art_height, border);
+
+    constexpr std::array<char, 8U> title{'L', 'I', 'G', 'A', ' ', 'A', '-', 'G'};
+    for (std::size_t i = 0U; i < title.size(); ++i) {
+        selector_draw_glyph(pixels, title[i], 14 + static_cast<int>(i) * 12,
+                            10, label);
+    }
+    selector_fill_rect(pixels, 12, 30, liga_stage_selector_art_width - 24, 1,
+                       border);
+
+    constexpr int button_x = 54;
+    constexpr int button_y = 58;
+    constexpr int button_width = 34;
+    constexpr int button_height = 20;
+    constexpr int button_stride_x = 38;
+    constexpr int button_stride_y = 25;
+    for (std::size_t column = 0U; column < app::stages_per_liga; ++column) {
+        const auto x = button_x + static_cast<int>(column) * button_stride_x;
+        selector_draw_glyph(pixels, static_cast<char>('1' + column), x + 12, 37,
+                            header);
+    }
+    for (std::size_t row = 0U;
+         row < app::confirmed_liga_stage_count / app::stages_per_liga; ++row) {
+        const auto y = button_y + static_cast<int>(row) * button_stride_y;
+        selector_draw_glyph(pixels, static_cast<char>('A' + row), 20, y + 3,
+                            header);
+        for (std::size_t column = 0U; column < app::stages_per_liga; ++column) {
+            const auto resource = row * app::stages_per_liga + column;
+            const auto x = button_x + static_cast<int>(column) * button_stride_x;
+            selector_fill_rect(pixels, x, y, button_width, button_height, border);
+            selector_fill_rect(pixels, x + 1, y + 1, button_width - 2,
+                               button_height - 2,
+                               resource == selected_resource ? selected : button);
+            selector_draw_glyph(pixels, static_cast<char>('1' + column),
+                                x + 12, y + 3, label);
+        }
+    }
+    return pixels;
+}
+
 struct GpuVertex {
     float position[3]{};
     float color[3]{};
@@ -277,6 +392,8 @@ struct NativeTrackRenderer::Impl {
     std::unique_ptr<GpuScene> scene;
     std::unique_ptr<GpuRaster> course_raster;
     std::unique_ptr<GpuRaster> course_minimap;
+    std::unique_ptr<GpuRaster> liga_stage_selector;
+    std::optional<std::size_t> liga_stage_selector_resource;
 
     explicit Impl(const NativeTrackRendererConfig& config) {
         (void)SDL_SetHint(SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER, "skip");
@@ -330,6 +447,7 @@ struct NativeTrackRenderer::Impl {
             (void)SDL_GL_MakeCurrent(window, context);
         course_raster.reset();
         course_minimap.reset();
+        liga_stage_selector.reset();
         scene.reset();
         if (raster_program != 0U) glDeleteProgram(raster_program);
         raster_program = 0U;
@@ -598,6 +716,32 @@ struct NativeTrackRenderer::Impl {
         glBindTexture(GL_TEXTURE_2D, 0);
         glUseProgram(0);
     }
+
+    void draw_liga_stage_selector(std::size_t selected_resource,
+                                  int viewport_width,
+                                  int viewport_height) {
+        const auto layout = liga_stage_selector_layout(viewport_width,
+                                                       viewport_height);
+        if (layout.width <= 0 || layout.height <= 0) return;
+        if (liga_stage_selector == nullptr ||
+            liga_stage_selector_resource != selected_resource) {
+            const auto pixels =
+                make_liga_stage_selector_pixels(selected_resource);
+            liga_stage_selector = make_course_raster(
+                liga_stage_selector_art_width, liga_stage_selector_art_height,
+                pixels);
+            liga_stage_selector_resource = selected_resource;
+        }
+        glDisable(GL_DEPTH_TEST);
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        glViewport(layout.x,
+                   viewport_height - layout.y - layout.height,
+                   layout.width, layout.height);
+        draw_raster_texture(*liga_stage_selector, false, {}, layout.width,
+                            layout.height);
+        glViewport(0, 0, viewport_width, viewport_height);
+        glEnable(GL_DEPTH_TEST);
+    }
 };
 
 NativeTrackRenderer::NativeTrackRenderer(const NativeTrackRendererConfig& config)
@@ -681,6 +825,10 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
         impl_->draw_raster_texture(*impl_->course_raster, false, {},
                                    raster_width, raster_height);
         glEnable(GL_DEPTH_TEST);
+        if (options.show_liga_stage_selector) {
+            impl_->draw_liga_stage_selector(options.selected_course_resource,
+                                            width, height);
+        }
         const auto error = glGetError();
         if (error != GL_NO_ERROR)
             throw std::runtime_error("OpenGL course raster draw failed with error " +
@@ -798,6 +946,10 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
             glViewport(0, 0, width, height);
             glEnable(GL_DEPTH_TEST);
         }
+    }
+    if (options.show_liga_stage_selector) {
+        impl_->draw_liga_stage_selector(options.selected_course_resource,
+                                        width, height);
     }
     const auto error = glGetError();
     if (error != GL_NO_ERROR)

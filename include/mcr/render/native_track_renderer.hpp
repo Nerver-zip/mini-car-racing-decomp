@@ -34,6 +34,8 @@ struct NativeTrackFrameOptions {
     bool show_world_axes{true};
     bool show_course_raster{};
     bool show_course_minimap{};
+    bool show_liga_stage_selector{};
+    std::size_t selected_course_resource{};
     std::optional<std::array<float, 2U>> course_minimap_marker_uv;
 };
 

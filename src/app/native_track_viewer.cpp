@@ -3,6 +3,7 @@
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/asphalt_duell_course_tile_map_renderer.hpp"
 #include "mcr/render/course_minimap_layout.hpp"
+#include "mcr/render/liga_stage_selector.hpp"
 #include "mcr/render/native_track_renderer.hpp"
 
 #include <algorithm>
@@ -40,6 +41,7 @@ struct Options {
     std::optional<std::array<std::int32_t, 2>> raster_camera;
     double raster_zoom{1.0};
     bool start_with_overview{};
+    bool start_with_stage_selector{};
     bool wireframe{};
     bool show_heightfield{true};
     bool show_triangle_mesh{};
@@ -92,6 +94,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << " [--mesh] [--free-camera|--source-grid] [--capture PATH.ppm]"
         << " [--camera X Y Z YAW_DEG PITCH_DEG] [--raster-camera X Y]"
         << " [--raster-zoom FACTOR] [--overview] [--low-view]\n"
+        << " [--stage-selector]\n"
         << "Loads one of the 35 verified Liga A-G course resources (0-34)\n"
         << "from a local datfile.dat; each Liga has five stages.\n"
         << "Default view: partial source-tile raster. Press V for a free camera"
@@ -113,6 +116,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Observed raster cameras: resource 0 (5143,1925), 1 (5751,2261),"
         << " 2 (5914,1463); other starts use tile-coverage navigation views.\n"
         << "Comma/period browse adjacent A-G stages; browsing stops at A1/G5.\n"
+        << "K toggles the clickable 7-by-5 Liga A-G stage selector.\n"
         << "Free-camera controls: WASD move over the course, Q/E lower/raise,"
         << " mouse-look while holding right mouse, Shift moves faster; R resets.\n"
         << "N toggles the decoded-tile mini-map in free-camera view; click a populated,"
@@ -173,6 +177,8 @@ void print_usage(std::ostream& out, const char* executable) {
             }
         } else if (arg == "--overview") {
             options.start_with_overview = true;
+        } else if (arg == "--stage-selector") {
+            options.start_with_stage_selector = true;
         } else if (arg == "--low-view") {
             options.start_low_angle_view = true;
             options.show_course_raster = false;
@@ -868,6 +874,7 @@ int run_viewer(const Options& options) {
     bool show_triangle_mesh = options.show_triangle_mesh;
     bool show_course_raster = options.show_course_raster;
     bool show_course_overview = options.start_with_overview;
+    bool show_liga_stage_selector = options.start_with_stage_selector;
     bool show_course_minimap = true;
     std::array<bool, SDL_SCANCODE_COUNT> key_down{};
     if (show_course_overview) {
@@ -896,6 +903,7 @@ int run_viewer(const Options& options) {
                   << " N toggles the live course mini-map in free-camera view;"
                   << " click a populated, projectable tile there"
                   << " to move the camera."
+                  << " K toggles the clickable 7-by-5 Liga A-G stage selector."
                   << " 0-9 selects a resource and"
                   << " comma/period browse Liga A-G stages (stop at A1/G5);"
                   << " F wireframe, H source-grid/heightfield surface,"
@@ -926,6 +934,54 @@ int run_viewer(const Options& options) {
         return static_cast<std::int32_t>(std::clamp<std::int64_t>(
             candidate, std::numeric_limits<std::int32_t>::min(),
             std::numeric_limits<std::int32_t>::max()));
+    };
+    const auto choose_course_resource = [&](std::size_t resource_id) {
+        if (!app::is_confirmed_liga_course_resource(resource_id)) return;
+        const bool was_overview = show_course_overview;
+        dragging_raster = false;
+        show_course_overview = false;
+        raster_drag_remainder_x = 0.0;
+        raster_drag_remainder_y = 0.0;
+        if (resource_id == loaded.resource_id) {
+            if (was_overview && show_course_raster) {
+                raster_coverage = update_course_raster(
+                    renderer, loaded, raster_view, raster_camera_source);
+            }
+            return;
+        }
+        select_course_candidate(
+            dat_file, index, resource_id, loaded, renderer, camera, raster_view,
+            raster_camera_source, raster_coverage, course_overview,
+            show_course_map_surface, options.raster_camera, options.camera_pose,
+            options.raster_zoom, low_angle_view);
+    };
+    const auto stage_selector_pointer = [&](float pointer_x, float pointer_y) {
+        int window_width = 0;
+        int window_height = 0;
+        int pixel_width = 0;
+        int pixel_height = 0;
+        if (!SDL_GetWindowSize(renderer.window(), &window_width,
+                               &window_height) ||
+            !SDL_GetWindowSizeInPixels(renderer.window(), &pixel_width,
+                                       &pixel_height)) {
+            throw std::runtime_error(
+                std::string("could not query track window size: ") +
+                SDL_GetError());
+        }
+        if (window_width <= 0 || window_height <= 0 || pixel_width <= 0 ||
+            pixel_height <= 0) {
+            return std::pair<bool, std::optional<std::size_t>>{false,
+                                                               std::nullopt};
+        }
+        const auto pixel_x = static_cast<double>(pointer_x) * pixel_width /
+                             window_width;
+        const auto pixel_y = static_cast<double>(pointer_y) * pixel_height /
+                             window_height;
+        const auto layout = render::liga_stage_selector_layout(pixel_width,
+                                                                pixel_height);
+        return std::pair<bool, std::optional<std::size_t>>{
+            layout.contains(pixel_x, pixel_y),
+            render::liga_stage_selector_resource_at(layout, pixel_x, pixel_y)};
     };
     const auto raster_content_rect = [](int window_width, int window_height,
                                         std::size_t source_width,
@@ -1284,6 +1340,8 @@ int run_viewer(const Options& options) {
                             !show_course_tile_map_overlay;
                     else if (key == SDLK_N)
                         show_course_minimap = !show_course_minimap;
+                    else if (key == SDLK_K)
+                        show_liga_stage_selector = !show_liga_stage_selector;
                     else if (key == SDLK_M) {
                         if (show_course_map_surface) {
                             show_course_map_surface = false;
@@ -1306,35 +1364,10 @@ int run_viewer(const Options& options) {
                         const auto selection =
                             app::adjacent_confirmed_liga_course_resource(
                                 loaded.resource_id, key == SDLK_PERIOD);
-                        if (selection) {
-                            dragging_raster = false;
-                            show_course_overview = false;
-                            raster_drag_remainder_x = 0.0;
-                            raster_drag_remainder_y = 0.0;
-                            select_course_candidate(
-                                dat_file, index, *selection, loaded, renderer,
-                                camera, raster_view,
-                                raster_camera_source, raster_coverage,
-                                course_overview,
-                                show_course_map_surface,
-                                options.raster_camera, options.camera_pose,
-                                options.raster_zoom, low_angle_view);
-                        }
+                        if (selection) choose_course_resource(*selection);
                     } else if (key >= SDLK_0 && key <= SDLK_9) {
                         const auto selection = static_cast<std::size_t>(key - SDLK_0);
-                        dragging_raster = false;
-                        show_course_overview = false;
-                        raster_drag_remainder_x = 0.0;
-                        raster_drag_remainder_y = 0.0;
-                        select_course_candidate(dat_file, index, selection, loaded,
-                                                renderer, camera, raster_view,
-                                                raster_camera_source, raster_coverage,
-                                                course_overview,
-                                                show_course_map_surface,
-                                                options.raster_camera,
-                                                options.camera_pose,
-                                                options.raster_zoom,
-                                                low_angle_view);
+                        choose_course_resource(selection);
                     }
                 }
                 if (show_course_raster && !show_course_overview) {
@@ -1381,7 +1414,15 @@ int run_viewer(const Options& options) {
                 change_raster_zoom(wheel_steps);
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                        event.button.button == SDL_BUTTON_LEFT) {
-                if (show_course_raster) {
+                const auto [selector_panel_hit, selector_resource] =
+                    show_liga_stage_selector
+                        ? stage_selector_pointer(event.button.x, event.button.y)
+                        : std::pair<bool, std::optional<std::size_t>>{
+                              false, std::nullopt};
+                if (selector_panel_hit) {
+                    if (selector_resource)
+                        choose_course_resource(*selector_resource);
+                } else if (show_course_raster) {
                     int window_width = 0;
                     int window_height = 0;
                     if (!SDL_GetWindowSize(renderer.window(), &window_width,
@@ -1546,6 +1587,8 @@ int run_viewer(const Options& options) {
         frame.show_course_raster = show_course_raster;
         frame.show_course_minimap = show_course_minimap &&
                                     !show_course_raster;
+        frame.show_liga_stage_selector = show_liga_stage_selector;
+        frame.selected_course_resource = loaded.resource_id;
         if (frame.show_course_minimap) {
             const auto linked_camera = show_course_map_surface
                 ? course_raster_camera_from_map_position(

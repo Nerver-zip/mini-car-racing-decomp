@@ -83,7 +83,8 @@ eGames Mini Car Racing remains out of scope
   overlay samples the decoded tile texture; otherwise it remains the orange
   diagnostic mesh. This inferred native visualization does not establish the
   original road draw path, UVs, or material. Neither camera mode claims the
-  original 3D transform.
+  original 3D transform. `K` opens a clickable 7-by-5 Liga A-G stage selector;
+  `--stage-selector` starts with it open.
 - At those three observed cameras, the original/native background comparison
   matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
   Their 1,319, 1,003, and 50 differences remain unexplained. The background

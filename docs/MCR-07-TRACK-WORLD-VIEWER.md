@@ -17,6 +17,10 @@ resources 0-4, 5-9, 10-14, 15-19, 20-24, 25-29, and 30-34, respectively.
 Each Liga has five stages. The special campaign Liga H/Moon is outside this
 viewer pass.
 
+Press `K` to open an on-window 7-by-5 stage selector. Each button directly
+loads its confirmed Liga A-G stage; `--stage-selector` starts with the panel
+open.
+
 The first three stages have captured original raster cameras:
 
 | Liga stage | Resource | Camera | Original/native background comparison |
@@ -147,6 +151,7 @@ that run.
 | Mouse wheel or + / - | Zoom from 50% to 400%, keeping the course point at the view center. |
 | Comma / period | Browse the previous / next confirmed A-G stage; browsing stops at A1 and G5. |
 | 0-9 | Load that resource directly. |
+| K | Toggle the clickable 7-by-5 Liga A-G stage selector; click a stage button to load it. |
 | O | Toggle the whole-course tile overview. Click a map cell to recenter the detail raster there. |
 | R | In raster view, reset to the selected resource's observed camera or tile-coverage navigation start and starting zoom. In free-camera view, reset over its corresponding raster location using the inferred projection. |
 | V | Switch between the raster and free camera. |
