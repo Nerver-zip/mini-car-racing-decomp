@@ -152,7 +152,7 @@ that run.
 | V | Switch between the raster and free camera. |
 | G | In heightfield view, toggle the survey and low-angle terrain-following presets. |
 | N / click the mini-map | Show or hide the live course mini-map; select a projectable populated tile in heightfield view or any tile in source-grid view. |
-| Free-camera view: left-click terrain | Move above the nearest intersected heightfield point, preserving camera yaw and pitch. |
+| Free-camera view: left-click visible surface | Move above the nearest hit on the heightfield, or on the diagnostic DAT course-face surface when `M` is enabled; preserve camera yaw and pitch. |
 | Free-camera view: WASD, Q/E | Move across the heightfield and change altitude; low-angle mode follows terrain while keeping at least 2.5 world units of clearance. |
 | Free-camera view: hold right mouse | Turn the camera with mouse movement. |
 | Shift | Move faster in free-camera view. |

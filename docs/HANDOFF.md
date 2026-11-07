@@ -55,8 +55,10 @@ eGames Mini Car Racing remains out of scope
   texture on, terrain outside its map footprint is slate blue; empty references
   remain magenta and unpopulated map cells gray. `T` off returns the
   elevation-color diagnostic. WASD moves across the heightfield, Q/E changes
-  altitude, right-mouse movement turns the camera, and left-clicking visible
-  terrain moves the camera above the picked heightfield point. This is a native
+  altitude, right-mouse movement turns the camera, and left-clicking a visible
+  surface moves the camera above its nearest hit. With `M` enabled, the picker
+  considers both the heightfield and the diagnostic DAT course-face surface;
+  this does not establish the original face surface's draw role. This is a native
   viewer control, not original-game input behavior. Reset maps the raster
   viewport center through the fitted affine transform when available. Its
   heading faces along the map's shorter axis toward the interior; this remains

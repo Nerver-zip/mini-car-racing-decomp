@@ -538,8 +538,12 @@ std::optional<double> sample_course_terrain_height(
     return height;
 }
 
-std::optional<std::array<double, 3>> intersect_course_terrain_ray(
-    const TrackWorldMesh& mesh, std::array<double, 3> ray_origin,
+namespace {
+
+std::optional<std::array<double, 3>> intersect_triangle_list_ray(
+    const std::vector<TrackRenderVertex>& vertices,
+    const std::vector<std::uint32_t>* indices,
+    std::array<double, 3> ray_origin,
     std::array<double, 3> ray_direction) noexcept {
     for (const auto coordinate : ray_origin) {
         if (!std::isfinite(coordinate)) return std::nullopt;
@@ -547,7 +551,9 @@ std::optional<std::array<double, 3>> intersect_course_terrain_ray(
     for (const auto component : ray_direction) {
         if (!std::isfinite(component)) return std::nullopt;
     }
-    if (mesh.terrain_indices.size() % 3U != 0U) return std::nullopt;
+    const auto element_count = indices != nullptr ? indices->size()
+                                                  : vertices.size();
+    if (element_count % 3U != 0U) return std::nullopt;
 
     const auto dot = [](const std::array<double, 3>& left,
                         const std::array<double, 3>& right) noexcept {
@@ -566,14 +572,18 @@ std::optional<std::array<double, 3>> intersect_course_terrain_ray(
     constexpr double edge_epsilon = 1.0e-10;
     auto closest_distance = std::numeric_limits<double>::infinity();
     std::optional<std::array<double, 3>> closest_hit;
-    for (std::size_t index = 0U; index < mesh.terrain_indices.size();
-         index += 3U) {
-        const auto first_index = mesh.terrain_indices[index];
-        const auto second_index = mesh.terrain_indices[index + 1U];
-        const auto third_index = mesh.terrain_indices[index + 2U];
-        if (first_index >= mesh.terrain_vertices.size() ||
-            second_index >= mesh.terrain_vertices.size() ||
-            third_index >= mesh.terrain_vertices.size()) {
+    for (std::size_t index = 0U; index < element_count; index += 3U) {
+        const auto first_index = indices != nullptr
+            ? static_cast<std::size_t>((*indices)[index])
+            : index;
+        const auto second_index = indices != nullptr
+            ? static_cast<std::size_t>((*indices)[index + 1U])
+            : index + 1U;
+        const auto third_index = indices != nullptr
+            ? static_cast<std::size_t>((*indices)[index + 2U])
+            : index + 2U;
+        if (first_index >= vertices.size() ||
+            second_index >= vertices.size() || third_index >= vertices.size()) {
             continue;
         }
         const auto to_double = [](const TrackRenderVertex& vertex) {
@@ -583,9 +593,9 @@ std::optional<std::array<double, 3>> intersect_course_terrain_ray(
                 static_cast<double>(vertex.position[2]),
             };
         };
-        const auto first = to_double(mesh.terrain_vertices[first_index]);
-        const auto second = to_double(mesh.terrain_vertices[second_index]);
-        const auto third = to_double(mesh.terrain_vertices[third_index]);
+        const auto first = to_double(vertices[first_index]);
+        const auto second = to_double(vertices[second_index]);
+        const auto third = to_double(vertices[third_index]);
         if (!std::isfinite(first[0]) || !std::isfinite(first[1]) ||
             !std::isfinite(first[2]) || !std::isfinite(second[0]) ||
             !std::isfinite(second[1]) || !std::isfinite(second[2]) ||
@@ -642,6 +652,46 @@ std::optional<std::array<double, 3>> intersect_course_terrain_ray(
         closest_hit = hit;
     }
     return closest_hit;
+}
+
+} // namespace
+
+std::optional<std::array<double, 3>> intersect_course_terrain_ray(
+    const TrackWorldMesh& mesh, std::array<double, 3> ray_origin,
+    std::array<double, 3> ray_direction) noexcept {
+    return intersect_triangle_list_ray(mesh.terrain_vertices,
+                                       &mesh.terrain_indices, ray_origin,
+                                       ray_direction);
+}
+
+std::optional<CourseSurfaceHit> intersect_course_surface_ray(
+    const TrackWorldMesh& mesh, std::array<double, 3> ray_origin,
+    std::array<double, 3> ray_direction,
+    bool include_course_faces) noexcept {
+    const auto terrain_hit = intersect_course_terrain_ray(
+        mesh, ray_origin, ray_direction);
+    std::optional<CourseSurfaceHit> closest;
+    if (terrain_hit) {
+        closest = CourseSurfaceHit{*terrain_hit,
+                                   CourseSurfaceKind::heightfield};
+    }
+    if (!include_course_faces) return closest;
+
+    const auto face_hit = intersect_triangle_list_ray(
+        mesh.triangle_vertices, nullptr, ray_origin, ray_direction);
+    if (!face_hit) return closest;
+
+    const auto squared_distance = [&](const std::array<double, 3>& position) {
+        const auto dx = position[0] - ray_origin[0];
+        const auto dy = position[1] - ray_origin[1];
+        const auto dz = position[2] - ray_origin[2];
+        return dx * dx + dy * dy + dz * dz;
+    };
+    if (!closest || squared_distance(*face_hit) <=
+                        squared_distance(closest->position)) {
+        closest = CourseSurfaceHit{*face_hit, CourseSurfaceKind::course_faces};
+    }
+    return closest;
 }
 
 std::optional<std::array<double, 5>>

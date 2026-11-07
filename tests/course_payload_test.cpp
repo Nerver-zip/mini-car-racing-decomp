@@ -147,6 +147,11 @@ int test_course_terrain_ray_intersection() {
     };
     mesh.terrain_indices = {0U, 1U, 3U, 0U, 3U, 2U,
                             4U, 5U, 7U, 4U, 7U, 6U};
+    mesh.triangle_vertices = {
+        make_vertex({-2.0F, -2.0F, 1.0F}),
+        make_vertex({2.0F, -2.0F, 1.0F}),
+        make_vertex({0.0F, 2.0F, 1.0F}),
+    };
 
     const auto hit = mcr::render::intersect_course_terrain_ray(
         mesh, {0.25, -0.25, 2.0}, {0.0, 0.0, -1.0});
@@ -160,6 +165,30 @@ int test_course_terrain_ray_intersection() {
         mcr::render::intersect_course_terrain_ray(
             mesh, {0.25, -0.25, 2.0}, {0.0, 0.0, 1.0})) {
         return 32;
+    }
+    const auto heightfield_hit = mcr::render::intersect_course_surface_ray(
+        mesh, {0.0, 0.0, 2.0}, {0.0, 0.0, -1.0}, false);
+    const auto face_hit = mcr::render::intersect_course_surface_ray(
+        mesh, {0.0, 0.0, 2.0}, {0.0, 0.0, -1.0}, true);
+    if (!heightfield_hit ||
+        heightfield_hit->surface != mcr::render::CourseSurfaceKind::heightfield ||
+        std::abs(heightfield_hit->position[2]) > 1.0e-9 || !face_hit ||
+        face_hit->surface != mcr::render::CourseSurfaceKind::course_faces ||
+        std::abs(face_hit->position[2] - 1.0) > 1.0e-9) {
+        return 34;
+    }
+    const auto terrain_only_hit = mcr::render::intersect_course_surface_ray(
+        mesh, {-0.75, 0.75, 2.0}, {0.0, 0.0, -1.0}, true);
+    if (!terrain_only_hit ||
+        terrain_only_hit->surface != mcr::render::CourseSurfaceKind::heightfield ||
+        std::abs(terrain_only_hit->position[2]) > 1.0e-9) {
+        return 36;
+    }
+    if (mcr::render::intersect_course_surface_ray(
+            mesh, {3.0, 0.0, 2.0}, {0.0, 0.0, -1.0}, true) ||
+        mcr::render::intersect_course_surface_ray(
+            mesh, {0.0, 0.0, 2.0}, {0.0, 0.0, 1.0}, true)) {
+        return 35;
     }
     return 0;
 }

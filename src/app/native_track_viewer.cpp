@@ -887,7 +887,8 @@ int run_viewer(const Options& options) {
                   << " O shows whole-course overview and click recenters;"
                   << " R resets to the track start. V toggles source raster/free camera."
                   << " Free camera: WASD across the course, Q/E altitude,"
-                  << " left-click terrain to move there, RMB mouse look,"
+                  << " left-click visible surface to move there,"
+                  << " RMB mouse look,"
                   << " Shift fast; G switches survey/low-angle"
                   << " presets. Low-angle WASD follows sampled terrain; Q/E"
                   << " adjusts clearance."
@@ -1033,8 +1034,8 @@ int run_viewer(const Options& options) {
         }
         return true;
     };
-    const auto move_free_camera_to_terrain = [&](float pointer_x,
-                                                 float pointer_y) {
+    const auto move_free_camera_to_visible_surface = [&](float pointer_x,
+                                                          float pointer_y) {
         int window_width = 0;
         int window_height = 0;
         int pixel_width = 0;
@@ -1059,22 +1060,30 @@ int run_viewer(const Options& options) {
         const auto direction = camera.ray_direction_for_pixel(
             pixel_x, pixel_y, pixel_width, pixel_height);
         if (!direction) return false;
-        const auto hit = render::intersect_course_terrain_ray(
-            loaded.world_mesh, camera.position(), *direction);
+        const auto hit = render::intersect_course_surface_ray(
+            loaded.world_mesh, camera.position(), *direction,
+            show_triangle_mesh);
         if (!hit) return false;
 
         const auto clearance = low_angle_view
             ? render::course_low_angle_camera_clearance
             : 8.0;
         const std::array<double, 3> camera_position{
-            (*hit)[0], (*hit)[1], (*hit)[2] + clearance};
+            hit->position[0], hit->position[1],
+            hit->position[2] + clearance};
         camera.set_pose(camera_position, camera.yaw_degrees(),
                         camera.pitch_degrees());
-        raster_camera_source = "terrain click";
+        raster_camera_source = "surface click";
         std::ostringstream message;
-        message << "free_camera_pick=terrain resource=" << loaded.resource_id
+        message << "free_camera_pick=visible_surface resource="
+                << loaded.resource_id
+                << " source="
+                << (hit->surface == render::CourseSurfaceKind::course_faces
+                        ? "course_faces"
+                        : "heightfield")
                 << " hit_world=" << std::fixed << std::setprecision(3)
-                << (*hit)[0] << ',' << (*hit)[1] << ',' << (*hit)[2]
+                << hit->position[0] << ',' << hit->position[1] << ','
+                << hit->position[2]
                 << " camera_world=" << camera_position[0] << ','
                 << camera_position[1] << ',' << camera_position[2]
                 << " clearance=" << clearance << '\n';
@@ -1407,7 +1416,7 @@ int run_viewer(const Options& options) {
                             event.button.x, event.button.y);
                     if (!minimap_selected && show_heightfield &&
                         !show_course_map_surface) {
-                        (void)move_free_camera_to_terrain(
+                        (void)move_free_camera_to_visible_surface(
                             event.button.x, event.button.y);
                     }
                 }

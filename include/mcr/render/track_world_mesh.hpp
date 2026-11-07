@@ -125,12 +125,31 @@ apply_course_tile_map_grid_surface(
     const TrackWorldMesh& mesh,
     std::array<double, 2> world_position) noexcept;
 
+enum class CourseSurfaceKind : std::uint8_t {
+    heightfield,
+    course_faces,
+};
+
+struct CourseSurfaceHit {
+    std::array<double, 3> position{};
+    CourseSurfaceKind surface{};
+};
+
 // Returns the nearest nonnegative intersection between a ray and the exact
 // heightfield triangles used by the native track renderer.
 [[nodiscard]] std::optional<std::array<double, 3>>
 intersect_course_terrain_ray(
     const TrackWorldMesh& mesh, std::array<double, 3> ray_origin,
     std::array<double, 3> ray_direction) noexcept;
+
+// Returns the nearest forward ray hit on the rendered heightfield and, when
+// enabled, the diagnostic DAT course-face surface. The face surface has no
+// claimed original draw role.
+[[nodiscard]] std::optional<CourseSurfaceHit>
+intersect_course_surface_ray(
+    const TrackWorldMesh& mesh, std::array<double, 3> ray_origin,
+    std::array<double, 3> ray_direction,
+    bool include_course_faces) noexcept;
 
 // Places a top-down camera over the source-grid location at the center of a
 // raster viewport. One world unit equals one map cell.
