@@ -275,10 +275,12 @@ mostly unfilled; F stages 2–4 share road or terrain features. Liga G stages
 not mapped to a visible category or runtime selection. Per owner confirmation,
 each Liga has five stages. The owner describes Moon as special Liga H,
 reachable only after deep campaign progress; that route remains unverified.
-The pinned EXE maps localized text ID `0xbf` to `Season: Moon` / `Saison:
-Mond`; `FUN_0041b140` loads that ID from paths that also touch the selector
-row/slot state. The row-7 handler branch and row-8 boundary are static leads,
-not proof that row 7 is Moon or unlocked. Continue tracing all categories and
+The pinned EXE maps localized string-table key `0xbf` to `Season: Moon` /
+`Saison: Mond`; separately, `FUN_0041b140` requests DAT resource IDs
+`0xbe`–`0xc1`, and its caller `FUN_0041ac40` also queries the row/slot
+candidate. This numeric overlap is not a verified mapping. The row-7 handler
+branch, row-8 boundary, and desaturated row-7 previews are static leads, not
+proof that row 7 is Moon or unlocked. Continue tracing all categories and
 modes, then seek isolated campaign runtime evidence for row 7. One direct
 lookup sample for Liga G stage 1
 observed row 6, slot 0 returning candidate 30; other live stages and row 7
@@ -443,9 +445,10 @@ source. In parallel, connect the moving vehicle pose to the native course
 background, capture a non-empty runtime face query, improve incomplete default
 map views, and inspect remaining raster differences across camera/clip states.
 Complete the selector/campaign inventory beyond Liga G. The pinned EXE's
-Moon-text ID and row-7 branch, plus desaturated row-7 candidate previews, make
-a Moon hypothesis plausible. The next track probe must establish the displayed
-category and selected resource through runtime evidence.
+Moon string-table key, row-7 branch, and desaturated row-7 candidate previews
+make a Moon hypothesis plausible; the numeric resource-ID overlap is not a
+verified link. The next track probe must establish the displayed category and
+selected resource through runtime evidence.
 
 ## M2 — Native vertical slice (weeks)
 

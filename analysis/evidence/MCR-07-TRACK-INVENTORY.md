@@ -56,12 +56,12 @@ the complete track inventory from the candidate table alone. ID 40 is absent
 from these two tables; this does not prove it is unavailable through every
 possible game path.
 
-Pinned-EXE follow-up evidence now shows localized text ID `0xbf` resolves to
-`Season: Moon` / `Saison: Mond` and is loaded by `FUN_0041b140`. Its caller
-`FUN_0041ac40` also fetches the current row/slot candidate, and the
-`FUN_00419580` update path has a row-7 branch followed by a row-8 boundary.
-These facts do not correlate Moon with row 7 or prove campaign availability;
-the complete inventory remains open.
+Pinned-EXE follow-up evidence shows localized string-table key `0xbf` resolves
+to `Season: Moon` / `Saison: Mond`. Separately, code requests DAT resource IDs
+`0xbe`–`0xc1`; the shared numeric ID and a common caller with the row/slot
+lookup do not correlate Moon with row 7. The `FUN_00419580` update path has a
+row-7 branch followed by a row-8 boundary, but this does not prove campaign
+availability. The complete inventory remains open.
 
 `FUN_0044ed60` (RVA `0x4ed60`) reads 12-byte triples from ordinary table VA
 `0x46cbb8` (RVA `0x2cbb8`) for row indices 0–7, and from special table VA
@@ -80,20 +80,33 @@ In `FUN_00419580` (RVA `0x19580`), event values 1 and 5 enter the slot-update pa
 
 ## Moon text and row-7 static lead (2026-11-07)
 
-The pinned EXE's localized text table maps ID `0xbf` to `Season: Moon` at VA
-`0x46a9bc` and `Saison: Mond` at VA `0x46a9ac`. A complete read at VA
-`0x46a004` contains that ID and both string pointers (`ev_6ed6a5ad42e2378cb0a8627ed0ef051dac35203feb9082741e0dd198b8b9dd15`); the
-string bytes were read at VA `0x46a9ac` (`ev_c4f18bc2bfdc5934c875d461d24b05ea884bb03b0f9117cfe63e09d5f93adf2e`).
-`FUN_0041b140` (RVA `0x1b140`) passes text IDs `0xbe`–`0xc1` to
-`FUN_00442d00`, including `0xbf`. It is called at VAs `0x419108` and
-`0x41b01a`; the first call is inside `FUN_00419000` and the second is inside
-`FUN_0041ac40`, which also fetches the current row/slot candidate with
-`FUN_0044ed60`. Evidence: `FUN_00419000` dossier
+The pinned EXE's localized string table maps key `0xbf` to `Season: Moon` at
+VA `0x46a9bc` and `Saison: Mond` at VA `0x46a9ac`. A complete read at VA
+`0x46a004` contains that key and both string pointers
+(`ev_6ed6a5ad42e2378cb0a8627ed0ef051dac35203feb9082741e0dd198b8b9dd15`); the
+string bytes were read at VA `0x46a9ac`
+(`ev_c4f18bc2bfdc5934c875d461d24b05ea884bb03b0f9117cfe63e09d5f93adf2e`).
+
+Separately, `FUN_0041b140` (RVA `0x1b140`) calls `FUN_00442d00` with numeric
+resource IDs `0xbe`–`0xc1`. The `FUN_00442d00` dossier shows it selects and
+caches DAT resources through `FUN_0042c800`
+(`ev_0c74cc1a0c9ad909c18da13dd550fc61b8625e75362e4de91d6185ed4a72eeaa`).
+`FUN_0041b140` is called at VAs `0x419108` and `0x41b01a`; the first call is
+inside `FUN_00419000` and the second is inside `FUN_0041ac40`, which also
+fetches the current row/slot candidate with `FUN_0044ed60`. Evidence:
+`FUN_00419000` dossier
 `ev_9104d82dd23878aa539ec1a238df97cbe7eb9812f9d0676277b3ce79b0563a97`, function dossier
 `ev_ea95c176afb02235a39fb4b6738fcd2a96fb07521320192d27b4329a90537cdb`,
 caller references `ev_bdd71003af634894fe4755600c5c63e7bea64410addfd33cee880353ba4a332d`,
 and `FUN_0041ac40` dossier
 `ev_8fb85c7c6426053b8d8e1bdabd2313afe4a6ba264eb3c23dc276ba18db2be8e0`.
+
+This numeric overlap and shared caller are not a semantic link. The canonical
+DAT catalog identifies resource 191 as 2,561 bytes (offset `304897323`);
+the raw entry hash is
+`0dbf6f831d60105c4b0e9f213ed4ca197f15ebd9b2ea69a590ab748d3d4831c4`.
+An ASCII scan found no `Moon` or `Season` string in that entry, which does not
+classify its non-text payload.
 
 The `FUN_00419580` assembly has a row-7-specific branch at VAs `0x419bb9`
 and `0x419c09`, then checks for row 8 at `0x41a0ea` and `0x41a149` after
