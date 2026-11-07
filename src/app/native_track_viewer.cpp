@@ -397,9 +397,13 @@ constexpr std::array<std::uint32_t, 3U> observed_rgb565_masks{
             ", resource offset " + std::to_string(error.resource_offset) +
             " (error " + std::to_string(static_cast<int>(error.code)) + ")");
     }
-    std::cout << "course_overview=tile-average candidate_resource="
+    std::cout << "course_overview=decoded-tile-texture candidate_resource="
               << course.resource_id << " size=" << overview->width << 'x'
-              << overview->height << " origin=" << overview->minimum_column
+              << overview->height << " texture="
+              << overview->tile_texture_width << 'x'
+              << overview->tile_texture_height << " pixels_per_cell="
+              << overview->tile_texture_pixels_per_cell
+              << " origin=" << overview->minimum_column
               << ',' << overview->minimum_row << " referenced_tiles="
               << overview->referenced_tile_cells << " empty_references="
               << overview->empty_pattern_reference_cells << " unpopulated_cells="
@@ -605,57 +609,104 @@ void reset_course_free_camera(
     std::cout << reset_message.str();
 }
 
-[[nodiscard]] std::vector<std::uint16_t> overview_pixels_with_viewport(
+struct OverviewTexture {
+    std::size_t width{};
+    std::size_t height{};
+    std::vector<std::uint16_t> pixels;
+};
+
+[[nodiscard]] OverviewTexture overview_texture_with_viewport(
     const render::AsphaltDuellCourseTileMapOverview& overview,
     const app::CourseRasterView& view) {
-    auto pixels = overview.pixels;
+    const auto scale = overview.tile_texture_pixels_per_cell;
+    const auto has_tile_texture =
+        scale > 0U && overview.width > 0U && overview.height > 0U &&
+        overview.width <= std::numeric_limits<std::size_t>::max() / scale &&
+        overview.height <= std::numeric_limits<std::size_t>::max() / scale &&
+        overview.tile_texture_width == overview.width * scale &&
+        overview.tile_texture_height == overview.height * scale &&
+        overview.tile_texture_height > 0U &&
+        overview.tile_texture_width <=
+            std::numeric_limits<std::size_t>::max() /
+                overview.tile_texture_height &&
+        overview.tile_texture_pixels.size() ==
+            overview.tile_texture_width * overview.tile_texture_height;
+    const auto raster_scale = has_tile_texture ? scale : 1U;
+    OverviewTexture texture{
+        has_tile_texture ? overview.tile_texture_width : overview.width,
+        has_tile_texture ? overview.tile_texture_height : overview.height,
+        has_tile_texture ? overview.tile_texture_pixels : overview.pixels};
+    if (texture.width == 0U || texture.height == 0U) return texture;
+
     const auto extent = view.extent(course_raster_width, course_raster_height);
     const auto floor_tile = [](std::int64_t coordinate) {
         return coordinate >= 0 ? coordinate / 16 : (coordinate - 15) / 16;
     };
-    const auto left = floor_tile(view.camera_x) - overview.minimum_column;
-    const auto top = floor_tile(view.camera_y) -
-                     static_cast<std::int64_t>(overview.minimum_row);
-    const auto right = floor_tile(static_cast<std::int64_t>(view.camera_x) +
-                                  static_cast<std::int64_t>(extent[0]) - 1) -
-                      overview.minimum_column;
-    const auto bottom = floor_tile(static_cast<std::int64_t>(view.camera_y) +
-                                   static_cast<std::int64_t>(extent[1]) - 1) -
-                        static_cast<std::int64_t>(overview.minimum_row);
+    const auto left_cell = floor_tile(view.camera_x) - overview.minimum_column;
+    const auto top_cell = floor_tile(view.camera_y) -
+                          static_cast<std::int64_t>(overview.minimum_row);
+    const auto right_cell = floor_tile(
+        static_cast<std::int64_t>(view.camera_x) +
+        static_cast<std::int64_t>(extent[0]) - 1) - overview.minimum_column;
+    const auto bottom_cell = floor_tile(
+        static_cast<std::int64_t>(view.camera_y) +
+        static_cast<std::int64_t>(extent[1]) - 1) -
+                            static_cast<std::int64_t>(overview.minimum_row);
+    if (left_cell > right_cell || top_cell > bottom_cell) return texture;
+
+    const auto left = left_cell * static_cast<std::int64_t>(raster_scale);
+    const auto top = top_cell * static_cast<std::int64_t>(raster_scale);
+    const auto right = (right_cell + 1) *
+                           static_cast<std::int64_t>(raster_scale) -
+                       1;
+    const auto bottom = (bottom_cell + 1) *
+                            static_cast<std::int64_t>(raster_scale) -
+                        1;
     constexpr std::uint16_t viewport_border = 0x07ffU;
     const auto set_pixel = [&](std::int64_t x, std::int64_t y) {
         if (x < 0 || y < 0 ||
-            x >= static_cast<std::int64_t>(overview.width) ||
-            y >= static_cast<std::int64_t>(overview.height)) {
+            x >= static_cast<std::int64_t>(texture.width) ||
+            y >= static_cast<std::int64_t>(texture.height)) {
             return;
         }
-        pixels[static_cast<std::size_t>(y) * overview.width +
+        texture.pixels[static_cast<std::size_t>(y) * texture.width +
                static_cast<std::size_t>(x)] = viewport_border;
     };
-    for (auto x = std::max<std::int64_t>(left, 0);
-         x <= std::min<std::int64_t>(right,
-                                     static_cast<std::int64_t>(overview.width) - 1);
-         ++x) {
-        set_pixel(x, top);
-        set_pixel(x, bottom);
+    const auto draw_horizontal = [&](std::int64_t y) {
+        for (auto x = std::max<std::int64_t>(left, 0);
+             x <= std::min<std::int64_t>(
+                      right, static_cast<std::int64_t>(texture.width) - 1);
+             ++x) {
+            set_pixel(x, y);
+        }
+    };
+    const auto draw_vertical = [&](std::int64_t x) {
+        for (auto y = std::max<std::int64_t>(top, 0);
+             y <= std::min<std::int64_t>(
+                      bottom, static_cast<std::int64_t>(texture.height) - 1);
+             ++y) {
+            set_pixel(x, y);
+        }
+    };
+    // At fit-to-window scale, one tile's width keeps the outline visible.
+    const auto viewport_border_width =
+        static_cast<std::int64_t>(raster_scale);
+    for (std::int64_t offset = 0; offset < viewport_border_width; ++offset) {
+        draw_horizontal(top + offset);
+        draw_horizontal(bottom - offset);
+        draw_vertical(left + offset);
+        draw_vertical(right - offset);
     }
-    for (auto y = std::max<std::int64_t>(top, 0);
-         y <= std::min<std::int64_t>(bottom,
-                                     static_cast<std::int64_t>(overview.height) - 1);
-         ++y) {
-        set_pixel(left, y);
-        set_pixel(right, y);
-    }
-    return pixels;
+    return texture;
 }
 
 void display_course_overview(
     render::NativeTrackRenderer& renderer,
     const render::AsphaltDuellCourseTileMapOverview& overview,
     const app::CourseRasterView& view) {
-    const auto pixels = overview_pixels_with_viewport(overview, view);
-    renderer.replace_course_raster_rgb565(overview.width, overview.height,
-                                          pixels);
+    const auto texture = overview_texture_with_viewport(overview, view);
+    renderer.replace_course_raster_rgb565(texture.width, texture.height,
+                                          texture.pixels);
 }
 
 [[nodiscard]] std::string camera_source_label(

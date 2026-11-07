@@ -44,16 +44,17 @@ inline constexpr std::uint16_t asphalt_duell_overview_empty_reference_pixel =
 
 // One source-derived average color per DAT tile cell. Empty references are
 // magenta and cells outside a row's map bounds are gray so missing data stays
-// visible in the overview.
+// visible in the compact map view.
 struct AsphaltDuellCourseTileMapOverview {
     std::size_t width{};
     std::size_t height{};
     std::int32_t minimum_column{};
     std::size_t minimum_row{};
     std::vector<std::uint16_t> pixels;
-    // RGB565 source-tile pixels in row-major map order. The output resolution
-    // per map cell is recorded below (16, 8, 4, 2, or 1 pixels per side) and
-    // is reduced as needed to stay within the bounded texture size.
+    // RGB565 source-tile pixels in row-major map order, used by the detailed
+    // whole-course overview and free-camera map. The output resolution per map
+    // cell is recorded below (16, 8, 4, 2, or 1 pixels per side) and is reduced
+    // as needed to stay within the bounded texture size.
     std::size_t tile_texture_width{};
     std::size_t tile_texture_height{};
     std::size_t tile_texture_pixels_per_cell{};
@@ -102,8 +103,8 @@ render_asphalt_duell_course_tile_map_rgb565(
     const AsphaltDuellPixelFormatFields& pixel_format,
     const AsphaltDuellCourseTileMapRequest& request);
 
-// Builds a coarse whole-course overview with one averaged RGB565 pixel per
-// tile. This is a navigation aid; it is not an original game rendering mode.
+// Builds a whole-course tile overview with average RGB565 cells and a bounded
+// source-pixel texture. This is a navigation aid, not an original game render.
 [[nodiscard]] AsphaltDuellCourseTileMapOverviewResult
 render_asphalt_duell_course_tile_map_overview_rgb565(
     const mcr::formats::AsphaltDuellCoursePayloadView& course,

@@ -249,8 +249,9 @@ Established for the pinned course resources and renderer path:
   pixels. All 35 current raster starting views have complete tile references
   (1,230/1,230 cells for resources 0-2 and 1,160/1,160 for resources 3-34),
   with no unpopulated cells, empty references, or uncovered black pixels. A
-  whole-course overview averages each decoded tile's RGB565 output into a map
-  cell and supports click-to-recenter navigation;
+  whole-course overview uses decoded tile RGB565 pixels at a bounded per-cell
+  resolution of 16, 8, 4, 2, or 1 pixels per side and supports
+  click-to-recenter navigation;
   it is not an original rendering mode or 3D output. The 35
   per-stage original/native panels cover exactly five stages per Liga for
   A–G. Repeated selector-preview frames show one animated circuit and are not

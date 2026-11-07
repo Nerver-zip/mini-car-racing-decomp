@@ -42,9 +42,10 @@ eGames Mini Car Racing remains out of scope
   arrow keys, WASD, Shift+arrows, and PageUp/PageDown pan the raster. Mouse-wheel
   and `+`/`-` zoom from 50%-400% around the viewport center; `R` restores the
   selected resource's observed camera or derived navigation start. `--raster-zoom`
-  sets that zoom. `O` or `--overview` opens the full map as one average RGB565
-  color per decoded tile, with empty references and unpopulated cells marked
-  separately; clicking a tile recenters the detail raster. This overview is a
+  sets that zoom. `O` or `--overview` opens the full map using decoded RGB565
+  tile pixels at the bounded 16/8/4/2/1-pixel-per-cell resolution, with empty
+  references and unpopulated cells marked separately; a cyan outline marks the
+  detail viewport and clicking a tile recenters it. This overview is a
   navigation aid, not an original display mode or a 3D reconstruction. `V` or
   `--free-camera` opens the decoded heightfield with the RGB565 course tiles
   projected over it. On each track, three color masks are tried to fit an

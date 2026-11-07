@@ -32,12 +32,13 @@ the map centroid. These starts are not original game cameras. Supplying
 `--raster-camera X Y` overrides the starting and reset position for the
 selected resource.
 
-Press `O` or pass `--overview` to show the whole course tile map. Each map cell
-is colored by the average RGB565 output of its decoded tile; empty pattern
-references are magenta, unpopulated cells are gray, and a cyan rectangle marks
-the current detail viewport. Click a map cell to center the detail raster on
-that tile. This is a source-derived navigation aid, not an original-game
-rendering mode or a reconstructed 3D scene.
+Press `O` or pass `--overview` to show the whole course tile map using decoded
+RGB565 tile pixels. Each map cell keeps up to 16×16 source pixels; large maps
+downsample to 8×8, 4×4, 2×2, or 1×1 pixels per cell to stay within the bounded
+texture size. Empty pattern references are magenta, unpopulated cells are gray,
+and a cyan outline marks the current detail viewport. Click a map cell to center
+the detail raster on that tile. This is a source-derived navigation aid, not an
+original-game rendering mode or a reconstructed 3D scene.
 
 ## Black-region diagnostics
 
