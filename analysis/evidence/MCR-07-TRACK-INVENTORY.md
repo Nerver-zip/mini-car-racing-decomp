@@ -56,6 +56,13 @@ the complete track inventory from the candidate table alone. ID 40 is absent
 from these two tables; this does not prove it is unavailable through every
 possible game path.
 
+Pinned-EXE follow-up evidence now shows localized text ID `0xbf` resolves to
+`Season: Moon` / `Saison: Mond` and is loaded by `FUN_0041b140`. Its caller
+`FUN_0041ac40` also fetches the current row/slot candidate, and the
+`FUN_00419580` update path has a row-7 branch followed by a row-8 boundary.
+These facts do not correlate Moon with row 7 or prove campaign availability;
+the complete inventory remains open.
+
 `FUN_0044ed60` (RVA `0x4ed60`) reads 12-byte triples from ordinary table VA
 `0x46cbb8` (RVA `0x2cbb8`) for row indices 0–7, and from special table VA
 `0x46cf78` (RVA `0x2cf78`) for row index `-1`. The first dword is treated as
@@ -70,6 +77,31 @@ references are for EXE SHA-256
 `FUN_0041ac40` (RVA `0x1ac40`) calls `FUN_0044ed60` at VA `0x41ade2` and `0x41aea7` using owner fields `+0x3054` and `+0x3058`. Its instructions at VA `0x41aebc` and `0x41aec5` calculate `row * 10 + slot`. Evidence IDs: pseudocode `ev_a143bceda5f65484fa39503f4268e95f7f728acf54bd067ac31ef6e757bdcf47`; assembly `ev_c93b8d846115c54254d1e2f7f704eb4ba97e1e78c317de94153f2764aaa20d3f`; and the two call and index instructions `ev_19dd7c330521c17dcae925395e03d151450505206204fde1f1211ab31999cedb`, `ev_eb22c48e712eb843f2d3611ed94605a61efc48b2808aa0bf2843f59e27ca751b`, `ev_7bb177f774d62e817653322e3e1d9fd387ed8c63e7dbcd495494d920c151b862`, and `ev_8c877ee2f4718a4a3a8177f4847ce1e2214c45a335be65f2154731a68bf7b431`.
 
 In `FUN_00419580` (RVA `0x19580`), event values 1 and 5 enter the slot-update path at VA `0x419f3c–0x419f5c`: it increments owner `+0x3058`, compares the result with 10, and takes the within-row branch for values below 10. At VA `0x419fa6–0x419fa7` it increments `+0x3054`; at `0x419fe0` it resets `+0x3058` to zero. This establishes a ten-position index in that handler path. It does not establish that every position is a different visible stage or that those event values correspond to the selector's `>` control. Instruction evidence IDs are `ev_54336bf030a0a64fc68241a2e119793cc524335e9138a6f8f8bcc50cf6e81b57`, `ev_f768a2f3bb19f0be32e5baf53f4997ed3a77f23c8595b8bb5bcf40794bb24e1c`, `ev_acf41a351d533e021f20f6679537936f0876c40bd52c9bd766a30582ff79b936`, `ev_ec812f245436c5669b9727ae8698ae0636a3789fc094041113be25998cef5309`, `ev_6725e0f0de05a16c69911566b79dad684d3ea37263b6a2cb8d3a373f13409d76`, `ev_af4746d5f87c1418386697834f87ce547323e2e706531625f6c2538af2ba3bda`, and `ev_ff7a0ad64380ac4a65d664db843d97abadcbad5125ae8c3b6dc0042968673bac`.
+
+## Moon text and row-7 static lead (2026-11-07)
+
+The pinned EXE's localized text table maps ID `0xbf` to `Season: Moon` at VA
+`0x46a9bc` and `Saison: Mond` at VA `0x46a9ac`. A complete read at VA
+`0x46a004` contains that ID and both string pointers (`ev_6ed6a5ad42e2378cb0a8627ed0ef051dac35203feb9082741e0dd198b8b9dd15`); the
+string bytes were read at VA `0x46a9ac` (`ev_c4f18bc2bfdc5934c875d461d24b05ea884bb03b0f9117cfe63e09d5f93adf2e`).
+`FUN_0041b140` (RVA `0x1b140`) passes text IDs `0xbe`–`0xc1` to
+`FUN_00442d00`, including `0xbf`. It is called at VAs `0x419108` and
+`0x41b01a`; the first call is inside `FUN_00419000` and the second is inside
+`FUN_0041ac40`, which also fetches the current row/slot candidate with
+`FUN_0044ed60`. Evidence: `FUN_00419000` dossier
+`ev_9104d82dd23878aa539ec1a238df97cbe7eb9812f9d0676277b3ce79b0563a97`, function dossier
+`ev_ea95c176afb02235a39fb4b6738fcd2a96fb07521320192d27b4329a90537cdb`,
+caller references `ev_bdd71003af634894fe4755600c5c63e7bea64410addfd33cee880353ba4a332d`,
+and `FUN_0041ac40` dossier
+`ev_8fb85c7c6426053b8d8e1bdabd2313afe4a6ba264eb3c23dc276ba18db2be8e0`.
+
+The `FUN_00419580` assembly has a row-7-specific branch at VAs `0x419bb9`
+and `0x419c09`, then checks for row 8 at `0x41a0ea` and `0x41a149` after
+the row increment. This supports row 7 being processed by that static path;
+it does not identify the path as the campaign selector or prove that row 7
+is Moon. Row 7 candidates 35–39, their visible label, and deep-campaign
+availability remain uncorrelated. The function dossier, including assembly,
+is `ev_b715823daa3529947906b861e89bd6bcb533e346880ff4f4f89d13ca915e0c0a`.
 
 ## Per-candidate coverage
 

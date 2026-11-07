@@ -269,11 +269,13 @@ Not established:
   20–24, Liga F stages 1–5 with IDs 25–29, and Liga G stages 1–5 with IDs
   30–34. The direct row-6/slot-0 sample covers G stage 1; live row/slot fields
   for other stages were not sampled. Original race captures and resource
-  correlations for categories beyond Liga G remain open and are deferred for
-  the current A–G pass. Repeated selector preview frames show one animated
-  circuit, not extra stages. The owner describes Moon as special Liga H,
+  correlations for categories beyond Liga G remain open. Repeated selector
+  preview frames show one animated circuit, not extra stages. The owner
+  describes Moon as special Liga H,
   reachable only after deep campaign progress; its route and relationship to
-  static candidate rows remain unverified and deferred. Ordinary row 7
+  static candidate rows remain unverified. The pinned EXE maps text ID `0xbf`
+  to `Season: Moon` / `Saison: Mond`, and the row-7 handler path remains a
+  static lead only. Ordinary row 7
   candidates 35–39, special-row candidates 41–50, and the strings `Liga I`,
   `Liga J`, and `Fun-Strecken` remain uncorrelated with the visible UI.
   The static 50-candidate matrix is in

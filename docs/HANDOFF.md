@@ -52,16 +52,18 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
   each of A–G; they are not camera-aligned. Repeated Liga A selector preview
   frames show one animated circuit and are not extra stages.
   Static row 7 contains candidates 35–39, but its visible category and
-  runtime availability are unknown; category mappings beyond Liga G remain
-  open and are deferred for this pass. The owner confirmed five stages per
-  Liga. A direct lookup trace in
+  runtime availability are unknown. The pinned EXE now provides a static
+  Moon-text lead and row-7 control-flow evidence; neither connects Moon to
+  those candidates. The complete category mapping remains open. The owner
+  confirmed five stages per Liga. A direct lookup trace in
   run `20261106T035826Z-2790066` sampled row 6, slot 0 returning candidate 30
   when Liga G stage 1 was first reached. Five more `>>` presses left the label
   at G, and confirmation read candidate 30 in full. That route did not expose
   row 7. Other selector paths and live values for other stages remain open.
   The owner describes Moon as special Liga H, reachable only after deep
-  campaign progress; that route and any connection to static row 7 are outside
-  this A–G pass and remain unverified.
+  campaign progress; that route and any connection to static row 7 remain
+  unverified. See the static lead in the
+  [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 - The original course background path is traced through `FUN_0044bd80` and
   its tile helpers. One isolated run captured the complete 640×460 RGB565
   background and a tile's decoder/color/lookup buffers. Portable code now
@@ -197,11 +199,12 @@ MCR-07 follow-up questions:
    entry. The evidence note records their limits and marks the timing as an
    inference. The next attempt needs a different stop mechanism timed to the
    picker’s course-map draw.
-2. Keep this pass scoped to Liga A–G, with five stages per Liga. Repeated
-   selector preview and no-input animation frames show one circuit and are
-   not additional stages. Static row 7 and categories beyond Liga G remain
-   unresolved and are deferred; the existing G1 lookup sample is row 6,
-   slot 0 returning candidate 30.
+2. The owner confirms five stages per Liga; repeated selector preview and
+   no-input animation frames show one circuit and are not additional stages.
+   Runtime evidence currently covers Liga A–G. Continue the complete
+   category/mode inventory by tracing the row-7 path and the bilingual Moon
+   text, then obtain deep-campaign runtime evidence if available. Do not infer
+   a Moon-to-row-7 mapping from static evidence alone.
 3. The course-face table is connected to collision, ground-contact, and entity
    transform queries, but no course-face-to-draw path is established. A G1
    movement sample confirms that nonzero coordinate deltas reach both
@@ -269,9 +272,11 @@ diagonal road, bridge, gantry, and cacti even though both tile gates returned
 passed both tile gates and captured the camera and edge clips; the portable
 comparison now has 294,350/294,400 exact visible pixels. Next classify the
 remaining pixel differences and extend camera-aligned comparisons across the
-remaining A–G stages. Keep this pass focused on A–G with five stages each;
-repeated selector frames show one animated circuit and are not extra stages.
-Defer row 7 and category paths beyond G. One isolated pre-race entry for resource 0
+remaining A–G stages. The existing A–G comparison set has five stages per
+Liga. Repeated selector frames show one animated circuit, not extra stages.
+In parallel, complete the selector/campaign inventory beyond G. The static
+Moon text ID and row-7 path are leads only; runtime evidence must establish the
+displayed category and resource. One isolated pre-race entry for resource 0
 had zero point samples; a live face candidate/contact remains open.
 Continue to defer gameplay and physics
 until their own evidence and scope are ready.

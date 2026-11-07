@@ -272,13 +272,15 @@ Liga F stage 1 misses most of the original road and stage 5's native raster is
 mostly unfilled; F stages 2–4 share road or terrain features. Liga G stages
 1–5 share road, snow, curb, volcanic, or desert features. Static ordinary row
 7 contains five distinct candidates, IDs 35–39, repeated in slots 5–9, but is
-not mapped to a visible category or runtime selection. A 512-byte data range
-contains Liga I/J and Moon/Mond strings but no Liga H; direct xref queries did
-not link the text to row 7. The count and mapping of categories beyond G remain
-open and are deferred for this A–G pass. Per owner confirmation, each Liga has
-five stages. The owner describes Moon as special Liga H, reachable only after
-deep campaign progress; that route remains unverified and outside this A–G
-pass and does not establish a row-7 mapping. One direct lookup sample for Liga G stage 1
+not mapped to a visible category or runtime selection. Per owner confirmation,
+each Liga has five stages. The owner describes Moon as special Liga H,
+reachable only after deep campaign progress; that route remains unverified.
+The pinned EXE maps localized text ID `0xbf` to `Season: Moon` / `Saison:
+Mond`; `FUN_0041b140` loads that ID from paths that also touch the selector
+row/slot state. The row-7 handler branch and row-8 boundary are static leads,
+not proof that row 7 is Moon or unlocked. Continue tracing all categories and
+modes, then seek isolated campaign runtime evidence for row 7. One direct
+lookup sample for Liga G stage 1
 observed row 6, slot 0 returning candidate 30; other live stages and row 7
 remain unsampled. Per owner confirmation, each Liga has five stages, matching
 the five distinct table
@@ -393,6 +395,10 @@ open.
       order with complete DAT resources 30–34 after race confirmation; attach
       qualitative comparisons. One direct lookup confirms row 6 / slot 0 for
       stage 1; the remaining live stages and row 7 are unsampled.
+- [ ] Establish the complete selectable category/mode inventory, including
+      the owner-reported deep-campaign Moon/Liga H path; correlate discovered
+      categories with names and DAT resources. Row 7 candidates 35–39 and
+      special-row candidates 41–50 remain unverified.
 - [ ] Connect the observed vehicle pose and render data to the native course
       background, and inspect additional queue states for separate scenery.
 - [ ] Capture a non-empty live point/face sample and trace additional queued
@@ -410,7 +416,7 @@ open.
       RGB565 pixels match, with 1,003 differences unresolved.
 - [x] Record the owner-confirmed five-stage count for each Liga and label the
       repeated Liga A preview captures as animation of one circuit, not extra
-      stages. Keep this pass scoped to Liga A–G.
+      stages.
 - [x] Capture the Liga A stage-3/resource-2 raster camera and clipped redraws;
       compare its pre-generic background with the native compositor at
       `(5914,1463)`. The visible 640×460 comparison matches 294,350/294,400
@@ -436,8 +442,10 @@ race-owner table entry and does not identify the missing static environment
 source. In parallel, connect the moving vehicle pose to the native course
 background, capture a non-empty runtime face query, improve incomplete default
 map views, and inspect remaining raster differences across camera/clip states.
-Categories and candidate rows beyond Liga G remain unresolved and are deferred
-for this A–G pass.
+Complete the selector/campaign inventory beyond Liga G. The pinned EXE's
+Moon-text ID and row-7 branch are leads only; the next track probe must
+establish the displayed category and selected resource through runtime
+evidence.
 
 ## M2 — Native vertical slice (weeks)
 
