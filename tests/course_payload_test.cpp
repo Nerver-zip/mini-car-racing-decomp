@@ -335,7 +335,9 @@ int main() {
         (*inferred_camera_pose)[3] != 0.0 ||
         (*inferred_camera_pose)[4] != -52.0 ||
         mcr::render::make_inferred_course_free_camera_pose(
-            overlay_world, tile_overview, {1024, 1024}, 16U, 16U)) {
+            overlay_world, tile_overview, {1024, 1024}, 16U, 16U) ||
+        mcr::render::make_inferred_course_free_camera_pose(
+            overlay_world, tile_overview, {0, 16}, 16U, 16U)) {
         return 19;
     }
     const auto low_angle_camera_pose =

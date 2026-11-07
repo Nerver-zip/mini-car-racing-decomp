@@ -115,7 +115,8 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Comma/period browse adjacent A-G stages; browsing stops at A1/G5.\n"
         << "Free-camera controls: WASD move over the course, Q/E lower/raise,"
         << " mouse-look while holding right mouse, Shift moves faster; R resets.\n"
-        << "N toggles the decoded-tile mini-map in free-camera view; click a map tile to move there.\n"
+        << "N toggles the decoded-tile mini-map in free-camera view; click a populated,"
+        << " projectable tile to move there.\n"
         << "0-9 select resources 0-9 directly; comma/period browse adjacent A-G stages.\n"
         << "F wireframe, H switches source-grid/heightfield surface, T source tile"
         << " texture, M DAT course-face surface (fitted texture when available),"
@@ -839,7 +840,8 @@ int run_viewer(const Options& options) {
                   << " presets. Low-angle WASD follows sampled terrain; Q/E"
                   << " adjusts clearance."
                   << " N toggles the live course mini-map in free-camera view;"
-                  << " click a tile there to move the camera."
+                  << " click a populated, projectable tile there"
+                  << " to move the camera."
                   << " 0-9 selects a resource and"
                   << " comma/period browse Liga A-G stages (stop at A1/G5);"
                   << " F wireframe, H source-grid/heightfield surface,"
@@ -954,6 +956,15 @@ int run_viewer(const Options& options) {
             (*cell)[0], (*cell)[1], raster_view, course_raster_width,
             course_raster_height);
         if (!centered) return;
+        if (!show_course_map_surface &&
+            !render::make_inferred_course_free_camera_pose(
+                loaded.world_mesh, *course_overview, *centered,
+                course_raster_width, course_raster_height,
+                loaded.world_projection ? &*loaded.world_projection : nullptr,
+                low_angle_view ? render::CourseFreeCameraPreset::low_angle
+                               : render::CourseFreeCameraPreset::survey)) {
+            return;
+        }
         raster_view.camera_x = (*centered)[0];
         raster_view.camera_y = (*centered)[1];
         raster_camera_source = "mini-map selection";

@@ -110,9 +110,11 @@ matching raster location. Otherwise it uses the prior inferred projection.
 The free-camera view includes a live mini-map built from the decoded average
 tile colors. Its marker follows the camera through the same inferred
 world-to-raster mapping and disappears outside the populated tile-map bounds;
-press `N` to hide or restore it. Click a map cell to move the free camera to
-that tile through the same inferred reset mapping. It is a navigation aid, not
-an original-game overlay.
+press `N` to hide or restore it. In heightfield view, click a populated tile
+with a valid heightfield projection to move the free camera there. Unmapped
+cells leave the camera unchanged. In the direct source-grid view, clicks can
+select any cell on the map plane. It is a navigation aid, not an original-game
+overlay.
 For non-square maps, the heading follows the shorter raster axis toward the
 map interior; this navigation heuristic is not an original camera pose.
 Coordinate axes start hidden in the textured preview and `X` toggles them.
@@ -145,7 +147,7 @@ that run.
 | R | In raster view, reset to the selected resource's observed camera or tile-coverage navigation start and starting zoom. In free-camera view, reset over its corresponding raster location using the inferred projection. |
 | V | Switch between the raster and free camera. |
 | G | In heightfield view, toggle the survey and low-angle terrain-following presets. |
-| N / click the mini-map | Show or hide the live course mini-map, or move the free camera to a selected decoded tile cell. |
+| N / click the mini-map | Show or hide the live course mini-map; select a projectable populated tile in heightfield view or any tile in source-grid view. |
 | Free-camera view: WASD, Q/E | Move across the heightfield and change altitude; low-angle mode follows terrain while keeping at least 2.5 world units of clearance. |
 | Free-camera view: hold right mouse | Turn the camera with mouse movement. |
 | Shift | Move faster in free-camera view. |
