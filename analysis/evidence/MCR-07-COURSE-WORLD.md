@@ -14,12 +14,12 @@ tags:
 
 ## Result
 
-The primary MCR-07 objective is still open. The native viewer now opens on a
-portable composition of the visible course tile map, exposes the 35 confirmed
-Liga A-G stages (five stages per Liga), and provides a free-camera course
-surface with decoded source tiles over the height field. Its reset pose frames
-the linked raster location from an oblique camera facing across the shorter
-inferred map axis on non-square maps. This heading is a navigation heuristic,
+The primary MCR-07 objective is still open. The native viewer now opens on an
+inferred low-angle course surface made from the decoded height field and source
+tiles, keeps the camera-aligned partial course raster one `V` press away, and
+exposes the 35 confirmed Liga A-G stages (five stages per Liga). Its reset pose
+frames the linked raster location from an oblique camera facing across the
+shorter inferred map axis on non-square maps. This heading is a navigation heuristic,
 not an original camera state. WASD, Q/E, and mouse-look allow movement through
 the scene; coordinate axes start hidden. Tile placement remains inferred. The
 bounded parser still accepts 50 static selector-table candidates. For the captured
@@ -316,7 +316,7 @@ viewport. The portable compositor in
 `src/render/asphalt_duell_course_tile_map_renderer.cpp` follows this traversal,
 uses signed resource header word 2 for the pattern lookup, and uses the
 captured RGB565 masks for format-field resolution. It writes a packed 640×460
-RGB565 surface. The native viewer displays this partial raster by default and
+RGB565 surface. The native viewer retains this partial raster behind `V` and
 supports 16-pixel panning. Headless captures for all 50 candidate IDs use the
 same default camera; some have unfilled black map regions. The ignored PNGs,
 manifest, and contact sheet are under
@@ -366,8 +366,9 @@ build/dev/mcr_course_tile_map_renderer_tests \
   analysis/raw/mcr07/course0-native-replay.ppm
 ```
 
-The native viewer now displays this raster path by default; `--free-camera`
-selects the textured course-surface view (`--diagnostic` remains an alias). See
+The native viewer now opens on the textured course-surface view; `V` switches
+to this raster path and `--raster-view` starts there (`--free-camera` starts at
+the higher survey camera, while `--diagnostic` remains an alias). See
 [MCR-07 native course viewer](../../docs/MCR-07-TRACK-WORLD-VIEWER.md) for
 build and control details.
 
@@ -567,23 +568,24 @@ in [MCR-07 track inventory](MCR-07-TRACK-INVENTORY.md).
 | 2 | 3,430,440 | 64 x 64 | `[-1.1442307, 1.1745133]` | 452 | 542 | half extent 15; grid 32; cell 0.9375 |
 
 Every first-three face index is signed, nonnegative, and within its resource's
-vertex count. The native viewer displays the partial tile-map raster by
-default and retains the height-field/triangle free-camera view. That 3D view
-uses a false-color height ramp, generated display normals, a fixed orange
+vertex count. Earlier viewer builds displayed the partial tile-map raster by
+default and retained a diagnostic height-field/triangle view. That earlier 3D
+view used a false-color height ramp, generated display normals, a fixed orange
 triangle color, axes, and a diagnostic camera. Those choices aid inspection
 and are not recovered original rendering behavior.
 
 ## Native viewer and visual evidence
 
 Build target: `mcr_track_viewer`. The viewer opens the user's local canonical
-DAT path, loads candidate resource 0 by default, and accepts static selector
-candidate IDs 0–39 and 41–50. It shows the candidate ID, byte size, grid and
-mesh counts, elevation range, and graphics implementation. Arrow keys pan the
-course raster by 16 pixels; V switches to the diagnostic 3D view. There,
-WASD moves the camera, Q/E moves vertically, right-mouse turns the view, Shift
-moves faster, and R resets the camera. Keys 0–9 select IDs directly; comma and
-period browse previous/next candidates. F toggles wireframe, H the height
-field, M triangle data, X axes; Escape quits.
+DAT path and accepts only the 35 confirmed Liga A-G resources, 0–34. It shows
+the resource ID, byte size, grid and mesh counts, elevation range, and graphics
+implementation. The default view is the inferred low-angle textured
+heightfield; `V` switches to the partial raster. Arrow keys pan the raster by
+16 pixels. In the world view, WASD moves the camera, Q/E moves vertically,
+right-mouse turns the view, Shift moves faster, and R resets the camera. Keys
+0–9 select resources directly; comma and period browse adjacent Liga stages;
+`K` opens the clickable 7-by-5 A-G stage selector. F toggles wireframe, H the
+heightfield/source-grid, M DAT course faces, and X axes; Escape quits.
 
 The ignored native captures produced during this milestone include
 `analysis/raw/mcr07-ghidra/track0-default.png`, `track0-alt.png`,
@@ -621,7 +623,7 @@ setup:
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s '-screen 0 1280x800x24 +extension GLX +render -noreset' \
   build/dev/mcr_track_viewer --dat /run/media/nerver/Asphalt\ Duell/datfile.dat \
-  --track 0 --capture analysis/raw/mcr07/track0-default.ppm
+  --track 0 --raster-view --capture analysis/raw/mcr07/track0-default.ppm
 ```
 
 Repeat with any candidate ID from 0–39 or 41–50; use

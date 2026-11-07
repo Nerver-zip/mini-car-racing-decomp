@@ -29,8 +29,10 @@ eGames Mini Car Racing remains out of scope
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
   resources. Vehicle fidelity boundaries are recorded in
   [COMPARISON.md](COMPARISON.md).
-- `mcr_track_viewer` displays a navigable partial tile-map background for the
-  35 verified Liga A-G stages. Resources 0-34 map five in order per Liga; the
+- `mcr_track_viewer` opens on an inferred low-angle view of the decoded,
+  course-textured heightfield and supports the partial tile-map background for
+  all 35 verified Liga A-G stages. Press `V` to switch to the raster;
+  `--raster-view` starts there. Resources 0-34 map five in order per Liga; the
   native viewer stops at A1/G5 and does not expose unverified special-track
   candidates. The owner describes Moon as special campaign Liga H, reached
   only after deep progress; Moon is deferred from this A-G pass.
@@ -46,10 +48,11 @@ eGames Mini Car Racing remains out of scope
   tile pixels at the bounded 16/8/4/2/1-pixel-per-cell resolution, with empty
   references and unpopulated cells marked separately; a cyan outline marks the
   detail viewport and clicking a tile recenters it. This overview is a
-  navigation aid, not an original display mode or a 3D reconstruction. `V` or
-  `--free-camera` opens the decoded heightfield with the RGB565 course tiles
-  projected over it. On each track, three color masks are tried to fit an
-  affine map between indexed course-face XY and road pixels in the decoded tile
+  navigation aid, not an original display mode or a 3D reconstruction. The
+  default world view uses the lower terrain-following preset;
+  `--free-camera` starts at the higher survey preset. On each track, three
+  color masks are tried to fit an affine map between indexed course-face XY and
+  road pixels in the decoded tile
   image; all 35 current A-G fits pass F1 0.30. This is an inferred registration,
   not a recovered game UV transform. With the tile
   texture on, terrain outside its map footprint is slate blue; empty references

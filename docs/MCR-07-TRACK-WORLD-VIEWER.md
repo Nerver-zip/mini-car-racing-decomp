@@ -11,11 +11,12 @@ tags:
 
 # MCR-07 native course viewer
 
-`mcr_track_viewer` opens on a partial composition of the original course tile
-map. The viewer currently exposes the 35 confirmed stages in Liga A-G: DAT
-resources 0-4, 5-9, 10-14, 15-19, 20-24, 25-29, and 30-34, respectively.
-Each Liga has five stages. The special campaign Liga H/Moon is outside this
-viewer pass.
+`mcr_track_viewer` opens directly on an inferred low-angle view of the decoded
+course heightfield, textured with source tiles. Press `V` to switch to the
+partial camera-aligned course raster; `--raster-view` starts there. The viewer
+exposes the 35 confirmed stages in Liga A-G: DAT resources 0-4, 5-9, 10-14,
+15-19, 20-24, 25-29, and 30-34, respectively. Each Liga has five stages. The
+special campaign Liga H/Moon is outside this viewer pass.
 
 Press `K` to open an on-window 7-by-5 stage selector. Each button directly
 loads its confirmed Liga A-G stage; `--stage-selector` starts with the panel
@@ -73,11 +74,12 @@ cmake --build --preset dev --target mcr_track_viewer
 build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 ```
 
-`--track` accepts only verified resources 0-34. `--overview` starts in the
-whole-course tile-map view. `--free-camera` opens the decoded 64×64 heightfield
-with decoded RGB565 course tiles. Add `--low-view` to start with a lower,
-shallower terrain-following view. Press `G` in the heightfield view to switch
-between this preset and the higher survey view; reset and track browsing retain
+`--track` accepts only verified resources 0-34. `--raster-view` starts in the
+camera-aligned partial raster; `--overview` starts in its whole-course tile-map
+view. `--raster-camera` and `--raster-zoom` also select raster startup.
+`--free-camera` starts at the higher survey preset; `--low-view` explicitly
+selects low angle. Press `G` in the heightfield view to switch between the two
+inferred camera presets; reset and track browsing retain
 the selected preset. The low-angle pose is an inferred viewer camera, not a
 recovered game camera. The viewer fits an affine transform between
 the indexed course faces and near-neutral road pixels in the tile image. It
@@ -187,7 +189,7 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   SDL_VIDEODRIVER=x11 xvfb-run -a \
   -s '-screen 0 1280x800x24 +extension GLX +render -noreset' \
   build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat \
-  --track 0 --capture analysis/raw/mcr07/liga-a-stage1.ppm
+  --track 0 --raster-view --capture analysis/raw/mcr07/liga-a-stage1.ppm
 ```
 
 Use `--raster-camera 5655 1925` for a 512-pixel horizontal pan from the A1
