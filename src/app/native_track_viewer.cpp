@@ -47,7 +47,8 @@ struct Options {
     bool show_triangle_mesh{true};
     bool show_course_map_surface{};
     bool show_course_raster{};
-    bool start_low_angle_view{true};
+    bool explicit_view_mode{};
+    bool start_low_angle_view{};
     bool low_angle_view_requested{};
 };
 
@@ -98,11 +99,11 @@ void print_usage(std::ostream& out, const char* executable) {
         << " [--stage-selector]\n"
         << "Loads one of the 35 verified Liga A-G course resources (0-34)\n"
         << "from a local datfile.dat; each Liga has five stages.\n"
-        << "Default view: inferred low-angle camera over the decoded heightfield"
-        << " textured by course tiles, with DAT course faces visible by default."
-        << " Press V for the partial source-tile"
-        << " raster; --raster-view starts there. G toggles the inferred survey"
-        << " and low-angle camera presets; --free-camera starts at survey height."
+        << "Default view: inferred textured-heightfield survey with the DAT"
+        << " course-face surface visible. Press V for the camera-aligned course"
+        << " raster composed from DAT tiles. G toggles survey and low-angle presets."
+        << " --free-camera starts in survey; --low-view starts low-angle."
+        << " --raster-view starts in the raster."
         << " --camera overrides these presets and disables G."
         << " The viewer tries three road-color masks for an inferred affine"
         << " face-to-road fit and accepts scores F1 0.30 or higher; otherwise it"
@@ -163,6 +164,9 @@ void print_usage(std::ostream& out, const char* executable) {
                     throw std::runtime_error("--camera expects five finite numbers");
             }
             options.camera_pose = pose;
+            options.show_course_raster = false;
+            options.start_with_overview = false;
+            options.explicit_view_mode = true;
         } else if (arg == "--raster-camera" && i + 2 < argc) {
             std::array<std::int32_t, 2> camera{};
             if (!parse_int32(argv[++i], camera[0]) ||
@@ -173,6 +177,7 @@ void print_usage(std::ostream& out, const char* executable) {
             options.raster_camera = camera;
             options.show_course_raster = true;
             options.start_with_overview = false;
+            options.explicit_view_mode = true;
         } else if (arg == "--raster-zoom" && i + 1 < argc) {
             if (!parse_double(argv[++i], options.raster_zoom) ||
                 options.raster_zoom < app::minimum_course_raster_zoom ||
@@ -182,12 +187,15 @@ void print_usage(std::ostream& out, const char* executable) {
             }
             options.show_course_raster = true;
             options.start_with_overview = false;
+            options.explicit_view_mode = true;
         } else if (arg == "--raster-view") {
             options.show_course_raster = true;
             options.start_with_overview = false;
+            options.explicit_view_mode = true;
         } else if (arg == "--overview") {
             options.show_course_raster = true;
             options.start_with_overview = true;
+            options.explicit_view_mode = true;
         } else if (arg == "--stage-selector") {
             options.start_with_stage_selector = true;
         } else if (arg == "--low-view") {
@@ -195,20 +203,32 @@ void print_usage(std::ostream& out, const char* executable) {
             options.low_angle_view_requested = true;
             options.show_course_raster = false;
             options.start_with_overview = false;
+            options.explicit_view_mode = true;
             options.show_course_map_surface = false;
             options.show_heightfield = true;
         } else if (arg == "--wireframe") {
             options.wireframe = true;
+            options.show_course_raster = false;
+            options.start_with_overview = false;
+            options.explicit_view_mode = true;
         } else if (arg == "--no-heightfield") {
             options.show_heightfield = false;
             options.start_low_angle_view = false;
             options.show_triangle_mesh = false;
             options.show_course_raster = true;
             options.start_with_overview = false;
+            options.explicit_view_mode = true;
         } else if (arg == "--mesh") {
             options.show_triangle_mesh = true;
+            options.show_course_raster = false;
+            options.start_with_overview = false;
+            options.explicit_view_mode = true;
         } else if (arg == "--no-mesh") {
             options.show_triangle_mesh = false;
+            options.show_heightfield = true;
+            options.show_course_raster = false;
+            options.start_with_overview = false;
+            options.explicit_view_mode = true;
         } else if (arg == "--diagnostic") {
             options.show_course_raster = false;
             options.start_with_overview = false;
@@ -217,6 +237,7 @@ void print_usage(std::ostream& out, const char* executable) {
             options.show_triangle_mesh = false;
             options.show_course_map_surface = false;
             options.show_heightfield = true;
+            options.explicit_view_mode = true;
         } else if (arg == "--free-camera") {
             options.show_course_raster = false;
             options.start_with_overview = false;
@@ -224,6 +245,7 @@ void print_usage(std::ostream& out, const char* executable) {
             options.low_angle_view_requested = false;
             options.show_course_map_surface = false;
             options.show_heightfield = true;
+            options.explicit_view_mode = true;
         } else if (arg == "--source-grid") {
             options.show_course_raster = false;
             options.start_with_overview = false;
@@ -232,11 +254,13 @@ void print_usage(std::ostream& out, const char* executable) {
             options.show_triangle_mesh = false;
             options.show_course_map_surface = true;
             options.show_heightfield = false;
+            options.explicit_view_mode = true;
         } else {
             print_usage(std::cerr, argv[0]);
             throw std::runtime_error("unknown or incomplete argument: " + std::string(arg));
         }
     }
+    if (!options.explicit_view_mode) options.show_course_raster = false;
     if (options.show_triangle_mesh) {
         options.show_course_map_surface = false;
         options.show_heightfield = true;
@@ -513,13 +537,15 @@ void replace_course_scene(
     apply_course_tile_overlay(course, overview);
     const auto texture_uploaded = renderer.replace_scene(
         course.world_mesh, overview.tile_texture_width,
-        overview.tile_texture_height, overview.tile_texture_pixels);
+        overview.tile_texture_height, overview.tile_texture_pixels,
+        overview.width, overview.height, overview.tile_cell_coverage);
     renderer.replace_course_minimap_rgb565(
         overview.width, overview.height, overview.pixels);
     course.source_texture_uploaded = texture_uploaded;
     std::cout << "course_3d_tile_texture="
-              << (texture_uploaded ? "decoded-rgb565-source-tiles"
-                                   : "per-vertex-average-fallback")
+              << (texture_uploaded
+                      ? "decoded-rgb565-source-tiles-with-missing-cell-mask"
+                      : "per-vertex-average-fallback")
               << " size=" << overview.tile_texture_width << 'x'
               << overview.tile_texture_height
               << " pixels_per_cell="

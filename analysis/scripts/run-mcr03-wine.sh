@@ -38,6 +38,8 @@ TRACE_FILE_IO="${MCR03_TRACE_FILE_IO:-0}"
 [[ "$TRACE_FILE_IO" == 0 || "$TRACE_FILE_IO" == 1 ]] || fail 'MCR03_TRACE_FILE_IO must be 0 or 1'
 TRACE_SCENE_OBJECTS="${MCR07_SCENE_OBJECT_TRACE:-0}"
 [[ "$TRACE_SCENE_OBJECTS" == 0 || "$TRACE_SCENE_OBJECTS" == 1 ]] || fail 'MCR07_SCENE_OBJECT_TRACE must be 0 or 1'
+TRACE_SCENE_ARRAYS="${MCR07_SCENE_ARRAY_TRACE:-0}"
+[[ "$TRACE_SCENE_ARRAYS" == 0 || "$TRACE_SCENE_ARRAYS" == 1 ]] || fail 'MCR07_SCENE_ARRAY_TRACE must be 0 or 1'
 
 for command_name in bwrap env findmnt flock python3 rg sha256sum strace timeout wine wineboot wineserver winepath; do
   command -v "$command_name" >/dev/null 2>&1 || fail "required command not found: $command_name"
@@ -525,6 +527,7 @@ run_isolated() {
     --setenv TMP /tmp \
     --setenv MCR03_TRACE_FILE_IO "$TRACE_FILE_IO" \
     --setenv MCR07_SCENE_OBJECT_TRACE "$TRACE_SCENE_OBJECTS" \
+    --setenv MCR07_SCENE_ARRAY_TRACE "$TRACE_SCENE_ARRAYS" \
     "$@"
 }
 

@@ -11,13 +11,16 @@ tags:
 
 # MCR-07 native course viewer
 
-`mcr_track_viewer` opens directly on an inferred low-angle view of the decoded
-course heightfield, textured with source tiles, with the indexed DAT course-face
-surface visible by default. Its texture uses the inferred face-to-road fit when
-available. Press `M` to hide or show that surface and `--no-mesh` starts with it
-hidden. Press `V` to switch to the partial camera-aligned course raster;
-`--raster-view` starts there. The viewer
-exposes the 35 confirmed stages in Liga A-G: DAT resources 0-4, 5-9, 10-14,
+`mcr_track_viewer` opens in the inferred survey view over the selected course's
+heightfield, textured with source tiles, with the indexed DAT course-face
+surface visible by default. Its texture uses the inferred face-to-road fit
+when available. Press `M` to hide or show that surface, and `G` to switch to
+the lower terrain-following view. Press `V` to switch to the camera-aligned
+raster composed from the course's DAT tiles; that view supports pan, zoom, and
+whole-course navigation.
+`--free-camera` starts in the survey view, `--low-view` starts in the lower 3D
+view, and `--raster-view` explicitly starts in the raster. The viewer exposes
+the 35 confirmed stages in Liga A-G: DAT resources 0-4, 5-9, 10-14,
 15-19, 20-24, 25-29, and 30-34, respectively. Each Liga has five stages. The
 special campaign Liga H/Moon is outside this viewer pass.
 
@@ -77,11 +80,13 @@ cmake --build --preset dev --target mcr_track_viewer
 build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 ```
 
-`--track` accepts only verified resources 0-34. `--raster-view` starts in the
-camera-aligned partial raster; `--overview` starts in its whole-course tile-map
-view. `--raster-camera` and `--raster-zoom` also select raster startup.
-`--free-camera` starts at the higher survey preset; `--low-view` explicitly
-selects low angle. Press `G` in the heightfield view to switch between the two
+`--track` accepts only verified resources 0-34. The default is the
+inferred textured 3D survey view; `--raster-view` selects the camera-aligned
+partial raster explicitly and
+`--overview` starts in its whole-course tile-map view. `--raster-camera` and
+`--raster-zoom` also select raster startup. `--free-camera` starts at the
+higher survey preset; `--low-view`, `--mesh`, and `--no-mesh` start in the 3D
+view. Press `G` there to switch between the two
 inferred camera presets; reset and track browsing retain
 the selected preset. The low-angle pose is an inferred viewer camera, not a
 recovered game camera. The viewer fits an affine transform between
@@ -91,9 +96,11 @@ fit with F1 at least 0.30; otherwise it falls back to centered,
 aspect-preserving placement. The score measures mask overlap only. This
 registration makes the original-looking road and terrain navigable, but does
 not recover the original engine UV transform or establish that the face table
-is used by the original draw path. Terrain
-outside the mapped tile image is slate blue, empty pattern references remain
-magenta, and unpopulated map cells remain gray. `T` toggles the tile texture.
+is used by the original draw path. A one-cell coverage mask renders empty or
+unpopulated cells and areas outside the mapped tile image slate blue on the 3D
+surfaces. Raster and source-grid diagnostics retain magenta empty-reference
+cells and gray unpopulated cells; the mini-map keeps those markers visible.
+`T` toggles the tile texture.
 It uses 16 pixels per tile when that fits the 16M-pixel bound, then downsamples
 each tile to 8, 4, 2, or 1 pixel per side as needed. Unsupported GPU texture
 sizes use the per-cell average-color fallback. `--diagnostic` is an alias for
@@ -181,9 +188,12 @@ with it hidden. The face table is established on collision and spatial-query pat
 the texture overlay does not establish the original game's mesh draw path or
 materials. Source cells outside the texture are explicitly marked; no scenery
 is synthesized to fill them. The direct source-grid plane is available with
-`--source-grid` or `H`. A complete 3D race environment still needs a traceable
-static scenery object's source resource, transform, and material/draw path. See
-the [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
+`--source-grid` or `H`. One A1 snapshot at the generic scene-array call site
+contained the selected vehicle renderer in type 0 and empty types 1–4. This is
+one sampled frame and does not establish whether scenery is submitted elsewhere
+or in other frames. The next 3D fidelity step is to recover the DAT
+tile-to-world/camera transform. See the
+[course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 
 ## Headless raster capture
 

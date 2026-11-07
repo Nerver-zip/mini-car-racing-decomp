@@ -29,12 +29,11 @@ eGames Mini Car Racing remains out of scope
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
   resources. Vehicle fidelity boundaries are recorded in
   [COMPARISON.md](COMPARISON.md).
-- `mcr_track_viewer` opens on an inferred low-angle view of the decoded,
-  course-textured heightfield with the DAT course-face surface visible by
-  default. `M` toggles that surface and `--no-mesh` starts with it hidden. It
-  supports the partial tile-map background for
-  all 35 verified Liga A-G stages. Press `V` to switch to the raster;
-  `--raster-view` starts there. Resources 0-34 map five in order per Liga; the
+- `mcr_track_viewer` opens in the inferred textured-heightfield survey view,
+  where the DAT course-face surface is visible by default. Press `V` to switch
+  to the camera-aligned raster composed from DAT course tiles; `G` selects the
+  lower terrain-following preset. `M` toggles the face surface and `--no-mesh`
+  starts 3D with the heightfield alone. Resources 0-34 map five in order per Liga; the
   native viewer stops at A1/G5 and does not expose unverified special-track
   candidates. The owner describes Moon as special campaign Liga H, reached
   only after deep progress; Moon is deferred from this A-G pass.
@@ -51,15 +50,16 @@ eGames Mini Car Racing remains out of scope
   references and unpopulated cells marked separately; a cyan outline marks the
   detail viewport and clicking a tile recenters it. This overview is a
   navigation aid, not an original display mode or a 3D reconstruction. The
-  default world view uses the lower terrain-following preset;
-  `--free-camera` starts at the higher survey preset. On each track, three
+  `V` switches between raster and survey; `--free-camera` starts in survey.
+  `G` or `--low-view` selects the lower terrain-following preset. On each track, three
   color masks are tried to fit an affine map between indexed course-face XY and
   road pixels in the decoded tile
   image; all 35 current A-G fits pass F1 0.30. This is an inferred registration,
-  not a recovered game UV transform. With the tile
-  texture on, terrain outside its map footprint is slate blue; empty references
-  remain magenta and unpopulated map cells gray. `T` off returns the
-  elevation-color diagnostic. WASD moves across the heightfield, Q/E changes
+  not a recovered game UV transform. With the tile texture on, a one-cell
+  coverage mask makes empty/unpopulated cells and off-map areas slate blue on
+  the 3D surfaces. Raster and source-grid diagnostics keep empty references
+  magenta and unpopulated cells gray; the mini-map retains those markers. `T`
+  off returns the elevation-color diagnostic. WASD moves across the heightfield, Q/E changes
   altitude, right-mouse movement turns the camera, and left-clicking a visible
   surface moves the camera above its nearest hit. While the DAT course-face
   surface is visible (the default), the picker considers both the heightfield
@@ -113,9 +113,12 @@ eGames Mini Car Racing remains out of scope
   two broader near-neutral masks recover the nine former fallbacks at F1
   0.370-0.502. The score remains an image-mask overlap, not an original UV
   match. Static scene objects and original materials are not yet rendered.
-- The course tile path through `FUN_0044bd80` is partially implemented. No
-  static scenery object's source resource, transform, and material/draw path
-  has yet been connected to a native 3D scene. The course face table is
+- The course tile path through `FUN_0044bd80` is partially implemented. A
+  single A1 scene-boundary snapshot found one type-0 renderer matching the
+  selected car and zero records in types 1-4; it provides no static scenery
+  object to connect to the native 3D scene at that frame. The visible
+  environment was already present before generic object submission. The
+  original tile-to-world/camera transform remains unknown. The course face table is
   established on collision and spatial-query paths only. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 - Portable DAT, vehicle, course, tile-pattern, and graphics-free render-data
@@ -129,12 +132,13 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-The native viewer now has an accepted inferred face-to-road fit on all 35 A-G
-tracks. The next visible milestone is to connect the first static scenery
-object with an identified resource, transform, and material/draw path to the
-native scene. The type-2 runtime evidence is attached to a race entity but does
-not identify its visual asset. Keep the viewer focused on A-G; Moon remains
-deferred.
+The native viewer now opens on its textured 3D survey view and keeps the
+camera-aligned source-tile raster one key away. All 35 A-G tracks have an
+accepted inferred face-to-road fit. The smallest next 3D step is to establish the A1 mapping
+between DAT tile coordinates and the 64×64 heightfield/course faces, then feed
+it into the existing texture-UV and camera reset/return paths. The current
+face-to-road fit remains inferred; one sampled A1 scene boundary did not expose
+a static scenery item. Keep the viewer focused on A-G; Moon remains deferred.
 
 ## Open questions
 

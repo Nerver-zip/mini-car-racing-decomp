@@ -139,7 +139,9 @@ in vec3 vNormal;
 uniform int uLighting;
 uniform int uUseCourseTileColors;
 uniform int uUseCourseTileTexture;
+uniform int uUseCourseTileCoverage;
 uniform sampler2D uCourseTileMap;
+uniform sampler2D uCourseTileCoverageMap;
 in vec3 vCourseTileColor;
 in float vCourseTileCoverage;
 in vec2 vCourseTileUv;
@@ -151,12 +153,17 @@ void main() {
     vec3 baseColor = vColor;
     if (uUseCourseTileTexture != 0) {
         vec3 tileColor = texture(uCourseTileMap, vCourseTileUv).rgb;
-        // The heightfield extends beyond the inferred tile-map footprint.
-        // Mark those vertices explicitly instead of showing diagnostic terrain
-        // colors as though they were decoded course scenery.
+        float tileCoverage = vCourseTileTextureCoverage;
+        if (uUseCourseTileCoverage != 0) {
+            tileCoverage *= texture(uCourseTileCoverageMap,
+                                    vCourseTileUv).r;
+        }
+        // Missing map cells and terrain beyond the inferred map footprint
+        // have no decoded scenery texture; keep diagnostic placeholders out
+        // of the 3D environment view.
         const vec3 noTileMapDataColor = vec3(0.16, 0.19, 0.25);
         baseColor = mix(noTileMapDataColor, tileColor,
-                        vCourseTileTextureCoverage);
+                        tileCoverage);
     } else if (uUseCourseTileColors != 0) {
         baseColor = mix(vColor, vCourseTileColor, vCourseTileCoverage);
     }
@@ -347,6 +354,7 @@ struct NativeTrackRenderer::Impl {
         GLuint course_map_ebo{};
         GLsizei course_map_index_count{};
         GLuint course_tile_texture{};
+        GLuint course_tile_coverage_texture{};
         GLuint mesh_vao{};
         GLuint mesh_vbo{};
         GLsizei mesh_vertex_count{};
@@ -356,6 +364,8 @@ struct NativeTrackRenderer::Impl {
         ~GpuScene() {
             if (course_tile_texture != 0U)
                 glDeleteTextures(1, &course_tile_texture);
+            if (course_tile_coverage_texture != 0U)
+                glDeleteTextures(1, &course_tile_coverage_texture);
             if (course_map_ebo != 0U) glDeleteBuffers(1, &course_map_ebo);
             if (course_map_vbo != 0U) glDeleteBuffers(1, &course_map_vbo);
             if (course_map_vao != 0U) glDeleteVertexArrays(1, &course_map_vao);
@@ -498,8 +508,24 @@ struct NativeTrackRenderer::Impl {
         const TrackWorldMesh& mesh,
         std::size_t tile_texture_width = 0U,
         std::size_t tile_texture_height = 0U,
-        std::span<const std::uint16_t> tile_texture_pixels = {}) {
+        std::span<const std::uint16_t> tile_texture_pixels = {},
+        std::size_t tile_map_width = 0U,
+        std::size_t tile_map_height = 0U,
+        std::span<const std::uint8_t> tile_cell_coverage = {}) {
         auto replacement = std::make_unique<GpuScene>();
+        const auto has_tile_cell_coverage =
+            tile_map_width != 0U && tile_map_height != 0U;
+        if (has_tile_cell_coverage) {
+            if (tile_map_width > std::numeric_limits<std::size_t>::max() /
+                                     tile_map_height ||
+                tile_cell_coverage.size() != tile_map_width * tile_map_height ||
+                tile_texture_width == 0U || tile_texture_height == 0U) {
+                throw std::runtime_error("course tile coverage storage is invalid");
+            }
+        } else if (tile_map_width != 0U || tile_map_height != 0U ||
+                   !tile_cell_coverage.empty()) {
+            throw std::runtime_error("course tile coverage dimensions are invalid");
+        }
         if (tile_texture_width == 0U || tile_texture_height == 0U) {
             if (tile_texture_width != 0U || tile_texture_height != 0U ||
                 !tile_texture_pixels.empty()) {
@@ -549,6 +575,51 @@ struct NativeTrackRenderer::Impl {
                     glDeleteTextures(1, &replacement->course_tile_texture);
                     replacement->course_tile_texture = 0U;
                 }
+            }
+            if (has_tile_cell_coverage &&
+                replacement->course_tile_texture != 0U &&
+                maximum_texture_size > 0 &&
+                tile_map_width <=
+                    static_cast<std::size_t>(maximum_texture_size) &&
+                tile_map_height <=
+                    static_cast<std::size_t>(maximum_texture_size)) {
+                std::vector<std::uint8_t> normalized_coverage;
+                normalized_coverage.reserve(tile_cell_coverage.size());
+                for (const auto covered : tile_cell_coverage) {
+                    normalized_coverage.push_back(covered == 0U ? 0U : 255U);
+                }
+                glGenTextures(1, &replacement->course_tile_coverage_texture);
+                glBindTexture(GL_TEXTURE_2D,
+                              replacement->course_tile_coverage_texture);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                                GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
+                                GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,
+                                GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T,
+                                GL_CLAMP_TO_EDGE);
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+                glTexImage2D(
+                    GL_TEXTURE_2D, 0, GL_R8,
+                    static_cast<GLsizei>(tile_map_width),
+                    static_cast<GLsizei>(tile_map_height), 0, GL_RED,
+                    GL_UNSIGNED_BYTE, normalized_coverage.data());
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+                glBindTexture(GL_TEXTURE_2D, 0);
+                const auto coverage_error = glGetError();
+                if (coverage_error != GL_NO_ERROR) {
+                    while (glGetError() != GL_NO_ERROR) {}
+                    glDeleteTextures(
+                        1, &replacement->course_tile_coverage_texture);
+                    replacement->course_tile_coverage_texture = 0U;
+                }
+            }
+            if (has_tile_cell_coverage &&
+                replacement->course_tile_coverage_texture == 0U &&
+                replacement->course_tile_texture != 0U) {
+                glDeleteTextures(1, &replacement->course_tile_texture);
+                replacement->course_tile_texture = 0U;
             }
         }
         std::vector<GpuVertex> terrain;
@@ -768,10 +839,14 @@ bool NativeTrackRenderer::replace_scene(
     const TrackWorldMesh& mesh,
     std::size_t tile_texture_width,
     std::size_t tile_texture_height,
-    std::span<const std::uint16_t> tile_texture_pixels) {
+    std::span<const std::uint16_t> tile_texture_pixels,
+    std::size_t tile_map_width,
+    std::size_t tile_map_height,
+    std::span<const std::uint8_t> tile_cell_coverage) {
     impl_->make_current();
     auto replacement = impl_->make_scene(
-        mesh, tile_texture_width, tile_texture_height, tile_texture_pixels);
+        mesh, tile_texture_width, tile_texture_height, tile_texture_pixels,
+        tile_map_width, tile_map_height, tile_cell_coverage);
     const bool texture_uploaded = replacement->course_tile_texture != 0U;
     impl_->scene.swap(replacement);
     return texture_uploaded;
@@ -854,9 +929,16 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
                                         "uUseCourseTileTexture"),
                     use_tile_texture ? 1 : 0);
         glUniform1i(glGetUniformLocation(impl_->program, "uCourseTileMap"), 0);
+        glUniform1i(glGetUniformLocation(impl_->program,
+                                        "uCourseTileCoverageMap"), 1);
+        glUniform1i(glGetUniformLocation(impl_->program,
+                                        "uUseCourseTileCoverage"), 0);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D,
                       use_tile_texture ? impl_->scene->course_tile_texture : 0U);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, 0U);
+        glActiveTexture(GL_TEXTURE0);
         glBindVertexArray(impl_->scene->course_map_vao);
         glDrawElements(GL_TRIANGLES, impl_->scene->course_map_index_count,
                        GL_UNSIGNED_INT, nullptr);
@@ -873,13 +955,28 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
                                         "uUseCourseTileTexture"),
                     use_tile_texture ? 1 : 0);
         glUniform1i(glGetUniformLocation(impl_->program, "uCourseTileMap"), 0);
+        glUniform1i(glGetUniformLocation(impl_->program,
+                                        "uCourseTileCoverageMap"), 1);
+        glUniform1i(glGetUniformLocation(impl_->program,
+                                        "uUseCourseTileCoverage"),
+                    use_tile_texture &&
+                        impl_->scene->course_tile_coverage_texture != 0U
+                        ? 1 : 0);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D,
                       use_tile_texture ? impl_->scene->course_tile_texture : 0U);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D,
+                      use_tile_texture
+                          ? impl_->scene->course_tile_coverage_texture : 0U);
+        glActiveTexture(GL_TEXTURE0);
         glBindVertexArray(impl_->scene->terrain_vao);
         glDrawElements(GL_TRIANGLES, impl_->scene->terrain_index_count,
                        GL_UNSIGNED_INT, nullptr);
         glBindTexture(GL_TEXTURE_2D, 0);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glActiveTexture(GL_TEXTURE0);
     }
     if (options.show_triangle_mesh) {
         glUniform1i(glGetUniformLocation(impl_->program, "uLighting"), 0);
@@ -890,22 +987,39 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
         glUniform1i(glGetUniformLocation(impl_->program, "uUseCourseTileTexture"),
                     use_course_face_texture ? 1 : 0);
         glUniform1i(glGetUniformLocation(impl_->program, "uCourseTileMap"), 0);
+        glUniform1i(glGetUniformLocation(impl_->program,
+                                        "uCourseTileCoverageMap"), 1);
+        glUniform1i(glGetUniformLocation(impl_->program,
+                                        "uUseCourseTileCoverage"),
+                    use_course_face_texture &&
+                        impl_->scene->course_tile_coverage_texture != 0U
+                        ? 1 : 0);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D,
                       use_course_face_texture
                           ? impl_->scene->course_tile_texture : 0U);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D,
+                      use_course_face_texture
+                          ? impl_->scene->course_tile_coverage_texture : 0U);
+        glActiveTexture(GL_TEXTURE0);
         glPolygonOffset(-1.0F, -1.0F);
         glEnable(GL_POLYGON_OFFSET_FILL);
         glBindVertexArray(impl_->scene->mesh_vao);
         glDrawArrays(GL_TRIANGLES, 0, impl_->scene->mesh_vertex_count);
         glDisable(GL_POLYGON_OFFSET_FILL);
         glBindTexture(GL_TEXTURE_2D, 0);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glActiveTexture(GL_TEXTURE0);
     }
     if (options.show_world_axes) {
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         glUniform1i(glGetUniformLocation(impl_->program, "uLighting"), 0);
         glUniform1i(glGetUniformLocation(impl_->program, "uUseCourseTileColors"), 0);
         glUniform1i(glGetUniformLocation(impl_->program, "uUseCourseTileTexture"), 0);
+        glUniform1i(glGetUniformLocation(impl_->program,
+                                        "uUseCourseTileCoverage"), 0);
         glBindVertexArray(impl_->scene->axes_vao);
         glDrawArrays(GL_LINES, 0, 6);
     }

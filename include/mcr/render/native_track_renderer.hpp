@@ -56,7 +56,10 @@ public:
         const TrackWorldMesh& mesh,
         std::size_t tile_texture_width,
         std::size_t tile_texture_height,
-        std::span<const std::uint16_t> tile_texture_pixels);
+        std::span<const std::uint16_t> tile_texture_pixels,
+        std::size_t tile_map_width = 0U,
+        std::size_t tile_map_height = 0U,
+        std::span<const std::uint8_t> tile_cell_coverage = {});
     void replace_course_raster_rgb565(
         std::size_t width, std::size_t height,
         std::span<const std::uint16_t> pixels);

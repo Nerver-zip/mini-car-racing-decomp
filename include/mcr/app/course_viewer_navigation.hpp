@@ -202,8 +202,8 @@ confirmed_course_stage(std::size_t candidate_resource_id) noexcept {
         static_cast<std::uint8_t>(candidate_resource_id % stages_per_liga + 1U)};
 }
 
-// Captured original camera states for Liga A stages 1-3. Other candidates
-// retain the resource-0 starting camera until their camera is observed.
+// Captured original camera states for Liga A stages 1-3. Other resources use
+// a DAT-derived coverage start, not an assumed original camera state.
 [[nodiscard]] constexpr CourseRasterCameraPreset
 course_raster_camera_preset(std::size_t candidate_resource_id) noexcept {
     switch (candidate_resource_id) {

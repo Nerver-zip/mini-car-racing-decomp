@@ -527,6 +527,80 @@ def scene_queue_dump_commands(scene_target_dump_path: Path) -> str:
     return "\n".join(commands) + "\n"
 
 
+def scene_array_snapshot_gdb_commands(port: int, run_dir: Path) -> str:
+    """Capture the five projected scene arrays at the generic render boundary."""
+    arrays = (
+        ("type0", 0x0A54, 0xDEDC, 0x2C),
+        ("type1", 0x1B84, 0xDEE0, 0x1C),
+        ("type2", 0x88E4, 0xDEE4, 0x1C),
+        ("type3", 0x91A4, 0xDEE8, 0x28),
+        ("type4", 0xD024, 0xDEEC, 0x1C),
+    )
+    commands = [
+        "set pagination off",
+        "set confirm off",
+        f"target remote localhost:{port}",
+        "handle SIGSEGV nostop noprint nopass",
+        "set $mcr07_scene_array_failures = 0",
+        "break *0x421880",
+        "commands 1",
+        "silent",
+        "set $mcr06_scene_caller_this = $ecx",
+        "set $mcr06_scene_target_pointer = *(unsigned int *)$esp",
+        "set $mcr06_scene_target_pitch_words = *(unsigned int *)($esp + 4)",
+        "if $mcr06_scene_caller_this >= 0x10000 && $mcr06_scene_caller_this + 0xdef0 <= 0x4000000",
+        'printf "MCR07_SCENE_ARRAY_CALLSITE scene=%#x target=%#x pitch_words=%u\\n", $mcr06_scene_caller_this, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words',
+    ]
+    for category, base_offset, count_offset, stride in arrays:
+        count = f"$mcr07_{category}_count"
+        copied = f"$mcr07_{category}_copied"
+        base = f"$mcr07_{category}_base"
+        artifact = run_dir / f"mcr07-scene-array-{category}.bin"
+        commands.extend(
+            (
+                f"set {count} = *(int *)($mcr06_scene_caller_this + 0x{count_offset:x})",
+                f"set {copied} = 0",
+                f"set {base} = $mcr06_scene_caller_this + 0x{base_offset:x}",
+                f"if {count} >= 0 && {count} <= 4096",
+                f"set {copied} = {count}",
+                f"if {copied} > 256",
+                f"set {copied} = 256",
+                "end",
+                f"if {base} >= 0x10000 && {base} + {copied} * 0x{stride:x} <= 0x4000000",
+                f"if {copied} > 0",
+                f"dump binary memory {artifact} {base} ({base} + {copied} * 0x{stride:x})",
+                "end",
+                f'printf "MCR07_SCENE_ARRAY_CAPTURE category={category} status=passed count=%d copied=%d stride={stride} truncated=%u\\n", {count}, {copied}, ({count} > {copied})',
+                "else",
+                f'printf "MCR07_SCENE_ARRAY_CAPTURE category={category} status=outside_bound count=%d copied=%d stride={stride}\\n", {count}, {copied}',
+                "set $mcr07_scene_array_failures = $mcr07_scene_array_failures + 1",
+                "end",
+                "else",
+                f'printf "MCR07_SCENE_ARRAY_CAPTURE category={category} status=invalid_count count=%d stride={stride}\\n", {count}',
+                "set $mcr07_scene_array_failures = $mcr07_scene_array_failures + 1",
+                "end",
+            )
+        )
+    commands.extend(
+        (
+            "if $mcr07_scene_array_failures == 0",
+            'printf "MCR07_SCENE_ARRAY_SNAPSHOT=passed scene=%#x\\n", $mcr06_scene_caller_this',
+            "else",
+            'printf "MCR07_SCENE_ARRAY_SNAPSHOT=partial scene=%#x failures=%u\\n", $mcr06_scene_caller_this, $mcr07_scene_array_failures',
+            "end",
+            "else",
+            'printf "MCR07_SCENE_ARRAY_SNAPSHOT=outside_bound scene=%#x\\n", $mcr06_scene_caller_this',
+            "end",
+            "disable 1",
+            "detach",
+            "quit",
+            "end",
+            "continue",
+        )
+    )
+    return "\n".join(commands) + "\n"
+
+
 def projected_polygon_entry_gdb_commands(port: int, run_dir: Path) -> str:
     """Capture one type-2 dispatch and its first target-changing polygon."""
     descriptor_sets_path = run_dir / "mcr07-scene-object-descriptor-sets.bin"
@@ -1032,6 +1106,8 @@ def gdb_commands(
             capture_path.parent,
             trace_point_query=os.environ.get("MCR07_POINT_QUERY_TRACE") == "1",
         )
+    if os.environ.get("MCR07_SCENE_ARRAY_TRACE") == "1":
+        return scene_array_snapshot_gdb_commands(port, capture_path.parent)
     if os.environ.get("MCR07_SCENE_OBJECT_TRACE") == "1":
         return projected_polygon_entry_gdb_commands(port, capture_path.parent)
 
@@ -1379,8 +1455,11 @@ continue
 
 def main() -> int:
     environment_only = os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1"
+    scene_array_trace = os.environ.get("MCR07_SCENE_ARRAY_TRACE") == "1"
     scene_object_trace = os.environ.get("MCR07_SCENE_OBJECT_TRACE") == "1"
     point_query_trace = os.environ.get("MCR07_POINT_QUERY_TRACE") == "1"
+    if scene_array_trace and (environment_only or scene_object_trace):
+        raise RuntimeError("scene-array tracing cannot be combined with another MCR07 trace")
     if point_query_trace and not environment_only:
         raise RuntimeError("point-to-face query tracing requires MCR07_ENVIRONMENT_TRACE=1")
     selector_state_trace = len(sys.argv) == 4 and sys.argv[1] == "--selector-state"
@@ -1635,6 +1714,39 @@ def main() -> int:
                 "MCR07_SELECTOR_TRACE_CAPTURE=passed; the live owner row and slot "
                 "matched the requested state at the selector lookup return"
             )
+            return 0
+        if scene_array_trace:
+            if "MCR07_SCENE_ARRAY_SNAPSHOT=passed" not in output:
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        "GDB scene-array snapshot exited before capturing the generic scene boundary"
+                    )
+                raise RuntimeError(
+                    "GDB detached without completing the bounded scene-array snapshot"
+                )
+            if result.returncode != 0:
+                raise RuntimeError(
+                    "GDB scene-array snapshot exited after its detach marker"
+                )
+            print(
+                "MCR07_SCENE_ARRAY_SNAPSHOT=passed; projected scene arrays were captured at VA 0x421880"
+            )
+            for category, _, _, stride in (
+                ("type0", 0x0A54, 0xDEDC, 0x2C),
+                ("type1", 0x1B84, 0xDEE0, 0x1C),
+                ("type2", 0x88E4, 0xDEE4, 0x1C),
+                ("type3", 0x91A4, 0xDEE8, 0x28),
+                ("type4", 0xD024, 0xDEEC, 0x1C),
+            ):
+                artifact_path = run_dir / f"mcr07-scene-array-{category}.bin"
+                if artifact_path.is_file():
+                    artifact_path.chmod(0o600)
+                    print(
+                        "MCR07_SCENE_ARRAY_ARTIFACT "
+                        f"category={category} path={artifact_path} "
+                        f"bytes={artifact_path.stat().st_size} stride={stride} "
+                        f"sha256={hashlib.sha256(artifact_path.read_bytes()).hexdigest()}"
+                    )
             return 0
         if environment_only:
             if point_query_trace and "MCR07_POINT_FACE_QUERY_ENTRY " in output:

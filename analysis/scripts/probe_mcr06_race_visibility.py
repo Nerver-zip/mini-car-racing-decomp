@@ -584,6 +584,100 @@ def parse_post_413a10_capture(
     }
 
 
+def parse_scene_array_snapshot(
+    debug_text: str,
+    run_dir: Path,
+) -> dict[str, object]:
+    """Validate the bounded per-category scene-array snapshot artifacts."""
+    definitions = {
+        "type0": 0x2C,
+        "type1": 0x1C,
+        "type2": 0x1C,
+        "type3": 0x28,
+        "type4": 0x1C,
+    }
+    snapshot_line = next(
+        (
+            line.strip()
+            for line in debug_text.splitlines()
+            if line.startswith("MCR07_SCENE_ARRAY_SNAPSHOT=")
+        ),
+        None,
+    )
+
+    def fields(line: str) -> dict[str, str]:
+        result: dict[str, str] = {}
+        for token in line.split()[1:]:
+            if "=" in token:
+                key, value = token.split("=", 1)
+                result[key] = value
+        return result
+
+    categories: dict[str, dict[str, object]] = {}
+    for category, stride in definitions.items():
+        marker = next(
+            (
+                line.strip()
+                for line in debug_text.splitlines()
+                if line.startswith(
+                    f"MCR07_SCENE_ARRAY_CAPTURE category={category} "
+                )
+            ),
+            None,
+        )
+        if marker is None:
+            categories[category] = {"status": "missing", "stride": stride}
+            continue
+        values = fields(marker)
+        try:
+            count = int(values["count"])
+            copied = int(values["copied"])
+            observed_stride = int(values["stride"])
+        except (KeyError, ValueError):
+            categories[category] = {"status": "malformed", "marker": marker}
+            continue
+        artifact_path = run_dir / f"mcr07-scene-array-{category}.bin"
+        expected_bytes = copied * stride
+        actual_bytes = artifact_path.stat().st_size if artifact_path.is_file() else 0
+        artifact_matches = (
+            observed_stride == stride
+            and expected_bytes == actual_bytes
+            and (copied == 0 or artifact_path.is_file())
+        )
+        status = (
+            "captured"
+            if values.get("status") == "passed" and artifact_matches
+            else "invalid"
+        )
+        categories[category] = {
+            "status": status,
+            "count": count,
+            "copied": copied,
+            "stride": observed_stride,
+            "truncated": values.get("truncated") == "1",
+            "artifact": artifact_path.name if artifact_path.is_file() else None,
+            "artifact_bytes": actual_bytes,
+            "artifact_sha256": (
+                sha256(artifact_path.read_bytes()) if artifact_path.is_file() else None
+            ),
+        }
+    snapshot_passed = snapshot_line is not None and snapshot_line.startswith(
+        "MCR07_SCENE_ARRAY_SNAPSHOT=passed"
+    )
+    all_categories_captured = all(
+        item.get("status") == "captured" for item in categories.values()
+    )
+    return {
+        "status": "captured" if snapshot_passed and all_categories_captured else "partial",
+        "marker": snapshot_line,
+        "categories": categories,
+        "capture_boundary": (
+            "per-view arrays after FUN_00423a20 projection, at the call to "
+            "FUN_00423c50 (VA 0x421880)"
+        ),
+    }
+
+
 def parse_directdraw_flip_capture(
     debug_text: str,
     run_dir: Path,
@@ -3199,6 +3293,7 @@ def race_command(
     selected_model_row: int | None = None,
     visibility_timeline: bool = False,
     trace_map_call_entry: bool = False,
+    trace_scene_arrays: bool = False,
     map_call_entry_after_runner_second: int | None = None,
     trace_map_call_entry_during_drive: bool = False,
     map_call_entry_drive_after_second: int | None = None,
@@ -3370,7 +3465,16 @@ def race_command(
         raise ValueError("map-loader entry capture is currently scoped to the desert course")
     command.append(str(iso.resolve()))
     environment = os.environ.copy()
-    if (
+    environment["MCR07_SCENE_ARRAY_TRACE"] = "1" if trace_scene_arrays else "0"
+    if trace_scene_arrays:
+        effective_gate_second = (
+            int(map_call_entry_after_runner_second or 0) + schedule_shift
+        )
+        timeout_seconds = min(
+            180,
+            max(capture_second + 12, effective_gate_second + 15),
+        )
+    elif (
         trace_map_call_entry
         and map_call_entry_after_runner_second is not None
     ):
@@ -3654,6 +3758,14 @@ def main() -> int:
         help="after the active-race clock gate, attach WineDbg briefly and capture one FUN_0044c0c0 call entry",
     )
     parser.add_argument(
+        "--trace-scene-arrays",
+        action="store_true",
+        help=(
+            "with --trace-map-call-entry on the initial course, capture the five "
+            "projected scene arrays at VA 0x421880 and detach immediately"
+        ),
+    )
+    parser.add_argument(
         "--map-call-entry-after-runner-second",
         type=int,
         help=(
@@ -3706,6 +3818,15 @@ def main() -> int:
         parser.error("--drive-input-method requires --drive-forward")
     if args.trace_map_call_entry and args.drive_forward:
         parser.error("--trace-map-call-entry cannot be combined with --drive-forward")
+    if args.trace_scene_arrays and not args.trace_map_call_entry:
+        parser.error("--trace-scene-arrays requires --trace-map-call-entry")
+    if args.trace_scene_arrays and args.course != "initial":
+        parser.error("--trace-scene-arrays is currently scoped to the initial course")
+    if args.trace_scene_arrays and args.map_call_entry_after_runner_second is None:
+        parser.error(
+            "--trace-scene-arrays requires --map-call-entry-after-runner-second "
+            "so its active-race gate follows the course start"
+        )
     if (
         args.map_call_entry_after_runner_second is not None
         and not args.trace_map_call_entry
@@ -3820,6 +3941,7 @@ def main() -> int:
         selected_model_row=selected_model_row,
         visibility_timeline=args.visibility_timeline,
         trace_map_call_entry=args.trace_map_call_entry,
+        trace_scene_arrays=args.trace_scene_arrays,
         map_call_entry_after_runner_second=(
             args.map_call_entry_after_runner_second
         ),
@@ -4114,6 +4236,7 @@ def main() -> int:
             debug_text,
             movement_input_sent=args.trace_map_call_entry_during_drive,
         )
+        scene_array_snapshot = parse_scene_array_snapshot(debug_text, run_dir)
         mode1_surface_capture = parse_mode1_surface_capture(debug_text, run_dir)
         post_413a10_capture = parse_post_413a10_capture(debug_text, run_dir)
         projected_face_target_buffers = {
@@ -4173,16 +4296,24 @@ def main() -> int:
             "status": (
                 "captured"
                 if observed_call is not None
+                or (
+                    args.trace_scene_arrays
+                    and scene_array_snapshot["status"] == "captured"
+                )
                 else "not_captured"
             ),
             "debugger_completion_status": (
                 "passed"
                 if "MCR06_CALL_ENTRY_CAPTURE=passed" in debug_text
+                or (
+                    args.trace_scene_arrays
+                    and scene_array_snapshot["status"] == "captured"
+                )
                 else "partial"
                 if observed_call is not None
                 else "not_captured"
             ),
-            "function_va": "0x44c0c0",
+            "function_va": "0x421880" if args.trace_scene_arrays else "0x44c0c0",
             "race_start_gate_required": not (
                 args.trace_map_call_entry_during_drive
                 or map_call_entry_scheduled_after_runner_second is not None
@@ -4214,6 +4345,7 @@ def main() -> int:
                 else None,
             ),
             "projected_face_target_buffers": projected_face_target_buffers,
+            "scene_array_snapshot": scene_array_snapshot,
             "scene_render_target_binding": parse_scene_render_target_binding(
                 debug_text
             ),
@@ -4261,6 +4393,9 @@ def main() -> int:
                     "MCR07_SCENE_QUEUE_ITEM",
                     "MCR07_SCENE_MESH",
                     "MCR07_SCENE_QUEUE_END",
+                    "MCR07_SCENE_ARRAY_CALLSITE",
+                    "MCR07_SCENE_ARRAY_CAPTURE ",
+                    "MCR07_SCENE_ARRAY_SNAPSHOT=",
                 ))
             ],
         }

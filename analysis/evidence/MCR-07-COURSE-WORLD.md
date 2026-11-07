@@ -14,13 +14,14 @@ tags:
 
 ## Result
 
-The primary MCR-07 objective is still open. The native viewer now opens on an
-inferred low-angle course surface made from the decoded height field and source
-tiles, with the indexed DAT face surface visible by default through the inferred
-face-to-road texture fit. It keeps the camera-aligned partial course raster one
-`V` press away and exposes the 35 confirmed Liga A-G stages (five stages per
-Liga). Its reset pose
-frames the linked raster location from an oblique camera facing across the
+The primary MCR-07 objective is still open. The native viewer now opens in its
+inferred 3D survey view, with the camera-aligned raster composed from DAT
+course tiles one `V` press away. `G` selects the lower terrain-following
+preset. The 3D view uses the decoded height field and source tiles, with the
+indexed DAT face surface textured by the inferred
+face-to-road fit. It exposes the 35 confirmed Liga A-G stages (five stages per
+Liga). Its 3D reset pose frames the linked raster location from an oblique
+camera facing across the
 shorter inferred map axis on non-square maps. This heading is a navigation heuristic,
 not an original camera state. WASD, Q/E, and mouse-look allow movement through
 the scene; coordinate axes start hidden. Tile placement remains inferred. The
@@ -1973,3 +1974,76 @@ fits at F1 0.731 and 0.527. Combined with the prior 26-resource sweep and the
 nine newly accepted resources, all 35 A-G stages now have an accepted inferred
 registration. This does not establish the original camera or static scene
 object/material path.
+
+## A1 generic scene-array snapshot (2026-11-07)
+
+The bounded isolated run `20261107T202932Z-3354340` selected the initial
+course route (DAT resource 0/A1). The pre-run smoke passed, the active-race
+clock gate passed, and repository/mounted EXE and DAT hashes matched the
+canonical identities above. No driving input was sent. The process ended at
+the configured deadline after the GDB snapshot detached (status 124).
+
+**Observed at VA `0x421880`**, after `FUN_00423a20` projected the five
+scene arrays and immediately before `FUN_00423c50`:
+
+| Array | Count | Record stride |
+| --- | ---: | ---: |
+| Type 0 | 1 | `0x2c` |
+| Type 1 | 0 | `0x1c` |
+| Type 2 | 0 | `0x1c` |
+| Type 3 | 0 | `0x28` |
+| Type 4 | 0 | `0x1c` |
+
+The sole type-0 record's renderer pointer at record offset `+0x14` is
+`0x020bbeac`. The same run's renderer probe identifies that pointer as the
+selected vehicle mesh with 198 vertices and 318 faces. Thus this sampled A1
+generic scene boundary contains no additional static scenery renderer. This
+does not prove that every frame or track uses the same queues, or exclude a
+separate path.
+
+**Implementation consequence:** the original-looking background is already
+represented by the DAT tile raster path. The viewer now opens on the inferred
+3D heightfield/face view; `V` switches to the camera-aligned raster. The
+remaining 3D fidelity blocker is the unrecovered mapping from tile-raster
+coordinates to course-world geometry and the original camera projection, not
+an identified static object waiting to be loaded.
+
+The exact scene counts and bounded record bytes remain local and ignored:
+
+- `analysis/raw/runtime-traces/mcr03/followup/20261107T202932Z-3354340/map-call-entry.log`
+  SHA-256 `43d65ba0d0f172f291b498f265f03028f5c1889a46340553e3b21f618e8e9faa`.
+- `analysis/raw/runtime-traces/mcr03/followup/20261107T202932Z-3354340/mcr07-scene-array-type0.bin`
+  SHA-256 `c9b09acd7796e0cce3c07bf98970db4a50cbad55cc76a5c41b221e4c0731f85e`.
+
+The Ghidra pseudocode dossier for `FUN_00423a20` is Evidence
+`ev_9d603bc4d31f60cc74ddd7b9591e117ec0f4b8789465cef02ee740d59da9956a`,
+bound to the pinned EXE SHA-256 above. Its array bases and strides are static
+observations; the counts and sole vehicle renderer are the separate runtime
+observation.
+
+## 3D missing-tile coverage mask (2026-11-07)
+
+**Implementation:** the native renderer now receives the decoded map's
+per-cell coverage beside its RGB565 tile texture. A nearest-filtered `R8` mask
+is sampled on the textured heightfield and inferred course-face surfaces, so
+empty or unpopulated cells use the slate-blue no-data color instead of their
+magenta/gray diagnostic placeholders. Raster, source-grid and mini-map views
+retain the diagnostic markers; the mask does not add scenery.
+
+**Observed:** an Xvfb/Mesa native A1/resource-0 capture rendered at 1280×800
+with the existing inferred face-road fit (F1 0.731). The log reports a
+324×85 map with 23,211 referenced, 768 empty-reference and 3,561 unpopulated
+cells. The visible 3D course no longer paints the missing-cell placeholders
+over the road/terrain; the mini-map still shows them. The captures are local
+and ignored:
+
+- `analysis/raw/mcr07/coverage-mask-a1-survey.png`, SHA-256
+  `c0bee813f4d9c049cec3c7f28b2efa9249717e3977fb75a630dc7025d093cfc5`.
+- `analysis/raw/mcr07/coverage-mask-a1-source-grid.png`, SHA-256
+  `3ea63e02ee76d9dbf9e2d4d6512bd8200335bbb1f035457ddf5e6202442e5540`.
+
+**Validation:** `cmake --build --preset dev --target mcr_track_viewer`,
+`python3 analysis/scripts/check_docs.py`, and both one-frame native capture
+commands completed successfully. The source-grid capture retains the
+diagnostic map markers. This is a rendering improvement only; the fitted
+tile-to-world mapping and original 3D transform remain inferred.

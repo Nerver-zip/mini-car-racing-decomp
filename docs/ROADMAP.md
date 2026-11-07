@@ -198,12 +198,14 @@ The detailed static/runtime evidence and dated research chronology remain in
 
 The original course background renderer is traced: `FUN_0044bd80` draws course
 tile patterns to a 640×460 RGB565 target before the generic scene pass. The
-native viewer opens on an inferred low-angle heightfield textured by the
-source tiles, with the indexed DAT course-face surface visible by default. `M`
-toggles that surface and `--no-mesh` starts with it hidden. `V` opens the
-partial camera-aligned course raster. `--source-grid` or `H` shows a textured,
-top-down plane in direct DAT tile-grid coordinates, with one world unit per
-cell. A bounded runtime sweep rendered all 35 confirmed A–G resources and
+native viewer opens on the inferred textured-heightfield survey view, with the
+indexed DAT course-face surface visible by default; `V` switches to the partial
+camera-aligned course raster composed from DAT tiles. `G` selects the lower
+terrain-following preset. `M` toggles the face surface and
+`--no-mesh` starts the 3D view with it hidden.
+`--source-grid` or `H` shows a textured, top-down plane in direct DAT tile-grid
+coordinates, with one world unit per cell. A bounded runtime sweep rendered
+all 35 confirmed A–G resources and
 uploaded source-tile textures, downsampling large maps per tile to stay within
 the texture-size bound. This navigable source map does not claim the original
 terrain, scene geometry, or tile-to-world transform. The heightfield placement
@@ -225,7 +227,10 @@ The raster supports keyboard and mouse-drag panning, plus view-centered zoom.
 bounded 16/8/4/2/1 pixels per cell, with the detail viewport outlined; clicking
 a cell recenters the raster. Empty pattern references and unpopulated map cells
 have separate diagnostic colors. This is a navigation aid, not an original
-render mode.
+render mode. One A1 snapshot at the generic scene-array call site contained the
+selected vehicle renderer in type 0 and empty types 1–4. This is one sampled
+frame and does not establish whether scenery is submitted on another path.
+The next 3D fidelity step is to recover the DAT tile-to-world/camera transform.
 The compositor gets the palette parameter from resource header word 2 and
 uses the captured RGB565 masks. For
 course 0 at camera `(5143,1925)`, it matches 293,081 of 294,400 pixels in one
@@ -433,8 +438,8 @@ open.
       RGB565 masks, and display the partial course raster. Add a navigable
       direct DAT tile-grid plane and a textured-heightfield preview with the
       inferred map placement marked as unknown. The viewer now opens on its
-      low-angle course surface; `V` keeps the raster comparison one action
-      away. Link moved terrain-camera positions back to their raster location;
+      textured survey view; `V` keeps the raster comparison one action away.
+      Link moved terrain-camera positions back to their raster location;
       keep the course-face display diagnostic until its draw role and transform
       are established.
 - [x] Add centered raster zoom and mouse-drag panning with zoom-aware screen
