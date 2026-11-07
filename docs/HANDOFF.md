@@ -70,10 +70,11 @@ eGames Mini Car Racing remains out of scope
   heading faces along the map's shorter axis toward the interior; this remains
   a viewer heuristic, not an original camera pose. Coordinate axes start hidden
   and `X` toggles them. Switching back to the raster uses the inverse affine
-  transform. `G` or `--low-view` selects a second camera 2.5 units above the
-  sampled terrain with a shallower pitch; low-angle WASD follows the rendered
-  heightfield and visible DAT face surface while keeping at
-  least that clearance. Q/E adjusts it.
+  transform. Camera resets place the viewer above the sampled heightfield or
+  the visible DAT face surface, whichever is higher. `G` or `--low-view`
+  selects a 2.5-unit-clearance camera with a shallower pitch; low-angle WASD
+  follows the rendered heightfield and visible DAT face surface while keeping
+  that clearance. Q/E adjusts it.
   This remains an inferred navigation preset. The free-camera view also shows
   a live mini-map from decoded tile averages; its marker follows the camera
   through the existing inferred world-to-raster mapping, `N` toggles it, and

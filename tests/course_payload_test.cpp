@@ -418,6 +418,29 @@ int main() {
         (*low_angle_camera_pose)[4] != -34.0) {
         return 29;
     }
+    auto raised_course_world = overlay_world;
+    raised_course_world.triangle_vertices[0U].position = {-1.0F, -1.0F, 3.0F};
+    raised_course_world.triangle_vertices[1U].position = {2.0F, -1.0F, 3.0F};
+    raised_course_world.triangle_vertices[2U].position = {-1.0F, 2.0F, 3.0F};
+    const auto raised_low_angle_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            raised_course_world, tile_overview, {0, 0}, 16U, 16U, nullptr,
+            mcr::render::CourseFreeCameraPreset::low_angle);
+    const auto raised_survey_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            raised_course_world, tile_overview, {0, 0}, 16U, 16U);
+    const auto terrain_only_low_angle_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            raised_course_world, tile_overview, {0, 0}, 16U, 16U, nullptr,
+            mcr::render::CourseFreeCameraPreset::low_angle, false);
+    if (!raised_low_angle_pose ||
+        std::abs((*raised_low_angle_pose)[2] - 5.5) > 1.0e-9 ||
+        !raised_survey_pose ||
+        std::abs((*raised_survey_pose)[2] - 11.0) > 1.0e-9 ||
+        !terrain_only_low_angle_pose ||
+        std::abs((*terrain_only_low_angle_pose)[2] - 2.5) > 1.0e-9) {
+        return 40;
+    }
     auto sloped_world = overlay_world;
     sloped_world.terrain_vertices[0U].position[2] = 0.0F;
     sloped_world.terrain_vertices[1U].position[2] = 1.0F;

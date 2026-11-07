@@ -628,7 +628,7 @@ void reset_course_free_camera(
     const render::AsphaltDuellCourseTileMapOverview& overview,
     std::array<std::int32_t, 2> raster_camera,
     const std::optional<std::array<double, 5>>& camera_pose_override,
-    bool low_angle_view) {
+    bool low_angle_view, bool include_course_faces) {
     if (camera_pose_override) {
         const auto& pose = *camera_pose_override;
         camera.set_pose({pose[0], pose[1], pose[2]}, pose[3], pose[4]);
@@ -642,7 +642,8 @@ void reset_course_free_camera(
         course_raster_width, course_raster_height,
         course.world_projection ? &*course.world_projection : nullptr,
         low_angle_view ? render::CourseFreeCameraPreset::low_angle
-                       : render::CourseFreeCameraPreset::survey);
+                       : render::CourseFreeCameraPreset::survey,
+        include_course_faces);
     if (!pose) {
         camera.reset();
         std::cout << "free_camera_reset=overview-fallback resource="
@@ -854,7 +855,8 @@ void select_course_candidate(std::ifstream& dat_file,
                              const std::optional<std::array<double, 5>>&
                                  camera_pose_override,
                              double raster_zoom_default,
-                             bool low_angle_view) {
+                             bool low_angle_view,
+                             bool show_triangle_mesh) {
     if (!app::is_confirmed_liga_course_resource(resource_id)) return;
     if (resource_id == loaded.resource_id) return;
     loaded = load_course(dat_file, index, resource_id);
@@ -868,7 +870,8 @@ void select_course_candidate(std::ifstream& dat_file,
                                 camera_pose_override);
     } else {
         reset_course_free_camera(camera, loaded, *course_overview, reset_camera,
-                                 camera_pose_override, low_angle_view);
+                                 camera_pose_override, low_angle_view,
+                                 show_triangle_mesh);
     }
     raster_view = {reset_camera[0], reset_camera[1], 1.0};
     raster_view.set_zoom(raster_zoom_default, course_raster_width,
@@ -913,7 +916,7 @@ int run_viewer(const Options& options) {
     } else {
         reset_course_free_camera(camera, loaded, *course_overview,
                                  initial_raster_camera, options.camera_pose,
-                                 low_angle_view);
+                                 low_angle_view, options.show_triangle_mesh);
     }
 
     bool running = true;
@@ -1007,7 +1010,7 @@ int run_viewer(const Options& options) {
             dat_file, index, resource_id, loaded, renderer, camera, raster_view,
             raster_camera_source, raster_coverage, course_overview,
             show_course_map_surface, options.raster_camera, options.camera_pose,
-            options.raster_zoom, low_angle_view);
+            options.raster_zoom, low_angle_view, show_triangle_mesh);
     };
     const auto stage_selector_pointer = [&](float pointer_x, float pointer_y) {
         int window_width = 0;
@@ -1130,7 +1133,8 @@ int run_viewer(const Options& options) {
                 course_raster_width, course_raster_height,
                 loaded.world_projection ? &*loaded.world_projection : nullptr,
                 low_angle_view ? render::CourseFreeCameraPreset::low_angle
-                               : render::CourseFreeCameraPreset::survey)) {
+                               : render::CourseFreeCameraPreset::survey,
+                show_triangle_mesh)) {
             return true;
         }
         raster_view.camera_x = (*centered)[0];
@@ -1141,7 +1145,8 @@ int run_viewer(const Options& options) {
                                     *centered, std::nullopt);
         } else {
             reset_course_free_camera(camera, loaded, *course_overview,
-                                     *centered, std::nullopt, low_angle_view);
+                                     *centered, std::nullopt, low_angle_view,
+                                     show_triangle_mesh);
         }
         return true;
     };
@@ -1256,7 +1261,7 @@ int run_viewer(const Options& options) {
                                 reset_course_free_camera(
                                     camera, loaded, *course_overview,
                                     reset_camera, options.camera_pose,
-                                    low_angle_view);
+                                    low_angle_view, show_triangle_mesh);
                             }
                         }
                     }
@@ -1278,7 +1283,8 @@ int run_viewer(const Options& options) {
                                 reset_course_free_camera(
                                     camera, loaded, *course_overview,
                                     {raster_view.camera_x, raster_view.camera_y},
-                                    options.camera_pose, low_angle_view);
+                                    options.camera_pose, low_angle_view,
+                                    show_triangle_mesh);
                             }
                         } else {
                             const auto camera_position = camera.position();
@@ -1336,7 +1342,8 @@ int run_viewer(const Options& options) {
                             reset_course_free_camera(
                                 camera, loaded, *course_overview,
                                 {raster_view.camera_x, raster_view.camera_y},
-                                options.camera_pose, low_angle_view);
+                                options.camera_pose, low_angle_view,
+                                show_triangle_mesh);
                         }
                     }
                     else if (key == SDLK_O && show_course_raster) {
@@ -1385,7 +1392,7 @@ int run_viewer(const Options& options) {
                                 reset_course_free_camera(
                                     camera, loaded, *course_overview,
                                     reset_camera, options.camera_pose,
-                                    low_angle_view);
+                                    low_angle_view, show_triangle_mesh);
                             }
                         }
                     }
@@ -1397,21 +1404,25 @@ int run_viewer(const Options& options) {
                     else if (key == SDLK_K)
                         show_liga_stage_selector = !show_liga_stage_selector;
                     else if (key == SDLK_M) {
+                        const bool changed_from_course_map_surface =
+                            show_course_map_surface;
                         if (show_course_map_surface) {
                             show_course_map_surface = false;
                             show_heightfield = true;
                             show_axes = true;
-                            if (!show_course_raster) {
-                                const auto start = app::course_raster_start(
-                                    loaded.resource_id, loaded.payload,
-                                    course_raster_width, course_raster_height);
-                                reset_course_free_camera(
-                                    camera, loaded, *course_overview,
-                                    options.raster_camera.value_or(start.position),
-                                    options.camera_pose, low_angle_view);
-                            }
                         }
                         show_triangle_mesh = !show_triangle_mesh;
+                        if (changed_from_course_map_surface &&
+                            !show_course_raster) {
+                            const auto start = app::course_raster_start(
+                                loaded.resource_id, loaded.payload,
+                                course_raster_width, course_raster_height);
+                            reset_course_free_camera(
+                                camera, loaded, *course_overview,
+                                options.raster_camera.value_or(start.position),
+                                options.camera_pose, low_angle_view,
+                                show_triangle_mesh);
+                        }
                     }
                     else if (key == SDLK_X) show_axes = !show_axes;
                     else if (key == SDLK_COMMA || key == SDLK_PERIOD) {

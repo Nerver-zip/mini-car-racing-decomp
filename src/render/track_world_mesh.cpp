@@ -783,7 +783,7 @@ make_inferred_course_free_camera_pose(
     std::array<std::int32_t, 2> raster_camera_pixels,
     std::size_t viewport_width, std::size_t viewport_height,
     const CourseTileWorldProjection* world_projection,
-    CourseFreeCameraPreset preset) noexcept {
+    CourseFreeCameraPreset preset, bool include_course_faces) noexcept {
     if (viewport_width == 0U || viewport_height == 0U) return std::nullopt;
     const auto projection = make_course_tile_map_projection(mesh, overview);
     if (!projection) return std::nullopt;
@@ -865,9 +865,9 @@ make_inferred_course_free_camera_pose(
     const auto terrain_y = std::clamp(
         world_y, projection->terrain_bottom,
         projection->terrain_bottom + projection->terrain_height);
-    const auto terrain_height =
-        sample_course_terrain_height(mesh, {terrain_x, terrain_y});
-    if (!terrain_height) return std::nullopt;
+    const auto surface_height = sample_course_surface_height(
+        mesh, {terrain_x, terrain_y}, include_course_faces);
+    if (!surface_height) return std::nullopt;
 
     const auto camera_clearance =
         preset == CourseFreeCameraPreset::low_angle
@@ -904,7 +904,7 @@ make_inferred_course_free_camera_pose(
         navigation_yaw_degrees = std::remainder(navigation_yaw_degrees, 360.0);
     }
     return std::array<double, 5>{
-        world_x, world_y, *terrain_height + camera_clearance,
+        world_x, world_y, *surface_height + camera_clearance,
         navigation_yaw_degrees, navigation_pitch_degrees};
 }
 

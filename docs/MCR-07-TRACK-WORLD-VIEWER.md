@@ -123,7 +123,9 @@ A low score or missing face/map data still leaves the centered fallback active.
 
 The heightfield camera reset maps the center of the raster viewport through
 the fitted projection when available, then uses its inverse to return to the
-matching raster location. Otherwise it uses the prior inferred projection.
+matching raster location. Reset clearance is measured from the higher of the
+heightfield and the visible DAT face surface. Otherwise it uses the prior
+inferred projection.
 The free-camera view includes a live mini-map built from the decoded average
 tile colors. Its marker follows the camera through the same inferred
 world-to-raster mapping and disappears outside the populated tile-map bounds;
