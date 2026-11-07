@@ -2,6 +2,7 @@
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/asphalt_duell_course_tile_map_renderer.hpp"
+#include "mcr/render/course_minimap_layout.hpp"
 #include "mcr/render/native_track_renderer.hpp"
 
 #include <algorithm>
@@ -114,7 +115,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Comma/period browse adjacent A-G stages; browsing stops at A1/G5.\n"
         << "Free-camera controls: WASD move over the course, Q/E lower/raise,"
         << " mouse-look while holding right mouse, Shift moves faster; R resets.\n"
-        << "N toggles the decoded-tile mini-map in free-camera view; its marker follows the camera.\n"
+        << "N toggles the decoded-tile mini-map in free-camera view; click a map tile to move there.\n"
         << "0-9 select resources 0-9 directly; comma/period browse adjacent A-G stages.\n"
         << "F wireframe, H switches source-grid/heightfield surface, T source tile"
         << " texture, M DAT course-face surface (fitted texture when available),"
@@ -838,6 +839,7 @@ int run_viewer(const Options& options) {
                   << " presets. Low-angle WASD follows sampled terrain; Q/E"
                   << " adjusts clearance."
                   << " N toggles the live course mini-map in free-camera view;"
+                  << " click a tile there to move the camera."
                   << " 0-9 selects a resource and"
                   << " comma/period browse Liga A-G stages (stop at A1/G5);"
                   << " F wireframe, H source-grid/heightfield surface,"
@@ -914,6 +916,54 @@ int run_viewer(const Options& options) {
         raster_camera_source = "overview selection";
         raster_coverage = update_course_raster(
             renderer, loaded, raster_view, raster_camera_source);
+    };
+    const auto recenter_from_minimap = [&](float pointer_x, float pointer_y) {
+        if (!course_overview || !show_course_minimap) return;
+        int window_width = 0;
+        int window_height = 0;
+        int pixel_width = 0;
+        int pixel_height = 0;
+        if (!SDL_GetWindowSize(renderer.window(), &window_width,
+                               &window_height) ||
+            !SDL_GetWindowSizeInPixels(renderer.window(), &pixel_width,
+                                       &pixel_height)) {
+            throw std::runtime_error(
+                std::string("could not query track window size: ") +
+                SDL_GetError());
+        }
+        if (window_width <= 0 || window_height <= 0 || pixel_width <= 0 ||
+            pixel_height <= 0 || !std::isfinite(pointer_x) ||
+            !std::isfinite(pointer_y)) {
+            return;
+        }
+        const auto rect = render::course_minimap_layout(
+            pixel_width, pixel_height, course_overview->width,
+            course_overview->height);
+        if (!rect) return;
+        const auto pixel_x = static_cast<int>(std::floor(
+            static_cast<double>(pointer_x) * pixel_width / window_width));
+        const auto pixel_y = static_cast<int>(std::floor(
+            static_cast<double>(pointer_y) * pixel_height / window_height));
+        const auto cell = render::course_minimap_cell_from_pointer(
+            *rect, course_overview->width, course_overview->height,
+            pixel_x, pixel_y);
+        if (!cell) return;
+        const auto centered = app::course_raster_camera_for_overview_cell(
+            course_overview->minimum_column, course_overview->minimum_row,
+            course_overview->width, course_overview->height,
+            (*cell)[0], (*cell)[1], raster_view, course_raster_width,
+            course_raster_height);
+        if (!centered) return;
+        raster_view.camera_x = (*centered)[0];
+        raster_view.camera_y = (*centered)[1];
+        raster_camera_source = "mini-map selection";
+        if (show_course_map_surface) {
+            reset_course_map_camera(camera, loaded, *course_overview,
+                                    *centered, std::nullopt);
+        } else {
+            reset_course_free_camera(camera, loaded, *course_overview,
+                                     *centered, std::nullopt, low_angle_view);
+        }
     };
     while (running) {
         SDL_Event event;
@@ -1235,6 +1285,8 @@ int run_viewer(const Options& options) {
                     }
                     raster_drag_remainder_x = 0.0;
                     raster_drag_remainder_y = 0.0;
+                } else if (!looking && show_course_minimap) {
+                    recenter_from_minimap(event.button.x, event.button.y);
                 }
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
                        event.button.button == SDL_BUTTON_LEFT) {

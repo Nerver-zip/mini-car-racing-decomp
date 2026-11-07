@@ -1,6 +1,7 @@
 #define GL_GLEXT_PROTOTYPES 1
 #include <GL/glcorearb.h>
 
+#include "mcr/render/course_minimap_layout.hpp"
 #include "mcr/render/native_track_renderer.hpp"
 
 #include <algorithm>
@@ -763,49 +764,40 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
     glBindVertexArray(0);
     glUseProgram(0);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-    if (options.show_course_minimap && impl_->course_minimap != nullptr &&
-        width >= 240 && height >= 180) {
-        constexpr int margin = 16;
+    if (options.show_course_minimap && impl_->course_minimap != nullptr) {
         constexpr int border = 3;
-        const auto map_aspect =
-            static_cast<double>(impl_->course_minimap->width) /
-            static_cast<double>(impl_->course_minimap->height);
-        const auto maximum_width = std::min(width / 3, 280);
-        const auto maximum_height = std::min(height / 3, 210);
-        auto minimap_width = maximum_width;
-        auto minimap_height = std::max(
-            1, static_cast<int>(std::lround(
-                   static_cast<double>(minimap_width) / map_aspect)));
-        if (minimap_height > maximum_height) {
-            minimap_height = maximum_height;
-            minimap_width = std::max(
-                1, static_cast<int>(std::lround(
-                       static_cast<double>(minimap_height) * map_aspect)));
+        const auto minimap_rect = course_minimap_layout(
+            width, height, static_cast<std::size_t>(impl_->course_minimap->width),
+            static_cast<std::size_t>(impl_->course_minimap->height));
+        if (minimap_rect) {
+            const auto minimap_x = minimap_rect->x;
+            const auto minimap_y =
+                height - minimap_rect->y - minimap_rect->height;
+
+            GLfloat clear_color[4]{};
+            glGetFloatv(GL_COLOR_CLEAR_VALUE, clear_color);
+            glDisable(GL_DEPTH_TEST);
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(minimap_x - border, minimap_y - border,
+                      minimap_rect->width + 2 * border,
+                      minimap_rect->height + 2 * border);
+            glClearColor(0.025F, 0.035F, 0.045F, 1.0F);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glDisable(GL_SCISSOR_TEST);
+            glClearColor(clear_color[0], clear_color[1], clear_color[2],
+                         clear_color[3]);
+
+            glViewport(minimap_x, minimap_y, minimap_rect->width,
+                       minimap_rect->height);
+            impl_->draw_raster_texture(
+                *impl_->course_minimap,
+                options.course_minimap_marker_uv.has_value(),
+                options.course_minimap_marker_uv.value_or(
+                    std::array<float, 2U>{}),
+                minimap_rect->width, minimap_rect->height);
+            glViewport(0, 0, width, height);
+            glEnable(GL_DEPTH_TEST);
         }
-        const auto minimap_x = width - minimap_width - margin;
-        const auto minimap_y = height - minimap_height - margin;
-
-        GLfloat clear_color[4]{};
-        glGetFloatv(GL_COLOR_CLEAR_VALUE, clear_color);
-        glDisable(GL_DEPTH_TEST);
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(minimap_x - border, minimap_y - border,
-                  minimap_width + 2 * border, minimap_height + 2 * border);
-        glClearColor(0.025F, 0.035F, 0.045F, 1.0F);
-        glClear(GL_COLOR_BUFFER_BIT);
-        glDisable(GL_SCISSOR_TEST);
-        glClearColor(clear_color[0], clear_color[1], clear_color[2],
-                     clear_color[3]);
-
-        glViewport(minimap_x, minimap_y, minimap_width, minimap_height);
-        impl_->draw_raster_texture(
-            *impl_->course_minimap,
-            options.course_minimap_marker_uv.has_value(),
-            options.course_minimap_marker_uv.value_or(
-                std::array<float, 2U>{}),
-            minimap_width, minimap_height);
-        glViewport(0, 0, width, height);
-        glEnable(GL_DEPTH_TEST);
     }
     const auto error = glGetError();
     if (error != GL_NO_ERROR)

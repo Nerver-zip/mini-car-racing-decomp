@@ -1,4 +1,5 @@
 #include "mcr/app/course_viewer_navigation.hpp"
+#include "mcr/render/course_minimap_layout.hpp"
 
 #include <array>
 #include <cmath>
@@ -199,6 +200,32 @@ int test_overview_marker_tracks_raster_camera() {
     return 0;
 }
 
+int test_minimap_pointer_selects_map_cell() {
+    const auto rect = mcr::render::course_minimap_layout(1280, 800, 324U, 85U);
+    if (!rect || rect->x != 984 || rect->y != 16 || rect->width != 280 ||
+        rect->height != 73) {
+        return fail("the course mini-map should preserve its map aspect in the window");
+    }
+    const auto top_left = mcr::render::course_minimap_cell_from_pointer(
+        *rect, 324U, 85U, rect->x, rect->y);
+    const auto middle = mcr::render::course_minimap_cell_from_pointer(
+        *rect, 324U, 85U, rect->x + rect->width / 2,
+        rect->y + rect->height / 2);
+    if (!top_left || *top_left != std::array<std::size_t, 2U>{0U, 0U} ||
+        !middle || *middle != std::array<std::size_t, 2U>{162U, 41U}) {
+        return fail("mini-map clicks should identify the matching source tile cell");
+    }
+    if (mcr::render::course_minimap_cell_from_pointer(
+            *rect, 324U, 85U, rect->x + rect->width, rect->y) ||
+        mcr::render::course_minimap_cell_from_pointer(
+            *rect, 324U, 85U, rect->x, rect->y - 1) ||
+        mcr::render::course_minimap_cell_from_pointer(
+            *rect, 0U, 85U, rect->x, rect->y)) {
+        return fail("clicks outside the mini-map or an empty map must be rejected");
+    }
+    return 0;
+}
+
 int test_raster_drag_maps_screen_motion() {
     double remainder{};
     auto delta = mcr::app::course_raster_camera_delta_for_drag(
@@ -234,5 +261,6 @@ int main() {
     if (test_raster_zoom_preserves_center() != 0) return 1;
     if (test_overview_cell_recenters_detail_view() != 0) return 1;
     if (test_overview_marker_tracks_raster_camera() != 0) return 1;
+    if (test_minimap_pointer_selects_map_cell() != 0) return 1;
     return test_raster_drag_maps_screen_motion();
 }

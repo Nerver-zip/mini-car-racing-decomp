@@ -64,9 +64,10 @@ eGames Mini Car Racing remains out of scope
   sampled terrain while keeping at least that clearance, and Q/E adjusts it.
   This remains an inferred navigation preset. The free-camera view also shows
   a live mini-map from decoded tile averages; its marker follows the camera
-  through the existing inferred world-to-raster mapping, and `N` toggles it.
-  The marker disappears outside the populated map bounds. This is a navigation
-  aid, not an original-game overlay. `--source-grid` opens a
+  through the existing inferred world-to-raster mapping, `N` toggles it, and
+  clicking a cell moves the camera to that tile. The marker disappears outside
+  the populated map bounds. This is a navigation aid, not an original-game
+  overlay. `--source-grid` opens a
   flat surface in direct DAT tile-grid coordinates, one world unit per map
   cell. `H` switches between that plane and the heightfield preview. `T`
   toggles decoded RGB565 source tiles; larger maps downsample each tile to stay
