@@ -44,7 +44,7 @@ struct Options {
     bool start_with_stage_selector{};
     bool wireframe{};
     bool show_heightfield{true};
-    bool show_triangle_mesh{};
+    bool show_triangle_mesh{true};
     bool show_course_map_surface{};
     bool show_course_raster{};
     bool start_low_angle_view{true};
@@ -92,14 +92,15 @@ struct LoadedCourse {
 void print_usage(std::ostream& out, const char* executable) {
     out << "Usage: " << executable
         << " [--dat PATH] [--track RESOURCE_ID] [--wireframe] [--no-heightfield]"
-        << " [--mesh] [--free-camera|--source-grid] [--capture PATH.ppm]"
+        << " [--mesh|--no-mesh] [--free-camera|--source-grid] [--capture PATH.ppm]"
         << " [--camera X Y Z YAW_DEG PITCH_DEG] [--raster-camera X Y]"
         << " [--raster-zoom FACTOR] [--raster-view|--overview] [--low-view]\n"
         << " [--stage-selector]\n"
         << "Loads one of the 35 verified Liga A-G course resources (0-34)\n"
         << "from a local datfile.dat; each Liga has five stages.\n"
         << "Default view: inferred low-angle camera over the decoded heightfield"
-        << " textured by the course tiles. Press V for the partial source-tile"
+        << " textured by course tiles, with DAT course faces visible by default."
+        << " Press V for the partial source-tile"
         << " raster; --raster-view starts there. G toggles the inferred survey"
         << " and low-angle camera presets; --free-camera starts at survey height."
         << " --camera overrides these presets and disables G."
@@ -125,8 +126,8 @@ void print_usage(std::ostream& out, const char* executable) {
         << " projectable tile to move there.\n"
         << "0-9 select resources 0-9 directly; comma/period browse adjacent A-G stages.\n"
         << "F wireframe, H switches source-grid/heightfield surface, T source tile"
-        << " texture, M DAT course-face surface (fitted texture when available),"
-        << " X axes; Escape exits.\n"
+        << " texture, M toggles the DAT course-face surface (visible by default;"
+        << " --no-mesh starts without it), X axes; Escape exits.\n"
         << "Recorded background comparisons: resource 0 at (5143,1925),"
         << " 293081/294400 exact; resource 1 at (5751,2261), 293397/294400;"
         << " resource 2 at (5914,1463), 294350/294400. Remaining differences are open.\n"
@@ -201,6 +202,9 @@ void print_usage(std::ostream& out, const char* executable) {
         } else if (arg == "--no-heightfield") {
             options.show_heightfield = false;
             options.start_low_angle_view = false;
+            options.show_triangle_mesh = false;
+            options.show_course_raster = true;
+            options.start_with_overview = false;
         } else if (arg == "--mesh") {
             options.show_triangle_mesh = true;
         } else if (arg == "--no-mesh") {
@@ -210,6 +214,7 @@ void print_usage(std::ostream& out, const char* executable) {
             options.start_with_overview = false;
             options.start_low_angle_view = false;
             options.low_angle_view_requested = false;
+            options.show_triangle_mesh = false;
             options.show_course_map_surface = false;
             options.show_heightfield = true;
         } else if (arg == "--free-camera") {
@@ -224,6 +229,7 @@ void print_usage(std::ostream& out, const char* executable) {
             options.start_with_overview = false;
             options.start_low_angle_view = false;
             options.low_angle_view_requested = false;
+            options.show_triangle_mesh = false;
             options.show_course_map_surface = true;
             options.show_heightfield = false;
         } else {

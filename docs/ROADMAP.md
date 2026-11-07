@@ -198,16 +198,18 @@ The detailed static/runtime evidence and dated research chronology remain in
 
 The original course background renderer is traced: `FUN_0044bd80` draws course
 tile patterns to a 640×460 RGB565 target before the generic scene pass. The
-native viewer displays the portable tile-map composition by default. `V` opens
-a textured, top-down plane in direct DAT tile-grid coordinates, with one world
-unit per cell; WASD pans the camera and `R` restores its resource-specific
-start. A bounded runtime sweep rendered all 35 confirmed A–G resources and
+native viewer opens on an inferred low-angle heightfield textured by the
+source tiles, with the indexed DAT course-face surface visible by default. `M`
+toggles that surface and `--no-mesh` starts with it hidden. `V` opens the
+partial camera-aligned course raster. `--source-grid` or `H` shows a textured,
+top-down plane in direct DAT tile-grid coordinates, with one world unit per
+cell. A bounded runtime sweep rendered all 35 confirmed A–G resources and
 uploaded source-tile textures, downsampling large maps per tile to stay within
 the texture-size bound. This navigable source map does not claim the original
-terrain, scene geometry, or tile-to-world transform. `H` opens the separate
-heightfield preview, whose placement remains inferred. `M` overlays the indexed
-DAT course faces and samples the decoded texture when the inferred face-to-road
-fit reaches F1 0.30. The fitter tries three near-neutral road-color masks; the
+terrain, scene geometry, or tile-to-world transform. The heightfield placement
+and face-to-road fit remain inferred; the viewer samples the decoded texture
+on face geometry when the fit reaches F1 0.30. The fitter tries three
+near-neutral road-color masks; the
 two broader masks recover the nine resources that failed the original mask, so
 all 35 confirmed A-G stages now have an accepted inferred registration. A weak
 fit still leaves diagnostic faces. This does not recover original UVs. An

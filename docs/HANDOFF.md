@@ -30,7 +30,9 @@ eGames Mini Car Racing remains out of scope
   resources. Vehicle fidelity boundaries are recorded in
   [COMPARISON.md](COMPARISON.md).
 - `mcr_track_viewer` opens on an inferred low-angle view of the decoded,
-  course-textured heightfield and supports the partial tile-map background for
+  course-textured heightfield with the DAT course-face surface visible by
+  default. `M` toggles that surface and `--no-mesh` starts with it hidden. It
+  supports the partial tile-map background for
   all 35 verified Liga A-G stages. Press `V` to switch to the raster;
   `--raster-view` starts there. Resources 0-34 map five in order per Liga; the
   native viewer stops at A1/G5 and does not expose unverified special-track
@@ -59,8 +61,9 @@ eGames Mini Car Racing remains out of scope
   remain magenta and unpopulated map cells gray. `T` off returns the
   elevation-color diagnostic. WASD moves across the heightfield, Q/E changes
   altitude, right-mouse movement turns the camera, and left-clicking a visible
-  surface moves the camera above its nearest hit. With `M` enabled, the picker
-  considers both the heightfield and the diagnostic DAT course-face surface;
+  surface moves the camera above its nearest hit. While the DAT course-face
+  surface is visible (the default), the picker considers both the heightfield
+  and the diagnostic face surface;
   this does not establish the original face surface's draw role. This is a native
   viewer control, not original-game input behavior. Reset maps the raster
   viewport center through the fitted affine transform when available. Its
@@ -69,7 +72,7 @@ eGames Mini Car Racing remains out of scope
   and `X` toggles them. Switching back to the raster uses the inverse affine
   transform. `G` or `--low-view` selects a second camera 2.5 units above the
   sampled terrain with a shallower pitch; low-angle WASD follows the rendered
-  heightfield, and the DAT face surface when `M` is enabled, while keeping at
+  heightfield and visible DAT face surface while keeping at
   least that clearance. Q/E adjusts it.
   This remains an inferred navigation preset. The free-camera view also shows
   a live mini-map from decoded tile averages; its marker follows the camera
@@ -81,8 +84,9 @@ eGames Mini Car Racing remains out of scope
   flat surface in direct DAT tile-grid coordinates, one world unit per map
   cell. `H` switches between that plane and the heightfield preview. `T`
   toggles decoded RGB565 source tiles; larger maps downsample each tile to stay
-  within the 16M-pixel bound. `M` overlays the indexed DAT course faces. When
-  the face-to-road fit passes F1 0.30 and the source texture is available, the
+  within the 16M-pixel bound. The indexed DAT course faces are visible by
+  default; `M` toggles them and `--no-mesh` starts with them hidden. When the
+  face-to-road fit passes F1 0.30 and the source texture is available, the
   overlay samples the decoded tile texture; otherwise it remains the orange
   diagnostic mesh. This inferred native visualization does not establish the
   original road draw path, UVs, or material. Neither camera mode claims the

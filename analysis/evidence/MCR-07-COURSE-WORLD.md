@@ -16,8 +16,10 @@ tags:
 
 The primary MCR-07 objective is still open. The native viewer now opens on an
 inferred low-angle course surface made from the decoded height field and source
-tiles, keeps the camera-aligned partial course raster one `V` press away, and
-exposes the 35 confirmed Liga A-G stages (five stages per Liga). Its reset pose
+tiles, with the indexed DAT face surface visible by default through the inferred
+face-to-road texture fit. It keeps the camera-aligned partial course raster one
+`V` press away and exposes the 35 confirmed Liga A-G stages (five stages per
+Liga). Its reset pose
 frames the linked raster location from an oblique camera facing across the
 shorter inferred map axis on non-square maps. This heading is a navigation heuristic,
 not an original camera state. WASD, Q/E, and mouse-look allow movement through
@@ -1866,8 +1868,9 @@ parity remain unresolved.
 
 ## Inferred DAT course-face texture overlay (2026-11-07)
 
-**Implementation:** pressing `M` now overlays the indexed course-face
-triangles on the heightfield. When the road-mask fit passes F1 0.30 and the
+**Implementation:** the indexed course-face triangles now appear over the
+heightfield by default; `M` toggles them and `--no-mesh` starts with them
+hidden. When the road-mask fit passes F1 0.30 and the
 decoded source texture was uploaded, the native renderer samples the tile map
 at each face vertex using that same inferred face-to-road projection. On a
 low-confidence track, `M` keeps the orange diagnostic mesh; the centered
@@ -1885,6 +1888,26 @@ native frame is
 `36d9aed17a75d5672cad4fbf97537b616bf35bd55f541e72ecb22260f7cc55a0`. Its
 caption identifies it as an inferred native visualization, not an original
 game capture.
+
+**Default startup check (2026-11-07):** On the hash-pinned local DAT, two
+1280×800 A1 frames under Xvfb/Mesa—default and `--no-mesh`—differ at 178,888
+of 1,024,000 pixels. The changed pixels lie in the lower course region and
+include the road and bridge, confirming visible face-surface output at startup.
+This is a native rendering check, not a match with the original draw path. The
+temporary comparison frames were written under `/tmp`, not added to the repo.
+
+```sh
+env LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
+  SDL_VIDEODRIVER=x11 xvfb-run -a \
+  -s '-screen 0 1280x800x24 +extension GLX +render -noreset' \
+  build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat \
+    --track 0 --capture /tmp/mcr07-default-a1.ppm
+env LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
+  SDL_VIDEODRIVER=x11 xvfb-run -a \
+  -s '-screen 0 1280x800x24 +extension GLX +render -noreset' \
+  build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat \
+    --track 0 --no-mesh --capture /tmp/mcr07-no-mesh-a1.ppm
+```
 
 **Validation:** the focused course-payload test checks projected face UVs and
 that the centered fallback leaves face textures disabled. The native renderer

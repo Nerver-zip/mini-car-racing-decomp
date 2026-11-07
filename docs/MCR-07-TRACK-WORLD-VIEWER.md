@@ -12,8 +12,11 @@ tags:
 # MCR-07 native course viewer
 
 `mcr_track_viewer` opens directly on an inferred low-angle view of the decoded
-course heightfield, textured with source tiles. Press `V` to switch to the
-partial camera-aligned course raster; `--raster-view` starts there. The viewer
+course heightfield, textured with source tiles, with the indexed DAT course-face
+surface visible by default. Its texture uses the inferred face-to-road fit when
+available. Press `M` to hide or show that surface and `--no-mesh` starts with it
+hidden. Press `V` to switch to the partial camera-aligned course raster;
+`--raster-view` starts there. The viewer
 exposes the 35 confirmed stages in Liga A-G: DAT resources 0-4, 5-9, 10-14,
 15-19, 20-24, 25-29, and 30-34, respectively. Each Liga has five stages. The
 special campaign Liga H/Moon is outside this viewer pass.
@@ -101,8 +104,8 @@ surface over the heightfield. When the face-to-road fit passes F1 0.30 and the
 decoded texture is available, the surface samples the source tile map through
 that inferred projection. Tracks without an accepted fit or decoded texture
 keep the orange diagnostic faces. This visual registration does not recover
-original UVs or establish an original face-mesh draw path. Pass `--mesh` to
-start with the face surface on.
+original UVs or establish an original face-mesh draw path. The face surface is
+visible by default; pass `--no-mesh` to start with the heightfield alone.
 
 Captured native fits scored 0.731 for A1/resource 0, 0.775 for A3/resource 2,
 and 0.527 for G5/resource 34. The broader masks also fit resources 13, 15, 17,
@@ -120,9 +123,10 @@ world-to-raster mapping and disappears outside the populated tile-map bounds;
 press `N` to hide or restore it. In heightfield view, click a populated tile
 with a valid heightfield projection to move the free camera there. Left-click
 the visible surface to intersect its rendered triangles and move the camera
-above the nearest hit. With `M` enabled, the picker considers both the
-heightfield and DAT course faces. Clearance is 8 units in survey mode or 2.5
-units in low-angle mode. This is a native viewer control. Unmapped mini-map
+above the nearest hit. The picker considers DAT course faces while they are
+visible (the default) as well as the heightfield. Clearance is 8 units in
+survey mode or 2.5 units in low-angle mode. This is a native viewer control.
+Unmapped mini-map
 cells leave the camera unchanged. In the direct source-grid view, mini-map
 clicks can select any cell on the map plane. The mini-map is a navigation aid.
 For non-square maps, the heading follows the shorter raster axis toward the
@@ -131,13 +135,14 @@ Coordinate axes start hidden in the textured preview and `X` toggles them.
 Resources 0-2 use their observed raster cameras; resources 3-34 use the
 tile-coverage navigation starts described above. WASD moves across the
 heightfield, Q/E changes altitude, and right-mouse movement turns the camera.
-In low-angle mode WASD follows the rendered heightfield triangles, or the DAT
-course faces when `M` is enabled, and keeps at least 2.5 world units of
-clearance; Q/E adjusts it. These are native preview navigation controls. Press `H` to
-switch between the source-grid plane and heightfield. Press `M` to toggle the
-DAT face surface; a passing fit applies decoded tile texture, while a fallback
-track keeps the orange diagnostic faces. Pass `--camera X Y Z YAW PITCH` for an
-explicit camera pose or `--mesh` to start with the face surface enabled. The
+In low-angle mode WASD follows the rendered heightfield triangles and visible
+DAT course faces, keeping at least 2.5 world units of clearance; Q/E adjusts it.
+These are native preview navigation controls. Press `H` to switch between the
+source-grid plane and heightfield. Press `M` to toggle the DAT face surface,
+which is visible at startup; a passing fit applies decoded tile texture, while
+a fallback track keeps the orange diagnostic faces. Pass
+`--camera X Y Z YAW PITCH` for an explicit camera pose or `--no-mesh` to start
+with the face surface hidden. The
 explicit pose takes precedence over the automatic presets; `G` is disabled for
 that run.
 
@@ -159,19 +164,20 @@ that run.
 | V | Switch between the raster and free camera. |
 | G | In heightfield view, toggle the survey and low-angle terrain-following presets. |
 | N / click the mini-map | Show or hide the live course mini-map; select a projectable populated tile in heightfield view or any tile in source-grid view. |
-| Free-camera view: left-click visible surface | Move above the nearest hit on the heightfield, or on the diagnostic DAT course-face surface when `M` is enabled; preserve camera yaw and pitch. |
-| Free-camera view: WASD, Q/E | Move across the heightfield and change altitude; low-angle mode follows the rendered surface, including DAT course faces when `M` is enabled, while keeping at least 2.5 world units of clearance. |
+| Free-camera view: left-click visible surface | Move above the nearest hit on the heightfield, or on the DAT course-face surface while it is visible; preserve camera yaw and pitch. |
+| Free-camera view: WASD, Q/E | Move across the heightfield and change altitude; low-angle mode follows the rendered surface, including DAT course faces while visible, and keeps at least 2.5 world units of clearance. |
 | Free-camera view: hold right mouse | Turn the camera with mouse movement. |
 | Shift | Move faster in free-camera view. |
-| F / H / M / X | Toggle wireframe / source-grid or heightfield / DAT course-face surface / axes. |
+| F / H / M / X | Toggle wireframe / source-grid or heightfield / DAT course-face surface (visible by default) / axes. |
 | T | Toggle decoded source-tile texture on the active map surface. |
 | Escape | Close the viewer. |
 
 The raster view remains the camera-aligned two-dimensional background. The
 heightfield preview uses decoded terrain samples and source tile textures,
 placed with the inferred face-to-road registration when its score passes the
-threshold. `M` adds the decoded tile texture to the DAT face geometry on those
-tracks. The face table is established on collision and spatial-query paths;
+threshold. The DAT face surface is visible by default and uses decoded tile
+texture on tracks with an accepted fit; `M` toggles it and `--no-mesh` starts
+with it hidden. The face table is established on collision and spatial-query paths;
 the texture overlay does not establish the original game's mesh draw path or
 materials. Source cells outside the texture are explicitly marked; no scenery
 is synthesized to fill them. The direct source-grid plane is available with
@@ -196,9 +202,9 @@ Use `--raster-camera 5655 1925` for a 512-pixel horizontal pan from the A1
 preset. Set the starting zoom with `--raster-zoom 2` (allowed range 0.5-4.0).
 Use `--track 1 --raster-camera 5751 2261` or
 `--track 2 --raster-camera 5914 1463` for the camera-aligned A2/A3 comparisons.
-The `--free-camera` flag captures the inferred textured-heightfield preview;
-add `--mesh` to include the DAT face-surface overlay on tracks with an accepted
-face-to-road fit. `--source-grid` captures the direct source-grid plane.
+The `--free-camera` flag captures the inferred textured-heightfield preview
+with the DAT face surface visible by default; add `--no-mesh` for the
+heightfield alone. `--source-grid` captures the direct source-grid plane.
 
 Captures and original-game data stay local and ignored. They are not source
 assets. The native map comparison commands and original runtime evidence are
