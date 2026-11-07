@@ -422,8 +422,10 @@ open.
       rasterizes the course face table or separate course scenery.
 - [x] Connect the parsed course parameter to pattern lookup, use the captured
       RGB565 masks, and display the partial course raster. Add a navigable
-      direct DAT tile-grid plane with source texture; keep heightfield and face
-      rendering as diagnostics until their world transform is established.
+      direct DAT tile-grid plane and a textured-heightfield preview with the
+      inferred map placement marked as unknown. Link moved terrain-camera
+      positions back to their raster location; keep the course-face display
+      diagnostic until its draw role and transform are established.
 - [x] Add centered raster zoom and mouse-drag panning with zoom-aware screen
       movement, track-camera reset, and native SDL input handling.
 - [ ] Investigate the 1,319 resource-0, 1,003 resource-1, and 50 resource-2
@@ -451,8 +453,8 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation step
 is to recover a source-supported transform between the resource-0 tile map
-and heightfield, then align the visible map with terrain or face geometry if
-the data supports it. The current type-2 scene sample has no identified visual
+and heightfield, then replace the current inferred alignment only if the data
+supports it. The current type-2 scene sample has no identified visual
 asset or material binding, and the course face table is tied to collision and
 spatial queries only. A static scene-list entry must be traced to its DAT
 resource, transform, and texture/material input before the native renderer can

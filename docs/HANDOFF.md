@@ -45,17 +45,22 @@ eGames Mini Car Racing remains out of scope
   sets that zoom. `O` or `--overview` opens the full map as one average RGB565
   color per decoded tile, with empty references and unpopulated cells marked
   separately; clicking a tile recenters the detail raster. This overview is a
-  navigation aid, not an original display mode or a 3D reconstruction. In the
-  free-camera view opens a flat surface in direct DAT tile-grid coordinates,
-  with one world unit per map cell. WASD pans across that source map, Q/E changes
-  altitude, and right-mouse movement turns the camera. `T` toggles decoded RGB565
-  source tiles; larger maps downsample each tile to stay within the 16M-pixel
-  bound. The camera reset maps the center of the raster viewport into the source
-  grid using its 16-pixel cell scale and DAT map origin. `H` switches to the
-  earlier heightfield diagnostic, where tile placement remains inferred. `M`
-  shows the indexed course faces as a diagnostic; the face-table display does
-  not establish the original road draw path or material. Neither camera pose
-  nor map-plane placement claims the original 3D transform.
+  navigation aid, not an original display mode or a 3D reconstruction. `V` or
+  `--free-camera` opens the decoded heightfield with the RGB565 course tiles
+  projected over it using a centered, aspect-preserving transform. This
+  projection is inferred. With the tile texture on, terrain outside its map
+  footprint is marked slate blue; empty references remain magenta and
+  unpopulated map cells gray. `T` off returns the elevation-color diagnostic.
+  WASD pans across the heightfield, Q/E changes altitude, and right-mouse
+  movement turns the camera. The reset maps the raster viewport center into the
+  heightfield through that same inferred projection, and switching back to the
+  raster maps the camera position through its inverse. `--source-grid` opens a
+  flat surface in direct DAT tile-grid coordinates, one world unit per map
+  cell. `H` switches between that plane and the heightfield preview. `T`
+  toggles decoded RGB565 source tiles; larger maps downsample each tile to stay
+  within the 16M-pixel bound. `M` shows the indexed course faces as a diagnostic;
+  their display does not establish the original road draw path or material.
+  Neither camera mode claims the original 3D transform.
 - At those three observed cameras, the original/native background comparison
   matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
   Their 1,319, 1,003, and 50 differences remain unexplained. The background
@@ -70,10 +75,10 @@ eGames Mini Car Racing remains out of scope
   the map-derived starts), with no unpopulated cells, empty references, or
   uncovered black pixels. Any black pixels in those views come from valid tile
   output. These coverage results do not establish original camera positions
-  for resources 3-34. Rendering errors report row, column, and resource offset;
-  the free-camera map plane uses source-grid coordinates only. Its relationship
-  to the heightfield is unknown, and no static scenery objects or original
-  materials are rendered yet.
+  for resources 3-34. Rendering errors report row, column, and resource offset.
+  The 3D preview uses actual height samples and decoded map textures, but its
+  map placement remains inferred and static scene objects/original materials
+  are not yet rendered.
 - The course tile path through `FUN_0044bd80` is partially implemented. No
   static scenery object's source resource, transform, and material/draw path
   has yet been connected to a native 3D scene. The course face table is
@@ -90,15 +95,16 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-Recover a source-supported transform between the course tile-map grid and
-heightfield before aligning the map plane with the terrain or face mesh.
-Resource 0's map overview is 324×85 cells at origin (212,81), while its
-heightfield is 64×64 over half-extent 15; no shared transform is established.
-The direct map-grid viewer now supports visible camera pan and reset, but does
-not provide original terrain or scenery. Next, connect a traceable static
-scenery resource, placement, and material/draw path when its source is known.
-The type-2 runtime evidence is attached to a race entity but does not identify
-its visual asset. Keep the viewer focused on A-G; Moon remains deferred.
+Replace the inferred tile-map-to-heightfield projection only when a
+source-supported transform is recovered and validated against DAT 0's course
+geometry or a matching original view. Resource 0's map is 324×85 cells at
+origin (212,81), while its heightfield is 64×64 over half-extent 15; no shared
+transform is established. Native free-camera movement now links back to the
+matching source raster through the inverse of the inferred projection. Next,
+connect a traceable static scenery resource, placement, and material/draw path
+when its source is known. The type-2 runtime evidence is attached to a race
+entity but does not identify its visual asset. Keep the viewer focused on A-G;
+Moon remains deferred.
 
 ## Open questions
 

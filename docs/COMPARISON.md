@@ -224,18 +224,22 @@ Established for the pinned course resources and renderer path:
   See the
   [stage-2 evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md#camera-aligned-liga-a-stage-2-background-comparison-2026-11-06).
 - **Native output:** the viewer displays a navigable partial source-derived
-  tile raster for the 35 confirmed Liga A–G stages, five per Liga, and a
-  textured, top-down plane in direct DAT tile-grid coordinates. Stage browsing
-  stops at A1 and G5; unverified selector candidates are outside this viewer
-  pass. Resources 0, 1, and 2 use their captured raster-camera positions;
-  resources 3–34 use a tile-coverage navigation start. The free-camera reset
-  maps the raster viewport center into the source row/column grid using the
-  16-pixel cell scale and DAT map origin. This is not a recovered 3D camera or
-  tile-to-world transform. An isolated Xvfb/Mesa interaction moved the A1
-  camera from `(5143,1925)` to `(5287,1925)` with a held `D`, then `R` reset it
-  to `(5143,1925)`. This verifies native navigation and visible redraw only.
-  `H` opens a separate heightfield diagnostic whose tile placement remains
-  inferred. A canonical-hash-checked startup sweep rendered all 35 resources
+  tile raster for the 35 confirmed Liga A–G stages, five per Liga. Stage
+  browsing stops at A1 and G5; unverified selector candidates are outside this
+  viewer pass. Resources 0, 1, and 2 use their captured raster-camera
+  positions; resources 3–34 use a tile-coverage navigation start. The
+  free-camera preview combines the decoded heightfield with source tile
+  textures under a centered, aspect-preserving projection. This transform and
+  camera pose are inferred. Heightfield outside the projected map footprint is
+  rendered in slate blue; empty tile references remain magenta and
+  unpopulated cells gray. `--source-grid` provides the direct DAT row/column
+  plane as a separate mode. In isolated Xvfb/Mesa interaction, a 350 ms held
+  `D` moved the DAT 0 free camera and `V` linked it to raster camera
+  `(5143,1539)`, where the tile compositor displayed a bridge-area view; the
+  camera began at observed raster position `(5143,1925)`. This demonstrates
+  visible native movement and inverse projection only, not original camera or
+  world-transform parity. `R` resets to each track's selected start. A
+  canonical-hash-checked startup sweep rendered all 35 resources
   and uploaded decoded tile textures, downsampling large maps per tile when
   needed. The viewer reports cell and pixel coverage so valid black tile output
   can be separated from empty references, unpopulated map cells, and uncovered
@@ -320,9 +324,10 @@ Not established:
 
 The resulting claim: the visible course tile-raster path runs before generic
 object submission in an active-race frame and is partially reconstructed in
-the native viewer. The free camera navigates the source map grid; the separate
-heightfield projection remains inferred and neither view establishes original
-3D parity. Camera-aligned background results are
+the native viewer. The free camera navigates an inferred texture projection on
+the decoded heightfield; the direct source-grid plane remains available for
+inspection. Neither 3D view establishes original camera, geometry, or material
+parity. Camera-aligned background results are
 293,081/294,400
 pixels for resource 0, 293,397/294,400 for resource 1, and 294,350/294,400
 for resource 2; their 1,319, 1,003, and 50 differences remain open. Liga A

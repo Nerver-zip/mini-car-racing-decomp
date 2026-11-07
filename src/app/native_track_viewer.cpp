@@ -40,9 +40,9 @@ struct Options {
     double raster_zoom{1.0};
     bool start_with_overview{};
     bool wireframe{};
-    bool show_heightfield{};
+    bool show_heightfield{true};
     bool show_triangle_mesh{};
-    bool show_course_map_surface{true};
+    bool show_course_map_surface{};
     bool show_course_raster{true};
 };
 
@@ -85,14 +85,16 @@ struct LoadedCourse {
 void print_usage(std::ostream& out, const char* executable) {
     out << "Usage: " << executable
         << " [--dat PATH] [--track RESOURCE_ID] [--wireframe] [--no-heightfield]"
-        << " [--mesh] [--free-camera] [--capture PATH.ppm]"
+        << " [--mesh] [--free-camera|--source-grid] [--capture PATH.ppm]"
         << " [--camera X Y Z YAW_DEG PITCH_DEG] [--raster-camera X Y]"
         << " [--raster-zoom FACTOR] [--overview]\n"
         << "Loads one of the 35 verified Liga A-G course resources (0-34)\n"
         << "from a local datfile.dat; each Liga has five stages.\n"
         << "Default view: partial source-tile raster. Press V for a free camera"
-        << " over the direct DAT tile-grid surface. --diagnostic opens the decoded"
-        << " heightfield tools instead.\n"
+        << " over the decoded heightfield textured by the course tiles. The centered,"
+        << " aspect-preserving tile placement is inferred. --source-grid opens a"
+        << " flat surface in direct DAT tile-grid coordinates; --diagnostic is an"
+        << " alias for the heightfield view.\n"
         << "Raster camera coordinates are course-raster pixels; --raster-camera"
         << " overrides the track preset. Arrow keys pan 16 screen px, WASD 128 px,"
         << " Shift+arrows 512 px, PageUp/PageDown one viewport. Mouse wheel or"
@@ -101,16 +103,16 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Observed raster cameras: resource 0 (5143,1925), 1 (5751,2261),"
         << " 2 (5914,1463); other starts use tile-coverage navigation views.\n"
         << "Comma/period browse adjacent A-G stages; browsing stops at A1/G5.\n"
-        << "Free-camera controls: WASD move over the map grid, Q/E lower/raise,"
+        << "Free-camera controls: WASD move over the course, Q/E lower/raise,"
         << " mouse-look while holding right mouse, Shift moves faster; R resets.\n"
         << "0-9 select resources 0-9 directly; comma/period browse adjacent A-G stages.\n"
-        << "F wireframe, H switches map grid/heightfield diagnostic, T source tile"
+        << "F wireframe, H switches source-grid/heightfield surface, T source tile"
         << " texture, M diagnostic course-face mesh, X axes; Escape exits.\n"
         << "Recorded background comparisons: resource 0 at (5143,1925),"
         << " 293081/294400 exact; resource 1 at (5751,2261), 293397/294400;"
         << " resource 2 at (5914,1463), 294350/294400. Remaining differences are open.\n"
-        << "The map surface uses source tile-grid coordinates; its 3D-world"
-        << " relationship remains unknown. Triangle records are diagnostic.\n"
+        << "The heightfield tile placement remains inferred; --source-grid uses"
+        << " source map coordinates directly. Triangle records are diagnostic.\n"
         << "DAT reference SHA-256: 0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4\n";
 }
 
@@ -171,7 +173,12 @@ void print_usage(std::ostream& out, const char* executable) {
             options.show_heightfield = true;
         } else if (arg == "--free-camera") {
             options.show_course_raster = false;
+            options.show_course_map_surface = false;
+            options.show_heightfield = true;
+        } else if (arg == "--source-grid") {
+            options.show_course_raster = false;
             options.show_course_map_surface = true;
+            options.show_heightfield = false;
         } else {
             print_usage(std::cerr, argv[0]);
             throw std::runtime_error("unknown or incomplete argument: " + std::string(arg));
@@ -751,11 +758,11 @@ int run_viewer(const Options& options) {
                   << " left-drag pans; mouse wheel or +/- zoom around the center;"
                   << " O shows whole-course overview and click recenters;"
                   << " R resets to the track start. V toggles source raster/free camera."
-                  << " Free camera: WASD across the map grid, Q/E altitude,"
+                  << " Free camera: WASD across the course, Q/E altitude,"
                   << " RMB mouse look, Shift fast."
                   << " 0-9 selects a resource and"
                   << " comma/period browse Liga A-G stages (stop at A1/G5);"
-                  << " F wireframe, H map plane/heightfield diagnostic,"
+                  << " F wireframe, H source-grid/heightfield surface,"
                   << " T source texture, M diagnostic course-face mesh,"
                   << " X axes, Esc quit.\n";
     }
@@ -908,16 +915,20 @@ int run_viewer(const Options& options) {
                                     options.camera_pose);
                             }
                         } else {
-                            if (show_course_map_surface) {
-                                const auto linked_camera =
-                                    course_raster_camera_from_map_position(
-                                        *course_overview, camera.position());
-                                if (linked_camera) {
-                                    raster_view.camera_x = (*linked_camera)[0];
-                                    raster_view.camera_y = (*linked_camera)[1];
-                                    raster_camera_source =
-                                        "free-camera map position";
-                                }
+                            const auto camera_position = camera.position();
+                            const auto linked_camera = show_course_map_surface
+                                ? course_raster_camera_from_map_position(
+                                      *course_overview, camera_position)
+                                : render::make_inferred_course_raster_camera_position(
+                                      loaded.world_mesh, *course_overview,
+                                      camera_position, course_raster_width,
+                                      course_raster_height);
+                            if (linked_camera) {
+                                raster_view.camera_x = (*linked_camera)[0];
+                                raster_view.camera_y = (*linked_camera)[1];
+                                raster_camera_source = show_course_map_surface
+                                    ? "free-camera map position"
+                                    : "free-camera inferred terrain position";
                             }
                             show_course_raster = true;
                             show_course_overview = false;

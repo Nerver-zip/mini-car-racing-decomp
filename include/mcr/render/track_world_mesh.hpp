@@ -106,4 +106,13 @@ make_inferred_course_free_camera_pose(
     std::array<std::int32_t, 2> raster_camera_pixels,
     std::size_t viewport_width, std::size_t viewport_height) noexcept;
 
+// Maps the inferred heightfield-projection camera position back to the
+// source-raster camera used to render its tile-map location.
+[[nodiscard]] std::optional<std::array<std::int32_t, 2>>
+make_inferred_course_raster_camera_position(
+    const TrackWorldMesh& mesh,
+    const AsphaltDuellCourseTileMapOverview& overview,
+    std::array<double, 3> camera_position,
+    std::size_t viewport_width, std::size_t viewport_height) noexcept;
+
 } // namespace mcr::render

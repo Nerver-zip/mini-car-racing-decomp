@@ -536,4 +536,45 @@ make_inferred_course_free_camera_pose(
         navigation_yaw_degrees, navigation_pitch_degrees};
 }
 
+std::optional<std::array<std::int32_t, 2>>
+make_inferred_course_raster_camera_position(
+    const TrackWorldMesh& mesh,
+    const AsphaltDuellCourseTileMapOverview& overview,
+    std::array<double, 3> camera_position,
+    std::size_t viewport_width, std::size_t viewport_height) noexcept {
+    if (viewport_width == 0U || viewport_height == 0U) return std::nullopt;
+    for (const auto coordinate : camera_position) {
+        if (!std::isfinite(coordinate)) return std::nullopt;
+    }
+    const auto projection = make_course_tile_map_projection(mesh, overview);
+    if (!projection) return std::nullopt;
+
+    const auto normalized_x =
+        (camera_position[0] - projection->map_left) / projection->map_width;
+    const auto normalized_y =
+        (camera_position[1] - projection->map_bottom) / projection->map_height;
+    const auto source_column =
+        static_cast<double>(overview.minimum_column) +
+        normalized_x * static_cast<double>(overview.width);
+    const auto source_row =
+        static_cast<double>(overview.minimum_row) +
+        normalized_y * static_cast<double>(overview.height);
+    constexpr auto tile_pixel_dimension =
+        static_cast<double>(asphalt_duell_tile_pixel_dimension);
+    const auto camera_x = source_column * tile_pixel_dimension -
+                          static_cast<double>(viewport_width) * 0.5;
+    const auto camera_y = source_row * tile_pixel_dimension -
+                          static_cast<double>(viewport_height) * 0.5;
+    if (!std::isfinite(camera_x) || !std::isfinite(camera_y) ||
+        camera_x < static_cast<double>(std::numeric_limits<std::int32_t>::min()) ||
+        camera_x > static_cast<double>(std::numeric_limits<std::int32_t>::max()) ||
+        camera_y < static_cast<double>(std::numeric_limits<std::int32_t>::min()) ||
+        camera_y > static_cast<double>(std::numeric_limits<std::int32_t>::max())) {
+        return std::nullopt;
+    }
+    return std::array<std::int32_t, 2>{
+        static_cast<std::int32_t>(std::llround(camera_x)),
+        static_cast<std::int32_t>(std::llround(camera_y))};
+}
+
 } // namespace mcr::render

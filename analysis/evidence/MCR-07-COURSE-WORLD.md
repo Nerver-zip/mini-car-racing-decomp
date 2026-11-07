@@ -1733,3 +1733,56 @@ does not establish terrain elevation, alignment with the course faces, original
 camera behavior, or a complete 3D race scene. The next visual milestone still
 requires a source-supported tile-to-heightfield transform and a traceable
 static scenery resource, transform, and draw/material path.
+
+## Native heightfield preview navigation and raster return (2026-11-07)
+
+**Implementation:** the `--free-camera` mode now opens the decoded 64×64
+heightfield with the source tile texture mapped through the existing
+centered, aspect-preserving projection. The projection and resulting camera
+pose remain inferred; this does not establish the original course transform.
+`--source-grid` preserves the directly navigable source-cell plane. `H`
+switches between the source-grid plane and heightfield preview. Free-camera
+movement now maps back to a raster camera through the inverse of the same
+inferred projection. A regression check in
+`tests/course_payload_test.cpp` round-trips a non-zero source-map origin and
+rejects non-finite positions.
+
+With the source texture on, terrain outside the projected map footprint uses a
+slate-blue diagnostic color instead of the heightfield elevation ramp. Within
+the projected footprint, empty pattern references remain magenta,
+unpopulated cells remain gray, and black RGB565 pixels remain valid decoded
+tile output. Turning `T` off explicitly returns the elevation-color diagnostic.
+This prevents the textured preview from presenting terrain beyond the map as
+decoded scenery.
+
+**Observed in native Xvfb/Mesa:** after verifying the pinned DAT SHA-256, a
+held `D` for 350 ms moved the resource-0 camera from the reset pose derived
+from raster camera `(5143,1925)`. The two 1280×800 heightfield frames differ at
+113,088 pixels. Pressing `V` opened the corresponding tile-raster location at
+`(5143,1539)`, where 1,189/1,189 visible cells had references, with zero
+unpopulated cells, empty references, or uncovered black pixels; 342 black
+pixels were produced by valid tile output. Pressing `R` restored the original
+heightfield view byte-for-byte at the screenshot level. Pressing period
+switched the same viewer to Liga A stage 2/resource 1 and reset to observed
+raster camera `(5751,2261)`; its raster had 1,230/1,230 referenced cells and
+zero uncovered black pixels. Separate headless captures of free-camera resets
+for resources 0, 1, and 2 all loaded their own heightfield and texture.
+
+The interactive images remain under ignored `analysis/raw/mcr07/`:
+
+- `final-environment-a1-start.png`, SHA-256
+  `c714d62b664a0cbd71a62be3290f60a796ea96714ec87d8c768d8dfd18d3dd5c`.
+- `final-environment-a1-pan.png`, SHA-256
+  `a0aa670f248e419ef55d86be1d7df418539f9261b0bdd6686be6c56b7da15e73`.
+- `final-environment-a1-linked-raster.png`, SHA-256
+  `d5090b6c039c9fef8c8b262206222d7ba859085d03916f08d7d25c4b3febdbda`.
+- `switch-a1-to-a2-after2s.png`, SHA-256
+  `a7a34b3e7a09a66ce9c00870e891ff1f64a6d1e36af846c6a8f3388ab7b1017c`.
+
+This demonstrates native movement, reset, track switching, and the inverse
+navigation link only. No original-game frame was captured at the moved raster
+camera `(5143,1539)`, so no image-parity claim is made there. The original
+camera-aligned A1/A2/A3 background comparisons above remain the only
+native-versus-original comparisons in this viewer. The actual map-to-world
+transform, static scenery source/material path, and complete race scene remain
+open.

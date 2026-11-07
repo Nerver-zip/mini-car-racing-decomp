@@ -261,6 +261,23 @@ int main() {
             tile_overview, {1024, 1024}, 16U, 16U)) {
         return 21;
     }
+    const auto shifted_origin_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            overlay_world, tile_overview, {168, 328}, 16U, 16U);
+    const auto inferred_raster_camera = shifted_origin_pose
+        ? mcr::render::make_inferred_course_raster_camera_position(
+              overlay_world, tile_overview,
+              {(*shifted_origin_pose)[0], (*shifted_origin_pose)[1],
+               (*shifted_origin_pose)[2]},
+              16U, 16U)
+        : std::nullopt;
+    if (!inferred_raster_camera || (*inferred_raster_camera)[0] != 168 ||
+        (*inferred_raster_camera)[1] != 328 ||
+        mcr::render::make_inferred_course_raster_camera_position(
+            overlay_world, tile_overview,
+            {std::numeric_limits<double>::infinity(), 0.5, 8.0}, 16U, 16U)) {
+        return 22;
+    }
 
     auto bad_header = bytes;
     bad_header.resize(12U);

@@ -148,7 +148,12 @@ void main() {
     vec3 baseColor = vColor;
     if (uUseCourseTileTexture != 0) {
         vec3 tileColor = texture(uCourseTileMap, vCourseTileUv).rgb;
-        baseColor = mix(vColor, tileColor, vCourseTileTextureCoverage);
+        // The heightfield extends beyond the inferred tile-map footprint.
+        // Mark those vertices explicitly instead of showing diagnostic terrain
+        // colors as though they were decoded course scenery.
+        const vec3 noTileMapDataColor = vec3(0.16, 0.19, 0.25);
+        baseColor = mix(noTileMapDataColor, tileColor,
+                        vCourseTileTextureCoverage);
     } else if (uUseCourseTileColors != 0) {
         baseColor = mix(vColor, vCourseTileColor, vCourseTileCoverage);
     }
