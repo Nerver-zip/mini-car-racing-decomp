@@ -86,11 +86,36 @@ int test_raster_zoom_preserves_center() {
     return 0;
 }
 
+int test_raster_drag_maps_screen_motion() {
+    double remainder{};
+    auto delta = mcr::app::course_raster_camera_delta_for_drag(
+        30.0, 2.0, remainder);
+    if (delta != -15 || remainder != 0.0) {
+        return fail("dragging right should pan the course image right by 15 pixels");
+    }
+    delta = mcr::app::course_raster_camera_delta_for_drag(
+        2.5, 4.0, remainder);
+    if (delta != 0 || remainder != -0.625) {
+        return fail("subpixel drag movement should be retained between events");
+    }
+    delta = mcr::app::course_raster_camera_delta_for_drag(
+        2.5, 4.0, remainder);
+    if (delta != -1 || remainder != -0.25) {
+        return fail("retained drag movement should eventually pan one course pixel");
+    }
+    if (mcr::app::course_raster_camera_delta_for_drag(
+            10.0, 0.0, remainder) != 0 || remainder != -0.25) {
+        return fail("invalid drag scale should not alter the camera or remainder");
+    }
+    return 0;
+}
+
 } // namespace
 
 int main() {
     if (test_confirmed_liga_stages() != 0) return 1;
     if (test_confirmed_stage_navigation() != 0) return 1;
     if (test_observed_camera_presets() != 0) return 1;
-    return test_raster_zoom_preserves_center();
+    if (test_raster_zoom_preserves_center() != 0) return 1;
+    return test_raster_drag_maps_screen_motion();
 }

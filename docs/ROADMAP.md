@@ -199,11 +199,13 @@ The detailed static/runtime evidence and dated research chronology remain in
 The original course background renderer is traced: `FUN_0044bd80` draws course
 tile patterns to a 640×460 RGB565 target before the generic scene pass. The
 native viewer now displays the portable tile-map composition by default and
-retains its diagnostic free-camera view. The viewer now browses and captures
-the partial raster for all 50 static selector-table candidates (0–39 and
-41–50) at one shared default camera; most candidates still lack UI mapping,
-and some captures contain unfilled black regions. The compositor gets the
-palette parameter from resource header word 2 and uses the captured RGB565 masks. For
+retains its diagnostic free-camera view. An earlier inventory captured 50
+static selector-table candidates; the current viewer intentionally exposes
+only the 35 owner-confirmed Liga A–G stages, five per Liga, as resources 0–34.
+Resources 0–2 use observed cameras and resources 3–34 use a marked fallback.
+The raster supports keyboard and mouse-drag panning, plus view-centered zoom.
+The compositor gets the palette parameter from resource header word 2 and
+uses the captured RGB565 masks. For
 course 0 at camera `(5143,1925)`, it matches 293,081 of 294,400 pixels in one
 captured background target; 1,319 pixels differ across 67 tile cells, mostly
 in patterns with nonzero prefix-word counts. The cause is unresolved. For
@@ -397,10 +399,9 @@ open.
       order with complete DAT resources 30–34 after race confirmation; attach
       qualitative comparisons. One direct lookup confirms row 6 / slot 0 for
       stage 1; the remaining live stages and row 7 are unsampled.
-- [ ] Establish the complete selectable category/mode inventory, including
-      the owner-reported deep-campaign Moon/Liga H path; correlate discovered
-      categories with names and DAT resources. Row 7 candidates 35–39 and
-      special-row candidates 41–50 remain unverified.
+- [ ] Extend the selector/campaign inventory beyond confirmed Liga A–G.
+      Moon/Liga H and unverified selector rows are deferred from this pass by
+      the owner's scope instruction.
 - [ ] Connect the observed vehicle pose and render data to the native course
       background, and inspect additional queue states for separate scenery.
 - [ ] Capture a non-empty live point/face sample and trace additional queued
@@ -409,6 +410,8 @@ open.
 - [x] Connect the parsed course parameter to pattern lookup, use the captured
       RGB565 masks, implement the camera-driven map tile loop, and display the
       partial course raster while retaining diagnostic free-camera support.
+- [x] Add centered raster zoom and mouse-drag panning with zoom-aware screen
+      movement, track-camera reset, and native SDL input handling.
 - [ ] Investigate the 1,319 resource-0, 1,003 resource-1, and 50 resource-2
       differences; compare more camera and clip states, then extend
       camera-aligned background comparisons across the remaining Liga A–G
@@ -423,32 +426,23 @@ open.
       compare its pre-generic background with the native compositor at
       `(5914,1463)`. The visible 640×460 comparison matches 294,350/294,400
       RGB565 pixels; 50 differences remain unclassified.
-- [x] Pass the full local `dev` 28/28 and graphics-free `core` 26/26 gates for
-      the current changes, including the canonical 50-candidate DAT audit and
-      docs validation.
+- [x] Pass the full local `dev` 29/29 and graphics-free `core` 27/27 gates for
+      the current changes, including viewer navigation coverage and docs
+      validation.
 - [x] Update the existing Draft PR #10 with the current evidence and preserve
       its Draft state.
 
 See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
-and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to classify the remaining pixel differences and extend camera-aligned
-background comparisons across the remaining stages in Liga A–G. Establish when
-the background target is first populated. The original camera-aligned comparison
-now covers the road, bridge, gantry, cacti, and surrounding course raster; the
-older no-input stage-3 sample had both tile gates at `AL=0` and may retain
-prior-frame pixels. Then inspect the remaining scene inputs for environment
-submissions. The sampled type-2 path is a dynamic
-race-owner table entry and does not identify the missing static environment
-source. In parallel, connect the moving vehicle pose to the native course
-background, capture a non-empty runtime face query, improve incomplete default
-map views, and inspect remaining raster differences across camera/clip states.
-Complete the selector/campaign inventory beyond Liga G. The pinned EXE's
-Moon string-table key, row-7 branch, and desaturated row-7 candidate previews
-make a Moon hypothesis plausible; the numeric resource-ID overlap is not a
-verified link. The next track probe must establish the displayed category and
-selected resource through runtime evidence.
+and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation step
+is an evidence-backed 3D addition for resource 0. The current type-2 scene
+sample has no identified visual asset or material binding, and the course face
+table is tied to collision and spatial queries only. A static scene-list entry
+must be traced to its DAT resource, transform, and texture/material input before
+the native renderer can add it faithfully. Keep the viewer and subsequent
+camera work within the confirmed A–G stages; the owner-described Moon track is
+deferred from this pass.
 
 ## M2 — Native vertical slice (weeks)
 

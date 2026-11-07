@@ -93,7 +93,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Raster camera coordinates are course-raster pixels; --raster-camera"
         << " overrides the track preset. Arrow keys pan 16 screen px, WASD 128 px,"
         << " Shift+arrows 512 px, PageUp/PageDown one viewport. Mouse wheel or"
-        << " +/- zooms 50%-400% around the view center.\n"
+        << " +/- zooms 50%-400% around the view center; left-drag pans.\n"
         << "Observed raster cameras: resource 0 (5143,1925), 1 (5751,2261),"
         << " 2 (5914,1463); resources 3-34 use the resource-0 fallback.\n"
         << "Comma/period browse adjacent A-G stages; browsing stops at A1/G5.\n"
@@ -434,6 +434,9 @@ int run_viewer(const Options& options) {
 
     bool running = true;
     bool looking = false;
+    bool dragging_raster = false;
+    double raster_drag_remainder_x{};
+    double raster_drag_remainder_y{};
     bool wireframe = options.wireframe;
     bool show_heightfield = options.show_heightfield;
     bool show_triangle_mesh = options.show_triangle_mesh;
@@ -446,7 +449,7 @@ int run_viewer(const Options& options) {
         std::cout << "graphics=" << renderer.graphics_description()
                   << "\nControls: raster arrows pan 16 screen px, WASD pan 128 px,"
                   << " PageUp/PageDown pan one viewport; Shift+arrows pan 512 px;"
-                  << " mouse wheel or +/- zoom around the center;"
+                  << " left-drag pans; mouse wheel or +/- zoom around the center;"
                   << " R resets to the track camera. V toggles diagnostic free camera."
                   << " In diagnostic view: WASD, Q/E, RMB mouse look, Shift fast."
                   << " 0-9 selects a resource and"
@@ -461,6 +464,8 @@ int run_viewer(const Options& options) {
         raster_view.set_zoom(previous_zoom * std::pow(1.2, bounded_steps),
                              course_raster_width, course_raster_height);
         if (raster_view.zoom == previous_zoom) return;
+        raster_drag_remainder_x = 0.0;
+        raster_drag_remainder_y = 0.0;
         raster_camera_source = "manual zoom";
         raster_coverage = update_course_raster(
             renderer, loaded, raster_view, raster_camera_source);
@@ -470,19 +475,53 @@ int run_viewer(const Options& options) {
             1LL, std::llround(static_cast<double>(screen_pixels) /
                               raster_view.zoom)));
     };
-
+    const auto add_checked = [](std::int32_t value, std::int32_t delta) {
+        const auto candidate = static_cast<std::int64_t>(value) + delta;
+        return static_cast<std::int32_t>(std::clamp<std::int64_t>(
+            candidate, std::numeric_limits<std::int32_t>::min(),
+            std::numeric_limits<std::int32_t>::max()));
+    };
+    const auto raster_content_rect = [&](int window_width, int window_height) {
+        const auto extent = raster_view.extent(course_raster_width,
+                                                course_raster_height);
+        const auto raster_aspect = static_cast<double>(extent[0]) /
+                                   static_cast<double>(extent[1]);
+        const auto window_aspect = static_cast<double>(window_width) /
+                                   static_cast<double>(window_height);
+        auto content_width = static_cast<double>(window_width);
+        auto content_height = static_cast<double>(window_height);
+        if (raster_aspect > window_aspect)
+            content_height = content_width / raster_aspect;
+        else
+            content_width = content_height * raster_aspect;
+        return std::array<double, 4U>{
+            (static_cast<double>(window_width) - content_width) / 2.0,
+            (static_cast<double>(window_height) - content_height) / 2.0,
+            content_width, content_height};
+    };
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT ||
                 event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 running = false;
+            } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+                dragging_raster = false;
+                raster_drag_remainder_x = 0.0;
+                raster_drag_remainder_y = 0.0;
+                if (looking) {
+                    looking = false;
+                    (void)SDL_SetWindowRelativeMouseMode(renderer.window(), false);
+                }
             } else if (event.type == SDL_EVENT_KEY_DOWN) {
                 const auto key = event.key.key;
                 if (!event.key.repeat) {
                     if (key == SDLK_ESCAPE) running = false;
                     else if (key == SDLK_R) {
                         if (show_course_raster) {
+                            dragging_raster = false;
+                            raster_drag_remainder_x = 0.0;
+                            raster_drag_remainder_y = 0.0;
                             const auto preset = app::course_raster_camera_preset(
                                 loaded.resource_id);
                             const auto reset_camera = options.raster_camera.value_or(
@@ -500,7 +539,10 @@ int run_viewer(const Options& options) {
                             camera.reset();
                         }
                     }
-                    else if (key == SDLK_V) show_course_raster = !show_course_raster;
+                    else if (key == SDLK_V) {
+                        show_course_raster = !show_course_raster;
+                        dragging_raster = false;
+                    }
                     else if (show_course_raster &&
                              (key == SDLK_EQUALS || key == SDLK_KP_PLUS)) {
                         change_raster_zoom(1.0);
@@ -518,6 +560,9 @@ int run_viewer(const Options& options) {
                             app::adjacent_confirmed_liga_course_resource(
                                 loaded.resource_id, key == SDLK_PERIOD);
                         if (selection) {
+                            dragging_raster = false;
+                            raster_drag_remainder_x = 0.0;
+                            raster_drag_remainder_y = 0.0;
                             select_course_candidate(
                                 dat_file, index, *selection, loaded, renderer,
                                 camera, raster_view,
@@ -526,6 +571,9 @@ int run_viewer(const Options& options) {
                         }
                     } else if (key >= SDLK_0 && key <= SDLK_9) {
                         const auto selection = static_cast<std::size_t>(key - SDLK_0);
+                        dragging_raster = false;
+                        raster_drag_remainder_x = 0.0;
+                        raster_drag_remainder_y = 0.0;
                         select_course_candidate(dat_file, index, selection, loaded,
                                                 renderer, camera, raster_view,
                                                 raster_camera_source, raster_coverage,
@@ -555,14 +603,6 @@ int run_viewer(const Options& options) {
                         raster_view.extent(course_raster_width,
                                            course_raster_height)[1]);
                     if (pan_x != 0 || pan_y != 0) {
-                        const auto add_checked = [](std::int32_t value,
-                                                    std::int32_t delta) {
-                            const auto candidate =
-                                static_cast<std::int64_t>(value) + delta;
-                            return static_cast<std::int32_t>(std::clamp<std::int64_t>(
-                                candidate, std::numeric_limits<std::int32_t>::min(),
-                                std::numeric_limits<std::int32_t>::max()));
-                        };
                         raster_view.camera_x = add_checked(raster_view.camera_x,
                                                            pan_x);
                         raster_view.camera_y = add_checked(raster_view.camera_y,
@@ -580,6 +620,33 @@ int run_viewer(const Options& options) {
                     wheel_steps = -wheel_steps;
                 change_raster_zoom(wheel_steps);
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                       event.button.button == SDL_BUTTON_LEFT) {
+                if (show_course_raster) {
+                    int window_width = 0;
+                    int window_height = 0;
+                    if (!SDL_GetWindowSize(renderer.window(), &window_width,
+                                           &window_height)) {
+                        throw std::runtime_error(
+                            std::string("could not query track window size: ") +
+                            SDL_GetError());
+                    }
+                    window_width = std::max(window_width, 1);
+                    window_height = std::max(window_height, 1);
+                    const auto rect = raster_content_rect(window_width,
+                                                           window_height);
+                    dragging_raster = event.button.x >= rect[0] &&
+                        event.button.x < rect[0] + rect[2] &&
+                        event.button.y >= rect[1] &&
+                        event.button.y < rect[1] + rect[3];
+                    raster_drag_remainder_x = 0.0;
+                    raster_drag_remainder_y = 0.0;
+                }
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
+                       event.button.button == SDL_BUTTON_LEFT) {
+                dragging_raster = false;
+                raster_drag_remainder_x = 0.0;
+                raster_drag_remainder_y = 0.0;
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                        event.button.button == SDL_BUTTON_RIGHT) {
                 if (!show_course_raster) {
                     looking = true;
@@ -589,8 +656,43 @@ int run_viewer(const Options& options) {
                        event.button.button == SDL_BUTTON_RIGHT) {
                 looking = false;
                 (void)SDL_SetWindowRelativeMouseMode(renderer.window(), false);
-            } else if (event.type == SDL_EVENT_MOUSE_MOTION && looking) {
-                camera.look(event.motion.xrel, event.motion.yrel);
+            } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+                if (show_course_raster && dragging_raster) {
+                    int window_width = 0;
+                    int window_height = 0;
+                    if (!SDL_GetWindowSize(renderer.window(), &window_width,
+                                           &window_height)) {
+                        throw std::runtime_error(
+                            std::string("could not query track window size: ") +
+                            SDL_GetError());
+                    }
+                    window_width = std::max(window_width, 1);
+                    window_height = std::max(window_height, 1);
+                    const auto rect = raster_content_rect(window_width,
+                                                           window_height);
+                    const auto extent = raster_view.extent(
+                        course_raster_width, course_raster_height);
+                    const auto delta_x = app::course_raster_camera_delta_for_drag(
+                        event.motion.xrel,
+                        rect[2] / static_cast<double>(extent[0]),
+                        raster_drag_remainder_x);
+                    const auto delta_y = app::course_raster_camera_delta_for_drag(
+                        event.motion.yrel,
+                        rect[3] / static_cast<double>(extent[1]),
+                        raster_drag_remainder_y);
+                    if (delta_x != 0 || delta_y != 0) {
+                        raster_view.camera_x = add_checked(
+                            raster_view.camera_x, delta_x);
+                        raster_view.camera_y = add_checked(
+                            raster_view.camera_y, delta_y);
+                        raster_camera_source = "manual drag";
+                        raster_coverage = update_course_raster(
+                            renderer, loaded, raster_view,
+                            raster_camera_source);
+                    }
+                } else if (looking) {
+                    camera.look(event.motion.xrel, event.motion.yrel);
+                }
             }
         }
         if (!running) break;

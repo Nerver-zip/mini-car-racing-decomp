@@ -93,6 +93,26 @@ struct CourseRasterView {
     }
 };
 
+// Convert pointer motion to course-raster camera motion while retaining
+// fractional movement across events. Positive pointer motion pans the image
+// with the pointer by moving the raster camera in the opposite direction.
+[[nodiscard]] inline std::int32_t course_raster_camera_delta_for_drag(
+    double screen_delta, double screen_pixels_per_course_pixel,
+    double& remainder) noexcept {
+    if (!std::isfinite(screen_delta) ||
+        !std::isfinite(screen_pixels_per_course_pixel) ||
+        screen_pixels_per_course_pixel <= 0.0) return 0;
+    const auto movement = -screen_delta / screen_pixels_per_course_pixel +
+                          remainder;
+    const auto bounded = std::clamp(
+        movement,
+        static_cast<double>(std::numeric_limits<std::int32_t>::min()),
+        static_cast<double>(std::numeric_limits<std::int32_t>::max()));
+    const auto integral = std::trunc(bounded);
+    remainder = bounded - integral;
+    return static_cast<std::int32_t>(integral);
+}
+
 // Confirmed Liga A-G stages map in order to resources 0-34, five per Liga.
 [[nodiscard]] constexpr std::optional<ConfirmedCourseStage>
 confirmed_course_stage(std::size_t candidate_resource_id) noexcept {

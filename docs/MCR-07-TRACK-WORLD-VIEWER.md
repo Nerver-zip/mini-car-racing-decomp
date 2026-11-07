@@ -73,6 +73,7 @@ three-dimensional course.
 
 | Input | Action |
 | --- | --- |
+| Left-drag | Pan the raster in any direction. |
 | Arrow keys | Pan the raster by 16 screen pixels (one tile at 100% zoom). |
 | WASD | Pan the raster by 128 screen pixels. |
 | Shift + arrows | Pan the raster by 512 screen pixels. |

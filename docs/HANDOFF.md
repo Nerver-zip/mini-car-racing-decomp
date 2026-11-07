@@ -36,8 +36,8 @@ eGames Mini Car Racing remains out of scope
   only after deep progress; Moon is deferred from this A-G pass.
 - Observed raster cameras are resource 0 `(5143,1925)`, resource 1
   `(5751,2261)`, and resource 2 `(5914,1463)`. Other verified resources use
-  a labeled resource-0 fallback until their cameras are observed. Arrow keys,
-  WASD, Shift+arrows, and PageUp/PageDown pan the raster. Mouse-wheel and
+  a labeled resource-0 fallback until their cameras are observed. Left-drag,
+  arrow keys, WASD, Shift+arrows, and PageUp/PageDown pan the raster. Mouse-wheel and
   `+`/`-` zoom from 50%-400% around the viewport center; `R` restores the
   selected resource camera and starting zoom. `--raster-zoom` sets that zoom.
 - At those three observed cameras, the original/native background comparison
