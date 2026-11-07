@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 
 namespace mcr::render {
 namespace {
@@ -320,6 +321,129 @@ apply_course_tile_map_projection(
         ++stats.vertices_with_tile_data;
     }
     return stats;
+}
+
+std::optional<CourseTileMapSurfaceStats>
+apply_course_tile_map_grid_surface(
+    TrackWorldMesh& mesh,
+    const AsphaltDuellCourseTileMapOverview& overview) {
+    if (overview.width == 0U || overview.height == 0U ||
+        overview.width > std::numeric_limits<std::size_t>::max() /
+                             overview.height) {
+        return std::nullopt;
+    }
+    const auto cell_count = overview.width * overview.height;
+    if (overview.pixels.size() != cell_count ||
+        overview.tile_cell_coverage.size() != cell_count ||
+        cell_count > std::numeric_limits<std::size_t>::max() / 6U ||
+        cell_count > static_cast<std::size_t>(
+                         std::numeric_limits<std::uint32_t>::max()) / 4U ||
+        overview.width > (1U << 24U) || overview.height > (1U << 24U)) {
+        return std::nullopt;
+    }
+
+    mesh.course_map_vertices.clear();
+    mesh.course_map_indices.clear();
+    mesh.course_map_vertices.reserve(cell_count * 4U);
+    mesh.course_map_indices.reserve(cell_count * 6U);
+    const auto half_width = static_cast<float>(overview.width) * 0.5F;
+    const auto half_height = static_cast<float>(overview.height) * 0.5F;
+    const auto width = static_cast<double>(overview.width);
+    const auto height = static_cast<double>(overview.height);
+
+    for (std::size_t row = 0U; row < overview.height; ++row) {
+        const auto y_top = half_height - static_cast<float>(row);
+        const auto y_bottom = y_top - 1.0F;
+        const auto v_top = static_cast<float>(static_cast<double>(row) / height);
+        const auto v_bottom = static_cast<float>(
+            static_cast<double>(row + 1U) / height);
+        for (std::size_t column = 0U; column < overview.width; ++column) {
+            const auto cell_index = row * overview.width + column;
+            const auto color = expand_rgb565(overview.pixels[cell_index]);
+            const auto x_left = static_cast<float>(column) - half_width;
+            const auto x_right = x_left + 1.0F;
+            const auto u_left = static_cast<float>(
+                static_cast<double>(column) / width);
+            const auto u_right = static_cast<float>(
+                static_cast<double>(column + 1U) / width);
+            const auto first_vertex = static_cast<std::uint32_t>(
+                mesh.course_map_vertices.size());
+            const auto make_map_vertex = [&](float x, float y, float u, float v) {
+                auto result = vertex({x, y, 0.0F}, color, {0.0F, 0.0F, 1.0F});
+                result.course_tile_color = color;
+                result.course_tile_coverage = 1.0F;
+                result.course_tile_uv = {u, v};
+                result.course_tile_texture_coverage = 1.0F;
+                return result;
+            };
+            mesh.course_map_vertices.push_back(
+                make_map_vertex(x_left, y_top, u_left, v_top));
+            mesh.course_map_vertices.push_back(
+                make_map_vertex(x_left, y_bottom, u_left, v_bottom));
+            mesh.course_map_vertices.push_back(
+                make_map_vertex(x_right, y_bottom, u_right, v_bottom));
+            mesh.course_map_vertices.push_back(
+                make_map_vertex(x_right, y_top, u_right, v_top));
+            mesh.course_map_indices.insert(
+                mesh.course_map_indices.end(),
+                {first_vertex, first_vertex + 1U, first_vertex + 2U,
+                 first_vertex, first_vertex + 2U, first_vertex + 3U});
+        }
+    }
+
+    return CourseTileMapSurfaceStats{
+        cell_count,
+        overview.referenced_tile_cells,
+        overview.empty_pattern_reference_cells,
+        overview.unpopulated_map_cells,
+    };
+}
+
+std::optional<std::array<double, 5>>
+make_course_tile_map_camera_pose(
+    const AsphaltDuellCourseTileMapOverview& overview,
+    std::array<std::int32_t, 2> raster_camera_pixels,
+    std::size_t viewport_width, std::size_t viewport_height) noexcept {
+    if (viewport_width == 0U || viewport_height == 0U ||
+        overview.width == 0U || overview.height == 0U ||
+        overview.width > std::numeric_limits<std::size_t>::max() /
+                             overview.height ||
+        overview.pixels.size() != overview.width * overview.height) {
+        return std::nullopt;
+    }
+
+    constexpr auto tile_pixels =
+        static_cast<double>(asphalt_duell_tile_pixel_dimension);
+    const auto source_column =
+        (static_cast<double>(raster_camera_pixels[0]) +
+         static_cast<double>(viewport_width) * 0.5) / tile_pixels;
+    const auto source_row =
+        (static_cast<double>(raster_camera_pixels[1]) +
+         static_cast<double>(viewport_height) * 0.5) / tile_pixels;
+    const auto map_x = source_column -
+                       static_cast<double>(overview.minimum_column);
+    const auto map_y = source_row - static_cast<double>(overview.minimum_row);
+    if (!std::isfinite(map_x) || !std::isfinite(map_y) || map_x < 0.0 ||
+        map_y < 0.0 || map_x >= static_cast<double>(overview.width) ||
+        map_y >= static_cast<double>(overview.height)) {
+        return std::nullopt;
+    }
+
+    constexpr auto vertical_half_fov = std::numbers::pi_v<double> / 6.0;
+    const auto visible_rows = static_cast<double>(viewport_height) / tile_pixels;
+    const auto camera_height = visible_rows /
+                               (2.0 * std::tan(vertical_half_fov));
+    if (!std::isfinite(camera_height) || camera_height <= 0.0) {
+        return std::nullopt;
+    }
+
+    return std::array<double, 5>{
+        map_x - static_cast<double>(overview.width) * 0.5,
+        static_cast<double>(overview.height) * 0.5 - map_y,
+        camera_height,
+        90.0,
+        -90.0,
+    };
 }
 
 std::optional<std::array<double, 5>>

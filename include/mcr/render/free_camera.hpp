@@ -11,7 +11,8 @@ public:
     void reset() noexcept;
     void look(float delta_x, float delta_y) noexcept;
     void move(float forward, float right, float vertical,
-              float elapsed_seconds, bool fast) noexcept;
+              float elapsed_seconds, bool fast,
+              bool horizontal_movement = false) noexcept;
     void set_pose(std::array<double, 3> position,
                   double yaw_degrees, double pitch_degrees) noexcept;
 

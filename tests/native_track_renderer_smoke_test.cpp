@@ -26,6 +26,8 @@ int main() {
         mesh.terrain_vertices[1U].course_tile_uv = {1.0F, 0.0F};
         mesh.terrain_vertices[2U].course_tile_uv = {0.0F, 1.0F};
         mesh.terrain_vertices[3U].course_tile_uv = {1.0F, 1.0F};
+        mesh.course_map_vertices = mesh.terrain_vertices;
+        mesh.course_map_indices = mesh.terrain_indices;
 
         constexpr std::array<std::uint16_t, 4U> tile_texture{
             0xf800U, 0x07e0U, 0x001fU, 0xffffU};
@@ -39,6 +41,8 @@ int main() {
         mcr::render::NativeTrackFrameOptions frame;
         frame.width = 320;
         frame.height = 240;
+        frame.show_heightfield = false;
+        frame.show_course_map_surface = true;
         frame.show_triangle_mesh = false;
         frame.show_world_axes = false;
         renderer.draw(camera, frame);

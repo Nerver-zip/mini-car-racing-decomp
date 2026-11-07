@@ -93,12 +93,14 @@ void FreeCamera::look(float delta_x, float delta_y) noexcept {
 }
 
 void FreeCamera::move(float forward, float right, float vertical,
-                      float elapsed_seconds, bool fast) noexcept {
+                      float elapsed_seconds, bool fast,
+                      bool horizontal_movement) noexcept {
     if (!std::isfinite(elapsed_seconds) || elapsed_seconds <= 0.0F) return;
     const auto dt = std::min(elapsed_seconds, 0.1F);
-    const auto direction = forward_vector(yaw_degrees_, pitch_degrees_);
     const auto yaw = yaw_degrees_ * std::numbers::pi_v<double> / 180.0;
-    const Vec3 right_vector{-std::sin(yaw), std::cos(yaw), 0.0};
+    auto direction = forward_vector(yaw_degrees_, pitch_degrees_);
+    if (horizontal_movement) direction = {std::cos(yaw), std::sin(yaw), 0.0};
+    const Vec3 right_vector{std::sin(yaw), -std::cos(yaw), 0.0};
     Vec3 displacement{
         direction[0] * forward + right_vector[0] * right,
         direction[1] * forward + right_vector[1] * right,

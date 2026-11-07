@@ -1704,3 +1704,32 @@ blocker is the missing verified transform between tile-map row/column
 coordinates and heightfield world X/Y coordinates. Recovering that transform
 and validating it against the resource-0 face mesh is the smallest next
 implementation step before adding static scenery objects.
+
+## Native source-grid map and interactive camera (2026-11-07)
+
+**Observed in the native viewer:** resource 0's tile-map plane uses the source
+324×85 row/column grid directly, with one world unit per cell and the decoded
+5,184×1,360 RGB565 texture at 16 pixels per cell. Its initial free-camera pose
+maps the observed A1 raster camera `(5143,1925)` to source-grid position
+`(-32.562,-11.188)` and altitude `24.898`. The camera is top-down. This is a
+coordinate mapping into the source map for navigation; the relationship to the
+64×64 heightfield and original 3D world remains unknown.
+
+**Observed in isolated Xvfb/Mesa interaction:** with the viewer opened on
+resource 0 using `--free-camera`, a 1.5-second held `D` moved the camera across
+the map. Pressing `V` linked the raster view to camera `(5287,1925)`, 144
+pixels (9 map cells) to the right of the initial raster camera. Pressing `R`
+restored `(5143,1925)`. The start and moved views are
+`analysis/raw/mcr07/pr-evidence/native-map-grid-a1-start.png` (SHA-256
+`cc30cb223079c17993acabfbd275ef31d8f7e9ee7d92342d1130eab72c0e6670`) and
+`analysis/raw/mcr07/pr-evidence/native-map-grid-a1-pan.png` (SHA-256
+`384a5e88012132dae4f6fb975f6017e74860cb97ee1b94bda45bd83070cfe41e`). They
+show the same Liga A stage 1 resource at two camera positions, not two stages.
+The X11 key helper now flushes a held press before its wait so the application
+receives the intended hold interval.
+
+This validates visible native map navigation and raster-view linkage only. It
+does not establish terrain elevation, alignment with the course faces, original
+camera behavior, or a complete 3D race scene. The next visual milestone still
+requires a source-supported tile-to-heightfield transform and a traceable
+static scenery resource, transform, and draw/material path.

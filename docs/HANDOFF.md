@@ -46,19 +46,16 @@ eGames Mini Car Racing remains out of scope
   color per decoded tile, with empty references and unpopulated cells marked
   separately; clicking a tile recenters the detail raster. This overview is a
   navigation aid, not an original display mode or a 3D reconstruction. In the
-  free-camera course-surface view, `T` toggles decoded RGB565 source tiles over
-  an aspect-preserving area of the heightfield. Tile pixels are downsampled per
-  cell as needed to keep the texture within its 16M-pixel bound. Empty and
-  unpopulated cells retain visible magenta and gray markers. The map placement
-  is inferred; the source map-to-heightfield transform and original 3D
-  materials remain unknown. `M` displays the indexed course faces as an orange
-  diagnostic surface and starts off because its alignment with the tile map is
-  unknown. The face-table display does not establish the original road draw
-  path or material. The free-camera reset places the camera above the map
-  viewport center: it uses captured raster cameras for resources 0-2 and
-  coverage-derived starts for 3-34, passed through the same inferred projection.
-  The resulting position and view angle are navigation aids, not original 3D
-  camera states.
+  free-camera view opens a flat surface in direct DAT tile-grid coordinates,
+  with one world unit per map cell. WASD pans across that source map, Q/E changes
+  altitude, and right-mouse movement turns the camera. `T` toggles decoded RGB565
+  source tiles; larger maps downsample each tile to stay within the 16M-pixel
+  bound. The camera reset maps the center of the raster viewport into the source
+  grid using its 16-pixel cell scale and DAT map origin. `H` switches to the
+  earlier heightfield diagnostic, where tile placement remains inferred. `M`
+  shows the indexed course faces as a diagnostic; the face-table display does
+  not establish the original road draw path or material. Neither camera pose
+  nor map-plane placement claims the original 3D transform.
 - At those three observed cameras, the original/native background comparison
   matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
   Their 1,319, 1,003, and 50 differences remain unexplained. The background
@@ -74,8 +71,9 @@ eGames Mini Car Racing remains out of scope
   uncovered black pixels. Any black pixels in those views come from valid tile
   output. These coverage results do not establish original camera positions
   for resources 3-34. Rendering errors report row, column, and resource offset;
-  the free-camera tile surface uses an inferred map-to-heightfield placement,
-  and no static scenery objects or original materials are rendered yet.
+  the free-camera map plane uses source-grid coordinates only. Its relationship
+  to the heightfield is unknown, and no static scenery objects or original
+  materials are rendered yet.
 - The course tile path through `FUN_0044bd80` is partially implemented. No
   static scenery object's source resource, transform, and material/draw path
   has yet been connected to a native 3D scene. The course face table is
@@ -92,14 +90,15 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-Verify the source transform between the course tile-map grid and heightfield
-before treating the current centered projection as a course-world placement.
+Recover a source-supported transform between the course tile-map grid and
+heightfield before aligning the map plane with the terrain or face mesh.
 Resource 0's map overview is 324×85 cells at origin (212,81), while its
 heightfield is 64×64 over half-extent 15; no shared transform is established.
-Once the resource-0 tile surface and face mesh align, connect one traceable
-static scenery resource, placement, and material/draw path. The type-2 runtime
-evidence is attached to a race entity but does not identify its visual asset.
-Keep the viewer focused on A-G; Moon remains deferred.
+The direct map-grid viewer now supports visible camera pan and reset, but does
+not provide original terrain or scenery. Next, connect a traceable static
+scenery resource, placement, and material/draw path when its source is known.
+The type-2 runtime evidence is attached to a race entity but does not identify
+its visual asset. Keep the viewer focused on A-G; Moon remains deferred.
 
 ## Open questions
 

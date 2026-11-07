@@ -206,6 +206,10 @@ struct NativeTrackRenderer::Impl {
         GLuint terrain_vbo{};
         GLuint terrain_ebo{};
         GLsizei terrain_index_count{};
+        GLuint course_map_vao{};
+        GLuint course_map_vbo{};
+        GLuint course_map_ebo{};
+        GLsizei course_map_index_count{};
         GLuint course_tile_texture{};
         GLuint mesh_vao{};
         GLuint mesh_vbo{};
@@ -216,6 +220,9 @@ struct NativeTrackRenderer::Impl {
         ~GpuScene() {
             if (course_tile_texture != 0U)
                 glDeleteTextures(1, &course_tile_texture);
+            if (course_map_ebo != 0U) glDeleteBuffers(1, &course_map_ebo);
+            if (course_map_vbo != 0U) glDeleteBuffers(1, &course_map_vbo);
+            if (course_map_vao != 0U) glDeleteVertexArrays(1, &course_map_vao);
             if (axes_vbo != 0U) glDeleteBuffers(1, &axes_vbo);
             if (axes_vao != 0U) glDeleteVertexArrays(1, &axes_vao);
             if (mesh_vbo != 0U) glDeleteBuffers(1, &mesh_vbo);
@@ -409,16 +416,31 @@ struct NativeTrackRenderer::Impl {
         std::vector<GpuVertex> triangles;
         triangles.reserve(mesh.triangle_vertices.size());
         for (const auto& vertex : mesh.triangle_vertices) triangles.push_back(gpu_vertex(vertex));
+        std::vector<GpuVertex> course_map;
+        course_map.reserve(mesh.course_map_vertices.size());
+        for (const auto& vertex : mesh.course_map_vertices)
+            course_map.push_back(gpu_vertex(vertex));
         std::array<GpuVertex, 6> axes{};
         std::transform(mesh.world_axes.begin(), mesh.world_axes.end(), axes.begin(), gpu_vertex);
         if (mesh.terrain_indices.size() >
                 static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) ||
             triangles.size() >
-                static_cast<std::size_t>(std::numeric_limits<GLsizei>::max())) {
+                static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) ||
+            mesh.course_map_indices.size() >
+                static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) ||
+            (!course_map.empty() && mesh.course_map_indices.empty()) ||
+            (course_map.empty() && !mesh.course_map_indices.empty()) ||
+            std::any_of(mesh.course_map_indices.begin(),
+                        mesh.course_map_indices.end(),
+                        [&course_map](std::uint32_t index) {
+                            return index >= course_map.size();
+                        })) {
             throw std::runtime_error("track geometry exceeds OpenGL draw limits");
         }
         replacement->terrain_index_count =
             static_cast<GLsizei>(mesh.terrain_indices.size());
+        replacement->course_map_index_count =
+            static_cast<GLsizei>(mesh.course_map_indices.size());
         replacement->mesh_vertex_count = static_cast<GLsizei>(triangles.size());
 
         glGenVertexArrays(1, &replacement->terrain_vao);
@@ -433,6 +455,23 @@ struct NativeTrackRenderer::Impl {
         glBufferData(GL_ELEMENT_ARRAY_BUFFER,
                      static_cast<GLsizeiptr>(mesh.terrain_indices.size() * sizeof(std::uint32_t)),
                      mesh.terrain_indices.data(), GL_STATIC_DRAW);
+        configure_vertex_attributes();
+
+        glGenVertexArrays(1, &replacement->course_map_vao);
+        glGenBuffers(1, &replacement->course_map_vbo);
+        glGenBuffers(1, &replacement->course_map_ebo);
+        glBindVertexArray(replacement->course_map_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, replacement->course_map_vbo);
+        glBufferData(
+            GL_ARRAY_BUFFER,
+            static_cast<GLsizeiptr>(course_map.size() * sizeof(GpuVertex)),
+            course_map.data(), GL_STATIC_DRAW);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, replacement->course_map_ebo);
+        glBufferData(
+            GL_ELEMENT_ARRAY_BUFFER,
+            static_cast<GLsizeiptr>(mesh.course_map_indices.size() *
+                                    sizeof(std::uint32_t)),
+            mesh.course_map_indices.data(), GL_STATIC_DRAW);
         configure_vertex_attributes();
 
         glGenVertexArrays(1, &replacement->mesh_vao);
@@ -608,6 +647,27 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
     glUseProgram(impl_->program);
     glUniformMatrix4fv(glGetUniformLocation(impl_->program, "uMvp"), 1,
                        GL_FALSE, mvp.data());
+    if (options.show_course_map_surface &&
+        impl_->scene->course_map_index_count > 0) {
+        glUniform1i(glGetUniformLocation(impl_->program, "uLighting"), 0);
+        glUniform1i(glGetUniformLocation(impl_->program,
+                                        "uUseCourseTileColors"),
+                    options.show_course_tile_map_overlay ? 1 : 0);
+        const bool use_tile_texture =
+            options.show_course_tile_map_overlay &&
+            impl_->scene->course_tile_texture != 0U;
+        glUniform1i(glGetUniformLocation(impl_->program,
+                                        "uUseCourseTileTexture"),
+                    use_tile_texture ? 1 : 0);
+        glUniform1i(glGetUniformLocation(impl_->program, "uCourseTileMap"), 0);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D,
+                      use_tile_texture ? impl_->scene->course_tile_texture : 0U);
+        glBindVertexArray(impl_->scene->course_map_vao);
+        glDrawElements(GL_TRIANGLES, impl_->scene->course_map_index_count,
+                       GL_UNSIGNED_INT, nullptr);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
     if (options.show_heightfield) {
         glUniform1i(glGetUniformLocation(impl_->program, "uLighting"), 1);
         glUniform1i(glGetUniformLocation(impl_->program, "uUseCourseTileColors"),

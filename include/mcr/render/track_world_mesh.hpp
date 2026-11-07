@@ -25,6 +25,10 @@ struct TrackRenderVertex {
 struct TrackWorldMesh {
     std::vector<TrackRenderVertex> terrain_vertices;
     std::vector<std::uint32_t> terrain_indices;
+    // The source course tile map as a flat grid. Coordinates are direct DAT
+    // map-cell units; they do not claim alignment with the heightfield.
+    std::vector<TrackRenderVertex> course_map_vertices;
+    std::vector<std::uint32_t> course_map_indices;
     std::vector<TrackRenderVertex> triangle_vertices;
     std::array<TrackRenderVertex, 6> world_axes{};
     std::array<double, 3> minimum{};
@@ -55,6 +59,13 @@ struct CourseTileTerrainOverlayStats {
     std::size_t vertices_without_tile_data{};
 };
 
+struct CourseTileMapSurfaceStats {
+    std::size_t cells{};
+    std::size_t referenced_cells{};
+    std::size_t empty_reference_cells{};
+    std::size_t unpopulated_cells{};
+};
+
 // Builds a diagnostic 3D view of the decoded height field and triangle records.
 // Terrain color encodes elevation for inspection; it is not a recovered game
 // palette or material assignment.
@@ -68,6 +79,22 @@ struct CourseTileTerrainOverlayStats {
 apply_course_tile_map_projection(
     TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview) noexcept;
+
+// Builds a directly navigable flat surface in source DAT tile-grid units.
+// This preserves the tile map's own coordinates and makes no heightfield
+// transform or original 3D-world claim.
+[[nodiscard]] std::optional<CourseTileMapSurfaceStats>
+apply_course_tile_map_grid_surface(
+    TrackWorldMesh& mesh,
+    const AsphaltDuellCourseTileMapOverview& overview);
+
+// Places a top-down camera over the source-grid location at the center of a
+// raster viewport. One world unit equals one map cell.
+[[nodiscard]] std::optional<std::array<double, 5>>
+make_course_tile_map_camera_pose(
+    const AsphaltDuellCourseTileMapOverview& overview,
+    std::array<std::int32_t, 2> raster_camera_pixels,
+    std::size_t viewport_width, std::size_t viewport_height) noexcept;
 
 // Places the free camera over the center of a source-raster viewport after
 // applying the same inferred tile-map projection used by the heightfield

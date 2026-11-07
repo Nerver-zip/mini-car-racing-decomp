@@ -236,6 +236,7 @@ def main() -> int:
             return 0
         if not xtst.XTestFakeKeyEvent(display, keycode, 1, 0):
             raise SystemExit("XTEST rejected key press")
+        x11.XSync(display, 0)
         try:
             if hold_ms:
                 time.sleep(hold_ms / 1000)

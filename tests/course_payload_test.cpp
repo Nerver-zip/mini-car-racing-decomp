@@ -189,6 +189,8 @@ int main() {
     tile_overview.height = 2U;
     tile_overview.pixels = {0xf800U, 0x07e0U, 0x001fU, 0xffffU};
     tile_overview.tile_cell_coverage = {1U, 1U, 0U, 1U};
+    tile_overview.referenced_tile_cells = 3U;
+    tile_overview.empty_pattern_reference_cells = 1U;
     const auto overlay_stats = mcr::render::apply_course_tile_map_projection(
         overlay_world, tile_overview);
     if (!overlay_stats || overlay_stats->vertices_with_tile_data != 3U ||
@@ -220,6 +222,44 @@ int main() {
         mcr::render::make_inferred_course_free_camera_pose(
             overlay_world, tile_overview, {1024, 1024}, 16U, 16U)) {
         return 19;
+    }
+    tile_overview.minimum_column = 10;
+    tile_overview.minimum_row = 20U;
+    tile_overview.pixels[2U] =
+        mcr::render::asphalt_duell_overview_empty_reference_pixel;
+    const auto map_surface_stats =
+        mcr::render::apply_course_tile_map_grid_surface(
+            overlay_world, tile_overview);
+    if (!map_surface_stats || map_surface_stats->cells != 4U ||
+        map_surface_stats->referenced_cells != 3U ||
+        map_surface_stats->empty_reference_cells != 1U ||
+        overlay_world.course_map_vertices.size() != 16U ||
+        overlay_world.course_map_indices !=
+            std::vector<std::uint32_t>{0U, 1U, 2U, 0U, 2U, 3U,
+                                       4U, 5U, 6U, 4U, 6U, 7U,
+                                       8U, 9U, 10U, 8U, 10U, 11U,
+                                       12U, 13U, 14U, 12U, 14U, 15U} ||
+        overlay_world.course_map_vertices[0U].position !=
+            std::array<float, 3>{-1.0F, 1.0F, 0.0F} ||
+        overlay_world.course_map_vertices[0U].course_tile_uv !=
+            std::array<float, 2>{0.0F, 0.0F} ||
+        overlay_world.course_map_vertices[2U].course_tile_uv !=
+            std::array<float, 2>{0.5F, 0.5F} ||
+        overlay_world.course_map_vertices[8U].course_tile_color !=
+            std::array<float, 3>{1.0F, 0.0F, 1.0F}) {
+        return 20;
+    }
+    const auto map_camera_pose =
+        mcr::render::make_course_tile_map_camera_pose(
+            tile_overview, {168, 328}, 16U, 16U);
+    if (!map_camera_pose ||
+        std::abs((*map_camera_pose)[0] - 0.0) > 1.0e-9 ||
+        std::abs((*map_camera_pose)[1] - 0.0) > 1.0e-9 ||
+        std::abs((*map_camera_pose)[2] - std::sqrt(3.0) / 2.0) > 1.0e-9 ||
+        (*map_camera_pose)[3] != 90.0 || (*map_camera_pose)[4] != -90.0 ||
+        mcr::render::make_course_tile_map_camera_pose(
+            tile_overview, {1024, 1024}, 16U, 16U)) {
+        return 21;
     }
 
     auto bad_header = bytes;
@@ -294,6 +334,18 @@ int main() {
     const auto moved_position = camera.position();
     if (initial_position == moved_position || moved_position[1] <= initial_position[1]) {
         return 14;
+    }
+    camera.set_pose({0.0, 0.0, 10.0}, 90.0, -90.0);
+    camera.move(1.0F, 0.0F, 0.0F, 0.1F, false, true);
+    const auto map_forward_position = camera.position();
+    camera.move(0.0F, 1.0F, 0.0F, 0.1F, false, true);
+    const auto map_right_position = camera.position();
+    if (std::abs(map_forward_position[0]) > 1.0e-6 ||
+        std::abs(map_forward_position[1] - 0.6) > 1.0e-6 ||
+        std::abs(map_forward_position[2] - 10.0) > 1.0e-6 ||
+        std::abs(map_right_position[0] - 0.6) > 1.0e-6 ||
+        std::abs(map_right_position[1] - 0.6) > 1.0e-6) {
+        return 22;
     }
     camera.look(10.0F, -10000.0F);
     if (camera.pitch_degrees() != 89.0) return 15;
