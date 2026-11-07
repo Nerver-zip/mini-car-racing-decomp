@@ -84,7 +84,7 @@ excluded_resource=40`.
 | Candidate ID | Selector row / slots | Display name and UI procedure | Original runtime / capture | Geometry PASS* | Native visual scene | Original/native comparison |
 | ---: | --- | --- | --- | --- | --- | --- |
 | 0 | 0 / 0, 5 | Liga A, stage 1; initial choice | UI preview and active race in `20261103T134051Z-1461740`; owner `+0x414b0` selected ID 0 | PASS | Candidate 0 partial raster shows road, start markings/gantry, and green terrain | QUALITATIVE: shared background elements; camera differs |
-| 1 | 0 / 1, 6 | Liga A, stage 2; one `>` | UI preview and active race in `20261103T134648Z-1462921`; owner `+0x414b0` selected ID 1 | PASS | Candidate 1 default raster shows dry terrain; most race road/bridge absent | QUALITATIVE: visible mismatch; raster incomplete |
+| 1 | 0 / 1, 6 | Liga A, stage 2; one `>` | UI preview and active race in `20261103T134648Z-1462921`; camera-aligned target in `20261106T181734Z-3027156`; owner `+0x414b0` selected ID 1 | PASS | Candidate 1 default raster shows dry terrain; most race road/bridge absent | PIXEL: 293,397/294,400 exact at camera (5751,2261); 1,003 differ |
 | 2 | 0 / 2, 7 | Liga A, stage 3; two `>` | UI preview and active race in `20261103T143322Z-1469380`; pre-generic target in `20261106T164821Z-3005578` | PASS | Default raster shows dry terrain; original target shows diagonal road, bridge, gantry, and cacti | QUALITATIVE: different camera/window state; target may retain prior-frame pixels |
 | 3 | 0 / 3, 8 | Liga A, stage 4; three `>` | UI preview and active race in `20261105T184700Z-2378987`; complete resource 3 DAT read after confirmation | PASS | Candidate 3 raster shows road, barriers, green terrain, and trees | QUALITATIVE: shared background elements; camera differs |
 | 4 | 0 / 4, 9 | Liga A, stage 5; four `>` | UI preview and active race in `20261105T183657Z-2371589`; complete resource 4 DAT read after confirmation | PASS | Candidate 4 raster shows road, markings, desert, barriers, and cacti | QUALITATIVE: shared background elements; camera differs |
@@ -287,11 +287,11 @@ The canonical assets remained unchanged.
 same verified pinned assets and selector-entry route. The initial Liga A
 preview was captured, followed by 11 single-right (`>`) clicks two seconds
 apart. All captures still show Liga A; the preview image kept changing and did
-not visibly return to the initial image within those 11 clicks. The five-stage
-count is owner-provided context, not a result of this run. The timed no-input
-control below shows that the route highlight animates independently, so these
-frames do not establish how many distinct stages the clicks selected or whether
-any previews repeat.
+not visibly return to the initial image within those 11 clicks. The owner
+clarifies that each Liga has five stages and the repeated captures in this
+sweep show the same circuit/preview animation, not additional stages. The
+separate five-stage A–G mapping below is based on input-stepped previews and
+post-confirmation resource reads, not this sweep.
 
 | Runner second | `>` clicks completed | Observation | Local capture SHA-256 |
 | ---: | ---: | --- | --- |
@@ -310,9 +310,9 @@ any previews repeat.
 
 The ignored PPM files are
 `analysis/raw/runtime-traces/mcr03/followup/20261105T104026Z-2287334/picker-{95,97,99,101,103,105,107,109,111,113,115,117}s.ppm`.
-This sequence does not establish whether adjacent previews use distinct DAT
-IDs or whether the UI eventually wraps; do not use it to assign the repeated
-static table slots to choices.
+This historical run did not correlate individual preview frames with DAT IDs
+or establish wrap behavior. Do not count its repeated frames as extra stages
+or use it to assign the duplicated static table slots to choices.
 
 ## No-input preview control (2026-11-05)
 
@@ -321,7 +321,8 @@ the selector, no mouse or keyboard input was sent. Five captures two seconds
 apart all show Liga A and the same terrain/course backdrop. The blue-highlighted
 portion of the route line changes position between frames. This establishes
 that at least part of the thumbnail is animated without user input and
-confounds the earlier timed `>` sequence as a stage-count measurement.
+confounds the earlier timed `>` sequence as a stage-count measurement. These
+are animation frames of the same circuit preview, not five different stages.
 
 | Runner second | Input after entering selector | Visible category | Local capture SHA-256 |
 | ---: | --- | --- | --- |
@@ -437,6 +438,75 @@ resource correlations are still open. The broader UI traversal
 reached labels Liga A–G, but has not established whether there are additional
 categories or how the unused strings `Liga I`, `Liga J`, and `Fun-Strecken`
 relate to the selector.
+
+## Liga A stage 2 camera-aligned background comparison (2026-11-06)
+
+The isolated headless smoke passed in run `20261106T181718Z-3027002`.
+Bounded run `20261106T181734Z-3027156` followed the Liga A selector route
+with one single-right (`>`) stage advance. The visible label remained Liga A;
+the live owner field `+0x414b0` supplied raw course resource `1`, which is
+Liga A stage 2 under the confirmed five-stage mapping. Post-run repository and
+mounted EXE/DAT hashes match the canonical values.
+
+The GDB environment trace attached before race start and passed its complete
+course-tile capture. In FUN_004215c0 (RVA `0x215c0`), the call at VA
+`0x421718` entered FUN_0044bd80 for resource 1 with a full-screen clip
+`(0,0)..(639,459)`, pitch 640 words, and raster camera `(5751,2261)`.
+Before generic scene submission at VA `0x421880`, the trace captured the
+640×460 RGB565 course target plus a tile pattern, 512 decoded samples, 768
+working-color bytes, both lookup tables, and the 256-pixel tile output.
+MCR07_ENVIRONMENT_TRACE_CAPTURE=passed; the bounded Wine process ended at
+its configured timeout with status 124 after capture and cleanup.
+
+The portable raster at resource 1 and camera (5751,2261) matches
+293,397/294,400 pixels exactly (99.659%); 1,003 RGB565 words differ. The
+differences are not classified. This compares the course background only; the
+car, HUD, and generic scene objects are excluded. The raw target SHA-256 is
+a2d2cedf5fb5684013233321d4fbbbafb4122c22db3dfb116b7e25bd49bc6c36. The
+native PPM SHA-256 is
+fb84a8d4d5f3e864ed73304d345b27f945036af30db8647bc2fac5805a23e8a0. The
+comparison panel at
+analysis/raw/runtime-traces/mcr03/followup/20261106T181734Z-3027156/liga-a-stage2-background-comparison-5751-2261.png
+has SHA-256
+10e287908106e8c52c1e08ce2ea50ead213e20e4373256b01f60f87e0dff00c2.
+
+Reproduce the headless runtime trace after the isolation smoke:
+
+```sh
+bash analysis/scripts/run-mcr03-wine.sh --smoke-only '/run/media/nerver/Asphalt Duell'
+
+MCR03_TIMEOUT_SECONDS=185 MCR03_CAPTURE_SCREEN=1 \
+MCR03_CAPTURE_DELAY_SECONDS=180 \
+  bash analysis/scripts/run-mcr03-wine.sh \
+    --skip-trailer-after 15 \
+    --click-after 37 82 110 --click-after 39 82 110 \
+    --click-after 47 82 398 --click-after 49 82 398 \
+    --click-after 56 530 410 --click-after 58 530 410 \
+    --click-after 65 443 449 --click-after 67 443 449 \
+    --click-after 78 530 373 --click-after 81 530 373 \
+    --capture-at 84 \
+    --click-after 92 438 432 --click-after 98 513 238 \
+    --capture-at 101 --click-after 105 443 449 \
+    --trace-course-environment-before-race 95 60 \
+    '/run/media/nerver/Asphalt Duell'
+```
+
+Reproduce the native comparison with the canonical local DAT:
+
+```sh
+build/dev/mcr_course_tile_map_renderer_tests --compare-target \
+  extracted/asphalt-duell/datfile.dat 1 \
+  analysis/raw/runtime-traces/mcr03/followup/20261106T181734Z-3027156/mcr07-course-render-target.rgb565 \
+  5751 2261 \
+  analysis/raw/runtime-traces/mcr03/followup/20261106T181734Z-3027156/liga-a-stage2-native-5751-2261.ppm
+```
+
+The runtime log SHA-256 is
+d03c198eba3fd054d63b0e4077a3d4a04df850a0abcab89de9ee42922a2a339f; the
+GDB trace SHA-256 is
+775e7d85dab91dde912d46856a24707c03e04530df83c7ff875cb62c100cfd68.
+The raw files and generated images remain ignored local evidence. A comparison
+panel is attached to Draft PR #10 with GitHub CLI.
 
 ## Liga A stage 3 camera-aligned background comparison (2026-11-06)
 
@@ -813,6 +883,11 @@ table at `0x46a000` and the text at `0x46a8d0` returned no references. This
 does not rule out computed or indirect access, and the text strings are not
 linked to row 7. In particular, the adjacency of `Moon`/`Mond` text to other
 labels is not evidence that row 7 selects a Moon course.
+
+**Owner-provided scope clarification:** Moon is a special Liga H reached only
+after deep campaign progression. This campaign route was not investigated in
+the A–G pass and is not a reverse-engineered link between the static row-7
+table and the Moon course.
 
 Evidence IDs in the bundle:
 

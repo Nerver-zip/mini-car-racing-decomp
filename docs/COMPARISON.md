@@ -213,6 +213,16 @@ Established for the pinned course resources and renderer path:
   This compares the course background only; the car, HUD, and dynamic scene
   objects are excluded. See the
   [camera-aligned evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md#camera-aligned-liga-a-stage-3-background-comparison-2026-11-06).
+- **Camera-aligned Liga A stage 2 comparison:** run `20261106T181734Z-3027156`
+  selected raw resource 1, the second of five stages in Liga A. The GDB
+  environment trace observed a full-screen `FUN_0044bd80` draw at camera
+  (5751,2261) and captured the target before generic scene submission. The
+  native compositor matches 293,397/294,400 RGB565 pixels (99.659%); 1,003
+  pixels differ and remain unclassified. The captured tile pattern, decoded
+  samples, working colors, lookups, tile output, and target are all recorded.
+  This is background-only; the car, HUD, and dynamic objects are excluded.
+  See the
+  [stage-2 evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md#camera-aligned-liga-a-stage-2-background-comparison-2026-11-06).
 - **Native output:** the viewer displays a partial source-derived tile raster
   for all 50 static selector-table candidate IDs (0–39 and 41–50) and retains
   the diagnostic height/triangle free-camera view. Each candidate produced a
@@ -221,8 +231,9 @@ Established for the pinned course resources and renderer path:
   track selection. Runtime evidence maps Liga A stages 1–5 to candidate
   resources 0–4 and correlates Liga B through Liga G stages 1–5 with resources
   5–9, 10–14, 15–19, 20–24, 25–29, and 30–34 using complete post-confirmation
-  DAT entry reads. Thirty-five qualitative original/native panels and four
-  supplemental resource-2 comparison captures are attached to Draft PR #10.
+  DAT entry reads. Thirty-five per-stage original/native panels cover exactly
+  five stages per Liga for A–G. Four supplemental resource-2 captures and one
+  stage-2 camera-aligned comparison panel are attached to Draft PR #10.
   Liga A stages 1, 4, and 5 share visible road/terrain
   content; stages 2 and 3 miss prominent road/scenery in the default raster.
   Liga B stage 1 shares road and markings but misses volcanic terrain and the
@@ -237,12 +248,13 @@ Established for the pinned course resources and renderer path:
   G stages 1–5 share road, snow, curb, volcanic, or desert features. Apart
   from the row-6/slot-0 observation for G stage 1, live row/slot fields for the
   other stages remain unsampled. Camera-aligned RGB565 comparisons now cover
-  resource 0 and resource 2 at one observed camera each; display masks remain
+  resources 0, 1, and 2 at one observed camera each; display masks remain
   fixed to the observed RGB565 mode.
 
 Not established:
 
-- **Level 3:** the cause of the 1,319 remaining full-frame differences,
+- **Level 3:** the cause of the 1,319 resource-0, 1,003 resource-1, and 50
+  resource-2 differences,
   remapped patterns outside the captured state, other camera positions and
   clip edges, runtime parity for height interpolation and face-cell lookup,
   auxiliary table initialization, and original object initialization side
@@ -256,24 +268,30 @@ Not established:
   10–14, Liga D stages 1–5 with IDs 15–19, Liga E stages 1–5 with IDs
   20–24, Liga F stages 1–5 with IDs 25–29, and Liga G stages 1–5 with IDs
   30–34. The direct row-6/slot-0 sample covers G stage 1; live row/slot fields
-  for other stages were not sampled. Original race captures and
-  resource correlations for categories beyond Liga G remain open. Ordinary
-  row 7 candidates 35–39, special-row candidates 41–50, and the strings `Liga
-  I`, `Liga J`, and `Fun-Strecken` remain uncorrelated with the visible UI.
+  for other stages were not sampled. Original race captures and resource
+  correlations for categories beyond Liga G remain open and are deferred for
+  the current A–G pass. Repeated selector preview frames show one animated
+  circuit, not extra stages. The owner describes Moon as special Liga H,
+  reachable only after deep campaign progress; its route and relationship to
+  static candidate rows remain unverified and deferred. Ordinary row 7
+  candidates 35–39, special-row candidates 41–50, and the strings `Liga I`,
+  `Liga J`, and `Fun-Strecken` remain uncorrelated with the visible UI.
   The static 50-candidate matrix is in
   [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 - **Level 5:** the first 460 rows of an original active-race target captured at
   the first generic scene call match the earlier course-0 background target
   byte-for-byte. The native tile raster matches 293,081 of 294,400 RGB565
-  words (99.5526%) at course 0's captured camera. A separate resource-2
-  comparison at camera `(5914,1463)` matches 294,350/294,400 visible RGB565
+  words (99.5526%) at course 0's captured camera. The camera-aligned resource-1
+  comparison at `(5751,2261)` matches 293,397/294,400 pixels, with 1,003
+  differences still unclassified. The resource-2 comparison at `(5914,1463)`
+  matches 294,350/294,400 visible RGB565
   pixels (99.9830%); 50 differences remain unclassified. Both are background
   comparisons, without the car, HUD, or dynamic scene objects. The PR includes
   an original/native pair for the course-0 state. A later original capture
   after a 2-second Up
   input shows the vehicle at a different Lap 1 road section, but has no paired
-  native frame. Thirty-five Liga A–G stage panels provide
-  qualitative visual evidence only; they are not frame-matched. Other
+  native frame. Thirty-five Liga A–G stage panels provide exactly five
+  qualitative samples per Liga; they are not frame-matched. Other
   tracks and complete native race-scene comparisons remain open.
 - Runtime selection and semantics of individual face records, any visual draw
   path that consumes the course face table, the asset/material dependency and
@@ -282,10 +300,10 @@ Not established:
 
 The resulting claim: the visible course tile-raster path runs before generic
 object submission in an active-race frame and is partially reconstructed in
-the native viewer. One original race-background state matches 293,081 of
-294,400 RGB565 words, with 1,319 differences still open; the resource-2
-background at one observed camera matches 294,350/294,400 pixels, with 50
-differences still open. Liga A through Liga
+the native viewer. Camera-aligned background results are 293,081/294,400
+pixels for resource 0, 293,397/294,400 for resource 1, and 294,350/294,400
+for resource 2; their 1,319, 1,003, and 50 differences remain open. Liga A
+through Liga
 G stages 1–5 map in order to candidate resources 0–4, 5–9, 10–14, 15–19,
 20–24, 25–29, and 30–34 through complete post-confirmation entry reads.
 Beyond the direct G-stage-1 row-6/slot-0 sample, live row/slot fields remain

@@ -42,21 +42,26 @@ eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-
   to the retained free-camera view of decoded 64×64 elevation grids and source
   triangle records in diagnostic colors. A headless batch captured all 50 at
   one shared default camera; some show unfilled black map regions. Camera-
-  aligned RGB565 background comparisons now cover resource 0 and Liga A stage
-  3/resource 2: resource 0 matches 293,081/294,400 pixels, and resource 2 at
-  `(5914,1463)` matches 294,350/294,400. The other 50 resource-2 pixels remain
-  unexplained. Liga A through Liga G stages
+  aligned RGB565 background comparisons now cover resources 0, 1, and 2:
+  resource 0 matches 293,081/294,400 pixels; Liga A stage 2/resource 1 at
+  (5751,2261) matches 293,397/294,400; and stage 3/resource 2 at
+  `(5914,1463)` matches 294,350/294,400. Their 1,319, 1,003, and 50
+  differences remain unexplained. Liga A through Liga G stages
   1–5 map in order to candidates 0–4, 5–9, 10–14, 15–19, 20–24, 25–29,
-  and 30–34. Thirty-five qualitative
-  panels cover these sequences; they are not
-  camera-aligned.
+  and 30–34. Thirty-five qualitative panels cover exactly five stages for
+  each of A–G; they are not camera-aligned. Repeated Liga A selector preview
+  frames show one animated circuit and are not extra stages.
   Static row 7 contains candidates 35–39, but its visible category and
   runtime availability are unknown; category mappings beyond Liga G remain
-  open. The owner confirmed five stages per Liga. A direct lookup trace in
+  open and are deferred for this pass. The owner confirmed five stages per
+  Liga. A direct lookup trace in
   run `20261106T035826Z-2790066` sampled row 6, slot 0 returning candidate 30
   when Liga G stage 1 was first reached. Five more `>>` presses left the label
   at G, and confirmation read candidate 30 in full. That route did not expose
   row 7. Other selector paths and live values for other stages remain open.
+  The owner describes Moon as special Liga H, reachable only after deep
+  campaign progress; that route and any connection to static row 7 are outside
+  this A–G pass and remain unverified.
 - The original course background path is traced through `FUN_0044bd80` and
   its tile helpers. One isolated run captured the complete 640×460 RGB565
   background and a tile's decoder/color/lookup buffers. Portable code now
@@ -179,8 +184,9 @@ status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
 Remaining MCR-06 items are listed in [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md).
 MCR-07 follow-up questions:
 
-1. Isolate the remaining 1,319 course-0 raster differences and the 50
-   resource-2 differences, then verify more clipped-edge and camera states.
+1. Isolate the remaining 1,319 course-0 raster differences, 1,003
+   resource-1 differences, and 50 resource-2 differences, then verify more
+   clipped-edge and camera states across Liga A–G.
    The parsed course parameter now feeds the
    pattern lookup; the viewer currently uses the captured RGB565 masks rather
    than acquiring a host format. A local x86 disassembly confirms the
@@ -191,23 +197,19 @@ MCR-07 follow-up questions:
    entry. The evidence note records their limits and marks the timing as an
    inference. The next attempt needs a different stop mechanism timed to the
    picker’s course-map draw.
-2. Extend the observed five-stage sequences across selectable categories
-   beyond Liga G. Static row 7 contains candidates 35–39, but its visible
-   label and runtime availability remain unknown; the text strings Liga I/J
-   and Moon/Mond are not linked to it. A stable-window run reached Liga G;
-   a direct lookup sample observed row 6, slot 0 returning candidate 30 for
-   stage 1. Five additional `>>` presses left the label at G, and confirmation
-   read candidate 30 in full. This tests one selector route and does not rule
-   out other entry paths. Sample other stage slots, correlate any newly
-   reached category with resource reads, and collect race captures.
-   The owner confirmed five stages per Liga; the total category count remains
-   open. The two earlier 2026-11-06 attempts at the main menu remain excluded.
+2. Keep this pass scoped to Liga A–G, with five stages per Liga. Repeated
+   selector preview and no-input animation frames show one circuit and are
+   not additional stages. Static row 7 and categories beyond Liga G remain
+   unresolved and are deferred; the existing G1 lookup sample is row 6,
+   slot 0 returning candidate 30.
 3. The course-face table is connected to collision, ground-contact, and entity
    transform queries, but no course-face-to-draw path is established. A G1
    movement sample confirms that nonzero coordinate deltas reach both
    `FUN_0044bd80` calls and that DirectDraw Lock succeeds. The resource-2
    background now matches 294,350/294,400 visible pixels at the observed
-   camera, with 50 differences still open. Runs `20261106T123741Z-2892438` and
+   camera, with 50 differences still open. Liga A stage 2/resource 1 now has
+   a full-screen camera-aligned comparison at (5751,2261) with 1,003
+   differences. Runs `20261106T123741Z-2892438` and
    `20261106T153326Z-2975014` reached `FUN_0043a090` on the main scene target.
    The latter's type-2 node is now matched to slot 3 of an 80-entry runtime
    table initialized and updated with race entities. Its exact visual subject
@@ -232,9 +234,11 @@ first 460 rows match the earlier original course-0 target byte-for-byte; the
 native raster matches 293,081/294,400 RGB565 words (99.5526%). A separate
 camera-aligned Liga A stage-3/resource-2 background comparison matches
 294,350/294,400 visible pixels at `(5914,1463)`, with 50 differences not yet
-classified. Both comparisons exclude the car, HUD, and dynamic scene objects.
-Thirty-five qualitative
-panels cover Liga A through Liga G stages 1–5. Liga A stages 1, 4, and 5 share
+classified. The new Liga A stage-2/resource-1 full-screen target at
+`(5751,2261)` matches 293,397/294,400 pixels, with 1,003 differences not yet
+classified. These background comparisons exclude the car, HUD, and dynamic
+scene objects. Thirty-five qualitative panels cover exactly five stages in
+each Liga A–G. Liga A stages 1, 4, and 5 share
 road and terrain; stages 2 and 3 remain incomplete at the default map camera.
 Liga B stage 1 misses volcanic terrain and the race gantry; stages 2–5 show
 shared road or terrain features. Liga C stages 1–5 show qualitative shared
@@ -246,7 +250,7 @@ terrain. Liga F stage 1 misses most of the original road and stage 5 has a
 mostly unfilled native raster; F stages 2–4 share road or terrain details.
 Liga G stages 1–5 share road, snow, curb, volcanic, or desert features. These
 comparisons are not camera-aligned.
-The 1,319 course-0 differences and 50 resource-2 differences remain
+The 1,319 course-0, 1,003 resource-1, and 50 resource-2 differences remain
 unresolved. Static analysis connects the
 28-byte course-face table to collision and ground-contact queries, but no draw
 consumer is established. The tile path now has both observations: a no-input
@@ -263,10 +267,11 @@ frame that populated the background target also remains open. In Liga A stage
 diagonal road, bridge, gantry, and cacti even though both tile gates returned
 `AL=0`; that target may retain earlier-frame pixels. A later bounded run
 passed both tile gates and captured the camera and edge clips; the portable
-comparison now has 294,350/294,400 exact visible pixels. Next classify its 50
-differences and establish when the background is first populated. Continue
-selector investigation beyond Liga G while
-preserving five stages per Liga. One isolated pre-race entry for resource 0
+comparison now has 294,350/294,400 exact visible pixels. Next classify the
+remaining pixel differences and extend camera-aligned comparisons across the
+remaining A–G stages. Keep this pass focused on A–G with five stages each;
+repeated selector frames show one animated circuit and are not extra stages.
+Defer row 7 and category paths beyond G. One isolated pre-race entry for resource 0
 had zero point samples; a live face candidate/contact remains open.
 Continue to defer gameplay and physics
 until their own evidence and scope are ready.

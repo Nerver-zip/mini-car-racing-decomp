@@ -210,7 +210,10 @@ in patterns with nonzero prefix-word counts. The cause is unresolved. For
 Liga A stage 3/resource 2, a follow-up active-race trace captured both tile
 redraw gates active at camera `(5914,1463)`. The portable compositor matches
 294,350/294,400 visible RGB565 pixels (99.9830%) from the original target's
-first 460 rows; 50 differences remain unclassified. An
+first 460 rows; 50 differences remain unclassified. A Liga A
+stage-2/resource-1 full-screen trace captured the course target at camera
+(5751,2261); the native compositor matches 293,397/294,400 pixels (99.659%),
+with 1,003 differences still unresolved. An
 active-race capture at the first generic scene call has a 640×460 background
 crop identical to the earlier original course-0 target; the native output
 matches 293,081/294,400 RGB565 words there as well. This confirms the tile
@@ -242,8 +245,10 @@ zero failed reads; F3 and F4 logged X11 `BadWindow` at shutdown; F stages 1–3 
 stages returned unresolved status 124, while F stages 4–5 returned status 1.
 The first F5 attempt was excluded
 because it remained at the main menu; the delayed-start rerun is the accepted
-evidence. Thirty-five qualitative original/native panels and four
-supplemental resource-2 comparison captures are attached to Draft PR #10.
+evidence. Thirty-five qualitative original/native panels cover exactly five
+stages in each Liga A–G; repeated selector-preview frames show one animated
+circuit, not extra stages. Four supplemental resource-2 captures and one
+stage-2 camera-aligned comparison are attached to Draft PR #10.
 Liga A stages 1, 4, and 5 show shared road/terrain
 content at the native viewer's default camera, while stages 2 and 3 have
 visible road/scenery omissions there. The targeted stage-3 comparison above
@@ -269,8 +274,11 @@ mostly unfilled; F stages 2–4 share road or terrain features. Liga G stages
 7 contains five distinct candidates, IDs 35–39, repeated in slots 5–9, but is
 not mapped to a visible category or runtime selection. A 512-byte data range
 contains Liga I/J and Moon/Mond strings but no Liga H; direct xref queries did
-not link the text to row 7. The total visible category and choice counts and
-other mappings remain open. One direct lookup sample for Liga G stage 1
+not link the text to row 7. The count and mapping of categories beyond G remain
+open and are deferred for this A–G pass. Per owner confirmation, each Liga has
+five stages. The owner describes Moon as special Liga H, reachable only after
+deep campaign progress; that route remains unverified and outside this A–G
+pass and does not establish a row-7 mapping. One direct lookup sample for Liga G stage 1
 observed row 6, slot 0 returning candidate 30; other live stages and row 7
 remain unsampled. Per owner confirmation, each Liga has five stages, matching
 the five distinct table
@@ -393,13 +401,16 @@ open.
 - [x] Connect the parsed course parameter to pattern lookup, use the captured
       RGB565 masks, implement the camera-driven map tile loop, and display the
       partial course raster while retaining diagnostic free-camera support.
-- [ ] Investigate the 1,319 resource-0 differences and 50 resource-2
+- [ ] Investigate the 1,319 resource-0, 1,003 resource-1, and 50 resource-2
       differences; compare more camera and clip states, then extend
-      camera-aligned background comparisons across the other five-stage
-      Liga A–G resources. Other tracks and display formats remain unverified.
-- [ ] Probe alternate selector paths and live row/slot state for static row 7;
-      continue race/resource checks beyond Liga G while preserving five-stage
-      coverage for each Liga.
+      camera-aligned background comparisons across the remaining Liga A–G
+      stages. Other stages and display formats remain unverified.
+- [x] Capture a full-screen Liga A stage-2/resource-1 target at camera
+      `(5751,2261)` and compare it with the native compositor: 293,397/294,400
+      RGB565 pixels match, with 1,003 differences unresolved.
+- [x] Record the owner-confirmed five-stage count for each Liga and label the
+      repeated Liga A preview captures as animation of one circuit, not extra
+      stages. Keep this pass scoped to Liga A–G.
 - [x] Capture the Liga A stage-3/resource-2 raster camera and clipped redraws;
       compare its pre-generic background with the native compositor at
       `(5914,1463)`. The visible 640×460 comparison matches 294,350/294,400
@@ -414,19 +425,19 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation
-step is to classify the 50 resource-2 differences and establish when the
-background target is first populated. The original camera-aligned comparison
+step is to classify the remaining pixel differences and extend camera-aligned
+background comparisons across the remaining stages in Liga A–G. Establish when
+the background target is first populated. The original camera-aligned comparison
 now covers the road, bridge, gantry, cacti, and surrounding course raster; the
 older no-input stage-3 sample had both tile gates at `AL=0` and may retain
 prior-frame pixels. Then inspect the remaining scene inputs for environment
 submissions. The sampled type-2 path is a dynamic
 race-owner table entry and does not identify the missing static environment
 source. In parallel, connect the moving vehicle pose to the native course
-background, capture a non-empty runtime face query, and inspect alternate
-access to static row 7. Extend stage/resource mapping beyond Liga G, preserving
-five stages per Liga; capture camera-aligned background comparisons across all
-known Liga A–G stages, improve incomplete default map views, and inspect
-remaining raster differences across camera/clip states.
+background, capture a non-empty runtime face query, improve incomplete default
+map views, and inspect remaining raster differences across camera/clip states.
+Categories and candidate rows beyond Liga G remain unresolved and are deferred
+for this A–G pass.
 
 ## M2 — Native vertical slice (weeks)
 

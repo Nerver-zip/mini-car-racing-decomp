@@ -21,7 +21,13 @@ view. For the captured course-0 viewport and camera, the
 composed image matches 293,081 of 294,400 RGB565 pixels; 1,319 differ. The
 remaining differences occur across 67 tile cells and are concentrated in
 patterns with nonzero prefix-word counts, but the cause is not established.
-This is one camera-state comparison, not a complete rendering match.
+For Liga A stage 2/resource 1, camera `(5751,2261)` matches 293,397/294,400
+pixels; 1,003 differ. For stage 3/resource 2, camera `(5914,1463)` matches
+294,350/294,400 pixels; 50 differ. These are three individual camera-state
+comparisons, not a complete rendering match. Per owner confirmation, each
+Liga has five stages; accepted UI, race-capture, and DAT-read evidence covers
+exactly stages 1–5 for Liga A–G. Repeated selector captures show animation on
+the same circuit preview and do not establish additional stages.
 
 Portable C++ decodes the course-map row/cell index, a tile pattern, its
 working-color buffer, and a full RGB565 tile. All 50 static selector-table
@@ -69,8 +75,9 @@ course-face table; the rendered object category is still unknown.
 **Unverified:** whether the 28-byte face table has any additional visual
 consumer, the asset/model/material dependency and rendering role of the
 runtime type-2 records, the source resources and placement of scenery beyond
-the tile-map raster and sampled vehicle, the cause of the 1,319 remaining pixel
-differences, other clipped edges and camera states, DirectDraw mask acquisition outside the
+the tile-map raster and sampled vehicle, the causes of the 1,319 resource-0,
+1,003 resource-1, and 50 resource-2 pixel differences, other clipped edges and
+camera states, DirectDraw mask acquisition outside the
 captured RGB565 mode, original materials and scenery outside the captured
 background, selector-to-display name mapping, complete selectable-track
 coverage, and original/native screenshot pairs for every identified track.
@@ -1602,3 +1609,52 @@ GDB trace `map-call-gdb.log` SHA-256 is
 `016521bf21ac3133fbdadaacc37e2be4fc07c4b165c585f156426de27bfe7e54`. The
 isolated gameplay screenshot SHA-256 is
 `9776b43d3706686e9debe3eae2e021e39720b974cd276d768eff1ae6a3778ea5`.
+
+## Camera-aligned Liga A stage-2 background comparison (2026-11-06)
+
+The headless isolation smoke passed in run `20261106T181718Z-3027002`. Bounded
+runtime trace `20261106T181734Z-3027156` used the pinned executable and DAT,
+entered the race for the second Liga A choice, and observed raw course resource
+1 at owner field `+0x414b0`. Per owner confirmation, five stages make this
+Liga A stage 2. Post-run repository and mounted EXE/DAT hashes matched the
+canonical identities recorded above.
+
+At `FUN_004215c0` (RVA `0x215c0`), the call at VA `0x421718` entered
+`FUN_0044bd80` (RVA `0x4bd80`) for resource 1. The target was `0x2d20020`, with
+640-word pitch, full-screen clip `(0,0)..(639,459)`, and raster camera
+`(5751,2261)`. Before generic scene submission at VA `0x421880`, the debugger
+captured the 640×460 RGB565 course target, a tile pattern, 512 decoded samples,
+768 working-color bytes, both lookup tables, and the 256-pixel tile output.
+The trace reported `MCR07_ENVIRONMENT_TRACE_CAPTURE=passed`. The bounded Wine
+process then ended at its configured timeout with status 124 after capture and
+cleanup; this is not reported as a clean game exit.
+
+The native compositor matches 293,397/294,400 visible RGB565 pixels (99.659%)
+at the captured resource and camera. The 1,003 differing pixels remain
+unclassified. The comparison contains only the course background before
+generic scene submission; it excludes the car, HUD, and dynamic scene objects.
+The original target SHA-256 is
+`a2d2cedf5fb5684013233321d4fbbbafb4122c22db3dfb116b7e25bd49bc6c36`; the
+native PPM SHA-256 is
+`fb84a8d4d5f3e864ed73304d345b27f945036af30db8647bc2fac5805a23e8a0`; and the
+comparison panel SHA-256 is
+`10e287908106e8c52c1e08ce2ea50ead213e20e4373256b01f60f87e0dff00c2`.
+Runtime and debugger logs have SHA-256 values
+`d03c198eba3fd054d63b0e4077a3d4a04df850a0abcab89de9ee42922a2a339f` and
+`775e7d85dab91dde912d46856a24707c03e04530df83c7ff875cb62c100cfd68`,
+respectively. The captures remain ignored and local; the comparison panel is
+attached to Draft PR #10 with GitHub CLI.
+
+Reproduce the native comparison with the canonical local DAT and captured
+RGB565 target:
+
+```sh
+build/dev/mcr_course_tile_map_renderer_tests --compare-target \
+  extracted/asphalt-duell/datfile.dat 1 \
+  analysis/raw/runtime-traces/mcr03/followup/20261106T181734Z-3027156/mcr07-course-render-target.rgb565 \
+  5751 2261 \
+  analysis/raw/runtime-traces/mcr03/followup/20261106T181734Z-3027156/liga-a-stage2-native-5751-2261.ppm
+```
+
+The isolated route and environment-trace options are reproducible from the
+matching run recipe in the [MCR-07 track inventory](MCR-07-TRACK-INVENTORY.md#liga-a-stage-2-camera-aligned-background-comparison-2026-11-06).

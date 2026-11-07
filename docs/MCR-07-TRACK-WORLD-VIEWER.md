@@ -18,12 +18,13 @@ capture. The remaining 1,319 differences are spread over 67 tile cells and
 are concentrated in patterns with nonzero prefix-word counts; their cause is
 unresolved. This comparison covers one camera state only.
 
-The viewer also accepts an explicit raster camera. For Liga A stage 3/resource
-2, the camera `(5914,1463)` reproduces 294,350/294,400 visible RGB565 pixels
-(99.9830%) from an active-race pre-generic background target; 50 pixels differ
-and remain unclassified. This is a second background-only camera comparison,
-not a full race-scene match. The original car, HUD, and dynamic objects are not
-part of the pixel comparison.
+The viewer also accepts an explicit raster camera. For Liga A stage 2/resource
+1, camera `(5751,2261)` reproduces 293,397/294,400 visible RGB565 pixels
+(99.659%) from an active-race pre-generic background target; 1,003 pixels
+differ and remain unclassified. For stage 3/resource 2, camera `(5914,1463)`
+reproduces 294,350/294,400 pixels (99.9830%); 50 pixels differ. Both are
+background-only comparisons, not full race-scene matches. The original car,
+HUD, and dynamic objects are not part of these pixel comparisons.
 
 The composition uses the course parameter from resource header word 2 and the
 RGB565 masks captured from the original 640×480 DirectDraw mode. It does not
@@ -34,11 +35,14 @@ table's role in the original scene remains unresolved. The viewer accepts all
 50 static selector-table candidate IDs (0–39 and 41–50), and a headless capture
 was produced for each at the shared default camera. These IDs are not all
 established as UI-selectable tracks. Some candidate captures contain black,
-unfilled map regions. Resources 0 and 2 now have pixel-level original-raster
-comparisons at one observed camera each. UI and race/read evidence maps Liga A
-through Liga G stages 1–5 in order to resources 0–4, 5–9, 10–14, 15–19,
-20–24, 25–29, and 30–34.
-Thirty-five qualitative original/native panels are attached to Draft PR #10.
+unfilled map regions. Resources 0, 1, and 2 now have pixel-level original-raster
+comparisons at one observed camera each. Per owner confirmation, each Liga has
+five stages. UI and race/read evidence maps Liga A through Liga G stages 1–5
+in order to resources 0–4, 5–9, 10–14, 15–19, 20–24, 25–29, and 30–34.
+Thirty-five qualitative original/native panels attached to Draft PR #10 show
+exactly five stages for each Liga A–G. Repeated selector preview captures show
+the same circuit with an animated route highlight; they are not additional
+stages.
 Four supplemental images show the Liga A stage-3 race viewport, original
 pre-generic background, native viewer at `(5914,1463)`, and portable compositor
 output. PR #10 remains open and Draft. Liga A stages 2 and 3 miss prominent
@@ -130,16 +134,18 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
 Use `--track 41` or `--track 50` to inspect special-table candidates. The
 default capture is the partial raster at `(5143,1925)`; add `--diagnostic` to
 capture the 3D geometry view. Use `--camera` for an alternate diagnostic view.
-For the camera-aligned Liga A stage-3 background comparison, capture resource 2
-at `(5914,1463)`:
+For the camera-aligned Liga A stage-2/resource-1 background comparison, capture
+resource 1 at `(5751,2261)`:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip \
   xvfb-run -a -s '-screen 0 1280x800x24 +extension GLX +render -noreset' \
   build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat \
-  --track 2 --raster-camera 5914 1463 \
-  --capture analysis/raw/mcr07/liga-a-stage3-camera-5914-1463.ppm
+  --track 1 --raster-camera 5751 2261 \
+  --capture analysis/raw/mcr07/liga-a-stage2-camera-5751-2261.ppm
 ```
+
+For Liga A stage 3/resource 2, use `--track 2 --raster-camera 5914 1463`.
 
 Captures belong under ignored `analysis/raw/`; they are not source assets and
 should not be committed for PR presentation. A local batch produced raster
@@ -181,11 +187,13 @@ difference, and can write the native PPM:
 
 ```sh
 build/dev/mcr_course_tile_map_renderer_tests --compare-target \
-  extracted/asphalt-duell/datfile.dat 2 \
-  analysis/raw/runtime-traces/mcr03/followup/20261106T171906Z-3011821/map-call-scene-target-before-generic.rgb565 \
-  5914 1463 \
-  analysis/raw/runtime-traces/mcr03/followup/20261106T171906Z-3011821/liga-a-stage3-native-5914-1463.ppm
+  extracted/asphalt-duell/datfile.dat 1 \
+  analysis/raw/runtime-traces/mcr03/followup/20261106T181734Z-3027156/mcr07-course-render-target.rgb565 \
+  5751 2261 \
+  analysis/raw/runtime-traces/mcr03/followup/20261106T181734Z-3027156/liga-a-stage2-native-5751-2261.ppm
 ```
 
-The recorded result is 294,350/294,400 exact visible pixels; the remaining 50
-differences are unresolved.
+The recorded stage-2 result is 293,397/294,400 exact visible pixels; 1,003
+differences remain unresolved. Stage 3/resource 2 at `(5914,1463)` matches
+294,350/294,400 pixels, with 50 differences unresolved; see the course-world
+evidence for its command and runtime trace.
