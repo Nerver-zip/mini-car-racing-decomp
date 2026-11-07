@@ -143,6 +143,36 @@ course_raster_camera_for_overview_cell(
             std::numeric_limits<std::int32_t>::max()))};
 }
 
+// Map a camera-aligned raster viewport center to normalized overview UVs.
+// Returns no marker when the camera center lies outside the populated map.
+[[nodiscard]] inline std::optional<std::array<float, 2U>>
+course_overview_marker_for_raster_camera(
+    std::int32_t camera_x, std::int32_t camera_y,
+    std::size_t viewport_width, std::size_t viewport_height,
+    std::int32_t minimum_column, std::size_t minimum_row,
+    std::size_t overview_width, std::size_t overview_height) noexcept {
+    if (viewport_width == 0U || viewport_height == 0U ||
+        overview_width == 0U || overview_height == 0U) {
+        return std::nullopt;
+    }
+    const auto center_x = static_cast<double>(camera_x) +
+                          static_cast<double>(viewport_width) * 0.5;
+    const auto center_y = static_cast<double>(camera_y) +
+                          static_cast<double>(viewport_height) * 0.5;
+    const auto map_x = center_x / 16.0 -
+                       static_cast<double>(minimum_column);
+    const auto map_y = center_y / 16.0 -
+                       static_cast<double>(minimum_row);
+    if (!std::isfinite(map_x) || !std::isfinite(map_y) || map_x < 0.0 ||
+        map_y < 0.0 || map_x >= static_cast<double>(overview_width) ||
+        map_y >= static_cast<double>(overview_height)) {
+        return std::nullopt;
+    }
+    return std::array<float, 2U>{
+        static_cast<float>(map_x / static_cast<double>(overview_width)),
+        static_cast<float>(map_y / static_cast<double>(overview_height))};
+}
+
 // Convert pointer motion to course-raster camera motion while retaining
 // fractional movement across events. Positive pointer motion pans the image
 // with the pointer by moving the raster camera in the opposite direction.

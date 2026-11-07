@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -176,9 +177,23 @@ constexpr const char* raster_fragment_shader = R"glsl(
 #version 330 core
 in vec2 vTexCoord;
 uniform sampler2D uRaster;
+uniform int uShowCameraMarker;
+uniform vec2 uCameraMarkerUv;
+uniform vec2 uViewportPixels;
 out vec4 outColor;
 void main() {
-    outColor = texture(uRaster, vTexCoord);
+    vec3 color = texture(uRaster, vTexCoord).rgb;
+    if (uShowCameraMarker != 0) {
+        vec2 delta = abs((vTexCoord - uCameraMarkerUv) * uViewportPixels);
+        bool halo = (delta.x <= 3.0 && delta.y <= 8.0) ||
+                    (delta.y <= 3.0 && delta.x <= 8.0);
+        bool cross = (delta.x <= 1.5 && delta.y <= 6.0) ||
+                     (delta.y <= 1.5 && delta.x <= 6.0);
+        if (halo) color = vec3(0.0, 0.0, 0.0);
+        if (cross) color = vec3(0.0, 1.0, 1.0);
+        if (delta.x <= 1.5 && delta.y <= 1.5) color = vec3(1.0);
+    }
+    outColor = vec4(color, 1.0);
 }
 )glsl";
 
@@ -260,6 +275,7 @@ struct NativeTrackRenderer::Impl {
     std::string graphics_info;
     std::unique_ptr<GpuScene> scene;
     std::unique_ptr<GpuRaster> course_raster;
+    std::unique_ptr<GpuRaster> course_minimap;
 
     explicit Impl(const NativeTrackRendererConfig& config) {
         (void)SDL_SetHint(SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER, "skip");
@@ -312,6 +328,7 @@ struct NativeTrackRenderer::Impl {
         if (context != nullptr && window != nullptr)
             (void)SDL_GL_MakeCurrent(window, context);
         course_raster.reset();
+        course_minimap.reset();
         scene.reset();
         if (raster_program != 0U) glDeleteProgram(raster_program);
         raster_program = 0U;
@@ -558,6 +575,28 @@ struct NativeTrackRenderer::Impl {
         glBindVertexArray(0);
         return replacement;
     }
+
+    void draw_raster_texture(
+        const GpuRaster& raster, bool show_marker,
+        std::array<float, 2U> marker_uv, int viewport_width,
+        int viewport_height) const {
+        glUseProgram(raster_program);
+        glUniform1i(glGetUniformLocation(raster_program, "uRaster"), 0);
+        glUniform1i(glGetUniformLocation(raster_program, "uShowCameraMarker"),
+                    show_marker ? 1 : 0);
+        glUniform2f(glGetUniformLocation(raster_program, "uCameraMarkerUv"),
+                    marker_uv[0], marker_uv[1]);
+        glUniform2f(glGetUniformLocation(raster_program, "uViewportPixels"),
+                    static_cast<float>(viewport_width),
+                    static_cast<float>(viewport_height));
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, raster.texture);
+        glBindVertexArray(raster.vao);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glBindVertexArray(0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glUseProgram(0);
+    }
 };
 
 NativeTrackRenderer::NativeTrackRenderer(const NativeTrackRendererConfig& config)
@@ -601,6 +640,14 @@ void NativeTrackRenderer::replace_course_raster_rgb565(
     impl_->course_raster.swap(replacement);
 }
 
+void NativeTrackRenderer::replace_course_minimap_rgb565(
+    std::size_t width, std::size_t height,
+    std::span<const std::uint16_t> pixels) {
+    impl_->make_current();
+    auto replacement = impl_->make_course_raster(width, height, pixels);
+    impl_->course_minimap.swap(replacement);
+}
+
 void NativeTrackRenderer::draw(const FreeCamera& camera,
                                const NativeTrackFrameOptions& options) {
     impl_->make_current();
@@ -630,15 +677,8 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
                    raster_width, raster_height);
         glDisable(GL_DEPTH_TEST);
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-        glUseProgram(impl_->raster_program);
-        glUniform1i(glGetUniformLocation(impl_->raster_program, "uRaster"), 0);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, impl_->course_raster->texture);
-        glBindVertexArray(impl_->course_raster->vao);
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-        glBindVertexArray(0);
-        glBindTexture(GL_TEXTURE_2D, 0);
-        glUseProgram(0);
+        impl_->draw_raster_texture(*impl_->course_raster, false, {},
+                                   raster_width, raster_height);
         glEnable(GL_DEPTH_TEST);
         const auto error = glGetError();
         if (error != GL_NO_ERROR)
@@ -723,6 +763,50 @@ void NativeTrackRenderer::draw(const FreeCamera& camera,
     glBindVertexArray(0);
     glUseProgram(0);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    if (options.show_course_minimap && impl_->course_minimap != nullptr &&
+        width >= 240 && height >= 180) {
+        constexpr int margin = 16;
+        constexpr int border = 3;
+        const auto map_aspect =
+            static_cast<double>(impl_->course_minimap->width) /
+            static_cast<double>(impl_->course_minimap->height);
+        const auto maximum_width = std::min(width / 3, 280);
+        const auto maximum_height = std::min(height / 3, 210);
+        auto minimap_width = maximum_width;
+        auto minimap_height = std::max(
+            1, static_cast<int>(std::lround(
+                   static_cast<double>(minimap_width) / map_aspect)));
+        if (minimap_height > maximum_height) {
+            minimap_height = maximum_height;
+            minimap_width = std::max(
+                1, static_cast<int>(std::lround(
+                       static_cast<double>(minimap_height) * map_aspect)));
+        }
+        const auto minimap_x = width - minimap_width - margin;
+        const auto minimap_y = height - minimap_height - margin;
+
+        GLfloat clear_color[4]{};
+        glGetFloatv(GL_COLOR_CLEAR_VALUE, clear_color);
+        glDisable(GL_DEPTH_TEST);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(minimap_x - border, minimap_y - border,
+                  minimap_width + 2 * border, minimap_height + 2 * border);
+        glClearColor(0.025F, 0.035F, 0.045F, 1.0F);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDisable(GL_SCISSOR_TEST);
+        glClearColor(clear_color[0], clear_color[1], clear_color[2],
+                     clear_color[3]);
+
+        glViewport(minimap_x, minimap_y, minimap_width, minimap_height);
+        impl_->draw_raster_texture(
+            *impl_->course_minimap,
+            options.course_minimap_marker_uv.has_value(),
+            options.course_minimap_marker_uv.value_or(
+                std::array<float, 2U>{}),
+            minimap_width, minimap_height);
+        glViewport(0, 0, width, height);
+        glEnable(GL_DEPTH_TEST);
+    }
     const auto error = glGetError();
     if (error != GL_NO_ERROR)
         throw std::runtime_error("OpenGL track draw failed with error " +

@@ -5,8 +5,10 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -31,6 +33,8 @@ struct NativeTrackFrameOptions {
     bool show_course_face_texture{};
     bool show_world_axes{true};
     bool show_course_raster{};
+    bool show_course_minimap{};
+    std::optional<std::array<float, 2U>> course_minimap_marker_uv;
 };
 
 class NativeTrackRenderer {
@@ -52,6 +56,9 @@ public:
         std::size_t tile_texture_height,
         std::span<const std::uint16_t> tile_texture_pixels);
     void replace_course_raster_rgb565(
+        std::size_t width, std::size_t height,
+        std::span<const std::uint16_t> pixels);
+    void replace_course_minimap_rgb565(
         std::size_t width, std::size_t height,
         std::span<const std::uint16_t> pixels);
     void draw(const FreeCamera& camera,

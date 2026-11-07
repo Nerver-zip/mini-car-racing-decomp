@@ -62,7 +62,11 @@ eGames Mini Car Racing remains out of scope
   transform. `G` or `--low-view` selects a second camera 2.5 units above the
   sampled terrain with a shallower pitch; low-angle WASD movement follows the
   sampled terrain while keeping at least that clearance, and Q/E adjusts it.
-  This remains an inferred navigation preset. `--source-grid` opens a
+  This remains an inferred navigation preset. The free-camera view also shows
+  a live mini-map from decoded tile averages; its marker follows the camera
+  through the existing inferred world-to-raster mapping, and `N` toggles it.
+  The marker disappears outside the populated map bounds. This is a navigation
+  aid, not an original-game overlay. `--source-grid` opens a
   flat surface in direct DAT tile-grid coordinates, one world unit per map
   cell. `H` switches between that plane and the heightfield preview. `T`
   toggles decoded RGB565 source tiles; larger maps downsample each tile to stay

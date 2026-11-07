@@ -114,6 +114,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Comma/period browse adjacent A-G stages; browsing stops at A1/G5.\n"
         << "Free-camera controls: WASD move over the course, Q/E lower/raise,"
         << " mouse-look while holding right mouse, Shift moves faster; R resets.\n"
+        << "N toggles the decoded-tile mini-map in free-camera view; its marker follows the camera.\n"
         << "0-9 select resources 0-9 directly; comma/period browse adjacent A-G stages.\n"
         << "F wireframe, H switches source-grid/heightfield surface, T source tile"
         << " texture, M DAT course-face surface (fitted texture when available),"
@@ -473,6 +474,8 @@ void replace_course_scene(
     const auto texture_uploaded = renderer.replace_scene(
         course.world_mesh, overview.tile_texture_width,
         overview.tile_texture_height, overview.tile_texture_pixels);
+    renderer.replace_course_minimap_rgb565(
+        overview.width, overview.height, overview.pixels);
     course.source_texture_uploaded = texture_uploaded;
     std::cout << "course_3d_tile_texture="
               << (texture_uploaded ? "decoded-rgb565-source-tiles"
@@ -672,6 +675,7 @@ void display_course_overview(
                                      bool source_raster,
                                      bool overview_mode,
                                      bool low_angle_view,
+                                     bool show_minimap,
                                      const app::CourseRasterView& raster_view,
                                      std::string_view raster_camera_source,
                                      const render::AsphaltDuellCourseTileMapCoverage& coverage,
@@ -706,6 +710,7 @@ void display_course_overview(
             << (map_surface ? " | source tile-grid plane"
                             : low_angle_view ? " | low-angle heightfield view"
                                              : " | survey heightfield view");
+        out << (show_minimap ? " | course mini-map" : " | mini-map off");
     }
     const bool face_texture_on = mesh && tile_map_overlay &&
                                  face_texture_available;
@@ -810,6 +815,7 @@ int run_viewer(const Options& options) {
     bool show_triangle_mesh = options.show_triangle_mesh;
     bool show_course_raster = options.show_course_raster;
     bool show_course_overview = options.start_with_overview;
+    bool show_course_minimap = true;
     std::array<bool, SDL_SCANCODE_COUNT> key_down{};
     if (show_course_overview) {
         display_course_overview(renderer, *course_overview, raster_view);
@@ -831,6 +837,7 @@ int run_viewer(const Options& options) {
                   << " RMB mouse look, Shift fast; G switches survey/low-angle"
                   << " presets. Low-angle WASD follows sampled terrain; Q/E"
                   << " adjusts clearance."
+                  << " N toggles the live course mini-map in free-camera view;"
                   << " 0-9 selects a resource and"
                   << " comma/period browse Liga A-G stages (stop at A1/G5);"
                   << " F wireframe, H source-grid/heightfield surface,"
@@ -1099,6 +1106,8 @@ int run_viewer(const Options& options) {
                     else if (key == SDLK_T)
                         show_course_tile_map_overlay =
                             !show_course_tile_map_overlay;
+                    else if (key == SDLK_N)
+                        show_course_minimap = !show_course_minimap;
                     else if (key == SDLK_M) {
                         if (show_course_map_surface) {
                             show_course_map_surface = false;
@@ -1348,6 +1357,27 @@ int run_viewer(const Options& options) {
             loaded.world_projection.has_value();
         frame.show_world_axes = show_axes;
         frame.show_course_raster = show_course_raster;
+        frame.show_course_minimap = show_course_minimap &&
+                                    !show_course_raster;
+        if (frame.show_course_minimap) {
+            const auto linked_camera = show_course_map_surface
+                ? course_raster_camera_from_map_position(
+                      *course_overview, camera.position())
+                : render::make_inferred_course_raster_camera_position(
+                      loaded.world_mesh, *course_overview, camera.position(),
+                      course_raster_width, course_raster_height,
+                      loaded.world_projection ? &*loaded.world_projection
+                                              : nullptr);
+            if (linked_camera) {
+                frame.course_minimap_marker_uv =
+                    app::course_overview_marker_for_raster_camera(
+                        (*linked_camera)[0], (*linked_camera)[1],
+                        course_raster_width, course_raster_height,
+                        course_overview->minimum_column,
+                        course_overview->minimum_row,
+                        course_overview->width, course_overview->height);
+            }
+        }
         renderer.draw(camera, frame);
 
         if (options.capture_path) {
@@ -1361,7 +1391,8 @@ int run_viewer(const Options& options) {
         if (now >= next_title_update) {
             SDL_SetWindowTitle(renderer.window(),
                 make_title(loaded, camera, show_course_raster,
-                           show_course_overview, low_angle_view, raster_view,
+                           show_course_overview, low_angle_view,
+                           show_course_minimap, raster_view,
                            raster_camera_source,
                            raster_coverage, wireframe,
                            show_heightfield, show_course_map_surface,

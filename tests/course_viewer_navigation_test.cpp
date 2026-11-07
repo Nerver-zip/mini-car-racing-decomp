@@ -1,6 +1,7 @@
 #include "mcr/app/course_viewer_navigation.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -182,6 +183,22 @@ int test_overview_cell_recenters_detail_view() {
     return 0;
 }
 
+int test_overview_marker_tracks_raster_camera() {
+    const auto marker = mcr::app::course_overview_marker_for_raster_camera(
+        -232, 658, 640U, 460U, -5, 50U, 20U, 10U);
+    if (!marker || std::abs((*marker)[0] - 0.525F) > 0.0001F ||
+        std::abs((*marker)[1] - 0.55F) > 0.0001F) {
+        return fail("the mini-map marker should follow the raster-linked camera center");
+    }
+    if (mcr::app::course_overview_marker_for_raster_camera(
+            -10000, 658, 640U, 460U, -5, 50U, 20U, 10U) ||
+        mcr::app::course_overview_marker_for_raster_camera(
+            0, 0, 0U, 460U, -5, 50U, 20U, 10U)) {
+        return fail("the mini-map should omit a marker outside valid map bounds");
+    }
+    return 0;
+}
+
 int test_raster_drag_maps_screen_motion() {
     double remainder{};
     auto delta = mcr::app::course_raster_camera_delta_for_drag(
@@ -216,5 +233,6 @@ int main() {
     if (test_navigation_start_avoids_empty_map_centroid() != 0) return 1;
     if (test_raster_zoom_preserves_center() != 0) return 1;
     if (test_overview_cell_recenters_detail_view() != 0) return 1;
+    if (test_overview_marker_tracks_raster_camera() != 0) return 1;
     return test_raster_drag_maps_screen_motion();
 }

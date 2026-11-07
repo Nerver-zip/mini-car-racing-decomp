@@ -107,6 +107,11 @@ A low score or missing face/map data still leaves the centered fallback active.
 The heightfield camera reset maps the center of the raster viewport through
 the fitted projection when available, then uses its inverse to return to the
 matching raster location. Otherwise it uses the prior inferred projection.
+The free-camera view includes a live mini-map built from the decoded average
+tile colors. Its marker follows the camera through the same inferred
+world-to-raster mapping and disappears outside the populated tile-map bounds;
+press `N` to hide or restore it. It is a navigation aid, not an original-game
+overlay.
 For non-square maps, the heading follows the shorter raster axis toward the
 map interior; this navigation heuristic is not an original camera pose.
 Coordinate axes start hidden in the textured preview and `X` toggles them.
@@ -139,6 +144,7 @@ that run.
 | R | In raster view, reset to the selected resource's observed camera or tile-coverage navigation start and starting zoom. In free-camera view, reset over its corresponding raster location using the inferred projection. |
 | V | Switch between the raster and free camera. |
 | G | In heightfield view, toggle the survey and low-angle terrain-following presets. |
+| N | Show or hide the live course mini-map in free-camera view; its marker tracks the camera over decoded tile cells. |
 | Free-camera view: WASD, Q/E | Move across the heightfield and change altitude; low-angle mode follows terrain while keeping at least 2.5 world units of clearance. |
 | Free-camera view: hold right mouse | Turn the camera with mouse movement. |
 | Shift | Move faster in free-camera view. |
