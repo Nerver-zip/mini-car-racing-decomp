@@ -223,17 +223,25 @@ Established for the pinned course resources and renderer path:
   This is background-only; the car, HUD, and dynamic objects are excluded.
   See the
   [stage-2 evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md#camera-aligned-liga-a-stage-2-background-comparison-2026-11-06).
-- **Native output:** the viewer displays a partial source-derived tile raster
-  for all 50 static selector-table candidate IDs (0–39 and 41–50) and retains
-  the diagnostic height/triangle free-camera view. Each candidate produced a
-  headless raster capture at the shared default camera, but some captures have
-  unfilled black map regions. Candidate-table membership does not establish UI
-  track selection. Runtime evidence maps Liga A stages 1–5 to candidate
-  resources 0–4 and correlates Liga B through Liga G stages 1–5 with resources
-  5–9, 10–14, 15–19, 20–24, 25–29, and 30–34 using complete post-confirmation
-  DAT entry reads. Thirty-five per-stage original/native panels cover exactly
-  five stages per Liga for A–G. Four supplemental resource-2 captures and one
-  stage-2 camera-aligned comparison panel are attached to Draft PR #10.
+- **Native output:** the viewer displays a navigable partial source-derived
+  tile raster for the 35 confirmed Liga A–G stages, five per Liga, and retains
+  a separate diagnostic height/triangle free-camera view. Stage browsing stops
+  at A1 and G5; unverified selector candidates are outside this viewer pass.
+  Resources 0, 1, and 2 start at their captured original camera states;
+  resources 3–34 use the explicitly marked resource-0 fallback. The viewer
+  reports cell and pixel coverage so valid black tile output can be separated
+  from empty references, unpopulated map cells, and uncovered pixels. The
+  observed A1-A3 cameras have complete cell references. At the viewer's
+  starting cameras, D2/resource 16 has 626 unpopulated cells; empty references
+  occur in C4/resource 13 (235), D2/resource 16 (129), E1/resource 20 (13),
+  F1/resource 25 (287), and F5/resource 29 (1,057). Resources 3-34 use
+  fallback cameras; these views contain 52,660, 178,736, 2,624, 62,080, and
+  254,576 uncovered black pixels, respectively. Other A-G starting views have
+  no uncovered black pixels. These results classify the current views only. The 35
+  per-stage original/native panels cover exactly five stages per Liga for
+  A–G. Repeated selector-preview frames show one animated circuit and are not
+  stage evidence. Supplemental resource-2 captures and camera-aligned
+  comparisons are listed below.
   Liga A stages 1, 4, and 5 share visible road/terrain
   content; stages 2 and 3 miss prominent road/scenery in the default raster.
   Liga B stage 1 shares road and markings but misses volcanic terrain and the
@@ -308,10 +316,11 @@ object submission in an active-race frame and is partially reconstructed in
 the native viewer. Camera-aligned background results are 293,081/294,400
 pixels for resource 0, 293,397/294,400 for resource 1, and 294,350/294,400
 for resource 2; their 1,319, 1,003, and 50 differences remain open. Liga A
-through Liga
-G stages 1–5 map in order to candidate resources 0–4, 5–9, 10–14, 15–19,
-20–24, 25–29, and 30–34 through complete post-confirmation entry reads.
-Beyond the direct G-stage-1 row-6/slot-0 sample, live row/slot fields remain
-open. Native reproduction of the car and HUD, remaining track inventory,
-per-track full-scene comparisons, and classifying the exact visual content and
-asset/material source of the dynamic type-2 object remain open.
+through Liga G stages 1–5 map in order to resources 0–4, 5–9, 10–14, 15–19,
+20–24, 25–29, and 30–34 through complete post-confirmation entry reads. The
+native viewer now browses only those 35 confirmed stages. A complete native
+three-dimensional course remains blocked on mapping a static scenery object's
+resource, transform, and material/draw path. Native reproduction of the car
+and HUD, camera-aligned comparisons for other A–G stages, and classifying the
+exact visual content and asset/material source of the dynamic type-2 object
+remain open.

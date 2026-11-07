@@ -40,6 +40,23 @@ namespace {
                     mcr::formats::asphalt_duell_tile_pattern_max_size);
 }
 
+void classify_covered_and_black_pixels(
+    AsphaltDuellCourseTileMapImage& image,
+    const std::vector<std::uint8_t>& covered_pixels) noexcept {
+    for (std::size_t pixel_index = 0U;
+         pixel_index < image.pixels.size(); ++pixel_index) {
+        if (covered_pixels[pixel_index] != 0U) {
+            ++image.coverage.pixels_with_tiles;
+            if (image.pixels[pixel_index] == 0U)
+                ++image.coverage.black_pixels_from_tiles;
+        } else {
+            ++image.coverage.pixels_without_tiles;
+            if (image.pixels[pixel_index] == 0U)
+                ++image.coverage.black_pixels_without_tiles;
+        }
+    }
+}
+
 } // namespace
 
 AsphaltDuellCourseTileMapResult render_asphalt_duell_course_tile_map_rgb565(
@@ -89,34 +106,60 @@ AsphaltDuellCourseTileMapResult render_asphalt_duell_course_tile_map_rgb565(
     image.width = request.width;
     image.height = request.height;
     image.pixels.assign(request.width * request.height, request.clear_pixel);
+    std::vector<std::uint8_t> covered_pixels(image.pixels.size(), 0U);
 
     const auto first_column = truncate_divide_by_16(request.camera_x);
     const auto last_column = truncate_divide_by_16(last_x);
+    const bool outside_vertical_grid =
+        last_y < 0 || request.camera_y >= static_cast<std::int64_t>(
+            mcr::formats::asphalt_duell_course_tile_map_row_count * 16U);
+    image.coverage.viewport_fully_outside_map_grid = outside_vertical_grid;
     const auto first_row = std::max<std::int64_t>(
         0, truncate_divide_by_16(request.camera_y));
     const auto last_row = std::min<std::int64_t>(
         static_cast<std::int64_t>(
             mcr::formats::asphalt_duell_course_tile_map_row_count - 1U),
         truncate_divide_by_16(last_y));
-    if (first_row > last_row || first_column > last_column) return image;
+    if (first_row > last_row || first_column > last_column) {
+        classify_covered_and_black_pixels(image, covered_pixels);
+        return image;
+    }
 
     std::unordered_map<std::size_t, AsphaltDuellTileWorkingColors>
         working_color_cache;
+    const auto visible_column_count = static_cast<std::size_t>(
+        last_column - first_column + 1);
+    bool overlaps_populated_map_bounds = false;
     for (auto row_index = first_row; row_index <= last_row; ++row_index) {
+        image.coverage.visible_tile_cells += visible_column_count;
         const auto row = course.tile_map_row(
             static_cast<std::size_t>(row_index));
-        if (!row || !row->has_cells()) continue;
+        if (!row || !row->has_cells()) {
+            image.coverage.unpopulated_map_cells += visible_column_count;
+            continue;
+        }
 
         const auto first_visible_column = std::max<std::int64_t>(
             first_column, row->minimum_column);
         const auto last_visible_column = std::min<std::int64_t>(
             last_column, row->maximum_column);
+        if (first_visible_column > last_visible_column) {
+            image.coverage.unpopulated_map_cells += visible_column_count;
+            continue;
+        }
+        overlaps_populated_map_bounds = true;
+        image.coverage.unpopulated_map_cells += static_cast<std::size_t>(
+            first_visible_column - first_column + last_column - last_visible_column);
         for (auto column = first_visible_column;
              column <= last_visible_column; ++column) {
             const auto pattern = course.tile_pattern(
                 static_cast<std::size_t>(row_index),
                 static_cast<std::int32_t>(column));
-            if (!pattern) continue;
+            if (!pattern) {
+                ++image.coverage.empty_pattern_reference_cells;
+                continue;
+            }
+            ++image.coverage.referenced_tile_cells;
 
             auto cached = working_color_cache.find(pattern->resource_offset);
             if (cached == working_color_cache.end()) {
@@ -189,9 +232,26 @@ AsphaltDuellCourseTileMapResult render_asphalt_duell_course_tile_map_rgb565(
                     pattern->resource_offset,
                     static_cast<std::size_t>(error.code));
             }
+            const auto covered_x_begin = static_cast<std::size_t>(
+                origin_x + clip_left);
+            const auto covered_y_begin = static_cast<std::size_t>(
+                origin_y + clip_top);
+            const auto covered_x_end = static_cast<std::size_t>(
+                origin_x + clip_right);
+            const auto covered_y_end = static_cast<std::size_t>(
+                origin_y + clip_bottom);
+            for (auto y = covered_y_begin; y < covered_y_end; ++y) {
+                const auto row_offset = y * request.width;
+                for (auto x = covered_x_begin; x < covered_x_end; ++x) {
+                    covered_pixels[row_offset + x] = 1U;
+                }
+            }
         }
     }
 
+    image.coverage.viewport_fully_outside_map_grid =
+        !overlaps_populated_map_bounds;
+    classify_covered_and_black_pixels(image, covered_pixels);
     return image;
 }
 

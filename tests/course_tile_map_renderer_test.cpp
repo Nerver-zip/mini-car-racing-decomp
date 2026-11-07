@@ -103,8 +103,18 @@ int test_single_tile_composition() {
         course, fields, {16U, 16U, 0, 0, 0U});
     const auto* image = std::get_if<render::AsphaltDuellCourseTileMapImage>(
         &result);
+    const auto expected_black_pixels = static_cast<std::size_t>(std::count(
+        expected.begin(), expected.end(), std::uint16_t{0U}));
     if (image == nullptr || image->width != 16U || image->height != 16U ||
-        image->pixels != expected) {
+        image->pixels != expected ||
+        image->coverage.visible_tile_cells != 1U ||
+        image->coverage.referenced_tile_cells != 1U ||
+        image->coverage.unpopulated_map_cells != 0U ||
+        image->coverage.empty_pattern_reference_cells != 0U ||
+        image->coverage.pixels_with_tiles != 256U ||
+        image->coverage.pixels_without_tiles != 0U ||
+        image->coverage.black_pixels_from_tiles != expected_black_pixels ||
+        image->coverage.black_pixels_without_tiles != 0U) {
         return fail("one-cell tile map should match direct full-tile rendering");
     }
 
@@ -126,6 +136,91 @@ int test_single_tile_composition() {
                 return fail("partial tile should clip to the viewport edges");
             }
         }
+    }
+    const auto clipped_black_pixels = static_cast<std::size_t>(
+        std::count_if(clipped_image->pixels.begin(), clipped_image->pixels.end(),
+                      [](std::uint16_t pixel) { return pixel == 0U; }));
+    if (clipped_image->coverage.visible_tile_cells != 4U ||
+        clipped_image->coverage.referenced_tile_cells != 1U ||
+        clipped_image->coverage.unpopulated_map_cells != 3U ||
+        clipped_image->coverage.pixels_with_tiles != 99U ||
+        clipped_image->coverage.pixels_without_tiles != 157U ||
+        clipped_image->coverage.black_pixels_from_tiles > clipped_black_pixels ||
+        clipped_image->coverage.black_pixels_without_tiles !=
+            clipped_black_pixels - clipped_image->coverage.black_pixels_from_tiles) {
+        return fail("clipped coverage should separate tile pixels from clear pixels");
+    }
+    return 0;
+}
+
+int test_empty_references_and_unpopulated_map_cells() {
+    std::vector<std::byte> encoded(12U + 43U);
+    write_u32_le(encoded, 0U, 12U);
+    write_u32_le(encoded, 4U, 0xffffffffU);
+    write_u32_le(encoded, 8U, 12U);
+    encoded[12U] = std::byte{0};
+    formats::AsphaltDuellCoursePayloadView course;
+    course.encoded = encoded;
+    course.header_words[2U] = 64U;
+    course.tile_map_rows[0U] = {0, 2, 0U, 3U};
+    const auto fields = rgb565_fields();
+
+    const auto row_result = render::render_asphalt_duell_course_tile_map_rgb565(
+        course, fields, {48U, 16U, 0, 0, 0U});
+    const auto* row_image = std::get_if<render::AsphaltDuellCourseTileMapImage>(
+        &row_result);
+    if (row_image == nullptr || row_image->coverage.visible_tile_cells != 3U ||
+        row_image->coverage.referenced_tile_cells != 2U ||
+        row_image->coverage.empty_pattern_reference_cells != 1U ||
+        row_image->coverage.unpopulated_map_cells != 0U ||
+        row_image->coverage.pixels_with_tiles != 512U ||
+        row_image->coverage.pixels_without_tiles != 256U ||
+        row_image->coverage.black_pixels_without_tiles != 256U) {
+        return fail("negative pattern offsets should count as empty references");
+    }
+
+    const auto outside_x_result =
+        render::render_asphalt_duell_course_tile_map_rgb565(
+            course, fields, {32U, 16U, -16, 0, 0U});
+    const auto* outside_x_image =
+        std::get_if<render::AsphaltDuellCourseTileMapImage>(&outside_x_result);
+    if (outside_x_image == nullptr ||
+        outside_x_image->coverage.visible_tile_cells != 2U ||
+        outside_x_image->coverage.referenced_tile_cells != 1U ||
+        outside_x_image->coverage.unpopulated_map_cells != 1U ||
+        outside_x_image->coverage.empty_pattern_reference_cells != 0U ||
+        outside_x_image->coverage.pixels_with_tiles != 256U ||
+        outside_x_image->coverage.pixels_without_tiles != 256U ||
+        outside_x_image->coverage.viewport_fully_outside_map_grid) {
+        return fail("columns outside populated row bounds should count as unpopulated");
+    }
+
+    const auto outside_all_x_result =
+        render::render_asphalt_duell_course_tile_map_rgb565(
+            course, fields, {16U, 16U, 100000, 0, 0U});
+    const auto* outside_all_x_image =
+        std::get_if<render::AsphaltDuellCourseTileMapImage>(
+            &outside_all_x_result);
+    if (outside_all_x_image == nullptr ||
+        !outside_all_x_image->coverage.viewport_fully_outside_map_grid ||
+        outside_all_x_image->coverage.referenced_tile_cells != 0U ||
+        outside_all_x_image->coverage.unpopulated_map_cells != 1U ||
+        outside_all_x_image->coverage.pixels_with_tiles != 0U ||
+        outside_all_x_image->coverage.pixels_without_tiles != 256U) {
+        return fail("a viewport beyond all populated row bounds should be outside the map");
+    }
+
+    const auto outside_y_result =
+        render::render_asphalt_duell_course_tile_map_rgb565(
+            course, fields, {16U, 16U, 0, 8192, 0U});
+    const auto* outside_y_image =
+        std::get_if<render::AsphaltDuellCourseTileMapImage>(&outside_y_result);
+    if (outside_y_image == nullptr ||
+        !outside_y_image->coverage.viewport_fully_outside_map_grid ||
+        outside_y_image->coverage.referenced_tile_cells != 0U ||
+        outside_y_image->coverage.pixels_without_tiles != 256U ||
+        outside_y_image->coverage.black_pixels_without_tiles != 256U) {
+        return fail("camera outside the indexed rows should be reported as outside");
     }
     return 0;
 }
@@ -478,6 +573,7 @@ int compare_runtime_target(const std::filesystem::path& dat_path,
 
 int main(int argc, char** argv) {
     if (test_single_tile_composition() != 0) return 1;
+    if (test_empty_references_and_unpopulated_map_cells() != 0) return 1;
     if (test_empty_and_malformed_cells() != 0) return 1;
 
     if (argc == 1) {

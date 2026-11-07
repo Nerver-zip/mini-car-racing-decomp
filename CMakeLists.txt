@@ -190,6 +190,18 @@ if(MCR_BUILD_TESTS)
     add_test(NAME asphalt-duell-course-tile-map-renderer
       COMMAND mcr_course_tile_map_renderer_tests)
 
+    add_executable(mcr_course_viewer_navigation_tests
+      tests/course_viewer_navigation_test.cpp)
+    target_link_libraries(mcr_course_viewer_navigation_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_course_viewer_navigation_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_viewer_navigation_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME course-viewer-navigation
+      COMMAND mcr_course_viewer_navigation_tests)
+
     add_executable(mcr_course_payload_asset_tests
       tests/course_payload_asset_test.cpp)
     target_link_libraries(mcr_course_payload_asset_tests

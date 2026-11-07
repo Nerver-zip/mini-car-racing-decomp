@@ -18,10 +18,23 @@ struct AsphaltDuellCourseTileMapRequest {
     std::uint16_t clear_pixel{};
 };
 
+struct AsphaltDuellCourseTileMapCoverage {
+    std::size_t visible_tile_cells{};
+    std::size_t referenced_tile_cells{};
+    std::size_t unpopulated_map_cells{};
+    std::size_t empty_pattern_reference_cells{};
+    std::size_t pixels_with_tiles{};
+    std::size_t pixels_without_tiles{};
+    std::size_t black_pixels_from_tiles{};
+    std::size_t black_pixels_without_tiles{};
+    bool viewport_fully_outside_map_grid{};
+};
+
 struct AsphaltDuellCourseTileMapImage {
     std::size_t width{};
     std::size_t height{};
     std::vector<std::uint16_t> pixels;
+    AsphaltDuellCourseTileMapCoverage coverage;
 };
 
 enum class AsphaltDuellCourseTileMapErrorCode {

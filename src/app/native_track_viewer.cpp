@@ -1,3 +1,4 @@
+#include "mcr/app/course_viewer_navigation.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/asphalt_duell_course_tile_map_renderer.hpp"
@@ -50,35 +51,6 @@ struct LoadedCourse {
     render::TrackWorldMesh world_mesh;
 };
 
-constexpr std::array<std::size_t, 50U> course_candidate_resource_ids = [] {
-    std::array<std::size_t, 50U> ids{};
-    for (std::size_t i = 0U; i < 40U; ++i) ids[i] = i;
-    for (std::size_t i = 0U; i < 10U; ++i) ids[40U + i] = 41U + i;
-    return ids;
-}();
-
-[[nodiscard]] bool is_course_candidate_resource(std::size_t resource_id) {
-    return std::find(course_candidate_resource_ids.begin(),
-                     course_candidate_resource_ids.end(), resource_id) !=
-           course_candidate_resource_ids.end();
-}
-
-[[nodiscard]] std::size_t adjacent_course_candidate_resource(
-    std::size_t current_resource_id, bool next) {
-    const auto current = std::find(course_candidate_resource_ids.begin(),
-                                   course_candidate_resource_ids.end(),
-                                   current_resource_id);
-    if (current == course_candidate_resource_ids.end())
-        throw std::logic_error("current course resource is not a table candidate");
-    const auto current_index = static_cast<std::size_t>(
-        std::distance(course_candidate_resource_ids.begin(), current));
-    const auto next_index = next
-        ? (current_index + 1U) % course_candidate_resource_ids.size()
-        : (current_index + course_candidate_resource_ids.size() - 1U) %
-              course_candidate_resource_ids.size();
-    return course_candidate_resource_ids[next_index];
-}
-
 [[nodiscard]] bool parse_size(std::string_view text, std::size_t& value) {
     if (text.empty()) return false;
     std::size_t parsed{};
@@ -109,23 +81,27 @@ constexpr std::array<std::size_t, 50U> course_candidate_resource_ids = [] {
 
 void print_usage(std::ostream& out, const char* executable) {
     out << "Usage: " << executable
-        << " [--dat PATH] [--track CANDIDATE_ID] [--wireframe] [--no-heightfield]"
+        << " [--dat PATH] [--track RESOURCE_ID] [--wireframe] [--no-heightfield]"
         << " [--no-mesh] [--diagnostic] [--capture PATH.ppm]"
         << " [--camera X Y Z YAW_DEG PITCH_DEG] [--raster-camera X Y]\n"
-        << "Loads one of 50 static selector-table candidate resources (0-39, 41-50)\n"
-        << "from a local datfile.dat; this does not establish UI track selection.\n"
+        << "Loads one of the 35 verified Liga A-G course resources (0-34)\n"
+        << "from a local datfile.dat; each Liga has five stages.\n"
         << "Default view: partial course tile raster. Press V for the diagnostic"
         << " free-camera view.\n"
         << "Raster camera coordinates are course-raster pixels; --raster-camera"
-        << " sets the initial/reset view. Arrow keys pan by 16 pixels.\n"
+        << " overrides the track preset. Arrow keys pan 16 px, WASD 128 px,"
+        << " Shift+arrows 512 px, and PageUp/PageDown one viewport.\n"
+        << "Observed raster cameras: resource 0 (5143,1925), 1 (5751,2261),"
+        << " 2 (5914,1463); resources 3-34 use the resource-0 fallback.\n"
+        << "Comma/period browse adjacent A-G stages; browsing stops at A1/G5.\n"
         << "Diagnostic controls: WASD move, Q/E lower/raise, mouse-look while holding"
         << " right mouse, Shift moves faster; R resets the camera.\n"
-        << "0-9 select candidate IDs; comma/period select previous/next candidate.\n"
+        << "0-9 select resources 0-9 directly; comma/period browse adjacent A-G stages.\n"
         << "F wireframe, H height samples, M triangle records,"
         << " X axes; Escape exits.\n"
         << "Recorded background comparisons: resource 0 at (5143,1925),"
-        << " 293081/294400 exact; resource 2 at (5914,1463), 294350/294400"
-        << " exact. Remaining differences are open.\n"
+        << " 293081/294400 exact; resource 1 at (5751,2261), 293397/294400;"
+        << " resource 2 at (5914,1463), 294350/294400. Remaining differences are open.\n"
         << "Terrain uses an elevation color ramp; triangle records use a diagnostic"
         << " color. Neither is a recovered game material.\n"
         << "DAT reference SHA-256: 0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4\n";
@@ -143,9 +119,10 @@ void print_usage(std::ostream& out, const char* executable) {
             options.dat_path = argv[++i];
         } else if (arg == "--track" && i + 1 < argc) {
             if (!parse_size(argv[++i], options.candidate_resource_id) ||
-                !is_course_candidate_resource(options.candidate_resource_id)) {
+                !app::is_confirmed_liga_course_resource(
+                    options.candidate_resource_id)) {
                 throw std::runtime_error(
-                    "--track must be a candidate resource ID from 0-39 or 41-50");
+                    "--track must be a verified Liga A-G resource ID from 0-34");
             }
         } else if (arg == "--capture" && i + 1 < argc) {
             options.capture_path = std::filesystem::path(argv[++i]);
@@ -261,8 +238,18 @@ void write_ppm(const std::filesystem::path& path, int width, int height,
     if (!file) throw std::runtime_error("could not finish screenshot: " + path.string());
 }
 
+[[nodiscard]] std::string course_display_label(std::size_t resource_id) {
+    if (const auto stage = app::confirmed_course_stage(resource_id)) {
+        return "Liga " + std::string(1U, stage->liga) + " stage " +
+               std::to_string(stage->stage) + " (resource " +
+               std::to_string(resource_id) + ")";
+    }
+    return "course resource " + std::to_string(resource_id);
+}
+
 void print_loaded_course(const LoadedCourse& course) {
-    std::cout << "candidate_resource=" << course.resource_id
+    std::cout << "track=\"" << course_display_label(course.resource_id) << "\""
+              << " candidate_resource=" << course.resource_id
               << " resource_bytes=" << course.resource_size
               << " height_grid=" << course.payload.height_grid_dimension << 'x'
               << course.payload.height_grid_dimension
@@ -277,8 +264,6 @@ void print_loaded_course(const LoadedCourse& course) {
 
 constexpr std::size_t course_raster_width = 640U;
 constexpr std::size_t course_raster_height = 460U;
-constexpr std::int32_t initial_course_camera_x = 5143;
-constexpr std::int32_t initial_course_camera_y = 1925;
 constexpr std::array<std::uint32_t, 3U> observed_rgb565_masks{
     0x0000f800U, 0x000007e0U, 0x0000001fU};
 
@@ -292,10 +277,12 @@ constexpr std::array<std::uint32_t, 3U> observed_rgb565_masks{
     return *fields;
 }
 
-void update_course_raster(render::NativeTrackRenderer& renderer,
-                          const LoadedCourse& course,
-                          std::int32_t camera_x,
-                          std::int32_t camera_y) {
+[[nodiscard]] render::AsphaltDuellCourseTileMapCoverage update_course_raster(
+    render::NativeTrackRenderer& renderer,
+    const LoadedCourse& course,
+    std::int32_t camera_x,
+    std::int32_t camera_y,
+    std::string_view camera_source) {
     render::AsphaltDuellCourseTileMapRequest request;
     request.width = course_raster_width;
     request.height = course_raster_height;
@@ -316,9 +303,30 @@ void update_course_raster(render::NativeTrackRenderer& renderer,
     }
     renderer.replace_course_raster_rgb565(image->width, image->height,
                                           image->pixels);
+    const auto& coverage = image->coverage;
     std::cout << "course_raster=partial candidate_resource=" << course.resource_id
               << " size=" << image->width << 'x' << image->height
-              << " camera=" << camera_x << ',' << camera_y << '\n';
+              << " camera=" << camera_x << ',' << camera_y
+              << " camera_source=" << camera_source
+              << " tile_cells=" << coverage.referenced_tile_cells << '/'
+              << coverage.visible_tile_cells
+              << " unpopulated_cells=" << coverage.unpopulated_map_cells
+              << " empty_references=" << coverage.empty_pattern_reference_cells
+              << " black_from_tiles=" << coverage.black_pixels_from_tiles
+              << " black_without_tiles=" << coverage.black_pixels_without_tiles
+              << " viewport_outside_map_grid="
+              << (coverage.viewport_fully_outside_map_grid ? "yes" : "no")
+              << '\n';
+    return coverage;
+}
+
+[[nodiscard]] std::string camera_source_label(
+    std::size_t resource_id,
+    const std::optional<std::array<std::int32_t, 2U>>& override_camera) {
+    if (override_camera) return "manual override";
+    return app::course_raster_camera_preset(resource_id).observed
+        ? std::string("observed preset")
+        : std::string("fallback preset");
 }
 
 [[nodiscard]] std::string make_title(const LoadedCourse& course,
@@ -326,11 +334,23 @@ void update_course_raster(render::NativeTrackRenderer& renderer,
                                      bool source_raster,
                                      std::int32_t raster_camera_x,
                                      std::int32_t raster_camera_y,
+                                     std::string_view raster_camera_source,
+                                     const render::AsphaltDuellCourseTileMapCoverage& coverage,
                                      bool wireframe, bool heightfield, bool mesh) {
     std::ostringstream out;
-    out << "Asphalt Duell candidate resource " << course.resource_id << " | view ";
+    out << "Asphalt Duell " << course_display_label(course.resource_id)
+        << " | view ";
     if (source_raster) {
-        out << "course raster at " << raster_camera_x << ',' << raster_camera_y;
+        out << "course raster at " << raster_camera_x << ',' << raster_camera_y
+            << " (" << raster_camera_source << ')';
+        out << " | cells " << coverage.referenced_tile_cells << '/'
+            << coverage.visible_tile_cells
+            << " | empty map/ref " << coverage.unpopulated_map_cells << '/'
+            << coverage.empty_pattern_reference_cells
+            << " | black source/empty " << coverage.black_pixels_from_tiles
+            << '/' << coverage.black_pixels_without_tiles;
+        if (coverage.viewport_fully_outside_map_grid)
+            out << " | outside map grid";
     } else {
         const auto position = camera.position();
         out << "diagnostic camera " << std::fixed << std::setprecision(1)
@@ -350,16 +370,24 @@ void select_course_candidate(std::ifstream& dat_file,
                              render::FreeCamera& camera,
                              std::int32_t& raster_camera_x,
                              std::int32_t& raster_camera_y,
-                             std::int32_t reset_camera_x,
-                             std::int32_t reset_camera_y) {
-    if (!is_course_candidate_resource(resource_id)) return;
+                             std::string& raster_camera_source,
+                             render::AsphaltDuellCourseTileMapCoverage& raster_coverage,
+                             const std::optional<std::array<std::int32_t, 2U>>&
+                                 raster_camera_override) {
+    if (!app::is_confirmed_liga_course_resource(resource_id)) return;
     if (resource_id == loaded.resource_id) return;
     loaded = load_course(dat_file, index, resource_id);
     renderer.replace_scene(loaded.world_mesh);
     camera.reset();
-    raster_camera_x = reset_camera_x;
-    raster_camera_y = reset_camera_y;
-    update_course_raster(renderer, loaded, raster_camera_x, raster_camera_y);
+    const auto preset = app::course_raster_camera_preset(resource_id);
+    const auto reset_camera = raster_camera_override.value_or(preset.position());
+    raster_camera_x = reset_camera[0];
+    raster_camera_y = reset_camera[1];
+    raster_camera_source = camera_source_label(resource_id,
+                                                raster_camera_override);
+    raster_coverage = update_course_raster(
+        renderer, loaded, raster_camera_x, raster_camera_y,
+        raster_camera_source);
     print_loaded_course(loaded);
 }
 
@@ -373,12 +401,17 @@ int run_viewer(const Options& options) {
     renderer_config.hidden = options.capture_path.has_value();
     render::NativeTrackRenderer renderer(renderer_config);
     renderer.replace_scene(loaded.world_mesh);
+    const auto initial_preset = app::course_raster_camera_preset(
+        loaded.resource_id);
     const auto initial_raster_camera = options.raster_camera.value_or(
-        std::array<std::int32_t, 2>{initial_course_camera_x,
-                                    initial_course_camera_y});
+        initial_preset.position());
     auto raster_camera_x = initial_raster_camera[0];
     auto raster_camera_y = initial_raster_camera[1];
-    update_course_raster(renderer, loaded, raster_camera_x, raster_camera_y);
+    auto raster_camera_source = camera_source_label(loaded.resource_id,
+                                                     options.raster_camera);
+    auto raster_coverage = update_course_raster(
+        renderer, loaded, raster_camera_x, raster_camera_y,
+        raster_camera_source);
     render::FreeCamera camera;
     camera.reset();
     if (options.camera_pose) {
@@ -398,10 +431,13 @@ int run_viewer(const Options& options) {
 
     if (!options.capture_path) {
         std::cout << "graphics=" << renderer.graphics_description()
-                  << "\nControls: default course raster; arrows pan 16 px, R resets,"
-                  << " V toggles diagnostic free camera. In diagnostic view: WASD,"
-                  << " Q/E, RMB mouse look, Shift fast. 0-9 selects an ID and"
-                  << " comma/period browse candidates; F wireframe, H heightfield,"
+                  << "\nControls: raster arrows pan 16 px, WASD pan 128 px,"
+                  << " PageUp/PageDown pan one viewport; Shift+arrows pan 512 px;"
+                  << " R resets to the track camera. V toggles diagnostic free camera."
+                  << " In diagnostic view: WASD, Q/E, RMB mouse look, Shift fast."
+                  << " 0-9 selects a resource and"
+                  << " comma/period browse Liga A-G stages (stop at A1/G5);"
+                  << " F wireframe, H heightfield,"
                   << " M mesh, X axes, Esc quit.\n";
     }
 
@@ -411,60 +447,87 @@ int run_viewer(const Options& options) {
             if (event.type == SDL_EVENT_QUIT ||
                 event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 running = false;
-            } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+            } else if (event.type == SDL_EVENT_KEY_DOWN) {
                 const auto key = event.key.key;
-                if (key == SDLK_ESCAPE) running = false;
-                else if (key == SDLK_R) {
-                    if (show_course_raster) {
-                        raster_camera_x = initial_raster_camera[0];
-                        raster_camera_y = initial_raster_camera[1];
-                        update_course_raster(renderer, loaded, raster_camera_x,
-                                             raster_camera_y);
-                    } else {
-                        camera.reset();
+                if (!event.key.repeat) {
+                    if (key == SDLK_ESCAPE) running = false;
+                    else if (key == SDLK_R) {
+                        if (show_course_raster) {
+                            const auto preset = app::course_raster_camera_preset(
+                                loaded.resource_id);
+                            const auto reset_camera = options.raster_camera.value_or(
+                                preset.position());
+                            raster_camera_x = reset_camera[0];
+                            raster_camera_y = reset_camera[1];
+                            raster_camera_source = camera_source_label(
+                                loaded.resource_id, options.raster_camera);
+                            raster_coverage = update_course_raster(
+                                renderer, loaded, raster_camera_x,
+                                raster_camera_y, raster_camera_source);
+                        } else {
+                            camera.reset();
+                        }
+                    }
+                    else if (key == SDLK_V) show_course_raster = !show_course_raster;
+                    else if (key == SDLK_F) wireframe = !wireframe;
+                    else if (key == SDLK_H) show_heightfield = !show_heightfield;
+                    else if (key == SDLK_M) show_triangle_mesh = !show_triangle_mesh;
+                    else if (key == SDLK_X) show_axes = !show_axes;
+                    else if (key == SDLK_COMMA || key == SDLK_PERIOD) {
+                        const auto selection =
+                            app::adjacent_confirmed_liga_course_resource(
+                                loaded.resource_id, key == SDLK_PERIOD);
+                        if (selection) {
+                            select_course_candidate(
+                                dat_file, index, *selection, loaded, renderer,
+                                camera, raster_camera_x, raster_camera_y,
+                                raster_camera_source, raster_coverage,
+                                options.raster_camera);
+                        }
+                    } else if (key >= SDLK_0 && key <= SDLK_9) {
+                        const auto selection = static_cast<std::size_t>(key - SDLK_0);
+                        select_course_candidate(dat_file, index, selection, loaded,
+                                                renderer, camera, raster_camera_x,
+                                                raster_camera_y, raster_camera_source,
+                                                raster_coverage,
+                                                options.raster_camera);
                     }
                 }
-                else if (key == SDLK_V) show_course_raster = !show_course_raster;
-                else if (key == SDLK_F) wireframe = !wireframe;
-                else if (key == SDLK_H) show_heightfield = !show_heightfield;
-                else if (key == SDLK_M) show_triangle_mesh = !show_triangle_mesh;
-                else if (key == SDLK_X) show_axes = !show_axes;
-                else if (key == SDLK_COMMA || key == SDLK_PERIOD) {
-                    const auto selection = adjacent_course_candidate_resource(
-                        loaded.resource_id, key == SDLK_PERIOD);
-                    select_course_candidate(dat_file, index, selection, loaded,
-                                            renderer, camera, raster_camera_x,
-                                            raster_camera_y,
-                                            initial_raster_camera[0],
-                                            initial_raster_camera[1]);
-                } else if (key >= SDLK_0 && key <= SDLK_9) {
-                    const auto selection = static_cast<std::size_t>(key - SDLK_0);
-                    select_course_candidate(dat_file, index, selection, loaded,
-                                            renderer, camera, raster_camera_x,
-                                            raster_camera_y,
-                                            initial_raster_camera[0],
-                                            initial_raster_camera[1]);
-                } else if (show_course_raster &&
-                           (key == SDLK_LEFT || key == SDLK_RIGHT ||
-                            key == SDLK_UP || key == SDLK_DOWN)) {
-                    constexpr std::int32_t pan_step = 16;
-                    const auto add_checked = [](std::int32_t value,
-                                                std::int32_t delta) {
-                        const auto candidate = static_cast<std::int64_t>(value) + delta;
-                        return static_cast<std::int32_t>(std::clamp<std::int64_t>(
-                            candidate, std::numeric_limits<std::int32_t>::min(),
-                            std::numeric_limits<std::int32_t>::max()));
-                    };
-                    if (key == SDLK_LEFT)
-                        raster_camera_x = add_checked(raster_camera_x, -pan_step);
-                    else if (key == SDLK_RIGHT)
-                        raster_camera_x = add_checked(raster_camera_x, pan_step);
-                    else if (key == SDLK_UP)
-                        raster_camera_y = add_checked(raster_camera_y, -pan_step);
-                    else
-                        raster_camera_y = add_checked(raster_camera_y, pan_step);
-                    update_course_raster(renderer, loaded, raster_camera_x,
-                                         raster_camera_y);
+                if (show_course_raster) {
+                    std::int32_t pan_x{};
+                    std::int32_t pan_y{};
+                    auto pan_step = (event.key.mod & SDL_KMOD_SHIFT) != 0
+                        ? 512 : 16;
+                    if (key == SDLK_W || key == SDLK_A || key == SDLK_S ||
+                        key == SDLK_D) pan_step = 128;
+                    if (key == SDLK_LEFT) pan_x = -pan_step;
+                    else if (key == SDLK_RIGHT) pan_x = pan_step;
+                    else if (key == SDLK_UP) pan_y = -pan_step;
+                    else if (key == SDLK_DOWN) pan_y = pan_step;
+                    else if (key == SDLK_A) pan_x = -pan_step;
+                    else if (key == SDLK_D) pan_x = pan_step;
+                    else if (key == SDLK_W) pan_y = -pan_step;
+                    else if (key == SDLK_S) pan_y = pan_step;
+                    else if (key == SDLK_PAGEUP) pan_y = -static_cast<std::int32_t>(
+                        course_raster_height);
+                    else if (key == SDLK_PAGEDOWN) pan_y = static_cast<std::int32_t>(
+                        course_raster_height);
+                    if (pan_x != 0 || pan_y != 0) {
+                        const auto add_checked = [](std::int32_t value,
+                                                    std::int32_t delta) {
+                            const auto candidate =
+                                static_cast<std::int64_t>(value) + delta;
+                            return static_cast<std::int32_t>(std::clamp<std::int64_t>(
+                                candidate, std::numeric_limits<std::int32_t>::min(),
+                                std::numeric_limits<std::int32_t>::max()));
+                        };
+                        raster_camera_x = add_checked(raster_camera_x, pan_x);
+                        raster_camera_y = add_checked(raster_camera_y, pan_y);
+                        raster_camera_source = "manual pan";
+                        raster_coverage = update_course_raster(
+                            renderer, loaded, raster_camera_x, raster_camera_y,
+                            raster_camera_source);
+                    }
                 }
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                        event.button.button == SDL_BUTTON_RIGHT) {
@@ -523,7 +586,8 @@ int run_viewer(const Options& options) {
         if (now >= next_title_update) {
             SDL_SetWindowTitle(renderer.window(),
                 make_title(loaded, camera, show_course_raster,
-                           raster_camera_x, raster_camera_y, wireframe,
+                           raster_camera_x, raster_camera_y,
+                           raster_camera_source, raster_coverage, wireframe,
                            show_heightfield, show_triangle_mesh).c_str());
             next_title_update = now + std::chrono::milliseconds(250);
         }
