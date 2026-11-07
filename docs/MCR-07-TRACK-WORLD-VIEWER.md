@@ -72,8 +72,12 @@ build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 whole-course tile-map view. `--diagnostic` opens the separate
 elevation/triangle inspection view. Its colors and projection remain
 diagnostic aids; they are not reconstructed game materials or a complete
-three-dimensional course. In that view, `T` toggles an optional tile-color
-preview. It projects average RGB565 colors from the visible tile-map overview
+three-dimensional course. In that view, `M` toggles the indexed course-face
+records as a solid orange diagnostic surface; resource 0 forms a clear looped
+shape above the heightfield. These records are established on collision and
+spatial-query paths, so their display here does not establish the original
+game's road draw path or material. `T` toggles an optional tile-color preview.
+It projects average RGB565 colors from the visible tile-map overview
 onto a centered, aspect-preserving area of the heightfield; empty or missing
 tile cells retain the elevation diagnostic color. The map-to-heightfield
 placement is inferred because the source coordinate relationship is not
@@ -98,7 +102,7 @@ not evidence of the original 3D material mapping.
 | Diagnostic view: WASD, Q/E | Move the inspection camera. |
 | Diagnostic view: hold right mouse | Turn the inspection camera with mouse movement. |
 | Shift | Move faster in diagnostic view. |
-| F / H / M / X | Toggle wireframe / heightfield / triangle records / axes. |
+| F / H / M / X | Toggle wireframe / heightfield / course-face mesh / axes. |
 | T | Toggle the inferred tile-color preview on the diagnostic heightfield. |
 | Escape | Close the viewer. |
 

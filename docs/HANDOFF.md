@@ -49,7 +49,9 @@ eGames Mini Car Racing remains out of scope
   diagnostic free-camera view, `T` toggles those tile colors over a centered,
   aspect-preserving area of the decoded heightfield. That placement is
   inferred; the source map-to-heightfield transform and original 3D materials
-  remain unknown.
+  remain unknown. `M` displays the indexed course faces as an orange diagnostic
+  surface; this view draws collision/query geometry and does not establish the
+  original road draw path or material.
 - At those three observed cameras, the original/native background comparison
   matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
   Their 1,319, 1,003, and 50 differences remain unexplained. The background

@@ -102,7 +102,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Diagnostic controls: WASD move, Q/E lower/raise, mouse-look while holding"
         << " right mouse, Shift moves faster; R resets the camera.\n"
         << "0-9 select resources 0-9 directly; comma/period browse adjacent A-G stages.\n"
-        << "F wireframe, H heightfield, T tile-average colors, M triangle records,"
+        << "F wireframe, H heightfield, T tile-average colors, M course-face mesh,"
         << " X axes; Escape exits.\n"
         << "Recorded background comparisons: resource 0 at (5143,1925),"
         << " 293081/294400 exact; resource 1 at (5751,2261), 293397/294400;"
@@ -486,7 +486,7 @@ void display_course_overview(
     }
     out << " | " << (wireframe ? "wire" : "fill")
         << " height " << (heightfield ? "on" : "off")
-        << " mesh " << (mesh ? "on" : "off")
+        << " course-face mesh " << (mesh ? "on" : "off")
         << " tile colors " << (tile_map_overlay ? "on" : "off")
         << " (placement inferred)";
     return out.str();
@@ -589,7 +589,7 @@ int run_viewer(const Options& options) {
                   << " comma/period browse Liga A-G stages (stop at A1/G5);"
                   << " F wireframe, H heightfield,"
                   << " T course tile colors (map alignment inferred),"
-                  << " M mesh, X axes, Esc quit.\n";
+                  << " M course-face mesh, X axes, Esc quit.\n";
     }
 
     const auto change_raster_zoom = [&](double wheel_steps) {

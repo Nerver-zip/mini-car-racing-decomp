@@ -1669,6 +1669,9 @@ matching run recipe in the [MCR-07 track inventory](MCR-07-TRACK-INVENTORY.md#li
 are unpopulated. The viewer can display the decoded tile averages over the
 heightfield with `T` in diagnostic mode. In the captured run, 882 terrain
 vertices received tile data and 3,214 retained the elevation diagnostic color.
+The same resource-0 view draws its 270 indexed course faces as a loop-shaped
+orange surface with `M` enabled. This is a visible diagnostic of the existing
+course-face records, not evidence of their original material or draw path.
 
 **Inference, limited to the preview:** the source tile-map rectangle is mapped
 to a centered area of the heightfield while preserving its aspect ratio. The
