@@ -1891,7 +1891,8 @@ RGB565 texture quadrants. An Xvfb/Mesa one-frame `--mesh` sweep rendered all 35
 A-G resources: 26 used fitted face textures and the nine low-confidence
 resources kept diagnostic faces. A1 uses the fitted face texture; the overlay
 does not change the existing raster comparison or black-region classification.
-The sweep command was:
+This earlier sweep used only the original narrow road mask. The sweep command
+was:
 
 ```sh
 xvfb-run -a -s '-screen 0 1280x800x24 +extension GLX +render -noreset' \
@@ -1900,3 +1901,50 @@ xvfb-run -a -s '-screen 0 1280x800x24 +extension GLX +render -noreset' \
       --track "$resource" --free-camera --mesh --capture /dev/null; \
   done'
 ```
+
+## Broader inferred face-to-road masks (2026-11-07)
+
+**Implementation:** the affine fitter retains its original mask first
+(maximum RGB chroma 7, luminance 60–130), then tries medium (12, 45–145) and
+broad (20, 35–165) near-neutral RGB565 masks. It accepts the first result with
+F1 at least 0.30, preserving existing narrow-mask fits and keeping the
+centered fallback when all three fail. The broader masks do not change the
+claim boundary: this is a visual registration heuristic, not the recovered
+engine UV transform.
+
+**Observed:** all nine resources below, which used the centered fallback in the
+earlier narrow-mask sweep, now produced accepted fits in native Xvfb/Mesa
+rendering. Each log reports a completed 1280×800 frame. `Textured / total`
+counts the DAT face vertices whose inferred UVs lie inside the source tile
+texture.
+
+| Resource | Liga stage | Fit F1 | Textured / total face vertices |
+| ---: | --- | ---: | ---: |
+| 13 | C4 | 0.397 | 692 / 786 |
+| 15 | D1 | 0.448 | 1,408 / 1,716 |
+| 17 | D3 | 0.370 | 996 / 1,452 |
+| 21 | E2 | 0.447 | 1,941 / 2,952 |
+| 23 | E4 | 0.407 | 2,425 / 2,886 |
+| 25 | F1 | 0.488 | 1,611 / 2,010 |
+| 26 | F2 | 0.490 | 1,567 / 1,704 |
+| 31 | G2 | 0.465 | 2,287 / 2,646 |
+| 32 | G3 | 0.502 | 1,593 / 1,722 |
+
+Serial 1280×800 native captures show the new textured surface on C4/resource
+13 and D1/resource 15:
+
+- `analysis/raw/mcr07/pr-evidence/native-course-liga-c-stage4-multiprofile.png`,
+  SHA-256 `cdb3ac58a96f0bfc51ae70ef8eb289d92a6ff074b1fe73663c20d1cee9d81148`.
+- `analysis/raw/mcr07/pr-evidence/native-course-liga-d-stage1-multiprofile.png`,
+  SHA-256 `3e95a1778aff8d9a58854d03360cb1189523280c4c0cd2005cbdfc94c024850c`.
+
+The two serial capture commands exited successfully. Some of the other parallel
+Xvfb wrappers emitted a process-cleanup warning after their render logs had
+already recorded the completed frame and fit; their graphics results were
+reviewed from those logs.
+
+The first mask still returns the existing A1/resource 0 and G5/resource 34
+fits at F1 0.731 and 0.527. Combined with the prior 26-resource sweep and the
+nine newly accepted resources, all 35 A-G stages now have an accepted inferred
+registration. This does not establish the original camera or static scene
+object/material path.

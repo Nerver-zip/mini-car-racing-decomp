@@ -84,10 +84,12 @@ eGames Mini Car Racing remains out of scope
   uncovered black pixels. Any black pixels in those views come from valid tile
   output. These coverage results do not establish original camera positions
   for resources 3-34. Rendering errors report row, column, and resource offset.
-  The 3D preview uses actual height samples and decoded map textures. On 26 of
-  35 tracks, `M` can also show the face records textured through the inferred
-  face-to-road registration. Static scene objects and original materials are
-  not yet rendered.
+  The 3D preview uses actual height samples and decoded map textures. `M` now
+  textures indexed DAT face records on all 35 A-G tracks through an inferred
+  face-to-road registration. The original narrow road mask retains priority;
+  two broader near-neutral masks recover the nine former fallbacks at F1
+  0.370-0.502. The score remains an image-mask overlap, not an original UV
+  match. Static scene objects and original materials are not yet rendered.
 - The course tile path through `FUN_0044bd80` is partially implemented. No
   static scenery object's source resource, transform, and material/draw path
   has yet been connected to a native 3D scene. The course face table is
@@ -104,13 +106,12 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-The native viewer now has a textured DAT face-surface overlay for fits above
-F1 0.30. The next visible milestone is to improve map-to-face registration on
-the nine fallback tracks while retaining the diagnostic mesh when the fit is
-weak. The fit remains inferred and does not recover the original engine UV
-transform. Static scenery is still unconnected: the type-2 runtime evidence is
-attached to a race entity but does not identify its visual asset. Keep the
-viewer focused on A-G; Moon remains deferred.
+The native viewer now has an accepted inferred face-to-road fit on all 35 A-G
+tracks. The next visible milestone is to connect the first static scenery
+object with an identified resource, transform, and material/draw path to the
+native scene. The type-2 runtime evidence is attached to a race entity but does
+not identify its visual asset. Keep the viewer focused on A-G; Moon remains
+deferred.
 
 ## Open questions
 

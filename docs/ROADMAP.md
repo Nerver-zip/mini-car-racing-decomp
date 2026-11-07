@@ -207,9 +207,13 @@ the texture-size bound. This navigable source map does not claim the original
 terrain, scene geometry, or tile-to-world transform. `H` opens the separate
 heightfield preview, whose placement remains inferred. `M` overlays the indexed
 DAT course faces and samples the decoded texture when the inferred face-to-road
-fit reaches F1 0.30; weak fits remain diagnostic. An earlier inventory
-captured 50 static selector-table candidates; the current viewer intentionally
-exposes only the 35 owner-confirmed Liga A–G stages, five per Liga, as resources 0–34.
+fit reaches F1 0.30. The fitter tries three near-neutral road-color masks; the
+two broader masks recover the nine resources that failed the original mask, so
+all 35 confirmed A-G stages now have an accepted inferred registration. A weak
+fit still leaves diagnostic faces. This does not recover original UVs. An
+earlier inventory captured 50 static selector-table candidates; the current
+viewer intentionally exposes only the 35 owner-confirmed Liga A–G stages, five
+per Liga, as resources 0–34.
 Resources 0–2 use observed cameras. Resources 3–34 start at the viewport with
 the most referenced DAT tile cells, with ties favoring the whole-map centroid;
 these navigation starts are not claimed as original cameras. All 35 starting

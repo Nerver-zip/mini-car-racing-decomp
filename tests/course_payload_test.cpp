@@ -2,6 +2,7 @@
 #include "mcr/render/free_camera.hpp"
 #include "mcr/render/track_world_mesh.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -305,6 +306,24 @@ int main() {
         std::abs(estimated_projection->world_center[0]) > 0.1 ||
         std::abs(estimated_projection->world_center[1]) > 0.1) {
         return 27;
+    }
+    auto dark_asphalt_overview = fit_overview;
+    std::fill(dark_asphalt_overview.tile_texture_pixels.begin(),
+              dark_asphalt_overview.tile_texture_pixels.end(), 0x0000U);
+    for (std::size_t y = 11U * 8U; y < 21U * 8U; ++y) {
+        for (std::size_t x = 12U * 8U; x < 52U * 8U; ++x) {
+            dark_asphalt_overview.tile_texture_pixels[y * 512U + x] =
+                0x2965U;
+        }
+    }
+    const auto dark_asphalt_projection =
+        mcr::render::estimate_course_tile_world_projection(
+            fit_mesh, dark_asphalt_overview);
+    if (!dark_asphalt_projection ||
+        dark_asphalt_projection->alignment_f1 < 0.8 ||
+        std::abs(dark_asphalt_projection->world_center[0]) > 0.1 ||
+        std::abs(dark_asphalt_projection->world_center[1]) > 0.1) {
+        return 28;
     }
     const auto inferred_camera_pose =
         mcr::render::make_inferred_course_free_camera_pose(

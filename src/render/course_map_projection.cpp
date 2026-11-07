@@ -32,6 +32,12 @@ struct Candidate {
     double offset_y{};
 };
 
+struct RoadMaskProfile {
+    std::uint32_t maximum_chroma{};
+    std::uint32_t minimum_luminance{};
+    std::uint32_t maximum_luminance{};
+};
+
 struct FitData {
     std::vector<std::uint8_t> face_mask;
     std::vector<Point2> road_points;
@@ -151,7 +157,8 @@ struct FitData {
 }
 
 [[nodiscard]] bool collect_road_pixels(
-    const AsphaltDuellCourseTileMapOverview& overview, FitData& fit) {
+    const AsphaltDuellCourseTileMapOverview& overview, FitData& fit,
+    const RoadMaskProfile& profile) {
     if (overview.tile_texture_width == 0U ||
         overview.tile_texture_height == 0U ||
         overview.tile_texture_pixels_per_cell == 0U ||
@@ -195,8 +202,9 @@ struct FitData {
                     const auto high = std::max({red, green, blue});
                     const auto luminance =
                         (299U * red + 587U * green + 114U * blue) / 1000U;
-                    if (high - low <= 7U && luminance >= 60U &&
-                        luminance <= 130U) {
+                    if (high - low <= profile.maximum_chroma &&
+                        luminance >= profile.minimum_luminance &&
+                        luminance <= profile.maximum_luminance) {
                         ++road_samples;
                     }
                     ++samples;
@@ -289,13 +297,13 @@ struct FitData {
 
 } // namespace
 
-std::optional<CourseTileWorldProjection>
-estimate_course_tile_world_projection(
-    const TrackWorldMesh& mesh,
+namespace {
+
+[[nodiscard]] std::optional<CourseTileWorldProjection>
+fit_course_tile_world_projection(
+    const FitData& fit,
     const AsphaltDuellCourseTileMapOverview& overview) {
-    FitData fit;
-    if (!rasterize_mesh(mesh, fit) || !collect_road_pixels(overview, fit) ||
-        fit.coarse_road_points.empty()) {
+    if (fit.coarse_road_points.empty()) {
         return std::nullopt;
     }
 
@@ -422,6 +430,30 @@ estimate_course_tile_world_projection(
     };
     projection.alignment_f1 = best.score;
     return projection;
+}
+
+} // namespace
+
+std::optional<CourseTileWorldProjection>
+estimate_course_tile_world_projection(
+    const TrackWorldMesh& mesh,
+    const AsphaltDuellCourseTileMapOverview& overview) {
+    constexpr std::array<RoadMaskProfile, 3U> road_profiles{{
+        {7U, 60U, 130U},
+        {12U, 45U, 145U},
+        {20U, 35U, 165U},
+    }};
+
+    FitData geometry;
+    if (!rasterize_mesh(mesh, geometry)) return std::nullopt;
+
+    for (const auto& profile : road_profiles) {
+        auto fit = geometry;
+        if (!collect_road_pixels(overview, fit, profile)) continue;
+        auto projection = fit_course_tile_world_projection(fit, overview);
+        if (projection) return projection;
+    }
+    return std::nullopt;
 }
 
 } // namespace mcr::render

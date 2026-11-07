@@ -71,13 +71,13 @@ build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 `--track` accepts only verified resources 0-34. `--overview` starts in the
 whole-course tile-map view. `--free-camera` opens the decoded 64×64 heightfield
 with decoded RGB565 course tiles. The viewer fits an affine transform between
-the indexed course faces and low-saturation road pixels in the tile image. It
-uses that transform when the face-to-road F1 score is at least 0.30; otherwise
-it falls back to the centered, aspect-preserving placement. The score measures
-mask overlap only. On tracks that pass the threshold, this registration makes
-the original-looking road and terrain navigable, but does not recover the
-original engine UV transform or establish that the face table is used by the
-original draw path. Terrain
+the indexed course faces and near-neutral road pixels in the tile image. It
+tries narrow, medium, and broad color masks in that order and uses the first
+fit with F1 at least 0.30; otherwise it falls back to centered,
+aspect-preserving placement. The score measures mask overlap only. This
+registration makes the original-looking road and terrain navigable, but does
+not recover the original engine UV transform or establish that the face table
+is used by the original draw path. Terrain
 outside the mapped tile image is slate blue, empty pattern references remain
 magenta, and unpopulated map cells remain gray. `T` toggles the tile texture.
 It uses 16 pixels per tile when that fits the 16M-pixel bound, then downsamples
@@ -93,11 +93,11 @@ faces. This visual registration does not recover original UVs or establish an
 original face-mesh draw path. Pass `--mesh` to start with the face surface on.
 
 Captured native fits scored 0.731 for A1/resource 0, 0.775 for A3/resource 2,
-and 0.527 for G5/resource 34. An Xvfb/Mesa one-frame sweep rendered all 35
-verified A-G resources: 26 passed the fit threshold, while resources 13, 15,
-17, 21, 23, 25, 26, 31, and 32 used the centered fallback. A low score or
-missing face/map data leaves that fallback active; those previews are not
-claimed as face-aligned.
+and 0.527 for G5/resource 34. The broader masks also fit resources 13, 15, 17,
+21, 23, 25, 26, 31, and 32, previously below threshold. Their F1 scores range
+from 0.370 to 0.502; all 35 verified A-G resources now have an accepted
+inferred registration. F1 is not evidence of the original engine UV transform.
+A low score or missing face/map data still leaves the centered fallback active.
 
 The heightfield camera reset maps the center of the raster viewport through
 the fitted projection when available, then uses its inverse to return to the
