@@ -138,8 +138,10 @@ survey mode or 2.5 units in low-angle mode. This is a native viewer control.
 Unmapped mini-map
 cells leave the camera unchanged. In the direct source-grid view, mini-map
 clicks can select any cell on the map plane. The mini-map is a navigation aid.
-For non-square maps, the heading follows the shorter raster axis toward the
-map interior; this navigation heuristic is not an original camera pose.
+When nearby visible DAT face triangles define a stable local direction, reset
+faces the camera along that course segment. Otherwise it falls back to the
+shorter raster axis toward the map interior. This navigation heuristic is not
+an original camera pose.
 Coordinate axes start hidden in the textured preview and `X` toggles them.
 Resources 0-2 use their observed raster cameras; resources 3-34 use the
 tile-coverage navigation starts described above. WASD moves across the

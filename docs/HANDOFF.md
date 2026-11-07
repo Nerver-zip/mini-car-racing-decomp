@@ -67,8 +67,10 @@ eGames Mini Car Racing remains out of scope
   this does not establish the original face surface's draw role. This is a native
   viewer control, not original-game input behavior. Reset maps the raster
   viewport center through the fitted affine transform when available. Its
-  heading faces along the map's shorter axis toward the interior; this remains
-  a viewer heuristic, not an original camera pose. Coordinate axes start hidden
+  heading follows a stable local direction from nearby visible DAT face
+  triangles; when they do not define one, it falls back to the map-axis
+  heuristic. This remains a viewer navigation aid, not an original camera
+  pose. Coordinate axes start hidden
   and `X` toggles them. Switching back to the raster uses the inverse affine
   transform. Camera resets place the viewer above the sampled heightfield or
   the visible DAT face surface, whichever is higher. `G` or `--low-view`
@@ -133,13 +135,15 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-The native viewer now opens on its textured 3D survey view and keeps the
-camera-aligned source-tile raster one key away. All 35 A-G tracks have an
-accepted inferred face-to-road fit. The smallest next 3D step is to establish the A1 mapping
-between DAT tile coordinates and the 64×64 heightfield/course faces, then feed
-it into the existing texture-UV and camera reset/return paths. The current
-face-to-road fit remains inferred; one sampled A1 scene boundary did not expose
-a static scenery item. Keep the viewer focused on A-G; Moon remains deferred.
+The native viewer now applies its inferred A1 face-to-road mapping to the
+heightfield and face texture UVs, camera reset, and raster return; reset heading
+also follows nearby face triangles when they define a stable local direction.
+Those relationships remain viewer inferences, not original engine transforms.
+The latest A1 scene-array snapshot contained the selected car but no other
+renderable records. The next 3D fidelity step needs a source-backed static
+scene resource/material path or a recovered tile-to-world/camera transform;
+neither is established by current evidence. Keep A1 as the fidelity target,
+generalize only supported changes across A-G, and continue deferring Moon.
 
 ## Open questions
 

@@ -169,7 +169,10 @@ make_course_tile_map_camera_pose(
 // Places the free camera over the center of a source-raster viewport after
 // applying the same inferred tile-map projection used by the heightfield
 // texture. Camera height uses the terrain and, when enabled, the course faces.
-// Presets select clearance and pitch; neither pose is a recovered game camera.
+// Presets select clearance and pitch. When visible DAT faces provide a stable
+// local direction, the reset heading follows their nearby triangle centers;
+// otherwise it uses the map-axis heuristic. Neither pose is a recovered game
+// camera.
 [[nodiscard]] std::optional<std::array<double, 5>>
 make_inferred_course_free_camera_pose(
     const TrackWorldMesh& mesh,

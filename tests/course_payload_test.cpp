@@ -341,6 +341,55 @@ int main() {
         (*affine_raster_camera)[1] != 328) {
         return 26;
     }
+
+    mcr::render::TrackWorldMesh heading_world;
+    const auto make_heading_vertex = [](std::array<float, 3> position) {
+        mcr::render::TrackRenderVertex vertex;
+        vertex.position = position;
+        return vertex;
+    };
+    heading_world.terrain_vertices = {
+        make_heading_vertex({-1.0F, -1.0F, 0.0F}),
+        make_heading_vertex({1.0F, -1.0F, 0.0F}),
+        make_heading_vertex({-1.0F, 1.0F, 0.0F}),
+        make_heading_vertex({1.0F, 1.0F, 0.0F}),
+    };
+    for (const auto center_x : {-1.0F, -0.5F, 0.0F, 0.5F, 1.0F}) {
+        heading_world.triangle_vertices.push_back(
+            make_heading_vertex({center_x - 0.2F, -0.1F, 0.0F}));
+        heading_world.triangle_vertices.push_back(
+            make_heading_vertex({center_x + 0.2F, -0.1F, 0.0F}));
+        heading_world.triangle_vertices.push_back(
+            make_heading_vertex({center_x, 0.2F, 0.0F}));
+    }
+    mcr::render::AsphaltDuellCourseTileMapOverview heading_overview;
+    heading_overview.width = 3U;
+    heading_overview.height = 2U;
+    heading_overview.tile_texture_width = 48U;
+    heading_overview.tile_texture_height = 32U;
+    heading_overview.tile_texture_pixels_per_cell = 16U;
+    heading_overview.pixels.assign(6U, 0U);
+    heading_overview.tile_cell_coverage.assign(6U, 1U);
+    mcr::render::CourseTileWorldProjection heading_projection;
+    heading_projection.world_center = {0.0, 0.0};
+    heading_projection.texture_center = {16.0, 16.0};
+    heading_projection.world_to_texture = {8.0, 0.0, 0.0, 8.0};
+    heading_projection.alignment_f1 = 0.9;
+    const auto road_aligned_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            heading_world, heading_overview, {8, 8}, 16U, 16U,
+            &heading_projection);
+    const auto map_axis_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            heading_world, heading_overview, {8, 8}, 16U, 16U,
+            &heading_projection, mcr::render::CourseFreeCameraPreset::survey,
+            false);
+    if (!road_aligned_pose || !map_axis_pose) return 37;
+    if (std::abs((*road_aligned_pose)[0]) > 1.0e-9 ||
+        std::abs((*road_aligned_pose)[1]) > 1.0e-9) return 38;
+    if (std::abs((*road_aligned_pose)[3]) > 1.0e-6) return 39;
+    if (std::abs((*map_axis_pose)[3] - 90.0) > 1.0e-6) return 40;
+
     mcr::render::TrackWorldMesh fit_mesh;
     const auto fit_vertex = [](float x, float y) {
         mcr::render::TrackRenderVertex vertex;

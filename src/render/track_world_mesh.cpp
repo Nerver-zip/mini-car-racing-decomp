@@ -27,6 +27,104 @@ using Vec3 = std::array<float, 3>;
                       ab[0] * ac[1] - ab[1] * ac[0]});
 }
 
+[[nodiscard]] std::optional<double> local_course_face_heading_degrees(
+    const TrackWorldMesh& mesh, std::array<double, 2> world_position,
+    double fallback_heading_degrees) noexcept {
+    if (mesh.triangle_vertices.size() % 3U != 0U ||
+        !std::isfinite(world_position[0]) ||
+        !std::isfinite(world_position[1]) ||
+        !std::isfinite(fallback_heading_degrees)) {
+        return std::nullopt;
+    }
+
+    constexpr double search_radius_squared = 2.25;
+    double sum_weight{};
+    double sum_x{};
+    double sum_y{};
+    double sum_xx{};
+    double sum_xy{};
+    double sum_yy{};
+    std::size_t nearby_faces{};
+    for (std::size_t index = 0U; index < mesh.triangle_vertices.size();
+         index += 3U) {
+        const auto& first = mesh.triangle_vertices[index].position;
+        const auto& second = mesh.triangle_vertices[index + 1U].position;
+        const auto& third = mesh.triangle_vertices[index + 2U].position;
+        const auto center_x =
+            (static_cast<double>(first[0]) + second[0] + third[0]) / 3.0;
+        const auto center_y =
+            (static_cast<double>(first[1]) + second[1] + third[1]) / 3.0;
+        const auto delta_x = center_x - world_position[0];
+        const auto delta_y = center_y - world_position[1];
+        const auto distance_squared = delta_x * delta_x + delta_y * delta_y;
+        if (!std::isfinite(center_x) || !std::isfinite(center_y) ||
+            !std::isfinite(distance_squared) ||
+            distance_squared > search_radius_squared) {
+            continue;
+        }
+
+        const auto edge_one_x =
+            static_cast<double>(second[0]) - first[0];
+        const auto edge_one_y =
+            static_cast<double>(second[1]) - first[1];
+        const auto edge_two_x =
+            static_cast<double>(third[0]) - first[0];
+        const auto edge_two_y =
+            static_cast<double>(third[1]) - first[1];
+        const auto area = std::abs(edge_one_x * edge_two_y -
+                                   edge_one_y * edge_two_x) * 0.5;
+        if (!std::isfinite(area) || area <= 1.0e-9) continue;
+
+        const auto weight = area / (0.25 + distance_squared);
+        sum_weight += weight;
+        sum_x += weight * center_x;
+        sum_y += weight * center_y;
+        sum_xx += weight * center_x * center_x;
+        sum_xy += weight * center_x * center_y;
+        sum_yy += weight * center_y * center_y;
+        ++nearby_faces;
+    }
+    if (nearby_faces < 3U || !std::isfinite(sum_weight) ||
+        sum_weight <= 0.0) {
+        return std::nullopt;
+    }
+
+    const auto mean_x = sum_x / sum_weight;
+    const auto mean_y = sum_y / sum_weight;
+    const auto covariance_xx = sum_xx / sum_weight - mean_x * mean_x;
+    const auto covariance_xy = sum_xy / sum_weight - mean_x * mean_y;
+    const auto covariance_yy = sum_yy / sum_weight - mean_y * mean_y;
+    const auto discriminant = std::hypot(covariance_xx - covariance_yy,
+                                         2.0 * covariance_xy);
+    const auto principal =
+        (covariance_xx + covariance_yy + discriminant) * 0.5;
+    const auto secondary =
+        (covariance_xx + covariance_yy - discriminant) * 0.5;
+    if (!std::isfinite(principal) || !std::isfinite(secondary) ||
+        principal <= 1.0e-8 || principal <= secondary * 1.35) {
+        return std::nullopt;
+    }
+
+    constexpr auto radians_per_degree =
+        std::numbers::pi_v<double> / 180.0;
+    auto angle = 0.5 * std::atan2(2.0 * covariance_xy,
+                                  covariance_xx - covariance_yy);
+    auto tangent_x = std::cos(angle);
+    auto tangent_y = std::sin(angle);
+    const auto fallback_radians = fallback_heading_degrees * radians_per_degree;
+    const auto alignment = tangent_x * std::cos(fallback_radians) +
+                           tangent_y * std::sin(fallback_radians);
+    if (alignment < 0.0 ||
+        (std::abs(alignment) <= 1.0e-9 && tangent_x < 0.0)) {
+        tangent_x = -tangent_x;
+        tangent_y = -tangent_y;
+    }
+    angle = std::atan2(tangent_y, tangent_x) / radians_per_degree;
+    const auto heading = std::remainder(angle, 360.0);
+    return std::isfinite(heading) ? std::optional<double>{heading}
+                                  : std::nullopt;
+}
+
 [[nodiscard]] std::array<float, 3> elevation_color(float height,
                                                   float low,
                                                   float high) noexcept {
@@ -902,6 +1000,15 @@ make_inferred_course_free_camera_pose(
             if (normalized_x > 0.5) navigation_yaw_degrees += 180.0;
         }
         navigation_yaw_degrees = std::remainder(navigation_yaw_degrees, 360.0);
+    }
+    // Orient the native viewer along a nearby course-face segment when its
+    // local centroid distribution has a stable principal direction. This is
+    // an inferred navigation aid; the map-axis heading remains the fallback.
+    if (include_course_faces) {
+        if (const auto road_heading = local_course_face_heading_degrees(
+                mesh, {world_x, world_y}, navigation_yaw_degrees)) {
+            navigation_yaw_degrees = *road_heading;
+        }
     }
     return std::array<double, 5>{
         world_x, world_y, *surface_height + camera_clearance,
