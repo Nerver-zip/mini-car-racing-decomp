@@ -887,7 +887,8 @@ int run_viewer(const Options& options) {
                   << " O shows whole-course overview and click recenters;"
                   << " R resets to the track start. V toggles source raster/free camera."
                   << " Free camera: WASD across the course, Q/E altitude,"
-                  << " RMB mouse look, Shift fast; G switches survey/low-angle"
+                  << " left-click terrain to move there, RMB mouse look,"
+                  << " Shift fast; G switches survey/low-angle"
                   << " presets. Low-angle WASD follows sampled terrain; Q/E"
                   << " adjusts clearance."
                   << " N toggles the live course mini-map in free-camera view;"
@@ -971,7 +972,7 @@ int run_viewer(const Options& options) {
             renderer, loaded, raster_view, raster_camera_source);
     };
     const auto recenter_from_minimap = [&](float pointer_x, float pointer_y) {
-        if (!course_overview || !show_course_minimap) return;
+        if (!course_overview || !show_course_minimap) return false;
         int window_width = 0;
         int window_height = 0;
         int pixel_width = 0;
@@ -987,26 +988,30 @@ int run_viewer(const Options& options) {
         if (window_width <= 0 || window_height <= 0 || pixel_width <= 0 ||
             pixel_height <= 0 || !std::isfinite(pointer_x) ||
             !std::isfinite(pointer_y)) {
-            return;
+            return false;
         }
         const auto rect = render::course_minimap_layout(
             pixel_width, pixel_height, course_overview->width,
             course_overview->height);
-        if (!rect) return;
+        if (!rect) return false;
         const auto pixel_x = static_cast<int>(std::floor(
             static_cast<double>(pointer_x) * pixel_width / window_width));
         const auto pixel_y = static_cast<int>(std::floor(
             static_cast<double>(pointer_y) * pixel_height / window_height));
+        const auto pointer_over_minimap =
+            pixel_x >= rect->x && pixel_x < rect->x + rect->width &&
+            pixel_y >= rect->y && pixel_y < rect->y + rect->height;
+        if (!pointer_over_minimap) return false;
         const auto cell = render::course_minimap_cell_from_pointer(
             *rect, course_overview->width, course_overview->height,
             pixel_x, pixel_y);
-        if (!cell) return;
+        if (!cell) return true;
         const auto centered = app::course_raster_camera_for_overview_cell(
             course_overview->minimum_column, course_overview->minimum_row,
             course_overview->width, course_overview->height,
             (*cell)[0], (*cell)[1], raster_view, course_raster_width,
             course_raster_height);
-        if (!centered) return;
+        if (!centered) return true;
         if (!show_course_map_surface &&
             !render::make_inferred_course_free_camera_pose(
                 loaded.world_mesh, *course_overview, *centered,
@@ -1014,7 +1019,7 @@ int run_viewer(const Options& options) {
                 loaded.world_projection ? &*loaded.world_projection : nullptr,
                 low_angle_view ? render::CourseFreeCameraPreset::low_angle
                                : render::CourseFreeCameraPreset::survey)) {
-            return;
+            return true;
         }
         raster_view.camera_x = (*centered)[0];
         raster_view.camera_y = (*centered)[1];
@@ -1026,6 +1031,55 @@ int run_viewer(const Options& options) {
             reset_course_free_camera(camera, loaded, *course_overview,
                                      *centered, std::nullopt, low_angle_view);
         }
+        return true;
+    };
+    const auto move_free_camera_to_terrain = [&](float pointer_x,
+                                                 float pointer_y) {
+        int window_width = 0;
+        int window_height = 0;
+        int pixel_width = 0;
+        int pixel_height = 0;
+        if (!SDL_GetWindowSize(renderer.window(), &window_width,
+                               &window_height) ||
+            !SDL_GetWindowSizeInPixels(renderer.window(), &pixel_width,
+                                       &pixel_height)) {
+            throw std::runtime_error(
+                std::string("could not query track window size: ") +
+                SDL_GetError());
+        }
+        if (window_width <= 0 || window_height <= 0 || pixel_width <= 0 ||
+            pixel_height <= 0 || !std::isfinite(pointer_x) ||
+            !std::isfinite(pointer_y)) {
+            return false;
+        }
+        const auto pixel_x = static_cast<double>(pointer_x) * pixel_width /
+                             window_width;
+        const auto pixel_y = static_cast<double>(pointer_y) * pixel_height /
+                             window_height;
+        const auto direction = camera.ray_direction_for_pixel(
+            pixel_x, pixel_y, pixel_width, pixel_height);
+        if (!direction) return false;
+        const auto hit = render::intersect_course_terrain_ray(
+            loaded.world_mesh, camera.position(), *direction);
+        if (!hit) return false;
+
+        const auto clearance = low_angle_view
+            ? render::course_low_angle_camera_clearance
+            : 8.0;
+        const std::array<double, 3> camera_position{
+            (*hit)[0], (*hit)[1], (*hit)[2] + clearance};
+        camera.set_pose(camera_position, camera.yaw_degrees(),
+                        camera.pitch_degrees());
+        raster_camera_source = "terrain click";
+        std::ostringstream message;
+        message << "free_camera_pick=terrain resource=" << loaded.resource_id
+                << " hit_world=" << std::fixed << std::setprecision(3)
+                << (*hit)[0] << ',' << (*hit)[1] << ',' << (*hit)[2]
+                << " camera_world=" << camera_position[0] << ','
+                << camera_position[1] << ',' << camera_position[2]
+                << " clearance=" << clearance << '\n';
+        std::cout << message.str();
+        return true;
     };
     while (running) {
         SDL_Event event;
@@ -1347,8 +1401,15 @@ int run_viewer(const Options& options) {
                     }
                     raster_drag_remainder_x = 0.0;
                     raster_drag_remainder_y = 0.0;
-                } else if (!looking && show_course_minimap) {
-                    recenter_from_minimap(event.button.x, event.button.y);
+                } else if (!looking) {
+                    const auto minimap_selected =
+                        show_course_minimap && recenter_from_minimap(
+                            event.button.x, event.button.y);
+                    if (!minimap_selected && show_heightfield &&
+                        !show_course_map_surface) {
+                        (void)move_free_camera_to_terrain(
+                            event.button.x, event.button.y);
+                    }
                 }
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
                        event.button.button == SDL_BUTTON_LEFT) {

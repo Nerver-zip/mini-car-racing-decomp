@@ -459,15 +459,13 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation step
-is to improve face-to-road fit coverage on the nine tracks that still use the
-diagnostic fallback, retaining the fallback wherever evidence stays weak. The
-fit remains inferred and does not recover original UVs. The current type-2
-scene sample has no identified visual asset or material binding, and the
-indexed face table is established on collision and spatial-query paths only.
-A static scene-list entry must be traced to its DAT resource, transform, and
-texture/material input before the native renderer can add it faithfully. Keep
-the viewer and subsequent camera work
-within the confirmed A–G stages; the owner-described Moon track is deferred
+is to connect the first static scenery object with an identified DAT resource,
+transform, and texture/material path. All 35 A–G stages now have an accepted
+inferred face-to-road fit, though it does not recover the original UV transform.
+The sampled type-2 node belongs to a car-associated runtime table and has no
+identified visual asset or material; the indexed face table is established on
+collision and spatial-query paths only. Keep the viewer and subsequent camera
+work within the confirmed A–G stages; the owner-described Moon track is deferred
 from this pass.
 
 ## M2 — Native vertical slice (weeks)

@@ -125,6 +125,13 @@ apply_course_tile_map_grid_surface(
     const TrackWorldMesh& mesh,
     std::array<double, 2> world_position) noexcept;
 
+// Returns the nearest nonnegative intersection between a ray and the exact
+// heightfield triangles used by the native track renderer.
+[[nodiscard]] std::optional<std::array<double, 3>>
+intersect_course_terrain_ray(
+    const TrackWorldMesh& mesh, std::array<double, 3> ray_origin,
+    std::array<double, 3> ray_direction) noexcept;
+
 // Places a top-down camera over the source-grid location at the center of a
 // raster viewport. One world unit equals one map cell.
 [[nodiscard]] std::optional<std::array<double, 5>>

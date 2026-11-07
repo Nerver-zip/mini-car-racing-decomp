@@ -128,9 +128,46 @@ void write_float(std::vector<std::byte>& bytes, std::size_t offset,
     return error != nullptr && error->code == code;
 }
 
+int test_course_terrain_ray_intersection() {
+    mcr::render::TrackWorldMesh mesh;
+    const auto make_vertex = [](std::array<float, 3> position) {
+        mcr::render::TrackRenderVertex vertex;
+        vertex.position = position;
+        return vertex;
+    };
+    mesh.terrain_vertices = {
+        make_vertex({-1.0F, -1.0F, 0.0F}),
+        make_vertex({1.0F, -1.0F, 0.0F}),
+        make_vertex({-1.0F, 1.0F, 0.0F}),
+        make_vertex({1.0F, 1.0F, 0.0F}),
+        make_vertex({-1.0F, -1.0F, -1.0F}),
+        make_vertex({1.0F, -1.0F, -1.0F}),
+        make_vertex({-1.0F, 1.0F, -1.0F}),
+        make_vertex({1.0F, 1.0F, -1.0F}),
+    };
+    mesh.terrain_indices = {0U, 1U, 3U, 0U, 3U, 2U,
+                            4U, 5U, 7U, 4U, 7U, 6U};
+
+    const auto hit = mcr::render::intersect_course_terrain_ray(
+        mesh, {0.25, -0.25, 2.0}, {0.0, 0.0, -1.0});
+    if (!hit || std::abs((*hit)[0] - 0.25) > 1.0e-9 ||
+        std::abs((*hit)[1] + 0.25) > 1.0e-9 ||
+        std::abs((*hit)[2]) > 1.0e-9) {
+        return 31;
+    }
+    if (mcr::render::intersect_course_terrain_ray(
+            mesh, {2.0, 0.0, 2.0}, {0.0, 0.0, -1.0}) ||
+        mcr::render::intersect_course_terrain_ray(
+            mesh, {0.25, -0.25, 2.0}, {0.0, 0.0, 1.0})) {
+        return 32;
+    }
+    return 0;
+}
+
 } // namespace
 
 int main() {
+    if (test_course_terrain_ray_intersection() != 0) return 33;
     const auto bytes = make_course();
     const auto parsed = decode_asphalt_duell_course_payload(bytes);
     const auto* course = std::get_if<AsphaltDuellCoursePayloadView>(&parsed);
@@ -540,6 +577,37 @@ int main() {
     const auto matrices = camera.matrices(1280, 800);
     for (const auto value : matrices.view) {
         if (!std::isfinite(value)) return 16;
+    }
+    camera.set_pose({0.0, 0.0, 0.0}, 0.0, 0.0);
+    const auto center_ray =
+        camera.ray_direction_for_pixel(49.5, 49.5, 100, 100);
+    const auto right_ray =
+        camera.ray_direction_for_pixel(99.5, 49.5, 100, 100);
+    const auto upper_ray =
+        camera.ray_direction_for_pixel(49.5, 0.0, 100, 100);
+    if (!center_ray || std::abs((*center_ray)[0] - 1.0) > 1.0e-9 ||
+        std::abs((*center_ray)[1]) > 1.0e-9 ||
+        std::abs((*center_ray)[2]) > 1.0e-9 || !right_ray ||
+        (*right_ray)[1] >= 0.0 || !upper_ray || (*upper_ray)[2] <= 0.0) {
+        return 34;
+    }
+    if (camera.ray_direction_for_pixel(-1.0, 50.0, 100, 100) ||
+        camera.ray_direction_for_pixel(
+            50.0, 50.0, 0, 100)) {
+        return 35;
+    }
+    camera.set_pose({0.0, 0.0, 0.0}, 90.0, -30.0);
+    const auto yawed_center_ray =
+        camera.ray_direction_for_pixel(49.5, 49.5, 100, 100);
+    const auto yawed_upper_ray =
+        camera.ray_direction_for_pixel(49.5, 0.0, 100, 100);
+    if (!yawed_center_ray || !yawed_upper_ray ||
+        std::abs((*yawed_center_ray)[0]) > 1.0e-9 ||
+        (*yawed_center_ray)[1] <= 0.0 || (*yawed_center_ray)[2] >= 0.0 ||
+        std::abs((*yawed_upper_ray)[0]) > 1.0e-9 ||
+        (*yawed_upper_ray)[1] <= (*yawed_center_ray)[1] ||
+        (*yawed_upper_ray)[2] <= (*yawed_center_ray)[2]) {
+        return 36;
     }
     camera.reset();
     if (camera.position() != initial_position || camera.yaw_degrees() != 90.0 ||

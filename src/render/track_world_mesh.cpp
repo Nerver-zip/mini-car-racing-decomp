@@ -538,6 +538,112 @@ std::optional<double> sample_course_terrain_height(
     return height;
 }
 
+std::optional<std::array<double, 3>> intersect_course_terrain_ray(
+    const TrackWorldMesh& mesh, std::array<double, 3> ray_origin,
+    std::array<double, 3> ray_direction) noexcept {
+    for (const auto coordinate : ray_origin) {
+        if (!std::isfinite(coordinate)) return std::nullopt;
+    }
+    for (const auto component : ray_direction) {
+        if (!std::isfinite(component)) return std::nullopt;
+    }
+    if (mesh.terrain_indices.size() % 3U != 0U) return std::nullopt;
+
+    const auto dot = [](const std::array<double, 3>& left,
+                        const std::array<double, 3>& right) noexcept {
+        return left[0] * right[0] + left[1] * right[1] + left[2] * right[2];
+    };
+    const auto cross = [](const std::array<double, 3>& left,
+                          const std::array<double, 3>& right) noexcept {
+        return std::array<double, 3>{
+            left[1] * right[2] - left[2] * right[1],
+            left[2] * right[0] - left[0] * right[2],
+            left[0] * right[1] - left[1] * right[0],
+        };
+    };
+    if (dot(ray_direction, ray_direction) <= 1.0e-24) return std::nullopt;
+
+    constexpr double edge_epsilon = 1.0e-10;
+    auto closest_distance = std::numeric_limits<double>::infinity();
+    std::optional<std::array<double, 3>> closest_hit;
+    for (std::size_t index = 0U; index < mesh.terrain_indices.size();
+         index += 3U) {
+        const auto first_index = mesh.terrain_indices[index];
+        const auto second_index = mesh.terrain_indices[index + 1U];
+        const auto third_index = mesh.terrain_indices[index + 2U];
+        if (first_index >= mesh.terrain_vertices.size() ||
+            second_index >= mesh.terrain_vertices.size() ||
+            third_index >= mesh.terrain_vertices.size()) {
+            continue;
+        }
+        const auto to_double = [](const TrackRenderVertex& vertex) {
+            return std::array<double, 3>{
+                static_cast<double>(vertex.position[0]),
+                static_cast<double>(vertex.position[1]),
+                static_cast<double>(vertex.position[2]),
+            };
+        };
+        const auto first = to_double(mesh.terrain_vertices[first_index]);
+        const auto second = to_double(mesh.terrain_vertices[second_index]);
+        const auto third = to_double(mesh.terrain_vertices[third_index]);
+        if (!std::isfinite(first[0]) || !std::isfinite(first[1]) ||
+            !std::isfinite(first[2]) || !std::isfinite(second[0]) ||
+            !std::isfinite(second[1]) || !std::isfinite(second[2]) ||
+            !std::isfinite(third[0]) || !std::isfinite(third[1]) ||
+            !std::isfinite(third[2])) {
+            continue;
+        }
+
+        const std::array<double, 3> edge_one{
+            second[0] - first[0], second[1] - first[1],
+            second[2] - first[2]};
+        const std::array<double, 3> edge_two{
+            third[0] - first[0], third[1] - first[1],
+            third[2] - first[2]};
+        const auto direction_cross_edge = cross(ray_direction, edge_two);
+        const auto determinant = dot(edge_one, direction_cross_edge);
+        if (!std::isfinite(determinant) ||
+            std::abs(determinant) <= edge_epsilon) {
+            continue;
+        }
+        const auto inverse_determinant = 1.0 / determinant;
+        const std::array<double, 3> origin_delta{
+            ray_origin[0] - first[0], ray_origin[1] - first[1],
+            ray_origin[2] - first[2]};
+        const auto barycentric_u =
+            dot(origin_delta, direction_cross_edge) * inverse_determinant;
+        if (barycentric_u < -edge_epsilon ||
+            barycentric_u > 1.0 + edge_epsilon) {
+            continue;
+        }
+        const auto delta_cross_edge = cross(origin_delta, edge_one);
+        const auto barycentric_v =
+            dot(ray_direction, delta_cross_edge) * inverse_determinant;
+        if (barycentric_v < -edge_epsilon ||
+            barycentric_u + barycentric_v > 1.0 + edge_epsilon) {
+            continue;
+        }
+        const auto distance = dot(edge_two, delta_cross_edge) *
+                              inverse_determinant;
+        if (!std::isfinite(distance) || distance < 0.0 ||
+            distance >= closest_distance) {
+            continue;
+        }
+        const std::array<double, 3> hit{
+            ray_origin[0] + ray_direction[0] * distance,
+            ray_origin[1] + ray_direction[1] * distance,
+            ray_origin[2] + ray_direction[2] * distance,
+        };
+        if (!std::isfinite(hit[0]) || !std::isfinite(hit[1]) ||
+            !std::isfinite(hit[2])) {
+            continue;
+        }
+        closest_distance = distance;
+        closest_hit = hit;
+    }
+    return closest_hit;
+}
+
 std::optional<std::array<double, 5>>
 make_course_tile_map_camera_pose(
     const AsphaltDuellCourseTileMapOverview& overview,

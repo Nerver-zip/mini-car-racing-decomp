@@ -3,6 +3,7 @@
 #include "mcr/render/orbit_camera.hpp"
 
 #include <array>
+#include <optional>
 
 namespace mcr::render {
 
@@ -18,6 +19,11 @@ public:
 
     [[nodiscard]] CameraMatrices matrices(int viewport_width,
                                           int viewport_height) const noexcept;
+    // Returns the world-space view ray through a pixel in this camera's
+    // 60-degree perspective viewport.
+    [[nodiscard]] std::optional<std::array<double, 3>> ray_direction_for_pixel(
+        double pixel_x, double pixel_y, int viewport_width,
+        int viewport_height) const noexcept;
     [[nodiscard]] std::array<double, 3> position() const noexcept {
         return position_;
     }

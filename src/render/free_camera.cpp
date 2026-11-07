@@ -138,4 +138,41 @@ CameraMatrices FreeCamera::matrices(int viewport_width,
             perspective(static_cast<double>(width) / height), 0.05F, 200.0F};
 }
 
+std::optional<std::array<double, 3>> FreeCamera::ray_direction_for_pixel(
+    double pixel_x, double pixel_y, int viewport_width,
+    int viewport_height) const noexcept {
+    if (viewport_width <= 0 || viewport_height <= 0 ||
+        !std::isfinite(pixel_x) || !std::isfinite(pixel_y) || pixel_x < 0.0 ||
+        pixel_y < 0.0 || pixel_x >= static_cast<double>(viewport_width) ||
+        pixel_y >= static_cast<double>(viewport_height)) {
+        return std::nullopt;
+    }
+
+    const auto width = static_cast<double>(viewport_width);
+    const auto height = static_cast<double>(viewport_height);
+    const auto aspect = width / height;
+    const auto normalized_x = 2.0 * (pixel_x + 0.5) / width - 1.0;
+    const auto normalized_y = 1.0 - 2.0 * (pixel_y + 0.5) / height;
+    const auto tangent_half_fov =
+        std::tan(std::numbers::pi_v<double> / 6.0);
+    constexpr auto radians_per_degree =
+        std::numbers::pi_v<double> / 180.0;
+    const auto yaw = yaw_degrees_ * radians_per_degree;
+    const auto pitch = pitch_degrees_ * radians_per_degree;
+    const auto forward = forward_vector(yaw_degrees_, pitch_degrees_);
+    const Vec3 right{std::sin(yaw), -std::cos(yaw), 0.0};
+    const Vec3 up{-std::cos(yaw) * std::sin(pitch),
+                  -std::sin(yaw) * std::sin(pitch), std::cos(pitch)};
+    const Vec3 direction{
+        forward[0] + right[0] * normalized_x * aspect * tangent_half_fov +
+            up[0] * normalized_y * tangent_half_fov,
+        forward[1] + right[1] * normalized_x * aspect * tangent_half_fov +
+            up[1] * normalized_y * tangent_half_fov,
+        forward[2] + up[2] * normalized_y * tangent_half_fov,
+    };
+    const auto length = std::sqrt(dot(direction, direction));
+    if (!std::isfinite(length) || length <= 1.0e-12) return std::nullopt;
+    return normalized(direction);
+}
+
 } // namespace mcr::render

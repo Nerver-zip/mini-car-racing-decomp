@@ -112,10 +112,13 @@ The free-camera view includes a live mini-map built from the decoded average
 tile colors. Its marker follows the camera through the same inferred
 world-to-raster mapping and disappears outside the populated tile-map bounds;
 press `N` to hide or restore it. In heightfield view, click a populated tile
-with a valid heightfield projection to move the free camera there. Unmapped
-cells leave the camera unchanged. In the direct source-grid view, clicks can
-select any cell on the map plane. It is a navigation aid, not an original-game
-overlay.
+with a valid heightfield projection to move the free camera there. Left-click
+the visible heightfield to intersect the rendered terrain triangles and move
+the camera above that point, at 8 units in survey mode or 2.5 units in low-angle
+mode. This is a viewer control, not original-game input behavior. Unmapped
+mini-map cells leave the camera unchanged. In the direct source-grid view,
+mini-map clicks can select any cell on the map plane. It is a navigation aid,
+not an original-game overlay.
 For non-square maps, the heading follows the shorter raster axis toward the
 map interior; this navigation heuristic is not an original camera pose.
 Coordinate axes start hidden in the textured preview and `X` toggles them.
@@ -149,6 +152,7 @@ that run.
 | V | Switch between the raster and free camera. |
 | G | In heightfield view, toggle the survey and low-angle terrain-following presets. |
 | N / click the mini-map | Show or hide the live course mini-map; select a projectable populated tile in heightfield view or any tile in source-grid view. |
+| Free-camera view: left-click terrain | Move above the nearest intersected heightfield point, preserving camera yaw and pitch. |
 | Free-camera view: WASD, Q/E | Move across the heightfield and change altitude; low-angle mode follows terrain while keeping at least 2.5 world units of clearance. |
 | Free-camera view: hold right mouse | Turn the camera with mouse movement. |
 | Shift | Move faster in free-camera view. |
