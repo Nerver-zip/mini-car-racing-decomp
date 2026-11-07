@@ -51,10 +51,12 @@ struct AsphaltDuellCourseTileMapOverview {
     std::int32_t minimum_column{};
     std::size_t minimum_row{};
     std::vector<std::uint16_t> pixels;
-    // Full RGB565 tile pixels in row-major map order (16 x 16 source pixels
-    // per map cell). Empty when the bounded texture-size limit is exceeded.
+    // RGB565 source-tile pixels in row-major map order. The output resolution
+    // per map cell is recorded below (16, 8, 4, 2, or 1 pixels per side) and
+    // is reduced as needed to stay within the bounded texture size.
     std::size_t tile_texture_width{};
     std::size_t tile_texture_height{};
+    std::size_t tile_texture_pixels_per_cell{};
     std::vector<std::uint16_t> tile_texture_pixels;
     // One for decoded tile references; zero for empty references and cells
     // outside the row bounds. Kept separate because a real tile may average

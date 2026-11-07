@@ -86,7 +86,7 @@ void fill_overview_texture_cell(
     AsphaltDuellCourseTileMapOverview& overview,
     std::size_t cell_x, std::size_t cell_y, std::uint16_t pixel) {
     if (overview.tile_texture_pixels.empty()) return;
-    const auto scale = asphalt_duell_tile_pixel_dimension;
+    const auto scale = overview.tile_texture_pixels_per_cell;
     for (std::size_t y = 0U; y < scale; ++y) {
         const auto row_offset = (cell_y * scale + y) *
                                 overview.tile_texture_width + cell_x * scale;
@@ -101,15 +101,41 @@ void copy_overview_texture_cell(
     std::size_t cell_x, std::size_t cell_y,
     const AsphaltDuellRgb565Tile& tile) {
     if (overview.tile_texture_pixels.empty()) return;
-    const auto scale = asphalt_duell_tile_pixel_dimension;
+    const auto scale = overview.tile_texture_pixels_per_cell;
+    const auto source_block = asphalt_duell_tile_pixel_dimension / scale;
+    const auto source_pixels_per_output = source_block * source_block;
     for (std::size_t y = 0U; y < scale; ++y) {
-        const auto source_offset = y * scale;
         const auto destination_offset = (cell_y * scale + y) *
                                         overview.tile_texture_width + cell_x * scale;
-        std::copy_n(tile.begin() + static_cast<std::ptrdiff_t>(source_offset),
-                    scale,
-                    overview.tile_texture_pixels.begin() +
-                        static_cast<std::ptrdiff_t>(destination_offset));
+        for (std::size_t x = 0U; x < scale; ++x) {
+            std::uint32_t red_sum{};
+            std::uint32_t green_sum{};
+            std::uint32_t blue_sum{};
+            for (std::size_t block_y = 0U; block_y < source_block; ++block_y) {
+                for (std::size_t block_x = 0U; block_x < source_block; ++block_x) {
+                    const auto source_x = x * source_block + block_x;
+                    const auto source_y = y * source_block + block_y;
+                    const auto pixel = tile[source_y *
+                                                asphalt_duell_tile_pixel_dimension +
+                                            source_x];
+                    red_sum += (pixel >> 11U) & 0x1fU;
+                    green_sum += (pixel >> 5U) & 0x3fU;
+                    blue_sum += pixel & 0x1fU;
+                }
+            }
+            const auto red =
+                (red_sum + source_pixels_per_output / 2U) /
+                source_pixels_per_output;
+            const auto green =
+                (green_sum + source_pixels_per_output / 2U) /
+                source_pixels_per_output;
+            const auto blue =
+                (blue_sum + source_pixels_per_output / 2U) /
+                source_pixels_per_output;
+            overview.tile_texture_pixels[destination_offset + x] =
+                static_cast<std::uint16_t>((red << 11U) | (green << 5U) |
+                                           blue);
+        }
     }
 }
 
@@ -372,23 +398,26 @@ render_asphalt_duell_course_tile_map_overview_rgb565(
         overview.width * overview.height,
         asphalt_duell_overview_unpopulated_pixel);
     overview.tile_cell_coverage.assign(overview.width * overview.height, 0U);
-    constexpr auto tile_dimension = asphalt_duell_tile_pixel_dimension;
-    if (overview.width <= std::numeric_limits<std::size_t>::max() /
-                              tile_dimension &&
-        overview.height <= std::numeric_limits<std::size_t>::max() /
-                               tile_dimension) {
-        const auto texture_width = overview.width * tile_dimension;
-        const auto texture_height = overview.height * tile_dimension;
-        if (texture_width <= std::numeric_limits<std::size_t>::max() /
-                                 texture_height &&
-            texture_width * texture_height <=
-                maximum_overview_texture_pixels) {
-            overview.tile_texture_width = texture_width;
-            overview.tile_texture_height = texture_height;
-            overview.tile_texture_pixels.assign(
-                texture_width * texture_height,
-                asphalt_duell_overview_unpopulated_pixel);
+    for (auto scale = asphalt_duell_tile_pixel_dimension; scale > 0U;
+         scale /= 2U) {
+        if (overview.width > std::numeric_limits<std::size_t>::max() / scale ||
+            overview.height > std::numeric_limits<std::size_t>::max() / scale) {
+            continue;
         }
+        const auto texture_width = overview.width * scale;
+        const auto texture_height = overview.height * scale;
+        if (texture_width > std::numeric_limits<std::size_t>::max() /
+                                texture_height ||
+            texture_width * texture_height > maximum_overview_texture_pixels) {
+            continue;
+        }
+        overview.tile_texture_width = texture_width;
+        overview.tile_texture_height = texture_height;
+        overview.tile_texture_pixels_per_cell = scale;
+        overview.tile_texture_pixels.assign(
+            texture_width * texture_height,
+            asphalt_duell_overview_unpopulated_pixel);
+        break;
     }
     std::unordered_map<std::size_t, std::uint16_t> average_color_cache;
     std::unordered_map<std::size_t, AsphaltDuellRgb565Tile> tile_raster_cache;

@@ -224,18 +224,21 @@ Established for the pinned course resources and renderer path:
   See the
   [stage-2 evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md#camera-aligned-liga-a-stage-2-background-comparison-2026-11-06).
 - **Native output:** the viewer displays a navigable partial source-derived
-  tile raster for the 35 confirmed Liga A–G stages, five per Liga, and retains
-  a separate diagnostic height/triangle free-camera view. Stage browsing stops
-  at A1 and G5; unverified selector candidates are outside this viewer pass.
-  Resources 0, 1, and 2 start at their captured original camera states;
-  resources 3–34 start at the viewport with the most referenced DAT tile cells,
-  with ties favoring the whole-map centroid. These map-derived navigation
-  starts are not original camera states. The viewer reports cell and pixel
-  coverage so valid black tile output can be separated from empty references,
-  unpopulated map cells, and uncovered pixels. All 35 current starting views
-  have complete tile references (1,230/1,230 cells for resources 0-2 and
-  1,160/1,160 for resources 3-34), with no unpopulated cells, empty references,
-  or uncovered black pixels. A whole-course overview averages each decoded
+  tile raster for the 35 confirmed Liga A–G stages, five per Liga, and a
+  textured free-camera surface over the decoded heightfield. Stage browsing
+  stops at A1 and G5; unverified selector candidates are outside this viewer
+  pass. Resources 0, 1, and 2 use their captured raster-camera positions;
+  resources 3–34 use a tile-coverage navigation start. Resetting the free camera
+  projects the corresponding raster viewport center onto the heightfield using
+  the same inferred map placement as its texture. These are not recovered 3D
+  camera states. A canonical-hash-checked native startup sweep rendered all 35
+  resources and uploaded decoded tile textures, downsampling large maps per
+  tile when needed. The viewer reports cell and pixel coverage so valid black
+  tile output can be separated from empty references, unpopulated map cells,
+  and uncovered pixels. All 35 current raster starting views have complete
+  tile references (1,230/1,230 cells for resources 0-2 and 1,160/1,160 for
+  resources 3-34), with no unpopulated cells, empty references, or uncovered
+  black pixels. A whole-course overview averages each decoded
   tile's RGB565 output into a map cell and supports click-to-recenter navigation;
   it is not an original rendering mode or 3D output. The 35
   per-stage original/native panels cover exactly five stages per Liga for
@@ -313,14 +316,17 @@ Not established:
 
 The resulting claim: the visible course tile-raster path runs before generic
 object submission in an active-race frame and is partially reconstructed in
-the native viewer. Camera-aligned background results are 293,081/294,400
+the native viewer. Its free-camera tile-map transform remains inferred and is
+not evidence of original 3D parity. Camera-aligned background results are
+293,081/294,400
 pixels for resource 0, 293,397/294,400 for resource 1, and 294,350/294,400
 for resource 2; their 1,319, 1,003, and 50 differences remain open. Liga A
 through Liga G stages 1–5 map in order to resources 0–4, 5–9, 10–14, 15–19,
 20–24, 25–29, and 30–34 through complete post-confirmation entry reads. The
 native viewer now browses only those 35 confirmed stages. A complete native
-three-dimensional course remains blocked on mapping a static scenery object's
-resource, transform, and material/draw path. Native reproduction of the car
+three-dimensional course remains blocked on verifying the tile-map-to-world
+transform and mapping a static scenery object's resource, transform, and
+material/draw path. Native reproduction of the car
 and HUD, camera-aligned comparisons for other A–G stages, and classifying the
 exact visual content and asset/material source of the dynamic type-2 object
 remain open.

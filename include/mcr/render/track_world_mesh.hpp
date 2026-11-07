@@ -69,4 +69,14 @@ apply_course_tile_map_projection(
     TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview) noexcept;
 
+// Places the free camera over the center of a source-raster viewport after
+// applying the same inferred tile-map projection used by the heightfield
+// texture. This is a navigation start, not a recovered game camera transform.
+[[nodiscard]] std::optional<std::array<double, 5>>
+make_inferred_course_free_camera_pose(
+    const TrackWorldMesh& mesh,
+    const AsphaltDuellCourseTileMapOverview& overview,
+    std::array<std::int32_t, 2> raster_camera_pixels,
+    std::size_t viewport_width, std::size_t viewport_height) noexcept;
+
 } // namespace mcr::render

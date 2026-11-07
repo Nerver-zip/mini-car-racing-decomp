@@ -1672,14 +1672,28 @@ are unpopulated. The viewer decodes the full 16×16 RGB565 pixels of each
 referenced tile into a 5,184×1,360 texture and draws that texture over a
 centered, aspect-preserving area of the heightfield with `T`. Empty and
 unpopulated cells use the same magenta and gray markers as the 2D overview.
-The free-camera reset uses an elevated oblique pose that shows the road and
-surrounding tile imagery together; navigation remains available through
-WASD, Q/E, and mouse-look.
+The free-camera reset maps the center of the selected 640×460 raster viewport
+through the same centered, aspect-preserving projection used by the tile
+surface. Resources 0-2 use their observed raster-camera positions; resources
+3-34 use their tile-coverage navigation starts. The camera then uses a fixed
+navigation heading and pitch. This makes reset track-specific but does not
+recover an original 3D camera state.
 On resources 1 and 2, the corresponding full-resolution textures are
 4,960×2,528 and 5,488×1,664. The captured resource-0 view also showed its
 270 indexed course faces as a loop-shaped orange surface with `M` enabled.
 That is a diagnostic draw of the existing face records, not evidence of their
 original material or road draw path.
+
+**Observed in native startup captures:** the initial 16M-pixel cap forced
+average-color fallback on 14 of 35 maps. The overview builder now downsamples
+each RGB565 tile to 8, 4, 2, or 1 pixel per side when 16×16 would exceed that
+bound. Empty and unpopulated markers survive downsampling. After this change,
+a hash-checked Xvfb/Mesa sweep rendered one frame and uploaded a source-tile
+texture for all 35 confirmed Liga A-G resources. Resource 0 uploaded
+5,184×1,360 at 16 pixels per tile; resource 14 uploaded 3,616×1,384 at 8
+pixels per tile. These results establish native loading and texture upload,
+not an original 3D transform or rendering match. A local resource-14 capture
+is `analysis/raw/mcr07/pr-evidence/native-course-surface-liga-c5-8px.png`.
 
 **Inference, limited to the preview:** the source tile-map rectangle is mapped
 to a centered area of the heightfield while preserving its aspect ratio. The

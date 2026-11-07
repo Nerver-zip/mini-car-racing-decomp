@@ -204,6 +204,7 @@ int test_source_derived_tile_map_overview() {
     }
     if (overview->tile_texture_width != 32U ||
         overview->tile_texture_height != 48U ||
+        overview->tile_texture_pixels_per_cell != 16U ||
         overview->tile_texture_pixels.size() != 1536U) {
         return fail("overview should retain full-resolution RGB565 tile pixels");
     }
@@ -221,6 +222,92 @@ int test_source_derived_tile_map_overview() {
             render::asphalt_duell_overview_unpopulated_pixel ||
         overview->tile_texture_pixels[32U * 32U] != tile[0U]) {
         return fail("full tile texture should mark empty cells and preserve map row order");
+    }
+    return 0;
+}
+
+int test_large_course_overview_downsamples_source_tiles() {
+    constexpr std::size_t map_width = 2048U;
+    constexpr std::size_t map_height = 33U;
+    constexpr std::size_t map_cell_count = map_width * map_height;
+    constexpr std::size_t pattern_offset = map_cell_count * sizeof(std::uint32_t);
+    const auto direct_encoded = make_zero_pattern_resource();
+    std::vector<std::byte> encoded(pattern_offset + direct_encoded.size() - 4U);
+    auto encoded_span = std::span<std::byte>(encoded);
+    for (std::size_t cell = 0U; cell < map_cell_count; ++cell) {
+        write_u32_le(encoded_span, cell * sizeof(std::uint32_t),
+                     static_cast<std::uint32_t>(pattern_offset));
+    }
+    std::copy(direct_encoded.begin() + 4U, direct_encoded.end(),
+              encoded.begin() + static_cast<std::ptrdiff_t>(pattern_offset));
+    const auto empty_cell = map_width - 1U;
+    write_u32_le(encoded_span, empty_cell * sizeof(std::uint32_t), 0xffffffffU);
+
+    formats::AsphaltDuellCoursePayloadView course;
+    course.encoded = encoded;
+    course.header_words[2U] = 64U;
+    for (std::size_t row = 0U; row < map_height; ++row) {
+        const auto row_cell_count = row + 1U == map_height
+                                        ? map_width - 1U
+                                        : map_width;
+        course.tile_map_rows[row] = {
+            0, static_cast<std::int32_t>(row_cell_count - 1U),
+            row * map_width * sizeof(std::uint32_t), row_cell_count};
+        course.tile_map_cell_count += row_cell_count;
+    }
+
+    const auto fields = rgb565_fields();
+    const auto source_tile = direct_tile(direct_encoded, fields);
+    const auto result = render::render_asphalt_duell_course_tile_map_overview_rgb565(
+        course, fields);
+    const auto* overview =
+        std::get_if<render::AsphaltDuellCourseTileMapOverview>(&result);
+    constexpr std::size_t expected_scale = 8U;
+    constexpr std::size_t expected_width = map_width * expected_scale;
+    constexpr std::size_t expected_height = map_height * expected_scale;
+    if (overview == nullptr ||
+        overview->tile_texture_pixels_per_cell != expected_scale ||
+        overview->tile_texture_width != expected_width ||
+        overview->tile_texture_height != expected_height ||
+        overview->tile_texture_pixels.size() != expected_width * expected_height ||
+        overview->empty_pattern_reference_cells != 1U ||
+        overview->unpopulated_map_cells != 1U) {
+        return fail("large tile maps should select a bounded 8x8 source-tile texture");
+    }
+
+    for (std::size_t y = 0U; y < expected_scale; ++y) {
+        for (std::size_t x = 0U; x < expected_scale; ++x) {
+            std::uint32_t red_sum{};
+            std::uint32_t green_sum{};
+            std::uint32_t blue_sum{};
+            for (std::size_t block_y = 0U; block_y < 2U; ++block_y) {
+                for (std::size_t block_x = 0U; block_x < 2U; ++block_x) {
+                    const auto pixel = source_tile[(y * 2U + block_y) * 16U +
+                                                   x * 2U + block_x];
+                    red_sum += (pixel >> 11U) & 0x1fU;
+                    green_sum += (pixel >> 5U) & 0x3fU;
+                    blue_sum += pixel & 0x1fU;
+                }
+            }
+            const auto expected = static_cast<std::uint16_t>(
+                (((red_sum + 2U) / 4U) << 11U) |
+                (((green_sum + 2U) / 4U) << 5U) |
+                ((blue_sum + 2U) / 4U));
+            if (overview->tile_texture_pixels[y * expected_width + x] !=
+                expected) {
+                return fail("downsampled texture should average source RGB565 blocks");
+            }
+        }
+    }
+
+    const auto empty_cell_offset = map_width * expected_scale - expected_scale;
+    const auto last_row_offset = (map_height - 1U) * expected_scale * expected_width +
+                                 empty_cell_offset;
+    if (overview->tile_texture_pixels[empty_cell_offset] !=
+            render::asphalt_duell_overview_empty_reference_pixel ||
+        overview->tile_texture_pixels[last_row_offset] !=
+            render::asphalt_duell_overview_unpopulated_pixel) {
+        return fail("downsampled texture should retain empty and unpopulated markers");
     }
     return 0;
 }
@@ -646,6 +733,7 @@ int compare_runtime_target(const std::filesystem::path& dat_path,
 int main(int argc, char** argv) {
     if (test_single_tile_composition() != 0) return 1;
     if (test_source_derived_tile_map_overview() != 0) return 1;
+    if (test_large_course_overview_downsamples_source_tiles() != 0) return 1;
     if (test_empty_references_and_unpopulated_map_cells() != 0) return 1;
     if (test_empty_and_malformed_cells() != 0) return 1;
 

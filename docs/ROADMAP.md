@@ -199,9 +199,14 @@ The detailed static/runtime evidence and dated research chronology remain in
 The original course background renderer is traced: `FUN_0044bd80` draws course
 tile patterns to a 640×460 RGB565 target before the generic scene pass. The
 native viewer now displays the portable tile-map composition by default and
-retains its diagnostic free-camera view. An earlier inventory captured 50
-static selector-table candidates; the current viewer intentionally exposes
-only the 35 owner-confirmed Liga A–G stages, five per Liga, as resources 0–34.
+has a textured free-camera surface that reuses decoded source tile pixels over
+the heightfield. The free-camera reset maps each selected raster-start center
+through the inferred tile-map projection. A bounded runtime sweep rendered all
+35 confirmed A–G resources and uploaded source-tile textures, downsampling
+large maps per tile to stay within the texture-size bound. This is an
+exploration pose, not the game's recovered 3D transform. An earlier inventory
+captured 50 static selector-table candidates; the current viewer intentionally
+exposes only the 35 owner-confirmed Liga A–G stages, five per Liga, as resources 0–34.
 Resources 0–2 use observed cameras. Resources 3–34 start at the viewport with
 the most referenced DAT tile cells, with ties favoring the whole-map centroid;
 these navigation starts are not claimed as original cameras. All 35 starting
@@ -443,13 +448,15 @@ See the [course-world format](../formats/ASPHALT-DUELL-COURSE-WORLD.md),
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md),
 [selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md),
 and [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md). The next implementation step
-is an evidence-backed 3D addition for resource 0. The current type-2 scene
-sample has no identified visual asset or material binding, and the course face
-table is tied to collision and spatial queries only. A static scene-list entry
-must be traced to its DAT resource, transform, and texture/material input before
-the native renderer can add it faithfully. Keep the viewer and subsequent
-camera work within the confirmed A–G stages; the owner-described Moon track is
-deferred from this pass.
+is to verify a source-supported transform between the resource-0 tile map and
+heightfield, then use that transform to align the tile surface with the course
+face geometry if the data supports it. The current type-2 scene sample has no
+identified visual asset or material binding, and the course face table is tied
+to collision and spatial queries only. A static scene-list entry must be traced
+to its DAT resource, transform, and texture/material input before the native
+renderer can add it faithfully. Keep the viewer and subsequent camera work
+within the confirmed A–G stages; the owner-described Moon track is deferred
+from this pass.
 
 ## M2 — Native vertical slice (weeks)
 

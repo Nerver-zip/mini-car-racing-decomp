@@ -394,10 +394,51 @@ void replace_course_scene(
         course.world_mesh, overview.tile_texture_width,
         overview.tile_texture_height, overview.tile_texture_pixels);
     std::cout << "course_3d_tile_texture="
-              << (texture_uploaded ? "full-rgb565-source-tiles"
+              << (texture_uploaded ? "decoded-rgb565-source-tiles"
                                    : "per-vertex-average-fallback")
               << " size=" << overview.tile_texture_width << 'x'
-              << overview.tile_texture_height << '\n';
+              << overview.tile_texture_height
+              << " pixels_per_cell="
+              << overview.tile_texture_pixels_per_cell << '\n';
+}
+
+void reset_course_free_camera(
+    render::FreeCamera& camera,
+    const LoadedCourse& course,
+    const render::AsphaltDuellCourseTileMapOverview& overview,
+    std::array<std::int32_t, 2> raster_camera,
+    const std::optional<std::array<double, 5>>& camera_pose_override) {
+    if (camera_pose_override) {
+        const auto& pose = *camera_pose_override;
+        camera.set_pose({pose[0], pose[1], pose[2]}, pose[3], pose[4]);
+        std::cout << "free_camera_reset=explicit-pose resource="
+                  << course.resource_id << '\n';
+        return;
+    }
+
+    const auto pose = render::make_inferred_course_free_camera_pose(
+        course.world_mesh, overview, raster_camera,
+        course_raster_width, course_raster_height);
+    if (!pose) {
+        camera.reset();
+        std::cout << "free_camera_reset=overview-fallback resource="
+                  << course.resource_id
+                  << " reason=raster-center-has-no-tile-or-heightfield-projection\n";
+        return;
+    }
+
+    camera.set_pose({(*pose)[0], (*pose)[1], (*pose)[2]},
+                    (*pose)[3], (*pose)[4]);
+    std::ostringstream reset_message;
+    reset_message << "free_camera_reset=inferred-raster-location"
+                  << " resource=" << course.resource_id
+                  << " raster_pixels=" << raster_camera[0] << ','
+                  << raster_camera[1]
+                  << " world=" << std::fixed << std::setprecision(3)
+                  << (*pose)[0] << ',' << (*pose)[1] << ',' << (*pose)[2]
+                  << " yaw_pitch=" << (*pose)[3] << ',' << (*pose)[4]
+                  << " transform=inferred\n";
+    std::cout << reset_message.str();
 }
 
 [[nodiscard]] std::vector<std::uint16_t> overview_pixels_with_viewport(
@@ -522,16 +563,19 @@ void select_course_candidate(std::ifstream& dat_file,
                                  course_overview,
                              const std::optional<std::array<std::int32_t, 2U>>&
                                  raster_camera_override,
+                             const std::optional<std::array<double, 5>>&
+                                 camera_pose_override,
                              double raster_zoom_default) {
     if (!app::is_confirmed_liga_course_resource(resource_id)) return;
     if (resource_id == loaded.resource_id) return;
     loaded = load_course(dat_file, index, resource_id);
     course_overview = make_course_overview(loaded);
     replace_course_scene(renderer, loaded, *course_overview);
-    camera.reset();
     const auto start = app::course_raster_start(
         resource_id, loaded.payload, course_raster_width, course_raster_height);
     const auto reset_camera = raster_camera_override.value_or(start.position);
+    reset_course_free_camera(camera, loaded, *course_overview, reset_camera,
+                             camera_pose_override);
     raster_view = {reset_camera[0], reset_camera[1], 1.0};
     raster_view.set_zoom(raster_zoom_default, course_raster_width,
                          course_raster_height);
@@ -568,11 +612,8 @@ int run_viewer(const Options& options) {
     auto raster_coverage = update_course_raster(
         renderer, loaded, raster_view, raster_camera_source);
     render::FreeCamera camera;
-    camera.reset();
-    if (options.camera_pose) {
-        const auto& pose = *options.camera_pose;
-        camera.set_pose({pose[0], pose[1], pose[2]}, pose[3], pose[4]);
-    }
+    reset_course_free_camera(camera, loaded, *course_overview,
+                             initial_raster_camera, options.camera_pose);
 
     bool running = true;
     bool looking = false;
@@ -715,7 +756,13 @@ int run_viewer(const Options& options) {
                                 renderer, loaded, raster_view,
                                 raster_camera_source);
                         } else {
-                            camera.reset();
+                            const auto start = app::course_raster_start(
+                                loaded.resource_id, loaded.payload,
+                                course_raster_width, course_raster_height);
+                            reset_course_free_camera(
+                                camera, loaded, *course_overview,
+                                options.raster_camera.value_or(start.position),
+                                options.camera_pose);
                         }
                     }
                     else if (key == SDLK_V) {
@@ -770,7 +817,8 @@ int run_viewer(const Options& options) {
                                 camera, raster_view,
                                 raster_camera_source, raster_coverage,
                                 course_overview,
-                                options.raster_camera, options.raster_zoom);
+                                options.raster_camera, options.camera_pose,
+                                options.raster_zoom);
                         }
                     } else if (key >= SDLK_0 && key <= SDLK_9) {
                         const auto selection = static_cast<std::size_t>(key - SDLK_0);
@@ -783,6 +831,7 @@ int run_viewer(const Options& options) {
                                                 raster_camera_source, raster_coverage,
                                                 course_overview,
                                                 options.raster_camera,
+                                                options.camera_pose,
                                                 options.raster_zoom);
                     }
                 }

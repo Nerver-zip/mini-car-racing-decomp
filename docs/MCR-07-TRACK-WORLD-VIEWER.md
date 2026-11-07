@@ -1,6 +1,6 @@
 ---
 title: "MCR-07 Native Course Viewer"
-summary: "Navigate the 35 verified Liga A-G stages with the native raster viewer, whole-course tile overview, and black-region coverage diagnostics."
+summary: "Navigate the 35 verified Liga A-G stages with the native raster and textured free-camera course-surface views, whole-course tile overview, and black-region diagnostics."
 category: guide
 status: current
 tags:
@@ -70,16 +70,25 @@ build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 
 `--track` accepts only verified resources 0-34. `--overview` starts in the
 whole-course tile-map view. `--free-camera` opens the 3D course-surface view;
-`--diagnostic` remains an alias. In that view, `T` draws the decoded 16×16
-RGB565 pixels for each source tile over a centered, aspect-preserving area of
-the heightfield. Empty references are magenta and unpopulated cells are gray.
-The map-to-heightfield placement is inferred because the source coordinate
-relationship is not established. This provides a navigable 3D view of decoded
-course imagery; it does not establish the original 3D material mapping. The
-free-camera reset starts from an elevated oblique view that shows the course
-surface. Press `M` to enable the indexed course-face records as a solid orange
-diagnostic surface. It starts off because its alignment with the tile map is
-not established.
+`--diagnostic` remains an alias. In that view, `T` draws decoded RGB565 source
+tiles over a centered, aspect-preserving area of the heightfield. The texture
+uses 16 pixels per tile when it fits the 16M-pixel bound, then downsamples each
+tile to 8, 4, 2, or 1 pixel per side as needed. The viewer retains source tile
+imagery for the confirmed A-G resources; unsupported GPU texture sizes use the
+average-color fallback. Empty references are magenta and unpopulated cells are
+gray. The map-to-heightfield placement is inferred because the source
+coordinate relationship is not established. This provides a navigable 3D view
+of decoded course imagery; it does not establish the original 3D material
+mapping.
+
+The free-camera reset maps the center of the raster start onto the course
+surface. Resources 0-2 use their observed raster cameras; resources 3-34 use
+the tile-coverage navigation starts described above. The resulting position
+uses the same inferred map projection as the tile surface, with a fixed
+navigation heading and pitch. It is not a recovered original 3D camera state.
+Pass `--camera X Y Z YAW PITCH` to supply a free-camera pose. Press `M` to
+enable the indexed course-face records as a solid orange diagnostic surface.
+It starts off because its alignment with the tile map is not established.
 Resource 0's face records form a clear looped shape above the heightfield. The
 face table is established on collision and spatial-query paths, so its display
 does not establish the original game's road draw path or material. Pass
@@ -98,7 +107,7 @@ does not establish the original game's road draw path or material. Pass
 | Comma / period | Browse the previous / next confirmed A-G stage; browsing stops at A1 and G5. |
 | 0-9 | Load that resource directly. |
 | O | Toggle the whole-course tile overview. Click a map cell to recenter the detail raster there. |
-| R | In raster view, reset to the selected resource's observed camera or tile-coverage navigation start and starting zoom. In free-camera view, reset to the elevated course overview pose. |
+| R | In raster view, reset to the selected resource's observed camera or tile-coverage navigation start and starting zoom. In free-camera view, reset over the map location corresponding to that start using the inferred projection. |
 | V | Switch between the raster and free-camera course-surface views. |
 | Free-camera view: WASD, Q/E | Move the camera through the course surface. |
 | Free-camera view: hold right mouse | Turn the camera with mouse movement. |
@@ -108,12 +117,12 @@ does not establish the original game's road draw path or material. Pass
 | Escape | Close the viewer. |
 
 The raster view remains the camera-aligned two-dimensional background. The
-free-camera view now renders source tile pixels over the decoded heightfield,
-with inferred map placement. The tile surface and course-face mesh do not yet
-align. A faithful 3D race environment still needs a verified tile-to-world
-transform and a static scenery object's source resource, transform, and
-material/draw path. The course face table is established on collision and
-spatial-query paths only. See the
+free-camera view renders source tile pixels over the decoded heightfield,
+with inferred map placement and per-resource camera starts. The tile surface
+and course-face mesh do not yet align. A faithful 3D race environment still
+needs a verified tile-to-world transform and a static scenery object's source
+resource, transform, and material/draw path. The course face table is
+established on collision and spatial-query paths only. See the
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
 
 ## Headless raster capture

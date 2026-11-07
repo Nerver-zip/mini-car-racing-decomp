@@ -208,6 +208,19 @@ int main() {
             std::array<float, 3>{1.0F, 1.0F, 1.0F}) {
         return 18;
     }
+    const auto inferred_camera_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            overlay_world, tile_overview, {0, 0}, 16U, 16U);
+    if (!inferred_camera_pose ||
+        std::abs((*inferred_camera_pose)[0] - 0.25) > 1.0e-9 ||
+        std::abs((*inferred_camera_pose)[1] - 0.25) > 1.0e-9 ||
+        std::abs((*inferred_camera_pose)[2] - 8.0) > 1.0e-9 ||
+        (*inferred_camera_pose)[3] != 0.0 ||
+        (*inferred_camera_pose)[4] != -52.0 ||
+        mcr::render::make_inferred_course_free_camera_pose(
+            overlay_world, tile_overview, {1024, 1024}, 16U, 16U)) {
+        return 19;
+    }
 
     auto bad_header = bytes;
     bad_header.resize(12U);

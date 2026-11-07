@@ -46,19 +46,26 @@ eGames Mini Car Racing remains out of scope
   color per decoded tile, with empty references and unpopulated cells marked
   separately; clicking a tile recenters the detail raster. This overview is a
   navigation aid, not an original display mode or a 3D reconstruction. In the
-  free-camera course-surface view, `T` toggles full 16×16 RGB565 source tiles
-  over a centered, aspect-preserving area of the decoded heightfield. Empty
-  and unpopulated cells retain visible magenta and gray markers. That placement
+  free-camera course-surface view, `T` toggles decoded RGB565 source tiles over
+  an aspect-preserving area of the heightfield. Tile pixels are downsampled per
+  cell as needed to keep the texture within its 16M-pixel bound. Empty and
+  unpopulated cells retain visible magenta and gray markers. The map placement
   is inferred; the source map-to-heightfield transform and original 3D
   materials remain unknown. `M` displays the indexed course faces as an orange
   diagnostic surface and starts off because its alignment with the tile map is
   unknown. The face-table display does not establish the original road draw
-  path or material. The free-camera reset starts from an elevated oblique view
-  of the source-tile surface.
+  path or material. The free-camera reset places the camera above the map
+  viewport center: it uses captured raster cameras for resources 0-2 and
+  coverage-derived starts for 3-34, passed through the same inferred projection.
+  The resulting position and view angle are navigation aids, not original 3D
+  camera states.
 - At those three observed cameras, the original/native background comparison
   matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
   Their 1,319, 1,003, and 50 differences remain unexplained. The background
   comparison excludes cars, HUD, and dynamic objects.
+- A canonical-hash-checked Xvfb/Mesa sweep rendered all 35 confirmed resources
+  and uploaded each source-tile texture. Maps exceeding full 16×16 resolution
+  keep their tile imagery at a reduced per-cell resolution.
 - Black-region metrics distinguish tile-covered black output, uncovered
   pixels, empty tile references, unpopulated map cells, and a viewport outside
   populated map bounds. All 35 A-G starting views currently have complete tile

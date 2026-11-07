@@ -60,6 +60,73 @@ using Vec3 = std::array<float, 3>;
     };
 }
 
+struct CourseTileMapProjection {
+    double terrain_left{};
+    double terrain_bottom{};
+    double terrain_width{};
+    double terrain_height{};
+    double map_left{};
+    double map_bottom{};
+    double map_width{};
+    double map_height{};
+};
+
+[[nodiscard]] std::optional<CourseTileMapProjection>
+make_course_tile_map_projection(
+    const TrackWorldMesh& mesh,
+    const AsphaltDuellCourseTileMapOverview& overview) noexcept {
+    if (mesh.terrain_vertices.empty() || overview.width == 0U ||
+        overview.height == 0U ||
+        overview.width > std::numeric_limits<std::size_t>::max() /
+                             overview.height ||
+        overview.pixels.size() != overview.width * overview.height ||
+        overview.tile_cell_coverage.size() != overview.pixels.size()) {
+        return std::nullopt;
+    }
+
+    auto terrain_minimum_x = std::numeric_limits<double>::infinity();
+    auto terrain_maximum_x = -std::numeric_limits<double>::infinity();
+    auto terrain_minimum_y = std::numeric_limits<double>::infinity();
+    auto terrain_maximum_y = -std::numeric_limits<double>::infinity();
+    for (const auto& terrain_vertex : mesh.terrain_vertices) {
+        const auto x = static_cast<double>(terrain_vertex.position[0]);
+        const auto y = static_cast<double>(terrain_vertex.position[1]);
+        if (!std::isfinite(x) || !std::isfinite(y)) return std::nullopt;
+        terrain_minimum_x = std::min(terrain_minimum_x, x);
+        terrain_maximum_x = std::max(terrain_maximum_x, x);
+        terrain_minimum_y = std::min(terrain_minimum_y, y);
+        terrain_maximum_y = std::max(terrain_maximum_y, y);
+    }
+    const auto terrain_width = terrain_maximum_x - terrain_minimum_x;
+    const auto terrain_height = terrain_maximum_y - terrain_minimum_y;
+    if (!std::isfinite(terrain_width) || !std::isfinite(terrain_height) ||
+        terrain_width <= 0.0 || terrain_height <= 0.0) {
+        return std::nullopt;
+    }
+
+    const auto tile_world_scale = std::min(
+        terrain_width / static_cast<double>(overview.width),
+        terrain_height / static_cast<double>(overview.height));
+    const auto map_world_width =
+        tile_world_scale * static_cast<double>(overview.width);
+    const auto map_world_height =
+        tile_world_scale * static_cast<double>(overview.height);
+    const auto terrain_center_x =
+        (terrain_minimum_x + terrain_maximum_x) * 0.5;
+    const auto terrain_center_y =
+        (terrain_minimum_y + terrain_maximum_y) * 0.5;
+    return CourseTileMapProjection{
+        terrain_minimum_x,
+        terrain_minimum_y,
+        terrain_width,
+        terrain_height,
+        terrain_center_x - map_world_width * 0.5,
+        terrain_center_y - map_world_height * 0.5,
+        map_world_width,
+        map_world_height,
+    };
+}
+
 } // namespace
 
 TrackWorldMeshResult prepare_track_world_mesh(
@@ -206,55 +273,17 @@ std::optional<CourseTileTerrainOverlayStats>
 apply_course_tile_map_projection(
     TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview) noexcept {
-    if (mesh.terrain_vertices.empty() ||
-        overview.width == 0U || overview.height == 0U ||
-        overview.width > std::numeric_limits<std::size_t>::max() /
-                             overview.height ||
-        overview.pixels.size() != overview.width * overview.height ||
-        overview.tile_cell_coverage.size() != overview.pixels.size()) {
-        return std::nullopt;
-    }
-
-    auto terrain_minimum_x = std::numeric_limits<double>::infinity();
-    auto terrain_maximum_x = -std::numeric_limits<double>::infinity();
-    auto terrain_minimum_y = std::numeric_limits<double>::infinity();
-    auto terrain_maximum_y = -std::numeric_limits<double>::infinity();
-    for (const auto& terrain_vertex : mesh.terrain_vertices) {
-        const auto x = static_cast<double>(terrain_vertex.position[0]);
-        const auto y = static_cast<double>(terrain_vertex.position[1]);
-        if (!std::isfinite(x) || !std::isfinite(y)) return std::nullopt;
-        terrain_minimum_x = std::min(terrain_minimum_x, x);
-        terrain_maximum_x = std::max(terrain_maximum_x, x);
-        terrain_minimum_y = std::min(terrain_minimum_y, y);
-        terrain_maximum_y = std::max(terrain_maximum_y, y);
-    }
-    const auto terrain_width = terrain_maximum_x - terrain_minimum_x;
-    const auto terrain_height = terrain_maximum_y - terrain_minimum_y;
-    if (!std::isfinite(terrain_width) || !std::isfinite(terrain_height) ||
-        terrain_width <= 0.0 || terrain_height <= 0.0) {
-        return std::nullopt;
-    }
-
-    const auto tile_world_scale = std::min(
-        terrain_width / static_cast<double>(overview.width),
-        terrain_height / static_cast<double>(overview.height));
-    const auto map_world_width =
-        tile_world_scale * static_cast<double>(overview.width);
-    const auto map_world_height =
-        tile_world_scale * static_cast<double>(overview.height);
-    const auto terrain_center_x = (terrain_minimum_x + terrain_maximum_x) * 0.5;
-    const auto terrain_center_y = (terrain_minimum_y + terrain_maximum_y) * 0.5;
-    const auto map_left = terrain_center_x - map_world_width * 0.5;
-    const auto map_bottom = terrain_center_y - map_world_height * 0.5;
+    const auto projection = make_course_tile_map_projection(mesh, overview);
+    if (!projection) return std::nullopt;
     CourseTileTerrainOverlayStats stats;
 
     for (auto& terrain_vertex : mesh.terrain_vertices) {
         const auto map_x =
-            (static_cast<double>(terrain_vertex.position[0]) - map_left) /
-            map_world_width;
+            (static_cast<double>(terrain_vertex.position[0]) -
+             projection->map_left) / projection->map_width;
         const auto map_y =
-            (static_cast<double>(terrain_vertex.position[1]) - map_bottom) /
-            map_world_height;
+            (static_cast<double>(terrain_vertex.position[1]) -
+             projection->map_bottom) / projection->map_height;
         if (!std::isfinite(map_x) || !std::isfinite(map_y) || map_x < 0.0 ||
             map_y < 0.0 || map_x > 1.0 || map_y > 1.0) {
             terrain_vertex.course_tile_color = terrain_vertex.color;
@@ -291,6 +320,96 @@ apply_course_tile_map_projection(
         ++stats.vertices_with_tile_data;
     }
     return stats;
+}
+
+std::optional<std::array<double, 5>>
+make_inferred_course_free_camera_pose(
+    const TrackWorldMesh& mesh,
+    const AsphaltDuellCourseTileMapOverview& overview,
+    std::array<std::int32_t, 2> raster_camera_pixels,
+    std::size_t viewport_width, std::size_t viewport_height) noexcept {
+    if (viewport_width == 0U || viewport_height == 0U) return std::nullopt;
+    const auto projection = make_course_tile_map_projection(mesh, overview);
+    if (!projection) return std::nullopt;
+
+    constexpr auto tile_pixel_dimension =
+        static_cast<double>(asphalt_duell_tile_pixel_dimension);
+    const auto source_column =
+        (static_cast<double>(raster_camera_pixels[0]) +
+         static_cast<double>(viewport_width) * 0.5) /
+        tile_pixel_dimension;
+    const auto source_row =
+        (static_cast<double>(raster_camera_pixels[1]) +
+         static_cast<double>(viewport_height) * 0.5) /
+        tile_pixel_dimension;
+    const auto map_x = source_column -
+                       static_cast<double>(overview.minimum_column);
+    const auto map_y = source_row -
+                       static_cast<double>(overview.minimum_row);
+    const auto normalized_x = map_x / static_cast<double>(overview.width);
+    const auto normalized_y = map_y / static_cast<double>(overview.height);
+    if (!std::isfinite(normalized_x) || !std::isfinite(normalized_y) ||
+        normalized_x < 0.0 || normalized_y < 0.0 || normalized_x >= 1.0 ||
+        normalized_y >= 1.0) {
+        return std::nullopt;
+    }
+
+    const auto cell_column = static_cast<std::size_t>(std::floor(map_x));
+    const auto cell_row = static_cast<std::size_t>(std::floor(map_y));
+    const auto cell_index = cell_row * overview.width + cell_column;
+    if (cell_index >= overview.tile_cell_coverage.size() ||
+        overview.tile_cell_coverage[cell_index] == 0U) {
+        return std::nullopt;
+    }
+
+    const auto world_x =
+        projection->map_left + normalized_x * projection->map_width;
+    const auto world_y =
+        projection->map_bottom + normalized_y * projection->map_height;
+    const auto dimension = static_cast<std::size_t>(std::sqrt(
+        static_cast<double>(mesh.terrain_vertices.size())));
+    if (dimension < 2U || dimension >
+                              std::numeric_limits<std::size_t>::max() / dimension ||
+        dimension * dimension != mesh.terrain_vertices.size()) {
+        return std::nullopt;
+    }
+
+    const auto grid_x = std::clamp(
+        (world_x - projection->terrain_left) / projection->terrain_width *
+            static_cast<double>(dimension - 1U),
+        0.0, static_cast<double>(dimension - 1U));
+    const auto grid_y = std::clamp(
+        (world_y - projection->terrain_bottom) / projection->terrain_height *
+            static_cast<double>(dimension - 1U),
+        0.0, static_cast<double>(dimension - 1U));
+    const auto x0 = static_cast<std::size_t>(std::floor(grid_x));
+    const auto y0 = static_cast<std::size_t>(std::floor(grid_y));
+    const auto x1 = std::min(x0 + 1U, dimension - 1U);
+    const auto y1 = std::min(y0 + 1U, dimension - 1U);
+    const auto tx = grid_x - static_cast<double>(x0);
+    const auto ty = grid_y - static_cast<double>(y0);
+    const auto height_at = [&](std::size_t x, std::size_t y)
+        -> std::optional<double> {
+        const auto z = static_cast<double>(
+            mesh.terrain_vertices[y * dimension + x].position[2]);
+        if (!std::isfinite(z)) return std::nullopt;
+        return z;
+    };
+    const auto h00 = height_at(x0, y0);
+    const auto h10 = height_at(x1, y0);
+    const auto h01 = height_at(x0, y1);
+    const auto h11 = height_at(x1, y1);
+    if (!h00 || !h10 || !h01 || !h11) return std::nullopt;
+    const auto north = *h00 * (1.0 - tx) + *h10 * tx;
+    const auto south = *h01 * (1.0 - tx) + *h11 * tx;
+    const auto terrain_height = north * (1.0 - ty) + south * ty;
+
+    constexpr double camera_clearance = 8.0;
+    constexpr double navigation_yaw_degrees = 0.0;
+    constexpr double navigation_pitch_degrees = -52.0;
+    return std::array<double, 5>{
+        world_x, world_y, terrain_height + camera_clearance,
+        navigation_yaw_degrees, navigation_pitch_degrees};
 }
 
 } // namespace mcr::render
