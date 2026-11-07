@@ -223,6 +223,35 @@ int main() {
             overlay_world, tile_overview, {1024, 1024}, 16U, 16U)) {
         return 19;
     }
+    mcr::render::AsphaltDuellCourseTileMapOverview landscape_overview;
+    landscape_overview.width = 2U;
+    landscape_overview.height = 1U;
+    landscape_overview.pixels = {0xf800U, 0x07e0U};
+    landscape_overview.tile_cell_coverage = {1U, 1U};
+    const auto landscape_camera_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            overlay_world, landscape_overview, {0, 0}, 16U, 16U);
+    if (!landscape_camera_pose ||
+        std::abs((*landscape_camera_pose)[0] - 0.25) > 1.0e-9 ||
+        std::abs((*landscape_camera_pose)[1] - 0.5) > 1.0e-9 ||
+        std::abs((*landscape_camera_pose)[2] - 8.0) > 1.0e-9 ||
+        (*landscape_camera_pose)[3] != 90.0 ||
+        (*landscape_camera_pose)[4] != -75.0) {
+        return 23;
+    }
+    mcr::render::AsphaltDuellCourseTileMapOverview portrait_overview;
+    portrait_overview.width = 1U;
+    portrait_overview.height = 2U;
+    portrait_overview.pixels = {0xf800U, 0x07e0U};
+    portrait_overview.tile_cell_coverage = {1U, 1U};
+    const auto portrait_camera_pose =
+        mcr::render::make_inferred_course_free_camera_pose(
+            overlay_world, portrait_overview, {0, 0}, 16U, 16U);
+    if (!portrait_camera_pose ||
+        (*portrait_camera_pose)[3] != 0.0 ||
+        (*portrait_camera_pose)[4] != -75.0) {
+        return 24;
+    }
     tile_overview.minimum_column = 10;
     tile_overview.minimum_row = 20U;
     tile_overview.pixels[2U] =

@@ -84,7 +84,10 @@ heightfield diagnostic. `--source-grid` opens the earlier flat surface in
 direct DAT tile-grid coordinates, one world unit per map cell.
 
 The heightfield camera reset maps the center of the raster viewport through
-the same inferred projection. Resources 0-2 use their observed raster cameras;
+the same inferred projection. For non-square maps, its heading faces across
+the shorter projected axis toward the map interior; this navigation heuristic
+is not an original camera pose. Coordinate axes start hidden in the textured
+preview and `X` toggles them. Resources 0-2 use their observed raster cameras;
 resources 3-34 use the tile-coverage navigation starts described above. WASD
 moves across the heightfield, Q/E changes altitude, and right-mouse movement
 turns the camera. Switching from the free camera back to the raster projects

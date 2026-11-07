@@ -747,7 +747,9 @@ int run_viewer(const Options& options) {
     if (show_course_overview) {
         display_course_overview(renderer, *course_overview, raster_view);
     }
-    bool show_axes = !show_course_map_surface;
+    // Keep the textured course view clean; X enables coordinate axes when
+    // inspecting the inferred world placement.
+    bool show_axes = false;
     auto previous_frame = std::chrono::steady_clock::now();
     auto next_title_update = previous_frame;
 

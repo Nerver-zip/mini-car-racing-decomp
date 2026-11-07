@@ -529,8 +529,18 @@ make_inferred_course_free_camera_pose(
     const auto terrain_height = north * (1.0 - ty) + south * ty;
 
     constexpr double camera_clearance = 8.0;
-    constexpr double navigation_yaw_degrees = 0.0;
-    constexpr double navigation_pitch_degrees = -52.0;
+    auto navigation_yaw_degrees = 0.0;
+    auto navigation_pitch_degrees = -52.0;
+    // A landscape map is much easier to explore from a camera facing across
+    // its short (row) axis; portrait maps use the short column axis. This is
+    // a viewer navigation heuristic, not an original camera orientation.
+    if (overview.width > overview.height) {
+        navigation_yaw_degrees = normalized_y > 0.5 ? -90.0 : 90.0;
+        navigation_pitch_degrees = -75.0;
+    } else if (overview.height > overview.width) {
+        navigation_yaw_degrees = normalized_x > 0.5 ? 180.0 : 0.0;
+        navigation_pitch_degrees = -75.0;
+    }
     return std::array<double, 5>{
         world_x, world_y, terrain_height + camera_clearance,
         navigation_yaw_degrees, navigation_pitch_degrees};

@@ -53,8 +53,11 @@ eGames Mini Car Racing remains out of scope
   unpopulated map cells gray. `T` off returns the elevation-color diagnostic.
   WASD pans across the heightfield, Q/E changes altitude, and right-mouse
   movement turns the camera. The reset maps the raster viewport center into the
-  heightfield through that same inferred projection, and switching back to the
-  raster maps the camera position through its inverse. `--source-grid` opens a
+  heightfield through that same inferred projection. On non-square map
+  footprints it faces across the shorter axis toward the map interior; this
+  heading is a viewer heuristic, not an original camera pose. Coordinate axes
+  start hidden and `X` toggles them. Switching back to the raster maps the
+  camera position through the inverse projection. `--source-grid` opens a
   flat surface in direct DAT tile-grid coordinates, one world unit per map
   cell. `H` switches between that plane and the heightfield preview. `T`
   toggles decoded RGB565 source tiles; larger maps downsample each tile to stay

@@ -18,9 +18,11 @@ The primary MCR-07 objective is still open. The native viewer now opens on a
 portable composition of the visible course tile map, exposes the 35 confirmed
 Liga A-G stages (five stages per Liga), and provides a free-camera course
 surface with decoded source tiles over the height field. Its reset pose frames
-the tile surface from an elevated oblique camera; WASD, Q/E, and mouse-look
-allow movement through the scene. Tile placement remains inferred. The bounded
-parser still accepts 50 static selector-table candidates. For the captured
+the linked raster location from an oblique camera facing across the shorter
+inferred map axis on non-square maps. This heading is a navigation heuristic,
+not an original camera state. WASD, Q/E, and mouse-look allow movement through
+the scene; coordinate axes start hidden. Tile placement remains inferred. The
+bounded parser still accepts 50 static selector-table candidates. For the captured
 course-0 viewport and camera, the composed image matches 293,081 of 294,400
 RGB565 pixels; 1,319 differ. The
 remaining differences occur across 67 tile cells and are concentrated in
