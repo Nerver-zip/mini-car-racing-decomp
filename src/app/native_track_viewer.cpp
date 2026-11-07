@@ -890,8 +890,9 @@ int run_viewer(const Options& options) {
                   << " left-click visible surface to move there,"
                   << " RMB mouse look,"
                   << " Shift fast; G switches survey/low-angle"
-                  << " presets. Low-angle WASD follows sampled terrain; Q/E"
-                  << " adjusts clearance."
+                  << " presets. Low-angle WASD follows the rendered surface"
+                  << " (including DAT faces when M is enabled); Q/E adjusts"
+                  << " clearance."
                   << " N toggles the live course mini-map in free-camera view;"
                   << " click a populated, projectable tile there"
                   << " to move the camera."
@@ -1492,18 +1493,20 @@ int run_viewer(const Options& options) {
             if (low_angle_view && !show_course_map_surface) {
                 const auto previous_position = camera.position();
                 const auto previous_height =
-                    render::sample_course_terrain_height(
+                    render::sample_course_surface_height(
                         loaded.world_mesh,
-                        {previous_position[0], previous_position[1]});
+                        {previous_position[0], previous_position[1]},
+                        show_triangle_mesh);
                 // Ground-level course navigation should let the tile-defined
                 // terrain pass at a pace that keeps nearby track detail usable.
                 camera.move(forward, right, vertical, elapsed * 0.25F, fast,
                             true);
                 const auto moved_position = camera.position();
                 const auto moved_height =
-                    render::sample_course_terrain_height(
+                    render::sample_course_surface_height(
                         loaded.world_mesh,
-                        {moved_position[0], moved_position[1]});
+                        {moved_position[0], moved_position[1]},
+                        show_triangle_mesh);
                 if (moved_height) {
                     const auto previous_clearance = previous_height
                         ? previous_position[2] - *previous_height

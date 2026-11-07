@@ -431,6 +431,50 @@ int main() {
             sloped_world, {std::numeric_limits<double>::infinity(), 0.5})) {
         return 30;
     }
+    auto saddle_world = overlay_world;
+    saddle_world.terrain_vertices[0U].position[2] = 0.0F;
+    saddle_world.terrain_vertices[1U].position[2] = 0.0F;
+    saddle_world.terrain_vertices[2U].position[2] = 0.0F;
+    saddle_world.terrain_vertices[3U].position[2] = 2.0F;
+    const auto lower_triangle_sample =
+        mcr::render::sample_course_terrain_height(saddle_world, {0.25, 0.75});
+    const auto upper_triangle_sample =
+        mcr::render::sample_course_terrain_height(saddle_world, {0.75, 0.25});
+    const auto shared_diagonal_sample =
+        mcr::render::sample_course_terrain_height(saddle_world, {0.5, 0.5});
+    if (!lower_triangle_sample ||
+        std::abs(*lower_triangle_sample - 0.5) > 1.0e-9 ||
+        !upper_triangle_sample ||
+        std::abs(*upper_triangle_sample - 0.5) > 1.0e-9 ||
+        !shared_diagonal_sample ||
+        std::abs(*shared_diagonal_sample - 1.0) > 1.0e-9) {
+        return 37;
+    }
+    const auto make_surface_vertex = [](std::array<float, 3> position) {
+        mcr::render::TrackRenderVertex vertex;
+        vertex.position = position;
+        return vertex;
+    };
+    saddle_world.triangle_vertices = {
+        make_surface_vertex({0.0F, 0.0F, 1.0F}),
+        make_surface_vertex({0.5F, 0.0F, 1.0F}),
+        make_surface_vertex({0.0F, 1.0F, 1.0F}),
+    };
+    const auto terrain_only_surface =
+        mcr::render::sample_course_surface_height(
+            saddle_world, {0.25, 0.25}, false);
+    const auto face_surface = mcr::render::sample_course_surface_height(
+        saddle_world, {0.25, 0.25}, true);
+    const auto heightfield_fallback =
+        mcr::render::sample_course_surface_height(
+            saddle_world, {0.75, 0.25}, true);
+    if (!terrain_only_surface ||
+        std::abs(*terrain_only_surface - 0.5) > 1.0e-9 ||
+        !face_surface || std::abs(*face_surface - 1.0) > 1.0e-9 ||
+        !heightfield_fallback ||
+        std::abs(*heightfield_fallback - 0.5) > 1.0e-9) {
+        return 38;
+    }
     mcr::render::AsphaltDuellCourseTileMapOverview landscape_overview;
     landscape_overview.width = 2U;
     landscape_overview.height = 1U;

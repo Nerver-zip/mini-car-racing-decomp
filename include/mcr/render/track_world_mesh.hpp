@@ -119,8 +119,9 @@ apply_course_tile_map_grid_surface(
     TrackWorldMesh& mesh,
     const AsphaltDuellCourseTileMapOverview& overview);
 
-// Bilinearly samples the decoded terrain grid in its native viewer coordinates.
-// Returns no value outside the grid or for malformed/non-finite samples.
+// Samples the exact piecewise-planar surface of the rendered terrain triangles
+// in native viewer coordinates. Returns no value outside the grid or for
+// malformed/non-finite samples.
 [[nodiscard]] std::optional<double> sample_course_terrain_height(
     const TrackWorldMesh& mesh,
     std::array<double, 2> world_position) noexcept;
@@ -149,6 +150,12 @@ intersect_course_terrain_ray(
 intersect_course_surface_ray(
     const TrackWorldMesh& mesh, std::array<double, 3> ray_origin,
     std::array<double, 3> ray_direction,
+    bool include_course_faces) noexcept;
+
+// Samples the upper surface at a world XY position. When enabled, visible DAT
+// course faces participate alongside the rendered heightfield triangles.
+[[nodiscard]] std::optional<double> sample_course_surface_height(
+    const TrackWorldMesh& mesh, std::array<double, 2> world_position,
     bool include_course_faces) noexcept;
 
 // Places a top-down camera over the source-grid location at the center of a

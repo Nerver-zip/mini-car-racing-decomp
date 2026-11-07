@@ -513,10 +513,12 @@ std::optional<double> sample_course_terrain_height(
         return std::nullopt;
     }
 
-    const auto x0 = static_cast<std::size_t>(std::floor(grid_x));
-    const auto y0 = static_cast<std::size_t>(std::floor(grid_y));
-    const auto x1 = std::min(x0 + 1U, dimension - 1U);
-    const auto y1 = std::min(y0 + 1U, dimension - 1U);
+    const auto x0 = std::min(static_cast<std::size_t>(std::floor(grid_x)),
+                             dimension - 2U);
+    const auto y0 = std::min(static_cast<std::size_t>(std::floor(grid_y)),
+                             dimension - 2U);
+    const auto x1 = x0 + 1U;
+    const auto y1 = y0 + 1U;
     const auto tx = grid_x - static_cast<double>(x0);
     const auto ty = grid_y - static_cast<double>(y0);
     const auto height_at = [&](std::size_t x, std::size_t y)
@@ -531,9 +533,11 @@ std::optional<double> sample_course_terrain_height(
     const auto h01 = height_at(x0, y1);
     const auto h11 = height_at(x1, y1);
     if (!h00 || !h10 || !h01 || !h11) return std::nullopt;
-    const auto north = *h00 * (1.0 - tx) + *h10 * tx;
-    const auto south = *h01 * (1.0 - tx) + *h11 * tx;
-    const auto height = north * (1.0 - ty) + south * ty;
+    // The rendered grid splits each cell along its a-to-d diagonal, forming
+    // triangles (a,b,d) and (a,d,c). Match their piecewise-planar surface.
+    const auto height = ty <= tx
+        ? (1.0 - tx) * *h00 + (tx - ty) * *h10 + ty * *h11
+        : (1.0 - ty) * *h00 + tx * *h11 + (ty - tx) * *h01;
     if (!std::isfinite(height)) return std::nullopt;
     return height;
 }
@@ -692,6 +696,37 @@ std::optional<CourseSurfaceHit> intersect_course_surface_ray(
         closest = CourseSurfaceHit{*face_hit, CourseSurfaceKind::course_faces};
     }
     return closest;
+}
+
+std::optional<double> sample_course_surface_height(
+    const TrackWorldMesh& mesh, std::array<double, 2> world_position,
+    bool include_course_faces) noexcept {
+    const auto terrain_height =
+        sample_course_terrain_height(mesh, world_position);
+    if (!include_course_faces || mesh.triangle_vertices.empty()) {
+        return terrain_height;
+    }
+
+    auto maximum_height = terrain_height.value_or(
+        -std::numeric_limits<double>::infinity());
+    if (std::isfinite(mesh.maximum[2])) {
+        maximum_height = std::max(maximum_height, mesh.maximum[2]);
+    }
+    for (const auto& vertex : mesh.triangle_vertices) {
+        const auto height = static_cast<double>(vertex.position[2]);
+        if (std::isfinite(height)) maximum_height = std::max(maximum_height, height);
+    }
+    if (!std::isfinite(maximum_height)) return terrain_height;
+    const auto ray_origin = std::array<double, 3>{
+        world_position[0], world_position[1], maximum_height + 1.0};
+    if (!std::isfinite(ray_origin[2])) return terrain_height;
+    const auto face_hit = intersect_triangle_list_ray(
+        mesh.triangle_vertices, nullptr, ray_origin, {0.0, 0.0, -1.0});
+    if (!face_hit ||
+        (terrain_height && (*face_hit)[2] < *terrain_height)) {
+        return terrain_height;
+    }
+    return (*face_hit)[2];
 }
 
 std::optional<std::array<double, 5>>

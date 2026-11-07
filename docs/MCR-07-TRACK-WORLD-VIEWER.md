@@ -113,21 +113,21 @@ tile colors. Its marker follows the camera through the same inferred
 world-to-raster mapping and disappears outside the populated tile-map bounds;
 press `N` to hide or restore it. In heightfield view, click a populated tile
 with a valid heightfield projection to move the free camera there. Left-click
-the visible heightfield to intersect the rendered terrain triangles and move
-the camera above that point, at 8 units in survey mode or 2.5 units in low-angle
-mode. This is a viewer control, not original-game input behavior. Unmapped
-mini-map cells leave the camera unchanged. In the direct source-grid view,
-mini-map clicks can select any cell on the map plane. It is a navigation aid,
-not an original-game overlay.
+the visible surface to intersect its rendered triangles and move the camera
+above the nearest hit. With `M` enabled, the picker considers both the
+heightfield and DAT course faces. Clearance is 8 units in survey mode or 2.5
+units in low-angle mode. This is a native viewer control. Unmapped mini-map
+cells leave the camera unchanged. In the direct source-grid view, mini-map
+clicks can select any cell on the map plane. The mini-map is a navigation aid.
 For non-square maps, the heading follows the shorter raster axis toward the
 map interior; this navigation heuristic is not an original camera pose.
 Coordinate axes start hidden in the textured preview and `X` toggles them.
 Resources 0-2 use their observed raster cameras; resources 3-34 use the
 tile-coverage navigation starts described above. WASD moves across the
 heightfield, Q/E changes altitude, and right-mouse movement turns the camera.
-In low-angle mode WASD follows the sampled heightfield and keeps at least 2.5
-world units of clearance; Q/E adjusts that clearance. This is navigation
-support, not an original 3D camera state. Press `H` to
+In low-angle mode WASD follows the rendered heightfield triangles, or the DAT
+course faces when `M` is enabled, and keeps at least 2.5 world units of
+clearance; Q/E adjusts it. These are native preview navigation controls. Press `H` to
 switch between the source-grid plane and heightfield. Press `M` to toggle the
 DAT face surface; a passing fit applies decoded tile texture, while a fallback
 track keeps the orange diagnostic faces. Pass `--camera X Y Z YAW PITCH` for an
@@ -153,7 +153,7 @@ that run.
 | G | In heightfield view, toggle the survey and low-angle terrain-following presets. |
 | N / click the mini-map | Show or hide the live course mini-map; select a projectable populated tile in heightfield view or any tile in source-grid view. |
 | Free-camera view: left-click visible surface | Move above the nearest hit on the heightfield, or on the diagnostic DAT course-face surface when `M` is enabled; preserve camera yaw and pitch. |
-| Free-camera view: WASD, Q/E | Move across the heightfield and change altitude; low-angle mode follows terrain while keeping at least 2.5 world units of clearance. |
+| Free-camera view: WASD, Q/E | Move across the heightfield and change altitude; low-angle mode follows the rendered surface, including DAT course faces when `M` is enabled, while keeping at least 2.5 world units of clearance. |
 | Free-camera view: hold right mouse | Turn the camera with mouse movement. |
 | Shift | Move faster in free-camera view. |
 | F / H / M / X | Toggle wireframe / source-grid or heightfield / DAT course-face surface / axes. |
