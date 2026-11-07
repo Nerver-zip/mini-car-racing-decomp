@@ -103,6 +103,16 @@ is Moon. Row 7 candidates 35–39, their visible label, and deep-campaign
 availability remain uncorrelated. The function dossier, including assembly,
 is `ev_b715823daa3529947906b861e89bd6bcb533e346880ff4f4f89d13ca915e0c0a`.
 
+The existing source-derived viewer raster captures for candidates 35–39 are
+visibly desaturated. For a reproducible coarse comparison, mean HSV
+saturation was computed over pixels with grayscale luminance at least 12:
+candidate 35–39 values are `0.074`, `0.055`, `0.072`, `0.077`, and `0.070`;
+candidate 30–34 values are `0.320`, `0.126`, `0.126`, `0.297`, and `0.163`.
+This makes a Moon-like row-7 environment plausible, but these are native
+resource previews rather than original-game captures, so the identity remains
+an inference. The PNG captures are local under
+`analysis/raw/mcr07/candidate-raster-captures/`.
+
 ## Per-candidate coverage
 
 `Geometry PASS*` means the hash-gated `course-candidate-local-asset` test

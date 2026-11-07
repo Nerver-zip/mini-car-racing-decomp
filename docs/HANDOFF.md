@@ -275,8 +275,9 @@ remaining pixel differences and extend camera-aligned comparisons across the
 remaining A–G stages. The existing A–G comparison set has five stages per
 Liga. Repeated selector frames show one animated circuit, not extra stages.
 In parallel, complete the selector/campaign inventory beyond G. The static
-Moon text ID and row-7 path are leads only; runtime evidence must establish the
-displayed category and resource. One isolated pre-race entry for resource 0
+Moon text ID, row-7 path, and desaturated row-7 candidate previews support a
+Moon hypothesis only; runtime evidence must establish the displayed category
+and resource. One isolated pre-race entry for resource 0
 had zero point samples; a live face candidate/contact remains open.
 Continue to defer gameplay and physics
 until their own evidence and scope are ready.

@@ -274,8 +274,9 @@ Not established:
   describes Moon as special Liga H,
   reachable only after deep campaign progress; its route and relationship to
   static candidate rows remain unverified. The pinned EXE maps text ID `0xbf`
-  to `Season: Moon` / `Saison: Mond`, and the row-7 handler path remains a
-  static lead only. Ordinary row 7
+  to `Season: Moon` / `Saison: Mond`; the row-7 candidate rasters are
+  desaturated relative to Liga G, which supports a Moon hypothesis only.
+  Ordinary row 7
   candidates 35–39, special-row candidates 41–50, and the strings `Liga I`,
   `Liga J`, and `Fun-Strecken` remain uncorrelated with the visible UI.
   The static 50-candidate matrix is in

@@ -443,9 +443,9 @@ source. In parallel, connect the moving vehicle pose to the native course
 background, capture a non-empty runtime face query, improve incomplete default
 map views, and inspect remaining raster differences across camera/clip states.
 Complete the selector/campaign inventory beyond Liga G. The pinned EXE's
-Moon-text ID and row-7 branch are leads only; the next track probe must
-establish the displayed category and selected resource through runtime
-evidence.
+Moon-text ID and row-7 branch, plus desaturated row-7 candidate previews, make
+a Moon hypothesis plausible. The next track probe must establish the displayed
+category and selected resource through runtime evidence.
 
 ## M2 — Native vertical slice (weeks)
 
