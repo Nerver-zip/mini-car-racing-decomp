@@ -11,16 +11,17 @@ tags:
 
 # MCR-07 native course viewer
 
-`mcr_track_viewer` opens in the inferred survey view over the selected course's
-heightfield, textured with source tiles, with the indexed DAT course-face
-surface visible by default. Its texture uses the inferred face-to-road fit
-when available. Press `M` to hide or show that surface, and `G` to switch to
-the lower terrain-following view. Press `V` to switch to the camera-aligned
-raster composed from the course's DAT tiles; that view supports pan, zoom, and
-whole-course navigation.
-`--free-camera` starts in the survey view, `--low-view` starts in the lower 3D
-view, and `--raster-view` explicitly starts in the raster. The viewer exposes
-the 35 confirmed stages in Liga A-G: DAT resources 0-4, 5-9, 10-14,
+`mcr_track_viewer` opens in the camera-aligned raster composed from decoded DAT
+tiles. Resources A1-A3 use their observed camera states; other verified stages
+use their tile-coverage navigation start. The raster supports pan, zoom, and
+whole-course navigation. Press `V` to switch to the inferred heightfield
+survey, textured with source tiles, where the indexed DAT course-face surface
+is visible by default. Its texture uses the inferred face-to-road fit when
+available. Press `M` to hide or show that surface, and `G` to switch to the
+lower terrain-following view. `--free-camera` starts in the survey,
+`--low-view` starts in the lower 3D view, and `--raster-view` explicitly starts
+in the raster. The viewer exposes the 35 confirmed stages in Liga A-G: DAT
+resources 0-4, 5-9, 10-14,
 15-19, 20-24, 25-29, and 30-34, respectively. Each Liga has five stages. The
 special campaign Liga H/Moon is outside this viewer pass.
 

@@ -29,12 +29,14 @@ eGames Mini Car Racing remains out of scope
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
   resources. Vehicle fidelity boundaries are recorded in
   [COMPARISON.md](COMPARISON.md).
-- `mcr_track_viewer` opens in the inferred textured-heightfield survey view,
-  where the DAT course-face surface is visible by default. Press `V` to switch
-  to the camera-aligned raster composed from DAT course tiles; `G` selects the
-  lower terrain-following preset. `M` toggles the face surface and `--no-mesh`
-  starts 3D with the heightfield alone. Resources 0-34 map five in order per Liga; the
-  native viewer stops at A1/G5 and does not expose unverified special-track
+- `mcr_track_viewer` opens in the camera-aligned raster composed from DAT course
+  tiles, using the observed camera for A1-A3 and a tile-coverage navigation
+  start for other resources. Press `V` to open the inferred textured-heightfield
+  survey, where the DAT course-face surface is visible by default; `G` selects
+  the lower terrain-following preset. `--free-camera` starts in that survey.
+  `M` toggles the face surface and `--no-mesh` starts 3D with the heightfield
+  alone. Resources 0-34 map five in order per Liga. The native viewer stops at
+  A1/G5 and does not expose unverified special-track
   candidates. The owner describes Moon as special campaign Liga H, reached
   only after deep progress; Moon is deferred from this A-G pass.
 - Observed raster cameras are resource 0 `(5143,1925)`, resource 1

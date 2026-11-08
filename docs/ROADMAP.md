@@ -198,9 +198,11 @@ The detailed static/runtime evidence and dated research chronology remain in
 
 The original course background renderer is traced: `FUN_0044bd80` draws course
 tile patterns to a 640×460 RGB565 target before the generic scene pass. The
-native viewer opens on the inferred textured-heightfield survey view, with the
-indexed DAT course-face surface visible by default; `V` switches to the partial
-camera-aligned course raster composed from DAT tiles. `G` selects the lower
+native viewer opens on the camera-aligned course raster composed from DAT
+tiles, using observed camera states for resources 0-2 and tile-coverage
+navigation starts for resources 3-34. `V` switches to the inferred
+textured-heightfield survey view, with the indexed DAT course-face surface
+visible by default. `--free-camera` starts in that survey; `G` selects its lower
 terrain-following preset. `M` toggles the face surface and
 `--no-mesh` starts the 3D view with it hidden.
 `--source-grid` or `H` shows a textured, top-down plane in direct DAT tile-grid

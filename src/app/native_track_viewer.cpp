@@ -99,11 +99,10 @@ void print_usage(std::ostream& out, const char* executable) {
         << " [--stage-selector]\n"
         << "Loads one of the 35 verified Liga A-G course resources (0-34)\n"
         << "from a local datfile.dat; each Liga has five stages.\n"
-        << "Default view: inferred textured-heightfield survey with the DAT"
-        << " course-face surface visible. Press V for the camera-aligned course"
-        << " raster composed from DAT tiles. G toggles survey and low-angle presets."
-        << " --free-camera starts in survey; --low-view starts low-angle."
-        << " --raster-view starts in the raster."
+        << "Default view: camera-aligned course raster composed from DAT tiles."
+        << " Press V for the inferred textured-heightfield survey. G toggles"
+        << " survey and low-angle presets. --free-camera starts in survey;"
+        << " --low-view starts low-angle. --raster-view also starts in the raster."
         << " --camera overrides these presets and disables G."
         << " The viewer tries three road-color masks for an inferred affine"
         << " face-to-road fit and accepts scores F1 0.30 or higher; otherwise it"
@@ -260,7 +259,7 @@ void print_usage(std::ostream& out, const char* executable) {
             throw std::runtime_error("unknown or incomplete argument: " + std::string(arg));
         }
     }
-    if (!options.explicit_view_mode) options.show_course_raster = false;
+    if (!options.explicit_view_mode) options.show_course_raster = true;
     if (options.show_triangle_mesh) {
         options.show_course_map_surface = false;
         options.show_heightfield = true;

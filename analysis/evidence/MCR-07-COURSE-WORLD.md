@@ -14,11 +14,11 @@ tags:
 
 ## Result
 
-The primary MCR-07 objective is still open. The native viewer now opens in its
-inferred 3D survey view, with the camera-aligned raster composed from DAT
-course tiles one `V` press away. `G` selects the lower terrain-following
-preset. The 3D view uses the decoded height field and source tiles, with the
-indexed DAT face surface textured by the inferred
+The primary MCR-07 objective is still open. The native viewer opens in the
+camera-aligned raster composed from DAT course tiles and uses the observed
+camera states for A1-A3. `V` opens the inferred 3D survey view; `G` selects the
+lower terrain-following preset. The 3D view uses the decoded height field and
+source tiles, with the indexed DAT face surface textured by the inferred
 face-to-road fit. It exposes the 35 confirmed Liga A-G stages (five stages per
 Liga). Its 3D reset pose frames the linked raster location from an oblique
 camera facing across the
@@ -369,11 +369,10 @@ build/dev/mcr_course_tile_map_renderer_tests \
   analysis/raw/mcr07/course0-native-replay.ppm
 ```
 
-The native viewer now opens on the textured course-surface view; `V` switches
-to this raster path and `--raster-view` starts there (`--free-camera` starts at
-the higher survey camera, while `--diagnostic` remains an alias). See
-[MCR-07 native course viewer](../../docs/MCR-07-TRACK-WORLD-VIEWER.md) for
-build and control details.
+The native viewer now opens on this camera-aligned raster path;
+`--free-camera` starts in the textured course-surface view (`--diagnostic`
+remains an alias). See [MCR-07 native course viewer](../../docs/MCR-07-TRACK-WORLD-VIEWER.md)
+for build and control details.
 
 The signed tile-index arithmetic and these two map-cell correlations are
 verified for this function state. Other camera positions, clipped edges,
@@ -582,9 +581,10 @@ and are not recovered original rendering behavior.
 Build target: `mcr_track_viewer`. The viewer opens the user's local canonical
 DAT path and accepts only the 35 confirmed Liga A-G resources, 0–34. It shows
 the resource ID, byte size, grid and mesh counts, elevation range, and graphics
-implementation. The default view is the inferred low-angle textured
-heightfield; `V` switches to the partial raster. Arrow keys pan the raster by
-16 pixels. In the world view, WASD moves the camera, Q/E moves vertically,
+implementation. The default view is the camera-aligned raster; `V` switches to
+the inferred textured-heightfield survey (`--free-camera` starts there). Arrow
+keys pan the raster by 16 pixels. In the world view, WASD moves the camera,
+Q/E moves vertically,
 right-mouse turns the view, Shift moves faster, and R resets the camera. Keys
 0–9 select resources directly; comma and period browse adjacent Liga stages;
 `K` opens the clickable 7-by-5 A-G stage selector. F toggles wireframe, H the
@@ -2011,8 +2011,8 @@ does not prove that every frame or track uses the same queues, or exclude a
 separate path.
 
 **Implementation consequence:** the original-looking background is already
-represented by the DAT tile raster path. The viewer now opens on the inferred
-3D heightfield/face view; `V` switches to the camera-aligned raster. The
+represented by the DAT tile raster path, so it is now the launch view. `V`
+switches to the inferred 3D heightfield/face view. The
 remaining 3D fidelity blocker is the unrecovered mapping from tile-raster
 coordinates to course-world geometry and the original camera projection, not
 an identified static object waiting to be loaded.
