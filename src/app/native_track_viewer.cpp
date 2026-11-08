@@ -48,7 +48,7 @@ struct Options {
     bool show_course_map_surface{};
     bool show_course_raster{};
     bool explicit_view_mode{};
-    bool start_low_angle_view{};
+    bool start_low_angle_view{true};
     bool low_angle_view_requested{};
 };
 
@@ -100,8 +100,8 @@ void print_usage(std::ostream& out, const char* executable) {
         << "Loads one of the 35 verified Liga A-G course resources (0-34)\n"
         << "from a local datfile.dat; each Liga has five stages.\n"
         << "Default view: camera-aligned course raster composed from DAT tiles."
-        << " Press V for the inferred textured-heightfield survey. G toggles"
-        << " survey and low-angle presets. --free-camera starts in survey;"
+        << " Press V for the inferred low-angle course view. G toggles"
+        << " low-angle and survey presets. --free-camera starts in survey;"
         << " --low-view starts low-angle. --raster-view also starts in the raster."
         << " --camera overrides these presets and disables G."
         << " The viewer tries three road-color masks for an inferred affine"

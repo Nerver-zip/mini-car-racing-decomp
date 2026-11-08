@@ -31,9 +31,10 @@ eGames Mini Car Racing remains out of scope
   [COMPARISON.md](COMPARISON.md).
 - `mcr_track_viewer` opens in the camera-aligned raster composed from DAT course
   tiles, using the observed camera for A1-A3 and a tile-coverage navigation
-  start for other resources. Press `V` to open the inferred textured-heightfield
-  survey, where the DAT course-face surface is visible by default; `G` selects
-  the lower terrain-following preset. `--free-camera` starts in that survey.
+  start for other resources. Press `V` to open the inferred textured,
+  low-angle terrain-following view, where the DAT course-face surface is
+  visible by default; `G` switches to the higher survey preset. `--free-camera`
+  starts in that survey, and `--low-view` starts low-angle.
   `M` toggles the face surface and `--no-mesh` starts 3D with the heightfield
   alone. Resources 0-34 map five in order per Liga. The native viewer stops at
   A1/G5 and does not expose unverified special-track
@@ -52,10 +53,11 @@ eGames Mini Car Racing remains out of scope
   references and unpopulated cells marked separately; a cyan outline marks the
   detail viewport and clicking a tile recenters it. This overview is a
   navigation aid, not an original display mode or a 3D reconstruction. The
-  `V` switches between raster and survey; `--free-camera` starts in survey.
-  `G` or `--low-view` selects the lower terrain-following preset. On each track, three
-  color masks are tried to fit an affine map between indexed course-face XY and
-  road pixels in the decoded tile
+  Pressing `V` switches between raster and the selected 3D preset; low-angle
+  is the default when entering 3D. `--free-camera` starts in survey. `G`
+  toggles between survey and low-angle, while `--low-view` starts in
+  low-angle. On each track, three color masks are tried to fit an affine map
+  between indexed course-face XY and road pixels in the decoded tile
   image; all 35 current A-G fits pass F1 0.30. This is an inferred registration,
   not a recovered game UV transform. The coarse fit samples every fourth
   road-mask block and keeps full-point refinement; A1 remained byte-identical

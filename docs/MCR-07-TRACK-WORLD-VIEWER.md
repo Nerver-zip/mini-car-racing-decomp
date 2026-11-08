@@ -14,11 +14,11 @@ tags:
 `mcr_track_viewer` opens in the camera-aligned raster composed from decoded DAT
 tiles. Resources A1-A3 use their observed camera states; other verified stages
 use their tile-coverage navigation start. The raster supports pan, zoom, and
-whole-course navigation. Press `V` to switch to the inferred heightfield
-survey, textured with source tiles, where the indexed DAT course-face surface
-is visible by default. Its texture uses the inferred face-to-road fit when
-available. Press `M` to hide or show that surface, and `G` to switch to the
-lower terrain-following view. `--free-camera` starts in the survey,
+whole-course navigation. Press `V` to switch to the inferred low-angle
+terrain-following view, textured with source tiles, where the indexed DAT
+course-face surface is visible by default. Its texture uses the inferred
+face-to-road fit when available. Press `M` to hide or show that surface, and
+`G` to switch to the higher survey view. `--free-camera` starts in the survey,
 `--low-view` starts in the lower 3D view, and `--raster-view` explicitly starts
 in the raster. The viewer exposes the 35 confirmed stages in Liga A-G: DAT
 resources 0-4, 5-9, 10-14,
@@ -82,14 +82,14 @@ build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 ```
 
 `--track` accepts only verified resources 0-34. The default is the
-inferred textured 3D survey view; `--raster-view` selects the camera-aligned
-partial raster explicitly and
+camera-aligned course raster; press `V` to switch to the inferred textured
+low-angle course view. `--raster-view` explicitly selects the raster, while
 `--overview` starts in its whole-course tile-map view. `--raster-camera` and
-`--raster-zoom` also select raster startup. `--free-camera` starts at the
-higher survey preset; `--low-view`, `--mesh`, and `--no-mesh` start in the 3D
-view. Press `G` there to switch between the two
-inferred camera presets; reset and track browsing retain
-the selected preset. The low-angle pose is an inferred viewer camera, not a
+`--raster-zoom` also select raster startup. `--free-camera` starts in the higher
+survey preset; `--low-view` starts in low-angle mode. `--mesh` and `--no-mesh`
+start in the 3D view with or without the face mesh. Press `G` there to toggle
+between low-angle and survey presets; reset and track browsing retain the
+selected preset. The low-angle pose is an inferred viewer camera, not a
 recovered game camera. The viewer fits an affine transform between
 the indexed course faces and near-neutral road pixels in the tile image. It
 tries narrow, medium, and broad color masks in that order and uses the first
