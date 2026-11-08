@@ -16,11 +16,12 @@ tags:
 
 The primary MCR-07 objective is still open. The native viewer opens in the
 camera-aligned raster composed from DAT course tiles and uses the observed
-camera states for A1-A3. `V` opens the inferred 3D survey view; `G` selects the
-lower terrain-following preset. The 3D view uses the decoded height field and
-source tiles, with the indexed DAT face surface textured by the inferred
-face-to-road fit. It exposes the 35 confirmed Liga A-G stages (five stages per
-Liga). Its 3D reset pose frames the linked raster location from an oblique
+camera states for A1-A3. `V` opens the inferred low-angle 3D view; `G` switches
+to the higher survey preset. `--free-camera` starts in survey. The 3D view
+uses the decoded height field and source tiles, with the indexed DAT face
+surface textured by the inferred face-to-road fit. It exposes 35 confirmed
+Liga A-G stages, five per Liga. Its 3D reset pose frames the linked raster
+location from an oblique
 camera facing across the
 shorter inferred map axis on non-square maps. This heading is a navigation heuristic,
 not an original camera state. WASD, Q/E, and mouse-look allow movement through

@@ -439,11 +439,12 @@ open.
 - [x] Connect the parsed course parameter to pattern lookup, use the captured
       RGB565 masks, and display the partial course raster. Add a navigable
       direct DAT tile-grid plane and a textured-heightfield preview with the
-      inferred map placement marked as unknown. The viewer now opens on its
-      textured survey view; `V` keeps the raster comparison one action away.
-      Link moved terrain-camera positions back to their raster location;
-      keep the course-face display diagnostic until its draw role and transform
-      are established.
+      inferred map placement marked as unknown. The viewer opens on the
+      camera-aligned raster; `V` enters the inferred low-angle textured view
+      and `G` switches to survey. Both 3D camera presets remain inferred. Link
+      moved terrain-camera positions back to their raster location; keep the
+      DAT face surface labeled diagnostic because its original draw role and
+      UV transform are not established.
 - [x] Add centered raster zoom and mouse-drag panning with zoom-aware screen
       movement, track-camera reset, and native SDL input handling.
 - [ ] Investigate the 1,319 resource-0, 1,003 resource-1, and 50 resource-2

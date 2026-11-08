@@ -52,7 +52,7 @@ eGames Mini Car Racing remains out of scope
   tile pixels at the bounded 16/8/4/2/1-pixel-per-cell resolution, with empty
   references and unpopulated cells marked separately; a cyan outline marks the
   detail viewport and clicking a tile recenters it. This overview is a
-  navigation aid, not an original display mode or a 3D reconstruction. The
+  navigation aid, not an original display mode or a 3D reconstruction.
   Pressing `V` switches between raster and the selected 3D preset; low-angle
   is the default when entering 3D. `--free-camera` starts in survey. `G`
   toggles between survey and low-angle, while `--low-view` starts in
