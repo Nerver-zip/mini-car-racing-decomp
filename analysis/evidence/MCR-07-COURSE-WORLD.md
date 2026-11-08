@@ -1975,6 +1975,15 @@ nine newly accepted resources, all 35 A-G stages now have an accepted inferred
 registration. This does not establish the original camera or static scene
 object/material path.
 
+**Coarse-search optimization (2026-11-07):** coarse registration hypotheses
+now sample every fourth road-mask block rather than every second; refinement
+continues to score the full road mask. On A1, one headless native low-view
+launch completed in 7.73 s versus 11.34 s at the previous spacing, with the
+same F1 0.731 and byte-identical 1280x800 output (SHA-256
+`6bd44a5360f3d90e4c84b1b96f134323af5ce636f3b3584fa053b736ca5632b7`). A
+no-image Xvfb/Mesa sweep of resources 0-34 completed all frames with accepted
+fits; F1 ranged from 0.375 to 0.826. The sweep saved no screenshots.
+
 ## A1 generic scene-array snapshot (2026-11-07)
 
 The bounded isolated run `20261107T202932Z-3354340` selected the initial

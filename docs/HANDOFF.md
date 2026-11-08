@@ -55,10 +55,13 @@ eGames Mini Car Racing remains out of scope
   color masks are tried to fit an affine map between indexed course-face XY and
   road pixels in the decoded tile
   image; all 35 current A-G fits pass F1 0.30. This is an inferred registration,
-  not a recovered game UV transform. With the tile texture on, a one-cell
-  coverage mask makes empty/unpopulated cells and off-map areas slate blue on
-  the 3D surfaces. Raster and source-grid diagnostics keep empty references
-  magenta and unpopulated cells gray; the mini-map retains those markers. `T`
+  not a recovered game UV transform. The coarse fit samples every fourth
+  road-mask block and keeps full-point refinement; A1 remained byte-identical
+  while one native launch completed 31.8% faster. With the tile texture on, a
+  one-cell coverage mask makes empty/unpopulated cells and off-map areas slate
+  blue on the 3D surfaces. Raster and source-grid diagnostics keep empty
+  references magenta and unpopulated cells gray; the mini-map retains those
+  markers. `T`
   off returns the elevation-color diagnostic. WASD moves across the heightfield, Q/E changes
   altitude, right-mouse movement turns the camera, and left-clicking a visible
   surface moves the camera above its nearest hit. While the DAT course-face

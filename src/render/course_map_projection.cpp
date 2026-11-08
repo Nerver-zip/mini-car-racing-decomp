@@ -178,6 +178,9 @@ struct FitData {
         (overview.tile_texture_height + fit.block_size - 1U) / fit.block_size;
     std::size_t center_x_count{};
     std::size_t center_y_count{};
+    // Coarse hypotheses are only search seeds; final refinement scores every
+    // detected road block below.
+    constexpr std::size_t coarse_sample_spacing = 4U;
     for (std::size_t coarse_y = 0; coarse_y < fit.raster_height; ++coarse_y) {
         for (std::size_t coarse_x = 0; coarse_x < fit.raster_width; ++coarse_x) {
             const auto first_x = coarse_x * fit.block_size;
@@ -217,7 +220,8 @@ struct FitData {
                                            static_cast<double>(coarse_y)});
                 center_x_count += coarse_x;
                 center_y_count += coarse_y;
-                if (coarse_x % 2U == 0U && coarse_y % 2U == 0U)
+                if (coarse_x % coarse_sample_spacing == 0U &&
+                    coarse_y % coarse_sample_spacing == 0U)
                     fit.coarse_road_points.push_back(
                         {static_cast<double>(coarse_x),
                          static_cast<double>(coarse_y)});
