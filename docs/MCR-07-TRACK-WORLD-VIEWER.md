@@ -58,6 +58,10 @@ The window title and console report visible map cells, unpopulated cells,
 empty pattern references, black pixels produced by valid tiles, black pixels
 without tile coverage, and whether the camera viewport lies outside populated
 map bounds.
+In detail raster view, press `B` to mark empty pattern references magenta and
+unpopulated or off-grid cells gray; valid tile pixels, including legitimate
+black pixels, remain unchanged. Pass `--coverage-overlay` to start with these
+markers on. The overlay only changes the diagnostic display.
 At the three observed A1-A3 cameras, all visible cells have valid pattern
 references and black pixels come from valid tiles. A batch check of all 35
 viewer starting views found complete tile references: 1,230/1,230 cells for
@@ -85,7 +89,8 @@ build/dev/mcr_track_viewer --dat extracted/asphalt-duell/datfile.dat --track 0
 camera-aligned course raster; press `V` to switch to the inferred textured
 low-angle course view. `--raster-view` explicitly selects the raster, while
 `--overview` starts in its whole-course tile-map view. `--raster-camera` and
-`--raster-zoom` also select raster startup. `--free-camera` starts in the higher
+`--raster-zoom` also select raster startup. `--coverage-overlay` starts with
+raster coverage markers visible. `--free-camera` starts in the higher
 survey preset; `--low-view` starts in low-angle mode. `--mesh` and `--no-mesh`
 start in the 3D view with or without the face mesh. Press `G` there to toggle
 between low-angle and survey presets; reset and track browsing retain the
@@ -172,6 +177,7 @@ that run.
 | 0-9 | Load that resource directly. |
 | K | Toggle the clickable 7-by-5 Liga A-G stage selector; click a stage button to load it. |
 | O | Toggle the whole-course tile overview. Click a map cell to recenter the detail raster there. |
+| B | In detail raster view, mark empty references magenta and unpopulated/off-grid cells gray; valid tile pixels stay unchanged. |
 | R | In raster view, reset to the selected resource's observed camera or tile-coverage navigation start and starting zoom. In free-camera view, reset over its corresponding raster location using the inferred projection. |
 | V | Switch between the raster and free camera. |
 | G | In heightfield view, toggle the survey and low-angle terrain-following presets. |
