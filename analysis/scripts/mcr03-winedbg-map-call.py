@@ -22,6 +22,10 @@ SCENE_RENDER_CALL_SITE = 0x00421880
 # FUN_004215c0 calls FUN_00441650 at 0x42190e and resumes here after the
 # wrapper's IDirectDrawSurface::Flip call at vtable offset 0x2c.
 DIRECTDRAW_FLIP_RETURN_SITE = 0x00421913
+# In the pinned executable, FUN_00423c50 calls FUN_00413700 at 0x424273,
+# returns at 0x424278, then conditionally calls FUN_004137a0 at 0x4242c8.
+PROJECTED_BODY_RETURN_SITE = 0x00424278
+PROJECTED_FACE_CALL_SITE = 0x004242C8
 # Surface wrappers call DirectDraw BltFast/Blt at these pinned-build sites.
 # These breakpoints are armed only after the gated map-helper entry.
 DIRECTDRAW_BLTFAST_CALL_SITE = 0x00441B8B
@@ -601,6 +605,271 @@ def scene_array_snapshot_gdb_commands(port: int, run_dir: Path) -> str:
     return "\n".join(commands) + "\n"
 
 
+
+def scene_composition_snapshot_gdb_commands(port: int, run_dir: Path) -> str:
+    """Capture A1 view and projected vehicle state plus its composed frame."""
+    arrays = (
+        ("type0", 0x0A54, 0xDEDC, 0x2C),
+        ("type1", 0x1B84, 0xDEE0, 0x1C),
+        ("type2", 0x88E4, 0xDEE4, 0x1C),
+        ("type3", 0x91A4, 0xDEE8, 0x28),
+        ("type4", 0xD024, 0xDEEC, 0x1C),
+    )
+    view_matrix_path = run_dir / "mcr08-scene-view-matrix-f32.bin"
+    view_offset_path = run_dir / "mcr08-scene-view-offset-f32.bin"
+    object_matrix_paths = {
+        offset: run_dir / f"mcr08-vehicle-matrix-{offset:x}-f32.bin"
+        for offset in (0x184, 0x1C4, 0x204, 0x244)
+    }
+    composed_frame_path = run_dir / "mcr08-composed-frame.ppm"
+    commands = [
+        "set pagination off",
+        "set confirm off",
+        f"target remote localhost:{port}",
+        "handle SIGSEGV nostop noprint nopass",
+        "set $mcr07_scene_array_failures = 0",
+        "set $mcr08_scene_snapshot_done = 0",
+        "set $mcr08_vehicle_transform_done = 0",
+        "set $mcr08_vehicle_renderer = 0",
+        "break *0x421880",
+        "commands 1",
+        "silent",
+        "set $mcr06_scene_caller_this = $ecx",
+        "set $mcr06_scene_target_pointer = *(unsigned int *)$esp",
+        "set $mcr06_scene_target_pitch_words = *(unsigned int *)($esp + 4)",
+        "if $mcr06_scene_caller_this >= 0x10000 && $mcr06_scene_caller_this + 0xdef0 <= 0x4000000",
+        'printf "MCR07_SCENE_ARRAY_CALLSITE scene=%#x target=%#x pitch_words=%u\\n", $mcr06_scene_caller_this, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words',
+        'printf "MCR08_SCENE_RENDER_ARGS scene=%#x args=%#x,%#x,%#x,%#x,%#x,%#x,%#x,%#x\\n", $mcr06_scene_caller_this, *(unsigned int *)$esp, *(unsigned int *)($esp + 4), *(unsigned int *)($esp + 8), *(unsigned int *)($esp + 12), *(unsigned int *)($esp + 16), *(unsigned int *)($esp + 20), *(unsigned int *)($esp + 24), *(unsigned int *)($esp + 28)',
+        f"dump binary memory {view_matrix_path} $mcr06_scene_caller_this+0x1ac10 $mcr06_scene_caller_this+0x1ac30",
+        f"dump binary memory {view_offset_path} $mcr06_scene_caller_this+0x1ac90 $mcr06_scene_caller_this+0x1ac98",
+        'printf "MCR08_SCENE_VIEW scene=%#x matrix_bits=%#x,%#x,%#x,%#x,%#x,%#x,%#x,%#x offset_bits=%#x,%#x tile_state_3808_380c=%#x,%#x\\n", $mcr06_scene_caller_this, *(unsigned int *)($mcr06_scene_caller_this + 0x1ac10), *(unsigned int *)($mcr06_scene_caller_this + 0x1ac14), *(unsigned int *)($mcr06_scene_caller_this + 0x1ac18), *(unsigned int *)($mcr06_scene_caller_this + 0x1ac1c), *(unsigned int *)($mcr06_scene_caller_this + 0x1ac20), *(unsigned int *)($mcr06_scene_caller_this + 0x1ac24), *(unsigned int *)($mcr06_scene_caller_this + 0x1ac28), *(unsigned int *)($mcr06_scene_caller_this + 0x1ac2c), *(unsigned int *)($mcr06_scene_caller_this + 0x1ac90), *(unsigned int *)($mcr06_scene_caller_this + 0x1ac94), *(unsigned int *)($mcr06_scene_caller_this + 0x3808), *(unsigned int *)($mcr06_scene_caller_this + 0x380c)',
+        "set $mcr08_type0_count = *(int *)($mcr06_scene_caller_this + 0xdedc)",
+        "if $mcr08_type0_count > 0 && $mcr08_type0_count <= 256",
+        "set $mcr08_type0_record = $mcr06_scene_caller_this + 0xa54",
+        "set $mcr08_vehicle_source = *(unsigned int *)$mcr08_type0_record",
+        "set $mcr08_vehicle_renderer = *(unsigned int *)($mcr08_type0_record + 0x14)",
+        "if $mcr08_vehicle_source >= 0x10000 && $mcr08_vehicle_source + 0xc <= 0x4000000 && $mcr08_vehicle_renderer >= 0x10000 && $mcr08_vehicle_renderer + 0x284 <= 0x4000000",
+        'printf "MCR08_VEHICLE_PROJECTED record=%#x source=%#x renderer=%#x source_xyz=%g,%g,%g source_bits=%#x,%#x,%#x angles_u16=%u,%u,%u extra_u32=%#x projected_xy_i16=%d,%d depth_i32=%d group=%u flags=%u\\n", $mcr08_type0_record, $mcr08_vehicle_source, $mcr08_vehicle_renderer, *(float *)$mcr08_vehicle_source, *(float *)($mcr08_vehicle_source + 4), *(float *)($mcr08_vehicle_source + 8), *(unsigned int *)$mcr08_vehicle_source, *(unsigned int *)($mcr08_vehicle_source + 4), *(unsigned int *)($mcr08_vehicle_source + 8), *(unsigned short *)($mcr08_type0_record + 0x18), *(unsigned short *)($mcr08_type0_record + 0x24), *(unsigned short *)($mcr08_type0_record + 0x26), *(unsigned int *)($mcr08_type0_record + 0x20), *(short *)($mcr08_type0_record + 4), *(short *)($mcr08_type0_record + 6), *(int *)($mcr08_type0_record + 8), *(unsigned char *)($mcr08_type0_record + 0xd), *(unsigned char *)($mcr08_type0_record + 0xe)',
+        "else",
+        'printf "MCR08_VEHICLE_PROJECTED=pointer_outside_bound record=%#x source=%#x renderer=%#x\\n", $mcr08_type0_record, $mcr08_vehicle_source, $mcr08_vehicle_renderer',
+        "end",
+        "else",
+        'printf "MCR08_VEHICLE_PROJECTED=empty_type0 count=%d\\n", $mcr08_type0_count',
+        "end",
+    ]
+    for category, base_offset, count_offset, stride in arrays:
+        count = f"$mcr07_{category}_count"
+        copied = f"$mcr07_{category}_copied"
+        base = f"$mcr07_{category}_base"
+        artifact = run_dir / f"mcr07-scene-array-{category}.bin"
+        commands.extend(
+            (
+                f"set {count} = *(int *)($mcr06_scene_caller_this + 0x{count_offset:x})",
+                f"set {copied} = 0",
+                f"set {base} = $mcr06_scene_caller_this + 0x{base_offset:x}",
+                f"if {count} >= 0 && {count} <= 4096",
+                f"set {copied} = {count}",
+                f"if {copied} > 256",
+                f"set {copied} = 256",
+                "end",
+                f"if {base} >= 0x10000 && {base} + {copied} * 0x{stride:x} <= 0x4000000",
+                f"if {copied} > 0",
+                f"dump binary memory {artifact} {base} {base}+{copied}*0x{stride:x}",
+                "end",
+                f'printf "MCR07_SCENE_ARRAY_CAPTURE category={category} status=passed count=%d copied=%d stride={stride} truncated=%u\\n", {count}, {copied}, ({count} > {copied})',
+                "else",
+                f'printf "MCR07_SCENE_ARRAY_CAPTURE category={category} status=outside_bound count=%d copied=%d stride={stride}\\n", {count}, {copied}',
+                "set $mcr07_scene_array_failures = $mcr07_scene_array_failures + 1",
+                "end",
+                "else",
+                f'printf "MCR07_SCENE_ARRAY_CAPTURE category={category} status=invalid_count count=%d stride={stride}\\n", {count}',
+                "set $mcr07_scene_array_failures = $mcr07_scene_array_failures + 1",
+                "end",
+            )
+        )
+    commands.extend(
+        (
+            "if $mcr07_scene_array_failures == 0",
+            'printf "MCR07_SCENE_ARRAY_SNAPSHOT=passed scene=%#x\\n", $mcr06_scene_caller_this',
+            "else",
+            'printf "MCR07_SCENE_ARRAY_SNAPSHOT=partial scene=%#x failures=%u\\n", $mcr06_scene_caller_this, $mcr07_scene_array_failures',
+            "end",
+            "else",
+            'printf "MCR07_SCENE_ARRAY_SNAPSHOT=outside_bound scene=%#x\\n", $mcr06_scene_caller_this',
+            "end",
+            "set $mcr08_scene_snapshot_done = 1",
+            "disable 1",
+            "continue",
+            "end",
+            "break *0x421913",
+            "commands 2",
+            "silent",
+            "if $mcr08_scene_snapshot_done == 1",
+            "if $mcr08_vehicle_renderer >= 0x10000 && $mcr08_vehicle_renderer + 0x284 <= 0x4000000",
+        )
+    )
+    for offset, artifact in object_matrix_paths.items():
+        commands.extend(
+            (
+                f"if $mcr08_vehicle_renderer >= 0x10000 && $mcr08_vehicle_renderer + 0x{offset + 0x40:x} <= 0x4000000",
+                f"dump binary memory {artifact} $mcr08_vehicle_renderer+0x{offset:x} $mcr08_vehicle_renderer+0x{offset + 0x40:x}",
+                "set $mcr08_vehicle_transform_done = 1",
+                "end",
+            )
+        )
+    commands.extend(
+        (
+            'printf "MCR08_VEHICLE_AFTER_RENDER renderer=%#x angles_u16=%u,%u,%u extra_u32=%#x renderer_11c=%#x matrix_184=%#x matrix_1c4=%#x matrix_204=%#x matrix_244=%#x\\n", $mcr08_vehicle_renderer, *(unsigned short *)($mcr08_type0_record + 0x18), *(unsigned short *)($mcr08_type0_record + 0x24), *(unsigned short *)($mcr08_type0_record + 0x26), *(unsigned int *)($mcr08_type0_record + 0x20), *(unsigned int *)($mcr08_vehicle_renderer + 0x11c), *(unsigned int *)($mcr08_vehicle_renderer + 0x184), *(unsigned int *)($mcr08_vehicle_renderer + 0x1c4), *(unsigned int *)($mcr08_vehicle_renderer + 0x204), *(unsigned int *)($mcr08_vehicle_renderer + 0x244)',
+            "else",
+            'printf "MCR08_VEHICLE_AFTER_RENDER=unavailable renderer=%#x\\n", $mcr08_vehicle_renderer',
+            "end",
+            f'shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{composed_frame_path}"',
+            f'printf "MCR08_COMPOSED_FRAME_CAPTURE=attempted path={composed_frame_path}\\n"',
+            'printf "MCR08_FRAME_STATE vehicle_transform_done=%u\\n", $mcr08_vehicle_transform_done',
+            "disable 2",
+            "detach",
+            "quit",
+            "else",
+            "continue",
+            "end",
+            "end",
+            "continue",
+        )
+    )
+    return "\n".join(commands) + "\n"
+
+
+def projected_body_snapshot_gdb_commands(port: int, run_dir: Path) -> str:
+    """Capture the first projected body mesh and its face-call placement."""
+    vertices_path = run_dir / "mcr08-projected-body-vertices.bin"
+    face_vertices_path = run_dir / "mcr08-projected-body-vertices-before-faces.bin"
+    wheel_renderer_state_path = run_dir / "mcr08-body-wheel-renderer-state.bin"
+    matrices = {
+        offset: run_dir / f"mcr08-body-matrix-{offset:x}.bin"
+        for offset in (0x184, 0x1C4, 0x204, 0x244)
+    }
+    target_paths = {
+        "RETURN": run_dir / "mcr08-body-directdraw-at-13700-return.rgb565",
+    }
+    intermediate_paths = {
+        "RETURN": run_dir / "mcr08-body-intermediate-at-13700-return.rgb565",
+    }
+
+    def buffer_capture(stage: str) -> list[str]:
+        key = stage.lower()
+        return [
+            f"set $mcr08_{key}_dd_target = *(unsigned int *)($mcr08_body_renderer + 0x0)",
+            f"set $mcr08_{key}_dd_pitch = *(unsigned int *)($mcr08_body_renderer + 0x14)",
+            f'printf "MCR08_BODY_DIRECTDRAW stage={stage.lower()} pointer=%#x pitch_words=%u\\n", $mcr08_{key}_dd_target, $mcr08_{key}_dd_pitch',
+            f"if $mcr08_{key}_dd_target >= 0x10000 && $mcr08_{key}_dd_pitch > 0 && $mcr08_{key}_dd_pitch <= 640 && $mcr08_{key}_dd_target + $mcr08_{key}_dd_pitch * 480 * 2 <= 0x4000000",
+            f"dump binary memory {target_paths[stage]} $mcr08_{key}_dd_target $mcr08_{key}_dd_target+$mcr08_{key}_dd_pitch*480*2",
+            f'printf "MCR08_BODY_DIRECTDRAW_CAPTURE stage={stage.lower()} status=passed bytes=%u\\n", $mcr08_{key}_dd_pitch * 480 * 2',
+            "else",
+            f'printf "MCR08_BODY_DIRECTDRAW_CAPTURE stage={stage.lower()} status=outside_bound\\n"',
+            "end",
+            f"set $mcr08_{key}_intermediate = *(unsigned int *)($mcr08_body_renderer + 0x14c)",
+            f"set $mcr08_{key}_intermediate_width_words = *(int *)($mcr08_body_renderer + 0x158) / 2",
+            f"set $mcr08_{key}_intermediate_height = *(int *)($mcr08_body_renderer + 0x154)",
+            f'printf "MCR08_BODY_INTERMEDIATE stage={stage.lower()} pointer=%#x width=%d height=%d\\n", $mcr08_{key}_intermediate, $mcr08_{key}_intermediate_width_words, $mcr08_{key}_intermediate_height',
+            f"if $mcr08_{key}_intermediate >= 0x10000 && $mcr08_{key}_intermediate_width_words > 0 && $mcr08_{key}_intermediate_width_words <= 2048 && $mcr08_{key}_intermediate_height > 0 && $mcr08_{key}_intermediate_height <= 2048",
+            f"set $mcr08_{key}_intermediate_bytes = $mcr08_{key}_intermediate_width_words * $mcr08_{key}_intermediate_height * 2",
+            f"if $mcr08_{key}_intermediate_bytes <= 4194304 && $mcr08_{key}_intermediate + $mcr08_{key}_intermediate_bytes <= 0x4000000",
+            f"dump binary memory {intermediate_paths[stage]} $mcr08_{key}_intermediate $mcr08_{key}_intermediate+$mcr08_{key}_intermediate_bytes",
+            f'printf "MCR08_BODY_INTERMEDIATE_CAPTURE stage={stage.lower()} status=passed bytes=%u\\n", $mcr08_{key}_intermediate_bytes',
+            "else",
+            f'printf "MCR08_BODY_INTERMEDIATE_CAPTURE stage={stage.lower()} status=outside_bound\\n"',
+            "end",
+            "else",
+            f'printf "MCR08_BODY_INTERMEDIATE_CAPTURE stage={stage.lower()} status=layout_outside_bound\\n"',
+            "end",
+        ]
+    commands = [
+        "set pagination off",
+        "set confirm off",
+        f"target remote localhost:{port}",
+        "handle SIGSEGV nostop noprint nopass",
+        "set $mcr08_body_face_pending = 0",
+        "set $mcr08_body_renderer = 0",
+        "set $mcr08_body_node = 0",
+        f"break *0x{PROJECTED_BODY_RETURN_SITE:08x}",
+        "commands 1",
+        "silent",
+        "set $mcr08_body_node = $edi",
+        "set $mcr08_body_scene = $esi",
+        "set $mcr08_body_visible = $al",
+        "if $mcr08_body_node >= 0x10000 && $mcr08_body_node + 0x2c <= 0x4000000",
+        "set $mcr08_body_renderer = *(unsigned int *)($mcr08_body_node + 0x14)",
+        'printf "MCR08_PROJECTED_BODY_RETURN pc=%#x visible=%u node=%#x scene=%#x renderer=%#x node_group=%u node_flags=%u projected_xy=%d,%d caller_offsets=%d,%d\\n", $pc, $mcr08_body_visible, $mcr08_body_node, $mcr08_body_scene, $mcr08_body_renderer, *(unsigned char *)($mcr08_body_node + 0x0c), *(unsigned char *)($mcr08_body_node + 0x0e), *(short *)($mcr08_body_node + 4), *(short *)($mcr08_body_node + 6), $ebx, $ebp',
+        "if $mcr08_body_renderer >= 0x10000 && $mcr08_body_renderer + 0x2cc <= 0x4000000",
+        f"dump binary memory {wheel_renderer_state_path} $mcr08_body_renderer+0x280 $mcr08_body_renderer+0x2cc",
+        'printf "MCR08_BODY_WHEEL_RENDERER_STATE_CAPTURE=passed offset=0x280 bytes=76\\n"',
+        "set $mcr08_body_vertex_pointer = *(unsigned int *)($mcr08_body_renderer + 0x40)",
+        "set $mcr08_body_vertex_count = *(int *)($mcr08_body_renderer + 0x48)",
+        "set $mcr08_body_vertex_bytes = $mcr08_body_vertex_count * 0x1c",
+        'printf "MCR08_PROJECTED_BODY_VERTICES pointer=%#x count=%d stride=28 bytes=%d renderer_mode=%u bounds=%d,%d,%d,%d clip_extra=%d screen_fields=%d,%d matrix_angle_11c=%#x render_dims_284_288=%#x,%#x\\n", $mcr08_body_vertex_pointer, $mcr08_body_vertex_count, $mcr08_body_vertex_bytes, *(unsigned int *)($mcr08_body_renderer + 0x174), *(int *)($mcr08_body_renderer + 0x144), *(int *)($mcr08_body_renderer + 0x148), *(int *)($mcr08_body_renderer + 0x150), *(int *)($mcr08_body_renderer + 0x154), *(int *)($mcr08_body_renderer + 0x158), *(int *)($mcr08_body_renderer + 0x0c), *(int *)($mcr08_body_renderer + 0x10), *(unsigned int *)($mcr08_body_renderer + 0x11c), *(unsigned int *)($mcr08_body_renderer + 0x284), *(unsigned int *)($mcr08_body_renderer + 0x288)',
+        "if $mcr08_body_vertex_pointer >= 0x10000 && $mcr08_body_vertex_count > 0 && $mcr08_body_vertex_count <= 512 && $mcr08_body_vertex_bytes <= 65536 && $mcr08_body_vertex_pointer + $mcr08_body_vertex_bytes <= 0x4000000",
+        f"dump binary memory {vertices_path} $mcr08_body_vertex_pointer $mcr08_body_vertex_pointer+$mcr08_body_vertex_bytes",
+        'printf "MCR08_PROJECTED_BODY_VERTICES_DUMP=passed bytes=%d\\n", $mcr08_body_vertex_bytes',
+        "else",
+        'printf "MCR08_PROJECTED_BODY_VERTICES_DUMP=outside_bound pointer=%#x count=%d bytes=%d\\n", $mcr08_body_vertex_pointer, $mcr08_body_vertex_count, $mcr08_body_vertex_bytes',
+        "end",
+    ]
+    for offset, artifact in matrices.items():
+        commands.extend(
+            (
+                f"dump binary memory {artifact} $mcr08_body_renderer+0x{offset:x} $mcr08_body_renderer+0x{offset + 0x40:x}",
+                f'printf "MCR08_BODY_MATRIX_CAPTURE offset=0x{offset:x} bytes=64\\n"',
+            )
+        )
+    commands.extend(
+        (
+            'printf "MCR08_PROJECTED_BODY_RECT_VALUES x0=%d y0=%d x1=%d y1=%d\\n", *(int *)($esp + 0x10), *(int *)($esp + 0x14), *(int *)($esp + 0x18), *(int *)($esp + 0x1c)',
+            *buffer_capture("RETURN"),
+            "if $mcr08_body_visible != 0",
+            "set $mcr08_body_face_pending = 1",
+            "disable 1",
+            "continue",
+            "else",
+            'printf "MCR08_FACE_CALL_PRE=not_reached reason=FUN_00413700_returned_invisible\\n"',
+            "disable 1",
+            "disable 2",
+            "detach",
+            "quit",
+            "end",
+            "end",
+            "else",
+            'printf "MCR08_PROJECTED_BODY_RETURN=renderer_outside_bound node=%#x renderer=%#x\\n", $mcr08_body_node, $mcr08_body_renderer',
+            "disable 1",
+            "disable 2",
+            "detach",
+            "quit",
+            "end",
+            "end",
+            f"break *0x{PROJECTED_FACE_CALL_SITE:08x} if $mcr08_body_face_pending == 1",
+            "commands 2",
+            "silent",
+            'printf "MCR08_FACE_CALL_PRE pc=%#x ecx=%#x renderer=%#x node=%#x scene=%#x args_at_callsite_esp=%#x,%#x,%#x,%#x node_group=%u node_face_group=%u renderer_bounds=%d,%d,%d,%d matrix_angle_11c=%#x\\n", $pc, $ecx, $mcr08_body_renderer, $mcr08_body_node, $mcr08_body_scene, *(unsigned int *)$esp, *(unsigned int *)($esp + 4), *(unsigned int *)($esp + 8), *(unsigned int *)($esp + 12), *(unsigned char *)($mcr08_body_node + 0x0c), *(unsigned char *)($mcr08_body_node + 0x2a), *(int *)($mcr08_body_renderer + 0x144), *(int *)($mcr08_body_renderer + 0x148), *(int *)($mcr08_body_renderer + 0x150), *(int *)($mcr08_body_renderer + 0x154), *(unsigned int *)($mcr08_body_renderer + 0x11c)',
+            "set $mcr08_face_vertex_pointer = *(unsigned int *)($mcr08_body_renderer + 0x40)",
+            "set $mcr08_face_vertex_count = *(int *)($mcr08_body_renderer + 0x48)",
+            "set $mcr08_face_vertex_bytes = $mcr08_face_vertex_count * 0x1c",
+            "if $mcr08_face_vertex_pointer >= 0x10000 && $mcr08_face_vertex_count > 0 && $mcr08_face_vertex_count <= 512 && $mcr08_face_vertex_bytes <= 65536 && $mcr08_face_vertex_pointer + $mcr08_face_vertex_bytes <= 0x4000000",
+            f"dump binary memory {face_vertices_path} $mcr08_face_vertex_pointer $mcr08_face_vertex_pointer+$mcr08_face_vertex_bytes",
+            'printf "MCR08_FACE_VERTICES_DUMP=passed pointer=%#x count=%d bytes=%d\\n", $mcr08_face_vertex_pointer, $mcr08_face_vertex_count, $mcr08_face_vertex_bytes',
+            "else",
+            'printf "MCR08_FACE_VERTICES_DUMP=outside_bound pointer=%#x count=%d bytes=%d\\n", $mcr08_face_vertex_pointer, $mcr08_face_vertex_count, $mcr08_face_vertex_bytes',
+            "end",
+            'printf "MCR08_BODY_FACE_BUFFER_METADATA pointer=%#x pitch_words=%u intermediate=%#x width=%d height=%d\\n", *(unsigned int *)($mcr08_body_renderer + 0x0), *(unsigned int *)($mcr08_body_renderer + 0x14), *(unsigned int *)($mcr08_body_renderer + 0x14c), *(int *)($mcr08_body_renderer + 0x158) / 2, *(int *)($mcr08_body_renderer + 0x154)',
+            'printf "MCR08_BODY_FACE_CALL_CAPTURE=passed\\n"',
+            "disable 2",
+            "detach",
+            "quit",
+            "end",
+            "continue",
+        )
+    )
+    return "\n".join(commands) + "\n"
+
+
 def projected_polygon_entry_gdb_commands(port: int, run_dir: Path) -> str:
     """Capture one type-2 dispatch and its first target-changing polygon."""
     descriptor_sets_path = run_dir / "mcr07-scene-object-descriptor-sets.bin"
@@ -1100,6 +1369,8 @@ def gdb_commands(
     surface_hint: dict[str, object] | None = None,
     texture_target_xy: tuple[int, int] | None = None,
 ) -> str:
+    if os.environ.get("MCR08_PROJECTED_BODY_TRACE") == "1":
+        return projected_body_snapshot_gdb_commands(port, capture_path.parent)
     if os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1":
         return environment_only_gdb_commands(
             port,
@@ -1107,6 +1378,8 @@ def gdb_commands(
             trace_point_query=os.environ.get("MCR07_POINT_QUERY_TRACE") == "1",
         )
     if os.environ.get("MCR07_SCENE_ARRAY_TRACE") == "1":
+        if os.environ.get("MCR08_SCENE_COMPOSITION_TRACE") == "1":
+            return scene_composition_snapshot_gdb_commands(port, capture_path.parent)
         return scene_array_snapshot_gdb_commands(port, capture_path.parent)
     if os.environ.get("MCR07_SCENE_OBJECT_TRACE") == "1":
         return projected_polygon_entry_gdb_commands(port, capture_path.parent)
@@ -1456,10 +1729,20 @@ continue
 def main() -> int:
     environment_only = os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1"
     scene_array_trace = os.environ.get("MCR07_SCENE_ARRAY_TRACE") == "1"
+    projected_body_trace = os.environ.get("MCR08_PROJECTED_BODY_TRACE") == "1"
+    scene_composition_trace = (
+        os.environ.get("MCR08_SCENE_COMPOSITION_TRACE") == "1"
+    )
     scene_object_trace = os.environ.get("MCR07_SCENE_OBJECT_TRACE") == "1"
     point_query_trace = os.environ.get("MCR07_POINT_QUERY_TRACE") == "1"
     if scene_array_trace and (environment_only or scene_object_trace):
         raise RuntimeError("scene-array tracing cannot be combined with another MCR07 trace")
+    if projected_body_trace and (environment_only or scene_array_trace or scene_object_trace):
+        raise RuntimeError("MCR-08 projected-body tracing is an exclusive GDB mode")
+    if scene_composition_trace and not scene_array_trace:
+        raise RuntimeError("MCR-08 scene composition tracing requires scene-array tracing")
+    if projected_body_trace and scene_composition_trace:
+        raise RuntimeError("MCR-08 projected-body tracing cannot be combined with scene-composition tracing")
     if point_query_trace and not environment_only:
         raise RuntimeError("point-to-face query tracing requires MCR07_ENVIRONMENT_TRACE=1")
     selector_state_trace = len(sys.argv) == 4 and sys.argv[1] == "--selector-state"
@@ -1745,6 +2028,64 @@ def main() -> int:
                         "MCR07_SCENE_ARRAY_ARTIFACT "
                         f"category={category} path={artifact_path} "
                         f"bytes={artifact_path.stat().st_size} stride={stride} "
+                        f"sha256={hashlib.sha256(artifact_path.read_bytes()).hexdigest()}"
+                    )
+            for artifact_name in (
+                "mcr08-scene-view-matrix-f32.bin",
+                "mcr08-scene-view-offset-f32.bin",
+                "mcr08-vehicle-matrix-184-f32.bin",
+                "mcr08-vehicle-matrix-1c4-f32.bin",
+                "mcr08-vehicle-matrix-204-f32.bin",
+                "mcr08-vehicle-matrix-244-f32.bin",
+                "mcr08-composed-frame.ppm",
+            ):
+                artifact_path = run_dir / artifact_name
+                if artifact_path.is_file():
+                    artifact_path.chmod(0o600)
+                    print(
+                        "MCR08_SCENE_ARTIFACT "
+                        f"name={artifact_name} bytes={artifact_path.stat().st_size} "
+                        f"sha256={hashlib.sha256(artifact_path.read_bytes()).hexdigest()}"
+                    )
+            return 0
+        if projected_body_trace:
+            if "MCR08_PROJECTED_BODY_RETURN " not in output:
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        f"GDB projected-body trace exited {result.returncode} before capture"
+                    )
+                raise RuntimeError("GDB detached without reaching FUN_00413700 return")
+            visible_line = next(
+                line for line in output.splitlines()
+                if line.startswith("MCR08_PROJECTED_BODY_RETURN ")
+            )
+            visible = "visible=1" in visible_line
+            if visible and "MCR08_BODY_FACE_CALL_CAPTURE=passed" not in output:
+                raise RuntimeError(
+                    "FUN_00413700 returned visible but GDB missed the following FUN_004137a0 call"
+                )
+            if result.returncode != 0:
+                raise RuntimeError(
+                    f"GDB projected-body trace exited {result.returncode} after capture"
+                )
+            artifact_paths = (
+                run_dir / "mcr08-projected-body-vertices.bin",
+                run_dir / "mcr08-projected-body-vertices-before-faces.bin",
+                run_dir / "mcr08-body-directdraw-at-13700-return.rgb565",
+                run_dir / "mcr08-body-intermediate-at-13700-return.rgb565",
+                run_dir / "mcr08-body-wheel-renderer-state.bin",
+                *(run_dir / f"mcr08-body-matrix-{offset:x}.bin" for offset in (0x184, 0x1C4, 0x204, 0x244)),
+            )
+            print(
+                "MCR08_PROJECTED_BODY_TRACE_CAPTURE=passed "
+                f"visible={int(visible)} face_call={int('MCR08_BODY_FACE_CALL_CAPTURE=passed' in output)}"
+            )
+            for artifact_path in artifact_paths:
+                if artifact_path.is_file():
+                    artifact_path.chmod(0o600)
+                    print(
+                        "MCR08_PROJECTED_BODY_ARTIFACT "
+                        f"name={artifact_path.name} bytes={artifact_path.stat().st_size} "
                         f"sha256={hashlib.sha256(artifact_path.read_bytes()).hexdigest()}"
                     )
             return 0

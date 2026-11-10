@@ -124,6 +124,61 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertIn("MCR03_TRACE_FILE_IO must be 0 or 1", result.stderr)
         self.assertFalse(self.marker.exists())
 
+    def test_mcr08_scene_composition_flag_is_bounded_before_setup(self):
+        result = self.run_runner(
+            "/not-a-disc", MCR08_SCENE_COMPOSITION_TRACE="true"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MCR08_SCENE_COMPOSITION_TRACE must be 0 or 1", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_mcr08_scene_composition_requires_mcr07_scene_array_trace(self):
+        result = self.run_runner(
+            "/not-a-disc", MCR08_SCENE_COMPOSITION_TRACE="1"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "MCR08_SCENE_COMPOSITION_TRACE requires MCR07_SCENE_ARRAY_TRACE=1",
+            result.stderr,
+        )
+        self.assertFalse(self.marker.exists())
+
+    def test_mcr08_scene_composition_accepts_existing_array_trace_switch(self):
+        result = self.run_runner(
+            "/not-a-disc",
+            MCR07_SCENE_ARRAY_TRACE="1",
+            MCR08_SCENE_COMPOSITION_TRACE="1",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("MCR08_SCENE_COMPOSITION_TRACE", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_mcr08_projected_body_trace_flag_is_bounded(self):
+        result = self.run_runner("/not-a-disc", MCR08_PROJECTED_BODY_TRACE="true")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MCR08_PROJECTED_BODY_TRACE must be 0 or 1", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_mcr08_projected_body_trace_rejects_composition_trace(self):
+        result = self.run_runner(
+            "/not-a-disc",
+            MCR07_SCENE_ARRAY_TRACE="1",
+            MCR08_SCENE_COMPOSITION_TRACE="1",
+            MCR08_PROJECTED_BODY_TRACE="1",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "MCR08_PROJECTED_BODY_TRACE cannot be combined with MCR08_SCENE_COMPOSITION_TRACE",
+            result.stderr,
+        )
+        self.assertFalse(self.marker.exists())
+
+    def test_mcr08_projected_body_trace_accepts_opt_in(self):
+        result = self.run_runner("/not-a-disc", MCR08_PROJECTED_BODY_TRACE="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("MCR08_PROJECTED_BODY_TRACE", result.stderr)
+        self.assertFalse(self.marker.exists())
+
     def test_log_sink_caps_and_drains_output(self):
         output = self.bin / "log"
         data = b"x" * (17 * 1024 * 1024)

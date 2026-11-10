@@ -1,5 +1,7 @@
 #include "mcr/render/orbit_camera.hpp"
 
+#include "mcr/render/native_projection.hpp"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -260,17 +262,7 @@ std::array<std::int32_t, 12> native_picker_transform_coefficients_8_8(
 }
 
 std::int32_t native_picker_coefficient_to_8_8(float coefficient) noexcept {
-    const auto scaled = std::trunc(
-        static_cast<double>(coefficient) * 256.0 + 0.5);
-    constexpr double qword_limit = 0x1p63;
-    if (!std::isfinite(scaled) || scaled < -qword_limit ||
-        scaled >= qword_limit) {
-        // FISTP stores the x87 integer-indefinite qword on overflow; this
-        // caller's following 32-bit store observes its low word, which is 0.
-        return 0;
-    }
-    const auto qword = static_cast<std::int64_t>(scaled);
-    return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(qword));
+    return native_projection_coefficient_to_8_8(coefficient);
 }
 
 void OrbitCamera::fit(const std::array<double, 3>& minimum,

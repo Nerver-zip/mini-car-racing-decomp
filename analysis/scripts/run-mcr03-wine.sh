@@ -40,6 +40,12 @@ TRACE_SCENE_OBJECTS="${MCR07_SCENE_OBJECT_TRACE:-0}"
 [[ "$TRACE_SCENE_OBJECTS" == 0 || "$TRACE_SCENE_OBJECTS" == 1 ]] || fail 'MCR07_SCENE_OBJECT_TRACE must be 0 or 1'
 TRACE_SCENE_ARRAYS="${MCR07_SCENE_ARRAY_TRACE:-0}"
 [[ "$TRACE_SCENE_ARRAYS" == 0 || "$TRACE_SCENE_ARRAYS" == 1 ]] || fail 'MCR07_SCENE_ARRAY_TRACE must be 0 or 1'
+TRACE_SCENE_COMPOSITION="${MCR08_SCENE_COMPOSITION_TRACE:-0}"
+[[ "$TRACE_SCENE_COMPOSITION" == 0 || "$TRACE_SCENE_COMPOSITION" == 1 ]] || fail 'MCR08_SCENE_COMPOSITION_TRACE must be 0 or 1'
+[[ "$TRACE_SCENE_COMPOSITION" == 0 || "$TRACE_SCENE_ARRAYS" == 1 ]] || fail 'MCR08_SCENE_COMPOSITION_TRACE requires MCR07_SCENE_ARRAY_TRACE=1'
+TRACE_PROJECTED_BODY="${MCR08_PROJECTED_BODY_TRACE:-0}"
+[[ "$TRACE_PROJECTED_BODY" == 0 || "$TRACE_PROJECTED_BODY" == 1 ]] || fail 'MCR08_PROJECTED_BODY_TRACE must be 0 or 1'
+[[ "$TRACE_PROJECTED_BODY" == 0 || "$TRACE_SCENE_COMPOSITION" == 0 ]] || fail 'MCR08_PROJECTED_BODY_TRACE cannot be combined with MCR08_SCENE_COMPOSITION_TRACE'
 
 for command_name in bwrap env findmnt flock python3 rg sha256sum strace timeout wine wineboot wineserver winepath; do
   command -v "$command_name" >/dev/null 2>&1 || fail "required command not found: $command_name"
@@ -528,6 +534,8 @@ run_isolated() {
     --setenv MCR03_TRACE_FILE_IO "$TRACE_FILE_IO" \
     --setenv MCR07_SCENE_OBJECT_TRACE "$TRACE_SCENE_OBJECTS" \
     --setenv MCR07_SCENE_ARRAY_TRACE "$TRACE_SCENE_ARRAYS" \
+    --setenv MCR08_SCENE_COMPOSITION_TRACE "$TRACE_SCENE_COMPOSITION" \
+    --setenv MCR08_PROJECTED_BODY_TRACE "$TRACE_PROJECTED_BODY" \
     "$@"
 }
 

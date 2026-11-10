@@ -469,6 +469,26 @@ collision and spatial-query paths only. Keep the viewer and subsequent camera
 work within the confirmed A–G stages; the owner-described Moon track is deferred
 from this pass.
 
+## MCR-08 — Native race scene (in progress)
+
+- [x] Compose the existing course raster and vehicle render data in one
+      diagnostic native window, with Liga A–G and eight vehicle rows selectable.
+- [x] Record the bounded type-0 queue projection and test its arithmetic in a
+      graphics-free helper.
+- [x] Capture and replay one A1 queue point and scene-camera relationship from
+      a common original scene call.
+- [x] Recover and replay the captured A1 body and zero-angle wheel projection,
+      retaining the inspection orbit as a diagnostic.
+- [ ] Compare the original and native scene at matching inputs, resolve the
+      principal placement and composition differences, and complete MCR-08
+      validation and delivery.
+
+Other track and vehicle selections reuse the captured A1 view diagnostically;
+their original race poses are not verified. Face rendering and complete frame
+parity remain open. See
+[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md). MCR-09 movement
+and input reconstruction remain subsequent work.
+
 ## M2 — Native vertical slice (weeks)
 
 - [ ] Establish an isolated Asphalt Duell runtime reference for graphics,

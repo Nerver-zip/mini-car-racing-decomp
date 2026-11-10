@@ -146,6 +146,22 @@ class RaceVisibilityProbeTest(unittest.TestCase):
         self.assertIn(["--capture-at", "90"], pairs)
         self.assertEqual(capture_second, 115)
 
+    def test_projected_body_trace_keeps_initial_active_race_gate_bounded(self):
+        command, environment, capture_second = race_command(
+            Path("/read-only/reference.iso"),
+            "initial",
+            trace_map_call_entry=True,
+            trace_projected_body=True,
+            map_call_entry_after_runner_second=118,
+        )
+        pairs = [command[index:index + 2] for index in range(len(command) - 1)]
+        self.assertIn(["--trace-map-call-after-active-race", "118"], pairs)
+        self.assertEqual(capture_second, 130)
+        self.assertEqual(environment["MCR08_PROJECTED_BODY_TRACE"], "1")
+        self.assertEqual(environment["MCR07_SCENE_ARRAY_TRACE"], "0")
+        self.assertEqual(environment["MCR03_TIMEOUT_SECONDS"], "185")
+        self.assertEqual(environment["MCR03_CAPTURE_DELAY_SECONDS"], "130")
+
     def test_multi_race_command_shifts_race_gate_after_three_picker_clicks(self):
         command, environment, capture_second = race_command(
             Path("/read-only/reference.iso"),

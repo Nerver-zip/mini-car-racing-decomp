@@ -1,8 +1,11 @@
 #include "mcr/render/native_projection.hpp"
+#include "mcr/render/vehicle_mesh.hpp"
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <limits>
+#include <utility>
 
 namespace mcr::render {
 namespace {
@@ -58,27 +61,16 @@ namespace {
     return wrap_add(result, translation);
 }
 
-} // namespace
-
-NativePickerProjectionResult project_native_picker_geometry(
-    std::span<const formats::AsphaltDuellMeshVertex> source_vertices,
-    const std::array<std::int32_t, 12>& row_major_8_8,
+[[nodiscard]] NativePickerProjectionResult normalize_projected_points(
+    const std::vector<std::array<std::int32_t, 3>>& transformed,
     std::int32_t projection_mode) {
-    if (source_vertices.empty()) return NativePickerProjectionError::no_vertices;
+    if (transformed.empty()) return NativePickerProjectionError::no_vertices;
 
-    std::vector<std::array<std::int32_t, 3>> transformed;
-    transformed.reserve(source_vertices.size());
     auto minimum_x = std::numeric_limits<std::int32_t>::max();
     auto maximum_y = std::numeric_limits<std::int32_t>::min();
-    for (const auto& vertex : source_vertices) {
-        const std::array<std::int32_t, 3> point{
-            transform_row(row_major_8_8, 0U, vertex),
-            transform_row(row_major_8_8, 1U, vertex),
-            transform_row(row_major_8_8, 2U, vertex),
-        };
+    for (const auto& point : transformed) {
         minimum_x = std::min(minimum_x, point[0]);
         maximum_y = std::max(maximum_y, point[1]);
-        transformed.push_back(point);
     }
 
     auto x_origin_16_16 = rounded_low_16(minimum_x);
@@ -87,12 +79,14 @@ NativePickerProjectionResult project_native_picker_geometry(
         y_maximum_16_16 = wrap_add(y_maximum_16_16, 0x1'0000);
     }
     auto x_origin = arithmetic_shift_16(x_origin_16_16);
-    if (projection_mode != 0 && (static_cast<std::uint32_t>(x_origin) & 1U) != 0U) {
+    if (projection_mode != 0 &&
+        (static_cast<std::uint32_t>(x_origin) & 1U) != 0U) {
         x_origin = wrap_sub(x_origin, 1);
         x_origin_16_16 = wrap_sub(x_origin_16_16, 0x1'0000);
     }
     auto y_origin = wrap_sub(0, arithmetic_shift_16(y_maximum_16_16));
-    if (projection_mode == 2 && (static_cast<std::uint32_t>(y_origin) & 1U) != 0U) {
+    if (projection_mode == 2 &&
+        (static_cast<std::uint32_t>(y_origin) & 1U) != 0U) {
         y_origin = wrap_sub(y_origin, 1);
         y_maximum_16_16 = wrap_add(y_maximum_16_16, 0x1'0000);
     }
@@ -112,10 +106,296 @@ NativePickerProjectionResult project_native_picker_geometry(
 
     auto width = arithmetic_shift_16(maximum_relative_x);
     auto height = arithmetic_shift_16(maximum_relative_y);
-    if ((static_cast<std::uint32_t>(width) & 1U) != 0U) width = wrap_add(width, 1);
-    if ((static_cast<std::uint32_t>(height) & 1U) != 0U) height = wrap_add(height, 1);
+    if ((static_cast<std::uint32_t>(width) & 1U) != 0U) {
+        width = wrap_add(width, 1);
+    }
+    if ((static_cast<std::uint32_t>(height) & 1U) != 0U) {
+        height = wrap_add(height, 1);
+    }
     projection.bounds = {x_origin, y_origin, width, height};
     return projection;
+}
+
+[[nodiscard]] std::array<std::int32_t, 12> wheel_group_coefficients_8_8(
+    std::span<const float, 16U> main_matrix, std::uint16_t group_id,
+    float track_width, float front_y_offset, float rear_y_offset,
+    float vertical_offset) noexcept {
+    const bool odd_group = (group_id & 1U) != 0U;
+    const auto side = odd_group ? -0.5F : 0.5F;
+    const std::array<float, 16U> group_matrix{{
+        odd_group ? -1.0F : 1.0F, 0.0F, 0.0F, track_width * side,
+        0.0F, 1.0F, 0.0F, group_id < 3U ? front_y_offset : rear_y_offset,
+        0.0F, 0.0F, 1.0F, vertical_offset,
+        0.0F, 0.0F, 0.0F, 1.0F,
+    }};
+
+    std::array<float, 16U> composed{};
+    for (std::size_t row = 0U; row < 4U; ++row) {
+        for (std::size_t column = 0U; column < 4U; ++column) {
+            double value = 0.0;
+            for (std::size_t inner = 0U; inner < 4U; ++inner) {
+                value += static_cast<double>(main_matrix[row * 4U + inner]) *
+                         group_matrix[inner * 4U + column];
+            }
+            composed[row * 4U + column] = static_cast<float>(value);
+        }
+    }
+    return native_projection_matrix_coefficients_8_8(
+        std::span<const float, 12U>{composed.data(), 12U});
+}
+
+} // namespace
+
+std::int32_t native_projection_coefficient_to_8_8(float coefficient) noexcept {
+    const auto scaled = std::trunc(
+        static_cast<double>(coefficient) * 256.0 + 0.5);
+    constexpr double qword_limit = 0x1p63;
+    if (!std::isfinite(scaled) || scaled < -qword_limit ||
+        scaled >= qword_limit) {
+        // FISTP stores the x87 integer-indefinite qword on overflow; the
+        // original caller keeps its low dword, which is zero.
+        return 0;
+    }
+    const auto qword = static_cast<std::int64_t>(scaled);
+    return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(qword));
+}
+
+std::array<std::int32_t, 12U> native_projection_matrix_coefficients_8_8(
+    std::span<const float, 12U> row_major_coefficients) noexcept {
+    std::array<std::int32_t, 12U> result{};
+    for (std::size_t index = 0U; index < result.size(); ++index) {
+        result[index] = native_projection_coefficient_to_8_8(
+            row_major_coefficients[index]);
+    }
+    return result;
+}
+
+NativeRaceBodyPreparationResult prepare_native_race_body_source_vertices(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    std::int32_t z_alignment_reference,
+    bool three_way_y_center_correction) {
+    if (payload.mode != 1U || payload.header_word_count < 4U) {
+        return NativeRaceBodyPreparationError::unsupported_payload_mode;
+    }
+    if (payload.vertex_count == 0U) {
+        return NativeRaceBodyPreparationError::no_vertices;
+    }
+
+    const auto first_vertex = payload.vertex(0U);
+    if (!first_vertex) {
+        return NativeRaceBodyPreparationError::invalid_vertex_table;
+    }
+
+    auto minimum_z = first_vertex->z;
+    std::vector<formats::AsphaltDuellMeshVertex> vertices;
+    vertices.reserve(payload.vertex_count);
+    vertices.push_back(*first_vertex);
+    for (std::size_t index = 1U; index < payload.vertex_count; ++index) {
+        const auto vertex = payload.vertex(index);
+        if (!vertex) {
+            return NativeRaceBodyPreparationError::invalid_vertex_table;
+        }
+        minimum_z = std::min(minimum_z, vertex->z);
+        vertices.push_back(*vertex);
+    }
+
+    // The mode-1 loader stores header words 2 and 3 at renderer +0x2b4 and
+    // +0x2b8. FUN_004176d0 scales each by 256, adds one half, then truncates.
+    const auto first_offset = native_projection_coefficient_to_8_8(
+        std::bit_cast<float>(payload.header_words[2U]));
+    const auto second_offset = native_projection_coefficient_to_8_8(
+        std::bit_cast<float>(payload.header_words[3U]));
+    auto y_center = wrap_add(first_offset, second_offset) / 2;
+    if (three_way_y_center_correction) {
+        y_center = wrap_sub(
+            y_center, wrap_sub(first_offset, second_offset) / 3);
+    }
+
+    const auto z_center = wrap_sub(minimum_z, z_alignment_reference);
+    const formats::AsphaltDuellMeshVertex translation{
+        0,
+        wrap_sub(0, y_center),
+        wrap_sub(0, z_center),
+    };
+    for (auto& vertex : vertices) {
+        vertex.x = wrap_add(vertex.x, translation.x);
+        vertex.y = wrap_add(vertex.y, translation.y);
+        vertex.z = wrap_add(vertex.z, translation.z);
+    }
+
+    return NativeRaceBodyPreparedVertices{std::move(vertices), translation};
+}
+
+NativePickerProjectionResult project_native_picker_geometry(
+    std::span<const formats::AsphaltDuellMeshVertex> source_vertices,
+    const std::array<std::int32_t, 12>& row_major_8_8,
+    std::int32_t projection_mode) {
+    if (source_vertices.empty()) return NativePickerProjectionError::no_vertices;
+
+    std::vector<std::array<std::int32_t, 3>> transformed;
+    transformed.reserve(source_vertices.size());
+    for (const auto& vertex : source_vertices) {
+        const std::array<std::int32_t, 3> point{
+            transform_row(row_major_8_8, 0U, vertex),
+            transform_row(row_major_8_8, 1U, vertex),
+            transform_row(row_major_8_8, 2U, vertex),
+        };
+        transformed.push_back(point);
+    }
+    return normalize_projected_points(transformed, projection_mode);
+}
+
+NativePickerProjectionResult project_native_race_body_group0(
+    std::span<const formats::AsphaltDuellMeshVertex> source_vertices,
+    const std::array<std::int32_t, 12>& row_major_8_8) {
+    // FUN_00413700 passes projection mode 1 into FUN_00413a60 for the
+    // ordinary active-race body path. The row arithmetic is shared with the
+    // reconstructed picker mode; only mode-dependent origin parity differs.
+    return project_native_picker_geometry(source_vertices, row_major_8_8, 1);
+}
+
+NativePickerProjectionResult project_native_race_vehicle_zero_angle(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    const NativeWheelAssembly& zero_angle_wheels,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::int32_t z_alignment_reference) {
+    if (payload.header_word_count < 10U || payload.header_words[1U] != 1U) {
+        return NativePickerProjectionError::invalid_source_geometry;
+    }
+    const auto prepared_result = prepare_native_race_body_source_vertices(
+        payload, z_alignment_reference, true);
+    const auto* prepared =
+        std::get_if<NativeRaceBodyPreparedVertices>(&prepared_result);
+    if (prepared == nullptr) {
+        if (std::get<NativeRaceBodyPreparationError>(prepared_result) ==
+            NativeRaceBodyPreparationError::no_vertices) {
+            return NativePickerProjectionError::no_vertices;
+        }
+        return NativePickerProjectionError::invalid_source_geometry;
+    }
+
+    const auto main_coefficients = native_projection_matrix_coefficients_8_8(
+        std::span<const float, 12U>{row_major_main_matrix.data(), 12U});
+    const auto header_track_width =
+        std::bit_cast<float>(payload.header_words[5U]);
+    const auto header_front_y = std::bit_cast<float>(payload.header_words[2U]);
+    const auto header_rear_y = std::bit_cast<float>(payload.header_words[3U]);
+    const auto header_vertical_offset =
+        std::bit_cast<float>(payload.header_words[4U]);
+    const auto loader_y_delta =
+        static_cast<float>(prepared->translation.y) * (1.0F / 256.0F);
+    const auto adjusted_front_y = header_front_y + loader_y_delta;
+    const auto adjusted_rear_y = header_rear_y + loader_y_delta;
+
+    std::array<std::array<std::int32_t, 12U>, 5U> group_coefficients{};
+    group_coefficients[0U] = main_coefficients;
+    for (std::uint16_t group_id = 1U; group_id <= 4U; ++group_id) {
+        group_coefficients[group_id] = wheel_group_coefficients_8_8(
+            row_major_main_matrix, group_id, header_track_width,
+            adjusted_front_y, adjusted_rear_y, header_vertical_offset);
+    }
+
+    std::vector<std::array<std::int32_t, 3U>> transformed;
+    transformed.reserve(prepared->vertices.size() +
+                        zero_angle_wheels.vertices.size());
+    for (const auto& vertex : prepared->vertices) {
+        transformed.push_back({
+            transform_row(group_coefficients[0U], 0U, vertex),
+            transform_row(group_coefficients[0U], 1U, vertex),
+            transform_row(group_coefficients[0U], 2U, vertex),
+        });
+    }
+
+    std::array<std::size_t, 5U> group_counts{};
+    for (std::size_t index = 0U; index < zero_angle_wheels.vertices.size();
+         ++index) {
+        const auto& source = zero_angle_wheels.vertices[index];
+        const auto group_id = source.wheel_id;
+        if (group_id < 1U || group_id > 4U ||
+            group_id != index / 16U + 1U) {
+            return NativePickerProjectionError::invalid_wheel_geometry;
+        }
+        ++group_counts[group_id];
+        const auto& wheel = zero_angle_wheels.wheels[group_id - 1U];
+        const auto side_sign = (group_id & 1U) != 0U ? -1.0 : 1.0;
+        const auto local_x = (source.position[0] - wheel.center[0]) * side_sign;
+        const auto local_y = source.position[1] - wheel.center[1];
+        const auto local_z = source.position[2] - wheel.center[2];
+        const std::array<double, 3U> local{local_x, local_y, local_z};
+        std::array<std::int32_t, 3U> integer_local{};
+        for (std::size_t axis = 0U; axis < local.size(); ++axis) {
+            if (!std::isfinite(local[axis]) ||
+                local[axis] < static_cast<double>(
+                                  std::numeric_limits<std::int32_t>::min()) ||
+                local[axis] > static_cast<double>(
+                                  std::numeric_limits<std::int32_t>::max()) ||
+                std::trunc(local[axis]) != local[axis]) {
+                return NativePickerProjectionError::unsupported_wheel_pose;
+            }
+            integer_local[axis] = static_cast<std::int32_t>(local[axis]);
+        }
+        const formats::AsphaltDuellMeshVertex vertex{
+            integer_local[0U], integer_local[1U], integer_local[2U]};
+        transformed.push_back({
+            transform_row(group_coefficients[group_id], 0U, vertex),
+            transform_row(group_coefficients[group_id], 1U, vertex),
+            transform_row(group_coefficients[group_id], 2U, vertex),
+        });
+    }
+    for (std::size_t group_id = 1U; group_id <= 4U; ++group_id) {
+        if (group_counts[group_id] != 16U) {
+            return NativePickerProjectionError::invalid_wheel_geometry;
+        }
+    }
+
+    return normalize_projected_points(transformed, 1);
+}
+
+bool apply_native_main_viewport_mode1(
+    NativePickerProjection& projection,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height,
+    std::int32_t offset_x,
+    std::int32_t offset_y) noexcept {
+    auto& bounds = projection.bounds;
+
+    auto top = wrap_add(bounds.y_origin, offset_y);
+    if (top < 0) {
+        for (auto& vertex : projection.vertices) {
+            vertex.y = low_signed_word(wrap_add(
+                static_cast<std::int32_t>(vertex.y), top));
+        }
+        bounds.y_origin = 0;
+        bounds.height = wrap_add(bounds.height, top);
+    } else {
+        bounds.y_origin = top;
+    }
+    if (wrap_add(bounds.y_origin, bounds.height) > viewport_height) {
+        bounds.height = wrap_sub(viewport_height, bounds.y_origin);
+    }
+
+    auto left = wrap_add(bounds.x_origin, wrap_mul(offset_x, 2));
+    if (left < 0) {
+        const auto fixed_shift = std::bit_cast<std::int32_t>(
+            static_cast<std::uint32_t>(left) << 16U);
+        for (auto& vertex : projection.vertices) {
+            vertex.x_16_16 = wrap_add(vertex.x_16_16, fixed_shift);
+        }
+        bounds.x_origin = 0;
+        bounds.width = wrap_add(bounds.width, left);
+        if ((static_cast<std::uint32_t>(bounds.width) & 1U) != 0U) {
+            bounds.width = wrap_add(bounds.width, 1);
+        }
+    } else {
+        bounds.x_origin = truncate_half(left);
+    }
+    const auto logical_width = truncate_half(bounds.width);
+    if (wrap_add(bounds.x_origin, logical_width) > viewport_width) {
+        bounds.width = wrap_mul(
+            wrap_sub(viewport_width, bounds.x_origin), 2);
+    }
+
+    return bounds.height > 0 && bounds.width > 0;
 }
 
 bool apply_native_picker_viewport_mode2(

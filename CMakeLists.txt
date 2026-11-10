@@ -34,6 +34,7 @@ add_library(mcr_vehicle_render_data STATIC
   src/render/free_camera.cpp
   src/render/course_map_projection.cpp
   src/render/track_world_mesh.cpp
+  src/render/scene_state.cpp
   src/render/orbit_camera.cpp
   src/render/pinned_wheel_texture.cpp
   src/render/vehicle_mesh.cpp
@@ -57,6 +58,9 @@ if(MCR_BUILD_VIEWER)
 
   add_executable(mcr_vehicle_viewer src/app/native_vehicle_viewer.cpp)
   target_link_libraries(mcr_vehicle_viewer PRIVATE mcr_native_renderer)
+
+  add_executable(mcr_race_viewer src/app/native_race_viewer.cpp)
+  target_link_libraries(mcr_race_viewer PRIVATE mcr_native_renderer)
 
   add_library(mcr_native_track_renderer STATIC src/render/native_track_renderer.cpp)
   target_include_directories(mcr_native_track_renderer
@@ -83,11 +87,13 @@ if(MCR_BUILD_VIEWER)
     target_compile_options(mcr_native_renderer PRIVATE /W4)
     target_compile_options(mcr_native_track_renderer PRIVATE /W4)
     target_compile_options(mcr_vehicle_viewer PRIVATE /W4)
+    target_compile_options(mcr_race_viewer PRIVATE /W4)
     target_compile_options(mcr_track_viewer PRIVATE /W4)
   else()
     target_compile_options(mcr_native_renderer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_native_track_renderer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_vehicle_viewer PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(mcr_race_viewer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_track_viewer PRIVATE -Wall -Wextra -Wpedantic)
   endif()
 endif()
@@ -244,6 +250,25 @@ if(MCR_BUILD_TESTS)
     add_test(NAME vehicle-render-data
       COMMAND mcr_vehicle_render_data_tests)
 
+    add_executable(mcr_native_race_projection_asset_tests
+      tests/native_race_projection_asset_test.cpp)
+    target_link_libraries(mcr_native_race_projection_asset_tests
+      PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_native_race_projection_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_native_race_projection_asset_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_executable(mcr_scene_state_tests tests/scene_state_test.cpp)
+    target_link_libraries(mcr_scene_state_tests PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_scene_state_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_scene_state_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME scene-state COMMAND mcr_scene_state_tests)
+
     if(MCR_BUILD_VIEWER)
       add_executable(mcr_native_renderer_smoke_tests
         tests/native_renderer_smoke_test.cpp)
@@ -309,11 +334,19 @@ if(MCR_BUILD_TESTS)
       add_test(NAME mesh-payload-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_mesh_payload_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME native-race-projection-local-capture
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_native_race_projection_capture_test.py"
+                "$<TARGET_FILE:mcr_native_race_projection_asset_tests>"
+                "${MCR_DAT_ASSET}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-projected-body-vertices.bin"
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-body-matrix-204.bin")
       add_test(NAME course-candidate-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_course_payload_asset_tests>" "${MCR_DAT_ASSET}")
       set_tests_properties(datfile-index-local-asset record-chain-local-asset
-        mesh-payload-local-asset course-candidate-local-asset
+        mesh-payload-local-asset native-race-projection-local-capture
+        course-candidate-local-asset
         PROPERTIES SKIP_RETURN_CODE 77)
 
       if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)

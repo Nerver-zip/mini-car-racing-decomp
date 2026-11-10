@@ -11,6 +11,8 @@
 
 namespace mcr::render {
 
+struct NativeWheelAssembly;
+
 struct NativePickerProjectedVertex {
     // FUN_00413a60 stores screen-relative X and transformed Z as 16.16.
     std::int32_t x_16_16{};
@@ -35,10 +37,54 @@ struct NativePickerProjection {
 
 enum class NativePickerProjectionError {
     no_vertices,
+    invalid_source_geometry,
+    invalid_wheel_geometry,
+    unsupported_wheel_pose,
 };
 
 using NativePickerProjectionResult =
     std::variant<NativePickerProjection, NativePickerProjectionError>;
+
+struct NativeRaceBodyPreparedVertices {
+    std::vector<formats::AsphaltDuellMeshVertex> vertices;
+    // Translation applied to each source XYZ tuple by the mode-1 preparation.
+    formats::AsphaltDuellMeshVertex translation{};
+};
+
+enum class NativeRaceBodyPreparationError {
+    unsupported_payload_mode,
+    no_vertices,
+    invalid_vertex_table,
+};
+
+using NativeRaceBodyPreparationResult =
+    std::variant<NativeRaceBodyPreparedVertices,
+                 NativeRaceBodyPreparationError>;
+
+// Converts one binary32 matrix coefficient using the game's +0.5 then
+// truncate-toward-zero signed 8.8 conversion. Kept shared with the picker
+// camera because FUN_004255d0 is the same conversion primitive.
+[[nodiscard]] std::int32_t native_projection_coefficient_to_8_8(
+    float coefficient) noexcept;
+
+// Quantizes twelve row-major binary32 3x4 coefficients with the original
+// signed 8.8 rule. Overflow follows FUN_00451f30's integer-indefinite low word.
+[[nodiscard]] std::array<std::int32_t, 12U>
+native_projection_matrix_coefficients_8_8(
+    std::span<const float, 12U> row_major_coefficients) noexcept;
+
+// Applies the mode-1 coordinate adjustment performed by FUN_004176d0 before
+// projection. Header words 2 and 3 are the two binary32 values assigned to
+// renderer +0x2b4/+0x2b8. The standard resource-manager path passes a nonzero
+// third argument, enabling the extra signed one-third centering correction.
+// z_alignment_reference is the caller-supplied value stored at +0x2e0; the
+// native routine subtracts (minimum source Z - this reference) from each Z.
+// The payload is borrowed and the returned vertex table is an owned copy.
+[[nodiscard]] NativeRaceBodyPreparationResult
+prepare_native_race_body_source_vertices(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    std::int32_t z_alignment_reference,
+    bool three_way_y_center_correction = true);
 
 // Reproduces the mode-2 body/wheel-group-zero portion of FUN_00413a60 for
 // source XYZ copied directly by FUN_00417ae0. Coefficients are the row-major
@@ -51,12 +97,49 @@ using NativePickerProjectionResult =
     const std::array<std::int32_t, 12>& row_major_8_8,
     std::int32_t projection_mode = 2);
 
+// Group-zero body projection used by the active-race type-0 mesh path. This
+// shares FUN_00413a60's evidenced 8.8 multiply/accumulate and normalization
+// with the picker implementation, but uses projection mode 1's odd-X-origin
+// rule and does not apply picker mode-2 Y parity. x and width are in the
+// horizontal 2x intermediate coordinate system; y and height are logical
+// scanlines. The caller supplies raw integer source XYZ and a recovered
+// group-zero 8.8 matrix.
+[[nodiscard]] NativePickerProjectionResult project_native_race_body_group0(
+    std::span<const formats::AsphaltDuellMeshVertex> source_vertices,
+    const std::array<std::int32_t, 12>& row_major_8_8);
+
+// Projects the complete mode-1 body plus 64 generated wheels for the captured
+// zero-steering/zero-spin race pose. The body comes from the DAT payload;
+// wheel source coordinates come from the shared native wheel assembly and are
+// converted back to the original group-local profile before projection.
+// Output order is the body prefix followed by wheel groups 1, 2, 3, and 4,
+// sixteen vertices each. Group transforms use FUN_00416470's observed
+// reflection/translation and compose with the supplied 4x4 main transform
+// before signed 8.8 quantization. z_alignment_reference corresponds to the
+// loader's +0x2e0 value. Nonzero wheel steering/spin poses are unsupported.
+[[nodiscard]] NativePickerProjectionResult
+project_native_race_vehicle_zero_angle(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    const NativeWheelAssembly& zero_angle_wheels,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::int32_t z_alignment_reference);
+
 // Applies the evidenced mode-2 FUN_004156c0 placement and viewport clipping.
 // Offsets and viewport dimensions are in logical pixels; projected vertices
 // and bounds are adjusted in the 2x intermediate-buffer coordinate system.
 // Returns false when the clipped rectangle is empty, matching the native
 // renderer's zero return. The projection is still updated on that path.
 [[nodiscard]] bool apply_native_picker_viewport_mode2(
+    NativePickerProjection& projection,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height,
+    std::int32_t offset_x,
+    std::int32_t offset_y) noexcept;
+
+// Applies mode-1 FUN_004156c0 placement and viewport clipping. The horizontal
+// offset is doubled before positioning because the intermediate target is
+// twice the logical viewport width; vertical placement uses one row per pixel.
+[[nodiscard]] bool apply_native_main_viewport_mode1(
     NativePickerProjection& projection,
     std::int32_t viewport_width,
     std::int32_t viewport_height,
