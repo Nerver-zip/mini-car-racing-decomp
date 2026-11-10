@@ -507,14 +507,16 @@ AsphaltDuellTileWorkingColorsResult make_asphalt_duell_tile_working_colors(
         }
     }
 
+    // The original advances its destination even for a negative (no-write)
+    // entry: AsphaltDuell.exe RVA 0x6e91-0x6eb8.
+    std::size_t output_index = 0U;
     for (const auto remap_word : pattern.prefix_words) {
-        if ((remap_word & 0x8000U) != 0U) continue;
-        const auto output_index =
-            static_cast<std::size_t>(remap_word & 0x3fffU);
+        output_index += static_cast<std::size_t>(remap_word & 0x3fffU);
         if (output_index >= result.size() * 2U) {
             return color_error(
                 AsphaltDuellTileColorErrorCode::prefix_target_out_of_range);
         }
+        if ((remap_word & 0x8000U) != 0U) continue;
         auto& output_word = result[output_index / 2U];
         const auto remap_value =
             (remap_word & 0x4000U) != 0U ? 0xffffU : 0U;

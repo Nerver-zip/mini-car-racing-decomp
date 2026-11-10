@@ -138,8 +138,8 @@ Established for the pinned course resources and renderer path:
   the map compositor supplies the signed palette parameter from resource
   header word 2. The pixel-format fields use the captured RGB565 masks and
   match all six captured helper values. A portable 640×460 course-0 composition
-  matches 293,081/294,400 pixels at camera `(5143,1925)`; the remaining 1,319
-  pixels span 67 tile cells and are concentrated in nonzero-prefix patterns.
+  matches all 294,400/294,400 pixels at camera `(5143,1925)` after
+  correcting cumulative prefix destinations.
   This is one background state, not a whole-resource or full-renderer match.
   The map entries for row 120/column 321 and row 121/column 322 also match
   their 1,024-byte runtime pattern captures exactly.
@@ -208,7 +208,7 @@ Established for the pinned course resources and renderer path:
   2), sent a validated 10-second Up hold, and observed both course-tile gates
   return `AL=1` with successful DirectDraw Locks. The two incremental redraws
   used camera `(5914,1463)` and bottom/right edge clips. The native compositor
-  at that camera matches 294,350/294,400 RGB565 pixels (99.9830%) from the
+  before the prefix fix at that camera matched 294,350/294,400 RGB565 pixels (99.9830%) from the
   original target's first 460 rows; 50 pixels differ and remain unclassified.
   This compares the course background only; the car, HUD, and dynamic scene
   objects are excluded. See the
@@ -217,7 +217,7 @@ Established for the pinned course resources and renderer path:
   selected raw resource 1, the second of five stages in Liga A. The GDB
   environment trace observed a full-screen `FUN_0044bd80` draw at camera
   (5751,2261) and captured the target before generic scene submission. The
-  native compositor matches 293,397/294,400 RGB565 pixels (99.659%); 1,003
+  native compositor before the prefix fix matched 293,397/294,400 RGB565 pixels (99.659%); 1,003
   pixels differ and remain unclassified. The captured tile pattern, decoded
   samples, working colors, lookups, tile output, and target are all recorded.
   This is background-only; the car, HUD, and dynamic objects are excluded.
@@ -276,9 +276,7 @@ Established for the pinned course resources and renderer path:
 
 Not established:
 
-- **Level 3:** the cause of the 1,319 resource-0, 1,003 resource-1, and 50
-  resource-2 differences,
-  remapped patterns outside the captured state, other camera positions and
+- **Level 3:** remapped patterns outside the captured states, other camera positions and
   clip edges, runtime parity for height interpolation and face-cell lookup,
   auxiliary table initialization, and original object initialization side
   effects. DirectDraw mask acquisition and formats other than the captured
@@ -308,13 +306,9 @@ Not established:
   [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 - **Level 5:** the first 460 rows of an original active-race target captured at
   the first generic scene call match the earlier course-0 background target
-  byte-for-byte. The native tile raster matches 293,081 of 294,400 RGB565
-  words (99.5526%) at course 0's captured camera. The camera-aligned resource-1
-  comparison at `(5751,2261)` matches 293,397/294,400 pixels, with 1,003
-  differences still unclassified. The resource-2 comparison at `(5914,1463)`
-  matches 294,350/294,400 visible RGB565
-  pixels (99.9830%); 50 differences remain unclassified. Both are background
-  comparisons, without the car, HUD, or dynamic scene objects. The PR includes
+  byte-for-byte. The corrected native tile raster matches all 294,400
+  RGB565 pixels in each of the resource 0, 1 and 2 captured camera states.
+  These are background  comparisons, without the car, HUD, or dynamic scene objects. The PR includes
   an original/native pair for the course-0 state. A later original capture
   after a 2-second Up
   input shows the vehicle at a different Lap 1 road section, but has no paired
@@ -331,10 +325,8 @@ object submission in an active-race frame and is partially reconstructed in
 the native viewer. The free camera navigates an inferred texture projection on
 the decoded heightfield; the direct source-grid plane remains available for
 inspection. Neither 3D view establishes original camera, geometry, or material
-parity. Camera-aligned background results are
-293,081/294,400
-pixels for resource 0, 293,397/294,400 for resource 1, and 294,350/294,400
-for resource 2; their 1,319, 1,003, and 50 differences remain open. Liga A
+parity. Camera-aligned background results match 294,400/294,400 pixels
+for each of resources 0, 1 and 2 at their captured camera states. Liga A
 through Liga G stages 1–5 map in order to resources 0–4, 5–9, 10–14, 15–19,
 20–24, 25–29, and 30–34 through complete post-confirmation entry reads. The
 native viewer now browses only those 35 confirmed stages. A complete native

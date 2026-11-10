@@ -17,7 +17,7 @@ This specification covers the bounded course-map row/cell index, height and
 triangle prefix, and one compressed-pattern stage used by the original course
 background renderer. The native compositor now feeds resource header word 2
 into pattern-lookup generation and follows the visible map traversal. It
-matches 293,081 of 294,400 pixels in one captured course-0 background state;
+matches 294,400 of 294,400 pixels in one captured course-0 background state;
 other camera positions, clip bounds and resources remain unverified.
 
 ## Scope and confidence
@@ -243,8 +243,9 @@ from resource header word 2; it uses the RGB565 masks observed in the captured
 DirectDraw mode. The generated tables and one full tile match a captured
 course-0 state; one top-left `FUN_00407610` clipped call also matches its 99
 visible pixels. The camera-driven map loop is connected to the viewer. Its
-640×460 output has 1,319 pixel differences from the captured background,
-across 67 tile cells and concentrated in patterns with nonzero prefix-word
-counts. The cause remains unverified. Other camera positions, clip bounds,
+640×460 output matches all 294,400 captured background pixels after fixing
+cumulative prefix destinations. Each prefix word advances the previous
+halfword destination by its low 14 bits, including negative no-write entries;
+nonnegative entries write zero or 0xffff according to bit 14. Other camera positions, clip bounds,
 display formats and additional track resources remain open. A background
 comparison at one state does not establish the complete race scene.

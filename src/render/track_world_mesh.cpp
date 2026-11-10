@@ -9,6 +9,9 @@ namespace mcr::render {
 namespace {
 
 using Vec3 = std::array<float, 3>;
+// Approximate the recovered bilinear height-query surface in the native view;
+// the original terrain draw tessellation has not been established.
+constexpr std::size_t terrain_cell_subdivisions = 4U;
 
 [[nodiscard]] Vec3 normalize(Vec3 value) noexcept {
     const auto length = std::sqrt(value[0] * value[0] + value[1] * value[1] +
@@ -270,25 +273,46 @@ TrackWorldMeshResult prepare_track_world_mesh(
         }
     }
 
-    mesh.terrain_vertices.reserve(dimension * dimension);
-    for (std::size_t row = 0; row < dimension; ++row) {
-        for (std::size_t column = 0; column < dimension; ++column) {
-            const auto index = row * dimension + column;
+    const auto subdivisions = dimension > 1U ? terrain_cell_subdivisions : 1U;
+    const auto terrain_dimension =
+        dimension > 1U ? (dimension - 1U) * subdivisions + 1U : 1U;
+    const auto terrain_spacing = sample_spacing / static_cast<float>(subdivisions);
+    const auto terrain_sample = [&](std::size_t row, std::size_t column) {
+        if (dimension == 1U) return heights.front();
+        const auto source_column = std::min(column / subdivisions,
+                                            dimension - 2U);
+        const auto source_row = std::min(row / subdivisions, dimension - 2U);
+        const auto tx = static_cast<float>(column - source_column * subdivisions) /
+                        static_cast<float>(subdivisions);
+        const auto ty = static_cast<float>(row - source_row * subdivisions) /
+                        static_cast<float>(subdivisions);
+        const auto h00 = heights[source_row * dimension + source_column];
+        const auto h10 = heights[source_row * dimension + source_column + 1U];
+        const auto h01 = heights[(source_row + 1U) * dimension + source_column];
+        const auto h11 = heights[(source_row + 1U) * dimension + source_column + 1U];
+        const auto top = (1.0F - tx) * h00 + tx * h10;
+        const auto bottom = (1.0F - tx) * h01 + tx * h11;
+        return (1.0F - ty) * top + ty * bottom;
+    };
+
+    mesh.terrain_vertices.reserve(terrain_dimension * terrain_dimension);
+    for (std::size_t row = 0; row < terrain_dimension; ++row) {
+        for (std::size_t column = 0; column < terrain_dimension; ++column) {
             const auto left = column == 0U ? column : column - 1U;
-            const auto right = std::min(column + 1U, dimension - 1U);
+            const auto right = std::min(column + 1U, terrain_dimension - 1U);
             const auto above = row == 0U ? row : row - 1U;
-            const auto below = std::min(row + 1U, dimension - 1U);
-            const auto dx = std::max(static_cast<float>(right - left) * sample_spacing,
-                                     sample_spacing);
-            const auto dy = std::max(static_cast<float>(below - above) * sample_spacing,
-                                     sample_spacing);
-            const auto dz_dx = (heights[row * dimension + right] -
-                                heights[row * dimension + left]) / dx;
-            const auto dz_dy = (heights[below * dimension + column] -
-                                heights[above * dimension + column]) / dy;
-            const auto x = -half_extent + static_cast<float>(column) * sample_spacing;
-            const auto y = -half_extent + static_cast<float>(row) * sample_spacing;
-            const auto z = heights[index];
+            const auto below = std::min(row + 1U, terrain_dimension - 1U);
+            const auto dx = std::max(static_cast<float>(right - left) * terrain_spacing,
+                                     terrain_spacing);
+            const auto dy = std::max(static_cast<float>(below - above) * terrain_spacing,
+                                     terrain_spacing);
+            const auto dz_dx = (terrain_sample(row, right) -
+                                terrain_sample(row, left)) / dx;
+            const auto dz_dy = (terrain_sample(below, column) -
+                                terrain_sample(above, column)) / dy;
+            const auto x = -half_extent + static_cast<float>(column) * terrain_spacing;
+            const auto y = -half_extent + static_cast<float>(row) * terrain_spacing;
+            const auto z = terrain_sample(row, column);
             const auto color = elevation_color(z, mesh.minimum_elevation,
                                                mesh.maximum_elevation);
             mesh.terrain_vertices.push_back(vertex({x, y, z}, color,
@@ -302,14 +326,16 @@ TrackWorldMeshResult prepare_track_world_mesh(
         }
     }
 
-    if (dimension > 1U) {
-        const auto quad_count = (dimension - 1U) * (dimension - 1U);
+    if (terrain_dimension > 1U) {
+        const auto quad_count =
+            (terrain_dimension - 1U) * (terrain_dimension - 1U);
         mesh.terrain_indices.reserve(quad_count * 6U);
-        for (std::size_t row = 0; row + 1U < dimension; ++row) {
-            for (std::size_t column = 0; column + 1U < dimension; ++column) {
-                const auto a = static_cast<std::uint32_t>(row * dimension + column);
+        for (std::size_t row = 0; row + 1U < terrain_dimension; ++row) {
+            for (std::size_t column = 0; column + 1U < terrain_dimension; ++column) {
+                const auto a = static_cast<std::uint32_t>(
+                    row * terrain_dimension + column);
                 const auto b = a + 1U;
-                const auto c = a + static_cast<std::uint32_t>(dimension);
+                const auto c = a + static_cast<std::uint32_t>(terrain_dimension);
                 const auto d = c + 1U;
                 mesh.terrain_indices.insert(mesh.terrain_indices.end(),
                                             {a, b, d, a, d, c});

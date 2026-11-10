@@ -507,7 +507,7 @@ int compare_runtime_scene(const std::filesystem::path& dat_path,
                           const std::filesystem::path& ppm_path) {
     constexpr std::size_t width = 640U;
     constexpr std::size_t height = 460U;
-    constexpr std::size_t expected_exact_pixels = 293081U;
+    constexpr std::size_t expected_exact_pixels = 294400U;
     constexpr std::size_t expected_size = width * height * sizeof(std::uint16_t);
 
     auto payload_bytes = read_dat_resource(dat_path, 0U);

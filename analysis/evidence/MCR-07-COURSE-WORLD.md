@@ -26,15 +26,11 @@ camera facing across the
 shorter inferred map axis on non-square maps. This heading is a navigation heuristic,
 not an original camera state. WASD, Q/E, and mouse-look allow movement through
 the scene; coordinate axes start hidden. Tile placement remains inferred. The
-bounded parser still accepts 50 static selector-table candidates. For the captured
-course-0 viewport and camera, the composed image matches 293,081 of 294,400
-RGB565 pixels; 1,319 differ. The
-remaining differences occur across 67 tile cells and are concentrated in
-patterns with nonzero prefix-word counts, but the cause is not established.
-For Liga A stage 2/resource 1, camera `(5751,2261)` matches 293,397/294,400
-pixels; 1,003 differ. For stage 3/resource 2, camera `(5914,1463)` matches
-294,350/294,400 pixels; 50 differ. These are three individual camera-state
-comparisons, not a complete rendering match. Per owner confirmation, each
+bounded parser still accepts 50 static selector-table candidates. At the
+captured resource 0, 1 and 2 cameras, the corrected native compositor matches
+each original background target at 294,400/294,400 RGB565 pixels. These are
+three individual camera-state comparisons, not a complete rendering match.
+Per owner confirmation, each
 Liga has five stages; accepted UI, race-capture, and DAT-read evidence covers
 exactly stages 1–5 for Liga A–G. Repeated selector captures show animation on
 the same circuit preview and do not establish additional stages.
@@ -85,8 +81,7 @@ course-face table; the rendered object category is still unknown.
 **Unverified:** whether the 28-byte face table has any additional visual
 consumer, the asset/model/material dependency and rendering role of the
 runtime type-2 records, the source resources and placement of scenery beyond
-the tile-map raster and sampled vehicle, the causes of the 1,319 resource-0,
-1,003 resource-1, and 50 resource-2 pixel differences, other clipped edges and
+the tile-map raster and sampled vehicle, other clipped edges and
 camera states, DirectDraw mask acquisition outside the captured RGB565 mode,
 original materials and scenery outside the captured background,
 selector-to-display name mapping, complete selectable-track coverage, and
@@ -141,8 +136,9 @@ is `analysis/raw/evidence-bundles/mcr07/mcr07-actual-render-path-20261106-v1.jso
    `0x44cf9a`. Its x87 operations at `0x44cf9c–0x44cfbe` implement the
    `(coordinate + extent) * dimension / (2 * extent)` coordinate scale. It
    calls `FUN_00451f30` before bounds checks and bilinear reads from the
-   stored sample grid. C++ does not reproduce this interpolation or the
-   helper's float-to-index behavior.
+   stored sample grid. The native preview uses bilinear interpolation to
+   subdivide its heightfield, but does not reproduce the helper's x87
+   coordinate scaling, float-to-index behavior, or return contract.
 4. `FUN_0044c640` (RVA `0x4c640`) adds the half extent and divides by the
    geometry cell size at VAs `0x44c648–0x44c667`, then checks the resulting
    coordinates against the face-grid dimension at `0x44c67e–0x44c686`. Its
@@ -360,8 +356,7 @@ vehicle, HUD, or complete scene-object parity.
 
 Reproduce the full RGB565 comparison with the local canonical DAT and ignored
 capture directory. The command also writes the portable PPM and raw RGB565
-surface under `analysis/raw/`. Exit status 0 confirms the recorded 293,081-pixel
-baseline; it does not mean the image fully matches the original.
+surface under `analysis/raw/`. Exit status 0 now confirms the 294,400-pixel background match described above; it does not establish full-scene parity.
 
 ```sh
 build/dev/mcr_course_tile_map_renderer_tests \
@@ -2030,6 +2025,51 @@ The Ghidra pseudocode dossier for `FUN_00423a20` is Evidence
 bound to the pinned EXE SHA-256 above. Its array bases and strides are static
 observations; the counts and sole vehicle renderer are the separate runtime
 observation.
+
+## Prefix destination correction (2026-11-10)
+
+**Observed:** In the pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_00406da0` (RVA `0x6da0`) advances `ecx` by twice the masked prefix
+word at VA `0x406ea1`. This destination is cumulative, including when the
+signed word skips the write at `0x406ea4`. The earlier cross-check below
+missed this accumulation.
+
+**Validation:** With cumulative destinations, the existing course-0 capture
+`20261105T042318Z-2116696`, camera `(5143,1925)`, matches all
+294,400/294,400 RGB565 background pixels, versus 293,081 before the fix.
+The existing comparison command below now expects the full match. Replaying
+resource 1 at `(5751,2261)` and resource 2 at `(5914,1463)` against the
+original targets using the commands below also gives 294,400/294,400 each.
+These are background states, not full-scene or 3D parity. Earlier comparison
+counts in this historical evidence note describe the pre-fix implementation.
+
+## Bilinear terrain preview (2026-11-08)
+
+**Observed:** the hash-pinned AsphaltDuell.exe (SHA-256
+75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af)
+scales two coordinates against the stored height grid in FUN_0044cf80
+(RVA 0x4cf80). VAs 0x44cf9c-0x44cfbe compute the coordinate scales from the
+half extent at object +0x3f4c; calls at 0x44cfc6 and 0x44cfd3 convert them
+through FUN_00451f30 (RVA 0x51f30). VAs 0x44d00c-0x44d058 read adjacent
+rows and columns from +0x384c and combine them with the two fractional
+coordinates. The helper uses FISTP with round-toward-zero control at VAs
+0x451f3b-0x451f4c.
+
+**Implementation:** the native preview now evaluates the bilinear surface at
+four subdivisions per axis inside each stored height cell. Its source height
+samples remain unchanged; resource 0 renders a 253×253 terrain grid (127,008
+triangles). This makes rendered ground-follow and texture coverage edges
+smoother without populating areas outside mapped tile data. The subdivision
+is a viewer rendering choice; no original terrain draw or tessellation path
+has been established.
+
+**Validation:** the non-symmetric 2×2 saddle fixture checks bilinear center
+and off-center samples (0.4375 and 0.484375), plus generated subdivision
+indices. Native 1280×800 Xvfb/Mesa captures of Liga A stage 1 and Liga G
+stage 5 render successfully; each reports 64×64 source samples, 64,009
+terrain vertices, and 127,008 triangles. These are native viewer checks, not
+matches with original 3D rendering.
 
 ## 3D missing-tile coverage mask (2026-11-07)
 

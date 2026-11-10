@@ -141,7 +141,7 @@ height-field and triangle vertices plus the partial course tile-map rasterizer,
 state. Its source data includes decoded course resources for the 50 static
 selector-table candidates (0–39 and 41–50). Candidate-table membership does
 not establish UI track selection. The raster
-matches 293,081/294,400 pixels for one course-0 background state; its RGB565
+matches 294,400/294,400 pixels for one course-0 background state; its RGB565
 masks are fixed to the captured mode. The diagnostic terrain ramp and triangle
 color do not establish the original spatial geometry's visible role. See the
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md) and

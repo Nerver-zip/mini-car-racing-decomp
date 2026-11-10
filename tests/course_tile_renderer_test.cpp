@@ -247,8 +247,8 @@ int test_pattern_lookup_generation() {
 
 AsphaltDuellTilePattern make_color_pattern() {
     AsphaltDuellTilePattern pattern;
-    pattern.prefix_word_count = 3U;
-    pattern.prefix_words = {3U, 0x4004U, 0x8005U};
+    pattern.prefix_word_count = 4U;
+    pattern.prefix_words = {3U, 0x4004U, 0x8002U, 0x4001U};
     pattern.groups.resize(24U);
     pattern.groups[0] = AsphaltDuellTilePatternGroup{
         -35, 3U, {-1, -2, 1}};
@@ -277,9 +277,10 @@ int test_working_colors() {
                              static_cast<std::uint32_t>(4U * i);
         const auto remapped_expected =
             i == 1U ? expected & 0x0000ffffU
-                    : i == 2U ? (expected & 0xffff0000U) | 0x0000ffffU
+                    : i == 3U ? (expected & 0x0000ffffU) | 0xffff0000U
+                    : i == 5U ? (expected & 0xffff0000U) | 0x0000ffffU
                               : expected;
-        if (i != 3U && i != 4U && (*colors)[i] != remapped_expected) {
+        if ((*colors)[i] != remapped_expected) {
             return fail("seed and signed residual rows should add with x86 wrap semantics");
         }
         if ((*colors)[8U + i] != baseline + 0x200U +
@@ -291,8 +292,8 @@ int test_working_colors() {
         }
     }
     if (((*colors)[1] & 0xffff0000U) != 0U ||
-        ((*colors)[2] & 0x0000ffffU) != 0xffffU ||
-        (*colors)[5] != baseline + 0x160U + 20U) {
+        ((*colors)[3] & 0xffff0000U) != 0xffff0000U ||
+        ((*colors)[5] & 0x0000ffffU) != 0xffffU) {
         return fail("prefix remap words should apply signed flag and fill value");
     }
 
@@ -308,7 +309,7 @@ int test_working_colors() {
     }
 
     auto bad_count = pattern;
-    bad_count.prefix_word_count = 4U;
+    bad_count.prefix_word_count = 5U;
     const auto bad_count_result =
         make_asphalt_duell_tile_working_colors(bad_count, table);
     const auto* bad_count_error =

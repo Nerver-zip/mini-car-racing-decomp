@@ -74,7 +74,7 @@ void write_float(std::vector<std::byte>& bytes, std::size_t offset,
     write_float(bytes, height_samples_offset, 0.0F);
     write_float(bytes, height_samples_offset + 4U, 0.25F);
     write_float(bytes, height_samples_offset + 8U, 0.5F);
-    write_float(bytes, height_samples_offset + 12U, 0.75F);
+    write_float(bytes, height_samples_offset + 12U, 1.0F);
     for (std::size_t i = 0; i < 41U; ++i) {
         write_u32(bytes, metadata_offset + i * 4U,
                   static_cast<std::uint32_t>(0xdead0000U + i));
@@ -202,7 +202,7 @@ int main() {
     const auto* course = std::get_if<AsphaltDuellCoursePayloadView>(&parsed);
     if (course == nullptr || course->header_words[5] != 0x200U ||
         course->height_grid_dimension != 2U || course->opaque_prefix_record_count != 0U ||
-        course->height_sample(1U, 1U) != 0.75F || course->height_sample(2U, 0U) ||
+        course->height_sample(1U, 1U) != 1.0F || course->height_sample(2U, 0U) ||
         course->world_half_extent() != 15.0F || course->face_grid_dimension() != 32U ||
         course->face_grid_cell_size() != 0.9375F || course->vertex_count != 3U ||
         course->face_count != 1U) {
@@ -234,11 +234,27 @@ int main() {
 
     const auto prepared = prepare_track_world_mesh(*course);
     const auto* world = std::get_if<mcr::render::TrackWorldMesh>(&prepared);
-    if (world == nullptr || world->terrain_vertices.size() != 4U ||
-        world->terrain_indices != std::vector<std::uint32_t>{0, 1, 3, 0, 3, 2} ||
-        world->terrain_triangle_count != 2U || world->triangle_vertices.size() != 3U ||
-        world->minimum_elevation != 0.0F || world->maximum_elevation != 0.75F ||
-        world->minimum[0] != -15.0 || world->maximum[0] != 1.0) {
+    if (world == nullptr) return 5;
+    const auto generated_saddle_center =
+        mcr::render::sample_course_terrain_height(*world, {-7.5, -7.5});
+    const auto generated_saddle_off_center =
+        mcr::render::sample_course_terrain_height(*world, {-11.25, -3.75});
+    if (world->terrain_vertices.size() != 25U ||
+        world->terrain_indices.size() != 96U ||
+        !std::equal(world->terrain_indices.begin(),
+                    world->terrain_indices.begin() + 6,
+                    std::array<std::uint32_t, 6>{0, 1, 6, 0, 6, 5}.begin()) ||
+        world->terrain_triangle_count != 32U || world->triangle_vertices.size() != 3U ||
+        world->minimum_elevation != 0.0F || world->maximum_elevation != 1.0F ||
+        world->minimum[0] != -15.0 || world->maximum[0] != 1.0 ||
+        world->terrain_vertices[12U].position !=
+            std::array<float, 3>{-7.5F, -7.5F, 0.4375F} ||
+        world->terrain_vertices[16U].position !=
+            std::array<float, 3>{-11.25F, -3.75F, 0.484375F} ||
+        !generated_saddle_center ||
+        std::abs(*generated_saddle_center - 0.4375) > 1.0e-9 ||
+        !generated_saddle_off_center ||
+        std::abs(*generated_saddle_off_center - 0.484375) > 1.0e-9) {
         return 5;
     }
 

@@ -33,9 +33,9 @@ The first three stages have captured original raster cameras:
 
 | Liga stage | Resource | Camera | Original/native background comparison |
 | --- | ---: | ---: | --- |
-| A1 | 0 | `(5143,1925)` | 293,081 / 294,400 pixels match; 1,319 differ |
-| A2 | 1 | `(5751,2261)` | 293,397 / 294,400 pixels match; 1,003 differ |
-| A3 | 2 | `(5914,1463)` | 294,350 / 294,400 pixels match; 50 differ |
+| A1 | 0 | `(5143,1925)` | 294,400 / 294,400 background pixels match |
+| A2 | 1 | `(5751,2261)` | 294,400 / 294,400 background pixels match |
+| A3 | 2 | `(5914,1463)` | 294,400 / 294,400 background pixels match |
 
 These compare only the course background, not the race car, HUD, or dynamic
 objects. Resources 3-34 start at a DAT-derived navigation view: the viewer
@@ -107,6 +107,10 @@ unpopulated cells and areas outside the mapped tile image slate blue on the 3D
 surfaces. Raster and source-grid diagnostics retain magenta empty-reference
 cells and gray unpopulated cells; the mini-map keeps those markers visible.
 `T` toggles the tile texture.
+The heightfield mesh now interpolates each source cell bilinearly and renders
+it with four subdivisions per axis. This smooths the recovered terrain-query
+surface for navigation; it does not establish the original game's draw
+tessellation.
 It uses 16 pixels per tile when that fits the 16M-pixel bound, then downsamples
 each tile to 8, 4, 2, or 1 pixel per side as needed. Unsupported GPU texture
 sizes use the per-cell average-color fallback. `--diagnostic` is an alias for

@@ -86,6 +86,10 @@ eGames Mini Car Racing remains out of scope
   selects a 2.5-unit-clearance camera with a shallower pitch; low-angle WASD
   follows the rendered heightfield and visible DAT face surface while keeping
   that clearance. Q/E adjusts it.
+  The source height grid now renders with four bilinear subdivisions per
+  cell, so the navigable preview follows the recovered terrain-query surface
+  more closely. This subdivision is a native-viewer choice, not an observed
+  original draw detail.
   This remains an inferred navigation preset. The free-camera view also shows
   a live mini-map from decoded tile averages; its marker follows the camera
   through the existing inferred world-to-raster mapping, `N` toggles it, and
@@ -104,9 +108,10 @@ eGames Mini Car Racing remains out of scope
   original road draw path, UVs, or material. Neither camera mode claims the
   original 3D transform. `K` opens a clickable 7-by-5 Liga A-G stage selector;
   `--stage-selector` starts with it open.
-- At those three observed cameras, the original/native background comparison
-  matches 293,081/294,400, 293,397/294,400, and 294,350/294,400 RGB565 pixels.
-  Their 1,319, 1,003, and 50 differences remain unexplained. The background
+- At the observed A1 camera, the original/native background comparison now
+  matches 294,400/294,400 RGB565 pixels after correcting cumulative prefix
+  destinations. The observed A2 and A3 background targets also each match
+  294,400/294,400 pixels. The background
   comparison excludes cars, HUD, and dynamic objects.
 - A canonical-hash-checked Xvfb/Mesa sweep rendered all 35 confirmed resources
   and uploaded each source-tile texture. Maps exceeding full 16×16 resolution
@@ -161,8 +166,8 @@ generalize only supported changes across A-G, and continue deferring Moon.
   inferred visual placement.
 - Which static scenery object has a traceable source resource, transform, and
   material/draw path suitable for the first native 3D addition?
-- What causes the remaining 1,319, 1,003, and 50 pixel differences in the
-  camera-aligned resource 0, 1, and 2 backgrounds?
+- Do other camera positions, clip boundaries and tracks match the original
+  background renderer?
 - Which original camera states correspond to the map-derived starting views for
   resources 3-34?
 

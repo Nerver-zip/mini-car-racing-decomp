@@ -385,6 +385,7 @@ void print_loaded_course(const LoadedCourse& course) {
               << " triangle_vertices=" << course.payload.vertex_count
               << " triangle_faces=" << course.payload.face_count
               << " world_half_extent=" << course.payload.world_half_extent()
+              << " terrain_vertices=" << course.world_mesh.terrain_vertices.size()
               << " elevation_range=[" << course.world_mesh.minimum_elevation << ','
               << course.world_mesh.maximum_elevation << "]"
               << " terrain_triangles=" << course.world_mesh.terrain_triangle_count

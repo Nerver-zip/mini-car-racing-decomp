@@ -235,19 +235,11 @@ frame and does not establish whether scenery is submitted on another path.
 The next 3D fidelity step is to recover the DAT tile-to-world/camera transform.
 The compositor gets the palette parameter from resource header word 2 and
 uses the captured RGB565 masks. For
-course 0 at camera `(5143,1925)`, it matches 293,081 of 294,400 pixels in one
-captured background target; 1,319 pixels differ across 67 tile cells, mostly
-in patterns with nonzero prefix-word counts. The cause is unresolved. For
-Liga A stage 3/resource 2, a follow-up active-race trace captured both tile
-redraw gates active at camera `(5914,1463)`. The portable compositor matches
-294,350/294,400 visible RGB565 pixels (99.9830%) from the original target's
-first 460 rows; 50 differences remain unclassified. A Liga A
-stage-2/resource-1 full-screen trace captured the course target at camera
-(5751,2261); the native compositor matches 293,397/294,400 pixels (99.659%),
-with 1,003 differences still unresolved. An
-active-race capture at the first generic scene call has a 640×460 background
-crop identical to the earlier original course-0 target; the native output
-matches 293,081/294,400 RGB565 words there as well. This confirms the tile
+course 0 at camera `(5143,1925)` and resources 1 and 2 at
+`(5751,2261)` and `(5914,1463)`, it matches each captured 640×460 background
+target at 294,400/294,400 RGB565 pixels after the cumulative prefix fix.
+An active-race capture at the first generic scene call has a 640×460 background
+crop identical to the earlier original course-0 target. This confirms the tile
 raster as the visible road/terrain layer in one race state; the car, HUD, and
 full scene remain open. A raw-resource-`0x02` trace first captured four type-2 records in
 `+0x1ac08` and reached `FUN_0043a090` on the main scene target, with no net
@@ -447,20 +439,17 @@ open.
       UV transform are not established.
 - [x] Add centered raster zoom and mouse-drag panning with zoom-aware screen
       movement, track-camera reset, and native SDL input handling.
-- [ ] Investigate the 1,319 resource-0, 1,003 resource-1, and 50 resource-2
-      differences; compare more camera and clip states, then extend
-      camera-aligned background comparisons across the remaining Liga A–G
-      stages. Other stages and display formats remain unverified.
-- [x] Capture a full-screen Liga A stage-2/resource-1 target at camera
-      `(5751,2261)` and compare it with the native compositor: 293,397/294,400
-      RGB565 pixels match, with 1,003 differences unresolved.
+- [x] Resolve the resource 0–2 captured-background differences by applying
+      cumulative prefix destinations; all three targets match 294,400 pixels.
+- [ ] Compare more camera and clip states across the remaining Liga A–G
+      stages and display formats.
 - [x] Record the owner-confirmed five-stage count for each Liga and label the
       repeated Liga A preview captures as animation of one circuit, not extra
       stages.
 - [x] Capture the Liga A stage-3/resource-2 raster camera and clipped redraws;
       compare its pre-generic background with the native compositor at
-      `(5914,1463)`. The visible 640×460 comparison matches 294,350/294,400
-      RGB565 pixels; 50 differences remain unclassified.
+      `(5914,1463)`. The corrected visible 640×460 comparison matches all 294,400
+      RGB565 pixels.
 - [x] Pass the full local `dev` 30/30 and graphics-free `core` 27/27 gates for
       the current changes, including viewer navigation coverage and docs
       validation.
