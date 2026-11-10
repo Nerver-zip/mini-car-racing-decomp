@@ -41,3 +41,10 @@ The [selector-backed visibility payload specification](ASPHALT-DUELL-VISIBILITY-
 documents the visibility-grid subset consumed by the pinned executable, its
 row-run encoding and its evidence limits.
 
+The [course-world payload specification](ASPHALT-DUELL-COURSE-WORLD.md)
+documents the height-field and indexed-triangle prefix loaded from the three
+runtime-correlated course resources plus the partially recovered visible
+tile-map pattern stream. One course-0 background state is composed and
+compared; its full raster and remaining resource structures are not yet
+reconstructed.
+

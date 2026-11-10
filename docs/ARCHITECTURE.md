@@ -1,6 +1,6 @@
 ---
 title: "Architecture Assessment"
-summary: "Current architecture reference after MCR-06: what the code layout confirms, library and viewer boundaries, evidence-bound platform constraints, open questions and proposed components. Consult before adding subsystems or platform interfaces."
+summary: "Current architecture reference after MCR-07: what the code layout confirms, library and viewer boundaries, evidence-bound platform constraints, open questions and proposed components. Consult before adding subsystems or platform interfaces."
 category: architecture
 status: current
 tags:
@@ -12,15 +12,15 @@ tags:
 # Architecture assessment
 
 > **Current milestone state:** see [HANDOFF.md](HANDOFF.md). This document
-> describes the code and evidence as of MCR-06 (merged to `main` as `a9e11c5`).
+> describes the code and evidence as of MCR-07.
 
 This is the high-level architecture reference. It separates what the repository
 builds today (`src/`, `include/mcr/` and the CMake targets) from proposed
 components, and it links to the evidence rather than repeating it. The
-repository contains portable DAT and content readers, a portable vehicle
-render-data library, and a native SDL3/OpenGL vehicle viewer. It does not
-implement gameplay, vehicle physics, track loading, audio, game timing or a
-game frame loop.
+repository contains portable DAT and content readers, portable vehicle and
+course render data, and separate native SDL3/OpenGL vehicle and course viewers.
+It does not implement gameplay, vehicle physics, audio, game timing or a game
+frame loop.
 
 ## Canonical reference
 
@@ -39,11 +39,12 @@ may be inferred from Asphalt Duell findings. See
 Application (src/app; present)
     +-- mini-car-racing        CLI: --version and a scaffold message only
     +-- mcr_vehicle_viewer     SDL3/OpenGL vehicle viewer (MCR_BUILD_VIEWER=ON)
+    +-- mcr_track_viewer       SDL3/OpenGL course viewer (MCR_BUILD_VIEWER=ON)
     +-- analysis tools         mcr_datfile_catalog, mcr_vehicle_mesh_inspect
 
 Game state and rules (proposed; not implemented)
     +-- Simulation: vehicle state, physics, collision (unknown)
-    +-- Content model: vehicle model IDs mapped; track and item data unknown
+    +-- Content model: vehicle model IDs mapped; course prefix decoded for 0–2
 
 Content readers (present; mcr_core, no SDL or OpenGL)
     +-- DAT index reader and bounded catalog
@@ -51,9 +52,9 @@ Content readers (present; mcr_core, no SDL or OpenGL)
     +-- Vehicle model/variant lookup and bounded mode-payload view
 
 Render data (present; mcr_vehicle_render_data, no SDL or OpenGL)
-    +-- Mesh and material preparation, camera, picker and scanline helpers
+    +-- Vehicle mesh/material helpers, course height/triangle mesh, cameras
 
-Native renderer (present; mcr_native_renderer)
+Native renderers (present; mcr_native_renderer, mcr_native_track_renderer)
     +-- SDL3 window and context, OpenGL 3.3 Core programs and GPU objects
 
 Platform services (proposed; not implemented)
@@ -62,10 +63,11 @@ Platform services (proposed; not implemented)
 
 The portable archive-index parser, resource-139 structural decoder,
 variable-step record-chain view, vehicle model/variant lookup, mode-resource
-payload view and vehicle-mesh preparation are the current reconstructed content
-readers. They validate observed payload shapes and preserve unknown fields. The
-record-chain view does not rebase pointer values, and the mode-resource view
-does not load the whole archive or claim game compatibility.
+payload view and partial course-world payload view are the current content
+readers. Vehicle and course geometry preparation are separate graphics-free
+render-data modules. The course parser handles the height-field/triangle
+prefix only; it preserves unknown fields and does not decode the full course
+object or claim original draw parity.
 
 ## Implementation boundaries
 
@@ -76,9 +78,9 @@ Present in the repository (checked against `CMakeLists.txt`, `src/` and
 | --- | --- | --- | --- |
 | Core | `include/mcr/core/version.hpp`, `src/core/version.cpp` | `mcr_core` | The only core module today; no game-logic primitives yet |
 | Format readers | `include/mcr/formats/`, `src/formats/` | `mcr_core` | Platform-independent parsers; specifications are in `formats/` |
-| Render data | `include/mcr/render/` and `src/render/`, excluding the two `native_renderer` files | `mcr_vehicle_render_data` | No SDL or OpenGL. One file reader, `load_pinned_wheel_texture`, opens the hash-checked executable |
-| Native renderer | `include/mcr/render/native_renderer.hpp`, `src/render/native_renderer.cpp` | `mcr_native_renderer` | SDL 3.2 or newer and OpenGL; built only when `MCR_BUILD_VIEWER=ON` (the default; the `core` preset turns it off) |
-| Applications | `src/app/` | `mini-car-racing`, `mcr_vehicle_viewer` | The CLI links `mcr_core` only |
+| Render data | `include/mcr/render/` and `src/render/`, excluding native renderer files | `mcr_vehicle_render_data` | No SDL or OpenGL. Includes camera math, vehicle helpers, and course mesh preparation. One reader opens the hash-checked executable for the wheel texture. |
+| Native renderers | `native_renderer.*`, `native_track_renderer.*` | `mcr_native_renderer`, `mcr_native_track_renderer` | SDL 3.2 or newer and OpenGL; built only when `MCR_BUILD_VIEWER=ON` (default; `core` disables it). |
+| Applications | `src/app/` | `mini-car-racing`, `mcr_vehicle_viewer`, `mcr_track_viewer` | The CLI links `mcr_core` only; viewers own local file I/O and SDL events. |
 | Tools | `tools/`, `include/mcr/tools/` | `mcr_datfile_catalog`, `mcr_vehicle_mesh_inspect`, `mcr_vehicle_mesh_obj_export` (library) | Local-asset inspection and OBJ export |
 | Tests | `tests/`, `analysis/scripts/` | CTest presets `dev` and `core` | Asset-dependent tests skip with code 77 when local files are absent |
 
@@ -87,8 +89,8 @@ Proposed, not implemented:
 1. Game-logic primitives and deterministic state transitions in
    `include/mcr/core/`, not coupled to platform calls.
 2. A `src/platform/` adapter layer for window, input, audio and timing. Today
-   SDL3 is used only inside the viewer (`mcr_native_renderer` and
-   `mcr_vehicle_viewer`).
+   SDL3 is used only inside the viewers (`mcr_native_renderer`,
+   `mcr_native_track_renderer`, and their applications).
 3. A `src/content/` normalized content model with legacy-resource loading and
    mod resolution (see the [roadmap](ROADMAP.md), M4).
 
@@ -129,6 +131,22 @@ original lighting, filtering or quad-coverage rules. Validation commands and
 limits are in the [MCR-06 handoff](MCR-06-HANDOFF.md#build-and-reproduce) and
 the [viewer guide](MCR-05-NATIVE-VEHICLE-VIEWER.md).
 
+## MCR-07 native course viewer
+
+The course viewer follows the same boundary: `mcr_core` owns the bounded
+course payload decoder, `mcr_vehicle_render_data` prepares graphics-free
+height-field and triangle vertices plus the partial course tile-map rasterizer,
+`mcr_native_track_renderer` owns SDL3 and OpenGL 3.3 Core objects, and
+`mcr_track_viewer` owns local DAT reads, resource selection, input, and camera
+state. Its source data includes decoded course resources for the 50 static
+selector-table candidates (0–39 and 41–50). Candidate-table membership does
+not establish UI track selection. The raster
+matches 294,400/294,400 pixels for one course-0 background state; its RGB565
+masks are fixed to the captured mode. The diagnostic terrain ramp and triangle
+color do not establish the original spatial geometry's visible role. See the
+[course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md) and
+[viewer guide](MCR-07-TRACK-WORLD-VIEWER.md).
+
 ## Confirmed constraints
 
 These facts are observed in the pinned build or in a recorded isolated run.
@@ -154,7 +172,8 @@ Details, RVAs and run references are in the linked evidence.
   text table (IDs `0xb0` and `0xb1`). The MCR-06 evidence also tabulates labels
   for rows 2–7 from isolated picker captures ([MCR-06 evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md)).
   Their row association is inferred from the text table and the picker input
-  sequence. No track IDs have been recovered.
+  sequence. Course resource IDs 0–2 are correlated with three observed race
+  courses; names and broader track selection semantics remain unresolved.
 - **Observed vehicle output.** In started-race samples, rows 0–7 select variant 8,
   and their live geometry matches the corresponding DAT geometry under
   row-specific translations. Mode-1 original surfaces match near-time

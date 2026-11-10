@@ -68,6 +68,15 @@ generated block above`, which follows the `END GENERATED` marker. Each amendment
 names the generated paragraph it amends. Where an amendment supersedes a generated
 sentence or clause, the block keeps the generator's text.
 
+**Historical timing limitation:** The original click logs record coordinates but
+no event timestamp. The previously reported 0.113s and 0.231s delays used
+filesystem modification times, which can change when logs are copied or
+hard-linked. Those click-to-read timings cannot be independently reproduced
+from the retained logs and are not current verification. The trace timestamps
+and recorded vehicle-to-map read ordering remain separate evidence. Normal
+CTest checks marker preservation with synthetic data; it does not replay this
+archived report.
+
 See the [appearance evidence](MCR-06-VEHICLE-APPEARANCE.md) for the pinned
 binary identity, function mappings, and dated run records.
 
@@ -453,9 +462,9 @@ Buffer-free DAT trace SHA-256 values are `4a4148848deff453918de31040af49d88cc255
 
 ## Runtime model selection across picker and race entry
 
-In isolated run `20261102T161245Z-1109065`, the 84-second picker frame visibly labels the selected model `Straßenkreuzer` (model row 2). The same process reads the row-2 variant-8 resource DAT 261 fully twice, while Kleinwagen DAT 287 is read once. Its second full DAT 261 read starts at `13:14:42.859039`, 0.113 seconds after the final track-confirm click at `13:14:42.746131`; the 115-second race-start capture shows the selected yellow Straßenkreuzer. The neighboring first-read order is DAT 287 ordinal 43, then DAT 261 ordinal 44. This strongly supports DAT 261 / row 2 / variant 8 being loaded for the race vehicle, but the submitted render pointer remains unsampled.
+In isolated run `20261102T161245Z-1109065`, the 84-second picker frame visibly labels the selected model `Straßenkreuzer` (model row 2). The same process reads the row-2 variant-8 resource DAT 261 fully twice, while Kleinwagen DAT 287 is read once. Its second full DAT 261 read starts at `13:14:42.859039`; the click log contains no independently verifiable event timestamp, so its timing relative to confirmation is unverified; the 115-second race-start capture shows the selected yellow Straßenkreuzer. The neighboring first-read order is DAT 287 ordinal 43, then DAT 261 ordinal 44. This strongly supports DAT 261 / row 2 / variant 8 being loaded for the race vehicle, but the submitted render pointer remains unsampled.
 
-The initial-course run retains visibility candidate DAT 0, and the same Straßenkreuzer selected with one course-arrow step loads candidate DAT 1. Both runs read all of DAT 261 twice and DAT 287 once; the DAT 261 rereads begin 0.113s and 0.231s after their final confirmation clicks, followed 0.047s and 0.079s later by the selected course map. Together with the Kleinwagen DAT 287 / candidate DAT 0-to-DAT 1 pair, these four runs separate vehicle-resource choice from course-dependent visibility-resource loading. They still do not prove the row-run helper applied either map or identify the active group mask.
+The initial-course run retains visibility candidate DAT 0, and the same Straßenkreuzer selected with one course-arrow step loads candidate DAT 1. Both runs read all of DAT 261 twice and DAT 287 once; the selected course maps begin 0.047s and 0.079s after the DAT 261 rereads. The elapsed time from each confirmation click to the reread is not independently reproducible. Together with the Kleinwagen DAT 287 / candidate DAT 0-to-DAT 1 pair, these four runs separate vehicle-resource choice from course-dependent visibility-resource loading. They still do not prove the row-run helper applied either map or identify the active group mask.
 
 | Straßenkreuzer course choice | Complete vehicle reads | Visibility candidate first read |
 | --- | --- | --- |

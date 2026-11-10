@@ -1163,7 +1163,7 @@ python3 analysis/scripts/summarize_mcr03_dat_reads.py \
   --picker-capture '70=Micro' \
   --picker-capture '80=Kleinwagen' \
   --output "$entry_run/dat-read-summary.json"
-sha256sum "$entry_run/file-access.log"
+gzip -cd "$entry_run/file-access.log.gz" | sha256sum
 ```
 
 The trace records two complete reads of DAT 287 / Kleinwagen variant 8. The
@@ -1219,7 +1219,7 @@ python3 analysis/scripts/summarize_mcr03_dat_reads.py \
   --picker-capture '101=Track selection after one next-arrow click' \
   --picker-capture '118=Race start' \
   --output "$course_run/dat-read-summary.json"
-sha256sum "$course_run/file-access.log"
+gzip -cd "$course_run/file-access.log.gz" | sha256sum
 ```
 
 The trace has 1,245 reads and no failures. It fully reads DAT 287 twice
@@ -1273,11 +1273,13 @@ python3 analysis/scripts/summarize_mcr03_dat_reads.py \
   --picker-capture '95=Track selection' \
   --picker-capture '115=Race start' \
   --output "$vehicle_run/dat-read-summary.json"
-sha256sum "$vehicle_run/file-access.log"
+gzip -cd "$vehicle_run/file-access.log.gz" | sha256sum
 ```
 
-The trace's second full DAT 261 read begins 0.113 seconds after final track
-confirmation. This is the row-2 variant-8 payload; DAT 287 is read once, and
+The historical 0.113-second click-to-read interval relied on click-log file
+modification metadata and is not independently reproducible from the retained
+log, which contains no event timestamp. The trace records a second full DAT
+261 read. This is the row-2 variant-8 payload; DAT 287 is read once, and
 the same course selection fully reads candidate DAT 0. The trace correlates the
 selected vehicle and course resources but does not sample the submitted render
 pointer or prove that the visibility row-run reached the vehicle draw.
@@ -1313,13 +1315,14 @@ python3 analysis/scripts/summarize_mcr03_dat_reads.py \
   --picker-capture '101=Track selection after one next-arrow click' \
   --picker-capture '118=Race start' \
   --output "$desert_vehicle_run/dat-read-summary.json"
-sha256sum "$desert_vehicle_run/file-access.log"
+gzip -cd "$desert_vehicle_run/file-access.log.gz" | sha256sum
 ```
 
 The trace again reads DAT 261 twice and DAT 287 once, then fully reads DAT 1
 (4,026,544 bytes in 41 calls); DAT 0 is absent. The second DAT 261 read starts
-0.231 seconds after the final track confirmation. Together with the two
-Kleinwagen runs, the controlled four-case comparison holds vehicle choice
+a historically reported 0.231 seconds after final track confirmation; this
+interval also relies on file metadata and is not independently reproducible.
+Together with the two Kleinwagen runs, the controlled four-case comparison holds vehicle choice
 constant while changing course and holds course constant while changing the
 vehicle. This supports course-dependent visibility-resource loading for both
 tested vehicles. The selector pair, caller of the resource read, row-run

@@ -14,6 +14,8 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_record_chain.cpp
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
+  src/formats/asphalt_duell_course.cpp
+  src/formats/asphalt_duell_tile_pattern.cpp
   src/formats/asphalt_duell_vehicle_resource_map.cpp
   src/formats/datfile_catalog.cpp
   src/formats/datfile_index.cpp
@@ -23,10 +25,15 @@ target_compile_features(mcr_core PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_render_data STATIC
   src/render/catalog_selection.cpp
+  src/render/asphalt_duell_course_tile_map_renderer.cpp
+  src/render/asphalt_duell_tile_renderer.cpp
   src/render/material_diagnostic.cpp
   src/render/native_scanline.cpp
   src/render/native_projection.cpp
   src/render/native_visibility_runs.cpp
+  src/render/free_camera.cpp
+  src/render/course_map_projection.cpp
+  src/render/track_world_mesh.cpp
   src/render/orbit_camera.cpp
   src/render/pinned_wheel_texture.cpp
   src/render/vehicle_mesh.cpp
@@ -50,6 +57,17 @@ if(MCR_BUILD_VIEWER)
 
   add_executable(mcr_vehicle_viewer src/app/native_vehicle_viewer.cpp)
   target_link_libraries(mcr_vehicle_viewer PRIVATE mcr_native_renderer)
+
+  add_library(mcr_native_track_renderer STATIC src/render/native_track_renderer.cpp)
+  target_include_directories(mcr_native_track_renderer
+    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(mcr_native_track_renderer
+    PUBLIC mcr_vehicle_render_data SDL3::SDL3
+    PRIVATE OpenGL::GL)
+  target_compile_features(mcr_native_track_renderer PUBLIC cxx_std_20)
+
+  add_executable(mcr_track_viewer src/app/native_track_viewer.cpp)
+  target_link_libraries(mcr_track_viewer PRIVATE mcr_native_track_renderer)
 endif()
 
 if(MSVC)
@@ -63,10 +81,14 @@ endif()
 if(MCR_BUILD_VIEWER)
   if(MSVC)
     target_compile_options(mcr_native_renderer PRIVATE /W4)
+    target_compile_options(mcr_native_track_renderer PRIVATE /W4)
     target_compile_options(mcr_vehicle_viewer PRIVATE /W4)
+    target_compile_options(mcr_track_viewer PRIVATE /W4)
   else()
     target_compile_options(mcr_native_renderer PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(mcr_native_track_renderer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_vehicle_viewer PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(mcr_track_viewer PRIVATE -Wall -Wextra -Wpedantic)
   endif()
 endif()
 
@@ -121,6 +143,77 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_mesh_payload_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-mesh-payload COMMAND mcr_mesh_payload_tests)
 
+    add_executable(mcr_course_payload_tests tests/course_payload_test.cpp)
+    target_link_libraries(mcr_course_payload_tests
+      PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_course_payload_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_payload_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME asphalt-duell-course-payload COMMAND mcr_course_payload_tests)
+
+    add_executable(mcr_course_tile_pattern_tests
+      tests/course_tile_pattern_test.cpp)
+    target_link_libraries(mcr_course_tile_pattern_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_course_tile_pattern_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_tile_pattern_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME asphalt-duell-course-tile-pattern
+      COMMAND mcr_course_tile_pattern_tests)
+
+    add_executable(mcr_course_tile_renderer_tests
+      tests/course_tile_renderer_test.cpp)
+    target_link_libraries(mcr_course_tile_renderer_tests
+      PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_course_tile_renderer_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_tile_renderer_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME asphalt-duell-course-tile-renderer
+      COMMAND mcr_course_tile_renderer_tests)
+
+    add_executable(mcr_course_tile_map_renderer_tests
+      tests/course_tile_map_renderer_test.cpp)
+    target_link_libraries(mcr_course_tile_map_renderer_tests
+      PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_course_tile_map_renderer_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_tile_map_renderer_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME asphalt-duell-course-tile-map-renderer
+      COMMAND mcr_course_tile_map_renderer_tests)
+
+    add_executable(mcr_course_viewer_navigation_tests
+      tests/course_viewer_navigation_test.cpp)
+    target_link_libraries(mcr_course_viewer_navigation_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_course_viewer_navigation_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_viewer_navigation_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME course-viewer-navigation
+      COMMAND mcr_course_viewer_navigation_tests)
+
+    add_executable(mcr_course_payload_asset_tests
+      tests/course_payload_asset_test.cpp)
+    target_link_libraries(mcr_course_payload_asset_tests
+      PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_course_payload_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_payload_asset_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
     add_executable(mcr_vehicle_resource_map_tests tests/vehicle_resource_map_test.cpp)
     target_link_libraries(mcr_vehicle_resource_map_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-vehicle-resource-map
@@ -156,6 +249,16 @@ if(MCR_BUILD_TESTS)
         tests/native_renderer_smoke_test.cpp)
       target_link_libraries(mcr_native_renderer_smoke_tests
         PRIVATE mcr_native_renderer)
+      add_executable(mcr_native_track_renderer_smoke_tests
+        tests/native_track_renderer_smoke_test.cpp)
+      target_link_libraries(mcr_native_track_renderer_smoke_tests
+        PRIVATE mcr_native_track_renderer)
+      if(MSVC)
+        target_compile_options(mcr_native_track_renderer_smoke_tests PRIVATE /W4)
+      else()
+        target_compile_options(mcr_native_track_renderer_smoke_tests
+          PRIVATE -Wall -Wextra -Wpedantic)
+      endif()
       find_program(MCR_XVFB_RUN xvfb-run)
       if(MCR_XVFB_RUN)
         add_test(NAME native-renderer-smoke
@@ -165,8 +268,15 @@ if(MCR_BUILD_TESTS)
                   "${MCR_XVFB_RUN}" -a
                   -s "-screen 0 800x600x24 +extension GLX +render -noreset"
                   "$<TARGET_FILE:mcr_native_renderer_smoke_tests>")
+        add_test(NAME native-track-renderer-texture-smoke
+          COMMAND "${CMAKE_COMMAND}" -E env
+                  LIBGL_ALWAYS_SOFTWARE=1
+                  SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
+                  "${MCR_XVFB_RUN}" -a
+                  -s "-screen 0 800x600x24 +extension GLX +render -noreset"
+                  "$<TARGET_FILE:mcr_native_track_renderer_smoke_tests>")
       else()
-        message(WARNING "xvfb-run not found; native-renderer-smoke will not be registered")
+        message(WARNING "xvfb-run not found; native renderer smoke tests will not be registered")
       endif()
     endif()
 
@@ -199,8 +309,12 @@ if(MCR_BUILD_TESTS)
       add_test(NAME mesh-payload-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_mesh_payload_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME course-candidate-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_course_payload_asset_tests>" "${MCR_DAT_ASSET}")
       set_tests_properties(datfile-index-local-asset record-chain-local-asset
-        mesh-payload-local-asset PROPERTIES SKIP_RETURN_CODE 77)
+        mesh-payload-local-asset course-candidate-local-asset
+        PROPERTIES SKIP_RETURN_CODE 77)
 
       if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)
         add_test(NAME mcr06-canonical-appearance-validation

@@ -431,6 +431,665 @@ disable 12
     return "\n".join(filtered) + "\nbreak *0x41480a" + sample_trace
 
 
+def scene_queue_dump_commands(scene_target_dump_path: Path) -> str:
+    """Capture bounded scene-queue nodes and their generic mesh tables."""
+    commands = [
+        # FUN_00423c50 receives the subobject at root + 0x843c, while the
+        # course object is at root + 0x44c0. Keep this adjustment explicit so
+        # these pointers are not accidentally compared as if they shared a
+        # base.
+        "set $mcr07_course_candidate = $mcr06_scene_caller_this - 0x3f7c",
+        "set $mcr07_course_vertices = 0",
+        "set $mcr07_course_faces = 0",
+        "set $mcr07_course_vertex_count = 0",
+        "set $mcr07_course_face_count = 0",
+        "set $mcr07_course_cell_records = 0",
+        "set $mcr07_course_cell_record_count = 0",
+        "if $mcr06_scene_caller_this >= 0x10000 && $mcr06_scene_caller_this + 0x83f4 <= 0x4000000",
+        "set $mcr07_course_vertices = *(unsigned int *)($mcr07_course_candidate + 0x3850)",
+        "set $mcr07_course_faces = *(unsigned int *)($mcr07_course_candidate + 0x3854)",
+        "set $mcr07_course_vertex_count = *(unsigned int *)($mcr07_course_candidate + 0x3f2c)",
+        "set $mcr07_course_face_count = *(unsigned int *)($mcr07_course_candidate + 0x3f30)",
+        "set $mcr07_course_cell_records = *(unsigned int *)($mcr07_course_candidate + 0x3e98)",
+        "set $mcr07_course_cell_record_count = *(unsigned int *)($mcr07_course_candidate + 0x3f50)",
+        'printf "MCR07_COURSE_OBJECT_CANDIDATE scene_context=%#x selector_state_raw=%#x object=%#x vertices=%#x vertex_count=%u faces=%#x face_count=%u cell_records=%#x cell_record_count=%u\\n", $mcr06_scene_caller_this, *(unsigned int *)($mcr06_scene_caller_this + 0x3d674), $mcr07_course_candidate, $mcr07_course_vertices, $mcr07_course_vertex_count, $mcr07_course_faces, $mcr07_course_face_count, $mcr07_course_cell_records, $mcr07_course_cell_record_count',
+        "else",
+        'printf "MCR07_COURSE_OBJECT_CANDIDATE=outside_bound scene=%#x\\n", $mcr06_scene_caller_this',
+        "end",
+        "set $mcr07_scene_target_byte_count = $mcr06_scene_target_pitch_words * 480 * 2",
+        "if $mcr06_scene_target_pointer >= 0x10000 && $mcr06_scene_target_pitch_words > 0 && $mcr06_scene_target_pitch_words <= 2048 && $mcr07_scene_target_byte_count <= 4194304 && $mcr06_scene_target_pointer + $mcr07_scene_target_byte_count <= 0x4000000",
+        f"dump binary memory {scene_target_dump_path} $mcr06_scene_target_pointer ($mcr06_scene_target_pointer + $mcr07_scene_target_byte_count)",
+        'printf "MCR07_SCENE_TARGET_DUMP=passed pointer=%#x pitch_words=%u rows=480 bytes=%u\\n", $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words, $mcr07_scene_target_byte_count',
+        "else",
+        'printf "MCR07_SCENE_TARGET_DUMP=outside_bound pointer=%#x pitch_words=%u bytes=%u\\n", $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words, $mcr07_scene_target_byte_count',
+        "end",
+        "if $mcr06_scene_caller_this >= 0x10000 && $mcr06_scene_caller_this + 0x1ac10 <= 0x4000000",
+    ]
+
+    for queue_id, (queue_name, offset) in enumerate(
+        (
+            ("depth_sorted", 0x1AC04),
+            ("unflagged", 0x1AC0C),
+            ("list_1ac08", 0x1AC08),
+        )
+    ):
+        head = f"$mcr07_q{queue_id}_head"
+        count = f"$mcr07_q{queue_id}_count"
+        commands.extend(
+            (
+                f"set {head} = *(unsigned int *)($mcr06_scene_caller_this + 0x{offset:x})",
+                f"set {count} = 0",
+                f'printf "MCR07_SCENE_QUEUE_BEGIN queue={queue_name} head=%#x\\n", {head}',
+            )
+        )
+        for _ in range(64):
+            commands.extend(
+                (
+                    f"if {head} != 0",
+                    f"if {head} >= 0x10000 && {head} + 0x18 <= 0x4000000",
+                    f"set $mcr07_node = {head}",
+                    "set $mcr07_next = *(unsigned int *)($mcr07_node + 0x10)",
+                    "set $mcr07_type = *(unsigned char *)($mcr07_node + 0x0d)",
+                    "set $mcr07_group = *(unsigned char *)($mcr07_node + 0x0c)",
+                    "set $mcr07_renderer = *(unsigned int *)($mcr07_node + 0x14)",
+                    f'printf "MCR07_SCENE_QUEUE_ITEM queue={queue_name} index=%u node=%#x next=%#x type=%u group=%u x=%d y=%d z=%d angles=%u,%u,%u renderer=%#x\\n", {count}, $mcr07_node, $mcr07_next, $mcr07_type, $mcr07_group, *(short *)($mcr07_node + 4), *(short *)($mcr07_node + 6), *(short *)($mcr07_node + 8), *(unsigned short *)($mcr07_node + 0x18), *(unsigned short *)($mcr07_node + 0x1a), *(unsigned short *)($mcr07_node + 0x1c), $mcr07_renderer',
+                    "if $mcr07_type == 0 && $mcr07_renderer >= 0x10000 && $mcr07_renderer + 0x10c <= 0x4000000",
+                    "set $mcr07_render_faces = *(unsigned int *)($mcr07_renderer + 0x3c)",
+                    "set $mcr07_render_vertices = *(unsigned int *)($mcr07_renderer + 0x40)",
+                    "set $mcr07_render_face_count = *(unsigned int *)($mcr07_renderer + 0x44)",
+                    "set $mcr07_render_vertex_count = *(unsigned int *)($mcr07_renderer + 0x48)",
+                    f'printf "MCR07_SCENE_MESH queue={queue_name} index=%u renderer=%#x mode=%u face_table=%#x face_count=%u face_stride=52 vertex_table=%#x vertex_count=%u vertex_stride=28 texture_table=%#x target=%#x target_pitch_words=%u matches_course_vertices=%u matches_course_faces=%u\\n", {count}, $mcr07_renderer, *(unsigned int *)($mcr07_renderer + 0x100), $mcr07_render_faces, $mcr07_render_face_count, $mcr07_render_vertices, $mcr07_render_vertex_count, *(unsigned int *)($mcr07_renderer + 0x50), *(unsigned int *)($mcr07_renderer + 0x104), *(unsigned int *)($mcr07_renderer + 0x108), $mcr07_render_vertices == $mcr07_course_vertices, $mcr07_render_faces == $mcr07_course_faces',
+                    "end",
+                    f"set {head} = $mcr07_next",
+                    f"set {count} = {count} + 1",
+                    "else",
+                    f'printf "MCR07_SCENE_QUEUE_ITEM queue={queue_name} index=%u pointer_outside_bound=%#x\\n", {count}, {head}',
+                    f"set {head} = 0",
+                    "end",
+                    "end",
+                )
+            )
+        commands.extend(
+            (
+                f"if {head} != 0",
+                f'printf "MCR07_SCENE_QUEUE_TRUNCATED queue={queue_name} limit=64 next=%#x\\n", {head}',
+                "end",
+                f'printf "MCR07_SCENE_QUEUE_END queue={queue_name} count=%u\\n", {count}',
+            )
+        )
+    commands.extend(
+        (
+            "else",
+            'printf "MCR07_SCENE_QUEUES=owner_outside_bound scene=%#x\\n", $mcr06_scene_caller_this',
+            "end",
+        )
+    )
+    return "\n".join(commands) + "\n"
+
+
+def scene_array_snapshot_gdb_commands(port: int, run_dir: Path) -> str:
+    """Capture the five projected scene arrays at the generic render boundary."""
+    arrays = (
+        ("type0", 0x0A54, 0xDEDC, 0x2C),
+        ("type1", 0x1B84, 0xDEE0, 0x1C),
+        ("type2", 0x88E4, 0xDEE4, 0x1C),
+        ("type3", 0x91A4, 0xDEE8, 0x28),
+        ("type4", 0xD024, 0xDEEC, 0x1C),
+    )
+    commands = [
+        "set pagination off",
+        "set confirm off",
+        f"target remote localhost:{port}",
+        "handle SIGSEGV nostop noprint nopass",
+        "set $mcr07_scene_array_failures = 0",
+        "break *0x421880",
+        "commands 1",
+        "silent",
+        "set $mcr06_scene_caller_this = $ecx",
+        "set $mcr06_scene_target_pointer = *(unsigned int *)$esp",
+        "set $mcr06_scene_target_pitch_words = *(unsigned int *)($esp + 4)",
+        "if $mcr06_scene_caller_this >= 0x10000 && $mcr06_scene_caller_this + 0xdef0 <= 0x4000000",
+        'printf "MCR07_SCENE_ARRAY_CALLSITE scene=%#x target=%#x pitch_words=%u\\n", $mcr06_scene_caller_this, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words',
+    ]
+    for category, base_offset, count_offset, stride in arrays:
+        count = f"$mcr07_{category}_count"
+        copied = f"$mcr07_{category}_copied"
+        base = f"$mcr07_{category}_base"
+        artifact = run_dir / f"mcr07-scene-array-{category}.bin"
+        commands.extend(
+            (
+                f"set {count} = *(int *)($mcr06_scene_caller_this + 0x{count_offset:x})",
+                f"set {copied} = 0",
+                f"set {base} = $mcr06_scene_caller_this + 0x{base_offset:x}",
+                f"if {count} >= 0 && {count} <= 4096",
+                f"set {copied} = {count}",
+                f"if {copied} > 256",
+                f"set {copied} = 256",
+                "end",
+                f"if {base} >= 0x10000 && {base} + {copied} * 0x{stride:x} <= 0x4000000",
+                f"if {copied} > 0",
+                f"dump binary memory {artifact} {base} ({base} + {copied} * 0x{stride:x})",
+                "end",
+                f'printf "MCR07_SCENE_ARRAY_CAPTURE category={category} status=passed count=%d copied=%d stride={stride} truncated=%u\\n", {count}, {copied}, ({count} > {copied})',
+                "else",
+                f'printf "MCR07_SCENE_ARRAY_CAPTURE category={category} status=outside_bound count=%d copied=%d stride={stride}\\n", {count}, {copied}',
+                "set $mcr07_scene_array_failures = $mcr07_scene_array_failures + 1",
+                "end",
+                "else",
+                f'printf "MCR07_SCENE_ARRAY_CAPTURE category={category} status=invalid_count count=%d stride={stride}\\n", {count}',
+                "set $mcr07_scene_array_failures = $mcr07_scene_array_failures + 1",
+                "end",
+            )
+        )
+    commands.extend(
+        (
+            "if $mcr07_scene_array_failures == 0",
+            'printf "MCR07_SCENE_ARRAY_SNAPSHOT=passed scene=%#x\\n", $mcr06_scene_caller_this',
+            "else",
+            'printf "MCR07_SCENE_ARRAY_SNAPSHOT=partial scene=%#x failures=%u\\n", $mcr06_scene_caller_this, $mcr07_scene_array_failures',
+            "end",
+            "else",
+            'printf "MCR07_SCENE_ARRAY_SNAPSHOT=outside_bound scene=%#x\\n", $mcr06_scene_caller_this',
+            "end",
+            "disable 1",
+            "detach",
+            "quit",
+            "end",
+            "continue",
+        )
+    )
+    return "\n".join(commands) + "\n"
+
+
+def projected_polygon_entry_gdb_commands(port: int, run_dir: Path) -> str:
+    """Capture one type-2 dispatch and its first target-changing polygon."""
+    descriptor_sets_path = run_dir / "mcr07-scene-object-descriptor-sets.bin"
+    primitive_path = run_dir / "mcr07-projected-polygon-current.bin"
+    changed_polygon_path = run_dir / "mcr07-first-changed-polygon.bin"
+    selected_descriptors_path = run_dir / "mcr07-selected-projected-descriptors.bin"
+    store_before_path = run_dir / "mcr07-first-pixel-store-before.rgb565"
+    store_after_path = run_dir / "mcr07-first-pixel-store-after.rgb565"
+    return f'''set pagination off
+set confirm off
+target remote localhost:{port}
+handle SIGSEGV nostop noprint nopass
+set $mcr06_scene_caller_this = 0
+set $mcr06_scene_target_pointer = 0
+set $mcr06_scene_target_pitch_words = 0
+set $mcr07_type2_node = 0
+set $mcr07_polygon_entry_index = 0
+set $mcr07_store_seen = 0
+set $mcr07_current_polygon = 0
+set $mcr07_polygon_loop_index = 0
+set $mcr07_raster_output = 0
+set $mcr07_raster_buffer_bytes = 0
+set $mcr07_raster_pitch_words = 0
+set $mcr07_raster_height = 0
+break *0x421880
+commands 1
+silent
+set $mcr06_scene_caller_this = $ecx
+set $mcr06_scene_target_pointer = *(unsigned int *)$esp
+set $mcr06_scene_target_pitch_words = *(unsigned int *)($esp + 4)
+set $mcr07_owner_candidate = $mcr06_scene_caller_this - 0x843c
+if $mcr07_owner_candidate >= 0x10000 && $mcr07_owner_candidate + 0x414b4 <= 0x4000000
+printf "MCR07_SCENE_RENDER_CALLSITE scene=%#x owner_candidate=%#x selected_course_resource_raw=%#x target=%#x pitch_words=%u\\n", $mcr06_scene_caller_this, $mcr07_owner_candidate, *(unsigned int *)($mcr07_owner_candidate + 0x414b0), $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words
+printf "MCR07_SCENE_RENDER_CALLSITE_CAPTURE=passed\\n"
+else
+printf "MCR07_SCENE_RENDER_CALLSITE=owner_outside_bound scene=%#x target=%#x pitch_words=%u\\n", $mcr06_scene_caller_this, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words
+end
+set $mcr07_queue_head = *(unsigned int *)($mcr06_scene_caller_this + 0x1ac08)
+set $mcr07_queue_count = 0
+printf "MCR07_SCENE_QUEUE_BEGIN queue=list_1ac08 head=%#x\\n", $mcr07_queue_head
+while $mcr07_queue_head != 0 && $mcr07_queue_count < 8
+if $mcr07_queue_head >= 0x10000 && $mcr07_queue_head + 0x20 <= 0x4000000
+set $mcr07_node = $mcr07_queue_head
+set $mcr07_queue_next = *(unsigned int *)($mcr07_node + 0x10)
+printf "MCR07_SCENE_QUEUE_ITEM queue=list_1ac08 index=%u node=%#x field_0=%#x next=%#x type=%u group=%u x=%d y=%d z=%d renderer_field=%u\\n", $mcr07_queue_count, $mcr07_node, *(unsigned int *)$mcr07_node, $mcr07_queue_next, *(unsigned char *)($mcr07_node + 0x0d), *(unsigned char *)($mcr07_node + 0x0c), *(short *)($mcr07_node + 4), *(short *)($mcr07_node + 6), *(short *)($mcr07_node + 8), *(unsigned int *)($mcr07_node + 0x14)
+set $mcr07_queue_head = $mcr07_queue_next
+set $mcr07_queue_count = $mcr07_queue_count + 1
+else
+printf "MCR07_SCENE_QUEUE_ITEM=outside_bound pointer=%#x\\n", $mcr07_queue_head
+set $mcr07_queue_head = 0
+end
+end
+printf "MCR07_SCENE_QUEUE_END queue=list_1ac08 count=%u\\n", $mcr07_queue_count
+disable 1
+continue
+end
+break *0x4240f6
+commands 2
+silent
+set $mcr07_type2_node = *(unsigned int *)($esp + 0x38)
+set $mcr07_owner_candidate = $esi - 0x843c
+if $mcr07_owner_candidate >= 0x10000 && $mcr07_owner_candidate + 0x414b4 <= 0x4000000 && $mcr07_owner_candidate + 0xdee8 <= 0x4000000 && $mcr07_type2_node >= 0x10000 && $mcr07_type2_node + 0x18 <= 0x4000000
+printf "MCR07_SCENE_TYPE2_LIST_RENDER callsite=%#x scene=%#x owner_candidate=%#x selected_course_resource_raw=%#x list_head=%#x node=%#x node_field_0=%#x node_is_head=%u next=%#x group=%u type=%u x=%d y=%d z=%d renderer_field=%u category2_array=%#x category2_count=%u\\n", $pc, $esi, $mcr07_owner_candidate, *(unsigned int *)($mcr07_owner_candidate + 0x414b0), *(unsigned int *)($esi + 0x1ac08), $mcr07_type2_node, *(unsigned int *)$mcr07_type2_node, $mcr07_type2_node == *(unsigned int *)($esi + 0x1ac08), *(unsigned int *)($mcr07_type2_node + 0x10), *(unsigned char *)($mcr07_type2_node + 0x0c), *(unsigned char *)($mcr07_type2_node + 0x0d), *(short *)($mcr07_type2_node + 4), *(short *)($mcr07_type2_node + 6), *(short *)($mcr07_type2_node + 8), *(unsigned int *)($mcr07_type2_node + 0x14), $esi + 0x88e4, *(unsigned int *)($esi + 0xdee4)
+else
+printf "MCR07_SCENE_TYPE2_LIST_RENDER=outside_bound node=%#x owner_candidate=%#x\\n", $mcr07_type2_node, $mcr07_owner_candidate
+end
+disable 2
+disable 3
+continue
+end
+break *0x4243c4
+commands 3
+silent
+set $mcr07_type2_node = $edi
+set $mcr07_owner_candidate = $esi - 0x843c
+if $mcr07_owner_candidate >= 0x10000 && $mcr07_owner_candidate + 0x414b4 <= 0x4000000 && $mcr07_owner_candidate + 0xdee8 <= 0x4000000 && $mcr07_type2_node >= 0x10000 && $mcr07_type2_node + 0x18 <= 0x4000000
+printf "MCR07_DEPTH_SORTED_TYPE2_RENDER callsite=%#x scene=%#x owner_candidate=%#x selected_course_resource_raw=%#x depth_sorted_head=%#x node=%#x node_is_head=%u next=%#x group=%u type=%u x=%d y=%d z=%d renderer_field=%u category2_array=%#x category2_count=%u\\n", $pc, $esi, $mcr07_owner_candidate, *(unsigned int *)($mcr07_owner_candidate + 0x414b0), *(unsigned int *)($esi + 0x1ac04), $mcr07_type2_node, $mcr07_type2_node == *(unsigned int *)($esi + 0x1ac04), *(unsigned int *)($mcr07_type2_node + 0x10), *(unsigned char *)($mcr07_type2_node + 0x0c), *(unsigned char *)($mcr07_type2_node + 0x0d), *(short *)($mcr07_type2_node + 4), *(short *)($mcr07_type2_node + 6), *(short *)($mcr07_type2_node + 8), *(unsigned int *)($mcr07_type2_node + 0x14), $esi + 0x88e4, *(unsigned int *)($esi + 0xdee4)
+else
+printf "MCR07_DEPTH_SORTED_TYPE2_RENDER=outside_bound node=%#x owner_candidate=%#x\\n", $mcr07_type2_node, $mcr07_owner_candidate
+end
+disable 3
+continue
+end
+break *0x43a090 if $mcr07_type2_node != 0
+commands 4
+silent
+set $mcr07_raster_context = $ecx
+set $mcr07_polygon_entry_index = 1
+set $mcr07_projected_scene_candidate = $mcr07_raster_context - 0xdef0
+set $mcr07_object_base_candidate = $mcr07_projected_scene_candidate + 0x2bc20
+set $mcr07_primitive = *(unsigned int *)($esp + 4)
+set $mcr07_primitive_vertices = *(signed char *)($mcr07_primitive + 0x28)
+set $mcr07_raster_return_address = *(unsigned int *)$esp
+set $mcr07_raster_output = *(unsigned int *)($mcr07_raster_context + 0x2800)
+set $mcr07_raster_pitch_words = *(int *)($mcr07_raster_context + 0x2890)
+set $mcr07_raster_height = *(int *)($mcr07_raster_context + 0x2894)
+set $mcr07_raster_clip_height = *(int *)($mcr07_raster_context + 0x2898)
+set $mcr07_raster_row_table = *(unsigned int *)($mcr07_raster_context + 0x28a0)
+set $mcr07_selected_descriptors = $mcr07_projected_scene_candidate + 0xe6ac
+set $mcr07_selected_descriptor_count = *(int *)($mcr07_projected_scene_candidate + 0xe6dc)
+set $mcr07_owner_candidate = $mcr06_scene_caller_this - 0x843c
+set $mcr07_polygon_count = *(int *)($mcr07_raster_context + 0x7f0)
+printf "MCR07_PROJECTED_POLYGON_RASTERIZER_ENTRY polygon_index=%u eip=%#x caller_return=%#x raster_context=%#x scene_candidate=%#x scene_context_matches=%u object_base_candidate=%#x polygon=%#x vertex_count=%d raster_target=%#x raster_pitch_words=%d raster_height=%d raster_clip_height=%d row_table=%#x scene_target=%#x scene_pitch_words=%u target_matches_scene=%u polygon_count=%d selected_descriptor_count=%d selected_course_resource_raw=%#x\\n", $mcr07_polygon_entry_index, $pc, $mcr07_raster_return_address, $mcr07_raster_context, $mcr07_projected_scene_candidate, $mcr07_projected_scene_candidate == $mcr06_scene_caller_this, $mcr07_object_base_candidate, $mcr07_primitive, $mcr07_primitive_vertices, $mcr07_raster_output, $mcr07_raster_pitch_words, $mcr07_raster_height, $mcr07_raster_clip_height, $mcr07_raster_row_table, $mcr06_scene_target_pointer, $mcr06_scene_target_pitch_words, $mcr07_raster_output == $mcr06_scene_target_pointer, $mcr07_polygon_count, $mcr07_selected_descriptor_count, *(unsigned int *)($mcr07_owner_candidate + 0x414b0)
+if $mcr07_primitive_vertices >= 4 && $mcr07_primitive >= 0x10000 && $mcr07_primitive + 0x10 <= 0x4000000
+set $mcr07_vertex0 = *(unsigned int *)$mcr07_primitive
+set $mcr07_vertex1 = *(unsigned int *)($mcr07_primitive + 4)
+set $mcr07_vertex2 = *(unsigned int *)($mcr07_primitive + 8)
+set $mcr07_vertex3 = *(unsigned int *)($mcr07_primitive + 12)
+if $mcr07_vertex0 >= 0x10000 && $mcr07_vertex0 + 0x26 <= 0x4000000 && $mcr07_vertex1 >= 0x10000 && $mcr07_vertex1 + 0x26 <= 0x4000000 && $mcr07_vertex2 >= 0x10000 && $mcr07_vertex2 + 0x26 <= 0x4000000 && $mcr07_vertex3 >= 0x10000 && $mcr07_vertex3 + 0x26 <= 0x4000000
+printf "MCR07_PROJECTED_VERTEX index=0 pointer=%#x x_fixed_raw=%d y_fixed_raw=%d field_24=%d\\n", $mcr07_vertex0, *(int *)($mcr07_vertex0 + 0x18), *(int *)($mcr07_vertex0 + 0x1c), *(short *)($mcr07_vertex0 + 0x24)
+printf "MCR07_PROJECTED_VERTEX index=1 pointer=%#x x_fixed_raw=%d y_fixed_raw=%d field_24=%d\\n", $mcr07_vertex1, *(int *)($mcr07_vertex1 + 0x18), *(int *)($mcr07_vertex1 + 0x1c), *(short *)($mcr07_vertex1 + 0x24)
+printf "MCR07_PROJECTED_VERTEX index=2 pointer=%#x x_fixed_raw=%d y_fixed_raw=%d field_24=%d\\n", $mcr07_vertex2, *(int *)($mcr07_vertex2 + 0x18), *(int *)($mcr07_vertex2 + 0x1c), *(short *)($mcr07_vertex2 + 0x24)
+printf "MCR07_PROJECTED_VERTEX index=3 pointer=%#x x_fixed_raw=%d y_fixed_raw=%d field_24=%d\\n", $mcr07_vertex3, *(int *)($mcr07_vertex3 + 0x18), *(int *)($mcr07_vertex3 + 0x1c), *(short *)($mcr07_vertex3 + 0x24)
+else
+printf "MCR07_PROJECTED_VERTEX_CAPTURE=outside_bound\\n"
+end
+else
+printf "MCR07_PROJECTED_VERTEX_CAPTURE=unexpected_count\\n"
+end
+if $mcr07_primitive >= 0x10000 && $mcr07_primitive + 0x50 <= 0x4000000
+dump binary memory {primitive_path} $mcr07_primitive ($mcr07_primitive + 0x50)
+printf "MCR07_PROJECTED_POLYGON_DUMP=passed pointer=%#x bytes=80\\n", $mcr07_primitive
+else
+printf "MCR07_PROJECTED_POLYGON_DUMP=outside_bound polygon=%#x\\n", $mcr07_primitive
+end
+if $mcr07_selected_descriptor_count >= 0 && $mcr07_selected_descriptor_count <= 12 && $mcr07_selected_descriptors >= 0x10000 && $mcr07_selected_descriptors + $mcr07_selected_descriptor_count * 4 <= 0x4000000
+if $mcr07_selected_descriptor_count > 0
+dump binary memory {selected_descriptors_path} $mcr07_selected_descriptors ($mcr07_selected_descriptors + $mcr07_selected_descriptor_count * 4)
+printf "MCR07_SELECTED_PROJECTED_DESCRIPTORS_DUMP=passed pointer=%#x count=%d\\n", $mcr07_selected_descriptors, $mcr07_selected_descriptor_count
+end
+else
+printf "MCR07_SELECTED_PROJECTED_DESCRIPTORS_DUMP=outside_bound pointer=%#x count=%d\\n", $mcr07_selected_descriptors, $mcr07_selected_descriptor_count
+end
+if $mcr07_object_base_candidate >= 0x10000 && $mcr07_object_base_candidate + 0x4f0 <= 0x4000000
+dump binary memory {descriptor_sets_path} $mcr07_object_base_candidate ($mcr07_object_base_candidate + 0x4f0)
+printf "MCR07_SCENE_OBJECT_DESCRIPTOR_SETS_DUMP=passed pointer=%#x bytes=1264\\n", $mcr07_object_base_candidate
+else
+printf "MCR07_SCENE_OBJECT_DESCRIPTOR_SETS_DUMP=outside_bound pointer=%#x\\n", $mcr07_object_base_candidate
+end
+if $mcr07_raster_output >= 0x10000 && $mcr07_raster_pitch_words > 0 && $mcr07_raster_pitch_words <= 4096 && $mcr07_raster_height > 0 && $mcr07_raster_height <= 2048 && $mcr07_raster_pitch_words * $mcr07_raster_height * 2 <= 4194304 && $mcr07_raster_output + $mcr07_raster_pitch_words * $mcr07_raster_height * 2 <= 0x4000000
+set $mcr07_raster_buffer_bytes = $mcr07_raster_pitch_words * $mcr07_raster_height * 2
+printf "MCR07_RASTER_TARGET_IDENTITY=passed pointer=%#x pitch_words=%d height=%d bytes=%d\\n", $mcr07_raster_output, $mcr07_raster_pitch_words, $mcr07_raster_height, $mcr07_raster_buffer_bytes
+else
+printf "MCR07_RASTER_TARGET_IDENTITY=outside_bound pointer=%#x pitch_words=%d height=%d\\n", $mcr07_raster_output, $mcr07_raster_pitch_words, $mcr07_raster_height
+end
+printf "MCR07_PROJECTED_POLYGON_RASTERIZER_ENTRY_CAPTURE=passed\\n"
+disable 4
+continue
+end
+break *0x439f3b if $mcr07_type2_node != 0
+commands 5
+silent
+set $mcr07_return_target = $mcr07_raster_output
+set $mcr07_return_buffer_bytes = $mcr07_raster_buffer_bytes
+printf "MCR07_TYPE2_OBJECT_RENDER_RETURN eip=%#x node=%#x polygon_count=%d changed_pixel_store=%u\\n", $pc, $mcr07_type2_node, $mcr07_polygon_count, $mcr07_store_seen
+printf "MCR07_TYPE2_OBJECT_RENDER_RETURN_CAPTURE=passed pointer=%#x pitch_words=%d height=%d bytes=%d\\n", $mcr07_return_target, $mcr07_raster_pitch_words, $mcr07_raster_height, $mcr07_return_buffer_bytes
+if $mcr07_store_seen == 0
+printf "MCR07_TYPE2_OBJECT_NO_CHANGED_PIXEL_STORE=passed declared_polygon_count=%d\\n", $mcr07_polygon_count
+end
+printf "MCR07_PROJECTED_POLYGON_RASTERIZER_CAPTURE=passed\\n"
+detach
+quit
+end
+break *0x43a66c if $mcr07_type2_node != 0 && $mcr07_store_seen == 0 && $mcr07_raster_output >= 0x10000 && $mcr07_raster_buffer_bytes > 0 && $ecx >= $mcr07_raster_output && $ecx + 2 <= $mcr07_raster_output + $mcr07_raster_buffer_bytes && $esp >= 0x10000 && $esp + 0x108 <= 0x4000000 && *(unsigned short *)$ecx != ($ax & 0xffff)
+commands 6
+silent
+set $mcr07_store_seen = 1
+set $mcr07_store_address = $ecx
+set $mcr07_store_old = *(unsigned short *)$ecx
+set $mcr07_store_new = $ax & 0xffff
+set $mcr07_store_word_offset = ($ecx - $mcr07_raster_output) / 2
+set $mcr07_current_polygon = *(unsigned int *)($esp + 0x104)
+set $mcr07_polygon_loop_index = *(unsigned int *)($esp + 0x0c)
+printf "MCR07_RASTER_FIRST_CHANGED_PIXEL_STORE polygon_loop_index=%u polygon=%#x node=%#x target=%#x address=%#x word_offset=%u x=%u y=%u old=%#x new=%#x\\n", $mcr07_polygon_loop_index, $mcr07_current_polygon, $mcr07_type2_node, $mcr07_raster_output, $mcr07_store_address, $mcr07_store_word_offset, $mcr07_store_word_offset % $mcr07_raster_pitch_words, $mcr07_store_word_offset / $mcr07_raster_pitch_words, $mcr07_store_old, $mcr07_store_new
+if $mcr07_current_polygon >= 0x10000 && $mcr07_current_polygon + 0x50 <= 0x4000000
+printf "MCR07_RASTER_CHANGED_POLYGON vertex_count=%d\\n", *(signed char *)($mcr07_current_polygon + 0x28)
+dump binary memory {changed_polygon_path} $mcr07_current_polygon ($mcr07_current_polygon + 0x50)
+printf "MCR07_RASTER_CHANGED_POLYGON_DUMP=passed pointer=%#x bytes=80\\n", $mcr07_current_polygon
+else
+printf "MCR07_RASTER_CHANGED_POLYGON_DUMP=outside_bound pointer=%#x\\n", $mcr07_current_polygon
+end
+dump binary memory {store_before_path} $mcr07_store_address ($mcr07_store_address + 2)
+printf "MCR07_RASTER_FIRST_PIXEL_STORE_BEFORE_DUMP=passed address=%#x bytes=2\\n", $mcr07_store_address
+printf "MCR07_RASTER_FIRST_CHANGED_PIXEL_STORE_CAPTURE=passed\\n"
+disable 6
+continue
+end
+break *0x43a66f if $mcr07_store_seen == 1
+commands 7
+silent
+set $mcr07_store_actual = *(unsigned short *)$mcr07_store_address
+dump binary memory {store_after_path} $mcr07_store_address ($mcr07_store_address + 2)
+printf "MCR07_RASTER_FIRST_CHANGED_PIXEL_STORE_AFTER address=%#x expected=%#x actual=%#x value_matches=%u\\n", $mcr07_store_address, $mcr07_store_new, $mcr07_store_actual, $mcr07_store_actual == $mcr07_store_new
+printf "MCR07_RASTER_FIRST_PIXEL_STORE_AFTER_DUMP=passed address=%#x bytes=2\\n", $mcr07_store_address
+disable 7
+continue
+end
+continue
+'''
+
+
+def environment_only_gdb_commands(
+    port: int, run_dir: Path, trace_point_query: bool = False
+) -> str:
+    """Trace the course tile blitter without the broader MCR-06 probes."""
+    entry_capture_path = run_dir / "mcr07-environment-entry-frame.ppm"
+    fallback_capture_path = run_dir / "mcr07-environment-no-map-entry-frame.ppm"
+    pattern_path = run_dir / "mcr07-first-tile-pattern.bin"
+    clipped_pattern_path = run_dir / "mcr07-first-clipped-tile-pattern.bin"
+    decoded_tile_path = run_dir / "mcr07-first-tile-rgb565.bin"
+    course_surface_path = run_dir / "mcr07-course-render-target.rgb565"
+    decoded_samples_path = run_dir / "mcr07-first-tile-decoded-samples.bin"
+    tile_working_colors_path = run_dir / "mcr07-first-tile-working-colors.bin"
+    tile_lookup_path = run_dir / "mcr07-tile-render-lookup.bin"
+    tile_pixel_lookup_path = run_dir / "mcr07-tile-pixel-format-lookup.bin"
+    tile_palette_inputs_path = run_dir / "mcr07-tile-palette-inputs.bin"
+    tile_format_fields_path = run_dir / "mcr07-tile-format-fields.bin"
+    point_query_commands = ""
+    if trace_point_query:
+        point_query_commands = '''set $mcr07_point_query_seen = 0
+break *0x421d70 if $mcr07_point_query_seen == 0
+commands 13
+silent
+set $mcr07_point_query_seen = 1
+set $mcr07_point_query_owner = $ecx
+set $mcr07_point_query_samples = *(unsigned int *)($ecx + 0x83dc)
+set $mcr07_point_query_count = *(int *)($ecx + 0x83e4)
+printf "MCR07_POINT_FACE_QUERY_ENTRY owner=%#x course_object=%#x selected_course_resource_raw=%#x sample_array=%#x sample_count=%d vertex_table=%#x face_table=%#x return=%#x\\n", $ecx, $ecx + 0x44c0, *(unsigned int *)($ecx + 0x414b0), $mcr07_point_query_samples, $mcr07_point_query_count, *(unsigned int *)($ecx + 0x7d10), *(unsigned int *)($ecx + 0x44c0 + 0x3854), *(unsigned int *)$esp
+if $mcr07_point_query_count == 0
+printf "MCR07_POINT_FACE_SAMPLES=empty\\n"
+else
+if $mcr07_point_query_count > 0 && $mcr07_point_query_count <= 4096 && $mcr07_point_query_samples >= 0x10000 && $mcr07_point_query_samples + 16 * 0x1c <= 0x4000000
+set $mcr07_point_query_index = 0
+while $mcr07_point_query_index < $mcr07_point_query_count && $mcr07_point_query_index < 16
+set $mcr07_point_query_record = $mcr07_point_query_samples + $mcr07_point_query_index * 0x1c
+printf "MCR07_POINT_FACE_SAMPLE phase=entry index=%u address=%#x x_bits=%#x y_bits=%#x z_bits=%#x selected_face_before=%d\\n", $mcr07_point_query_index, $mcr07_point_query_record, *(unsigned int *)$mcr07_point_query_record, *(unsigned int *)($mcr07_point_query_record + 4), *(unsigned int *)($mcr07_point_query_record + 8), *(short *)($mcr07_point_query_record + 0x1a)
+set $mcr07_point_query_index = $mcr07_point_query_index + 1
+end
+else
+printf "MCR07_POINT_FACE_SAMPLES=outside_bound\\n"
+end
+end
+printf "MCR07_POINT_FACE_QUERY_CAPTURE=entry_only; detaching before target resumes\\n"
+detach
+quit
+end
+'''
+    return f'''set pagination off
+set confirm off
+target remote localhost:{port}
+set scheduler-locking step
+handle SIGSEGV nostop noprint nopass
+set $mcr07_map_object = 0
+set $mcr07_frame_flips_without_map = 0
+set $mcr07_tile_workspace_dumped = 0
+set $mcr07_render_tables_dumped = 0
+break *0x4215ef
+commands 1
+silent
+printf "MCR07_FRAME_BODY_ENTER owner=%#x selected_course_resource_raw=%#x scene_item_count=%d\\n", $esi, *(unsigned int *)($esi + 0x414b0), *(int *)($esi + 0x41000)
+disable 1
+continue
+end
+break *0x421712
+commands 2
+silent
+printf "MCR07_MAP_CALL_SITE site=0x421712 owner=%#x course_object=%#x selected_course_resource_raw=%#x scene_item_count=%d stack_args=%#x,%#x,%#x,%#x,%#x,%#x,%#x,%#x\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(int *)($esi + 0x41000), *(unsigned int *)($esp + 4), *(unsigned int *)($esp + 8), *(unsigned int *)($esp + 12), *(unsigned int *)($esp + 16), *(unsigned int *)($esp + 20), *(unsigned int *)($esp + 24), *(unsigned int *)($esp + 28), *(unsigned int *)($esp + 32)
+disable 2
+continue
+end
+break *0x421768
+commands 3
+silent
+printf "MCR07_MAP_CALL_SITE site=0x421768 owner=%#x course_object=%#x selected_course_resource_raw=%#x scene_item_count=%d stack_args=%#x,%#x,%#x,%#x,%#x,%#x,%#x,%#x\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(int *)($esi + 0x41000), *(unsigned int *)($esp + 4), *(unsigned int *)($esp + 8), *(unsigned int *)($esp + 12), *(unsigned int *)($esp + 16), *(unsigned int *)($esp + 20), *(unsigned int *)($esp + 24), *(unsigned int *)($esp + 28), *(unsigned int *)($esp + 32)
+disable 3
+continue
+end
+break *0x421880
+commands 4
+silent
+printf "MCR07_GENERIC_SCENE_CALL owner=%#x scene_context=%#x selected_course_resource_raw=%#x scene_item_count=%d\\n", $esi, $esi + 0x843c, *(unsigned int *)($esi + 0x414b0), *(int *)($esi + 0x41000)
+disable 4
+continue
+end
+break *0x44bd80
+commands 5
+silent
+if $mcr07_map_object == 0 && $ecx >= 0x10000 && $ecx + 0x3f84 <= 0x4000000
+set $mcr07_map_object = $ecx
+set $mcr07_vertices = *(unsigned int *)($ecx + 0x3850)
+set $mcr07_faces = *(unsigned int *)($ecx + 0x3854)
+set $mcr07_vertex_count = *(unsigned int *)($ecx + 0x3f2c)
+set $mcr07_face_count = *(unsigned int *)($ecx + 0x3f30)
+set $mcr07_aux_face_list = *(unsigned int *)($ecx + 0x3f20)
+set $mcr07_aux_face_count = *(unsigned int *)($ecx + 0x3f28)
+set $mcr07_cell_records = *(unsigned int *)($ecx + 0x3e98)
+set $mcr07_cell_record_count = *(unsigned int *)($ecx + 0x3f50)
+set $mcr07_row_pointer = *(unsigned int *)($ecx + 0x10)
+set $mcr07_row_min = *(int *)($ecx + 0x810)
+set $mcr07_row_max = *(int *)($ecx + 0x1010)
+set $mcr07_render_target = *(unsigned int *)($esp + 4)
+set $mcr07_render_pitch = *(int *)($esp + 24)
+set $mcr07_render_height = *(int *)($esp + 20) + 1
+printf "MCR07_ENVIRONMENT_RENDER_ENTRY function=0x44bd80 course_object=%#x selected_course_resource_raw=%#x target=%#x x0=%d y0=%d x1=%d y1=%d pitch=%d camera_x=%d camera_y=%d row0_pointer=%#x row0_min=%d row0_max=%d vertex_table=%#x vertex_count=%u face_table=%#x face_count=%u auxiliary_face_list=%#x auxiliary_face_count=%u cell_records=%#x cell_record_count=%u\\n", $ecx, *(unsigned int *)(($ecx - 0x44c0) + 0x414b0), *(unsigned int *)($esp + 4), *(int *)($esp + 8), *(int *)($esp + 12), *(int *)($esp + 16), *(int *)($esp + 20), *(int *)($esp + 24), *(int *)($esp + 28), *(int *)($esp + 32), $mcr07_row_pointer, $mcr07_row_min, $mcr07_row_max, $mcr07_vertices, $mcr07_vertex_count, $mcr07_faces, $mcr07_face_count, $mcr07_aux_face_list, $mcr07_aux_face_count, $mcr07_cell_records, $mcr07_cell_record_count
+disable 5
+end
+continue
+end
+break *0x406f10
+commands 6
+silent
+if $mcr07_map_object != 0 && $ecx == $mcr07_map_object + 0x27dc
+set $mcr07_pattern = *(unsigned int *)($esp + 4)
+set $mcr07_tile_target = *(unsigned int *)($esp + 8)
+printf "MCR07_TILE_PATTERN_ENTRY function=0x406f10 helper=%#x pattern=%#x pattern_header=%u target=%#x pitch=%d belongs_to_course_map=1\\n", $ecx, $mcr07_pattern, *(unsigned char *)$mcr07_pattern, $mcr07_tile_target, *(int *)($esp + 12)
+if $mcr07_pattern >= 0x10000 && $mcr07_pattern + 0x400 <= 0x4000000
+dump binary memory {pattern_path} $mcr07_pattern ($mcr07_pattern + 0x400)
+printf "MCR07_TILE_PATTERN_DUMP=passed bytes=1024 path={pattern_path}\\n"
+end
+if $mcr07_render_tables_dumped == 0
+set $mcr07_pattern_lookup = *(unsigned int *)($ecx + 0x394)
+set $mcr07_pixel_lookup = *(unsigned int *)($ecx + 0x6f8)
+printf "MCR07_RENDER_TABLES helper=%#x course_palette_parameter=%d pattern_lookup=%#x pixel_format_lookup=%#x\\n", $ecx, *(short *)($mcr07_map_object + 0x37f8), $mcr07_pattern_lookup, $mcr07_pixel_lookup
+if $mcr07_pattern_lookup >= 0x10000 && $mcr07_pattern_lookup + 0x20000 <= 0x4000000
+dump binary memory {tile_lookup_path} $mcr07_pattern_lookup ($mcr07_pattern_lookup + 0x20000)
+printf "MCR07_PATTERN_LOOKUP_DUMP=passed bytes=131072 path={tile_lookup_path}\\n"
+end
+if $mcr07_pixel_lookup >= 0x10000 && $mcr07_pixel_lookup + 0x100000 <= 0x4000000
+dump binary memory {tile_pixel_lookup_path} $mcr07_pixel_lookup ($mcr07_pixel_lookup + 0x100000)
+printf "MCR07_PIXEL_FORMAT_LOOKUP_DUMP=passed bytes=1048576 path={tile_pixel_lookup_path}\\n"
+end
+if $ecx >= 0x10000 && $ecx + 0x714 <= 0x4000000
+set $mcr07_palette_input_begin = $ecx + 0x334
+set $mcr07_palette_input_end = $ecx + 0x374
+set $mcr07_format_fields_begin = $ecx + 0x6fc
+set $mcr07_format_fields_end = $ecx + 0x714
+dump binary memory {tile_palette_inputs_path} $mcr07_palette_input_begin $mcr07_palette_input_end
+dump binary memory {tile_format_fields_path} $mcr07_format_fields_begin $mcr07_format_fields_end
+printf "MCR07_RENDER_INPUTS_DUMP=passed palette_input_bytes=64 format_field_bytes=24 paths={tile_palette_inputs_path},{tile_format_fields_path}\\n"
+end
+set $mcr07_render_tables_dumped = 1
+end
+disable 6
+end
+continue
+end
+break *0x406f50
+commands 7
+silent
+if $mcr07_map_object != 0 && $ecx == $mcr07_map_object + 0x27dc
+set $mcr07_pattern = *(unsigned int *)($esp + 4)
+set $mcr07_tile_target = *(unsigned int *)($esp + 8)
+printf "MCR07_TILE_PATTERN_ENTRY function=0x406f50 helper=%#x pattern=%#x pattern_header=%u target=%#x pitch=%d clip=%d,%d,%d,%d belongs_to_course_map=1\\n", $ecx, $mcr07_pattern, *(unsigned char *)$mcr07_pattern, $mcr07_tile_target, *(int *)($esp + 12), *(int *)($esp + 16), *(int *)($esp + 20), *(int *)($esp + 24), *(int *)($esp + 28)
+if $mcr07_pattern >= 0x10000 && $mcr07_pattern + 0x400 <= 0x4000000
+dump binary memory {clipped_pattern_path} $mcr07_pattern ($mcr07_pattern + 0x400)
+printf "MCR07_TILE_PATTERN_DUMP=passed bytes=1024 path={clipped_pattern_path}\\n"
+end
+disable 7
+end
+continue
+end
+break *0x406f47
+commands 8
+silent
+if $mcr07_map_object != 0 && $esi == $mcr07_map_object + 0x27dc
+set $mcr07_decoded_target = *(unsigned int *)($esi + 0x6f4)
+set $mcr07_decoded_pitch = *(int *)($esi + 0x6d4) + *(int *)($esi + 0x6e4)
+set $mcr07_decoded_width = *(int *)($esi + 0x6dc)
+set $mcr07_decoded_height = *(int *)($esi + 0x6e0)
+set $mcr07_tile_count = *(unsigned int *)($esi + 0x39c)
+set $mcr07_tile_lookup = *(unsigned int *)($esi + 0x394)
+printf "MCR07_TILE_RGB565_ENTRY target=%#x pitch_words=%d width=%d height=%d\\n", $mcr07_decoded_target, $mcr07_decoded_pitch, $mcr07_decoded_width, $mcr07_decoded_height
+if $mcr07_tile_workspace_dumped == 0
+printf "MCR07_TILE_WORKSPACE helper=%#x pattern=%#x output_count=%u lookup=%#x\\n", $esi, *(unsigned int *)($esi + 0x6d0), $mcr07_tile_count, $mcr07_tile_lookup
+if $mcr07_tile_count > 0 && $mcr07_tile_count <= 256 && $esi + 0x202 <= 0x4000000
+dump binary memory {decoded_samples_path} $esi+2 $esi+0x202
+dump binary memory {tile_working_colors_path} $esi+0x3a0 $esi+0x3a0+$mcr07_tile_count*32
+printf "MCR07_TILE_WORKSPACE_DUMP=passed samples_bytes=512 working_color_bytes=%u paths={decoded_samples_path},{tile_working_colors_path}\\n", $mcr07_tile_count * 32
+else
+printf "MCR07_TILE_WORKSPACE_DUMP=layout_outside_bound count=%u helper=%#x\\n", $mcr07_tile_count, $esi
+end
+if $mcr07_tile_lookup >= 0x10000 && $mcr07_tile_lookup + 0x20000 <= 0x4000000
+dump binary memory {tile_lookup_path} $mcr07_tile_lookup $mcr07_tile_lookup+0x20000
+printf "MCR07_TILE_LOOKUP_DUMP=passed bytes=131072 path={tile_lookup_path}\\n"
+else
+printf "MCR07_TILE_LOOKUP_DUMP=pointer_outside_bound pointer=%#x\\n", $mcr07_tile_lookup
+end
+set $mcr07_tile_workspace_dumped = 1
+end
+if $mcr07_decoded_target >= 0x10000 && $mcr07_decoded_pitch > 0 && $mcr07_decoded_pitch <= 2048 && $mcr07_decoded_width > 0 && $mcr07_decoded_width <= 256 && $mcr07_decoded_height > 0 && $mcr07_decoded_height <= 256 && $mcr07_decoded_pitch * $mcr07_decoded_height * 2 <= 1048576 && $mcr07_decoded_target + $mcr07_decoded_pitch * $mcr07_decoded_height * 2 <= 0x4000000
+dump binary memory {decoded_tile_path} $mcr07_decoded_target ($mcr07_decoded_target + $mcr07_decoded_pitch * $mcr07_decoded_height * 2)
+printf "MCR07_TILE_RGB565_DUMP=passed bytes=%u path={decoded_tile_path}\\n", $mcr07_decoded_pitch * $mcr07_decoded_height * 2
+end
+disable 8
+end
+continue
+end
+break *0x406f9b
+commands 9
+silent
+if $mcr07_map_object != 0 && $esi == $mcr07_map_object + 0x27dc
+set $mcr07_decoded_target = *(unsigned int *)($esi + 0x6f4)
+set $mcr07_decoded_pitch = *(int *)($esi + 0x6d4) + *(int *)($esi + 0x6e4)
+set $mcr07_decoded_width = *(int *)($esi + 0x6dc)
+set $mcr07_decoded_height = *(int *)($esi + 0x6e0)
+printf "MCR07_CLIPPED_TILE_RGB565_ENTRY target=%#x pitch_words=%d width=%d height=%d\\n", $mcr07_decoded_target, $mcr07_decoded_pitch, $mcr07_decoded_width, $mcr07_decoded_height
+if $mcr07_decoded_target >= 0x10000 && $mcr07_decoded_pitch > 0 && $mcr07_decoded_pitch <= 2048 && $mcr07_decoded_width > 0 && $mcr07_decoded_width <= 256 && $mcr07_decoded_height > 0 && $mcr07_decoded_height <= 256 && $mcr07_decoded_pitch * $mcr07_decoded_height * 2 <= 1048576 && $mcr07_decoded_target + $mcr07_decoded_pitch * $mcr07_decoded_height * 2 <= 0x4000000
+dump binary memory {decoded_tile_path} $mcr07_decoded_target ($mcr07_decoded_target + $mcr07_decoded_pitch * $mcr07_decoded_height * 2)
+printf "MCR07_CLIPPED_TILE_RGB565_DUMP=passed bytes=%u path={decoded_tile_path}\\n", $mcr07_decoded_pitch * $mcr07_decoded_height * 2
+end
+disable 9
+end
+continue
+end
+break *0x421913
+commands 10
+silent
+if $mcr07_map_object != 0
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{entry_capture_path}"
+printf "MCR07_ENVIRONMENT_FRAME_CAPTURE path={entry_capture_path}\\n"
+detach
+quit
+else
+set $mcr07_frame_flips_without_map = $mcr07_frame_flips_without_map + 1
+if $mcr07_frame_flips_without_map == 5
+printf "MCR07_ENVIRONMENT_RENDER_PENDING frame_flips=%u; no 0x44bd80 entry observed yet\\n", $mcr07_frame_flips_without_map
+shell timeout --signal=TERM --kill-after=1s 5s import -window root -depth 8 "ppm:{fallback_capture_path}"
+printf "MCR07_ENVIRONMENT_FRAME_CAPTURE path={fallback_capture_path}\\n"
+continue
+else
+continue
+end
+end
+end
+break *0x42171d
+commands 11
+silent
+if $mcr07_map_object != 0 && $mcr07_render_target >= 0x10000 && $mcr07_render_pitch > 0 && $mcr07_render_pitch <= 2048 && $mcr07_render_height > 0 && $mcr07_render_height <= 1024 && $mcr07_render_pitch * $mcr07_render_height * 2 <= 1048576 && $mcr07_render_target + $mcr07_render_pitch * $mcr07_render_height * 2 <= 0x4000000
+dump binary memory {course_surface_path} $mcr07_render_target ($mcr07_render_target + $mcr07_render_pitch * $mcr07_render_height * 2)
+printf "MCR07_COURSE_RENDER_TARGET pointer=%#x pitch_words=%u height=%u bytes=%u path={course_surface_path}\\n", $mcr07_render_target, $mcr07_render_pitch, $mcr07_render_height, $mcr07_render_pitch * $mcr07_render_height * 2
+printf "MCR07_COURSE_RENDER_TARGET_DUMP=passed\\n"
+else
+printf "MCR07_COURSE_RENDER_TARGET_DUMP=layout_outside_bound pointer=%#x pitch_words=%u height=%u\\n", $mcr07_render_target, $mcr07_render_pitch, $mcr07_render_height
+end
+disable 11
+continue
+end
+break *0x406bf0
+commands 12
+silent
+printf "MCR07_X87_PALETTE_ENTRY function=0x406bf0 helper=%#x\\n", $ecx
+info float
+disable 12
+continue
+end
+{point_query_commands}
+continue
+'''
+
+
+def selector_state_gdb_commands(port: int, target_row: int, target_slot: int) -> str:
+    """Sample the row/slot at the selector's verified lookup callsite."""
+    return f'''set pagination off
+set confirm off
+target remote localhost:{port}
+handle SIGSEGV nostop noprint nopass
+set $mcr07_selector_last_row = -2147483648
+set $mcr07_selector_last_slot = -2147483648
+break *0x41ade7
+condition 1 (*(int *)($ebp + 0x3054) != $mcr07_selector_last_row) || (*(int *)($ebp + 0x3058) != $mcr07_selector_last_slot)
+commands 1
+silent
+set $mcr07_selector_owner = $ebp
+set $mcr07_selector_row = *(int *)($ebp + 0x3054)
+set $mcr07_selector_slot = *(int *)($ebp + 0x3058)
+printf "MCR07_SELECTOR_LOOKUP owner=%#x row=%d slot=%d returned_course_resource_id=%u\\n", $mcr07_selector_owner, $mcr07_selector_row, $mcr07_selector_slot, $eax
+set $mcr07_selector_last_row = $mcr07_selector_row
+set $mcr07_selector_last_slot = $mcr07_selector_slot
+if $mcr07_selector_row == {target_row} && $mcr07_selector_slot == {target_slot}
+printf "MCR07_SELECTOR_TARGET_SAMPLE=passed target_row=%d target_slot=%d\\n", $mcr07_selector_row, $mcr07_selector_slot
+detach
+quit
+end
+continue
+end
+continue
+'''
+
+
 def gdb_commands(
     port: int,
     capture_path: Path,
@@ -441,6 +1100,17 @@ def gdb_commands(
     surface_hint: dict[str, object] | None = None,
     texture_target_xy: tuple[int, int] | None = None,
 ) -> str:
+    if os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1":
+        return environment_only_gdb_commands(
+            port,
+            capture_path.parent,
+            trace_point_query=os.environ.get("MCR07_POINT_QUERY_TRACE") == "1",
+        )
+    if os.environ.get("MCR07_SCENE_ARRAY_TRACE") == "1":
+        return scene_array_snapshot_gdb_commands(port, capture_path.parent)
+    if os.environ.get("MCR07_SCENE_OBJECT_TRACE") == "1":
+        return projected_polygon_entry_gdb_commands(port, capture_path.parent)
+
     entry_target_commands = projected_face_target_dump(
         "ENTRY",
         capture_path.parent / "map-call-entry-projected-face-target.rgb565",
@@ -500,6 +1170,7 @@ end
 '''
     run_dir = capture_path.parent
     next_scene_render_capture_path = run_dir / "map-call-next-scene-render-frame.ppm"
+    scene_target_dump_path = run_dir / "map-call-scene-target-before-generic.rgb565"
     records_dump_path = run_dir / "map-call-return-records.bin"
     row_pointers_dump_path = run_dir / "map-call-return-row-pointers.bin"
     row_word_counts_dump_path = run_dir / "map-call-return-row-word-counts.bin"
@@ -575,6 +1246,7 @@ printf "MCR06_SCENE_RENDER_CALLSITE callsite=%#x function=0x423c50 this=%#x retu
 if $mcr06_scene_render_call_count == 1
 set $mcr06_first_scene_target_pointer = $mcr06_scene_target_pointer
 set $mcr06_first_scene_target_pitch_words = $mcr06_scene_target_pitch_words
+{scene_queue_dump_commands(scene_target_dump_path)}
 disable 3
 continue
 else
@@ -713,21 +1385,112 @@ disable 13
 continue
 end
 disable 13
+set $mcr07_lock_result_count = 0
+break *0x421712
+commands 14
+silent
+printf "MCR07_COURSE_TILE_CALLSITE site=0x421712 owner=%#x course_object=%#x selected_course_resource_raw=%#x target=%#x x0=%d y0=%d x1=%d y1=%d pitch=%d camera_x=%d camera_y=%d\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(unsigned int *)$esp, *(int *)($esp + 4), *(int *)($esp + 8), *(int *)($esp + 12), *(int *)($esp + 16), *(int *)($esp + 20), *(int *)($esp + 24), *(int *)($esp + 28)
+disable 14
+continue
+end
+break *0x421768
+commands 15
+silent
+printf "MCR07_COURSE_TILE_CALLSITE site=0x421768 owner=%#x course_object=%#x selected_course_resource_raw=%#x target=%#x x0=%d y0=%d x1=%d y1=%d pitch=%d camera_x=%d camera_y=%d\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(unsigned int *)$esp, *(int *)($esp + 4), *(int *)($esp + 8), *(int *)($esp + 12), *(int *)($esp + 16), *(int *)($esp + 20), *(int *)($esp + 24), *(int *)($esp + 28)
+disable 15
+continue
+end
+break *0x4216ee
+commands 16
+silent
+printf "MCR07_COURSE_TILE_GATE site=0x4216ee owner=%#x course_object=%#x selected_course_resource_raw=%#x loop_count=%u return_al=%u\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(unsigned int *)($esi + 0x41000), $al
+disable 16
+continue
+end
+break *0x421744
+commands 17
+silent
+printf "MCR07_COURSE_TILE_GATE site=0x421744 owner=%#x course_object=%#x selected_course_resource_raw=%#x loop_count=%u return_al=%u\\n", $esi, $esi + 0x44c0, *(unsigned int *)($esi + 0x414b0), *(unsigned int *)($esi + 0x41000), $al
+disable 17
+continue
+end
+break *0x4418c0
+commands 18
+silent
+set $mcr07_tile_helper_return = *(unsigned int *)$esp
+if $mcr07_tile_helper_return == 0x4216ee
+set $mcr07_tile_index = *(unsigned int *)($esp + 4)
+printf "MCR07_COURSE_TILE_HELPER site=0x4418c0 caller=%#x helper=%#x index=%u slot_3c8=%#x slot_3b8=%#x\\n", $mcr07_tile_helper_return, $ecx, $mcr07_tile_index, *(unsigned int *)($ecx + $mcr07_tile_index * 4 + 0x3c8), *(unsigned int *)($ecx + $mcr07_tile_index * 4 + 0x3b8)
+disable 18
+end
+continue
+end
+break *0x441960
+commands 19
+silent
+set $mcr07_tile_helper_return = *(unsigned int *)$esp
+if $mcr07_tile_helper_return == 0x421744
+set $mcr07_tile_index = *(unsigned int *)($esp + 4)
+printf "MCR07_COURSE_TILE_HELPER site=0x441960 caller=%#x helper=%#x index=%u slot_3b8=%#x slot_3c8=%#x\\n", $mcr07_tile_helper_return, $ecx, $mcr07_tile_index, *(unsigned int *)($ecx + $mcr07_tile_index * 4 + 0x3b8), *(unsigned int *)($ecx + $mcr07_tile_index * 4 + 0x3c8)
+disable 19
+end
+continue
+end
+break *0x4413e0
+commands 20
+silent
+set $mcr07_lock_return_site = *(unsigned int *)($esp + 0x8c)
+if $mcr07_lock_return_site == 0x441950 || $mcr07_lock_return_site == 0x441a28
+set $mcr07_lock_result_count = $mcr07_lock_result_count + 1
+printf "MCR07_DDRAW_LOCK_RESULT count=%u hresult=%#x surface=%#x wrapper_return=%#x\\n", $mcr07_lock_result_count, $eax, $edi, $mcr07_lock_return_site
+if $mcr07_lock_result_count >= 2
+disable 20
+end
+end
+continue
+end
 continue
 """
 
 
 def main() -> int:
+    environment_only = os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1"
+    scene_array_trace = os.environ.get("MCR07_SCENE_ARRAY_TRACE") == "1"
+    scene_object_trace = os.environ.get("MCR07_SCENE_OBJECT_TRACE") == "1"
+    point_query_trace = os.environ.get("MCR07_POINT_QUERY_TRACE") == "1"
+    if scene_array_trace and (environment_only or scene_object_trace):
+        raise RuntimeError("scene-array tracing cannot be combined with another MCR07 trace")
+    if point_query_trace and not environment_only:
+        raise RuntimeError("point-to-face query tracing requires MCR07_ENVIRONMENT_TRACE=1")
+    selector_state_trace = len(sys.argv) == 4 and sys.argv[1] == "--selector-state"
+    selector_target_row = int(sys.argv[2]) if selector_state_trace else None
+    selector_target_slot = int(sys.argv[3]) if selector_state_trace else None
+    if selector_state_trace and (
+        selector_target_row not in range(8) or selector_target_slot not in range(10)
+    ):
+        raise SystemExit("selector target row must be 0-7 and slot must be 0-9")
     active_clock_gate = len(sys.argv) == 3 and sys.argv[1] == "--active-clock-gate"
-    timeout_argument = sys.argv[2] if active_clock_gate else sys.argv[1] if len(sys.argv) == 2 else ""
-    if not re.fullmatch(r"[1-9][0-9]*", timeout_argument):
-        raise SystemExit(
-            "usage: mcr03-winedbg-map-call.py "
-            "[--active-clock-gate] GATE_TIMEOUT_SECONDS"
+    environment_before_race = (
+        len(sys.argv) == 3 and sys.argv[1] == "--environment-before-race"
+    )
+    if selector_state_trace:
+        gate_timeout = 45
+    else:
+        timeout_argument = (
+            sys.argv[2]
+            if active_clock_gate or environment_before_race
+            else sys.argv[1]
+            if len(sys.argv) == 2
+            else ""
         )
-    gate_timeout = int(timeout_argument)
-    if not 1 <= gate_timeout <= 60:
-        raise SystemExit("race-start gate timeout must be from 1 through 60 seconds")
+        if not re.fullmatch(r"[1-9][0-9]*", timeout_argument):
+            raise SystemExit(
+                "usage: mcr03-winedbg-map-call.py "
+                "[--active-clock-gate|--environment-before-race] GATE_TIMEOUT_SECONDS"
+            )
+        gate_timeout = int(timeout_argument)
+        if not 1 <= gate_timeout <= 60:
+            raise SystemExit("race-start gate timeout must be from 1 through 60 seconds")
 
     if not re.fullmatch(r":[0-9]+", os.environ.get("DISPLAY", "")):
         raise SystemExit("expected the runner's private numbered X11 display")
@@ -738,7 +1501,18 @@ def main() -> int:
         raise SystemExit("expected the dedicated Wine prefix and per-run directory")
 
     gate_helpers = load_race_gate_helpers()
-    if active_clock_gate:
+    if environment_before_race:
+        print(
+            "MCR07_ENVIRONMENT_PRE_RACE_ATTACH "
+            f"wait_seconds={gate_timeout}; attaching before the course scene"
+        )
+    elif selector_state_trace:
+        print(
+            "MCR07_SELECTOR_STATE_ATTACH "
+            f"target_row={selector_target_row} target_slot={selector_target_slot}; "
+            "sampling the selector lookup during the scheduled UI route"
+        )
+    elif active_clock_gate:
         clock_elapsed, clock_changes = gate_helpers.wait_for_active_race_clock(
             gate_timeout
         )
@@ -813,7 +1587,9 @@ def main() -> int:
         text=True,
         bufsize=1,
     )
-    commands_path = run_dir / "tmp" / "mcr06-map-call.gdb"
+    commands_path = run_dir / "tmp" / (
+        "mcr07-selector-state.gdb" if selector_state_trace else "mcr06-map-call.gdb"
+    )
     capture_path = run_dir / "map-call-entry-frame.ppm"
     surface_dump_path = run_dir / "map-call-entry-mode1-surface.rgb565"
     post_capture_path = run_dir / "map-call-post-413a10-frame.ppm"
@@ -821,7 +1597,9 @@ def main() -> int:
     post_surface_dump_path = run_dir / "map-call-post-413a10-mode1-surface.rgb565"
     entry_target_dump_path = run_dir / "map-call-entry-projected-face-target.rgb565"
     post_target_dump_path = run_dir / "map-call-post-413a10-projected-face-target.rgb565"
-    gdb_log_path = run_dir / "map-call-gdb.log"
+    gdb_log_path = run_dir / (
+        "selector-state-gdb.log" if selector_state_trace else "map-call-gdb.log"
+    )
     capture_path.unlink(missing_ok=True)
     post_capture_path.unlink(missing_ok=True)
     post_flip_capture_path.unlink(missing_ok=True)
@@ -842,8 +1620,14 @@ def main() -> int:
     ):
         output_path.write_bytes(b"")
         output_path.chmod(0o600)
-    commands_path.write_text(
-        gdb_commands(
+    commands = (
+        selector_state_gdb_commands(
+            port,
+            selector_target_row,
+            selector_target_slot,
+        )
+        if selector_state_trace
+        else gdb_commands(
             port,
             capture_path,
             surface_dump_path if surface_hint is not None else None,
@@ -852,9 +1636,9 @@ def main() -> int:
             post_flip_capture_path,
             surface_hint=surface_hint,
             texture_target_xy=texture_target_xy,
-        ),
-        encoding="utf-8",
+        )
     )
+    commands_path.write_text(commands, encoding="utf-8")
     commands_path.chmod(0o600)
     time.sleep(0.25)
     if server.poll() is not None:
@@ -872,18 +1656,263 @@ def main() -> int:
                     stdout=gdb_log,
                     stderr=subprocess.STDOUT,
                     text=True,
-                    timeout=35 if texture_target_xy is not None else 30,
+                    timeout=(
+                        45
+                        if selector_state_trace
+                        else 65
+                        if environment_only
+                        else 35
+                        if texture_target_xy is not None
+                        else 30
+                    ),
                 )
         except subprocess.TimeoutExpired as error:
             output = gdb_log_path.read_text(errors="replace")
             print("MCR06_GDB_CAPTURE_BEGIN")
             print(output.rstrip())
             print("MCR06_GDB_CAPTURE_END")
+            if selector_state_trace and "MCR07_SELECTOR_LOOKUP " in output:
+                print(
+                    "MCR07_SELECTOR_TRACE_CAPTURE=partial; bounded wait ended "
+                    "before the requested row/slot was observed"
+                )
+                return 0
+            if environment_only and "MCR07_ENVIRONMENT_RENDER_PENDING " in output:
+                print(
+                    "MCR07_ENVIRONMENT_TRACE_CAPTURE=partial; bounded wait ended "
+                    "without a course tile entry"
+                )
+                if point_query_trace:
+                    print("MCR07_POINT_FACE_QUERY=not_observed_before_bounded_wait")
+                return 0
             raise RuntimeError(f"bounded GDB call-entry capture timed out: {error}") from error
         output = gdb_log_path.read_text(errors="replace")
         print("MCR06_GDB_CAPTURE_BEGIN")
         print(output.rstrip())
         print("MCR06_GDB_CAPTURE_END")
+        if selector_state_trace:
+            if "MCR07_SELECTOR_TARGET_SAMPLE=passed " not in output:
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        f"GDB selector-state trace exited {result.returncode} "
+                        "before the requested row/slot was observed"
+                    )
+                if "MCR07_SELECTOR_LOOKUP " in output:
+                    print(
+                        "MCR07_SELECTOR_TRACE_CAPTURE=partial; lookup samples "
+                        "were recorded but the requested row/slot was not reached"
+                    )
+                    return 0
+                raise RuntimeError(
+                    "GDB detached without observing the selector lookup call"
+                )
+            if result.returncode != 0:
+                raise RuntimeError(
+                    f"GDB selector-state trace exited {result.returncode} after detach"
+                )
+            print(
+                "MCR07_SELECTOR_TRACE_CAPTURE=passed; the live owner row and slot "
+                "matched the requested state at the selector lookup return"
+            )
+            return 0
+        if scene_array_trace:
+            if "MCR07_SCENE_ARRAY_SNAPSHOT=passed" not in output:
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        "GDB scene-array snapshot exited before capturing the generic scene boundary"
+                    )
+                raise RuntimeError(
+                    "GDB detached without completing the bounded scene-array snapshot"
+                )
+            if result.returncode != 0:
+                raise RuntimeError(
+                    "GDB scene-array snapshot exited after its detach marker"
+                )
+            print(
+                "MCR07_SCENE_ARRAY_SNAPSHOT=passed; projected scene arrays were captured at VA 0x421880"
+            )
+            for category, _, _, stride in (
+                ("type0", 0x0A54, 0xDEDC, 0x2C),
+                ("type1", 0x1B84, 0xDEE0, 0x1C),
+                ("type2", 0x88E4, 0xDEE4, 0x1C),
+                ("type3", 0x91A4, 0xDEE8, 0x28),
+                ("type4", 0xD024, 0xDEEC, 0x1C),
+            ):
+                artifact_path = run_dir / f"mcr07-scene-array-{category}.bin"
+                if artifact_path.is_file():
+                    artifact_path.chmod(0o600)
+                    print(
+                        "MCR07_SCENE_ARRAY_ARTIFACT "
+                        f"category={category} path={artifact_path} "
+                        f"bytes={artifact_path.stat().st_size} stride={stride} "
+                        f"sha256={hashlib.sha256(artifact_path.read_bytes()).hexdigest()}"
+                    )
+            return 0
+        if environment_only:
+            if point_query_trace and "MCR07_POINT_FACE_QUERY_ENTRY " in output:
+                if "MCR07_POINT_FACE_QUERY_CAPTURE=entry_only;" not in output:
+                    raise RuntimeError(
+                        "GDB observed the point-to-face query entry but did not "
+                        "complete the bounded entry-only detach"
+                    )
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        "GDB point-to-face entry capture exited "
+                        f"{result.returncode} after the detach marker"
+                    )
+                print(
+                    "MCR07_POINT_FACE_QUERY_CAPTURE=passed; entry state recorded "
+                    "and target resumed after debugger detach"
+                )
+                return 0
+            frame_capture = "MCR07_ENVIRONMENT_FRAME_CAPTURE " in output
+            map_entry = "MCR07_ENVIRONMENT_RENDER_ENTRY " in output
+            tile_entry = "MCR07_TILE_PATTERN_ENTRY " in output
+            surface_dump = "MCR07_COURSE_RENDER_TARGET_DUMP=passed" in output
+            workspace_dump = "MCR07_TILE_WORKSPACE_DUMP=passed" in output
+            lookup_dump = "MCR07_TILE_LOOKUP_DUMP=passed" in output
+            not_reached = (
+                "MCR07_ENVIRONMENT_RENDER_NOT_REACHED " in output
+                or "MCR07_ENVIRONMENT_RENDER_PENDING " in output
+            )
+            missing_markers = []
+            if not frame_capture:
+                missing_markers.append("MCR07_ENVIRONMENT_FRAME_CAPTURE ")
+            if not (map_entry and tile_entry) and not not_reached:
+                missing_markers.append(
+                    "MCR07_ENVIRONMENT_RENDER_ENTRY and MCR07_TILE_PATTERN_ENTRY "
+                    "or MCR07_ENVIRONMENT_RENDER_NOT_REACHED "
+                )
+            if map_entry and not surface_dump:
+                missing_markers.append("MCR07_COURSE_RENDER_TARGET_DUMP=passed ")
+            if tile_entry and not workspace_dump:
+                missing_markers.append("MCR07_TILE_WORKSPACE_DUMP=passed ")
+            if tile_entry and not lookup_dump:
+                missing_markers.append("MCR07_TILE_LOOKUP_DUMP=passed ")
+            if missing_markers:
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        f"GDB environment trace exited {result.returncode}; "
+                        f"missing markers: {', '.join(missing_markers)}"
+                    )
+                raise RuntimeError(
+                    "GDB detached without completing the course tile trace; "
+                    f"missing markers: {', '.join(missing_markers)}"
+                )
+            if map_entry and tile_entry:
+                print(
+                    "MCR07_ENVIRONMENT_TRACE_CAPTURE=passed; course tile draw, "
+                    "compressed pattern, decoded tile workspace, render lookup, "
+                    "rendered target buffer, and isolated frame were recorded"
+                )
+            else:
+                print(
+                    "MCR07_ENVIRONMENT_TRACE_CAPTURE=partial; frame was recorded "
+                    "after five flips, but FUN_0044bd80 was not entered; see the "
+                    "frame-body and caller-site observations"
+                )
+            if point_query_trace:
+                print(
+                    "MCR07_POINT_FACE_QUERY=not_observed_before_environment_trace_completed"
+                )
+            return 0
+        if scene_object_trace:
+            if "MCR07_PROJECTED_POLYGON_RASTERIZER_CAPTURE=passed" not in output:
+                if any(
+                    marker in output
+                    for marker in (
+                        "internal-error:",
+                        "No breakpoint number",
+                        "Error in sourced command file",
+                        "Undefined command",
+                    )
+                ):
+                    raise RuntimeError(
+                        "GDB scene-object trace failed before the rasterizer "
+                        "entry breakpoint"
+                    )
+                if "MCR07_PROJECTED_POLYGON_RASTERIZER_ENTRY_CAPTURE=passed" in output:
+                    print(
+                        "MCR07_PROJECTED_POLYGON_RASTERIZER_CAPTURE=partial; "
+                        "the entry target was captured but the return target "
+                        "was not reached before the bounded run ended"
+                    )
+                else:
+                    print(
+                        "MCR07_PROJECTED_POLYGON_RASTERIZER_CAPTURE=not_observed; "
+                        "the scene call ran but no rasterizer entry was reached "
+                        "before the bounded run ended"
+                    )
+                return 0
+            required_scene_markers = (
+                "MCR07_SCENE_RENDER_CALLSITE_CAPTURE=passed",
+                "MCR07_SCENE_TYPE2_LIST_RENDER ",
+                "MCR07_PROJECTED_POLYGON_RASTERIZER_ENTRY_CAPTURE=passed",
+                "MCR07_RASTER_TARGET_IDENTITY=passed",
+                "MCR07_TYPE2_OBJECT_RENDER_RETURN_CAPTURE=passed",
+            )
+            missing_scene_markers = [
+                marker for marker in required_scene_markers if marker not in output
+            ]
+            if missing_scene_markers:
+                raise RuntimeError(
+                    "GDB reported a projected-polygon return without required "
+                    "bounded target captures: "
+                    + ", ".join(missing_scene_markers)
+                )
+            if result.returncode != 0:
+                raise RuntimeError(
+                    "GDB projected polygon rasterizer capture exited "
+                    f"{result.returncode} after its detach marker"
+                )
+            if "MCR07_RASTER_FIRST_CHANGED_PIXEL_STORE_CAPTURE" in output:
+                store_after_line = next(
+                    (
+                        line
+                        for line in output.splitlines()
+                        if line.startswith(
+                            "MCR07_RASTER_FIRST_CHANGED_PIXEL_STORE_AFTER "
+                        )
+                    ),
+                    "",
+                )
+                if "value_matches=1" not in store_after_line:
+                    raise RuntimeError(
+                        "GDB changed-pixel store did not match the observed "
+                        "post-store RGB565 word"
+                    )
+            print(
+                "MCR07_PROJECTED_POLYGON_RASTERIZER_CAPTURE=passed; "
+                "the exact type-2 node, its object render return, and target were captured; "
+                "GDB detached"
+            )
+            if "MCR07_RASTER_FIRST_CHANGED_PIXEL_STORE_CAPTURE" in output:
+                print(
+                    "MCR07_CHANGED_PIXEL_STORE_CAPTURE=passed; one changed word "
+                    "and its containing polygon were recorded"
+                )
+            elif "MCR07_TYPE2_OBJECT_NO_CHANGED_PIXEL_STORE=passed" in output:
+                print(
+                    "MCR07_CHANGED_PIXEL_STORE_CAPTURE=none; no RGB565 store "
+                    "changed a target word in the captured type-2 object call"
+                )
+            for artifact_path in (
+                run_dir / "mcr07-scene-object-descriptor-sets.bin",
+                run_dir / "mcr07-selected-projected-descriptors.bin",
+                run_dir / "mcr07-projected-polygon-current.bin",
+                run_dir / "mcr07-first-changed-polygon.bin",
+                run_dir / "mcr07-first-pixel-store-before.rgb565",
+                run_dir / "mcr07-first-pixel-store-after.rgb565",
+            ):
+                if artifact_path.is_file():
+                    artifact_path.chmod(0o600)
+                    artifact_sha256 = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
+                    print(
+                        "MCR07_PROJECTED_POLYGON_ARTIFACT "
+                        f"path={artifact_path} bytes={artifact_path.stat().st_size} "
+                        f"sha256={artifact_sha256}"
+                    )
+            return 0
         if "MCR06_CALL_ENTRY " not in output or "MCR06_RECT " not in output:
             if result.returncode != 0:
                 raise RuntimeError(f"GDB call-entry capture exited {result.returncode}")

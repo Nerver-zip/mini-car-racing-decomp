@@ -1,6 +1,6 @@
 ---
 title: "Fidelity Verification Methodology"
-summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and the current MCR-06 fidelity boundary. Consult it before claiming that anything matches the original."
+summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and the current MCR-06 vehicle and MCR-07 course fidelity boundaries. Consult it before claiming that anything matches the original."
 category: methodology
 status: current
 tags:
@@ -113,3 +113,226 @@ Not established:
 
 The resulting claim: the viewer is an evidence-based reconstruction with
 verified resource and formula fragments, not a pixel-equivalent renderer.
+
+## Current baseline: MCR-07 course environment boundary
+
+Established for the pinned course resources and renderer path:
+
+- **Level 1:** the canonical executable and archive hashes were verified for
+  the investigation. The viewer itself does not hash the DAT; see D-03 in
+  [DEVIATIONS.md](DEVIATIONS.md).
+- **Level 2, 50 selector-table candidates:** the optional canonical-asset test
+  parses each static candidate ID (0–39, 41–50) as a 64×64 height grid plus
+  bounded vertex/face arrays and the 512-row tile-map bounds/cell offsets,
+  then prepares diagnostic geometry. Synthetic malformed-input tests cover
+  the parser and tile-pattern decoder. This establishes layout/preparation
+  only; it does not establish 50 UI tracks.
+- **Level 3, one full-tile sample, one clipped tile and one lookup state:** the portable
+  `FUN_00406b20` decoder's first 256 signed 16-bit words, `FUN_00406da0`'s
+  768-byte working-color buffer, all 256 output pixels from the
+  `FUN_004073c0` full-tile path, all 99 visible pixels from one
+  `FUN_00407610` top-left clipped tile, and every byte of the generated
+  131,072-byte pattern lookup and 1,048,576-byte pixel-format lookup match the
+  original capture in isolated run `20261105T042318Z-2116696`. Pattern lookup
+  generation constructs the default 4×4 swizzle from the owner constructor;
+  the map compositor supplies the signed palette parameter from resource
+  header word 2. The pixel-format fields use the captured RGB565 masks and
+  match all six captured helper values. A portable 640×460 course-0 composition
+  matches all 294,400/294,400 pixels at camera `(5143,1925)` after
+  correcting cumulative prefix destinations.
+  This is one background state, not a whole-resource or full-renderer match.
+  The map entries for row 120/column 321 and row 121/column 322 also match
+  their 1,024-byte runtime pattern captures exactly.
+- **Observed original path:** the frame calls `FUN_0044bd80` before generic
+  scene submission. The original process rendered a recognizable course
+  background into a captured 640×460 RGB565 target; tile pattern, intermediate
+  color data, and lookup buffers were also captured locally.
+- **Static course-face path:** `FUN_0044c640` expands cell indices into
+  28-byte face candidates. `FUN_00421d70` tests those triangles against sample
+  points and compares `FUN_00409ee0`'s result with each point's third
+  coordinate; `FUN_0044c4c0` also collects face candidates on the per-frame
+  update path. A pre-race runtime entry for resource 0 had zero sample points.
+  Fresh static analysis connects the face table to vehicle collision and
+  ground-contact paths through `FUN_004117c0`, `FUN_00412190`, and
+  `FUN_00412ad0`; the height grid is used when no face qualifies. No flow from
+  the course faces to the software textured-polygon renderer `FUN_004142e0` is
+  established, so collision/query use is positive evidence but an exclusive
+  physics-only role or course-face rendering remains unverified.
+- **Active-race scene and tile updates:** the generic pass queues a 198-vertex,
+  318-face type-0 mesh separate from the course object's 268-vertex and
+  270-face tables. Its 134 body vertices match selected vehicle DAT 261
+  (row 2, variant 8) after `(0,138,0)`; 64 generated wheel vertices match
+  within one coordinate unit, and seven texture samples match variant 8.
+  Cross-run type-0 poses after no input, 2-second Up, and 10-second Up differ,
+  consistent with vehicle movement but without a same-run pose delta or
+  native-viewer match. In no-input G1 run `20261106T071148Z-2843693`, raw
+  resource 30 had zero returns at both tile gates because `FUN_00441740`'s
+  indexed coordinate deltas were zero. Movement run `20261106T081422Z-2860383`
+  passed a validated 10-second Up input; the sampled deltas were `+0x3b8=639`
+  and `+0x3c8=-153`, both tile gates returned AL=1, and both DirectDraw Locks
+  returned HRESULT 0. The `FUN_0044bd80` calls covered full-width clip regions
+  `(0,0)..(639,153)` and `(0,153)..(639,459)` at camera arguments
+  `(8300,1403)`. Its pre-generic 640×460 target differs from the no-input G1
+  target in 281,934 RGB565 words across the visible rows. This directly shows
+  that changed coordinates reach the tile-redraw path, not full renderer or
+  native-view parity. Another Up run, `20261106T075234Z-2854122`, captured four
+  type-2 records in list `+0x1ac08`; later static/runtime evidence links the
+  captured node pointer to slot 3 of an 80-entry race-owner table. Its exact
+  visual role and asset/material dependency remain unknown, and that debugger
+  later asserted. The 10-second movement trace
+  detached cleanly, but the later 140-second screen capture showed a Wine
+  Program Error dialog and the runner ended at its 155-second bound. The
+  earlier 115-second race frame and trace outputs were captured before that
+  dialog. The first target population and a camera-aligned native comparison
+  at the moved camera remain open. In run `20261106T123741Z-2892438`, four
+  type-2 records for raw course resource `0x02` reached `FUN_0043a090` on the
+  main scene target; the first sampled polygon had no net changed words. In
+  run `20261106T153326Z-2975014`, the queue head was captured at the render
+  callsite and a later polygon changed one target word at `(305,225)`, from
+  `0x93ec` to `0xc52b`. The node pointer and index match slot 3 in the
+  race-owner table; the target was not captured in full, and the entry's exact
+  visual type and asset/material dependency remain open. See the
+  [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
+- **Liga A stage 3 background sample:** run `20261106T164821Z-3005578`
+  selected raw course resource 2, the third of five stages in Liga A. At the
+  first generic scene call, its pre-generic target showed desert ground, a
+  diagonal road, bridge, start gantry, and cacti. The queues held one
+  vehicle-compatible type-0 mesh and no other type-1–4 nodes. Both course-tile
+  gates returned `AL=0`, so the target may retain pixels from a previous
+  frame. The native resource-2 default raster is not camera-aligned with this
+  capture; the difference is qualitative and does not establish parity or the
+  source of each visible feature. See the
+  [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md#five-scene-categories-and-a-liga-a-stage-3-background-sample-2026-11-06).
+- **Camera-aligned Liga A stage 3 comparison:** follow-up run
+  `20261106T171906Z-3011821` selected the third of five Liga A stages (resource
+  2), sent a validated 10-second Up hold, and observed both course-tile gates
+  return `AL=1` with successful DirectDraw Locks. The two incremental redraws
+  used camera `(5914,1463)` and bottom/right edge clips. The native compositor
+  before the prefix fix at that camera matched 294,350/294,400 RGB565 pixels (99.9830%) from the
+  original target's first 460 rows; 50 pixels differ and remain unclassified.
+  This compares the course background only; the car, HUD, and dynamic scene
+  objects are excluded. See the
+  [camera-aligned evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md#camera-aligned-liga-a-stage-3-background-comparison-2026-11-06).
+- **Camera-aligned Liga A stage 2 comparison:** run `20261106T181734Z-3027156`
+  selected raw resource 1, the second of five stages in Liga A. The GDB
+  environment trace observed a full-screen `FUN_0044bd80` draw at camera
+  (5751,2261) and captured the target before generic scene submission. The
+  native compositor before the prefix fix matched 293,397/294,400 RGB565 pixels (99.659%); 1,003
+  pixels differ and remain unclassified. The captured tile pattern, decoded
+  samples, working colors, lookups, tile output, and target are all recorded.
+  This is background-only; the car, HUD, and dynamic objects are excluded.
+  See the
+  [stage-2 evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md#camera-aligned-liga-a-stage-2-background-comparison-2026-11-06).
+- **Native output:** the viewer displays a navigable partial source-derived
+  tile raster for the 35 confirmed Liga A–G stages, five per Liga. Stage
+  browsing stops at A1 and G5; unverified selector candidates are outside this
+  viewer pass. Resources 0, 1, and 2 use their captured raster-camera
+  positions; resources 3–34 use a tile-coverage navigation start. The
+  free-camera preview combines the decoded heightfield with source tile
+  textures under a centered, aspect-preserving projection. This transform and
+  camera pose are inferred. Heightfield outside the projected map footprint is
+  rendered in slate blue; empty tile references remain magenta and
+  unpopulated cells gray. `--source-grid` provides the direct DAT row/column
+  plane as a separate mode. In isolated Xvfb/Mesa interaction, a 350 ms held
+  `D` moved the DAT 0 free camera and `V` linked it to raster camera
+  `(5143,1539)`, where the tile compositor displayed a bridge-area view; the
+  camera began at observed raster position `(5143,1925)`. This demonstrates
+  visible native movement and inverse projection only, not original camera or
+  world-transform parity. `R` resets to each track's selected start. `M` can
+  show the DAT face surface using the inferred face-to-road fit and decoded
+  tile texture on accepted tracks; low-confidence fits remain diagnostic.
+  This is inferred native output, not evidence of the original mesh renderer or
+  UV assignment. A canonical-hash-checked startup sweep rendered all 35 resources
+  and uploaded decoded tile textures, downsampling large maps per tile when
+  needed. The viewer reports cell and pixel coverage so valid black tile output
+  can be separated from empty references, unpopulated map cells, and uncovered
+  pixels. All 35 current raster starting views have complete tile references
+  (1,230/1,230 cells for resources 0-2 and 1,160/1,160 for resources 3-34),
+  with no unpopulated cells, empty references, or uncovered black pixels. A
+  whole-course overview uses decoded tile RGB565 pixels at a bounded per-cell
+  resolution of 16, 8, 4, 2, or 1 pixels per side and supports
+  click-to-recenter navigation;
+  it is not an original rendering mode or 3D output. The 35
+  per-stage original/native panels cover exactly five stages per Liga for
+  A–G. Repeated selector-preview frames show one animated circuit and are not
+  stage evidence. Supplemental resource-2 captures and camera-aligned
+  comparisons are listed below.
+  Liga A stages 1, 4, and 5 share visible road/terrain
+  content; stages 2 and 3 miss prominent road/scenery in the default raster.
+  Liga B stage 1 shares road and markings but misses volcanic terrain and the
+  race gantry; stages 2–5 show shared road or terrain features. Liga C stages
+  1–5 show qualitative shared road, terrain, curb, or snow-scene content. Liga
+  D stages 1 and 3 share snow, stage 2's native raster is mostly
+  unfilled, and stages 4–5 share green terrain, fencing, or road details. The
+  panels are not camera-aligned. Liga E stages 1–5 share road and terrain
+  features including bridge/railings, snow/ice, foliage, curbs, and volcanic
+  terrain. Liga F stage 1 misses most of the original road and stage 5's native
+  raster is mostly unfilled; F stages 2–4 share road or terrain features. Liga
+  G stages 1–5 share road, snow, curb, volcanic, or desert features. Apart
+  from the row-6/slot-0 observation for G stage 1, live row/slot fields for the
+  other stages remain unsampled. Camera-aligned RGB565 comparisons now cover
+  resources 0, 1, and 2 at one observed camera each; display masks remain
+  fixed to the observed RGB565 mode.
+
+Not established:
+
+- **Level 3:** remapped patterns outside the captured states, other camera positions and
+  clip edges, runtime parity for height interpolation and face-cell lookup,
+  auxiliary table initialization, and original object initialization side
+  effects. DirectDraw mask acquisition and formats other than the captured
+  RGB565 mode are not reproduced. `FUN_00451f30` truncation is reproduced only
+  for conversions exercised by table generation.
+- **Track inventory:** category count and complete coverage are open. Per owner
+  confirmation, each Liga has five stages. Isolated selector/race evidence maps
+  Liga A stages 1–5 to candidate IDs 0–4; post-confirmation full-entry reads
+  correlate Liga B stages 1–5 with IDs 5–9, Liga C stages 1–5 with IDs
+  10–14, Liga D stages 1–5 with IDs 15–19, Liga E stages 1–5 with IDs
+  20–24, Liga F stages 1–5 with IDs 25–29, and Liga G stages 1–5 with IDs
+  30–34. The direct row-6/slot-0 sample covers G stage 1; live row/slot fields
+  for other stages were not sampled. Original race captures and resource
+  correlations for categories beyond Liga G remain open. Repeated selector
+  preview frames show one animated circuit, not extra stages. The owner
+  describes Moon as special Liga H,
+  reachable only after deep campaign progress; its route and relationship to
+  static candidate rows remain unverified. The pinned EXE maps localized key
+  `0xbf` to `Season: Moon` / `Saison: Mond`, and separately requests DAT
+  resource IDs `0xbe`–`0xc1` from a cache loader. This numeric overlap does
+  not link Moon to row 7. Row-7 candidate rasters are desaturated relative to
+  Liga G, which supports a Moon hypothesis only.
+  Ordinary row 7
+  candidates 35–39, special-row candidates 41–50, and the strings `Liga I`,
+  `Liga J`, and `Fun-Strecken` remain uncorrelated with the visible UI.
+  The static 50-candidate matrix is in
+  [MCR-07 track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
+- **Level 5:** the first 460 rows of an original active-race target captured at
+  the first generic scene call match the earlier course-0 background target
+  byte-for-byte. The corrected native tile raster matches all 294,400
+  RGB565 pixels in each of the resource 0, 1 and 2 captured camera states.
+  These are background  comparisons, without the car, HUD, or dynamic scene objects. The PR includes
+  an original/native pair for the course-0 state. A later original capture
+  after a 2-second Up
+  input shows the vehicle at a different Lap 1 road section, but has no paired
+  native frame. Thirty-five Liga A–G stage panels provide exactly five
+  qualitative samples per Liga; they are not frame-matched. Other
+  tracks and complete native race-scene comparisons remain open.
+- Runtime selection and semantics of individual face records, any visual draw
+  path that consumes the course face table, the asset/material dependency and
+  visual role of the car-associated type-2 runtime object, and the complete
+  environment's additional scenery/material/object submissions.
+
+The resulting claim: the visible course tile-raster path runs before generic
+object submission in an active-race frame and is partially reconstructed in
+the native viewer. The free camera navigates an inferred texture projection on
+the decoded heightfield; the direct source-grid plane remains available for
+inspection. Neither 3D view establishes original camera, geometry, or material
+parity. Camera-aligned background results match 294,400/294,400 pixels
+for each of resources 0, 1 and 2 at their captured camera states. Liga A
+through Liga G stages 1–5 map in order to resources 0–4, 5–9, 10–14, 15–19,
+20–24, 25–29, and 30–34 through complete post-confirmation entry reads. The
+native viewer now browses only those 35 confirmed stages. A complete native
+three-dimensional course remains blocked on verifying the tile-map-to-world
+transform and mapping a static scenery object's resource, transform, and
+material/draw path. Native reproduction of the car
+and HUD, camera-aligned comparisons for other A–G stages, and classifying the
+exact visual content and asset/material source of the dynamic type-2 object
+remain open.

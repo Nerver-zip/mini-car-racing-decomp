@@ -1521,9 +1521,16 @@ def wait_for_capture(
     path: Path, runner: subprocess.Popen, timeout: float = 130.0
 ) -> bool:
     deadline = time.monotonic() + timeout
+    runner_exit_grace_deadline = None
     last_size = -1
     stable_count = 0
-    while time.monotonic() < deadline and runner.poll() is None:
+    while time.monotonic() < deadline:
+        now = time.monotonic()
+        if runner.poll() is not None:
+            if runner_exit_grace_deadline is None:
+                runner_exit_grace_deadline = min(deadline, now + 2.0)
+            elif now >= runner_exit_grace_deadline:
+                break
         try:
             size = path.stat().st_size
         except FileNotFoundError:

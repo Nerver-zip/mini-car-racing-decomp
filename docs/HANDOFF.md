@@ -1,6 +1,6 @@
 ---
 title: "Project Handoff"
-summary: "Compact current-state handoff: last integrated milestone, verified capabilities, open questions, next milestone, reproduction commands and environment limits. Read this first when resuming work; it replaces, not extends, the research log."
+summary: "Current verified capabilities, the next implementation milestone, reproducible validation, and environment limits."
 category: handoff
 status: current
 tags:
@@ -11,90 +11,201 @@ tags:
 
 # Project handoff
 
-Last updated after: **MCR-06** (PR #8, squash commit
-`a9e11c525bfd331157e83cf1b081a2d03940f5d2`) and the documentation refactor.
-
-## Maintenance contract
-
-- Update this file when a material milestone lands or the current
-  investigation focus changes. Do not append a chapter per working session.
-- Replace outdated *current state* text in place. Move dated detail to the
-  evidence note that owns it, and to the [research log](RESEARCH-LOG.md) only
-  if the chronology matters.
-- Keep it short enough to read in one pass. Details stay behind links.
+Last updated **2026-11-07** during **MCR-07**, in Draft PR #10:
+[decode and view Asphalt Duell course worlds](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10).
 
 ## Canonical reference
 
 Asphalt Duell only, hash-pinned:
 
-- `AsphaltDuell.exe` SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
-- `datfile.dat` SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`
+- `AsphaltDuell.exe` SHA-256: `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+- `datfile.dat` SHA-256: `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`
 
-eGames Mini Car Racing is out of scope ([ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md)).
+eGames Mini Car Racing remains out of scope
+([ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md)).
 
 ## Current state
 
-- Native SDL3/OpenGL vehicle viewer for all 104 known vehicle resources
-  (8 model rows × 13 variants), with indexed textures, supported wheel
-  assembly and an optional integer scanline preview.
-- Portable, graphics-free C++ libraries for the DAT index, record chain,
-  resource 139, mesh payload, vehicle resource map and render data.
-- Isolated headless Wine/Xvfb runner for original-game observation.
-- Not a playable game. No gameplay, physics, audio, tracks or save files.
+- The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
+  resources. Vehicle fidelity boundaries are recorded in
+  [COMPARISON.md](COMPARISON.md).
+- `mcr_track_viewer` opens in the camera-aligned raster composed from DAT course
+  tiles, using the observed camera for A1-A3 and a tile-coverage navigation
+  start for other resources. Press `V` to open the inferred textured,
+  low-angle terrain-following view, where the DAT course-face surface is
+  visible by default; `G` switches to the higher survey preset. `--free-camera`
+  starts in that survey, and `--low-view` starts low-angle.
+  `M` toggles the face surface and `--no-mesh` starts 3D with the heightfield
+  alone. Resources 0-34 map five in order per Liga. The native viewer stops at
+  A1/G5 and does not expose unverified special-track
+  candidates. The owner describes Moon as special campaign Liga H, reached
+  only after deep progress; Moon is deferred from this A-G pass.
+- Observed raster cameras are resource 0 `(5143,1925)`, resource 1
+  `(5751,2261)`, and resource 2 `(5914,1463)`. Resources 3-34 start at a
+  viewport selected from their own DAT map: the viewer chooses the viewport
+  with the most referenced tile cells, breaking ties toward the map centroid.
+  This navigation start is not claimed as an original game camera. Left-drag,
+  arrow keys, WASD, Shift+arrows, and PageUp/PageDown pan the raster. Mouse-wheel
+  and `+`/`-` zoom from 50%-400% around the viewport center; `R` restores the
+  selected resource's observed camera or derived navigation start. `--raster-zoom`
+  sets that zoom. `O` or `--overview` opens the full map using decoded RGB565
+  tile pixels at the bounded 16/8/4/2/1-pixel-per-cell resolution, with empty
+  references and unpopulated cells marked separately; a cyan outline marks the
+  detail viewport and clicking a tile recenters it. This overview is a
+  navigation aid, not an original display mode or a 3D reconstruction. In the
+  detail raster, `B` or `--coverage-overlay` marks empty references magenta and
+  unpopulated or off-grid cells gray while preserving valid tile pixels.
+  Pressing `V` switches between raster and the selected 3D preset; low-angle
+  is the default when entering 3D. `--free-camera` starts in survey. `G`
+  toggles between survey and low-angle, while `--low-view` starts in
+  low-angle. On each track, three color masks are tried to fit an affine map
+  between indexed course-face XY and road pixels in the decoded tile
+  image; all 35 current A-G fits pass F1 0.30. This is an inferred registration,
+  not a recovered game UV transform. The coarse fit samples every fourth
+  road-mask block and keeps full-point refinement; A1 remained byte-identical
+  while one native launch completed 31.8% faster. With the tile texture on, a
+  one-cell coverage mask makes empty/unpopulated cells and off-map areas slate
+  blue on the 3D surfaces. Raster and source-grid diagnostics keep empty
+  references magenta and unpopulated cells gray; the mini-map retains those
+  markers. `T`
+  off returns the elevation-color diagnostic. WASD moves across the heightfield, Q/E changes
+  altitude, right-mouse movement turns the camera, and left-clicking a visible
+  surface moves the camera above its nearest hit. While the DAT course-face
+  surface is visible (the default), the picker considers both the heightfield
+  and the diagnostic face surface;
+  this does not establish the original face surface's draw role. This is a native
+  viewer control, not original-game input behavior. Reset maps the raster
+  viewport center through the fitted affine transform when available. Its
+  heading follows a stable local direction from nearby visible DAT face
+  triangles; when they do not define one, it falls back to the map-axis
+  heuristic. This remains a viewer navigation aid, not an original camera
+  pose. Coordinate axes start hidden
+  and `X` toggles them. Switching back to the raster uses the inverse affine
+  transform. Camera resets place the viewer above the sampled heightfield or
+  the visible DAT face surface, whichever is higher. `G` or `--low-view`
+  selects a 2.5-unit-clearance camera with a shallower pitch; low-angle WASD
+  follows the rendered heightfield and visible DAT face surface while keeping
+  that clearance. Q/E adjusts it.
+  The source height grid now renders with four bilinear subdivisions per
+  cell, so the navigable preview follows the recovered terrain-query surface
+  more closely. This subdivision is a native-viewer choice, not an observed
+  original draw detail.
+  This remains an inferred navigation preset. The free-camera view also shows
+  a live mini-map from decoded tile averages; its marker follows the camera
+  through the existing inferred world-to-raster mapping, `N` toggles it, and
+  clicking a populated cell with a valid heightfield projection moves the
+  camera there; direct source-grid clicks can select any map cell. The marker
+  disappears outside the populated map bounds. This is a navigation aid, not
+  an original-game overlay. `--source-grid` opens a
+  flat surface in direct DAT tile-grid coordinates, one world unit per map
+  cell. `H` switches between that plane and the heightfield preview. `T`
+  toggles decoded RGB565 source tiles; larger maps downsample each tile to stay
+  within the 16M-pixel bound. The indexed DAT course faces are visible by
+  default; `M` toggles them and `--no-mesh` starts with them hidden. When the
+  face-to-road fit passes F1 0.30 and the source texture is available, the
+  overlay samples the decoded tile texture; otherwise it remains the orange
+  diagnostic mesh. This inferred native visualization does not establish the
+  original road draw path, UVs, or material. Neither camera mode claims the
+  original 3D transform. `K` opens a clickable 7-by-5 Liga A-G stage selector;
+  `--stage-selector` starts with it open.
+- At the observed A1 camera, the original/native background comparison now
+  matches 294,400/294,400 RGB565 pixels after correcting cumulative prefix
+  destinations. The observed A2 and A3 background targets also each match
+  294,400/294,400 pixels. The background
+  comparison excludes cars, HUD, and dynamic objects.
+- A canonical-hash-checked Xvfb/Mesa sweep rendered all 35 confirmed resources
+  and uploaded each source-tile texture. Maps exceeding full 16×16 resolution
+  keep their tile imagery at a reduced per-cell resolution.
+- Black-region metrics distinguish tile-covered black output, uncovered
+  pixels, empty tile references, unpopulated map cells, and a viewport outside
+  populated map bounds. All 35 A-G starting views currently have complete tile
+  references (1,230/1,230 cells at the three observed cameras; 1,160/1,160 at
+  the map-derived starts), with no unpopulated cells, empty references, or
+  uncovered black pixels. Any black pixels in those views come from valid tile
+  output. These coverage results do not establish original camera positions
+  for resources 3-34. Rendering errors report row, column, and resource offset.
+  The 3D preview uses actual height samples and decoded map textures. `M` now
+  textures indexed DAT face records on all 35 A-G tracks through an inferred
+  face-to-road registration. The original narrow road mask retains priority;
+  two broader near-neutral masks recover the nine former fallbacks at F1
+  0.370-0.502. The score remains an image-mask overlap, not an original UV
+  match. Static scene objects and original materials are not yet rendered.
+- The course tile path through `FUN_0044bd80` is partially implemented. A
+  single A1 scene-boundary snapshot found one type-0 renderer matching the
+  selected car and zero records in types 1-4; it provides no static scenery
+  object to connect to the native 3D scene at that frame. The visible
+  environment was already present before generic object submission. The
+  original tile-to-world/camera transform remains unknown. The course face table is
+  established on collision and spatial-query paths only. See the
+  [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
+- Normal CTest runs deterministic MCR-06 stage-matrix marker and manual-text
+  preservation checks without replaying ignored historical reports. The prior
+  click-to-DAT-261 timing relied on mutable file metadata; the retained logs
+  contain no event timestamp, so those elapsed-time claims are not independently
+  reproducible. The archived trace and other evidence remain intact.
+- Portable DAT, vehicle, course, tile-pattern, and graphics-free render-data
+  libraries remain separate from SDL and filesystem services. The isolated
+  headless Wine/Xvfb runner remains available for authorized original-game
+  observations.
+- One bounded in-process-observation feasibility check found no Frida CLI or
+  Python binding and no `i686-w64-mingw32-gcc` executable in PATH. GDB remains
+  available as the existing instrumentation path; no proxy or alternate hook
+  was adopted.
 
-## Verified capabilities
+## Next implementation milestone
 
-Fidelity levels and wording follow [COMPARISON.md](COMPARISON.md); per-function
-status is in [FUNCTION_MAP.md](FUNCTION_MAP.md); intentional differences are in
-[DEVIATIONS.md](DEVIATIONS.md).
-
-- 104/104 resources pass the native pipeline stages in the schema-9 report.
-- Sampled live original vehicle geometry and mode-1 pixels match within the
-  stated tolerances; see the MCR-06 baseline in [COMPARISON.md](COMPARISON.md#current-baseline-mcr-06-fidelity-boundary).
+The native viewer now applies its inferred A1 face-to-road mapping to the
+heightfield and face texture UVs, camera reset, and raster return; reset heading
+also follows nearby face triangles when they define a stable local direction.
+Those relationships remain viewer inferences, not original engine transforms.
+The latest A1 scene-array snapshot contained the selected car but no other
+renderable records. The next 3D fidelity step needs a source-backed static
+scene resource/material path or a recovered tile-to-world/camera transform;
+neither is established by current evidence. Keep A1 as the fidelity target,
+generalize only supported changes across A-G, and continue deferring Moon.
 
 ## Open questions
 
-Deferred from MCR-06 (full list in [MCR-06-HANDOFF.md](MCR-06-HANDOFF.md)):
+- What original engine transform maps tile-map rows/columns to heightfield world
+  X/Y? The viewer currently uses an image-to-face affine registration as an
+  inferred visual placement.
+- Which static scenery object has a traceable source resource, transform, and
+  material/draw path suitable for the first native 3D addition?
+- Do other camera positions, clip boundaries and tracks match the original
+  background renderer?
+- Which original camera states correspond to the map-derived starting views for
+  resources 3-34?
 
-1. Frame-matched original-versus-viewer image comparison (all rows
-   `NOT_COMPARED`).
-2. Course row-mask application (`NOT_APPLIED`) and native flag semantics.
-3. Picker vertex-buffer lifecycle; exact submitted DAT-to-pixel pointer.
-4. Live wheel-angle sampling and nonzero-angle projection.
-5. Other original display formats beyond the observed RGB565 run.
-
-## Next technical milestone
-
-Not yet chosen: **MCR-07 has not started.** The [roadmap](ROADMAP.md) M2
-(native vertical slice) is the next gate: car controls, collision and track
-boundaries need new evidence. Choose the scope with the maintainer before
-investigating, and record it here.
-
-## Reproduce
+## Reproduce and validate
 
 ```sh
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
 cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
-python3 analysis/scripts/check_docs.py        # documentation validation
+python3 analysis/scripts/check_docs.py
 ```
 
-Test categories and per-category commands: [CONTRIBUTING.md](../CONTRIBUTING.md#test-categories).
-Asset-dependent tests skip with code 77 when the canonical files are absent.
+Viewer controls and capture instructions are in
+[MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md). Test categories
+are documented in [CONTRIBUTING.md](../CONTRIBUTING.md#test-categories).
+Asset-dependent tests clearly skip when local canonical files are unavailable.
 
-## Environment limitations
+## Environment limits
 
-- Original-runtime experiments use the isolated headless runner only; see
-  [AGENTS.md](../AGENTS.md) and the [workflow](WORKFLOW.md).
-- Remote CI skips Draft PRs; local runs are the verification.
-- The protected canonical-asset workflow (`.github/workflows/mcr06-protected-assets.yml`)
-  is on `main` since PR #8, but no remote protected run exists. Checked with
-  read-only `gh` on 2026-11-03: no repository environments (so
-  `original-asset-validation` is not configured), zero repository self-hosted
-  runners (none with `mcr-private-assets`), and no branch protection or rulesets
-  on `main`. These checks cover repository-level settings only.
-- Canonical assets and captures are local and ignored by Git.
+- Keep original executables, extracted assets, and runtime captures in ignored
+  local directories. Do not publish or commit them.
+- Original-runtime experiments use the isolated headless runner only. A failed
+  isolation smoke test is a stop; do not fall back to the host display.
+- Run local builds and tests before committing, pushing, or opening PRs. Draft
+  PR remote checks are skipped and do not count as verification.
+- The canonical-asset protected workflow has no configured repository
+  environment or self-hosted runner, as last checked on 2026-11-03. This is a
+  repository-level observation, not a claim about external infrastructure.
 
-## Where history lives
+## History and evidence
 
-[MCR-06 handoff](MCR-06-HANDOFF.md) (milestone record), [research log](RESEARCH-LOG.md)
-(chronology), [evidence](../analysis/evidence/README.md) (provenance).
+[FUNCTION_MAP.md](FUNCTION_MAP.md) tracks per-function status;
+[COMPARISON.md](COMPARISON.md) defines fidelity claims;
+[DEVIATIONS.md](DEVIATIONS.md) records intentional gaps. Dated MCR-07 runtime
+traces and artifact hashes remain in the
+[course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md) and
+[track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).

@@ -2549,8 +2549,8 @@ read.
 The opt-in `MCR03_TRACE_FILE_IO=1` trace uses `strace -P` for the read-only
 `Y:/datfile.dat` path and `-s 0`, so it records offsets, lengths and return
 counts without recording buffer contents. The ignored
-`analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/file-access.log`
-has SHA-256
+`analysis/raw/runtime-traces/mcr03/followup/20261102T115002Z-1066106/file-access.log.gz`
+decompresses to a trace with SHA-256
 `1a6544e3632fc5e09fd0c1d399a3ea4c0b1ec574cdde0cf0a6e2ef063e9c5a5c`. It
 contains one DAT open, 1,021 read calls totaling 10,024,119 bytes, and 255
 seeks. The 850 four-byte reads at the beginning cover the 3,400-byte DAT index.
@@ -3143,7 +3143,10 @@ Its SHA-256 is
 
 The first resource reads are DAT 287 at `13:14:04.856920` (ordinal 43) and
 DAT 261 at `13:14:04.857885` (ordinal 44). DAT 261 is the row-2 variant-8
-entry; the picker screenshot displays the row-2 `Straßenkreuzer` label. After
+entry; the picker screenshot displays the row-2 `Straßenkreuzer` label. The
+originally reported click-to-read timing below was derived from file
+modification metadata; the retained click log has no event timestamp, so the
+click time and 0.113-second interval are not independently reproducible. After
 the final track-confirm click at `13:14:42.746131`, the same process rereads
 all 38,170 bytes of DAT 261 at `13:14:42.859039`, 0.113 seconds later. DAT
 287 is read only once in this run. This strongly supports DAT 261 being loaded
@@ -3167,8 +3170,10 @@ the desert race start. Their SHA-256 values are
 
 This run reads DAT 287 once (`13:30:04.615582`), then reads all 38,170 bytes
 of DAT 261 twice (`13:30:04.616669` and `13:30:44.792855`). The second DAT
-261 read begins 0.231 seconds after the final track-confirm click at
-`13:30:44.561523`. It then fully reads visibility candidate DAT 1 in 41 calls
+261 read was historically reported to begin 0.231 seconds after the final
+track-confirm click at `13:30:44.561523`; this click-to-read interval likewise depends on file
+modification metadata and is not independently reproducible. It then fully
+reads visibility candidate DAT 1 in 41 calls
 (4,026,544 bytes), beginning at `13:30:44.871383`; DAT 0 is not read. The
 DAT 1 read begins 0.079 seconds after the second DAT 261 read. In the initial
 course Straßenkreuzer run, candidate DAT 0 begins 0.047 seconds after the same
@@ -3419,7 +3424,7 @@ repeats the picker sequence under the canonical headless runner. Isolated run
 EXE/DAT hash checks, then ended at its configured timeout (Wine status 124).
 The process-memory read followed screenshot stabilization, so it is a nearby
 state sample rather than a frame-locked one. The buffer-free file trace is
-`analysis/raw/runtime-traces/mcr03/followup/20261102T183755Z-1141251/file-access.log`.
+`analysis/raw/runtime-traces/mcr03/followup/20261102T183755Z-1141251/file-access.log.gz`.
 
 Static `FUN_004142e0` (RVA `0x142e0`, fresh Evidence
 `ev_f49f4f85feb6cc17dff75a258861798819dfca502daea53213c911b5f99de4ec`) reads

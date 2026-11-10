@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import argparse
 from bisect import bisect_right
+import gzip
 import hashlib
 import json
 from pathlib import Path
 import re
 import sys
 from typing import Any
-
 
 PINNED_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
 PINNED_DAT_SHA256 = "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
@@ -29,6 +29,20 @@ DAT_OPEN = re.compile(r"^\s*\d+\s+\S+\s+(?:open|openat)\(.*datfile\.dat")
 
 class TraceError(ValueError):
     """Raised when the trace or catalog cannot support a bounded summary."""
+
+
+def read_file_access_log(run_dir: Path) -> bytes:
+    """Read plain or archived logs, returning the original trace bytes."""
+    plain_path = run_dir / "file-access.log"
+    if plain_path.is_file():
+        return plain_path.read_bytes()
+    gzip_path = run_dir / "file-access.log.gz"
+    if gzip_path.is_file():
+        with gzip.open(gzip_path, "rb") as stream:
+            return stream.read()
+    raise FileNotFoundError(
+        f"missing file-access.log or file-access.log.gz in {run_dir}"
+    )
 
 
 def _resource_entries(catalog: dict[str, Any]) -> list[dict[str, int]]:
@@ -288,8 +302,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         verify_run_hashes(args.run_dir / "hash-checks.txt")
-        trace_path = args.run_dir / "file-access.log"
-        trace_bytes = trace_path.read_bytes()
+        trace_bytes = read_file_access_log(args.run_dir)
         catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
         summary = summarize_trace(
             trace_bytes.decode("utf-8"), catalog, trace_bytes

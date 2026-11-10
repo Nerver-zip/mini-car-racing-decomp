@@ -73,7 +73,7 @@ bounded capture at
 `analysis/raw/runtime-traces/mcr03/followup/20261101T033814Z-663822/` showed
 the same driver panel with substantial black rendering areas. That broader
 syscall trace reached its 16 MiB cap before useful DAT read details, so its
-truncated `file-access.log` is not used to identify resource IDs.
+truncated `file-access.log.gz` is not used to identify resource IDs.
 
 After these runs, the isolated runner smoke test passed again at
 `analysis/raw/runtime-traces/mcr03/followup/20261101T034504Z-666540/`,
@@ -81,7 +81,7 @@ including the Return-helper event against its own Tk test window.
 
 Local ignored evidence is under
 `analysis/raw/runtime-traces/mcr03/followup/20261101T021730Z-639460/`,
-including `smoke.log`, `wine.log`, `file-access.log`, `hash-checks.txt`, and
+including `smoke.log`, `wine.log`, `file-access.log.gz`, `hash-checks.txt`, and
 the automatic `smoke.png`. Optional gameplay capture writes `screen.png` only
 when `MCR03_CAPTURE_SCREEN=1` (disabled by default). Both images come from the
 private virtual display and remain untracked under the ignored run directory.

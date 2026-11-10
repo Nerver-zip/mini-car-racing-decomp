@@ -10,6 +10,7 @@ store proprietary texture bytes.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import math
 import os
@@ -52,6 +53,22 @@ from probe_mcr06_picker_material_visibility import (
 
 REPO = Path(__file__).resolve().parents[2]
 EXPECTED_EXE_SHA256 = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
+
+
+def read_file_access_log(run_dir: Path) -> bytes:
+    """Read plain or archived logs, returning the original trace bytes."""
+    plain_path = run_dir / "file-access.log"
+    if plain_path.is_file():
+        return plain_path.read_bytes()
+    gzip_path = run_dir / "file-access.log.gz"
+    if gzip_path.is_file():
+        with gzip.open(gzip_path, "rb") as stream:
+            return stream.read()
+    raise FileNotFoundError(
+        f"missing file-access.log or file-access.log.gz in {run_dir}"
+    )
+
+
 SENDINPUT_HELPER_SOURCE = REPO / "analysis/scripts/mcr03-win32-sendinput.c"
 SENDINPUT_HELPER_WRAPPER = REPO / "analysis/raw/mcr03-win32-sendinput.exe"
 SENDINPUT_HELPER_BINARY = REPO / "analysis/raw/mcr03-win32-sendinput.exe.so"
@@ -563,6 +580,100 @@ def parse_post_413a10_capture(
         "capture_boundary": (
             "GDB stopped at the caller return site after FUN_00413a10; "
             "this establishes state timing but not exact consumer semantics"
+        ),
+    }
+
+
+def parse_scene_array_snapshot(
+    debug_text: str,
+    run_dir: Path,
+) -> dict[str, object]:
+    """Validate the bounded per-category scene-array snapshot artifacts."""
+    definitions = {
+        "type0": 0x2C,
+        "type1": 0x1C,
+        "type2": 0x1C,
+        "type3": 0x28,
+        "type4": 0x1C,
+    }
+    snapshot_line = next(
+        (
+            line.strip()
+            for line in debug_text.splitlines()
+            if line.startswith("MCR07_SCENE_ARRAY_SNAPSHOT=")
+        ),
+        None,
+    )
+
+    def fields(line: str) -> dict[str, str]:
+        result: dict[str, str] = {}
+        for token in line.split()[1:]:
+            if "=" in token:
+                key, value = token.split("=", 1)
+                result[key] = value
+        return result
+
+    categories: dict[str, dict[str, object]] = {}
+    for category, stride in definitions.items():
+        marker = next(
+            (
+                line.strip()
+                for line in debug_text.splitlines()
+                if line.startswith(
+                    f"MCR07_SCENE_ARRAY_CAPTURE category={category} "
+                )
+            ),
+            None,
+        )
+        if marker is None:
+            categories[category] = {"status": "missing", "stride": stride}
+            continue
+        values = fields(marker)
+        try:
+            count = int(values["count"])
+            copied = int(values["copied"])
+            observed_stride = int(values["stride"])
+        except (KeyError, ValueError):
+            categories[category] = {"status": "malformed", "marker": marker}
+            continue
+        artifact_path = run_dir / f"mcr07-scene-array-{category}.bin"
+        expected_bytes = copied * stride
+        actual_bytes = artifact_path.stat().st_size if artifact_path.is_file() else 0
+        artifact_matches = (
+            observed_stride == stride
+            and expected_bytes == actual_bytes
+            and (copied == 0 or artifact_path.is_file())
+        )
+        status = (
+            "captured"
+            if values.get("status") == "passed" and artifact_matches
+            else "invalid"
+        )
+        categories[category] = {
+            "status": status,
+            "count": count,
+            "copied": copied,
+            "stride": observed_stride,
+            "truncated": values.get("truncated") == "1",
+            "artifact": artifact_path.name if artifact_path.is_file() else None,
+            "artifact_bytes": actual_bytes,
+            "artifact_sha256": (
+                sha256(artifact_path.read_bytes()) if artifact_path.is_file() else None
+            ),
+        }
+    snapshot_passed = snapshot_line is not None and snapshot_line.startswith(
+        "MCR07_SCENE_ARRAY_SNAPSHOT=passed"
+    )
+    all_categories_captured = all(
+        item.get("status") == "captured" for item in categories.values()
+    )
+    return {
+        "status": "captured" if snapshot_passed and all_categories_captured else "partial",
+        "marker": snapshot_line,
+        "categories": categories,
+        "capture_boundary": (
+            "per-view arrays after FUN_00423a20 projection, at the call to "
+            "FUN_00423c50 (VA 0x421880)"
         ),
     }
 
@@ -3182,46 +3293,55 @@ def race_command(
     selected_model_row: int | None = None,
     visibility_timeline: bool = False,
     trace_map_call_entry: bool = False,
+    trace_scene_arrays: bool = False,
     map_call_entry_after_runner_second: int | None = None,
     trace_map_call_entry_during_drive: bool = False,
     map_call_entry_drive_after_second: int | None = None,
     trace_map_loader: bool = False,
+    schedule_delay_seconds: int = 0,
 ) -> tuple[list[str], dict[str, str], int]:
+    if not 0 <= schedule_delay_seconds <= 20:
+        raise ValueError("schedule delay must be from 0 through 20 seconds")
     if drive_input_method not in {"x11", "win32-scancode"}:
         raise ValueError("drive input method must be x11 or win32-scancode")
     command = [
         "bash",
         str(REPO / "analysis/scripts/run-mcr03-wine.sh"),
         "--skip-trailer-after", "15",
-        "--click-after", "37", "82", "110",
-        "--click-after", "39", "82", "110",
-        "--click-after", "47", "82", "398",
-        "--click-after", "49", "82", "398",
-        "--click-after", "56", "530", "410",
-        "--click-after", "58", "530", "410",
-        "--click-after", "65", "443", "449",
-        "--click-after", "67", "443", "449",
-        "--click-after", "78", "530", "373",
-        "--click-after", "81", "530", "373",
-        "--capture-at", "84",
+        "--click-after", str(37 + schedule_delay_seconds), "82", "110",
+        "--click-after", str(39 + schedule_delay_seconds), "82", "110",
+        "--click-after", str(47 + schedule_delay_seconds), "82", "398",
+        "--click-after", str(49 + schedule_delay_seconds), "82", "398",
+        "--click-after", str(56 + schedule_delay_seconds), "530", "410",
+        "--click-after", str(58 + schedule_delay_seconds), "530", "410",
+        "--click-after", str(65 + schedule_delay_seconds), "443", "449",
+        "--click-after", str(67 + schedule_delay_seconds), "443", "449",
+        "--click-after", str(78 + schedule_delay_seconds), "530", "373",
+        "--click-after", str(81 + schedule_delay_seconds), "530", "373",
+        "--capture-at", str(84 + schedule_delay_seconds),
     ]
-    schedule_shift = 0
-    vehicle_confirm_second = 92
+    schedule_shift = schedule_delay_seconds
+    vehicle_confirm_second = 92 + schedule_delay_seconds
     if selected_model_row is not None:
         selection = picker_selection_schedule(selected_model_row)
-        schedule_shift = int(selection["race_schedule_shift_seconds"])
-        vehicle_confirm_second = int(selection["vehicle_confirm_second"])
+        schedule_shift += int(selection["race_schedule_shift_seconds"])
+        vehicle_confirm_second = (
+            int(selection["vehicle_confirm_second"]) + schedule_delay_seconds
+        )
         for second in selection["click_seconds"]:
             command.extend(
                 [
                     "--click-after",
-                    str(second),
+                    str(second + schedule_delay_seconds),
                     str(selection["direction_x"]),
                     "373",
                 ]
             )
         command.extend(
-            ["--capture-at", str(selection["picker_capture_second"])]
+            [
+                "--capture-at",
+                str(int(selection["picker_capture_second"]) + schedule_delay_seconds),
+            ]
         )
     command.extend(["--click-after", str(vehicle_confirm_second), "438", "432"])
     if course == "initial":
@@ -3345,7 +3465,16 @@ def race_command(
         raise ValueError("map-loader entry capture is currently scoped to the desert course")
     command.append(str(iso.resolve()))
     environment = os.environ.copy()
-    if (
+    environment["MCR07_SCENE_ARRAY_TRACE"] = "1" if trace_scene_arrays else "0"
+    if trace_scene_arrays:
+        effective_gate_second = (
+            int(map_call_entry_after_runner_second or 0) + schedule_shift
+        )
+        timeout_seconds = min(
+            180,
+            max(capture_second + 12, effective_gate_second + 15),
+        )
+    elif (
         trace_map_call_entry
         and map_call_entry_after_runner_second is not None
     ):
@@ -3377,7 +3506,7 @@ def race_command(
             visibility_timeline and course == "second-next"
         )
         timeout_seconds = min(
-            140,
+            180,
             (136 if drive_forward or no_input_visibility_timeline else 120)
             + schedule_shift,
         )
@@ -3391,7 +3520,7 @@ def race_command(
             180
             if trace_map_call_entry or trace_map_loader
             else min(
-                140,
+                160,
                 (
                     130
                     if drive_forward
@@ -3629,6 +3758,14 @@ def main() -> int:
         help="after the active-race clock gate, attach WineDbg briefly and capture one FUN_0044c0c0 call entry",
     )
     parser.add_argument(
+        "--trace-scene-arrays",
+        action="store_true",
+        help=(
+            "with --trace-map-call-entry on the initial course, capture the five "
+            "projected scene arrays at VA 0x421880 and detach immediately"
+        ),
+    )
+    parser.add_argument(
         "--map-call-entry-after-runner-second",
         type=int,
         help=(
@@ -3654,7 +3791,16 @@ def main() -> int:
     parser.add_argument(
         "--map-call-entry-drive-after-second",
         type=int,
-        help="runner second for the later active-clock gate when tracing a moving call entry (default 120, before row-schedule shift)",
+        help="runner second for the later active-clock gate when tracing a moving call entry (default 120, before any schedule delay or row shift)",
+    )
+    parser.add_argument(
+        "--schedule-delay-seconds",
+        type=int,
+        default=0,
+        help=(
+            "delay all scheduled route actions by 0 through 20 seconds; "
+            "use when the isolated game window starts late"
+        ),
     )
     parser.add_argument(
         "--trace-map-loader-before-course-confirm",
@@ -3662,6 +3808,8 @@ def main() -> int:
         help="attach before desert-course confirmation and capture FUN_0041dd00 to FUN_0044c6f0 resource selection",
     )
     args = parser.parse_args()
+    if not 0 <= args.schedule_delay_seconds <= 20:
+        parser.error("--schedule-delay-seconds must be from 0 through 20")
     if args.advance_race_start and args.course != "second-next":
         parser.error("--advance-race-start is only valid with --course second-next")
     if args.drive_forward and args.course != "second-next":
@@ -3670,6 +3818,15 @@ def main() -> int:
         parser.error("--drive-input-method requires --drive-forward")
     if args.trace_map_call_entry and args.drive_forward:
         parser.error("--trace-map-call-entry cannot be combined with --drive-forward")
+    if args.trace_scene_arrays and not args.trace_map_call_entry:
+        parser.error("--trace-scene-arrays requires --trace-map-call-entry")
+    if args.trace_scene_arrays and args.course != "initial":
+        parser.error("--trace-scene-arrays is currently scoped to the initial course")
+    if args.trace_scene_arrays and args.map_call_entry_after_runner_second is None:
+        parser.error(
+            "--trace-scene-arrays requires --map-call-entry-after-runner-second "
+            "so its active-race gate follows the course start"
+        )
     if (
         args.map_call_entry_after_runner_second is not None
         and not args.trace_map_call_entry
@@ -3728,19 +3885,19 @@ def main() -> int:
             int(picker_selection_schedule(selected_for_schedule)["race_schedule_shift_seconds"])
             if selected_for_schedule is not None
             else 0
-        )
+        ) + args.schedule_delay_seconds
         actual_gate_second = args.map_call_entry_after_runner_second + row_shift
         if not 1 <= actual_gate_second <= 180:
-            parser.error("active-race map-call gate second must be from 1 through 180 after row-schedule adjustment")
+            parser.error("active-race map-call gate second must be from 1 through 180 after schedule adjustment")
     if args.map_call_entry_drive_after_second is not None:
         row_shift = (
             int(picker_selection_schedule(selected_for_schedule)["race_schedule_shift_seconds"])
             if selected_for_schedule is not None
             else 0
-        )
+        ) + args.schedule_delay_seconds
         actual_gate_second = args.map_call_entry_drive_after_second + row_shift
         if not 1 <= actual_gate_second <= 180:
-            parser.error("moving map-call gate second must be from 1 through 180 after row-schedule adjustment")
+            parser.error("moving map-call gate second must be from 1 through 180 after schedule adjustment")
     if args.visibility_timeline and args.course not in {"initial", "second-next"}:
         parser.error("--visibility-timeline is only valid with --course initial or second-next")
     if (
@@ -3784,33 +3941,21 @@ def main() -> int:
         selected_model_row=selected_model_row,
         visibility_timeline=args.visibility_timeline,
         trace_map_call_entry=args.trace_map_call_entry,
+        trace_scene_arrays=args.trace_scene_arrays,
         map_call_entry_after_runner_second=(
             args.map_call_entry_after_runner_second
         ),
         trace_map_call_entry_during_drive=args.trace_map_call_entry_during_drive,
         map_call_entry_drive_after_second=args.map_call_entry_drive_after_second,
         trace_map_loader=args.trace_map_loader_before_course_confirm,
+        schedule_delay_seconds=args.schedule_delay_seconds,
     )
     schedule_shift = (
-        int(picker_selection_schedule(selected_model_row)["race_schedule_shift_seconds"])
-        if (
-            args.trace_map_call_entry
-            or args.trace_map_call_entry_during_drive
-            or args.trace_map_loader_before_course_confirm
-        )
-        and selected_model_row is not None
-        else 0
-        if (
-            args.trace_map_call_entry
-            or args.trace_map_call_entry_during_drive
-            or args.trace_map_loader_before_course_confirm
-        )
-        else int(environment["MCR03_CAPTURE_DELAY_SECONDS"])
-        - (
-            130
-            if args.drive_forward
-            or (args.visibility_timeline and args.course == "second-next")
-            else 118
+        args.schedule_delay_seconds
+        + (
+            int(picker_selection_schedule(selected_model_row)["race_schedule_shift_seconds"])
+            if selected_model_row is not None
+            else 0
         )
     )
     map_call_entry_drive_scheduled_after_second = (
@@ -4091,6 +4236,7 @@ def main() -> int:
             debug_text,
             movement_input_sent=args.trace_map_call_entry_during_drive,
         )
+        scene_array_snapshot = parse_scene_array_snapshot(debug_text, run_dir)
         mode1_surface_capture = parse_mode1_surface_capture(debug_text, run_dir)
         post_413a10_capture = parse_post_413a10_capture(debug_text, run_dir)
         projected_face_target_buffers = {
@@ -4150,16 +4296,24 @@ def main() -> int:
             "status": (
                 "captured"
                 if observed_call is not None
+                or (
+                    args.trace_scene_arrays
+                    and scene_array_snapshot["status"] == "captured"
+                )
                 else "not_captured"
             ),
             "debugger_completion_status": (
                 "passed"
                 if "MCR06_CALL_ENTRY_CAPTURE=passed" in debug_text
+                or (
+                    args.trace_scene_arrays
+                    and scene_array_snapshot["status"] == "captured"
+                )
                 else "partial"
                 if observed_call is not None
                 else "not_captured"
             ),
-            "function_va": "0x44c0c0",
+            "function_va": "0x421880" if args.trace_scene_arrays else "0x44c0c0",
             "race_start_gate_required": not (
                 args.trace_map_call_entry_during_drive
                 or map_call_entry_scheduled_after_runner_second is not None
@@ -4191,6 +4345,7 @@ def main() -> int:
                 else None,
             ),
             "projected_face_target_buffers": projected_face_target_buffers,
+            "scene_array_snapshot": scene_array_snapshot,
             "scene_render_target_binding": parse_scene_render_target_binding(
                 debug_text
             ),
@@ -4232,6 +4387,15 @@ def main() -> int:
                     "MCR06_TEXTURE_RESOLVE_ENTRY ",
                     "MCR06_TEXTURE_RESOLVE_PIXEL_PENDING ",
                     "MCR06_TEXTURE_RESOLVE_PIXEL_RETURN ",
+                    "MCR07_COURSE_OBJECT_CANDIDATE",
+                    "MCR07_SCENE_TARGET_DUMP=",
+                    "MCR07_SCENE_QUEUE_BEGIN",
+                    "MCR07_SCENE_QUEUE_ITEM",
+                    "MCR07_SCENE_MESH",
+                    "MCR07_SCENE_QUEUE_END",
+                    "MCR07_SCENE_ARRAY_CALLSITE",
+                    "MCR07_SCENE_ARRAY_CAPTURE ",
+                    "MCR07_SCENE_ARRAY_SNAPSHOT=",
                 ))
             ],
         }
@@ -4357,10 +4521,12 @@ def main() -> int:
             if sendinput_log.is_file()
             else None
         )
+    try:
+        trace_bytes = read_file_access_log(run_dir)
+    except FileNotFoundError:
+        trace_bytes = None
     report["file_access_log_sha256"] = (
-        sha256((run_dir / "file-access.log").read_bytes())
-        if (run_dir / "file-access.log").is_file()
-        else None
+        sha256(trace_bytes) if trace_bytes is not None else None
     )
     output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     log_path.unlink(missing_ok=True)

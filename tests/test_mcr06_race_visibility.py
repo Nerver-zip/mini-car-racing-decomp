@@ -203,15 +203,16 @@ class RaceVisibilityProbeTest(unittest.TestCase):
 
     def test_start_gate_detects_green_lamps_only_inside_the_verified_region(self):
         image = Image.new("RGB", (1024, 768), (0, 0, 0))
-        for y in range(100, 108):
-            for x in range(280, 286):
+        for y in range(115, 123):
+            for x in range(300, 306):
                 image.putpixel((x, y), (0, 240, 20))
         image.putpixel((800, 200), (0, 255, 0))
         self.assertEqual(race_start_lamp_pixel_counts(image), (0, 48))
         self.assertEqual(race_start_signal_phase(0, 48), "green")
         self.assertEqual(race_start_signal_phase(0, 0), "dark")
-        self.assertEqual(race_start_signal_phase(237, 0), "other")
-        image.putpixel((282, 102), (240, 10, 10))
+        self.assertEqual(race_start_signal_phase(237, 0), "dark")
+        self.assertEqual(race_start_signal_phase(237, 47), "green")
+        image.putpixel((302, 117), (240, 10, 10))
         red, green = race_start_lamp_pixel_counts(image)
         self.assertEqual((red, green), (1, 47))
 

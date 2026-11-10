@@ -5,6 +5,7 @@ import ctypes.util
 import os
 import re
 import sys
+from mcr03_x11_window import wait_for_stable_pointer_window
 
 
 def main() -> int:
@@ -88,32 +89,12 @@ def main() -> int:
             raise SystemExit("XTEST rejected the pointer motion")
         x11.XSync(display, 0)
         root = x11.XDefaultRootWindow(display)
-        target = root
-        for _ in range(32):
-            root_return = ctypes.c_ulong()
-            child_return = ctypes.c_ulong()
-            root_x = ctypes.c_int()
-            root_y = ctypes.c_int()
-            window_x = ctypes.c_int()
-            window_y = ctypes.c_int()
-            mask = ctypes.c_uint()
-            if not x11.XQueryPointer(
-                display,
-                target,
-                ctypes.byref(root_return),
-                ctypes.byref(child_return),
-                ctypes.byref(root_x),
-                ctypes.byref(root_y),
-                ctypes.byref(window_x),
-                ctypes.byref(window_y),
-                ctypes.byref(mask),
-            ):
-                break
-            if child_return.value in (0, target):
-                break
-            target = child_return.value
-        if target == root:
-            raise SystemExit("no application window is under the click coordinate")
+        try:
+            target, stable_seconds = wait_for_stable_pointer_window(
+                x11, display, root
+            )
+        except TimeoutError as error:
+            raise SystemExit(str(error)) from error
         # Xvfb runs without a window manager; set focus inside the private X
         # server before sending the synthetic click.
         x11.XSetInputFocus(display, target, 2, 0)
@@ -130,6 +111,7 @@ def main() -> int:
             raise SystemExit("XTEST rejected the left-button release")
         x11.XSync(display, 0)
         print(
+            f"window 0x{target:x} stable for {stable_seconds:.2f}s; "
             f"focused X11 window 0x{focus.value:x}; sent XTEST left click at "
             f"({x},{y}) on private display {os.environ['DISPLAY']}"
         )
