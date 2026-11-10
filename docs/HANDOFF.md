@@ -138,6 +138,11 @@ eGames Mini Car Racing remains out of scope
   original tile-to-world/camera transform remains unknown. The course face table is
   established on collision and spatial-query paths only. See the
   [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md).
+- Normal CTest runs deterministic MCR-06 stage-matrix marker and manual-text
+  preservation checks without replaying ignored historical reports. The prior
+  click-to-DAT-261 timing relied on mutable file metadata; the retained logs
+  contain no event timestamp, so those elapsed-time claims are not independently
+  reproducible. The archived trace and other evidence remain intact.
 - Portable DAT, vehicle, course, tile-pattern, and graphics-free render-data
   libraries remain separate from SDL and filesystem services. The isolated
   headless Wine/Xvfb runner remains available for authorized original-game

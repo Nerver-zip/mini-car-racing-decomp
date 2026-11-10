@@ -47,7 +47,16 @@ skipped list printed after the summary.
 | Headless renderer | `native-renderer-smoke` | `dev` preset only: SDL3 3.2+, OpenGL (software via Mesa), `xvfb-run`. Without `xvfb-run` CMake warns and does not register the test |
 | Canonical-asset dependent | `datfile-index-local-asset`, `record-chain-local-asset`, `mesh-payload-local-asset` (`extracted/asphalt-duell/datfile.dat`); `mcr06-canonical-appearance-validation` (that file, `original/asphalt-duell/AsphaltDuell.exe`, the viewer and `xvfb-run`; Linux, `dev` preset only) | Python 3 for the hash gate; skip with 77 when the files are absent |
 | Original-runtime comparison | none in CTest | Authorized, isolated Wine runs through `analysis/scripts/run-mcr03-wine.sh` (headless by default); see `docs/WORKFLOW.md` and `docs/MCR-06-APPEARANCE-VALIDATION.md` |
-| Documentation | `docs-validation`, `docs-validator-unit` | Python 3 |
+| Documentation | `docs-validation`, `docs-validator-unit`, `mcr06-stage-matrix-preservation` | Python 3; matrix safeguards use synthetic inputs and the tracked document, not historical raw reports |
+
+The stage-matrix preservation tests protect marker ownership and manually
+maintained text with deterministic fixtures. They do not replay the archived
+MCR-06 report in normal CTest: its click logs lack event timestamps, and file
+modification times are not reliable timing evidence. The fixed-option historical
+replay test was removed: its byte-for-byte output depends on many ignored
+sidecars and duplicates the synthetic ownership checks. The historical report and
+its other trace evidence remain available locally; see the timing limitation in
+[MCR-06 stage matrix](analysis/evidence/MCR-06-STAGE-MATRIX.md).
 
 The `core` preset sets `MCR_BUILD_VIEWER=OFF`, so it omits
 `native-renderer-smoke` and `mcr06-canonical-appearance-validation`. It still

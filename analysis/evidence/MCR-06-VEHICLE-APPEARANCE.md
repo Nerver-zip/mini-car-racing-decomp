@@ -3143,7 +3143,10 @@ Its SHA-256 is
 
 The first resource reads are DAT 287 at `13:14:04.856920` (ordinal 43) and
 DAT 261 at `13:14:04.857885` (ordinal 44). DAT 261 is the row-2 variant-8
-entry; the picker screenshot displays the row-2 `Straßenkreuzer` label. After
+entry; the picker screenshot displays the row-2 `Straßenkreuzer` label. The
+originally reported click-to-read timing below was derived from file
+modification metadata; the retained click log has no event timestamp, so the
+click time and 0.113-second interval are not independently reproducible. After
 the final track-confirm click at `13:14:42.746131`, the same process rereads
 all 38,170 bytes of DAT 261 at `13:14:42.859039`, 0.113 seconds later. DAT
 287 is read only once in this run. This strongly supports DAT 261 being loaded
@@ -3167,8 +3170,10 @@ the desert race start. Their SHA-256 values are
 
 This run reads DAT 287 once (`13:30:04.615582`), then reads all 38,170 bytes
 of DAT 261 twice (`13:30:04.616669` and `13:30:44.792855`). The second DAT
-261 read begins 0.231 seconds after the final track-confirm click at
-`13:30:44.561523`. It then fully reads visibility candidate DAT 1 in 41 calls
+261 read was historically reported to begin 0.231 seconds after the final
+track-confirm click at `13:30:44.561523`; this click-to-read interval likewise depends on file
+modification metadata and is not independently reproducible. It then fully
+reads visibility candidate DAT 1 in 41 calls
 (4,026,544 bytes), beginning at `13:30:44.871383`; DAT 0 is not read. The
 DAT 1 read begins 0.079 seconds after the second DAT 261 read. In the initial
 course Straßenkreuzer run, candidate DAT 0 begins 0.047 seconds after the same

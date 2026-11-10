@@ -692,13 +692,6 @@ def selected_model_race_read_section(
             or any("(530,373)" not in item.read_text(encoding="utf-8")
                    for item in car_cycle_paths)):
         raise ValueError("Straßenkreuzer purchase or final track-confirm input differs")
-    click_time = datetime.fromtimestamp(click_path.stat().st_mtime).strftime("%H:%M:%S.%f")
-    click_dt = datetime.strptime(click_time, "%H:%M:%S.%f")
-    selected_read_dt = datetime.strptime(read_events[1]["timestamp"], "%H:%M:%S.%f")
-    delay_seconds = (selected_read_dt - click_dt).total_seconds()
-    if not 0 <= delay_seconds <= 1:
-        raise ValueError("DAT 261 full reread did not immediately follow track confirmation")
-
     alternate = read_race_entry_report(
         alternate_course_vehicle_path,
         {
@@ -741,17 +734,6 @@ def selected_model_race_read_section(
             or "(513,238)" not in alternate_course_path.read_text(encoding="utf-8")
             or "(438,432)" not in alternate_buy_path.read_text(encoding="utf-8")):
         raise ValueError("Straßenkreuzer desert run inputs do not match the controlled sequence")
-    alternate_click_time = datetime.fromtimestamp(
-        alternate_confirm_path.stat().st_mtime
-    ).strftime("%H:%M:%S.%f")
-    alternate_click_dt = datetime.strptime(alternate_click_time, "%H:%M:%S.%f")
-    alternate_read_dt = datetime.strptime(
-        alternate_events[1]["timestamp"], "%H:%M:%S.%f"
-    )
-    alternate_delay = (alternate_read_dt - alternate_click_dt).total_seconds()
-    if not 0 <= alternate_delay <= 1:
-        raise ValueError("desert run DAT 261 reread did not immediately follow track confirmation")
-
     first_vehicle = report["first_vehicle"]
     capture_rows = sorted(
         [*report["captures"], *alternate["captures"]],
@@ -810,9 +792,9 @@ def selected_model_race_read_section(
     return [
         "## Runtime model selection across picker and race entry",
         "",
-        f"In isolated run `{report['run_id']}`, the 84-second picker frame visibly labels the selected model `Straßenkreuzer` (model row 2). The same process reads the row-2 variant-8 resource DAT 261 fully twice, while Kleinwagen DAT 287 is read once. Its second full DAT 261 read starts at `{read_events[1]['timestamp']}`, {delay_seconds:.3f} seconds after the final track-confirm click at `{click_time}`; the 115-second race-start capture shows the selected yellow Straßenkreuzer. The neighboring first-read order is DAT 287 ordinal 43, then DAT 261 ordinal {first_vehicle['ordinal']}. This strongly supports DAT 261 / row 2 / variant 8 being loaded for the race vehicle, but the submitted render pointer remains unsampled.",
+        f"In isolated run `{report['run_id']}`, the 84-second picker frame visibly labels the selected model `Straßenkreuzer` (model row 2). The same process reads the row-2 variant-8 resource DAT 261 fully twice, while Kleinwagen DAT 287 is read once. Its second full DAT 261 read starts at `{read_events[1]['timestamp']}`; the click log contains no independently verifiable event timestamp, so its timing relative to confirmation is unverified; the 115-second race-start capture shows the selected yellow Straßenkreuzer. The neighboring first-read order is DAT 287 ordinal 43, then DAT 261 ordinal {first_vehicle['ordinal']}. This strongly supports DAT 261 / row 2 / variant 8 being loaded for the race vehicle, but the submitted render pointer remains unsampled.",
         "",
-        f"The initial-course run retains visibility candidate DAT 0, and the same Straßenkreuzer selected with one course-arrow step loads candidate DAT 1. Both runs read all of DAT 261 twice and DAT 287 once; the DAT 261 rereads begin {delay_seconds:.3f}s and {alternate_delay:.3f}s after their final confirmation clicks, followed {map_after_vehicle:.3f}s and {alternate_map_after_vehicle:.3f}s later by the selected course map. Together with the Kleinwagen DAT 287 / candidate DAT 0-to-DAT 1 pair, these four runs separate vehicle-resource choice from course-dependent visibility-resource loading. They still do not prove the row-run helper applied either map or identify the active group mask.",
+        f"The initial-course run retains visibility candidate DAT 0, and the same Straßenkreuzer selected with one course-arrow step loads candidate DAT 1. Both runs read all of DAT 261 twice and DAT 287 once; the selected course maps begin {map_after_vehicle:.3f}s and {alternate_map_after_vehicle:.3f}s after the DAT 261 rereads. The elapsed time from each confirmation click to the reread is not independently reproducible. Together with the Kleinwagen DAT 287 / candidate DAT 0-to-DAT 1 pair, these four runs separate vehicle-resource choice from course-dependent visibility-resource loading. They still do not prove the row-run helper applied either map or identify the active group mask.",
         "",
         *vehicle_course_rows,
         "",
