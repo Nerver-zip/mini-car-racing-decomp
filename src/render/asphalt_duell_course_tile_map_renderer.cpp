@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <bit>
 #include <cstdint>
+#include <cstring>
 #include <limits>
+#include <optional>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -39,6 +41,50 @@ namespace {
     const mcr::formats::AsphaltDuellCoursePayloadView& course) noexcept {
     const auto low_word = static_cast<std::uint16_t>(course.header_words[2]);
     return static_cast<std::int32_t>(std::bit_cast<std::int16_t>(low_word));
+}
+
+[[nodiscard]] std::optional<AsphaltDuellCourseTileMapError>
+prepare_render_cache(
+    AsphaltDuellCourseTileMapRenderCache& cache,
+    const mcr::formats::AsphaltDuellCoursePayloadView& course,
+    const AsphaltDuellPixelFormatFields& pixel_format) {
+    const auto palette_parameter = resource_palette_parameter(course);
+    const bool matches = cache.course_data == course.encoded.data() &&
+        cache.course_data_size == course.encoded.size() &&
+        cache.palette_parameter == palette_parameter &&
+        cache.pixel_format.channel_left_shifts ==
+            pixel_format.channel_left_shifts &&
+        cache.pixel_format.channel_bit_widths ==
+            pixel_format.channel_bit_widths &&
+        !cache.pattern_lookup_table.empty() &&
+        !cache.pixel_format_lookup_table.empty();
+    if (matches) return std::nullopt;
+
+    cache = {};
+    AsphaltDuellTilePaletteInputs palette_inputs;
+    palette_inputs.palette_indices = make_asphalt_duell_tile_palette_indices();
+    palette_inputs.palette_parameter = palette_parameter;
+    auto pattern_lookup_result =
+        make_asphalt_duell_tile_pattern_lookup_table(palette_inputs);
+    auto* pattern_lookup =
+        std::get_if<std::vector<std::byte>>(&pattern_lookup_result);
+    if (pattern_lookup == nullptr) {
+        const auto& error =
+            std::get<AsphaltDuellTilePatternLookupError>(pattern_lookup_result);
+        return make_error(
+            AsphaltDuellCourseTileMapErrorCode::unsupported_pattern_lookup,
+            0U, 0, 0U, static_cast<std::size_t>(error.code));
+    }
+
+    cache.pattern_lookup_table = std::move(*pattern_lookup);
+    cache.pixel_format_lookup_table =
+        make_asphalt_duell_tile_pixel_format_lookup_table(pixel_format);
+    cache.working_colors.clear();
+    cache.course_data = course.encoded.data();
+    cache.course_data_size = course.encoded.size();
+    cache.palette_parameter = palette_parameter;
+    cache.pixel_format = pixel_format;
+    return std::nullopt;
 }
 
 [[nodiscard]] std::size_t bounded_pattern_size(
@@ -145,6 +191,16 @@ AsphaltDuellCourseTileMapResult render_asphalt_duell_course_tile_map_rgb565(
     const mcr::formats::AsphaltDuellCoursePayloadView& course,
     const AsphaltDuellPixelFormatFields& pixel_format,
     const AsphaltDuellCourseTileMapRequest& request) {
+    AsphaltDuellCourseTileMapRenderCache cache;
+    return render_asphalt_duell_course_tile_map_rgb565(
+        course, pixel_format, request, cache);
+}
+
+AsphaltDuellCourseTileMapResult render_asphalt_duell_course_tile_map_rgb565(
+    const mcr::formats::AsphaltDuellCoursePayloadView& course,
+    const AsphaltDuellPixelFormatFields& pixel_format,
+    const AsphaltDuellCourseTileMapRequest& request,
+    AsphaltDuellCourseTileMapRenderCache& cache) {
     if (request.width == 0U || request.height == 0U ||
         request.width > static_cast<std::size_t>(
                             std::numeric_limits<std::int32_t>::max()) ||
@@ -167,22 +223,13 @@ AsphaltDuellCourseTileMapResult render_asphalt_duell_course_tile_map_rgb565(
                         camera_extent_overflow);
     }
 
-    AsphaltDuellTilePaletteInputs palette_inputs;
-    palette_inputs.palette_indices = make_asphalt_duell_tile_palette_indices();
-    palette_inputs.palette_parameter = resource_palette_parameter(course);
-    auto pattern_lookup_result =
-        make_asphalt_duell_tile_pattern_lookup_table(palette_inputs);
-    const auto* pattern_lookup =
-        std::get_if<std::vector<std::byte>>(&pattern_lookup_result);
-    if (pattern_lookup == nullptr) {
-        const auto& error =
-            std::get<AsphaltDuellTilePatternLookupError>(pattern_lookup_result);
-        return fail(AsphaltDuellCourseTileMapErrorCode::
-                        unsupported_pattern_lookup,
-                    0U, 0, 0U, static_cast<std::size_t>(error.code));
+    if (const auto cache_error = prepare_render_cache(
+            cache, course, pixel_format)) {
+        return *cache_error;
     }
-    const auto pixel_lookup =
-        make_asphalt_duell_tile_pixel_format_lookup_table(pixel_format);
+    const auto* pattern_lookup = &cache.pattern_lookup_table;
+    const auto& pixel_lookup = cache.pixel_format_lookup_table;
+    auto& working_color_cache = cache.working_colors;
 
     AsphaltDuellCourseTileMapImage image;
     image.width = request.width;
@@ -207,8 +254,6 @@ AsphaltDuellCourseTileMapResult render_asphalt_duell_course_tile_map_rgb565(
         return image;
     }
 
-    std::unordered_map<std::size_t, AsphaltDuellTileWorkingColors>
-        working_color_cache;
     const auto visible_column_count = static_cast<std::size_t>(
         last_column - first_column + 1);
     bool overlaps_populated_map_bounds = false;
@@ -334,6 +379,147 @@ AsphaltDuellCourseTileMapResult render_asphalt_duell_course_tile_map_rgb565(
     image.coverage.viewport_fully_outside_map_grid =
         !overlaps_populated_map_bounds;
     classify_covered_and_black_pixels(image, covered_pixels);
+    return image;
+}
+
+AsphaltDuellCourseTileMapResult scroll_asphalt_duell_course_tile_map_rgb565(
+    const mcr::formats::AsphaltDuellCoursePayloadView& course,
+    const AsphaltDuellPixelFormatFields& pixel_format,
+    const AsphaltDuellCourseTileMapImage& previous,
+    std::array<std::int32_t, 2U> previous_camera,
+    std::array<std::int32_t, 2U> next_camera,
+    std::uint16_t clear_pixel) {
+    AsphaltDuellCourseTileMapRenderCache cache;
+    return scroll_asphalt_duell_course_tile_map_rgb565(
+        course, pixel_format, previous, previous_camera, next_camera,
+        cache, clear_pixel);
+}
+
+AsphaltDuellCourseTileMapResult scroll_asphalt_duell_course_tile_map_rgb565(
+    const mcr::formats::AsphaltDuellCoursePayloadView& course,
+    const AsphaltDuellPixelFormatFields& pixel_format,
+    const AsphaltDuellCourseTileMapImage& previous,
+    std::array<std::int32_t, 2U> previous_camera,
+    std::array<std::int32_t, 2U> next_camera,
+    AsphaltDuellCourseTileMapRenderCache& cache,
+    std::uint16_t clear_pixel) {
+    const auto valid_previous = previous.width > 0U && previous.height > 0U &&
+        previous.width <= std::numeric_limits<std::size_t>::max() /
+                              previous.height &&
+        previous.pixels.size() == previous.width * previous.height &&
+        previous.width <= static_cast<std::size_t>(
+                              std::numeric_limits<std::int32_t>::max()) &&
+        previous.height <= static_cast<std::size_t>(
+                               std::numeric_limits<std::int32_t>::max());
+    const auto dx = static_cast<std::int64_t>(next_camera[0]) -
+                    previous_camera[0];
+    const auto dy = static_cast<std::int64_t>(next_camera[1]) -
+                    previous_camera[1];
+    if (!valid_previous || dx >= static_cast<std::int64_t>(previous.width) ||
+        dx <= -static_cast<std::int64_t>(previous.width) ||
+        dy >= static_cast<std::int64_t>(previous.height) ||
+        dy <= -static_cast<std::int64_t>(previous.height)) {
+        return render_asphalt_duell_course_tile_map_rgb565(
+            course, pixel_format,
+            {previous.width, previous.height, next_camera[0], next_camera[1],
+             clear_pixel},
+            cache);
+    }
+
+    if (dx == 0 && dy == 0) return previous;
+    AsphaltDuellCourseTileMapImage image = previous;
+    const auto width = previous.width;
+    const auto height = previous.height;
+    const auto delta_x = static_cast<std::size_t>(dx < 0 ? -dx : dx);
+    const auto delta_y = static_cast<std::size_t>(dy < 0 ? -dy : dy);
+
+    if (dx > 0) {
+        for (std::size_t y = 0U; y < height; ++y) {
+            auto* row = image.pixels.data() + y * width;
+            std::memmove(row, row + delta_x,
+                         (width - delta_x) * sizeof(std::uint16_t));
+            std::fill(row + width - delta_x, row + width, clear_pixel);
+        }
+    } else if (dx < 0) {
+        for (std::size_t y = 0U; y < height; ++y) {
+            auto* row = image.pixels.data() + y * width;
+            std::memmove(row + delta_x, row,
+                         (width - delta_x) * sizeof(std::uint16_t));
+            std::fill(row, row + delta_x, clear_pixel);
+        }
+    }
+    if (dy > 0) {
+        std::memmove(image.pixels.data(),
+                     image.pixels.data() + delta_y * width,
+                     (height - delta_y) * width * sizeof(std::uint16_t));
+        std::fill(image.pixels.end() -
+                      static_cast<std::ptrdiff_t>(delta_y * width),
+                  image.pixels.end(), clear_pixel);
+    } else if (dy < 0) {
+        std::memmove(image.pixels.data() + delta_y * width,
+                     image.pixels.data(),
+                     (height - delta_y) * width * sizeof(std::uint16_t));
+        std::fill(image.pixels.begin(),
+                  image.pixels.begin() +
+                      static_cast<std::ptrdiff_t>(delta_y * width),
+                  clear_pixel);
+    }
+
+    std::optional<AsphaltDuellCourseTileMapError> strip_error;
+    const auto render_strip = [&](std::size_t strip_width,
+                                  std::size_t strip_height,
+                                  std::int32_t camera_x,
+                                  std::int32_t camera_y,
+                                  std::size_t destination_x,
+                                  std::size_t destination_y) {
+        const auto rendered = render_asphalt_duell_course_tile_map_rgb565(
+            course, pixel_format,
+            {strip_width, strip_height, camera_x, camera_y, clear_pixel},
+            cache);
+        const auto* strip =
+            std::get_if<AsphaltDuellCourseTileMapImage>(&rendered);
+        if (strip == nullptr) {
+            strip_error = std::get<AsphaltDuellCourseTileMapError>(rendered);
+            return;
+        }
+        for (std::size_t y = 0U; y < strip_height; ++y) {
+            std::copy_n(
+                strip->pixels.begin() +
+                    static_cast<std::ptrdiff_t>(y * strip_width),
+                strip_width,
+                image.pixels.begin() + static_cast<std::ptrdiff_t>(
+                    (destination_y + y) * width + destination_x));
+        }
+    };
+
+    if (dx != 0) {
+        const auto strip_width = delta_x;
+        const auto destination_x = dx > 0 ? width - delta_x : 0U;
+        const auto camera_x = static_cast<std::int64_t>(next_camera[0]) +
+            (dx > 0 ? static_cast<std::int64_t>(width - delta_x) : 0);
+        if (camera_x < std::numeric_limits<std::int32_t>::min() ||
+            camera_x > std::numeric_limits<std::int32_t>::max()) {
+            return fail(AsphaltDuellCourseTileMapErrorCode::camera_extent_overflow);
+        }
+        render_strip(strip_width, height, static_cast<std::int32_t>(camera_x),
+                     next_camera[1], destination_x, 0U);
+        if (strip_error) return *strip_error;
+    }
+    if (dy != 0) {
+        const auto strip_height = delta_y;
+        const auto destination_y = dy > 0 ? height - delta_y : 0U;
+        const auto camera_y = static_cast<std::int64_t>(next_camera[1]) +
+            (dy > 0 ? static_cast<std::int64_t>(height - delta_y) : 0);
+        if (camera_y < std::numeric_limits<std::int32_t>::min() ||
+            camera_y > std::numeric_limits<std::int32_t>::max()) {
+            return fail(AsphaltDuellCourseTileMapErrorCode::camera_extent_overflow);
+        }
+        render_strip(width, strip_height, next_camera[0],
+                     static_cast<std::int32_t>(camera_y), 0U, destination_y);
+        if (strip_error) return *strip_error;
+    }
+    // Coverage counters describe the original full render and are not
+    // recomputed by this strip update. Pixel output remains exact.
     return image;
 }
 

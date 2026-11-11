@@ -1,6 +1,6 @@
 ---
 title: "Fidelity Verification Methodology"
-summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and the current MCR-06 vehicle and MCR-07 course fidelity boundaries. Consult it before claiming that anything matches the original."
+summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and the current MCR-06 vehicle, MCR-07 course, and MCR-09 driving fidelity boundaries. Consult it before claiming that anything matches the original."
 category: methodology
 status: current
 tags:
@@ -81,6 +81,33 @@ vehicle and course selections reuse the A1 view diagnostically, without an
 observed original pose for those combinations. The three A1–A3 background
 comparisons remain exact for their respective captured raster cameras; they
 exclude vehicles and HUD. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
+
+## MCR-09 drivable A1 simulation
+
+The pinned executable's race loop and input call path were checked at
+instruction level. One bounded isolated Win32 scan-code Up hold confirms that
+the canonical A1 car moves, the scene advances to a later road position, and
+wheel spin changes. The run did not capture driver position, speed, heading or
+camera coordinates, so it supplies qualitative support for forward movement
+only. Braking, reverse, and left/right steering have not been compared with the
+original.
+
+The native viewer demonstrates forward acceleration, coasting, steering,
+braking/reverse, raster follow, moving body/wheel pose, and a heading-rotated
+shadow in isolated Xvfb/Mesa captures. Reset restored a pixel-identical initial
+frame. These captures compare native states with one another, not with
+frame-synchronized original states. The camera scale and heading basis,
+movement parameters, wheel transform, and dynamic shadow are inferred; no
+numeric original/native vehicle error metric is available.
+
+Graphics-free tests show deterministic replay for identical fixed-tick inputs
+and equal final state under 60 Hz and 144 Hz render schedules when both schedules
+process the same simulation ticks. This is a property of the native simulator,
+not evidence that the original uses the same movement equations or handles
+render stalls the same way. The native clock intentionally bounds catch-up and
+discards excess steps after stalls. The complete MCR-09 evidence and
+reproduction steps are in
+[MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## Current baseline: MCR-06 fidelity boundary
 

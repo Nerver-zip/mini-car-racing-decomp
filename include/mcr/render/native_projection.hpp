@@ -124,6 +124,21 @@ project_native_race_vehicle_zero_angle(
     std::span<const float, 16U> row_major_main_matrix,
     std::int32_t z_alignment_reference);
 
+// Diagnostic pose path for the interactive A1 viewer. It composes an inferred
+// local Z-yaw about the prepared body bounds center, poses the generated wheel
+// assembly with the existing traced wheel transform, then reuses the evidenced
+// mode-1 8.8 projection. The zero-pose case retains the captured MCR-08 matrix;
+// nonzero body yaw is a reconstruction approximation, not an original camera
+// or vehicle transform claim.
+[[nodiscard]] NativePickerProjectionResult project_native_race_vehicle_pose(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    const NativeWheelAssembly& zero_angle_wheels,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::int32_t z_alignment_reference,
+    double heading_radians,
+    double steering_radians,
+    double wheel_spin_radians);
+
 // Applies the evidenced mode-2 FUN_004156c0 placement and viewport clipping.
 // Offsets and viewport dimensions are in logical pixels; projected vertices
 // and bounds are adjusted in the 2x intermediate-buffer coordinate system.

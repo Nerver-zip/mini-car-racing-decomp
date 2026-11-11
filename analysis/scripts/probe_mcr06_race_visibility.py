@@ -3391,6 +3391,26 @@ def race_command(
         )
         if not visibility_timeline:
             capture_seconds = (*capture_seconds, capture_second)
+        if drive_forward:
+            capture_second = DRIVE_TIMELINE_CAPTURE_SECONDS[-1] + schedule_shift
+            input_option = (
+                "--key-hold-after-race-start"
+                if drive_input_method == "x11"
+                else "--win32-key-hold-after-race-start"
+            )
+            command.extend(
+                [
+                    "--capture-at", str(106 + schedule_shift),
+                    input_option,
+                    str(DRIVE_FORWARD_GATE_AFTER_SECOND + schedule_shift),
+                    str(DRIVE_FORWARD_GATE_TIMEOUT_SECONDS),
+                    "Up", str(DRIVE_FORWARD_HOLD_MS),
+                ]
+            )
+            capture_seconds = tuple(
+                second + schedule_shift
+                for second in DRIVE_TIMELINE_CAPTURE_SECONDS[1:]
+            )
         for second in capture_seconds:
             command.extend(["--capture-at", str(second)])
     elif course == "desert":
@@ -3739,7 +3759,7 @@ def main() -> int:
     parser.add_argument(
         "--drive-forward",
         action="store_true",
-        help="for second-next only, wait for green lamps to clear and the race clock to advance, then hold Gas (Up) for 10s and capture a movement timeline",
+        help="for the initial or second-next course, wait for green lamps to clear and the race clock to advance, then hold Gas (Up) for 10s and capture a movement timeline",
     )
     parser.add_argument(
         "--drive-input-method",
@@ -3858,8 +3878,8 @@ def main() -> int:
         parser.error("--schedule-delay-seconds must be from 0 through 20")
     if args.advance_race_start and args.course != "second-next":
         parser.error("--advance-race-start is only valid with --course second-next")
-    if args.drive_forward and args.course != "second-next":
-        parser.error("--drive-forward is only valid with --course second-next")
+    if args.drive_forward and args.course not in {"initial", "second-next"}:
+        parser.error("--drive-forward is only valid with --course initial or second-next")
     if args.drive_input_method != "x11" and not args.drive_forward:
         parser.error("--drive-input-method requires --drive-forward")
     if args.trace_map_call_entry and args.drive_forward:

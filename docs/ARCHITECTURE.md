@@ -1,6 +1,6 @@
 ---
 title: "Architecture Assessment"
-summary: "Current architecture reference through the provisional MCR-08 race-scene composition: code layout, library and viewer boundaries, evidence-bound constraints, open questions and proposed components."
+summary: "Current architecture reference through the MCR-09 native A1 driving slice: code layout, simulation/rendering boundaries, evidence-bound constraints, open questions and proposed components."
 category: architecture
 status: current
 tags:
@@ -12,9 +12,10 @@ tags:
 # Architecture assessment
 
 > **Current milestone state:** see [HANDOFF.md](HANDOFF.md). This document
-> describes the code and evidence through the provisional MCR-08 race-scene
-> composition; the A1 captured projection is verified for one state, while
-> complete frame parity remains unverified.
+> describes the code and evidence through the MCR-09 native A1 driving slice.
+> Its captured zero-angle projection remains verified for one state, while
+> movement formulas, dynamic pose parity and complete frame parity remain
+> unverified.
 
 This is the high-level architecture reference. It separates what the repository
 builds today (`src/`, `include/mcr/` and the CMake targets) from proposed
@@ -42,11 +43,16 @@ Application (src/app; present)
     +-- mini-car-racing        CLI: --version and a scaffold message only
     +-- mcr_vehicle_viewer     SDL3/OpenGL vehicle viewer (MCR_BUILD_VIEWER=ON)
     +-- mcr_track_viewer       SDL3/OpenGL course viewer (MCR_BUILD_VIEWER=ON)
-    +-- mcr_race_viewer        provisional course-raster plus vehicle composition
+    +-- mcr_race_viewer        diagnostic race scene and inferred A1 drive mode
+    +-- mcr_vehicle_replay     deterministic text-trace replay CLI
     +-- analysis tools         mcr_datfile_catalog, mcr_vehicle_mesh_inspect
 
-Game state and rules (proposed; not implemented)
-    +-- Simulation: vehicle state, physics, collision (unknown)
+Portable simulation (present; mcr_vehicle_simulation, no SDL/OpenGL/filesystem)
+    +-- VehicleState, fixed-step clock, inferred movement parameters
+    +-- Tick-indexed input transitions and optional state checkpoints
+
+Game rules (not implemented)
+    +-- Collision, suspension, lap/race rules (unknown)
     +-- Content model: vehicle model IDs mapped; course prefix decoded for 0–2
 
 Content readers (present; mcr_core, no SDL or OpenGL)
@@ -62,8 +68,9 @@ Native renderers (present; mcr_native_renderer, mcr_native_track_renderer)
     +-- SDL3 window and context, OpenGL 3.3 Core programs and GPU objects
     +-- mcr_native_renderer can draw an RGB565 background raster behind a vehicle
 
-Platform services (proposed; not implemented)
-    +-- Audio, game timing, game-state services
+Platform services (partial)
+    +-- Audio and original-compatible timing/game-state services are absent
+    +-- SDL key-event loop is currently owned by mcr_race_viewer
 ```
 
 The portable archive-index parser, resource-139 structural decoder,
@@ -81,21 +88,21 @@ Present in the repository (checked against `CMakeLists.txt`, `src/` and
 
 | Area | Source locations | CMake target | Notes |
 | --- | --- | --- | --- |
-| Core | `include/mcr/core/version.hpp`, `src/core/version.cpp` | `mcr_core` | The only core module today; no game-logic primitives yet |
+| Core | `include/mcr/core/version.hpp`, `src/core/version.cpp` | `mcr_core` | Version and bounded format readers. |
+| Simulation | `include/mcr/simulation/`, `src/simulation/` | `mcr_vehicle_simulation` | Graphics-free inferred vehicle model, fixed-step clock, replay runner and text codec. |
 | Format readers | `include/mcr/formats/`, `src/formats/` | `mcr_core` | Platform-independent parsers; specifications are in `formats/` |
 | Render data | `include/mcr/render/` and `src/render/`, excluding native renderer files | `mcr_vehicle_render_data` | No SDL or OpenGL. Includes camera math, vehicle helpers, course mesh preparation, and provisional scene state/queue projection. One reader opens the hash-checked executable for the wheel texture. |
 | Native renderers | `native_renderer.*`, `native_track_renderer.*` | `mcr_native_renderer`, `mcr_native_track_renderer` | SDL 3.2 or newer and OpenGL; built only when `MCR_BUILD_VIEWER=ON` (default; `core` disables it). |
-| Applications | `src/app/` | `mini-car-racing`, `mcr_vehicle_viewer`, `mcr_track_viewer`, `mcr_race_viewer` | The CLI links `mcr_core` only; viewers own local file I/O and SDL events. |
+| Applications | `src/app/` | `mini-car-racing`, `mcr_vehicle_viewer`, `mcr_track_viewer`, `mcr_race_viewer`, `mcr_vehicle_replay` | `mcr_vehicle_replay` needs no game assets or SDL; viewers own local file I/O and SDL events. |
 | Tools | `tools/`, `include/mcr/tools/` | `mcr_datfile_catalog`, `mcr_vehicle_mesh_inspect`, `mcr_vehicle_mesh_obj_export` (library) | Local-asset inspection and OBJ export |
 | Tests | `tests/`, `analysis/scripts/` | CTest presets `dev` and `core` | Asset-dependent tests skip with code 77 when local files are absent |
 
-Proposed, not implemented:
+Still proposed or incomplete:
 
-1. Game-logic primitives and deterministic state transitions in
-   `include/mcr/core/`, not coupled to platform calls.
-2. A `src/platform/` adapter layer for window, input, audio and timing. Today
-   SDL3 is used only inside the viewers (`mcr_native_renderer`,
-   `mcr_native_track_renderer`, and their applications).
+1. Replace the current inferred vehicle parameters with original-supported
+   movement behavior after same-run driver-state and control traces exist.
+2. A `src/platform/` adapter layer for audio and original-compatible services.
+   SDL3 input and timing for the viewer currently live in `src/app/`.
 3. A `src/content/` normalized content model with legacy-resource loading and
    mod resolution (see the [roadmap](ROADMAP.md), M4).
 
@@ -177,6 +184,26 @@ combined-frame parity remain incomplete. See the
 [MCR-08 race-scene evidence](../analysis/evidence/MCR-08-RACE-SCENE.md) and
 the [function map](FUNCTION_MAP.md).
 
+## MCR-09 native A1 driving slice
+
+`mcr_vehicle_simulation` owns the explicit plane-coordinate state, normalized
+controls, analyst-selected parameters, 120 Hz fixed-step policy and deterministic
+replay. It has no SDL, renderer or filesystem dependency. `mcr_vehicle_replay`
+loads the text trace at the application boundary and runs it through the same
+portable code. The original race loop's requested 120 Hz cadence is observed;
+the native movement equations and units are not ports of the original routine.
+
+`mcr_race_viewer --drive` owns SDL key mapping and presentation pacing. Its
+scene callback converts the simulation plane into an inferred DAT raster camera,
+scrolls only newly exposed RGB565 strips when possible, and reuses the per-course
+tile lookup tables and decoded working colors across updates. It rebuilds the
+dynamic A1 vehicle projection, poses wheel geometry and rotates the captured
+shadow around the screen-centered body. Same-sized background updates reuse the
+renderer texture. The start projection and zero-angle shadow retain their MCR-08
+fixtures. Raster scale, fixed heading offset, wheel rounding and moving-shadow
+rotation remain approximations. See the
+[MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
+
 ## Confirmed constraints
 
 These facts are observed in the pinned build or in a recorded isolated run.
@@ -187,6 +214,13 @@ Details, RVAs and run references are in the linked evidence.
   whose use is not mapped. The DirectDraw path queries `IDirectDraw4`, creates
   640x480 surfaces, reads surface pixel masks and calls `Blt`, `BltFast` and
   `Flip` ([startup/platform map](../analysis/evidence/STARTUP-AND-PLATFORM.md)).
+- **Race timing and controls.** The pinned `FUN_0041efe0` loop requests 120
+  updates per second and refreshes configured controller slots every six
+  ticks. DirectInput and the keyboard-state path reach `FUN_00447f50`, but the
+  shipped key-to-slot defaults remain unknown. One isolated Win32 scan-code Up
+  hold moved the A1 car and changed wheel spin; it did not calibrate numeric
+  driver state. The native keyboard map and movement parameters are modern
+  viewer choices ([MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md)).
 - **Archive.** The `datfile.dat` index has 425 file-relative extents in the
   tested build. The portable index parser and a bounded, read-only catalog
   sample the extents without copying payload bytes into the repository
@@ -290,40 +324,41 @@ Details, RVAs and run references are in the linked evidence.
   archive-to-buffer path (`FUN_00442d00`, `FUN_00442e50`) are observed. No
   native audio exists, and the sound resources' semantics and playback timing
   are unmapped.
-- **Frame loop and timing.** `FUN_00450040` contains a repeated state-processing
-  loop, but it is not identified as the racing frame loop. No fixed-step, tick
-  rate or timer behavior is known. Runtime captures are not tick-locked.
+- **Frame loop and timing.** `FUN_0041efe0` is the active race loop and requests
+  a 120 Hz update target. Native `FixedStepClock` uses that target with an
+  eight-step per-frame bound and discards excess whole steps after stalls; that
+  drop policy is a responsiveness choice, not observed game behavior.
 - **Frame-matched comparison.** No frame-matched original-versus-viewer
   comparison exists; every row is `NOT_COMPARED`.
-- **Vehicle simulation.** There is no evidence yet for car controls, collision,
-  steering as physics, or track boundaries.
-- **Scope.** No game audio or timing adapter, mod API or game rules are
-  implemented. The viewer is not a playable native port.
+- **Vehicle simulation.** The native A1 model supports acceleration, coasting,
+  braking/reverse and steering, but its coefficients and coordinate conversion
+  are inferred. Driver state units, braking/steering formulas, collisions and
+  track boundaries remain unresolved.
+- **Scope.** No game audio adapter, mod API, collision system or race rules are
+  implemented. The drive mode is a playable research slice, not a full port.
 
 ## Next design gate
 
-The MCR-08 race-scene viewer is a provisional composition scaffold; the
-following compatibility gates remain open, in dependency order:
+The MCR-09 native driving slice is in place. The remaining design gates are
+fidelity calibration and gameplay systems, in dependency order:
 
-1. **Complete the DirectDraw frame path.** Attribute the observed
+1. **Calibrate vehicle behavior.** Capture controlled same-run driver state,
+   camera and input samples for coasting, braking/reverse and steering. Replace
+   inferred constants only when the traces support the conversion and formula.
+2. **Complete the DirectDraw frame path.** Attribute the observed
    DirectDraw/root pixel to its exact presentation source. Map the clipping,
    palette and lock behavior beyond the traced vehicle and picker submissions,
-   and characterize other display formats. Continue searching for constructed or
-   indirect Direct3D interfaces ([MCR-06 remaining work](MCR-06-HANDOFF.md#remaining-work-for-a-later-milestone), item 4).
-2. **Track data and simulation (M2 gate).** Identify track and checkpoint
-   resources, connect the 108-byte records to individual resource starts, and
-   obtain evidence for car controls, collision, steering and track boundaries.
-   These are required before a native vertical slice ([roadmap](ROADMAP.md), M2).
+   characterize other display formats, and continue searching for constructed
+   or indirect Direct3D interfaces ([MCR-06 remaining work](MCR-06-HANDOFF.md#remaining-work-for-a-later-milestone), item 4).
 3. **Frame-matched viewer comparison.** Capture the A1 tile camera, type-0
    source, view matrix and projected output in one frame before judging vehicle
    placement or projection. Then compare viewer output with frame-matched
-   original pixels, including lighting and quad coverage. Resolve the course
+   original pixels, including lighting and quad coverage. Resolve course
    row-mask and flag semantics, picker vertex-buffer lifecycle and live
    wheel-angle sampling ([MCR-06 remaining work](MCR-06-HANDOFF.md#remaining-work-for-a-later-milestone),
    items 1–3 and 5; [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md)).
-4. **Runtime observation, authorized isolated runs only.** Race-start captures
-   exist for the Kleinwagen. Controls, audio, timing and full graphical
-   compatibility remain unverified ([HANDOFF open questions](HANDOFF.md#open-questions)).
+4. **MCR-10 gameplay systems.** Recover course boundaries and collision before
+   adding ground contact, barriers, laps, timers, opponents or campaign rules.
 
 ## Fidelity policy
 

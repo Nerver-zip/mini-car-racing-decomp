@@ -35,6 +35,16 @@ eGames Mini Car Racing remains out of scope
   face visibility and per-face lighting remain approximations. See
   [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 
+- `mcr_race_viewer --drive` provides a playable A1 scene with the canonical
+  DAT 261 vehicle. W/Up accelerates, S/Down brakes then reverses, A/Left and
+  D/Right steer, R resets, and Escape exits. Portable deterministic simulation
+  and tick-indexed replay live outside SDL and OpenGL. The RGB565 raster follows
+  the moving vehicle; body yaw, steering, wheel spin and shadow pose update
+  during the drive. Only forward input has an original-runtime driving
+  observation so far. Dynamics, coordinate scale, camera heading offset, wheel
+  placement, and moving-shadow rotation remain explicitly inferred. See
+  [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
+
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
   resources. Vehicle fidelity boundaries are recorded in
   [COMPARISON.md](COMPARISON.md).
@@ -163,12 +173,15 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-Begin MCR-09 by tracing the original input and movement model and collecting
-synchronized pose observations. Generalize the captured A1 pose and stationary
-ground shadow only when movement evidence supports it. MCR-08 is complete for
-its static A1 scope; original per-face lighting and visibility remain pending
-fidelity work, and full-frame parity is not established. See
-[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11).
+MCR-09 now supplies the native A1 driving slice. The original's complete
+movement formulas and key-slot defaults remain unresolved, so the playable
+model is not an exact physics port. Next work should capture same-run original
+state samples for coasting, braking/reverse, and steering before calibrating
+those approximations. MCR-10 owns ground contact, barriers, collision, lap and
+race rules. MCR-08 remains complete for its static A1 scope; original per-face
+lighting and visibility and full-frame parity remain open. See
+[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11)
+and [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## Open questions
 
@@ -181,6 +194,12 @@ fidelity work, and full-frame parity is not established. See
   background renderer?
 - Which original camera states correspond to the map-derived starting views for
   resources 3-34?
+- What are the original controlled driver's position/velocity units and the
+  live `+0x8b8` integration denominator, and how do they map to the DAT raster
+  camera?
+- What original input-slot defaults, braking/reverse transition, steering
+  response, wheel angles and moving-shadow rules should replace the current
+  native approximations?
 
 ## Reproduce and validate
 
@@ -189,6 +208,9 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-
 cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
 python3 analysis/scripts/check_docs.py
 build/dev/mcr_race_viewer
+build/dev/mcr_race_viewer --drive --course 0 --model 2 --variant 8
+build/dev/mcr_race_viewer --drive --record-trace /tmp/a1-drive.mcrtrace
+build/dev/mcr_vehicle_replay /tmp/a1-drive.mcrtrace
 ```
 
 The race viewer uses the local DAT and pinned executable paths by default;
@@ -200,6 +222,8 @@ Viewer controls and capture instructions are in
 [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md). Test categories
 are documented in [CONTRIBUTING.md](../CONTRIBUTING.md#test-categories).
 Asset-dependent tests clearly skip when local canonical files are unavailable.
+In drive mode, the controls are W/Up, S/Down, A/Left, D/Right, R and Escape;
+the optional trace is written when the drive window closes.
 
 ## Environment limits
 

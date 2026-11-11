@@ -90,6 +90,36 @@ class RaceVisibilityProbeTest(unittest.TestCase):
             str(second) for second in DRIVE_TIMELINE_CAPTURE_SECONDS
         ])
 
+    def test_initial_course_can_capture_canonical_car_acceleration_timeline(self):
+        command, environment, capture_second = race_command(
+            Path("/read-only/reference.iso"),
+            "initial",
+            drive_forward=True,
+        )
+        windows = [command[index:index + 5] for index in range(len(command) - 4)]
+        self.assertIn(
+            [
+                "--key-hold-after-race-start",
+                str(DRIVE_FORWARD_GATE_AFTER_SECOND),
+                str(DRIVE_FORWARD_GATE_TIMEOUT_SECONDS),
+                "Up",
+                str(DRIVE_FORWARD_HOLD_MS),
+            ],
+            windows,
+        )
+        captures = [
+            command[index + 1]
+            for index, argument in enumerate(command[:-1])
+            if argument == "--capture-at"
+        ]
+        self.assertEqual(
+            captures[-len(DRIVE_TIMELINE_CAPTURE_SECONDS):],
+            [str(second) for second in DRIVE_TIMELINE_CAPTURE_SECONDS],
+        )
+        self.assertEqual(capture_second, DRIVE_TIMELINE_CAPTURE_SECONDS[-1])
+        self.assertEqual(environment["MCR03_TIMEOUT_SECONDS"], "136")
+        self.assertEqual(environment["MCR03_CAPTURE_DELAY_SECONDS"], "130")
+
     def test_win32_scancode_drive_method_is_explicit_and_uses_sendinput(self):
         command, _, _ = race_command(
             Path("/read-only/reference.iso"),

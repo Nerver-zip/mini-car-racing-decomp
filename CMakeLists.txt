@@ -23,6 +23,15 @@ add_library(mcr_core STATIC
 target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_features(mcr_core PUBLIC cxx_std_20)
 
+add_library(mcr_vehicle_simulation STATIC
+  src/simulation/vehicle_simulation.cpp
+  src/simulation/vehicle_replay.cpp
+  src/simulation/vehicle_replay_codec.cpp
+)
+target_include_directories(mcr_vehicle_simulation
+  PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
+
 add_library(mcr_vehicle_render_data STATIC
   src/render/catalog_selection.cpp
   src/render/asphalt_duell_course_tile_map_renderer.cpp
@@ -30,6 +39,7 @@ add_library(mcr_vehicle_render_data STATIC
   src/render/material_diagnostic.cpp
   src/render/native_scanline.cpp
   src/render/native_projection.cpp
+  src/render/native_drive_scene.cpp
   src/render/native_visibility_runs.cpp
   src/render/free_camera.cpp
   src/render/course_map_projection.cpp
@@ -59,8 +69,11 @@ if(MCR_BUILD_VIEWER)
   add_executable(mcr_vehicle_viewer src/app/native_vehicle_viewer.cpp)
   target_link_libraries(mcr_vehicle_viewer PRIVATE mcr_native_renderer)
 
-  add_executable(mcr_race_viewer src/app/native_race_viewer.cpp)
-  target_link_libraries(mcr_race_viewer PRIVATE mcr_native_renderer)
+  add_executable(mcr_race_viewer
+    src/app/native_race_viewer.cpp
+    src/app/native_drive_loop.cpp)
+  target_link_libraries(mcr_race_viewer
+    PRIVATE mcr_native_renderer mcr_vehicle_simulation)
 
   add_library(mcr_native_track_renderer STATIC src/render/native_track_renderer.cpp)
   target_include_directories(mcr_native_track_renderer
@@ -76,9 +89,11 @@ endif()
 
 if(MSVC)
   target_compile_options(mcr_core PRIVATE /W4)
+  target_compile_options(mcr_vehicle_simulation PRIVATE /W4)
   target_compile_options(mcr_vehicle_render_data PRIVATE /W4)
 else()
   target_compile_options(mcr_core PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_options(mcr_vehicle_simulation PRIVATE -Wall -Wextra -Wpedantic)
   target_compile_options(mcr_vehicle_render_data PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
@@ -96,6 +111,14 @@ if(MCR_BUILD_VIEWER)
     target_compile_options(mcr_race_viewer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_track_viewer PRIVATE -Wall -Wextra -Wpedantic)
   endif()
+endif()
+
+add_executable(mcr_vehicle_replay src/app/vehicle_replay_cli.cpp)
+target_link_libraries(mcr_vehicle_replay PRIVATE mcr_vehicle_simulation)
+if(MSVC)
+  target_compile_options(mcr_vehicle_replay PRIVATE /W4)
+else()
+  target_compile_options(mcr_vehicle_replay PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 add_executable(mini-car-racing src/app/main.cpp)
@@ -128,6 +151,18 @@ if(MCR_BUILD_TESTS)
   find_package(Python3 COMPONENTS Interpreter QUIET)
   if(BUILD_TESTING)
     find_package(Threads REQUIRED)
+
+    add_executable(mcr_vehicle_simulation_tests
+      tests/vehicle_simulation_test.cpp)
+    target_link_libraries(mcr_vehicle_simulation_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_vehicle_simulation_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_vehicle_simulation_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME vehicle-simulation COMMAND mcr_vehicle_simulation_tests)
 
     add_executable(mcr_core_tests tests/version_test.cpp)
     target_link_libraries(mcr_core_tests PRIVATE mcr_core)

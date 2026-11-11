@@ -58,6 +58,7 @@ Evidence codes used in the last column. Search the cited document for the
 | `T` | [MCR-07 course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md) |
 | `TI` | [MCR-07 selector candidate inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) |
 | `R8` | [MCR-08 race-scene evidence](../analysis/evidence/MCR-08-RACE-SCENE.md) |
+| `R9` | [MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md) |
 | `DR` | [datfile reader evidence](../analysis/evidence/DATFILE-READER.md) |
 | `DF` | [datfile format specification](../formats/DATFILE.md) |
 | `R139` | [resource 139 evidence](../analysis/evidence/RESOURCE-139.md) |
@@ -164,6 +165,18 @@ Evidence codes used in the last column. Search the cited document for the
 | `FUN_004117c0` (`0x117c0`) | Collects course-face candidates with `FUN_0044c4c0` and passes them with the vertex table to vehicle collision and ground-contact helpers. | `ANALYZED` | none | `NONE` | Positive collision/query consumer; live candidate indices and selected faces remain unobserved. | T |
 | `FUN_00412190` (`0x12190`) | Tests candidate triangle edges for ground contact, selects height, and updates per-contact state. Falls back to `FUN_0044cf80` height sampling when no face qualifies. | `ANALYZED` | none | `NONE` | Runtime contact values and exact face-byte semantics remain unknown. This supports a collision/query role, not exclusive use. | T |
 | `FUN_00412ad0` (`0x12ad0`) | Tests movement against indexed face edges and updates contact position/velocity. | `ANALYZED` | none | `NONE` | Runtime contact values and exact face-byte semantics remain unknown. | T |
+
+### Vehicle input and update (MCR-09)
+
+| Function (RVA) | Recovered responsibility | Impl. status | C++ counterpart | Fidelity | Known limitations | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| `FUN_0041efe0` (`0x1efe0`) | Active race loop; computes the target update count as elapsed milliseconds × 120 / 1000, calls `FUN_004201b0`, and renders through `FUN_004215c0` when the clock allows. | `PARTIALLY_IMPLEMENTED` | `src/app/native_drive_loop.cpp`; `FixedStepClock` in `include/mcr/simulation/vehicle_simulation.hpp` | `NONE` | Native uses a bounded monotonic-delta accumulator and discards excess steps after stalls. The original catch-up behavior and same-run tick sequence are not reproduced. | R9 |
+| `FUN_004201b0` (`0x201b0`) | Per-update driver coordinator; enters the `FUN_00408470` / `FUN_00408590` update chain. | `ANALYZED` | none | `NONE` | Driver initialization, complete update order, and publication to camera/render consumers are not reconstructed. | R9 |
+| `FUN_00447f50` (`0x47f50`) | Samples four configured controller slots every six race ticks and forms normalized control values for each driver. | `ANALYZED` | none | `NONE` | Default slot assignment and complete input-to-driver transitions remain unknown; native SDL controls are a modern mapping. | R9 |
+| `FUN_0042a6e0` (`0x2a6e0`) | Creates the DirectInput interface and initializes the system keyboard device, format and cooperative level. | `ANALYZED` | none | `NONE` | Original device creation and cooperative-level behavior are not implemented. | R9 |
+| `FUN_0042b6b0` (`0x2b6b0`) | Reads the 0x100-byte keyboard state buffer consumed by configured keyboard slots. | `ANALYZED` | none | `NONE` | Native input uses SDL key events and does not reproduce DirectInput state or focus behavior. | R9 |
+| `FUN_0042aa70` (`0x2aa70`) | Dispatches one configured control slot by device type; its keyboard path checks the DirectInput state byte. | `ANALYZED` | none | `NONE` | Slot configuration, default key bindings and all device branches are not reconstructed. | R9 |
+| `FUN_00408590` (`0x8590`) | Updates driver movement state. Static x86 reads control flags at `+0xa1c`, adds velocity components at `+0x738/+0x740` into position using denominator `+0x8b8`, updates vertical position from `+0x748`, and computes planar speed magnitude at `+0x730`. | `ANALYZED` | Approximation only: `mcr::simulation::simulate_vehicle_step` | `NONE` | The complete routine, acceleration/steering formulas, coordinate units, denominator value and state initialization are unresolved. Native parameters are analyst-selected and are not claimed as a port. | R9 |
 
 
 ## How to update

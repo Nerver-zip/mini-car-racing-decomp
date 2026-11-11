@@ -351,6 +351,98 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
     return normalize_projected_points(transformed, 1);
 }
 
+NativePickerProjectionResult project_native_race_vehicle_pose(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    const NativeWheelAssembly& zero_angle_wheels,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::int32_t z_alignment_reference,
+    double heading_radians,
+    double steering_radians,
+    double wheel_spin_radians) {
+    if (!std::isfinite(heading_radians) ||
+        !std::isfinite(steering_radians) ||
+        !std::isfinite(wheel_spin_radians)) {
+        return NativePickerProjectionError::unsupported_wheel_pose;
+    }
+    const auto bounds = payload.vertex_bounds();
+    if (!bounds) return NativePickerProjectionError::invalid_source_geometry;
+    const auto prepared_result = prepare_native_race_body_source_vertices(
+        payload, z_alignment_reference, true);
+    const auto* prepared =
+        std::get_if<NativeRaceBodyPreparedVertices>(&prepared_result);
+    if (prepared == nullptr) {
+        return NativePickerProjectionError::invalid_source_geometry;
+    }
+
+    const double center_x =
+        (static_cast<double>(bounds->minimum.x) + bounds->maximum.x) * 0.5 +
+        prepared->translation.x;
+    const double center_y =
+        (static_cast<double>(bounds->minimum.y) + bounds->maximum.y) * 0.5 +
+        prepared->translation.y;
+    const double cosine = std::cos(heading_radians);
+    const double sine = std::sin(heading_radians);
+    const std::array<float, 16U> pose_matrix{
+        static_cast<float>(cosine), static_cast<float>(-sine), 0.0F,
+        static_cast<float>(center_x - cosine * center_x + sine * center_y),
+        static_cast<float>(sine), static_cast<float>(cosine), 0.0F,
+        static_cast<float>(center_y - sine * center_x - cosine * center_y),
+        0.0F, 0.0F, 1.0F, 0.0F,
+        0.0F, 0.0F, 0.0F, 1.0F,
+    };
+    std::array<float, 16U> posed_main_matrix{};
+    for (std::size_t row = 0U; row < 4U; ++row) {
+        for (std::size_t column = 0U; column < 4U; ++column) {
+            double value = 0.0;
+            for (std::size_t inner = 0U; inner < 4U; ++inner) {
+                value += static_cast<double>(
+                             row_major_main_matrix[row * 4U + inner]) *
+                         pose_matrix[inner * 4U + column];
+            }
+            posed_main_matrix[row * 4U + column] =
+                static_cast<float>(value);
+        }
+    }
+    auto posed_wheels = (steering_radians == 0.0 && wheel_spin_radians == 0.0)
+        ? zero_angle_wheels
+        : pose_native_wheel_assembly(
+              zero_angle_wheels, steering_radians, wheel_spin_radians);
+    // The active-race projection consumes integer source tuples. Match the
+    // native viewer conversion (`trunc(value+0.5)`) after applying the wheel
+    // pose so the shared projector receives integral local coordinates.
+    if (steering_radians != 0.0 || wheel_spin_radians != 0.0) {
+        for (auto& vertex : posed_wheels.vertices) {
+            if (vertex.wheel_id < 1U || vertex.wheel_id > 4U) {
+            return NativePickerProjectionError::invalid_wheel_geometry;
+        }
+            const auto& wheel = posed_wheels.wheels[vertex.wheel_id - 1U];
+            const auto side_sign = (vertex.wheel_id & 1U) != 0U ? -1.0 : 1.0;
+            const std::array<double, 3U> local{
+                (vertex.position[0] - wheel.center[0]) * side_sign,
+                vertex.position[1] - wheel.center[1],
+                vertex.position[2] - wheel.center[2],
+            };
+            std::array<double, 3U> rounded{};
+            for (std::size_t axis = 0U; axis < local.size(); ++axis) {
+                const auto integer = std::trunc(local[axis] + 0.5);
+                if (!std::isfinite(integer) ||
+                    integer < std::numeric_limits<std::int32_t>::min() ||
+                    integer > std::numeric_limits<std::int32_t>::max()) {
+                    return NativePickerProjectionError::unsupported_wheel_pose;
+                }
+                rounded[axis] = integer;
+            }
+            vertex.position = {
+                wheel.center[0] + rounded[0] * side_sign,
+                wheel.center[1] + rounded[1],
+                wheel.center[2] + rounded[2],
+            };
+        }
+    }
+    return project_native_race_vehicle_zero_angle(
+        payload, posed_wheels, posed_main_matrix, z_alignment_reference);
+}
+
 bool apply_native_main_viewport_mode1(
     NativePickerProjection& projection,
     std::int32_t viewport_width,

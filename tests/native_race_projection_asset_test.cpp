@@ -1,6 +1,7 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/native_projection.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
@@ -173,6 +174,89 @@ int main(int argc, char** argv) {
         projection->bounds.y_origin != -28 ||
         projection->bounds.width != 170 || projection->bounds.height != 36) {
         return fail("zero-angle projection did not reproduce the captured source bounds");
+    }
+
+    const auto zero_pose_result =
+        mcr::render::project_native_race_vehicle_pose(
+            *payload, *mesh->native_wheels, main_matrix,
+            body_bounds->minimum.z, 0.0, 0.0, 0.0);
+    const auto* zero_pose = std::get_if<
+        mcr::render::NativePickerProjection>(&zero_pose_result);
+    if (zero_pose == nullptr ||
+        zero_pose->vertices.size() != projection->vertices.size() ||
+        zero_pose->bounds.x_origin != projection->bounds.x_origin ||
+        zero_pose->bounds.y_origin != projection->bounds.y_origin ||
+        zero_pose->bounds.width != projection->bounds.width ||
+        zero_pose->bounds.height != projection->bounds.height) {
+        return fail("dynamic zero pose changed the MCR-08 captured bounds");
+    }
+    for (std::size_t index_value = 0U;
+         index_value < projection->vertices.size(); ++index_value) {
+        const auto& static_vertex = projection->vertices[index_value];
+        const auto& dynamic_vertex = zero_pose->vertices[index_value];
+        if (static_vertex.x_16_16 != dynamic_vertex.x_16_16 ||
+            static_vertex.y != dynamic_vertex.y ||
+            static_vertex.z_16_16 != dynamic_vertex.z_16_16) {
+            return fail("dynamic zero pose changed a captured projected vertex");
+        }
+    }
+    const auto moving_pose_result =
+        mcr::render::project_native_race_vehicle_pose(
+            *payload, *mesh->native_wheels, main_matrix,
+            body_bounds->minimum.z, 0.3, 0.2, 1.1);
+    const auto* moving_pose = std::get_if<
+        mcr::render::NativePickerProjection>(&moving_pose_result);
+    if (moving_pose == nullptr ||
+        moving_pose->vertices.size() != projection->vertices.size()) {
+        return fail("dynamic pose projection did not return the complete vehicle");
+    }
+    const bool body_rotated = std::any_of(
+        moving_pose->vertices.begin(),
+        moving_pose->vertices.begin() + 134,
+        [&](const auto& vertex) {
+            const auto index_value = static_cast<std::size_t>(
+                &vertex - moving_pose->vertices.data());
+            const auto& original = projection->vertices[index_value];
+            return vertex.x_16_16 != original.x_16_16 ||
+                   vertex.y != original.y ||
+                   vertex.z_16_16 != original.z_16_16;
+        });
+    const bool wheels_animated = std::any_of(
+        moving_pose->vertices.begin() + 134,
+        moving_pose->vertices.end(),
+        [&](const auto& vertex) {
+            const auto index_value = static_cast<std::size_t>(
+                &vertex - moving_pose->vertices.data());
+            const auto& original = projection->vertices[index_value];
+            return vertex.x_16_16 != original.x_16_16 ||
+                   vertex.y != original.y ||
+                   vertex.z_16_16 != original.z_16_16;
+        });
+    if (!body_rotated || !wheels_animated) {
+        return fail("nonzero pose did not change body and wheel projections");
+    }
+
+    for (const auto heading : {-1.2, -0.45, 0.0, 0.55, 1.25, 2.2}) {
+        const auto posed_result =
+            mcr::render::project_native_race_vehicle_pose(
+                *payload, *mesh->native_wheels, main_matrix,
+                body_bounds->minimum.z, heading, 0.18, heading * 1.7);
+        const auto* posed = std::get_if<
+            mcr::render::NativePickerProjection>(&posed_result);
+        if (posed == nullptr || posed->vertices.size() != projection->vertices.size()) {
+            return fail("heading sweep did not project complete body and wheel geometry");
+        }
+        auto centered = *posed;
+        const auto offsets =
+            mcr::render::native_drive_projection_centering_offsets(
+                centered, 370, 220);
+        if (!offsets || !mcr::render::apply_native_main_viewport_mode1(
+                centered, 640, 460, (*offsets)[0], (*offsets)[1]) ||
+            centered.bounds.width <= 0 || centered.bounds.height <= 0 ||
+            centered.bounds.x_origin + centered.bounds.width / 2 != 370 ||
+            centered.bounds.y_origin + centered.bounds.height / 2 != 220) {
+            return fail("heading sweep did not remain centered and clipped in the A1 viewport");
+        }
     }
 
     constexpr std::array<std::uint16_t, 5U> group_begin{{0U, 134U, 150U, 166U, 182U}};

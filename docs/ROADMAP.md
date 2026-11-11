@@ -486,8 +486,30 @@ Other track and vehicle selections reuse the captured A1 view diagnostically;
 their original race poses are not verified. Original per-face lighting and
 visibility are not fully reconstructed, and full-frame parity remains a pending
 fidelity item. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
-MCR-09 covers input and movement, including generalizing pose and dynamic
-shadows beyond the captured stationary A1 state.
+
+## MCR-09 — Drivable A1 reconstruction (complete: native driving slice)
+
+- [x] Trace the pinned build's DirectInput-to-driver path and establish the
+      requested 120 Hz race-update target from x86 instructions.
+- [x] Add a graphics-free, fixed-step vehicle model and deterministic,
+      tick-indexed replay with checkpoints.
+- [x] Add focused keyboard driving to `mcr_race_viewer` for canonical A1/DAT
+      261: acceleration, coasting, braking/reverse, steering and reset.
+- [x] Follow the vehicle with the course raster; update the body projection,
+      wheel pose and shadow during movement while preserving the static A1
+      projection regression.
+- [x] Capture a bounded original Up-input run, a native driving sequence,
+      replay output, reset restoration, and focused raster/projection tests.
+- [x] Record remaining compatibility limits and keep MCR-10 collision and race
+      rules outside this slice.
+
+The native slice is playable and deterministic for identical fixed-tick input
+sequences. Original movement constants, driver coordinate units, configured
+key slots, and moving-pose/camera state have not been calibrated. Only the
+original forward-input case has a controlled runtime observation; braking,
+reverse and steering behavior remain native approximations pending focused
+same-run reference samples. See
+[MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## M2 — Native vertical slice (weeks)
 

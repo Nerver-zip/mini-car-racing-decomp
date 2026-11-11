@@ -300,6 +300,8 @@ struct NativeRenderer::Impl {
     GLuint texture_program{};
     GLuint scanline_frame_program{};
     GLuint scanline_frame_texture{};
+    int scanline_frame_texture_width{};
+    int scanline_frame_texture_height{};
     GLuint background_texture{};
     std::size_t background_width{};
     std::size_t background_height{};
@@ -1277,8 +1279,18 @@ struct NativeRenderer::Impl {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, scanline_frame_texture);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, surface_width, surface_height,
-                     0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        if (scanline_frame_texture_width == surface_width &&
+            scanline_frame_texture_height == surface_height) {
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, surface_width,
+                            surface_height, GL_RGBA, GL_UNSIGNED_BYTE,
+                            rgba.data());
+        } else {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, surface_width,
+                         surface_height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                         rgba.data());
+            scanline_frame_texture_width = surface_width;
+            scanline_frame_texture_height = surface_height;
+        }
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glUseProgram(scanline_frame_program);
         glUniform1i(glGetUniformLocation(scanline_frame_program, "uFrame"), 0);
@@ -1390,7 +1402,6 @@ void NativeRenderer::replace_background_rgb565(
         pixels.size() != width * height) {
         throw std::invalid_argument("RGB565 background dimensions do not match its pixels");
     }
-    std::vector<std::uint16_t> replacement_pixels(pixels.begin(), pixels.end());
     impl_->make_current();
     GLint maximum_texture_size = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum_texture_size);
@@ -1400,33 +1411,43 @@ void NativeRenderer::replace_background_rgb565(
         throw std::invalid_argument("RGB565 background exceeds the OpenGL texture limit");
     }
 
-    GLuint replacement = 0;
-    glGenTextures(1, &replacement);
-    if (replacement == 0U)
-        throw std::runtime_error("OpenGL background texture allocation failed");
-    glBindTexture(GL_TEXTURE_2D, replacement);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    const bool allocate_texture = impl_->background_texture == 0U;
+    GLuint target_texture = impl_->background_texture;
+    if (allocate_texture) {
+        glGenTextures(1, &target_texture);
+        if (target_texture == 0U)
+            throw std::runtime_error("OpenGL background texture allocation failed");
+    }
+    glBindTexture(GL_TEXTURE_2D, target_texture);
+    if (allocate_texture) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
     glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB565,
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGB, GL_UNSIGNED_SHORT_5_6_5, pixels.data());
+    if (!allocate_texture && impl_->background_width == width &&
+        impl_->background_height == height) {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+            static_cast<GLsizei>(width), static_cast<GLsizei>(height),
+            GL_RGB, GL_UNSIGNED_SHORT_5_6_5, pixels.data());
+    } else {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB565,
+            static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+            GL_RGB, GL_UNSIGNED_SHORT_5_6_5, pixels.data());
+    }
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D, 0);
     if (const auto error = glGetError(); error != GL_NO_ERROR) {
-        glDeleteTextures(1, &replacement);
+        if (allocate_texture) glDeleteTextures(1, &target_texture);
         throw std::runtime_error("OpenGL RGB565 background upload failed with error " +
                                  std::to_string(error));
     }
 
-    if (impl_->background_texture != 0U)
-        glDeleteTextures(1, &impl_->background_texture);
-    impl_->background_texture = replacement;
+    impl_->background_texture = target_texture;
     impl_->background_width = width;
     impl_->background_height = height;
-    impl_->background_pixels.swap(replacement_pixels);
+    impl_->background_pixels.assign(pixels.begin(), pixels.end());
 }
 
 void NativeRenderer::clear_background() {

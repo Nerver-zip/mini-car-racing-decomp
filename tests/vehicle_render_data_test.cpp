@@ -4,12 +4,14 @@
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_scanline.hpp"
 #include "mcr/render/native_projection.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
 #include <array>
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -1123,6 +1125,88 @@ int main() {
                 "variant cycling wraps backward from the default alias");
     ok &= check(!selection.select_model(8) && !selection.select_variant(13),
                 "selection rejects out-of-range model and variant values");
+
+    const mcr::simulation::VehicleState camera_state{};
+    const auto start_camera = mcr::render::native_drive_course_raster_camera(
+        camera_state, {5143, 1925}, 4.0, 0.0, 640, 460);
+    ok &= check(start_camera == std::array<std::int32_t, 2>{5143, 1925},
+                "dynamic raster camera preserves the captured A1 start pose");
+    auto moved_camera_state = camera_state;
+    moved_camera_state.map_x_units = 2.0;
+    moved_camera_state.map_y_units = -3.0;
+    const auto moved_camera = mcr::render::native_drive_course_raster_camera(
+        moved_camera_state, {5143, 1925}, 4.0, 0.0, 640, 460);
+    ok &= check(moved_camera == std::array<std::int32_t, 2>{5151, 1937},
+                "dynamic raster camera flips north-positive plane Y into raster rows");
+    moved_camera_state.map_x_units = std::numeric_limits<double>::max();
+    const auto bounded_camera = mcr::render::native_drive_course_raster_camera(
+        moved_camera_state, {0, 0}, 4.0, 0.0, 640, 460);
+    ok &= check(bounded_camera &&
+                    (*bounded_camera)[0] ==
+                        std::numeric_limits<std::int32_t>::max() - 640,
+                "dynamic raster camera bounds camera-plus-viewport arithmetic");
+    moved_camera_state.map_x_units = 1.0;
+    moved_camera_state.map_y_units = 0.0;
+    const auto rotated_camera = mcr::render::native_drive_course_raster_camera(
+        moved_camera_state, {5143, 1925}, 4.0,
+        -std::acos(-1.0) / 4.0, 640, 460);
+    ok &= check(rotated_camera == std::array<std::int32_t, 2>{5146, 1922},
+                "A1 course-camera mapping aligns forward movement to the start lane");
+
+    const std::array<mcr::render::NativeProjectedVertex, 4> captured_shadow{{
+        {18800368, 233, 0, 0}, {22843402, 214, 0, 0},
+        {24471448, 222, 0, 0}, {20428414, 241, 0, 0}}};
+    const auto unposed_shadow = mcr::render::pose_native_drive_shadow(
+        captured_shadow, 0.0, 370.0, 220.0);
+    ok &= check(unposed_shadow &&
+                    unposed_shadow->polygon.size() == captured_shadow.size() &&
+                    std::equal(unposed_shadow->polygon.begin(),
+                               unposed_shadow->polygon.end(),
+                               captured_shadow.begin(),
+                        [](const auto& left, const auto& right) {
+                            return left.x_16_16 == right.x_16_16 &&
+                                   left.y == right.y && left.u == right.u &&
+                                   left.v == right.v;
+                        }) &&
+                    unposed_shadow->bounds.left == 286 &&
+                    unposed_shadow->bounds.top == 214 &&
+                    unposed_shadow->bounds.right == 374 &&
+                    unposed_shadow->bounds.bottom == 241,
+                "dynamic shadow preserves the stationary captured footprint");
+    const auto turned_shadow = mcr::render::pose_native_drive_shadow(
+        captured_shadow, std::acos(-1.0) / 2.0, 370.0, 220.0);
+    ok &= check(turned_shadow &&
+                    turned_shadow->bounds.right - turned_shadow->bounds.left <
+                        unposed_shadow->bounds.right - unposed_shadow->bounds.left &&
+                    turned_shadow->bounds.bottom - turned_shadow->bounds.top >
+                        unposed_shadow->bounds.bottom - unposed_shadow->bounds.top,
+                "dynamic shadow footprint rotates with vehicle heading");
+    ok &= check(!mcr::render::pose_native_drive_shadow(
+                    captured_shadow, std::numeric_limits<double>::quiet_NaN(),
+                    370.0, 220.0),
+                "dynamic shadow rejects a non-finite heading");
+
+    mcr::render::NativePickerProjection centered_projection;
+    centered_projection.bounds = {-70, -28, 170, 36};
+    const auto captured_offsets =
+        mcr::render::native_drive_projection_centering_offsets(
+            centered_projection, 370, 220);
+    ok &= check(captured_offsets == std::array<std::int32_t, 2>{320, 230},
+                "dynamic camera centering preserves the captured A1 offsets");
+    centered_projection.bounds = {-50, -40, 220, 80};
+    const auto turning_offsets =
+        mcr::render::native_drive_projection_centering_offsets(
+            centered_projection, 370, 220);
+    centered_projection.vertices.push_back({0, 0, 0});
+    ok &= check(turning_offsets &&
+                    mcr::render::apply_native_main_viewport_mode1(
+                        centered_projection, 640, 460,
+                        (*turning_offsets)[0], (*turning_offsets)[1]) &&
+                    centered_projection.bounds.x_origin +
+                            centered_projection.bounds.width / 2 == 370 &&
+                    centered_projection.bounds.y_origin +
+                            centered_projection.bounds.height / 2 == 220,
+                "dynamic projection offsets keep a turning vehicle centered");
 
     return ok ? 0 : 1;
 }

@@ -153,6 +153,52 @@ int test_single_tile_composition() {
     return 0;
 }
 
+int test_incremental_course_scroll_matches_full_render() {
+    auto encoded = make_zero_pattern_resource();
+    formats::AsphaltDuellCoursePayloadView course;
+    course.encoded = encoded;
+    course.header_words[2U] = 64U;
+    course.tile_map_rows[0U] = {0, 0, 0U, 1U};
+    course.tile_map_cell_count = 1U;
+    const auto fields = rgb565_fields();
+    constexpr std::size_t width = 24U;
+    constexpr std::size_t height = 20U;
+    std::array<std::array<std::int32_t, 2U>, 5U> cameras{{
+        {1, 0}, {1, 1}, {-1, 2}, {-2, -1}, {23, 19}}};
+    render::AsphaltDuellCourseTileMapRenderCache scroll_cache;
+    const auto initial_result = render::render_asphalt_duell_course_tile_map_rgb565(
+        course, fields, {width, height, 0, 0, 0U}, scroll_cache);
+    const auto* initial =
+        std::get_if<render::AsphaltDuellCourseTileMapImage>(&initial_result);
+    if (initial == nullptr) return fail("initial incremental-scroll raster failed");
+    auto previous = *initial;
+    std::array<std::int32_t, 2U> previous_camera{0, 0};
+    for (const auto camera : cameras) {
+        const auto scrolled = render::scroll_asphalt_duell_course_tile_map_rgb565(
+            course, fields, previous, previous_camera, camera, scroll_cache);
+        const auto* scrolled_image =
+            std::get_if<render::AsphaltDuellCourseTileMapImage>(&scrolled);
+        const auto full = render::render_asphalt_duell_course_tile_map_rgb565(
+            course, fields, {width, height, camera[0], camera[1], 0U});
+        const auto* full_image =
+            std::get_if<render::AsphaltDuellCourseTileMapImage>(&full);
+        if (scrolled_image == nullptr || full_image == nullptr ||
+            scrolled_image->pixels != full_image->pixels) {
+            return fail("strip-updated raster should match a full camera render");
+        }
+        previous = *scrolled_image;
+        previous_camera = camera;
+    }
+    if (scroll_cache.pattern_lookup_table.size() !=
+            render::asphalt_duell_tile_lookup_table_size ||
+        scroll_cache.pixel_format_lookup_table.size() !=
+            render::asphalt_duell_tile_pixel_lookup_table_size ||
+        scroll_cache.working_colors.size() != 1U) {
+        return fail("incremental renders should retain the course lookup cache");
+    }
+    return 0;
+}
+
 int test_source_derived_tile_map_overview() {
     std::vector<std::byte> encoded(12U + 43U);
     write_u32_le(encoded, 0U, 12U);
@@ -732,6 +778,7 @@ int compare_runtime_target(const std::filesystem::path& dat_path,
 
 int main(int argc, char** argv) {
     if (test_single_tile_composition() != 0) return 1;
+    if (test_incremental_course_scroll_matches_full_render() != 0) return 1;
     if (test_source_derived_tile_map_overview() != 0) return 1;
     if (test_large_course_overview_downsamples_source_tiles() != 0) return 1;
     if (test_empty_references_and_unpopulated_map_cells() != 0) return 1;
