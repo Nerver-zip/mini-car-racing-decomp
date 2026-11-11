@@ -749,10 +749,14 @@ def projected_body_snapshot_gdb_commands(port: int, run_dir: Path) -> str:
         for offset in (0x184, 0x1C4, 0x204, 0x244)
     }
     target_paths = {
-        "RETURN": run_dir / "mcr08-body-directdraw-at-13700-return.rgb565",
+        "RETURN": run_dir / "mcr08-body-directdraw-rows190-249-at-13700-return.rgb565",
+        "PRE": run_dir / "mcr08-body-directdraw-rows190-249-before-faces.rgb565",
+        "POST": run_dir / "mcr08-body-directdraw-rows190-249-after-faces.rgb565",
     }
     intermediate_paths = {
         "RETURN": run_dir / "mcr08-body-intermediate-at-13700-return.rgb565",
+        "PRE": run_dir / "mcr08-body-intermediate-before-faces.rgb565",
+        "POST": run_dir / "mcr08-body-intermediate-after-faces.rgb565",
     }
 
     def buffer_capture(stage: str) -> list[str]:
@@ -762,8 +766,8 @@ def projected_body_snapshot_gdb_commands(port: int, run_dir: Path) -> str:
             f"set $mcr08_{key}_dd_pitch = *(unsigned int *)($mcr08_body_renderer + 0x14)",
             f'printf "MCR08_BODY_DIRECTDRAW stage={stage.lower()} pointer=%#x pitch_words=%u\\n", $mcr08_{key}_dd_target, $mcr08_{key}_dd_pitch',
             f"if $mcr08_{key}_dd_target >= 0x10000 && $mcr08_{key}_dd_pitch > 0 && $mcr08_{key}_dd_pitch <= 640 && $mcr08_{key}_dd_target + $mcr08_{key}_dd_pitch * 480 * 2 <= 0x4000000",
-            f"dump binary memory {target_paths[stage]} $mcr08_{key}_dd_target $mcr08_{key}_dd_target+$mcr08_{key}_dd_pitch*480*2",
-            f'printf "MCR08_BODY_DIRECTDRAW_CAPTURE stage={stage.lower()} status=passed bytes=%u\\n", $mcr08_{key}_dd_pitch * 480 * 2',
+            f"dump binary memory {target_paths[stage]} $mcr08_{key}_dd_target+$mcr08_{key}_dd_pitch*190*2 $mcr08_{key}_dd_target+$mcr08_{key}_dd_pitch*250*2",
+            f'printf "MCR08_BODY_DIRECTDRAW_CAPTURE stage={stage.lower()} status=passed first_row=190 rows=60 bytes=%u\\n", $mcr08_{key}_dd_pitch * 60 * 2',
             "else",
             f'printf "MCR08_BODY_DIRECTDRAW_CAPTURE stage={stage.lower()} status=outside_bound\\n"',
             "end",
@@ -859,8 +863,18 @@ def projected_body_snapshot_gdb_commands(port: int, run_dir: Path) -> str:
             'printf "MCR08_FACE_VERTICES_DUMP=outside_bound pointer=%#x count=%d bytes=%d\\n", $mcr08_face_vertex_pointer, $mcr08_face_vertex_count, $mcr08_face_vertex_bytes',
             "end",
             'printf "MCR08_BODY_FACE_BUFFER_METADATA pointer=%#x pitch_words=%u intermediate=%#x width=%d height=%d\\n", *(unsigned int *)($mcr08_body_renderer + 0x0), *(unsigned int *)($mcr08_body_renderer + 0x14), *(unsigned int *)($mcr08_body_renderer + 0x14c), *(int *)($mcr08_body_renderer + 0x158) / 2, *(int *)($mcr08_body_renderer + 0x154)',
+            *buffer_capture("PRE"),
             'printf "MCR08_BODY_FACE_CALL_CAPTURE=passed\\n"',
             "disable 2",
+            "set $mcr08_body_face_pending = 2",
+            "continue",
+            "end",
+            "break *0x4242cd if $mcr08_body_face_pending == 2",
+            "commands 3",
+            "silent",
+            *buffer_capture("POST"),
+            'printf "MCR08_BODY_FACE_POST_CAPTURE=passed\\n"',
+            "disable 3",
             "detach",
             "quit",
             "end",
@@ -1940,7 +1954,9 @@ def main() -> int:
                     stderr=subprocess.STDOUT,
                     text=True,
                     timeout=(
-                        45
+                        90
+                        if projected_body_trace
+                        else 45
                         if selector_state_trace
                         else 65
                         if environment_only
@@ -2064,6 +2080,8 @@ def main() -> int:
                 raise RuntimeError(
                     "FUN_00413700 returned visible but GDB missed the following FUN_004137a0 call"
                 )
+            if visible and "MCR08_BODY_FACE_POST_CAPTURE=passed" not in output:
+                raise RuntimeError("GDB missed the post-face return boundary")
             if result.returncode != 0:
                 raise RuntimeError(
                     f"GDB projected-body trace exited {result.returncode} after capture"
@@ -2071,8 +2089,12 @@ def main() -> int:
             artifact_paths = (
                 run_dir / "mcr08-projected-body-vertices.bin",
                 run_dir / "mcr08-projected-body-vertices-before-faces.bin",
-                run_dir / "mcr08-body-directdraw-at-13700-return.rgb565",
+                run_dir / "mcr08-body-directdraw-rows190-249-at-13700-return.rgb565",
                 run_dir / "mcr08-body-intermediate-at-13700-return.rgb565",
+                run_dir / "mcr08-body-directdraw-rows190-249-before-faces.rgb565",
+                run_dir / "mcr08-body-directdraw-rows190-249-after-faces.rgb565",
+                run_dir / "mcr08-body-intermediate-before-faces.rgb565",
+                run_dir / "mcr08-body-intermediate-after-faces.rgb565",
                 run_dir / "mcr08-body-wheel-renderer-state.bin",
                 *(run_dir / f"mcr08-body-matrix-{offset:x}.bin" for offset in (0x184, 0x1C4, 0x204, 0x244)),
             )

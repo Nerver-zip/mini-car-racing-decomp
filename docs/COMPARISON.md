@@ -74,7 +74,8 @@ The native race viewer composes the decoded course raster and a DAT vehicle in
 one window. For one A1 state the source projection reproduces all 198 captured
 body and wheel vertex records and the observed `(285,202)..(370,238)` bounds.
 The original screenshot and native render are not frame-locked; face visibility
-and shading still differ, and no full-frame pixel parity is asserted. Other
+and shading still differ; environmental and ground shadows remain unverified.
+No full-frame pixel parity is asserted. Other
 vehicle and course selections reuse the A1 view diagnostically, without an
 observed original pose for those combinations. The three A1–A3 background
 comparisons remain exact for their respective captured raster cameras; they

@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-10** during **MCR-08**, following merged MCR-07
+Last updated **2026-11-11** during **MCR-08**, following merged MCR-07
 [PR #10](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10).
 
 ## Canonical reference
@@ -162,11 +162,13 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-Begin MCR-09 by tracing the original input and movement model and collecting
-synchronized state observations. Preserve the MCR-08 distinction between the
-captured A1 projection and diagnostic poses for other selections. Face
-visibility, lighting, occlusion, live wheel poses and complete frame parity
-remain open for later controlled comparisons.
+Continue the MCR-08 shadow and lighting follow-up before declaring the static
+scene ready for MCR-09. Environmental row-run treatment and the vehicle's
+ground shadow remain unverified in A1. Use the same-call before/after capture to attribute changed pixels and row codes,
+and trace the earlier road contribution before implementing either effect;
+see [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#shadow-follow-up-investigation-2026-11-11).
+Face visibility and lighting remain approximations. MCR-09 input and movement
+work remains subsequent.
 
 ## Open questions
 

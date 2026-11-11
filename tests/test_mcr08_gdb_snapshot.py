@@ -44,7 +44,7 @@ class Mcr08GdbSnapshotTest(unittest.TestCase):
         self.assertIn("MCR08_SCENE_VIEW", commands)
         self.assertIn("MCR08_VEHICLE_AFTER_RENDER", commands)
 
-    def test_projected_body_trace_uses_two_bounded_return_and_face_stops(self):
+    def test_projected_body_trace_captures_before_and_after_face_call(self):
         with tempfile.TemporaryDirectory() as directory:
             commands = trace.projected_body_snapshot_gdb_commands(
                 12345, pathlib.Path(directory)
@@ -57,6 +57,7 @@ class Mcr08GdbSnapshotTest(unittest.TestCase):
         self.assertEqual(breakpoints, [
             "break *0x00424278",
             "break *0x004242c8 if $mcr08_body_face_pending == 1",
+            "break *0x4242cd if $mcr08_body_face_pending == 2",
         ])
         lines = commands.splitlines()
         face_break_index = lines.index(breakpoints[1])
@@ -74,7 +75,8 @@ class Mcr08GdbSnapshotTest(unittest.TestCase):
             line for line in commands.splitlines()
             if line.startswith("dump binary memory ")
         ]
-        self.assertEqual(len(dump_lines), 9)
+        self.assertEqual(len(dump_lines), 13)
+        self.assertIn("MCR08_BODY_FACE_POST_CAPTURE=passed", commands)
         self.assertFalse(any("before-137a0.rgb565" in line for line in dump_lines))
         for line in dump_lines:
             fields = line.split()

@@ -365,3 +365,51 @@ course body sample, not a complete reconstruction of `FUN_00413700` or
 observed only before execution; lighting, face rasterization, nonzero wheel
 angles, body-origin linkage, camera equivalence, other vehicles, and other
 courses remain open.
+
+## Shadow follow-up investigation (2026-11-11)
+
+**Observed (static):** On the pinned executable, fresh Ghidra batch evidence
+`ev_506b0c8f3447bfcd2c0496abac4b262a0cee3ceb01c47446107413297d15a1d2`
+reconfirms `FUN_004137a0` (RVA `0x137a0`) transforms the row-run endpoints
+for mode 1 before face dispatch and then resolves the intermediate buffer.
+`FUN_004142e0` (RVA `0x142e0`, see instruction evidence cited in the
+appearance note) tests the row code against the mask and uses bit 0 to choose
+either the face-level palette ramp or level 5. This establishes a possible
+pixel treatment, not that the starting-grid shadow uses it in A1.
+`FUN_00413e40` (RVA `0x13e40`) uses signed normal components, a transformed
+orientation, a high-nibble backface exception and a clamped 5–31 light level.
+The transform inputs and per-face results have not been captured for this A1
+submission; the viewer remains approximate.
+
+**Observed (runtime):** The first
+follow-up run `20261111T033700Z-123993` reached the 198-record mode-1 state
+but timed out in GDB during the full target read. A second run
+`20261111T034229Z-127126` stopped at the new return breakpoint before the
+selected call and failed with an invalid pointer; it supplies no buffer
+comparison. The capture generator now gates that breakpoint and limits target
+reads to rows 190–249.
+
+The successful isolated run `20261111T034652Z-128359` records both sides of
+`FUN_004137a0` at call VA `0x4242c8` and return VA `0x4242cd`, in the same
+call and frame. It captured 198 projected records with the existing digest
+`02394bcc241df788b489e2b2954f12464e9050942376f03a41c5c39a2d72eac6`.
+The 640-word-pitch target rows 190–249 before and after have SHA-256
+`fc01f6daab0c04d7bdacfa43d208c0df6279811db3780804fb054c23a7de1751` and
+`3aa83b639b4c0d592962c10025176565ba283c263c582f94d8e079c000a4c42e`.
+The call changed 1,781 words, with inclusive bounds `(285,203)..(369,236)`;
+none lie outside the captured vehicle rectangle `[285,370) × [202,238)`.
+The pre-call and earlier post-transform target slices are byte-identical.
+A dark road region is already present before this face call. The intermediate
+buffer also changes; its pre/post SHA-256 values are
+`cd3a16ac228e0766ebc1db8b4bb91b59117f1e0612961bff706fb3550e916083` and
+`9c827c4e18362edc5491f1e7d5df649882bf64e9c3406a71bc596a27f2da2573`.
+These observations do not distinguish a ground shadow within the car rectangle
+from vehicle pixels or prove the provenance of the earlier dark road region.
+The local comparison is `analysis/raw/mcr08-race-scene/followup-same-call-before-after.png`.
+The Wine run was bounded and ended with status 124 after the successful GDB
+capture; this is not a clean game exit.
+
+**Unresolved:** A1 row codes and the attribution of darkened vehicle pixels
+remain unsampled. Trace the earlier same-frame course and scene boundaries,
+and capture per-face/run decisions to establish the ground and environmental
+shadow mechanisms. No visually plausible substitute has been added.

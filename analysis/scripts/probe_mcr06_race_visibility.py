@@ -4303,8 +4303,12 @@ def main() -> int:
             for artifact_name in (
                 "mcr08-projected-body-vertices.bin",
                 "mcr08-projected-body-vertices-before-faces.bin",
-                "mcr08-body-directdraw-at-13700-return.rgb565",
+                "mcr08-body-directdraw-rows190-249-at-13700-return.rgb565",
                 "mcr08-body-intermediate-at-13700-return.rgb565",
+                "mcr08-body-directdraw-rows190-249-before-faces.rgb565",
+                "mcr08-body-directdraw-rows190-249-after-faces.rgb565",
+                "mcr08-body-intermediate-before-faces.rgb565",
+                "mcr08-body-intermediate-after-faces.rgb565",
                 "mcr08-body-wheel-renderer-state.bin",
                 *(f"mcr08-body-matrix-{offset:x}.bin" for offset in (0x184, 0x1C4, 0x204, 0x244)),
             ):
@@ -4321,6 +4325,9 @@ def main() -> int:
             body_face_capture = any(
                 line == "MCR08_BODY_FACE_CALL_CAPTURE=passed" for line in body_events
             )
+            body_face_post = any(
+                line == "MCR08_BODY_FACE_POST_CAPTURE=passed" for line in body_events
+            )
             body_face_pre = any(
                 line.startswith("MCR08_FACE_CALL_PRE pc=") for line in body_events
             )
@@ -4334,7 +4341,7 @@ def main() -> int:
                 else None
             )
             body_complete = body_return_line is not None and (
-                (visible and body_face_capture)
+                (visible and body_face_capture and body_face_post)
                 or (visible is False and body_face_not_reached)
             )
             report["projected_body_trace"] = {
