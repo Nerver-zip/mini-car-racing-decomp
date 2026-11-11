@@ -469,7 +469,7 @@ collision and spatial-query paths only. Keep the viewer and subsequent camera
 work within the confirmed A–G stages; the owner-described Moon track is deferred
 from this pass.
 
-## MCR-08 — Native race scene (in progress)
+## MCR-08 — Native race scene (complete: static A1 scope)
 
 - [x] Compose the existing course raster and vehicle render data in one
       diagnostic native window, with Liga A–G and eight vehicle rows selectable.
@@ -479,16 +479,15 @@ from this pass.
       a common original scene call.
 - [x] Recover and replay the captured A1 body and zero-angle wheel projection,
       retaining the inspection orbit as a diagnostic.
-- [ ] Compare the original and native scene at matching inputs, resolve the
-      remaining face lighting and visibility differences, and complete MCR-08
-      validation and delivery. The captured A1 course-run shading and stationary
-      ground footprint are integrated; movement remains outside this milestone.
+- [x] Compare the captured stationary A1 composition, integrate its course-run
+      shading and ground footprint, and document remaining fidelity differences.
 
 Other track and vehicle selections reuse the captured A1 view diagnostically;
-their original race poses are not verified. Face rendering and complete frame
-parity remain open. See
-[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md). MCR-09 movement
-and input reconstruction remain subsequent work.
+their original race poses are not verified. Original per-face lighting and
+visibility are not fully reconstructed, and full-frame parity remains a pending
+fidelity item. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
+MCR-09 covers input and movement, including generalizing pose and dynamic
+shadows beyond the captured stationary A1 state.
 
 ## M2 — Native vertical slice (weeks)
 

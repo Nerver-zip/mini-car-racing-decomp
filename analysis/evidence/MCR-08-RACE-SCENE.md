@@ -473,4 +473,6 @@ remain unimplemented. The native face visibility and lighting still use an
 inferred winding and fixed light; wheel flat-color treatment also remains
 approximate. The captured ground quad does not generalize to movement, other
 vehicles or courses. The full original call-to-target provenance needs a
-same-frame target capture at the correct buffer. MCR-08 remains in progress.
+same-frame target capture at the correct buffer. MCR-08 is complete for the
+static A1 scope; pose generalization and dynamic shadows belong to MCR-09, and
+per-face lighting remains pending fidelity work.

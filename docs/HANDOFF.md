@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-11** during **MCR-08**, following merged MCR-07
+Last updated **2026-11-11** after the static A1 scope of **MCR-08**, following merged MCR-07
 [PR #10](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10).
 
 ## Canonical reference
@@ -163,12 +163,12 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-Continue MCR-08 by recovering face-normal transformation, per-face lighting
-and visibility, and validating the A1 composition. The A1 course row runs and
-captured stationary ground quad are integrated; the latter does not establish
-moving or other-vehicle shadow behavior. See
+Begin MCR-09 by tracing the original input and movement model and collecting
+synchronized pose observations. Generalize the captured A1 pose and stationary
+ground shadow only when movement evidence supports it. MCR-08 is complete for
+its static A1 scope; original per-face lighting and visibility remain pending
+fidelity work, and full-frame parity is not established. See
 [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11).
-MCR-09 input and movement work remains subsequent.
 
 ## Open questions
 

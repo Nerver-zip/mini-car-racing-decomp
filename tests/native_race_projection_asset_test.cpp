@@ -236,6 +236,17 @@ int main(int argc, char** argv) {
         std::count(shadow_pixels.begin(), shadow_pixels.end(), 0x7befU) != 539)
         return fail("A1 ground shadow footprint differs from captured target");
 
+    // FNV-1a over the row-major 640x460 binary changed-pixel mask. The
+    // expected value comes from the captured original pre-face target versus
+    // the original background replay, independently of this implementation.
+    std::uint64_t shadow_mask_hash = 14695981039346656037ULL;
+    for (const auto pixel : shadow_pixels) {
+        shadow_mask_hash ^= static_cast<std::uint64_t>(pixel != 0xffffU);
+        shadow_mask_hash *= 1099511628211ULL;
+    }
+    if (shadow_mask_hash != 0x74a67a716043d250ULL)
+        return fail("A1 ground shadow mask positions differ from captured target");
+
     std::cout << "PASS: all 198 projected XY/depth records, groups, and mode-1 bounds match the local B1 capture\n";
     return 0;
 }
