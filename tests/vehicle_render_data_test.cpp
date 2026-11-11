@@ -710,6 +710,26 @@ int main() {
                                 scanline_triangle.data(), 2U), 8, 8)),
                 "scanline helper rejects invalid viewport and polygon arity");
 
+    std::vector<std::byte> visibility_payload(4200U);
+    const auto put_visibility_u32 = [&](std::size_t at, std::uint32_t value) {
+        for (unsigned i = 0; i < 4; ++i)
+            visibility_payload[at+i] = static_cast<std::byte>((value >> (8U*i)) & 0xffU);
+    };
+    put_visibility_u32(16, 104); put_visibility_u32(20, 32);
+    put_visibility_u32(24, 1); put_visibility_u32(28, 36);
+    put_visibility_u32(40, 2); put_visibility_u32(44, 3);
+    put_visibility_u32(48, 4); put_visibility_u32(52, 5);
+    visibility_payload[56] = std::byte{1};
+    const auto decoded_visibility = mcr::render::decode_native_visibility_map(visibility_payload);
+    ok &= check(decoded_visibility && decoded_visibility->min_x == 2 &&
+                decoded_visibility->max_x == 2 && decoded_visibility->origin_y == 4 &&
+                decoded_visibility->row_limit == 0 && decoded_visibility->cells[0].code == 1,
+                "course visibility decoder accepts bounded single-cell grid");
+    visibility_payload[56] = std::byte{0xff};
+    put_visibility_u32(32, 4199);
+    ok &= check(!mcr::render::decode_native_visibility_map(visibility_payload),
+                "course visibility decoder rejects truncated span lists");
+
     std::array<mcr::render::NativeVisibilityCell, 2> solid_cells{};
     solid_cells[0].code = 4;
     solid_cells[1].code = 6;
@@ -732,6 +752,27 @@ int main() {
                     solid_result->rows[31][0].code == 4U &&
                     solid_result->rows[31][1].code == 6U,
                 "native visibility grid expands adjacent tile codes into ordered 32-pixel runs");
+
+    if (solid_result) {
+        ok &= check(mcr::render::native_visibility_mode1_code(*solid_result, 10, 64, 10) == 4U &&
+                    mcr::render::native_visibility_mode1_code(*solid_result, 10, 65, 10) == 6U &&
+                    !mcr::render::native_visibility_mode1_code(*solid_result, 10, 0, 9),
+                    "mode-1 row selection includes the transformed right boundary");
+    }
+
+    {
+        std::vector<std::uint16_t> pixels(16U, 0xffffU);
+        const std::array<mcr::render::NativeProjectedVertex, 4> square{{
+            {0,0,0,0}, {3*65536,0,0,0}, {3*65536,3,0,0}, {0,3,0,0}}};
+        mcr::render::NativeVisibilityRuns rows;
+        rows.rows.resize(3);
+        for (auto& row : rows.rows) row = {{0, 1, 0}, {1, 3, 1}};
+        ok &= check(mcr::render::apply_native_ground_shadow_rgb565(
+                        pixels, 4, 4, square, rows, 0, 1) &&
+                    pixels[0] == 0x7befU && pixels[1] == 0xffffU &&
+                    pixels[4] == 0x7befU && pixels[5] == 0xffffU,
+                    "ground shadow halves RGB565 only in unmasked spans");
+    }
 
     const mcr::render::NativeVisibilityGrid offset_grid{
         0, 0, 0, 0, 1U,

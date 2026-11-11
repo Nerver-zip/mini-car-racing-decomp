@@ -170,7 +170,9 @@ within signed 32-bit range under its documented host precision and rounding
 contract. A captured A1 queue point and view fields replay to the observed
 output; the associated scene camera arguments place that point at viewport
 center. The mode-1 projector replays all 198 captured body and wheel vertex
-records and their observed bounds. Native face visibility, shading and
+records and their observed bounds. The portable visibility decoder and run
+builder feed A1 pixel treatment and the captured stationary ground quad into
+the CPU race composition. Native face visibility, per-face lighting and
 combined-frame parity remain incomplete. See the
 [MCR-08 race-scene evidence](../analysis/evidence/MCR-08-RACE-SCENE.md) and
 the [function map](FUNCTION_MAP.md).

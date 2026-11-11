@@ -2,6 +2,7 @@
 
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_projection.hpp"
+#include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
@@ -64,6 +65,13 @@ public:
     void replace_race_projection(const NativePickerProjection& projection,
                                  bool viewport_clipping_succeeded);
     void clear_race_projection();
+    void replace_race_visibility(NativeVisibilityRuns runs, std::int32_t top,
+                                 std::uint16_t mask);
+    void clear_race_visibility();
+    void replace_race_ground_shadow(std::vector<NativeProjectedVertex> polygon,
+                                    NativeVisibilityRuns runs, std::int32_t top,
+                                    std::uint16_t mask);
+    void clear_race_ground_shadow();
     void replace_scene(const VehicleMesh& mesh,
                        const DiagnosticMaterial& material);
     void draw(const OrbitCamera& camera,

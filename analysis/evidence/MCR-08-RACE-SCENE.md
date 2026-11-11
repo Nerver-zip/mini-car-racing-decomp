@@ -409,7 +409,68 @@ The local comparison is `analysis/raw/mcr08-race-scene/followup-same-call-before
 The Wine run was bounded and ended with status 124 after the successful GDB
 capture; this is not a clean game exit.
 
-**Unresolved:** A1 row codes and the attribution of darkened vehicle pixels
-remain unsampled. Trace the earlier same-frame course and scene boundaries,
-and capture per-face/run decisions to establish the ground and environmental
-shadow mechanisms. No visually plausible substitute has been added.
+## A1 course visibility and ground footprint (2026-11-11)
+
+**Observed:** Isolated run `20261111T035710Z-131456` captured the A1
+`FUN_004137a0` pre-call row table at VA `0x4242c8` (RVA `0x242c8`). Its
+36 rows contain 122 triples: 55 code 0 and 67 code 1; group 0 selects mask
+`0x6`. The log SHA-256 is
+`983372230c38b95349f06954dcdd35f841ee7c843de959e6cc39e72624c894c8`.
+The portable DAT-0 grid decoder and `FUN_0044c0c0` run builder reproduce all
+122 captured triples exactly at camera `(5143,1925)` and bounds
+`[285,202,370,238]`. The instruction paths at VA `0x41476e`–`0x41479b`
+and `0x414c13`–`0x414c38` respectively suppress masked runs and select the
+level-5 color on bit 0 for textured and flat faces. Flag-1 runs cross the
+visible vehicle region. This supports the environmental darkening, although
+individual original texels have not been attributed to a particular span.
+
+The independently captured pre-face target differs from the exact A1 course
+background replay at 539 pixels, bounds `(315,215)..(372,232)`. Every changed
+pixel is the background RGB565 word with each channel halved. Static x86 at
+`FUN_00413a10` (RVA `0x13a10`) passes its cached quad to `FUN_00417050` (RVA
+`0x17050`); instructions at VA `0x41756a`–`0x417607` implement the RGB565
+channel-halving branch. Run `20261111T040451Z-133583` captured four projected
+quad records at the `0x423eb5` call: X 16.16 values
+`18800368,22843402,24471448,20428414`, Y values `233,214,222,241`;
+artifact SHA-256
+`7d02bd291f4522d60812aeeb999da647b981136bcfc2519b68c69c2299f863fc`.
+The attempted before/after target captures at that call were identical, so
+that attempt does not independently prove the call changed the target. The
+quad and separate pre-face capture have matching stationary A1 projection
+state but are not a same-frame pair.
+
+**Reconstructed:** The native A1 path decodes the DAT grid once, builds the
+captured body row runs, and applies the original flag mask and level-5 choice.
+It renders the captured stationary quad before faces with mask `0x7` and
+channel-halving. Its footprint overlaps all 539 changed original pixels, with
+zero false positives and zero misses in the compared road slice. This is a
+captured-state replay, not a recovered live-pose projection. Synthetic tests
+exercise run boundaries, masked pixels, channel packing and malformed data;
+the hash-bound local projection test checks representative row records and
+the 539-pixel footprint.
+
+The independently rendered native and original vehicle-rectangle comparison
+(85×36 pixels) has mean absolute RGB-channel error 10.06 and 639 exact pixels,
+versus 19.60 and 515 before this follow-up. The original and native captures
+are not frame-locked; this is a stationary-state diagnostic, not pixel parity.
+The local labelled crop is `analysis/raw/mcr08-race-scene/followup-final-crop.png`.
+
+Reproduce the bounded capture and native image with the canonical local media:
+
+```sh
+analysis/scripts/run-mcr03-wine.sh --smoke-only '/run/media/nerver/Asphalt Duell'
+python3 analysis/scripts/probe_mcr06_race_visibility.py \
+  --iso '/run/media/nerver/Asphalt Duell' --course initial \
+  --trace-map-call-entry --trace-projected-body \
+  --map-call-entry-after-runner-second 118
+xvfb-run -a -s '-screen 0 1280x800x24' env LIBGL_ALWAYS_SOFTWARE=1 \
+  build/dev/mcr_race_viewer --size 640 460 \
+  --capture analysis/raw/mcr08-race-scene/followup-ground.ppm
+```
+
+**Unresolved:** `FUN_00413e40` face-normal transformation and per-face levels
+remain unimplemented. The native face visibility and lighting still use an
+inferred winding and fixed light; wheel flat-color treatment also remains
+approximate. The captured ground quad does not generalize to movement, other
+vehicles or courses. The full original call-to-target provenance needs a
+same-frame target capture at the correct buffer. MCR-08 remains in progress.

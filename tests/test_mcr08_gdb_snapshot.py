@@ -58,11 +58,13 @@ class Mcr08GdbSnapshotTest(unittest.TestCase):
             "break *0x00424278",
             "break *0x004242c8 if $mcr08_body_face_pending == 1",
             "break *0x4242cd if $mcr08_body_face_pending == 2",
+            "break *0x423eb5 if *(int *)($ecx + 0x48) == 198",
+            "break *0x423eba if $mcr08_quad_pending == 1",
         ])
         lines = commands.splitlines()
         face_break_index = lines.index(breakpoints[1])
         self.assertEqual(lines[face_break_index - 1], "end")
-        self.assertEqual(lines[-2:], ["end", "continue"])
+        self.assertEqual(lines[-2:], ["set $mcr08_quad_pending = 0", "continue"])
         self.assertGreater(lines.index("continue", face_break_index), face_break_index)
         self.assertIn("MCR08_PROJECTED_BODY_RETURN", commands)
         self.assertIn("MCR08_FACE_CALL_PRE", commands)
@@ -75,7 +77,7 @@ class Mcr08GdbSnapshotTest(unittest.TestCase):
             line for line in commands.splitlines()
             if line.startswith("dump binary memory ")
         ]
-        self.assertEqual(len(dump_lines), 13)
+        self.assertEqual(len(dump_lines), 17)
         self.assertIn("MCR08_BODY_FACE_POST_CAPTURE=passed", commands)
         self.assertFalse(any("before-137a0.rgb565" in line for line in dump_lines))
         for line in dump_lines:

@@ -7,6 +7,7 @@
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_renderer.hpp"
+#include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/scene_state.hpp"
@@ -79,6 +80,7 @@ struct LoadedCourse {
     app::CourseRasterStartSource camera_source{
         app::CourseRasterStartSource::empty_map_fallback};
     render::AsphaltDuellCourseTileMapImage raster;
+    std::optional<render::NativeVisibilityMap> visibility;
 };
 
 struct LoadedVehicle {
@@ -242,6 +244,10 @@ void print_usage(std::ostream& out, const char* executable) {
             std::to_string(static_cast<int>(error.code)) + ")");
     }
     result.payload = *payload;
+    if (resource_id == canonical_course_resource) {
+        result.visibility = render::decode_native_visibility_map(result.encoded);
+        if (!result.visibility) throw std::runtime_error("A1 visibility grid decode failed");
+    }
     const auto start = app::course_raster_start(resource_id, result.payload,
                                                 raster_width, raster_height);
     result.camera = start.position;
@@ -510,9 +516,34 @@ int run(const Options& options) {
 
     const auto refresh_race_projection = [&] {
         renderer.clear_race_projection();
+        renderer.clear_race_visibility();
+        renderer.clear_race_ground_shadow();
         active_race_projection = vehicle.race_projection;
         if (active_race_projection) {
             renderer.replace_race_projection(*active_race_projection, true);
+            if (course.resource_id == canonical_course_resource &&
+                vehicle.model == canonical_vehicle_model &&
+                vehicle.variant == canonical_vehicle_variant && course.visibility) {
+                const auto& b = active_race_projection->bounds;
+                auto runs = render::build_native_visibility_runs(
+                    course.visibility->grid(),
+                    {b.x_origin, b.y_origin, b.x_origin + b.width / 2,
+                     b.y_origin + b.height}, course.camera[0], course.camera[1]);
+                const auto* decoded = std::get_if<render::NativeVisibilityRuns>(&runs);
+                if (!decoded) throw std::runtime_error("A1 visibility runs failed");
+                renderer.replace_race_visibility(*decoded, b.y_origin, 0x6U);
+                // Four projected records captured from FUN_00413a10's A1
+                // zero-angle quad. This is a single stationary-state replay.
+                std::vector<render::NativeProjectedVertex> shadow_quad{
+                    {18800368, 233, 0, 0}, {22843402, 214, 0, 0},
+                    {24471448, 222, 0, 0}, {20428414, 241, 0, 0}};
+                auto shadow_runs = render::build_native_visibility_runs(
+                    course.visibility->grid(), {286, 214, 374, 241},
+                    course.camera[0], course.camera[1]);
+                const auto* ground = std::get_if<render::NativeVisibilityRuns>(&shadow_runs);
+                if (!ground) throw std::runtime_error("A1 ground visibility runs failed");
+                renderer.replace_race_ground_shadow(std::move(shadow_quad), *ground, 214, 0x7U);
+            }
         }
     };
 

@@ -126,6 +126,7 @@ struct ScanlineCpuFace {
     std::array<std::int16_t, 4> u{};
     std::array<std::int16_t, 4> v{};
     std::array<std::uint8_t, 3> flat_rgb{};
+    std::array<std::uint8_t, 3> shadow_flat_rgb{};
     std::uint8_t corner_count{};
     std::int32_t texture_layer{-1};
     std::int32_t shade_level{31};
@@ -304,6 +305,13 @@ struct NativeRenderer::Impl {
     std::size_t background_height{};
     std::vector<std::uint16_t> background_pixels;
     std::optional<NativePickerProjection> race_projection;
+    std::optional<NativeVisibilityRuns> race_visibility;
+    std::int32_t race_visibility_top{};
+    std::uint16_t race_visibility_mask{};
+    std::optional<NativeVisibilityRuns> ground_shadow_runs;
+    std::vector<NativeProjectedVertex> ground_shadow_polygon;
+    std::int32_t ground_shadow_top{};
+    std::uint16_t ground_shadow_mask{};
     bool race_projection_clipping_succeeded{};
     GLuint texture_vao{};
     GLuint texture_vbo{};
@@ -506,6 +514,8 @@ struct NativeRenderer::Impl {
             scanline_face.texture_layer = texture_layer;
             scanline_face.shade_level = shade_level;
             scanline_face.flat_rgb = flat_rgb;
+            scanline_face.shadow_flat_rgb = expand_native_face_color(
+                observed_wine_rgb565_pixel_format(), raw, 5U);
             for (std::size_t corner = 0; corner < face.corner_count; ++corner) {
                 scanline_face.positions[corner] = viewer_position(
                     mesh, face.vertex_indices[corner]);
@@ -699,6 +709,7 @@ struct NativeRenderer::Impl {
                             static_cast<std::uint8_t>(std::lround(color[1] * 255.0F)),
                             static_cast<std::uint8_t>(std::lround(color[2] * 255.0F)),
                         };
+                        scanline_face.shadow_flat_rgb = scanline_face.flat_rgb;
                         scanline_face.wheel = true;
                         for (std::size_t face_corner = 0;
                              face_corner < face.corner_count; ++face_corner) {
@@ -977,6 +988,10 @@ struct NativeRenderer::Impl {
                 }
             }
         }
+        if (race_projection_enabled && ground_shadow_runs &&
+            !apply_native_ground_shadow_rgb565(resolved_pixels, surface_width, surface_height,
+                ground_shadow_polygon, *ground_shadow_runs, ground_shadow_top, ground_shadow_mask))
+            throw std::runtime_error("race ground shadow exceeds its bounded surface or runs");
         scanline_geometry_pixels = 0U;
 
         std::vector<std::size_t> face_order;
@@ -1148,7 +1163,15 @@ struct NativeRenderer::Impl {
                     if (!race_projection_enabled &&
                         *interpolated_depth > depth[pixel]) continue;
 
-                    std::array<std::uint8_t, 3> color = face.flat_rgb;
+                    std::uint16_t run_code = 0;
+                    if (race_projection_enabled && race_visibility) {
+                        const auto code = native_visibility_mode1_code(
+                            *race_visibility, race_visibility_top, x, span.y);
+                        if (!code || (*code & race_visibility_mask) != 0U) continue;
+                        run_code = *code;
+                    }
+                    std::array<std::uint8_t, 3> color = (run_code & 1U) != 0U
+                        ? face.shadow_flat_rgb : face.flat_rgb;
                     if (face.texture_layer >= 0) {
                         const auto layer = static_cast<std::size_t>(face.texture_layer);
                         if (layer >= scene->scanline_textures.size()) continue;
@@ -1168,7 +1191,7 @@ struct NativeRenderer::Impl {
                         if (palette_index >= palette_width) continue;
                         const auto palette_offset =
                             (static_cast<std::size_t>(std::clamp(
-                                 face.shade_level, 0, 31)) * palette_width +
+                                 (run_code & 1U) != 0U ? 5 : face.shade_level, 0, 31)) * palette_width +
                              palette_index) * 3U;
                         color = {scene->scanline_palette[palette_offset],
                                  scene->scanline_palette[palette_offset + 1U],
@@ -1435,6 +1458,32 @@ void NativeRenderer::replace_race_projection(
 void NativeRenderer::clear_race_projection() {
     impl_->race_projection.reset();
     impl_->race_projection_clipping_succeeded = false;
+}
+
+void NativeRenderer::replace_race_visibility(NativeVisibilityRuns runs,
+                                             std::int32_t top,
+                                             std::uint16_t mask) {
+    impl_->race_visibility = std::move(runs);
+    impl_->race_visibility_top = top;
+    impl_->race_visibility_mask = mask;
+}
+
+void NativeRenderer::clear_race_visibility() {
+    impl_->race_visibility.reset();
+}
+
+void NativeRenderer::replace_race_ground_shadow(
+    std::vector<NativeProjectedVertex> polygon, NativeVisibilityRuns runs,
+    std::int32_t top, std::uint16_t mask) {
+    impl_->ground_shadow_polygon = std::move(polygon);
+    impl_->ground_shadow_runs = std::move(runs);
+    impl_->ground_shadow_top = top;
+    impl_->ground_shadow_mask = mask;
+}
+
+void NativeRenderer::clear_race_ground_shadow() {
+    impl_->ground_shadow_runs.reset();
+    impl_->ground_shadow_polygon.clear();
 }
 
 void NativeRenderer::replace_scene(const VehicleMesh& mesh,

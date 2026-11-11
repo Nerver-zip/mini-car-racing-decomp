@@ -1,6 +1,7 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/native_projection.hpp"
+#include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
 
 #include <algorithm>
@@ -201,6 +202,39 @@ int main(int argc, char** argv) {
         placed.bounds.width != 170 || placed.bounds.height != 36) {
         return fail("mode-1 viewport placement did not match the captured rectangle");
     }
+
+    const auto course_extent = index->entry(0U);
+    if (!course_extent) return fail("A1 course resource is absent");
+    std::vector<std::byte> course_bytes(course_extent->length);
+    if (!read_exact(dat_stream, course_bytes, course_extent->offset))
+        return fail("could not read A1 course visibility data");
+    const auto grid = mcr::render::decode_native_visibility_map(course_bytes);
+    if (!grid) return fail("A1 visibility grid decode failed");
+    const auto runs_result = mcr::render::build_native_visibility_runs(
+        grid->grid(), {285, 202, 370, 238}, 5143, 1925);
+    const auto* runs = std::get_if<mcr::render::NativeVisibilityRuns>(&runs_result);
+    if (!runs || runs->rows.size() < 36U) return fail("A1 visibility rows failed");
+    // Numerically captured at the 20261111T035710Z-131456 pre-face stop.
+    const auto& row24 = runs->rows[24];
+    const auto& row35 = runs->rows[35];
+    if (row24.size() != 3U || row24[0].left_x != 265 || row24[0].right_x != 297 ||
+        row24[0].code != 1 || row24[1].right_x != 318 || row24[1].code != 1 ||
+        row24[2].right_x != 393 || row24[2].code != 0 || row35.size() != 5U ||
+        row35[0].right_x != 293 || row35[0].code != 0 || row35[3].right_x != 350 ||
+        row35[3].code != 1 || row35[4].code != 0)
+        return fail("A1 visibility rows differ from captured run records");
+
+    auto shadow_runs_result = mcr::render::build_native_visibility_runs(
+        grid->grid(), {286, 214, 374, 241}, 5143, 1925);
+    const auto* shadow_runs = std::get_if<mcr::render::NativeVisibilityRuns>(&shadow_runs_result);
+    const std::array<mcr::render::NativeProjectedVertex, 4> shadow_quad{{
+        {18800368, 233, 0, 0}, {22843402, 214, 0, 0},
+        {24471448, 222, 0, 0}, {20428414, 241, 0, 0}}};
+    std::vector<std::uint16_t> shadow_pixels(640U * 460U, 0xffffU);
+    if (!shadow_runs || !mcr::render::apply_native_ground_shadow_rgb565(
+            shadow_pixels, 640, 460, shadow_quad, *shadow_runs, 214, 7) ||
+        std::count(shadow_pixels.begin(), shadow_pixels.end(), 0x7befU) != 539)
+        return fail("A1 ground shadow footprint differs from captured target");
 
     std::cout << "PASS: all 198 projected XY/depth records, groups, and mode-1 bounds match the local B1 capture\n";
     return 0;

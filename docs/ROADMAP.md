@@ -480,8 +480,9 @@ from this pass.
 - [x] Recover and replay the captured A1 body and zero-angle wheel projection,
       retaining the inspection orbit as a diagnostic.
 - [ ] Compare the original and native scene at matching inputs, resolve the
-      environmental and ground-shadow mechanisms, and complete MCR-08
-      validation and delivery.
+      remaining face lighting and visibility differences, and complete MCR-08
+      validation and delivery. The captured A1 course-run shading and stationary
+      ground footprint are integrated; movement remains outside this milestone.
 
 Other track and vehicle selections reuse the captured A1 view diagnostically;
 their original race poses are not verified. Face rendering and complete frame

@@ -31,7 +31,8 @@ eGames Mini Car Racing remains out of scope
   zero-angle vehicle and view now drive the mode-1 projection; all 198 body
   and wheel vertices reproduce the captured transformed coordinates. Other
   selections reuse that view as a diagnostic, not an observed race pose.
-  Face visibility and shading remain approximations. See
+  A1 course runs and the captured stationary ground footprint are integrated;
+  face visibility and per-face lighting remain approximations. See
   [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
@@ -162,13 +163,12 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-Continue the MCR-08 shadow and lighting follow-up before declaring the static
-scene ready for MCR-09. Environmental row-run treatment and the vehicle's
-ground shadow remain unverified in A1. Use the same-call before/after capture to attribute changed pixels and row codes,
-and trace the earlier road contribution before implementing either effect;
-see [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#shadow-follow-up-investigation-2026-11-11).
-Face visibility and lighting remain approximations. MCR-09 input and movement
-work remains subsequent.
+Continue MCR-08 by recovering face-normal transformation, per-face lighting
+and visibility, and validating the A1 composition. The A1 course row runs and
+captured stationary ground quad are integrated; the latter does not establish
+moving or other-vehicle shadow behavior. See
+[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11).
+MCR-09 input and movement work remains subsequent.
 
 ## Open questions
 
