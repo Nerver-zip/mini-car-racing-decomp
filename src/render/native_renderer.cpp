@@ -394,6 +394,9 @@ struct NativeRenderer::Impl {
             glEnableVertexAttribArray(1);
             glBindVertexArray(0);
             glEnable(GL_DEPTH_TEST);
+            // RGB565 and palette samples are already display-encoded values.
+            // Do not apply a linear-to-sRGB transfer when presenting them.
+            glDisable(GL_FRAMEBUFFER_SRGB);
             glDepthFunc(GL_LEQUAL);
             glDisable(GL_CULL_FACE);
             glClearColor(0.055F, 0.070F, 0.090F, 1.0F);

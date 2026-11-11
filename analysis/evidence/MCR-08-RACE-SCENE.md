@@ -202,11 +202,32 @@ face-level depth ordering; exact original normal/flag handling, lighting,
 occlusion and full-frame parity remain open. Other vehicles and tracks use the
 same A1 view as a diagnostic, with their original camera/pose unverified.
 
+### Display transfer correction
+
+The first native comparison applied an additional linear-to-sRGB framebuffer
+conversion to values that already represented the RGB565 display colors. At
+background pixel `(100,300)`, the decoded RGB565 word `0x528a` and original
+screenshot expand to approximately `(82,81,82)`, while the earlier native
+capture displayed `(154,153,154)`. Explicitly disabling
+`GL_FRAMEBUFFER_SRGB` in the native vehicle and track renderers restores the
+captured native pixel to `(82,81,82)` without changing the RGB565 compositor.
+In the 640×460 native capture, outside the vehicle rectangle, 203,487 of
+291,340 RGB pixels equal bit-replicated RGB565 expansion exactly; every
+channel is within one level. Expansion and display quantization account for
+the stated tolerance. The original and native full-frame screenshots remain
+separate captures, so this does not establish full-frame or vehicle parity.
+The updated local comparison panels are
+`analysis/raw/mcr08-race-scene/a1-original-native-display-fixed.png` and
+`analysis/raw/mcr08-race-scene/a1-vehicle-display-fixed.png`. The native
+renderer smoke tests now include an RGB565 midtone in both direct and
+scanline presentation, and the track renderer tests its raster presentation.
+
 The final local comparison panels are
 `analysis/raw/mcr08-race-scene/a1-original-native-comparison.png` and
 `analysis/raw/mcr08-race-scene/a1-vehicle-crop-comparison.png`. Both label the
 original screenshot and the native result; they retain the timing limitation
-above. The native vehicle is visibly brighter. In addition to the projection
+above. That earlier native capture was visibly brighter before the display
+transfer correction described above. In addition to the projection
 comparison, all eight model rows at variant 8 and courses A2 and G5 were
 captured with Xvfb/Mesa. An isolated keyboard run changed model and course,
 changed the diagnostic culling mode, and reset to A1/model 2 and the normal

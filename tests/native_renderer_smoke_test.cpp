@@ -50,7 +50,7 @@ int main() {
             return 1;
         }
 
-        const std::array<std::uint16_t, 2U> background_rgb565{0xf800U, 0x001fU};
+        const std::array<std::uint16_t, 2U> background_rgb565{0x528aU, 0x001fU};
         renderer.replace_background_rgb565(2U, 1U, background_rgb565);
         frame.show_texture_atlas = false;
         renderer.draw(camera, frame);
@@ -62,7 +62,7 @@ int main() {
                 composed_pixels[offset], composed_pixels[offset + 1U],
                 composed_pixels[offset + 2U]};
         };
-        if (pixel_at(20, 50) != std::array<std::uint8_t, 3U>{255U, 0U, 0U} ||
+        if (pixel_at(20, 50) != std::array<std::uint8_t, 3U>{82U, 81U, 82U} ||
             pixel_at(300, 50) != std::array<std::uint8_t, 3U>{0U, 0U, 255U} ||
             pixel_at(20, 10) == std::array<std::uint8_t, 3U>{255U, 0U, 0U} ||
             pixel_at(20, 10) == std::array<std::uint8_t, 3U>{0U, 0U, 255U}) {
@@ -88,7 +88,7 @@ int main() {
                 composed_scanline[offset + 2U]};
         };
         if (renderer.read_geometry_coverage_pixels(frame.width, frame.height) < 100U ||
-            scanline_pixel_at(20, 50) != std::array<std::uint8_t, 3U>{255U, 0U, 0U} ||
+            scanline_pixel_at(20, 50) != std::array<std::uint8_t, 3U>{82U, 81U, 82U} ||
             scanline_pixel_at(300, 50) != std::array<std::uint8_t, 3U>{0U, 0U, 255U}) {
             std::cerr << "scanline vehicle did not preserve the RGB565 underlay\n";
             return 1;
