@@ -3,8 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <optional>
 #include <variant>
 #include <vector>
+#include "mcr/render/native_scanline.hpp"
 
 namespace mcr::render {
 
@@ -39,6 +41,20 @@ struct NativeVisibilityGrid {
 };
 
 // Projected bounds are inclusive, as supplied to the native run builder.
+// Owned course-grid data decoded from the original resource. Bounds are
+// converted from the payload's exclusive maxima to the run builder's limits.
+struct NativeVisibilityMap {
+    std::int32_t min_x{}, max_x{}, origin_y{}, row_limit{};
+    std::size_t stride{};
+    std::vector<NativeVisibilityCell> cells;
+    [[nodiscard]] NativeVisibilityGrid grid() const noexcept {
+        return {min_x, max_x, origin_y, row_limit, stride, cells};
+    }
+};
+
+[[nodiscard]] std::optional<NativeVisibilityMap> decode_native_visibility_map(
+    std::span<const std::byte> payload);
+
 struct NativeVisibilityBounds {
     std::int32_t left{};
     std::int32_t top{};
@@ -61,6 +77,19 @@ struct NativeVisibilityRuns {
     std::vector<std::vector<NativeVisibilityRun>> rows;
 };
 
+// Mode-1 scanlines operate at twice the horizontal target resolution. The
+// original consumer includes the transformed right endpoint when selecting a run.
+[[nodiscard]] std::optional<std::uint16_t> native_visibility_mode1_code(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x2,
+    std::int32_t y) noexcept;
+
+// Apply the RGB565 half-intensity branch of FUN_00417050 to a projected
+// polygon and its row runs. This is a bounded software surface operation.
+[[nodiscard]] bool apply_native_ground_shadow_rgb565(
+    std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
+    std::span<const NativeProjectedVertex> polygon,
+    const NativeVisibilityRuns& runs, std::int32_t top, std::uint16_t mask);
+
 enum class NativeVisibilityRunError {
     invalid_bounds,
     invalid_grid,
@@ -80,8 +109,8 @@ using NativeVisibilityRunResult =
 // Each output interval is left-inclusive/right-exclusive and carries the
 // source 16-bit run code. Clear gaps are emitted with code zero. The default
 // row limit is the 128 intervals supported by the main-view caller's 0x180
-// 16-bit-word buffer. This helper does not build the visibility asset or
-// reproduce the DirectDraw face consumer.
+// 16-bit-word buffer. The mode-1 helpers below model the bounded consumers;
+// this does not establish behavior for unobserved modes or cameras.
 [[nodiscard]] NativeVisibilityRunResult build_native_visibility_runs(
     const NativeVisibilityGrid& grid, NativeVisibilityBounds bounds,
     std::int32_t offset_x, std::int32_t offset_y,

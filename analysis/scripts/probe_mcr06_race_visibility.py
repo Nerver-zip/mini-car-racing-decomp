@@ -664,6 +664,27 @@ def parse_scene_array_snapshot(
     snapshot_passed = snapshot_line is not None and snapshot_line.startswith(
         "MCR07_SCENE_ARRAY_SNAPSHOT=passed"
     )
+    mcr08_events = [
+        line.strip()
+        for line in debug_text.splitlines()
+        if line.startswith("MCR08_")
+    ]
+    mcr08_artifacts = {}
+    for name in (
+        "mcr08-scene-view-matrix-f32.bin",
+        "mcr08-scene-view-offset-f32.bin",
+        "mcr08-vehicle-matrix-184-f32.bin",
+        "mcr08-vehicle-matrix-1c4-f32.bin",
+        "mcr08-vehicle-matrix-204-f32.bin",
+        "mcr08-vehicle-matrix-244-f32.bin",
+        "mcr08-composed-frame.ppm",
+    ):
+        artifact_path = run_dir / name
+        mcr08_artifacts[name] = {
+            "status": "captured" if artifact_path.is_file() else "missing",
+            "bytes": artifact_path.stat().st_size if artifact_path.is_file() else 0,
+            "sha256": sha256(artifact_path.read_bytes()) if artifact_path.is_file() else None,
+        }
     all_categories_captured = all(
         item.get("status") == "captured" for item in categories.values()
     )
@@ -671,9 +692,12 @@ def parse_scene_array_snapshot(
         "status": "captured" if snapshot_passed and all_categories_captured else "partial",
         "marker": snapshot_line,
         "categories": categories,
+        "mcr08_events": mcr08_events,
+        "mcr08_artifacts": mcr08_artifacts,
         "capture_boundary": (
-            "per-view arrays after FUN_00423a20 projection, at the call to "
-            "FUN_00423c50 (VA 0x421880)"
+            "per-view arrays after FUN_00423a20 projection at VA 0x421880; optional "
+            "MCR-08 evidence records the same-iteration tile call, scene view and "
+            "vehicle state, post-FUN_00416f50 matrices, and Xvfb root at Flip return"
         ),
     }
 
@@ -3294,6 +3318,7 @@ def race_command(
     visibility_timeline: bool = False,
     trace_map_call_entry: bool = False,
     trace_scene_arrays: bool = False,
+    trace_projected_body: bool = False,
     map_call_entry_after_runner_second: int | None = None,
     trace_map_call_entry_during_drive: bool = False,
     map_call_entry_drive_after_second: int | None = None,
@@ -3466,14 +3491,27 @@ def race_command(
     command.append(str(iso.resolve()))
     environment = os.environ.copy()
     environment["MCR07_SCENE_ARRAY_TRACE"] = "1" if trace_scene_arrays else "0"
-    if trace_scene_arrays:
+    environment["MCR08_PROJECTED_BODY_TRACE"] = "1" if trace_projected_body else "0"
+    scene_composition_trace = (
+        environment.get("MCR08_SCENE_COMPOSITION_TRACE") == "1"
+    )
+    if trace_scene_arrays or trace_projected_body:
         effective_gate_second = (
             int(map_call_entry_after_runner_second or 0) + schedule_shift
         )
-        timeout_seconds = min(
-            180,
-            max(capture_second + 12, effective_gate_second + 15),
-        )
+        if scene_composition_trace or trace_projected_body:
+            # The first MCR-08 attempt was killed at the 142-second derived
+            # limit before the scene-boundary breakpoint fired. Keep the
+            # longer, still-bounded debugger window scoped to this opt-in trace.
+            timeout_seconds = min(
+                185,
+                max(capture_second + 55, effective_gate_second + 45),
+            )
+        else:
+            timeout_seconds = min(
+                180,
+                max(capture_second + 12, effective_gate_second + 15),
+            )
     elif (
         trace_map_call_entry
         and map_call_entry_after_runner_second is not None
@@ -3766,6 +3804,14 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--trace-projected-body",
+        action="store_true",
+        help=(
+            "after the active-race gate on the initial course, capture the first "
+            "FUN_00413700 projected mesh return and its FUN_004137a0 face-call inputs"
+        ),
+    )
+    parser.add_argument(
         "--map-call-entry-after-runner-second",
         type=int,
         help=(
@@ -3820,11 +3866,22 @@ def main() -> int:
         parser.error("--trace-map-call-entry cannot be combined with --drive-forward")
     if args.trace_scene_arrays and not args.trace_map_call_entry:
         parser.error("--trace-scene-arrays requires --trace-map-call-entry")
+    if args.trace_projected_body and not args.trace_map_call_entry:
+        parser.error("--trace-projected-body requires --trace-map-call-entry")
+    if args.trace_scene_arrays and args.trace_projected_body:
+        parser.error("choose one of --trace-scene-arrays or --trace-projected-body")
     if args.trace_scene_arrays and args.course != "initial":
         parser.error("--trace-scene-arrays is currently scoped to the initial course")
     if args.trace_scene_arrays and args.map_call_entry_after_runner_second is None:
         parser.error(
             "--trace-scene-arrays requires --map-call-entry-after-runner-second "
+            "so its active-race gate follows the course start"
+        )
+    if args.trace_projected_body and args.course != "initial":
+        parser.error("--trace-projected-body is currently scoped to the initial course")
+    if args.trace_projected_body and args.map_call_entry_after_runner_second is None:
+        parser.error(
+            "--trace-projected-body requires --map-call-entry-after-runner-second "
             "so its active-race gate follows the course start"
         )
     if (
@@ -3942,6 +3999,7 @@ def main() -> int:
         visibility_timeline=args.visibility_timeline,
         trace_map_call_entry=args.trace_map_call_entry,
         trace_scene_arrays=args.trace_scene_arrays,
+        trace_projected_body=args.trace_projected_body,
         map_call_entry_after_runner_second=(
             args.map_call_entry_after_runner_second
         ),
@@ -4152,9 +4210,10 @@ def main() -> int:
             ),
             "active_race_clock_gate": active_race_clock_gate,
             "map_helper_call_entry_requested": (
-                args.trace_map_call_entry
+                (args.trace_map_call_entry and not args.trace_projected_body)
                 or args.trace_map_call_entry_during_drive
             ),
+            "projected_body_trace_requested": args.trace_projected_body,
             "map_helper_call_entry_during_drive_requested": (
                 args.trace_map_call_entry_during_drive
             ),
@@ -4232,6 +4291,90 @@ def main() -> int:
     if args.trace_map_call_entry or args.trace_map_call_entry_during_drive:
         debug_log = run_dir / "map-call-entry.log"
         debug_text = debug_log.read_text(errors="replace") if debug_log.is_file() else ""
+        if args.trace_projected_body:
+            body_events = [
+                line.strip()
+                for line in debug_text.splitlines()
+                if line.startswith("MCR08_PROJECTED_BODY_")
+                or line.startswith("MCR08_FACE_")
+                or line.startswith("MCR08_BODY_")
+            ]
+            body_artifacts = {}
+            for artifact_name in (
+                "mcr08-projected-body-vertices.bin",
+                "mcr08-projected-body-vertices-before-faces.bin",
+                "mcr08-body-directdraw-rows190-249-at-13700-return.rgb565",
+                "mcr08-body-intermediate-at-13700-return.rgb565",
+                "mcr08-body-directdraw-rows190-249-before-faces.rgb565",
+                "mcr08-body-directdraw-rows190-249-after-faces.rgb565",
+                "mcr08-body-intermediate-before-faces.rgb565",
+                "mcr08-body-intermediate-after-faces.rgb565",
+                "mcr08-body-wheel-renderer-state.bin",
+                *(f"mcr08-body-matrix-{offset:x}.bin" for offset in (0x184, 0x1C4, 0x204, 0x244)),
+            ):
+                artifact_path = run_dir / artifact_name
+                body_artifacts[artifact_name] = {
+                    "status": "captured" if artifact_path.is_file() else "missing",
+                    "bytes": artifact_path.stat().st_size if artifact_path.is_file() else 0,
+                    "sha256": sha256(artifact_path.read_bytes()) if artifact_path.is_file() else None,
+                }
+            body_return_line = next(
+                (line for line in body_events if line.startswith("MCR08_PROJECTED_BODY_RETURN ")),
+                None,
+            )
+            body_face_capture = any(
+                line == "MCR08_BODY_FACE_CALL_CAPTURE=passed" for line in body_events
+            )
+            body_face_post = any(
+                line == "MCR08_BODY_FACE_POST_CAPTURE=passed" for line in body_events
+            )
+            body_face_pre = any(
+                line.startswith("MCR08_FACE_CALL_PRE pc=") for line in body_events
+            )
+            body_face_not_reached = any(
+                line == "MCR08_FACE_CALL_PRE=not_reached reason=FUN_00413700_returned_invisible"
+                for line in body_events
+            )
+            visible = (
+                ("visible=1" in body_return_line)
+                if body_return_line is not None
+                else None
+            )
+            body_complete = body_return_line is not None and (
+                (visible and body_face_capture and body_face_post)
+                or (visible is False and body_face_not_reached)
+            )
+            report["projected_body_trace"] = {
+                "status": (
+                    "captured"
+                    if body_complete
+                    else "partial"
+                    if body_return_line
+                    else "not_captured"
+                ),
+                "body_return_captured": body_return_line is not None,
+                "visible": visible,
+                "face_call_observed": body_face_pre,
+                "face_call_status": (
+                    "captured"
+                    if body_face_capture
+                    else "not_reached_invisible"
+                    if body_face_not_reached
+                    else "observed_partial"
+                    if body_face_pre
+                    else "missing"
+                    if visible
+                    else "not_applicable"
+                ),
+                "return_site_va": "0x424278",
+                "face_call_site_va": "0x4242c8",
+                "events": body_events,
+                "artifacts": body_artifacts,
+                "capture_boundary": (
+                    "post-FUN_00413700 projected vertices and clip result, then "
+                    "pre-FUN_004137a0 face-call arguments; not a post-face draw capture"
+                ),
+            }
         observed_call = parse_map_call_entry(
             debug_text,
             movement_input_sent=args.trace_map_call_entry_during_drive,
@@ -4396,6 +4539,7 @@ def main() -> int:
                     "MCR07_SCENE_ARRAY_CALLSITE",
                     "MCR07_SCENE_ARRAY_CAPTURE ",
                     "MCR07_SCENE_ARRAY_SNAPSHOT=",
+                    "MCR08_",
                 ))
             ],
         }
@@ -4537,8 +4681,11 @@ def main() -> int:
     )
     print((report["runner_result"] or "").strip())
     if (
-        args.trace_map_call_entry or args.trace_map_call_entry_during_drive
+        (args.trace_map_call_entry and not args.trace_projected_body)
+        or args.trace_map_call_entry_during_drive
     ) and report["map_helper_call_entry"]["status"] != "captured":
+        return 3
+    if args.trace_projected_body and report.get("projected_body_trace", {}).get("status") != "captured":
         return 3
     if (
         args.trace_map_loader_before_course_confirm

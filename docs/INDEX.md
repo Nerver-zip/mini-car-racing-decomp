@@ -110,6 +110,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md) | MCR-06 appearance evidence (large; search by `FUN_` name). |
 | [analysis/evidence/MCR-06-STAGE-MATRIX.md](../analysis/evidence/MCR-06-STAGE-MATRIX.md) | 104-resource stage matrix: one generator-owned marked block plus hand-maintained dated evidence; regeneration refuses to overwrite manual content. |
 | [analysis/evidence/MCR-07-COURSE-WORLD.md](../analysis/evidence/MCR-07-COURSE-WORLD.md) | Course loader and spatial consumers, visible tile-raster implementation, one-state runtime comparison, and remaining gaps. |
+| [analysis/evidence/MCR-08-RACE-SCENE.md](../analysis/evidence/MCR-08-RACE-SCENE.md) | Race-scene composition evidence, integration plan, and remaining camera and pose questions. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
 
 ## Architecture decisions

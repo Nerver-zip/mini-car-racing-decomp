@@ -1,6 +1,6 @@
 ---
 title: "Architecture Assessment"
-summary: "Current architecture reference after MCR-07: what the code layout confirms, library and viewer boundaries, evidence-bound platform constraints, open questions and proposed components. Consult before adding subsystems or platform interfaces."
+summary: "Current architecture reference through the provisional MCR-08 race-scene composition: code layout, library and viewer boundaries, evidence-bound constraints, open questions and proposed components."
 category: architecture
 status: current
 tags:
@@ -12,15 +12,17 @@ tags:
 # Architecture assessment
 
 > **Current milestone state:** see [HANDOFF.md](HANDOFF.md). This document
-> describes the code and evidence as of MCR-07.
+> describes the code and evidence through the provisional MCR-08 race-scene
+> composition; the A1 captured projection is verified for one state, while
+> complete frame parity remains unverified.
 
 This is the high-level architecture reference. It separates what the repository
 builds today (`src/`, `include/mcr/` and the CMake targets) from proposed
 components, and it links to the evidence rather than repeating it. The
 repository contains portable DAT and content readers, portable vehicle and
-course render data, and separate native SDL3/OpenGL vehicle and course viewers.
-It does not implement gameplay, vehicle physics, audio, game timing or a game
-frame loop.
+course render data, and native SDL3/OpenGL vehicle, course and provisional
+race-scene viewers. It does not implement gameplay, vehicle physics, audio,
+game timing or a game frame loop.
 
 ## Canonical reference
 
@@ -40,6 +42,7 @@ Application (src/app; present)
     +-- mini-car-racing        CLI: --version and a scaffold message only
     +-- mcr_vehicle_viewer     SDL3/OpenGL vehicle viewer (MCR_BUILD_VIEWER=ON)
     +-- mcr_track_viewer       SDL3/OpenGL course viewer (MCR_BUILD_VIEWER=ON)
+    +-- mcr_race_viewer        provisional course-raster plus vehicle composition
     +-- analysis tools         mcr_datfile_catalog, mcr_vehicle_mesh_inspect
 
 Game state and rules (proposed; not implemented)
@@ -53,9 +56,11 @@ Content readers (present; mcr_core, no SDL or OpenGL)
 
 Render data (present; mcr_vehicle_render_data, no SDL or OpenGL)
     +-- Vehicle mesh/material helpers, course height/triangle mesh, cameras
+    +-- SceneState and bounded affine queue-projection helper (MCR-08)
 
 Native renderers (present; mcr_native_renderer, mcr_native_track_renderer)
     +-- SDL3 window and context, OpenGL 3.3 Core programs and GPU objects
+    +-- mcr_native_renderer can draw an RGB565 background raster behind a vehicle
 
 Platform services (proposed; not implemented)
     +-- Audio, game timing, game-state services
@@ -78,9 +83,9 @@ Present in the repository (checked against `CMakeLists.txt`, `src/` and
 | --- | --- | --- | --- |
 | Core | `include/mcr/core/version.hpp`, `src/core/version.cpp` | `mcr_core` | The only core module today; no game-logic primitives yet |
 | Format readers | `include/mcr/formats/`, `src/formats/` | `mcr_core` | Platform-independent parsers; specifications are in `formats/` |
-| Render data | `include/mcr/render/` and `src/render/`, excluding native renderer files | `mcr_vehicle_render_data` | No SDL or OpenGL. Includes camera math, vehicle helpers, and course mesh preparation. One reader opens the hash-checked executable for the wheel texture. |
+| Render data | `include/mcr/render/` and `src/render/`, excluding native renderer files | `mcr_vehicle_render_data` | No SDL or OpenGL. Includes camera math, vehicle helpers, course mesh preparation, and provisional scene state/queue projection. One reader opens the hash-checked executable for the wheel texture. |
 | Native renderers | `native_renderer.*`, `native_track_renderer.*` | `mcr_native_renderer`, `mcr_native_track_renderer` | SDL 3.2 or newer and OpenGL; built only when `MCR_BUILD_VIEWER=ON` (default; `core` disables it). |
-| Applications | `src/app/` | `mini-car-racing`, `mcr_vehicle_viewer`, `mcr_track_viewer` | The CLI links `mcr_core` only; viewers own local file I/O and SDL events. |
+| Applications | `src/app/` | `mini-car-racing`, `mcr_vehicle_viewer`, `mcr_track_viewer`, `mcr_race_viewer` | The CLI links `mcr_core` only; viewers own local file I/O and SDL events. |
 | Tools | `tools/`, `include/mcr/tools/` | `mcr_datfile_catalog`, `mcr_vehicle_mesh_inspect`, `mcr_vehicle_mesh_obj_export` (library) | Local-asset inspection and OBJ export |
 | Tests | `tests/`, `analysis/scripts/` | CTest presets `dev` and `core` | Asset-dependent tests skip with code 77 when local files are absent |
 
@@ -146,6 +151,31 @@ masks are fixed to the captured mode. The diagnostic terrain ramp and triangle
 color do not establish the original spatial geometry's visible role. See the
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md) and
 [viewer guide](MCR-07-TRACK-WORLD-VIEWER.md).
+
+## MCR-08 provisional race-scene composition
+
+`mcr_race_viewer` combines the decoded course RGB565 raster and a selected DAT
+vehicle in one window through `mcr_native_renderer`. `SceneState` keeps the
+confirmed course and vehicle selection, viewport, render order, and optional
+values for distinct pose/projection coordinate domains. Its background camera
+field applies to the tile raster only. The viewer defaults to the observed A1
+raster camera and DAT 261 (vehicle row 2, variant 8), with a mode-1 projection
+based on captured queue, matrix and zero-angle wheel state. Other selections
+reuse that view as a diagnostic; the inspection orbit remains available.
+
+`project_affine_queue_point_bounded` is a graphics-free, bounded C++ model of
+the affine and integer-output portion of `FUN_00423910` (RVA `0x23910`). It
+requires caller-supplied matrix fields and models only finite conversions
+within signed 32-bit range under its documented host precision and rounding
+contract. A captured A1 queue point and view fields replay to the observed
+output; the associated scene camera arguments place that point at viewport
+center. The mode-1 projector replays all 198 captured body and wheel vertex
+records and their observed bounds. The portable visibility decoder and run
+builder feed A1 pixel treatment and the captured stationary ground quad into
+the CPU race composition. Native face visibility, per-face lighting and
+combined-frame parity remain incomplete. See the
+[MCR-08 race-scene evidence](../analysis/evidence/MCR-08-RACE-SCENE.md) and
+the [function map](FUNCTION_MAP.md).
 
 ## Confirmed constraints
 
@@ -272,9 +302,8 @@ Details, RVAs and run references are in the linked evidence.
 
 ## Next design gate
 
-No milestone after MCR-06 has started. The [handoff](HANDOFF.md) asks that the
-next scope be chosen with the maintainer before investigation. The open gates,
-in dependency order:
+The MCR-08 race-scene viewer is a provisional composition scaffold; the
+following compatibility gates remain open, in dependency order:
 
 1. **Complete the DirectDraw frame path.** Attribute the observed
    DirectDraw/root pixel to its exact presentation source. Map the clipping,
@@ -285,11 +314,13 @@ in dependency order:
    resources, connect the 108-byte records to individual resource starts, and
    obtain evidence for car controls, collision, steering and track boundaries.
    These are required before a native vertical slice ([roadmap](ROADMAP.md), M2).
-3. **Frame-matched viewer comparison.** Compare viewer output with frame-matched
-   original images, including exact projection, lighting and quad coverage.
-   Resolve the course row-mask and flag semantics, the picker vertex-buffer
-   lifecycle, and live wheel-angle sampling ([MCR-06 remaining work](MCR-06-HANDOFF.md#remaining-work-for-a-later-milestone),
-   items 1–3 and 5).
+3. **Frame-matched viewer comparison.** Capture the A1 tile camera, type-0
+   source, view matrix and projected output in one frame before judging vehicle
+   placement or projection. Then compare viewer output with frame-matched
+   original pixels, including lighting and quad coverage. Resolve the course
+   row-mask and flag semantics, picker vertex-buffer lifecycle and live
+   wheel-angle sampling ([MCR-06 remaining work](MCR-06-HANDOFF.md#remaining-work-for-a-later-milestone),
+   items 1–3 and 5; [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md)).
 4. **Runtime observation, authorized isolated runs only.** Race-start captures
    exist for the Kleinwagen. Controls, audio, timing and full graphical
    compatibility remain unverified ([HANDOFF open questions](HANDOFF.md#open-questions)).

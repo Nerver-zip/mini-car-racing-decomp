@@ -68,6 +68,20 @@ Update the row in [FUNCTION_MAP.md](FUNCTION_MAP.md) and any
 [deviation](DEVIATIONS.md) the comparison reveals. Report divergences; do not
 hide them.
 
+## MCR-08 provisional composition
+
+The native race viewer composes the decoded course raster and a DAT vehicle in
+one window. For one A1 state the source projection reproduces all 198 captured
+body and wheel vertex records and the observed `(285,202)..(370,238)` bounds.
+The original screenshot and native render are not frame-locked; face visibility
+and shading still differ. The A1 course runs select the observed dark palette
+and the captured ground quad reproduces the 539-pixel stationary footprint;
+per-face lighting and full-frame pixel parity remain unverified. Other
+vehicle and course selections reuse the A1 view diagnostically, without an
+observed original pose for those combinations. The three A1–A3 background
+comparisons remain exact for their respective captured raster cameras; they
+exclude vehicles and HUD. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
+
 ## Current baseline: MCR-06 fidelity boundary
 
 Established (see [MCR-06 handoff](MCR-06-HANDOFF.md) and the

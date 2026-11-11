@@ -441,6 +441,8 @@ struct NativeTrackRenderer::Impl {
             raster_program = make_program(raster_vertex_shader,
                                           raster_fragment_shader);
             glEnable(GL_DEPTH_TEST);
+            // Decoded RGB565 colors already represent display values.
+            glDisable(GL_FRAMEBUFFER_SRGB);
             glDepthFunc(GL_LEQUAL);
             glDisable(GL_CULL_FACE);
             glClearColor(0.055F, 0.070F, 0.090F, 1.0F);

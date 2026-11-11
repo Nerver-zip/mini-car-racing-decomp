@@ -11,8 +11,8 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-07** during **MCR-07**, in Draft PR #10:
-[decode and view Asphalt Duell course worlds](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10).
+Last updated **2026-11-11** after the static A1 scope of **MCR-08**, following merged MCR-07
+[PR #10](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10).
 
 ## Canonical reference
 
@@ -25,6 +25,15 @@ eGames Mini Car Racing remains out of scope
 ([ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md)).
 
 ## Current state
+
+- `mcr_race_viewer` composes the decoded RGB565 course and DAT vehicle in
+  one native window, with A–G course and eight-model selection. A captured A1
+  zero-angle vehicle and view now drive the mode-1 projection; all 198 body
+  and wheel vertices reproduce the captured transformed coordinates. Other
+  selections reuse that view as a diagnostic, not an observed race pose.
+  A1 course runs and the captured stationary ground footprint are integrated;
+  face visibility and per-face lighting remain approximations. See
+  [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
   resources. Vehicle fidelity boundaries are recorded in
@@ -154,15 +163,12 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-The native viewer now applies its inferred A1 face-to-road mapping to the
-heightfield and face texture UVs, camera reset, and raster return; reset heading
-also follows nearby face triangles when they define a stable local direction.
-Those relationships remain viewer inferences, not original engine transforms.
-The latest A1 scene-array snapshot contained the selected car but no other
-renderable records. The next 3D fidelity step needs a source-backed static
-scene resource/material path or a recovered tile-to-world/camera transform;
-neither is established by current evidence. Keep A1 as the fidelity target,
-generalize only supported changes across A-G, and continue deferring Moon.
+Begin MCR-09 by tracing the original input and movement model and collecting
+synchronized pose observations. Generalize the captured A1 pose and stationary
+ground shadow only when movement evidence supports it. MCR-08 is complete for
+its static A1 scope; original per-face lighting and visibility remain pending
+fidelity work, and full-frame parity is not established. See
+[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11).
 
 ## Open questions
 
@@ -182,7 +188,13 @@ generalize only supported changes across A-G, and continue deferring Moon.
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
 cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
 python3 analysis/scripts/check_docs.py
+build/dev/mcr_race_viewer
 ```
+
+The race viewer uses the local DAT and pinned executable paths by default;
+`--dat` and `--exe` override them. Keys `0`–`7` select vehicles,
+comma/period select courses, `R` resets A1, and `P` toggles the inspection
+orbit. See `--help` for the other diagnostic options.
 
 Viewer controls and capture instructions are in
 [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md). Test categories

@@ -116,6 +116,19 @@ int main() {
                       << '/' << face_white << '\n';
             return 1;
         }
+        constexpr std::array<std::uint16_t, 1U> midtone{0x528aU};
+        renderer.replace_course_raster_rgb565(1U, 1U, midtone);
+        frame.show_course_raster = true;
+        renderer.draw(camera, frame);
+        const auto raster_pixels = renderer.read_rgba(width, height);
+        const auto center = (static_cast<std::size_t>(height / 2) *
+                             static_cast<std::size_t>(width) +
+                             static_cast<std::size_t>(width / 2)) * 4U;
+        if (raster_pixels[center] != 82U || raster_pixels[center + 1U] != 81U ||
+            raster_pixels[center + 2U] != 82U) {
+            std::cerr << "RGB565 raster midtone was altered during presentation\n";
+            return 1;
+        }
         std::cout << renderer.graphics_description()
                   << " rgb565_texture_quadrants=" << red_pixels << '/'
                   << green_pixels << '/' << blue_pixels << '/' << white_pixels

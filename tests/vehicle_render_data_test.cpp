@@ -217,8 +217,8 @@ int main() {
                     "wheel placement uses header axle/track values with the traced alternating reflection");
         ok &= check(assembly.vertices[0].position == std::array<double, 3>{-25.0, 18.0, 5.0} &&
                     assembly.vertices[0].wheel_id == 1U &&
-                    assembly.vertices[1].position[0] == 0.0,
-                    "generated vertices reproduce the upward wheel profile and native x87 rounding");
+                    assembly.vertices[1].position[0] == 1.0,
+                    "generated vertices preserve the positive rounded width before the native sign flip");
         ok &= check(assembly.faces[0].corner_count == 4U &&
                     assembly.faces[0].vertex_indices ==
                         std::array<std::uint32_t, 4>{0U, 1U, 3U, 2U} &&
@@ -414,6 +414,103 @@ int main() {
                         std::span<const mcr::formats::AsphaltDuellMeshVertex>{},
                         identity_8_8)),
                 "native picker projection rejects an empty vertex set");
+
+    constexpr std::array<std::uint32_t, 10U> race_header{{
+        1U, 1U, 0x3fd9999aU, 0xbf7d70a4U, 0xbe19999aU,
+        0x3fd9999aU, 0x3e9eb852U, 0x3e9eb852U, 0x3e99999aU, 3U,
+    }};
+    std::vector<std::byte> race_payload_bytes;
+    for (const auto word : race_header) append_u32(race_payload_bytes, word);
+    append_vertex(race_payload_bytes, -10, 0, 31);
+    append_vertex(race_payload_bytes, 10, 100, 313);
+    append_vertex(race_payload_bytes, 0, -50, 45);
+    mcr::formats::AsphaltDuellMeshPayloadView race_payload;
+    race_payload.encoded = race_payload_bytes;
+    race_payload.header_words = race_header;
+    race_payload.header_word_count = race_header.size();
+    race_payload.mode = 1U;
+    race_payload.vertex_count = 3U;
+    race_payload.vertices_offset = 40U;
+    const auto prepared_race_vertices =
+        mcr::render::prepare_native_race_body_source_vertices(
+            race_payload, 31);
+    if (const auto* prepared = std::get_if<
+            mcr::render::NativeRaceBodyPreparedVertices>(
+                &prepared_race_vertices)) {
+        ok &= check(prepared->translation.x == 0 &&
+                        prepared->translation.y == 138 &&
+                        prepared->translation.z == 0 &&
+                        prepared->vertices.size() == 3U &&
+                        prepared->vertices[0].y == 138 &&
+                        prepared->vertices[1].y == 238 &&
+                        prepared->vertices[0].z == 31,
+                    "mode-1 race preparation derives the Y shift from header words 2/3 and uses an explicit Z baseline");
+    } else {
+        ok &= check(false,
+                    "mode-1 race preparation accepts a valid source table");
+    }
+    const auto race_vertices_without_third_correction =
+        mcr::render::prepare_native_race_body_source_vertices(
+            race_payload, 30, false);
+    if (const auto* prepared = std::get_if<
+            mcr::render::NativeRaceBodyPreparedVertices>(
+                &race_vertices_without_third_correction)) {
+        ok &= check(prepared->translation.y == -91 &&
+                        prepared->translation.z == -1,
+                    "mode-1 race preparation exposes the alternate two-value center and supplied Z alignment");
+    } else {
+        ok &= check(false,
+                    "mode-1 race preparation can omit the third-argument correction");
+    }
+
+    const std::array<mcr::formats::AsphaltDuellMeshVertex, 3U>
+        race_projection_box{{
+            {-256, -256, 10}, {256, 256, 20}, {-256, 256, 30},
+        }};
+    const auto race_projection = mcr::render::project_native_race_body_group0(
+        race_projection_box, identity_8_8);
+    if (const auto* projected = std::get_if<
+            mcr::render::NativePickerProjection>(&race_projection)) {
+        ok &= check(projected->bounds.x_origin == -2 &&
+                        projected->bounds.y_origin == -1 &&
+                        projected->bounds.width == 4 &&
+                        projected->bounds.height == 2 &&
+                        projected->vertices[0].y == 2 &&
+                        projected->vertices[1].y == 0,
+                    "mode-1 body projection preserves odd Y origin without mode-2 Y parity");
+    } else {
+        ok &= check(false, "mode-1 body projection accepts source geometry");
+    }
+    mcr::render::NativePickerProjection captured_race_bounds{
+        {}, {-70, -28, 170, 36}};
+    ok &= check(mcr::render::apply_native_main_viewport_mode1(
+                    captured_race_bounds, 640, 460, 320, 230) &&
+                    captured_race_bounds.bounds.x_origin == 285 &&
+                    captured_race_bounds.bounds.y_origin == 202 &&
+                    captured_race_bounds.bounds.width == 170 &&
+                    captured_race_bounds.bounds.height == 36,
+                "mode-1 main-view placement reproduces the captured A1 body rectangle from renderer screen offsets");
+    mcr::render::NativePickerProjection race_left_top_clipped{
+        {{65'536, 0, 10}}, {-6, -3, 30, 20}};
+    ok &= check(mcr::render::apply_native_main_viewport_mode1(
+                    race_left_top_clipped, 100, 100, 0, 0) &&
+                    race_left_top_clipped.bounds.x_origin == 0 &&
+                    race_left_top_clipped.bounds.y_origin == 0 &&
+                    race_left_top_clipped.bounds.width == 24 &&
+                    race_left_top_clipped.bounds.height == 17 &&
+                    race_left_top_clipped.vertices[0].x_16_16 == -327'680 &&
+                    race_left_top_clipped.vertices[0].y == 7,
+                "mode-1 main-view clipping translates vertices at the left and top edges");
+    mcr::render::NativePickerProjection race_right_bottom_clipped{
+        {{65'536, 0, 5}}, {180, 95, 40, 30}};
+    ok &= check(mcr::render::apply_native_main_viewport_mode1(
+                    race_right_bottom_clipped, 100, 100, 0, 0) &&
+                    race_right_bottom_clipped.bounds.x_origin == 90 &&
+                    race_right_bottom_clipped.bounds.y_origin == 95 &&
+                    race_right_bottom_clipped.bounds.width == 20 &&
+                    race_right_bottom_clipped.bounds.height == 5,
+                "mode-1 main-view clipping limits the right and bottom extents");
+
     mcr::render::NativePickerProjection placed_projection{
         {{65'536, 0, 5}}, {4, 6, 40, 30}};
     ok &= check(mcr::render::apply_native_picker_viewport_mode2(
@@ -613,6 +710,26 @@ int main() {
                                 scanline_triangle.data(), 2U), 8, 8)),
                 "scanline helper rejects invalid viewport and polygon arity");
 
+    std::vector<std::byte> visibility_payload(4200U);
+    const auto put_visibility_u32 = [&](std::size_t at, std::uint32_t value) {
+        for (unsigned i = 0; i < 4; ++i)
+            visibility_payload[at+i] = static_cast<std::byte>((value >> (8U*i)) & 0xffU);
+    };
+    put_visibility_u32(16, 104); put_visibility_u32(20, 32);
+    put_visibility_u32(24, 1); put_visibility_u32(28, 36);
+    put_visibility_u32(40, 2); put_visibility_u32(44, 3);
+    put_visibility_u32(48, 4); put_visibility_u32(52, 5);
+    visibility_payload[56] = std::byte{1};
+    const auto decoded_visibility = mcr::render::decode_native_visibility_map(visibility_payload);
+    ok &= check(decoded_visibility && decoded_visibility->min_x == 2 &&
+                decoded_visibility->max_x == 2 && decoded_visibility->origin_y == 4 &&
+                decoded_visibility->row_limit == 0 && decoded_visibility->cells[0].code == 1,
+                "course visibility decoder accepts bounded single-cell grid");
+    visibility_payload[56] = std::byte{0xff};
+    put_visibility_u32(32, 4199);
+    ok &= check(!mcr::render::decode_native_visibility_map(visibility_payload),
+                "course visibility decoder rejects truncated span lists");
+
     std::array<mcr::render::NativeVisibilityCell, 2> solid_cells{};
     solid_cells[0].code = 4;
     solid_cells[1].code = 6;
@@ -635,6 +752,27 @@ int main() {
                     solid_result->rows[31][0].code == 4U &&
                     solid_result->rows[31][1].code == 6U,
                 "native visibility grid expands adjacent tile codes into ordered 32-pixel runs");
+
+    if (solid_result) {
+        ok &= check(mcr::render::native_visibility_mode1_code(*solid_result, 10, 64, 10) == 4U &&
+                    mcr::render::native_visibility_mode1_code(*solid_result, 10, 65, 10) == 6U &&
+                    !mcr::render::native_visibility_mode1_code(*solid_result, 10, 0, 9),
+                    "mode-1 row selection includes the transformed right boundary");
+    }
+
+    {
+        std::vector<std::uint16_t> pixels(16U, 0xffffU);
+        const std::array<mcr::render::NativeProjectedVertex, 4> square{{
+            {0,0,0,0}, {3*65536,0,0,0}, {3*65536,3,0,0}, {0,3,0,0}}};
+        mcr::render::NativeVisibilityRuns rows;
+        rows.rows.resize(3);
+        for (auto& row : rows.rows) row = {{0, 1, 0}, {1, 3, 1}};
+        ok &= check(mcr::render::apply_native_ground_shadow_rgb565(
+                        pixels, 4, 4, square, rows, 0, 1) &&
+                    pixels[0] == 0x7befU && pixels[1] == 0xffffU &&
+                    pixels[4] == 0x7befU && pixels[5] == 0xffffU,
+                    "ground shadow halves RGB565 only in unmasked spans");
+    }
 
     const mcr::render::NativeVisibilityGrid offset_grid{
         0, 0, 0, 0, 1U,

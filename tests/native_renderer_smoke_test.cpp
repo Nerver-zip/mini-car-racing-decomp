@@ -50,6 +50,52 @@ int main() {
             return 1;
         }
 
+        const std::array<std::uint16_t, 2U> background_rgb565{0x528aU, 0x001fU};
+        renderer.replace_background_rgb565(2U, 1U, background_rgb565);
+        frame.show_texture_atlas = false;
+        renderer.draw(camera, frame);
+        const auto composed_pixels = renderer.read_rgba(width, height);
+        const auto pixel_at = [&composed_pixels, width](int x, int y) {
+            const auto offset = (static_cast<std::size_t>(y) *
+                static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4U;
+            return std::array<std::uint8_t, 3U>{
+                composed_pixels[offset], composed_pixels[offset + 1U],
+                composed_pixels[offset + 2U]};
+        };
+        if (pixel_at(20, 50) != std::array<std::uint8_t, 3U>{82U, 81U, 82U} ||
+            pixel_at(300, 50) != std::array<std::uint8_t, 3U>{0U, 0U, 255U} ||
+            pixel_at(20, 10) == std::array<std::uint8_t, 3U>{255U, 0U, 0U} ||
+            pixel_at(20, 10) == std::array<std::uint8_t, 3U>{0U, 0U, 255U}) {
+            const auto left = pixel_at(20, 50);
+            const auto right = pixel_at(300, 50);
+            const auto margin = pixel_at(20, 10);
+            std::cerr << "RGB565 course background was not composed with centered aspect ratio: "
+                      << static_cast<int>(left[0]) << ',' << static_cast<int>(left[1]) << ','
+                      << static_cast<int>(left[2]) << " / " << static_cast<int>(right[0]) << ','
+                      << static_cast<int>(right[1]) << ',' << static_cast<int>(right[2]) << " / "
+                      << static_cast<int>(margin[0]) << ',' << static_cast<int>(margin[1]) << ','
+                      << static_cast<int>(margin[2]) << '\n';
+            return 1;
+        }
+        frame.native_scanline_preview = true;
+        renderer.draw(camera, frame);
+        const auto composed_scanline = renderer.read_rgba(width, height);
+        const auto scanline_pixel_at = [&composed_scanline, width](int x, int y) {
+            const auto offset = (static_cast<std::size_t>(y) *
+                static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4U;
+            return std::array<std::uint8_t, 3U>{
+                composed_scanline[offset], composed_scanline[offset + 1U],
+                composed_scanline[offset + 2U]};
+        };
+        if (renderer.read_geometry_coverage_pixels(frame.width, frame.height) < 100U ||
+            scanline_pixel_at(20, 50) != std::array<std::uint8_t, 3U>{82U, 81U, 82U} ||
+            scanline_pixel_at(300, 50) != std::array<std::uint8_t, 3U>{0U, 0U, 255U}) {
+            std::cerr << "scanline vehicle did not preserve the RGB565 underlay\n";
+            return 1;
+        }
+        frame.native_scanline_preview = false;
+        renderer.clear_background();
+
         frame.show_texture_atlas = false;
         frame.native_scanline_preview = true;
         renderer.draw(camera, frame);
@@ -69,6 +115,94 @@ int main() {
             return 1;
         }
         frame.native_scanline_preview = false;
+
+        // Exercise the main-view mode-1 horizontal two-sample compositor with
+        // an explicit projected fixture. This is a backend smoke, not a claim
+        // that the synthetic coordinates match the original game.
+        mcr::render::NativePickerProjection race_projection;
+        race_projection.vertices = {
+            {0, 30 * 65'536, 0}, {40 * 65'536, 30 * 65'536, 0},
+            {20 * 65'536, 30 * 65'536, 30},
+        };
+        race_projection.bounds = {20, 20, 80, 30};
+        std::vector<std::uint16_t> race_background(640U * 460U, 0x07e0U);
+        renderer.replace_background_rgb565(640U, 460U, race_background);
+        renderer.replace_race_projection(race_projection, true);
+        // Exercise a 640x460 source raster fitted into a wider viewport. The
+        // mode-1 CPU surface stride must use its source width, not the display
+        // viewport width.
+        frame.width = 1280;
+        frame.height = 800;
+        frame.race_projection_preview = true;
+        renderer.draw(camera, frame);
+        if (!renderer.native_viewport_clipping_succeeded() ||
+            renderer.read_geometry_coverage_pixels(frame.width, frame.height) < 100U) {
+            std::cerr << "mode-1 projected scanline path produced insufficient geometry\n";
+            return 1;
+        }
+
+        // The race path uses native-style average-depth painter ordering. Put
+        // the farther red face first in the source array and the nearer green
+        // face second. Sorting low-to-high depth must draw red last. This is a
+        // deterministic synthetic check; it does not claim native tie parity.
+        mcr::render::VehicleMesh painter_mesh;
+        painter_mesh.source_vertices = {
+            {0, 0, 200}, {80, 0, 200}, {0, 40, 200},
+            {0, 0, 100}, {80, 0, 100}, {0, 40, 100},
+        };
+        painter_mesh.display_minimum = {-1.0, -1.0, -1.0};
+        painter_mesh.display_maximum = {1.0, 1.0, 1.0};
+        mcr::render::VehicleFace farther_red;
+        farther_red.vertex_indices = {0U, 1U, 2U, 2U};
+        farther_red.raw_color_components = {255U, 0U, 0U};
+        farther_red.corner_count = 3U;
+        farther_red.texture_selector = 0xffU;
+        mcr::render::VehicleFace nearer_green;
+        nearer_green.vertex_indices = {3U, 4U, 5U, 5U};
+        nearer_green.raw_color_components = {0U, 255U, 0U};
+        nearer_green.corner_count = 3U;
+        nearer_green.texture_selector = 0xffU;
+        painter_mesh.faces = {farther_red, nearer_green};
+        renderer.clear_background();
+        renderer.replace_scene(painter_mesh, {});
+        mcr::render::NativePickerProjection painter_projection;
+        painter_projection.vertices = {
+            {0, 200 * 65'536, 0}, {80 * 65'536, 200 * 65'536, 0},
+            {0, 200 * 65'536, 40},
+            {0, 100 * 65'536, 0}, {80 * 65'536, 100 * 65'536, 0},
+            {0, 100 * 65'536, 40},
+        };
+        painter_projection.bounds = {50, 50, 80, 40};
+        renderer.replace_race_projection(painter_projection, true);
+        frame.width = 320;
+        frame.height = 240;
+        frame.backface_culling = false;
+        renderer.draw(camera, frame);
+        const auto painter_pixels = renderer.read_rgba(width, height);
+        const auto painter_sample_offset =
+            (static_cast<std::size_t>(60) * static_cast<std::size_t>(width) +
+             static_cast<std::size_t>(60)) * 4U;
+        const std::array<std::uint8_t, 3U> painter_sample{
+            painter_pixels[painter_sample_offset],
+            painter_pixels[painter_sample_offset + 1U],
+            painter_pixels[painter_sample_offset + 2U],
+        };
+        if (painter_sample[0] < 150U || painter_sample[1] > 40U ||
+            painter_sample[2] > 40U) {
+            std::cerr << "race painter ordering did not draw the higher average-Z face last: "
+                      << static_cast<int>(painter_sample[0]) << ','
+                      << static_cast<int>(painter_sample[1]) << ','
+                      << static_cast<int>(painter_sample[2])
+                      << " coverage=" << renderer.read_geometry_coverage_pixels(
+                             frame.width, frame.height)
+                      << " drawable=" << width << 'x' << height << '\n';
+            return 1;
+        }
+        frame.race_projection_preview = false;
+        renderer.clear_race_projection();
+        renderer.clear_background();
+        frame.width = 320;
+        frame.height = 240;
         frame.show_texture_atlas = true;
 
         mcr::render::VehicleMesh wheel_mesh;

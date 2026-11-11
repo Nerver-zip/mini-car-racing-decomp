@@ -216,8 +216,10 @@ VehicleMeshResult prepare_vehicle_mesh(
 
                 const auto local_x_positive = native_truncate_after_half(
                     wheel_width * 128.0);
-                const auto local_x_negative = native_truncate_after_half(
-                    -wheel_width * 128.0);
+                // FUN_00415d20 applies FCHS after FUN_00451f30 converts the
+                // positive width expression. Rounding the negative input
+                // independently would move odd-width profiles by one unit.
+                const auto local_x_negative = -local_x_positive;
                 const auto translated_x = instance.center[0];
                 const auto translated_y = instance.center[1];
                 const auto translated_z = instance.center[2];

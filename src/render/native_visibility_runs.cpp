@@ -40,6 +40,104 @@ struct PendingRun {
 
 } // namespace
 
+std::optional<NativeVisibilityMap> decode_native_visibility_map(
+    std::span<const std::byte> data) {
+    const auto u32 = [&](std::size_t offset) -> std::optional<std::uint32_t> {
+        if (offset > data.size() || data.size() - offset < 4U) return std::nullopt;
+        std::uint32_t value = 0;
+        for (unsigned i = 0; i < 4; ++i)
+            value |= static_cast<std::uint32_t>(std::to_integer<std::uint8_t>(data[offset+i])) << (i*8U);
+        return value;
+    };
+    const auto table = u32(20), count = u32(24), base = u32(28), tail = u32(16);
+    if (!table || !count || !base || !tail || *count == 0 ||
+        *count > 1'000'000U || *tail > data.size() || data.size()-*tail != 4096U ||
+        *table > data.size() || static_cast<std::uint64_t>(*count)*4U > data.size()-*table ||
+        *base > data.size() || data.size()-*base < 20U || *count > data.size()-*base-20U)
+        return std::nullopt;
+    const auto minx = u32(*base+4U), maxx = u32(*base+8U),
+               miny = u32(*base+12U), maxy = u32(*base+16U);
+    if (!minx || !maxx || !miny || !maxy || *maxx <= *minx || *maxy <= *miny ||
+        *maxx > 0x7fffffffU || *maxy > 0x7fffffffU ||
+        static_cast<std::uint64_t>(*maxx-*minx)*(*maxy-*miny) != *count)
+        return std::nullopt;
+    NativeVisibilityMap result;
+    result.min_x = static_cast<std::int32_t>(*minx);
+    result.max_x = static_cast<std::int32_t>(*maxx-1U);
+    result.origin_y = static_cast<std::int32_t>(*miny);
+    result.row_limit = static_cast<std::int32_t>(*maxy-*miny-1U);
+    result.stride = *maxx-*minx;
+    result.cells.resize(*count);
+    std::size_t total_spans = 0;
+    for (std::size_t i = 0; i < *count; ++i) {
+        auto& cell = result.cells[i];
+        cell.code = std::bit_cast<std::int8_t>(std::to_integer<std::uint8_t>(data[*base+20U+i]));
+        if (cell.code != -1) continue;
+        const auto ptr = u32(*table+i*4U);
+        if (!ptr || *ptr >= data.size()) return std::nullopt;
+        std::size_t cursor = *ptr;
+        bool terminated = false;
+        while (cursor <= data.size() && data.size()-cursor >= 3U) {
+            NativePackedVisibilitySpan span{std::to_integer<std::uint8_t>(data[cursor]),
+                std::to_integer<std::uint8_t>(data[cursor+1]), std::to_integer<std::uint8_t>(data[cursor+2])};
+            if (span.row >= 32U) return std::nullopt;
+            if (++total_spans > 4'000'000U) return std::nullopt;
+            cell.spans.push_back(span);
+            cursor += 3U;
+            if ((span.end_and_final & 0x80U) != 0U) { terminated = true; break; }
+        }
+        if (!terminated) return std::nullopt;
+    }
+    return result;
+}
+
+std::optional<std::uint16_t> native_visibility_mode1_code(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x2,
+    std::int32_t y) noexcept {
+    const auto row = static_cast<std::int64_t>(y) - top;
+    if (row < 0 || static_cast<std::uint64_t>(row) >= runs.rows.size()) return std::nullopt;
+    for (const auto& run : runs.rows[static_cast<std::size_t>(row)]) {
+        if (static_cast<std::int64_t>(x2) <= static_cast<std::int64_t>(run.right_x)*2)
+            return run.code;
+    }
+    return std::nullopt;
+}
+
+bool apply_native_ground_shadow_rgb565(
+    std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
+    std::span<const NativeProjectedVertex> polygon,
+    const NativeVisibilityRuns& runs, std::int32_t top, std::uint16_t mask) {
+    if (width <= 0 || height <= 0 || static_cast<std::uint64_t>(width) *
+        static_cast<std::uint64_t>(height) != pixels.size()) return false;
+    const auto result = rasterize_native_projected_polygon(polygon, width, height);
+    const auto* spans = std::get_if<std::vector<NativeScanlineSpan>>(&result);
+    if (!spans) return false;
+    // Validate every row before changing the surface.
+    for (const auto& span : *spans) {
+        const auto row = static_cast<std::int64_t>(span.y) - top;
+        if (row < 0 || static_cast<std::uint64_t>(row) >= runs.rows.size() ||
+            runs.rows[static_cast<std::size_t>(row)].empty() ||
+            runs.rows[static_cast<std::size_t>(row)].back().right_x < span.right_x)
+            return false;
+    }
+    for (const auto& span : *spans) {
+        const auto& row = runs.rows[static_cast<std::size_t>(span.y - top)];
+        for (auto x = static_cast<std::int32_t>(span.left_x); x < span.right_x; ++x) {
+            for (const auto& run : row) {
+                if (x < run.right_x) {
+                    if ((run.code & mask) == 0U) {
+                        auto& pixel = pixels[static_cast<std::size_t>(span.y) *
+                            static_cast<std::size_t>(width) + static_cast<std::size_t>(x)];
+                        pixel = static_cast<std::uint16_t>((pixel >> 1U) & 0x7befU);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 NativeVisibilityRunResult build_native_visibility_runs(
     const NativeVisibilityGrid& grid, NativeVisibilityBounds bounds,
     std::int32_t offset_x, std::int32_t offset_y,
