@@ -515,8 +515,10 @@ fidelity item. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 - [x] Run the Release 7,200-tick replay without captures at 640×460 and
       1280×800, then complete a 60-second isolated llvmpipe live-input run with
       no dropped steps or clamped frames. These are software-renderer results.
-- [ ] Measure the Release build on the owner's Iris Xe and verify no sustained
-      simulation-time loss over a 60–120 second live session.
+- [x] Measure the Release render path on Iris Xe and run the live 120 Hz
+      scheduler for 60 seconds with tick-indexed replay input: all 7,200 steps
+      processed with no drops or frame clamps. This used an offscreen OpenGL
+      context and does not measure keyboard response or display pacing.
 - [ ] Complete the owner's manual handling, curve-following, shadow and
       keyboard review before recommending merge.
 

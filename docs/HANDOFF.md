@@ -52,9 +52,11 @@ eGames Mini Car Racing remains out of scope
   live shadow projection remain inferred or unresolved. The canonical GDB
   follow-up aborted before numeric samples. A 60.79-second isolated
   Xvfb/llvmpipe live-input run processed all 7,290 available steps with no
-  catch-up drops or frame clamps. Release replay averaged 17.32 ms/frame at
-  640×460 and 17.29 ms/frame at 1280×800. These software-rendered results do
-  not validate the owner's Iris Xe or subjective handling. See
+  catch-up drops or frame clamps. A 60-second tick-indexed live-clock replay on
+  the local Iris Xe offscreen OpenGL context processed all 7,200 steps with no
+  drops or clamps (3.52 ms average frame). This validates the GPU render path
+  and scheduler under fixture input, not displayed-window pacing or keyboard
+  response. See
   [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
@@ -187,16 +189,19 @@ eGames Mini Car Racing remains out of scope
 
 The MCR-09 follow-up is in Draft pending the owner's manual test on Arch Linux
 with the Intel Iris Xe. The local Release live-input check ran for 60.79 seconds
-under Xvfb/llvmpipe with no dropped or clamped simulation time; final replay
-profiles exceeded 30 FPS at both sizes. The pinned original-runtime attempt
-reached the race-start gate and sent the input sequence, and assembly confirms
-control/kinematic field widths, but GDB 18.1 aborted before producing live
-values. Do not calibrate movement constants from that failed capture. The
-owner should run the Release build for 60–120 seconds and visually review both
-turns, reverse, shadow attachment, and reset before recommending merge. MCR-10
-owns ground contact, barriers, collision, lap and
-race rules. MCR-08 remains complete for its static A1 scope; original per-face
-lighting, visibility and full-frame parity remain open. See
+under Xvfb/llvmpipe with no dropped or clamped simulation time. An Iris Xe
+offscreen live-clocked trace processed all 7,200 steps in 60.006 seconds with
+no drops or clamps; fast offscreen replay averaged 4.99/5.09 ms per frame at
+640×460/1280×800. These hardware timings exclude displayed-window pacing and
+keyboard input. The pinned original-runtime attempt reached the race-start gate
+and sent the input sequence, and assembly confirms control/kinematic field
+widths, but GDB 18.1 aborted before producing live values. Do not calibrate
+movement constants from that failed capture. The owner should run the Release
+build for 60–120 seconds and visually review both turns, reverse, shadow
+attachment, and reset before recommending merge. MCR-10 owns ground contact,
+barriers, collision, lap and race rules. MCR-08 remains complete for its static
+A1 scope; original per-face lighting, visibility and full-frame parity remain
+open. See
 [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11)
 and [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
@@ -235,6 +240,9 @@ build/release/mcr_race_viewer --drive --course 0 --model 2 --variant 8 \
   --drive-diagnostic-trace /tmp/mcr09-iris-live.csv
 build/release/mcr_race_viewer --drive --drive-replay \
   tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics
+SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=0 \
+  build/release/mcr_race_viewer --drive --drive-live-replay \
+  tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics
 ```
 
 The race viewer uses the local DAT and pinned executable paths by default;
@@ -251,7 +259,9 @@ both turn directions on representative A1 curves, coasting, braking/reverse,
 keyboard response, shadow attachment and reset. The exit summary reports
 processed/capped time, catch-up drops, frame-clamped wall time, frame/render
 latencies and rendering stages. The fixture replay is unpaced and is for
-repeatable image/performance comparisons; it does not replace live timing.
+repeatable image/performance comparisons; `--drive-live-replay` instead applies
+its tick-indexed inputs to the live 120 Hz scheduler and is still not a
+keyboard/input responsiveness test.
 In drive mode, the controls are W/Up, S/Down, A/Left, D/Right, R and Escape;
 the optional trace is written when the drive window closes.
 

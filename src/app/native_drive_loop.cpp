@@ -161,6 +161,10 @@ int run_native_drive_loop(SDL_Window* window,
         throw std::invalid_argument(
             "recording a replay while playing one is not supported");
     }
+    if (options.playback_live_clock && !options.playback_replay) {
+        throw std::invalid_argument(
+            "live-clock replay requires a parsed vehicle replay");
+    }
     const bool collect_diagnostics = options.collect_diagnostics ||
                                      options.diagnostic_trace_path.has_value();
     simulation::VehicleReplayResult expected_playback_result;
@@ -278,7 +282,11 @@ int run_native_drive_loop(SDL_Window* window,
     }
     ++scene_update_count;
     if (options.playback_replay) {
-        std::cout << "drive_playback=tick-indexed trace-paced replay; controls ignored except Esc; "
+        std::cout << "drive_playback=mode="
+                  << (options.playback_live_clock
+                          ? "live_clocked_trace"
+                          : "trace_paced")
+                  << "; controls ignored except Esc; "
                   << "steps=" << options.playback_replay->step_count
                   << " start_tick="
                   << options.playback_replay->initial_state.tick
@@ -378,7 +386,7 @@ int run_native_drive_loop(SDL_Window* window,
 
         const auto pending_input = make_input(pressed);
         auto steps_this_frame = clock_result.steps;
-        if (options.playback_replay) {
+        if (options.playback_replay && !options.playback_live_clock) {
             // Playback advances a deterministic batch per rendered frame,
             // independent of elapsed wall time. Live mode uses the clock result.
             const auto remaining = options.playback_replay->step_count -
@@ -386,6 +394,11 @@ int run_native_drive_loop(SDL_Window* window,
             steps_this_frame = static_cast<std::uint32_t>(std::min<
                 std::uint64_t>(remaining,
                     simulation::FixedStepClock::maximum_steps_per_frame));
+        } else if (options.playback_replay) {
+            const auto remaining = options.playback_replay->step_count -
+                                   playback_ticks_processed;
+            steps_this_frame = static_cast<std::uint32_t>(
+                std::min<std::uint64_t>(remaining, clock_result.steps));
         }
         for (std::uint32_t step = 0U; step < steps_this_frame; ++step) {
             const auto previous_state = state;
@@ -526,7 +539,7 @@ int run_native_drive_loop(SDL_Window* window,
     }
 
     const auto& clock_totals = clock_accounting.totals();
-    if (!options.playback_replay &&
+    if ((!options.playback_replay || options.playback_live_clock) &&
         (total_dropped_steps != 0U || clock_totals.clamped_frames != 0U)) {
         std::cerr << "drive_clock=catch_up_dropped_steps="
                   << total_dropped_steps
@@ -580,7 +593,7 @@ int run_native_drive_loop(SDL_Window* window,
         const double simulation_seconds =
             static_cast<double>(total_simulation_steps) * active_step_seconds;
         std::cout << std::fixed << std::setprecision(3);
-        if (options.playback_replay) {
+        if (options.playback_replay && !options.playback_live_clock) {
             std::cout << "drive_pacing_reference=mode=trace_paced_replay (clock counts are "
                          "hypothetical live-scheduler capacity, not dropped replay ticks)"
                       << " session_wall_s=" << wall_seconds
@@ -605,6 +618,9 @@ int run_native_drive_loop(SDL_Window* window,
                       << wall_seconds - simulation_seconds << '\n';
         } else {
             std::cout << "drive_clock=mode=live_scheduler"
+                      << " input_source="
+                      << (options.playback_live_clock
+                              ? "tick_indexed_trace" : "keyboard")
                       << " session_wall_s=" << wall_seconds
                       << " clock_input_wall_s="
                       << static_cast<double>(totals.wall_elapsed_nanoseconds) /
@@ -623,6 +639,7 @@ int run_native_drive_loop(SDL_Window* window,
                       << totals.clamped_dropped_steps
                       << " clamped_frames=" << totals.clamped_frames
                       << " accounting_mismatches=" << totals.accounting_mismatches
+                      << " clock_processed_steps=" << totals.processed_steps
                       << " simulation_steps=" << total_simulation_steps
                       << " simulated_s=" << simulation_seconds
                       << " wall_minus_simulated_s="

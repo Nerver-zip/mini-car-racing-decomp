@@ -87,6 +87,7 @@ struct Options {
     std::optional<std::filesystem::path> capture_path;
     std::optional<std::filesystem::path> record_trace_path;
     std::optional<std::filesystem::path> drive_replay_path;
+    std::optional<std::filesystem::path> drive_live_replay_path;
     std::optional<std::filesystem::path> drive_diagnostic_trace_path;
     std::vector<DriveCaptureRequest> drive_captures;
     std::int32_t projected_culling_mode{1};
@@ -151,7 +152,8 @@ void print_usage(std::ostream& out, const char* executable) {
         << " [--dat PATH] [--exe PATH] [--course 0-34] [--model 0-7]"
         << " [--variant 0-12] [--capture PATH.ppm] [--size WIDTH HEIGHT]\n"
         << " [--projected-culling off|normal|reversed] [--drive]"
-        << " [--record-trace PATH.mcrtrace] [--drive-replay PATH.mcrtrace]\n"
+        << " [--record-trace PATH.mcrtrace] [--drive-replay PATH.mcrtrace]"
+        << " [--drive-live-replay PATH.mcrtrace]\n"
         << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
         << " [--drive-capture-at TICK PATH.ppm]...\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
@@ -172,7 +174,8 @@ void print_usage(std::ostream& out, const char* executable) {
         << "--drive starts A1 keyboard driving (W/Up, S/Down, A/Left,"
         << " D/Right, R reset, Escape exit).\n"
         << "--record-trace writes a deterministic replay when the drive window closes.\n"
-        << "--drive-replay plays a tick-indexed trace in the native A1 renderer.\n"
+        << "--drive-replay plays a tick-indexed trace as fast as rendering allows.\n"
+        << "--drive-live-replay schedules trace inputs on the live 120 Hz clock.\n"
         << "--drive-diagnostics reports fixed-step, motion and render timings.\n"
         << "--drive-diagnostic-trace writes per-tick motion diagnostics to CSV.\n"
         << "--drive-capture-at captures a replay/live pose once its tick is reached.\n";
@@ -197,6 +200,9 @@ void print_usage(std::ostream& out, const char* executable) {
         } else if (arg == "--drive-replay") {
             options.drive_replay_path =
                 std::filesystem::path(take("--drive-replay"));
+        } else if (arg == "--drive-live-replay") {
+            options.drive_live_replay_path =
+                std::filesystem::path(take("--drive-live-replay"));
         } else if (arg == "--drive-diagnostics") {
             options.drive_diagnostics = true;
         } else if (arg == "--drive-diagnostic-trace") {
@@ -251,11 +257,17 @@ void print_usage(std::ostream& out, const char* executable) {
     if (options.record_trace_path && !options.drive_mode) {
         throw std::runtime_error("--record-trace requires --drive");
     }
-    if (options.drive_replay_path && !options.drive_mode) {
-        throw std::runtime_error("--drive-replay requires --drive");
+    if ((options.drive_replay_path || options.drive_live_replay_path) &&
+        !options.drive_mode) {
+        throw std::runtime_error("drive replay options require --drive");
     }
-    if (options.drive_replay_path && options.record_trace_path) {
-        throw std::runtime_error("--drive-replay cannot be combined with --record-trace");
+    if ((options.drive_replay_path || options.drive_live_replay_path) &&
+        options.record_trace_path) {
+        throw std::runtime_error("drive replay cannot be combined with --record-trace");
+    }
+    if (options.drive_replay_path && options.drive_live_replay_path) {
+        throw std::runtime_error(
+            "--drive-replay and --drive-live-replay are mutually exclusive");
     }
     if ((options.drive_diagnostics || options.drive_diagnostic_trace_path ||
          !options.drive_captures.empty()) && !options.drive_mode) {
@@ -269,6 +281,10 @@ void print_usage(std::ostream& out, const char* executable) {
     }
     if (options.drive_replay_path && options.drive_replay_path->empty()) {
         throw std::runtime_error("--drive-replay requires a non-empty path");
+    }
+    if (options.drive_live_replay_path &&
+        options.drive_live_replay_path->empty()) {
+        throw std::runtime_error("--drive-live-replay requires a non-empty path");
     }
     if (options.drive_diagnostic_trace_path &&
         options.drive_diagnostic_trace_path->empty()) {
@@ -649,8 +665,10 @@ void report_state(
 
 int run(const Options& options) {
     std::optional<simulation::VehicleReplay> drive_playback;
-    if (options.drive_replay_path) {
-        drive_playback = read_vehicle_replay(*options.drive_replay_path);
+    const auto drive_replay_path = options.drive_live_replay_path
+        ? options.drive_live_replay_path : options.drive_replay_path;
+    if (drive_replay_path) {
+        drive_playback = read_vehicle_replay(*drive_replay_path);
     }
     std::ifstream dat_file;
     const auto index = read_dat_index(options.dat_path, dat_file);
@@ -938,6 +956,8 @@ int run(const Options& options) {
         drive_options.diagnostic_trace_path =
             options.drive_diagnostic_trace_path;
         drive_options.playback_replay = drive_playback;
+        drive_options.playback_live_clock =
+            options.drive_live_replay_path.has_value();
         const auto drive_result = app::run_native_drive_loop(
             renderer.window(), std::move(callbacks), std::move(drive_options));
         const auto average_milliseconds = [](std::uint64_t total,

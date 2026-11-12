@@ -21,6 +21,9 @@ struct NativeDriveLoopOptions {
     bool collect_diagnostics{};
     std::optional<std::filesystem::path> diagnostic_trace_path;
     std::optional<simulation::VehicleReplay> playback_replay;
+    // When true, replay inputs run on the live fixed-step clock instead of
+    // advancing a bounded batch per render frame.
+    bool playback_live_clock{};
     simulation::VehicleParameters parameters{};
 };
 

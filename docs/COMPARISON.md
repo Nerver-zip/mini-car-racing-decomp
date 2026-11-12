@@ -109,7 +109,11 @@ not evidence that the original uses the same movement equations or handles
 render stalls the same way. The native clock keeps 120 Hz, accepts at most 250
 ms per rendered frame and processes the corresponding maximum of 30 ticks;
 time beyond the cap remains observable as discarded wall time. Matched local
-replay measurements use Mesa llvmpipe and cannot establish Iris Xe performance.
+replay measurements on Mesa llvmpipe and Iris Xe use different backends and
+are reported separately. A live-clocked tick-indexed replay on this host's
+Iris Xe offscreen context processed all 7,200 steps over 60.006 seconds with no
+drops or clamps; this does not measure keyboard response or displayed-window
+pacing.
 The complete MCR-09 evidence and reproduction steps are in
 [MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 

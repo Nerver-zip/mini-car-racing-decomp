@@ -307,9 +307,45 @@ available simulation steps, and reported zero catch-up drops, frame-clamped
 steps, clamped frames or accounting mismatches. The final simulation time was
 60.75 seconds, 0.04 seconds behind the measured session wall time. Its local
 motion trace and profile are under ignored
-`analysis/raw/runtime-traces/mcr09/followup/native-live-60s/`. This exceeds the
-30 FPS and no-time-loss goals on the software-rendered test host, but does not
-establish the owner's Iris Xe performance or subjective handling acceptance.
+`analysis/raw/runtime-traces/mcr09/followup/native-live-60s/`. This exceeded
+30 FPS and preserved all available steps on the software-rendered test host.
+The next section records the separate Iris Xe offscreen measurement; neither
+run validates subjective handling acceptance.
+
+### Iris Xe offscreen hardware profile
+
+This host exposes an Intel Tiger Lake-LP GT2 Iris Xe device (`8086:9a49`,
+i915). SDL's offscreen OpenGL context with
+`SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=0` reports
+`OpenGL 4.6 / Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)`. This avoids the
+host desktop and uses the physical GPU. It is a render/scheduler measurement;
+offscreen swap timings do not measure a displayed window, monitor pacing, or
+keyboard response.
+
+The 7,200-tick fixture was replayed without captures at both sizes on this
+backend. Each fast replay completed all 7,200 ticks in 240 rendered frames and
+matched the portable final state:
+
+| Size | Average frame | Average render | Scanline setup | RGB565 resolve | Upload | Swap |
+|---|---:|---:|---:|---:|---:|---:|
+| 640×460 | 4.99 ms | 3.44 ms | 0.226 ms | 2.345 ms | 0.306 ms | 0.012 ms |
+| 1280×800 | 5.09 ms | 3.47 ms | 0.232 ms | 2.352 ms | 0.315 ms | 0.012 ms |
+
+A separate 60-second run used the new `--drive-live-replay` option to feed the
+same tick-indexed trace through the bounded live 120 Hz scheduler. It rendered
+17,057 frames (3.52 ms average frame, 3.16 ms average render, 10.07 ms maximum
+frame); p50/p95/max frame intervals were 3.265/4.798/9.374 ms. All 7,200 of
+7,200 steps were processed over 60.006 seconds, with zero catch-up drops,
+frame-delta clamps, clamped frames or accounting mismatches. The measured
+simulation duration was 60.000 seconds. This establishes that the scheduler
+preserved time on the Iris Xe under the fixture workload and that the render
+path fits comfortably below the 30 FPS frame budget in this offscreen mode. It
+does not exercise SDL keyboard input or displayed-window presentation.
+
+The local profiles are under ignored `analysis/raw/mcr09-followup/` and
+`analysis/raw/runtime-traces/mcr09/followup/`. The Iris Xe turning captures
+remain local diagnostics; the existing PR attachments already show the same
+long-turn off-road states, so they were not uploaded a second time.
 
 The final Release visual set under ignored
 `analysis/raw/mcr09-followup/pr-evidence/` uses the same initial state and
@@ -332,8 +368,13 @@ timeout 180s xvfb-run -a -s "-screen 0 1400x900x24 +extension GLX +render -nores
 ```
 
 Change `--size` to `1280 800` for the second profile. Use a Release build for
-the playable performance review. Owner-side Iris Xe timing and subjective
-manual review remain open.
+the fast trace-paced profile. For a 60-second hardware scheduler run, use
+`--drive-live-replay` instead of `--drive-replay` and launch with
+`SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=0`; that option exercises the
+live fixed-step schedule with fixture inputs, not keyboard handling. The
+offscreen Iris Xe timing is now recorded above. Native displayed-window timing,
+keyboard responsiveness, and subjective handling review remain open for the
+owner.
 
 ## Reconstruction boundary
 
