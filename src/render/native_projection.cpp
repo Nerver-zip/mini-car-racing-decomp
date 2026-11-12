@@ -63,7 +63,8 @@ namespace {
 
 [[nodiscard]] NativePickerProjectionResult normalize_projected_points(
     const std::vector<std::array<std::int32_t, 3>>& transformed,
-    std::int32_t projection_mode) {
+    std::int32_t projection_mode,
+    const std::array<std::int32_t, 3>* reference_anchor = nullptr) {
     if (transformed.empty()) return NativePickerProjectionError::no_vertices;
 
     auto minimum_x = std::numeric_limits<std::int32_t>::max();
@@ -113,6 +114,14 @@ namespace {
         height = wrap_add(height, 1);
     }
     projection.bounds = {x_origin, y_origin, width, height};
+    if (reference_anchor != nullptr) {
+        projection.reference_anchor = {
+            wrap_sub((*reference_anchor)[0], x_origin_16_16),
+            low_signed_word(arithmetic_shift_16(
+                wrap_sub(y_maximum_16_16, (*reference_anchor)[1]))),
+            true,
+        };
+    }
     return projection;
 }
 
@@ -348,7 +357,34 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
         }
     }
 
-    return normalize_projected_points(transformed, 1);
+    // The wheel header's vertical offset places the bottom of each generated
+    // tire ring. Add its DAT radius to reach the axle center, then average the
+    // four transformed centers. This anchor follows the physical vehicle
+    // reference through the same 8.8 matrix and stays separate from bounds.
+    std::array<std::int32_t, 3U> reference_anchor{};
+    for (std::size_t row = 0U; row < reference_anchor.size(); ++row) {
+        std::int64_t sum = 0;
+        for (std::uint16_t group_id = 1U; group_id <= 4U; ++group_id) {
+            const auto radius_header = group_id <= 2U
+                ? payload.header_words[6U] : payload.header_words[7U];
+            const auto radius_source = std::trunc(
+                static_cast<double>(std::bit_cast<float>(radius_header)) *
+                    256.0 +
+                0.5);
+            if (!std::isfinite(radius_source) ||
+                radius_source < std::numeric_limits<std::int32_t>::min() ||
+                radius_source > std::numeric_limits<std::int32_t>::max()) {
+                return NativePickerProjectionError::invalid_wheel_geometry;
+            }
+            const formats::AsphaltDuellMeshVertex wheel_center{
+                0, 0, static_cast<std::int32_t>(radius_source)};
+            sum += transform_row(group_coefficients[group_id], row,
+                                 wheel_center);
+        }
+        reference_anchor[row] = static_cast<std::int32_t>(sum / 4);
+    }
+
+    return normalize_projected_points(transformed, 1, &reference_anchor);
 }
 
 NativePickerProjectionResult project_native_race_vehicle_pose(
@@ -374,12 +410,15 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
         return NativePickerProjectionError::invalid_source_geometry;
     }
 
-    const double center_x =
-        (static_cast<double>(bounds->minimum.x) + bounds->maximum.x) * 0.5 +
-        prepared->translation.x;
-    const double center_y =
-        (static_cast<double>(bounds->minimum.y) + bounds->maximum.y) * 0.5 +
-        prepared->translation.y;
+    // NativeWheelAssembly centers already use the loader's +0.5 then truncate
+    // conversion of each DAT offset. Use their shared front/rear midpoint for
+    // the yaw pivot instead of an unrounded header-float average.
+    double center_x = prepared->translation.x;
+    double center_y = prepared->translation.y;
+    for (const auto& wheel : zero_angle_wheels.wheels) {
+        center_x += wheel.center[0] / 4.0;
+        center_y += wheel.center[1] / 4.0;
+    }
     const double cosine = std::cos(heading_radians);
     const double sine = std::sin(heading_radians);
     const std::array<float, 16U> pose_matrix{
@@ -457,6 +496,10 @@ bool apply_native_main_viewport_mode1(
             vertex.y = low_signed_word(wrap_add(
                 static_cast<std::int32_t>(vertex.y), top));
         }
+        if (projection.reference_anchor.valid) {
+            projection.reference_anchor.y = wrap_add(
+                projection.reference_anchor.y, top);
+        }
         bounds.y_origin = 0;
         bounds.height = wrap_add(bounds.height, top);
     } else {
@@ -472,6 +515,10 @@ bool apply_native_main_viewport_mode1(
             static_cast<std::uint32_t>(left) << 16U);
         for (auto& vertex : projection.vertices) {
             vertex.x_16_16 = wrap_add(vertex.x_16_16, fixed_shift);
+        }
+        if (projection.reference_anchor.valid) {
+            projection.reference_anchor.x_16_16 = wrap_add(
+                projection.reference_anchor.x_16_16, fixed_shift);
         }
         bounds.x_origin = 0;
         bounds.width = wrap_add(bounds.width, left);

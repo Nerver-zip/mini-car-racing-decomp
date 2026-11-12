@@ -155,17 +155,22 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_vehicle_simulation_tests
       tests/vehicle_simulation_test.cpp)
     target_link_libraries(mcr_vehicle_simulation_tests
-      PRIVATE mcr_vehicle_simulation)
+      PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
     if(MSVC)
       target_compile_options(mcr_vehicle_simulation_tests PRIVATE /W4)
     else()
       target_compile_options(mcr_vehicle_simulation_tests
         PRIVATE -Wall -Wextra -Wpedantic)
     endif()
-    add_test(NAME vehicle-simulation COMMAND mcr_vehicle_simulation_tests)
+    add_test(NAME vehicle-simulation
+      COMMAND mcr_vehicle_simulation_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace)
     add_test(NAME mcr09-drive-replay-fixture
       COMMAND mcr_vehicle_replay
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-60s.mcrtrace)
+    add_test(NAME mcr09-drive-coherence-replay-fixture
+      COMMAND mcr_vehicle_replay
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace)
 
     add_executable(mcr_native_drive_loop_diagnostics_tests
       tests/native_drive_loop_diagnostics_test.cpp)
@@ -304,7 +309,7 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_native_race_projection_asset_tests
       tests/native_race_projection_asset_test.cpp)
     target_link_libraries(mcr_native_race_projection_asset_tests
-      PRIVATE mcr_vehicle_render_data)
+      PRIVATE mcr_vehicle_render_data mcr_vehicle_simulation)
     if(MSVC)
       target_compile_options(mcr_native_race_projection_asset_tests PRIVATE /W4)
     else()
@@ -325,6 +330,10 @@ if(MCR_BUILD_TESTS)
         tests/native_renderer_smoke_test.cpp)
       target_link_libraries(mcr_native_renderer_smoke_tests
         PRIVATE mcr_native_renderer)
+      add_executable(mcr_native_renderer_ghosting_tests
+        tests/native_renderer_ghosting_test.cpp)
+      target_link_libraries(mcr_native_renderer_ghosting_tests
+        PRIVATE mcr_native_renderer)
       add_executable(mcr_native_track_renderer_smoke_tests
         tests/native_track_renderer_smoke_test.cpp)
       target_link_libraries(mcr_native_track_renderer_smoke_tests
@@ -344,6 +353,13 @@ if(MCR_BUILD_TESTS)
                   "${MCR_XVFB_RUN}" -a
                   -s "-screen 0 800x600x24 +extension GLX +render -noreset"
                   "$<TARGET_FILE:mcr_native_renderer_smoke_tests>")
+        add_test(NAME native-renderer-ghosting
+          COMMAND "${CMAKE_COMMAND}" -E env
+                  LIBGL_ALWAYS_SOFTWARE=1
+                  SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
+                  "${MCR_XVFB_RUN}" -a
+                  -s "-screen 0 800x600x24 +extension GLX +render -noreset"
+                  "$<TARGET_FILE:mcr_native_renderer_ghosting_tests>")
         add_test(NAME native-track-renderer-texture-smoke
           COMMAND "${CMAKE_COMMAND}" -E env
                   LIBGL_ALWAYS_SOFTWARE=1
@@ -391,7 +407,8 @@ if(MCR_BUILD_TESTS)
                 "$<TARGET_FILE:mcr_native_race_projection_asset_tests>"
                 "${MCR_DAT_ASSET}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-projected-body-vertices.bin"
-                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-body-matrix-204.bin")
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-body-matrix-204.bin"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace")
       add_test(NAME course-candidate-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_course_payload_asset_tests>" "${MCR_DAT_ASSET}")

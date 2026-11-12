@@ -29,8 +29,10 @@ struct VehicleState {
 };
 
 struct VehicleParameters {
-    // Every value is an analyst-selected parameter pending A1 runtime
-    // calibration. Lengths and speeds use the reconstructed plane's units.
+    // Movement coefficients are analyst-selected. Lengths and speeds use the
+    // reconstructed plane's units; wheelbase and wheel radius are inferred
+    // projection-consistent estimates from DAT 261, its captured A1 matrix,
+    // and the 4 px/map-unit raster scale, pending runtime calibration.
     double forward_acceleration{5.0};
     double reverse_acceleration{2.5};
     double braking_deceleration{10.0};
@@ -40,8 +42,8 @@ struct VehicleParameters {
     double maximum_reverse_speed{6.0};
     double maximum_steering_angle_radians{0.35};
     double steering_response_per_second{3.5};
-    double wheelbase_units{30.0};
-    double wheel_radius_units{0.42};
+    double wheelbase_units{8.7593};
+    double wheel_radius_units{1.07};
     double reverse_transition_speed{0.25};
 };
 

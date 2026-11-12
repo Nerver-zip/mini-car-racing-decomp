@@ -231,8 +231,8 @@ opposite the forward heading by design. This confirms the native code's
 trajectory is constrained by its wheel angle; it does not establish that the
 original car has the same handling.
 
-With the current analyst-selected `0.35` rad steering limit and 30-unit
-wheelbase, the inferred turn radius is `30/tan(0.35)`, about 82.2 reconstructed
+With the pre-geometry-correction analyst-selected `0.35` rad steering limit and
+30-unit wheelbase, the inferred turn radius is `30/tan(0.35)`, about 82.2 reconstructed
 units or about 329 raster pixels at the separately inferred 4 pixels/unit.
 That broad arc may contribute to the reported ice-like impression or leave the
 captured A1 raster during long input holds. The original radius is not known,
@@ -250,9 +250,12 @@ The captured mode-1 A1 body occupies logical screen X `[285,370)`, centered at
 `327.5`; the stored projection width is twice the logical width. The old scene
 asked the centering helper for X `370`, which still left the body centered at
 `327.5`, then rotated the shadow around X `370`. The 42.5-pixel pivot mismatch
-made the turning shadow orbit the body's right edge. The scene now uses the
-captured `(327.5,220)` anchor for both body placement and shadow pose. It derives
-an approximate screen basis `A` from the captured mode-1 matrix and reprojects
+made the turning shadow orbit the body's right edge. The initial correction
+used the captured `(327.5,220)` anchor for both body placement and shadow pose.
+The later geometry-coherence correction replaces bounds-based turning
+placement with the DAT axle midpoint while preserving the zero-pose offsets
+and footprint. It derives an approximate screen basis `A` from the captured
+mode-1 matrix and reprojects
 the immutable captured quad as `A R(theta) A^-1` around that anchor. A zero
 heading/reset returns the exact captured vertices. This is geometrically
 consistent with the captured projection, but is not recovered original
@@ -375,6 +378,165 @@ live fixed-step schedule with fixture inputs, not keyboard handling. The
 offscreen Iris Xe timing is now recorded above. Native displayed-window timing,
 keyboard responsiveness, and subjective handling review remain open for the
 owner.
+
+## MCR-09 follow-up: frame refresh, wheel visibility and coordinate coherence (2026-11-12)
+
+### Sequential-frame ghosting
+
+The dark trail defect was reproduced in the native race renderer. Its packed
+RGB565 buffer is reused at the same size, while the resolver scans every packed
+slot. The previous mode-1 loop skipped uncovered pixel pairs, so nonzero pixels
+from an earlier vehicle pose survived into the next frame. This confirmed that
+buffer reuse caused stale native vehicle pixels. The shadow-disabled control
+isolates body ghosting; the shadow-enabled case checks that old body pixels
+reveal only the current shadow/background underlay.
+
+The renderer now writes every packed slot on every frame. Covered pairs receive
+their current RGB565 samples and uncovered pairs receive zero. The resolver
+therefore sees the current pose and background/shadow underlay only; there is no
+extra full-buffer clear. `native-renderer-ghosting` renders five alternating
+headings (four transitions) with shadow disabled and enabled, compares each
+frame with an independent current-pose render and a background-only render, and
+checks that previous-pose-only samples equal the current background. The
+shadow-on case also verifies samples where the shadow crosses old body pixels.
+The same renderer test checks visibility of each of the four overlapping wheel
+groups. The MCR-08 539-pixel stationary shadow footprint and its mask checksum
+remain covered by the canonical local-asset capture test.
+
+### Four-wheel visibility
+
+The A1/DAT 261 wheel groups all passed winding culling. Under the prior single
+average-Z painter sort, body faces 74 and 4 overpainted the far-side groups 1
+and 3. The A1 visibility mask was not the cause. The native viewer now draws
+body faces before its separately generated tire faces, retaining ascending
+average projected-Z order inside each set. This is an explicit viewer
+visibility approximation; it does not establish the original engine's draw
+order or depth behavior.
+
+`native-race-projection-local-capture` replays the short fixture at straight,
+left, right, reset and sustained-turn checkpoints. Its scanline coverage check
+uses the pinned A1 visibility rows and requires visible logical pixels for all
+four wheel groups. Straight-pose counts are 88, 92, 92 and 92; the left pose
+has 81, 79, 89 and 88. The same test still matches all 198 zero-pose body and
+wheel projection records to the local reference capture. Native Release
+captures for the straight/left/right poses are under ignored
+`analysis/raw/mcr09-followup/wheel-visibility/{before,after}/`; they are
+separate synthetic native renders, not original-game frames.
+
+### Coordinate and handling coherence
+
+The simulation plane uses +X as forward at zero heading and +Y as left; positive
+steering rotates both the front wheels and the vehicle toward +Y. Each step
+uses `yaw_rate = speed * tan(steering_angle) / wheelbase` and advances along
+the midpoint heading, so it produces no independent lateral velocity. The
+camera adapter maps the plane with an inferred 4 pixels per unit scale and
+`-0.40` rad heading offset, then scrolls the raster to follow the vehicle.
+These coordinate conventions are native design choices, not mappings recovered
+from original runtime fields.
+
+Projection now carries an anchor derived by transforming the four DAT 261 wheel
+centers, adding each tire radius to locate the axle center, and averaging those
+centers. The stable anchor replaces per-pose projected-bounds centering. At
+zero pose, the projected axle anchor is `(331.127441406,224)`; the viewer
+compensates its placement so the original offsets `(320,230)` and all 198
+captured projected vertices remain unchanged. Heading sweeps verify a stable
+screen anchor, and left/right front-wheel steering projects in opposite
+directions. The A1 shadow now follows the same stable drive anchor while reset
+continues to reproduce the original stationary footprint.
+
+The geometry regression measures DAT 261's 688.6400-source-unit axle span as
+35.0372 logical pixels, or `8.7593` reconstructed map units at the inferred
+4-pixel scale. The generated tire-ring RMS radius is 4.2683 logical pixels, or
+`1.0671` map units. The simulator defaults now use wheelbase `8.7593` and wheel
+radius `1.07`, replacing the unrelated `30` and `0.42`. At the unchanged
+analyst-selected 0.35-rad steering limit, this shortens the simple bicycle
+model's estimated maximum-steer radius from about 82.2 to 24.0 map units. The
+DAT geometry and projection support internal consistency; they do not validate
+the original's physical wheelbase, handling or units.
+
+`tests/fixtures/mcr09-drive-coherence.mcrtrace` is a deterministic 1,800-tick
+scenario with straight acceleration, gradual left/right turns, steering
+release, a sustained turn and reset. Graphics-free tests check mirrored
+left/right trajectories, released steering, reset and repeatability. The
+canonical-asset test also checks actual displacement, raster-camera movement,
+the anchored projection and projected front-wheel direction at selected ticks.
+This resolves a geometry/camera mismatch in the native slice; a short visual
+test on the owner's Arch desktop is still needed for subjective handling and
+road following.
+
+### Final renderer performance comparison
+
+The final direct-overwrite implementation was compared with the correct
+full-clear baseline in Release using the same 7,200-tick trace, renderer,
+machine, 240 rendered frames and window sizes. Each cell is a single run, so
+small differences should be treated as measurement noise:
+
+| Backend and path | Size | Full clear | Direct overwrite |
+|---|---:|---:|---:|
+| llvmpipe, Xvfb X11 window with 60 Hz fallback | 640×460 | 17.51 ms/frame | 17.74 ms/frame |
+| llvmpipe, Xvfb X11 window with 60 Hz fallback | 1280×800 | 17.34 ms/frame | 17.27 ms/frame |
+| Intel Iris Xe, SDL offscreen OpenGL | 640×460 | 5.93 ms/frame | 5.33 ms/frame |
+| Intel Iris Xe, SDL offscreen OpenGL | 1280×800 | 5.38 ms/frame | 5.48 ms/frame |
+
+All runs replayed all 7,200 ticks. The measured difference is within about two
+percent in the window path and the larger Iris Xe case; no significant
+regression was observed. The Xvfb result measures a virtual X11 window on
+llvmpipe, not a physical monitor or Arch desktop. The Iris Xe result is
+offscreen and does not measure display pacing or keyboard response. Full logs
+are in ignored `analysis/raw/mcr09-followup/perf-ab/`. The baseline variant
+used `packed_pixels.assign(pixel_count, 0U)` before the existing loop, which
+continues over uncovered pairs and stores covered pairs. The candidate uses
+the current per-pixel write, which stores zero for uncovered pairs. Both
+variants used this Release replay command (change `--size` for the second
+window size):
+
+```bash
+cmake --preset release && cmake --build --preset release --target mcr_race_viewer
+SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=0 \
+  build/release/mcr_race_viewer --drive \
+    --drive-replay tests/fixtures/mcr09-drive-60s.mcrtrace \
+    --size 640 460 --drive-diagnostics
+timeout 180s xvfb-run -a \
+  -s "-screen 0 1400x900x24 +extension GLX +render -noreset -nolisten tcp" \
+  env LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11 \
+  build/release/mcr_race_viewer --drive \
+    --drive-replay tests/fixtures/mcr09-drive-60s.mcrtrace \
+    --size 640 460 --drive-diagnostics
+```
+
+The final live-clock Iris Xe validation used:
+
+```bash
+timeout 180s env SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=0 \
+  build/release/mcr_race_viewer --drive --drive-live-replay \
+    tests/fixtures/mcr09-drive-60s.mcrtrace \
+    --size 640 460 --drive-diagnostics
+```
+
+It processed 7,200/7,200 ticks over 60.007 seconds with zero catch-up drops,
+frame-delta clamps, clamped frames or accounting mismatches, averaging 4.06 ms
+per frame. The full profile is `analysis/raw/mcr09-followup/run-release-final-iris-live-replay.log`.
+
+### Original-runtime retry boundary
+
+The second authorized bounded retry used a driver-only breakpoint at
+`0x42027b` and omitted the GDB operation that previously aborted. It stopped at
+the vehicle-selection screen before the race-start gate, so it produced no
+driver or camera records. The detailed note is
+`analysis/raw/runtime-traces/mcr03/followup/20261112T125827Z-869508/agentC-runtime-sample-retry.md`.
+No numeric original position, heading, steering, wheelbase or camera values
+were recovered, and none of the native coefficients were calibrated against
+the executable.
+
+Validation for this follow-up includes the `native-renderer-ghosting` and
+`native-race-projection-local-capture` CTests, the fixture-backed
+`vehicle-simulation` test and deterministic replay test, both required CMake
+presets, the documentation checker, and `git diff --check`. The local Release
+viewer was exercised in Xvfb and SDL offscreen modes. Before recommending
+merge, the owner should run
+`build/release/mcr_race_viewer --drive --course 0 --model 2 --variant 8` on the
+Arch desktop and review four-wheel visibility, both turn directions, steering
+release, reverse, camera following, shadow attachment and reset.
 
 ## Reconstruction boundary
 

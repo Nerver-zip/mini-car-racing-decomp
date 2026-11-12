@@ -39,13 +39,14 @@ native_drive_course_raster_camera(
     std::int32_t viewport_width,
     std::int32_t viewport_height) noexcept;
 
-// Chooses mode-1 offsets that keep the projected vehicle bounds centered in
-// the logical race viewport while retaining native clipping semantics.
+// Chooses mode-1 offsets that place a projection's reference anchor at the
+// requested logical screen position. Projections without reference metadata
+// retain bounds-centering behavior for existing preview callers.
 [[nodiscard]] std::optional<std::array<std::int32_t, 2U>>
 native_drive_projection_centering_offsets(
     const NativePickerProjection& projection,
-    double target_center_x,
-    double target_center_y) noexcept;
+    double target_anchor_x,
+    double target_anchor_y) noexcept;
 
 // Builds a stable shadow source from the exact stationary A1 screen quad and
 // the captured mode-1 matrix. The plane basis is inferred from that matrix;

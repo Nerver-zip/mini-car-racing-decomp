@@ -1,11 +1,16 @@
 #include "mcr/simulation/vehicle_simulation.hpp"
 #include "mcr/simulation/vehicle_replay.hpp"
 #include "mcr/simulation/vehicle_replay_codec.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <limits>
+#include <string>
 #include <vector>
 
 namespace {
@@ -129,6 +134,80 @@ void test_steering_and_recovery() {
             "released steering did not recover toward center");
 }
 
+void test_mirrored_steering_symmetry() {
+    constexpr double step = 1.0 / 120.0;
+    constexpr double tolerance = 1e-12;
+    VehicleState left;
+    VehicleState right;
+    for (std::uint32_t tick = 0U; tick < 240U; ++tick) {
+        const auto steering = tick < 60U ? 0.25 : 0.5;
+        require(simulate_vehicle_step(
+                    left, {.throttle = 1.0, .steering = steering}, step) &&
+                    simulate_vehicle_step(
+                        right, {.throttle = 1.0, .steering = -steering}, step),
+                "mirrored steering pair failed to advance");
+    }
+    require(left.heading_radians > 0.0 && right.heading_radians < 0.0 &&
+                std::abs(std::abs(left.heading_radians) -
+                         std::abs(right.heading_radians)) <= tolerance &&
+                std::abs(left.map_x_units - right.map_x_units) <= tolerance &&
+                std::abs(left.map_y_units + right.map_y_units) <= tolerance,
+            "mirrored steering did not preserve forward motion and reverse lateral motion");
+    std::cout << std::setprecision(12)
+              << "MCR09_MIRROR tolerance=" << tolerance
+              << " left_heading=" << left.heading_radians
+              << " right_heading=" << right.heading_radians
+              << " left_world=" << left.map_x_units << ',' << left.map_y_units
+              << " right_world=" << right.map_x_units << ',' << right.map_y_units
+              << '\n';
+}
+
+void test_inferred_geometry_coefficients_against_retained_values() {
+    constexpr double step = 1.0 / 120.0;
+    const VehicleParameters inferred_parameters{};
+    auto retained_parameters = inferred_parameters;
+    retained_parameters.wheelbase_units = 30.0;
+    retained_parameters.wheel_radius_units = 0.42;
+    VehicleState inferred;
+    inferred.forward_speed_units_per_second = 10.0;
+    VehicleState retained = inferred;
+    // Keep both wheel rotations below the simulation's +/-pi normalization
+    // boundary so their ratio reflects radius rather than wrapped angles.
+    for (std::uint32_t tick = 0U; tick < 12U; ++tick) {
+        require(simulate_vehicle_step(
+                    inferred, {.steering = 0.5}, step,
+                    inferred_parameters) &&
+                    simulate_vehicle_step(
+                        retained, {.steering = 0.5}, step,
+                        retained_parameters),
+                "wheelbase comparison trajectory failed to advance");
+    }
+    const auto heading_ratio = inferred.heading_radians /
+                               retained.heading_radians;
+    const auto wheel_rotation_ratio = inferred.wheel_rotation_radians /
+                                      retained.wheel_rotation_radians;
+    require(heading_ratio > 3.42 && heading_ratio < 3.43 &&
+                wheel_rotation_ratio > 0.392 && wheel_rotation_ratio < 0.394 &&
+                inferred.map_y_units > retained.map_y_units &&
+                inferred.map_x_units < retained.map_x_units,
+            "DAT-projected geometry did not change turn radius and wheel spin as expected");
+    std::cout << std::setprecision(12)
+              << "MCR09_GEOMETRY_COMPARE inferred="
+              << inferred_parameters.wheelbase_units << ','
+              << inferred_parameters.wheel_radius_units
+              << " retained=" << retained_parameters.wheelbase_units << ','
+              << retained_parameters.wheel_radius_units
+              << " heading=" << inferred.heading_radians << ':'
+              << retained.heading_radians
+              << " heading_ratio=" << heading_ratio
+              << " world=" << inferred.map_x_units << ','
+              << inferred.map_y_units << ':' << retained.map_x_units << ','
+              << retained.map_y_units
+              << " wheel_rotation=" << inferred.wheel_rotation_radians << ':'
+              << retained.wheel_rotation_radians
+              << " wheel_ratio=" << wheel_rotation_ratio << '\n';
+}
+
 void test_deterministic_repetition_and_reset() {
     VehicleState first;
     VehicleState second;
@@ -149,6 +228,131 @@ void test_deterministic_repetition_and_reset() {
     reset_vehicle(first);
     require(same_state(first, canonical_vehicle_state()),
             "reset did not restore the canonical state");
+}
+
+void test_mcr09_coherence_trajectory(const VehicleReplay& replay) {
+    require(replay.step_count == 1800U && replay.reset_events.size() == 1U &&
+                replay.reset_events[0U].tick == 960U &&
+                replay.parameters.wheelbase_units == 8.7593 &&
+                replay.parameters.wheel_radius_units == 1.07,
+            "MCR-09 trace lost its reset or inferred DAT geometry coefficients");
+
+    VehicleState state = replay.initial_state;
+    VehicleState previous_sample = state;
+    VehicleInput active_input{};
+    std::size_t input_index = 0U;
+    std::size_t reset_index = 0U;
+    const auto apply_reset = [&] {
+        while (reset_index < replay.reset_events.size() &&
+               replay.reset_events[reset_index].tick == state.tick) {
+            const auto monotonic_tick = state.tick;
+            reset_vehicle(state);
+            state.tick = monotonic_tick;
+            active_input = {};
+            ++reset_index;
+        }
+    };
+    const auto sample = [&](const char* phase) {
+        const auto dx = state.map_x_units - previous_sample.map_x_units;
+        const auto dy = state.map_y_units - previous_sample.map_y_units;
+        const auto raster = mcr::render::native_drive_course_raster_camera(
+            state, {5143, 1925}, 4.0, -0.40, 640, 460);
+        require(raster.has_value(),
+                "MCR-09 trace state did not produce a bounded raster camera");
+        std::cout << std::setprecision(10)
+                  << "MCR09_STATE phase=" << phase
+                  << " tick=" << state.tick
+                  << " x=" << state.map_x_units
+                  << " y=" << state.map_y_units
+                  << " heading=" << state.heading_radians
+                  << " speed=" << state.forward_speed_units_per_second
+                  << " steering=" << state.steering_angle_radians
+                  << " wheel=" << state.wheel_rotation_radians
+                  << " dx=" << dx << " dy=" << dy
+                  << " raster=" << (*raster)[0] << ',' << (*raster)[1]
+                  << " raster_delta=" << (*raster)[0] - 5143 << ','
+                  << (*raster)[1] - 1925 << '\n';
+        previous_sample = state;
+    };
+    const auto advance_to = [&](std::uint64_t target_tick) {
+        apply_reset();
+        while (state.tick < target_tick) {
+            while (input_index < replay.input_transitions.size() &&
+                   replay.input_transitions[input_index].tick == state.tick) {
+                active_input =
+                    replay.input_transitions[input_index].input;
+                ++input_index;
+            }
+            require(simulate_vehicle_step(state, active_input,
+                                          replay.fixed_step_seconds,
+                                          replay.parameters),
+                    "MCR-09 deterministic trajectory step failed");
+            apply_reset();
+        }
+    };
+
+    advance_to(120U);
+    sample("acceleration");
+    require(state.forward_speed_units_per_second > 4.9 &&
+                state.map_x_units > 2.0,
+            "MCR-09 trace did not accelerate along vehicle-local forward");
+    advance_to(240U);
+    sample("gradual-left");
+    const auto left_heading = state.heading_radians;
+    const auto left_steering = state.steering_angle_radians;
+    require(left_heading > 0.0 && state.map_y_units > 0.0 &&
+                left_steering > 0.0,
+            "positive steering did not produce a leftward world trajectory");
+
+    advance_to(360U);
+    sample("left-release");
+    require(state.heading_radians > left_heading &&
+                std::abs(state.steering_angle_radians) < left_steering,
+            "released left steering did not recover while momentum continued");
+
+    const auto heading_before_right = state.heading_radians;
+    advance_to(480U);
+    sample("gradual-right");
+    const auto right_heading = state.heading_radians;
+    require(right_heading < heading_before_right,
+            "right steering did not turn heading back toward the right");
+    advance_to(600U);
+    sample("right-release");
+    require(std::abs(state.steering_angle_radians) < 0.01,
+            "released right steering did not return near center");
+
+    const auto before_sustained_turn = state.heading_radians;
+    advance_to(900U);
+    sample("sustained-left");
+    require(state.heading_radians > before_sustained_turn + 0.2,
+            "sustained steering did not continue changing heading");
+
+    advance_to(960U);
+    sample("reset");
+    require(state.map_x_units == 0.0 && state.map_y_units == 0.0 &&
+                state.heading_radians == 0.0 &&
+                state.forward_speed_units_per_second == 0.0 &&
+                state.steering_angle_radians == 0.0 &&
+                state.wheel_rotation_radians == 0.0,
+            "reset did not restore the physical pose at its monotonic tick");
+
+    advance_to(1080U);
+    sample("post-reset-acceleration");
+    advance_to(1440U);
+    sample("post-reset-sustained-right");
+    require(state.heading_radians < 0.0 && state.map_y_units < 0.0,
+            "post-reset right steering did not produce a rightward trajectory");
+    const auto right_steering = std::abs(state.steering_angle_radians);
+    advance_to(1800U);
+    sample("post-reset-release");
+    require(std::abs(state.steering_angle_radians) < right_steering,
+            "post-reset steering release did not recover toward center");
+
+    const auto first = run_vehicle_replay(replay);
+    const auto second = run_vehicle_replay(replay);
+    require(first && second && same_state(first.final_state, second.final_state) &&
+                same_state(first.final_state, state),
+            "trace-backed MCR-09 trajectory did not replay deterministically");
 }
 
 void test_heading_normalization_and_input_clamping() {
@@ -336,15 +540,36 @@ void test_tick_indexed_replay_and_checkpoint() {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    require(argc == 1 || argc == 2,
+            "expected no arguments or one deterministic replay trace path");
     test_no_input_and_invalid_steps();
     test_acceleration_and_speed_limit();
     test_coasting_and_braking();
     test_reverse_and_transition();
     test_steering_and_recovery();
+    test_mirrored_steering_symmetry();
+    test_inferred_geometry_coefficients_against_retained_values();
     test_deterministic_repetition_and_reset();
     test_heading_normalization_and_input_clamping();
     test_fixed_step_clock_is_render_schedule_independent();
     test_tick_indexed_replay_and_checkpoint();
+    if (argc == 2) {
+        std::ifstream trace_file(argv[1], std::ios::binary);
+        if (!trace_file) {
+            std::cerr << "Could not open MCR-09 trace: " << argv[1] << '\n';
+            return 1;
+        }
+        const auto trace_begin = std::istreambuf_iterator<char>(trace_file);
+        const auto trace_end = std::istreambuf_iterator<char>();
+        const std::string trace_text{trace_begin, trace_end};
+        const auto parsed = parse_vehicle_replay(trace_text);
+        const auto* replay = std::get_if<VehicleReplay>(&parsed);
+        if (replay == nullptr) {
+            std::cerr << "MCR-09 trace parse failed\n";
+            return 1;
+        }
+        test_mcr09_coherence_trajectory(*replay);
+    }
     return 0;
 }

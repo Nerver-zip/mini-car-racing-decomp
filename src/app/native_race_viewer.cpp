@@ -791,7 +791,43 @@ int run(const Options& options) {
         const std::array<render::NativeProjectedVertex, 4U> captured_shadow{
             {{18800368, 233, 0, 0}, {22843402, 214, 0, 0},
              {24471448, 222, 0, 0}, {20428414, 241, 0, 0}}};
-        constexpr std::array<double, 2U> captured_vehicle_anchor{327.5, 220.0};
+        constexpr std::array<double, 2U> captured_body_bounds_center{
+            327.5, 220.0};
+        const auto zero_pose_result = render::project_native_race_vehicle_pose(
+            vehicle.payload, *vehicle.mesh.native_wheels,
+            captured_a1_main_matrix(),
+            vehicle.prepared_race_body_source->z_alignment_reference,
+            0.0, 0.0, 0.0);
+        const auto* zero_pose = std::get_if<render::NativePickerProjection>(
+            &zero_pose_result);
+        if (zero_pose == nullptr || !zero_pose->reference_anchor.valid) {
+            throw std::runtime_error(
+                "DAT 261 zero pose did not expose its projected axle anchor");
+        }
+        // Preserve the captured zero pose: move the reference target by the
+        // DAT axle marker's offset from the old AABB center, then keep that
+        // physical point fixed as the vehicle turns.
+        const std::array<double, 2U> captured_vehicle_anchor{
+            captured_body_bounds_center[0] +
+                static_cast<double>(zero_pose->reference_anchor.x_16_16) /
+                    131'072.0 -
+                static_cast<double>(zero_pose->bounds.width) / 4.0,
+            captured_body_bounds_center[1] +
+                static_cast<double>(zero_pose->reference_anchor.y) -
+                static_cast<double>(zero_pose->bounds.height) / 2.0,
+        };
+        const auto initial_vehicle_offsets =
+            render::native_drive_projection_centering_offsets(
+                *zero_pose, captured_vehicle_anchor[0],
+                captured_vehicle_anchor[1]);
+        if (!initial_vehicle_offsets ||
+            *initial_vehicle_offsets !=
+                std::array<std::int32_t, 2>{
+                    captured_a1_viewport_offset_x,
+                    captured_a1_viewport_offset_y}) {
+            throw std::runtime_error(
+                "DAT axle anchor no longer preserves the captured A1 zero pose");
+        }
         const auto shadow_source = render::make_native_drive_shadow_source(
             captured_shadow, captured_a1_main_matrix(),
             captured_vehicle_anchor);

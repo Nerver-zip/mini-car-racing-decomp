@@ -519,16 +519,26 @@ fidelity item. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
       scheduler for 60 seconds with tick-indexed replay input: all 7,200 steps
       processed with no drops or frame clamps. This used an offscreen OpenGL
       context and does not measure keyboard response or display pacing.
+- [x] Remove stale packed pixels from sequential vehicle frames and add a
+      multi-pose renderer regression with shadow disabled and enabled.
+- [x] Anchor vehicle and shadow rotation to the projected DAT axle midpoint;
+      use projection-derived wheelbase and tire-radius estimates and a short
+      fixture covering acceleration, both turns, steering release and reset.
+- [x] Keep all four A1 tire groups visible with a tested native draw-order
+      approximation, and compare full-clear/direct-overwrite timing on Xvfb and
+      Iris Xe paths. The Xvfb path is a virtual window, not physical display
+      validation.
 - [ ] Complete the owner's manual handling, curve-following, shadow and
       keyboard review before recommending merge.
 
 The native slice is playable and deterministic for identical fixed-tick input
-sequences. Original movement constants, driver coordinate units, configured
-key slots, and moving-pose/camera state have not been calibrated. Only the
-original forward-input case has a controlled runtime observation; braking,
-reverse and steering behavior remain native approximations pending numeric
-same-run reference samples. The follow-up remains in Draft until the owner has
-reviewed the playable Release build on the target hardware. See
+sequences, with internally consistent projection and vehicle reference
+geometry. Original movement constants, driver coordinate units, configured key
+slots, and moving-pose/camera state have not been calibrated. Only the original
+forward-input case has a controlled runtime observation; braking, reverse and
+steering behavior remain native approximations pending numeric same-run
+reference samples. The follow-up remains in Draft until the owner has reviewed
+the playable Release build on the target hardware. See
 [MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## M2 — Native vertical slice (weeks)

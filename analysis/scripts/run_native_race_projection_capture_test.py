@@ -25,14 +25,16 @@ def sha256(path: pathlib.Path) -> str:
 
 
 def main() -> int:
-    if len(sys.argv) != 5:
+    if len(sys.argv) != 6:
         print(
-            "usage: run_native_race_projection_capture_test.py TEST_BINARY DAT_PATH VERTICES_PATH MATRIX_PATH",
+            "usage: run_native_race_projection_capture_test.py TEST_BINARY DAT_PATH VERTICES_PATH MATRIX_PATH TRACE_PATH",
             file=sys.stderr,
         )
         return 2
 
-    test_binary, dat_path, vertices_path, matrix_path = map(pathlib.Path, sys.argv[1:])
+    test_binary, dat_path, vertices_path, matrix_path, trace_path = map(
+        pathlib.Path, sys.argv[1:]
+    )
     if not test_binary.is_file():
         print(f"error: projection test binary is missing: {test_binary}", file=sys.stderr)
         return 2
@@ -54,8 +56,13 @@ def main() -> int:
             return 1
         print(f"verified {label} SHA-256 {actual}")
 
+    if not trace_path.is_file():
+        print(f"error: MCR-09 drive trace is missing: {trace_path}", file=sys.stderr)
+        return 2
+
     return subprocess.run(
-        [str(test_binary), str(dat_path), str(vertices_path), str(matrix_path)],
+        [str(test_binary), str(dat_path), str(vertices_path), str(matrix_path),
+         str(trace_path)],
         check=False,
     ).returncode
 

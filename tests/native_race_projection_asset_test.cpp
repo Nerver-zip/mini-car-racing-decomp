@@ -2,19 +2,26 @@
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/native_scanline.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
+#include "mcr/simulation/vehicle_replay.hpp"
+#include "mcr/simulation/vehicle_replay_codec.hpp"
 
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <span>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -26,6 +33,408 @@ constexpr std::uint64_t expected_dat_size = 475'009'693U;
 int fail(const char* message) {
     std::cerr << "FAIL: " << message << '\n';
     return 1;
+}
+
+[[nodiscard]] std::array<double, 2U> logical_reference_anchor(
+    const mcr::render::NativePickerProjection& projection) {
+    return {
+        static_cast<double>(projection.bounds.x_origin) +
+            static_cast<double>(projection.reference_anchor.x_16_16) /
+                131'072.0,
+        static_cast<double>(projection.bounds.y_origin) +
+            static_cast<double>(projection.reference_anchor.y),
+    };
+}
+
+[[nodiscard]] double front_wheel_direction(
+    const mcr::render::NativePickerProjection& projection,
+    std::size_t body_vertex_count) {
+    const auto point = [&](std::size_t index) {
+        const auto& vertex = projection.vertices[body_vertex_count + index];
+        return std::array<double, 2U>{
+            static_cast<double>(vertex.x_16_16) / 131'072.0,
+            static_cast<double>(vertex.y),
+        };
+    };
+    std::array<double, 2U> center{};
+    std::array<double, 2U> forward_ring_point{};
+    for (std::size_t segment = 0U; segment < 8U; ++segment) {
+        const auto a = point(segment * 2U);
+        const auto b = point(segment * 2U + 1U);
+        center[0] += (a[0] + b[0]) / 16.0;
+        center[1] += (a[1] + b[1]) / 16.0;
+        if (segment == 0U) {
+            forward_ring_point = {(a[0] + b[0]) / 2.0,
+                                  (a[1] + b[1]) / 2.0};
+        }
+    }
+    // Segment zero is the projected DAT +Y radial point. The generated ring
+    // center includes the tire's vertical radius, leaving a pure wheel-forward
+    // direction after subtraction.
+    return std::atan2(forward_ring_point[1] - center[1],
+                      forward_ring_point[0] - center[0]);
+}
+
+[[nodiscard]] bool trace_pose_diagnostics(
+    const mcr::formats::AsphaltDuellMeshPayloadView& payload,
+    const mcr::render::NativeWheelAssembly& wheels,
+    std::span<const float, 16U> main_matrix,
+    std::int32_t z_alignment_reference,
+    const mcr::simulation::VehicleReplay& replay,
+    std::array<double, 2U> target_anchor,
+    const mcr::render::NativePickerProjection& captured_zero_pose) {
+    constexpr std::array<std::uint64_t, 10U> sample_ticks{
+        120U, 240U, 360U, 480U, 600U,
+        900U, 960U, 1080U, 1440U, 1800U};
+    auto state = replay.initial_state;
+    auto previous_sample = state;
+    mcr::simulation::VehicleInput active_input{};
+    std::size_t transition_index = 0U;
+    std::size_t reset_index = 0U;
+    const auto apply_reset = [&] {
+        while (reset_index < replay.reset_events.size() &&
+               replay.reset_events[reset_index].tick == state.tick) {
+            const auto monotonic_tick = state.tick;
+            mcr::simulation::reset_vehicle(state);
+            state.tick = monotonic_tick;
+            active_input = {};
+            ++reset_index;
+        }
+    };
+
+    for (const auto target_tick : sample_ticks) {
+        apply_reset();
+        while (state.tick < target_tick) {
+            while (transition_index < replay.input_transitions.size() &&
+                   replay.input_transitions[transition_index].tick == state.tick) {
+                active_input =
+                    replay.input_transitions[transition_index].input;
+                ++transition_index;
+            }
+            if (!mcr::simulation::simulate_vehicle_step(
+                    state, active_input, replay.fixed_step_seconds,
+                    replay.parameters)) {
+                return false;
+            }
+            apply_reset();
+        }
+
+        const auto pose_result = mcr::render::project_native_race_vehicle_pose(
+            payload, wheels, main_matrix, z_alignment_reference,
+            state.heading_radians, state.steering_angle_radians,
+            state.wheel_rotation_radians);
+        const auto* pose = std::get_if<mcr::render::NativePickerProjection>(
+            &pose_result);
+        if (pose == nullptr || !pose->reference_anchor.valid) return false;
+        auto placed = *pose;
+        const auto offsets =
+            mcr::render::native_drive_projection_centering_offsets(
+                placed, target_anchor[0], target_anchor[1]);
+        if (!offsets || !mcr::render::apply_native_main_viewport_mode1(
+                placed, 640, 460, (*offsets)[0], (*offsets)[1])) {
+            return false;
+        }
+        const auto screen_anchor = logical_reference_anchor(placed);
+        if (std::abs(screen_anchor[0] - target_anchor[0]) > 0.5 ||
+            std::abs(screen_anchor[1] - target_anchor[1]) > 0.5) {
+            return false;
+        }
+        if (target_tick == 960U) {
+            if (placed.bounds.x_origin != captured_zero_pose.bounds.x_origin ||
+                placed.bounds.y_origin != captured_zero_pose.bounds.y_origin ||
+                placed.vertices.size() != captured_zero_pose.vertices.size()) {
+                return false;
+            }
+            for (std::size_t index = 0U; index < placed.vertices.size(); ++index) {
+                const auto& reset_vertex = placed.vertices[index];
+                const auto& captured_vertex = captured_zero_pose.vertices[index];
+                if (reset_vertex.x_16_16 != captured_vertex.x_16_16 ||
+                    reset_vertex.y != captured_vertex.y ||
+                    reset_vertex.z_16_16 != captured_vertex.z_16_16) {
+                    return false;
+                }
+            }
+        }
+        const auto raster_camera =
+            mcr::render::native_drive_course_raster_camera(
+                state, {5143, 1925}, 4.0, -0.40, 640, 460);
+        if (!raster_camera) return false;
+        std::cout << std::setprecision(12)
+                  << "MCR09_TRACE_POSE tick=" << state.tick
+                  << " world=" << state.map_x_units << ',' << state.map_y_units
+                  << " heading=" << state.heading_radians
+                  << " steering=" << state.steering_angle_radians
+                  << " wheel=" << state.wheel_rotation_radians
+                  << " world_delta="
+                  << state.map_x_units - previous_sample.map_x_units << ','
+                  << state.map_y_units - previous_sample.map_y_units
+                  << " raster_delta=" << (*raster_camera)[0] - 5143 << ','
+                  << (*raster_camera)[1] - 1925
+                  << " anchor=" << screen_anchor[0] << ',' << screen_anchor[1]
+                  << " front_wheel_direction="
+                  << front_wheel_direction(placed, payload.vertex_count) << '\n';
+        previous_sample = state;
+    }
+    return state.tick == replay.initial_state.tick + replay.step_count;
+}
+
+struct RaceWheelCoverage {
+    std::array<std::size_t, 5U> total_faces{};
+    std::array<std::size_t, 5U> winding_pass_faces{};
+    std::array<std::size_t, 4U> visible_logical_pixels{};
+};
+
+[[nodiscard]] bool compose_race_wheel_coverage(
+    const mcr::render::VehicleMesh& mesh,
+    const mcr::render::NativePickerProjection& projection,
+    const mcr::render::NativeWheelAssembly& wheels,
+    std::size_t body_vertex_count,
+    const mcr::render::NativeVisibilityRuns* visibility,
+    std::int32_t visibility_top,
+    RaceWheelCoverage& coverage) {
+    constexpr std::int32_t render_width = 1280;
+    constexpr std::int32_t render_height = 460;
+    struct Face {
+        std::int32_t average_z{};
+        std::int8_t owner{}; // body=0; DAT wheel groups 1..4
+        std::array<mcr::render::NativeProjectedVertex, 4U> vertices{};
+        std::array<std::array<double, 2U>, 3U> screen{};
+        std::uint8_t corner_count{};
+        std::vector<mcr::render::NativeScanlineSpan> spans;
+    };
+    std::vector<Face> faces;
+    faces.reserve(mesh.faces.size() + wheels.faces.size());
+    bool valid = true;
+    const auto append_face = [&](
+        std::uint8_t corner_count,
+        const std::array<std::uint32_t, 4U>& indices,
+        std::int8_t owner) {
+        if (corner_count != 3U && corner_count != 4U) {
+            valid = false;
+            return;
+        }
+        ++coverage.total_faces[static_cast<std::size_t>(owner)];
+        Face face;
+        face.owner = owner;
+        face.corner_count = corner_count;
+        std::int64_t z_sum = 0;
+        for (std::size_t corner = 0U; corner < corner_count; ++corner) {
+            const auto vertex_index = (owner == 0
+                ? 0U : body_vertex_count) + indices[corner];
+            if (vertex_index >= projection.vertices.size()) {
+                valid = false;
+                return;
+            }
+            const auto& source = projection.vertices[vertex_index];
+            const auto screen_x = static_cast<double>(projection.bounds.x_origin) *
+                                      2.0 +
+                                  static_cast<double>(source.x_16_16) / 65'536.0;
+            const auto screen_y = static_cast<double>(projection.bounds.y_origin) +
+                                  static_cast<double>(source.y);
+            if (corner < face.screen.size()) {
+                face.screen[corner] = {screen_x, screen_y};
+            }
+            z_sum += source.z_16_16;
+            const auto fixed_x =
+                static_cast<std::int64_t>(projection.bounds.x_origin) * 2 *
+                    65'536 +
+                source.x_16_16;
+            const auto integer_y = static_cast<std::int32_t>(
+                projection.bounds.y_origin) + source.y;
+            if (fixed_x < std::numeric_limits<std::int32_t>::min() ||
+                fixed_x > std::numeric_limits<std::int32_t>::max() ||
+                integer_y < std::numeric_limits<std::int16_t>::min() ||
+                integer_y > std::numeric_limits<std::int16_t>::max()) {
+                valid = false;
+                return;
+            }
+            face.vertices[corner] = {
+                static_cast<std::int32_t>(fixed_x),
+                static_cast<std::int16_t>(integer_y), 0, 0,
+            };
+        }
+
+        // Match the race renderer's default normal-winding rejection.
+        const auto area_top_down =
+            (face.screen[1U][0] - face.screen[0U][0]) *
+                (face.screen[2U][1] - face.screen[0U][1]) -
+            (face.screen[1U][1] - face.screen[0U][1]) *
+                (face.screen[2U][0] - face.screen[0U][0]);
+        if (area_top_down >= 0.0) return;
+        ++coverage.winding_pass_faces[static_cast<std::size_t>(owner)];
+        face.average_z = static_cast<std::int32_t>(
+            z_sum / static_cast<std::int64_t>(corner_count));
+        const auto raster = mcr::render::rasterize_native_projected_polygon(
+            std::span<const mcr::render::NativeProjectedVertex>(
+                face.vertices.data(), face.corner_count),
+            render_width, render_height);
+        const auto* spans = std::get_if<
+            std::vector<mcr::render::NativeScanlineSpan>>(&raster);
+        if (spans == nullptr) {
+            valid = false;
+            return;
+        }
+        face.spans = *spans;
+        if (!face.spans.empty()) faces.push_back(std::move(face));
+    };
+
+    for (const auto& face : mesh.faces) {
+        append_face(face.corner_count, face.vertex_indices, 0);
+    }
+    for (const auto& face : wheels.faces) {
+        append_face(face.corner_count, face.vertex_indices,
+                    static_cast<std::int8_t>(face.wheel_id));
+    }
+    if (!valid) return false;
+    // Mirror the viewer's body-first wheel priority and per-set Z ordering.
+    std::stable_sort(faces.begin(), faces.end(),
+        [](const Face& left, const Face& right) {
+            if ((left.owner == 0) != (right.owner == 0)) {
+                return left.owner == 0;
+            }
+            return left.average_z < right.average_z;
+        });
+
+    const auto sample_count = static_cast<std::size_t>(render_width) *
+                              static_cast<std::size_t>(render_height);
+    std::vector<std::int8_t> final_owner(sample_count, -1);
+    for (const auto& face : faces) {
+        for (const auto& span : face.spans) {
+            if (span.y < 0 || span.y >= render_height) return false;
+            const auto left = std::max<std::int32_t>(span.left_x, 0);
+            const auto right = std::min<std::int32_t>(span.right_x,
+                                                      render_width);
+            for (auto x = left; x < right; ++x) {
+                if (visibility != nullptr) {
+                    const auto code = mcr::render::native_visibility_mode1_code(
+                        *visibility, visibility_top, x, span.y);
+                    if (!code || (*code & 0x6U) != 0U) continue;
+                }
+                const auto pixel = static_cast<std::size_t>(span.y) *
+                                       static_cast<std::size_t>(render_width) +
+                                   static_cast<std::size_t>(x);
+                final_owner[pixel] = face.owner;
+            }
+        }
+    }
+
+    std::array<std::vector<std::uint8_t>, 4U> logical_wheels;
+    for (auto& mask : logical_wheels) mask.assign(640U * 460U, 0U);
+    for (std::int32_t y = 0; y < render_height; ++y) {
+        for (std::int32_t x = 0; x < render_width; ++x) {
+            const auto owner = final_owner[static_cast<std::size_t>(y) *
+                                               render_width + x];
+            if (owner > 0) {
+                logical_wheels[static_cast<std::size_t>(owner - 1)][
+                    static_cast<std::size_t>(y) * 640U +
+                    static_cast<std::size_t>(x / 2)] = 1U;
+            }
+        }
+    }
+    for (std::size_t group = 0U; group < logical_wheels.size(); ++group) {
+        coverage.visible_logical_pixels[group] = static_cast<std::size_t>(
+            std::count(logical_wheels[group].begin(),
+                       logical_wheels[group].end(), 1U));
+    }
+    return true;
+}
+
+[[nodiscard]] bool trace_wheel_visibility_regression(
+    const mcr::formats::AsphaltDuellMeshPayloadView& payload,
+    const mcr::render::VehicleMesh& mesh,
+    const mcr::render::NativeWheelAssembly& wheels,
+    std::span<const float, 16U> main_matrix,
+    std::int32_t z_alignment_reference,
+    const mcr::simulation::VehicleReplay& replay,
+    const mcr::render::NativeVisibilityGrid& course_grid,
+    std::array<double, 2U> target_anchor) {
+    constexpr std::array<std::pair<std::uint64_t, const char*>, 5U> poses{{
+        {120U, "straight"}, {240U, "left"}, {480U, "right"},
+        {960U, "reset"}, {1440U, "sustained-right"}}};
+    auto state = replay.initial_state;
+    mcr::simulation::VehicleInput active_input{};
+    std::size_t transition_index = 0U;
+    std::size_t reset_index = 0U;
+    const auto apply_reset = [&] {
+        while (reset_index < replay.reset_events.size() &&
+               replay.reset_events[reset_index].tick == state.tick) {
+            const auto tick = state.tick;
+            mcr::simulation::reset_vehicle(state);
+            state.tick = tick;
+            active_input = {};
+            ++reset_index;
+        }
+    };
+    for (const auto& [target_tick, label] : poses) {
+        apply_reset();
+        while (state.tick < target_tick) {
+            while (transition_index < replay.input_transitions.size() &&
+                   replay.input_transitions[transition_index].tick == state.tick) {
+                active_input = replay.input_transitions[transition_index].input;
+                ++transition_index;
+            }
+            if (!mcr::simulation::simulate_vehicle_step(
+                    state, active_input, replay.fixed_step_seconds,
+                    replay.parameters)) {
+                return false;
+            }
+            apply_reset();
+        }
+        const auto pose_result = mcr::render::project_native_race_vehicle_pose(
+            payload, wheels, main_matrix, z_alignment_reference,
+            state.heading_radians, state.steering_angle_radians,
+            state.wheel_rotation_radians);
+        const auto* pose = std::get_if<mcr::render::NativePickerProjection>(
+            &pose_result);
+        if (pose == nullptr) return false;
+        auto placed = *pose;
+        const auto offsets =
+            mcr::render::native_drive_projection_centering_offsets(
+                placed, target_anchor[0], target_anchor[1]);
+        if (!offsets || !mcr::render::apply_native_main_viewport_mode1(
+                placed, 640, 460, (*offsets)[0], (*offsets)[1])) {
+            return false;
+        }
+        const auto camera = mcr::render::native_drive_course_raster_camera(
+            state, {5143, 1925}, 4.0, -0.40, 640, 460);
+        if (!camera) return false;
+        const auto& bounds = placed.bounds;
+        const auto visibility_result = mcr::render::build_native_visibility_runs(
+            course_grid,
+            {bounds.x_origin, bounds.y_origin,
+             bounds.x_origin + bounds.width / 2,
+             bounds.y_origin + bounds.height},
+            (*camera)[0], (*camera)[1]);
+        const auto* visibility = std::get_if<
+            mcr::render::NativeVisibilityRuns>(&visibility_result);
+        if (visibility == nullptr) return false;
+        RaceWheelCoverage without_visibility;
+        RaceWheelCoverage with_visibility;
+        if (!compose_race_wheel_coverage(
+                mesh, placed, wheels, payload.vertex_count, nullptr,
+                bounds.y_origin, without_visibility) ||
+            !compose_race_wheel_coverage(
+                mesh, placed, wheels, payload.vertex_count, visibility,
+                bounds.y_origin, with_visibility)) {
+            return false;
+        }
+        for (std::size_t group = 0U; group < 4U; ++group) {
+            const auto visible_without =
+                without_visibility.visible_logical_pixels[group];
+            const auto visible_with = with_visibility.visible_logical_pixels[group];
+            std::cout << "MCR09_WHEEL_COVERAGE pose=" << label
+                      << " group=" << group + 1U
+                      << " visible_pixels=" << visible_without << '/' << visible_with
+                      << " winding_faces="
+                      << without_visibility.winding_pass_faces[group + 1U] << '/'
+                      << without_visibility.total_faces[group + 1U] << '\n';
+            if (visible_without == 0U || visible_with == 0U ||
+                without_visibility.winding_pass_faces[group + 1U] == 0U) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 [[nodiscard]] std::uint32_t read_u32(std::span<const std::byte> bytes,
@@ -83,13 +492,14 @@ int fail(const char* message) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 4) {
-        return fail("expected DAT path, projected-vertex capture, and matrix capture");
+    if (argc != 5) {
+        return fail("expected DAT path, projected-vertex capture, matrix capture, and MCR-09 trace");
     }
     const std::filesystem::path dat_path(argv[1]);
     const std::filesystem::path vertices_path(argv[2]);
     const std::filesystem::path matrix_path(argv[3]);
-    for (const auto& path : {dat_path, vertices_path, matrix_path}) {
+    const std::filesystem::path trace_path(argv[4]);
+    for (const auto& path : {dat_path, vertices_path, matrix_path, trace_path}) {
         std::error_code error;
         if (!std::filesystem::exists(path, error) && !error) {
             std::cerr << "SKIP: local canonical asset or capture is missing: "
@@ -158,6 +568,18 @@ int main(int argc, char** argv) {
         captured_vertices.size() != 198U * 28U) {
         return fail("projected capture must contain 198 records of 28 bytes");
     }
+    std::ifstream trace_stream(trace_path, std::ios::binary);
+    if (!trace_stream) return fail("could not open the MCR-09 drive trace");
+    const auto trace_begin = std::istreambuf_iterator<char>(trace_stream);
+    const auto trace_end = std::istreambuf_iterator<char>();
+    const std::string trace_text{trace_begin, trace_end};
+    const auto parsed_trace = mcr::simulation::parse_vehicle_replay(trace_text);
+    const auto* drive_trace = std::get_if<mcr::simulation::VehicleReplay>(
+        &parsed_trace);
+    if (drive_trace == nullptr ||
+        !mcr::simulation::run_vehicle_replay(*drive_trace)) {
+        return fail("MCR-09 trace or its state checkpoints failed");
+    }
 
     const auto body_bounds = payload->vertex_bounds();
     if (!body_bounds) return fail("resource 261 has no source bounds");
@@ -200,6 +622,164 @@ int main(int argc, char** argv) {
             return fail("dynamic zero pose changed a captured projected vertex");
         }
     }
+    if (!zero_pose->reference_anchor.valid) {
+        return fail("zero pose did not expose the DAT axle reference");
+    }
+
+    auto old_policy_zero = *zero_pose;
+    old_policy_zero.reference_anchor.valid = false;
+    const auto old_policy_offsets =
+        mcr::render::native_drive_projection_centering_offsets(
+            old_policy_zero, 327.5, 220.0);
+    if (!old_policy_offsets ||
+        !mcr::render::apply_native_main_viewport_mode1(
+            old_policy_zero, 640, 460,
+            (*old_policy_offsets)[0], (*old_policy_offsets)[1])) {
+        return fail("legacy A1 bounds centering did not place the zero pose");
+    }
+    const auto anchor_before = logical_reference_anchor(old_policy_zero);
+    const std::array<double, 2U> stable_anchor_target{
+        327.5 + static_cast<double>(zero_pose->reference_anchor.x_16_16) /
+                       131'072.0 -
+            static_cast<double>(zero_pose->bounds.width) / 4.0,
+        220.0 + static_cast<double>(zero_pose->reference_anchor.y) -
+            static_cast<double>(zero_pose->bounds.height) / 2.0,
+    };
+    auto stable_zero = *zero_pose;
+    const auto stable_zero_offsets =
+        mcr::render::native_drive_projection_centering_offsets(
+            stable_zero, stable_anchor_target[0], stable_anchor_target[1]);
+    if (!stable_zero_offsets || *stable_zero_offsets != *old_policy_offsets ||
+        !mcr::render::apply_native_main_viewport_mode1(
+            stable_zero, 640, 460,
+            (*stable_zero_offsets)[0], (*stable_zero_offsets)[1]) ||
+        stable_zero.vertices.size() != old_policy_zero.vertices.size()) {
+        return fail("stable axle placement changed the captured zero-pose offsets");
+    }
+    for (std::size_t index_value = 0U;
+         index_value < stable_zero.vertices.size(); ++index_value) {
+        const auto& before = old_policy_zero.vertices[index_value];
+        const auto& after = stable_zero.vertices[index_value];
+        if (before.x_16_16 != after.x_16_16 || before.y != after.y ||
+            before.z_16_16 != after.z_16_16) {
+            return fail("stable axle placement shifted a zero-pose vertex");
+        }
+    }
+    const auto anchor_after = logical_reference_anchor(stable_zero);
+    if (anchor_before != anchor_after ||
+        std::abs(anchor_after[0] - stable_anchor_target[0]) > 0.5 ||
+        std::abs(anchor_after[1] - stable_anchor_target[1]) > 0.5) {
+        return fail("stable axle placement did not preserve the captured anchor point");
+    }
+    std::cout << std::setprecision(12)
+              << "MCR09_ANCHOR before=" << anchor_before[0] << ','
+              << anchor_before[1] << " after=" << anchor_after[0] << ','
+              << anchor_after[1] << " target=" << stable_anchor_target[0]
+              << ',' << stable_anchor_target[1] << " offsets="
+              << (*stable_zero_offsets)[0] << ','
+              << (*stable_zero_offsets)[1] << '\n';
+    if (!trace_pose_diagnostics(
+            *payload, *mesh->native_wheels, main_matrix,
+            body_bounds->minimum.z, *drive_trace, stable_anchor_target,
+            stable_zero)) {
+        return fail("MCR-09 trace moved the axle anchor or reset pose");
+    }
+
+    const auto axle_front = static_cast<double>(
+        std::bit_cast<float>(payload->header_words[2U]));
+    const auto axle_rear = static_cast<double>(
+        std::bit_cast<float>(payload->header_words[3U]));
+    const auto dat_wheel_radius = static_cast<double>(
+        std::bit_cast<float>(payload->header_words[6U]));
+    const auto front_axle_center_source =
+        mcr::render::native_projection_coefficient_to_8_8(
+            std::bit_cast<float>(payload->header_words[2U]));
+    const auto rear_axle_center_source =
+        mcr::render::native_projection_coefficient_to_8_8(
+            std::bit_cast<float>(payload->header_words[3U]));
+    const auto prepared_body =
+        mcr::render::prepare_native_race_body_source_vertices(
+            *payload, body_bounds->minimum.z, true);
+    const auto* prepared_source = std::get_if<
+        mcr::render::NativeRaceBodyPreparedVertices>(&prepared_body);
+    if (prepared_source == nullptr) {
+        return fail("DAT 261 prepared body translation was unavailable");
+    }
+    std::array<std::array<double, 2U>, 4U> wheel_centers{};
+    const auto body_vertex_count = static_cast<std::size_t>(payload->vertex_count);
+    for (std::size_t wheel = 0U; wheel < wheel_centers.size(); ++wheel) {
+        for (std::size_t index_value = 0U; index_value < 16U; ++index_value) {
+            const auto& vertex = zero_pose->vertices[
+                body_vertex_count + wheel * 16U + index_value];
+            wheel_centers[wheel][0] +=
+                static_cast<double>(vertex.x_16_16) / 131'072.0 / 16.0;
+            wheel_centers[wheel][1] +=
+                static_cast<double>(vertex.y) / 16.0;
+        }
+    }
+    const std::array<double, 2U> front_axle{
+        (wheel_centers[0U][0] + wheel_centers[1U][0]) / 2.0,
+        (wheel_centers[0U][1] + wheel_centers[1U][1]) / 2.0};
+    const std::array<double, 2U> rear_axle{
+        (wheel_centers[2U][0] + wheel_centers[3U][0]) / 2.0,
+        (wheel_centers[2U][1] + wheel_centers[3U][1]) / 2.0};
+    const std::array<double, 2U> projected_axle_midpoint{
+        old_policy_zero.bounds.x_origin +
+            (front_axle[0] + rear_axle[0]) / 2.0,
+        old_policy_zero.bounds.y_origin +
+            (front_axle[1] + rear_axle[1]) / 2.0};
+    if (std::hypot(anchor_before[0] - projected_axle_midpoint[0],
+                   anchor_before[1] - projected_axle_midpoint[1]) > 0.5) {
+        return fail("screen reference did not match the projected DAT axle midpoint");
+    }
+    const auto projected_wheelbase = std::hypot(
+        front_axle[0] - rear_axle[0], front_axle[1] - rear_axle[1]);
+    std::array<double, 2U> front_ring_center{};
+    std::array<std::array<double, 2U>, 8U> front_ring{};
+    for (std::size_t segment = 0U; segment < front_ring.size(); ++segment) {
+        const auto& a = zero_pose->vertices[
+            body_vertex_count + segment * 2U];
+        const auto& b = zero_pose->vertices[
+            body_vertex_count + segment * 2U + 1U];
+        front_ring[segment] = {
+            (static_cast<double>(a.x_16_16) + b.x_16_16) / 262'144.0,
+            (static_cast<double>(a.y) + b.y) / 2.0};
+        front_ring_center[0] += front_ring[segment][0] / 8.0;
+        front_ring_center[1] += front_ring[segment][1] / 8.0;
+    }
+    double projected_radius_squared = 0.0;
+    for (const auto& point : front_ring) {
+        const auto dx = point[0] - front_ring_center[0];
+        const auto dy = point[1] - front_ring_center[1];
+        projected_radius_squared += (dx * dx + dy * dy) / 8.0;
+    }
+    const auto projected_radius = std::sqrt(projected_radius_squared);
+    std::cout << "MCR09_GEOMETRY dat_axles_y=" << axle_front * 256.0
+              << ',' << axle_rear * 256.0
+              << " loader_y=" << prepared_source->translation.y
+              << " axle_span_dat=" << (axle_front - axle_rear) * 256.0
+              << " axle_mid_prepared="
+              << ((axle_front + axle_rear) * 128.0 +
+                  prepared_source->translation.y)
+              << " axle_mid_generated="
+              << ((static_cast<double>(front_axle_center_source) +
+                   rear_axle_center_source) /
+                      2.0 +
+                  prepared_source->translation.y)
+              << " axle_mid_rounding_delta="
+              << ((static_cast<double>(front_axle_center_source) +
+                   rear_axle_center_source) /
+                      2.0 -
+                  (axle_front + axle_rear) * 128.0)
+              << " projected_axles=" << front_axle[0] << ','
+              << front_axle[1] << ':' << rear_axle[0] << ','
+              << rear_axle[1]
+              << " axle_span_logical_px=" << projected_wheelbase
+              << " wheelbase_map_units=" << projected_wheelbase / 4.0
+              << " dat_radius_source=" << dat_wheel_radius * 256.0
+              << " radius_logical_px=" << projected_radius
+              << " radius_map_units=" << projected_radius / 4.0
+              << " retained_baseline=30,0.42\n";
     const auto moving_pose_result =
         mcr::render::project_native_race_vehicle_pose(
             *payload, *mesh->native_wheels, main_matrix,
@@ -236,7 +816,9 @@ int main(int argc, char** argv) {
         return fail("nonzero pose did not change body and wheel projections");
     }
 
-    for (const auto heading : {-1.2, -0.45, 0.0, 0.55, 1.25, 2.2}) {
+    double legacy_anchor_min_x = std::numeric_limits<double>::infinity();
+    double legacy_anchor_max_x = -std::numeric_limits<double>::infinity();
+    for (const auto heading : {-0.6, -0.3, 0.0, 0.3, 0.6}) {
         const auto posed_result =
             mcr::render::project_native_race_vehicle_pose(
                 *payload, *mesh->native_wheels, main_matrix,
@@ -246,23 +828,94 @@ int main(int argc, char** argv) {
         if (posed == nullptr || posed->vertices.size() != projection->vertices.size()) {
             return fail("heading sweep did not project complete body and wheel geometry");
         }
+
+        auto old_policy = *posed;
+        old_policy.reference_anchor.valid = false;
+        const auto old_policy_heading_offsets =
+            mcr::render::native_drive_projection_centering_offsets(
+                old_policy, 327.5, 220.0);
+        if (!old_policy_heading_offsets ||
+            !mcr::render::apply_native_main_viewport_mode1(
+                old_policy, 640, 460,
+                (*old_policy_heading_offsets)[0],
+                (*old_policy_heading_offsets)[1])) {
+            return fail("legacy bounds centering failed during heading sweep");
+        }
+        const auto old_anchor = logical_reference_anchor(old_policy);
+        legacy_anchor_min_x = std::min(legacy_anchor_min_x, old_anchor[0]);
+        legacy_anchor_max_x = std::max(legacy_anchor_max_x, old_anchor[0]);
+
         auto centered = *posed;
         const auto offsets =
             mcr::render::native_drive_projection_centering_offsets(
-                centered, 327.5, 220.0);
+                centered, stable_anchor_target[0], stable_anchor_target[1]);
         if (!offsets || !mcr::render::apply_native_main_viewport_mode1(
                 centered, 640, 460, (*offsets)[0], (*offsets)[1]) ||
             centered.bounds.width <= 0 || centered.bounds.height <= 0 ||
-            std::abs(static_cast<double>(centered.bounds.x_origin) +
-                     static_cast<double>(centered.bounds.width) / 4.0 - 327.5) >
-                0.5 ||
-            centered.bounds.y_origin + centered.bounds.height / 2 != 220 ||
+            std::abs(logical_reference_anchor(centered)[0] -
+                     stable_anchor_target[0]) > 0.5 ||
+            std::abs(logical_reference_anchor(centered)[1] -
+                     stable_anchor_target[1]) > 0.5 ||
             centered.bounds.x_origin < 0 || centered.bounds.y_origin < 0 ||
             centered.bounds.x_origin + centered.bounds.width / 2 > 640 ||
             centered.bounds.y_origin + centered.bounds.height > 460) {
-            return fail("heading sweep did not remain centered and clipped in the A1 viewport");
+            return fail("heading sweep did not keep the axle anchor fixed in the A1 viewport");
         }
+        const auto fixed_anchor = logical_reference_anchor(centered);
+        std::cout << "MCR09_POSE heading=" << heading
+                  << " legacy_anchor=" << old_anchor[0] << ',' << old_anchor[1]
+                  << " fixed_anchor=" << fixed_anchor[0] << ','
+                  << fixed_anchor[1]
+                  << " front_wheel_direction="
+                  << front_wheel_direction(centered, body_vertex_count) << '\n';
     }
+    if (legacy_anchor_max_x - legacy_anchor_min_x < 1.0) {
+        return fail("bounds centering did not expose lateral axle-anchor drift");
+    }
+
+    std::array<double, 3U> front_wheel_directions{};
+    constexpr std::array<double, 3U> steer_cases{-0.2, 0.0, 0.2};
+    for (std::size_t case_index = 0U; case_index < steer_cases.size();
+         ++case_index) {
+        const auto posed_result =
+            mcr::render::project_native_race_vehicle_pose(
+                *payload, *mesh->native_wheels, main_matrix,
+                body_bounds->minimum.z, 0.25, steer_cases[case_index], 0.0);
+        const auto* posed = std::get_if<
+            mcr::render::NativePickerProjection>(&posed_result);
+        if (posed == nullptr) {
+            return fail("front-wheel direction pose could not be projected");
+        }
+        auto centered = *posed;
+        const auto offsets =
+            mcr::render::native_drive_projection_centering_offsets(
+                centered, stable_anchor_target[0], stable_anchor_target[1]);
+        if (!offsets || !mcr::render::apply_native_main_viewport_mode1(
+                centered, 640, 460, (*offsets)[0], (*offsets)[1])) {
+            return fail("front-wheel direction pose could not be placed");
+        }
+        front_wheel_directions[case_index] =
+            front_wheel_direction(centered, body_vertex_count);
+    }
+    const auto left_wheel_delta = std::remainder(
+        front_wheel_directions[2U] - front_wheel_directions[1U],
+        2.0 * std::acos(-1.0));
+    const auto right_wheel_delta = std::remainder(
+        front_wheel_directions[0U] - front_wheel_directions[1U],
+        2.0 * std::acos(-1.0));
+    // The captured matrix is anisotropic, so projected angular magnitudes are
+    // not expected to mirror; this checks only that DAT +Y turns to opposite
+    // screen-space directions for opposite steering inputs.
+    if (left_wheel_delta * right_wheel_delta >= 0.0 ||
+        std::abs(left_wheel_delta) < 0.001 ||
+        std::abs(right_wheel_delta) < 0.001) {
+        return fail("projected front wheels did not steer in opposite directions");
+    }
+    std::cout << "MCR09_WHEEL_DIRECTION right=" << front_wheel_directions[0U]
+              << " straight=" << front_wheel_directions[1U]
+              << " left=" << front_wheel_directions[2U]
+              << " deltas=" << right_wheel_delta << ',' << left_wheel_delta
+              << '\n';
 
     constexpr std::array<std::uint16_t, 5U> group_begin{{0U, 134U, 150U, 166U, 182U}};
     for (std::size_t vertex_index = 0U;
@@ -299,6 +952,12 @@ int main(int argc, char** argv) {
         return fail("could not read A1 course visibility data");
     const auto grid = mcr::render::decode_native_visibility_map(course_bytes);
     if (!grid) return fail("A1 visibility grid decode failed");
+    if (!trace_wheel_visibility_regression(
+            *payload, *mesh, *mesh->native_wheels, main_matrix,
+            body_bounds->minimum.z, *drive_trace, grid->grid(),
+            stable_anchor_target)) {
+        return fail("DAT wheel groups disappeared after body compositing");
+    }
     const auto runs_result = mcr::render::build_native_visibility_runs(
         grid->grid(), {285, 202, 370, 238}, 5143, 1925);
     const auto* runs = std::get_if<mcr::render::NativeVisibilityRuns>(&runs_result);

@@ -1128,15 +1128,23 @@ struct NativeRenderer::Impl {
                     sum / static_cast<std::int64_t>(face.corner_count));
             };
             // FUN_00413e40 assigns each face the signed average projected Z;
-            // FUN_00414140 sorts ascending before drawing. Keep source order
-            // for equal keys as a deterministic viewer tie rule; native merge
-            // sort chooses the right run on ties, so tie parity is unverified.
+            // FUN_00414140 sorts ascending before drawing. The native viewer
+            // constructs the DAT wheel assemblies as separate geometry, so
+            // give their tire faces priority after the body pass; otherwise
+            // body faces can cover the complete far-side wheel groups. Keep
+            // projected-Z order within both sets. This is a viewer visibility
+            // approximation, not a claim about the original draw order.
             std::stable_sort(face_order.begin(), face_order.end(),
                 [&](std::size_t left, std::size_t right) {
+                    const auto& left_face = scene->scanline_faces[left];
+                    const auto& right_face = scene->scanline_faces[right];
+                    if (left_face.wheel != right_face.wheel) {
+                        return !left_face.wheel;
+                    }
                     return average_projected_depth(
-                               scene->scanline_faces[left]) <
+                               left_face) <
                            average_projected_depth(
-                               scene->scanline_faces[right]);
+                               right_face);
                 });
         }
 
@@ -1337,23 +1345,24 @@ struct NativeRenderer::Impl {
             : std::chrono::steady_clock::time_point{};
         if (race_projection_enabled) {
             auto& packed_pixels = scanline_packed_pixels;
-            packed_pixels.resize(
-                static_cast<std::size_t>(surface_width) *
-                static_cast<std::size_t>(surface_height));
+            packed_pixels.resize(static_cast<std::size_t>(surface_width) *
+                                 static_cast<std::size_t>(surface_height));
             for (int y = 0; y < surface_height; ++y) {
                 for (int x = 0; x < surface_width; ++x) {
                     const auto first = static_cast<std::size_t>(y) *
                         static_cast<std::size_t>(render_width) +
                         static_cast<std::size_t>(x) * 2U;
                     const auto second = first + 1U;
-                    if (covered[first] == 0U && covered[second] == 0U) continue;
                     const auto color0 = covered[first] != 0U
                         ? supersample_pixels[first] : std::uint16_t{0U};
                     const auto color1 = covered[second] != 0U
                         ? supersample_pixels[second] : std::uint16_t{0U};
-                    packed_pixels[static_cast<std::size_t>(y) *
+                    const auto packed_index = static_cast<std::size_t>(y) *
                         static_cast<std::size_t>(surface_width) +
-                        static_cast<std::size_t>(x)] =
+                        static_cast<std::size_t>(x);
+                    // Write every slot, including uncovered pairs as zero:
+                    // the resolver scans the whole buffer on each frame.
+                    packed_pixels[packed_index] =
                         static_cast<std::uint32_t>(color0) |
                         (static_cast<std::uint32_t>(color1) << 16U);
                 }

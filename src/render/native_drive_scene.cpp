@@ -59,20 +59,25 @@ native_drive_course_raster_camera(
 std::optional<std::array<std::int32_t, 2U>>
 native_drive_projection_centering_offsets(
     const NativePickerProjection& projection,
-    double target_center_x,
-    double target_center_y) noexcept {
+    double target_anchor_x,
+    double target_anchor_y) noexcept {
     if (projection.bounds.width <= 0 || projection.bounds.height <= 0) {
         return std::nullopt;
     }
-    if (!std::isfinite(target_center_x) || !std::isfinite(target_center_y)) {
+    if (!std::isfinite(target_anchor_x) || !std::isfinite(target_anchor_y)) {
         return std::nullopt;
     }
-    // Mode-1 width is in horizontal 2x-intermediate coordinates, so its
-    // logical half-width is width/4. Height is already in logical scanlines.
-    const auto desired_left = std::round(
-        target_center_x - static_cast<double>(projection.bounds.width) / 4.0);
-    const auto desired_top = std::round(
-        target_center_y - static_cast<double>(projection.bounds.height) / 2.0);
+    // Mode-1 X uses a 2x intermediate coordinate; the reference metadata is
+    // relative to the normalized projected origin. Legacy projections still
+    // center their full bounds as before.
+    const auto anchor_x = projection.reference_anchor.valid
+        ? static_cast<double>(projection.reference_anchor.x_16_16) / 131'072.0
+        : static_cast<double>(projection.bounds.width) / 4.0;
+    const auto anchor_y = projection.reference_anchor.valid
+        ? static_cast<double>(projection.reference_anchor.y)
+        : static_cast<double>(projection.bounds.height) / 2.0;
+    const auto desired_left = std::round(target_anchor_x - anchor_x);
+    const auto desired_top = std::round(target_anchor_y - anchor_y);
     if (desired_left < std::numeric_limits<std::int32_t>::min() ||
         desired_left > std::numeric_limits<std::int32_t>::max() ||
         desired_top < std::numeric_limits<std::int32_t>::min() ||

@@ -30,9 +30,19 @@ struct NativePickerProjectionBounds {
     std::int32_t height{};
 };
 
+struct NativePickerProjectionAnchor {
+    // Position relative to the projected bounds origin. X uses the same
+    // 16.16 intermediate coordinate as projected vertices; Y uses logical
+    // scanlines. Drive poses populate this with the projected axle midpoint.
+    std::int32_t x_16_16{};
+    std::int32_t y{};
+    bool valid{};
+};
+
 struct NativePickerProjection {
     std::vector<NativePickerProjectedVertex> vertices;
     NativePickerProjectionBounds bounds;
+    NativePickerProjectionAnchor reference_anchor{};
 };
 
 enum class NativePickerProjectionError {
@@ -125,7 +135,7 @@ project_native_race_vehicle_zero_angle(
     std::int32_t z_alignment_reference);
 
 // Diagnostic pose path for the interactive A1 viewer. It composes an inferred
-// local Z-yaw about the prepared body bounds center, poses the generated wheel
+// local Z-yaw about the DAT-derived axle midpoint, poses the generated wheel
 // assembly with the existing traced wheel transform, then reuses the evidenced
 // mode-1 8.8 projection. The zero-pose case retains the captured MCR-08 matrix;
 // nonzero body yaw is a reconstruction approximation, not an original camera

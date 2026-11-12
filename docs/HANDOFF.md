@@ -31,7 +31,9 @@ eGames Mini Car Racing remains out of scope
   zero-angle vehicle and view now drive the mode-1 projection; all 198 body
   and wheel vertices reproduce the captured transformed coordinates. Other
   selections reuse that view as a diagnostic, not an observed race pose.
-  A1 course runs and the captured stationary ground footprint are integrated;
+  The A1 native viewer now shows all four generated tires by drawing wheel
+  faces after body faces; this is a viewer visibility approximation. A1 course
+  runs and the captured stationary ground footprint are integrated; other
   face visibility and per-face lighting remain approximations. See
   [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 
@@ -43,20 +45,25 @@ eGames Mini Car Racing remains out of scope
   during the drive. The fixed-step loop keeps the observed 120 Hz update rate,
   accepts at most 250 ms and processes up to 30 ticks per frame; longer stalls
   are reported as wall-time loss. Replay format 2 records reset events while
-  preserving monotonic session ticks. Shadow turns now use an inferred
-  matrix-conjugated pose around the captured `(327.5,220)` vehicle anchor and
-  preserve the exact stationary footprint. The renderer has opt-in stage
-  profiling and retains the RGB565 scanline path. Only forward movement has a
-  confirmed original runtime observation. Numeric original fields, handling
-  calibration, coordinate scale, camera heading offset, wheel placement and
-  live shadow projection remain inferred or unresolved. The canonical GDB
-  follow-up aborted before numeric samples. A 60.79-second isolated
+  preserving monotonic session ticks. Dynamic projection and shadow placement
+  now follow a DAT-derived axle midpoint while retaining the captured zero
+  pose, offsets and stationary footprint. The simulator uses geometry-derived
+  wheelbase/radius estimates; movement scale, camera heading offset and handling
+  coefficients remain inferred. The renderer writes zero into uncovered
+  packed RGB565 slots each frame, removing prior-pose pixels, and renders all
+  four wheels after the body as a documented visibility approximation. Only
+  forward movement has a confirmed original runtime observation. Numeric
+  original fields and handling calibration remain unresolved. Two bounded
+  runtime attempts returned no live values. A 60.79-second isolated
   Xvfb/llvmpipe live-input run processed all 7,290 available steps with no
   catch-up drops or frame clamps. A 60-second tick-indexed live-clock replay on
-  the local Iris Xe offscreen OpenGL context processed all 7,200 steps with no
-  drops or clamps (3.52 ms average frame). This validates the GPU render path
-  and scheduler under fixture input, not displayed-window pacing or keyboard
-  response. See
+  the local Iris Xe offscreen OpenGL context processed all 7,200 steps over
+  60.007 seconds with no drops or clamps (4.06 ms average frame). This
+  validates the GPU render path and scheduler under fixture input, not
+  displayed-window pacing or keyboard
+  response. A controlled full-clear/direct-overwrite Release comparison found
+  no material frame-time regression on the tested Xvfb window and Iris Xe
+  offscreen paths. See
   [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
@@ -188,20 +195,22 @@ eGames Mini Car Racing remains out of scope
 ## Next implementation milestone
 
 The MCR-09 follow-up is in Draft pending the owner's manual test on Arch Linux
-with the Intel Iris Xe. The local Release live-input check ran for 60.79 seconds
-under Xvfb/llvmpipe with no dropped or clamped simulation time. An Iris Xe
-offscreen live-clocked trace processed all 7,200 steps in 60.006 seconds with
-no drops or clamps; fast offscreen replay averaged 4.99/5.09 ms per frame at
-640×460/1280×800. These hardware timings exclude displayed-window pacing and
-keyboard input. The pinned original-runtime attempt reached the race-start gate
-and sent the input sequence, and assembly confirms control/kinematic field
-widths, but GDB 18.1 aborted before producing live values. Do not calibrate
-movement constants from that failed capture. The owner should run the Release
-build for 60–120 seconds and visually review both turns, reverse, shadow
-attachment, and reset before recommending merge. MCR-10 owns ground contact,
-barriers, collision, lap and race rules. MCR-08 remains complete for its static
-A1 scope; original per-face lighting, visibility and full-frame parity remain
-open. See
+with the Intel Iris Xe. The Release geometry-coherence fixture checks straight
+acceleration, both turn directions, steering release, a sustained turn and
+reset. The renderer regression alternates poses with shadow both disabled and
+enabled; the canonical DAT test checks that all four wheels remain visible
+under the A1 mask. A Release A/B comparison measured full-clear/direct-write
+means of 17.51/17.74 and 17.34/17.27 ms per frame in Xvfb's virtual X11 window
+at 640×460/1280×800, and 5.93/5.33 and 5.38/5.48 ms in Iris Xe offscreen
+OpenGL. The virtual-window run uses llvmpipe and a 60 Hz fallback; neither path
+measures the owner's physical display or keyboard response. The two bounded
+original-runtime attempts returned no live driver or camera values; keep
+movement coefficients explicitly inferred. The owner should run the Release
+build for 60–120 seconds and visually review all four wheels, both turns,
+steering release, reverse, camera following, shadow attachment and reset before
+recommending merge. MCR-10 owns ground contact, barriers, collision, lap and
+race rules. MCR-08 remains complete for its static A1 scope; original per-face
+lighting, visibility and full-frame parity remain open. See
 [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11)
 and [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
@@ -240,6 +249,8 @@ build/release/mcr_race_viewer --drive --course 0 --model 2 --variant 8 \
   --drive-diagnostic-trace /tmp/mcr09-iris-live.csv
 build/release/mcr_race_viewer --drive --drive-replay \
   tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics
+build/release/mcr_race_viewer --drive --drive-replay \
+  tests/fixtures/mcr09-drive-coherence.mcrtrace --size 640 460 --drive-diagnostics
 SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=0 \
   build/release/mcr_race_viewer --drive --drive-live-replay \
   tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics

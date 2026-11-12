@@ -94,13 +94,20 @@ original.
 
 The native viewer demonstrates forward acceleration, coasting, steering,
 braking/reverse, raster follow, moving body/wheel pose, and a shadow rebuilt
-from the captured quad through an inferred matrix-conjugated pose. The shadow
-uses the same `(327.5,220)` logical anchor as the captured body and never
-accumulates transforms. Reset restores a pixel-identical initial frame and the
-verified stationary footprint. These captures compare native states with one
-another, not with frame-synchronized original states. The camera scale and
-heading basis, movement parameters, wheel transform, and dynamic shadow remain
-inferred; no numeric original/native vehicle error metric is available.
+from the captured quad through an inferred matrix-conjugated pose. A DAT-derived
+axle-midpoint anchor keeps the body and shadow attached during rotation while
+preserving the captured zero pose and stationary footprint. The native
+renderer refreshes uncovered packed pixels each frame; its sequential-pose
+regression passes with the shadow both disabled and enabled. All four generated
+tire groups render after the body pass. This wheel ordering is a native viewer
+visibility approximation, not verified original draw behavior. DAT 261
+projection gives internally consistent estimates of 8.7593 map units for
+wheelbase and 1.07 for tire radius, replacing the prior unrelated values; these
+are not measurements of the original physics. A short fixture checks mirrored
+turns, steering release, stable projection anchoring and reset. Captures remain
+native states, not frame-synchronized original comparisons. The camera scale
+and heading basis, movement parameters and dynamic shadow remain inferred; no
+numeric original/native vehicle error metric is available.
 
 Graphics-free tests show deterministic replay for identical fixed-tick inputs
 and equal final state under 60 Hz and 144 Hz render schedules when both schedules
@@ -111,9 +118,9 @@ ms per rendered frame and processes the corresponding maximum of 30 ticks;
 time beyond the cap remains observable as discarded wall time. Matched local
 replay measurements on Mesa llvmpipe and Iris Xe use different backends and
 are reported separately. A live-clocked tick-indexed replay on this host's
-Iris Xe offscreen context processed all 7,200 steps over 60.006 seconds with no
-drops or clamps; this does not measure keyboard response or displayed-window
-pacing.
+Iris Xe offscreen context processed all 7,200 steps over 60.007 seconds with no
+drops or clamps (4.06 ms average frame); this does not measure keyboard
+response or displayed-window pacing.
 The complete MCR-09 evidence and reproduction steps are in
 [MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 

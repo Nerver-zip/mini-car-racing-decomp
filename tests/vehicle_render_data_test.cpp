@@ -1270,6 +1270,26 @@ int main() {
             centered_projection, 327.5, 220.0);
     ok &= check(captured_offsets == std::array<std::int32_t, 2>{320, 230},
                 "dynamic camera centering preserves the captured A1 offsets");
+
+    mcr::render::NativePickerProjection reference_projection;
+    reference_projection.bounds = {-70, -28, 170, 36};
+    reference_projection.reference_anchor = {
+        101 * 65'536, 22, true};
+    const auto reference_offsets =
+        mcr::render::native_drive_projection_centering_offsets(
+            reference_projection, 335.5, 224.0);
+    ok &= check(reference_offsets == std::array<std::int32_t, 2>{320, 230} &&
+                    mcr::render::apply_native_main_viewport_mode1(
+                        reference_projection, 640, 460,
+                        (*reference_offsets)[0], (*reference_offsets)[1]) &&
+                    static_cast<double>(
+                        reference_projection.bounds.x_origin) +
+                            static_cast<double>(reference_projection
+                                                    .reference_anchor.x_16_16) /
+                                131'072.0 == 335.5 &&
+                    reference_projection.bounds.y_origin +
+                            reference_projection.reference_anchor.y == 224,
+                "DAT reference placement preserves the captured zero-pose offsets");
     centered_projection.bounds = {-50, -40, 220, 80};
     const auto turning_offsets =
         mcr::render::native_drive_projection_centering_offsets(

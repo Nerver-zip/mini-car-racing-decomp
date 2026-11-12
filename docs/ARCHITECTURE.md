@@ -204,16 +204,19 @@ pacing.
 scene callback converts the simulation plane into an inferred DAT raster camera,
 scrolls only newly exposed RGB565 strips when possible, and reuses the per-course
 tile lookup tables and decoded working colors across updates. It rebuilds the
-dynamic A1 vehicle projection and poses wheel geometry around the captured
-logical screen anchor. The shadow is recomputed from its immutable captured
-quad using an inferred mode-1 matrix basis and `A R(theta) A^-1`; it preserves
-the zero-pose MCR-08 footprint without accumulating transforms. Same-sized
-background updates reuse the renderer texture, and the race scanline path skips
-buffer work it never reads. An opt-in profiler reports CPU scanline stages,
-asynchronous GPU draw intervals, upload-call time and swap time. Raster scale,
-fixed heading offset, wheel rounding and moving-shadow projection remain
-approximations. llvmpipe and Iris Xe offscreen results are reported separately
-with their presentation limits. See the
+dynamic A1 vehicle projection around the projected DAT axle midpoint, keeping
+that anchor stable while the body turns. The shadow is recomputed from its
+immutable captured quad using an inferred mode-1 matrix basis and
+`A R(theta) A^-1`; it preserves the zero-pose MCR-08 footprint without
+accumulating transforms. In the mode-1 compositor, every packed RGB565 slot is
+rewritten on every frame, with zero for uncovered pixel pairs, because the
+resolve scans the full buffer. Generated tire faces draw after body faces to
+keep all four groups visible; this ordering is a viewer approximation. Same-
+sized background updates reuse the renderer texture. An opt-in profiler reports
+CPU scanline stages, asynchronous GPU draw intervals, upload-call time and swap
+time. Raster scale, fixed heading offset, wheel rounding and moving-shadow
+projection remain approximations. llvmpipe window and Iris Xe offscreen
+measurements are reported separately with their presentation limits. See the
 [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## Confirmed constraints
