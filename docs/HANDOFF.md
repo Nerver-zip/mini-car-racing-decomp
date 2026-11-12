@@ -31,10 +31,11 @@ eGames Mini Car Racing remains out of scope
   zero-angle vehicle and view now drive the mode-1 projection; all 198 body
   and wheel vertices reproduce the captured transformed coordinates. Other
   selections reuse that view as a diagnostic, not an observed race pose.
-  The A1 native viewer now shows all four generated tires by drawing wheel
-  faces after body faces; this is a viewer visibility approximation. A1 course
-  runs and the captured stationary ground footprint are integrated; other
-  face visibility and per-face lighting remain approximations. See
+  The A1 native viewer chooses the projected-near tire pair and depth-tests
+  it against the body, so the far-side pair stays hidden through a full yaw
+  sweep. This is a viewer visibility approximation. A1 course runs and the
+  captured stationary ground footprint are integrated; other face visibility
+  and per-face lighting remain approximations. See
   [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 
 - `mcr_race_viewer --drive` provides a playable A1 scene with the canonical
@@ -50,8 +51,8 @@ eGames Mini Car Racing remains out of scope
   pose, offsets and stationary footprint. The simulator uses geometry-derived
   wheelbase/radius estimates; movement scale, camera heading offset and handling
   coefficients remain inferred. The renderer writes zero into uncovered
-  packed RGB565 slots each frame, removing prior-pose pixels, and renders all
-  four wheels after the body as a documented visibility approximation. Only
+  packed RGB565 slots each frame, removing prior-pose pixels, and selects and
+  depth-tests the projected-near tire pair. Only
   forward movement has a confirmed original runtime observation. Numeric
   original fields and handling calibration remain unresolved. Two bounded
   runtime attempts returned no live values. A 60.79-second isolated
@@ -198,15 +199,17 @@ The MCR-09 follow-up is in Draft pending the owner's manual test on Arch Linux
 with the Intel Iris Xe. The Release geometry-coherence fixture checks straight
 acceleration, both turn directions, steering release, a sustained turn and
 reset. The renderer regression alternates poses with shadow both disabled and
-enabled; the canonical DAT test checks that all four wheels remain visible
-under the A1 mask. A Release A/B comparison measured full-clear/direct-write
-means of 17.51/17.74 and 17.34/17.27 ms per frame in Xvfb's virtual X11 window
+enabled; the canonical DAT test checks that only one front/rear pair remains
+visible at nine headings from 0° through 360°, while the A1 mask keeps the
+pair visible in the replay poses. A Release A/B comparison measured
+full-clear/direct-write means of 17.51/17.74 and 17.34/17.27 ms per frame in
+Xvfb's virtual X11 window
 at 640×460/1280×800, and 5.93/5.33 and 5.38/5.48 ms in Iris Xe offscreen
 OpenGL. The virtual-window run uses llvmpipe and a 60 Hz fallback; neither path
 measures the owner's physical display or keyboard response. The two bounded
 original-runtime attempts returned no live driver or camera values; keep
 movement coefficients explicitly inferred. The owner should run the Release
-build for 60–120 seconds and visually review all four wheels, both turns,
+build for 60–120 seconds and visually review tire visibility, both turns,
 steering release, reverse, camera following, shadow attachment and reset before
 recommending merge. MCR-10 owns ground contact, barriers, collision, lap and
 race rules. MCR-08 remains complete for its static A1 scope; original per-face

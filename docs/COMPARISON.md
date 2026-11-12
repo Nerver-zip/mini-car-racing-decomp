@@ -98,9 +98,12 @@ from the captured quad through an inferred matrix-conjugated pose. A DAT-derived
 axle-midpoint anchor keeps the body and shadow attached during rotation while
 preserving the captured zero pose and stationary footprint. The native
 renderer refreshes uncovered packed pixels each frame; its sequential-pose
-regression passes with the shadow both disabled and enabled. All four generated
-tire groups render after the body pass. This wheel ordering is a native viewer
-visibility approximation, not verified original draw behavior. DAT 261
+regression passes with the shadow both disabled and enabled. In the drive view,
+the renderer selects the tire pair with greater projected group depth and
+depth-tests that pair against the body. A nine-heading sweep checks that the
+visible side switches around a full turn without drawing all four groups at
+once. This is a native viewer visibility approximation; original wheel-side
+culling and full-frame parity remain unverified. DAT 261
 projection gives internally consistent estimates of 8.7593 map units for
 wheelbase and 1.07 for tire radius, replacing the prior unrelated values; these
 are not measurements of the original physics. A short fixture checks mirrored

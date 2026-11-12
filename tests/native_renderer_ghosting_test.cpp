@@ -209,9 +209,10 @@ make_body_and_wheel_projection() {
     for (std::size_t group = 0U; group < 4U; ++group) {
         const auto x = (group % 2U) == 0U ? 400 : 760;
         const auto y = group < 2U ? 190 : 270;
-        // The lower average projected Z makes the face painter place each
-        // wheel before the body even though its geometry overlaps the body.
-        constexpr int wheel_z = 0;
+        // Body faces use Z=1. Give the even-numbered source-side groups 1/3
+        // lower depth so the body hides them, and groups 2/4 higher depth so
+        // only the near-side pair is drawn over the body.
+        const int wheel_z = (group % 2U) == 0U ? 0 : 2;
         const std::array<ProjectedPoint, 4U> corners{{
             {x, y, wheel_z}, {x, y + 40, wheel_z},
             {x + 80, y + 40, wheel_z}, {x + 80, y, wheel_z},
@@ -226,7 +227,7 @@ make_body_and_wheel_projection() {
     return vertices;
 }
 
-[[nodiscard]] bool run_wheel_priority_regression() {
+[[nodiscard]] bool run_wheel_occlusion_regression() {
     try {
         auto mesh = make_body_with_hidden_wheels();
         for (auto& face : mesh.faces) {
@@ -299,16 +300,18 @@ make_body_and_wheel_projection() {
                     }
                 }
             }
-            if (visible_wheel_pixels < 100U) {
+            const bool near_side = (group % 2U) == 1U;
+            if ((near_side && visible_wheel_pixels < 100U) ||
+                (!near_side && visible_wheel_pixels != 0U)) {
                 std::cerr << "wheel group " << group + 1U
-                          << " remained covered by body faces: visible="
+                          << " has unexpected depth visibility: visible="
                           << visible_wheel_pixels << '\n';
                 return false;
             }
             total_visible_wheel_pixels += visible_wheel_pixels;
         }
-        std::cout << "PASS: all four overlapping wheel groups render after the"
-                  << " body pass; visible dark pixels="
+        std::cout << "PASS: depth ordering hides far-side wheels and keeps the"
+                  << " near-side pair visible; visible dark pixels="
                   << total_visible_wheel_pixels << '\n';
         return true;
     } catch (const std::exception& error) {
@@ -480,6 +483,6 @@ make_body_and_wheel_projection() {
 int main() {
     const auto shadow_disabled = run_pose_sequence(false);
     const auto shadow_enabled = run_pose_sequence(true);
-    const auto wheel_priority = run_wheel_priority_regression();
-    return shadow_disabled && shadow_enabled && wheel_priority ? 0 : 1;
+    const auto wheel_occlusion = run_wheel_occlusion_regression();
+    return shadow_disabled && shadow_enabled && wheel_occlusion ? 0 : 1;
 }

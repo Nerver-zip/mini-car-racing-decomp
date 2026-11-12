@@ -399,29 +399,53 @@ headings (four transitions) with shadow disabled and enabled, compares each
 frame with an independent current-pose render and a background-only render, and
 checks that previous-pose-only samples equal the current background. The
 shadow-on case also verifies samples where the shadow crosses old body pixels.
-The same renderer test checks visibility of each of the four overlapping wheel
-groups. The MCR-08 539-pixel stationary shadow footprint and its mask checksum
-remain covered by the canonical local-asset capture test.
+The same renderer test checks painter ordering across all four wheel groups,
+including far-side occlusion. The MCR-08 539-pixel stationary shadow footprint
+and its mask checksum remain covered by the canonical local-asset capture test.
 
-### Four-wheel visibility
+### Wheel occlusion correction
 
-The A1/DAT 261 wheel groups all passed winding culling. Under the prior single
-average-Z painter sort, body faces 74 and 4 overpainted the far-side groups 1
-and 3. The A1 visibility mask was not the cause. The native viewer now draws
-body faces before its separately generated tire faces, retaining ascending
-average projected-Z order inside each set. This is an explicit viewer
-visibility approximation; it does not establish the original engine's draw
-order or depth behavior.
+The preceding follow-up changed the renderer to draw all generated tire faces
+after all body faces. That forced the far-side tires through the body. Its
+regression test then required all four groups to remain visible, so it encoded
+the visual bug as the expected result. The user's screenshots exposed the
+mistake. The pinned-game screen capture from run
+`20261111T034652Z-128359` (local-only
+`analysis/raw/runtime-traces/mcr03/followup/20261111T034652Z-128359/screen.png`)
+shows the near-side front and rear tires, with the far-side pair hidden by the
+body.
 
-`native-race-projection-local-capture` replays the short fixture at straight,
-left, right, reset and sustained-turn checkpoints. Its scanline coverage check
-uses the pinned A1 visibility rows and requires visible logical pixels for all
-four wheel groups. Straight-pose counts are 88, 92, 92 and 92; the left pose
-has 81, 79, 89 and 88. The same test still matches all 198 zero-pose body and
-wheel projection records to the local reference capture. Native Release
-captures for the straight/left/right poses are under ignored
-`analysis/raw/mcr09-followup/wheel-visibility/{before,after}/`; they are
-separate synthetic native renders, not original-game frames.
+Restoring a single average-Z face order fixed the straight view, but a 45°
+projection sweep still showed pixels from all four groups. The drive renderer
+now chooses the lateral pair with the greater average projected depth (groups
+1/3 or 2/4) and resolves per-pixel projected depth between that pair and the
+body. This is an explicit viewer visibility approximation; it does not recover
+the original wheel-side culling or face order.
+
+The canonical DAT test checks the ordinary straight/left/right/reset/turn
+replay poses under the A1 visibility rows, then sweeps fixed vehicle headings
+at 0°, 45°, 90°, 135°, 180°, 225°, 270°, 315° and 360°. Exactly one front and
+one rear group remain visible at each sample; the selected pair is groups 2/4
+at 0°, 270°, 315° and 360°, and groups 1/3 at 45° through 225°. Every group
+has winding-pass faces, and the A1 mask leaves the selected pair visible. All
+198 zero-pose body and wheel projection records continue to match the local
+reference capture.
+
+A separate native replay holds throttle and maximum-left steering for 1,086
+ticks at 120 Hz. Its accumulated heading is 6.2836 radians (one full turn),
+and it captures views every 45° under
+`analysis/raw/mcr09-followup/wheel-occlusion-corrected/`. The inferred circular
+path travels about 150.8 map units and leaves the track; these captures check
+wheel visibility through rotation, not driving-line or original-physics
+fidelity. The original screen capture remains one pose and does not establish
+turn-specific original wheel behavior.
+
+The synthetic renderer regression now assigns two wheel groups behind and two
+in front of the body, then checks that depth ordering hides the far pair and
+keeps the near pair. It no longer rewards always-on-top tires. Native Release
+captures for straight/left/right poses remain under ignored
+`analysis/raw/mcr09-followup/wheel-visibility/`; they are native reconstructions,
+not frame-matched original renders.
 
 ### Coordinate and handling coherence
 
@@ -535,7 +559,7 @@ presets, the documentation checker, and `git diff --check`. The local Release
 viewer was exercised in Xvfb and SDL offscreen modes. Before recommending
 merge, the owner should run
 `build/release/mcr_race_viewer --drive --course 0 --model 2 --variant 8` on the
-Arch desktop and review four-wheel visibility, both turn directions, steering
+Arch desktop and review near-side tire visibility in both turn directions, steering
 release, reverse, camera following, shadow attachment and reset.
 
 ## Reconstruction boundary
