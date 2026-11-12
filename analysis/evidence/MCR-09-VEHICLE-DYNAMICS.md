@@ -121,18 +121,24 @@ resource 261. Its SDL mapping is W/Up throttle, S/Down brake then reverse,
 A/Left and D/Right steering, R reset, and Escape exit. This is a modern native
 mapping; the original configured input slots are not known. The portable
 simulation uses double-precision plane coordinates and an integer-accumulated
-`1/120` second step. A frame accepts at most 250 ms and processes at most eight
-steps; excess whole steps are dropped to bound catch-up after stalls.
+`1/120` second step. A frame accepts at most 250 ms and processes at most 30
+steps, the finite number of 120 Hz updates in that capped interval. Time beyond
+250 ms is still discarded and reported separately from catch-up drops.
 
 The scene adapter maps that plane to the DAT raster with a selected scale of 4
 pixels per reconstructed unit and a heading offset of `-0.40` radians inferred
-from the A1 start-lane direction. The body remains near `(370,220)` while the
-camera raster scrolls; dynamic projection recenters posed body bounds and
-updates steering/spin wheel geometry. The captured shadow polygon rotates about
-the body screen center. Incremental raster updates redraw exposed strips with a
-full-render fallback for large jumps; a caller-owned cache reuses the course
-lookup tables and decoded tile colors across strip renders. These are native scene choices, not
-recovered original transforms.
+from the A1 start-lane direction. The captured body bounds are `[285,370)` in
+logical screen X, so their stable center is `(327.5,220)`. The mode-1 horizontal
+bound width is stored doubled; the projection helper now centers the actual
+logical bounds on that captured anchor and updates steering/spin wheel
+geometry. Dynamic shadow poses are derived from the immutable captured quad
+with the inferred matrix-conjugated transform `A R(theta) A^-1`, around the
+same anchor. This fixes the prior pivot mismatch and avoids accumulating
+transforms, but it is still an approximation rather than the original shadow
+projection. Incremental raster updates redraw exposed strips with a full-render
+fallback for large jumps; a caller-owned cache reuses the course lookup tables
+and decoded tile colors across strip renders. These are native scene choices,
+not recovered original transforms.
 
 An automated isolated Xvfb/Mesa run exercised forward, coast, left, right,
 brake/reverse and release in one native session. Its tick-indexed trace is
@@ -187,6 +193,147 @@ screenshot-heavy earlier sequence dropped 233 steps while its external image
 captures stalled the event loop; the clock's bounded catch-up behavior is
 explicit and those capture-run wall-clock timings are not used for simulation
 parity.
+
+## MCR-09 follow-up: motion, shadows and frame pacing (2026-11-12)
+
+### Original runtime follow-up
+
+The canonical executable and DAT hashes were rechecked before and after two
+bounded isolated Wine runs. The first debugger gate started before the race
+clock. The corrected run `20261112T045158Z-643441` reached the race-start gate
+(85 green lamp pixels and HUD clock changes `[205,442]`) and sent a 9.676-second
+Win32 input sequence containing throttle, coast, left/right steering and Down.
+Host GDB 18.1 then aborted at `finish_step_over` before the first driver sample;
+the logs contain no `MCR09_DRIVER` or `MCR09_CAMERA` records. The run ended
+with `diagnostic log did not drain`, without a clean timeout marker. Therefore
+it supplies no new original motion, camera, or input-response measurements.
+The local-only run artifacts remain under
+`analysis/raw/runtime-traces/mcr03/followup/20261112T045158Z-643441/`.
+
+Static x86 inspection of `FUN_00408590` (RVA `0x8590`) in the hash-pinned
+executable confirms that controls `+0x894/+0x898` are 32-bit floats;
+position, velocity, speed, heading and basis fields `+0x6f8`, `+0x700`,
+`+0x708`, `+0x738`, `+0x740`, `+0x730`, `+0x770`, `+0x750` and `+0x758` are
+64-bit doubles; and `+0x8b8` is a signed 32-bit integration divisor loaded by
+`FILD DWORD`. The static type evidence does not establish units or coefficients.
+The live field values, wheel/input interpretation, and camera arguments remain
+unresolved; no physics calibration was made from the failed debugger run.
+
+### Handling and speed diagnosis
+
+The native update remains an inferred no-slip kinematic bicycle. It turns with
+`yaw_rate = speed * tan(steering) / wheelbase` and advances along the midpoint
+heading. In the tracked 60-second replay fixture, at maximum forward speed and
+steering the per-step heading change is `0.00223073` radians; displacement
+direction differs from current heading by `0.00111536` radians, while the
+midpoint-model error is approximately `3e-14` radians. Reverse displacement is
+opposite the forward heading by design. This confirms the native code's
+trajectory is constrained by its wheel angle; it does not establish that the
+original car has the same handling.
+
+With the current analyst-selected `0.35` rad steering limit and 30-unit
+wheelbase, the inferred turn radius is `30/tan(0.35)`, about 82.2 reconstructed
+units or about 329 raster pixels at the separately inferred 4 pixels/unit.
+That broad arc may contribute to the reported ice-like impression or leave the
+captured A1 raster during long input holds. The original radius is not known,
+so acceleration, speed and steering constants were not retuned by feel. The
+owner's measurements were 2,040 and 505 dropped ticks at 640×460, then 0
+reported and 253 at 1280×800. At 120 Hz these represent about 17, 4.2, 0 and
+2.1 seconds respectively. They establish that the prior clock loss could slow
+perceived movement. The new scheduler keeps the observed 120 Hz rate, accepts
+at most 250 ms and can process its full 30-step budget; longer frame gaps
+remain bounded and are counted as clamped wall time.
+
+### Projection and shadow correction
+
+The captured mode-1 A1 body occupies logical screen X `[285,370)`, centered at
+`327.5`; the stored projection width is twice the logical width. The old scene
+asked the centering helper for X `370`, which still left the body centered at
+`327.5`, then rotated the shadow around X `370`. The 42.5-pixel pivot mismatch
+made the turning shadow orbit the body's right edge. The scene now uses the
+captured `(327.5,220)` anchor for both body placement and shadow pose. It derives
+an approximate screen basis `A` from the captured mode-1 matrix and reprojects
+the immutable captured quad as `A R(theta) A^-1` around that anchor. A zero
+heading/reset returns the exact captured vertices. This is geometrically
+consistent with the captured projection, but is not recovered original
+ground-shadow logic.
+
+The existing MCR-08 stationary footprint remains 539 changed pixels with mask
+FNV-1a `0x74a67a716043d250`. New render-data checks cover reverse translation,
+both turn signs, repeated long turns, 1,441 alternating poses without source
+mutation, reset/full-rotation restoration, and a stable body anchor across
+projected widths. The local DAT-dependent capture test remains the check for
+the exact 539-pixel mask.
+
+### Replay, timing and rendering profile
+
+Replay format 2 adds `RESET,tick` events. Reset preserves the monotonically
+increasing session tick; input at the same tick applies after the reset, and
+initial/final-boundary resets are replayed. Version-1 traces remain accepted.
+The tracked fixture `tests/fixtures/mcr09-drive-60s.mcrtrace` contains 7,200
+ticks of synthetic throttle, left/right steering, braking/reverse and a reset;
+it is a native performance/visual scenario, not an original input capture.
+`mcr_vehicle_replay` validates it in CTest, and native replay playback checks
+the final state against the graphics-free simulation.
+
+The render profiler separates scanline setup, face rasterization,
+RGB565 resolve/conversion, RGBA upload, asynchronous GPU draw intervals and
+swap time. Normal rendering leaves profiling disabled. The same 7,200-tick
+fixture replayed in 240 no-capture frames on this host's Release/Xvfb/Mesa
+llvmpipe backend. Before the final pacing and buffer changes, 640×460 averaged
+34.81 ms/frame (18.92 ms render; 10.807 ms resolve, 3.583 ms setup and
+1.770 ms upload); 1280×800 averaged 47.20 ms/frame (31.10 ms render; 13.624 ms
+resolve, 4.264 ms setup and 6.024 ms upload). The final no-capture replay
+averaged 17.32 ms/frame at 640×460 (5.87 ms render; 2.397 ms resolve,
+0.247 ms setup and 1.217 ms upload), and 17.29 ms/frame at 1280×800
+(9.15 ms render; 2.359 ms resolve, 0.245 ms setup and 2.726 ms upload).
+Replay reached the same verified 7,200-tick final state at both sizes. The
+before and final runs used the same backend and workload but were not a
+controlled same-load A/B test; treat the change as a directional local result.
+The final profiles are in ignored
+`analysis/raw/mcr09-followup/run-release-final-nocapture-{640,1280}.log`.
+Xvfb reported swap interval 0. The old loop added a fixed 15 ms delay, while
+the updated loop waits only for the remainder of a 60 Hz frame. Race mode also
+skips clearing depth and supersample buffers that its covered-pixel resolve
+does not read, copies equal-size RGB565 backgrounds contiguously, and uses an
+exhaustively checked RGB565 expansion lookup. The matching Debug runs before
+these changes were much slower (103.71 and 105.49 ms/frame), so these results
+are specific to Release software rendering and are not Iris Xe measurements.
+
+A separate 60.79-second live-input run under isolated Xvfb/Mesa llvmpipe used
+W, both steering signs, coast, reverse, reset and release. It rendered 3,501
+frames at 17.35 ms average (5.92 ms average render), processed all 7,290
+available simulation steps, and reported zero catch-up drops, frame-clamped
+steps, clamped frames or accounting mismatches. The final simulation time was
+60.75 seconds, 0.04 seconds behind the measured session wall time. Its local
+motion trace and profile are under ignored
+`analysis/raw/runtime-traces/mcr09/followup/native-live-60s/`. This exceeds the
+30 FPS and no-time-loss goals on the software-rendered test host, but does not
+establish the owner's Iris Xe performance or subjective handling acceptance.
+
+The final Release visual set under ignored
+`analysis/raw/mcr09-followup/pr-evidence/` uses the same initial state and
+parameters for both steering signs. Tick 720 is two seconds into left or right
+steering and keeps the vehicle on the asphalt; tick 1,200 is six seconds into
+the turn and places it beyond the road in this inferred plane-to-raster
+mapping. The long-turn captures document the evolving native body and shadow
+pose, not successful road following or an original-game match. The initial
+MCR-09 screenshots already attached to Draft PR #12 are separate native
+captures at different input times and are not frame-synchronized comparisons.
+
+The deterministic replay command used for the final no-capture timing runs is:
+
+```bash
+timeout 180s xvfb-run -a -s "-screen 0 1400x900x24 +extension GLX +render -noreset -nolisten tcp" \
+  env LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11 \
+  build/release/mcr_race_viewer --drive \
+    --drive-replay tests/fixtures/mcr09-drive-60s.mcrtrace \
+    --size 640 460 --drive-diagnostics
+```
+
+Change `--size` to `1280 800` for the second profile. Use a Release build for
+the playable performance review. Owner-side Iris Xe timing and subjective
+manual review remain open.
 
 ## Reconstruction boundary
 

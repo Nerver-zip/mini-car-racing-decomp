@@ -44,6 +44,38 @@ struct NativePixelFormat {
     std::uint8_t blue_width{};
 };
 
+namespace detail {
+
+template <std::size_t ChannelBits>
+[[nodiscard]] consteval auto make_rgb565_channel_table() {
+    std::array<std::uint8_t, 1U << ChannelBits> result{};
+    constexpr std::uint32_t maximum = (1U << ChannelBits) - 1U;
+    for (std::size_t value = 0U; value < result.size(); ++value) {
+        result[value] = static_cast<std::uint8_t>(
+            (value * 255U + maximum / 2U) / maximum);
+    }
+    return result;
+}
+
+inline constexpr auto rgb565_channel_5_to_8 =
+    make_rgb565_channel_table<5U>();
+inline constexpr auto rgb565_channel_6_to_8 =
+    make_rgb565_channel_table<6U>();
+
+} // namespace detail
+
+// Fast, exact expansion for the fixed RGB565 pixels used by the native
+// scanline framebuffer. The lookup tables preserve the generic converter's
+// round-to-nearest channel expansion.
+[[nodiscard]] inline std::array<std::uint8_t, 3>
+unpack_observed_rgb565_from_16(std::uint16_t pixel) noexcept {
+    return {
+        detail::rgb565_channel_5_to_8[(pixel >> 11U) & 0x1fU],
+        detail::rgb565_channel_6_to_8[(pixel >> 5U) & 0x3fU],
+        detail::rgb565_channel_5_to_8[pixel & 0x1fU],
+    };
+}
+
 // Returns no format for empty, overlapping, non-contiguous, or wider-than-
 // 16-bit RGB masks. This mirrors the mask geometry accepted by the native
 // 16-bit palette/face converters while keeping the helper platform independent.

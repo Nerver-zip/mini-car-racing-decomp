@@ -151,6 +151,10 @@ void append_parameters(std::string& output, const VehicleParameters& p) {
 } // namespace
 
 std::string serialize_vehicle_replay(const VehicleReplay& replay) {
+    if (replay.format_version == 1U && !replay.reset_events.empty()) {
+        throw std::invalid_argument(
+            "replay format version 1 cannot encode reset events");
+    }
     std::string output;
     output.reserve(256U + replay.input_transitions.size() * 64U +
                    replay.checkpoints.size() * 128U);
@@ -174,6 +178,11 @@ std::string serialize_vehicle_replay(const VehicleReplay& replay) {
     append_parameters(output, replay.parameters);
     output.push_back('\n');
 
+    for (const auto& reset : replay.reset_events) {
+        output += "RESET,";
+        append_uint(output, reset.tick);
+        output.push_back('\n');
+    }
     for (const auto& transition : replay.input_transitions) {
         output += "INPUT,";
         append_uint(output, transition.tick);
@@ -263,6 +272,17 @@ VehicleReplayParseResult parse_vehicle_replay(std::string_view text) {
                 return error(line_number, "invalid INPUT row");
             }
             replay.input_transitions.push_back(transition);
+        } else if (fields[0U] == "RESET") {
+            if (!saw_step || !saw_initial || !saw_parameters ||
+                replay.format_version < 2U || fields.size() != 2U) {
+                return error(line_number,
+                             "RESET row requires configured replay format version 2");
+            }
+            VehicleReplayResetEvent reset;
+            if (!parse_uint(fields[1U], reset.tick)) {
+                return error(line_number, "invalid RESET row");
+            }
+            replay.reset_events.push_back(reset);
         } else if (fields[0U] == "CHECKPOINT") {
             if (!saw_step || !saw_initial || !saw_parameters ||
                 fields.size() != 9U) {

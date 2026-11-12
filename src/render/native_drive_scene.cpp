@@ -59,17 +59,30 @@ native_drive_course_raster_camera(
 std::optional<std::array<std::int32_t, 2U>>
 native_drive_projection_centering_offsets(
     const NativePickerProjection& projection,
-    std::int32_t target_center_x,
-    std::int32_t target_center_y) noexcept {
+    double target_center_x,
+    double target_center_y) noexcept {
     if (projection.bounds.width <= 0 || projection.bounds.height <= 0) {
         return std::nullopt;
     }
-    const auto desired_left = static_cast<std::int64_t>(target_center_x) -
-                              projection.bounds.width / 2;
-    const auto desired_top = static_cast<std::int64_t>(target_center_y) -
-                             projection.bounds.height / 2;
-    const auto offset_x = desired_left - projection.bounds.x_origin / 2;
-    const auto offset_y = desired_top - projection.bounds.y_origin;
+    if (!std::isfinite(target_center_x) || !std::isfinite(target_center_y)) {
+        return std::nullopt;
+    }
+    // Mode-1 width is in horizontal 2x-intermediate coordinates, so its
+    // logical half-width is width/4. Height is already in logical scanlines.
+    const auto desired_left = std::round(
+        target_center_x - static_cast<double>(projection.bounds.width) / 4.0);
+    const auto desired_top = std::round(
+        target_center_y - static_cast<double>(projection.bounds.height) / 2.0);
+    if (desired_left < std::numeric_limits<std::int32_t>::min() ||
+        desired_left > std::numeric_limits<std::int32_t>::max() ||
+        desired_top < std::numeric_limits<std::int32_t>::min() ||
+        desired_top > std::numeric_limits<std::int32_t>::max()) {
+        return std::nullopt;
+    }
+    const auto offset_x = static_cast<std::int64_t>(desired_left) -
+                          projection.bounds.x_origin / 2;
+    const auto offset_y = static_cast<std::int64_t>(desired_top) -
+                          projection.bounds.y_origin;
     if (offset_x < std::numeric_limits<std::int32_t>::min() ||
         offset_x > std::numeric_limits<std::int32_t>::max() ||
         offset_y < std::numeric_limits<std::int32_t>::min() ||
@@ -81,36 +94,89 @@ native_drive_projection_centering_offsets(
         static_cast<std::int32_t>(offset_y)};
 }
 
+std::optional<NativeDriveShadowSource> make_native_drive_shadow_source(
+    std::span<const NativeProjectedVertex, 4U> captured_polygon,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::array<double, 2U> vehicle_anchor) noexcept {
+    if (!std::isfinite(vehicle_anchor[0]) ||
+        !std::isfinite(vehicle_anchor[1]) ||
+        !std::all_of(row_major_main_matrix.begin(),
+                     row_major_main_matrix.begin() + 12,
+                     [](float value) { return std::isfinite(value); })) {
+        return std::nullopt;
+    }
+
+    const auto coefficients = native_projection_matrix_coefficients_8_8(
+        std::span<const float, 12U>{row_major_main_matrix.data(), 12U});
+    // Race mode stores horizontal coordinates in a 2x intermediate and
+    // vertical screen coordinates top-down. The matrix is quantized exactly
+    // as it is for the zero-heading mode-1 projection.
+    NativeDriveShadowSource result;
+    result.polygon = {captured_polygon[0], captured_polygon[1],
+                      captured_polygon[2], captured_polygon[3]};
+    result.screen_from_vehicle_xy = {
+        static_cast<double>(coefficients[0]) / 512.0,
+        static_cast<double>(coefficients[1]) / 512.0,
+        -static_cast<double>(coefficients[4]) / 256.0,
+        -static_cast<double>(coefficients[5]) / 256.0,
+    };
+    result.vehicle_anchor = vehicle_anchor;
+    const auto& basis = result.screen_from_vehicle_xy;
+    const auto determinant = basis[0] * basis[3] - basis[1] * basis[2];
+    const auto basis_scale = std::max({std::abs(basis[0]), std::abs(basis[1]),
+                                       std::abs(basis[2]), std::abs(basis[3])});
+    if (!std::isfinite(determinant) || basis_scale == 0.0 ||
+        std::abs(determinant) <=
+            std::numeric_limits<double>::epsilon() * basis_scale * basis_scale) {
+        return std::nullopt;
+    }
+    return result;
+}
+
 std::optional<NativeDriveShadowPose> pose_native_drive_shadow(
-    std::span<const NativeProjectedVertex> captured_polygon,
+    const NativeDriveShadowSource& source,
     double heading_radians,
-    double pivot_x,
-    double pivot_y) {
-    if (captured_polygon.size() < 3U || !std::isfinite(heading_radians) ||
-        !std::isfinite(pivot_x) || !std::isfinite(pivot_y)) {
+    std::array<double, 2U> current_vehicle_anchor) {
+    if (!std::isfinite(heading_radians) ||
+        !std::isfinite(current_vehicle_anchor[0]) ||
+        !std::isfinite(current_vehicle_anchor[1])) {
+        return std::nullopt;
+    }
+
+    const auto& basis = source.screen_from_vehicle_xy;
+    const auto determinant = basis[0] * basis[3] - basis[1] * basis[2];
+    const auto basis_scale = std::max({std::abs(basis[0]), std::abs(basis[1]),
+                                       std::abs(basis[2]), std::abs(basis[3])});
+    if (!std::isfinite(determinant) || basis_scale == 0.0 ||
+        std::abs(determinant) <=
+            std::numeric_limits<double>::epsilon() * basis_scale * basis_scale) {
         return std::nullopt;
     }
 
     NativeDriveShadowPose result;
-    result.polygon.assign(captured_polygon.begin(), captured_polygon.end());
-    if (heading_radians == 0.0) {
+    result.polygon.assign(source.polygon.begin(), source.polygon.end());
+    const bool captured_pose = heading_radians == 0.0 &&
+        current_vehicle_anchor == source.vehicle_anchor;
+    if (captured_pose) {
         std::int32_t minimum_x = std::numeric_limits<std::int32_t>::max();
         std::int32_t maximum_x = std::numeric_limits<std::int32_t>::min();
         std::int32_t minimum_y = std::numeric_limits<std::int32_t>::max();
         std::int32_t maximum_y = std::numeric_limits<std::int32_t>::min();
-        for (const auto& vertex : captured_polygon) {
+        for (const auto& vertex : result.polygon) {
             const auto x = static_cast<double>(vertex.x_16_16) / 65536.0;
-            minimum_x = std::min(minimum_x, static_cast<std::int32_t>(std::floor(x)));
-            maximum_x = std::max(maximum_x, static_cast<std::int32_t>(std::ceil(x)));
-            minimum_y = std::min(minimum_y, static_cast<std::int32_t>(vertex.y));
-            maximum_y = std::max(maximum_y, static_cast<std::int32_t>(vertex.y));
+            minimum_x = std::min(minimum_x,
+                                 static_cast<std::int32_t>(std::floor(x)));
+            maximum_x = std::max(maximum_x,
+                                 static_cast<std::int32_t>(std::ceil(x)));
+            minimum_y = std::min(minimum_y,
+                                 static_cast<std::int32_t>(vertex.y));
+            maximum_y = std::max(maximum_y,
+                                 static_cast<std::int32_t>(vertex.y));
         }
         result.bounds = {minimum_x, minimum_y, maximum_x, maximum_y};
         return result;
     }
 
-    const double center_x = pivot_x;
-    const double center_y = pivot_y;
     const auto cosine = std::cos(heading_radians);
     const auto sine = std::sin(heading_radians);
 
@@ -121,10 +187,18 @@ std::optional<NativeDriveShadowPose> pose_native_drive_shadow(
     for (auto& vertex : result.polygon) {
         const auto x = static_cast<double>(vertex.x_16_16) / 65536.0;
         const auto y = static_cast<double>(vertex.y);
-        const auto dx = x - center_x;
-        const auto dy = y - center_y;
-        const auto posed_x = center_x + cosine * dx - sine * dy;
-        const auto posed_y = center_y + sine * dx + cosine * dy;
+        const auto screen_dx = x - source.vehicle_anchor[0];
+        const auto screen_dy = y - source.vehicle_anchor[1];
+        const auto local_x =
+            (basis[3] * screen_dx - basis[1] * screen_dy) / determinant;
+        const auto local_y =
+            (-basis[2] * screen_dx + basis[0] * screen_dy) / determinant;
+        const auto rotated_x = cosine * local_x - sine * local_y;
+        const auto rotated_y = sine * local_x + cosine * local_y;
+        const auto posed_x = current_vehicle_anchor[0] +
+            basis[0] * rotated_x + basis[1] * rotated_y;
+        const auto posed_y = current_vehicle_anchor[1] +
+            basis[2] * rotated_x + basis[3] * rotated_y;
         const auto fixed_x = std::round(posed_x * 65536.0);
         const auto integer_y = std::round(posed_y);
         if (!std::isfinite(fixed_x) || !std::isfinite(integer_y) ||

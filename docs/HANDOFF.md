@@ -11,8 +11,8 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-11** after the static A1 scope of **MCR-08**, following merged MCR-07
-[PR #10](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10).
+Last updated **2026-11-12** during the **MCR-09 driving fidelity follow-up**,
+continuing Draft PR #12 after the static A1 scope of MCR-08.
 
 ## Canonical reference
 
@@ -40,9 +40,21 @@ eGames Mini Car Racing remains out of scope
   D/Right steer, R resets, and Escape exits. Portable deterministic simulation
   and tick-indexed replay live outside SDL and OpenGL. The RGB565 raster follows
   the moving vehicle; body yaw, steering, wheel spin and shadow pose update
-  during the drive. Only forward input has an original-runtime driving
-  observation so far. Dynamics, coordinate scale, camera heading offset, wheel
-  placement, and moving-shadow rotation remain explicitly inferred. See
+  during the drive. The fixed-step loop keeps the observed 120 Hz update rate,
+  accepts at most 250 ms and processes up to 30 ticks per frame; longer stalls
+  are reported as wall-time loss. Replay format 2 records reset events while
+  preserving monotonic session ticks. Shadow turns now use an inferred
+  matrix-conjugated pose around the captured `(327.5,220)` vehicle anchor and
+  preserve the exact stationary footprint. The renderer has opt-in stage
+  profiling and retains the RGB565 scanline path. Only forward movement has a
+  confirmed original runtime observation. Numeric original fields, handling
+  calibration, coordinate scale, camera heading offset, wheel placement and
+  live shadow projection remain inferred or unresolved. The canonical GDB
+  follow-up aborted before numeric samples. A 60.79-second isolated
+  Xvfb/llvmpipe live-input run processed all 7,290 available steps with no
+  catch-up drops or frame clamps. Release replay averaged 17.32 ms/frame at
+  640×460 and 17.29 ms/frame at 1280×800. These software-rendered results do
+  not validate the owner's Iris Xe or subjective handling. See
   [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
@@ -173,13 +185,18 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-MCR-09 now supplies the native A1 driving slice. The original's complete
-movement formulas and key-slot defaults remain unresolved, so the playable
-model is not an exact physics port. Next work should capture same-run original
-state samples for coasting, braking/reverse, and steering before calibrating
-those approximations. MCR-10 owns ground contact, barriers, collision, lap and
+The MCR-09 follow-up is in Draft pending the owner's manual test on Arch Linux
+with the Intel Iris Xe. The local Release live-input check ran for 60.79 seconds
+under Xvfb/llvmpipe with no dropped or clamped simulation time; final replay
+profiles exceeded 30 FPS at both sizes. The pinned original-runtime attempt
+reached the race-start gate and sent the input sequence, and assembly confirms
+control/kinematic field widths, but GDB 18.1 aborted before producing live
+values. Do not calibrate movement constants from that failed capture. The
+owner should run the Release build for 60–120 seconds and visually review both
+turns, reverse, shadow attachment, and reset before recommending merge. MCR-10
+owns ground contact, barriers, collision, lap and
 race rules. MCR-08 remains complete for its static A1 scope; original per-face
-lighting and visibility and full-frame parity remain open. See
+lighting, visibility and full-frame parity remain open. See
 [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11)
 and [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
@@ -195,8 +212,8 @@ and [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 - Which original camera states correspond to the map-derived starting views for
   resources 3-34?
 - What are the original controlled driver's position/velocity units and the
-  live `+0x8b8` integration denominator, and how do they map to the DAT raster
-  camera?
+  live values of `+0x8b8` and the other confirmed-width fields, and how do they
+  map to the DAT raster camera?
 - What original input-slot defaults, braking/reverse transition, steering
   response, wheel angles and moving-shadow rules should replace the current
   native approximations?
@@ -211,6 +228,13 @@ build/dev/mcr_race_viewer
 build/dev/mcr_race_viewer --drive --course 0 --model 2 --variant 8
 build/dev/mcr_race_viewer --drive --record-trace /tmp/a1-drive.mcrtrace
 build/dev/mcr_vehicle_replay /tmp/a1-drive.mcrtrace
+cmake --preset release
+cmake --build --preset release --target mcr_race_viewer mcr_vehicle_replay
+build/release/mcr_race_viewer --drive --course 0 --model 2 --variant 8 \
+  --size 640 460 --drive-diagnostics \
+  --drive-diagnostic-trace /tmp/mcr09-iris-live.csv
+build/release/mcr_race_viewer --drive --drive-replay \
+  tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics
 ```
 
 The race viewer uses the local DAT and pinned executable paths by default;
@@ -222,6 +246,12 @@ Viewer controls and capture instructions are in
 [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md). Test categories
 are documented in [CONTRIBUTING.md](../CONTRIBUTING.md#test-categories).
 Asset-dependent tests clearly skip when local canonical files are unavailable.
+For owner review, run the Release live-drive command for 60–120 seconds. Check
+both turn directions on representative A1 curves, coasting, braking/reverse,
+keyboard response, shadow attachment and reset. The exit summary reports
+processed/capped time, catch-up drops, frame-clamped wall time, frame/render
+latencies and rendering stages. The fixture replay is unpaced and is for
+repeatable image/performance comparisons; it does not replace live timing.
 In drive mode, the controls are W/Up, S/Down, A/Left, D/Right, R and Escape;
 the optional trace is written when the drive window closes.
 

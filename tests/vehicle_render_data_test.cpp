@@ -893,6 +893,17 @@ int main() {
                         mcr::render::unpack_native_rgb_from_16(
                             *wine_rgb565, packed_red) == native_red_rgb,
                     "RGB8 face colors pack to and expand from the observed DirectDraw RGB565 target");
+        bool rgb565_fast_expansion_matches = true;
+        for (std::uint32_t packed = 0U; packed <= 0xffffU; ++packed) {
+            const auto pixel = static_cast<std::uint16_t>(packed);
+            if (mcr::render::unpack_observed_rgb565_from_16(pixel) !=
+                mcr::render::unpack_native_rgb_from_16(*wine_rgb565, pixel)) {
+                rgb565_fast_expansion_matches = false;
+                break;
+            }
+        }
+        ok &= check(rgb565_fast_expansion_matches,
+                    "fast RGB565 framebuffer expansion matches the generic converter for every pixel");
         ok &= check(mcr::render::pack_native_rgb_to_16(
                         *wine_rgb565, {0U, 0U, 0U}) == 0x0821U,
                     "native face-color conversion preserves its low-bit zero fallback");
@@ -1156,57 +1167,146 @@ int main() {
     const std::array<mcr::render::NativeProjectedVertex, 4> captured_shadow{{
         {18800368, 233, 0, 0}, {22843402, 214, 0, 0},
         {24471448, 222, 0, 0}, {20428414, 241, 0, 0}}};
+    constexpr std::array<std::uint32_t, 16U> captured_matrix_bits{
+        0x41c71f0cU, 0x41c71f0cU, 0x00000000U, 0x00000000U,
+        0xc0752c2cU, 0x40752c2cU, 0x416e27dcU, 0x00000000U,
+        0x413b1cdfU, 0xc13b1cdfU, 0x40c0a031U, 0x00000000U,
+        0x00000000U, 0x00000000U, 0x00000000U, 0x3f800000U};
+    std::array<float, 16U> captured_matrix{};
+    for (std::size_t index = 0U; index < captured_matrix.size(); ++index) {
+        captured_matrix[index] = std::bit_cast<float>(captured_matrix_bits[index]);
+    }
+    constexpr std::array<double, 2U> captured_vehicle_anchor{327.5, 220.0};
+    const auto shadow_source = mcr::render::make_native_drive_shadow_source(
+        captured_shadow, captured_matrix, captured_vehicle_anchor);
+    ok &= check(shadow_source.has_value(),
+                "captured A1 shadow and mode-1 matrix define a source plane");
+    if (!shadow_source) return 1;
+    const auto same_shadow_polygon = [](const auto& left, const auto& right) {
+        return left.size() == right.size() &&
+            std::equal(left.begin(), left.end(), right.begin(),
+                [](const auto& a, const auto& b) {
+                    return a.x_16_16 == b.x_16_16 && a.y == b.y &&
+                           a.u == b.u && a.v == b.v;
+                });
+    };
     const auto unposed_shadow = mcr::render::pose_native_drive_shadow(
-        captured_shadow, 0.0, 370.0, 220.0);
+        *shadow_source, 0.0, captured_vehicle_anchor);
     ok &= check(unposed_shadow &&
-                    unposed_shadow->polygon.size() == captured_shadow.size() &&
-                    std::equal(unposed_shadow->polygon.begin(),
-                               unposed_shadow->polygon.end(),
-                               captured_shadow.begin(),
-                        [](const auto& left, const auto& right) {
-                            return left.x_16_16 == right.x_16_16 &&
-                                   left.y == right.y && left.u == right.u &&
-                                   left.v == right.v;
-                        }) &&
+                    same_shadow_polygon(unposed_shadow->polygon, captured_shadow) &&
                     unposed_shadow->bounds.left == 286 &&
                     unposed_shadow->bounds.top == 214 &&
                     unposed_shadow->bounds.right == 374 &&
                     unposed_shadow->bounds.bottom == 241,
                 "dynamic shadow preserves the stationary captured footprint");
+    const auto translated_reverse_shadow = mcr::render::pose_native_drive_shadow(
+        *shadow_source, 0.0,
+        {captured_vehicle_anchor[0] - 12.0, captured_vehicle_anchor[1] + 5.0});
+    bool translated_reverse_matches =
+        translated_reverse_shadow.has_value();
+    if (translated_reverse_shadow) {
+        for (std::size_t index = 0U; index < captured_shadow.size(); ++index) {
+            translated_reverse_matches = translated_reverse_matches &&
+                translated_reverse_shadow->polygon[index].x_16_16 ==
+                    captured_shadow[index].x_16_16 - 12 * 65536 &&
+                translated_reverse_shadow->polygon[index].y ==
+                    captured_shadow[index].y + 5;
+        }
+    }
+    ok &= check(translated_reverse_matches,
+                "reverse translation follows the current vehicle anchor");
     const auto turned_shadow = mcr::render::pose_native_drive_shadow(
-        captured_shadow, std::acos(-1.0) / 2.0, 370.0, 220.0);
-    ok &= check(turned_shadow &&
-                    turned_shadow->bounds.right - turned_shadow->bounds.left <
-                        unposed_shadow->bounds.right - unposed_shadow->bounds.left &&
-                    turned_shadow->bounds.bottom - turned_shadow->bounds.top >
-                        unposed_shadow->bounds.bottom - unposed_shadow->bounds.top,
-                "dynamic shadow footprint rotates with vehicle heading");
+        *shadow_source, std::acos(-1.0) / 2.0, captured_vehicle_anchor);
+    const auto left_turn_shadow = mcr::render::pose_native_drive_shadow(
+        *shadow_source, -std::acos(-1.0) / 2.0, captured_vehicle_anchor);
+    ok &= check(turned_shadow && left_turn_shadow &&
+                    !same_shadow_polygon(turned_shadow->polygon,
+                                         unposed_shadow->polygon) &&
+                    !same_shadow_polygon(left_turn_shadow->polygon,
+                                         unposed_shadow->polygon) &&
+                    !same_shadow_polygon(turned_shadow->polygon,
+                                         left_turn_shadow->polygon),
+                "signed turns reproject the immutable shadow in both directions");
+    const auto repeated_long_turn = mcr::render::pose_native_drive_shadow(
+        *shadow_source, 8.0 * std::acos(-1.0) + 0.37,
+        captured_vehicle_anchor);
+    const auto same_long_turn = mcr::render::pose_native_drive_shadow(
+        *shadow_source, 8.0 * std::acos(-1.0) + 0.37,
+        captured_vehicle_anchor);
+    ok &= check(repeated_long_turn && same_long_turn &&
+                    same_shadow_polygon(repeated_long_turn->polygon,
+                                        same_long_turn->polygon),
+                "long-turn shadow output is deterministic without accumulation");
+    bool prolonged_turns_valid = true;
+    for (int step = -720; step <= 720; ++step) {
+        const auto pose = mcr::render::pose_native_drive_shadow(
+            *shadow_source, static_cast<double>(step) * 0.017,
+            captured_vehicle_anchor);
+        prolonged_turns_valid = prolonged_turns_valid && pose.has_value();
+    }
+    prolonged_turns_valid = prolonged_turns_valid &&
+        same_shadow_polygon(shadow_source->polygon, captured_shadow);
+    ok &= check(prolonged_turns_valid,
+                "prolonged alternating turns remain bounded and leave the source intact");
+    const auto reset_shadow = mcr::render::pose_native_drive_shadow(
+        *shadow_source, 0.0, captured_vehicle_anchor);
+    const auto full_rotation_shadow = mcr::render::pose_native_drive_shadow(
+        *shadow_source, 2.0 * std::acos(-1.0), captured_vehicle_anchor);
+    ok &= check(reset_shadow && full_rotation_shadow &&
+                    same_shadow_polygon(reset_shadow->polygon, captured_shadow) &&
+                    same_shadow_polygon(full_rotation_shadow->polygon,
+                                        captured_shadow),
+                "reset and a full body rotation return to the captured geometry");
     ok &= check(!mcr::render::pose_native_drive_shadow(
-                    captured_shadow, std::numeric_limits<double>::quiet_NaN(),
-                    370.0, 220.0),
+                    *shadow_source,
+                    std::numeric_limits<double>::quiet_NaN(),
+                    captured_vehicle_anchor),
                 "dynamic shadow rejects a non-finite heading");
 
     mcr::render::NativePickerProjection centered_projection;
     centered_projection.bounds = {-70, -28, 170, 36};
     const auto captured_offsets =
         mcr::render::native_drive_projection_centering_offsets(
-            centered_projection, 370, 220);
+            centered_projection, 327.5, 220.0);
     ok &= check(captured_offsets == std::array<std::int32_t, 2>{320, 230},
                 "dynamic camera centering preserves the captured A1 offsets");
     centered_projection.bounds = {-50, -40, 220, 80};
     const auto turning_offsets =
         mcr::render::native_drive_projection_centering_offsets(
-            centered_projection, 370, 220);
+            centered_projection, 327.5, 220.0);
     centered_projection.vertices.push_back({0, 0, 0});
     ok &= check(turning_offsets &&
                     mcr::render::apply_native_main_viewport_mode1(
                         centered_projection, 640, 460,
                         (*turning_offsets)[0], (*turning_offsets)[1]) &&
-                    centered_projection.bounds.x_origin +
-                            centered_projection.bounds.width / 2 == 370 &&
+                    std::abs(static_cast<double>(
+                                 centered_projection.bounds.x_origin) +
+                             static_cast<double>(
+                                 centered_projection.bounds.width) / 4.0 -
+                             captured_vehicle_anchor[0]) <= 0.5 &&
                     centered_projection.bounds.y_origin +
                             centered_projection.bounds.height / 2 == 220,
-                "dynamic projection offsets keep a turning vehicle centered");
+                "dynamic projection offsets hold the captured vehicle anchor");
+
+    bool heading_anchor_stable = true;
+    for (const auto width : {170, 174, 220, 226, 302}) {
+        mcr::render::NativePickerProjection projection;
+        projection.bounds = {-70, -28, width, 36};
+        projection.vertices.push_back({0, 0, 0});
+        const auto offsets = mcr::render::native_drive_projection_centering_offsets(
+            projection, captured_vehicle_anchor[0], captured_vehicle_anchor[1]);
+        heading_anchor_stable = heading_anchor_stable && offsets &&
+            mcr::render::apply_native_main_viewport_mode1(
+                projection, 640, 460, (*offsets)[0], (*offsets)[1]) &&
+            std::abs(static_cast<double>(projection.bounds.x_origin) +
+                     static_cast<double>(projection.bounds.width) / 4.0 -
+                     captured_vehicle_anchor[0]) <= 0.5 &&
+            static_cast<double>(projection.bounds.y_origin) +
+                     static_cast<double>(projection.bounds.height) / 2.0 ==
+                 captured_vehicle_anchor[1];
+    }
+    ok &= check(heading_anchor_stable,
+                "projection bounds of different turn widths share one body anchor");
 
     return ok ? 0 : 1;
 }

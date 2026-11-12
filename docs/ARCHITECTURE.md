@@ -190,18 +190,25 @@ the [function map](FUNCTION_MAP.md).
 controls, analyst-selected parameters, 120 Hz fixed-step policy and deterministic
 replay. It has no SDL, renderer or filesystem dependency. `mcr_vehicle_replay`
 loads the text trace at the application boundary and runs it through the same
-portable code. The original race loop's requested 120 Hz cadence is observed;
-the native movement equations and units are not ports of the original routine.
+portable code. Replay format 2 adds monotonic reset events while keeping
+version-1 traces readable. The original race loop's requested 120 Hz cadence is
+observed; the native movement equations and units are not ports of the original
+routine. The live clock accepts at most 250 ms and uses a finite 30-step catch-up
+bound; larger stalls are reported as clamped wall time.
 
 `mcr_race_viewer --drive` owns SDL key mapping and presentation pacing. Its
 scene callback converts the simulation plane into an inferred DAT raster camera,
 scrolls only newly exposed RGB565 strips when possible, and reuses the per-course
 tile lookup tables and decoded working colors across updates. It rebuilds the
-dynamic A1 vehicle projection, poses wheel geometry and rotates the captured
-shadow around the screen-centered body. Same-sized background updates reuse the
-renderer texture. The start projection and zero-angle shadow retain their MCR-08
-fixtures. Raster scale, fixed heading offset, wheel rounding and moving-shadow
-rotation remain approximations. See the
+dynamic A1 vehicle projection and poses wheel geometry around the captured
+logical screen anchor. The shadow is recomputed from its immutable captured
+quad using an inferred mode-1 matrix basis and `A R(theta) A^-1`; it preserves
+the zero-pose MCR-08 footprint without accumulating transforms. Same-sized
+background updates reuse the renderer texture, and the race scanline path skips
+buffer work it never reads. An opt-in profiler reports CPU scanline stages,
+asynchronous GPU draw intervals, upload-call time and swap time. Raster scale,
+fixed heading offset, wheel rounding and moving-shadow projection remain
+approximations. Release llvmpipe results are not Iris Xe results. See the
 [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## Confirmed constraints

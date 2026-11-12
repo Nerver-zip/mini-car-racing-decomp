@@ -93,20 +93,24 @@ only. Braking, reverse, and left/right steering have not been compared with the
 original.
 
 The native viewer demonstrates forward acceleration, coasting, steering,
-braking/reverse, raster follow, moving body/wheel pose, and a heading-rotated
-shadow in isolated Xvfb/Mesa captures. Reset restored a pixel-identical initial
-frame. These captures compare native states with one another, not with
-frame-synchronized original states. The camera scale and heading basis,
-movement parameters, wheel transform, and dynamic shadow are inferred; no
-numeric original/native vehicle error metric is available.
+braking/reverse, raster follow, moving body/wheel pose, and a shadow rebuilt
+from the captured quad through an inferred matrix-conjugated pose. The shadow
+uses the same `(327.5,220)` logical anchor as the captured body and never
+accumulates transforms. Reset restores a pixel-identical initial frame and the
+verified stationary footprint. These captures compare native states with one
+another, not with frame-synchronized original states. The camera scale and
+heading basis, movement parameters, wheel transform, and dynamic shadow remain
+inferred; no numeric original/native vehicle error metric is available.
 
 Graphics-free tests show deterministic replay for identical fixed-tick inputs
 and equal final state under 60 Hz and 144 Hz render schedules when both schedules
 process the same simulation ticks. This is a property of the native simulator,
 not evidence that the original uses the same movement equations or handles
-render stalls the same way. The native clock intentionally bounds catch-up and
-discards excess steps after stalls. The complete MCR-09 evidence and
-reproduction steps are in
+render stalls the same way. The native clock keeps 120 Hz, accepts at most 250
+ms per rendered frame and processes the corresponding maximum of 30 ticks;
+time beyond the cap remains observable as discarded wall time. Matched local
+replay measurements use Mesa llvmpipe and cannot establish Iris Xe performance.
+The complete MCR-09 evidence and reproduction steps are in
 [MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## Current baseline: MCR-06 fidelity boundary

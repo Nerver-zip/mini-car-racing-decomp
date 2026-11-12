@@ -198,9 +198,23 @@ void test_fixed_step_clock_is_render_schedule_independent() {
             "fixed-step results depended on rendering frequency");
 
     FixedStepClock stalled;
+    const auto seventy_milliseconds = stalled.advance(70'000'000);
+    require(!seventy_milliseconds.frame_delta_clamped &&
+                seventy_milliseconds.steps == 8U &&
+                seventy_milliseconds.dropped_steps == 0U,
+            "ordinary 70 ms frame dropped fixed steps");
+
+    stalled.reset();
+    const auto at_frame_cap = stalled.advance(250'000'000);
+    require(!at_frame_cap.frame_delta_clamped &&
+                at_frame_cap.steps == 30U &&
+                at_frame_cap.dropped_steps == 0U,
+            "250 ms bounded catch-up did not process all 120 Hz steps");
+
+    stalled.reset();
     const auto catch_up = stalled.advance(2'000'000'000);
-    require(catch_up.frame_delta_clamped && catch_up.steps == 8U &&
-                catch_up.dropped_steps == 22U,
+    require(catch_up.frame_delta_clamped && catch_up.steps == 30U &&
+                catch_up.dropped_steps == 0U,
             "large stall did not apply the bounded catch-up policy");
     require(stalled.advance(-1).invalid_elapsed,
             "negative elapsed time was not rejected");
@@ -209,17 +223,32 @@ void test_fixed_step_clock_is_render_schedule_independent() {
 void test_tick_indexed_replay_and_checkpoint() {
     VehicleReplay replay;
     replay.step_count = 360U;
+    replay.reset_events = {{0U}, {120U}, {240U}, {360U}};
     replay.input_transitions = {
         {0U, {.throttle = 1.0}},
-        {120U, {.throttle = 1.0, .steering = 0.75}},
-        {240U, {}},
+        {60U, {.throttle = 1.0, .steering = 0.75}},
+        {120U, {.throttle = 1.0, .steering = -0.5}},
+        {180U, {.brake_or_reverse = 1.0}},
+        {240U, {.throttle = 1.0}},
         {300U, {.brake_or_reverse = 1.0}},
     };
 
     VehicleState expected = replay.initial_state;
     VehicleInput current{};
     std::size_t transition_index = 0U;
+    std::size_t reset_index = 0U;
+    const auto apply_resets_at_current_tick = [&] {
+        while (reset_index < replay.reset_events.size() &&
+               replay.reset_events[reset_index].tick == expected.tick) {
+            const auto session_tick = expected.tick;
+            reset_vehicle(expected);
+            expected.tick = session_tick;
+            current = {};
+            ++reset_index;
+        }
+    };
     for (std::uint64_t step = 0U; step < replay.step_count; ++step) {
+        apply_resets_at_current_tick();
         while (transition_index < replay.input_transitions.size() &&
                replay.input_transitions[transition_index].tick == expected.tick) {
             current = replay.input_transitions[transition_index].input;
@@ -229,8 +258,13 @@ void test_tick_indexed_replay_and_checkpoint() {
                                      replay.fixed_step_seconds,
                                      replay.parameters),
                 "checkpoint source sequence failed");
+        apply_resets_at_current_tick();
+        if (expected.tick == 120U || expected.tick == 240U ||
+            expected.tick == 300U ||
+            expected.tick == replay.initial_state.tick + replay.step_count) {
+            replay.checkpoints.push_back({expected.tick, expected, 0.0});
+        }
     }
-    replay.checkpoints.push_back({expected.tick, expected, 0.0});
 
     const auto first = run_vehicle_replay(replay);
     const auto second = run_vehicle_replay(replay);
@@ -238,11 +272,21 @@ void test_tick_indexed_replay_and_checkpoint() {
             "tick-indexed replay did not match its checkpoint");
     require(same_state(first.final_state, second.final_state),
             "identical replay runs diverged");
+    require(first.final_state.tick == 360U &&
+                first.final_state.map_x_units == 0.0 &&
+                first.final_state.map_y_units == 0.0 &&
+                first.final_state.forward_speed_units_per_second == 0.0 &&
+                replay.checkpoints[2U].expected_state.map_x_units > 0.0 &&
+                replay.checkpoints[2U].expected_state
+                        .forward_speed_units_per_second > 0.0,
+            "initial, intermediate, or final replay reset was not applied at its monotonic tick");
 
     const auto encoded = serialize_vehicle_replay(replay);
     const auto decoded_result = parse_vehicle_replay(encoded);
     const auto* decoded = std::get_if<VehicleReplay>(&decoded_result);
     require(decoded != nullptr && decoded->step_count == replay.step_count &&
+                decoded->format_version == VehicleReplay::current_format_version &&
+                decoded->reset_events.size() == replay.reset_events.size() &&
                 decoded->input_transitions.size() ==
                     replay.input_transitions.size() &&
                 decoded->checkpoints.size() == replay.checkpoints.size(),
@@ -250,6 +294,24 @@ void test_tick_indexed_replay_and_checkpoint() {
     const auto decoded_run = run_vehicle_replay(*decoded);
     require(decoded_run && same_state(decoded_run.final_state, expected),
             "decoded replay did not reproduce its final checkpoint");
+
+    VehicleReplay version_one;
+    version_one.format_version = 1U;
+    version_one.step_count = 1U;
+    version_one.input_transitions = {{0U, {.throttle = 1.0}}};
+    const auto version_one_text = serialize_vehicle_replay(version_one);
+    const auto version_one_parsed = parse_vehicle_replay(version_one_text);
+    const auto* version_one_decoded =
+        std::get_if<VehicleReplay>(&version_one_parsed);
+    require(version_one_decoded != nullptr &&
+                version_one_decoded->format_version == 1U &&
+                version_one_decoded->reset_events.empty() &&
+                run_vehicle_replay(*version_one_decoded),
+            "legacy version-one replay no longer parses and runs");
+    require(std::holds_alternative<VehicleReplayParseError>(parse_vehicle_replay(
+                version_one_text + "RESET,0\n")),
+            "version-one replay accepted a version-two RESET row");
+
     const auto bad_result = parse_vehicle_replay(
         "MCRTRACE,1,1\nSTEP,0.01,0\nINITIAL,0,0,0,0,0,0,0\n"
         "PARAMS,1,1,1,0,0,2,1,0.4,2,3,0.3,0.2\nBOGUS\n");
@@ -260,6 +322,16 @@ void test_tick_indexed_replay_and_checkpoint() {
     require(run_vehicle_replay(replay).error ==
                 VehicleReplayError::invalid_transition_order,
             "out-of-order replay transitions were accepted");
+
+    replay.input_transitions.clear();
+    replay.reset_events = {{240U}, {120U}};
+    require(run_vehicle_replay(replay).error ==
+                VehicleReplayError::invalid_reset_order,
+            "out-of-order replay reset events were accepted");
+    replay.reset_events = {{361U}};
+    require(run_vehicle_replay(replay).error ==
+                VehicleReplayError::reset_out_of_range,
+            "out-of-range replay reset event was accepted");
 }
 
 } // namespace

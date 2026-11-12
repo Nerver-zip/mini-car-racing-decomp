@@ -49,7 +49,15 @@ class FixedStepClock {
 public:
     static constexpr std::int64_t maximum_frame_delta_nanoseconds =
         250'000'000;
-    static constexpr std::uint32_t maximum_steps_per_frame = 8U;
+    // The finite catch-up bound exactly covers the capped elapsed interval at
+    // the observed 120 Hz update rate; time beyond the 250 ms frame cap is
+    // still explicitly discarded and reported.
+    static constexpr std::uint32_t maximum_steps_per_frame =
+        static_cast<std::uint32_t>(
+            (maximum_frame_delta_nanoseconds *
+                 static_cast<std::int64_t>(kObservedUpdateFrequencyHz) +
+             999'999'999LL) /
+            1'000'000'000LL);
 
     struct AdvanceResult {
         std::uint32_t steps{};

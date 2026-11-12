@@ -249,12 +249,17 @@ int main(int argc, char** argv) {
         auto centered = *posed;
         const auto offsets =
             mcr::render::native_drive_projection_centering_offsets(
-                centered, 370, 220);
+                centered, 327.5, 220.0);
         if (!offsets || !mcr::render::apply_native_main_viewport_mode1(
                 centered, 640, 460, (*offsets)[0], (*offsets)[1]) ||
             centered.bounds.width <= 0 || centered.bounds.height <= 0 ||
-            centered.bounds.x_origin + centered.bounds.width / 2 != 370 ||
-            centered.bounds.y_origin + centered.bounds.height / 2 != 220) {
+            std::abs(static_cast<double>(centered.bounds.x_origin) +
+                     static_cast<double>(centered.bounds.width) / 4.0 - 327.5) >
+                0.5 ||
+            centered.bounds.y_origin + centered.bounds.height / 2 != 220 ||
+            centered.bounds.x_origin < 0 || centered.bounds.y_origin < 0 ||
+            centered.bounds.x_origin + centered.bounds.width / 2 > 640 ||
+            centered.bounds.y_origin + centered.bounds.height > 460) {
             return fail("heading sweep did not remain centered and clipped in the A1 viewport");
         }
     }

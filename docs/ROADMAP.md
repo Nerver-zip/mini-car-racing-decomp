@@ -487,7 +487,7 @@ their original race poses are not verified. Original per-face lighting and
 visibility are not fully reconstructed, and full-frame parity remains a pending
 fidelity item. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 
-## MCR-09 — Drivable A1 reconstruction (complete: native driving slice)
+## MCR-09 — Drivable A1 reconstruction (native slice complete; follow-up in progress)
 
 - [x] Trace the pinned build's DirectInput-to-driver path and establish the
       requested 120 Hz race-update target from x86 instructions.
@@ -502,13 +502,31 @@ fidelity item. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
       replay output, reset restoration, and focused raster/projection tests.
 - [x] Record remaining compatibility limits and keep MCR-10 collision and race
       rules outside this slice.
+- [x] Add an instrumented 30-step/250 ms fixed-step bound, latency/accounting
+      diagnostics, and version-2 replay reset events while preserving v1 reads.
+- [x] Reproject the immutable captured shadow around the captured body anchor
+      and retain the MCR-08 stationary footprint checks.
+- [x] Profile scanline setup, face rasterization, RGB565 resolve/conversion,
+      upload, GPU draw intervals and presentation; add exact RGB565 conversion
+      and unused-buffer fast paths.
+- [x] Attempt two bounded numeric original-state captures and verify movement
+      field widths from canonical x86 instructions. The debugger aborted before
+      returning live values.
+- [x] Run the Release 7,200-tick replay without captures at 640×460 and
+      1280×800, then complete a 60-second isolated llvmpipe live-input run with
+      no dropped steps or clamped frames. These are software-renderer results.
+- [ ] Measure the Release build on the owner's Iris Xe and verify no sustained
+      simulation-time loss over a 60–120 second live session.
+- [ ] Complete the owner's manual handling, curve-following, shadow and
+      keyboard review before recommending merge.
 
 The native slice is playable and deterministic for identical fixed-tick input
 sequences. Original movement constants, driver coordinate units, configured
 key slots, and moving-pose/camera state have not been calibrated. Only the
 original forward-input case has a controlled runtime observation; braking,
-reverse and steering behavior remain native approximations pending focused
-same-run reference samples. See
+reverse and steering behavior remain native approximations pending numeric
+same-run reference samples. The follow-up remains in Draft until the owner has
+reviewed the playable Release build on the target hardware. See
 [MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## M2 — Native vertical slice (weeks)

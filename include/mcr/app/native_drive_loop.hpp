@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/simulation/vehicle_simulation.hpp"
+#include "mcr/simulation/vehicle_replay.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -17,6 +18,9 @@ struct NativeDriveLoopCallbacks {
 
 struct NativeDriveLoopOptions {
     std::optional<std::filesystem::path> record_trace_path;
+    bool collect_diagnostics{};
+    std::optional<std::filesystem::path> diagnostic_trace_path;
+    std::optional<simulation::VehicleReplay> playback_replay;
     simulation::VehicleParameters parameters{};
 };
 

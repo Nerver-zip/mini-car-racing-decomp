@@ -163,6 +163,22 @@ if(MCR_BUILD_TESTS)
         PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME vehicle-simulation COMMAND mcr_vehicle_simulation_tests)
+    add_test(NAME mcr09-drive-replay-fixture
+      COMMAND mcr_vehicle_replay
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-60s.mcrtrace)
+
+    add_executable(mcr_native_drive_loop_diagnostics_tests
+      tests/native_drive_loop_diagnostics_test.cpp)
+    target_link_libraries(mcr_native_drive_loop_diagnostics_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_native_drive_loop_diagnostics_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_native_drive_loop_diagnostics_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME native-drive-loop-diagnostics
+      COMMAND mcr_native_drive_loop_diagnostics_tests)
 
     add_executable(mcr_core_tests tests/version_test.cpp)
     target_link_libraries(mcr_core_tests PRIVATE mcr_core)

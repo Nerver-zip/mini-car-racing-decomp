@@ -17,6 +17,16 @@ struct NativeDriveShadowPose {
     NativeVisibilityBounds bounds{};
 };
 
+// Stable screen-space capture plus an inferred source-plane projection. The
+// basis is row-major [dx/dX, dx/dY, dy/dX, dy/dY] in logical raster pixels
+// per vehicle source-plane unit; vehicle_anchor is the captured pose's
+// projected ground anchor in logical raster pixels.
+struct NativeDriveShadowSource {
+    std::array<NativeProjectedVertex, 4U> polygon{};
+    std::array<double, 4U> screen_from_vehicle_xy{};
+    std::array<double, 2U> vehicle_anchor{};
+};
+
 // Converts the simulator's explicitly reconstructed plane into the DAT
 // raster-camera domain. The scale and origin are caller supplied because the
 // original world-to-raster relationship remains unknown.
@@ -34,17 +44,26 @@ native_drive_course_raster_camera(
 [[nodiscard]] std::optional<std::array<std::int32_t, 2U>>
 native_drive_projection_centering_offsets(
     const NativePickerProjection& projection,
-    std::int32_t target_center_x,
-    std::int32_t target_center_y) noexcept;
+    double target_center_x,
+    double target_center_y) noexcept;
 
-// Rotates the captured A1 shadow quad around the projected vehicle center as a
-// diagnostic pose approximation. The unposed case preserves every captured
-// vertex and ignores the pivot.
+// Builds a stable shadow source from the exact stationary A1 screen quad and
+// the captured mode-1 matrix. The plane basis is inferred from that matrix;
+// it is a geometrically consistent approximation, not a recovered live
+// shadow projection.
+[[nodiscard]] std::optional<NativeDriveShadowSource>
+make_native_drive_shadow_source(
+    std::span<const NativeProjectedVertex, 4U> captured_polygon,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::array<double, 2U> vehicle_anchor) noexcept;
+
+// Reprojects the immutable captured polygon by A*R(heading)*A^-1 around the
+// vehicle's current projected ground anchor. A zero heading at the captured
+// anchor preserves every source vertex exactly.
 [[nodiscard]] std::optional<NativeDriveShadowPose>
 pose_native_drive_shadow(
-    std::span<const NativeProjectedVertex> captured_polygon,
+    const NativeDriveShadowSource& source,
     double heading_radians,
-    double pivot_x,
-    double pivot_y);
+    std::array<double, 2U> current_vehicle_anchor);
 
 } // namespace mcr::render

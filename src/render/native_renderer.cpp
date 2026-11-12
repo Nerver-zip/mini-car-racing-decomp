@@ -10,6 +10,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -21,6 +22,13 @@
 
 namespace mcr::render {
 namespace {
+
+[[nodiscard]] std::uint64_t elapsed_nanoseconds(
+    std::chrono::steady_clock::time_point start) noexcept {
+    return static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - start).count());
+}
 
 [[noreturn]] void sdl_error(const char* action) {
     throw std::runtime_error(std::string(action) + ": " + SDL_GetError());
@@ -252,6 +260,13 @@ void main() {
 } // namespace
 
 struct NativeRenderer::Impl {
+    struct GpuDrawQuery {
+        GLuint id{};
+        bool pending{};
+    };
+
+    static constexpr std::size_t gpu_draw_query_capacity = 8U;
+
     struct GpuScene {
         GLuint solid_vao{};
         GLuint solid_vbo{};
@@ -332,6 +347,10 @@ struct NativeRenderer::Impl {
     std::vector<std::uint16_t> scanline_supersample_pixels;
     std::vector<std::uint16_t> scanline_resolved_pixels;
     std::vector<std::uint32_t> scanline_packed_pixels;
+    NativeRenderProfile profile;
+    bool profiling_enabled{};
+    std::array<GpuDrawQuery, gpu_draw_query_capacity> gpu_draw_queries{};
+    std::size_t next_gpu_draw_query{};
 
     explicit Impl(const NativeRendererConfig& config) {
         // The diagnostic renderer does not require a particular transfer function.
@@ -421,6 +440,13 @@ struct NativeRenderer::Impl {
     void cleanup() noexcept {
         if (context != nullptr && window != nullptr) (void)SDL_GL_MakeCurrent(window, context);
         scene.reset();
+        std::array<GLuint, gpu_draw_query_capacity> query_ids{};
+        GLsizei query_count = 0;
+        for (const auto& query : gpu_draw_queries) {
+            if (query.id != 0U) query_ids[static_cast<std::size_t>(query_count++)] = query.id;
+        }
+        if (query_count != 0)
+            glDeleteQueries(query_count, query_ids.data());
         if (texture_ebo != 0U) glDeleteBuffers(1, &texture_ebo);
         if (texture_vbo != 0U) glDeleteBuffers(1, &texture_vbo);
         if (texture_vao != 0U) glDeleteVertexArrays(1, &texture_vao);
@@ -438,6 +464,70 @@ struct NativeRenderer::Impl {
 
     void make_current() const {
         if (!SDL_GL_MakeCurrent(window, context)) sdl_error("OpenGL context activation failed");
+    }
+
+    void set_profiling_enabled(bool enabled) {
+        make_current();
+        if (enabled && !profile.gpu_draw_timer_queries_available) {
+            std::array<GLuint, gpu_draw_query_capacity> query_ids{};
+            glGenQueries(static_cast<GLsizei>(query_ids.size()), query_ids.data());
+            for (std::size_t index = 0U; index < query_ids.size(); ++index) {
+                gpu_draw_queries[index].id = query_ids[index];
+                profile.gpu_draw_timer_queries_available =
+                    profile.gpu_draw_timer_queries_available || query_ids[index] != 0U;
+            }
+        }
+        profiling_enabled = enabled;
+    }
+
+    void collect_gpu_draw_queries() noexcept {
+        for (auto& query : gpu_draw_queries) {
+            if (query.id == 0U || !query.pending) continue;
+            GLint available = GL_FALSE;
+            glGetQueryObjectiv(query.id, GL_QUERY_RESULT_AVAILABLE, &available);
+            if (available != GL_TRUE) continue;
+            GLuint64 elapsed = 0U;
+            glGetQueryObjectui64v(query.id, GL_QUERY_RESULT, &elapsed);
+            profile.gpu_draw_call_nanoseconds +=
+                static_cast<std::uint64_t>(elapsed);
+            ++profile.gpu_draw_call_samples;
+            query.pending = false;
+        }
+    }
+
+    [[nodiscard]] int begin_gpu_draw_query() noexcept {
+        if (!profiling_enabled) return -1;
+        for (std::size_t offset = 0U; offset < gpu_draw_queries.size(); ++offset) {
+            const auto index = (next_gpu_draw_query + offset) %
+                               gpu_draw_queries.size();
+            auto& query = gpu_draw_queries[index];
+            if (query.id == 0U || query.pending) continue;
+            glBeginQuery(GL_TIME_ELAPSED, query.id);
+            next_gpu_draw_query = (index + 1U) % gpu_draw_queries.size();
+            return static_cast<int>(index);
+        }
+        ++profile.gpu_draw_call_samples_skipped;
+        return -1;
+    }
+
+    void end_gpu_draw_query(int index) noexcept {
+        if (index < 0) return;
+        glEndQuery(GL_TIME_ELAPSED);
+        gpu_draw_queries[static_cast<std::size_t>(index)].pending = true;
+    }
+
+    void draw_elements(GLenum mode, GLsizei count, GLenum type,
+                       const void* indices) noexcept {
+        if (!profiling_enabled) {
+            glDrawElements(mode, count, type, indices);
+            return;
+        }
+        const auto query = begin_gpu_draw_query();
+        const auto start = std::chrono::steady_clock::now();
+        glDrawElements(mode, count, type, indices);
+        profile.draw_call_cpu_nanoseconds += elapsed_nanoseconds(start);
+        ++profile.gpu_draw_calls;
+        end_gpu_draw_query(query);
     }
 
     void draw_background(int x, int y, int width, int height) {
@@ -460,7 +550,7 @@ struct NativeRenderer::Impl {
         glBindBuffer(GL_ARRAY_BUFFER, texture_vbo);
         glBufferSubData(GL_ARRAY_BUFFER, 0,
             static_cast<GLsizeiptr>(quad.size() * sizeof(TextureVertex)), quad.data());
-        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+        draw_elements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
         glBindVertexArray(0);
         glBindTexture(GL_TEXTURE_2D, 0);
         glUseProgram(0);
@@ -885,6 +975,9 @@ struct NativeRenderer::Impl {
                                bool backface_culling,
                                bool reverse_scanline_winding,
                                bool show_native_wheels) {
+        const auto setup_start = profiling_enabled
+            ? std::chrono::steady_clock::now()
+            : std::chrono::steady_clock::time_point{};
         scanline_native_viewport_clipping_succeeded = false;
         struct ScreenPoint {
             double x{};
@@ -963,15 +1056,34 @@ struct NativeRenderer::Impl {
         auto& covered = scanline_covered;
         covered.assign(render_pixel_count, 0U);
         auto& depth = scanline_depth;
-        depth.assign(render_pixel_count, 1.0);
+        if (!race_projection_enabled) {
+            depth.assign(render_pixel_count, 1.0);
+        }
         auto& supersample_pixels = scanline_supersample_pixels;
-        supersample_pixels.assign(render_pixel_count, 0U);
+        if (race_projection_enabled) {
+            // Coverage gates every read during the mode-1 resolve, so this
+            // path can retain the allocation without clearing unused colors.
+            supersample_pixels.resize(render_pixel_count);
+        } else {
+            supersample_pixels.assign(render_pixel_count, 0U);
+        }
         const auto pixel_format = observed_wine_rgb565_pixel_format();
         const auto background_pixel = pack_native_rgb_to_16(
             pixel_format, {14U, 18U, 23U});
         auto& resolved_pixels = scanline_resolved_pixels;
-        resolved_pixels.assign(pixel_count, background_pixel);
-        if (!background_pixels.empty()) {
+        if (background_pixels.empty()) {
+            resolved_pixels.assign(pixel_count, background_pixel);
+        } else if (background_width == static_cast<std::size_t>(surface_width) &&
+                   background_height == static_cast<std::size_t>(surface_height) &&
+                   background_pixels.size() == pixel_count) {
+            // The race viewport normally uses the course raster at its native
+            // size. A contiguous copy is identical to the scaled path below
+            // and avoids per-pixel integer divisions on every frame.
+            resolved_pixels.resize(pixel_count);
+            std::copy(background_pixels.begin(), background_pixels.end(),
+                      resolved_pixels.begin());
+        } else {
+            resolved_pixels.assign(pixel_count, background_pixel);
             for (int y = 0; y < surface_height; ++y) {
                 const auto background_y = std::min(
                     static_cast<std::size_t>(y) * background_height /
@@ -1028,6 +1140,13 @@ struct NativeRenderer::Impl {
                 });
         }
 
+        if (profiling_enabled) {
+            profile.scanline_setup_cpu_nanoseconds +=
+                elapsed_nanoseconds(setup_start);
+        }
+        const auto face_raster_start = profiling_enabled
+            ? std::chrono::steady_clock::now()
+            : std::chrono::steady_clock::time_point{};
         for (const auto face_index : face_order) {
             const auto& face = scene->scanline_faces[face_index];
             if (face.wheel && !show_native_wheels) continue;
@@ -1209,11 +1328,18 @@ struct NativeRenderer::Impl {
             }
         }
 
+        if (profiling_enabled) {
+            profile.face_raster_cpu_nanoseconds +=
+                elapsed_nanoseconds(face_raster_start);
+        }
+        const auto resolve_start = profiling_enabled
+            ? std::chrono::steady_clock::now()
+            : std::chrono::steady_clock::time_point{};
         if (race_projection_enabled) {
             auto& packed_pixels = scanline_packed_pixels;
-            packed_pixels.assign(
+            packed_pixels.resize(
                 static_cast<std::size_t>(surface_width) *
-                static_cast<std::size_t>(surface_height), 0U);
+                static_cast<std::size_t>(surface_height));
             for (int y = 0; y < surface_height; ++y) {
                 for (int x = 0; x < surface_width; ++x) {
                     const auto first = static_cast<std::size_t>(y) *
@@ -1267,8 +1393,8 @@ struct NativeRenderer::Impl {
                 if (pixel_covered) {
                     ++scanline_geometry_pixels;
                 }
-                const auto color = unpack_native_rgb_from_16(
-                    pixel_format, resolved_pixels[pixel]);
+                const auto color = unpack_observed_rgb565_from_16(
+                    resolved_pixels[pixel]);
                 rgba[pixel * 4U] = color[0];
                 rgba[pixel * 4U + 1U] = color[1];
                 rgba[pixel * 4U + 2U] = color[2];
@@ -1276,6 +1402,13 @@ struct NativeRenderer::Impl {
             }
         }
 
+        if (profiling_enabled) {
+            profile.scanline_resolve_cpu_nanoseconds +=
+                elapsed_nanoseconds(resolve_start);
+        }
+        const auto texture_upload_start = profiling_enabled
+            ? std::chrono::steady_clock::now()
+            : std::chrono::steady_clock::time_point{};
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, scanline_frame_texture);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -1292,6 +1425,11 @@ struct NativeRenderer::Impl {
             scanline_frame_texture_height = surface_height;
         }
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        if (profiling_enabled) {
+            profile.scanline_texture_upload_cpu_nanoseconds +=
+                elapsed_nanoseconds(texture_upload_start);
+            ++profile.scanline_texture_uploads;
+        }
         glUseProgram(scanline_frame_program);
         glUniform1i(glGetUniformLocation(scanline_frame_program, "uFrame"), 0);
         glViewport(viewport_x, viewport_y, display_viewport_width,
@@ -1308,7 +1446,8 @@ struct NativeRenderer::Impl {
         glBindBuffer(GL_ARRAY_BUFFER, texture_vbo);
         glBufferSubData(GL_ARRAY_BUFFER, 0,
             static_cast<GLsizeiptr>(quad.size() * sizeof(TextureVertex)), quad.data());
-        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+        draw_elements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+        if (profiling_enabled) ++profile.scanline_frames;
         glBindVertexArray(0);
         glDepthMask(GL_TRUE);
         glEnable(GL_DEPTH_TEST);
@@ -1370,7 +1509,7 @@ struct NativeRenderer::Impl {
             glBindBuffer(GL_ARRAY_BUFFER, texture_vbo);
             glBufferSubData(GL_ARRAY_BUFFER, 0,
                 static_cast<GLsizeiptr>(quad.size() * sizeof(TextureVertex)), quad.data());
-            glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+            draw_elements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
         }
         glBindVertexArray(0);
         glBindTexture(GL_TEXTURE_2D, 0);
@@ -1519,6 +1658,7 @@ void NativeRenderer::replace_scene(const VehicleMesh& mesh,
 void NativeRenderer::draw(const OrbitCamera& camera,
                           const NativeFrameOptions& options) {
     impl_->make_current();
+    if (impl_->profiling_enabled) ++impl_->profile.draw_frames;
     if (impl_->scene == nullptr) throw std::runtime_error("no GPU vehicle is loaded");
     const auto width = std::max(options.width, 1);
     const auto height = std::max(options.height, 1);
@@ -1609,14 +1749,16 @@ void NativeRenderer::draw(const OrbitCamera& camera,
     glBindTexture(GL_TEXTURE_2D, impl_->scene->palette_texture);
     if (options.wireframe) {
         glBindVertexArray(impl_->scene->wire_vao);
-        glDrawElements(GL_LINES, impl_->scene->wire_count, GL_UNSIGNED_INT, nullptr);
+        impl_->draw_elements(GL_LINES, impl_->scene->wire_count,
+                             GL_UNSIGNED_INT, nullptr);
     } else {
         glBindVertexArray(impl_->scene->solid_vao);
-        glDrawElements(GL_TRIANGLES, impl_->scene->solid_count, GL_UNSIGNED_INT, nullptr);
+        impl_->draw_elements(GL_TRIANGLES, impl_->scene->solid_count,
+                             GL_UNSIGNED_INT, nullptr);
         if (options.show_native_wheels && impl_->scene->wheel_count > 0) {
             glBindVertexArray(impl_->scene->wheel_vao);
-            glDrawElements(GL_TRIANGLES, impl_->scene->wheel_count,
-                           GL_UNSIGNED_INT, nullptr);
+            impl_->draw_elements(GL_TRIANGLES, impl_->scene->wheel_count,
+                                 GL_UNSIGNED_INT, nullptr);
         }
     }
     glBindVertexArray(0);
@@ -1633,7 +1775,31 @@ void NativeRenderer::draw(const OrbitCamera& camera,
 
 void NativeRenderer::present() {
     impl_->make_current();
+    if (!impl_->profiling_enabled) {
+        SDL_GL_SwapWindow(impl_->window);
+        return;
+    }
+    const auto swap_start = std::chrono::steady_clock::now();
     SDL_GL_SwapWindow(impl_->window);
+    impl_->profile.present_swap_nanoseconds += elapsed_nanoseconds(swap_start);
+    ++impl_->profile.present_calls;
+    impl_->collect_gpu_draw_queries();
+}
+
+void NativeRenderer::set_render_profiling_enabled(bool enabled) {
+    impl_->set_profiling_enabled(enabled);
+}
+
+NativeRenderProfile NativeRenderer::render_profile() {
+    if (impl_->profiling_enabled) {
+        impl_->make_current();
+        impl_->collect_gpu_draw_queries();
+    }
+    auto result = impl_->profile;
+    for (const auto& query : impl_->gpu_draw_queries) {
+        if (query.pending) ++result.gpu_draw_call_samples_pending;
+    }
+    return result;
 }
 
 std::vector<std::uint8_t> NativeRenderer::read_rgba(int& width, int& height) {

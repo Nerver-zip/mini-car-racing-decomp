@@ -42,9 +42,15 @@ namespace {
 VehicleReplayResult run_vehicle_replay(const VehicleReplay& replay) noexcept {
     VehicleReplayResult result;
     result.final_state = replay.initial_state;
-    if (replay.format_version != VehicleReplay::current_format_version ||
+    const bool supported_format = replay.format_version == 1U ||
+        replay.format_version == VehicleReplay::current_format_version;
+    if (!supported_format ||
         replay.simulation_version !=
             VehicleReplay::current_simulation_version) {
+        result.error = VehicleReplayError::unsupported_version;
+        return result;
+    }
+    if (replay.format_version == 1U && !replay.reset_events.empty()) {
         result.error = VehicleReplayError::unsupported_version;
         return result;
     }
@@ -61,6 +67,23 @@ VehicleReplayResult run_vehicle_replay(const VehicleReplay& replay) noexcept {
     }
 
     const auto final_tick = replay.initial_state.tick + replay.step_count;
+    auto previous_reset_tick = replay.initial_state.tick;
+    bool first_reset = true;
+    for (const auto& reset : replay.reset_events) {
+        if (reset.tick < replay.initial_state.tick || reset.tick > final_tick) {
+            result.error = VehicleReplayError::reset_out_of_range;
+            result.failure_tick = reset.tick;
+            return result;
+        }
+        if (!first_reset && reset.tick <= previous_reset_tick) {
+            result.error = VehicleReplayError::invalid_reset_order;
+            result.failure_tick = reset.tick;
+            return result;
+        }
+        previous_reset_tick = reset.tick;
+        first_reset = false;
+    }
+
     auto previous_transition_tick = replay.initial_state.tick;
     bool first_transition = true;
     for (const auto& transition : replay.input_transitions) {
@@ -110,22 +133,37 @@ VehicleReplayResult run_vehicle_replay(const VehicleReplay& replay) noexcept {
         first_checkpoint = false;
     }
 
-    if (!replay.checkpoints.empty() &&
-        replay.checkpoints.front().tick == result.final_state.tick) {
-        if (!matches_checkpoint(result.final_state, replay.checkpoints.front())) {
-            result.error = VehicleReplayError::checkpoint_mismatch;
-            result.failure_tick = result.final_state.tick;
-            return result;
-        }
-    }
-
     VehicleInput current_input{};
     std::size_t transition_index = 0U;
+    std::size_t reset_index = 0U;
     std::size_t checkpoint_index = 0U;
-    if (!replay.checkpoints.empty() &&
-        replay.checkpoints.front().tick == result.final_state.tick) {
-        checkpoint_index = 1U;
-    }
+    const auto apply_resets_at_current_tick = [&]() {
+        while (reset_index < replay.reset_events.size() &&
+               replay.reset_events[reset_index].tick == result.final_state.tick) {
+            const auto session_tick = result.final_state.tick;
+            reset_vehicle(result.final_state);
+            result.final_state.tick = session_tick;
+            current_input = {};
+            ++reset_index;
+        }
+    };
+    const auto check_checkpoint_at_current_tick = [&]() {
+        if (checkpoint_index < replay.checkpoints.size() &&
+            replay.checkpoints[checkpoint_index].tick ==
+                result.final_state.tick) {
+            const auto& checkpoint = replay.checkpoints[checkpoint_index];
+            if (!matches_checkpoint(result.final_state, checkpoint)) {
+                result.error = VehicleReplayError::checkpoint_mismatch;
+                result.failure_tick = result.final_state.tick;
+                return false;
+            }
+            ++checkpoint_index;
+        }
+        return true;
+    };
+
+    apply_resets_at_current_tick();
+    if (!check_checkpoint_at_current_tick()) return result;
 
     while (result.final_state.tick < final_tick) {
         while (transition_index < replay.input_transitions.size() &&
@@ -141,17 +179,8 @@ VehicleReplayResult run_vehicle_replay(const VehicleReplay& replay) noexcept {
             result.failure_tick = result.final_state.tick;
             return result;
         }
-        if (checkpoint_index < replay.checkpoints.size() &&
-            replay.checkpoints[checkpoint_index].tick ==
-                result.final_state.tick) {
-            const auto& checkpoint = replay.checkpoints[checkpoint_index];
-            if (!matches_checkpoint(result.final_state, checkpoint)) {
-                result.error = VehicleReplayError::checkpoint_mismatch;
-                result.failure_tick = result.final_state.tick;
-                return result;
-            }
-            ++checkpoint_index;
-        }
+        apply_resets_at_current_tick();
+        if (!check_checkpoint_at_current_tick()) return result;
     }
     return result;
 }
