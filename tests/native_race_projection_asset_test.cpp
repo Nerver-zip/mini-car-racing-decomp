@@ -30,6 +30,7 @@ namespace {
 
 constexpr int skip_code = 77;
 constexpr std::uint64_t expected_dat_size = 475'009'693U;
+constexpr double projected_wheel_direction_tolerance_radians = 0.10;
 
 int fail(const char* message) {
     std::cerr << "FAIL: " << message << '\n';
@@ -47,33 +48,61 @@ int fail(const char* message) {
     };
 }
 
-[[nodiscard]] double front_wheel_direction(
+[[nodiscard]] std::optional<double> front_wheel_map_heading(
     const mcr::render::NativePickerProjection& projection,
-    std::size_t body_vertex_count) {
-    const auto point = [&](std::size_t index) {
-        const auto& vertex = projection.vertices[body_vertex_count + index];
+    std::size_t body_vertex_count,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::array<double, 4U>* direction_detail = nullptr) {
+    const auto point = [&](std::size_t group, std::size_t index) {
+        const auto& vertex = projection.vertices[
+            body_vertex_count + group * 16U + index];
         return std::array<double, 2U>{
             static_cast<double>(vertex.x_16_16) / 131'072.0,
             static_cast<double>(vertex.y),
         };
     };
-    std::array<double, 2U> center{};
-    std::array<double, 2U> forward_ring_point{};
-    for (std::size_t segment = 0U; segment < 8U; ++segment) {
-        const auto a = point(segment * 2U);
-        const auto b = point(segment * 2U + 1U);
-        center[0] += (a[0] + b[0]) / 16.0;
-        center[1] += (a[1] + b[1]) / 16.0;
-        if (segment == 0U) {
-            forward_ring_point = {(a[0] + b[0]) / 2.0,
-                                  (a[1] + b[1]) / 2.0};
+    // Each of the eight side-to-side pairs lies across a front axle and is
+    // unaffected by wheel spin, unlike a tire-ring radial. The second wheel's
+    // endpoint order is reversed by its reflection, so normalize its sign.
+    // Averaging both wheels and all segments reduces integer scanline error.
+    double projected_dx = 0.0;
+    double projected_dy = 0.0;
+    for (std::size_t group = 0U; group < 2U; ++group) {
+        const auto sign = group == 0U ? 1.0 : -1.0;
+        for (std::size_t segment = 0U; segment < 8U; ++segment) {
+            const auto side0 = point(group, segment * 2U);
+            const auto side1 = point(group, segment * 2U + 1U);
+            projected_dx += sign * (side1[0] - side0[0]) / 16.0;
+            projected_dy += sign * (side1[1] - side0[1]) / 16.0;
         }
     }
-    // Segment zero is the projected DAT +Y radial point. The generated ring
-    // center includes the tire's vertical radius, leaving a pure wheel-forward
-    // direction after subtraction.
-    return std::atan2(forward_ring_point[1] - center[1],
-                      forward_ring_point[0] - center[0]);
+    const auto coefficients =
+        mcr::render::native_projection_matrix_coefficients_8_8(
+            std::span<const float, 12U>{row_major_main_matrix.data(), 12U});
+    // Invert the captured, anisotropic source-XY to logical-screen basis.
+    // The projector stores screen X in a 2x fixed coordinate and flips Y
+    // into top-down raster rows, as does NativeDriveShadowSource.
+    const auto a00 = static_cast<double>(coefficients[0U]) / 512.0;
+    const auto a01 = static_cast<double>(coefficients[1U]) / 512.0;
+    const auto a10 = -static_cast<double>(coefficients[4U]) / 256.0;
+    const auto a11 = -static_cast<double>(coefficients[5U]) / 256.0;
+    const auto determinant = a00 * a11 - a01 * a10;
+    if (!std::isfinite(determinant) || std::abs(determinant) < 1.0e-12) {
+        return std::nullopt;
+    }
+    const auto source_dx =
+        (a11 * projected_dx - a01 * projected_dy) / determinant;
+    const auto source_dy =
+        (-a10 * projected_dx + a00 * projected_dy) / determinant;
+    if (direction_detail != nullptr) {
+        *direction_detail = {projected_dx, projected_dy,
+                             source_dx, source_dy};
+    }
+    if (std::hypot(source_dx, source_dy) < 1.0e-12) return std::nullopt;
+    // Group 1's side1-side0 vector is the local +X axle direction. In the DAT
+    // basis, +Y is forward and -X is left, so the axle vector angle is exactly
+    // the vehicle-plane heading of the front wheel after inverse projection.
+    return std::atan2(source_dy, source_dx);
 }
 
 [[nodiscard]] bool trace_pose_diagnostics(
@@ -159,21 +188,76 @@ int fail(const char* message) {
         const auto raster_camera =
             mcr::render::native_drive_course_raster_camera(
                 state, {5143, 1925}, 4.0, -0.40, 640, 460);
-        if (!raster_camera) return false;
+        const auto previous_raster_camera =
+            mcr::render::native_drive_course_raster_camera(
+                previous_sample, {5143, 1925}, 4.0, -0.40, 640, 460);
+        std::array<double, 4U> wheel_direction_detail{};
+        const auto projected_wheel_heading = front_wheel_map_heading(
+            placed, payload.vertex_count, main_matrix,
+            &wheel_direction_detail);
+        const auto world_dx = state.map_x_units - previous_sample.map_x_units;
+        const auto world_dy = state.map_y_units - previous_sample.map_y_units;
+        const auto raster_dx = raster_camera && previous_raster_camera
+            ? (*raster_camera)[0] - (*previous_raster_camera)[0] : 0;
+        const auto raster_dy = raster_camera && previous_raster_camera
+            ? (*raster_camera)[1] - (*previous_raster_camera)[1] : 0;
+        constexpr double raster_heading_offset = -0.40;
+        const auto raster_cosine = std::cos(raster_heading_offset);
+        const auto raster_sine = std::sin(raster_heading_offset);
+        const auto recovered_world_dx =
+            (raster_cosine * raster_dx + raster_sine * raster_dy) / 4.0;
+        const auto recovered_world_dy =
+            (raster_sine * raster_dx - raster_cosine * raster_dy) / 4.0;
+        const auto expected_wheel_heading =
+            state.heading_radians + state.steering_angle_radians;
+        const auto inverse_world_error = std::hypot(
+            recovered_world_dx - world_dx, recovered_world_dy - world_dy);
+        const auto wheel_heading_error = projected_wheel_heading
+            ? std::remainder(*projected_wheel_heading - expected_wheel_heading,
+                             2.0 * std::acos(-1.0))
+            : std::numeric_limits<double>::infinity();
+        if (!raster_camera || !previous_raster_camera ||
+            inverse_world_error > 0.36 || !projected_wheel_heading ||
+            // The axle spans about four logical pixels and projected Y is
+            // truncated to integer scanlines. Averaging both front axles and
+            // all ring segments left a maximum observed error of 0.086 rad.
+            std::abs(wheel_heading_error) >
+                projected_wheel_direction_tolerance_radians) {
+            std::cerr << std::setprecision(12)
+                      << "MCR09_COORDINATE_CONTRACT_FAILURE tick=" << state.tick
+                      << " inverse_world_error=" << inverse_world_error
+                      << " world_delta=" << world_dx << ',' << world_dy
+                      << " inverse_world_delta=" << recovered_world_dx << ','
+                      << recovered_world_dy
+                      << " projected_wheel_heading="
+                      << (projected_wheel_heading
+                              ? *projected_wheel_heading
+                              : std::numeric_limits<double>::quiet_NaN())
+                      << " wheel_vector_screen=" << wheel_direction_detail[0]
+                      << ',' << wheel_direction_detail[1]
+                      << " wheel_vector_map=" << wheel_direction_detail[2]
+                      << ',' << wheel_direction_detail[3]
+                      << " expected_heading_plus_steer="
+                      << expected_wheel_heading
+                      << " wheel_heading_error=" << wheel_heading_error << '\n';
+            return false;
+        }
         std::cout << std::setprecision(12)
                   << "MCR09_TRACE_POSE tick=" << state.tick
                   << " world=" << state.map_x_units << ',' << state.map_y_units
                   << " heading=" << state.heading_radians
                   << " steering=" << state.steering_angle_radians
                   << " wheel=" << state.wheel_rotation_radians
-                  << " world_delta="
-                  << state.map_x_units - previous_sample.map_x_units << ','
-                  << state.map_y_units - previous_sample.map_y_units
+                  << " world_delta=" << world_dx << ',' << world_dy
+                  << " raster_step=" << raster_dx << ',' << raster_dy
+                  << " raster_inverse_world_delta=" << recovered_world_dx
+                  << ',' << recovered_world_dy
                   << " raster_delta=" << (*raster_camera)[0] - 5143 << ','
                   << (*raster_camera)[1] - 1925
                   << " anchor=" << screen_anchor[0] << ',' << screen_anchor[1]
-                  << " front_wheel_direction="
-                  << front_wheel_direction(placed, payload.vertex_count) << '\n';
+                  << " front_wheel_map_heading=" << *projected_wheel_heading
+                  << " expected_heading_plus_steer="
+                  << expected_wheel_heading << '\n';
         previous_sample = state;
     }
     return state.tick == replay.initial_state.tick + replay.step_count;
@@ -607,6 +691,188 @@ struct RaceWheelCoverage {
     return true;
 }
 
+[[nodiscard]] bool trace_driven_full_turn_wheel_visibility(
+    const mcr::formats::AsphaltDuellMeshPayloadView& payload,
+    const mcr::render::VehicleMesh& mesh,
+    const mcr::render::NativeWheelAssembly& wheels,
+    std::span<const float, 16U> main_matrix,
+    std::int32_t z_alignment_reference,
+    const mcr::render::NativeVisibilityGrid& course_grid,
+    std::array<double, 2U> target_anchor) {
+    constexpr double step = 1.0 / 120.0;
+    constexpr double sample_increment = std::numbers::pi_v<double> / 18.0;
+    constexpr double full_turn = 2.0 * std::numbers::pi_v<double>;
+    constexpr std::array<int, 5U> key_angles{0, 90, 180, 270, 360};
+    const mcr::simulation::VehicleParameters parameters{};
+    mcr::simulation::VehicleState state{};
+    mcr::simulation::VehicleInput input{.throttle = 1.0, .steering = 1.0};
+    double unwrapped_heading = 0.0;
+    std::size_t next_sample = 0U;
+    std::size_t sample_count = 0U;
+    std::size_t visibility_changed_samples = 0U;
+    std::size_t minimum_front_pixels = std::numeric_limits<std::size_t>::max();
+    std::size_t minimum_rear_pixels = std::numeric_limits<std::size_t>::max();
+
+    const auto sample_pose = [&](double sampled_heading) -> bool {
+        const auto pose_result = mcr::render::project_native_race_vehicle_pose(
+            payload, wheels, main_matrix, z_alignment_reference,
+            state.heading_radians, state.steering_angle_radians,
+            state.wheel_rotation_radians);
+        const auto* pose = std::get_if<mcr::render::NativePickerProjection>(
+            &pose_result);
+        if (pose == nullptr) return false;
+        auto placed = *pose;
+        const auto offsets =
+            mcr::render::native_drive_projection_centering_offsets(
+                placed, target_anchor[0], target_anchor[1]);
+        if (!offsets || !mcr::render::apply_native_main_viewport_mode1(
+                placed, 640, 460, (*offsets)[0], (*offsets)[1])) {
+            return false;
+        }
+        const auto anchor = logical_reference_anchor(placed);
+        if (std::abs(anchor[0] - target_anchor[0]) > 0.5 ||
+            std::abs(anchor[1] - target_anchor[1]) > 0.5) {
+            return false;
+        }
+        const auto camera = mcr::render::native_drive_course_raster_camera(
+            state, {5143, 1925}, 4.0, -0.40, 640, 460);
+        if (!camera) return false;
+        const auto& bounds = placed.bounds;
+        const auto visibility_result = mcr::render::build_native_visibility_runs(
+            course_grid,
+            {bounds.x_origin, bounds.y_origin,
+             bounds.x_origin + bounds.width / 2,
+             bounds.y_origin + bounds.height},
+            (*camera)[0], (*camera)[1]);
+        const auto* visibility = std::get_if<
+            mcr::render::NativeVisibilityRuns>(&visibility_result);
+        if (visibility == nullptr) return false;
+
+        RaceWheelCoverage without_visibility;
+        RaceWheelCoverage with_visibility;
+        if (!compose_race_wheel_coverage(
+                mesh, placed, wheels, payload.vertex_count, nullptr,
+                bounds.y_origin, without_visibility) ||
+            !compose_race_wheel_coverage(
+                mesh, placed, wheels, payload.vertex_count, visibility,
+                bounds.y_origin, with_visibility)) {
+            return false;
+        }
+        std::array<bool, 5U> expected_groups{};
+        if (!select_projected_near_wheel_side(
+                placed, payload.vertex_count, expected_groups)) {
+            return false;
+        }
+        std::array<bool, 4U> visible_without{};
+        std::array<bool, 4U> visible_with{};
+        std::size_t front_pixels = 0U;
+        std::size_t rear_pixels = 0U;
+        bool mask_changed = false;
+        const auto angle_degrees = static_cast<int>(std::lround(
+            sampled_heading * 180.0 / std::numbers::pi_v<double>));
+        for (std::size_t group = 0U; group < visible_without.size(); ++group) {
+            const auto pixels_without =
+                without_visibility.visible_logical_pixels[group];
+            const auto pixels_with = with_visibility.visible_logical_pixels[group];
+            visible_without[group] = pixels_without != 0U;
+            visible_with[group] = pixels_with != 0U;
+            const auto expected = expected_groups[group + 1U];
+            if (visible_without[group] != expected) return false;
+            if (pixels_without == 0U && expected) return false;
+            if (visible_with[group] != visible_without[group]) {
+                mask_changed = true;
+                std::cout << "MCR09_DRIVEN_FULL_TURN_MASK_CHANGE angle_degrees="
+                          << angle_degrees << " tick=" << state.tick
+                          << " group=" << group + 1U
+                          << " pixels_without=" << pixels_without
+                          << " pixels_with=" << pixels_with << '\n';
+            }
+            if (group < 2U) front_pixels += pixels_without;
+            else rear_pixels += pixels_without;
+        }
+        const auto front_pair = static_cast<unsigned>(visible_without[0U]) +
+                                static_cast<unsigned>(visible_without[1U]);
+        const auto rear_pair = static_cast<unsigned>(visible_without[2U]) +
+                               static_cast<unsigned>(visible_without[3U]);
+        if (front_pair != 1U || rear_pair != 1U) return false;
+        if (mask_changed) ++visibility_changed_samples;
+        minimum_front_pixels = std::min(minimum_front_pixels, front_pixels);
+        minimum_rear_pixels = std::min(minimum_rear_pixels, rear_pixels);
+
+        const bool key_sample = std::find(
+            key_angles.begin(), key_angles.end(), angle_degrees) !=
+            key_angles.end();
+        if (key_sample) {
+            const auto front_with = static_cast<unsigned>(visible_with[0U]) +
+                                    static_cast<unsigned>(visible_with[1U]);
+            const auto rear_with = static_cast<unsigned>(visible_with[2U]) +
+                                   static_cast<unsigned>(visible_with[3U]);
+            if ((angle_degrees == 90 || angle_degrees == 270) &&
+                (front_with != 1U || rear_with != 1U)) {
+                std::cerr << "A1 visibility mask removed a near-side wheel at "
+                          << angle_degrees << " degrees, tick " << state.tick
+                          << '\n';
+                return false;
+            }
+            std::cout << "MCR09_DRIVEN_FULL_TURN angle_degrees="
+                      << angle_degrees << " tick=" << state.tick
+                      << " unwrapped_heading=" << sampled_heading
+                      << " steering=" << state.steering_angle_radians
+                      << " spin=" << state.wheel_rotation_radians
+                      << " near_pair_pixels=" << front_pixels << ','
+                      << rear_pixels << " with_a1_mask=" << front_with << ','
+                      << rear_with << " groups_without_mask=";
+            for (std::size_t group = 0U; group < visible_without.size(); ++group) {
+                if (visible_without[group]) std::cout << group + 1U << ',';
+            }
+            std::cout << " groups_with_a1_mask=";
+            for (std::size_t group = 0U; group < visible_with.size(); ++group) {
+                if (visible_with[group]) std::cout << group + 1U << ',';
+            }
+            std::cout << '\n';
+        }
+        ++sample_count;
+        return true;
+    };
+
+    if (!sample_pose(0.0)) return false;
+    ++next_sample;
+    for (std::uint64_t tick = 0U; tick < 2400U &&
+         unwrapped_heading < full_turn; ++tick) {
+        const auto previous_heading = state.heading_radians;
+        if (!mcr::simulation::simulate_vehicle_step(
+                state, input, step, parameters)) {
+            return false;
+        }
+        unwrapped_heading += std::remainder(
+            state.heading_radians - previous_heading, full_turn);
+        const auto desired_heading = static_cast<double>(next_sample) *
+                                     sample_increment;
+        if (unwrapped_heading + 1.0e-12 >= desired_heading) {
+            if (std::abs(unwrapped_heading - desired_heading) > 0.01 ||
+                !sample_pose(unwrapped_heading)) {
+                std::cerr << "driven full-turn sample failed at target degrees "
+                          << next_sample * 10U << '\n';
+                return false;
+            }
+            ++next_sample;
+        }
+    }
+    if (std::abs(unwrapped_heading - full_turn) > 0.01 ||
+        next_sample != 37U || sample_count != 37U ||
+        minimum_front_pixels == 0U || minimum_rear_pixels == 0U) {
+        return false;
+    }
+    std::cout << "MCR09_DRIVEN_FULL_TURN_SUMMARY ticks=" << state.tick
+              << " samples=" << sample_count
+              << " unwrapped_heading=" << unwrapped_heading
+              << " minimum_near_pair_pixels=" << minimum_front_pixels << ','
+              << minimum_rear_pixels
+              << " a1_mask_changed_samples=" << visibility_changed_samples
+              << '\n';
+    return true;
+}
+
 [[nodiscard]] std::uint32_t read_u32(std::span<const std::byte> bytes,
                                      std::size_t offset) {
     return static_cast<std::uint32_t>(std::to_integer<std::uint8_t>(bytes[offset])) |
@@ -904,6 +1170,30 @@ int main(int argc, char** argv) {
     }
     const auto projected_wheelbase = std::hypot(
         front_axle[0] - rear_axle[0], front_axle[1] - rear_axle[1]);
+    const auto wheelbase_map_units = projected_wheelbase / 4.0;
+    const std::array<double, 2U> projected_forward_per_map_unit{
+        (front_axle[0] - rear_axle[0]) / wheelbase_map_units,
+        (front_axle[1] - rear_axle[1]) / wheelbase_map_units};
+    constexpr double raster_heading_offset = -0.40;
+    const std::array<double, 2U> raster_camera_forward_per_map_unit{
+        4.0 * std::cos(raster_heading_offset),
+        4.0 * std::sin(raster_heading_offset)};
+    const auto camera_projection_heading_error = std::remainder(
+        std::atan2(raster_camera_forward_per_map_unit[1],
+                   raster_camera_forward_per_map_unit[0]) -
+            std::atan2(projected_forward_per_map_unit[1],
+                       projected_forward_per_map_unit[0]),
+        2.0 * std::acos(-1.0));
+    const auto dat_track_width = static_cast<double>(
+        std::bit_cast<float>(payload->header_words[5U])) * 256.0;
+    const auto track_width_map_units =
+        dat_track_width / ((axle_front - axle_rear) * 256.0) *
+        wheelbase_map_units;
+    const std::array<double, 2U> projected_left_per_map_unit{
+        (wheel_centers[0U][0] - wheel_centers[1U][0]) /
+            track_width_map_units,
+        (wheel_centers[0U][1] - wheel_centers[1U][1]) /
+            track_width_map_units};
     std::array<double, 2U> front_ring_center{};
     std::array<std::array<double, 2U>, 8U> front_ring{};
     for (std::size_t segment = 0U; segment < front_ring.size(); ++segment) {
@@ -924,6 +1214,14 @@ int main(int argc, char** argv) {
         projected_radius_squared += (dx * dx + dy * dy) / 8.0;
     }
     const auto projected_radius = std::sqrt(projected_radius_squared);
+    const auto axle_span_dat = (axle_front - axle_rear) * 256.0;
+    const auto radius_source = dat_wheel_radius * 256.0;
+    const auto dat_scaled_radius =
+        (radius_source / axle_span_dat) * (projected_wheelbase / 4.0);
+    if (std::abs(dat_scaled_radius -
+                 drive_trace->parameters.wheel_radius_units) > 0.001) {
+        return fail("wheel-radius scale did not follow DAT axle/radius source units");
+    }
     std::cout << "MCR09_GEOMETRY dat_axles_y=" << axle_front * 256.0
               << ',' << axle_rear * 256.0
               << " loader_y=" << prepared_source->translation.y
@@ -941,15 +1239,40 @@ int main(int argc, char** argv) {
                    rear_axle_center_source) /
                       2.0 -
                   (axle_front + axle_rear) * 128.0)
+              << " dat_track_width=" << dat_track_width * 256.0
               << " projected_axles=" << front_axle[0] << ','
               << front_axle[1] << ':' << rear_axle[0] << ','
               << rear_axle[1]
               << " axle_span_logical_px=" << projected_wheelbase
               << " wheelbase_map_units=" << projected_wheelbase / 4.0
-              << " dat_radius_source=" << dat_wheel_radius * 256.0
-              << " radius_logical_px=" << projected_radius
-              << " radius_map_units=" << projected_radius / 4.0
+              << " track_width_map_units=" << track_width_map_units
+              << " dat_radius_source=" << radius_source
+              << " radius_projected_vertical_ring_rms_px="
+              << projected_radius
+              << " projected_vertical_radius_equivalent_not_physical="
+              << projected_radius / 4.0
+              << " radius_map_from_dat_ratio=" << dat_scaled_radius
               << " retained_baseline=30,0.42\n";
+    std::cout << std::setprecision(12)
+              << "MCR09_COORDINATE_CONTRACT map_forward=+X,map_left=+Y"
+              << " dat_forward=+Y,dat_left=-X"
+              << " projected_forward_px_per_map_unit="
+              << projected_forward_per_map_unit[0] << ','
+              << projected_forward_per_map_unit[1]
+              << " projected_left_px_per_map_unit="
+              << projected_left_per_map_unit[0] << ','
+              << projected_left_per_map_unit[1]
+              << " raster_camera_forward_px_per_map_unit="
+              << raster_camera_forward_per_map_unit[0] << ','
+              << raster_camera_forward_per_map_unit[1]
+              << " camera_vs_car_axis_delta_rad="
+              << camera_projection_heading_error
+              << " camera_vs_car_axis_delta_deg="
+              << camera_projection_heading_error * 180.0 /
+                     std::acos(-1.0)
+              << " camera_offset_inferred_not_recalibrated=-0.40"
+              << " start_anchor=" << anchor_after[0] << ','
+              << anchor_after[1] << '\n';
     const auto moving_pose_result =
         mcr::render::project_native_race_vehicle_pose(
             *payload, *mesh->native_wheels, main_matrix,
@@ -1032,12 +1355,24 @@ int main(int argc, char** argv) {
             return fail("heading sweep did not keep the axle anchor fixed in the A1 viewport");
         }
         const auto fixed_anchor = logical_reference_anchor(centered);
+        const auto projected_wheel_heading = front_wheel_map_heading(
+            centered, body_vertex_count, main_matrix);
+        const auto expected_wheel_heading = heading + 0.18;
+        if (!projected_wheel_heading ||
+            std::abs(std::remainder(*projected_wheel_heading -
+                                        expected_wheel_heading,
+                                    2.0 * std::acos(-1.0))) >
+                projected_wheel_direction_tolerance_radians) {
+            return fail("projected front-wheel axle direction disagreed with body heading");
+        }
         std::cout << "MCR09_POSE heading=" << heading
                   << " legacy_anchor=" << old_anchor[0] << ',' << old_anchor[1]
                   << " fixed_anchor=" << fixed_anchor[0] << ','
                   << fixed_anchor[1]
-                  << " front_wheel_direction="
-                  << front_wheel_direction(centered, body_vertex_count) << '\n';
+                  << " front_wheel_map_heading="
+                  << *projected_wheel_heading
+                  << " expected_heading_plus_steer="
+                  << expected_wheel_heading << '\n';
     }
     if (legacy_anchor_max_x - legacy_anchor_min_x < 1.0) {
         return fail("bounds centering did not expose lateral axle-anchor drift");
@@ -1064,8 +1399,12 @@ int main(int argc, char** argv) {
                 centered, 640, 460, (*offsets)[0], (*offsets)[1])) {
             return fail("front-wheel direction pose could not be placed");
         }
-        front_wheel_directions[case_index] =
-            front_wheel_direction(centered, body_vertex_count);
+        const auto projected_wheel_heading = front_wheel_map_heading(
+            centered, body_vertex_count, main_matrix);
+        if (!projected_wheel_heading) {
+            return fail("projected front-wheel axle direction was singular");
+        }
+        front_wheel_directions[case_index] = *projected_wheel_heading;
     }
     const auto left_wheel_delta = std::remainder(
         front_wheel_directions[2U] - front_wheel_directions[1U],
@@ -1073,13 +1412,18 @@ int main(int argc, char** argv) {
     const auto right_wheel_delta = std::remainder(
         front_wheel_directions[0U] - front_wheel_directions[1U],
         2.0 * std::acos(-1.0));
-    // The captured matrix is anisotropic, so projected angular magnitudes are
-    // not expected to mirror; this checks only that DAT +Y turns to opposite
-    // screen-space directions for opposite steering inputs.
-    if (left_wheel_delta * right_wheel_delta >= 0.0 ||
-        std::abs(left_wheel_delta) < 0.001 ||
-        std::abs(right_wheel_delta) < 0.001) {
-        return fail("projected front wheels did not steer in opposite directions");
+    // Map-space headings come from unprojecting the screen axle vector through
+    // the captured anisotropic basis, so symmetric steering should remain
+    // symmetric after the full pose and projection composition.
+    if (std::abs(front_wheel_directions[0U] - 0.05) >
+            projected_wheel_direction_tolerance_radians ||
+        std::abs(front_wheel_directions[1U] - 0.25) >
+            projected_wheel_direction_tolerance_radians ||
+        std::abs(front_wheel_directions[2U] - 0.45) >
+            projected_wheel_direction_tolerance_radians ||
+        left_wheel_delta * right_wheel_delta >= 0.0 ||
+        std::abs(left_wheel_delta + right_wheel_delta) > 0.05) {
+        return fail("projected front-wheel headings did not match mirrored steering");
     }
     std::cout << "MCR09_WHEEL_DIRECTION right=" << front_wheel_directions[0U]
               << " straight=" << front_wheel_directions[1U]
@@ -1132,6 +1476,11 @@ int main(int argc, char** argv) {
             *payload, *mesh, *mesh->native_wheels, main_matrix,
             body_bounds->minimum.z, grid->grid(), stable_anchor_target)) {
         return fail("DAT wheel occlusion failed during a full heading sweep");
+    }
+    if (!trace_driven_full_turn_wheel_visibility(
+            *payload, *mesh, *mesh->native_wheels, main_matrix,
+            body_bounds->minimum.z, grid->grid(), stable_anchor_target)) {
+        return fail("near-side wheels did not remain visible during a driven 360-degree turn");
     }
     const auto runs_result = mcr::render::build_native_visibility_runs(
         grid->grid(), {285, 202, 370, 238}, 5143, 1925);

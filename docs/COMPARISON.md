@@ -102,15 +102,24 @@ regression passes with the shadow both disabled and enabled. In the drive view,
 the renderer selects the tire pair with greater projected group depth and
 depth-tests that pair against the body. A nine-heading sweep checks that the
 visible side switches around a full turn without drawing all four groups at
-once. This is a native viewer visibility approximation; original wheel-side
-culling and full-frame parity remain unverified. DAT 261
-projection gives internally consistent estimates of 8.7593 map units for
-wheelbase and 1.07 for tire radius, replacing the prior unrelated values; these
-are not measurements of the original physics. A short fixture checks mirrored
-turns, steering release, stable projection anchoring and reset. Captures remain
-native states, not frame-synchronized original comparisons. The camera scale
-and heading basis, movement parameters and dynamic shadow remain inferred; no
-numeric original/native vehicle error metric is available.
+once. A native fixed-position render sweep at 0° through 360° in 45° steps
+shows the near-side pair at the side-on poses; its 0° and 360° 640×460 images
+are pixel-identical. A separate 1,086-tick driven sweep reaches 360.025° and
+keeps one front and rear wheel group in the unmasked projection at each tested
+10° sample. The inferred course mask suppresses both wheels at one 80.08°
+off-road sample; at 90° both groups remain visible under the mask. This is a
+native viewer visibility approximation; original wheel-side culling and
+full-frame parity remain unverified. DAT 261 gives a wheelbase estimate of
+8.7593 map units. Tire radius is estimated by applying that same scale to the
+DAT radius-to-axle-span ratio, yielding 1.0094 map units. The projected vertical
+ring RMS is 1.0671 units but mixes vertical/lateral projection and is not a
+physical radius measurement. These geometry estimates do not calibrate original
+physics or movement scale. A short fixture checks mirrored turns, steering
+release, stable projection anchoring and reset. The maximum-steer 360° path
+leaves asphalt; the images are native states, not frame-synchronized original
+comparisons. The camera scale and heading basis, movement parameters and dynamic
+shadow remain inferred; no numeric original/native vehicle error metric is
+available.
 
 Graphics-free tests show deterministic replay for identical fixed-tick inputs
 and equal final state under 60 Hz and 144 Hz render schedules when both schedules

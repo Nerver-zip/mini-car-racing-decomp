@@ -509,9 +509,10 @@ fidelity item. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 - [x] Profile scanline setup, face rasterization, RGB565 resolve/conversion,
       upload, GPU draw intervals and presentation; add exact RGB565 conversion
       and unused-buffer fast paths.
-- [x] Attempt two bounded numeric original-state captures and verify movement
-      field widths from canonical x86 instructions. The debugger aborted before
-      returning live values.
+- [x] Attempt three bounded numeric original-state captures and verify
+      movement field widths from canonical x86 instructions. A direct-entry
+      player-filtered hardware breakpoint reached the A1 race but did not return
+      a live driver value before its deadline.
 - [x] Run the Release 7,200-tick replay without captures at 640×460 and
       1280×800, then complete a 60-second isolated llvmpipe live-input run with
       no dropped steps or clamped frames. These are software-renderer results.
@@ -522,18 +523,22 @@ fidelity item. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 - [x] Remove stale packed pixels from sequential vehicle frames and add a
       multi-pose renderer regression with shadow disabled and enabled.
 - [x] Anchor vehicle and shadow rotation to the projected DAT axle midpoint;
-      use projection-derived wheelbase and tire-radius estimates and a short
-      fixture covering acceleration, both turns, steering release and reset.
-- [x] Keep all four A1 tire groups visible with a tested native draw-order
-      approximation, and compare full-clear/direct-overwrite timing on Xvfb and
-      Iris Xe paths. The Xvfb path is a virtual window, not physical display
+      use the DAT axle span for wheelbase, the DAT radius-to-axle-span ratio for
+      tire radius, and a short fixture covering acceleration, both turns,
+      steering release and reset.
+- [x] Keep the projected-near A1 front/rear tire pair visible with a tested
+      native depth approximation through fixed and driven 360° sweeps. The
+      course mask clips the pair at one off-road 80° sample; side-on 90° and
+      270° samples retain both. Compare full-clear/direct-overwrite timing on
+      Xvfb and Iris Xe paths. Xvfb is a virtual window, not physical display
       validation.
 - [ ] Complete the owner's manual handling, curve-following, shadow and
       keyboard review before recommending merge.
 
 The native slice is playable and deterministic for identical fixed-tick input
 sequences, with internally consistent projection and vehicle reference
-geometry. Original movement constants, driver coordinate units, configured key
+geometry. The maximum-steer full-turn diagnostic leaves the A1 road; it does
+not verify curve following. Original movement constants, driver coordinate units, configured key
 slots, and moving-pose/camera state have not been calibrated. Only the original
 forward-input case has a controlled runtime observation; braking, reverse and
 steering behavior remain native approximations pending numeric same-run

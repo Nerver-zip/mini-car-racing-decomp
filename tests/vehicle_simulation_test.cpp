@@ -140,12 +140,31 @@ void test_mirrored_steering_symmetry() {
     VehicleState left;
     VehicleState right;
     for (std::uint32_t tick = 0U; tick < 240U; ++tick) {
+        const auto left_before = left;
+        const auto right_before = right;
         const auto steering = tick < 60U ? 0.25 : 0.5;
         require(simulate_vehicle_step(
                     left, {.throttle = 1.0, .steering = steering}, step) &&
                     simulate_vehicle_step(
                         right, {.throttle = 1.0, .steering = -steering}, step),
                 "mirrored steering pair failed to advance");
+        const auto assert_no_lateral_velocity = [&](const VehicleState& before,
+                                                     const VehicleState& after) {
+            const auto dx = after.map_x_units - before.map_x_units;
+            const auto dy = after.map_y_units - before.map_y_units;
+            const auto delta_heading = std::remainder(
+                after.heading_radians - before.heading_radians,
+                2.0 * std::acos(-1.0));
+            const auto expected_motion_heading = before.heading_radians +
+                                                  delta_heading * 0.5;
+            const auto actual_motion_heading = std::atan2(dy, dx);
+            require(std::abs(std::remainder(
+                        actual_motion_heading - expected_motion_heading,
+                        2.0 * std::acos(-1.0))) <= tolerance,
+                    "simulated displacement left the midpoint vehicle heading");
+        };
+        assert_no_lateral_velocity(left_before, left);
+        assert_no_lateral_velocity(right_before, right);
     }
     require(left.heading_radians > 0.0 && right.heading_radians < 0.0 &&
                 std::abs(std::abs(left.heading_radians) -
@@ -153,12 +172,61 @@ void test_mirrored_steering_symmetry() {
                 std::abs(left.map_x_units - right.map_x_units) <= tolerance &&
                 std::abs(left.map_y_units + right.map_y_units) <= tolerance,
             "mirrored steering did not preserve forward motion and reverse lateral motion");
+    const auto left_heading_before_release = left.heading_radians;
+    const auto right_heading_before_release = right.heading_radians;
+    const auto steering_before_release =
+        std::abs(left.steering_angle_radians);
+    for (std::uint32_t tick = 0U; tick < 120U; ++tick) {
+        const auto left_before = left;
+        const auto right_before = right;
+        require(simulate_vehicle_step(left, {}, step) &&
+                    simulate_vehicle_step(right, {}, step),
+                "mirrored steering release failed to advance");
+        const auto check_motion = [&](const VehicleState& before,
+                                      const VehicleState& after) {
+            const auto dx = after.map_x_units - before.map_x_units;
+            const auto dy = after.map_y_units - before.map_y_units;
+            const auto heading_delta = std::remainder(
+                after.heading_radians - before.heading_radians,
+                2.0 * std::acos(-1.0));
+            const auto expected = before.heading_radians + heading_delta * 0.5;
+            require(std::abs(std::remainder(
+                        std::atan2(dy, dx) - expected,
+                        2.0 * std::acos(-1.0))) <= tolerance,
+                    "steering release introduced lateral vehicle motion");
+        };
+        check_motion(left_before, left);
+        check_motion(right_before, right);
+    }
+    require(left.heading_radians > left_heading_before_release &&
+                right.heading_radians < right_heading_before_release &&
+                std::abs(left.steering_angle_radians) <
+                    steering_before_release &&
+                std::abs(left.steering_angle_radians +
+                         right.steering_angle_radians) <= tolerance &&
+                std::abs(left.heading_radians + right.heading_radians) <=
+                    tolerance &&
+                std::abs(left.map_x_units - right.map_x_units) <= tolerance &&
+                std::abs(left.map_y_units + right.map_y_units) <= tolerance,
+            "mirrored steering release broke direction or symmetry");
+    const auto left_released = left;
+    const auto right_released = right;
+    reset_vehicle(left);
+    reset_vehicle(right);
+    require(same_state(left, canonical_vehicle_state()) &&
+                same_state(right, canonical_vehicle_state()),
+            "mirrored steering reset did not restore the shared zero pose");
     std::cout << std::setprecision(12)
               << "MCR09_MIRROR tolerance=" << tolerance
-              << " left_heading=" << left.heading_radians
-              << " right_heading=" << right.heading_radians
-              << " left_world=" << left.map_x_units << ',' << left.map_y_units
-              << " right_world=" << right.map_x_units << ',' << right.map_y_units
+              << " left_heading=" << left_released.heading_radians
+              << " right_heading=" << right_released.heading_radians
+              << " left_steering=" << left_released.steering_angle_radians
+              << " right_steering=" << right_released.steering_angle_radians
+              << " left_world=" << left_released.map_x_units << ','
+              << left_released.map_y_units
+              << " right_world=" << right_released.map_x_units << ','
+              << right_released.map_y_units
+              << " reset=canonical-zero\n"
               << '\n';
 }
 
@@ -187,7 +255,7 @@ void test_inferred_geometry_coefficients_against_retained_values() {
     const auto wheel_rotation_ratio = inferred.wheel_rotation_radians /
                                       retained.wheel_rotation_radians;
     require(heading_ratio > 3.42 && heading_ratio < 3.43 &&
-                wheel_rotation_ratio > 0.392 && wheel_rotation_ratio < 0.394 &&
+                wheel_rotation_ratio > 0.416 && wheel_rotation_ratio < 0.417 &&
                 inferred.map_y_units > retained.map_y_units &&
                 inferred.map_x_units < retained.map_x_units,
             "DAT-projected geometry did not change turn radius and wheel spin as expected");
@@ -234,7 +302,7 @@ void test_mcr09_coherence_trajectory(const VehicleReplay& replay) {
     require(replay.step_count == 1800U && replay.reset_events.size() == 1U &&
                 replay.reset_events[0U].tick == 960U &&
                 replay.parameters.wheelbase_units == 8.7593 &&
-                replay.parameters.wheel_radius_units == 1.07,
+                replay.parameters.wheel_radius_units == 1.0094,
             "MCR-09 trace lost its reset or inferred DAT geometry coefficients");
 
     VehicleState state = replay.initial_state;

@@ -210,11 +210,12 @@ immutable captured quad using an inferred mode-1 matrix basis and
 `A R(theta) A^-1`; it preserves the zero-pose MCR-08 footprint without
 accumulating transforms. In the mode-1 compositor, every packed RGB565 slot is
 rewritten on every frame, with zero for uncovered pixel pairs, because the
-resolve scans the full buffer. Generated tire faces draw after body faces to
-keep all four groups visible; this ordering is a viewer approximation. Same-
-sized background updates reuse the renderer texture. An opt-in profiler reports
-CPU scanline stages, asynchronous GPU draw intervals, upload-call time and swap
-time. Raster scale, fixed heading offset, wheel rounding and moving-shadow
+resolve scans the full buffer. The drive compositor selects one projected-near
+front/rear tire pair, orders body and wheel faces by average projected depth,
+then applies per-pixel depth; this remains a viewer visibility approximation.
+Same-sized background updates reuse the renderer texture. An opt-in profiler
+reports CPU scanline stages, asynchronous GPU draw intervals, upload-call time
+and swap time. Raster scale, fixed heading offset, wheel rounding and moving-shadow
 projection remain approximations. llvmpipe window and Iris Xe offscreen
 measurements are reported separately with their presentation limits. See the
 [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).

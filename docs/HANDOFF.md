@@ -54,8 +54,10 @@ eGames Mini Car Racing remains out of scope
   packed RGB565 slots each frame, removing prior-pose pixels, and selects and
   depth-tests the projected-near tire pair. Only
   forward movement has a confirmed original runtime observation. Numeric
-  original fields and handling calibration remain unresolved. Two bounded
-  runtime attempts returned no live values. A 60.79-second isolated
+  original fields and handling calibration remain unresolved. Three bounded
+  runtime attempts returned no live values; the latest player-filtered
+  hardware breakpoint was installed but produced no matching driver sample.
+  A 60.79-second isolated
   Xvfb/llvmpipe live-input run processed all 7,290 available steps with no
   catch-up drops or frame clamps. A 60-second tick-indexed live-clock replay on
   the local Iris Xe offscreen OpenGL context processed all 7,200 steps over
@@ -199,16 +201,21 @@ The MCR-09 follow-up is in Draft pending the owner's manual test on Arch Linux
 with the Intel Iris Xe. The Release geometry-coherence fixture checks straight
 acceleration, both turn directions, steering release, a sustained turn and
 reset. The renderer regression alternates poses with shadow both disabled and
-enabled; the canonical DAT test checks that only one front/rear pair remains
-visible at nine headings from 0° through 360°, while the A1 mask keeps the
-pair visible in the replay poses. A Release A/B comparison measured
+enabled. The canonical DAT test checks the projected-near front/rear pair at
+nine fixed headings from 0° through 360° and during a 1,086-tick driven turn
+sampled every 10°. At the side-on 90° and 270° poses the pair remains visible.
+The A1 visibility mask clips the pair at one 80.08° sample where this
+maximum-steer path is off-road; the unmasked wheel projection still contains
+both tires. A Release A/B comparison measured
 full-clear/direct-write means of 17.51/17.74 and 17.34/17.27 ms per frame in
 Xvfb's virtual X11 window
 at 640×460/1280×800, and 5.93/5.33 and 5.38/5.48 ms in Iris Xe offscreen
 OpenGL. The virtual-window run uses llvmpipe and a 60 Hz fallback; neither path
-measures the owner's physical display or keyboard response. The two bounded
+measures the owner's physical display or keyboard response. Three bounded
 original-runtime attempts returned no live driver or camera values; keep
-movement coefficients explicitly inferred. The owner should run the Release
+movement coefficients explicitly inferred. The maximum-steer full-turn replay
+is a wheel-visibility diagnostic and leaves the A1 road, so curve following
+remains part of the owner's review. The owner should run the Release
 build for 60–120 seconds and visually review tire visibility, both turns,
 steering release, reverse, camera following, shadow attachment and reset before
 recommending merge. MCR-10 owns ground contact, barriers, collision, lap and

@@ -416,14 +416,32 @@ make_body_and_wheel_projection() {
                 static_cast<std::size_t>(frame_width) *
                 static_cast<std::size_t>(frame_height), 0U);
             std::size_t current_body_pixels = 0U;
+            std::size_t bad_current_geometry_pixels = 0U;
+            std::size_t bad_uncovered_background_pixels = 0U;
             for (std::size_t pixel = 0U; pixel < body_mask.size(); ++pixel) {
                 body_mask[pixel] = rgb_differs(expected, reference, pixel) ? 1U : 0U;
                 current_body_pixels += body_mask[pixel] != 0U ? 1U : 0U;
+                if (body_mask[pixel] != 0U) {
+                    bad_current_geometry_pixels +=
+                        rgb_differs(actual, expected, pixel) ? 1U : 0U;
+                } else {
+                    bad_uncovered_background_pixels +=
+                        rgb_differs(actual, reference, pixel) ? 1U : 0U;
+                }
             }
             if (current_body_pixels < 100U) {
                 std::cerr << "pose " << pose_index
                           << " produced insufficient body-only pixels: "
                           << current_body_pixels << '\n';
+                return false;
+            }
+            if (bad_current_geometry_pixels != 0U ||
+                bad_uncovered_background_pixels != 0U) {
+                std::cerr << "pose " << pose_index
+                          << " did not match its isolated references: current_geometry="
+                          << bad_current_geometry_pixels
+                          << " uncovered_background="
+                          << bad_uncovered_background_pixels << '\n';
                 return false;
             }
 

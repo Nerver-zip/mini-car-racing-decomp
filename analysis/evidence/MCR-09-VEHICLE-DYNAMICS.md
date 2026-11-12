@@ -431,14 +431,31 @@ has winding-pass faces, and the A1 mask leaves the selected pair visible. All
 198 zero-pose body and wheel projection records continue to match the local
 reference capture.
 
-A separate native replay holds throttle and maximum-left steering for 1,086
-ticks at 120 Hz. Its accumulated heading is 6.2836 radians (one full turn),
-and it captures views every 45° under
-`analysis/raw/mcr09-followup/wheel-occlusion-corrected/`. The inferred circular
-path travels about 150.8 map units and leaves the track; these captures check
-wheel visibility through rotation, not driving-line or original-physics
-fidelity. The original screen capture remains one pose and does not establish
-turn-specific original wheel behavior.
+A native fixed-position render sweep captures one-tick, zero-speed poses at
+0°, 45°, 90°, 135°, 180°, 225°, 270°, 315° and 360° on an isolated X11/Xvfb
+llvmpipe display. The captures are 640×460 game canvases, without the unused
+display margins. The side-on 90° and 270° images retain the near-side front and
+rear tires; the 0° and 360° images are pixel-identical. The cropped montage is
+`analysis/raw/mcr09-followup/wheel-visibility-360-check/fixed-position-360-car-montage.png`.
+
+A second native replay holds throttle and maximum-left steering for 1,086 ticks
+at 120 Hz. It reaches an unwrapped heading of 6.2836 radians (360.025°), ends
+within 0.019 map units of its start, and travels 150.7917 map units along its
+inferred circular path. The asset regression samples that driven path every 10°
+(37 samples) and keeps one front and one rear group visible in the unmasked
+compositor at every sample; minimum logical coverage is 13 and 15 pixels. At
+the exact side-on 90° pose (tick 466), both groups remain visible through the
+A1 visibility mask (25 and 32 logical pixels). At tick 439 / 80.08°, the same
+mask hides the pair even though the unmasked compositor retains 26 and 32
+pixels. Under the inferred plane-to-raster mapping, that sample lands on a
+green/barrier region rather than the road. This is an off-road visibility-mask
+limitation in the maximum-steer diagnostic, not a loss of wheel geometry at the
+side-on pose. Full-size and cropped captures, trace, and per-tick diagnostics
+are local-only under
+`analysis/raw/mcr09-followup/wheel-visibility-360-check/`. The maximum-steer
+path leaves the track; these captures do not establish course following or
+original-physics fidelity. The original screen capture remains one pose and
+does not establish turn-specific original wheel behavior.
 
 The synthetic renderer regression now assigns two wheel groups behind and two
 in front of the body, then checks that depth ordering hides the far pair and
@@ -449,14 +466,17 @@ not frame-matched original renders.
 
 ### Coordinate and handling coherence
 
-The simulation plane uses +X as forward at zero heading and +Y as left; positive
-steering rotates both the front wheels and the vehicle toward +Y. Each step
-uses `yaw_rate = speed * tan(steering_angle) / wheelbase` and advances along
-the midpoint heading, so it produces no independent lateral velocity. The
-camera adapter maps the plane with an inferred 4 pixels per unit scale and
-`-0.40` rad heading offset, then scrolls the raster to follow the vehicle.
-These coordinate conventions are native design choices, not mappings recovered
-from original runtime fields.
+DAT 261 local +Y is forward, with +X/-X as the two lateral directions. The
+simulation plane uses +X as forward at zero heading and +Y as left; the bridge
+from DAT to simulation coordinates is `source=(-mapY,+mapX)`. Positive steering
+rotates both front wheels and the vehicle toward simulation +Y. Each step uses
+`yaw_rate = speed * tan(steering_angle) / wheelbase` and advances along the
+midpoint heading, so it produces no independent lateral velocity. The camera
+adapter maps the plane with an inferred 4 pixels per unit scale and `-0.40` rad
+heading offset, then scrolls the raster to follow the vehicle. The captured
+front/rear axle centers define the physical reference point used by the
+projected anchor. These coordinate conventions are native design choices, not
+mappings recovered from original runtime fields.
 
 Projection now carries an anchor derived by transforming the four DAT 261 wheel
 centers, adding each tire radius to locate the axle center, and averaging those
@@ -468,15 +488,27 @@ screen anchor, and left/right front-wheel steering projects in opposite
 directions. The A1 shadow now follows the same stable drive anchor while reset
 continues to reproduce the original stationary footprint.
 
+The legacy projected-bounds anchor spans x `329.042`–`332.554` over the tested
+headings; the axle-midpoint anchor remains `(331.127441406,224)`. The captured
+vehicle-forward basis is `(3.8217,-1.1809)` screen pixels per map unit, while
+the inferred `-0.40`-rad raster-camera basis is `(3.6842,-1.5577)`. Their
+`-5.747°` heading difference remains an observed static mismatch; I left the
+camera offset unchanged because there is no synchronized original camera and
+driver sample to distinguish camera error from vehicle/road alignment.
+
 The geometry regression measures DAT 261's 688.6400-source-unit axle span as
 35.0372 logical pixels, or `8.7593` reconstructed map units at the inferred
-4-pixel scale. The generated tire-ring RMS radius is 4.2683 logical pixels, or
-`1.0671` map units. The simulator defaults now use wheelbase `8.7593` and wheel
-radius `1.07`, replacing the unrelated `30` and `0.42`. At the unchanged
-analyst-selected 0.35-rad steering limit, this shortens the simple bicycle
-model's estimated maximum-steer radius from about 82.2 to 24.0 map units. The
-DAT geometry and projection support internal consistency; they do not validate
-the original's physical wheelbase, handling or units.
+4-pixel scale. The DAT tire-radius source value is 79.36 units in the same
+256-based source coordinate system. Scaling its ratio to the axle span gives
+`1.0094` map units, now used as the simulator radius. The earlier projected
+vertical ring RMS of 4.2683 logical pixels (`1.0671` map units) mixes vertical
+and lateral components under the anisotropic projection and is not a physical
+radius estimate. The simulator defaults use wheelbase `8.7593` and radius
+`1.0094`, replacing `30` and `0.42`. At the unchanged analyst-selected
+0.35-rad steering limit, this gives a simple bicycle-model maximum-steer radius
+of about 24.0 map units. DAT geometry and projection support this internally
+consistent scale ratio; they do not validate the original physical wheelbase,
+handling or units.
 
 `tests/fixtures/mcr09-drive-coherence.mcrtrace` is a deterministic 1,800-tick
 scenario with straight acceleration, gradual left/right turns, steering
@@ -484,9 +516,23 @@ release, a sustained turn and reset. Graphics-free tests check mirrored
 left/right trajectories, released steering, reset and repeatability. The
 canonical-asset test also checks actual displacement, raster-camera movement,
 the anchored projection and projected front-wheel direction at selected ticks.
-This resolves a geometry/camera mismatch in the native slice; a short visual
-test on the owner's Arch desktop is still needed for subjective handling and
-road following.
+These checks resolve internal geometry and coordinate inconsistencies; they do
+not establish original handling. The driven full-turn diagnostic leaves the A1
+road near 80° of heading. A separate moderate-input route through a visible A1
+curve has not yet been verified, so road following and subjective handling
+remain open for owner review.
+
+The bounded raster-route check used the default parameters for 720 ticks at
+120 Hz: full throttle, zero steer for ticks 1–120, normalized `+0.06` steer for
+121–360, then released steering through tick 720. The source-tile raster mask
+classified all sampled anchor positions as medium-asphalt pixels and the final
+source anchor was `(2385,710)` from `(2082,853)`. However, the observed A1 race
+capture shows only the straight start, and the decoded texture is not an original
+runtime camera capture. The route reaches the straight/intersection, not a
+clearly registered bend; the neutral color masks also confuse shadowed asphalt
+and scenery. This is a straight-follow check, not evidence of curve navigation.
+Trace, sampled masks and limitations are recorded locally under
+`analysis/raw/mcr09-followup/curve-mask-check/`.
 
 ### Final renderer performance comparison
 
@@ -551,6 +597,22 @@ driver or camera records. The detailed note is
 No numeric original position, heading, steering, wheelbase or camera values
 were recovered, and none of the native coefficients were calibrated against
 the executable.
+
+One final focused attempt used a player-filtered hardware breakpoint at the
+entry of `FUN_00408590` (VA `0x408590`), with no GDB `finish`, `step` or `next`.
+Static disassembly shows the entry's ECX argument is the entity pointer; the
+caller at `0x40852d` sets ECX from EDI, and at the coordinator `0x420275` the
+player object is `ESI + 0x234b8`. The bounded command capped output at five
+matching samples and requested only position, speed and heading fields. Its
+preflight passed (`20261112T161521Z-1010434`); the execution
+`20261112T161802Z-1014452` reached A1 and passed the active-clock gate, but the
+player-filtered breakpoint produced no sample before the 165-second deadline.
+The log reports a clean debugger detach with no live driver-state record. It
+cannot distinguish an unhit entry from a pointer-condition mismatch. No further
+runtime launch was made. The ISO was mounted read-only, the isolated Wine
+runner kept network isolation and bounded cleanup, and post-run EXE/DAT hashes
+still match the pinned reference. The local ignored note is
+`analysis/raw/runtime-traces/mcr03/followup/20261112T161802Z-1014452/agentC-fun408590-entry-sample.md`.
 
 Validation for this follow-up includes the `native-renderer-ghosting` and
 `native-race-projection-local-capture` CTests, the fixture-backed
