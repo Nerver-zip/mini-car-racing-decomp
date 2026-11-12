@@ -109,6 +109,7 @@ int fail(const char* message) {
     const mcr::formats::AsphaltDuellMeshPayloadView& payload,
     const mcr::render::NativeWheelAssembly& wheels,
     std::span<const float, 16U> main_matrix,
+    std::span<const float> face_orientation_matrix,
     std::int32_t z_alignment_reference,
     const mcr::simulation::VehicleReplay& replay,
     std::array<double, 2U> target_anchor,
@@ -152,7 +153,7 @@ int fail(const char* message) {
         const auto pose_result = mcr::render::project_native_race_vehicle_pose(
             payload, wheels, main_matrix, z_alignment_reference,
             state.heading_radians, state.steering_angle_radians,
-            state.wheel_rotation_radians);
+            state.wheel_rotation_radians, face_orientation_matrix);
         const auto* pose = std::get_if<mcr::render::NativePickerProjection>(
             &pose_result);
         if (pose == nullptr || !pose->reference_anchor.valid) return false;
@@ -265,32 +266,9 @@ int fail(const char* message) {
 
 struct RaceWheelCoverage {
     std::array<std::size_t, 5U> total_faces{};
-    std::array<std::size_t, 5U> winding_pass_faces{};
+    std::array<std::size_t, 5U> culling_pass_faces{};
     std::array<std::size_t, 4U> visible_logical_pixels{};
 };
-
-[[nodiscard]] bool select_projected_near_wheel_side(
-    const mcr::render::NativePickerProjection& projection,
-    std::size_t body_vertex_count,
-    std::array<bool, 5U>& visible_groups) {
-    visible_groups.fill(false);
-    if (body_vertex_count + 64U > projection.vertices.size()) return false;
-    std::array<std::int64_t, 5U> depth_sums{};
-    for (std::size_t group = 0U; group < 4U; ++group) {
-        for (std::size_t vertex = 0U; vertex < 16U; ++vertex) {
-            depth_sums[group + 1U] += projection.vertices[
-                body_vertex_count + group * 16U + vertex].z_16_16;
-        }
-    }
-    const auto side_13_depth = depth_sums[1U] + depth_sums[3U];
-    const auto side_24_depth = depth_sums[2U] + depth_sums[4U];
-    const bool side_13_nearer = side_13_depth >= side_24_depth;
-    visible_groups[1U] = side_13_nearer;
-    visible_groups[3U] = side_13_nearer;
-    visible_groups[2U] = !side_13_nearer;
-    visible_groups[4U] = !side_13_nearer;
-    return true;
-}
 
 [[nodiscard]] bool compose_race_wheel_coverage(
     const mcr::render::VehicleMesh& mesh,
@@ -306,8 +284,9 @@ struct RaceWheelCoverage {
         std::int8_t owner{}; // body=0; DAT wheel groups 1..4
         std::array<mcr::render::NativeProjectedVertex, 4U> vertices{};
         std::array<std::array<double, 2U>, 4U> screen{};
-        std::array<double, 4U> depth{};
+        std::int64_t sort_depth{};
         std::uint8_t corner_count{};
+        std::size_t source_order{};
         std::vector<mcr::render::NativeScanlineSpan> spans;
     };
     std::vector<Face> faces;
@@ -316,7 +295,8 @@ struct RaceWheelCoverage {
     const auto append_face = [&](
         std::uint8_t corner_count,
         const std::array<std::uint32_t, 4U>& indices,
-        std::int8_t owner) {
+        std::int8_t owner,
+        std::size_t native_face_index) {
         if (corner_count != 3U && corner_count != 4U) {
             valid = false;
             return;
@@ -339,8 +319,7 @@ struct RaceWheelCoverage {
             const auto screen_y = static_cast<double>(projection.bounds.y_origin) +
                                   static_cast<double>(source.y);
             face.screen[corner] = {screen_x, screen_y};
-            face.depth[corner] =
-                static_cast<double>(source.z_16_16) / 65'536.0;
+            face.sort_depth += source.z_16_16;
             const auto fixed_x =
                 static_cast<std::int64_t>(projection.bounds.x_origin) * 2 *
                     65'536 +
@@ -359,15 +338,25 @@ struct RaceWheelCoverage {
                 static_cast<std::int16_t>(integer_y), 0, 0,
             };
         }
+        face.sort_depth /= corner_count;
+        face.source_order = native_face_index;
 
-        // Match the race renderer's default normal-winding rejection.
-        const auto area_top_down =
-            (face.screen[1U][0] - face.screen[0U][0]) *
-                (face.screen[2U][1] - face.screen[0U][1]) -
-            (face.screen[1U][1] - face.screen[0U][1]) *
-                (face.screen[2U][0] - face.screen[0U][0]);
-        if (area_top_down >= 0.0) return;
-        ++coverage.winding_pass_faces[static_cast<std::size_t>(owner)];
+        const bool has_native_face_visibility =
+            projection.native_face_visibility.size() ==
+                mesh.faces.size() + wheels.faces.size();
+        if (has_native_face_visibility) {
+            if (projection.native_face_visibility[native_face_index] == 0U) return;
+        } else {
+            // Generic projections without native face metadata use the
+            // viewer's screen-winding diagnostic.
+            const auto area_top_down =
+                (face.screen[1U][0] - face.screen[0U][0]) *
+                    (face.screen[2U][1] - face.screen[0U][1]) -
+                (face.screen[1U][1] - face.screen[0U][1]) *
+                    (face.screen[2U][0] - face.screen[0U][0]);
+            if (area_top_down >= 0.0) return;
+        }
+        ++coverage.culling_pass_faces[static_cast<std::size_t>(owner)];
         const auto raster = mcr::render::rasterize_native_projected_polygon(
             std::span<const mcr::render::NativeProjectedVertex>(
                 face.vertices.data(), face.corner_count),
@@ -382,55 +371,27 @@ struct RaceWheelCoverage {
         if (!face.spans.empty()) faces.push_back(std::move(face));
     };
 
+    std::size_t native_face_index = 0U;
     for (const auto& face : mesh.faces) {
-        append_face(face.corner_count, face.vertex_indices, 0);
+        append_face(face.corner_count, face.vertex_indices, 0,
+                    native_face_index++);
     }
     for (const auto& face : wheels.faces) {
         append_face(face.corner_count, face.vertex_indices,
-                    static_cast<std::int8_t>(face.wheel_id));
+                    static_cast<std::int8_t>(face.wheel_id),
+                    native_face_index++);
     }
     if (!valid) return false;
-    std::array<bool, 5U> visible_wheel_groups{};
-    if (!select_projected_near_wheel_side(
-            projection, body_vertex_count, visible_wheel_groups)) {
-        return false;
-    }
-
+    std::stable_sort(faces.begin(), faces.end(),
+        [](const Face& left, const Face& right) {
+            return left.sort_depth == right.sort_depth
+                ? left.source_order > right.source_order
+                : left.sort_depth < right.sort_depth;
+        });
     const auto sample_count = static_cast<std::size_t>(render_width) *
                               static_cast<std::size_t>(render_height);
     std::vector<std::int8_t> final_owner(sample_count, -1);
-    std::vector<double> final_depth(
-        sample_count, -std::numeric_limits<double>::infinity());
-    const auto depth_in_triangle = [](const Face& face, std::size_t a,
-                                      std::size_t b, std::size_t c,
-                                      double x, double y)
-        -> std::optional<double> {
-        const auto& p0 = face.screen[a];
-        const auto& p1 = face.screen[b];
-        const auto& p2 = face.screen[c];
-        const auto denominator =
-            (p1[1] - p2[1]) * (p0[0] - p2[0]) +
-            (p2[0] - p1[0]) * (p0[1] - p2[1]);
-        if (std::abs(denominator) < 1.0e-12) return std::nullopt;
-        const auto w0 = ((p1[1] - p2[1]) * (x - p2[0]) +
-                         (p2[0] - p1[0]) * (y - p2[1])) / denominator;
-        const auto w1 = ((p2[1] - p0[1]) * (x - p2[0]) +
-                         (p0[0] - p2[0]) * (y - p2[1])) / denominator;
-        const auto w2 = 1.0 - w0 - w1;
-        constexpr double epsilon = 1.0e-9;
-        if (w0 < -epsilon || w1 < -epsilon || w2 < -epsilon ||
-            w0 > 1.0 + epsilon || w1 > 1.0 + epsilon ||
-            w2 > 1.0 + epsilon) {
-            return std::nullopt;
-        }
-        return w0 * face.depth[a] + w1 * face.depth[b] +
-               w2 * face.depth[c];
-    };
     for (const auto& face : faces) {
-        if (face.owner > 0 &&
-            !visible_wheel_groups[static_cast<std::size_t>(face.owner)]) {
-            continue;
-        }
         for (const auto& span : face.spans) {
             if (span.y < 0 || span.y >= render_height) return false;
             const auto left = std::max<std::int32_t>(span.left_x, 0);
@@ -445,18 +406,9 @@ struct RaceWheelCoverage {
                 const auto pixel = static_cast<std::size_t>(span.y) *
                                        static_cast<std::size_t>(render_width) +
                                    static_cast<std::size_t>(x);
-                const auto sample_x = static_cast<double>(x) + 0.5;
-                const auto sample_y = static_cast<double>(span.y) + 0.5;
-                auto sample_depth = depth_in_triangle(
-                    face, 0U, 1U, 2U, sample_x, sample_y);
-                if (!sample_depth && face.corner_count == 4U) {
-                    sample_depth = depth_in_triangle(
-                        face, 0U, 2U, 3U, sample_x, sample_y);
-                }
-                if (sample_depth && *sample_depth >= final_depth[pixel]) {
-                    final_depth[pixel] = *sample_depth;
-                    final_owner[pixel] = face.owner;
-                }
+                // Like FUN_00414140 + FUN_004142e0, later faces in the
+                // integer average-depth order overwrite earlier spans.
+                final_owner[pixel] = face.owner;
             }
         }
     }
@@ -487,6 +439,7 @@ struct RaceWheelCoverage {
     const mcr::render::VehicleMesh& mesh,
     const mcr::render::NativeWheelAssembly& wheels,
     std::span<const float, 16U> main_matrix,
+    std::span<const float> face_orientation_matrix,
     std::int32_t z_alignment_reference,
     const mcr::simulation::VehicleReplay& replay,
     const mcr::render::NativeVisibilityGrid& course_grid,
@@ -526,7 +479,7 @@ struct RaceWheelCoverage {
         const auto pose_result = mcr::render::project_native_race_vehicle_pose(
             payload, wheels, main_matrix, z_alignment_reference,
             state.heading_radians, state.steering_angle_radians,
-            state.wheel_rotation_radians);
+            state.wheel_rotation_radians, face_orientation_matrix);
         const auto* pose = std::get_if<mcr::render::NativePickerProjection>(
             &pose_result);
         if (pose == nullptr) return false;
@@ -561,29 +514,34 @@ struct RaceWheelCoverage {
                 bounds.y_origin, with_visibility)) {
             return false;
         }
-        std::array<bool, 5U> expected_visible_groups{};
-        if (!select_projected_near_wheel_side(
-                placed, payload.vertex_count, expected_visible_groups)) {
-            return false;
-        }
+        std::array<bool, 4U> visible_without_mask{};
         for (std::size_t group = 0U; group < 4U; ++group) {
             const auto visible_without =
                 without_visibility.visible_logical_pixels[group];
             const auto visible_with = with_visibility.visible_logical_pixels[group];
+            visible_without_mask[group] = visible_without != 0U;
             std::cout << "MCR09_WHEEL_COVERAGE pose=" << label
                       << " group=" << group + 1U
                       << " visible_pixels=" << visible_without << '/' << visible_with
-                      << " winding_faces="
-                      << without_visibility.winding_pass_faces[group + 1U] << '/'
+                      << " normal_gate_faces="
+                      << without_visibility.culling_pass_faces[group + 1U] << '/'
                       << without_visibility.total_faces[group + 1U] << '\n';
-            const bool near_side = expected_visible_groups[group + 1U];
-            if (without_visibility.winding_pass_faces[group + 1U] == 0U ||
-                (visible_without != 0U) != near_side ||
-                (visible_with != 0U) != near_side) {
-                std::cerr << "wheel depth visibility changed unexpectedly at "
-                          << label << " for group " << group + 1U << '\n';
+            if (without_visibility.culling_pass_faces[group + 1U] == 0U ||
+                visible_with > visible_without) {
+                std::cerr << "face/depth visibility failed at " << label
+                          << " for group " << group + 1U << '\n';
                 return false;
             }
+        }
+        const auto front_wheels =
+            static_cast<unsigned>(visible_without_mask[0U]) +
+            static_cast<unsigned>(visible_without_mask[1U]);
+        const auto rear_wheels =
+            static_cast<unsigned>(visible_without_mask[2U]) +
+            static_cast<unsigned>(visible_without_mask[3U]);
+        if (front_wheels == 0U || rear_wheels == 0U) {
+            std::cerr << "face/depth visibility lost an axle at " << label << '\n';
+            return false;
         }
     }
     return true;
@@ -594,6 +552,7 @@ struct RaceWheelCoverage {
     const mcr::render::VehicleMesh& mesh,
     const mcr::render::NativeWheelAssembly& wheels,
     std::span<const float, 16U> main_matrix,
+    std::span<const float> face_orientation_matrix,
     std::int32_t z_alignment_reference,
     const mcr::render::NativeVisibilityGrid& course_grid,
     std::array<double, 2U> target_anchor) {
@@ -607,6 +566,14 @@ struct RaceWheelCoverage {
         std::numbers::pi_v<double> * 7.0 / 4.0,
         std::numbers::pi_v<double> * 2.0,
     };
+    // A few projected pixels from an otherwise occluded wheel are scanline
+    // slivers, not a visible tire. Forty logical pixels separates those from
+    // the two large tire regions in the cropped original start/side captures.
+    // This remains a pixel-area proxy; it is not same-frame original parity.
+    constexpr std::size_t visible_wheel_region_min_pixels = 40U;
+    constexpr std::array<std::size_t, 9U> expected_wheel_regions{
+        2U, 0U, 2U, 2U, 2U, 0U, 2U, 2U, 2U,
+    };
     const auto camera = mcr::render::native_drive_course_raster_camera(
         mcr::simulation::canonical_vehicle_state(), {5143, 1925}, 4.0,
         -0.40, 640, 460);
@@ -615,7 +582,7 @@ struct RaceWheelCoverage {
     for (std::size_t pose_index = 0U; pose_index < headings.size(); ++pose_index) {
         const auto pose_result = mcr::render::project_native_race_vehicle_pose(
             payload, wheels, main_matrix, z_alignment_reference,
-            headings[pose_index], 0.0, 0.0);
+            headings[pose_index], 0.0, 0.0, face_orientation_matrix);
         const auto* pose = std::get_if<mcr::render::NativePickerProjection>(
             &pose_result);
         if (pose == nullptr) return false;
@@ -648,32 +615,30 @@ struct RaceWheelCoverage {
                 bounds.y_origin, with_visibility)) {
             return false;
         }
-        std::array<bool, 5U> expected_visible_groups{};
-        if (!select_projected_near_wheel_side(
-                placed, payload.vertex_count, expected_visible_groups)) {
-            return false;
-        }
-
         std::array<bool, 4U> visible_groups{};
+        std::array<bool, 4U> visible_groups_with_mask{};
+        std::size_t substantial_wheel_regions = 0U;
         for (std::size_t group = 0U; group < visible_groups.size(); ++group) {
             const auto visible_without =
                 without_visibility.visible_logical_pixels[group];
             const auto visible_with =
                 with_visibility.visible_logical_pixels[group];
-            const auto winding_faces =
-                without_visibility.winding_pass_faces[group + 1U];
+            const auto normal_gate_faces =
+                without_visibility.culling_pass_faces[group + 1U];
             visible_groups[group] = visible_without != 0U;
+            visible_groups_with_mask[group] = visible_with != 0U;
+            if (visible_with >= visible_wheel_region_min_pixels) {
+                ++substantial_wheel_regions;
+            }
             std::cout << "MCR09_FULL_TURN_WHEEL angle_degrees="
                       << static_cast<int>(std::lround(
                              headings[pose_index] * 180.0 /
                              std::numbers::pi_v<double>))
                       << " group=" << group + 1U
                       << " visible_pixels=" << visible_without << '/'
-                      << visible_with << " winding_faces=" << winding_faces
+                      << visible_with << " normal_gate_faces=" << normal_gate_faces
                       << '\n';
-            if (winding_faces == 0U ||
-                (visible_without != 0U) != (visible_with != 0U) ||
-                (visible_without != 0U) != expected_visible_groups[group + 1U]) {
+            if (normal_gate_faces == 0U || visible_with > visible_without) {
                 return false;
             }
         }
@@ -682,11 +647,39 @@ struct RaceWheelCoverage {
         const auto rear_pair = static_cast<unsigned>(visible_groups[2U]) +
                                static_cast<unsigned>(visible_groups[3U]);
         const auto visible_count = front_pair + rear_pair;
-        if (front_pair != 1U || rear_pair != 1U || visible_count != 2U) {
-            std::cerr << "full-turn pose did not keep one front and one rear wheel visible at angle "
+        const auto front_pair_with_mask =
+            static_cast<unsigned>(visible_groups_with_mask[0U]) +
+            static_cast<unsigned>(visible_groups_with_mask[1U]);
+        const auto rear_pair_with_mask =
+            static_cast<unsigned>(visible_groups_with_mask[2U]) +
+            static_cast<unsigned>(visible_groups_with_mask[3U]);
+        const bool side_on = pose_index == 2U || pose_index == 6U;
+        if (front_pair == 0U || rear_pair == 0U || visible_count < 2U) {
+            std::cerr << "full-turn face/depth pass lost an axle at angle "
                       << headings[pose_index] << '\n';
             return false;
         }
+        if (side_on && (front_pair_with_mask != 1U ||
+                        rear_pair_with_mask != 1U)) {
+            std::cerr << "stationary side-on pose must show exactly one wheel"
+                      << " group per axle after the A1 mask at angle "
+                      << headings[pose_index] << '\n';
+            return false;
+        }
+        if (substantial_wheel_regions != expected_wheel_regions[pose_index]) {
+            std::cerr << "stationary pose has " << substantial_wheel_regions
+                      << " substantial wheel regions, expected "
+                      << expected_wheel_regions[pose_index] << " at angle "
+                      << headings[pose_index] << '\n';
+            return false;
+        }
+        std::cout << "MCR09_FULL_TURN_WHEEL_REGIONS angle_degrees="
+                  << static_cast<int>(std::lround(
+                         headings[pose_index] * 180.0 /
+                         std::numbers::pi_v<double>))
+                  << " minimum_pixels=" << visible_wheel_region_min_pixels
+                  << " substantial_regions=" << substantial_wheel_regions
+                  << '\n';
     }
     return true;
 }
@@ -696,12 +689,14 @@ struct RaceWheelCoverage {
     const mcr::render::VehicleMesh& mesh,
     const mcr::render::NativeWheelAssembly& wheels,
     std::span<const float, 16U> main_matrix,
+    std::span<const float> face_orientation_matrix,
     std::int32_t z_alignment_reference,
     const mcr::render::NativeVisibilityGrid& course_grid,
     std::array<double, 2U> target_anchor) {
     constexpr double step = 1.0 / 120.0;
     constexpr double sample_increment = std::numbers::pi_v<double> / 18.0;
     constexpr double full_turn = 2.0 * std::numbers::pi_v<double>;
+    constexpr std::size_t visible_wheel_region_min_pixels = 40U;
     constexpr std::array<int, 5U> key_angles{0, 90, 180, 270, 360};
     const mcr::simulation::VehicleParameters parameters{};
     mcr::simulation::VehicleState state{};
@@ -710,6 +705,10 @@ struct RaceWheelCoverage {
     std::size_t next_sample = 0U;
     std::size_t sample_count = 0U;
     std::size_t visibility_changed_samples = 0U;
+    std::size_t maximum_substantial_wheel_regions = 0U;
+    int maximum_region_angle_degrees = 0;
+    std::uint64_t maximum_region_tick = 0U;
+    std::array<std::size_t, 4U> maximum_region_group_pixels{};
     std::size_t minimum_front_pixels = std::numeric_limits<std::size_t>::max();
     std::size_t minimum_rear_pixels = std::numeric_limits<std::size_t>::max();
 
@@ -717,7 +716,7 @@ struct RaceWheelCoverage {
         const auto pose_result = mcr::render::project_native_race_vehicle_pose(
             payload, wheels, main_matrix, z_alignment_reference,
             state.heading_radians, state.steering_angle_radians,
-            state.wheel_rotation_radians);
+            state.wheel_rotation_radians, face_orientation_matrix);
         const auto* pose = std::get_if<mcr::render::NativePickerProjection>(
             &pose_result);
         if (pose == nullptr) return false;
@@ -758,15 +757,13 @@ struct RaceWheelCoverage {
                 bounds.y_origin, with_visibility)) {
             return false;
         }
-        std::array<bool, 5U> expected_groups{};
-        if (!select_projected_near_wheel_side(
-                placed, payload.vertex_count, expected_groups)) {
-            return false;
-        }
         std::array<bool, 4U> visible_without{};
         std::array<bool, 4U> visible_with{};
+        std::array<bool, 4U> substantial_wheels{};
         std::size_t front_pixels = 0U;
         std::size_t rear_pixels = 0U;
+        std::size_t substantial_front = 0U;
+        std::size_t substantial_rear = 0U;
         bool mask_changed = false;
         const auto angle_degrees = static_cast<int>(std::lround(
             sampled_heading * 180.0 / std::numbers::pi_v<double>));
@@ -776,9 +773,13 @@ struct RaceWheelCoverage {
             const auto pixels_with = with_visibility.visible_logical_pixels[group];
             visible_without[group] = pixels_without != 0U;
             visible_with[group] = pixels_with != 0U;
-            const auto expected = expected_groups[group + 1U];
-            if (visible_without[group] != expected) return false;
-            if (pixels_without == 0U && expected) return false;
+            substantial_wheels[group] =
+                pixels_without >= visible_wheel_region_min_pixels;
+            if (substantial_wheels[group]) {
+                if (group < 2U) ++substantial_front;
+                else ++substantial_rear;
+            }
+            if (pixels_with > pixels_without) return false;
             if (visible_with[group] != visible_without[group]) {
                 mask_changed = true;
                 std::cout << "MCR09_DRIVEN_FULL_TURN_MASK_CHANGE angle_degrees="
@@ -794,7 +795,29 @@ struct RaceWheelCoverage {
                                 static_cast<unsigned>(visible_without[1U]);
         const auto rear_pair = static_cast<unsigned>(visible_without[2U]) +
                                static_cast<unsigned>(visible_without[3U]);
-        if (front_pair != 1U || rear_pair != 1U) return false;
+        if (front_pair == 0U || rear_pair == 0U) return false;
+        const auto substantial_total = substantial_front + substantial_rear;
+        if (substantial_total > maximum_substantial_wheel_regions) {
+            maximum_substantial_wheel_regions = substantial_total;
+            maximum_region_angle_degrees = angle_degrees;
+            maximum_region_tick = state.tick;
+            for (std::size_t group = 0U; group < visible_without.size(); ++group) {
+                maximum_region_group_pixels[group] =
+                    without_visibility.visible_logical_pixels[group];
+            }
+        }
+        if (substantial_total > 3U) {
+            std::cerr << "driven full turn exposes all four substantial"
+                      << " wheel regions at " << angle_degrees
+                      << " degrees, tick " << state.tick << " (groups="
+                      << substantial_total << ", pixels=";
+            for (std::size_t group = 0U; group < visible_without.size(); ++group) {
+                if (group != 0U) std::cerr << ',';
+                std::cerr << without_visibility.visible_logical_pixels[group];
+            }
+            std::cerr << ")\n";
+            return false;
+        }
         if (mask_changed) ++visibility_changed_samples;
         minimum_front_pixels = std::min(minimum_front_pixels, front_pixels);
         minimum_rear_pixels = std::min(minimum_rear_pixels, rear_pixels);
@@ -808,10 +831,17 @@ struct RaceWheelCoverage {
             const auto rear_with = static_cast<unsigned>(visible_with[2U]) +
                                    static_cast<unsigned>(visible_with[3U]);
             if ((angle_degrees == 90 || angle_degrees == 270) &&
-                (front_with != 1U || rear_with != 1U)) {
-                std::cerr << "A1 visibility mask removed a near-side wheel at "
+                (substantial_front != 1U || substantial_rear != 1U)) {
+                std::cerr << "driven side pose should show one substantial wheel"
+                          << " region per axle at "
                           << angle_degrees << " degrees, tick " << state.tick
                           << '\n';
+                return false;
+            }
+            if (substantial_total != 2U) {
+                std::cerr << "driven key pose should show two substantial wheel"
+                          << " regions at " << angle_degrees << " degrees, tick "
+                          << state.tick << '\n';
                 return false;
             }
             std::cout << "MCR09_DRIVEN_FULL_TURN angle_degrees="
@@ -819,15 +849,23 @@ struct RaceWheelCoverage {
                       << " unwrapped_heading=" << sampled_heading
                       << " steering=" << state.steering_angle_radians
                       << " spin=" << state.wheel_rotation_radians
-                      << " near_pair_pixels=" << front_pixels << ','
+                      << " axle_wheel_pixels=" << front_pixels << ','
                       << rear_pixels << " with_a1_mask=" << front_with << ','
-                      << rear_with << " groups_without_mask=";
+                      << rear_with << " substantial_wheel_regions="
+                      << substantial_front << ',' << substantial_rear
+                      << " threshold_pixels=" << visible_wheel_region_min_pixels
+                      << " groups_without_mask=";
             for (std::size_t group = 0U; group < visible_without.size(); ++group) {
                 if (visible_without[group]) std::cout << group + 1U << ',';
             }
             std::cout << " groups_with_a1_mask=";
             for (std::size_t group = 0U; group < visible_with.size(); ++group) {
                 if (visible_with[group]) std::cout << group + 1U << ',';
+            }
+            std::cout << " wheel_group_pixels=";
+            for (std::size_t group = 0U; group < visible_without.size(); ++group) {
+                if (group != 0U) std::cout << ',';
+                std::cout << without_visibility.visible_logical_pixels[group];
             }
             std::cout << '\n';
         }
@@ -866,9 +904,18 @@ struct RaceWheelCoverage {
     std::cout << "MCR09_DRIVEN_FULL_TURN_SUMMARY ticks=" << state.tick
               << " samples=" << sample_count
               << " unwrapped_heading=" << unwrapped_heading
-              << " minimum_near_pair_pixels=" << minimum_front_pixels << ','
+              << " minimum_axle_wheel_pixels=" << minimum_front_pixels << ','
               << minimum_rear_pixels
               << " a1_mask_changed_samples=" << visibility_changed_samples
+              << " maximum_substantial_wheel_regions="
+              << maximum_substantial_wheel_regions
+              << " max_angle_degrees=" << maximum_region_angle_degrees
+              << " max_tick=" << maximum_region_tick
+              << " max_group_pixels=" << maximum_region_group_pixels[0U]
+              << ',' << maximum_region_group_pixels[1U]
+              << ',' << maximum_region_group_pixels[2U]
+              << ',' << maximum_region_group_pixels[3U]
+              << " threshold_pixels=" << visible_wheel_region_min_pixels
               << '\n';
     return true;
 }
@@ -928,14 +975,16 @@ struct RaceWheelCoverage {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 5) {
-        return fail("expected DAT path, projected-vertex capture, matrix capture, and MCR-09 trace");
+    if (argc != 6) {
+        return fail("expected DAT path, projected-vertex capture, projection matrix, face-orientation matrix, and MCR-09 trace");
     }
     const std::filesystem::path dat_path(argv[1]);
     const std::filesystem::path vertices_path(argv[2]);
     const std::filesystem::path matrix_path(argv[3]);
-    const std::filesystem::path trace_path(argv[4]);
-    for (const auto& path : {dat_path, vertices_path, matrix_path, trace_path}) {
+    const std::filesystem::path face_orientation_path(argv[4]);
+    const std::filesystem::path trace_path(argv[5]);
+    for (const auto& path : {dat_path, vertices_path, matrix_path,
+                             face_orientation_path, trace_path}) {
         std::error_code error;
         if (!std::filesystem::exists(path, error) && !error) {
             std::cerr << "SKIP: local canonical asset or capture is missing: "
@@ -999,6 +1048,18 @@ int main(int argc, char** argv) {
             read_u32(matrix_bytes, index_value * 4U));
     }
 
+    std::vector<std::byte> orientation_bytes;
+    if (!read_file(face_orientation_path, orientation_bytes) ||
+        orientation_bytes.size() != 64U) {
+        return fail("face-orientation capture must contain sixteen binary32 values");
+    }
+    std::array<float, 16U> face_orientation_matrix{};
+    for (std::size_t index_value = 0U;
+         index_value < face_orientation_matrix.size(); ++index_value) {
+        face_orientation_matrix[index_value] = std::bit_cast<float>(
+            read_u32(orientation_bytes, index_value * 4U));
+    }
+
     std::vector<std::byte> captured_vertices;
     if (!read_file(vertices_path, captured_vertices) ||
         captured_vertices.size() != 198U * 28U) {
@@ -1024,7 +1085,7 @@ int main(int argc, char** argv) {
     const auto projection_result =
         mcr::render::project_native_race_vehicle_zero_angle(
             *payload, *mesh->native_wheels, main_matrix,
-            body_bounds->minimum.z);
+            body_bounds->minimum.z, face_orientation_matrix);
     const auto* projection = std::get_if<
         mcr::render::NativePickerProjection>(&projection_result);
     if (projection == nullptr || projection->vertices.size() != 198U ||
@@ -1037,7 +1098,8 @@ int main(int argc, char** argv) {
     const auto zero_pose_result =
         mcr::render::project_native_race_vehicle_pose(
             *payload, *mesh->native_wheels, main_matrix,
-            body_bounds->minimum.z, 0.0, 0.0, 0.0);
+            body_bounds->minimum.z, 0.0, 0.0, 0.0,
+            face_orientation_matrix);
     const auto* zero_pose = std::get_if<
         mcr::render::NativePickerProjection>(&zero_pose_result);
     if (zero_pose == nullptr ||
@@ -1060,6 +1122,48 @@ int main(int argc, char** argv) {
     }
     if (!zero_pose->reference_anchor.valid) {
         return fail("zero pose did not expose the DAT axle reference");
+    }
+
+    // FUN_00417ae0 initializes +0x31 to zero for resource faces, while
+    // FUN_00415ec0 assigns 1-4 only to generated wheel faces. Resource byte
+    // +31 is opaque and varies in DAT 261, so it must not make body-face
+    // visibility depend on steering or tire spin.
+    bool raw_face_byte_31_varies = false;
+    for (std::size_t face_index = 0U; face_index < payload->face_count;
+         ++face_index) {
+        const auto face = payload->face(face_index);
+        if (!face) return fail("resource 261 has an invalid face record");
+        raw_face_byte_31_varies |= face->source_byte_31 != 0U;
+    }
+    if (!raw_face_byte_31_varies) {
+        return fail("resource 261 no longer exercises opaque face byte +31");
+    }
+    const auto body_gate_unspun_result =
+        mcr::render::project_native_race_vehicle_pose(
+            *payload, *mesh->native_wheels, main_matrix,
+            body_bounds->minimum.z, 20.0 * std::numbers::pi / 180.0,
+            0.0, 0.0, face_orientation_matrix);
+    const auto body_gate_spinning_result =
+        mcr::render::project_native_race_vehicle_pose(
+            *payload, *mesh->native_wheels, main_matrix,
+            body_bounds->minimum.z, 20.0 * std::numbers::pi / 180.0,
+            0.15, 1.4, face_orientation_matrix);
+    const auto* body_gate_unspun = std::get_if<
+        mcr::render::NativePickerProjection>(&body_gate_unspun_result);
+    const auto* body_gate_spinning = std::get_if<
+        mcr::render::NativePickerProjection>(&body_gate_spinning_result);
+    if (body_gate_unspun == nullptr || body_gate_spinning == nullptr ||
+        body_gate_unspun->native_face_visibility.size() !=
+            body_gate_spinning->native_face_visibility.size() ||
+        body_gate_unspun->native_face_visibility.size() < payload->face_count) {
+        return fail("20-degree body face gate could not be compared");
+    }
+    for (std::size_t face_index = 0U; face_index < payload->face_count;
+         ++face_index) {
+        if (body_gate_unspun->native_face_visibility[face_index] !=
+            body_gate_spinning->native_face_visibility[face_index]) {
+            return fail("wheel spin changed a source body's face visibility");
+        }
     }
 
     auto old_policy_zero = *zero_pose;
@@ -1116,6 +1220,7 @@ int main(int argc, char** argv) {
               << (*stable_zero_offsets)[1] << '\n';
     if (!trace_pose_diagnostics(
             *payload, *mesh->native_wheels, main_matrix,
+            face_orientation_matrix,
             body_bounds->minimum.z, *drive_trace, stable_anchor_target,
             stable_zero)) {
         return fail("MCR-09 trace moved the axle anchor or reset pose");
@@ -1276,7 +1381,8 @@ int main(int argc, char** argv) {
     const auto moving_pose_result =
         mcr::render::project_native_race_vehicle_pose(
             *payload, *mesh->native_wheels, main_matrix,
-            body_bounds->minimum.z, 0.3, 0.2, 1.1);
+            body_bounds->minimum.z, 0.3, 0.2, 1.1,
+            face_orientation_matrix);
     const auto* moving_pose = std::get_if<
         mcr::render::NativePickerProjection>(&moving_pose_result);
     if (moving_pose == nullptr ||
@@ -1315,7 +1421,8 @@ int main(int argc, char** argv) {
         const auto posed_result =
             mcr::render::project_native_race_vehicle_pose(
                 *payload, *mesh->native_wheels, main_matrix,
-                body_bounds->minimum.z, heading, 0.18, heading * 1.7);
+                body_bounds->minimum.z, heading, 0.18, heading * 1.7,
+                face_orientation_matrix);
         const auto* posed = std::get_if<
             mcr::render::NativePickerProjection>(&posed_result);
         if (posed == nullptr || posed->vertices.size() != projection->vertices.size()) {
@@ -1385,7 +1492,8 @@ int main(int argc, char** argv) {
         const auto posed_result =
             mcr::render::project_native_race_vehicle_pose(
                 *payload, *mesh->native_wheels, main_matrix,
-                body_bounds->minimum.z, 0.25, steer_cases[case_index], 0.0);
+                body_bounds->minimum.z, 0.25, steer_cases[case_index], 0.0,
+                face_orientation_matrix);
         const auto* posed = std::get_if<
             mcr::render::NativePickerProjection>(&posed_result);
         if (posed == nullptr) {
@@ -1468,19 +1576,22 @@ int main(int argc, char** argv) {
     if (!grid) return fail("A1 visibility grid decode failed");
     if (!trace_wheel_visibility_regression(
             *payload, *mesh, *mesh->native_wheels, main_matrix,
+            face_orientation_matrix,
             body_bounds->minimum.z, *drive_trace, grid->grid(),
             stable_anchor_target)) {
-        return fail("DAT wheel depth ordering did not keep only the near-side pair visible");
+        return fail("projected face/depth visibility lost a front or rear wheel");
     }
     if (!trace_full_turn_wheel_visibility(
             *payload, *mesh, *mesh->native_wheels, main_matrix,
+            face_orientation_matrix,
             body_bounds->minimum.z, grid->grid(), stable_anchor_target)) {
         return fail("DAT wheel occlusion failed during a full heading sweep");
     }
     if (!trace_driven_full_turn_wheel_visibility(
             *payload, *mesh, *mesh->native_wheels, main_matrix,
+            face_orientation_matrix,
             body_bounds->minimum.z, grid->grid(), stable_anchor_target)) {
-        return fail("near-side wheels did not remain visible during a driven 360-degree turn");
+        return fail("wheel coverage failed during the driven 360-degree diagnostic");
     }
     const auto runs_result = mcr::render::build_native_visibility_runs(
         grid->grid(), {285, 202, 370, 238}, 5143, 1925);

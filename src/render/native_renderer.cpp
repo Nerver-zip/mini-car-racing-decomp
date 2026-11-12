@@ -1116,33 +1116,6 @@ struct NativeRenderer::Impl {
              face_index < scene->scanline_faces.size(); ++face_index) {
             face_order.push_back(face_index);
         }
-        std::array<bool, 5U> visible_wheel_groups{};
-        visible_wheel_groups.fill(true);
-        if (race_projection_enabled && scene->wheel_instance_count == 4U &&
-            static_cast<std::size_t>(scene->wheel_projection_base) + 64U <=
-                native_projection->vertices.size()) {
-            std::array<std::int64_t, 5U> wheel_depth_sums{};
-            for (std::size_t group = 0U; group < 4U; ++group) {
-                for (std::size_t vertex = 0U; vertex < 16U; ++vertex) {
-                    const auto vertex_index =
-                        static_cast<std::size_t>(scene->wheel_projection_base) +
-                        group * 16U + vertex;
-                    wheel_depth_sums[group + 1U] +=
-                        native_projection->vertices[vertex_index].z_16_16;
-                }
-            }
-            // The two lateral sides are wheel groups 1/3 and 2/4. Only draw
-            // the pair with greater projected depth; the other pair leaks
-            // past the body silhouette at diagonal headings. This is a
-            // viewer visibility rule, not recovered native culling.
-            const auto side_13_depth = wheel_depth_sums[1U] + wheel_depth_sums[3U];
-            const auto side_24_depth = wheel_depth_sums[2U] + wheel_depth_sums[4U];
-            const bool side_13_nearer = side_13_depth >= side_24_depth;
-            visible_wheel_groups[1U] = side_13_nearer;
-            visible_wheel_groups[3U] = side_13_nearer;
-            visible_wheel_groups[2U] = !side_13_nearer;
-            visible_wheel_groups[4U] = !side_13_nearer;
-        }
         if (race_projection_enabled) {
             const auto average_projected_depth = [&](const ScanlineCpuFace& face) {
                 std::int64_t sum = 0;
@@ -1156,15 +1129,20 @@ struct NativeRenderer::Impl {
                 return static_cast<std::int32_t>(
                     sum / static_cast<std::int64_t>(face.corner_count));
             };
-            // Keep body and generated tire faces in one average-depth painter
-            // order. A separate wheel pass drew the far-side pair through the
-            // body; interleaving lets the body occlude them in this view.
+            // FUN_00414140 uses a bottom-up merge sort on the integer average
+            // projected depth. Its strict '<' comparison takes the right run
+            // first on equal depths, so equal-depth faces are ordered by
+            // descending submission index. Match that tie rule: it affects
+            // overlapping tire/body spans. The source path has no per-pixel Z.
             std::stable_sort(face_order.begin(), face_order.end(),
                 [&](std::size_t left, std::size_t right) {
-                    return average_projected_depth(
-                               scene->scanline_faces[left]) <
-                           average_projected_depth(
-                               scene->scanline_faces[right]);
+                    const auto left_depth = average_projected_depth(
+                        scene->scanline_faces[left]);
+                    const auto right_depth = average_projected_depth(
+                        scene->scanline_faces[right]);
+                    return left_depth == right_depth
+                        ? left > right
+                        : left_depth < right_depth;
                 });
         }
 
@@ -1175,12 +1153,17 @@ struct NativeRenderer::Impl {
         const auto face_raster_start = profiling_enabled
             ? std::chrono::steady_clock::now()
             : std::chrono::steady_clock::time_point{};
+        const bool native_face_culling_available = race_projection_enabled &&
+            native_projection->native_face_visibility.size() ==
+                scene->scanline_faces.size();
         for (const auto face_index : face_order) {
             const auto& face = scene->scanline_faces[face_index];
-            if (face.wheel && (!show_native_wheels ||
-                (race_projection_enabled && face.wheel_id >= 1U &&
-                 face.wheel_id <= 4U &&
-                 !visible_wheel_groups[face.wheel_id]))) continue;
+            if (face.wheel && !show_native_wheels) continue;
+            if (backface_culling && !reverse_scanline_winding &&
+                native_face_culling_available &&
+                native_projection->native_face_visibility[face_index] == 0U) {
+                continue;
+            }
             std::array<NativeProjectedVertex, 4> projected{};
             std::array<ScreenPoint, 4> screen{};
             bool projectable = true;
@@ -1263,7 +1246,8 @@ struct NativeRenderer::Impl {
             }
             if (!projectable) continue;
 
-            if (backface_culling) {
+            if (backface_culling &&
+                (!native_face_culling_available || reverse_scanline_winding)) {
                 const auto area_top_down =
                     (screen[1].x - screen[0].x) *
                         (screen[2].y - screen[0].y) -
@@ -1318,7 +1302,10 @@ struct NativeRenderer::Impl {
                     const auto pixel = static_cast<std::size_t>(span.y) *
                         static_cast<std::size_t>(render_width) +
                         static_cast<std::size_t>(x);
-                    if (*interpolated_depth > depth[pixel]) continue;
+                    if (!race_projection_enabled &&
+                        *interpolated_depth > depth[pixel]) {
+                        continue;
+                    }
 
                     std::uint16_t run_code = 0;
                     if (race_projection_enabled && race_visibility) {
@@ -1355,7 +1342,9 @@ struct NativeRenderer::Impl {
                                  scene->scanline_palette[palette_offset + 2U]};
                     }
                     covered[pixel] = 1U;
-                    depth[pixel] = *interpolated_depth;
+                    if (!race_projection_enabled) {
+                        depth[pixel] = *interpolated_depth;
+                    }
                     supersample_pixels[pixel] =
                         pack_native_rgb_to_16(pixel_format, color);
                 }

@@ -408,6 +408,7 @@ if(MCR_BUILD_TESTS)
                 "${MCR_DAT_ASSET}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-projected-body-vertices.bin"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-body-matrix-204.bin"
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-body-matrix-244.bin"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace")
       add_test(NAME course-candidate-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"

@@ -210,9 +210,12 @@ immutable captured quad using an inferred mode-1 matrix basis and
 `A R(theta) A^-1`; it preserves the zero-pose MCR-08 footprint without
 accumulating transforms. In the mode-1 compositor, every packed RGB565 slot is
 rewritten on every frame, with zero for uncovered pixel pairs, because the
-resolve scans the full buffer. The drive compositor selects one projected-near
-front/rear tire pair, orders body and wheel faces by average projected depth,
-then applies per-pixel depth; this remains a viewer visibility approximation.
+resolve scans the full buffer. The race compositor applies the traced signed
+face-group matrix and normal-dot gate, then painter-sorts surviving body and
+wheel faces by average projected depth. It does not use a per-pixel depth
+buffer for race frames. The transform inputs, normal preparation, shading,
+scanline details and dynamic rotated-pose behavior remain approximations; see
+[MCR-09 comparison](COMPARISON.md#mcr-09-drivable-a1-simulation).
 Same-sized background updates reuse the renderer texture. An opt-in profiler
 reports CPU scanline stages, asynchronous GPU draw intervals, upload-call time
 and swap time. Raster scale, fixed heading offset, wheel rounding and moving-shadow

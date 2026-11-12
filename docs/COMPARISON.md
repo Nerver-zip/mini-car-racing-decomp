@@ -98,18 +98,50 @@ from the captured quad through an inferred matrix-conjugated pose. A DAT-derived
 axle-midpoint anchor keeps the body and shadow attached during rotation while
 preserving the captured zero pose and stationary footprint. The native
 renderer refreshes uncovered packed pixels each frame; its sequential-pose
-regression passes with the shadow both disabled and enabled. In the drive view,
-the renderer selects the tire pair with greater projected group depth and
-depth-tests that pair against the body. A nine-heading sweep checks that the
-visible side switches around a full turn without drawing all four groups at
-once. A native fixed-position render sweep at 0° through 360° in 45° steps
-shows the near-side pair at the side-on poses; its 0° and 360° 640×460 images
-are pixel-identical. A separate 1,086-tick driven sweep reaches 360.025° and
-keeps one front and rear wheel group in the unmasked projection at each tested
-10° sample. The inferred course mask suppresses both wheels at one 80.08°
-off-road sample; at 90° both groups remain visible under the mask. This is a
-native viewer visibility approximation; original wheel-side culling and
-full-frame parity remain unverified. DAT 261 gives a wheelbase estimate of
+regression passes with the shadow both disabled and enabled.
+
+The original rendering path was traced in the pinned executable. `FUN_00413e40`
+(RVA `0x13e40`, Evidence `ev_7b013c2caacf256732b699ba447896de0f9a1c9d144d4767026400bfbe6af3db`)
+reads the signed face marker at `0x413ea3`, prepares its group matrix through
+`FUN_00416470` at `0x413ebc`, applies the signed normal dot and arithmetic shift
+at `0x413eed`, and applies the high-nibble face exception before rejecting
+backfaces. `FUN_00414140` (RVA `0x14140`, Evidence
+`ev_270d1a3fb5248eb84c4e3ac0ddd41c69ce8980a02e4fd7eadd7f56222b0f6a19`)
+orders visible faces by integer average projected depth for span painting;
+the original race path does not use a per-pixel Z buffer. These traces use the
+hash-pinned EXE named above. The native path now implements an approximation
+of this face gate and painter order, replacing the unsupported whole-side
+selector and race-frame Z test.
+
+The actual comparison remains limited. The black resolution margins were
+cropped before visual review. The original start and moving side crops show two
+main tires; the corresponding native start and stationary side crops also
+show two, while body shape, scale, shading, shadow and edge detail visibly
+differ. The poses and cameras are not frame-matched, so this is a wheel-count
+sanity check only. The stationary native sweep from 0° through 360° in 45°
+steps requires two substantial tire regions at the seven oblique/side headings
+and none at the two end-on headings. At 45°, all four groups still own 8–20
+pixels; at 225°, they own 4–10. The zoomed native end-on crops show no
+recognizable tire discs, but the fragments are still rendered. A region must
+own at least 40 logical pixels to count as substantial, so this threshold can
+hide small artifacts and cannot establish original visibility. At the 90° and
+270° views, one substantial group per axle remains.
+
+A separate 1,086-tick native drive reaches 360.025° and leaves the A1 road.
+Its corrected cropped Xvfb images show two main tires in the sampled side
+poses. The earlier 20° report of three substantial wheel groups was caused by
+using raw DAT face byte +31 as a runtime marker, which rotated and culled body
+faces. The traced marker mapping now uses zero for source faces and 1–4 for
+generated wheel faces; the same-tick crop restores the body, and the current
+native 37-sample sweep reports at most two substantial regions. A 40-logical-
+pixel owner threshold remains a native heuristic, not an original visibility
+rule. The original has no frame-matched 360° capture. The separate original
+Up+Left side-view sample and current corrected native side pose both show two
+tire discs, while body silhouette, scale, perspective, shading, shadow and edge
+detail differ. The native circle leaves the road. Native 0°/360° equality establishes loop
+closure only; rotated original wheel visibility, course following and full-
+frame parity remain unverified.
+DAT 261 gives a wheelbase estimate of
 8.7593 map units. Tire radius is estimated by applying that same scale to the
 DAT radius-to-axle-span ratio, yielding 1.0094 map units. The projected vertical
 ring RMS is 1.0671 units but mixes vertical/lateral projection and is not a

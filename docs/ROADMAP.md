@@ -526,12 +526,23 @@ fidelity item. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
       use the DAT axle span for wheelbase, the DAT radius-to-axle-span ratio for
       tire radius, and a short fixture covering acceleration, both turns,
       steering release and reset.
-- [x] Keep the projected-near A1 front/rear tire pair visible with a tested
-      native depth approximation through fixed and driven 360° sweeps. The
-      course mask clips the pair at one off-road 80° sample; side-on 90° and
-      270° samples retain both. Compare full-clear/direct-overwrite timing on
-      Xvfb and Iris Xe paths. Xvfb is a virtual window, not physical display
+- [x] Trace the pinned renderer's per-face normal gate and average-depth
+      painter order, replace the unsupported projected-near tire selector and
+      race-frame Z test, and check stationary plus driven native 360° poses.
+      The `FUN_00416470` group transform follows the traced Z-pivot, X-spin,
+      odd-group X-reflection and front-pair Z-steering order. Cropped stationary
+      side poses retain one substantial wheel group per axle using a 40-pixel
+      owner-area heuristic. The former driven 20° three-group result came from
+      using raw DAT byte +31 instead of the runtime face marker; correcting it
+      restores the body in that frame. The native driven turn leaves the road,
+      and original rotated-pose behavior remains unverified. Compare
+      full-clear/direct-overwrite timing
+      on Xvfb and Iris Xe paths; Xvfb is a virtual window, not physical display
       validation.
+- [ ] Capture a frame-matched original/native side and oblique pose before
+      claiming rotated wheel visibility or full vehicle-image parity. The
+      available original captures show two tires but use different poses and
+      cameras, and the bounded runtime trace produced no numeric state sample.
 - [ ] Complete the owner's manual handling, curve-following, shadow and
       keyboard review before recommending merge.
 

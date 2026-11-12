@@ -171,14 +171,18 @@ projection, camera mapping, shadow pose and incremental-raster equivalence have
 focused render-data tests. Canonical DAT-dependent tests use the locally
 available pinned assets.
 
-The original/native comparison remains qualitative. The original Up run
-establishes forward movement, visible scene progression and changing wheel
-spin, but has no numeric vehicle or camera state. No original brake, reverse or
-steering trace has yet been captured. Two native wall-clock trials at different
-window sizes produced different tick totals because their input holds and frame
-stalls were not synchronized; they do not establish resolution independence.
-The fixed-tick unit test is the current evidence for render-schedule
-independence.
+The original/native comparison remains qualitative. The earlier original Up
+run establishes forward movement, visible scene progression and changing
+wheel spin, but has no numeric vehicle or camera state. A later isolated
+original run sent Up+Left for 40 seconds and captured the car after it moved
+around A1; its side-view crop shows two tire discs. The input log confirms the
+keys and duration, but no heading, position or camera values were sampled, so
+it does not establish a 360-degree vehicle yaw or match a native replay. No
+original brake, reverse or steering-state trace has been captured. Two native
+wall-clock trials at different window sizes produced different tick totals
+because their input holds and frame stalls were not synchronized; they do not
+establish resolution independence. The fixed-tick unit test is the current
+evidence for render-schedule independence.
 
 An instrumentation run on 2026-11-11 used the isolated 640×460 Xvfb display and
 Mesa llvmpipe renderer with no screenshots during input. Across 201 frames, the
@@ -399,70 +403,129 @@ headings (four transitions) with shadow disabled and enabled, compares each
 frame with an independent current-pose render and a background-only render, and
 checks that previous-pose-only samples equal the current background. The
 shadow-on case also verifies samples where the shadow crosses old body pixels.
-The same renderer test checks painter ordering across all four wheel groups,
-including far-side occlusion. The MCR-08 539-pixel stationary shadow footprint
-and its mask checksum remain covered by the canonical local-asset capture test.
+A separate synthetic generic-renderer test checks depth-buffer occlusion
+between a body and four wheel groups. It does not model the race compositor or
+validate original wheel visibility. The MCR-08 539-pixel stationary shadow
+footprint and its mask checksum remain covered by the canonical local-asset
+capture test.
 
-### Wheel occlusion correction
+### Wheel visibility: source trace and visual correction
 
-The preceding follow-up changed the renderer to draw all generated tire faces
-after all body faces. That forced the far-side tires through the body. Its
-regression test then required all four groups to remain visible, so it encoded
-the visual bug as the expected result. The user's screenshots exposed the
-mistake. The pinned-game screen capture from run
-`20261111T034652Z-128359` (local-only
-`analysis/raw/runtime-traces/mcr03/followup/20261111T034652Z-128359/screen.png`)
-shows the near-side front and rear tires, with the far-side pair hidden by the
-body.
+The earlier MCR-09 follow-up claimed a full-turn wheel fix using native-only
+screenshots and an incorrect wheel-owner proxy. Draft PR #12 is still open,
+with zero GitHub reviews; it was not formally approved. The prior report was
+overconfident because it did not compare rotated poses to the original and did
+not catch the body-face culling error described below. The user's cropped
+screenshots correctly exposed that gap.
 
-Restoring a single average-Z face order fixed the straight view, but a 45°
-projection sweep still showed pixels from all four groups. The drive renderer
-now chooses the lateral pair with the greater average projected depth (groups
-1/3 or 2/4) and resolves per-pixel projected depth between that pair and the
-body. This is an explicit viewer visibility approximation; it does not recover
-the original wheel-side culling or face order.
+The source trace targets the pinned `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT
+SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+Ghidra evidence for `FUN_00413e40` (RVA `0x13e40`, Evidence
+`ev_7b013c2caacf256732b699ba447896de0f9a1c9d144d4767026400bfbe6af3db`)
+shows the signed face marker read at VA `0x413ea3`; the routine prepares the
+marker-specific matrix through `FUN_00416470` at `0x413ebc`. At `0x413eed` it
+dots the signed-byte normal with the matrix's third row, applies arithmetic
+shift-right by 7, then checks the high-nibble face exception before rejecting
+a still-negative face. For surviving faces, it stores integer average
+projected depth (triangles divide by 3; quad division uses signed
+truncation-toward-zero) in the face record. `FUN_00416470` (RVA `0x16470`,
+Evidence `ev_22405e2f0e66ad09addfe2758eb605d8670377b63dcebc53233f532486ed8127`)
+uses the captured group fields, reflection and steering/spin fields. Its
+instruction order is translate Z by the negative selected `+0x2c4/+0x2c8`
+value, rotate X by negative `+0x288`, translate Z back, reflect odd group
+markers across X, and rotate Z by `+0x284` only for markers below 3. It then
+applies the static wheel placement and composes the base matrix. This is a
+Z-pivot translation, not conjugation by a Z angle. `FUN_004252c0` (RVA
+`0x252c0`, Evidence `ev_b05a45a794c0ae31f5b13524901a47b61284c52a2b9b75447719a2e630633903`)
+confirms the rotation formulas. In the B1 sample from run
+`20261110T223240Z-89518`, `+0x284/+0x288` were zero and `+0x2c4/+0x2c8`
+were `0.31f`; the `+0x244` matrix hash is
+`ed869969bce8c4e19da704f33c14299bf8b40971c28a708e895156ec6a0d9669`.
+The source-face marker mapping is now traced. `FUN_00417ae0` (RVA `0x17ae0`,
+Evidence `ev_28912aef88d58f34cbe791cc0a7dadb96b73e822b7e8b14415ac8b29be42f2ea`)
+initializes runtime face `+0x31` to zero at instruction `0x417ccc`. The raw
+DAT face byte `+31` is not the runtime marker. `FUN_00415ec0` (RVA `0x15ec0`,
+Evidence `ev_4dac1dc437444992a11a6b178a4afe240602f19a1a3f08578a6580b918a990b2`)
+assigns markers 1-4 at `+0x31` to generated wheel faces, beginning at
+instruction `0x41606a`. The native code had used raw DAT byte `+31` for body
+faces; at driven 20° this rotated and culled much of the body. The renderer
+now uses marker 0 for DAT source faces and wheel IDs 1-4 for generated wheel
+faces. A same-tick cropped A/B at tick 240 shows the body restored. A focused
+regression also checks that steering and wheel spin do not change the body
+face-gate mask.
 
-The canonical DAT test checks the ordinary straight/left/right/reset/turn
-replay poses under the A1 visibility rows, then sweeps fixed vehicle headings
-at 0°, 45°, 90°, 135°, 180°, 225°, 270°, 315° and 360°. Exactly one front and
-one rear group remain visible at each sample; the selected pair is groups 2/4
-at 0°, 270°, 315° and 360°, and groups 1/3 at 45° through 225°. Every group
-has winding-pass faces, and the A1 mask leaves the selected pair visible. All
-198 zero-pose body and wheel projection records continue to match the local
-reference capture.
+The native face-gate composition now uses the traced Tz/Rx/Tz/reflect/steer
+order. The two `0.31f` pivot values come from one captured pose; live values
+are not available, so nonzero-angle culling remains an approximation.
+`FUN_00414140` (RVA `0x14140`, Evidence
+`ev_270d1a3fb5248eb84c4e3ac0ddd41c69ce8980a02e4fd7eadd7f56222b0f6a19`)
+orders visible faces by average depth for painter-style spans. This race path
+has no per-pixel Z buffer.
 
-A native fixed-position render sweep captures one-tick, zero-speed poses at
-0°, 45°, 90°, 135°, 180°, 225°, 270°, 315° and 360° on an isolated X11/Xvfb
-llvmpipe display. The captures are 640×460 game canvases, without the unused
-display margins. The side-on 90° and 270° images retain the near-side front and
-rear tires; the 0° and 360° images are pixel-identical. The cropped montage is
-`analysis/raw/mcr09-followup/wheel-visibility-360-check/fixed-position-360-car-montage.png`.
+The native race path applies a reconstructed per-face normal gate using the
+captured `+0x244` basis and the traced runtime markers, then sorts body and
+wheel faces by average projected depth. This replaces the unsupported
+lateral-pair selector and the race-frame Z buffer. It remains a partial
+reconstruction: live dynamic matrix values, per-face color/lighting, scanline
+details and rotated original behavior have not been compared against
+same-frame game output. The generic renderer's separate synthetic Z-buffer
+test does not validate race visibility.
 
-A second native replay holds throttle and maximum-left steering for 1,086 ticks
-at 120 Hz. It reaches an unwrapped heading of 6.2836 radians (360.025°), ends
-within 0.019 map units of its start, and travels 150.7917 map units along its
-inferred circular path. The asset regression samples that driven path every 10°
-(37 samples) and keeps one front and one rear group visible in the unmasked
-compositor at every sample; minimum logical coverage is 13 and 15 pixels. At
-the exact side-on 90° pose (tick 466), both groups remain visible through the
-A1 visibility mask (25 and 32 logical pixels). At tick 439 / 80.08°, the same
-mask hides the pair even though the unmasked compositor retains 26 and 32
-pixels. Under the inferred plane-to-raster mapping, that sample lands on a
-green/barrier region rather than the road. This is an off-road visibility-mask
-limitation in the maximum-steer diagnostic, not a loss of wheel geometry at the
-side-on pose. Full-size and cropped captures, trace, and per-tick diagnostics
-are local-only under
-`analysis/raw/mcr09-followup/wheel-visibility-360-check/`. The maximum-steer
-path leaves the track; these captures do not establish course following or
-original-physics fidelity. The original screen capture remains one pose and
-does not establish turn-specific original wheel behavior.
+The image review cropped the unused black resolution margins. In the original
+start-pose capture at
+`analysis/raw/runtime-traces/mcr03/followup/20261111T034652Z-128359/screen.png`,
+the car shows two main tires. The native 0° crop also shows two, in roughly
+similar positions, but differs in body scale, shading, shadow and edge detail.
+A separate original moving side-view in run
+`20261112T185005Z-1103054` also shows two tires. These observations are not
+frame-locked comparisons. That run's Up+Left input log records a 40-second
+hold, but its captures do not provide a vehicle heading or prove a 360° yaw.
+There is no original fixed-position 360° capture in the evidence.
+The older cropped start-pose comparison is
+`analysis/raw/mcr09-followup/native-face-orientation-244-stationary-yaw-fixed/original-vs-native-start-pose.png`.
+A current local side comparison is
+`analysis/raw/mcr09-followup/wheel-group-marker-correction/pinned-original-vs-corrected-native-side.png`.
+Its original panel is the pinned run `20261112T185005Z-1103054` at runner
+second 160 after an Up+Left hold; its native panel is the corrected 315° pose.
+Both crops show two tire discs, but they are not synchronized and use
+different cameras and course positions. This supports only a coarse wheel-count
+check, not pose or pixel parity.
 
-The synthetic renderer regression now assigns two wheel groups behind and two
-in front of the body, then checks that depth ordering hides the far pair and
-keeps the near pair. It no longer rewards always-on-top tires. Native Release
-captures for straight/left/right poses remain under ignored
-`analysis/raw/mcr09-followup/wheel-visibility/`; they are native reconstructions,
-not frame-matched original renders.
+The stationary native yaw sweep from 0° to 360° in 45° steps shows two large
+tire regions at 0°, 90°, 135°, 180°, 270°, 315° and 360°; the end-on 45° and
+225° views show no large tire region. At 45°, however, all four groups retain
+8–20 owner pixels; at 225° they retain 4–10. The zoomed output shows no
+recognizable tire discs in those end-on poses, but the fragments remain in the
+native output. The asset check calls a group substantial at 40 logical pixels
+after the A1 mask. This avoids counting a few painter-order scanline slivers as
+whole tires, but it cannot establish what the original displays. The 90° and
+270° views retain one substantial group per axle. This threshold is a visual
+proxy, not a recovered game rule. The
+current cropped montage is local-only at
+`analysis/raw/mcr09-followup/native-face-orientation-244-stationary-yaw-fixed/stationary-360-car-zoom.png`.
+
+The driven 1,086-tick replay reaches 360.025° and its corrected cropped Xvfb
+capture contains nine sampled headings at
+`analysis/raw/mcr09-followup/wheel-group-marker-correction/driven-full-turn-car-crops.png`.
+It leaves the A1 road. At 90° and 270°, the native coverage reports one
+substantial group per axle. The earlier 20° result of three substantial groups
+was invalid: body faces were using raw DAT byte `+31` as a runtime wheel-group
+marker. After restoring the traced source-face marker 0, the same-tick crop
+shows the body again, and the 37-sample sweep reports at most two substantial
+wheel regions. The 40-logical-pixel threshold is still only a native owner-mask
+heuristic; it does not reproduce the original visibility rule. The original
+0°/360° equality claim is withdrawn as a fidelity result; it establishes
+native loop closure only.
+
+The cropped original and corrected native start/side images show two main tire
+discs in each, but body scale, silhouette, camera perspective, shading, shadow
+and edge detail visibly differ. They are separate poses and cameras. The PR's
+360° montage is native output only; it has no original comparison, and the
+native vehicle leaves the road. Therefore the source-marker correction fixes
+one demonstrated native bug, not the broader visual or driving mismatch.
+Original rotated-pose parity, exact tire visibility and course following
+remain unverified.
 
 ### Coordinate and handling coherence
 

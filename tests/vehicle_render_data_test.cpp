@@ -484,7 +484,7 @@ int main() {
         ok &= check(false, "mode-1 body projection accepts source geometry");
     }
     mcr::render::NativePickerProjection captured_race_bounds{
-        {}, {-70, -28, 170, 36}};
+        {}, {-70, -28, 170, 36}, {}, {}};
     ok &= check(mcr::render::apply_native_main_viewport_mode1(
                     captured_race_bounds, 640, 460, 320, 230) &&
                     captured_race_bounds.bounds.x_origin == 285 &&
@@ -493,7 +493,7 @@ int main() {
                     captured_race_bounds.bounds.height == 36,
                 "mode-1 main-view placement reproduces the captured A1 body rectangle from renderer screen offsets");
     mcr::render::NativePickerProjection race_left_top_clipped{
-        {{65'536, 0, 10}}, {-6, -3, 30, 20}};
+        {{65'536, 0, 10}}, {-6, -3, 30, 20}, {}, {}};
     ok &= check(mcr::render::apply_native_main_viewport_mode1(
                     race_left_top_clipped, 100, 100, 0, 0) &&
                     race_left_top_clipped.bounds.x_origin == 0 &&
@@ -504,7 +504,7 @@ int main() {
                     race_left_top_clipped.vertices[0].y == 7,
                 "mode-1 main-view clipping translates vertices at the left and top edges");
     mcr::render::NativePickerProjection race_right_bottom_clipped{
-        {{65'536, 0, 5}}, {180, 95, 40, 30}};
+        {{65'536, 0, 5}}, {180, 95, 40, 30}, {}, {}};
     ok &= check(mcr::render::apply_native_main_viewport_mode1(
                     race_right_bottom_clipped, 100, 100, 0, 0) &&
                     race_right_bottom_clipped.bounds.x_origin == 90 &&
@@ -514,7 +514,7 @@ int main() {
                 "mode-1 main-view clipping limits the right and bottom extents");
 
     mcr::render::NativePickerProjection placed_projection{
-        {{65'536, 0, 5}}, {4, 6, 40, 30}};
+        {{65'536, 0, 5}}, {4, 6, 40, 30}, {}, {}};
     ok &= check(mcr::render::apply_native_picker_viewport_mode2(
                     placed_projection, 32, 24, 3, 2) &&
                     placed_projection.bounds.x_origin == 5 &&
@@ -525,7 +525,7 @@ int main() {
                     placed_projection.vertices[0].y == 5,
                 "native mode-2 viewport placement halves doubled offsets into logical bounds");
     mcr::render::NativePickerProjection left_top_clipped{
-        {{65'536, 0, 10}}, {6, 8, 30, 28}};
+        {{65'536, 0, 10}}, {6, 8, 30, 28}, {}, {}};
     ok &= check(mcr::render::apply_native_picker_viewport_mode2(
                     left_top_clipped, 32, 24, -5, -6) &&
                     left_top_clipped.bounds.x_origin == 0 &&
@@ -536,7 +536,7 @@ int main() {
                     left_top_clipped.vertices[0].y == 6,
                 "native mode-2 left and top clipping translates vertices and trims even extents");
     mcr::render::NativePickerProjection right_bottom_clipped{
-        {{65'536, 0, 5}}, {6, 4, 40, 30}};
+        {{65'536, 0, 5}}, {6, 4, 40, 30}, {}, {}};
     ok &= check(mcr::render::apply_native_picker_viewport_mode2(
                     right_bottom_clipped, 20, 16, 0, 0) &&
                     right_bottom_clipped.bounds.x_origin == 3 &&
@@ -547,7 +547,7 @@ int main() {
                     right_bottom_clipped.vertices[0].y == 5,
                 "native mode-2 right and bottom clipping limits intermediate dimensions");
     mcr::render::NativePickerProjection negative_odd_half{
-        {{65'536, 0, 10}}, {-1, -1, 30, 30}};
+        {{65'536, 0, 10}}, {-1, -1, 30, 30}, {}, {}};
     ok &= check(mcr::render::apply_native_picker_viewport_mode2(
                     negative_odd_half, 32, 24, 0, 0) &&
                     negative_odd_half.bounds.x_origin == 0 &&
@@ -558,7 +558,7 @@ int main() {
                     negative_odd_half.vertices[0].y == 10,
                 "native mode-2 negative odd half-coordinates truncate toward zero");
     mcr::render::NativePickerProjection odd_clipped_extent{
-        {{65'536, 0, 10}}, {-3, -3, 30, 30}};
+        {{65'536, 0, 10}}, {-3, -3, 30, 30}, {}, {}};
     ok &= check(mcr::render::apply_native_picker_viewport_mode2(
                     odd_clipped_extent, 32, 24, 0, 0) &&
                     odd_clipped_extent.bounds.width == 28 &&
@@ -567,7 +567,7 @@ int main() {
                     odd_clipped_extent.vertices[0].y == 7,
                 "native mode-2 negative clipping restores even intermediate extents");
     mcr::render::NativePickerProjection outside_view{
-        {{0, 0, 0}}, {4, 4, 8, 8}};
+        {{0, 0, 0}}, {4, 4, 8, 8}, {}, {}};
     ok &= check(!mcr::render::apply_native_picker_viewport_mode2(
                     outside_view, 10, 10, 12, 12) &&
                     outside_view.bounds.width < 1 &&

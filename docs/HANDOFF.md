@@ -31,11 +31,21 @@ eGames Mini Car Racing remains out of scope
   zero-angle vehicle and view now drive the mode-1 projection; all 198 body
   and wheel vertices reproduce the captured transformed coordinates. Other
   selections reuse that view as a diagnostic, not an observed race pose.
-  The A1 native viewer chooses the projected-near tire pair and depth-tests
-  it against the body, so the far-side pair stays hidden through a full yaw
-  sweep. This is a viewer visibility approximation. A1 course runs and the
-  captured stationary ground footprint are integrated; other face visibility
-  and per-face lighting remain approximations. See
+  The native race renderer now uses a partial reconstruction of the traced
+  face path: signed face-group markers select a matrix for the
+  `FUN_00413e40` normal-dot gate, then visible faces are painter-sorted by
+  average projected depth. A source-marker bug found during visual review was
+  corrected: body DAT faces use runtime group marker 0, while generated wheel
+  faces use markers 1–4. The correction restores the body in the same driven
+  20° frame where it had been culled. Cropped original and corrected native
+  start/side images show two main tire discs, but body silhouette, scale,
+  perspective, shading, shadow and edge detail visibly differ. The original
+  side image was captured after a separate 40-second Up+Left input; no matching
+  original heading or camera state was recorded. The native driven 360° circle
+  leaves the A1 road and has no original comparison. At the native 45° and
+  225° end-on poses, all four groups retain small owner-mask fragments even
+  though the zoomed crops show no complete tire discs. This fixes one native
+  body-culling bug; wheel visibility parity remains open. See
   [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 
 - `mcr_race_viewer --drive` provides a playable A1 scene with the canonical
@@ -51,8 +61,9 @@ eGames Mini Car Racing remains out of scope
   pose, offsets and stationary footprint. The simulator uses geometry-derived
   wheelbase/radius estimates; movement scale, camera heading offset and handling
   coefficients remain inferred. The renderer writes zero into uncovered
-  packed RGB565 slots each frame, removing prior-pose pixels, and selects and
-  depth-tests the projected-near tire pair. Only
+  packed RGB565 slots each frame, removing prior-pose pixels. Wheel faces use
+  a partial reconstruction of the traced per-face normal gate and
+  average-depth painter path. Only
   forward movement has a confirmed original runtime observation. Numeric
   original fields and handling calibration remain unresolved. Three bounded
   runtime attempts returned no live values; the latest player-filtered
@@ -201,12 +212,22 @@ The MCR-09 follow-up is in Draft pending the owner's manual test on Arch Linux
 with the Intel Iris Xe. The Release geometry-coherence fixture checks straight
 acceleration, both turn directions, steering release, a sustained turn and
 reset. The renderer regression alternates poses with shadow both disabled and
-enabled. The canonical DAT test checks the projected-near front/rear pair at
-nine fixed headings from 0° through 360° and during a 1,086-tick driven turn
-sampled every 10°. At the side-on 90° and 270° poses the pair remains visible.
-The A1 visibility mask clips the pair at one 80.08° sample where this
-maximum-steer path is off-road; the unmasked wheel projection still contains
-both tires. A Release A/B comparison measured
+enabled. The canonical DAT test exercises the traced per-face normal gate and
+average-depth painter at nine stationary headings from 0° through 360°; it
+counts only wheel groups that own at least 40 logical pixels, and the 90° and
+270° samples require one substantial group per axle. A separate 1,086-tick
+native circle reaches 360.025° but leaves the A1 road. The old 20° three-group
+result came from treating raw DAT byte +31 as a runtime marker; the corrected
+marker restores the body, and the native sweep now has at most two substantial
+wheel regions. At end-on 45° and 225°, each group still owns a few pixels;
+the zoomed native crops show no complete tire discs, but no matched original
+end-on image is available. The owner-mask heuristic does not establish
+actual-game visibility. The original side capture follows a separate 40-second Up+Left
+input and has no matching heading or camera sample. The cropped comparison
+shows differences in body silhouette, scale, perspective, shading, shadow and
+detail. No fixed-position original 360° capture exists. The A1 visibility mask
+clips the wheels at one 80.08° off-road sample. A
+Release A/B comparison measured
 full-clear/direct-write means of 17.51/17.74 and 17.34/17.27 ms per frame in
 Xvfb's virtual X11 window
 at 640×460/1280×800, and 5.93/5.33 and 5.38/5.48 ms in Iris Xe offscreen

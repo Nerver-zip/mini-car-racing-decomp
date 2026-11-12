@@ -65,6 +65,12 @@ constexpr std::array<std::uint32_t, 16U> captured_a1_main_matrix_bits{
     0x413b1cdfU, 0xc13b1cdfU, 0x40c0a031U, 0x00000000U,
     0x00000000U, 0x00000000U, 0x00000000U, 0x3f800000U,
 };
+constexpr std::array<std::uint32_t, 16U> captured_a1_face_orientation_matrix_bits{
+    0x3f3504f3U, 0x3f3504f3U, 0x00000000U, 0x00000000U,
+    0xbe77a627U, 0x3e77a627U, 0x3f708fb2U, 0x00000000U,
+    0x3f2a1a3fU, 0xbf2a1a3fU, 0x3eaf1d44U, 0x00000000U,
+    0x00000000U, 0x00000000U, 0x00000000U, 0x3f800000U,
+};
 
 struct PreparedRaceBodySource {
     render::NativeRaceBodyPreparedVertices prepared_vertices;
@@ -476,6 +482,18 @@ void print_usage(std::ostream& out, const char* executable) {
     return matrix;
 }
 
+[[nodiscard]] std::array<float, 16U> captured_a1_face_orientation_matrix() {
+    // Captured from renderer +0x244 in the same pinned A1 mode-1 sample as
+    // +0x204. The rotation-only matrix is consumed by FUN_00413e40's normal
+    // orientation gate; it is not the scaled projection matrix.
+    std::array<float, 16U> matrix{};
+    for (std::size_t index = 0U; index < matrix.size(); ++index) {
+        matrix[index] = std::bit_cast<float>(
+            captured_a1_face_orientation_matrix_bits[index]);
+    }
+    return matrix;
+}
+
 [[nodiscard]] LoadedVehicle load_vehicle(
     std::ifstream& file, const formats::DatfileIndex& index,
     std::size_t model, std::int32_t variant,
@@ -519,9 +537,11 @@ void print_usage(std::ostream& out, const char* executable) {
             }
 
             const auto main_matrix = captured_a1_main_matrix();
+            const auto face_orientation_matrix =
+                captured_a1_face_orientation_matrix();
             const auto projected_result = render::project_native_race_vehicle_zero_angle(
                 *payload, *mesh->native_wheels, main_matrix,
-                z_alignment_reference);
+                z_alignment_reference, face_orientation_matrix);
             const auto* projected =
                 std::get_if<render::NativePickerProjection>(&projected_result);
             if (projected != nullptr) {
@@ -646,11 +666,12 @@ void report_state(
                   << bounds.width << ',' << bounds.height
                   << " culling="
                   << (projected_culling_mode == 0 ? "off"
-                      : projected_culling_mode == 1 ? "normal-winding" : "reversed-winding")
-                  << " culling_evidence=normal-winding-better-on-captured-A1-crop"
+                      : projected_culling_mode == 1 ? "source-face-normal-dot"
+                                                     : "reversed-screen-winding")
+                  << " culling_evidence=FUN_00413e40-RVA-0x13e40-with-captured-0x244-matrix"
                   << " status="
                   << (canonical_a1
-                          ? "A1-zero-angle-vertex-projection-replayed;face-prep-and-pixel-parity-unverified"
+                          ? "A1-zero-angle-vertex-projection-replayed;face-gate-and-painter-approximation;full-pixel-parity-unverified"
                           : "A1-matrix-used-as-diagnostic;original-pose-and-Z-baseline-unverified")
                   << '\n';
     } else if (projection_available) {
@@ -797,7 +818,7 @@ int run(const Options& options) {
             vehicle.payload, *vehicle.mesh.native_wheels,
             captured_a1_main_matrix(),
             vehicle.prepared_race_body_source->z_alignment_reference,
-            0.0, 0.0, 0.0);
+            0.0, 0.0, 0.0, captured_a1_face_orientation_matrix());
         const auto* zero_pose = std::get_if<render::NativePickerProjection>(
             &zero_pose_result);
         if (zero_pose == nullptr || !zero_pose->reference_anchor.valid) {
@@ -891,7 +912,8 @@ int run(const Options& options) {
                 captured_a1_main_matrix(),
                 vehicle.prepared_race_body_source->z_alignment_reference,
                 state.heading_radians, state.steering_angle_radians,
-                state.wheel_rotation_radians);
+                state.wheel_rotation_radians,
+                captured_a1_face_orientation_matrix());
             const auto* pose =
                 std::get_if<render::NativePickerProjection>(&pose_result);
             if (!pose) {

@@ -12,6 +12,7 @@
 #include <memory>
 #include <numbers>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace {
@@ -139,7 +140,7 @@ void write_ppm(const std::filesystem::path& path,
     };
 }
 
-[[nodiscard]] mcr::render::VehicleMesh make_body_with_hidden_wheels() {
+[[nodiscard]] mcr::render::VehicleMesh make_body_with_wheels() {
     mcr::render::VehicleMesh mesh;
     mesh.source_vertices = {
         {-140, -80, 0}, {-140, 80, 0}, {140, 80, 0}, {140, -80, 0},
@@ -162,7 +163,7 @@ void write_ppm(const std::filesystem::path& path,
     mcr::render::NativeWheelAssembly wheels;
     for (std::size_t group = 0U; group < wheels.wheels.size(); ++group) {
         const auto wheel_id = static_cast<std::uint8_t>(group + 1U);
-        const auto x = (group % 2U) == 0U ? 200.0 : 380.0;
+        const auto x = (group % 2U) == 0U ? 40.0 : 380.0;
         const auto y = group < 2U ? 200.0 : 280.0;
         const auto vertex_base = static_cast<std::uint32_t>(group * 16U);
         const std::array<std::array<double, 3U>, 4U> corners{{
@@ -207,12 +208,13 @@ make_body_and_wheel_projection() {
     for (const auto& point : body) append(point);
 
     for (std::size_t group = 0U; group < 4U; ++group) {
-        const auto x = (group % 2U) == 0U ? 400 : 760;
+        const auto x = (group % 2U) == 0U ? 80 : 760;
         const auto y = group < 2U ? 190 : 270;
-        // Body faces use Z=1. Give the even-numbered source-side groups 1/3
-        // lower depth so the body hides them, and groups 2/4 higher depth so
-        // only the near-side pair is drawn over the body.
-        const int wheel_z = (group % 2U) == 0U ? 0 : 2;
+        // Groups 1 and 3 sit outside the body. Group 2 is in front of the
+        // body, while group 4 is behind it. A whole-side depth selector would
+        // incorrectly discard groups 1 and 3 together.
+        constexpr std::array<int, 4U> wheel_depths{0, 2, 0, 0};
+        const auto wheel_z = wheel_depths[group];
         const std::array<ProjectedPoint, 4U> corners{{
             {x, y, wheel_z}, {x, y + 40, wheel_z},
             {x + 80, y + 40, wheel_z}, {x + 80, y, wheel_z},
@@ -229,7 +231,7 @@ make_body_and_wheel_projection() {
 
 [[nodiscard]] bool run_wheel_occlusion_regression() {
     try {
-        auto mesh = make_body_with_hidden_wheels();
+        auto mesh = make_body_with_wheels();
         for (auto& face : mesh.faces) {
             // Keep the body bright so the dark generated wheel faces can be
             // identified from the rendered image without using test colors
@@ -278,7 +280,7 @@ make_body_and_wheel_projection() {
 
         std::size_t total_visible_wheel_pixels = 0U;
         for (std::size_t group = 0U; group < 4U; ++group) {
-            const auto left = (group % 2U) == 0U ? 200 : 380;
+            const auto left = (group % 2U) == 0U ? 40 : 380;
             const auto top = group < 2U ? 190 : 270;
             const auto right = left + 40;
             const auto bottom = top + 40;
@@ -300,18 +302,18 @@ make_body_and_wheel_projection() {
                     }
                 }
             }
-            const bool near_side = (group % 2U) == 1U;
-            if ((near_side && visible_wheel_pixels < 100U) ||
-                (!near_side && visible_wheel_pixels != 0U)) {
+            const bool should_be_visible = group != 3U;
+            if ((should_be_visible && visible_wheel_pixels < 100U) ||
+                (!should_be_visible && visible_wheel_pixels != 0U)) {
                 std::cerr << "wheel group " << group + 1U
-                          << " has unexpected depth visibility: visible="
+                          << " has unexpected per-pixel visibility: visible="
                           << visible_wheel_pixels << '\n';
                 return false;
             }
             total_visible_wheel_pixels += visible_wheel_pixels;
         }
-        std::cout << "PASS: depth ordering hides far-side wheels and keeps the"
-                  << " near-side pair visible; visible dark pixels="
+        std::cout << "PASS: generic renderer depth-buffer fixture hides the"
+                  << " wheel behind the body; visible dark pixels="
                   << total_visible_wheel_pixels << '\n';
         return true;
     } catch (const std::exception& error) {
@@ -401,15 +403,27 @@ make_body_and_wheel_projection() {
                     return false;
                 }
             }
-            if (pose_index == 1U) {
+            if (pose_index < 2U) {
                 if (const auto* capture_dir =
                         std::getenv("MCR_GHOSTING_CAPTURE_DIR")) {
                     const std::filesystem::path directory(capture_dir);
-                    write_ppm(directory / "sequential-pose-b.ppm", actual);
-                    write_ppm(directory / "pose-b-current-geometry-reference.ppm",
-                              expected);
-                    write_ppm(directory / "pose-b-background-reference.ppm",
-                              reference);
+                    const auto shadow_label = enable_shadow
+                        ? "shadow-enabled-" : "shadow-disabled-";
+                    const auto pose_label = pose_index == 0U
+                        ? "pose-a" : "pose-b";
+                    const auto prefix = std::string(shadow_label) + pose_label;
+                    write_ppm(directory / (prefix +
+                                           (pose_index == 0U
+                                                ? "-initial.ppm"
+                                                : "-sequential.ppm")), actual);
+                    if (pose_index == 1U) {
+                        write_ppm(directory / (prefix +
+                                               "-current-geometry-reference.ppm"),
+                                  expected);
+                        write_ppm(directory / (prefix +
+                                               "-background-reference.ppm"),
+                                  reference);
+                    }
                 }
             }
             std::vector<std::uint8_t> body_mask(
@@ -449,16 +463,46 @@ make_body_and_wheel_projection() {
                 std::size_t old_only_pixels = 0U;
                 std::size_t bad_old_pixels = 0U;
                 std::size_t shadowed_old_pixels = 0U;
+                std::vector<std::uint8_t> old_only_mask(
+                    static_cast<std::size_t>(frame_width) * frame_height * 4U,
+                    0U);
+                std::vector<std::uint8_t> old_only_residual_mask(
+                    static_cast<std::size_t>(frame_width) * frame_height * 4U,
+                    0U);
                 for (std::size_t pixel = 0U; pixel < body_mask.size(); ++pixel) {
                     if (previous_body_mask[pixel] == 0U || body_mask[pixel] != 0U)
                         continue;
                     ++old_only_pixels;
-                    if (rgb_differs(actual, reference, pixel)) ++bad_old_pixels;
+                    const bool residual = rgb_differs(actual, reference, pixel);
+                    if (residual) ++bad_old_pixels;
+                    const auto mask_offset = pixel * 4U;
+                    old_only_mask[mask_offset] = 255U;
+                    old_only_mask[mask_offset + 1U] = 255U;
+                    old_only_mask[mask_offset + 2U] = 255U;
+                    old_only_mask[mask_offset + 3U] = 255U;
+                    if (residual) {
+                        old_only_residual_mask[mask_offset] = 255U;
+                        old_only_residual_mask[mask_offset + 3U] = 255U;
+                    }
                     const auto offset = pixel * 4U;
                     if (reference[offset] != 255U ||
                         reference[offset + 1U] != 255U ||
                         reference[offset + 2U] != 255U) {
                         ++shadowed_old_pixels;
+                    }
+                }
+                if (pose_index == 1U) {
+                    if (const auto* capture_dir =
+                            std::getenv("MCR_GHOSTING_CAPTURE_DIR")) {
+                        const std::filesystem::path directory(capture_dir);
+                        const auto shadow_label = enable_shadow
+                            ? "shadow-enabled-" : "shadow-disabled-";
+                        write_ppm(directory / (std::string(shadow_label) +
+                                               "pose-a-only-mask.ppm"),
+                                  old_only_mask);
+                        write_ppm(directory / (std::string(shadow_label) +
+                                               "pose-a-only-residual-mask.ppm"),
+                                  old_only_residual_mask);
                     }
                 }
                 if (old_only_pixels < 40U || bad_old_pixels != 0U) {
