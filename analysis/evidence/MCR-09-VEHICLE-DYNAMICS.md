@@ -273,6 +273,86 @@ the one with the full HUD. Curved dark lines trailing the original car may be
 another effect and are not established as the submitted ground quad. They
 must not be used as a shadow-footprint comparison without attribution.
 
+### Owner's side-by-side: environmental and display darkening
+
+In the later owner-provided side-by-side the native window is left and the
+HUD-bearing original window is right. For an approximate background-only
+registration, translate left-image coordinates by `(649,2)` in the combined
+image. On every second pixel in `[140,600) × [150,240)`, excluding pixels
+whose left RGB channels fall outside 40–220, 9,282 eligible samples have
+median right/left channel ratios `(0.794,0.780,0.811)`; the median absolute
+channel residual after multiplying left by 0.8 is 3.2/255. This selected area
+does not include the car. The supplied combined screenshot is retained locally
+at `analysis/raw/mcr09-shadow-followup/owner-side-by-side.png`, SHA-256
+`db208bbd97558fe768897ad89ef23a3d7aa6318895e1566026b536fe53e8b22b`.
+This is evidence of a broad display-level difference in that region, not proof
+of its cause: inactive-window dimming, capture/display transfer, and game
+output have not been isolated. It cannot by itself establish car-specific
+shadow strength. The original and native images are not frame-locked.
+
+The pinned x86 and Ghidra evidence `ev_60d3d1d9462851effa3bc325da9d29da17408adcadaa6c070f62b5bc7eb37101`
+confirm that `FUN_00413e40` (RVA `0x13e40`) transforms signed face-normal
+components and, at VAs `0x413f63`–`0x413ff0`, combines them with renderer
+fields `+0x128/+0x12c/+0x130`, shifts arithmetically, clamps to 0–26, and adds
+5 for a face lighting level of 5–31. `FUN_00413450` (RVA `0x13450`) writes those fields at
+`0x4135e5`, `0x41360e`, and `0x41362d` from a separately constructed matrix;
+their live values in the owner's pose are unknown. The current viewer instead
+chooses an inferred fixed light direction. Independently, the original
+`FUN_0044c0c0` (RVA `0x4c0c0`) expands course visibility cells into row runs;
+the original face rasterizer uses their code bit 0 for level 5 and mask bits
+for suppression, as documented in MCR-08. The viewer already applies this
+partial mechanism to body spans. The road/background is drawn earlier from
+course tiles by `FUN_0044bd80` (RVA `0x4bd80`); three captured A1–A3
+background states matched the native RGB565 compositor at all 294,400 words
+before generic scene composition. Those controlled states do not prove parity
+at the owner's moving position or after display conversion.
+
+### Vehicle lighting and visibility follow-up
+
+In the owner's combined screenshot, the native background registers to DAT-0
+at approximate camera `(4826,2026)`, found by matching a 160×120 background
+patch against the decoded tile overview and refining the pixel offset. In the
+approximate car rectangle `[288,378) × [215,255)` the decoded visibility
+grid contains 3,562 code-0 pixels and 38 code-4 pixels, and no code-1 pixels.
+The local magenta code-1 overlay is
+`analysis/raw/mcr09-shadow-followup/owner-grid-overlay.png`. The screenshot
+camera and its car rectangle are inferred, and the original and native poses
+are not matched. This bounds the code-1 explanation for this particular view;
+it does not rule out vehicle face-lighting or other effects.
+
+In isolated A1 run `20261113T011738Z-1363295`, after the runner's headless
+isolation smoke and hash checks, the `FUN_00413700` return captured renderer
+fields `+0x128/+0x12c/+0x130 = (10498,10498,0)`; the same call captured the
+`+0x244` face orientation and, after `FUN_004137a0`, 318 prepared faces.
+The face-orientation SHA-256 is
+`ed869969bce8c4e19da704f33c14299bf8b40971c28a708e895156ec6a0d9669`,
+and the prepared-face SHA-256 is
+`ca1209222997a143f241c138a44a36a0eaad45ae966f8b9b58e5690a6aecec90`.
+Applying the traced `FUN_00413e40` instructions to the original signed
+normals and captured matrix reproduces all 135 statically front-facing body
+levels in this capture. The native projector reproduces the level for 132 of
+132 faces that its own gate considers visible and whose captured levels are
+in range; this is not a complete comparison of visibility or all face records.
+For example, original record 264 has a nonzero prepared normal, while its DAT
+source face has repeated vertex indices and the native gate rejects it. That
+unresolved discrepancy is not silently treated as a matching face.
+
+The drive viewer now uses those captured light fields with the current posed
+orientation and the traced signed 8.8 dot, arithmetic shifts, wrapping, and
+clamp. It keeps the course-run code-1 darkening separate and applies the flat
+wheel darkening choice as well. Reusing one stationary A1 light sample and
+the inferred moving pose is an approximation: dynamic original fields, wheel
+materials, the source of the record-264 difference, and moving frame parity
+remain unverified. A renderer regression moves code-1 runs across a body face
+in both directions and checks the cleared frame, independently of ground-quad
+darkening. An optional local capture comparison can be run with
+`MCR_FACE_LIGHT_CAPTURE=/absolute/path/to/mcr08-prepared-faces.bin ctest
+--preset dev -R native-race-projection-local-capture -V`; use the hash above.
+The integrated dev suite passed 37/37, the core suite 33/33, the updated
+renderer test passed after its final addition, and the GDB/runner unit tests
+passed 22/22. The ignored native-only comparison is
+`analysis/raw/mcr09-shadow-followup/vehicle-light-before-after.png`.
+
 The captured mode-1 A1 body occupies logical screen X `[285,370)`, centered at
 `327.5`; the stored projection width is twice the logical width. The old scene
 asked the centering helper for X `370`, which still left the body centered at

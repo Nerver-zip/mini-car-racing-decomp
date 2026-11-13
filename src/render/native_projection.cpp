@@ -316,6 +316,27 @@ namespace {
 
 } // namespace
 
+std::uint8_t native_face_light_level(
+    std::array<std::int8_t, 3U> normal,
+    const std::array<std::int32_t, 12U>& matrix,
+    std::array<std::int32_t, 3U> light,
+    bool reverse_facing) noexcept {
+    std::array<std::int32_t, 3U> transformed{};
+    for (std::size_t row = 0; row < 3U; ++row) {
+        auto dot = wrap_mul(normal[0], matrix[row * 4U]);
+        dot = wrap_add(dot, wrap_mul(normal[1], matrix[row * 4U + 1U]));
+        dot = wrap_add(dot, wrap_mul(normal[2], matrix[row * 4U + 2U]));
+        transformed[row] = arithmetic_shift_7(dot);
+    }
+    if (reverse_facing && transformed[2] < 0)
+        transformed[2] = wrap_sub(0, transformed[2]);
+    auto dot = wrap_mul(transformed[0], light[0]);
+    dot = wrap_add(dot, wrap_mul(transformed[1], light[1]));
+    dot = wrap_add(dot, wrap_mul(transformed[2], light[2]));
+    return static_cast<std::uint8_t>(
+        std::clamp(arithmetic_shift_16(dot), 0, 26) + 5);
+}
+
 std::int32_t native_projection_coefficient_to_8_8(float coefficient) noexcept {
     const auto scaled = std::trunc(
         static_cast<double>(coefficient) * 256.0 + 0.5);
@@ -432,7 +453,8 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
     std::span<const float> native_face_orientation_matrix,
     double steering_radians,
     double wheel_spin_radians,
-    const NativeWheelAssembly* face_normal_wheels) {
+    const NativeWheelAssembly* face_normal_wheels,
+    std::optional<std::array<std::int32_t, 3U>> light) {
     if (payload.header_word_count < 10U || payload.header_words[1U] != 1U) {
         return NativePickerProjectionError::invalid_source_geometry;
     }
@@ -598,6 +620,9 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
         projection->native_face_visibility.push_back(
             static_cast<std::uint8_t>(native_face_passes_orientation_gate(
                 normal, face_matrix, flags)));
+        if (light) projection->native_face_light_levels.push_back(
+            native_face_light_level(normal, face_matrix, *light,
+                                    (flags & 0xf0U) != 0U));
     }
     const auto& normal_wheels = face_normal_wheels == nullptr
         ? zero_angle_wheels : *face_normal_wheels;
@@ -633,6 +658,8 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
         projection->native_face_visibility.push_back(
             static_cast<std::uint8_t>(native_face_passes_orientation_gate(
                 normal, face_matrix, 0U)));
+        if (light) projection->native_face_light_levels.push_back(
+            native_face_light_level(normal, face_matrix, *light));
     }
     return projection_result;
 }
@@ -645,7 +672,8 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
     double heading_radians,
     double steering_radians,
     double wheel_spin_radians,
-    std::span<const float> native_face_orientation_matrix) {
+    std::span<const float> native_face_orientation_matrix,
+    std::optional<std::array<std::int32_t, 3U>> light) {
     if (!std::isfinite(heading_radians) ||
         !std::isfinite(steering_radians) ||
         !std::isfinite(wheel_spin_radians)) {
@@ -750,7 +778,7 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
     return project_native_race_vehicle_zero_angle(
         payload, posed_wheels, posed_main_matrix, z_alignment_reference,
         posed_face_orientation_view, steering_radians, wheel_spin_radians,
-        &zero_angle_wheels);
+        &zero_angle_wheels, light);
 }
 
 bool apply_native_main_viewport_mode1(

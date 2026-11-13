@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <variant>
 #include <vector>
@@ -47,7 +48,16 @@ struct NativePickerProjection {
     // gate. It is populated for race vehicle projections as body faces first,
     // followed by the 52 generated wheel faces.
     std::vector<std::uint8_t> native_face_visibility;
+    // Present only when a caller supplies original renderer lighting fields.
+    std::vector<std::uint8_t> native_face_light_levels{};
 };
+
+// FUN_00413e40's signed 8.8 normal transform and fixed-point light dot.
+[[nodiscard]] std::uint8_t native_face_light_level(
+    std::array<std::int8_t, 3U> normal,
+    const std::array<std::int32_t, 12U>& matrix,
+    std::array<std::int32_t, 3U> light,
+    bool reverse_facing = false) noexcept;
 
 enum class NativePickerProjectionError {
     no_vertices,
@@ -142,7 +152,8 @@ project_native_race_vehicle_zero_angle(
     std::span<const float> native_face_orientation_matrix = {},
     double steering_radians = 0.0,
     double wheel_spin_radians = 0.0,
-    const NativeWheelAssembly* face_normal_wheels = nullptr);
+    const NativeWheelAssembly* face_normal_wheels = nullptr,
+    std::optional<std::array<std::int32_t, 3U>> light = std::nullopt);
 
 // Diagnostic pose path for the interactive A1 viewer. It composes an inferred
 // local Z-yaw about the DAT-derived axle midpoint, poses the generated wheel
@@ -159,7 +170,8 @@ project_native_race_vehicle_zero_angle(
     double heading_radians,
     double steering_radians,
     double wheel_spin_radians,
-    std::span<const float> native_face_orientation_matrix = {});
+    std::span<const float> native_face_orientation_matrix = {},
+    std::optional<std::array<std::int32_t, 3U>> light = std::nullopt);
 
 // Applies the evidenced mode-2 FUN_004156c0 placement and viewport clipping.
 // Offsets and viewport dimensions are in logical pixels; projected vertices

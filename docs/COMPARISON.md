@@ -99,6 +99,10 @@ axle-midpoint anchor and an estimated ground-plane shadow pivot keep the body an
 preserving the captured zero pose and stationary footprint. The native
 renderer refreshes uncovered packed pixels each frame; its sequential-pose
 regression passes with the shadow both disabled and enabled.
+The A1 drive path now applies the original per-face fixed-point lighting
+arithmetic using fields captured in one stationary A1 draw. It reuses those
+fields for inferred moving poses; neither moving light-field nor frame parity
+has been established. Course code-1 runs separately darken vehicle spans.
 
 The original rendering path was traced in the pinned executable. `FUN_00413e40`
 (RVA `0x13e40`, Evidence `ev_7b013c2caacf256732b699ba447896de0f9a1c9d144d4767026400bfbe6af3db`)

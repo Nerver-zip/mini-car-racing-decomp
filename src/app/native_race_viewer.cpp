@@ -59,6 +59,10 @@ constexpr double drive_raster_pixels_per_vehicle_unit = 4.0;
 constexpr double drive_raster_heading_offset_radians = -0.40;
 constexpr std::array<std::uint32_t, 3U> observed_rgb565_masks{
     0xf800U, 0x07e0U, 0x001fU};
+// Renderer +0x128/+0x12c/+0x130, captured at the A1 vehicle draw
+// in the hash-pinned original. Reused with the captured view as an
+// approximation while driving; live moving-camera values remain unknown.
+constexpr std::array<std::int32_t, 3U> captured_a1_light{10498, 10498, 0};
 constexpr std::array<std::uint32_t, 16U> captured_a1_main_matrix_bits{
     0x41c71f0cU, 0x41c71f0cU, 0x00000000U, 0x00000000U,
     0xc0752c2cU, 0x40752c2cU, 0x416e27dcU, 0x00000000U,
@@ -818,7 +822,8 @@ int run(const Options& options) {
             vehicle.payload, *vehicle.mesh.native_wheels,
             captured_a1_main_matrix(),
             vehicle.prepared_race_body_source->z_alignment_reference,
-            0.0, 0.0, 0.0, captured_a1_face_orientation_matrix());
+            0.0, 0.0, 0.0, captured_a1_face_orientation_matrix(),
+            captured_a1_light);
         const auto* zero_pose = std::get_if<render::NativePickerProjection>(
             &zero_pose_result);
         if (zero_pose == nullptr || !zero_pose->reference_anchor.valid) {
@@ -924,7 +929,7 @@ int run(const Options& options) {
                 vehicle.prepared_race_body_source->z_alignment_reference,
                 state.heading_radians, state.steering_angle_radians,
                 state.wheel_rotation_radians,
-                captured_a1_face_orientation_matrix());
+                captured_a1_face_orientation_matrix(), captured_a1_light);
             const auto* pose =
                 std::get_if<render::NativePickerProjection>(&pose_result);
             if (!pose) {

@@ -13,6 +13,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -1080,6 +1081,53 @@ int main(int argc, char** argv) {
 
     const auto body_bounds = payload->vertex_bounds();
     if (!body_bounds) return fail("resource 261 has no source bounds");
+    const std::array<std::int32_t, 3U> captured_light{10498, 10498, 0};
+    const auto lit_pose_result = mcr::render::project_native_race_vehicle_pose(
+        *payload, *mesh->native_wheels, main_matrix, body_bounds->minimum.z,
+        0.0, 0.0, 0.0, face_orientation_matrix, captured_light);
+    const auto* lit_pose = std::get_if<mcr::render::NativePickerProjection>(
+        &lit_pose_result);
+    // Original A1 capture 20261113T011738Z-1363295: renderer light fields
+    // 10498,10498,0 and prepared visible face levels at these source indices.
+    if (!lit_pose || lit_pose->native_face_light_levels.size() < 265U ||
+        lit_pose->native_face_light_levels[61] != 5U ||
+        lit_pose->native_face_light_levels[46] != 23U ||
+        lit_pose->native_face_light_levels[1] != 31U) {
+        if (lit_pose && lit_pose->native_face_light_levels.size() >= 265U) {
+            std::cerr << "A1 native levels 61/46/1="
+                      << unsigned(lit_pose->native_face_light_levels[61]) << '/'
+                      << unsigned(lit_pose->native_face_light_levels[46]) << '/'
+                      << unsigned(lit_pose->native_face_light_levels[1]) << '\n';
+        }
+        return fail("A1 original face-lighting sample differs");
+    }
+    if (const char* captured_path = std::getenv("MCR_FACE_LIGHT_CAPTURE")) {
+        std::vector<std::byte> faces;
+        if (!read_file(captured_path, faces) || faces.size() != 318U * 52U)
+            return fail("invalid local prepared-face capture");
+        std::size_t same = 0, different = 0;
+        for (std::size_t i = 0; i < payload->face_count; ++i) {
+            if (lit_pose->native_face_visibility[i] == 0) continue;
+            const auto original = std::to_integer<std::uint8_t>(faces[i * 52U + 45U]);
+            if (original < 5U || original > 31U) continue;
+            if (lit_pose->native_face_light_levels[i] == original) ++same;
+            else ++different;
+        }
+        std::cout << "A1 local face-light comparison equal=" << same
+                  << " different=" << different << '\n';
+        if (same < 130U || different != 0U)
+            return fail("local A1 visible face-light levels differ");
+    }
+    const auto turned_lit_result = mcr::render::project_native_race_vehicle_pose(
+        *payload, *mesh->native_wheels, main_matrix, body_bounds->minimum.z,
+        1.5707963267948966, 0.0, 0.0, face_orientation_matrix,
+        captured_light);
+    const auto* turned_lit = std::get_if<mcr::render::NativePickerProjection>(
+        &turned_lit_result);
+    if (!turned_lit || turned_lit->native_face_light_levels ==
+                           lit_pose->native_face_light_levels) {
+        return fail("body orientation did not update the face light levels");
+    }
     // The observed row-2 body has no Z translation. Supplying min-Z as the
     // loader reference gives that baseline while keeping the helper generic.
     const auto projection_result =

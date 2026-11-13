@@ -125,6 +125,59 @@ void write_ppm(const std::filesystem::path& path,
     return runs;
 }
 
+[[nodiscard]] bool run_vehicle_visibility_shadow_regression() {
+    try {
+        mcr::render::NativeRenderer renderer(
+            {"MCR vehicle visibility shadow", frame_width, frame_height, true});
+        renderer.replace_scene(make_mesh(true), {});
+        renderer.replace_background_rgb565(
+            frame_width, frame_height,
+            std::vector<std::uint16_t>(frame_width * frame_height, 0xffffU));
+        auto projection = make_projection(0.0, 130, 130);
+        auto runs = make_shadow_runs();
+        const auto render_with_split = [&](std::uint16_t left_code,
+                                           std::uint16_t right_code) {
+            for (auto& row : runs.rows) {
+                row = {{0, 130, left_code}, {130, frame_width, right_code}};
+            }
+            renderer.replace_race_visibility(runs, 0, 0x6U);
+            return capture_frame(renderer, projection, nullptr, {});
+        };
+        const auto clear = render_with_split(0U, 0U);
+        const auto left = render_with_split(1U, 0U);
+        const auto right = render_with_split(0U, 1U);
+        const auto restored = render_with_split(0U, 0U);
+        const auto channel = [](const auto& pixels, int x, int y) {
+            return pixels[(static_cast<std::size_t>(y) * frame_width +
+                           static_cast<std::size_t>(x)) * 4U];
+        };
+        // Both pixels are inside the same flat body face. A spatial flag
+        // crossing must darken just its side and disappear on the next frame.
+        if (clear != restored ||
+            channel(left, 120, 120) >= channel(clear, 120, 120) ||
+            channel(left, 140, 120) != channel(clear, 140, 120) ||
+            channel(right, 140, 120) >= channel(clear, 140, 120) ||
+            channel(right, 120, 120) != channel(clear, 120, 120)) {
+            std::cerr << "vehicle visibility shading did not follow the run boundary\n";
+            return false;
+        }
+        projection.native_face_light_levels = {5U};
+        const auto low_light = capture_frame(renderer, projection, nullptr, {});
+        projection.native_face_light_levels = {31U};
+        const auto high_light = capture_frame(renderer, projection, nullptr, {});
+        if (channel(low_light, 120, 120) >= channel(high_light, 120, 120) ||
+            channel(low_light, 140, 120) >= channel(high_light, 140, 120)) {
+            std::cerr << "projected face light levels did not affect body color\n";
+            return false;
+        }
+        return true;
+    } catch (const std::exception& error) {
+        std::cerr << "vehicle visibility shadow regression failed: "
+                  << error.what() << '\n';
+        return false;
+    }
+}
+
 [[nodiscard]] std::vector<mcr::render::NativeProjectedVertex> make_shadow(
     int center_x, int center_y, double heading) {
     constexpr int half_width = 56;
@@ -557,5 +610,6 @@ int main() {
     const auto shadow_disabled = run_pose_sequence(false);
     const auto shadow_enabled = run_pose_sequence(true);
     const auto wheel_occlusion = run_wheel_occlusion_regression();
-    return shadow_disabled && shadow_enabled && wheel_occlusion ? 0 : 1;
+    const auto visibility_shadow = run_vehicle_visibility_shadow_regression();
+    return shadow_disabled && shadow_enabled && wheel_occlusion && visibility_shadow ? 0 : 1;
 }

@@ -36,6 +36,16 @@ eGames Mini Car Racing remains out of scope
   captured at tick 30. An unmatched owner-supplied original screenshot includes
   trailing dark lines whose relationship to the ground quad is unverified.
   See MCR-09 evidence; owner visual review and MCR-11 fidelity work remain.
+- The owner's later side-by-side shows a broad brightness difference in a
+  registered background-only region as well as the reported car appearance.
+  The owner confirmed a window-hover effect, and asked specifically about
+  shadow position and vehicle shading. At the inferred screenshot camera,
+  no code-1 environmental shadow crosses the car rectangle. A bounded original
+  A1 run captured face-light fields `(10498,10498,0)`; the drive viewer now
+  uses them with the traced fixed-point per-face lighting and posed orientation.
+  Code-1 course runs continue to shade body spans, and flat wheel faces now
+  respond too. Moving original light fields, one source-face discrepancy, and
+  the owner's visual result remain unverified. See MCR-09 evidence.
 
 - `mcr_race_viewer` composes the decoded RGB565 course and DAT vehicle in
   one native window, with A–G course and eight-model selection. A captured A1

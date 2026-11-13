@@ -135,6 +135,7 @@ struct ScanlineCpuFace {
     std::array<std::int16_t, 4> v{};
     std::array<std::uint8_t, 3> flat_rgb{};
     std::array<std::uint8_t, 3> shadow_flat_rgb{};
+    std::array<std::uint8_t, 3> flat_source_rgb{};
     std::uint8_t corner_count{};
     std::int32_t texture_layer{-1};
     std::int32_t shade_level{31};
@@ -607,6 +608,7 @@ struct NativeRenderer::Impl {
             scanline_face.corner_count = face.corner_count;
             scanline_face.texture_layer = texture_layer;
             scanline_face.shade_level = shade_level;
+            scanline_face.flat_source_rgb = raw;
             scanline_face.flat_rgb = flat_rgb;
             scanline_face.shadow_flat_rgb = expand_native_face_color(
                 observed_wine_rgb565_pixel_format(), raw, 5U);
@@ -804,7 +806,13 @@ struct NativeRenderer::Impl {
                             static_cast<std::uint8_t>(std::lround(color[1] * 255.0F)),
                             static_cast<std::uint8_t>(std::lround(color[2] * 255.0F)),
                         };
-                        scanline_face.shadow_flat_rgb = scanline_face.flat_rgb;
+                        scanline_face.flat_source_rgb = scanline_face.flat_rgb;
+                        // Wheel colors are still native-viewer approximations,
+                        // but the original flat-face path applies the same
+                        // level-5 visibility run to them as to body faces.
+                        scanline_face.shadow_flat_rgb = expand_native_face_color(
+                            observed_wine_rgb565_pixel_format(),
+                            scanline_face.flat_rgb, 5U);
                         scanline_face.wheel = true;
                         scanline_face.wheel_id = face.wheel_id;
                         for (std::size_t face_corner = 0;
@@ -1158,6 +1166,17 @@ struct NativeRenderer::Impl {
                 scene->scanline_faces.size();
         for (const auto face_index : face_order) {
             const auto& face = scene->scanline_faces[face_index];
+            const bool has_original_light = native_projection &&
+                native_projection->native_face_light_levels.size() ==
+                    scene->scanline_faces.size();
+            const auto face_level = has_original_light
+                ? static_cast<std::int32_t>(
+                      native_projection->native_face_light_levels[face_index])
+                : face.shade_level;
+            const auto lit_flat = has_original_light
+                ? expand_native_face_color(observed_wine_rgb565_pixel_format(),
+                                           face.flat_source_rgb, face_level)
+                : face.flat_rgb;
             if (face.wheel && !show_native_wheels) continue;
             if (backface_culling && !reverse_scanline_winding &&
                 native_face_culling_available &&
@@ -1315,7 +1334,7 @@ struct NativeRenderer::Impl {
                         run_code = *code;
                     }
                     std::array<std::uint8_t, 3> color = (run_code & 1U) != 0U
-                        ? face.shadow_flat_rgb : face.flat_rgb;
+                        ? face.shadow_flat_rgb : lit_flat;
                     if (face.texture_layer >= 0) {
                         const auto layer = static_cast<std::size_t>(face.texture_layer);
                         if (layer >= scene->scanline_textures.size()) continue;
@@ -1335,7 +1354,7 @@ struct NativeRenderer::Impl {
                         if (palette_index >= palette_width) continue;
                         const auto palette_offset =
                             (static_cast<std::size_t>(std::clamp(
-                                 (run_code & 1U) != 0U ? 5 : face.shade_level, 0, 31)) * palette_width +
+                                 (run_code & 1U) != 0U ? 5 : face_level, 0, 31)) * palette_width +
                              palette_index) * 3U;
                         color = {scene->scanline_palette[palette_offset],
                                  scene->scanline_palette[palette_offset + 1U],

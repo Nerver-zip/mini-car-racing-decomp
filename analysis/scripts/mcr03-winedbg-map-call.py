@@ -805,6 +805,7 @@ def projected_body_snapshot_gdb_commands(port: int, run_dir: Path) -> str:
         "set $mcr08_body_renderer = *(unsigned int *)($mcr08_body_node + 0x14)",
         'printf "MCR08_PROJECTED_BODY_RETURN pc=%#x visible=%u node=%#x scene=%#x renderer=%#x node_group=%u node_flags=%u projected_xy=%d,%d caller_offsets=%d,%d\\n", $pc, $mcr08_body_visible, $mcr08_body_node, $mcr08_body_scene, $mcr08_body_renderer, *(unsigned char *)($mcr08_body_node + 0x0c), *(unsigned char *)($mcr08_body_node + 0x0e), *(short *)($mcr08_body_node + 4), *(short *)($mcr08_body_node + 6), $ebx, $ebp',
         "if $mcr08_body_renderer >= 0x10000 && $mcr08_body_renderer + 0x2cc <= 0x4000000",
+        'printf "MCR08_BODY_LIGHT_FIELDS x=%d y=%d z=%d\\n", *(int *)($mcr08_body_renderer + 0x128), *(int *)($mcr08_body_renderer + 0x12c), *(int *)($mcr08_body_renderer + 0x130)',
         f"dump binary memory {wheel_renderer_state_path} $mcr08_body_renderer+0x280 $mcr08_body_renderer+0x2cc",
         'printf "MCR08_BODY_WHEEL_RENDERER_STATE_CAPTURE=passed offset=0x280 bytes=76\\n"',
         "set $mcr08_body_vertex_pointer = *(unsigned int *)($mcr08_body_renderer + 0x40)",

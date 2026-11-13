@@ -1167,6 +1167,17 @@ int main() {
     const std::array<mcr::render::NativeProjectedVertex, 4> captured_shadow{{
         {18800368, 233, 0, 0}, {22843402, 214, 0, 0},
         {24471448, 222, 0, 0}, {20428414, 241, 0, 0}}};
+    constexpr std::array<std::int32_t, 12U> light_identity{
+        256, 0, 0, 0, 0, 256, 0, 0, 0, 0, 256, 0};
+    ok &= check(mcr::render::native_face_light_level(
+                    {64, -64, 0}, light_identity, {4096, 0, 0}) == 13 &&
+                mcr::render::native_face_light_level(
+                    {64, -64, 0}, light_identity, {65536, 0, 0}) == 31 &&
+                mcr::render::native_face_light_level(
+                    {64, -64, 0}, light_identity, {0, 4096, 0}) == 5 &&
+                mcr::render::native_face_light_level(
+                    {0, 0, -64}, light_identity, {0, 0, 4096}, true) == 13,
+                "original face lighting uses signed shifts, clamp, and backface reversal");
     constexpr std::array<std::uint32_t, 16U> captured_matrix_bits{
         0x41c71f0cU, 0x41c71f0cU, 0x00000000U, 0x00000000U,
         0xc0752c2cU, 0x40752c2cU, 0x416e27dcU, 0x00000000U,
