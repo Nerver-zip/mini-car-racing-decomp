@@ -263,6 +263,9 @@ int run_native_drive_loop(SDL_Window* window,
             const auto session_tick = state.tick;
             simulation::reset_vehicle(state);
             state.tick = session_tick;
+            if (callbacks.on_reset) {
+                callbacks.on_reset();
+            }
             playback_input = {};
             applied_input = {};
             ++playback_reset_index;
@@ -329,6 +332,9 @@ int run_native_drive_loop(SDL_Window* window,
                     const auto session_tick = state.tick;
                     simulation::reset_vehicle(state);
                     state.tick = session_tick;
+                    if (callbacks.on_reset) {
+                        callbacks.on_reset();
+                    }
                     if (replay.reset_events.empty() ||
                         replay.reset_events.back().tick != state.tick) {
                         replay.reset_events.push_back({state.tick});
@@ -443,14 +449,19 @@ int run_native_drive_loop(SDL_Window* window,
             const auto simulation_step_start = collect_diagnostics
                 ? std::chrono::steady_clock::now()
                 : std::chrono::steady_clock::time_point{};
+            const auto step_input =
+                options.playback_replay ? current_input : applied_input;
             if (!simulation::simulate_vehicle_step(
                     state,
-                    options.playback_replay ? current_input : applied_input,
+                    step_input,
                     active_step_seconds,
                     options.playback_replay
                         ? options.playback_replay->parameters
                         : options.parameters)) {
                 throw std::runtime_error("vehicle simulation rejected a fixed step");
+            }
+            if (callbacks.on_step) {
+                callbacks.on_step(step_input, state.tick);
             }
             if (collect_diagnostics) {
                 const auto simulation_step_nanoseconds =

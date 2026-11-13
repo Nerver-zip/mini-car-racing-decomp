@@ -1,0 +1,831 @@
+#include "mcr/simulation/original_physics.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <numbers>
+
+namespace mcr::simulation {
+namespace {
+
+constexpr double kPi = std::numbers::pi;
+constexpr double kTwoPi = 2.0 * std::numbers::pi;
+constexpr float kWheelbaseUnits = 0.4F;
+constexpr float kSteerDegToRadNegative = -0.017508848F;
+constexpr double kSlideYawMultiplier = 1.3;
+constexpr float kAirbornePitchRateNumerator = 0.47123888F;
+constexpr std::size_t kMaxCollectedFaces = 400U;
+
+[[nodiscard]] double wrap_two_pi(double angle) noexcept {
+    double wrapped = std::fmod(angle, kTwoPi);
+    if (wrapped < 0.0) {
+        wrapped += kTwoPi;
+    }
+    return wrapped;
+}
+
+[[nodiscard]] bool point_in_triangle_2d(
+    float px, float py,
+    const formats::AsphaltDuellCoursePoint& v0,
+    const formats::AsphaltDuellCoursePoint& v1,
+    const formats::AsphaltDuellCoursePoint& v2) noexcept {
+    // Matches FUN_0040a0a0 (0x40a14e..0x40a18d): all 3 edge cross products <= 0.0f.
+    const std::array<formats::AsphaltDuellCoursePoint, 3> verts{v0, v1, v2};
+    int inside_count = 0;
+    for (std::size_t i = 0; i < 3U; ++i) {
+        const auto& a = verts[i];
+        const auto& b = verts[(i + 1U) % 3U];
+        const float dx = b.x - a.x;
+        const float dy = b.y - a.y;
+        const float cross = (py - a.y) * dx - (px - a.x) * dy;
+        if (cross <= 0.0F) {
+            ++inside_count;
+        }
+    }
+    return inside_count == 3;
+}
+
+[[nodiscard]] float evaluate_triangle_height_00409ee0(
+    float px, float py,
+    const formats::AsphaltDuellCoursePoint& v0,
+    const formats::AsphaltDuellCoursePoint& v1,
+    const formats::AsphaltDuellCoursePoint& v2) noexcept {
+    // Exact plane interpolation over the 3D triangle (equivalent to FUN_00409ee0).
+    const float ux = v1.x - v0.x;
+    const float uy = v1.y - v0.y;
+    const float uz = v1.z - v0.z;
+    const float vx = v2.x - v0.x;
+    const float vy = v2.y - v0.y;
+    const float vz = v2.z - v0.z;
+    const float nx = uy * vz - uz * vy;
+    const float ny = uz * vx - ux * vz;
+    const float nz = ux * vy - uy * vx;
+    if (std::abs(nz) > 1e-7F) {
+        return v0.z - (nx * (px - v0.x) + ny * (py - v0.y)) / nz;
+    }
+    return (v0.z + v1.z + v2.z) / 3.0F;
+}
+
+[[nodiscard]] float compute_nominal_speed(
+    double top_speed, double k_drag, double k_roll,
+    float mass_scale, float gravity_scale) noexcept {
+    // Matches 0x40d6ae..0x40d772: 400-tick straight-line simulation on
+    // sin(0.3490658700466156) slope, multiplied by 1.05f.
+    constexpr double kSlopeSin = 0.34202015403399137; // sin(0.3490658700466156)
+    const double accel_term =
+        (kSlopeSin * static_cast<double>(mass_scale) *
+             static_cast<double>(gravity_scale) +
+         top_speed) /
+        static_cast<double>(kOriginalIntegrationDivisor);
+    double v = 0.0;
+    for (int i = 0; i < 400; ++i) {
+        const double drag_term =
+            (k_drag * v * v * v + k_roll) /
+            static_cast<double>(kOriginalIntegrationDivisor);
+        v = v - drag_term + accel_term;
+    }
+    return static_cast<float>(v) * 1.05F;
+}
+
+void update_wheel_positions(OriginalVehicleState& state,
+                            const OriginalVehicleParameters& params) noexcept {
+    // Rear-left, rear-right, front-left, front-right in vehicle body XY.
+    const double half_track = static_cast<double>(params.bounding_radius) * 0.65;
+    const std::array<std::array<double, 2U>, 4U> local_wheels{{
+        {static_cast<double>(params.rear_axle_offset), half_track},
+        {static_cast<double>(params.rear_axle_offset), -half_track},
+        {static_cast<double>(params.front_axle_offset), half_track},
+        {static_cast<double>(params.front_axle_offset), -half_track},
+    }};
+    const double cos_yaw = std::cos(state.yaw);
+    const double sin_yaw = std::sin(state.yaw);
+    for (std::size_t w = 0; w < 4U; ++w) {
+        const double lx = local_wheels[w][0];
+        const double ly = local_wheels[w][1];
+        state.wheel_positions[w][0] = state.pos_x + lx * cos_yaw - ly * sin_yaw;
+        state.wheel_positions[w][1] = state.pos_y + lx * sin_yaw + ly * cos_yaw;
+        state.wheel_positions[w][2] = state.pos_z;
+    }
+}
+
+} // namespace
+
+CourseCollisionWorld CourseCollisionWorld::from_course_payload(
+    const formats::AsphaltDuellCoursePayloadView& payload) {
+    CourseCollisionWorld world;
+    world.world_half_extent_ = payload.world_half_extent();
+    world.height_grid_dim_ = payload.height_grid_dimension;
+    world.face_grid_dim_ = payload.face_grid_dimension();
+    world.face_grid_cell_size_ = payload.face_grid_cell_size();
+
+    world.vertices_.reserve(payload.vertex_count);
+    for (std::uint32_t i = 0; i < payload.vertex_count; ++i) {
+        if (const auto v = payload.vertex(i)) {
+            world.vertices_.push_back(*v);
+        }
+    }
+
+    world.faces_.reserve(payload.face_count);
+    for (std::uint32_t i = 0; i < payload.face_count; ++i) {
+        if (const auto f = payload.decoded_face(i)) {
+            float az = f->slope_azimuth;
+            float mag = f->slope_magnitude;
+            if (mag == 0.0F &&
+                static_cast<std::size_t>(f->vertices[0]) < world.vertices_.size() &&
+                static_cast<std::size_t>(f->vertices[1]) < world.vertices_.size() &&
+                static_cast<std::size_t>(f->vertices[2]) < world.vertices_.size()) {
+                const auto& v0 = world.vertices_[static_cast<std::size_t>(f->vertices[0])];
+                const auto& v1 = world.vertices_[static_cast<std::size_t>(f->vertices[1])];
+                const auto& v2 = world.vertices_[static_cast<std::size_t>(f->vertices[2])];
+                const float ux = v1.x - v0.x;
+                const float uy = v1.y - v0.y;
+                const float uz = v1.z - v0.z;
+                const float vx = v2.x - v0.x;
+                const float vy = v2.y - v0.y;
+                const float vz = v2.z - v0.z;
+                float nx = uy * vz - uz * vy;
+                float ny = uz * vx - ux * vz;
+                float nz = ux * vy - uy * vx;
+                if (nz < 0.0F) {
+                    nx = -nx;
+                    ny = -ny;
+                    nz = -nz;
+                }
+                const float horiz = std::hypot(nx, ny);
+                if (nz > 1e-6F && horiz > 1e-6F) {
+                    az = std::atan2(ny, nx);
+                    mag = horiz / nz;
+                }
+            }
+            world.faces_.push_back(CourseTriangleFace{
+                f->vertices,
+                f->neighbors,
+                f->layer,
+                f->flags,
+                f->face_id,
+                az,
+                mag,
+            });
+        }
+    }
+
+    const std::size_t height_count =
+        static_cast<std::size_t>(world.height_grid_dim_) *
+        static_cast<std::size_t>(world.height_grid_dim_);
+    world.height_samples_.reserve(height_count);
+    for (std::uint32_t r = 0; r < world.height_grid_dim_; ++r) {
+        for (std::uint32_t c = 0; c < world.height_grid_dim_; ++c) {
+            world.height_samples_.push_back(
+                payload.height_sample(r, c).value_or(0.0F));
+        }
+    }
+
+    if (world.face_grid_dim_ > 0U && world.face_grid_cell_size_ > 0.0F) {
+        const std::size_t cell_count =
+            static_cast<std::size_t>(world.face_grid_dim_) *
+            static_cast<std::size_t>(world.face_grid_dim_);
+        world.face_grid_.resize(cell_count);
+        const int max_cell = static_cast<int>(world.face_grid_dim_) - 1;
+        const auto coord_to_cell = [&](float coord) -> int {
+            const int idx = static_cast<int>(std::floor(
+                (coord + world.world_half_extent_) / world.face_grid_cell_size_));
+            return std::clamp(idx, 0, max_cell);
+        };
+        for (std::uint32_t fi = 0; fi < world.faces_.size(); ++fi) {
+            const auto& f = world.faces_[fi];
+            const auto& v0 = world.vertices_[static_cast<std::size_t>(f.vertices[0])];
+            const auto& v1 = world.vertices_[static_cast<std::size_t>(f.vertices[1])];
+            const auto& v2 = world.vertices_[static_cast<std::size_t>(f.vertices[2])];
+            const int ix0 = coord_to_cell(std::min({v0.x, v1.x, v2.x}));
+            const int ix1 = coord_to_cell(std::max({v0.x, v1.x, v2.x}));
+            const int iy0 = coord_to_cell(std::min({v0.y, v1.y, v2.y}));
+            const int iy1 = coord_to_cell(std::max({v0.y, v1.y, v2.y}));
+            for (int gy = iy0; gy <= iy1; ++gy) {
+                for (int gx = ix0; gx <= ix1; ++gx) {
+                    const std::size_t cell =
+                        static_cast<std::size_t>(gy) * world.face_grid_dim_ +
+                        static_cast<std::size_t>(gx);
+                    world.face_grid_[cell].push_back(fi);
+                }
+            }
+        }
+    }
+    return world;
+}
+
+CourseCollisionWorld CourseCollisionWorld::flat_plane(float half_extent) {
+    CourseCollisionWorld world;
+    world.world_half_extent_ = half_extent;
+    return world;
+}
+
+void CourseCollisionWorld::collect_faces(
+    float min_x, float min_y, float max_x, float max_y,
+    std::vector<std::uint32_t>& out_face_indices) const {
+    out_face_indices.clear();
+    if (faces_.empty() || face_grid_dim_ == 0U || face_grid_cell_size_ <= 0.0F) {
+        return;
+    }
+    const int max_cell = static_cast<int>(face_grid_dim_) - 1;
+    const auto coord_to_cell = [&](float coord) -> int {
+        const int idx = static_cast<int>(std::floor(
+            (coord + world_half_extent_) / face_grid_cell_size_));
+        return std::clamp(idx, 0, max_cell);
+    };
+    const int ix0 = coord_to_cell(min_x);
+    const int ix1 = coord_to_cell(max_x);
+    const int iy0 = coord_to_cell(min_y);
+    const int iy1 = coord_to_cell(max_y);
+
+    for (int gy = iy0; gy <= iy1; ++gy) {
+        for (int gx = ix0; gx <= ix1; ++gx) {
+            const std::size_t cell =
+                static_cast<std::size_t>(gy) * face_grid_dim_ +
+                static_cast<std::size_t>(gx);
+            for (const std::uint32_t fi : face_grid_[cell]) {
+                if (std::find(out_face_indices.begin(), out_face_indices.end(),
+                              fi) == out_face_indices.end()) {
+                    out_face_indices.push_back(fi);
+                    if (out_face_indices.size() >= kMaxCollectedFaces) {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+
+double CourseCollisionWorld::sample_heightfield(double x,
+                                                double y) const noexcept {
+    if (height_grid_dim_ == 0U || height_samples_.empty() ||
+        world_half_extent_ <= 0.0F) {
+        return 0.0;
+    }
+    const double n = static_cast<double>(height_grid_dim_);
+    const double h = static_cast<double>(world_half_extent_);
+    const double gx = std::clamp((x + h) * n / (2.0 * h), 0.0, n - 1.0);
+    const double gy = std::clamp((y + h) * n / (2.0 * h), 0.0, n - 1.0);
+    const std::size_t ix0 = static_cast<std::size_t>(std::floor(gx));
+    const std::size_t iy0 = static_cast<std::size_t>(std::floor(gy));
+    const std::size_t ix1 =
+        std::min(ix0 + 1U, static_cast<std::size_t>(height_grid_dim_ - 1U));
+    const std::size_t iy1 =
+        std::min(iy0 + 1U, static_cast<std::size_t>(height_grid_dim_ - 1U));
+    const double fx = gx - static_cast<double>(ix0);
+    const double fy = gy - static_cast<double>(iy0);
+
+    const auto sample = [&](std::size_t r, std::size_t c) noexcept {
+        return static_cast<double>(
+            height_samples_[r * static_cast<std::size_t>(height_grid_dim_) + c]);
+    };
+    const double z00 = sample(iy0, ix0);
+    const double z10 = sample(iy0, ix1);
+    const double z01 = sample(iy1, ix0);
+    const double z11 = sample(iy1, ix1);
+    const double z0 = (1.0 - fx) * z00 + fx * z10;
+    const double z1 = (1.0 - fx) * z01 + fx * z11;
+    return (1.0 - fy) * z0 + fy * z1;
+}
+
+OriginalSurfaceParameters CourseCollisionWorld::surface_params(
+    std::int32_t surface_index) const noexcept {
+    if (surface_index < 0 ||
+        static_cast<std::size_t>(surface_index) >= surface_table_.size()) {
+        return surface_table_[0];
+    }
+    return surface_table_[static_cast<std::size_t>(surface_index)];
+}
+
+OriginalVehicleParameters OriginalVehicleParameters::from_model_index(
+    std::size_t model_index,
+    int engine_upgrade_level,
+    int tire_upgrade_level) noexcept {
+    const auto attr = original_vehicle_attributes(model_index)
+                          .value_or(original_vehicle_attributes(2U).value());
+    OriginalVehicleParameters p;
+    p.top_speed = static_cast<double>(attr.drive_power_or_speed);
+    p.k_drag = static_cast<double>(attr.drag_coefficient);
+    p.k_roll = static_cast<double>(attr.rolling_resistance);
+    p.base_accel = attr.raw_acceleration;
+    p.steer_sensitivity = attr.steering_sensitivity;
+    // Matches FUN_0040d440 (0x40d651..0x40d696): engine level scales top_speed
+    // by 1.17 and base_accel by 0.85f; tire level scales base_accel by 1.23f.
+    for (int i = 0; i < engine_upgrade_level; ++i) {
+        p.top_speed *= 1.1699999570846558;
+        p.base_accel *= 0.8500000238418579F;
+    }
+    for (int i = 0; i < tire_upgrade_level; ++i) {
+        p.base_accel *= 1.2300000190734863F;
+    }
+    p.max_lat_accel = static_cast<double>(p.base_accel);
+    p.nominal_speed = compute_nominal_speed(
+        p.top_speed, p.k_drag, p.k_roll, p.mass_scale, p.gravity_scale);
+    return p;
+}
+
+void SkidMarkPool::add_segment(const SkidMarkSegment& segment) {
+    if (segments_.size() < kOriginalSkidMarkPoolCapacity) {
+        segments_.push_back(segment);
+        return;
+    }
+    // LCG matching FUN_00439850 random replacement when full (5,000 capacity).
+    rng_state_ = rng_state_ * 214013U + 2531011U;
+    const std::size_t slot =
+        ((rng_state_ >> 16U) & 0x7FFFU) % kOriginalSkidMarkPoolCapacity;
+    segments_[slot] = segment;
+}
+
+void SkidMarkPool::step_lifetimes(std::int16_t elapsed_ticks) {
+    std::size_t i = 0;
+    while (i < segments_.size()) {
+        segments_[i].lifetime =
+            static_cast<std::int16_t>(segments_[i].lifetime - elapsed_ticks);
+        if (segments_[i].lifetime < 0) {
+            segments_[i] = segments_.back();
+            segments_.pop_back();
+        } else {
+            ++i;
+        }
+    }
+}
+
+void SkidMarkPool::clear() noexcept {
+    segments_.clear();
+}
+
+OriginalVehicleState canonical_a1_initial_state() noexcept {
+    OriginalVehicleState s;
+    s.pos_x = -0.021;
+    s.pos_y = -2.5;
+    s.pos_z = 0.0;
+    s.yaw = kPi * 0.5;
+    s.forward_x = std::cos(s.yaw);
+    s.forward_y = std::sin(s.yaw);
+    s.forward_z = 0.0;
+    s.contact_state = GroundContactState::on_ground;
+    s.grip_state = 1U;
+    return s;
+}
+
+bool step_original_vehicle(
+    OriginalVehicleState& state,
+    OriginalVehicleInput requested_input,
+    const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world,
+    SkidMarkPool* skid_marks,
+    bool latch_input_every_6_ticks) noexcept {
+    if (!std::isfinite(state.pos_x) || !std::isfinite(state.pos_y) ||
+        !std::isfinite(state.pos_z) || !std::isfinite(state.vel_x) ||
+        !std::isfinite(state.vel_y) || !std::isfinite(state.vel_z) ||
+        !std::isfinite(state.yaw) || !std::isfinite(state.pitch) ||
+        !std::isfinite(state.roll)) {
+        return false;
+    }
+
+    // 0. Control sampling (every 6 ticks in FUN_00447f50 -> FUN_0040d2b0).
+    if (!latch_input_every_6_ticks || (state.tick % 6ULL) == 0ULL) {
+        const float steer = std::isfinite(requested_input.steering)
+            ? std::clamp(requested_input.steering, -1.0F, 1.0F)
+            : 0.0F;
+        const float throttle = std::isfinite(requested_input.throttle)
+            ? std::clamp(requested_input.throttle, -1.0F, 1.0F)
+            : 0.0F;
+        state.ctrl_steer = steer;
+        state.ctrl_throttle = throttle;
+    }
+
+    state.barrier_collided_this_tick = false;
+    constexpr double kInvDiv =
+        1.0 / static_cast<double>(kOriginalIntegrationDivisor);
+
+    // 1. FUN_00408590 dynamics integration.
+    state.surface_index = (state.face_flags & 1U) ? 1 : 0;
+    const auto surface = world.surface_params(state.surface_index);
+    double ctrl_throttle_eff =
+        static_cast<double>(state.ctrl_throttle) *
+        static_cast<double>(surface.throttle_factor);
+    double ctrl_steer_eff = static_cast<double>(state.ctrl_steer);
+
+    state.speed = std::sqrt(state.vel_x * state.vel_x +
+                            state.vel_y * state.vel_y +
+                            state.vel_z * state.vel_z);
+
+    double lat_threshold = 0.0;
+    if (state.recovery_timer > 0) {
+        --state.recovery_timer;
+        state.grip_state = 0U;
+        state.recovery_alpha = std::min(
+            1.0, (2.0 * static_cast<double>(state.recovery_timer)) /
+                     (1.5 * static_cast<double>(kOriginalIntegrationDivisor)));
+        lat_threshold =
+            (params.max_lat_accel / (4.0 * state.recovery_alpha + 1.0)) *
+            static_cast<double>(surface.traction_factor);
+    } else if (state.airborne_flag == 0U) {
+        state.recovery_alpha = 0.0;
+        lat_threshold =
+            params.max_lat_accel * static_cast<double>(surface.traction_factor);
+    } else {
+        lat_threshold = params.max_lat_accel * 0.1;
+        if (state.speed <= 0.05) {
+            ctrl_throttle_eff *= 20.0;
+        } else {
+            ctrl_throttle_eff *= (0.1 / state.speed);
+        }
+        ctrl_steer_eff = 0.0;
+    }
+
+    // Self-centering 1/32 quadrant snap when steering is neutral (0x408982).
+    if (ctrl_steer_eff == 0.0 && state.airborne_flag == 0U && state.speed > 0.0) {
+        const double max_steps_d = std::floor(state.speed * 3000.0 * kInvDiv);
+        const std::int32_t max_steps = static_cast<std::int32_t>(max_steps_d);
+        if (max_steps > 0) {
+            const double wrapped = wrap_two_pi(state.yaw);
+            const std::int32_t theta_fixed =
+                static_cast<std::int32_t>(std::floor((wrapped / kTwoPi) * 65536.0)) &
+                0xFFFF;
+            const std::int32_t q = theta_fixed & 0x7FF;
+            std::int32_t dq = (q <= 1023) ? -q : (2048 - q);
+            dq = std::clamp(dq, -max_steps, max_steps);
+            const std::int32_t snapped = (theta_fixed + dq) & 0xFFFF;
+            state.yaw = (static_cast<double>(snapped) / 65536.0) * kTwoPi;
+        }
+    }
+
+    const double cos_pitch = std::cos(state.pitch);
+    state.forward_x = std::cos(state.yaw) * cos_pitch;
+    state.forward_y = std::sin(state.yaw) * cos_pitch;
+    state.forward_z = std::sin(state.pitch);
+
+    // Speed-dependent steering attenuation (0x408aa1..0x408b55).
+    const double speed_ratio =
+        (params.nominal_speed > 0.0F)
+            ? std::min(1.0, state.speed / static_cast<double>(params.nominal_speed))
+            : 0.0;
+    const double k_steer = speed_ratio * 0.5 + (1.0 - speed_ratio) * 1.2;
+    const double delta = ctrl_steer_eff *
+                         static_cast<double>(params.steer_sensitivity) *
+                         static_cast<double>(kSteerDegToRadNegative) * k_steer;
+    state.visual_steer_angle = static_cast<float>(delta);
+    const double wheelbase =
+        static_cast<double>(params.front_axle_offset - params.rear_axle_offset);
+
+    // Exact [esp+0x40] slope drive-force (0x408b55..0x408c28).
+    double slope_force = 0.0;
+    if (state.contact_state != GroundContactState::airborne &&
+        state.slope_magnitude != 0.0F) {
+        const double az = static_cast<double>(state.slope_azimuth);
+        const double f_mag = static_cast<double>(params.gravity_scale) *
+                             static_cast<double>(params.mass_scale) *
+                             static_cast<double>(state.slope_magnitude);
+        const double cos_az = std::cos(az);
+        const double sin_az = std::sin(az);
+        const double t1 =
+            (sin_az * state.forward_y + cos_az * state.forward_x) * f_mag;
+        const double steered = state.yaw + delta;
+        const double t2 =
+            (sin_az * std::sin(steered) + cos_az * std::cos(steered)) * f_mag;
+        slope_force = 0.5 * (t1 + t2);
+    }
+
+    // Aerodynamic cubic drag & rolling resistance (0x408c28..0x408db5).
+    const double v = state.speed;
+    const double f_drag =
+        (state.surface_index == 0 && state.recovery_timer == 0)
+            ? (params.k_drag * v * v * v + params.k_roll)
+            : (params.k_drag * v * v * v / 5.0);
+    double dv_loss =
+        (f_drag * kInvDiv) * static_cast<double>(surface.drag_factor);
+    if (state.wall_drag_active != 0U) {
+        dv_loss += (2.0 * v * v * v * v * v) * kInvDiv;
+    }
+    if (state.contact_state != GroundContactState::airborne && delta != 0.0) {
+        dv_loss += (std::abs(std::sin(delta)) * v) * kInvDiv;
+    }
+    dv_loss = std::min(v, dv_loss);
+    if (v > 0.0) {
+        const double scale = (v - dv_loss) / v;
+        state.vel_x *= scale;
+        state.vel_y *= scale;
+    }
+
+    // Vertical velocity & gravity (0x408dbb..0x408e1d).
+    const double dt_scale = static_cast<double>(params.dt_scale);
+    state.vel_z -=
+        (static_cast<double>(params.gravity_scale) *
+         static_cast<double>(params.mass_scale) * kInvDiv) *
+        dt_scale;
+    state.pos_z += (state.vel_z * dt_scale) * kInvDiv;
+
+    // Lateral acceleration candidate & grip loss (0x408e23..0x408ea4).
+    if (state.grip_state != 0U &&
+        state.contact_state != GroundContactState::airborne) {
+        const double theta_steered = state.yaw + delta;
+        const double v_lat_cand =
+            -std::sin(theta_steered) * state.vel_x +
+            std::cos(theta_steered) * state.vel_y;
+        const double a_lat =
+            (static_cast<double>(kOriginalIntegrationDivisor) * v_lat_cand) /
+            4.0;
+        state.lat_accel = static_cast<float>(a_lat);
+        if (std::abs(a_lat) > lat_threshold) {
+            state.grip_state = 0U;
+        }
+    }
+
+    const double dv_drive =
+        (ctrl_throttle_eff * params.top_speed + slope_force) * kInvDiv;
+
+    if (state.grip_state != 0U &&
+        state.contact_state != GroundContactState::airborne) {
+        // Branch A: Full-Grip ICR circular arc orbit (0x408ecc..0x409108).
+        state.vel_x += dv_drive * state.forward_x;
+        state.vel_y += dv_drive * state.forward_y;
+        double horiz_speed = std::hypot(state.vel_x, state.vel_y);
+        if (state.vel_x * state.forward_x + state.vel_y * state.forward_y < 0.0) {
+            horiz_speed = -horiz_speed;
+        }
+        state.speed = std::abs(horiz_speed);
+        if (std::abs(delta) > 1e-7) {
+            const double radius = wheelbase / delta;
+            const double d_theta = (horiz_speed * dt_scale) * kInvDiv / radius;
+            const double cx = state.pos_x + radius * state.forward_y;
+            const double cy = state.pos_y - radius * state.forward_x;
+            const double dx = state.pos_x - cx;
+            const double dy = state.pos_y - cy;
+            const double c = std::cos(-d_theta);
+            const double s = std::sin(-d_theta);
+            state.pos_x = cx + dx * c - dy * s;
+            state.pos_y = cy + dy * c + dx * s;
+            state.yaw = wrap_two_pi(state.yaw + d_theta);
+            state.forward_x = std::cos(state.yaw) * cos_pitch;
+            state.forward_y = std::sin(state.yaw) * cos_pitch;
+            state.vel_x = horiz_speed * std::cos(state.yaw);
+            state.vel_y = horiz_speed * std::sin(state.yaw);
+        } else {
+            state.pos_x += (state.vel_x * dt_scale) * kInvDiv;
+            state.pos_y += (state.vel_y * dt_scale) * kInvDiv;
+        }
+        state.slip_ratio = 0.0F;
+    } else {
+        // Branch B: Sliding / Airborne dynamics (0x40913e..0x4093eb).
+        double horiz_speed = std::hypot(state.vel_x, state.vel_y);
+        if (state.vel_x * state.forward_x + state.vel_y * state.forward_y < 0.0) {
+            horiz_speed = -horiz_speed;
+        }
+        if (std::abs(delta) > 1e-7 && state.airborne_flag == 0U) {
+            const double radius = wheelbase / delta;
+            double d_yaw =
+                (horiz_speed * kInvDiv / radius) * kSlideYawMultiplier;
+            if (ctrl_throttle_eff > 0.0) {
+                state.throttle_dir = 0U;
+            } else if (ctrl_throttle_eff < 0.0) {
+                state.throttle_dir = 1U;
+            }
+            if (state.throttle_dir != 0U) {
+                d_yaw = -d_yaw;
+            }
+            state.yaw = wrap_two_pi(state.yaw + d_yaw);
+            state.forward_x = std::cos(state.yaw) * cos_pitch;
+            state.forward_y = std::sin(state.yaw) * cos_pitch;
+            state.forward_z = std::sin(state.pitch);
+        }
+
+        state.vel_x += dv_drive * state.forward_x;
+        state.vel_y += dv_drive * state.forward_y;
+
+        if (state.contact_state != GroundContactState::airborne) {
+            const double lat_nx = -state.forward_y;
+            const double lat_ny = state.forward_x;
+            const double v_lat = lat_nx * state.vel_x + lat_ny * state.vel_y;
+            const double max_lat_dv = (lat_threshold / 5.0) * kInvDiv;
+            const double slip =
+                (max_lat_dv > 0.0) ? std::abs(v_lat / max_lat_dv) : 0.0;
+            state.slip_ratio = static_cast<float>(slip);
+            state.lat_accel = static_cast<float>(slip / 4.0);
+
+            if (std::abs(v_lat) < max_lat_dv) {
+                state.grip_state = 1U;
+            }
+            double dv_friction = std::min(std::abs(v_lat), max_lat_dv);
+            if (v_lat > 0.0) {
+                dv_friction = -dv_friction;
+            }
+            state.vel_x += dv_friction * lat_nx;
+            state.vel_y += dv_friction * lat_ny;
+        } else {
+            state.slip_ratio = 0.0F;
+        }
+
+        state.pos_x += (state.vel_x * dt_scale) * kInvDiv;
+        state.pos_y += (state.vel_y * dt_scale) * kInvDiv;
+    }
+
+    const double v_forward =
+        state.forward_x * state.vel_x + state.forward_y * state.vel_y;
+    state.signed_speed = static_cast<float>(v_forward);
+    state.speed_2d = static_cast<float>(std::hypot(state.vel_x, state.vel_y));
+    state.wheel_spin += static_cast<float>(
+        v_forward / (2.0 * static_cast<double>(params.wheel_radius) *
+                     static_cast<double>(kOriginalIntegrationDivisor)));
+
+    // 2. Collect candidate course faces around vehicle (FUN_004083f0 + FUN_0044c4c0).
+    state.prev_wheel_positions = state.wheel_positions;
+    update_wheel_positions(state, params);
+
+    std::vector<std::uint32_t> candidates;
+    if (!world.empty_geometry()) {
+        const float margin = params.bounding_radius * 2.0F;
+        world.collect_faces(static_cast<float>(state.pos_x) - margin,
+                            static_cast<float>(state.pos_y) - margin,
+                            static_cast<float>(state.pos_x) + margin,
+                            static_cast<float>(state.pos_y) + margin,
+                            candidates);
+    }
+
+    // 3. FUN_0040a0a0 3D Ground Contact & Flight State Machine.
+    const auto& verts = world.vertices();
+    const auto& faces = world.faces();
+    std::int32_t best_face_idx = -1;
+    double best_ground_z = -std::numeric_limits<double>::infinity();
+    const float px = static_cast<float>(state.pos_x);
+    const float py = static_cast<float>(state.pos_y);
+
+    for (const std::uint32_t fi : candidates) {
+        const auto& f = faces[fi];
+        const auto& v0 = verts[static_cast<std::size_t>(f.vertices[0])];
+        const auto& v1 = verts[static_cast<std::size_t>(f.vertices[1])];
+        const auto& v2 = verts[static_cast<std::size_t>(f.vertices[2])];
+        if (point_in_triangle_2d(px, py, v0, v1, v2)) {
+            const double z = static_cast<double>(
+                evaluate_triangle_height_00409ee0(px, py, v0, v1, v2));
+            if (best_face_idx < 0 || z > best_ground_z) {
+                best_face_idx = static_cast<std::int32_t>(fi);
+                best_ground_z = z;
+            }
+        }
+    }
+
+    if (best_face_idx >= 0) {
+        const auto& f = faces[static_cast<std::size_t>(best_face_idx)];
+        state.ground_z = best_ground_z;
+        state.face_id = f.face_id;
+        state.face_flags = f.flags;
+        state.surface_material = f.layer;
+        state.slope_azimuth = f.slope_azimuth;
+        state.slope_magnitude = f.slope_magnitude;
+
+        const float cos_az = std::cos(f.slope_azimuth);
+        const float sin_az = std::sin(f.slope_azimuth);
+        const float fx = static_cast<float>(state.forward_x);
+        const float fy = static_cast<float>(state.forward_y);
+        state.target_pitch =
+            -std::atan((fx * cos_az + fy * sin_az) * f.slope_magnitude);
+        state.target_roll =
+            -std::atan((fx * sin_az - fy * cos_az) * f.slope_magnitude);
+    } else {
+        state.ground_z = world.sample_heightfield(state.pos_x, state.pos_y);
+        state.face_id = -1;
+        state.face_flags = 0U;
+        state.slope_magnitude = 0.0F;
+        state.target_pitch = 0.0F;
+        state.target_roll = 0.0F;
+    }
+
+    if (state.pos_z <= state.ground_z) {
+        if (state.contact_state == GroundContactState::airborne) {
+            // Landing event (0x40a0a0).
+            state.grip_state = 0U;
+            state.contact_state = GroundContactState::landing;
+            const double v_horiz = std::hypot(state.vel_x, state.vel_y);
+            if (v_horiz > 1e-7) {
+                const double cp = std::cos(state.pitch);
+                const double sp = std::sin(state.pitch);
+                const double f7 = cp * v_horiz + state.vel_z * sp;
+                const double f8 = (state.vel_z * cp - v_horiz * sp) / -3.0;
+                state.vel_z = f8 * cp + f7 * sp;
+                const double new_horiz = ((f7 * cp - f8 * sp) + v_horiz) * 0.5;
+                state.vel_x = (state.vel_x / v_horiz) * new_horiz;
+                state.vel_y = (state.vel_y / v_horiz) * new_horiz;
+            }
+            state.pitch = static_cast<double>(state.target_pitch);
+            state.roll = static_cast<double>(state.target_roll);
+        } else {
+            const double cos_az = std::cos(static_cast<double>(state.slope_azimuth));
+            const double sin_az = std::sin(static_cast<double>(state.slope_azimuth));
+            const double v_slope =
+                -(cos_az * state.vel_x + sin_az * state.vel_y) *
+                static_cast<double>(state.slope_magnitude);
+            if (state.vel_z < v_slope) {
+                state.vel_z = v_slope;
+                state.pitch = static_cast<double>(state.target_pitch);
+                state.roll = static_cast<double>(state.target_roll);
+            }
+            state.contact_state = GroundContactState::on_ground;
+        }
+        if (state.vel_z > 0.0) {
+            state.vel_z *= 0.85;
+        }
+        state.vel_z *= 1.10;
+        state.pos_z = state.ground_z;
+        state.airborne_flag = 0U;
+        state.airborne_pitch_rate = 0.0F;
+    } else {
+        if (state.contact_state != GroundContactState::airborne) {
+            const float rate = kAirbornePitchRateNumerator /
+                               static_cast<float>(kOriginalIntegrationDivisor);
+            state.airborne_pitch_rate = (state.signed_speed >= 0.0F) ? -rate : rate;
+        }
+        state.contact_state = GroundContactState::airborne;
+        state.airborne_flag = 1U;
+        state.pitch += static_cast<double>(state.airborne_pitch_rate);
+    }
+
+    // 4. FUN_00409650 Barrier / Road Edge Collision (neighbor < 0 on same layer).
+    state.wall_drag_active = 0U;
+    const double r_sq = static_cast<double>(params.bounding_radius) *
+                        static_cast<double>(params.bounding_radius);
+    for (const std::uint32_t fi : candidates) {
+        const auto& f = faces[fi];
+        if (static_cast<std::int32_t>(f.layer) != state.surface_material) {
+            continue;
+        }
+        for (std::size_t e = 0; e < 3U; ++e) {
+            if (f.neighbors[e] >= 0) {
+                continue;
+            }
+            const auto& a = verts[static_cast<std::size_t>(f.vertices[e])];
+            const auto& b =
+                verts[static_cast<std::size_t>(f.vertices[(e + 1U) % 3U])];
+            const double ex = static_cast<double>(b.x - a.x);
+            const double ey = static_cast<double>(b.y - a.y);
+            const double len_sq = ex * ex + ey * ey;
+            if (len_sq <= 1e-12) {
+                continue;
+            }
+            const double t = std::clamp(
+                ((state.pos_x - static_cast<double>(a.x)) * ex +
+                 (state.pos_y - static_cast<double>(a.y)) * ey) /
+                    len_sq,
+                0.0, 1.0);
+            const double cx = static_cast<double>(a.x) + t * ex;
+            const double cy = static_cast<double>(a.y) + t * ey;
+            const double dx = state.pos_x - cx;
+            const double dy = state.pos_y - cy;
+            const double dist_sq = dx * dx + dy * dy;
+            if (dist_sq < r_sq && dist_sq > 1e-12) {
+                const double dist = std::sqrt(dist_sq);
+                const double nx = dx / dist;
+                const double ny = dy / dist;
+                const double depth =
+                    static_cast<double>(params.bounding_radius) - dist;
+                state.pos_x += depth * nx;
+                state.pos_y += depth * ny;
+                const double vn = state.vel_x * nx + state.vel_y * ny;
+                if (vn < 0.0) {
+                    const double impulse =
+                        (1.0 + static_cast<double>(params.barrier_restitution)) *
+                        vn;
+                    state.vel_x -= impulse * nx;
+                    state.vel_y -= impulse * ny;
+                }
+                state.grip_state = 0U;
+                state.wall_drag_active = 1U;
+                state.barrier_collided_this_tick = true;
+            }
+        }
+    }
+
+    update_wheel_positions(state, params);
+
+    // 5. FUN_0040b460 4-wheel skid-mark emission.
+    if (state.grip_state == 0U && state.airborne_flag == 0U &&
+        state.slip_ratio > kOriginalSkidMarkSlipThreshold) {
+        if (state.skidmark_active == 0U) {
+            state.skidmark_active = 1U;
+        } else if (skid_marks != nullptr) {
+            for (std::size_t w = 0; w < 4U; ++w) {
+                state.wheel_skid_active[w] ^= 1U;
+                skid_marks->add_segment(SkidMarkSegment{
+                    state.prev_wheel_positions[w][0],
+                    state.prev_wheel_positions[w][1],
+                    state.prev_wheel_positions[w][2],
+                    state.wheel_positions[w][0],
+                    state.wheel_positions[w][1],
+                    state.wheel_positions[w][2],
+                    2400,
+                    static_cast<std::uint8_t>(w),
+                    state.wheel_skid_active[w] != 0U,
+                });
+            }
+        }
+    } else {
+        state.skidmark_active = 0U;
+    }
+
+    ++state.tick;
+    return true;
+}
+
+} // namespace mcr::simulation

@@ -673,10 +673,14 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
     double steering_radians,
     double wheel_spin_radians,
     std::span<const float> native_face_orientation_matrix,
-    std::optional<std::array<std::int32_t, 3U>> light) {
+    std::optional<std::array<std::int32_t, 3U>> light,
+    double pitch_radians,
+    double roll_radians) {
     if (!std::isfinite(heading_radians) ||
         !std::isfinite(steering_radians) ||
-        !std::isfinite(wheel_spin_radians)) {
+        !std::isfinite(wheel_spin_radians) ||
+        !std::isfinite(pitch_radians) ||
+        !std::isfinite(roll_radians)) {
         return NativePickerProjectionError::unsupported_wheel_pose;
     }
     const auto bounds = payload.vertex_bounds();
@@ -700,14 +704,41 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
     }
     const double cosine = std::cos(heading_radians);
     const double sine = std::sin(heading_radians);
-    const std::array<float, 16U> pose_matrix{
-        static_cast<float>(cosine), static_cast<float>(-sine), 0.0F,
-        static_cast<float>(center_x - cosine * center_x + sine * center_y),
-        static_cast<float>(sine), static_cast<float>(cosine), 0.0F,
-        static_cast<float>(center_y - sine * center_x - cosine * center_y),
-        0.0F, 0.0F, 1.0F, 0.0F,
-        0.0F, 0.0F, 0.0F, 1.0F,
-    };
+    std::array<float, 16U> pose_matrix{};
+    if (pitch_radians == 0.0 && roll_radians == 0.0) {
+        pose_matrix = {
+            static_cast<float>(cosine), static_cast<float>(-sine), 0.0F,
+            static_cast<float>(center_x - cosine * center_x + sine * center_y),
+            static_cast<float>(sine), static_cast<float>(cosine), 0.0F,
+            static_cast<float>(center_y - sine * center_x - cosine * center_y),
+            0.0F, 0.0F, 1.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F,
+        };
+    } else {
+        // R = Rz(yaw) * Rx(pitch) * Ry(roll) around (center_x, center_y, 0).
+        const double cp = std::cos(pitch_radians);
+        const double sp = std::sin(pitch_radians);
+        const double cr = std::cos(roll_radians);
+        const double sr = std::sin(roll_radians);
+        const double r00 = cosine * cr - sine * sp * sr;
+        const double r01 = -sine * cp;
+        const double r02 = cosine * sr + sine * sp * cr;
+        const double r10 = sine * cr + cosine * sp * sr;
+        const double r11 = cosine * cp;
+        const double r12 = sine * sr - cosine * sp * cr;
+        const double r20 = -cp * sr;
+        const double r21 = sp;
+        const double r22 = cp * cr;
+        pose_matrix = {
+            static_cast<float>(r00), static_cast<float>(r01), static_cast<float>(r02),
+            static_cast<float>(center_x - r00 * center_x - r01 * center_y),
+            static_cast<float>(r10), static_cast<float>(r11), static_cast<float>(r12),
+            static_cast<float>(center_y - r10 * center_x - r11 * center_y),
+            static_cast<float>(r20), static_cast<float>(r21), static_cast<float>(r22),
+            static_cast<float>(-r20 * center_x - r21 * center_y),
+            0.0F, 0.0F, 0.0F, 1.0F,
+        };
+    }
     std::array<float, 16U> posed_main_matrix{};
     for (std::size_t row = 0U; row < 4U; ++row) {
         for (std::size_t column = 0U; column < 4U; ++column) {

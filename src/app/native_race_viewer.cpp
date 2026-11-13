@@ -14,6 +14,7 @@
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/scene_state.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
+#include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
 #include "mcr/simulation/vehicle_replay_codec.hpp"
 
@@ -32,6 +33,7 @@
 #include <iostream>
 #include <iterator>
 #include <limits>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -822,19 +824,51 @@ int run(const Options& options) {
         frame.race_projection_preview = true;
         frame.backface_culling = projected_culling_mode != 0;
         frame.reverse_scanline_winding = projected_culling_mode == 2;
-        const std::array<render::NativeProjectedVertex, 4U> captured_shadow{
-            {{18800368, 233, 0, 0}, {22843402, 214, 0, 0},
-             {24471448, 222, 0, 0}, {20428414, 241, 0, 0}}};
-        constexpr std::array<double, 2U> captured_body_bounds_center{
+        const std::array<double, 2U> captured_body_bounds_center{
             327.5, 220.0};
         std::array<double, 2U> captured_vehicle_anchor{};
         std::optional<render::NativeDriveShadowSource> shadow_source;
+
+        simulation::CourseCollisionWorld collision_world =
+            simulation::CourseCollisionWorld::from_course_payload(course.payload);
+        simulation::OriginalVehicleParameters orig_params =
+            simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
+        simulation::SkidMarkPool skid_marks;
+        const auto make_course_initial_state = [&] {
+            if (course.resource_id == canonical_course_resource ||
+                collision_world.face_count() == 0U) {
+                return simulation::canonical_a1_initial_state();
+            }
+            const auto& f0 = collision_world.faces()[0];
+            const auto& verts = collision_world.vertices();
+            const auto& v0 = verts[static_cast<std::size_t>(f0.vertices[0])];
+            const auto& v1 = verts[static_cast<std::size_t>(f0.vertices[1])];
+            const auto& v2 = verts[static_cast<std::size_t>(f0.vertices[2])];
+            simulation::OriginalVehicleState s;
+            s.pos_x = (static_cast<double>(v0.x) + v1.x + v2.x) / 3.0;
+            s.pos_y = (static_cast<double>(v0.y) + v1.y + v2.y) / 3.0;
+            s.pos_z = (static_cast<double>(v0.z) + v1.z + v2.z) / 3.0;
+            s.ground_z = s.pos_z;
+            s.yaw = std::numbers::pi * 0.5;
+            s.forward_x = std::cos(s.yaw);
+            s.forward_y = std::sin(s.yaw);
+            s.contact_state = simulation::GroundContactState::on_ground;
+            s.grip_state = 1U;
+            return s;
+        };
+        simulation::OriginalVehicleState orig_state = make_course_initial_state();
+        double start_world_x = orig_state.pos_x;
+        double start_world_y = orig_state.pos_y;
+        double start_world_yaw = orig_state.yaw;
+        std::vector<std::uint16_t> composited_raster_pixels;
 
         const auto prepare_drive_context = [&] {
             if (!vehicle.mesh.native_wheels || !vehicle.prepared_race_body_source) {
                 throw std::runtime_error(
                     "native driving requires mode-1 body and wheel data");
             }
+            orig_params =
+                simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
             const auto zero_pose_result = render::project_native_race_vehicle_pose(
                 vehicle.payload, *vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
@@ -876,9 +910,8 @@ int run(const Options& options) {
                 throw std::runtime_error(
                     "DAT axle anchor no longer preserves the captured A1 zero pose");
             }
-            // The captured quad records contain source XY corners
-            // (-256,-456), (-256,813), (255,813), (255,-456). Their
-            // midpoint is in the same prepared source space as the yaw pivot.
+            // Build per-model ground shadow from the active vehicle's 3D mesh
+            // XY envelope (FUN_00417830) rather than reusing DAT 261's quad.
             std::array<double, 2U> axle_source{
                 static_cast<double>(vehicle.prepared_race_body_source->prepared_vertices.translation.x),
                 static_cast<double>(vehicle.prepared_race_body_source->prepared_vertices.translation.y)};
@@ -886,13 +919,21 @@ int run(const Options& options) {
                 axle_source[0] += wheel.center[0] / 4.0;
                 axle_source[1] += wheel.center[1] / 4.0;
             }
-            shadow_source = render::make_native_drive_shadow_source(
-                captured_shadow, captured_a1_main_matrix(),
-                captured_vehicle_anchor,
-                {-0.5 - axle_source[0], 178.5 - axle_source[1]});
+            const auto tx = static_cast<double>(
+                vehicle.prepared_race_body_source->prepared_vertices.translation.x);
+            const auto ty = static_cast<double>(
+                vehicle.prepared_race_body_source->prepared_vertices.translation.y);
+            const double min_sx = static_cast<double>(vehicle.mesh.source_bounds.minimum.x) + tx;
+            const double min_sy = static_cast<double>(vehicle.mesh.source_bounds.minimum.y) + ty;
+            const double max_sx = static_cast<double>(vehicle.mesh.source_bounds.maximum.x) + tx;
+            const double max_sy = static_cast<double>(vehicle.mesh.source_bounds.maximum.y) + ty;
+            shadow_source = render::make_native_drive_shadow_source_from_bounds(
+                min_sx, min_sy, max_sx, max_sy, axle_source,
+                captured_a1_main_matrix(), captured_vehicle_anchor,
+                {1.875, 7.5});
             if (!shadow_source) {
                 throw std::runtime_error(
-                    "captured A1 shadow cannot be mapped into the vehicle plane");
+                    "per-model vehicle shadow cannot be mapped into the vehicle plane");
             }
         };
         prepare_drive_context();
@@ -912,20 +953,36 @@ int run(const Options& options) {
                     std::chrono::steady_clock::now() - start).count());
         };
         app::NativeDriveLoopCallbacks callbacks;
+        callbacks.on_step = [&](const simulation::VehicleInput& in,
+                                std::uint64_t /*tick*/) {
+            const simulation::OriginalVehicleInput orig_in{
+                static_cast<float>(in.steering),
+                static_cast<float>(in.throttle - in.brake_or_reverse),
+                0U,
+            };
+            simulation::step_original_vehicle(
+                orig_state, orig_in, orig_params, collision_world,
+                &skid_marks, true);
+            skid_marks.step_lifetimes(1);
+        };
+        callbacks.on_reset = [&] {
+            orig_state = make_course_initial_state();
+            skid_marks.clear();
+        };
         callbacks.update_scene = [&](const simulation::VehicleState& state) {
             current_drive_state = state;
             ++scene_profile.scene_updates;
-            const auto next_camera = render::native_drive_course_raster_camera(
-                state, initial_course_camera,
-                drive_raster_pixels_per_vehicle_unit,
-                drive_raster_heading_offset_radians,
+            const auto next_camera = render::native_original_world_raster_camera(
+                orig_state.pos_x, orig_state.pos_y, orig_state.ground_z,
+                start_world_x, start_world_y, initial_course_camera,
                 static_cast<std::int32_t>(raster_width),
                 static_cast<std::int32_t>(raster_height));
             if (!next_camera) {
                 throw std::runtime_error(
-                    "vehicle state cannot be converted to a bounded A1 raster camera");
+                    "vehicle state cannot be converted to a bounded raster camera");
             }
-            if (*next_camera != course.camera) {
+            bool camera_moved = (*next_camera != course.camera);
+            if (camera_moved) {
                 const auto raster_scroll_start =
                     std::chrono::steady_clock::now();
                 const auto previous_camera = course.camera;
@@ -936,6 +993,48 @@ int run(const Options& options) {
                     elapsed_nanoseconds(raster_scroll_start);
                 course.camera = *next_camera;
                 scene.background_raster_camera = course.camera;
+            }
+            if (!skid_marks.segments().empty()) {
+                composited_raster_pixels = course.raster.pixels;
+                const auto cam_dx = static_cast<double>(course.camera[0] - initial_course_camera[0]);
+                const auto cam_dy = static_cast<double>(course.camera[1] - initial_course_camera[1]);
+                constexpr double kMxX = 199.1213;
+                constexpr double kMxY = 199.1213;
+                constexpr double kMyX = 68.74;
+                constexpr double kMyY = -68.74;
+                constexpr double kMyZ = -119.0;
+                const auto rw = static_cast<int>(course.raster.width);
+                const auto rh = static_cast<int>(course.raster.height);
+                for (const auto& seg : skid_marks.segments()) {
+                    if (!seg.dash_on) continue;
+                    const double dx = seg.x1 - start_world_x;
+                    const double dy = seg.y1 - start_world_y;
+                    const int sx = static_cast<int>(std::lround(
+                        captured_vehicle_anchor[0] + kMxX * dx + kMxY * dy - cam_dx));
+                    const int sy = static_cast<int>(std::lround(
+                        captured_vehicle_anchor[1] + kMyX * dx + kMyY * dy + kMyZ * seg.z1 - cam_dy));
+                    for (int oy = 0; oy <= 1; ++oy) {
+                        for (int ox = 0; ox <= 1; ++ox) {
+                            const int px = sx + ox;
+                            const int py = sy + oy;
+                            if (px >= 0 && px < rw && py >= 0 && py < rh) {
+                                auto& pixel = composited_raster_pixels[
+                                    static_cast<std::size_t>(py) * course.raster.width +
+                                    static_cast<std::size_t>(px)];
+                                pixel = static_cast<std::uint16_t>((pixel >> 1U) & 0x7BEFU);
+                            }
+                        }
+                    }
+                }
+                const auto background_upload_start =
+                    std::chrono::steady_clock::now();
+                renderer.replace_background_rgb565(
+                    course.raster.width, course.raster.height,
+                    composited_raster_pixels);
+                scene_profile.background_upload_nanoseconds +=
+                    elapsed_nanoseconds(background_upload_start);
+                ++scene_profile.raster_updates;
+            } else if (camera_moved) {
                 const auto background_upload_start =
                     std::chrono::steady_clock::now();
                 renderer.replace_background_rgb565(
@@ -946,14 +1045,22 @@ int run(const Options& options) {
                 ++scene_profile.raster_updates;
             }
 
+            const double visual_heading = orig_state.yaw - start_world_yaw;
+            const double airborne_height_px =
+                std::max(0.0, orig_state.pos_z - orig_state.ground_z) * 119.0;
+            const std::array<double, 2U> airborne_anchor{
+                captured_vehicle_anchor[0],
+                captured_vehicle_anchor[1] - airborne_height_px,
+            };
             const auto projection_start = std::chrono::steady_clock::now();
             const auto pose_result = render::project_native_race_vehicle_pose(
                 vehicle.payload, *vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
                 vehicle.prepared_race_body_source->z_alignment_reference,
-                state.heading_radians, state.steering_angle_radians,
-                state.wheel_rotation_radians,
-                captured_a1_face_orientation_matrix(), captured_a1_light);
+                visual_heading, static_cast<double>(orig_state.visual_steer_angle),
+                static_cast<double>(orig_state.wheel_spin),
+                captured_a1_face_orientation_matrix(), captured_a1_light,
+                orig_state.pitch, orig_state.roll);
             const auto* pose =
                 std::get_if<render::NativePickerProjection>(&pose_result);
             if (!pose) {
@@ -963,8 +1070,7 @@ int run(const Options& options) {
             auto placed = *pose;
             const auto viewport_offsets =
                 render::native_drive_projection_centering_offsets(
-                    placed, captured_vehicle_anchor[0],
-                    captured_vehicle_anchor[1]);
+                    placed, airborne_anchor[0], airborne_anchor[1]);
             if (!viewport_offsets) {
                 throw std::runtime_error(
                     "inferred A1 vehicle bounds cannot be centered safely");
@@ -1005,7 +1111,7 @@ int run(const Options& options) {
 
             const auto shadow_start = std::chrono::steady_clock::now();
             const auto shadow = render::pose_native_drive_shadow(
-                *shadow_source, state.heading_radians,
+                *shadow_source, orig_state.yaw - start_world_yaw,
                 captured_vehicle_anchor);
             if (!shadow) {
                 throw std::runtime_error(
@@ -1061,6 +1167,14 @@ int run(const Options& options) {
             if (reload_course) {
                 replace_course(next_course);
                 initial_course_camera = course.camera;
+                collision_world =
+                    simulation::CourseCollisionWorld::from_course_payload(
+                        course.payload);
+                orig_state = make_course_initial_state();
+                start_world_x = orig_state.pos_x;
+                start_world_y = orig_state.pos_y;
+                start_world_yaw = orig_state.yaw;
+                skid_marks.clear();
             }
             if (reload_vehicle || reload_course) {
                 prepare_drive_context();

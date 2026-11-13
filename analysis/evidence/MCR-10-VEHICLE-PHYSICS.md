@@ -82,7 +82,14 @@ All claims below distinguish **observed** (directly verified in x86 disassembly,
   - Loops over 4 wheels (`[esi+0x8c4]`, stride `0xc`, previous coords `[esi+0xb10]`, stride `0x8`).
   - Calls `FUN_00424f80` on the first sliding tick (`[esi+0xb30] == 0`, then sets `[esi+0xb30] = 1`), and `FUN_00425010` on subsequent sliding ticks.
 
-## C++ implementation and remaining gaps (MCR-10A)
+## C++ implementation and follow-up status (MCR-10)
 
-- **Implemented:** `include/mcr/simulation/vehicle_attributes.hpp`, `src/simulation/vehicle_attributes.cpp`, `tests/vehicle_attributes_test.cpp` (`vehicle-attributes` test), and native diagnostic reporting + all-course/all-vehicle selection in `src/app/native_race_viewer.cpp`.
-- **Unverified / deferred to MCR-10B & MCR-10C:** complete x86-to-C++ port of `FUN_00408590` (including the `[esp+0x40]` slope/drive-force term observed at `0x408ee0`), `FUN_00408470`, `FUN_00424f80`/`FUN_00425010` skid-mark rendering, and `FUN_004117c0` course collision.
+- **Observed `.rdata` constants verified by `objdump`:**
+  - `0x45c4e0` = `50.0f` (skid-mark `slip_ratio` threshold), `0x45c4e4` = `30.0f` (`FUN_00409650` airborne gravity constant), `0x45d9a4` = `0.6f` (mass factor), `0x45c384` = `5.0f` (gravity factor).
+  - `FUN_0040d440` Quick Race / default upgrade multipliers: `0x45c568` = `1.17` (`top_speed * 1.17^level`), `0x45c564` = `0.85f` (`base_accel * 0.85^level`), `0x45c560` = `1.23f` (`tire_level`).
+  - Dynamic ground shadow (`FUN_00417830` -> `FUN_004138d0` / `FUN_00417050`): computes 3D vehicle mesh XY bounding box rather than reusing a static A1 quad, composited via RGB565 channel halving.
+- **Implemented:**
+  - `include/mcr/simulation/vehicle_attributes.hpp`, `src/simulation/vehicle_attributes.cpp`, `tests/vehicle_attributes_test.cpp`.
+  - `include/mcr/simulation/original_physics.hpp`, `src/simulation/original_physics.cpp` (`OriginalVehicleParameters::from_model_index`, `step_original_vehicle` porting `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_0040b460`, plus `SkidMarkPool` with 5,000-entry O(1) swap-with-last eviction).
+  - `make_native_drive_shadow_source_from_bounds` and `native_original_world_raster_camera` in `include/mcr/render/native_drive_scene.hpp` / `src/render/native_drive_scene.cpp`.
+  - 3D `pitch`/`roll`/elevation support in `project_native_race_vehicle_pose` and integration into `src/app/native_race_viewer.cpp`.

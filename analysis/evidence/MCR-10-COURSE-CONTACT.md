@@ -45,6 +45,10 @@ Called per tick from `FUN_004201b0` (`0x4204d4`–`0x4204e1`):
   - Tests 3 triangle edges against `([entry+0x2f8], [entry+0x2fc])`; if all 3 edge-side tests pass (`eax == 3`), evaluates triangle height via `FUN_00412430` and updates `[entry+0x314]` when higher.
   - When no candidate face contains the point (`0x4123f1`), falls back to `FUN_0044cf80` (bilinear heightfield query on `[course+0x384c]` of dimension `[course+0x3848]`).
 
-## Observed course surface-parameter table (`0x44d070`)
+## Observed course surface-parameter table (`0x44d070`) and 28-byte face layout
 
-- `FUN_0044c6f0` calls `0x44d070` at VA `0x44cc39`, copying 6 `float` values into `[course+0x3830..+0x3844]` (for example `0.8f`, `0.5f`, `2.0f`, `0.2f`, `0.1f`, `0.7f` in the inspected branch). Their runtime consumer mapping remains **unverified** for MCR-10C.
+- `FUN_0044c6f0` calls `0x44d070` at VA `0x44cc39`, copying 6 `float` values into `[course+0x3830..+0x3844]` (for example `0.8f`, `0.5f`, `2.0f`, `0.2f`, `0.1f`, `0.7f` in the inspected branch).
+- In `AsphaltDuellCourseFace` (28-byte stride), bytes `+0x06..+0x0b` hold 3 signed `int16_t` neighbor indices (`< 0` marks a barrier edge), `+0x0c` is `layer`, `+0x0d` is `flags`, and `+0x0e` is `face_id`. On-disk `slope_azimuth`/`slope_magnitude` (`+0x14`/`+0x18`) are zeroed in `datfile.dat`; `CourseCollisionWorld::from_course_payload` computes them from `(v1 - v0) x (v2 - v0)` when `slope_magnitude == 0`.
+- `FUN_0040a0a0` computes the downhill slope velocity term as `-(cos(slope_azimuth) * vel_x + sin(slope_azimuth) * vel_y) * slope_magnitude`.
+- Course `0` (`A1`) is planar (`Z = 0`), while Course `11` (`C2`) has elevated ramp faces up to `Z = 2.50`.
+- **Implemented:** `AsphaltDuellCourseDecodedFace` / `decoded_face` in `include/mcr/formats/asphalt_duell_course.hpp` and `CourseCollisionWorld` in `include/mcr/simulation/original_physics.hpp` / `src/simulation/original_physics.cpp`.

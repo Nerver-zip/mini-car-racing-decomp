@@ -60,6 +60,32 @@ make_native_drive_shadow_source(
     std::array<double, 2U> vehicle_anchor,
     std::array<double, 2U> bounds_center_from_axle) noexcept;
 
+// Builds a per-model ground shadow source from the active vehicle's 3D mesh
+// XY bounding box (FUN_00417830) and the mode-1 projection matrix.
+[[nodiscard]] std::optional<NativeDriveShadowSource>
+make_native_drive_shadow_source_from_bounds(
+    double min_source_x,
+    double min_source_y,
+    double max_source_x,
+    double max_source_y,
+    std::array<double, 2U> axle_source,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::array<double, 2U> vehicle_anchor,
+    std::array<double, 2U> ground_screen_offset) noexcept;
+
+// Converts original world (pos_x, pos_y, pos_z) into DAT raster-camera
+// coordinates using the FUN_00424f80 projection scale recovered from A1.
+[[nodiscard]] std::optional<std::array<std::int32_t, 2U>>
+native_original_world_raster_camera(
+    double pos_x,
+    double pos_y,
+    double pos_z,
+    double start_pos_x,
+    double start_pos_y,
+    std::array<std::int32_t, 2U> start_camera,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height) noexcept;
+
 // Reprojects the immutable captured polygon by A*R(heading)*A^-1 around the
 // estimated ground-plane axle, translated with the projected vehicle anchor.
 // A zero heading at the captured

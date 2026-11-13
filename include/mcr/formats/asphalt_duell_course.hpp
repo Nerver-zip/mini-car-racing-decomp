@@ -48,6 +48,21 @@ struct AsphaltDuellCourseFaceView {
     std::span<const std::byte> opaque_fields;
 };
 
+// Decoded 28-byte face record per FUN_0040a0a0 / FUN_00409650 x86 evidence:
+// +0x00..+0x05: 3 vertex indices; +0x06..+0x0b: 3 neighbor face indices
+// (< 0 denotes a physical barrier edge); +0x0c: layer/material; +0x0d: flags
+// (bit 0 selects offroad surface profile 1); +0x0e: face_id; +0x14: slope
+// azimuth (rad); +0x18: slope magnitude.
+struct AsphaltDuellCourseDecodedFace {
+    std::array<std::int16_t, 3> vertices{};
+    std::array<std::int16_t, 3> neighbors{};
+    std::int8_t layer{};
+    std::uint8_t flags{};
+    std::int16_t face_id{};
+    float slope_azimuth{};
+    float slope_magnitude{};
+};
+
 struct AsphaltDuellCoursePayloadView {
     // Borrows input storage; retain encoded while using this view.
     std::span<const std::byte> encoded;
@@ -80,6 +95,8 @@ struct AsphaltDuellCoursePayloadView {
     [[nodiscard]] std::optional<AsphaltDuellCoursePoint> vertex(
         std::size_t index) const noexcept;
     [[nodiscard]] std::optional<AsphaltDuellCourseFaceView> face(
+        std::size_t index) const noexcept;
+    [[nodiscard]] std::optional<AsphaltDuellCourseDecodedFace> decoded_face(
         std::size_t index) const noexcept;
     [[nodiscard]] std::optional<AsphaltDuellCourseTileMapRowView>
     tile_map_row(std::size_t row) const noexcept;

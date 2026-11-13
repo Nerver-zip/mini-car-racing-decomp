@@ -161,6 +161,118 @@ std::optional<NativeDriveShadowSource> make_native_drive_shadow_source(
     return result;
 }
 
+std::optional<NativeDriveShadowSource>
+make_native_drive_shadow_source_from_bounds(
+    double min_source_x,
+    double min_source_y,
+    double max_source_x,
+    double max_source_y,
+    std::array<double, 2U> axle_source,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::array<double, 2U> vehicle_anchor,
+    std::array<double, 2U> ground_screen_offset) noexcept {
+    if (!std::isfinite(min_source_x) || !std::isfinite(min_source_y) ||
+        !std::isfinite(max_source_x) || !std::isfinite(max_source_y) ||
+        min_source_x >= max_source_x || min_source_y >= max_source_y ||
+        !std::isfinite(axle_source[0]) || !std::isfinite(axle_source[1]) ||
+        !std::isfinite(vehicle_anchor[0]) || !std::isfinite(vehicle_anchor[1]) ||
+        !std::isfinite(ground_screen_offset[0]) ||
+        !std::isfinite(ground_screen_offset[1]) ||
+        !std::all_of(row_major_main_matrix.begin(),
+                     row_major_main_matrix.begin() + 12,
+                     [](float value) { return std::isfinite(value); })) {
+        return std::nullopt;
+    }
+
+    const auto coefficients = native_projection_matrix_coefficients_8_8(
+        std::span<const float, 12U>{row_major_main_matrix.data(), 12U});
+    NativeDriveShadowSource result;
+    result.screen_from_vehicle_xy = {
+        static_cast<double>(coefficients[0]) / 131072.0,
+        static_cast<double>(coefficients[1]) / 131072.0,
+        -static_cast<double>(coefficients[4]) / 65536.0,
+        -static_cast<double>(coefficients[5]) / 65536.0,
+    };
+    const auto& basis = result.screen_from_vehicle_xy;
+    const auto determinant = basis[0] * basis[3] - basis[1] * basis[2];
+    const auto basis_scale = std::max({std::abs(basis[0]), std::abs(basis[1]),
+                                       std::abs(basis[2]), std::abs(basis[3])});
+    if (!std::isfinite(determinant) || basis_scale == 0.0 ||
+        std::abs(determinant) <=
+            std::numeric_limits<double>::epsilon() * basis_scale * basis_scale) {
+        return std::nullopt;
+    }
+
+    result.vehicle_anchor = vehicle_anchor;
+    result.ground_anchor = {
+        vehicle_anchor[0] + ground_screen_offset[0],
+        vehicle_anchor[1] + ground_screen_offset[1],
+    };
+
+    const std::array<std::array<double, 2U>, 4U> corners{{
+        {min_source_x - axle_source[0], min_source_y - axle_source[1]},
+        {min_source_x - axle_source[0], max_source_y - axle_source[1]},
+        {max_source_x - axle_source[0], max_source_y - axle_source[1]},
+        {max_source_x - axle_source[0], min_source_y - axle_source[1]},
+    }};
+    for (std::size_t i = 0; i < 4U; ++i) {
+        const double sx = result.ground_anchor[0] +
+            basis[0] * corners[i][0] + basis[1] * corners[i][1];
+        const double sy = result.ground_anchor[1] +
+            basis[2] * corners[i][0] + basis[3] * corners[i][1];
+        const double fixed_x = std::round(sx * 65536.0);
+        const double int_y = std::round(sy);
+        if (!std::isfinite(fixed_x) || !std::isfinite(int_y) ||
+            fixed_x < std::numeric_limits<std::int32_t>::min() ||
+            fixed_x > std::numeric_limits<std::int32_t>::max() ||
+            int_y < std::numeric_limits<std::int16_t>::min() ||
+            int_y > std::numeric_limits<std::int16_t>::max()) {
+            return std::nullopt;
+        }
+        result.polygon[i] = NativeProjectedVertex{
+            static_cast<std::int32_t>(fixed_x),
+            static_cast<std::int16_t>(int_y),
+            0,
+            0,
+        };
+    }
+    return result;
+}
+
+std::optional<std::array<std::int32_t, 2U>>
+native_original_world_raster_camera(
+    double pos_x,
+    double pos_y,
+    double pos_z,
+    double start_pos_x,
+    double start_pos_y,
+    std::array<std::int32_t, 2U> start_camera,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height) noexcept {
+    if (!std::isfinite(pos_x) || !std::isfinite(pos_y) ||
+        !std::isfinite(pos_z) || !std::isfinite(start_pos_x) ||
+        !std::isfinite(start_pos_y) || viewport_width <= 0 ||
+        viewport_height <= 0) {
+        return std::nullopt;
+    }
+    // Recovered from FUN_00424f80 telemetry correlation on Course A1:
+    // track_X = 199.1213*x + 199.1213*y, track_Y = 68.74*x - 68.74*y - 119.0*z
+    constexpr double kMxX = 199.1213;
+    constexpr double kMxY = 199.1213;
+    constexpr double kMyX = 68.74;
+    constexpr double kMyY = -68.74;
+    constexpr double kMyZ = -119.0;
+    const double dx = pos_x - start_pos_x;
+    const double dy = pos_y - start_pos_y;
+    const auto cam_x = static_cast<long double>(start_camera[0]) +
+        std::round(static_cast<long double>(kMxX * dx + kMxY * dy));
+    const auto cam_y = static_cast<long double>(start_camera[1]) +
+        std::round(static_cast<long double>(kMyX * dx + kMyY * dy + kMyZ * pos_z));
+    return std::array<std::int32_t, 2U>{
+        clamp_camera_component(cam_x, viewport_width),
+        clamp_camera_component(cam_y, viewport_height)};
+}
+
 std::optional<NativeDriveShadowPose> pose_native_drive_shadow(
     const NativeDriveShadowSource& source,
     double heading_radians,

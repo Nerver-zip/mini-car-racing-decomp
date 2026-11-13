@@ -185,6 +185,34 @@ std::optional<AsphaltDuellCourseFaceView> AsphaltDuellCoursePayloadView::face(
                                asphalt_duell_course_face_record_size - 8U)};
 }
 
+std::optional<AsphaltDuellCourseDecodedFace>
+AsphaltDuellCoursePayloadView::decoded_face(std::size_t index) const noexcept {
+    if (index >= face_count || faces_offset > encoded.size() ||
+        index >= (encoded.size() - faces_offset) /
+                     asphalt_duell_course_face_record_size) {
+        return std::nullopt;
+    }
+    const auto offset = faces_offset +
+                        index * asphalt_duell_course_face_record_size;
+    AsphaltDuellCourseDecodedFace out{};
+    out.vertices = {
+        std::bit_cast<std::int16_t>(read_u16_le(encoded, offset + 0U)),
+        std::bit_cast<std::int16_t>(read_u16_le(encoded, offset + 2U)),
+        std::bit_cast<std::int16_t>(read_u16_le(encoded, offset + 4U)),
+    };
+    out.neighbors = {
+        std::bit_cast<std::int16_t>(read_u16_le(encoded, offset + 6U)),
+        std::bit_cast<std::int16_t>(read_u16_le(encoded, offset + 8U)),
+        std::bit_cast<std::int16_t>(read_u16_le(encoded, offset + 10U)),
+    };
+    out.layer = static_cast<std::int8_t>(std::to_integer<std::uint8_t>(encoded[offset + 12U]));
+    out.flags = std::to_integer<std::uint8_t>(encoded[offset + 13U]);
+    out.face_id = std::bit_cast<std::int16_t>(read_u16_le(encoded, offset + 14U));
+    out.slope_azimuth = std::bit_cast<float>(read_u32_le(encoded, offset + 20U));
+    out.slope_magnitude = std::bit_cast<float>(read_u32_le(encoded, offset + 24U));
+    return out;
+}
+
 std::optional<AsphaltDuellCourseTileMapRowView>
 AsphaltDuellCoursePayloadView::tile_map_row(std::size_t row) const noexcept {
     if (row >= tile_map_rows.size()) return std::nullopt;

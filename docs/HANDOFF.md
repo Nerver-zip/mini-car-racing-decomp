@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-13** during **MCR-10A (Original dynamics investigation and baseline instrumentation)**.
+Last updated **2026-11-13** during **MCR-10 (Original vehicle physics, course contact, drifting, skid marks, and per-model shadows)**.
 
 ## Canonical reference
 
@@ -24,6 +24,8 @@ eGames Mini Car Racing remains out of scope
 ([ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md)).
 
 ## Current state
+
+- **MCR-10 native driving physics (`original_physics`):** `mcr_race_viewer --drive` now steps the ported `AsphaltDuell.exe` physics (`FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, `FUN_0040b460`, `FUN_0040d440` upgrade scaling) across all 35 courses and 8 vehicle models, with `CourseCollisionWorld` barrier collisions, 3D ramp/airborne contact and `pitch`/`roll` projection, grip-loss drifting (`grip_state == 0`, `slip_ratio > 50.0f`), 4-wheel `SkidMarkPool` RGB565 compositing, and per-model dynamic XY bounding-box ground shadows (`make_native_drive_shadow_source_from_bounds`). See [MCR-10-VEHICLE-PHYSICS.md](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md), [MCR-10-COURSE-CONTACT.md](../analysis/evidence/MCR-10-COURSE-CONTACT.md), and [MCR-10-RUNTIME-COMPARISON.md](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md).
 
 - The final MCR-09 shadow follow-up on Draft PR #12 derives an estimated
   ground-plane axle from the captured source quad and DAT axle, retaining the

@@ -1,0 +1,232 @@
+#pragma once
+
+#include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/simulation/vehicle_attributes.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace mcr::simulation {
+
+inline constexpr std::uint32_t kOriginalIntegrationDivisor = 120U;
+inline constexpr double kOriginalTimestepSeconds =
+    1.0 / static_cast<double>(kOriginalIntegrationDivisor);
+inline constexpr float kOriginalSkidMarkSlipThreshold = 50.0F;
+inline constexpr float kOriginalTireScreechSlipThreshold = 30.0F;
+inline constexpr std::size_t kOriginalSkidMarkPoolCapacity = 5000U;
+
+struct OriginalSurfaceParameters {
+    float throttle_factor{1.0F};
+    float traction_factor{1.0F};
+    float drag_factor{1.0F};
+};
+
+struct CourseTriangleFace {
+    std::array<std::int16_t, 3> vertices{};
+    std::array<std::int16_t, 3> neighbors{};
+    std::int8_t layer{};
+    std::uint8_t flags{};
+    std::int16_t face_id{};
+    float slope_azimuth{};
+    float slope_magnitude{};
+};
+
+// Spatial grid + heightfield + surface-parameter world built from a decoded
+// DAT course payload (matching FUN_0044c4c0, FUN_0044cf80, and 0x44d070).
+class CourseCollisionWorld {
+public:
+    CourseCollisionWorld() = default;
+
+    [[nodiscard]] static CourseCollisionWorld from_course_payload(
+        const formats::AsphaltDuellCoursePayloadView& payload);
+
+    // Creates an infinite flat ground plane at z = 0 for isolated unit tests.
+    [[nodiscard]] static CourseCollisionWorld flat_plane(
+        float half_extent = 10.0F);
+
+    [[nodiscard]] bool empty_geometry() const noexcept {
+        return faces_.empty();
+    }
+    [[nodiscard]] float world_half_extent() const noexcept {
+        return world_half_extent_;
+    }
+    [[nodiscard]] std::size_t face_count() const noexcept {
+        return faces_.size();
+    }
+    [[nodiscard]] const std::vector<formats::AsphaltDuellCoursePoint>& vertices()
+        const noexcept {
+        return vertices_;
+    }
+    [[nodiscard]] const std::vector<CourseTriangleFace>& faces() const noexcept {
+        return faces_;
+    }
+
+    // Collects deduplicated candidate face indices overlapping [min_x, max_x] x
+    // [min_y, max_y] (capped at 400 per FUN_0044c4c0).
+    void collect_faces(float min_x, float min_y, float max_x, float max_y,
+                       std::vector<std::uint32_t>& out_face_indices) const;
+
+    // Bilinear heightfield query matching FUN_0044cf80.
+    [[nodiscard]] double sample_heightfield(double x, double y) const noexcept;
+
+    [[nodiscard]] OriginalSurfaceParameters surface_params(
+        std::int32_t surface_index) const noexcept;
+
+private:
+    std::vector<formats::AsphaltDuellCoursePoint> vertices_;
+    std::vector<CourseTriangleFace> faces_;
+    std::vector<float> height_samples_;
+    std::uint32_t height_grid_dim_{};
+    float world_half_extent_{10.0F};
+    std::uint32_t face_grid_dim_{};
+    float face_grid_cell_size_{1.0F};
+    std::vector<std::vector<std::uint32_t>> face_grid_;
+    std::array<OriginalSurfaceParameters, 3U> surface_table_{
+        OriginalSurfaceParameters{1.0F, 1.0F, 1.0F},
+        OriginalSurfaceParameters{0.8F, 0.5F, 2.0F},
+        OriginalSurfaceParameters{0.8F, 0.5F, 2.0F},
+    };
+};
+
+struct OriginalVehicleParameters {
+    double top_speed{1.70};
+    double k_drag{0.10};
+    double k_roll{0.08};
+    double max_lat_accel{8.0};
+    float base_accel{8.0F};
+    float steer_sensitivity{12.0F};
+    float rear_axle_offset{-0.2F};
+    float front_axle_offset{0.2F};
+    float mass_scale{0.6F};
+    float gravity_scale{5.0F};
+    float dt_scale{1.0F};
+    float wheel_radius{0.03F};
+    float bounding_radius{0.135F};
+    float aspect_scale{1.5F};
+    float barrier_restitution{0.35F};
+    float nominal_speed{1.70F};
+
+    [[nodiscard]] static OriginalVehicleParameters from_model_index(
+        std::size_t model_index,
+        int engine_upgrade_level = 2,
+        int tire_upgrade_level = 0) noexcept;
+};
+
+struct OriginalVehicleInput {
+    // Normalized controls matching FUN_0040d2b0:
+    // throttle in [-1, 1] (+1 forward, -1 brake/reverse)
+    // steering in [-1, 1] (+1 left, -1 right per Asphalt Duell FUN_00408590)
+    float steering{};
+    float throttle{};
+    std::uint32_t buttons{};
+};
+
+struct SkidMarkSegment {
+    double x0{};
+    double y0{};
+    double z0{};
+    double x1{};
+    double y1{};
+    double z1{};
+    std::int16_t lifetime{2400};
+    std::uint8_t wheel_index{};
+    bool dash_on{true};
+};
+
+class SkidMarkPool {
+public:
+    void add_segment(const SkidMarkSegment& segment);
+    void step_lifetimes(std::int16_t elapsed_ticks = 1);
+    void clear() noexcept;
+
+    [[nodiscard]] const std::vector<SkidMarkSegment>& segments() const noexcept {
+        return segments_;
+    }
+
+private:
+    std::vector<SkidMarkSegment> segments_;
+    std::uint32_t rng_state_{0x13579BDFU};
+};
+
+enum class GroundContactState : std::uint8_t {
+    airborne = 0,
+    landing = 1,
+    on_ground = 2,
+};
+
+struct OriginalVehicleState {
+    // 64-bit world pose & velocity (+0x6f8..+0x788)
+    double pos_x{};
+    double pos_y{};
+    double pos_z{};
+    double vel_x{};
+    double vel_y{};
+    double vel_z{};
+    double speed{};
+    double forward_x{1.0};
+    double forward_y{};
+    double forward_z{};
+    double yaw{};
+    double pitch{};
+    double roll{};
+    double ground_z{};
+
+    // Visual & control state
+    float visual_steer_angle{};
+    float wheel_spin{};
+    float ctrl_steer{};
+    float ctrl_throttle{};
+    float lat_accel{};
+    float slip_ratio{};
+    float signed_speed{};
+    float speed_2d{};
+
+    // Contact, slope & grip state
+    GroundContactState contact_state{GroundContactState::on_ground};
+    std::uint8_t airborne_flag{};
+    std::uint8_t grip_state{1U};
+    std::uint8_t throttle_dir{};
+    std::uint8_t wall_drag_active{};
+    std::uint8_t skidmark_active{};
+    std::array<std::uint8_t, 4U> wheel_skid_active{1U, 1U, 1U, 1U};
+
+    float airborne_pitch_rate{};
+    float target_pitch{};
+    float target_roll{};
+    float slope_magnitude{};
+    float slope_azimuth{};
+    std::int32_t surface_material{};
+    std::int32_t surface_index{};
+    std::int32_t face_id{-1};
+    std::uint8_t face_flags{};
+
+    // Timers & 4-wheel 3D positions (+0x8c4)
+    std::int32_t recovery_timer{};
+    double recovery_alpha{};
+    std::array<std::array<double, 3U>, 4U> wheel_positions{};
+    std::array<std::array<double, 3U>, 4U> prev_wheel_positions{};
+
+    // Telemetry / diagnostics
+    bool barrier_collided_this_tick{};
+    std::uint64_t tick{};
+};
+
+[[nodiscard]] OriginalVehicleState canonical_a1_initial_state() noexcept;
+
+// Executes one 120 Hz tick following the FUN_004201b0 sequence:
+// 1. FUN_00408590 dynamics (ICR full-grip vs 1.3x sliding, slope drive, drag, gravity)
+// 2. FUN_0040a0a0 3D ground contact, slope pitch/roll, takeoff & landing
+// 3. FUN_00409650 barrier/edge collision (neighbor < 0 on same layer)
+// 4. FUN_0040b460 4-wheel skid-mark emission
+bool step_original_vehicle(
+    OriginalVehicleState& state,
+    OriginalVehicleInput requested_input,
+    const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world,
+    SkidMarkPool* skid_marks = nullptr,
+    bool latch_input_every_6_ticks = false) noexcept;
+
+} // namespace mcr::simulation

@@ -24,6 +24,7 @@ target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
 target_compile_features(mcr_core PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_simulation STATIC
+  src/simulation/original_physics.cpp
   src/simulation/vehicle_attributes.cpp
   src/simulation/vehicle_simulation.cpp
   src/simulation/vehicle_replay.cpp
@@ -31,6 +32,7 @@ add_library(mcr_vehicle_simulation STATIC
 )
 target_include_directories(mcr_vehicle_simulation
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_vehicle_simulation PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_render_data STATIC
@@ -185,6 +187,19 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME vehicle-attributes
       COMMAND mcr_vehicle_attributes_tests)
+
+    add_executable(mcr_original_physics_tests
+      tests/original_physics_test.cpp)
+    target_link_libraries(mcr_original_physics_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_original_physics_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_original_physics_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME original-physics
+      COMMAND mcr_original_physics_tests)
 
     add_executable(mcr_native_drive_loop_diagnostics_tests
       tests/native_drive_loop_diagnostics_test.cpp)
@@ -399,6 +414,14 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_mesh_payload_asset_tests tests/mesh_payload_asset_test.cpp)
     target_link_libraries(mcr_mesh_payload_asset_tests PRIVATE mcr_core)
 
+    add_executable(mcr_original_differential_tests tests/original_differential_test.cpp)
+    target_link_libraries(mcr_original_differential_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_original_differential_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_original_differential_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
     if(Python3_Interpreter_FOUND)
       set(MCR_DAT_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat"
         CACHE FILEPATH "Optional canonical Asphalt Duell DAT used by local asset tests")
@@ -427,9 +450,12 @@ if(MCR_BUILD_TESTS)
       add_test(NAME course-candidate-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_course_payload_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME original-differential-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_original_differential_tests>" "${MCR_DAT_ASSET}")
       set_tests_properties(datfile-index-local-asset record-chain-local-asset
         mesh-payload-local-asset native-race-projection-local-capture
-        course-candidate-local-asset
+        course-candidate-local-asset original-differential-local-asset
         PROPERTIES SKIP_RETURN_CODE 77)
 
       if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)

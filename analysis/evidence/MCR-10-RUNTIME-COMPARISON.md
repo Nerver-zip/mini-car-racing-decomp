@@ -43,4 +43,19 @@ Both runs executed an identical 6-phase Win32 `SendInput` sequence after the rac
 | Minimum speed (reverse skid under turn) | `-0.3943` u/s | `-0.7155` u/s (+81.5% more negative slip) |
 | Final heading | `3.7306` rad | `3.7306` rad |
 
+## Native vs. original differential comparison (`analysis/scripts/differential_physics_report.py`)
+
+Replaying the asynchronous ~60–100 Hz `process_vm_readv` input streams from `mcr10_telemetry_flash2_row2_drift_collision.json` (Model 2, `Straßenkreuzer`) and `mcr10_telemetry_flash2_row0_micro.json` (Model 0, `Micro`) through `mcr_original_differential_tests --dump-sim-csv`:
+
+| Trace / Phase | Horizon (ticks) | Matched samples | `pos_x` RMSE | `pos_y` RMSE | `speed` RMSE | `heading_rad` RMSE | `grip` agreement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Row 2 (`Straßenkreuzer`) — launch (`launch_200`) | 200 | 92 | `3.94e-09` | `0.0129` | `0.0108` | `3.00e-09` | `100.0%` |
+| Row 2 (`Straßenkreuzer`) — drift + collision (`full_500`) | 498 | 245 | `0.0807` | `0.6012` | `0.5601` | `0.6123` | `80.0%` |
+| Row 0 (`Micro`) — launch (`launch_200`) | 200 | 99 | `1.23e-09` | `0.0121` | `0.0223` | `3.00e-09` | `100.0%` |
+| Row 0 (`Micro`) — drift + collision (`full_500`) | 500 | 276 | `0.0824` | `0.7613` | `0.6653` | `0.4091` | `90.6%` |
+
+- **Launch phase (`launch_200`):** Tight quantitative agreement across both models (`pos_y` RMSE ~`0.012`–`0.013`, `speed` RMSE ~`0.011`–`0.022` u/s, `100%` grip agreement).
+- **Drift + barrier collision (`full_500`):** Residual divergence stems from ~50% polling sample gaps in the open-loop `process_vm_readv` input stream (missing exact 6-tick input edge timings) and post-bounce angle sensitivity at barrier impacts.
+- **Course 11 (`C2`) ramp traversal (`original-differential-local-asset`):** Verified non-zero 3D ramp climbing (`f0_slope_mag=0.1252`, `z_range=[2.4873, 2.5000]`, `max_pitch=0.1245` rad).
+
 Raw telemetry JSONs and logs remain under ignored `analysis/raw/`.

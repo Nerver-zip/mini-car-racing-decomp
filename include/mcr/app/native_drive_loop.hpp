@@ -17,6 +17,11 @@ struct NativeDriveLoopCallbacks {
     // Optional handler for non-driving key presses; returning true resets the
     // vehicle state and simulation clock (for example after course/car switch).
     std::function<bool(SDL_Keycode)> on_key_down;
+    // Optional per-tick hook invoked after each 120 Hz step with the active
+    // input and post-step tick counter.
+    std::function<void(const simulation::VehicleInput&, std::uint64_t)> on_step;
+    // Optional hook invoked when the user or replay resets the vehicle.
+    std::function<void()> on_reset;
 };
 
 struct NativeDriveLoopOptions {

@@ -171,7 +171,9 @@ project_native_race_vehicle_zero_angle(
     double steering_radians,
     double wheel_spin_radians,
     std::span<const float> native_face_orientation_matrix = {},
-    std::optional<std::array<std::int32_t, 3U>> light = std::nullopt);
+    std::optional<std::array<std::int32_t, 3U>> light = std::nullopt,
+    double pitch_radians = 0.0,
+    double roll_radians = 0.0);
 
 // Applies the evidenced mode-2 FUN_004156c0 placement and viewport clipping.
 // Offsets and viewport dimensions are in logical pixels; projected vertices
