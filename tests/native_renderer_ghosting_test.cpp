@@ -1,4 +1,5 @@
 #include "mcr/render/native_renderer.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 
 #include <algorithm>
 #include <array>
@@ -125,19 +126,29 @@ void write_ppm(const std::filesystem::path& path,
 }
 
 [[nodiscard]] std::vector<mcr::render::NativeProjectedVertex> make_shadow(
-    int center_x, int center_y) {
+    int center_x, int center_y, double heading) {
     constexpr int half_width = 56;
-    constexpr int half_height = 56;
+    constexpr int half_height = 50;
     const auto vertex = [](int x, int y) {
         return mcr::render::NativeProjectedVertex{
             x * 65'536, static_cast<std::int16_t>(y), 0, 0};
     };
-    return {
-        vertex(center_x - half_width, center_y - half_height),
-        vertex(center_x + half_width, center_y - half_height),
-        vertex(center_x + half_width, center_y + half_height),
-        vertex(center_x - half_width, center_y + half_height),
-    };
+    const std::array polygon{
+        vertex(130 - half_width, 130 - half_height),
+        vertex(130 + half_width, 130 - half_height),
+        vertex(130 + half_width, 130 + half_height),
+        vertex(130 - half_width, 130 + half_height)};
+    constexpr std::array<float, 16> matrix{
+        512, 0, 0, 0, 0, -256, 0, 0,
+        0, 0, 1, 0, 0, 0, 0, 1};
+    const auto source = mcr::render::make_native_drive_shadow_source(
+        polygon, matrix, {130.0, 130.0}, {0.0, 0.0});
+    if (!source) throw std::runtime_error("invalid shadow source");
+    const auto pose = mcr::render::pose_native_drive_shadow(
+        *source, heading, {static_cast<double>(center_x),
+                           static_cast<double>(center_y)});
+    if (!pose) throw std::runtime_error("invalid shadow pose");
+    return pose->polygon;
 }
 
 [[nodiscard]] mcr::render::VehicleMesh make_body_with_wheels() {
@@ -384,7 +395,7 @@ make_body_and_wheel_projection() {
             const auto projection = make_projection(
                 headings[pose_index], center_x, center_y);
             const auto shadow = enable_shadow
-                ? make_shadow(center_x, center_y)
+                ? make_shadow(center_x, center_y, headings[pose_index])
                 : std::vector<mcr::render::NativeProjectedVertex>{};
             const auto* runs = enable_shadow ? &shadow_runs : nullptr;
             const auto background_only_projection = make_projection(

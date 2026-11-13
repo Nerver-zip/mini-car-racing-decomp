@@ -1178,7 +1178,7 @@ int main() {
     }
     constexpr std::array<double, 2U> captured_vehicle_anchor{327.5, 220.0};
     const auto shadow_source = mcr::render::make_native_drive_shadow_source(
-        captured_shadow, captured_matrix, captured_vehicle_anchor);
+        captured_shadow, captured_matrix, captured_vehicle_anchor, {0.0, 0.0});
     ok &= check(shadow_source.has_value(),
                 "captured A1 shadow and mode-1 matrix define a source plane");
     if (!shadow_source) return 1;
@@ -1227,6 +1227,35 @@ int main() {
                     !same_shadow_polygon(turned_shadow->polygon,
                                          left_turn_shadow->polygon),
                 "signed turns reproject the immutable shadow in both directions");
+    // The original A1 capture contains these source XY corners. With an
+    // axle at source (0,0), compare the 90-degree pose against direct
+    // rotation of those coordinates and the captured screen-space centroid.
+    // The one-pixel tolerance accounts for captured integer screen Y.
+    const auto ground_source = mcr::render::make_native_drive_shadow_source(
+        captured_shadow, captured_matrix, captured_vehicle_anchor,
+        {-0.5, 178.5});
+    const auto ground_turn = ground_source
+        ? mcr::render::pose_native_drive_shadow(
+              *ground_source, std::acos(-1.0) / 2.0, captured_vehicle_anchor)
+        : std::nullopt;
+    const std::array<std::array<double, 2U>, 4U> source_xy{{
+        {{-256.0, -456.0}}, {{-256.0, 813.0}},
+        {{255.0, 813.0}}, {{255.0, -456.0}}}};
+    bool ground_turn_matches = ground_turn.has_value();
+    if (ground_turn) {
+        const auto& a = ground_source->screen_from_vehicle_xy;
+        for (std::size_t i = 0; i < source_xy.size(); ++i) {
+            const auto x = ground_source->ground_anchor[0] -
+                a[0] * source_xy[i][1] + a[1] * source_xy[i][0];
+            const auto y = ground_source->ground_anchor[1] -
+                a[2] * source_xy[i][1] + a[3] * source_xy[i][0];
+            ground_turn_matches = ground_turn_matches &&
+                std::abs(ground_turn->polygon[i].x_16_16 / 65536.0 - x) < 1.0 &&
+                std::abs(ground_turn->polygon[i].y - y) <= 1.0;
+        }
+    }
+    ok &= check(ground_turn_matches,
+                "quarter-turn shadow rotates the captured bounds around its ground axle");
     const auto repeated_long_turn = mcr::render::pose_native_drive_shadow(
         *shadow_source, 8.0 * std::acos(-1.0) + 0.37,
         captured_vehicle_anchor);

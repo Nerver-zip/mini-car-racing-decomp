@@ -102,9 +102,12 @@ native_drive_projection_centering_offsets(
 std::optional<NativeDriveShadowSource> make_native_drive_shadow_source(
     std::span<const NativeProjectedVertex, 4U> captured_polygon,
     std::span<const float, 16U> row_major_main_matrix,
-    std::array<double, 2U> vehicle_anchor) noexcept {
+    std::array<double, 2U> vehicle_anchor,
+    std::array<double, 2U> bounds_center_from_axle) noexcept {
     if (!std::isfinite(vehicle_anchor[0]) ||
         !std::isfinite(vehicle_anchor[1]) ||
+        !std::isfinite(bounds_center_from_axle[0]) ||
+        !std::isfinite(bounds_center_from_axle[1]) ||
         !std::all_of(row_major_main_matrix.begin(),
                      row_major_main_matrix.begin() + 12,
                      [](float value) { return std::isfinite(value); })) {
@@ -120,17 +123,37 @@ std::optional<NativeDriveShadowSource> make_native_drive_shadow_source(
     result.polygon = {captured_polygon[0], captured_polygon[1],
                       captured_polygon[2], captured_polygon[3]};
     result.screen_from_vehicle_xy = {
-        static_cast<double>(coefficients[0]) / 512.0,
-        static_cast<double>(coefficients[1]) / 512.0,
-        -static_cast<double>(coefficients[4]) / 256.0,
-        -static_cast<double>(coefficients[5]) / 256.0,
+        static_cast<double>(coefficients[0]) / 131072.0,
+        static_cast<double>(coefficients[1]) / 131072.0,
+        -static_cast<double>(coefficients[4]) / 65536.0,
+        -static_cast<double>(coefficients[5]) / 65536.0,
     };
     result.vehicle_anchor = vehicle_anchor;
     const auto& basis = result.screen_from_vehicle_xy;
+    // The captured quad is the projection of an XY bounds rectangle at a
+    // common height. Its centroid locates that rectangle's ground-plane
+    // center, including the original view's fixed height correction. Move
+    // from that center to the axle in source XY before rotating. Rotating
+    // around the projected axle at wheel height instead rotates the height
+    // offset itself, making the shadow orbit as the car turns.
+    double centroid_x = 0.0;
+    double centroid_y = 0.0;
+    for (const auto& vertex : captured_polygon) {
+        centroid_x += static_cast<double>(vertex.x_16_16) / (4.0 * 65536.0);
+        centroid_y += static_cast<double>(vertex.y) / 4.0;
+    }
+    result.ground_anchor = {
+        centroid_x - basis[0] * bounds_center_from_axle[0] -
+            basis[1] * bounds_center_from_axle[1],
+        centroid_y - basis[2] * bounds_center_from_axle[0] -
+            basis[3] * bounds_center_from_axle[1],
+    };
     const auto determinant = basis[0] * basis[3] - basis[1] * basis[2];
     const auto basis_scale = std::max({std::abs(basis[0]), std::abs(basis[1]),
                                        std::abs(basis[2]), std::abs(basis[3])});
-    if (!std::isfinite(determinant) || basis_scale == 0.0 ||
+    if (!std::isfinite(result.ground_anchor[0]) ||
+        !std::isfinite(result.ground_anchor[1]) ||
+        !std::isfinite(determinant) || basis_scale == 0.0 ||
         std::abs(determinant) <=
             std::numeric_limits<double>::epsilon() * basis_scale * basis_scale) {
         return std::nullopt;
@@ -192,17 +215,19 @@ std::optional<NativeDriveShadowPose> pose_native_drive_shadow(
     for (auto& vertex : result.polygon) {
         const auto x = static_cast<double>(vertex.x_16_16) / 65536.0;
         const auto y = static_cast<double>(vertex.y);
-        const auto screen_dx = x - source.vehicle_anchor[0];
-        const auto screen_dy = y - source.vehicle_anchor[1];
+        const auto screen_dx = x - source.ground_anchor[0];
+        const auto screen_dy = y - source.ground_anchor[1];
         const auto local_x =
             (basis[3] * screen_dx - basis[1] * screen_dy) / determinant;
         const auto local_y =
             (-basis[2] * screen_dx + basis[0] * screen_dy) / determinant;
         const auto rotated_x = cosine * local_x - sine * local_y;
         const auto rotated_y = sine * local_x + cosine * local_y;
-        const auto posed_x = current_vehicle_anchor[0] +
+        const auto posed_x = current_vehicle_anchor[0] - source.vehicle_anchor[0] +
+            source.ground_anchor[0] +
             basis[0] * rotated_x + basis[1] * rotated_y;
-        const auto posed_y = current_vehicle_anchor[1] +
+        const auto posed_y = current_vehicle_anchor[1] - source.vehicle_anchor[1] +
+            source.ground_anchor[1] +
             basis[2] * rotated_x + basis[3] * rotated_y;
         const auto fixed_x = std::round(posed_x * 65536.0);
         const auto integer_y = std::round(posed_y);

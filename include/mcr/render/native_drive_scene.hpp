@@ -25,6 +25,7 @@ struct NativeDriveShadowSource {
     std::array<NativeProjectedVertex, 4U> polygon{};
     std::array<double, 4U> screen_from_vehicle_xy{};
     std::array<double, 2U> vehicle_anchor{};
+    std::array<double, 2U> ground_anchor{};
 };
 
 // Converts the simulator's explicitly reconstructed plane into the DAT
@@ -56,10 +57,12 @@ native_drive_projection_centering_offsets(
 make_native_drive_shadow_source(
     std::span<const NativeProjectedVertex, 4U> captured_polygon,
     std::span<const float, 16U> row_major_main_matrix,
-    std::array<double, 2U> vehicle_anchor) noexcept;
+    std::array<double, 2U> vehicle_anchor,
+    std::array<double, 2U> bounds_center_from_axle) noexcept;
 
 // Reprojects the immutable captured polygon by A*R(heading)*A^-1 around the
-// vehicle's current projected ground anchor. A zero heading at the captured
+// estimated ground-plane axle, translated with the projected vehicle anchor.
+// A zero heading at the captured
 // anchor preserves every source vertex exactly.
 [[nodiscard]] std::optional<NativeDriveShadowPose>
 pose_native_drive_shadow(

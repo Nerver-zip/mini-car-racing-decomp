@@ -849,9 +849,20 @@ int run(const Options& options) {
             throw std::runtime_error(
                 "DAT axle anchor no longer preserves the captured A1 zero pose");
         }
+        // The captured quad records contain source XY corners
+        // (-256,-456), (-256,813), (255,813), (255,-456). Their
+        // midpoint is in the same prepared source space as the yaw pivot.
+        std::array<double, 2U> axle_source{
+            static_cast<double>(vehicle.prepared_race_body_source->prepared_vertices.translation.x),
+            static_cast<double>(vehicle.prepared_race_body_source->prepared_vertices.translation.y)};
+        for (const auto& wheel : vehicle.mesh.native_wheels->wheels) {
+            axle_source[0] += wheel.center[0] / 4.0;
+            axle_source[1] += wheel.center[1] / 4.0;
+        }
         const auto shadow_source = render::make_native_drive_shadow_source(
             captured_shadow, captured_a1_main_matrix(),
-            captured_vehicle_anchor);
+            captured_vehicle_anchor,
+            {-0.5 - axle_source[0], 178.5 - axle_source[1]});
         if (!shadow_source) {
             throw std::runtime_error(
                 "captured A1 shadow cannot be mapped into the vehicle plane");

@@ -26,6 +26,17 @@ eGames Mini Car Racing remains out of scope
 
 ## Current state
 
+- The final MCR-09 shadow follow-up on Draft PR #12 derives an estimated
+  ground-plane axle from the captured source quad and DAT axle, retaining the
+  stationary quad while preventing its height/view displacement from rotating
+  around the wheel-height anchor. Static x86 establishes source XY bounds and
+  projection/placement; live height correction and moving-pose parity remain
+  unresolved. The native-only before/after replay is under ignored
+  `analysis/raw/mcr09-shadow-followup/`; its first requested tick 0 was
+  captured at tick 30. An unmatched owner-supplied original screenshot includes
+  trailing dark lines whose relationship to the ground quad is unverified.
+  See MCR-09 evidence; owner visual review and MCR-11 fidelity work remain.
+
 - `mcr_race_viewer` composes the decoded RGB565 course and DAT vehicle in
   one native window, with A–G course and eight-model selection. A captured A1
   zero-angle vehicle and view now drive the mode-1 projection; all 198 body

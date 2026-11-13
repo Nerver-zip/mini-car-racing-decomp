@@ -95,7 +95,7 @@ original.
 The native viewer demonstrates forward acceleration, coasting, steering,
 braking/reverse, raster follow, moving body/wheel pose, and a shadow rebuilt
 from the captured quad through an inferred matrix-conjugated pose. A DAT-derived
-axle-midpoint anchor keeps the body and shadow attached during rotation while
+axle-midpoint anchor and an estimated ground-plane shadow pivot keep the body and shadow attached during rotation while
 preserving the captured zero pose and stationary footprint. The native
 renderer refreshes uncovered packed pixels each frame; its sequential-pose
 regression passes with the shadow both disabled and enabled.

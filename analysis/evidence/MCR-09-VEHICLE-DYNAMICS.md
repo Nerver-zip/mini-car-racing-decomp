@@ -132,8 +132,8 @@ logical screen X, so their stable center is `(327.5,220)`. The mode-1 horizontal
 bound width is stored doubled; the projection helper now centers the actual
 logical bounds on that captured anchor and updates steering/spin wheel
 geometry. Dynamic shadow poses are derived from the immutable captured quad
-with the inferred matrix-conjugated transform `A R(theta) A^-1`, around the
-same anchor. This fixes the prior pivot mismatch and avoids accumulating
+with the inferred matrix-conjugated transform `A R(theta) A^-1`, around an
+estimated ground-plane axle. This fixes a pivot mismatch and avoids accumulating
 transforms, but it is still an approximation rather than the original shadow
 projection. Incremental raster updates redraw exposed strips with a full-render
 fallback for large jumps; a caller-owned cache reuses the course lookup tables
@@ -250,6 +250,29 @@ remain bounded and are counted as clamped wall time.
 
 ### Projection and shadow correction
 
+The final shadow follow-up rechecked the pinned executable's x86. **Observed
+statically:** `FUN_00417830` (RVA `0x17830`, VAs `0x41786b`–`0x4178c4`)
+scans the renderer's 28-byte source records at `+0x40` for minimum and maximum
+X/Y and constructs their four axis-aligned corners; `0x4178cf`–`0x4178e6`
+assigns a common third coordinate from renderer `+0x2bc`. In the sorted-object
+path, `0x423dfa`–`0x423e49` passes three object angle words and another object
+field to `FUN_00416f50`, then `0x423e4e`–`0x423e64` passes signed object
+position words relative to the view to `FUN_004138d0`. That routine calls
+`FUN_00413a60` on the four records at `0x413920`–`0x41392e`, then adds the
+screen origin to each projected record at `0x413933`–`0x413964` and checks
+the resulting bounds. `FUN_00413a10` sets the visibility mask and passes the
+four-record pointer list to `FUN_00417050` (`0x413a10`–`0x413a4b`). The
+projection helper also applies a `+0x118`-dependent correction
+(`0x413bf4`–`0x413cb0`); its relationship to ground elevation and the exact
+dynamic inputs remain **unverified**. These static paths support a transformed
+source-space bounds quad, not a newly fitted screen-space rectangle, but do
+not establish numerical moving-pose parity.
+
+The owner supplied unmatched native and original screenshots; the original is
+the one with the full HUD. Curved dark lines trailing the original car may be
+another effect and are not established as the submitted ground quad. They
+must not be used as a shadow-footprint comparison without attribution.
+
 The captured mode-1 A1 body occupies logical screen X `[285,370)`, centered at
 `327.5`; the stored projection width is twice the logical width. The old scene
 asked the centering helper for X `370`, which still left the body centered at
@@ -260,10 +283,49 @@ The later geometry-coherence correction replaces bounds-based turning
 placement with the DAT axle midpoint while preserving the zero-pose offsets
 and footprint. It derives an approximate screen basis `A` from the captured
 mode-1 matrix and reprojects
-the immutable captured quad as `A R(theta) A^-1` around that anchor. A zero
+the immutable captured quad as `A R(theta) A^-1`. The final follow-up rotates
+around an estimated ground-plane axle, rather than the axle projected at wheel
+height. A zero
 heading/reset returns the exact captured vertices. This is geometrically
 consistent with the captured projection, but is not recovered original
 ground-shadow logic.
+
+The same-call quad records in run `20261111T040451Z-133583` retain source
+corners `(-256,-456,-37)`, `(-256,813,-37)`, `(255,813,-37)`, and
+`(255,-456,-37)` as well as the projected vertices documented in MCR-08.
+Their XY midpoint `(-0.5,178.5)` and the DAT-derived axle midpoint locate an
+estimated axle on the captured quad's plane. The quad centroid retains the
+captured height/view displacement, and the source XY difference is projected
+through the captured basis to obtain that pivot. Previously the displaced
+ground plane was rotated about the wheel-height axle, which rotated the
+height/view offset too. This is a demonstrated native geometric defect, not
+proof that it explains every difference in the owner's unmatched images.
+The ground-plane pivot assumes the captured source bounds and captured
+height/view correction remain applicable; varying elevation, original live
+matrices, and moving original vertices remain unverified. Environmental face
+shading and the trailing dark lines in the owner's original screenshot are
+separate, unverified effects.
+
+The native-only replay crops at ticks 30, 900, and 1200 are compared in ignored
+`analysis/raw/mcr09-shadow-followup/native-before-after.png` (the tick-0
+request first rendered at tick 30). The poses are matched between native builds,
+not to the original. The quarter-turn regression compares against the captured
+source XY corners with a one-pixel screen-Y tolerance; successive posed
+shadows are also checked against fresh-frame renderer references. The local
+canonical capture test retains the exact 539-pixel footprint and spatial hash.
+After integration, `cmake --preset dev && cmake --build --preset dev && ctest
+--preset dev --output-on-failure` passed 37/37, including the canonical local
+appearance and projection tests; the equivalent `core` commands passed 33/33.
+The documentation validator and `git diff --check` also passed.
+
+One 7,200-tick Xvfb/llvmpipe Release replay measured 17.45 ms/frame and
+0.02 ms/shadow update before, versus 18.47 ms/frame and 0.03 ms/shadow update
+after. These single, uncontrolled samples are too noisy to establish a
+performance change; they do not measure the owner's display or hardware. To
+review manually, run `build/dev/mcr_race_viewer --drive --course 0 --model 2
+--variant 8`, drive straight, turn left and right, and press R to reset. Compare
+the shadow's attachment and return to the stationary pose; do not infer
+original pixel parity from this native-only check.
 
 The existing MCR-08 stationary footprint remains 539 changed pixels with mask
 FNV-1a `0x74a67a716043d250`. New render-data checks cover reverse translation,
