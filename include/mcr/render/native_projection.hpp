@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <variant>
 #include <vector>
@@ -30,10 +31,33 @@ struct NativePickerProjectionBounds {
     std::int32_t height{};
 };
 
+struct NativePickerProjectionAnchor {
+    // Position relative to the projected bounds origin. X uses the same
+    // 16.16 intermediate coordinate as projected vertices; Y uses logical
+    // scanlines. Drive poses populate this with the projected axle midpoint.
+    std::int32_t x_16_16{};
+    std::int32_t y{};
+    bool valid{};
+};
+
 struct NativePickerProjection {
     std::vector<NativePickerProjectedVertex> vertices;
     NativePickerProjectionBounds bounds;
+    NativePickerProjectionAnchor reference_anchor{};
+    // Optional per-face result of the pinned mode-1 normal-dot visibility
+    // gate. It is populated for race vehicle projections as body faces first,
+    // followed by the 52 generated wheel faces.
+    std::vector<std::uint8_t> native_face_visibility;
+    // Present only when a caller supplies original renderer lighting fields.
+    std::vector<std::uint8_t> native_face_light_levels{};
 };
+
+// FUN_00413e40's signed 8.8 normal transform and fixed-point light dot.
+[[nodiscard]] std::uint8_t native_face_light_level(
+    std::array<std::int8_t, 3U> normal,
+    const std::array<std::int32_t, 12U>& matrix,
+    std::array<std::int32_t, 3U> light,
+    bool reverse_facing = false) noexcept;
 
 enum class NativePickerProjectionError {
     no_vertices,
@@ -115,14 +139,39 @@ prepare_native_race_body_source_vertices(
 // Output order is the body prefix followed by wheel groups 1, 2, 3, and 4,
 // sixteen vertices each. Group transforms use FUN_00416470's observed
 // reflection/translation and compose with the supplied 4x4 main transform
-// before signed 8.8 quantization. z_alignment_reference corresponds to the
-// loader's +0x2e0 value. Nonzero wheel steering/spin poses are unsupported.
+// before signed 8.8 quantization. The optional face-orientation matrix is
+// the observed renderer +0x244 rotation used by FUN_00413e40; when omitted,
+// the main projection matrix is used as a diagnostic fallback.
+// z_alignment_reference corresponds to the loader's +0x2e0 value.
 [[nodiscard]] NativePickerProjectionResult
 project_native_race_vehicle_zero_angle(
     const formats::AsphaltDuellMeshPayloadView& payload,
     const NativeWheelAssembly& zero_angle_wheels,
     std::span<const float, 16U> row_major_main_matrix,
-    std::int32_t z_alignment_reference);
+    std::int32_t z_alignment_reference,
+    std::span<const float> native_face_orientation_matrix = {},
+    double steering_radians = 0.0,
+    double wheel_spin_radians = 0.0,
+    const NativeWheelAssembly* face_normal_wheels = nullptr,
+    std::optional<std::array<std::int32_t, 3U>> light = std::nullopt);
+
+// Diagnostic pose path for the interactive A1 viewer. It composes an inferred
+// local Z-yaw about the DAT-derived axle midpoint, poses the generated wheel
+// assembly with the existing traced wheel transform, then reuses the evidenced
+// mode-1 8.8 projection. The zero-pose case retains the captured MCR-08 matrix;
+// nonzero body yaw is a reconstruction approximation, not an original camera
+// or vehicle transform claim. The optional face-orientation matrix supplies
+// the independently captured +0x244 matrix for the original normal gate.
+[[nodiscard]] NativePickerProjectionResult project_native_race_vehicle_pose(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    const NativeWheelAssembly& zero_angle_wheels,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::int32_t z_alignment_reference,
+    double heading_radians,
+    double steering_radians,
+    double wheel_spin_radians,
+    std::span<const float> native_face_orientation_matrix = {},
+    std::optional<std::array<std::int32_t, 3U>> light = std::nullopt);
 
 // Applies the evidenced mode-2 FUN_004156c0 placement and viewport clipping.
 // Offsets and viewport dimensions are in logical pixels; projected vertices

@@ -3524,3 +3524,26 @@ unmerged. Exact DirectDraw pixel provenance, runtime visibility semantics,
 picker allocation lifecycle, and frame-matched native image parity are
 deferred to later work. The earlier suggestion to bind the BltFast destination
 pixel is therefore a future investigation, not an MCR-06 continuation task.
+
+## MCR-09: implement native A1 driving slice (2026-11-11)
+
+The native race viewer now has an interactive A1 drive mode backed by a portable
+120 Hz deterministic simulation and tick-indexed input replay. The inferred
+plane-to-raster camera mapping scrolls the original course image; projected
+body, steering and spinning wheels, and the reconstructed shadow update with
+the simulated pose. A persistent course render cache and incremental raster
+scroll keep the moving scene responsive. The pinned Asphalt Duell hashes,
+static input/update evidence, isolated original Up-hold observation, native
+replay, and explicit compatibility limits are recorded in the
+[MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
+The original observation is qualitative: numeric physics, brake/reverse and
+steering parity remain unverified.
+
+Local validation passed: dev build and 33/33 tests; core build and 30/30
+tests; canonical local-asset checks; documentation validation; and
+`git diff --check`. A bounded 640×460 native Xvfb/Mesa sequence completed
+forward, coasting, steering, braking, reverse and replay without clock-drop
+warnings. After raster-cache work, the measured average scene update and
+raster refresh were below 1 ms each; full-frame cost remained dominated by
+software rendering. Captures and binary traces remain ignored under
+`analysis/raw/`.

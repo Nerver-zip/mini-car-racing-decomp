@@ -43,6 +43,29 @@ struct NativeFrameOptions {
     bool race_projection_preview{};
 };
 
+// Cumulative renderer timings. CPU durations use steady-clock wall time;
+// gpu_draw_call_nanoseconds sums asynchronous GL_TIME_ELAPSED query results
+// for completed draw calls only. The completed count lets callers distinguish
+// missing asynchronous samples from measured zero-time work.
+struct NativeRenderProfile {
+    std::uint64_t draw_frames{};
+    std::uint64_t scanline_frames{};
+    std::uint64_t scanline_setup_cpu_nanoseconds{};
+    std::uint64_t face_raster_cpu_nanoseconds{};
+    std::uint64_t scanline_resolve_cpu_nanoseconds{};
+    std::uint64_t scanline_texture_upload_cpu_nanoseconds{};
+    std::uint64_t scanline_texture_uploads{};
+    std::uint64_t draw_call_cpu_nanoseconds{};
+    std::uint64_t gpu_draw_call_nanoseconds{};
+    std::uint64_t gpu_draw_calls{};
+    std::uint64_t gpu_draw_call_samples{};
+    std::uint64_t gpu_draw_call_samples_pending{};
+    std::uint64_t gpu_draw_call_samples_skipped{};
+    bool gpu_draw_timer_queries_available{};
+    std::uint64_t present_swap_nanoseconds{};
+    std::uint64_t present_calls{};
+};
+
 class NativeRenderer {
 public:
     explicit NativeRenderer(const NativeRendererConfig& config = {});
@@ -77,6 +100,10 @@ public:
     void draw(const OrbitCamera& camera,
               const NativeFrameOptions& options = {});
     void present();
+    // Profiling is opt-in so normal viewer rendering makes no timer calls.
+    // Once enabled, measurements accumulate until the renderer is destroyed.
+    void set_render_profiling_enabled(bool enabled);
+    [[nodiscard]] NativeRenderProfile render_profile();
     [[nodiscard]] std::vector<std::uint8_t> read_rgba(int& width, int& height);
     [[nodiscard]] std::size_t read_geometry_coverage_pixels(int width, int height);
     [[nodiscard]] bool native_viewport_clipping_succeeded() const noexcept;

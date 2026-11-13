@@ -3,8 +3,10 @@
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/render/asphalt_duell_tile_renderer.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -35,6 +37,19 @@ struct AsphaltDuellCourseTileMapImage {
     std::size_t height{};
     std::vector<std::uint16_t> pixels;
     AsphaltDuellCourseTileMapCoverage coverage;
+};
+
+// Caller-owned lookup and working-color cache for repeated renders of the
+// same decoded course. The payload storage must outlive this cache's use.
+struct AsphaltDuellCourseTileMapRenderCache {
+    const std::byte* course_data{};
+    std::size_t course_data_size{};
+    std::int32_t palette_parameter{};
+    AsphaltDuellPixelFormatFields pixel_format{};
+    std::vector<std::byte> pattern_lookup_table;
+    std::vector<std::byte> pixel_format_lookup_table;
+    std::unordered_map<std::size_t, AsphaltDuellTileWorkingColors>
+        working_colors;
 };
 
 inline constexpr std::uint16_t asphalt_duell_overview_unpopulated_pixel =
@@ -102,6 +117,35 @@ render_asphalt_duell_course_tile_map_rgb565(
     const mcr::formats::AsphaltDuellCoursePayloadView& course,
     const AsphaltDuellPixelFormatFields& pixel_format,
     const AsphaltDuellCourseTileMapRequest& request);
+
+[[nodiscard]] AsphaltDuellCourseTileMapResult
+render_asphalt_duell_course_tile_map_rgb565(
+    const mcr::formats::AsphaltDuellCoursePayloadView& course,
+    const AsphaltDuellPixelFormatFields& pixel_format,
+    const AsphaltDuellCourseTileMapRequest& request,
+    AsphaltDuellCourseTileMapRenderCache& cache);
+
+// Updates a previously rendered viewport after a small camera move. Existing
+// pixels are shifted and only newly exposed RGB565 strips are reconstructed.
+// Large moves and invalid prior images fall back to a full viewport render.
+[[nodiscard]] AsphaltDuellCourseTileMapResult
+scroll_asphalt_duell_course_tile_map_rgb565(
+    const mcr::formats::AsphaltDuellCoursePayloadView& course,
+    const AsphaltDuellPixelFormatFields& pixel_format,
+    const AsphaltDuellCourseTileMapImage& previous,
+    std::array<std::int32_t, 2U> previous_camera,
+    std::array<std::int32_t, 2U> next_camera,
+    std::uint16_t clear_pixel = 0U);
+
+[[nodiscard]] AsphaltDuellCourseTileMapResult
+scroll_asphalt_duell_course_tile_map_rgb565(
+    const mcr::formats::AsphaltDuellCoursePayloadView& course,
+    const AsphaltDuellPixelFormatFields& pixel_format,
+    const AsphaltDuellCourseTileMapImage& previous,
+    std::array<std::int32_t, 2U> previous_camera,
+    std::array<std::int32_t, 2U> next_camera,
+    AsphaltDuellCourseTileMapRenderCache& cache,
+    std::uint16_t clear_pixel = 0U);
 
 // Builds a whole-course tile overview with average RGB565 cells and a bounded
 // source-pixel texture. This is a navigation aid, not an original game render.

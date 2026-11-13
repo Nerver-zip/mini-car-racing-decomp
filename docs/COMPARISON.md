@@ -1,6 +1,6 @@
 ---
 title: "Fidelity Verification Methodology"
-summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and the current MCR-06 vehicle and MCR-07 course fidelity boundaries. Consult it before claiming that anything matches the original."
+summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and the current MCR-06 vehicle, MCR-07 course, and MCR-09 driving fidelity boundaries. Consult it before claiming that anything matches the original."
 category: methodology
 status: current
 tags:
@@ -81,6 +81,96 @@ vehicle and course selections reuse the A1 view diagnostically, without an
 observed original pose for those combinations. The three A1–A3 background
 comparisons remain exact for their respective captured raster cameras; they
 exclude vehicles and HUD. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
+
+## MCR-09 drivable A1 simulation
+
+The pinned executable's race loop and input call path were checked at
+instruction level. One bounded isolated Win32 scan-code Up hold confirms that
+the canonical A1 car moves, the scene advances to a later road position, and
+wheel spin changes. The run did not capture driver position, speed, heading or
+camera coordinates, so it supplies qualitative support for forward movement
+only. Braking, reverse, and left/right steering have not been compared with the
+original.
+
+The native viewer demonstrates forward acceleration, coasting, steering,
+braking/reverse, raster follow, moving body/wheel pose, and a shadow rebuilt
+from the captured quad through an inferred matrix-conjugated pose. A DAT-derived
+axle-midpoint anchor and an estimated ground-plane shadow pivot keep the body and shadow attached during rotation while
+preserving the captured zero pose and stationary footprint. The native
+renderer refreshes uncovered packed pixels each frame; its sequential-pose
+regression passes with the shadow both disabled and enabled.
+The A1 drive path now applies the original per-face fixed-point lighting
+arithmetic using fields captured in one stationary A1 draw. It reuses those
+fields for inferred moving poses; neither moving light-field nor frame parity
+has been established. Course code-1 runs separately darken vehicle spans.
+
+The original rendering path was traced in the pinned executable. `FUN_00413e40`
+(RVA `0x13e40`, Evidence `ev_7b013c2caacf256732b699ba447896de0f9a1c9d144d4767026400bfbe6af3db`)
+reads the signed face marker at `0x413ea3`, prepares its group matrix through
+`FUN_00416470` at `0x413ebc`, applies the signed normal dot and arithmetic shift
+at `0x413eed`, and applies the high-nibble face exception before rejecting
+backfaces. `FUN_00414140` (RVA `0x14140`, Evidence
+`ev_270d1a3fb5248eb84c4e3ac0ddd41c69ce8980a02e4fd7eadd7f56222b0f6a19`)
+orders visible faces by integer average projected depth for span painting;
+the original race path does not use a per-pixel Z buffer. These traces use the
+hash-pinned EXE named above. The native path now implements an approximation
+of this face gate and painter order, replacing the unsupported whole-side
+selector and race-frame Z test.
+
+The actual comparison remains limited. The black resolution margins were
+cropped before visual review. The original start and moving side crops show two
+main tires; the corresponding native start and stationary side crops also
+show two, while body shape, scale, shading, shadow and edge detail visibly
+differ. The poses and cameras are not frame-matched, so this is a wheel-count
+sanity check only. The stationary native sweep from 0° through 360° in 45°
+steps requires two substantial tire regions at the seven oblique/side headings
+and none at the two end-on headings. At 45°, all four groups still own 8–20
+pixels; at 225°, they own 4–10. The zoomed native end-on crops show no
+recognizable tire discs, but the fragments are still rendered. A region must
+own at least 40 logical pixels to count as substantial, so this threshold can
+hide small artifacts and cannot establish original visibility. At the 90° and
+270° views, one substantial group per axle remains.
+
+A separate 1,086-tick native drive reaches 360.025° and leaves the A1 road.
+Its corrected cropped Xvfb images show two main tires in the sampled side
+poses. The earlier 20° report of three substantial wheel groups was caused by
+using raw DAT face byte +31 as a runtime marker, which rotated and culled body
+faces. The traced marker mapping now uses zero for source faces and 1–4 for
+generated wheel faces; the same-tick crop restores the body, and the current
+native 37-sample sweep reports at most two substantial regions. A 40-logical-
+pixel owner threshold remains a native heuristic, not an original visibility
+rule. The original has no frame-matched 360° capture. The separate original
+Up+Left side-view sample and current corrected native side pose both show two
+tire discs, while body silhouette, scale, perspective, shading, shadow and edge
+detail differ. The native circle leaves the road. Native 0°/360° equality establishes loop
+closure only; rotated original wheel visibility, course following and full-
+frame parity remain unverified.
+DAT 261 gives a wheelbase estimate of
+8.7593 map units. Tire radius is estimated by applying that same scale to the
+DAT radius-to-axle-span ratio, yielding 1.0094 map units. The projected vertical
+ring RMS is 1.0671 units but mixes vertical/lateral projection and is not a
+physical radius measurement. These geometry estimates do not calibrate original
+physics or movement scale. A short fixture checks mirrored turns, steering
+release, stable projection anchoring and reset. The maximum-steer 360° path
+leaves asphalt; the images are native states, not frame-synchronized original
+comparisons. The camera scale and heading basis, movement parameters and dynamic
+shadow remain inferred; no numeric original/native vehicle error metric is
+available.
+
+Graphics-free tests show deterministic replay for identical fixed-tick inputs
+and equal final state under 60 Hz and 144 Hz render schedules when both schedules
+process the same simulation ticks. This is a property of the native simulator,
+not evidence that the original uses the same movement equations or handles
+render stalls the same way. The native clock keeps 120 Hz, accepts at most 250
+ms per rendered frame and processes the corresponding maximum of 30 ticks;
+time beyond the cap remains observable as discarded wall time. Matched local
+replay measurements on Mesa llvmpipe and Iris Xe use different backends and
+are reported separately. A live-clocked tick-indexed replay on this host's
+Iris Xe offscreen context processed all 7,200 steps over 60.007 seconds with no
+drops or clamps (4.06 ms average frame); this does not measure keyboard
+response or displayed-window pacing.
+The complete MCR-09 evidence and reproduction steps are in
+[MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## Current baseline: MCR-06 fidelity boundary
 

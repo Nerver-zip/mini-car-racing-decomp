@@ -41,7 +41,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
 | [ROADMAP.md](ROADMAP.md) | Milestone status and exit gates (current). |
-| [COMPARISON.md](COMPARISON.md#current-baseline-mcr-07-course-environment-boundary) | Current course environment fidelity boundary (current); includes the MCR-06 vehicle baseline. |
+| [COMPARISON.md](COMPARISON.md#mcr-09-drivable-a1-simulation) | Current A1 driving and scene comparison boundary; includes earlier vehicle and course baselines. |
 
 ## Architecture and development
 
@@ -111,6 +111,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-06-STAGE-MATRIX.md](../analysis/evidence/MCR-06-STAGE-MATRIX.md) | 104-resource stage matrix: one generator-owned marked block plus hand-maintained dated evidence; regeneration refuses to overwrite manual content. |
 | [analysis/evidence/MCR-07-COURSE-WORLD.md](../analysis/evidence/MCR-07-COURSE-WORLD.md) | Course loader and spatial consumers, visible tile-raster implementation, one-state runtime comparison, and remaining gaps. |
 | [analysis/evidence/MCR-08-RACE-SCENE.md](../analysis/evidence/MCR-08-RACE-SCENE.md) | Race-scene composition evidence, integration plan, and remaining camera and pose questions. |
+| [analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md) | Pinned-binary input/update path, bounded original A1 observation, native driving/replay, and approximation boundary. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
 
 ## Architecture decisions

@@ -35,6 +35,83 @@ static void write_result(const char *format, ...)
     fclose(output);
 }
 
+static int send_arrow(WORD virtual_key, int key_up)
+{
+    INPUT input;
+    memset(&input, 0, sizeof(input));
+    input.type = INPUT_KEYBOARD;
+    input.ki.wVk = 0;
+    input.ki.wScan = (WORD)MapVirtualKeyA(virtual_key, MAPVK_VK_TO_VSC);
+    input.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY;
+    if (key_up)
+        input.ki.dwFlags |= KEYEVENTF_KEYUP;
+    return SendInput(1, &input, sizeof(input)) == 1 ? 0 : 1;
+}
+
+static void append_phase_log(char *buffer, size_t capacity, size_t *used,
+                             const char *phase, DWORD started,
+                             const char *detail)
+{
+    if (*used >= capacity)
+        return;
+    int written = snprintf(buffer + *used, capacity - *used,
+                           "MCR09_SEQUENCE phase=%s elapsed_ms=%lu %s\n",
+                           phase, (unsigned long)(GetTickCount() - started), detail);
+    if (written > 0 && (size_t)written < capacity - *used)
+        *used += (size_t)written;
+}
+
+static int run_drive_sequence(void)
+{
+    char log[2048] = {0};
+    size_t used = 0;
+    DWORD started = GetTickCount();
+    int failed = 0;
+
+    append_phase_log(log, sizeof(log), &used, "idle", started,
+                     "keys=none duration_ms=300");
+    Sleep(300);
+    if (send_arrow(VK_UP, 0) != 0) failed = 1;
+    append_phase_log(log, sizeof(log), &used, "throttle", started,
+                     "keys=Up duration_ms=1600");
+    Sleep(1600);
+    if (send_arrow(VK_UP, 1) != 0) failed = 1;
+
+    append_phase_log(log, sizeof(log), &used, "coast", started,
+                     "keys=none duration_ms=500");
+    Sleep(500);
+    if (send_arrow(VK_UP, 0) != 0) failed = 1;
+    if (send_arrow(VK_LEFT, 0) != 0) failed = 1;
+    append_phase_log(log, sizeof(log), &used, "left_under_throttle", started,
+                     "keys=Up+Left duration_ms=1600");
+    Sleep(1600);
+    if (send_arrow(VK_LEFT, 1) != 0) failed = 1;
+    if (send_arrow(VK_UP, 1) != 0) failed = 1;
+
+    if (send_arrow(VK_UP, 0) != 0) failed = 1;
+    if (send_arrow(VK_RIGHT, 0) != 0) failed = 1;
+    append_phase_log(log, sizeof(log), &used, "right_under_throttle", started,
+                     "keys=Up+Right duration_ms=1600");
+    Sleep(1600);
+    if (send_arrow(VK_RIGHT, 1) != 0) failed = 1;
+    if (send_arrow(VK_UP, 1) != 0) failed = 1;
+
+    if (send_arrow(VK_DOWN, 0) != 0) failed = 1;
+    append_phase_log(log, sizeof(log), &used, "brake_or_reverse", started,
+                     "keys=Down duration_ms=3900");
+    Sleep(3900);
+    if (send_arrow(VK_DOWN, 1) != 0) failed = 1;
+    /* Release every sequence key even if one SendInput call failed. */
+    send_arrow(VK_UP, 1);
+    send_arrow(VK_LEFT, 1);
+    send_arrow(VK_RIGHT, 1);
+    send_arrow(VK_DOWN, 1);
+    append_phase_log(log, sizeof(log), &used, "complete", started,
+                     failed ? "sendinput=failed" : "sendinput=passed");
+    write_result("%s", log);
+    return failed;
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 3 || strcmp(argv[1], "Up") != 0) {
@@ -59,6 +136,21 @@ int main(int argc, char **argv)
         write_result("no foreground Win32 window in the mcr03 desktop\n");
         fprintf(stderr, "no foreground Win32 window in the mcr03 desktop\n");
         return 1;
+    }
+
+    char sequence_setting[8] = {0};
+    DWORD sequence_setting_length = GetEnvironmentVariableA(
+        "MCR09_INPUT_SEQUENCE", sequence_setting, sizeof(sequence_setting));
+    if (sequence_setting_length == 1 && sequence_setting[0] == '1') {
+        int sequence_status = run_drive_sequence();
+        if (sequence_status != 0) {
+            fprintf(stderr, "MCR-09 bounded SendInput sequence failed\n");
+            return 1;
+        }
+        printf("MCR-09 bounded SendInput sequence completed; foreground=%p class=%s title=%s\n",
+               foreground, window_class, window_title);
+        fflush(stdout);
+        return 0;
     }
 
     INPUT input;

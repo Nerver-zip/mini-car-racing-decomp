@@ -11,8 +11,8 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-11** after the static A1 scope of **MCR-08**, following merged MCR-07
-[PR #10](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/10).
+Last updated **2026-11-12** during the **MCR-09 driving fidelity follow-up**,
+continuing Draft PR #12 after the static A1 scope of MCR-08.
 
 ## Canonical reference
 
@@ -26,14 +26,80 @@ eGames Mini Car Racing remains out of scope
 
 ## Current state
 
+- The final MCR-09 shadow follow-up on Draft PR #12 derives an estimated
+  ground-plane axle from the captured source quad and DAT axle, retaining the
+  stationary quad while preventing its height/view displacement from rotating
+  around the wheel-height anchor. Static x86 establishes source XY bounds and
+  projection/placement; live height correction and moving-pose parity remain
+  unresolved. The native-only before/after replay is under ignored
+  `analysis/raw/mcr09-shadow-followup/`; its first requested tick 0 was
+  captured at tick 30. An unmatched owner-supplied original screenshot includes
+  trailing dark lines whose relationship to the ground quad is unverified.
+  See MCR-09 evidence; owner visual review and MCR-11 fidelity work remain.
+- The owner's later side-by-side shows a broad brightness difference in a
+  registered background-only region as well as the reported car appearance.
+  The owner confirmed a window-hover effect, and asked specifically about
+  shadow position and vehicle shading. At the inferred screenshot camera,
+  no code-1 environmental shadow crosses the car rectangle. A bounded original
+  A1 run captured face-light fields `(10498,10498,0)`; the drive viewer now
+  uses them with the traced fixed-point per-face lighting and posed orientation.
+  Code-1 course runs continue to shade body spans, and flat wheel faces now
+  respond too. Moving original light fields, one source-face discrepancy, and
+  the owner's visual result remain unverified. See MCR-09 evidence.
+
 - `mcr_race_viewer` composes the decoded RGB565 course and DAT vehicle in
   one native window, with A–G course and eight-model selection. A captured A1
   zero-angle vehicle and view now drive the mode-1 projection; all 198 body
   and wheel vertices reproduce the captured transformed coordinates. Other
   selections reuse that view as a diagnostic, not an observed race pose.
-  A1 course runs and the captured stationary ground footprint are integrated;
-  face visibility and per-face lighting remain approximations. See
+  The native race renderer now uses a partial reconstruction of the traced
+  face path: signed face-group markers select a matrix for the
+  `FUN_00413e40` normal-dot gate, then visible faces are painter-sorted by
+  average projected depth. A source-marker bug found during visual review was
+  corrected: body DAT faces use runtime group marker 0, while generated wheel
+  faces use markers 1–4. The correction restores the body in the same driven
+  20° frame where it had been culled. Cropped original and corrected native
+  start/side images show two main tire discs, but body silhouette, scale,
+  perspective, shading, shadow and edge detail visibly differ. The original
+  side image was captured after a separate 40-second Up+Left input; no matching
+  original heading or camera state was recorded. The native driven 360° circle
+  leaves the A1 road and has no original comparison. At the native 45° and
+  225° end-on poses, all four groups retain small owner-mask fragments even
+  though the zoomed crops show no complete tire discs. This fixes one native
+  body-culling bug; wheel visibility parity remains open. See
   [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
+
+- `mcr_race_viewer --drive` provides a playable A1 scene with the canonical
+  DAT 261 vehicle. W/Up accelerates, S/Down brakes then reverses, A/Left and
+  D/Right steer, R resets, and Escape exits. Portable deterministic simulation
+  and tick-indexed replay live outside SDL and OpenGL. The RGB565 raster follows
+  the moving vehicle; body yaw, steering, wheel spin and shadow pose update
+  during the drive. The fixed-step loop keeps the observed 120 Hz update rate,
+  accepts at most 250 ms and processes up to 30 ticks per frame; longer stalls
+  are reported as wall-time loss. Replay format 2 records reset events while
+  preserving monotonic session ticks. Dynamic projection and shadow placement
+  now follow a DAT-derived axle midpoint while retaining the captured zero
+  pose, offsets and stationary footprint. The simulator uses geometry-derived
+  wheelbase/radius estimates; movement scale, camera heading offset and handling
+  coefficients remain inferred. The renderer writes zero into uncovered
+  packed RGB565 slots each frame, removing prior-pose pixels. Wheel faces use
+  a partial reconstruction of the traced per-face normal gate and
+  average-depth painter path. Only
+  forward movement has a confirmed original runtime observation. Numeric
+  original fields and handling calibration remain unresolved. Three bounded
+  runtime attempts returned no live values; the latest player-filtered
+  hardware breakpoint was installed but produced no matching driver sample.
+  A 60.79-second isolated
+  Xvfb/llvmpipe live-input run processed all 7,290 available steps with no
+  catch-up drops or frame clamps. A 60-second tick-indexed live-clock replay on
+  the local Iris Xe offscreen OpenGL context processed all 7,200 steps over
+  60.007 seconds with no drops or clamps (4.06 ms average frame). This
+  validates the GPU render path and scheduler under fixture input, not
+  displayed-window pacing or keyboard
+  response. A controlled full-clear/direct-overwrite Release comparison found
+  no material frame-time regression on the tested Xvfb window and Iris Xe
+  offscreen paths. See
+  [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
   resources. Vehicle fidelity boundaries are recorded in
@@ -163,12 +229,42 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-Begin MCR-09 by tracing the original input and movement model and collecting
-synchronized pose observations. Generalize the captured A1 pose and stationary
-ground shadow only when movement evidence supports it. MCR-08 is complete for
-its static A1 scope; original per-face lighting and visibility remain pending
-fidelity work, and full-frame parity is not established. See
-[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11).
+The MCR-09 follow-up is in Draft pending the owner's manual test on Arch Linux
+with the Intel Iris Xe. The Release geometry-coherence fixture checks straight
+acceleration, both turn directions, steering release, a sustained turn and
+reset. The renderer regression alternates poses with shadow both disabled and
+enabled. The canonical DAT test exercises the traced per-face normal gate and
+average-depth painter at nine stationary headings from 0° through 360°; it
+counts only wheel groups that own at least 40 logical pixels, and the 90° and
+270° samples require one substantial group per axle. A separate 1,086-tick
+native circle reaches 360.025° but leaves the A1 road. The old 20° three-group
+result came from treating raw DAT byte +31 as a runtime marker; the corrected
+marker restores the body, and the native sweep now has at most two substantial
+wheel regions. At end-on 45° and 225°, each group still owns a few pixels;
+the zoomed native crops show no complete tire discs, but no matched original
+end-on image is available. The owner-mask heuristic does not establish
+actual-game visibility. The original side capture follows a separate 40-second Up+Left
+input and has no matching heading or camera sample. The cropped comparison
+shows differences in body silhouette, scale, perspective, shading, shadow and
+detail. No fixed-position original 360° capture exists. The A1 visibility mask
+clips the wheels at one 80.08° off-road sample. A
+Release A/B comparison measured
+full-clear/direct-write means of 17.51/17.74 and 17.34/17.27 ms per frame in
+Xvfb's virtual X11 window
+at 640×460/1280×800, and 5.93/5.33 and 5.38/5.48 ms in Iris Xe offscreen
+OpenGL. The virtual-window run uses llvmpipe and a 60 Hz fallback; neither path
+measures the owner's physical display or keyboard response. Three bounded
+original-runtime attempts returned no live driver or camera values; keep
+movement coefficients explicitly inferred. The maximum-steer full-turn replay
+is a wheel-visibility diagnostic and leaves the A1 road, so curve following
+remains part of the owner's review. The owner should run the Release
+build for 60–120 seconds and visually review tire visibility, both turns,
+steering release, reverse, camera following, shadow attachment and reset before
+recommending merge. MCR-10 owns ground contact, barriers, collision, lap and
+race rules. MCR-08 remains complete for its static A1 scope; original per-face
+lighting, visibility and full-frame parity remain open. See
+[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11)
+and [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## Open questions
 
@@ -181,6 +277,12 @@ fidelity work, and full-frame parity is not established. See
   background renderer?
 - Which original camera states correspond to the map-derived starting views for
   resources 3-34?
+- What are the original controlled driver's position/velocity units and the
+  live values of `+0x8b8` and the other confirmed-width fields, and how do they
+  map to the DAT raster camera?
+- What original input-slot defaults, braking/reverse transition, steering
+  response, wheel angles and moving-shadow rules should replace the current
+  native approximations?
 
 ## Reproduce and validate
 
@@ -189,6 +291,21 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-
 cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
 python3 analysis/scripts/check_docs.py
 build/dev/mcr_race_viewer
+build/dev/mcr_race_viewer --drive --course 0 --model 2 --variant 8
+build/dev/mcr_race_viewer --drive --record-trace /tmp/a1-drive.mcrtrace
+build/dev/mcr_vehicle_replay /tmp/a1-drive.mcrtrace
+cmake --preset release
+cmake --build --preset release --target mcr_race_viewer mcr_vehicle_replay
+build/release/mcr_race_viewer --drive --course 0 --model 2 --variant 8 \
+  --size 640 460 --drive-diagnostics \
+  --drive-diagnostic-trace /tmp/mcr09-iris-live.csv
+build/release/mcr_race_viewer --drive --drive-replay \
+  tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics
+build/release/mcr_race_viewer --drive --drive-replay \
+  tests/fixtures/mcr09-drive-coherence.mcrtrace --size 640 460 --drive-diagnostics
+SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=0 \
+  build/release/mcr_race_viewer --drive --drive-live-replay \
+  tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics
 ```
 
 The race viewer uses the local DAT and pinned executable paths by default;
@@ -200,6 +317,16 @@ Viewer controls and capture instructions are in
 [MCR-07-TRACK-WORLD-VIEWER.md](MCR-07-TRACK-WORLD-VIEWER.md). Test categories
 are documented in [CONTRIBUTING.md](../CONTRIBUTING.md#test-categories).
 Asset-dependent tests clearly skip when local canonical files are unavailable.
+For owner review, run the Release live-drive command for 60–120 seconds. Check
+both turn directions on representative A1 curves, coasting, braking/reverse,
+keyboard response, shadow attachment and reset. The exit summary reports
+processed/capped time, catch-up drops, frame-clamped wall time, frame/render
+latencies and rendering stages. The fixture replay is unpaced and is for
+repeatable image/performance comparisons; `--drive-live-replay` instead applies
+its tick-indexed inputs to the live 120 Hz scheduler and is still not a
+keyboard/input responsiveness test.
+In drive mode, the controls are W/Up, S/Down, A/Left, D/Right, R and Escape;
+the optional trace is written when the drive window closes.
 
 ## Environment limits
 

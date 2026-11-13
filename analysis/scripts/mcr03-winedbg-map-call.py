@@ -805,6 +805,7 @@ def projected_body_snapshot_gdb_commands(port: int, run_dir: Path) -> str:
         "set $mcr08_body_renderer = *(unsigned int *)($mcr08_body_node + 0x14)",
         'printf "MCR08_PROJECTED_BODY_RETURN pc=%#x visible=%u node=%#x scene=%#x renderer=%#x node_group=%u node_flags=%u projected_xy=%d,%d caller_offsets=%d,%d\\n", $pc, $mcr08_body_visible, $mcr08_body_node, $mcr08_body_scene, $mcr08_body_renderer, *(unsigned char *)($mcr08_body_node + 0x0c), *(unsigned char *)($mcr08_body_node + 0x0e), *(short *)($mcr08_body_node + 4), *(short *)($mcr08_body_node + 6), $ebx, $ebp',
         "if $mcr08_body_renderer >= 0x10000 && $mcr08_body_renderer + 0x2cc <= 0x4000000",
+        'printf "MCR08_BODY_LIGHT_FIELDS x=%d y=%d z=%d\\n", *(int *)($mcr08_body_renderer + 0x128), *(int *)($mcr08_body_renderer + 0x12c), *(int *)($mcr08_body_renderer + 0x130)',
         f"dump binary memory {wheel_renderer_state_path} $mcr08_body_renderer+0x280 $mcr08_body_renderer+0x2cc",
         'printf "MCR08_BODY_WHEEL_RENDERER_STATE_CAPTURE=passed offset=0x280 bytes=76\\n"',
         "set $mcr08_body_vertex_pointer = *(unsigned int *)($mcr08_body_renderer + 0x40)",
@@ -1419,6 +1420,49 @@ continue
 '''
 
 
+def dynamics_trace_gdb_commands(port: int) -> str:
+    """Sample player-driver kinematics and raster-camera arguments at 1 Hz."""
+    return f'''set pagination off
+set confirm off
+target remote localhost:{port}
+handle SIGSEGV nostop noprint nopass
+set $mcr09_driver_samples = 0
+set $mcr09_camera_samples = 0
+break *0x42027b
+condition 1 ($ebx == $esi + 0x234b8) && ((*(unsigned int *)($esi + 0x16d4) % 120) == 0)
+commands 1
+silent
+set $mcr09_driver_samples = $mcr09_driver_samples + 1
+printf "MCR09_DRIVER tick=%u index=0 driver=%#x pos_x=%.17g pos_y=%.17g pos_z=%.17g vel_x=%.17g vel_y=%.17g speed=%.17g heading=%.17g forward_x=%.17g forward_y=%.17g steering=%.9g throttle=%.9g tick_divisor=%d forward_state=%u\\n", *(unsigned int *)($esi + 0x16d4), $ebx, *(double *)($ebx + 0x6f8), *(double *)($ebx + 0x700), *(double *)($ebx + 0x708), *(double *)($ebx + 0x738), *(double *)($ebx + 0x740), *(double *)($ebx + 0x730), *(double *)($ebx + 0x770), *(double *)($ebx + 0x750), *(double *)($ebx + 0x758), *(float *)($ebx + 0x894), *(float *)($ebx + 0x898), *(int *)($ebx + 0x8b8), *(unsigned char *)($ebx + 0x7a5)
+if $mcr09_driver_samples >= 18 && $mcr09_camera_samples >= 3
+printf "MCR09_DRIVER_TRACE_COMPLETE samples=%u\\n", $mcr09_driver_samples
+detach
+quit
+end
+if $mcr09_driver_samples >= 24
+printf "MCR09_DRIVER_TRACE_COMPLETE samples=%u camera_samples=%u status=partial\\n", $mcr09_driver_samples, $mcr09_camera_samples
+detach
+quit
+end
+continue
+end
+break *0x421712
+condition 2 ((*(unsigned int *)($esi + 0x16d4) % 120) == 0)
+commands 2
+silent
+set $mcr09_camera_samples = $mcr09_camera_samples + 1
+printf "MCR09_CAMERA tick=%u selected_course=%u camera_x=%d camera_y=%d render_target=%#x pitch=%d\\n", *(unsigned int *)($esi + 0x16d4), *(unsigned int *)($esi + 0x414b0), *(int *)($esp + 24), *(int *)($esp + 28), *(unsigned int *)$esp, *(int *)($esp + 20)
+if $mcr09_driver_samples >= 18 && $mcr09_camera_samples >= 3
+printf "MCR09_CAMERA_TRACE_COMPLETE driver_samples=%u camera_samples=%u\\n", $mcr09_driver_samples, $mcr09_camera_samples
+detach
+quit
+end
+continue
+end
+continue
+'''
+
+
 def gdb_commands(
     port: int,
     capture_path: Path,
@@ -1429,6 +1473,8 @@ def gdb_commands(
     surface_hint: dict[str, object] | None = None,
     texture_target_xy: tuple[int, int] | None = None,
 ) -> str:
+    if os.environ.get("MCR09_DYNAMICS_TRACE") == "1":
+        return dynamics_trace_gdb_commands(port)
     if os.environ.get("MCR08_PROJECTED_BODY_TRACE") == "1":
         return projected_body_snapshot_gdb_commands(port, capture_path.parent)
     if os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1":
@@ -1790,6 +1836,7 @@ def main() -> int:
     environment_only = os.environ.get("MCR07_ENVIRONMENT_TRACE") == "1"
     scene_array_trace = os.environ.get("MCR07_SCENE_ARRAY_TRACE") == "1"
     projected_body_trace = os.environ.get("MCR08_PROJECTED_BODY_TRACE") == "1"
+    dynamics_trace = os.environ.get("MCR09_DYNAMICS_TRACE") == "1"
     scene_composition_trace = (
         os.environ.get("MCR08_SCENE_COMPOSITION_TRACE") == "1"
     )
@@ -1803,6 +1850,10 @@ def main() -> int:
         raise RuntimeError("MCR-08 scene composition tracing requires scene-array tracing")
     if projected_body_trace and scene_composition_trace:
         raise RuntimeError("MCR-08 projected-body tracing cannot be combined with scene-composition tracing")
+    if dynamics_trace and (
+        environment_only or scene_array_trace or projected_body_trace or scene_object_trace
+    ):
+        raise RuntimeError("MCR-09 dynamics tracing is an exclusive GDB mode")
     if point_query_trace and not environment_only:
         raise RuntimeError("point-to-face query tracing requires MCR07_ENVIRONMENT_TRACE=1")
     selector_state_trace = len(sys.argv) == 4 and sys.argv[1] == "--selector-state"
@@ -1931,7 +1982,9 @@ def main() -> int:
         bufsize=1,
     )
     commands_path = run_dir / "tmp" / (
-        "mcr07-selector-state.gdb" if selector_state_trace else "mcr06-map-call.gdb"
+        "mcr09-dynamics.gdb" if dynamics_trace
+        else "mcr07-selector-state.gdb" if selector_state_trace
+        else "mcr06-map-call.gdb"
     )
     capture_path = run_dir / "map-call-entry-frame.ppm"
     surface_dump_path = run_dir / "map-call-entry-mode1-surface.rgb565"
@@ -1941,7 +1994,9 @@ def main() -> int:
     entry_target_dump_path = run_dir / "map-call-entry-projected-face-target.rgb565"
     post_target_dump_path = run_dir / "map-call-post-413a10-projected-face-target.rgb565"
     gdb_log_path = run_dir / (
-        "selector-state-gdb.log" if selector_state_trace else "map-call-gdb.log"
+        "mcr09-dynamics-gdb.log" if dynamics_trace
+        else "selector-state-gdb.log" if selector_state_trace
+        else "map-call-gdb.log"
     )
     capture_path.unlink(missing_ok=True)
     post_capture_path.unlink(missing_ok=True)
@@ -2003,6 +2058,8 @@ def main() -> int:
                         90
                         if projected_body_trace
                         else 45
+                        if dynamics_trace
+                        else 45
                         if selector_state_trace
                         else 65
                         if environment_only
@@ -2035,6 +2092,30 @@ def main() -> int:
         print("MCR06_GDB_CAPTURE_BEGIN")
         print(output.rstrip())
         print("MCR06_GDB_CAPTURE_END")
+        if dynamics_trace:
+            driver_samples = sum(
+                line.startswith("MCR09_DRIVER tick=")
+                for line in output.splitlines()
+            )
+            camera_samples = sum(
+                line.startswith("MCR09_CAMERA tick=")
+                for line in output.splitlines()
+            )
+            if driver_samples == 0:
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        f"GDB MCR-09 dynamics trace exited {result.returncode} before a driver sample"
+                    )
+                raise RuntimeError("GDB detached without a live driver-state sample")
+            if result.returncode != 0:
+                raise RuntimeError(
+                    f"GDB MCR-09 dynamics trace exited {result.returncode} after sampling"
+                )
+            print(
+                "MCR09_DYNAMICS_TRACE_CAPTURE=passed "
+                f"driver_samples={driver_samples} camera_samples={camera_samples}"
+            )
+            return 0
         if selector_state_trace:
             if "MCR07_SELECTOR_TARGET_SAMPLE=passed " not in output:
                 if result.returncode != 0:

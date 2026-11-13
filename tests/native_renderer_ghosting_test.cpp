@@ -1,0 +1,615 @@
+#include "mcr/render/native_renderer.hpp"
+#include "mcr/render/native_drive_scene.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <numbers>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+
+constexpr int frame_width = 640;
+constexpr int frame_height = 460;
+constexpr std::uint16_t background_rgb565 = 0xffffU;
+
+void write_ppm(const std::filesystem::path& path,
+               const std::vector<std::uint8_t>& pixels) {
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream output(path, std::ios::binary);
+    if (!output) throw std::runtime_error("could not create PPM capture");
+    output << "P6\n" << frame_width << ' ' << frame_height << "\n255\n";
+    for (std::size_t pixel = 0U;
+         pixel < static_cast<std::size_t>(frame_width) * frame_height; ++pixel) {
+        const auto offset = pixel * 4U;
+        output.put(static_cast<char>(pixels[offset]));
+        output.put(static_cast<char>(pixels[offset + 1U]));
+        output.put(static_cast<char>(pixels[offset + 2U]));
+    }
+    if (!output) throw std::runtime_error("could not write PPM capture");
+}
+
+[[nodiscard]] mcr::render::VehicleMesh make_mesh(bool include_body) {
+    mcr::render::VehicleMesh mesh;
+    mesh.source_vertices = {{-30, -25, 0}, {30, -25, 0}, {0, 35, 0}};
+    mesh.source_bounds = {{-30, -25, 0}, {30, 35, 0}};
+    mesh.display_center = {0.0, 0.0, 0.0};
+    mesh.display_scale = 1.0;
+    mesh.display_minimum = {-1.0, -1.0, -1.0};
+    mesh.display_maximum = {1.0, 1.0, 1.0};
+    if (include_body) {
+        mesh.triangle_count = 1U;
+        mesh.triangle_indices = {0U, 1U, 2U};
+        mcr::render::VehicleFace face;
+        face.vertex_indices = {0U, 1U, 2U, 2U};
+        face.raw_color_components = {255U, 24U, 8U};
+        face.corner_count = 3U;
+        face.texture_selector = 0xffU;
+        mesh.faces.push_back(face);
+    }
+    return mesh;
+}
+
+[[nodiscard]] mcr::render::NativePickerProjection make_projection(
+    double heading, int center_x, int center_y) {
+    constexpr std::array<std::array<int, 2U>, 3U> local_vertices{{
+        {{-30, -25}}, {{30, -25}}, {{0, 35}},
+    }};
+    const auto cosine = std::cos(heading);
+    const auto sine = std::sin(heading);
+    mcr::render::NativePickerProjection projection;
+    projection.bounds = {0, 0, frame_width, frame_height};
+    projection.vertices.reserve(local_vertices.size());
+    for (const auto& vertex : local_vertices) {
+        const auto x = center_x + static_cast<int>(std::lround(
+            static_cast<double>(vertex[0]) * cosine -
+            static_cast<double>(vertex[1]) * sine));
+        const auto y = center_y + static_cast<int>(std::lround(
+            static_cast<double>(vertex[0]) * sine +
+            static_cast<double>(vertex[1]) * cosine));
+        // The mode-1 body projector stores X in the horizontal 2x
+        // intermediate-buffer coordinate system.
+        projection.vertices.push_back(
+            {x * 131'072, 0, static_cast<std::int16_t>(y)});
+    }
+    return projection;
+}
+
+[[nodiscard]] std::vector<std::uint8_t> capture_frame(
+    mcr::render::NativeRenderer& renderer,
+    const mcr::render::NativePickerProjection& projection,
+    const mcr::render::NativeVisibilityRuns* shadow_runs,
+    const std::vector<mcr::render::NativeProjectedVertex>& shadow_polygon) {
+    renderer.replace_race_projection(projection, true);
+    if (shadow_runs != nullptr) {
+        renderer.replace_race_ground_shadow(
+            shadow_polygon, *shadow_runs, 0, 1U);
+    } else {
+        renderer.clear_race_ground_shadow();
+    }
+    mcr::render::NativeFrameOptions frame;
+    frame.width = frame_width;
+    frame.height = frame_height;
+    frame.show_texture_atlas = false;
+    frame.show_native_wheels = false;
+    frame.race_projection_preview = true;
+    renderer.draw(mcr::render::OrbitCamera{}, frame);
+    int width = 0;
+    int height = 0;
+    auto pixels = renderer.read_rgba(width, height);
+    if (width != frame_width || height != frame_height ||
+        pixels.size() != static_cast<std::size_t>(frame_width) *
+                             static_cast<std::size_t>(frame_height) * 4U) {
+        throw std::runtime_error("renderer returned an unexpected frame size");
+    }
+    return pixels;
+}
+
+[[nodiscard]] mcr::render::NativeVisibilityRuns make_shadow_runs() {
+    mcr::render::NativeVisibilityRuns runs;
+    runs.left_x = 0;
+    runs.right_x = frame_width;
+    runs.rows.resize(static_cast<std::size_t>(frame_height));
+    for (auto& row : runs.rows) {
+        row.push_back({0, static_cast<std::int16_t>(frame_width), 0U});
+    }
+    return runs;
+}
+
+[[nodiscard]] bool run_vehicle_visibility_shadow_regression() {
+    try {
+        mcr::render::NativeRenderer renderer(
+            {"MCR vehicle visibility shadow", frame_width, frame_height, true});
+        renderer.replace_scene(make_mesh(true), {});
+        renderer.replace_background_rgb565(
+            frame_width, frame_height,
+            std::vector<std::uint16_t>(frame_width * frame_height, 0xffffU));
+        auto projection = make_projection(0.0, 130, 130);
+        auto runs = make_shadow_runs();
+        const auto render_with_split = [&](std::uint16_t left_code,
+                                           std::uint16_t right_code) {
+            for (auto& row : runs.rows) {
+                row = {{0, 130, left_code}, {130, frame_width, right_code}};
+            }
+            renderer.replace_race_visibility(runs, 0, 0x6U);
+            return capture_frame(renderer, projection, nullptr, {});
+        };
+        const auto clear = render_with_split(0U, 0U);
+        const auto left = render_with_split(1U, 0U);
+        const auto right = render_with_split(0U, 1U);
+        const auto restored = render_with_split(0U, 0U);
+        const auto channel = [](const auto& pixels, int x, int y) {
+            return pixels[(static_cast<std::size_t>(y) * frame_width +
+                           static_cast<std::size_t>(x)) * 4U];
+        };
+        // Both pixels are inside the same flat body face. A spatial flag
+        // crossing must darken just its side and disappear on the next frame.
+        if (clear != restored ||
+            channel(left, 120, 120) >= channel(clear, 120, 120) ||
+            channel(left, 140, 120) != channel(clear, 140, 120) ||
+            channel(right, 140, 120) >= channel(clear, 140, 120) ||
+            channel(right, 120, 120) != channel(clear, 120, 120)) {
+            std::cerr << "vehicle visibility shading did not follow the run boundary\n";
+            return false;
+        }
+        projection.native_face_light_levels = {5U};
+        const auto low_light = capture_frame(renderer, projection, nullptr, {});
+        projection.native_face_light_levels = {31U};
+        const auto high_light = capture_frame(renderer, projection, nullptr, {});
+        if (channel(low_light, 120, 120) >= channel(high_light, 120, 120) ||
+            channel(low_light, 140, 120) >= channel(high_light, 140, 120)) {
+            std::cerr << "projected face light levels did not affect body color\n";
+            return false;
+        }
+        return true;
+    } catch (const std::exception& error) {
+        std::cerr << "vehicle visibility shadow regression failed: "
+                  << error.what() << '\n';
+        return false;
+    }
+}
+
+[[nodiscard]] std::vector<mcr::render::NativeProjectedVertex> make_shadow(
+    int center_x, int center_y, double heading) {
+    constexpr int half_width = 56;
+    constexpr int half_height = 50;
+    const auto vertex = [](int x, int y) {
+        return mcr::render::NativeProjectedVertex{
+            x * 65'536, static_cast<std::int16_t>(y), 0, 0};
+    };
+    const std::array polygon{
+        vertex(130 - half_width, 130 - half_height),
+        vertex(130 + half_width, 130 - half_height),
+        vertex(130 + half_width, 130 + half_height),
+        vertex(130 - half_width, 130 + half_height)};
+    constexpr std::array<float, 16> matrix{
+        512, 0, 0, 0, 0, -256, 0, 0,
+        0, 0, 1, 0, 0, 0, 0, 1};
+    const auto source = mcr::render::make_native_drive_shadow_source(
+        polygon, matrix, {130.0, 130.0}, {0.0, 0.0});
+    if (!source) throw std::runtime_error("invalid shadow source");
+    const auto pose = mcr::render::pose_native_drive_shadow(
+        *source, heading, {static_cast<double>(center_x),
+                           static_cast<double>(center_y)});
+    if (!pose) throw std::runtime_error("invalid shadow pose");
+    return pose->polygon;
+}
+
+[[nodiscard]] mcr::render::VehicleMesh make_body_with_wheels() {
+    mcr::render::VehicleMesh mesh;
+    mesh.source_vertices = {
+        {-140, -80, 0}, {-140, 80, 0}, {140, 80, 0}, {140, -80, 0},
+    };
+    mesh.source_bounds = {{-140, -80, 0}, {140, 80, 0}};
+    mesh.display_center = {0.0, 0.0, 0.0};
+    mesh.display_scale = 1.0;
+    mesh.display_minimum = {-1.0, -1.0, -1.0};
+    mesh.display_maximum = {1.0, 1.0, 1.0};
+    mesh.triangle_count = 2U;
+    mesh.triangle_indices = {0U, 1U, 2U, 0U, 2U, 3U};
+
+    mcr::render::VehicleFace body;
+    body.vertex_indices = {0U, 1U, 2U, 3U};
+    body.raw_color_components = {255U, 255U, 255U};
+    body.corner_count = 4U;
+    body.texture_selector = 0xffU;
+    mesh.faces.push_back(body);
+
+    mcr::render::NativeWheelAssembly wheels;
+    for (std::size_t group = 0U; group < wheels.wheels.size(); ++group) {
+        const auto wheel_id = static_cast<std::uint8_t>(group + 1U);
+        const auto x = (group % 2U) == 0U ? 40.0 : 380.0;
+        const auto y = group < 2U ? 200.0 : 280.0;
+        const auto vertex_base = static_cast<std::uint32_t>(group * 16U);
+        const std::array<std::array<double, 3U>, 4U> corners{{
+            {{x, y, 0.0}}, {{x, y + 40.0, 0.0}},
+            {{x + 40.0, y + 40.0, 0.0}}, {{x + 40.0, y, 0.0}},
+        }};
+        for (std::size_t corner = 0U; corner < corners.size(); ++corner) {
+            wheels.vertices[vertex_base + corner] = {corners[corner], wheel_id};
+        }
+        for (std::size_t vertex = corners.size(); vertex < 16U; ++vertex) {
+            wheels.vertices[vertex_base + vertex] = {corners[0U], wheel_id};
+        }
+        for (std::size_t face = 0U; face < 13U; ++face) {
+            wheels.faces[group * 13U + face] = {
+                {vertex_base, vertex_base + 1U, vertex_base + 2U,
+                 vertex_base + 3U},
+                4U, wheel_id, 0xffU,
+            };
+        }
+    }
+    mesh.native_wheels = std::move(wheels);
+    return mesh;
+}
+
+[[nodiscard]] std::vector<mcr::render::NativePickerProjectedVertex>
+make_body_and_wheel_projection() {
+    struct ProjectedPoint {
+        int x{};
+        int y{};
+        int z{};
+    };
+    constexpr std::array<ProjectedPoint, 4U> body{{
+        {320, 140, 1}, {320, 320, 1},
+        {900, 320, 1}, {900, 140, 1},
+    }};
+    std::vector<mcr::render::NativePickerProjectedVertex> vertices;
+    vertices.reserve(4U + 64U);
+    const auto append = [&](const ProjectedPoint& point) {
+        vertices.push_back({point.x * 65'536, point.z * 65'536,
+                            static_cast<std::int16_t>(point.y)});
+    };
+    for (const auto& point : body) append(point);
+
+    for (std::size_t group = 0U; group < 4U; ++group) {
+        const auto x = (group % 2U) == 0U ? 80 : 760;
+        const auto y = group < 2U ? 190 : 270;
+        // Groups 1 and 3 sit outside the body. Group 2 is in front of the
+        // body, while group 4 is behind it. A whole-side depth selector would
+        // incorrectly discard groups 1 and 3 together.
+        constexpr std::array<int, 4U> wheel_depths{0, 2, 0, 0};
+        const auto wheel_z = wheel_depths[group];
+        const std::array<ProjectedPoint, 4U> corners{{
+            {x, y, wheel_z}, {x, y + 40, wheel_z},
+            {x + 80, y + 40, wheel_z}, {x + 80, y, wheel_z},
+        }};
+        for (std::size_t corner = 0U; corner < corners.size(); ++corner) {
+            append(corners[corner]);
+        }
+        for (std::size_t vertex = corners.size(); vertex < 16U; ++vertex) {
+            append(corners[0U]);
+        }
+    }
+    return vertices;
+}
+
+[[nodiscard]] bool run_wheel_occlusion_regression() {
+    try {
+        auto mesh = make_body_with_wheels();
+        for (auto& face : mesh.faces) {
+            // Keep the body bright so the dark generated wheel faces can be
+            // identified from the rendered image without using test colors
+            // that resemble the viewer's tire material.
+            face.raw_color_components = {255U, 255U, 255U};
+        }
+        mcr::render::NativeRenderer renderer(
+            {"MCR wheel/body compositing regression", frame_width,
+             frame_height, true});
+        renderer.replace_scene(mesh, {});
+        renderer.replace_background_rgb565(
+            frame_width, frame_height,
+            std::vector<std::uint16_t>(
+                static_cast<std::size_t>(frame_width) * frame_height,
+                0xffffU));
+        mcr::render::NativePickerProjection projection;
+        projection.bounds = {0, 0, frame_width * 2, frame_height};
+        projection.vertices = make_body_and_wheel_projection();
+        renderer.replace_race_projection(projection, true);
+
+        mcr::render::NativeFrameOptions frame;
+        frame.width = frame_width;
+        frame.height = frame_height;
+        frame.show_texture_atlas = false;
+        frame.backface_culling = true;
+        frame.race_projection_preview = true;
+        frame.show_native_wheels = false;
+        renderer.draw(mcr::render::OrbitCamera{}, frame);
+        int body_width = 0;
+        int body_height = 0;
+        const auto body_only = renderer.read_rgba(body_width, body_height);
+        if (body_width != frame_width || body_height != frame_height) {
+            std::cerr << "wheel regression body-only frame has unexpected size\n";
+            return false;
+        }
+
+        frame.show_native_wheels = true;
+        renderer.draw(mcr::render::OrbitCamera{}, frame);
+        int wheel_width = 0;
+        int wheel_height = 0;
+        const auto with_wheels = renderer.read_rgba(wheel_width, wheel_height);
+        if (wheel_width != frame_width || wheel_height != frame_height) {
+            std::cerr << "wheel regression frame has unexpected size\n";
+            return false;
+        }
+
+        std::size_t total_visible_wheel_pixels = 0U;
+        for (std::size_t group = 0U; group < 4U; ++group) {
+            const auto left = (group % 2U) == 0U ? 40 : 380;
+            const auto top = group < 2U ? 190 : 270;
+            const auto right = left + 40;
+            const auto bottom = top + 40;
+            std::size_t visible_wheel_pixels = 0U;
+            for (auto y = top; y < bottom; ++y) {
+                for (auto x = left; x < right; ++x) {
+                    const auto pixel = static_cast<std::size_t>(y) *
+                                           static_cast<std::size_t>(frame_width) +
+                                       static_cast<std::size_t>(x);
+                    const auto offset = pixel * 4U;
+                    const bool body_is_bright = body_only[offset] > 150U &&
+                        body_only[offset + 1U] > 150U &&
+                        body_only[offset + 2U] > 150U;
+                    const bool wheel_is_dark = with_wheels[offset] < 60U &&
+                        with_wheels[offset + 1U] < 60U &&
+                        with_wheels[offset + 2U] < 60U;
+                    if (body_is_bright && wheel_is_dark) {
+                        ++visible_wheel_pixels;
+                    }
+                }
+            }
+            const bool should_be_visible = group != 3U;
+            if ((should_be_visible && visible_wheel_pixels < 100U) ||
+                (!should_be_visible && visible_wheel_pixels != 0U)) {
+                std::cerr << "wheel group " << group + 1U
+                          << " has unexpected per-pixel visibility: visible="
+                          << visible_wheel_pixels << '\n';
+                return false;
+            }
+            total_visible_wheel_pixels += visible_wheel_pixels;
+        }
+        std::cout << "PASS: generic renderer depth-buffer fixture hides the"
+                  << " wheel behind the body; visible dark pixels="
+                  << total_visible_wheel_pixels << '\n';
+        return true;
+    } catch (const std::exception& error) {
+        std::cerr << "wheel/body compositing regression failed: "
+                  << error.what() << '\n';
+        return false;
+    }
+}
+
+[[nodiscard]] bool rgb_differs(const std::vector<std::uint8_t>& left,
+                               const std::vector<std::uint8_t>& right,
+                               std::size_t pixel) {
+    const auto offset = pixel * 4U;
+    return left[offset] != right[offset] ||
+           left[offset + 1U] != right[offset + 1U] ||
+           left[offset + 2U] != right[offset + 2U];
+}
+
+[[nodiscard]] bool run_pose_sequence(bool enable_shadow) {
+    try {
+        const auto body_mesh = make_mesh(true);
+        mcr::render::NativeRenderer renderer(
+            {"MCR packed-pixel ghosting regression", frame_width, frame_height, true});
+        mcr::render::NativeRenderer reference_renderer(
+            {"MCR packed-pixel background reference", frame_width, frame_height, true});
+        renderer.replace_scene(body_mesh, {});
+        // Keep a valid drawable mesh for scene construction, but place its
+        // projected geometry outside the raster in the reference renderer.
+        reference_renderer.replace_scene(body_mesh, {});
+        const std::vector<std::uint16_t> background(
+            static_cast<std::size_t>(frame_width) *
+                static_cast<std::size_t>(frame_height),
+            background_rgb565);
+        renderer.replace_background_rgb565(frame_width, frame_height, background);
+        reference_renderer.replace_background_rgb565(
+            frame_width, frame_height, background);
+        const auto shadow_runs = enable_shadow ? make_shadow_runs()
+                                               : mcr::render::NativeVisibilityRuns{};
+
+        constexpr std::array<double, 5U> headings{{
+            0.0,
+            std::numbers::pi_v<double> / 2.0,
+            0.0,
+            std::numbers::pi_v<double> / 2.0,
+            0.0,
+        }};
+        std::vector<std::unique_ptr<mcr::render::NativeRenderer>>
+            expected_renderers;
+        expected_renderers.reserve(headings.size());
+        for (std::size_t index = 0U; index < headings.size(); ++index) {
+            auto expected_renderer = std::make_unique<mcr::render::NativeRenderer>(
+                mcr::render::NativeRendererConfig{
+                    "MCR current-pose reference", frame_width, frame_height, true});
+            expected_renderer->replace_scene(body_mesh, {});
+            expected_renderer->replace_background_rgb565(
+                frame_width, frame_height, background);
+            expected_renderers.push_back(std::move(expected_renderer));
+        }
+        std::vector<std::uint8_t> previous_body_mask;
+        std::size_t transition_count = 0U;
+        std::size_t checked_old_only_pixels = 0U;
+        std::size_t checked_shadow_background_pixels = 0U;
+
+        for (std::size_t pose_index = 0U; pose_index < headings.size();
+             ++pose_index) {
+            const auto center_x = 130 + static_cast<int>(pose_index % 2U) * 2;
+            const auto center_y = 130;
+            const auto projection = make_projection(
+                headings[pose_index], center_x, center_y);
+            const auto shadow = enable_shadow
+                ? make_shadow(center_x, center_y, headings[pose_index])
+                : std::vector<mcr::render::NativeProjectedVertex>{};
+            const auto* runs = enable_shadow ? &shadow_runs : nullptr;
+            const auto background_only_projection = make_projection(
+                headings[pose_index], frame_width + 100, center_y);
+            const auto reference = capture_frame(
+                reference_renderer, background_only_projection, runs, shadow);
+            const auto actual = capture_frame(renderer, projection, runs, shadow);
+            const auto expected = capture_frame(
+                *expected_renderers[pose_index], projection, runs, shadow);
+            if (enable_shadow && pose_index == 0U) {
+                const auto changed_background_pixels = static_cast<std::size_t>(
+                    std::count_if(reference.begin(), reference.end(),
+                        [](std::uint8_t channel) { return channel != 255U; }));
+                if (changed_background_pixels == 0U) {
+                    std::cerr << "shadow-enabled reference did not alter the background\n";
+                    return false;
+                }
+            }
+            if (pose_index < 2U) {
+                if (const auto* capture_dir =
+                        std::getenv("MCR_GHOSTING_CAPTURE_DIR")) {
+                    const std::filesystem::path directory(capture_dir);
+                    const auto shadow_label = enable_shadow
+                        ? "shadow-enabled-" : "shadow-disabled-";
+                    const auto pose_label = pose_index == 0U
+                        ? "pose-a" : "pose-b";
+                    const auto prefix = std::string(shadow_label) + pose_label;
+                    write_ppm(directory / (prefix +
+                                           (pose_index == 0U
+                                                ? "-initial.ppm"
+                                                : "-sequential.ppm")), actual);
+                    if (pose_index == 1U) {
+                        write_ppm(directory / (prefix +
+                                               "-current-geometry-reference.ppm"),
+                                  expected);
+                        write_ppm(directory / (prefix +
+                                               "-background-reference.ppm"),
+                                  reference);
+                    }
+                }
+            }
+            std::vector<std::uint8_t> body_mask(
+                static_cast<std::size_t>(frame_width) *
+                static_cast<std::size_t>(frame_height), 0U);
+            std::size_t current_body_pixels = 0U;
+            std::size_t bad_current_geometry_pixels = 0U;
+            std::size_t bad_uncovered_background_pixels = 0U;
+            for (std::size_t pixel = 0U; pixel < body_mask.size(); ++pixel) {
+                body_mask[pixel] = rgb_differs(expected, reference, pixel) ? 1U : 0U;
+                current_body_pixels += body_mask[pixel] != 0U ? 1U : 0U;
+                if (body_mask[pixel] != 0U) {
+                    bad_current_geometry_pixels +=
+                        rgb_differs(actual, expected, pixel) ? 1U : 0U;
+                } else {
+                    bad_uncovered_background_pixels +=
+                        rgb_differs(actual, reference, pixel) ? 1U : 0U;
+                }
+            }
+            if (current_body_pixels < 100U) {
+                std::cerr << "pose " << pose_index
+                          << " produced insufficient body-only pixels: "
+                          << current_body_pixels << '\n';
+                return false;
+            }
+            if (bad_current_geometry_pixels != 0U ||
+                bad_uncovered_background_pixels != 0U) {
+                std::cerr << "pose " << pose_index
+                          << " did not match its isolated references: current_geometry="
+                          << bad_current_geometry_pixels
+                          << " uncovered_background="
+                          << bad_uncovered_background_pixels << '\n';
+                return false;
+            }
+
+            if (pose_index != 0U) {
+                std::size_t old_only_pixels = 0U;
+                std::size_t bad_old_pixels = 0U;
+                std::size_t shadowed_old_pixels = 0U;
+                std::vector<std::uint8_t> old_only_mask(
+                    static_cast<std::size_t>(frame_width) * frame_height * 4U,
+                    0U);
+                std::vector<std::uint8_t> old_only_residual_mask(
+                    static_cast<std::size_t>(frame_width) * frame_height * 4U,
+                    0U);
+                for (std::size_t pixel = 0U; pixel < body_mask.size(); ++pixel) {
+                    if (previous_body_mask[pixel] == 0U || body_mask[pixel] != 0U)
+                        continue;
+                    ++old_only_pixels;
+                    const bool residual = rgb_differs(actual, reference, pixel);
+                    if (residual) ++bad_old_pixels;
+                    const auto mask_offset = pixel * 4U;
+                    old_only_mask[mask_offset] = 255U;
+                    old_only_mask[mask_offset + 1U] = 255U;
+                    old_only_mask[mask_offset + 2U] = 255U;
+                    old_only_mask[mask_offset + 3U] = 255U;
+                    if (residual) {
+                        old_only_residual_mask[mask_offset] = 255U;
+                        old_only_residual_mask[mask_offset + 3U] = 255U;
+                    }
+                    const auto offset = pixel * 4U;
+                    if (reference[offset] != 255U ||
+                        reference[offset + 1U] != 255U ||
+                        reference[offset + 2U] != 255U) {
+                        ++shadowed_old_pixels;
+                    }
+                }
+                if (pose_index == 1U) {
+                    if (const auto* capture_dir =
+                            std::getenv("MCR_GHOSTING_CAPTURE_DIR")) {
+                        const std::filesystem::path directory(capture_dir);
+                        const auto shadow_label = enable_shadow
+                            ? "shadow-enabled-" : "shadow-disabled-";
+                        write_ppm(directory / (std::string(shadow_label) +
+                                               "pose-a-only-mask.ppm"),
+                                  old_only_mask);
+                        write_ppm(directory / (std::string(shadow_label) +
+                                               "pose-a-only-residual-mask.ppm"),
+                                  old_only_residual_mask);
+                    }
+                }
+                if (old_only_pixels < 40U || bad_old_pixels != 0U) {
+                    std::cerr << "pose transition " << pose_index - 1U
+                              << " -> " << pose_index
+                              << " left stale body pixels: old_only="
+                              << old_only_pixels << " residual=" << bad_old_pixels
+                              << " shadowed_underlay=" << shadowed_old_pixels << '\n';
+                    return false;
+                }
+                transition_count += 1U;
+                checked_old_only_pixels += old_only_pixels;
+                checked_shadow_background_pixels += shadowed_old_pixels;
+            }
+            previous_body_mask = std::move(body_mask);
+        }
+        if (transition_count != headings.size() - 1U ||
+            (enable_shadow && checked_shadow_background_pixels == 0U)) {
+            std::cerr << "sequence coverage incomplete: transitions="
+                      << transition_count << " old_only_pixels="
+                      << checked_old_only_pixels << " shadowed_underlay="
+                      << checked_shadow_background_pixels << '\n';
+            return false;
+        }
+        std::cout << "PASS: " << (enable_shadow ? "shadowed" : "shadow-disabled")
+                  << " sequential body poses replaced prior-only pixels across "
+                  << transition_count << " transitions; old-only pixels checked="
+                  << checked_old_only_pixels << " shadowed background pixels="
+                  << checked_shadow_background_pixels << '\n';
+        return true;
+    } catch (const std::exception& error) {
+        std::cerr << "renderer ghosting regression failed: " << error.what()
+                  << '\n';
+        return false;
+    }
+}
+
+} // namespace
+
+int main() {
+    const auto shadow_disabled = run_pose_sequence(false);
+    const auto shadow_enabled = run_pose_sequence(true);
+    const auto wheel_occlusion = run_wheel_occlusion_regression();
+    const auto visibility_shadow = run_vehicle_visibility_shadow_regression();
+    return shadow_disabled && shadow_enabled && wheel_occlusion && visibility_shadow ? 0 : 1;
+}

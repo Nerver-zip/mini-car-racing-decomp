@@ -1,10 +1,12 @@
 #include "mcr/app/course_viewer_navigation.hpp"
+#include "mcr/app/native_drive_loop.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/asphalt_duell_course_tile_map_renderer.hpp"
 #include "mcr/render/catalog_selection.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_renderer.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
@@ -12,18 +14,22 @@
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/scene_state.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
+#include "mcr/simulation/vehicle_replay_codec.hpp"
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <span>
@@ -45,18 +51,40 @@ constexpr std::size_t canonical_vehicle_model = 2U;
 constexpr std::int32_t canonical_vehicle_variant = 8;
 constexpr std::int32_t captured_a1_viewport_offset_x = 320;
 constexpr std::int32_t captured_a1_viewport_offset_y = 230;
+// Analyst-selected conversion between the reconstructed plane and the DAT
+// raster camera. No original runtime field-to-raster scale is known yet.
+constexpr double drive_raster_pixels_per_vehicle_unit = 4.0;
+// Inferred from the captured A1 start-lane direction: screen-space travel is
+// rotated about 23 degrees upward from the raster's positive X axis.
+constexpr double drive_raster_heading_offset_radians = -0.40;
 constexpr std::array<std::uint32_t, 3U> observed_rgb565_masks{
     0xf800U, 0x07e0U, 0x001fU};
+// Renderer +0x128/+0x12c/+0x130, captured at the A1 vehicle draw
+// in the hash-pinned original. Reused with the captured view as an
+// approximation while driving; live moving-camera values remain unknown.
+constexpr std::array<std::int32_t, 3U> captured_a1_light{10498, 10498, 0};
 constexpr std::array<std::uint32_t, 16U> captured_a1_main_matrix_bits{
     0x41c71f0cU, 0x41c71f0cU, 0x00000000U, 0x00000000U,
     0xc0752c2cU, 0x40752c2cU, 0x416e27dcU, 0x00000000U,
     0x413b1cdfU, 0xc13b1cdfU, 0x40c0a031U, 0x00000000U,
     0x00000000U, 0x00000000U, 0x00000000U, 0x3f800000U,
 };
+constexpr std::array<std::uint32_t, 16U> captured_a1_face_orientation_matrix_bits{
+    0x3f3504f3U, 0x3f3504f3U, 0x00000000U, 0x00000000U,
+    0xbe77a627U, 0x3e77a627U, 0x3f708fb2U, 0x00000000U,
+    0x3f2a1a3fU, 0xbf2a1a3fU, 0x3eaf1d44U, 0x00000000U,
+    0x00000000U, 0x00000000U, 0x00000000U, 0x3f800000U,
+};
 
 struct PreparedRaceBodySource {
     render::NativeRaceBodyPreparedVertices prepared_vertices;
     std::int32_t z_alignment_reference{};
+};
+
+struct DriveCaptureRequest {
+    std::uint64_t tick{};
+    std::filesystem::path path;
+    bool captured{};
 };
 
 struct Options {
@@ -67,7 +95,14 @@ struct Options {
     std::size_t initial_model{canonical_vehicle_model};
     std::int32_t initial_variant{canonical_vehicle_variant};
     std::optional<std::filesystem::path> capture_path;
+    std::optional<std::filesystem::path> record_trace_path;
+    std::optional<std::filesystem::path> drive_replay_path;
+    std::optional<std::filesystem::path> drive_live_replay_path;
+    std::optional<std::filesystem::path> drive_diagnostic_trace_path;
+    std::vector<DriveCaptureRequest> drive_captures;
     std::int32_t projected_culling_mode{1};
+    bool drive_mode{};
+    bool drive_diagnostics{};
     int width{1280};
     int height{800};
 };
@@ -79,6 +114,7 @@ struct LoadedCourse {
     std::array<std::int32_t, 2U> camera{};
     app::CourseRasterStartSource camera_source{
         app::CourseRasterStartSource::empty_map_fallback};
+    render::AsphaltDuellCourseTileMapRenderCache render_cache;
     render::AsphaltDuellCourseTileMapImage raster;
     std::optional<render::NativeVisibilityMap> visibility;
 };
@@ -87,10 +123,22 @@ struct LoadedVehicle {
     std::size_t model{};
     std::int32_t variant{};
     std::size_t dat_resource{};
+    std::vector<std::byte> encoded_payload;
+    formats::AsphaltDuellMeshPayloadView payload;
     render::VehicleMesh mesh;
     render::DiagnosticMaterial material;
     std::optional<PreparedRaceBodySource> prepared_race_body_source;
     std::optional<render::NativePickerProjection> race_projection;
+};
+
+struct NativeDriveSceneProfile {
+    std::uint64_t scene_updates{};
+    std::uint64_t raster_updates{};
+    std::uint64_t raster_scroll_nanoseconds{};
+    std::uint64_t background_upload_nanoseconds{};
+    std::uint64_t projection_nanoseconds{};
+    std::uint64_t visibility_nanoseconds{};
+    std::uint64_t shadow_nanoseconds{};
 };
 
 [[nodiscard]] bool parse_size(std::string_view text, std::size_t& value) {
@@ -113,7 +161,11 @@ void print_usage(std::ostream& out, const char* executable) {
     out << "Usage: " << executable
         << " [--dat PATH] [--exe PATH] [--course 0-34] [--model 0-7]"
         << " [--variant 0-12] [--capture PATH.ppm] [--size WIDTH HEIGHT]\n"
-        << " [--projected-culling off|normal|reversed]\n"
+        << " [--projected-culling off|normal|reversed] [--drive]"
+        << " [--record-trace PATH.mcrtrace] [--drive-replay PATH.mcrtrace]"
+        << " [--drive-live-replay PATH.mcrtrace]\n"
+        << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
+        << " [--drive-capture-at TICK PATH.ppm]...\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
         << "Default reference: A1 resource 0, vehicle row 2 variant 8 (DAT 261).\n"
         << "Mode-1 vehicles default to the captured A1 matrix projection; exact vertex replay is verified only for the A1 reference.\n"
@@ -128,7 +180,15 @@ void print_usage(std::ostream& out, const char* executable) {
         << "A1 background uses the observed raster camera (5143,1925). Other observed"
         << " states are A2 (5751,2261) and A3 (5914,1463); remaining course starts"
         << " are tile-coverage navigation positions.\n"
-        << "--capture renders one hidden diagnostic frame and writes a PPM.\n";
+        << "--capture renders one hidden diagnostic frame and writes a PPM.\n"
+        << "--drive starts A1 keyboard driving (W/Up, S/Down, A/Left,"
+        << " D/Right, R reset, Escape exit).\n"
+        << "--record-trace writes a deterministic replay when the drive window closes.\n"
+        << "--drive-replay plays a tick-indexed trace as fast as rendering allows.\n"
+        << "--drive-live-replay schedules trace inputs on the live 120 Hz clock.\n"
+        << "--drive-diagnostics reports fixed-step, motion and render timings.\n"
+        << "--drive-diagnostic-trace writes per-tick motion diagnostics to CSV.\n"
+        << "--drive-capture-at captures a replay/live pose once its tick is reached.\n";
 }
 
 [[nodiscard]] Options parse_options(int argc, char** argv) {
@@ -142,6 +202,29 @@ void print_usage(std::ostream& out, const char* executable) {
         if (arg == "--help" || arg == "-h") {
             print_usage(std::cout, argv[0]);
             std::exit(0);
+        } else if (arg == "--drive") {
+            options.drive_mode = true;
+        } else if (arg == "--record-trace") {
+            options.record_trace_path =
+                std::filesystem::path(take("--record-trace"));
+        } else if (arg == "--drive-replay") {
+            options.drive_replay_path =
+                std::filesystem::path(take("--drive-replay"));
+        } else if (arg == "--drive-live-replay") {
+            options.drive_live_replay_path =
+                std::filesystem::path(take("--drive-live-replay"));
+        } else if (arg == "--drive-diagnostics") {
+            options.drive_diagnostics = true;
+        } else if (arg == "--drive-diagnostic-trace") {
+            options.drive_diagnostic_trace_path =
+                std::filesystem::path(take("--drive-diagnostic-trace"));
+        } else if (arg == "--drive-capture-at") {
+            std::size_t tick{};
+            if (!parse_size(take("--drive-capture-at"), tick))
+                throw std::runtime_error("--drive-capture-at tick must be an unsigned integer");
+            options.drive_captures.push_back({
+                static_cast<std::uint64_t>(tick),
+                std::filesystem::path(take("--drive-capture-at")), false});
         } else if (arg == "--dat") {
             options.dat_path = take("--dat");
         } else if (arg == "--exe") {
@@ -181,7 +264,79 @@ void print_usage(std::ostream& out, const char* executable) {
             throw std::runtime_error("unknown argument: " + std::string(arg));
         }
     }
+    if (options.record_trace_path && !options.drive_mode) {
+        throw std::runtime_error("--record-trace requires --drive");
+    }
+    if ((options.drive_replay_path || options.drive_live_replay_path) &&
+        !options.drive_mode) {
+        throw std::runtime_error("drive replay options require --drive");
+    }
+    if ((options.drive_replay_path || options.drive_live_replay_path) &&
+        options.record_trace_path) {
+        throw std::runtime_error("drive replay cannot be combined with --record-trace");
+    }
+    if (options.drive_replay_path && options.drive_live_replay_path) {
+        throw std::runtime_error(
+            "--drive-replay and --drive-live-replay are mutually exclusive");
+    }
+    if ((options.drive_diagnostics || options.drive_diagnostic_trace_path ||
+         !options.drive_captures.empty()) && !options.drive_mode) {
+        throw std::runtime_error("drive diagnostics and captures require --drive");
+    }
+    if (options.drive_mode && options.capture_path) {
+        throw std::runtime_error("--capture cannot be combined with --drive");
+    }
+    if (options.record_trace_path && options.record_trace_path->empty()) {
+        throw std::runtime_error("--record-trace requires a non-empty path");
+    }
+    if (options.drive_replay_path && options.drive_replay_path->empty()) {
+        throw std::runtime_error("--drive-replay requires a non-empty path");
+    }
+    if (options.drive_live_replay_path &&
+        options.drive_live_replay_path->empty()) {
+        throw std::runtime_error("--drive-live-replay requires a non-empty path");
+    }
+    if (options.drive_diagnostic_trace_path &&
+        options.drive_diagnostic_trace_path->empty()) {
+        throw std::runtime_error("--drive-diagnostic-trace requires a non-empty path");
+    }
+    for (const auto& capture : options.drive_captures) {
+        if (capture.path.empty()) {
+            throw std::runtime_error("--drive-capture-at requires a non-empty path");
+        }
+    }
+    if (options.drive_mode &&
+        (options.initial_course != canonical_course_resource ||
+         options.initial_model != canonical_vehicle_model ||
+         options.initial_variant != canonical_vehicle_variant)) {
+        throw std::runtime_error(
+            "--drive is scoped to canonical A1 DAT 261 (row 2, variant 8)");
+    }
     return options;
+}
+
+[[nodiscard]] simulation::VehicleReplay read_vehicle_replay(
+    const std::filesystem::path& path) {
+    constexpr std::uintmax_t maximum_replay_bytes = 16U * 1024U * 1024U;
+    const auto size = std::filesystem::file_size(path);
+    if (size > maximum_replay_bytes) {
+        throw std::runtime_error("drive replay exceeds the 16 MiB input limit: " +
+                                 path.string());
+    }
+    std::ifstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("could not open drive replay: " + path.string());
+    std::string encoded((std::istreambuf_iterator<char>(file)),
+                        std::istreambuf_iterator<char>());
+    if (file.bad()) {
+        throw std::runtime_error("could not read drive replay: " + path.string());
+    }
+    const auto parsed = simulation::parse_vehicle_replay(encoded);
+    if (const auto* replay = std::get_if<simulation::VehicleReplay>(&parsed)) {
+        return *replay;
+    }
+    const auto& error = std::get<simulation::VehicleReplayParseError>(parsed);
+    throw std::runtime_error("drive replay rejected at line " +
+        std::to_string(error.line) + ": " + error.message);
 }
 
 [[nodiscard]] formats::DatfileIndex read_dat_index(
@@ -228,6 +383,48 @@ void print_usage(std::ostream& out, const char* executable) {
     return *fields;
 }
 
+[[nodiscard]] render::AsphaltDuellCourseTileMapImage render_course_raster(
+    const formats::AsphaltDuellCoursePayloadView& payload,
+    std::array<std::int32_t, 2U> camera,
+    render::AsphaltDuellCourseTileMapRenderCache& cache) {
+    const auto rendered = render::render_asphalt_duell_course_tile_map_rgb565(
+        payload, pixel_format_fields(),
+        {raster_width, raster_height, camera[0], camera[1], 0U}, cache);
+    const auto* raster =
+        std::get_if<render::AsphaltDuellCourseTileMapImage>(&rendered);
+    if (raster == nullptr) {
+        const auto& error = std::get<render::AsphaltDuellCourseTileMapError>(rendered);
+        throw std::runtime_error("course raster failed at row " +
+            std::to_string(error.row) + ", column " +
+            std::to_string(error.column) + ", resource offset " +
+            std::to_string(error.resource_offset) + " (error " +
+            std::to_string(static_cast<int>(error.code)) + ")");
+    }
+    return *raster;
+}
+
+[[nodiscard]] render::AsphaltDuellCourseTileMapImage scroll_course_raster(
+    const formats::AsphaltDuellCoursePayloadView& payload,
+    const render::AsphaltDuellCourseTileMapImage& previous,
+    std::array<std::int32_t, 2U> previous_camera,
+    std::array<std::int32_t, 2U> next_camera,
+    render::AsphaltDuellCourseTileMapRenderCache& cache) {
+    const auto rendered = render::scroll_asphalt_duell_course_tile_map_rgb565(
+        payload, pixel_format_fields(), previous, previous_camera, next_camera,
+        cache);
+    const auto* raster =
+        std::get_if<render::AsphaltDuellCourseTileMapImage>(&rendered);
+    if (raster == nullptr) {
+        const auto& error = std::get<render::AsphaltDuellCourseTileMapError>(rendered);
+        throw std::runtime_error("scrolled course raster failed at row " +
+            std::to_string(error.row) + ", column " +
+            std::to_string(error.column) + ", resource offset " +
+            std::to_string(error.resource_offset) + " (error " +
+            std::to_string(static_cast<int>(error.code)) + ")");
+    }
+    return *raster;
+}
+
 [[nodiscard]] LoadedCourse load_course(std::ifstream& file,
                                        const formats::DatfileIndex& index,
                                        std::size_t resource_id) {
@@ -252,19 +449,8 @@ void print_usage(std::ostream& out, const char* executable) {
                                                 raster_width, raster_height);
     result.camera = start.position;
     result.camera_source = start.source;
-    const auto rendered = render::render_asphalt_duell_course_tile_map_rgb565(
-        result.payload, pixel_format_fields(),
-        {raster_width, raster_height, result.camera[0], result.camera[1], 0U});
-    const auto* raster = std::get_if<render::AsphaltDuellCourseTileMapImage>(&rendered);
-    if (raster == nullptr) {
-        const auto& error = std::get<render::AsphaltDuellCourseTileMapError>(rendered);
-        throw std::runtime_error("course raster failed at row " +
-            std::to_string(error.row) + ", column " +
-            std::to_string(error.column) + ", resource offset " +
-            std::to_string(error.resource_offset) + " (error " +
-            std::to_string(static_cast<int>(error.code)) + ")");
-    }
-    result.raster = *raster;
+    result.raster = render_course_raster(
+        result.payload, result.camera, result.render_cache);
     return result;
 }
 
@@ -296,6 +482,18 @@ void print_usage(std::ostream& out, const char* executable) {
     std::array<float, 16U> matrix{};
     for (std::size_t index = 0U; index < matrix.size(); ++index) {
         matrix[index] = std::bit_cast<float>(captured_a1_main_matrix_bits[index]);
+    }
+    return matrix;
+}
+
+[[nodiscard]] std::array<float, 16U> captured_a1_face_orientation_matrix() {
+    // Captured from renderer +0x244 in the same pinned A1 mode-1 sample as
+    // +0x204. The rotation-only matrix is consumed by FUN_00413e40's normal
+    // orientation gate; it is not the scaled projection matrix.
+    std::array<float, 16U> matrix{};
+    for (std::size_t index = 0U; index < matrix.size(); ++index) {
+        matrix[index] = std::bit_cast<float>(
+            captured_a1_face_orientation_matrix_bits[index]);
     }
     return matrix;
 }
@@ -343,9 +541,11 @@ void print_usage(std::ostream& out, const char* executable) {
             }
 
             const auto main_matrix = captured_a1_main_matrix();
+            const auto face_orientation_matrix =
+                captured_a1_face_orientation_matrix();
             const auto projected_result = render::project_native_race_vehicle_zero_angle(
                 *payload, *mesh->native_wheels, main_matrix,
-                z_alignment_reference);
+                z_alignment_reference, face_orientation_matrix);
             const auto* projected =
                 std::get_if<render::NativePickerProjection>(&projected_result);
             if (projected != nullptr) {
@@ -385,8 +585,9 @@ void print_usage(std::ostream& out, const char* executable) {
     auto material_copy = *material;
     if (wheel_texture && !render::append_pinned_wheel_texture(material_copy, *wheel_texture))
         throw std::runtime_error("pinned wheel texture could not bind its palette");
-    return {model, variant, *resource_id, *mesh, std::move(material_copy),
-            std::move(prepared_race_body_source), std::move(race_projection)};
+    return {model, variant, *resource_id, std::move(encoded), *payload, *mesh,
+            std::move(material_copy), std::move(prepared_race_body_source),
+            std::move(race_projection)};
 }
 
 void write_ppm(const std::filesystem::path& path, int width, int height,
@@ -469,11 +670,12 @@ void report_state(
                   << bounds.width << ',' << bounds.height
                   << " culling="
                   << (projected_culling_mode == 0 ? "off"
-                      : projected_culling_mode == 1 ? "normal-winding" : "reversed-winding")
-                  << " culling_evidence=normal-winding-better-on-captured-A1-crop"
+                      : projected_culling_mode == 1 ? "source-face-normal-dot"
+                                                     : "reversed-screen-winding")
+                  << " culling_evidence=FUN_00413e40-RVA-0x13e40-with-captured-0x244-matrix"
                   << " status="
                   << (canonical_a1
-                          ? "A1-zero-angle-vertex-projection-replayed;face-prep-and-pixel-parity-unverified"
+                          ? "A1-zero-angle-vertex-projection-replayed;face-gate-and-painter-approximation;full-pixel-parity-unverified"
                           : "A1-matrix-used-as-diagnostic;original-pose-and-Z-baseline-unverified")
                   << '\n';
     } else if (projection_available) {
@@ -487,12 +689,19 @@ void report_state(
 }
 
 int run(const Options& options) {
+    std::optional<simulation::VehicleReplay> drive_playback;
+    const auto drive_replay_path = options.drive_live_replay_path
+        ? options.drive_live_replay_path : options.drive_replay_path;
+    if (drive_replay_path) {
+        drive_playback = read_vehicle_replay(*drive_replay_path);
+    }
     std::ifstream dat_file;
     const auto index = read_dat_index(options.dat_path, dat_file);
     const auto wheel_texture = load_wheel_texture(options);
     auto course = load_course(dat_file, index, options.initial_course);
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
                                 options.initial_variant, wheel_texture);
+    const auto initial_course_camera = course.camera;
 
     auto scene = render::SceneState::canonical_a1();
     if (!scene.select_course(options.initial_course) ||
@@ -504,11 +713,16 @@ int run(const Options& options) {
     scene.background_raster_camera = course.camera;
 
     render::NativeRendererConfig renderer_config;
-    renderer_config.title = "Asphalt Duell - Integrated Race Scene (diagnostic placement)";
+    renderer_config.title = options.drive_mode
+        ? "Asphalt Duell - A1 Drive (inferred dynamics)"
+        : "Asphalt Duell - Integrated Race Scene (diagnostic placement)";
     renderer_config.width = options.width;
     renderer_config.height = options.height;
     renderer_config.hidden = options.capture_path.has_value();
     render::NativeRenderer renderer(renderer_config);
+    const bool drive_profile_enabled = options.drive_mode &&
+        (options.drive_diagnostics || options.drive_diagnostic_trace_path.has_value());
+    renderer.set_render_profiling_enabled(drive_profile_enabled);
     render::OrbitCamera camera;
     camera.fit(vehicle.mesh.display_minimum, vehicle.mesh.display_maximum);
     std::optional<render::NativePickerProjection> active_race_projection;
@@ -590,6 +804,308 @@ int run(const Options& options) {
                  frame.race_projection_preview,
                  active_race_projection ? &*active_race_projection : nullptr,
                  projected_culling_mode);
+    if (options.drive_mode) {
+        if (!course.visibility || !vehicle.mesh.native_wheels ||
+            !vehicle.prepared_race_body_source) {
+            throw std::runtime_error(
+                "canonical A1 driving requires visibility and mode-1 wheel data");
+        }
+        frame.race_projection_preview = true;
+        frame.backface_culling = projected_culling_mode != 0;
+        frame.reverse_scanline_winding = projected_culling_mode == 2;
+        const std::array<render::NativeProjectedVertex, 4U> captured_shadow{
+            {{18800368, 233, 0, 0}, {22843402, 214, 0, 0},
+             {24471448, 222, 0, 0}, {20428414, 241, 0, 0}}};
+        constexpr std::array<double, 2U> captured_body_bounds_center{
+            327.5, 220.0};
+        const auto zero_pose_result = render::project_native_race_vehicle_pose(
+            vehicle.payload, *vehicle.mesh.native_wheels,
+            captured_a1_main_matrix(),
+            vehicle.prepared_race_body_source->z_alignment_reference,
+            0.0, 0.0, 0.0, captured_a1_face_orientation_matrix(),
+            captured_a1_light);
+        const auto* zero_pose = std::get_if<render::NativePickerProjection>(
+            &zero_pose_result);
+        if (zero_pose == nullptr || !zero_pose->reference_anchor.valid) {
+            throw std::runtime_error(
+                "DAT 261 zero pose did not expose its projected axle anchor");
+        }
+        // Preserve the captured zero pose: move the reference target by the
+        // DAT axle marker's offset from the old AABB center, then keep that
+        // physical point fixed as the vehicle turns.
+        const std::array<double, 2U> captured_vehicle_anchor{
+            captured_body_bounds_center[0] +
+                static_cast<double>(zero_pose->reference_anchor.x_16_16) /
+                    131'072.0 -
+                static_cast<double>(zero_pose->bounds.width) / 4.0,
+            captured_body_bounds_center[1] +
+                static_cast<double>(zero_pose->reference_anchor.y) -
+                static_cast<double>(zero_pose->bounds.height) / 2.0,
+        };
+        const auto initial_vehicle_offsets =
+            render::native_drive_projection_centering_offsets(
+                *zero_pose, captured_vehicle_anchor[0],
+                captured_vehicle_anchor[1]);
+        if (!initial_vehicle_offsets ||
+            *initial_vehicle_offsets !=
+                std::array<std::int32_t, 2>{
+                    captured_a1_viewport_offset_x,
+                    captured_a1_viewport_offset_y}) {
+            throw std::runtime_error(
+                "DAT axle anchor no longer preserves the captured A1 zero pose");
+        }
+        // The captured quad records contain source XY corners
+        // (-256,-456), (-256,813), (255,813), (255,-456). Their
+        // midpoint is in the same prepared source space as the yaw pivot.
+        std::array<double, 2U> axle_source{
+            static_cast<double>(vehicle.prepared_race_body_source->prepared_vertices.translation.x),
+            static_cast<double>(vehicle.prepared_race_body_source->prepared_vertices.translation.y)};
+        for (const auto& wheel : vehicle.mesh.native_wheels->wheels) {
+            axle_source[0] += wheel.center[0] / 4.0;
+            axle_source[1] += wheel.center[1] / 4.0;
+        }
+        const auto shadow_source = render::make_native_drive_shadow_source(
+            captured_shadow, captured_a1_main_matrix(),
+            captured_vehicle_anchor,
+            {-0.5 - axle_source[0], 178.5 - axle_source[1]});
+        if (!shadow_source) {
+            throw std::runtime_error(
+                "captured A1 shadow cannot be mapped into the vehicle plane");
+        }
+
+        NativeDriveSceneProfile scene_profile;
+        auto drive_captures = options.drive_captures;
+        std::stable_sort(drive_captures.begin(), drive_captures.end(),
+            [](const auto& left, const auto& right) {
+                return left.tick < right.tick;
+            });
+        simulation::VehicleState current_drive_state = drive_playback
+            ? drive_playback->initial_state
+            : simulation::canonical_vehicle_state();
+        const auto elapsed_nanoseconds = [](auto start) {
+            return static_cast<std::uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::steady_clock::now() - start).count());
+        };
+        app::NativeDriveLoopCallbacks callbacks;
+        callbacks.update_scene = [&](const simulation::VehicleState& state) {
+            current_drive_state = state;
+            ++scene_profile.scene_updates;
+            const auto next_camera = render::native_drive_course_raster_camera(
+                state, initial_course_camera,
+                drive_raster_pixels_per_vehicle_unit,
+                drive_raster_heading_offset_radians,
+                static_cast<std::int32_t>(raster_width),
+                static_cast<std::int32_t>(raster_height));
+            if (!next_camera) {
+                throw std::runtime_error(
+                    "vehicle state cannot be converted to a bounded A1 raster camera");
+            }
+            if (*next_camera != course.camera) {
+                const auto raster_scroll_start =
+                    std::chrono::steady_clock::now();
+                const auto previous_camera = course.camera;
+                course.raster = scroll_course_raster(
+                    course.payload, course.raster, previous_camera,
+                    *next_camera, course.render_cache);
+                scene_profile.raster_scroll_nanoseconds +=
+                    elapsed_nanoseconds(raster_scroll_start);
+                course.camera = *next_camera;
+                scene.background_raster_camera = course.camera;
+                const auto background_upload_start =
+                    std::chrono::steady_clock::now();
+                renderer.replace_background_rgb565(
+                    course.raster.width, course.raster.height,
+                    course.raster.pixels);
+                scene_profile.background_upload_nanoseconds +=
+                    elapsed_nanoseconds(background_upload_start);
+                ++scene_profile.raster_updates;
+            }
+
+            const auto projection_start = std::chrono::steady_clock::now();
+            const auto pose_result = render::project_native_race_vehicle_pose(
+                vehicle.payload, *vehicle.mesh.native_wheels,
+                captured_a1_main_matrix(),
+                vehicle.prepared_race_body_source->z_alignment_reference,
+                state.heading_radians, state.steering_angle_radians,
+                state.wheel_rotation_radians,
+                captured_a1_face_orientation_matrix(), captured_a1_light);
+            const auto* pose =
+                std::get_if<render::NativePickerProjection>(&pose_result);
+            if (!pose) {
+                throw std::runtime_error(
+                    "inferred A1 vehicle pose could not be projected");
+            }
+            auto placed = *pose;
+            const auto viewport_offsets =
+                render::native_drive_projection_centering_offsets(
+                    placed, captured_vehicle_anchor[0],
+                    captured_vehicle_anchor[1]);
+            if (!viewport_offsets) {
+                throw std::runtime_error(
+                    "inferred A1 vehicle bounds cannot be centered safely");
+            }
+            if (!render::apply_native_main_viewport_mode1(
+                    placed, static_cast<std::int32_t>(raster_width),
+                    static_cast<std::int32_t>(raster_height),
+                    (*viewport_offsets)[0], (*viewport_offsets)[1])) {
+                throw std::runtime_error(
+                    "following-camera vehicle projection left the A1 viewport");
+            }
+            renderer.replace_race_projection(placed, true);
+            active_race_projection = std::move(placed);
+            scene_profile.projection_nanoseconds +=
+                elapsed_nanoseconds(projection_start);
+
+            const auto visibility_start = std::chrono::steady_clock::now();
+            renderer.clear_race_visibility();
+            const auto& bounds = active_race_projection->bounds;
+            auto visibility_result = render::build_native_visibility_runs(
+                course.visibility->grid(),
+                {bounds.x_origin, bounds.y_origin,
+                 bounds.x_origin + bounds.width / 2,
+                 bounds.y_origin + bounds.height},
+                course.camera[0], course.camera[1]);
+            const auto* visibility =
+                std::get_if<render::NativeVisibilityRuns>(&visibility_result);
+            if (!visibility) {
+                throw std::runtime_error(
+                    "dynamic A1 vehicle visibility could not be rebuilt");
+            }
+            renderer.replace_race_visibility(
+                *visibility, bounds.y_origin, 0x6U);
+            scene_profile.visibility_nanoseconds +=
+                elapsed_nanoseconds(visibility_start);
+
+            const auto shadow_start = std::chrono::steady_clock::now();
+            const auto shadow = render::pose_native_drive_shadow(
+                *shadow_source, state.heading_radians,
+                captured_vehicle_anchor);
+            if (!shadow) {
+                throw std::runtime_error(
+                    "inferred A1 ground-shadow pose is out of range");
+            }
+            auto shadow_visibility_result = render::build_native_visibility_runs(
+                course.visibility->grid(), shadow->bounds,
+                course.camera[0], course.camera[1]);
+            const auto* shadow_visibility =
+                std::get_if<render::NativeVisibilityRuns>(
+                    &shadow_visibility_result);
+            if (!shadow_visibility) {
+                throw std::runtime_error(
+                    "dynamic A1 ground-shadow visibility could not be rebuilt");
+            }
+            renderer.replace_race_ground_shadow(
+                shadow->polygon, *shadow_visibility,
+                shadow->bounds.top, 0x7U);
+            scene_profile.shadow_nanoseconds +=
+                elapsed_nanoseconds(shadow_start);
+        };
+        callbacks.render = [&] {
+            renderer.draw(camera, frame);
+            for (auto& capture : drive_captures) {
+                if (capture.captured || current_drive_state.tick < capture.tick) {
+                    continue;
+                }
+                int capture_width{};
+                int capture_height{};
+                const auto pixels = renderer.read_rgba(
+                    capture_width, capture_height);
+                write_ppm(capture.path, capture_width, capture_height, pixels);
+                capture.captured = true;
+                std::cout << "drive_capture=target_tick=" << capture.tick
+                          << " actual_tick=" << current_drive_state.tick
+                          << " path=" << capture.path.string() << '\n';
+            }
+            renderer.present();
+        };
+        std::cout << "drive_scene=A1 original RGB565 raster with a following camera;"
+                     " raster scale=4 pixels/reconstructed-unit (inferred)\n"
+                  << "drive_pose=body yaw, steering, wheel spin, and shadow rotation"
+                     " are reconstructed approximations; reset restores captured pose\n";
+        app::NativeDriveLoopOptions drive_options;
+        drive_options.record_trace_path = options.record_trace_path;
+        drive_options.collect_diagnostics = options.drive_diagnostics ||
+            options.drive_diagnostic_trace_path.has_value();
+        drive_options.diagnostic_trace_path =
+            options.drive_diagnostic_trace_path;
+        drive_options.playback_replay = drive_playback;
+        drive_options.playback_live_clock =
+            options.drive_live_replay_path.has_value();
+        const auto drive_result = app::run_native_drive_loop(
+            renderer.window(), std::move(callbacks), std::move(drive_options));
+        const auto average_milliseconds = [](std::uint64_t total,
+                                             std::uint64_t count) {
+            return count == 0U ? 0.0 : static_cast<double>(total) /
+                static_cast<double>(count) / 1'000'000.0;
+        };
+        std::cout << std::fixed << std::setprecision(2)
+                  << "drive_scene_perf=updates=" << scene_profile.scene_updates
+                  << " raster_refreshes=" << scene_profile.raster_updates
+                  << " avg_raster_scroll_ms="
+                  << average_milliseconds(
+                      scene_profile.raster_scroll_nanoseconds,
+                      scene_profile.raster_updates)
+                  << " avg_background_upload_ms="
+                  << average_milliseconds(
+                      scene_profile.background_upload_nanoseconds,
+                                          scene_profile.raster_updates)
+                  << " avg_projection_ms="
+                  << average_milliseconds(scene_profile.projection_nanoseconds,
+                                          scene_profile.scene_updates)
+                  << " avg_visibility_ms="
+                  << average_milliseconds(scene_profile.visibility_nanoseconds,
+                                          scene_profile.scene_updates)
+                  << " avg_shadow_ms="
+                  << average_milliseconds(scene_profile.shadow_nanoseconds,
+                                          scene_profile.scene_updates)
+                  << '\n';
+        for (const auto& capture : drive_captures) {
+            if (!capture.captured) {
+                std::cout << "drive_capture=not_reached target_tick="
+                          << capture.tick << " path=" << capture.path.string()
+                          << '\n';
+            }
+        }
+        if (drive_profile_enabled) {
+            const auto profile = renderer.render_profile();
+            std::cout << std::fixed << std::setprecision(3)
+                      << "drive_render_profile=frames=" << profile.draw_frames
+                      << " scanline_frames=" << profile.scanline_frames
+                      << " setup_ms_per_frame="
+                      << average_milliseconds(profile.scanline_setup_cpu_nanoseconds,
+                                              profile.draw_frames)
+                      << " face_raster_ms_per_frame="
+                      << average_milliseconds(profile.face_raster_cpu_nanoseconds,
+                                              profile.draw_frames)
+                      << " resolve_convert_ms_per_frame="
+                      << average_milliseconds(profile.scanline_resolve_cpu_nanoseconds,
+                                              profile.draw_frames)
+                      << " rgba_upload_ms_per_frame="
+                      << average_milliseconds(
+                          profile.scanline_texture_upload_cpu_nanoseconds,
+                          profile.draw_frames)
+                      << " draw_submit_ms_per_frame="
+                      << average_milliseconds(profile.draw_call_cpu_nanoseconds,
+                                              profile.draw_frames)
+                      << " gpu_draw_ms_per_sample="
+                      << average_milliseconds(profile.gpu_draw_call_nanoseconds,
+                                              profile.gpu_draw_call_samples)
+                      << " gpu_draw_samples=" << profile.gpu_draw_call_samples
+                      << " gpu_draw_pending="
+                      << profile.gpu_draw_call_samples_pending
+                      << " gpu_draw_skipped="
+                      << profile.gpu_draw_call_samples_skipped
+                      << " gpu_timer_queries="
+                      << (profile.gpu_draw_timer_queries_available ? "available"
+                                                                   : "unavailable")
+                      << " swap_ms_per_frame="
+                      << average_milliseconds(profile.present_swap_nanoseconds,
+                                              profile.present_calls)
+                      << '\n';
+        }
+        return drive_result;
+    }
     std::cout << "controls=0-7:model Left/Right:variant comma/period:course "
                  "P:A1-matrix-projection/diagnostic-orbit left-drag:diagnostic-orbit "
                  "C:projected-winding-cull-mode mouse-wheel:diagnostic-zoom "

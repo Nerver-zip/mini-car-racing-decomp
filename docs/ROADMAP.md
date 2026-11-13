@@ -486,8 +486,76 @@ Other track and vehicle selections reuse the captured A1 view diagnostically;
 their original race poses are not verified. Original per-face lighting and
 visibility are not fully reconstructed, and full-frame parity remains a pending
 fidelity item. See [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
-MCR-09 covers input and movement, including generalizing pose and dynamic
-shadows beyond the captured stationary A1 state.
+
+## MCR-09 — Drivable A1 reconstruction (native slice complete; follow-up in progress)
+
+- [x] Trace the pinned build's DirectInput-to-driver path and establish the
+      requested 120 Hz race-update target from x86 instructions.
+- [x] Add a graphics-free, fixed-step vehicle model and deterministic,
+      tick-indexed replay with checkpoints.
+- [x] Add focused keyboard driving to `mcr_race_viewer` for canonical A1/DAT
+      261: acceleration, coasting, braking/reverse, steering and reset.
+- [x] Follow the vehicle with the course raster; update the body projection,
+      wheel pose and shadow during movement while preserving the static A1
+      projection regression.
+- [x] Capture a bounded original Up-input run, a native driving sequence,
+      replay output, reset restoration, and focused raster/projection tests.
+- [x] Record remaining compatibility limits and keep MCR-10 collision and race
+      rules outside this slice.
+- [x] Add an instrumented 30-step/250 ms fixed-step bound, latency/accounting
+      diagnostics, and version-2 replay reset events while preserving v1 reads.
+- [x] Reproject the immutable captured shadow around the captured body anchor
+      and retain the MCR-08 stationary footprint checks.
+- [x] Profile scanline setup, face rasterization, RGB565 resolve/conversion,
+      upload, GPU draw intervals and presentation; add exact RGB565 conversion
+      and unused-buffer fast paths.
+- [x] Attempt three bounded numeric original-state captures and verify
+      movement field widths from canonical x86 instructions. A direct-entry
+      player-filtered hardware breakpoint reached the A1 race but did not return
+      a live driver value before its deadline.
+- [x] Run the Release 7,200-tick replay without captures at 640×460 and
+      1280×800, then complete a 60-second isolated llvmpipe live-input run with
+      no dropped steps or clamped frames. These are software-renderer results.
+- [x] Measure the Release render path on Iris Xe and run the live 120 Hz
+      scheduler for 60 seconds with tick-indexed replay input: all 7,200 steps
+      processed with no drops or frame clamps. This used an offscreen OpenGL
+      context and does not measure keyboard response or display pacing.
+- [x] Remove stale packed pixels from sequential vehicle frames and add a
+      multi-pose renderer regression with shadow disabled and enabled.
+- [x] Anchor vehicle and shadow rotation to the projected DAT axle midpoint;
+      use the DAT axle span for wheelbase, the DAT radius-to-axle-span ratio for
+      tire radius, and a short fixture covering acceleration, both turns,
+      steering release and reset.
+- [x] Trace the pinned renderer's per-face normal gate and average-depth
+      painter order, replace the unsupported projected-near tire selector and
+      race-frame Z test, and check stationary plus driven native 360° poses.
+      The `FUN_00416470` group transform follows the traced Z-pivot, X-spin,
+      odd-group X-reflection and front-pair Z-steering order. Cropped stationary
+      side poses retain one substantial wheel group per axle using a 40-pixel
+      owner-area heuristic. The former driven 20° three-group result came from
+      using raw DAT byte +31 instead of the runtime face marker; correcting it
+      restores the body in that frame. The native driven turn leaves the road,
+      and original rotated-pose behavior remains unverified. Compare
+      full-clear/direct-overwrite timing
+      on Xvfb and Iris Xe paths; Xvfb is a virtual window, not physical display
+      validation.
+- [ ] Capture a frame-matched original/native side and oblique pose before
+      claiming rotated wheel visibility or full vehicle-image parity. The
+      available original captures show two tires but use different poses and
+      cameras, and the bounded runtime trace produced no numeric state sample.
+- [ ] Complete the owner's manual handling, curve-following, shadow and
+      keyboard review before recommending merge.
+
+The native slice is playable and deterministic for identical fixed-tick input
+sequences, with internally consistent projection and vehicle reference
+geometry. The maximum-steer full-turn diagnostic leaves the A1 road; it does
+not verify curve following. Original movement constants, driver coordinate units, configured key
+slots, and moving-pose/camera state have not been calibrated. Only the original
+forward-input case has a controlled runtime observation; braking, reverse and
+steering behavior remain native approximations pending numeric same-run
+reference samples. The follow-up remains in Draft until the owner has reviewed
+the playable Release build on the target hardware. See
+[MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 ## M2 — Native vertical slice (weeks)
 
