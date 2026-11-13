@@ -11,8 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-12** during the **MCR-09 driving fidelity follow-up**,
-continuing Draft PR #12 after the static A1 scope of MCR-08.
+Last updated **2026-11-13** during **MCR-10A (Original dynamics investigation and baseline instrumentation)**.
 
 ## Canonical reference
 
@@ -69,36 +68,27 @@ eGames Mini Car Racing remains out of scope
   body-culling bug; wheel visibility parity remains open. See
   [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 
-- `mcr_race_viewer --drive` provides a playable A1 scene with the canonical
-  DAT 261 vehicle. W/Up accelerates, S/Down brakes then reverses, A/Left and
-  D/Right steer, R resets, and Escape exits. Portable deterministic simulation
-  and tick-indexed replay live outside SDL and OpenGL. The RGB565 raster follows
-  the moving vehicle; body yaw, steering, wheel spin and shadow pose update
-  during the drive. The fixed-step loop keeps the observed 120 Hz update rate,
-  accepts at most 250 ms and processes up to 30 ticks per frame; longer stalls
-  are reported as wall-time loss. Replay format 2 records reset events while
-  preserving monotonic session ticks. Dynamic projection and shadow placement
-  now follow a DAT-derived axle midpoint while retaining the captured zero
-  pose, offsets and stationary footprint. The simulator uses geometry-derived
-  wheelbase/radius estimates; movement scale, camera heading offset and handling
-  coefficients remain inferred. The renderer writes zero into uncovered
-  packed RGB565 slots each frame, removing prior-pose pixels. Wheel faces use
-  a partial reconstruction of the traced per-face normal gate and
-  average-depth painter path. Only
-  forward movement has a confirmed original runtime observation. Numeric
-  original fields and handling calibration remain unresolved. Three bounded
-  runtime attempts returned no live values; the latest player-filtered
-  hardware breakpoint was installed but produced no matching driver sample.
-  A 60.79-second isolated
-  Xvfb/llvmpipe live-input run processed all 7,290 available steps with no
-  catch-up drops or frame clamps. A 60-second tick-indexed live-clock replay on
-  the local Iris Xe offscreen OpenGL context processed all 7,200 steps over
-  60.007 seconds with no drops or clamps (4.06 ms average frame). This
-  validates the GPU render path and scheduler under fixture input, not
-  displayed-window pacing or keyboard
-  response. A controlled full-clear/direct-overwrite Release comparison found
-  no material frame-time regression on the tested Xvfb window and Iris Xe
-  offscreen paths. See
+- **MCR-10A physics & runtime findings:** Static x86 and isolated
+  `process_vm_readv` telemetry established `+0x8b8 == 120` (`FUN_0041fc50` ->
+  `FUN_00407ca0`, verified across 5,031 + 5,052 samples), the 8-model × 28-byte
+  attribute table at `0x0046c8b0` (`FUN_0044edf0`) and `FUN_0044fc20` UI metric
+  doubles (`include/mcr/simulation/vehicle_attributes.hpp`,
+  `vehicle-attributes` test), the `FUN_004201b0` driver update order, the
+  `+0x8b4` grip/slide flag (`1 = grip`, `0 = sliding`), `FUN_0040b460`
+  skid-mark emission (`FUN_00424f80`/`FUN_00425010`), and Course A1 Row 2 vs
+  Row 1 original-runtime telemetry (`analysis/scripts/analyze_mcr10_telemetry.py`).
+  See [MCR-10 vehicle physics](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md),
+  [MCR-10 course contact](../analysis/evidence/MCR-10-COURSE-CONTACT.md), and
+  [MCR-10 runtime comparison](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md).
+
+- `mcr_race_viewer --drive` now supports CLI and interactive selection across
+  all 35 confirmed A–G courses (`--course 0-34`, `,`/`.`), all 8 vehicle model
+  rows (`--model 0-7`, `0`–`7`), and all 13 variants (`--variant 0-12`, `[`/`]`
+  or `PageUp`/`PageDown`), and reports recovered `OriginalVehicleAttributes`
+  and `OriginalVehicleUiStats`. W/Up accelerates, S/Down brakes then reverses,
+  A/Left and D/Right steer, R resets, and Escape exits. Portable deterministic
+  simulation and tick-indexed replay remain in the MCR-09 provisional bicycle
+  model pending MCR-10B replacement with `FUN_00408590`. See
   [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle

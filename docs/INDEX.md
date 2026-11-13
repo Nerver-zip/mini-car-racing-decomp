@@ -121,6 +121,9 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-07-COURSE-WORLD.md](../analysis/evidence/MCR-07-COURSE-WORLD.md) | Course loader and spatial consumers, visible tile-raster implementation, one-state runtime comparison, and remaining gaps. |
 | [analysis/evidence/MCR-08-RACE-SCENE.md](../analysis/evidence/MCR-08-RACE-SCENE.md) | Race-scene composition evidence, integration plan, and remaining camera and pose questions. |
 | [analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md) | Pinned-binary input/update path, bounded original A1 observation, native driving/replay, and approximation boundary. |
+| [analysis/evidence/MCR-10-VEHICLE-PHYSICS.md](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md) | Static 8-model attribute table, UI stat normalization, `+0x8b8=120` divisor, driver update order, `+0x8b4` grip/slide flag, and `FUN_0040b460` skid-mark trigger. |
+| [analysis/evidence/MCR-10-COURSE-CONTACT.md](../analysis/evidence/MCR-10-COURSE-CONTACT.md) | Course-face spatial query, edge clipping, ground triangle contact, heightfield fallback, and course surface-parameter table. |
+| [analysis/evidence/MCR-10-RUNTIME-COMPARISON.md](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md) | MCR-09 GDB failure diagnosis, `process_vm_readv` telemetry probe, and Course A1 Row 2 vs Row 1 original-runtime measurements. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
 | [analysis/evidence/QA-DIFFERENTIAL-HARNESS.md](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md) | Canonical `75df2508...` PE hook signatures, telemetry offsets, and differential QA validation. |
 

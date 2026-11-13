@@ -344,7 +344,27 @@ int run_native_drive_loop(SDL_Window* window,
                     previous_frame = std::chrono::steady_clock::now();
                     scene_changed = true;
                 } else if (!options.playback_replay && !event.key.repeat) {
-                    (void)set_control_key(pressed, event.key.key, true);
+                    if (!set_control_key(pressed, event.key.key, true) &&
+                        callbacks.on_key_down &&
+                        callbacks.on_key_down(event.key.key)) {
+                        const auto session_tick = state.tick;
+                        simulation::reset_vehicle(state);
+                        state.tick = session_tick;
+                        if (replay.reset_events.empty() ||
+                            replay.reset_events.back().tick != state.tick) {
+                            replay.reset_events.push_back({state.tick});
+                        }
+                        if (!replay.checkpoints.empty() &&
+                            replay.checkpoints.back().tick == state.tick) {
+                            replay.checkpoints.back().expected_state = state;
+                        }
+                        clock.reset();
+                        clock_accounting.reset_fractional_phase();
+                        pressed.fill(false);
+                        applied_input = {};
+                        previous_frame = std::chrono::steady_clock::now();
+                        scene_changed = true;
+                    }
                 }
                 break;
             case SDL_EVENT_KEY_UP:

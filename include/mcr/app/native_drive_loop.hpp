@@ -14,6 +14,9 @@ namespace mcr::app {
 struct NativeDriveLoopCallbacks {
     std::function<void(const simulation::VehicleState&)> update_scene;
     std::function<void()> render;
+    // Optional handler for non-driving key presses; returning true resets the
+    // vehicle state and simulation clock (for example after course/car switch).
+    std::function<bool(SDL_Keycode)> on_key_down;
 };
 
 struct NativeDriveLoopOptions {

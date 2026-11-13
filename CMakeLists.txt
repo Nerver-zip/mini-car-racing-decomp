@@ -24,6 +24,7 @@ target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
 target_compile_features(mcr_core PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_simulation STATIC
+  src/simulation/vehicle_attributes.cpp
   src/simulation/vehicle_simulation.cpp
   src/simulation/vehicle_replay.cpp
   src/simulation/vehicle_replay_codec.cpp
@@ -171,6 +172,19 @@ if(MCR_BUILD_TESTS)
     add_test(NAME mcr09-drive-coherence-replay-fixture
       COMMAND mcr_vehicle_replay
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace)
+
+    add_executable(mcr_vehicle_attributes_tests
+      tests/vehicle_attributes_test.cpp)
+    target_link_libraries(mcr_vehicle_attributes_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_vehicle_attributes_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_vehicle_attributes_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME vehicle-attributes
+      COMMAND mcr_vehicle_attributes_tests)
 
     add_executable(mcr_native_drive_loop_diagnostics_tests
       tests/native_drive_loop_diagnostics_test.cpp)
