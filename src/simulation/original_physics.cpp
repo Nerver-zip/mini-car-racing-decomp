@@ -1,6 +1,7 @@
 #include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +18,8 @@ constexpr float kSteerDegToRadNegative = -0.017508848F;
 constexpr double kSlideYawMultiplier = 1.3;
 constexpr float kAirbornePitchRateNumerator = 0.47123888F;
 constexpr std::size_t kMaxCollectedFaces = 400U;
+constexpr std::uint32_t kOriginalSkidReplacementRange = 4000U;
+constexpr std::uint32_t kOriginalRandomMaximum = 0x7fffU;
 
 [[nodiscard]] double wrap_two_pi(double angle) noexcept {
     double wrapped = std::fmod(angle, kTwoPi);
@@ -24,6 +27,131 @@ constexpr std::size_t kMaxCollectedFaces = 400U;
         wrapped += kTwoPi;
     }
     return wrapped;
+}
+
+[[nodiscard]] std::int32_t wrap_add_i32(
+    std::int32_t left, std::int32_t right) noexcept {
+    const auto bits = std::bit_cast<std::uint32_t>(left) +
+                      std::bit_cast<std::uint32_t>(right);
+    return std::bit_cast<std::int32_t>(bits);
+}
+
+[[nodiscard]] std::int32_t wrap_sub_i32(
+    std::int32_t left, std::int32_t right) noexcept {
+    const auto bits = std::bit_cast<std::uint32_t>(left) -
+                      std::bit_cast<std::uint32_t>(right);
+    return std::bit_cast<std::int32_t>(bits);
+}
+
+[[nodiscard]] bool original_model_header_offset(
+    float header_value, std::int32_t& result) noexcept {
+    constexpr float tenth = 0.1F;
+    constexpr float coordinate_scale = 2560.0F;
+    constexpr float round_bias = 0.5F;
+    if (!std::isfinite(header_value)) return false;
+
+    const long double scaled =
+        static_cast<long double>(header_value) *
+            static_cast<long double>(tenth) *
+            static_cast<long double>(coordinate_scale) +
+        static_cast<long double>(round_bias);
+    if (!std::isfinite(scaled)) return false;
+    const auto truncated = std::trunc(scaled);
+    if (truncated < static_cast<long double>(
+                        std::numeric_limits<std::int32_t>::min()) ||
+        truncated > static_cast<long double>(
+                        std::numeric_limits<std::int32_t>::max())) {
+        return false;
+    }
+    result = static_cast<std::int32_t>(truncated);
+    return true;
+}
+
+[[nodiscard]] bool original_model_y_recenter(
+    const formats::AsphaltDuellMeshPayloadView& model,
+    std::int32_t& recenter) noexcept {
+    if (model.mode != 1U || model.header_word_count < 4U ||
+        model.vertex_count == 0U) {
+        return false;
+    }
+    const float first_header = std::bit_cast<float>(model.header_words[2U]);
+    const float second_header = std::bit_cast<float>(model.header_words[3U]);
+    std::int32_t first_offset{};
+    std::int32_t second_offset{};
+    if (!original_model_header_offset(first_header, first_offset) ||
+        !original_model_header_offset(second_header, second_offset)) {
+        return false;
+    }
+
+    // FUN_004176d0 wraps the signed dword add/subtract before IDIV. Division
+    // uses signed truncation toward zero, matching the x86 IDIV instruction.
+    const auto base = wrap_add_i32(first_offset, second_offset) / 2;
+    const auto third = wrap_sub_i32(second_offset, first_offset) / 3;
+    recenter = wrap_add_i32(base, third);
+    return true;
+}
+
+struct OriginalModelScaledBounds {
+    float minimum_first{};
+    float maximum_first{};
+    float minimum_second{};
+    float maximum_second{};
+};
+
+[[nodiscard]] bool original_model_scaled_bounds(
+    const formats::AsphaltDuellMeshPayloadView& model,
+    OriginalModelScaledBounds& result) noexcept {
+    std::int32_t recenter{};
+    if (!original_model_y_recenter(model, recenter)) return false;
+
+    std::int32_t minimum_first{};
+    std::int32_t maximum_first{};
+    std::int32_t minimum_second{};
+    std::int32_t maximum_second{};
+    bool have_vertex = false;
+    for (std::size_t index = 0; index < model.vertex_count; ++index) {
+        const auto vertex = model.vertex(index);
+        if (!vertex) return false;
+        const auto recentered_second = wrap_sub_i32(vertex->y, recenter);
+        if (!have_vertex) {
+            minimum_first = maximum_first = vertex->x;
+            minimum_second = maximum_second = recentered_second;
+            have_vertex = true;
+        } else {
+            minimum_first = std::min(minimum_first, vertex->x);
+            maximum_first = std::max(maximum_first, vertex->x);
+            minimum_second = std::min(minimum_second, recentered_second);
+            maximum_second = std::max(maximum_second, recentered_second);
+        }
+    }
+    if (!have_vertex) return false;
+
+    constexpr float coordinate_scale = 0.000390625F;
+    const auto convert_bound = [](std::int32_t value) noexcept {
+        return static_cast<float>(
+            static_cast<long double>(value) *
+            static_cast<long double>(coordinate_scale));
+    };
+    result = {convert_bound(minimum_first), convert_bound(maximum_first),
+              convert_bound(minimum_second), convert_bound(maximum_second)};
+    return std::isfinite(result.minimum_first) &&
+           std::isfinite(result.maximum_first) &&
+           std::isfinite(result.minimum_second) &&
+           std::isfinite(result.maximum_second);
+}
+
+[[nodiscard]] float original_model_update_scale() noexcept {
+    constexpr float nominal_size = 17.6F;
+    constexpr float reference_size = 25.6F;
+    constexpr float model_scale = 0.88F;
+    return static_cast<float>(
+        static_cast<long double>(nominal_size) /
+        static_cast<long double>(reference_size) *
+        static_cast<long double>(model_scale));
+}
+
+[[nodiscard]] float store_x87_float(long double value) noexcept {
+    return static_cast<float>(value);
 }
 
 [[nodiscard]] bool point_in_triangle_2d(
@@ -91,6 +219,12 @@ constexpr std::size_t kMaxCollectedFaces = 400U;
 
 void update_wheel_positions(OriginalVehicleState& state,
                             const OriginalVehicleParameters& params) noexcept {
+    if (params.model_contact_anchors) {
+        state.wheel_positions = transform_original_vehicle_contact_anchors(
+            state, *params.model_contact_anchors);
+        return;
+    }
+
     // Rear-left, rear-right, front-left, front-right in vehicle body XY.
     const double half_track = static_cast<double>(params.bounding_radius) * 0.65;
     const std::array<std::array<double, 2U>, 4U> local_wheels{{
@@ -326,15 +460,22 @@ OriginalVehicleParameters OriginalVehicleParameters::from_model_index(
 }
 
 void SkidMarkPool::add_segment(const SkidMarkSegment& segment) {
+    auto stored = segment;
+    stored.render_sequence = next_render_sequence_++;
+    pending_segments_.push_back(stored);
     if (segments_.size() < kOriginalSkidMarkPoolCapacity) {
-        segments_.push_back(segment);
+        segments_.push_back(stored);
         return;
     }
-    // LCG matching FUN_00439850 random replacement when full (5,000 capacity).
+    // The draw transform follows FUN_00439850 at VA 0x439919–0x43993f:
+    // floor(4000 * draw / 32767), matching its signed x86 magic division.
+    // The native pool keeps a private deterministic stream; the original uses
+    // the shared DAT_00470c4c stream, so its draw sequence is not reproduced.
     rng_state_ = rng_state_ * 214013U + 2531011U;
-    const std::size_t slot =
-        ((rng_state_ >> 16U) & 0x7FFFU) % kOriginalSkidMarkPoolCapacity;
-    segments_[slot] = segment;
+    const std::uint32_t draw = (rng_state_ >> 16U) & kOriginalRandomMaximum;
+    const std::size_t slot = static_cast<std::size_t>(
+        kOriginalSkidReplacementRange * draw / kOriginalRandomMaximum);
+    segments_[slot] = stored;
 }
 
 void SkidMarkPool::step_lifetimes(std::int16_t elapsed_ticks) {
@@ -353,6 +494,15 @@ void SkidMarkPool::step_lifetimes(std::int16_t elapsed_ticks) {
 
 void SkidMarkPool::clear() noexcept {
     segments_.clear();
+    pending_segments_.clear();
+    next_render_sequence_ = 0U;
+    ++render_generation_;
+}
+
+std::vector<SkidMarkSegment> SkidMarkPool::take_emitted_segments() noexcept {
+    std::vector<SkidMarkSegment> emitted;
+    emitted.swap(pending_segments_);
+    return emitted;
 }
 
 OriginalVehicleState canonical_a1_initial_state() noexcept {
@@ -367,6 +517,213 @@ OriginalVehicleState canonical_a1_initial_state() noexcept {
     s.contact_state = GroundContactState::on_ground;
     s.grip_state = 1U;
     return s;
+}
+
+namespace {
+
+struct OriginalModelStartMetrics {
+    float camera_center{};
+    float half_extent{};
+};
+
+[[nodiscard]] bool original_model_start_metrics(
+    const formats::AsphaltDuellMeshPayloadView& model,
+    OriginalModelStartMetrics& result) noexcept {
+    // Mirror the float32 stores around FUN_00417950/FUN_00408110. The original
+    // x87 path converts the recentered signed bounds using 0.000390625f,
+    // computes the 17.6f / 25.6f * 0.88f scale, stores the scaled midpoint at
+    // +0x7dc, then stores scale * maxY - midpoint at +0x80c. Long double keeps
+    // x87 intermediate precision on the supported x86-64 host; every original
+    // FSTP-to-float boundary is reproduced explicitly below.
+    OriginalModelScaledBounds bounds;
+    if (!original_model_scaled_bounds(model, bounds)) return false;
+    constexpr float two = 2.0F;
+    const float scale = original_model_update_scale();
+    const float midpoint = static_cast<float>(
+        (static_cast<long double>(bounds.maximum_second) +
+         static_cast<long double>(bounds.minimum_second)) /
+        static_cast<long double>(two) * static_cast<long double>(scale));
+    const float half_extent = static_cast<float>(
+        static_cast<long double>(scale) *
+            static_cast<long double>(bounds.maximum_second) -
+        static_cast<long double>(midpoint));
+    if (!std::isfinite(midpoint) || !std::isfinite(half_extent)) return false;
+    result = {midpoint, half_extent};
+    return true;
+}
+
+} // namespace
+
+float original_model_start_half_extent(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept {
+    OriginalModelStartMetrics metrics;
+    return original_model_start_metrics(model, metrics)
+        ? metrics.half_extent
+        : std::numeric_limits<float>::quiet_NaN();
+}
+
+float original_model_start_camera_center(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept {
+    OriginalModelStartMetrics metrics;
+    return original_model_start_metrics(model, metrics)
+        ? metrics.camera_center
+        : std::numeric_limits<float>::quiet_NaN();
+}
+
+std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept {
+    OriginalModelScaledBounds bounds;
+    std::int32_t y_recenter{};
+    if (!original_model_scaled_bounds(model, bounds) ||
+        !original_model_y_recenter(model, y_recenter)) {
+        return std::nullopt;
+    }
+
+    // FUN_004176d0 recenters both +0x2b4/+0x2b8 by this same integer offset
+    // before FUN_00417950 exports them. The payload stores those original
+    // float words at header indices 2 and 3.
+    constexpr float coordinate_scale = 0.000390625F;
+    constexpr float tenth = 0.1F;
+    constexpr float two = 2.0F;
+    const auto adjusted_header = [y_recenter](std::uint32_t word) noexcept {
+        const float header = std::bit_cast<float>(word);
+        return static_cast<float>(
+            static_cast<long double>(header) -
+            static_cast<long double>(y_recenter) *
+                static_cast<long double>(coordinate_scale));
+    };
+    const float header_2b4 = adjusted_header(model.header_words[2U]);
+    const float header_2b8 = adjusted_header(model.header_words[3U]);
+    const float param_2b4 = store_x87_float(
+        static_cast<long double>(header_2b4) * static_cast<long double>(tenth));
+    const float param_2b8 = store_x87_float(
+        static_cast<long double>(header_2b8) * static_cast<long double>(tenth));
+    const float scale = original_model_update_scale();
+
+    // FUN_00408110 stores +0x7cc..+0x7dc at these float boundaries.
+    const float field_7cc = store_x87_float(
+        static_cast<long double>(param_2b8) * static_cast<long double>(scale));
+    const float field_7d0 = store_x87_float(
+        static_cast<long double>(param_2b4) * static_cast<long double>(scale));
+    const float field_7d4 = store_x87_float(
+        static_cast<long double>(bounds.minimum_first) *
+        static_cast<long double>(scale));
+    const float field_7d8 = store_x87_float(
+        static_cast<long double>(bounds.maximum_first) *
+        static_cast<long double>(scale));
+    const float field_7dc = store_x87_float(
+        (static_cast<long double>(bounds.maximum_second) +
+         static_cast<long double>(bounds.minimum_second)) /
+        static_cast<long double>(two) * static_cast<long double>(scale));
+
+    OriginalVehicleContactAnchors result;
+    result.local_points = {{
+        {{field_7d0 - field_7dc, -field_7d4, 0.0F}},
+        {{field_7d0 - field_7dc, -field_7d8, 0.0F}},
+        {{field_7cc - field_7dc, -field_7d8, 0.0F}},
+        {{field_7cc - field_7dc, -field_7d4, 0.0F}},
+    }};
+    for (const auto& point : result.local_points) {
+        if (!std::isfinite(point[0]) || !std::isfinite(point[1]) ||
+            !std::isfinite(point[2])) {
+            return std::nullopt;
+        }
+    }
+    return result;
+}
+
+std::array<std::array<double, 3U>, 4U>
+transform_original_vehicle_contact_anchors(
+    const OriginalVehicleState& state,
+    const OriginalVehicleContactAnchors& anchors) noexcept {
+    // FUN_004250e0 initializes a row-major 3x4 identity transform. The three
+    // FUN_004252c0 calls left-multiply X(roll), Y(-pitch), then Z(yaw), with
+    // each x87 result stored back to float before the next rotation.
+    std::array<std::array<float, 4U>, 3U> matrix{{
+        {{1.0F, 0.0F, 0.0F, 0.0F}},
+        {{0.0F, 1.0F, 0.0F, 0.0F}},
+        {{0.0F, 0.0F, 1.0F, 0.0F}},
+    }};
+    const auto rotate = [&](std::size_t axis, float angle) noexcept {
+        const long double cosine = std::cos(static_cast<long double>(angle));
+        const long double sine = std::sin(static_cast<long double>(angle));
+        const auto old = matrix;
+        for (std::size_t column = 0; column < 4U; ++column) {
+            if (axis == 0U) {
+                matrix[1U][column] = store_x87_float(
+                    cosine * old[1U][column] - sine * old[2U][column]);
+                matrix[2U][column] = store_x87_float(
+                    cosine * old[2U][column] + sine * old[1U][column]);
+            } else if (axis == 1U) {
+                matrix[0U][column] = store_x87_float(
+                    cosine * old[0U][column] + sine * old[2U][column]);
+                matrix[2U][column] = store_x87_float(
+                    cosine * old[2U][column] - sine * old[0U][column]);
+            } else {
+                matrix[0U][column] = store_x87_float(
+                    cosine * old[0U][column] - sine * old[1U][column]);
+                matrix[1U][column] = store_x87_float(
+                    sine * old[0U][column] + cosine * old[1U][column]);
+            }
+        }
+    };
+    rotate(0U, static_cast<float>(state.roll));
+    rotate(1U, -static_cast<float>(state.pitch));
+    rotate(2U, static_cast<float>(state.yaw));
+
+    constexpr float uniform_scale = 0.7F;
+    for (auto& row : matrix) {
+        for (auto& value : row) {
+            value = store_x87_float(
+                static_cast<long double>(value) *
+                static_cast<long double>(uniform_scale));
+        }
+    }
+
+    const std::array<float, 3U> origin{
+        static_cast<float>(state.pos_x), static_cast<float>(state.pos_y),
+        static_cast<float>(state.pos_z)};
+    std::array<std::array<double, 3U>, 4U> result{};
+    for (std::size_t point_index = 0; point_index < anchors.local_points.size();
+         ++point_index) {
+        const auto& point = anchors.local_points[point_index];
+        for (std::size_t axis = 0; axis < 3U; ++axis) {
+            // Preserve the x87 instruction order in FUN_00408230: M1*p1,
+            // then M2*p2, M0*p0, and the row translation.
+            long double transformed =
+                static_cast<long double>(matrix[axis][1U]) * point[1U] +
+                static_cast<long double>(matrix[axis][2U]) * point[2U];
+            transformed += static_cast<long double>(matrix[axis][0U]) *
+                           point[0U];
+            transformed += static_cast<long double>(matrix[axis][3U]);
+            const float local = store_x87_float(transformed);
+            result[point_index][axis] = static_cast<double>(store_x87_float(
+                static_cast<long double>(origin[axis]) +
+                static_cast<long double>(local)));
+        }
+    }
+    return result;
+}
+
+OriginalVehicleState make_original_vehicle_start_state(
+    const formats::AsphaltDuellCourseStartSlot& slot,
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept {
+    OriginalVehicleState state;
+    const float model_half_extent = original_model_start_half_extent(model);
+    const double yaw = static_cast<double>(slot.yaw);
+    state.yaw = yaw;
+    state.pos_x = static_cast<double>(slot.position.x) -
+                  static_cast<double>(model_half_extent) * std::cos(yaw);
+    state.pos_y = static_cast<double>(slot.position.y) -
+                  static_cast<double>(model_half_extent) * std::sin(yaw);
+    state.pos_z = static_cast<double>(slot.position.z);
+    state.ground_z = state.pos_z;
+    state.forward_x = std::cos(yaw);
+    state.forward_y = std::sin(yaw);
+    state.forward_z = 0.0;
+    state.contact_state = GroundContactState::on_ground;
+    state.grip_state = 1U;
+    return state;
 }
 
 bool step_original_vehicle(
@@ -630,18 +987,45 @@ bool step_original_vehicle(
         v_forward / (2.0 * static_cast<double>(params.wheel_radius) *
                      static_cast<double>(kOriginalIntegrationDivisor)));
 
-    // 2. Collect candidate course faces around vehicle (FUN_004083f0 + FUN_0044c4c0).
+    // 2. FUN_00408230 produces four transformed anchors; FUN_004083f0 reduces
+    // their XY coordinates to the exact ground-query candidate AABB.
     state.prev_wheel_positions = state.wheel_positions;
     update_wheel_positions(state, params);
 
-    std::vector<std::uint32_t> candidates;
+    std::vector<std::uint32_t> ground_candidates;
+    std::vector<std::uint32_t> barrier_candidates;
     if (!world.empty_geometry()) {
         const float margin = params.bounding_radius * 2.0F;
-        world.collect_faces(static_cast<float>(state.pos_x) - margin,
-                            static_cast<float>(state.pos_y) - margin,
-                            static_cast<float>(state.pos_x) + margin,
-                            static_cast<float>(state.pos_y) + margin,
-                            candidates);
+        if (params.model_contact_anchors) {
+            float min_x = static_cast<float>(state.wheel_positions[0][0]);
+            float max_x = min_x;
+            float min_y = static_cast<float>(state.wheel_positions[0][1]);
+            float max_y = min_y;
+            for (const auto& anchor : state.wheel_positions) {
+                const float x = static_cast<float>(anchor[0]);
+                const float y = static_cast<float>(anchor[1]);
+                min_x = std::min(min_x, x);
+                max_x = std::max(max_x, x);
+                min_y = std::min(min_y, y);
+                max_y = std::max(max_y, y);
+            }
+            world.collect_faces(min_x, min_y, max_x, max_y,
+                                ground_candidates);
+            // The separate native edge-collision implementation still uses a
+            // center-radius broadphase; retain it until that path is recovered.
+            world.collect_faces(static_cast<float>(state.pos_x) - margin,
+                                static_cast<float>(state.pos_y) - margin,
+                                static_cast<float>(state.pos_x) + margin,
+                                static_cast<float>(state.pos_y) + margin,
+                                barrier_candidates);
+        } else {
+            world.collect_faces(static_cast<float>(state.pos_x) - margin,
+                                static_cast<float>(state.pos_y) - margin,
+                                static_cast<float>(state.pos_x) + margin,
+                                static_cast<float>(state.pos_y) + margin,
+                                ground_candidates);
+            barrier_candidates = ground_candidates;
+        }
     }
 
     // 3. FUN_0040a0a0 3D Ground Contact & Flight State Machine.
@@ -652,7 +1036,7 @@ bool step_original_vehicle(
     const float px = static_cast<float>(state.pos_x);
     const float py = static_cast<float>(state.pos_y);
 
-    for (const std::uint32_t fi : candidates) {
+    for (const std::uint32_t fi : ground_candidates) {
         const auto& f = faces[fi];
         const auto& v0 = verts[static_cast<std::size_t>(f.vertices[0])];
         const auto& v1 = verts[static_cast<std::size_t>(f.vertices[1])];
@@ -746,7 +1130,7 @@ bool step_original_vehicle(
     state.wall_drag_active = 0U;
     const double r_sq = static_cast<double>(params.bounding_radius) *
                         static_cast<double>(params.bounding_radius);
-    for (const std::uint32_t fi : candidates) {
+    for (const std::uint32_t fi : barrier_candidates) {
         const auto& f = faces[fi];
         if (static_cast<std::int32_t>(f.layer) != state.surface_material) {
             continue;
@@ -817,6 +1201,9 @@ bool step_original_vehicle(
                     2400,
                     static_cast<std::uint8_t>(w),
                     state.wheel_skid_active[w] != 0U,
+                    0U,
+                    state.tick,
+                    state.surface_material,
                 });
             }
         }

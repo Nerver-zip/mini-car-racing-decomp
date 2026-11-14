@@ -70,19 +70,51 @@ make_native_drive_shadow_source_from_bounds(
     double max_source_y,
     std::array<double, 2U> axle_source,
     std::span<const float, 16U> row_major_main_matrix,
-    std::array<double, 2U> vehicle_anchor,
-    std::array<double, 2U> ground_screen_offset) noexcept;
+    std::array<double, 2U> vehicle_anchor) noexcept;
 
-// Converts original world (pos_x, pos_y, pos_z) into DAT raster-camera
-// coordinates using the FUN_00424f80 projection scale recovered from A1.
+// Reconstructs the base view matrix built by FUN_004234f0: identity, axis-2
+// rotation -pi/4, axis-0 rotation -1.2217305f, then 281.6f scale. Constructor
+// inputs are statically observed; this does not model any later matrix update.
+[[nodiscard]] std::array<float, 16U> original_race_camera_matrix() noexcept;
+
+// Reproduces FUN_004215c0's float32 follow-anchor stores from its observed
+// position/vector/scalar fields. The source vector's semantic identity is
+// unresolved; callers must supply an independently established vector.
+[[nodiscard]] std::optional<std::array<float, 3U>>
+original_race_camera_anchor(
+    std::array<double, 3U> position,
+    std::array<double, 3U> source_vector,
+    float camera_center) noexcept;
+
+// Applies FUN_00424bf0/FUN_00424c30 projection, FUN_00451f30 truncation, and
+// FUN_004215c0 viewport-center subtraction to a float32 anchor. Course offsets
+// are the two float32 values loaded from course +0x3808/+0x380c.
 [[nodiscard]] std::optional<std::array<std::int32_t, 2U>>
-native_original_world_raster_camera(
-    double pos_x,
-    double pos_y,
-    double pos_z,
-    double start_pos_x,
-    double start_pos_y,
-    std::array<std::int32_t, 2U> start_camera,
+project_original_race_camera_anchor(
+    std::array<float, 3U> anchor,
+    std::span<const float, 16U> matrix,
+    std::array<float, 2U> course_offsets,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height) noexcept;
+
+// Projects a double-precision world point into the course raster coordinate
+// system before viewport centering. Used for world-attached raster marks; it
+// reproduces the observed view projection only, not original mark geometry.
+[[nodiscard]] std::optional<std::array<std::int32_t, 2U>>
+project_original_race_world_point(
+    std::array<double, 3U> point,
+    std::span<const float, 16U> matrix,
+    std::array<float, 2U> course_offsets) noexcept;
+
+// Computes the view projection, integer truncation and viewport centering in
+// one call. The viewport is the original internal raster viewport, normally
+// 640x460; returned values are camera raster origins, not screen coordinates.
+[[nodiscard]] std::optional<std::array<std::int32_t, 2U>>
+native_original_race_camera_origin(
+    std::array<double, 3U> position,
+    std::array<double, 3U> source_vector,
+    float camera_center,
+    std::array<float, 2U> course_offsets,
     std::int32_t viewport_width,
     std::int32_t viewport_height) noexcept;
 

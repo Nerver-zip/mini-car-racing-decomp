@@ -77,6 +77,86 @@ struct NativeVisibilityRuns {
     std::vector<std::vector<NativeVisibilityRun>> rows;
 };
 
+struct NativeSkidRasterPoint {
+    std::int32_t x{};
+    std::int32_t y{};
+};
+
+struct NativeSkidRasterRecord {
+    std::int32_t x{};
+    std::int32_t y{};
+    // Bits 0-3 address (x,y), (x+1,y), (x,y+1), (x+1,y+1).
+    std::uint8_t mask{};
+};
+
+inline constexpr std::size_t kOriginalSkidRasterRecordCapacity = 5000U;
+inline constexpr std::int16_t kOriginalSkidLifetimeBase = 3600;
+inline constexpr std::int16_t kOriginalSkidLifetimeSpread = 600;
+inline constexpr std::int16_t kOriginalSkidFadeTicks = 1200;
+
+struct NativeSkidPersistentRecord {
+    std::int32_t x{};
+    std::int32_t y{};
+    std::uint8_t mask{};
+    std::int16_t lifetime{};
+};
+
+// Owns the original raster-record shape and lifetime policy. The random
+// recurrence matches FUN_0044fcb0, but this pool is not synchronized with the
+// original executable's other consumers of that shared stream.
+class NativeSkidRasterPool {
+public:
+    void add_record(const NativeSkidRasterRecord& record);
+    void step_lifetimes(std::int32_t elapsed_ticks = 1);
+    void clear() noexcept;
+
+    [[nodiscard]] const std::vector<NativeSkidPersistentRecord>& records() const noexcept {
+        return records_;
+    }
+    [[nodiscard]] std::uint32_t rng_state() const noexcept { return rng_state_; }
+    [[nodiscard]] std::uint64_t generation() const noexcept { return generation_; }
+
+private:
+    [[nodiscard]] std::uint16_t next_random15() noexcept;
+    std::vector<NativeSkidPersistentRecord> records_;
+    // DAT_00470c4c is zero-initialized. Other original callers are not modeled.
+    std::uint32_t rng_state_{};
+    std::uint64_t generation_{};
+};
+
+struct NativeSkidRasterLine {
+    std::vector<NativeSkidRasterRecord> records;
+    NativeSkidRasterPoint endpoint{};
+    std::uint8_t pattern_state{};
+};
+
+enum class NativeSkidRasterError {
+    step_limit_exceeded,
+};
+
+using NativeSkidRasterResult =
+    std::variant<NativeSkidRasterLine, NativeSkidRasterError>;
+
+// Port of the pinned Asphalt Duell FUN_00439590 line walk (RVA 0x39590):
+// dominant-axis stepping, signed 16.16 minor-axis increments, +0x8000 start
+// rounding, strict signed-coordinate clipping, per-sample byte toggling, and
+// the four visibility checks in FUN_00439850 (RVA 0x39850). Coordinates are
+// in the same course-raster space as NativeVisibilityRuns. The finite step
+// cap bounds malformed/off-screen native input; normal signed-16-bit raster
+// spans are unaffected.
+[[nodiscard]] NativeSkidRasterResult rasterize_native_skid_line(
+    NativeSkidRasterPoint start, NativeSkidRasterPoint end,
+    std::uint8_t initial_pattern_state,
+    const NativeVisibilityRuns& visibility_runs, std::int32_t visibility_top,
+    std::uint16_t visibility_mode);
+
+// Port of FUN_004392d0's bounded RGB565 raster composition: full marks use
+// 0x2104 and the final 1,200 ticks blend each covered pixel toward that color.
+[[nodiscard]] bool composite_native_skid_records_rgb565(
+    std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
+    std::int32_t camera_x, std::int32_t camera_y,
+    std::span<const NativeSkidPersistentRecord> records) noexcept;
+
 // Mode-1 scanlines operate at twice the horizontal target resolution. The
 // original consumer includes the transformed right endpoint when selecting a run.
 [[nodiscard]] std::optional<std::uint16_t> native_visibility_mode1_code(

@@ -25,6 +25,7 @@ target_compile_features(mcr_core PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_simulation STATIC
   src/simulation/original_physics.cpp
+  src/simulation/original_vehicle_replay.cpp
   src/simulation/vehicle_attributes.cpp
   src/simulation/vehicle_simulation.cpp
   src/simulation/vehicle_replay.cpp
@@ -74,7 +75,8 @@ if(MCR_BUILD_VIEWER)
 
   add_executable(mcr_race_viewer
     src/app/native_race_viewer.cpp
-    src/app/native_drive_loop.cpp)
+    src/app/native_drive_loop.cpp
+    src/app/native_original_drive_loop.cpp)
   target_link_libraries(mcr_race_viewer
     PRIVATE mcr_native_renderer mcr_vehicle_simulation)
 
@@ -191,7 +193,7 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_original_physics_tests
       tests/original_physics_test.cpp)
     target_link_libraries(mcr_original_physics_tests
-      PRIVATE mcr_vehicle_simulation)
+      PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
     if(MSVC)
       target_compile_options(mcr_original_physics_tests PRIVATE /W4)
     else()
@@ -200,6 +202,19 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME original-physics
       COMMAND mcr_original_physics_tests)
+
+    add_executable(mcr_original_vehicle_replay_tests
+      tests/original_vehicle_replay_test.cpp)
+    target_link_libraries(mcr_original_vehicle_replay_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_original_vehicle_replay_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_original_vehicle_replay_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME original-vehicle-replay
+      COMMAND mcr_original_vehicle_replay_tests)
 
     add_executable(mcr_native_drive_loop_diagnostics_tests
       tests/native_drive_loop_diagnostics_test.cpp)
@@ -297,7 +312,7 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_course_payload_asset_tests
       tests/course_payload_asset_test.cpp)
     target_link_libraries(mcr_course_payload_asset_tests
-      PRIVATE mcr_vehicle_render_data)
+      PRIVATE mcr_vehicle_render_data mcr_vehicle_simulation)
     if(MSVC)
       target_compile_options(mcr_course_payload_asset_tests PRIVATE /W4)
     else()
@@ -412,7 +427,8 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_record_chain_asset_tests PRIVATE mcr_core)
 
     add_executable(mcr_mesh_payload_asset_tests tests/mesh_payload_asset_test.cpp)
-    target_link_libraries(mcr_mesh_payload_asset_tests PRIVATE mcr_core)
+    target_link_libraries(mcr_mesh_payload_asset_tests
+      PRIVATE mcr_vehicle_simulation)
 
     add_executable(mcr_original_differential_tests tests/original_differential_test.cpp)
     target_link_libraries(mcr_original_differential_tests PRIVATE mcr_vehicle_simulation)

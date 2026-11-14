@@ -42,6 +42,13 @@ struct AsphaltDuellCoursePoint {
     float z{};
 };
 
+inline constexpr std::size_t asphalt_duell_course_start_slot_count = 8U;
+
+struct AsphaltDuellCourseStartSlot {
+    AsphaltDuellCoursePoint position;
+    float yaw{};
+};
+
 struct AsphaltDuellCourseFaceView {
     std::array<std::int16_t, 4> index_words{};
     // Bytes +8..+27 are retained without assigning material or normal meaning.
@@ -76,6 +83,12 @@ struct AsphaltDuellCoursePayloadView {
 
     std::uint32_t opaque_prefix_record_count{};
     std::size_t opaque_prefix_records_offset{};
+    // FUN_0044c6f0 publishes the resolved geometry base as the XYZ pointer
+    // and base+0xc0 as the yaw pointer. This view decodes those first 0xe0
+    // bytes; the intervening bytes are retained as opaque.
+    std::size_t start_grid_offset{};
+    std::array<AsphaltDuellCourseStartSlot,
+               asphalt_duell_course_start_slot_count> start_grid{};
     std::uint32_t height_grid_dimension{};
     std::size_t height_samples_offset{};
 
@@ -92,6 +105,8 @@ struct AsphaltDuellCoursePayloadView {
 
     [[nodiscard]] std::optional<float> height_sample(
         std::size_t row, std::size_t column) const noexcept;
+    [[nodiscard]] std::optional<AsphaltDuellCourseStartSlot> start_slot(
+        std::size_t index) const noexcept;
     [[nodiscard]] std::optional<AsphaltDuellCoursePoint> vertex(
         std::size_t index) const noexcept;
     [[nodiscard]] std::optional<AsphaltDuellCourseFaceView> face(

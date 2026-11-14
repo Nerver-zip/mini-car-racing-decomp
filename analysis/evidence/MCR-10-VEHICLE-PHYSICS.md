@@ -1,6 +1,6 @@
 ---
 title: "MCR-10 Vehicle Physics and Attributes Evidence"
-summary: "Pinned-binary static reconstruction of the 8-model attribute table, UI stat normalization, +0x8b8=120 divisor, driver update call graph, +0x8b4 grip/slide state, and FUN_0040b460 skid-mark trigger."
+summary: "Pinned-binary static reconstruction of vehicle attributes, driver update flow, grip/sliding, and the original skid-mark raster and lifetime path."
 category: evidence
 status: current
 tags:
@@ -87,9 +87,301 @@ All claims below distinguish **observed** (directly verified in x86 disassembly,
 - **Observed `.rdata` constants verified by `objdump`:**
   - `0x45c4e0` = `50.0f` (skid-mark `slip_ratio` threshold), `0x45c4e4` = `30.0f` (`FUN_00409650` airborne gravity constant), `0x45d9a4` = `0.6f` (mass factor), `0x45c384` = `5.0f` (gravity factor).
   - `FUN_0040d440` Quick Race / default upgrade multipliers: `0x45c568` = `1.17` (`top_speed * 1.17^level`), `0x45c564` = `0.85f` (`base_accel * 0.85^level`), `0x45c560` = `1.23f` (`tire_level`).
-  - Dynamic ground shadow (`FUN_00417830` -> `FUN_004138d0` / `FUN_00417050`): computes 3D vehicle mesh XY bounding box rather than reusing a static A1 quad, composited via RGB565 channel halving.
+  - Dynamic ground shadow (`FUN_00417830` -> `FUN_004138d0` / `FUN_00417050`): computes 3D vehicle mesh XY bounds and submits a projected quad, composited via RGB565 channel halving.
+  - The shadow's `+0x118` projection correction is now statically traced to `(-[+0x2bc] * 0.1f - [+0x11c]) * 2560.0f + 0.5f`, converted by the x87 truncate helper at RVA `0x51f30`; see [MCR-09 vehicle dynamics](MCR-09-VEHICLE-DYNAMICS.md#projection-and-shadow-correction). The field meanings and moving-pose parity remain unverified.
 - **Implemented:**
   - `include/mcr/simulation/vehicle_attributes.hpp`, `src/simulation/vehicle_attributes.cpp`, `tests/vehicle_attributes_test.cpp`.
   - `include/mcr/simulation/original_physics.hpp`, `src/simulation/original_physics.cpp` (`OriginalVehicleParameters::from_model_index`, `step_original_vehicle` porting `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_0040b460`, plus `SkidMarkPool` with 5,000-entry O(1) swap-with-last eviction).
-  - `make_native_drive_shadow_source_from_bounds` and `native_original_world_raster_camera` in `include/mcr/render/native_drive_scene.hpp` / `src/render/native_drive_scene.cpp`.
+  - The active A1/model-2/variant-8 drive path uses the captured original four-corner shadow quad with a DAT-derived yaw pivot. Other vehicle/course combinations retain a bounds-centered approximation in `make_native_drive_shadow_source_from_bounds`; moving parity is unverified.
+  - `make_native_drive_shadow_source_from_bounds` and the original camera projection helpers in `include/mcr/render/native_drive_scene.hpp` / `src/render/native_drive_scene.cpp`.
   - 3D `pitch`/`roll`/elevation support in `project_native_race_vehicle_pose` and integration into `src/app/native_race_viewer.cpp`.
+
+**Shadow regression check:** The active canonical A1 zero-heading source now
+returns the captured vertices from MCR-08/MCR-09. The local asset test runs
+those vertices through the A1 visibility mask and preserves the independently
+captured 539-pixel footprint and mask hash `0x74a67a716043d250`. The prior
+generic path's fixed screen offset had no matching original source-coordinate
+derivation and was removed; the fallback now anchors its inferred bounds at the
+projected vehicle anchor. This is a stationary canonical regression repair,
+not evidence of turning, slope, airborne, or other-model parity. The captured
+source corners and the limits of the inferred ground-plane pivot are documented
+in [MCR-09 vehicle dynamics](MCR-09-VEHICLE-DYNAMICS.md#projection-and-shadow-correction).
+## Original skid raster and persistence path
+
+The following is a static x86 trace of the pinned executable named above; it
+does not claim a C++ port or original/native visual match. REA assembly evidence
+IDs are included for reinspection.
+
+- `FUN_0040b460` (RVA `0x0b460`; evidence
+  `ev_4ef8d2bf263ee7581b9ac9556872f9069b027ef78b75da4617cf400e2eb0abca`)
+  checks sliding, `slip > 50`, and the mark-disable byte `[driver+0x888]`.
+  On the first qualifying sliding tick it calls `FUN_00424f80` at VA
+  `0x40b62d` for each wheel's world and projected endpoint, then sets
+  `[driver+0xb30]` at `0x40b63b`. Later qualifying ticks call
+  `FUN_00425010` at `0x40b680` with current/previous endpoint arrays, per-wheel
+  pattern state, and `[driver+0x7b8]`.
+- `FUN_00425010` (RVA `0x25010`; evidence
+  `ev_8e4c4fd64800a6a32b65876a4b897d07536c71d787d820b87c39d7ae7e480fb7`)
+  skips when renderer flag `[this+0x444]` is zero (VA `0x425016`–`0x42501e`),
+  projects the current XYZ endpoint to integer raster coordinates, and calls
+  `FUN_00439590` at `0x4250af`.
+- `FUN_00439590` (RVA `0x39590`; evidence
+  `ev_5f399628445cfdd074e37551494fdec9a41830bd2712196cc09f7e1d3fda640f`)
+  connects projected endpoints with a Bresenham-style dominant-axis line. It
+  uses signed 16.16 increments with `+0x8000` rounding, clips coordinates to
+  `(-32767,32766)`, conditionally calls `FUN_00439850` for nonzero phase, then
+  toggles the per-wheel byte once for each in-range step. Out-of-range steps
+  skip that toggle. The final stepped coordinate is written back to the
+  previous-endpoint state, so later ticks continue the line. Instruction
+  ranges `0x439687`–`0x4396a6` and `0x439721`–`0x439754` divide the minor-axis
+  delta by the dominant-axis length, add `0x8000` to the starting minor-axis
+  coordinate, and choose a signed one-pixel major-axis step. The loops at
+  `0x4396b7`–`0x439705` and `0x43975b`–`0x4397a9` visit the starting coordinate
+  for each dominant-axis step, then save the terminal endpoint at
+  `0x43970b`–`0x439715` or `0x4397af`–`0x4397b8`. Coordinates at or below
+  `-32767` and at or above `32766` are skipped (`0x4396bc`–`0x4396dd`,
+  `0x439760`–`0x439781`). This is not an endpoint-only mark.
+- `FUN_00439850` (RVA `0x39850`; evidence
+  `ev_8e8198d4f21e3848ce513d06be2ba6a2d96842a82ffa0bf9c47976c14352ca1e`)
+  queries the course row table at owner `+0x9c84`: it selects a run by its
+  right endpoint and tests its code against the mode word at `+0x9c90`
+  (`0x439885`–`0x4398bf`). The row-pointer indexing selects two adjacent rows
+  (`y` and `y+1`), and each row checks two adjacent X positions (`x` and
+  `x+1`), producing a four-bit 2×2 mask (`0x4398c8`–`0x4398f9`). If the
+  resulting mask is nonzero, it appends an 8-byte record containing raster
+  X/Y, mask, and duration. The record fields are at owner offsets `+0x3c`
+  (X), `+0x3e` (Y), `+0x40` (lifetime), and `+0x42` (mask), with an 8-byte
+  stride (`0x43994a`–`0x43995e`). Its randomized signed-16-bit lifetime uses
+  the configured base/spread at owner `+0x9cb8/+0x9cbc` and `FUN_0044fcb0`.
+  When the 5,000-entry pool is full, the code at `0x439919`–`0x43993f`
+  consumes a random draw `r`, forms `4000*r` (`r*5*5*5*32`), then applies
+  signed multiply/add/`SAR 14`/sign correction with magic constant
+  `0x80010003`. Exhaustive emulation for every 15-bit draw matches
+  `floor(4000*r/32767)`, selecting slots `0..4000`. The native overflow
+  selector now ports this transform for a supplied draw.
+  `FUN_004392d0` consumes the mask in row-major order: bit 0 is `(x,y)`, bit 1
+  is `(x+1,y)`, bit 2 is `(x,y+1)`, and bit 3 is `(x+1,y+1)` (VA
+  `0x4393ae`–`0x439419`).
+- The raster mode is selected from the current face layer. At VA
+  `0x40a239`–`0x40a243`, `FUN_0040a0a0` sign-extends selected face byte `+0x0c`
+  into driver `+0x7b8`. At VA `0x40b649`–`0x40b657`, `FUN_0040b460` passes
+  whether that field is nonzero; `FUN_00439590` maps false to mode `0x0006`
+  and true to `0x0104` at VA `0x4395a1`–`0x4395ae`. The native collision query
+  copies the same decoded face layer into `OriginalVehicleState.surface_material`.
+- Mask-source setup is partly traced. `FUN_004234f0` (RVA `0x234f0`; evidence
+  `ev_7c10233c6a8476d771f619ab487989b2f5758e1171491cff66f00256fa402571`)
+  allocates parent workspaces: `+0x44c` points to base `+0x20000`, and
+  `+0x750` points to base `+0x28000` (VAs `0x423515`–`0x423525`).
+  `FUN_00423600` (RVA `0x23600`; evidence
+  `ev_34c9fe449c279e1fc2db7717874add127ccfda23628e81d5bf63fbb5aa38394e`)
+  configures the skid renderer through `FUN_00439290` at VAs `0x423772`–
+  `0x423778`, passing the span workspace (`parent+0x44c`), row-table address
+  (`&parent+0x450`), pixel/workspace pointer (`parent+0x750`), row/pitch
+  parameter `0x180`, and row-count address (`&parent+0x754`). These setup
+  helpers store the pointers; the table entries are populated later by
+  `FUN_0044c0c0` in the course draw/update path.
+  `FUN_00439290` (RVA `0x39290`; evidence
+  `ev_dfdc2a24c45ba98dd71aefadc90accd7be5247b478199f11b08387d6c7da1b5c`)
+  stores the row-table pointer in renderer `+0x9c84` and row-count pointer in
+  `+0x9c8c` at VAs `0x439298`/`0x4392a2`.
+  `FUN_00439850` indexes it at `0x439885`–`0x43988b` to select a span record.
+- `FUN_0044c0c0` (RVA `0x4c0c0`; assembly evidence
+  `ev_dd4cf94bbce63f6fe8cfa3ccff7873f5f3de75f81dc7527b1f46180ad340fb7d`,
+  pseudocode evidence
+  `ev_2f4856444cd53414089e459d5e8f4737aa4c989a0e830c48272797ec948ba40e`)
+  fills the row table from selected-course data. `FUN_0044c6f0` loads this
+  source from the same payload fields used by the existing visibility decoder:
+  word 7 points to the five-word grid descriptor, whose trailing cell bytes
+  are loaded at `+0x27b0`; word 5 points to the per-cell span-pointer table at
+  `+0x27b4`, word 6 gives its cell count, and `+0x27d4` holds
+  `max_tile_x - min_tile_x` as the row stride. This mapping agrees with
+  [`ASPHALT-DUELL-VISIBILITY-MAP.md`](../../formats/ASPHALT-DUELL-VISIBILITY-MAP.md).
+  In pinned `FUN_0044c6f0` (RVA `0x4c6f0`), the word-5/6/7 inputs are loaded
+  at VAs `0x44c73d`/`0x44c744`/`0x44c747`; the grid-byte pointer is stored at
+  `0x44c840`, the X-bound difference at `0x44c852`, the span-table pointer at
+  `0x44c86c`, and its relative entries are rebased at `0x44c874`–`0x44c88a`.
+  For DAT resource 0, the fields are word 5 `0x2ca160`, word 6 `0xf6c` (3,948
+  cells), and word 7 `0x2b706c`; the descriptor bounds produce a 141 by 28
+  grid. The existing portable payload parser decodes that resource. The
+  compositor table is generated from these course-derived row spans, not a
+  standalone decal texture. What remains unresolved is which retained table
+  contents are live when skid composition runs, and whether its mask and crop
+  coverage match the original pixels.
+- `FUN_004391f0` (RVA `0x391f0`; evidence
+  `ev_603baf305a4fd5822f66a99528cca19350314d5f01826aca9af26528bf6d702b`)
+  resets the mark count at owner `+0x9c7c` and initializes mark color from
+  `0x202020` through `FUN_004397d0` at `0x43920a`–`0x43922d`; packed surface
+  color is stored at `+0x9cb4`. The list caps at 5,000 entries and selects a
+  pseudo-random replacement index when full. The native pool test now checks
+  the original index transform for a deterministic supplied draw; this does
+  not test equality of the original and native RNG streams.
+- Its lifetime configuration is more specific than the current inferred
+  prototype shows. The function returns with `ret 0xc` and reads the third
+  stack argument at `0x439232`. Its sole resolved caller, `FUN_00423600`
+  (pseudo evidence
+  `ev_b9d09c69da2bc1ab9e7b86c9bcdcdb9da74c1dd9d4009f43e6c4a1e219e62bc1`;
+  caller evidence `ev_b62d18769d4893dde71263bb9889d0797d4a522b061c60f811c7496597895a54`),
+  loads that value from its setup object `+0x440` at VA `0x4236ca` and pushes
+  it at `0x4236d6`. `FUN_004234f0` copies 13 dwords from its caller's setup
+  record to object `+0x414` (`0x423502`–`0x423508`); its sole direct call is at
+  `0x41ef7d`. That caller writes `0x78` into setup-record dword 11 (`+0x2c`)
+  at `0x41ef70`, so the copied value at object `+0x440` is the fixed integer
+  120. `FUN_004391f0` converts it with x87 `FILD`, multiplies separate copies
+  by `30.0`, `5.0`, and `10.0`, then stores the integer results at owner
+  `+0x9cb8`, `+0x9cbc`, and `+0x9cc0`: base 3,600, spread 600, and 1,200.
+  `FUN_00451f30` sets x87 rounding to chop before `FISTP`, so these conversions
+  truncate toward zero. The per-record lifetime is therefore
+  `3600 + floor(600*r/32767)`, where `r` is the 15-bit output of
+  `FUN_0044fcb0`, giving 3,600–4,200 ticks. The renderer-side raster pool now
+  implements this per-record range; its stream begins at zero but does not
+  include draws from the original RNG's other direct callers.
+- `FUN_0044fcb0` (RVA `0x4fcb0`; pseudo evidence
+  `ev_5afe60bc4310d39bc42bff50b6114313805a62d2f0ca1e4bc4ca9c05cf2eb6ea`)
+  advances global `DAT_00470c4c` by `state = state*214013 + 0x269ec3` modulo
+  2^32 and returns `(state >> 16) & 0x7fff`. PE metadata places this global
+  in the zero-filled tail of `.data`: VA `0x470c4c` is offset `0xfc4c` within
+  a section with RVA `0x61000`, virtual size `0x11238`, and raw size `0xf000`.
+  No other code reference to the global was found, so the loader supplies the
+  initial zero state. Ghidra reports ten resolved direct caller functions,
+  including skid emission `FUN_0040b460` and per-tick update `FUN_004201b0`
+  (caller evidence
+  `ev_99e15658fd7aa7d8c28a7e095664346b48d44ec28c3d189417366e2bf19816b3`).
+  The native pool retains a private fixed seed, so it does not reproduce this
+  shared draw sequence even though its recurrence and overflow transform now
+  match. Unresolved indirect callers remain outside the Ghidra caller list.
+  The new REA records are retained in ignored bundle
+  `analysis/raw/mcr10-start-grid/rea-mcr10-skid-pool-rng-20261114.json`
+  (SHA-256 `d2ed52beda71270cf81c07ae64eb180ed3f0088b8d361f2ab5b4349aaa67b87b`).
+- `FUN_004392d0` (RVA `0x392d0`; entry evidence
+  `ev_013a0366226a32f53dc28ed72f699846475851e99ba99f5e894985605bb3f0d2`)
+  subtracts elapsed ticks from lifetimes, removes expired records by swapping
+  with the last entry, and composites surviving 2×2 masks into the supplied
+  raster. Full-lifetime marks use the packed RGB565 color directly when the
+  remaining lifetime is at least 1,200 (`0x43939e`–`0x439402`); lower values
+  compute `alpha = floor(255 * remaining / 1200)` and blend each destination
+  channel toward the configured mark color (`0x439420`–`0x439533`). For the
+  observed 16-bit RGB565 setup, `FUN_004391f0` supplies `0x202020` and
+  `FUN_004397d0` packs it as `0x2104` (channel setup at `0x4397d0`–`0x43984c`).
+  It is called from `FUN_00423c50` at VA `0x423cbb`; construction from
+  `FUN_00423600` is at `0x4236e3` (the preceding `0x4236dc` instruction
+  prepares ECX).
+
+**Clock input (static-observed):** `FUN_004215c0` reads `[esi+0x16d4]` at VA
+`0x42185f` and passes it as the final `FUN_00423c50` argument. The latter
+forwards that value to `FUN_004392d0` at `0x423cbb`, where the compositor
+subtracts its previously stored value and ages records by the delta. In
+`FUN_0041efe0` (RVA `0x1efe0`), `[esi+0x16d4]` is initialized to zero at
+`0x41f0a8`, compared with the elapsed-millisecond target count, and advanced
+one at a time in the race loop (`0x41f35c`–`0x41f36c`, alternate path
+`0x41f84c`–`0x41f862`). The target count is elapsed milliseconds multiplied
+by 120 and divided by 1000; the loop calls `FUN_004201b0` once per update
+iteration and renders through `FUN_004215c0` when due (see
+[MCR-09 vehicle dynamics evidence](MCR-09-VEHICLE-DYNAMICS.md)). This identifies
+the compositor input as race-loop update ticks: repeated redraws with an
+unchanged counter contribute zero age, while skipped renders accumulate the
+intervening tick delta. Native aging once per 120 Hz fixed step uses that same
+static tick unit. Runtime cadence and stall behavior remain unmeasured, and
+this does not establish visual parity.
+
+The compositor destination and frame order are partly traced. In
+`FUN_004215c0` (RVA `0x215c0`; assembly evidence
+`ev_dd4720c765b3a9d5bc5c7fa38a24ad506ee260fc0ed6fe6c1a5fdf20939d5e70`,
+pseudocode evidence
+`ev_c538d36bf43aec0ebd2149eb77327284050b1ec02457c36f3ff3881e28272643`),
+the first view pass locks a surface, draws clipped course tile blocks through
+`FUN_0044bd80` at VA `0x421718`, then unlocks. A later pass locks a surface,
+calls `FUN_00423c50` at `0x421880` (which calls the skid compositor), unlocks
+at `0x4218c8`, and presents at `0x42190e`. This establishes that background
+redraw precedes skid composition in the same camera update. The intervening
+surface selection means backing-buffer identity is not established. The trace
+does not show a full-surface clear or prove that every pixel in the skid crop
+is overwritten.
+Also, `FUN_00423c50` calls `FUN_004392d0` before later current-frame
+`FUN_0044c0c0` span-generation calls (first observed at VA `0x423d9d`); which
+retained span table is live during skid composition remains unresolved.
+
+When sliding stops or falls below the threshold, `FUN_0040b460` clears
+`[driver+0xb30]`, so a later slide seeds a new segment instead of connecting
+across the gap.
+
+**Dash-byte clipping (static-observed):** In pinned `AsphaltDuell.exe`
+(`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`),
+`FUN_00439590` (RVA `0x39590`) gates both dominant-axis loops on strict
+`-0x7fff < x,y < 0x7ffe` bounds. The out-of-range branches skip the phase-byte
+XOR at VAs `0x4396f5` and `0x439799`; an in-range sample toggles exactly once,
+even if the byte was zero or the visibility mask rejects every pixel. The
+caller `FUN_0040b460` passes the four bytes beginning at driver `+0xb31`, one
+per wheel, to `FUN_00425010`, which forwards the selected byte to the line
+rasterizer. The same byte sequence is initialized by `FUN_00407ce0` (RVA
+`0x7ce0`): it clears `EBX` at `0x407cf8`, then writes `BL` to `[driver+0xb30]`
+at `0x40800e` and the zero dword `EBX` to `[driver+0xb31]` at `0x408014`,
+covering all four per-wheel phase bytes. The race setup loop in `FUN_00421f10`
+(RVA `0x21f10`) calls this initializer at `0x4220bb` after placing the first
+driver-row address (`coordinator+0x234b8`) in `EDI`/`ECX` (`0x4220a8`,
+`0x4220b9`); it advances by the `0xbb8` driver-row stride at `0x4220ca`.
+Therefore the original per-wheel initial phase is zero for each initialized
+driver row. The first qualifying skid call only seeds projected endpoints;
+subsequent line rasterization begins from that zero phase. This corrects both
+the prior clipped-sample phase advance and native `dash_on` seeding. The
+clipping evidence bundle is
+`analysis/raw/mcr10-start-grid/rea-mcr10-skid-clipping-phase-20261114.json`
+(SHA-256 `bb602a746e18163f1d67342adb70ba357f1465be8b59ed8716a107e4931fb726`,
+`FUN_00439590` Evidence `ev_5438672bc3ebabb01a609f5f8f2469eed1dafccc898302fb20c22f282c892f91`). The setup evidence bundle is
+`analysis/raw/mcr10-start-grid/rea-mcr10-skid-phase-init-20261114.json`
+(SHA-256 `261ea9eb0b2bc1b4d8535fa3d39bbce8cd48c0168743f9e48cabff7a16139d2d`,
+`FUN_00407ce0` Evidence `ev_d36ee04d04107e207b7a2838c649bce2f96db684fafa54f6a45364e1c633a66a`,
+`FUN_00421f10` Evidence `ev_0ec476b56224f5d8c6d19da2b0bcddda0ca3bcac4f997c59673eea8f837b07a3`).
+
+**Current C++ boundary:** `rasterize_native_skid_line` ports the dominant-axis
+walk, signed 16.16 minor increment, half-unit start bias, coordinate clipping,
+per-sample toggle for coordinates inside the original signed range, and
+four-bit 2×2 visibility query. Clipped samples now preserve phase; every
+in-range sample toggles even when phase is off or the mask rejects it. It
+captures each line's emission tick and surface material, and the drive loop
+calls the renderer's skid-ingest hook after each fixed step. This keeps
+per-wheel phase updates and record insertion independent of display-frame
+batching. The active viewer now initializes each cached wheel phase to zero,
+matching `FUN_00407ce0`; it no longer seeds the rasterizer from native
+`dash_on`. `SkidMarkPool` also copies each emission into a drainable event queue
+before its replay-visible 5,000-line history can replace entries; the v1 replay
+digest excludes this renderer queue and is unchanged.
+
+`NativeSkidRasterPool` now stores masked raster records rather than assigning
+visual persistence to whole lines. It caps at 5,000 records, applies the
+observed replacement-index transform before drawing each new record's
+`3600 + floor(600*r/32767)` lifetime, ages records once per fixed step, and
+swap-removes records only after their lifetime becomes negative. The native
+renderer composites full records as RGB565 `0x2104` and ports the observed
+1,200-tick fade arithmetic. Focused tests cover the initial LCG output,
+replacement/lifetime draw order, per-record expiry, camera-relative 2×2 masks,
+and representative full/fading colors. Renderer pool state remains outside
+the simulation replay digest; deterministic native playback reconstructs it
+through the per-step hook. There is no headless app-loop integration test yet
+that exercises multi-step frame batching together with reset and course
+replacement.
+
+These checks do not establish the original visual result. The renderer-side
+LCG starts at zero but does not account for other consumers of shared
+`DAT_00470c4c`; the separate replay-visible line-history pool still has a
+private replacement stream, a 5,000-line cap, and 2,400-tick source-segment
+lifetime. Its pending event queue is drained per step and is not used as the
+renderer's persistence store.
+The live retained span table at composition time, backing-buffer identity,
+full target-surface coverage, wheel-contact geometry, shared RNG ordering, and
+synchronized original/native mark paths remain unresolved. Complete skid
+raster fidelity remains **FAIL**; original/native visual comparison remains
+**UNVERIFIED**.
+
+**Phase initialization and clipping correction verification (2026-11-14):**
+Focused native regressions check zero initial phase, a line crossing the
+negative signed bound, a line whose only sampled point is out of range, and an
+in-range sample rejected by every visibility cell. From the repository root:
+
+```sh
+cmake --build --preset dev --target mcr_vehicle_render_data_tests -j2
+ctest --test-dir build/dev -R '^vehicle-render-data$' --output-on-failure
+```
+
+Both commands passed; CTest reported `vehicle-render-data` 1/1. The zero seed
+and clipped-sample toggle now match the cited static x86 initialization and
+branch behavior. Original/native skid visual output remains unverified.

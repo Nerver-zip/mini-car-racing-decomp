@@ -1655,15 +1655,56 @@ int main(int argc, char** argv) {
         row35[3].code != 1 || row35[4].code != 0)
         return fail("A1 visibility rows differ from captured run records");
 
-    auto shadow_runs_result = mcr::render::build_native_visibility_runs(
-        grid->grid(), {286, 214, 374, 241}, 5143, 1925);
-    const auto* shadow_runs = std::get_if<mcr::render::NativeVisibilityRuns>(&shadow_runs_result);
     const std::array<mcr::render::NativeProjectedVertex, 4> shadow_quad{{
         {18800368, 233, 0, 0}, {22843402, 214, 0, 0},
         {24471448, 222, 0, 0}, {20428414, 241, 0, 0}}};
+    std::array<double, 2U> shadow_axle{
+        static_cast<double>(prepared_source->translation.x),
+        static_cast<double>(prepared_source->translation.y)};
+    for (const auto& wheel : mesh->native_wheels->wheels) {
+        shadow_axle[0] += wheel.center[0] / 4.0;
+        shadow_axle[1] += wheel.center[1] / 4.0;
+    }
+    const auto min_shadow_x = static_cast<double>(mesh->source_bounds.minimum.x) +
+        prepared_source->translation.x;
+    const auto min_shadow_y = static_cast<double>(mesh->source_bounds.minimum.y) +
+        prepared_source->translation.y;
+    const auto max_shadow_x = static_cast<double>(mesh->source_bounds.maximum.x) +
+        prepared_source->translation.x;
+    const auto max_shadow_y = static_cast<double>(mesh->source_bounds.maximum.y) +
+        prepared_source->translation.y;
+    const std::array<double, 2U> shadow_bounds_center_from_axle{
+        (min_shadow_x + max_shadow_x) / 2.0 - shadow_axle[0],
+        (min_shadow_y + max_shadow_y) / 2.0 - shadow_axle[1],
+    };
+    const auto dynamic_shadow_source =
+        mcr::render::make_native_drive_shadow_source(
+            shadow_quad, main_matrix, stable_anchor_target,
+            shadow_bounds_center_from_axle);
+    const auto dynamic_shadow = dynamic_shadow_source
+        ? mcr::render::pose_native_drive_shadow(
+              *dynamic_shadow_source, 0.0, stable_anchor_target)
+        : std::nullopt;
+    if (!dynamic_shadow || dynamic_shadow->bounds.left != 286 ||
+        dynamic_shadow->bounds.top != 214 ||
+        dynamic_shadow->bounds.right != 374 ||
+        dynamic_shadow->bounds.bottom != 241 ||
+        dynamic_shadow->polygon.size() != shadow_quad.size() ||
+        !std::equal(dynamic_shadow->polygon.begin(), dynamic_shadow->polygon.end(),
+                    shadow_quad.begin(), [](const auto& actual, const auto& expected) {
+                        return actual.x_16_16 == expected.x_16_16 &&
+                               actual.y == expected.y;
+                    })) {
+        return fail("active A1 shadow setup changed the captured zero-pose quad");
+    }
+    auto shadow_runs_result = mcr::render::build_native_visibility_runs(
+        grid->grid(), dynamic_shadow->bounds, 5143, 1925);
+    const auto* shadow_runs = std::get_if<mcr::render::NativeVisibilityRuns>(
+        &shadow_runs_result);
     std::vector<std::uint16_t> shadow_pixels(640U * 460U, 0xffffU);
     if (!shadow_runs || !mcr::render::apply_native_ground_shadow_rgb565(
-            shadow_pixels, 640, 460, shadow_quad, *shadow_runs, 214, 7) ||
+            shadow_pixels, 640, 460, dynamic_shadow->polygon, *shadow_runs,
+            dynamic_shadow->bounds.top, 7) ||
         std::count(shadow_pixels.begin(), shadow_pixels.end(), 0x7befU) != 539)
         return fail("A1 ground shadow footprint differs from captured target");
 
@@ -1678,6 +1719,7 @@ int main(int argc, char** argv) {
     if (shadow_mask_hash != 0x74a67a716043d250ULL)
         return fail("A1 ground shadow mask positions differ from captured target");
 
-    std::cout << "PASS: all 198 projected XY/depth records, groups, and mode-1 bounds match the local B1 capture\n";
+    std::cout << "PASS: 198 B1 projected records and mode-1 bounds match; "
+                 "canonical A1 zero-pose shadow preserves the 539-pixel mask\n";
     return 0;
 }

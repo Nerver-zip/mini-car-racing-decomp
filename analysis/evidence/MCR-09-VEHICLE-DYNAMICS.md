@@ -262,11 +262,22 @@ position words relative to the view to `FUN_004138d0`. That routine calls
 screen origin to each projected record at `0x413933`–`0x413964` and checks
 the resulting bounds. `FUN_00413a10` sets the visibility mask and passes the
 four-record pointer list to `FUN_00417050` (`0x413a10`–`0x413a4b`). The
-projection helper also applies a `+0x118`-dependent correction
-(`0x413bf4`–`0x413cb0`); its relationship to ground elevation and the exact
-dynamic inputs remain **unverified**. These static paths support a transformed
-source-space bounds quad, not a newly fitted screen-space rectangle, but do
-not establish numerical moving-pose parity.
+`FUN_004138d0` computes the value stored at renderer `+0x118` from the two
+fields used by the shadow path. At `0x4138e9`–`0x413914`, x87 evaluates
+`(-[renderer+0x2bc] * 0.1f - [renderer+0x11c]) * 2560.0f + 0.5f`, calls
+`FUN_00451f30`, and stores EAX at `+0x118`. The constants are read from
+`0x45c60c` (`0.1f`), `0x45c608` (`2560.0f`), and `0x45c1c0` (`0.5f`);
+their bytes were checked in `.rdata`. `FUN_00451f30` (RVA `0x51f30`) saves
+the x87 control word, sets rounding control to truncate for `FISTP`, then
+restores it (`0x451f36`–`0x451f4c`), so the conversion truncates toward zero.
+`FUN_00413a60` consumes `+0x118` in its later correction path
+(`0x413bf4`–`0x413cb0`). The earlier trace observes `FUN_00417830` writing
+the common third coordinate to `+0x2bc` and `FUN_00416f50` storing its fourth
+input at `+0x11c` (`0x416f99`). This recovers the arithmetic and data
+dependencies, but the fields' exact physical meanings and the numerical
+moving-pose result remain **unverified**. These static paths support a
+transformed source-space bounds quad, not a newly fitted screen-space
+rectangle, and do not establish shadow parity.
 
 The owner supplied unmatched native and original screenshots; the original is
 the one with the full HUD. Curved dark lines trailing the original car may be

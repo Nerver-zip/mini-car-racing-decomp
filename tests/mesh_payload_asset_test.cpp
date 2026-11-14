@@ -1,9 +1,11 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -103,6 +105,9 @@ int main(int argc, char** argv) {
     std::size_t quad_count = 0;
     std::size_t nonzero_fourth_index_count = 0;
     std::size_t sentinel_texture_count = 0;
+    std::size_t finite_start_half_extents = 0;
+    std::size_t finite_start_camera_centers = 0;
+    std::size_t finite_model_contact_anchor_sets = 0;
     for (const auto& family : families) {
         const auto default_id = mcr::formats::asphalt_duell_vehicle_model_resource_id(
             family.model_index,
@@ -170,6 +175,30 @@ int main(int argc, char** argv) {
                 bounds->maximum.z != family.bounds[5]) {
                 return fail("signed-int32 geometry bounds disagree with the independent raw parse");
             }
+
+            const auto start_half_extent =
+                mcr::simulation::original_model_start_half_extent(*mesh);
+            const auto start_camera_center =
+                mcr::simulation::original_model_start_camera_center(*mesh);
+            const auto contact_anchors =
+                mcr::simulation::original_model_contact_anchors(*mesh);
+            if (!std::isfinite(start_half_extent) || start_half_extent < 0.0F ||
+                !std::isfinite(start_camera_center)) {
+                return fail("a model variant did not produce finite start camera/extent values");
+            }
+            if (!contact_anchors) {
+                return fail("a model variant did not produce contact anchor geometry");
+            }
+            for (const auto& point : contact_anchors->local_points) {
+                for (const float coordinate : point) {
+                    if (!std::isfinite(coordinate)) {
+                        return fail("a model variant produced a non-finite contact anchor");
+                    }
+                }
+            }
+            ++finite_start_half_extents;
+            ++finite_start_camera_centers;
+            ++finite_model_contact_anchor_sets;
 
             for (std::size_t face_index = 0; face_index < mesh->face_count;
                  ++face_index) {
@@ -310,10 +339,17 @@ int main(int argc, char** argv) {
 
     if (parsed_resources != 104 || triangle_count != 22'815U ||
         quad_count != 130U || nonzero_fourth_index_count != 39U ||
-        sentinel_texture_count != 8'190U) {
+        sentinel_texture_count != 8'190U || finite_start_half_extents != 104U ||
+        finite_start_camera_centers != 104U ||
+        finite_model_contact_anchor_sets != 104U) {
         return fail("the candidate geometry-payload count did not match");
     }
     std::cout << "validated 104 mapped vehicle-model resources; integer bounds, "
-                 "face fields, palette changes, and texture-sample variants matched\n";
+                 "face fields, palette changes, texture variants, start half-extents, "
+                 "and contact anchors decoded; "
+              << "finite_start_half_extents=" << finite_start_half_extents
+              << "/104 finite_start_camera_centers="
+              << finite_start_camera_centers << "/104 finite_model_contact_anchor_sets="
+              << finite_model_contact_anchor_sets << "/104\n";
     return 0;
 }

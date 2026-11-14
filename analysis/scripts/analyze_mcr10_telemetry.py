@@ -10,6 +10,58 @@ from pathlib import Path
 from typing import Any
 
 
+def observed_input_timing(samples: list[dict[str, Any]]) -> dict[str, Any]:
+    """Report sampled input changes without interpolating their application tick."""
+    tick_gaps = [
+        int(current["tick"]) - int(previous["tick"])
+        for previous, current in zip(samples, samples[1:])
+    ]
+    ordered_gaps = sorted(tick_gaps)
+    transitions: list[dict[str, Any]] = []
+    for index, (previous, current) in enumerate(zip(samples, samples[1:])):
+        old_controls = (
+            previous.get("throttle_control"),
+            previous.get("steering_control", 0.0),
+        )
+        new_controls = (
+            current.get("throttle_control"),
+            current.get("steering_control", 0.0),
+        )
+        if old_controls == new_controls:
+            continue
+        previous_time = previous.get("t_epoch_ns")
+        current_time = current.get("t_epoch_ns")
+        observation_gap_ms = None
+        if previous_time is not None and current_time is not None:
+            observation_gap_ms = (int(current_time) - int(previous_time)) / 1_000_000.0
+        transitions.append({
+            "previous_sample_index": index,
+            "first_new_sample_index": index + 1,
+            "previous_tick": int(previous["tick"]),
+            "first_new_tick": int(current["tick"]),
+            "tick_delta": int(current["tick"]) - int(previous["tick"]),
+            "previous_controls": list(old_controls),
+            "new_controls": list(new_controls),
+            "observation_gap_ms": observation_gap_ms,
+        })
+
+    return {
+        "sample_pair_count": len(tick_gaps),
+        "median_tick_gap": (
+            ordered_gaps[len(ordered_gaps) // 2] if ordered_gaps else None
+        ),
+        "maximum_tick_gap": max(tick_gaps) if tick_gaps else None,
+        "same_tick_pair_count": sum(gap == 0 for gap in tick_gaps),
+        "tick_gap_at_least_2_count": sum(gap >= 2 for gap in tick_gaps),
+        "tick_gap_at_least_2_fraction": (
+            sum(gap >= 2 for gap in tick_gaps) / len(tick_gaps)
+            if tick_gaps else None
+        ),
+        "sampled_control_transition_count": len(transitions),
+        "sampled_control_transitions": transitions,
+    }
+
+
 def summarize_telemetry(path: Path) -> dict[str, Any]:
     data = json.loads(path.read_text(encoding="utf-8"))
     samples = data.get("samples", [])
@@ -42,6 +94,7 @@ def summarize_telemetry(path: Path) -> dict[str, Any]:
         "model_row": data.get("model_row"),
         "sample_count": len(samples),
         "tick_span": [samples[0]["tick"], samples[-1]["tick"]],
+        "input_timing": observed_input_timing(samples),
         "integration_divisors": divisors,
         "initial_moving_pos": (
             [first_move["pos_x"], first_move["pos_y"], first_move["pos_z"]]

@@ -1,14 +1,21 @@
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/datfile_index.hpp"
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
+#include "mcr/render/native_drive_scene.hpp"
 #include "mcr/render/track_world_mesh.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -62,6 +69,54 @@ int fail(const char* message) {
                       pattern->encoded.begin());
 }
 
+struct CourseSurfaceMatch {
+    double absolute_z_error{};
+    double float32_scale{};
+};
+
+[[nodiscard]] std::optional<CourseSurfaceMatch> road_face_match(
+    const mcr::simulation::CourseCollisionWorld& world,
+    double x, double y, double z) {
+    constexpr double barycentric_roundoff =
+        8.0 * static_cast<double>(std::numeric_limits<float>::epsilon());
+    std::optional<CourseSurfaceMatch> best;
+    for (const auto& face : world.faces()) {
+        // The observed face flag bit 0 selects the off-road surface profile.
+        if ((face.flags & 1U) != 0U) continue;
+        const auto& a = world.vertices()[static_cast<std::size_t>(face.vertices[0])];
+        const auto& b = world.vertices()[static_cast<std::size_t>(face.vertices[1])];
+        const auto& c = world.vertices()[static_cast<std::size_t>(face.vertices[2])];
+        const double denominator =
+            (static_cast<double>(b.y) - c.y) * (a.x - c.x) +
+            (static_cast<double>(c.x) - b.x) * (a.y - c.y);
+        if (std::abs(denominator) <= 1.0e-12) continue;
+        const double wa =
+            ((static_cast<double>(b.y) - c.y) * (x - c.x) +
+             (static_cast<double>(c.x) - b.x) * (y - c.y)) /
+            denominator;
+        const double wb =
+            ((static_cast<double>(c.y) - a.y) * (x - c.x) +
+             (static_cast<double>(a.x) - c.x) * (y - c.y)) /
+            denominator;
+        const double wc = 1.0 - wa - wb;
+        if (wa < -barycentric_roundoff || wb < -barycentric_roundoff ||
+            wc < -barycentric_roundoff) {
+            continue;
+        }
+        const double surface_z = wa * a.z + wb * b.z + wc * c.z;
+        const double scale = std::max(
+            {1.0, std::abs(z), std::abs(static_cast<double>(a.z)),
+             std::abs(static_cast<double>(b.z)),
+             std::abs(static_cast<double>(c.z))});
+        const CourseSurfaceMatch candidate{
+            std::abs(surface_z - z), scale};
+        if (!best || candidate.absolute_z_error < best->absolute_z_error) {
+            best = candidate;
+        }
+    }
+    return best;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -100,9 +155,60 @@ int main(int argc, char** argv) {
         std::get_if<mcr::formats::DatfileIndex>(&parsed_index);
     if (index == nullptr) return fail("the DAT index failed bounds validation");
 
+    constexpr std::size_t model_variant_count =
+        mcr::formats::asphalt_duell_vehicle_model_count *
+        mcr::formats::asphalt_duell_vehicle_variant_count;
+    // Keep all mapped model/variant payloads alive while their borrowed views
+    // are used for the complete 35-course, eight-slot start matrix.
+    std::array<std::vector<std::byte>, model_variant_count> model_payloads;
+    std::array<mcr::formats::AsphaltDuellMeshPayloadView,
+               model_variant_count> model_views{};
+    const auto original_camera_matrix =
+        mcr::render::original_race_camera_matrix();
+    for (std::size_t model_variant_index = 0;
+         model_variant_index < model_payloads.size(); ++model_variant_index) {
+        const auto model_index = model_variant_index /
+            mcr::formats::asphalt_duell_vehicle_variant_count;
+        const auto variant_index = model_variant_index %
+            mcr::formats::asphalt_duell_vehicle_variant_count;
+        const auto resource_id =
+            mcr::formats::asphalt_duell_vehicle_model_resource_id(
+                model_index, static_cast<std::int32_t>(variant_index));
+        const auto extent = resource_id ? index->entry(*resource_id) : std::nullopt;
+        if (!extent || extent->length >
+                           mcr::formats::asphalt_duell_mesh_max_payload_size) {
+            return fail("a canonical vehicle model has an invalid DAT extent");
+        }
+        auto& payload = model_payloads[model_variant_index];
+        payload.resize(extent->length);
+        stream.clear();
+        stream.seekg(static_cast<std::streamoff>(extent->offset), std::ios::beg);
+        if (!stream) return fail("could not seek to a canonical vehicle model");
+        stream.read(reinterpret_cast<char*>(payload.data()),
+                    static_cast<std::streamsize>(payload.size()));
+        if (stream.gcount() != static_cast<std::streamsize>(payload.size())) {
+            return fail("could not read a canonical vehicle model");
+        }
+        const auto model_decoded =
+            mcr::formats::decode_asphalt_duell_mesh_payload(payload);
+        const auto* model =
+            std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(
+                &model_decoded);
+        if (model == nullptr || !std::isfinite(
+                mcr::simulation::original_model_start_half_extent(*model))) {
+            return fail("a canonical vehicle model start extent is invalid");
+        }
+        model_views[model_variant_index] = *model;
+    }
+
     std::size_t populated_rows{};
     std::size_t mapped_cells{};
     std::size_t pattern_references{};
+    std::size_t static_start_states{};
+    std::size_t static_camera_origins{};
+    std::size_t road_surface_start_slots{};
+    std::size_t road_surface_model_starts{};
+    double maximum_start_surface_z_error{};
     for (const auto resource_id : candidate_ids) {
         const auto extent = index->entry(resource_id);
         if (!extent || extent->length >
@@ -128,6 +234,92 @@ int main(int argc, char** argv) {
             course->vertex_count == 0U || course->face_count == 0U ||
             course->tile_map_cell_count == 0U) {
             return fail("a candidate did not match the recovered course prefix");
+        }
+        if (resource_id < 35U) {
+            const auto collision_world =
+                mcr::simulation::CourseCollisionWorld::from_course_payload(
+                    *course);
+            const std::array<float, 2U> course_camera_offsets{
+                std::bit_cast<float>(course->metadata_words[0]),
+                std::bit_cast<float>(course->metadata_words[1]),
+            };
+            for (std::size_t slot = 0;
+                 slot < mcr::formats::asphalt_duell_course_start_slot_count;
+                 ++slot) {
+                const auto start = course->start_slot(slot);
+                if (!start || !std::isfinite(start->position.x) ||
+                    !std::isfinite(start->position.y) ||
+                    !std::isfinite(start->position.z) ||
+                    !std::isfinite(start->yaw)) {
+                    return fail("an A-G course start slot was missing or non-finite");
+                }
+                const auto surface = road_face_match(
+                    collision_world,
+                    start->position.x, start->position.y, start->position.z);
+                if (!surface) {
+                    return fail("an A-G start slot did not lie on a road-profile face");
+                }
+                const double tolerance =
+                    8.0 * static_cast<double>(
+                              std::numeric_limits<float>::epsilon()) *
+                    surface->float32_scale;
+                if (surface->absolute_z_error > tolerance) {
+                    return fail("an A-G start slot height disagreed with its road face");
+                }
+                maximum_start_surface_z_error = std::max(
+                    maximum_start_surface_z_error,
+                    surface->absolute_z_error);
+                ++road_surface_start_slots;
+            }
+            for (std::size_t slot = 0;
+                 slot < mcr::formats::asphalt_duell_course_start_slot_count;
+                 ++slot) {
+                const auto start = course->start_slot(slot);
+                if (!start) return fail("an A-G course start slot disappeared");
+                for (const auto& model : model_views) {
+                    const auto state =
+                        mcr::simulation::make_original_vehicle_start_state(
+                            *start, model);
+                    if (!std::isfinite(state.pos_x) ||
+                        !std::isfinite(state.pos_y) ||
+                        !std::isfinite(state.pos_z) ||
+                        !std::isfinite(state.yaw) ||
+                        state.pos_z != static_cast<double>(start->position.z)) {
+                        return fail("a course/slot/model pair produced an invalid static start state");
+                    }
+                    const auto camera_center =
+                        mcr::simulation::original_model_start_camera_center(model);
+                    const auto camera_anchor =
+                        mcr::render::original_race_camera_anchor(
+                            {state.pos_x, state.pos_y, state.pos_z},
+                            {state.forward_x, state.forward_y, state.forward_z},
+                            camera_center);
+                    if (!camera_anchor ||
+                        !mcr::render::project_original_race_camera_anchor(
+                            *camera_anchor, original_camera_matrix,
+                            course_camera_offsets, 640, 460)) {
+                        return fail("a course/slot/model start did not produce a bounded race-camera origin");
+                    }
+                    ++static_camera_origins;
+                    const auto surface = road_face_match(
+                        collision_world, state.pos_x, state.pos_y, state.pos_z);
+                    if (!surface) {
+                        return fail("a corrected course/slot/model start did not lie on a road-profile face");
+                    }
+                    const double tolerance =
+                        8.0 * static_cast<double>(
+                                  std::numeric_limits<float>::epsilon()) *
+                        surface->float32_scale;
+                    if (surface->absolute_z_error > tolerance) {
+                        return fail("a corrected course/slot/model start height disagreed with its road face");
+                    }
+                    maximum_start_surface_z_error = std::max(
+                        maximum_start_surface_z_error,
+                        surface->absolute_z_error);
+                    ++road_surface_model_starts;
+                    ++static_start_states;
+                }
+            }
         }
 
         std::size_t resource_rows{};
@@ -172,11 +364,37 @@ int main(int argc, char** argv) {
         }
     }
 
+    constexpr std::size_t expected_static_start_states =
+        35U * mcr::formats::asphalt_duell_course_start_slot_count *
+        model_variant_count;
+    if (static_start_states != expected_static_start_states) {
+        return fail("the A-G course/model start-state matrix was incomplete");
+    }
+    if (road_surface_start_slots != 35U *
+                                       mcr::formats::asphalt_duell_course_start_slot_count ||
+        road_surface_model_starts != expected_static_start_states) {
+        return fail("the A-G road-surface start matrix was incomplete");
+    }
+    if (static_camera_origins != expected_static_start_states) {
+        return fail("the A-G course/slot/model camera-origin matrix was incomplete");
+    }
+
     std::cout << "TOTAL pass=" << candidate_ids.size()
               << " expected=50 candidate_table_entries=50 excluded_resource=40"
               << " tile_map_rows=" << populated_rows
               << " tile_map_cells=" << mapped_cells
-              << " nonnull_tile_patterns=" << pattern_references << '\n';
+              << " nonnull_tile_patterns=" << pattern_references
+              << " finite_start_slots=280/280"
+              << " road_face_start_slots=" << road_surface_start_slots
+              << "/280"
+              << " road_face_model_starts=" << road_surface_model_starts
+              << "/" << expected_static_start_states
+              << " max_start_surface_z_error="
+              << maximum_start_surface_z_error
+              << " static_course_model_start_states=" << static_start_states
+              << "/" << expected_static_start_states
+              << " static_camera_origins=" << static_camera_origins
+              << "/" << expected_static_start_states << '\n';
     if (runtime_capture_directory) {
         std::cout << "PASS: course 0 map cells (120,321) and (121,322) matched"
                      " captured 1,024-byte runtime patterns\n";

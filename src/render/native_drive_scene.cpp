@@ -1,6 +1,7 @@
 #include "mcr/render/native_drive_scene.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <limits>
 
@@ -169,15 +170,12 @@ make_native_drive_shadow_source_from_bounds(
     double max_source_y,
     std::array<double, 2U> axle_source,
     std::span<const float, 16U> row_major_main_matrix,
-    std::array<double, 2U> vehicle_anchor,
-    std::array<double, 2U> ground_screen_offset) noexcept {
+    std::array<double, 2U> vehicle_anchor) noexcept {
     if (!std::isfinite(min_source_x) || !std::isfinite(min_source_y) ||
         !std::isfinite(max_source_x) || !std::isfinite(max_source_y) ||
         min_source_x >= max_source_x || min_source_y >= max_source_y ||
         !std::isfinite(axle_source[0]) || !std::isfinite(axle_source[1]) ||
         !std::isfinite(vehicle_anchor[0]) || !std::isfinite(vehicle_anchor[1]) ||
-        !std::isfinite(ground_screen_offset[0]) ||
-        !std::isfinite(ground_screen_offset[1]) ||
         !std::all_of(row_major_main_matrix.begin(),
                      row_major_main_matrix.begin() + 12,
                      [](float value) { return std::isfinite(value); })) {
@@ -204,10 +202,10 @@ make_native_drive_shadow_source_from_bounds(
     }
 
     result.vehicle_anchor = vehicle_anchor;
-    result.ground_anchor = {
-        vehicle_anchor[0] + ground_screen_offset[0],
-        vehicle_anchor[1] + ground_screen_offset[1],
-    };
+    // Keep the uncalibrated per-model bounds approximation centered on the
+    // projected vehicle anchor. The former fixed pixel offset had no matching
+    // original field or source-coordinate derivation.
+    result.ground_anchor = vehicle_anchor;
 
     const std::array<std::array<double, 2U>, 4U> corners{{
         {min_source_x - axle_source[0], min_source_y - axle_source[1]},
@@ -239,38 +237,186 @@ make_native_drive_shadow_source_from_bounds(
     return result;
 }
 
+std::array<float, 16U> original_race_camera_matrix() noexcept {
+    // FUN_004234f0 calls identity, rotates axis 2 then axis 0, and finally
+    // scales every spatial row by 281.6f. The angle and scale operands are
+    // preserved as their original float32 bit patterns.
+    std::array<float, 16U> matrix{};
+    matrix[0] = matrix[5] = matrix[10] = matrix[15] = 1.0F;
+
+    const float axis2_angle = std::bit_cast<float>(0xbf490fdbU);
+    const double c2 = std::cos(static_cast<double>(axis2_angle));
+    const double s2 = std::sin(static_cast<double>(axis2_angle));
+    for (std::size_t column = 0; column < 4U; ++column) {
+        const float old0 = matrix[column];
+        const float old1 = matrix[4U + column];
+        matrix[column] = static_cast<float>(
+            c2 * static_cast<double>(old0) -
+            s2 * static_cast<double>(old1));
+        matrix[4U + column] = static_cast<float>(
+            c2 * static_cast<double>(old1) +
+            s2 * static_cast<double>(old0));
+    }
+
+    const float axis0_angle = std::bit_cast<float>(0xbf9c61aaU);
+    const double c0 = std::cos(static_cast<double>(axis0_angle));
+    const double s0 = std::sin(static_cast<double>(axis0_angle));
+    for (std::size_t column = 0; column < 4U; ++column) {
+        const float old1 = matrix[4U + column];
+        const float old2 = matrix[8U + column];
+        matrix[4U + column] = static_cast<float>(
+            c0 * static_cast<double>(old1) -
+            s0 * static_cast<double>(old2));
+        matrix[8U + column] = static_cast<float>(
+            c0 * static_cast<double>(old2) +
+            s0 * static_cast<double>(old1));
+    }
+
+    const float scale = std::bit_cast<float>(0x438ccccdU);
+    for (std::size_t row = 0; row < 3U; ++row) {
+        for (std::size_t column = 0; column < 4U; ++column) {
+            const auto index = row * 4U + column;
+            matrix[index] = static_cast<float>(
+                static_cast<double>(matrix[index]) *
+                static_cast<double>(scale));
+        }
+    }
+    return matrix;
+}
+
+std::optional<std::array<float, 3U>> original_race_camera_anchor(
+    std::array<double, 3U> position,
+    std::array<double, 3U> source_vector,
+    float camera_center) noexcept {
+    if (!std::isfinite(camera_center)) return std::nullopt;
+    std::array<float, 3U> anchor{};
+    for (std::size_t axis = 0; axis < 3U; ++axis) {
+        if (!std::isfinite(position[axis]) ||
+            !std::isfinite(source_vector[axis])) {
+            return std::nullopt;
+        }
+        const long double value =
+            static_cast<long double>(position[axis]) -
+            static_cast<long double>(source_vector[axis]) *
+                static_cast<long double>(camera_center);
+        anchor[axis] = static_cast<float>(value);
+        if (!std::isfinite(anchor[axis])) return std::nullopt;
+    }
+    return anchor;
+}
+
 std::optional<std::array<std::int32_t, 2U>>
-native_original_world_raster_camera(
-    double pos_x,
-    double pos_y,
-    double pos_z,
-    double start_pos_x,
-    double start_pos_y,
-    std::array<std::int32_t, 2U> start_camera,
+project_original_race_camera_anchor(
+    std::array<float, 3U> anchor,
+    std::span<const float, 16U> matrix,
+    std::array<float, 2U> course_offsets,
     std::int32_t viewport_width,
     std::int32_t viewport_height) noexcept {
-    if (!std::isfinite(pos_x) || !std::isfinite(pos_y) ||
-        !std::isfinite(pos_z) || !std::isfinite(start_pos_x) ||
-        !std::isfinite(start_pos_y) || viewport_width <= 0 ||
-        viewport_height <= 0) {
+    if (viewport_width <= 0 || viewport_height <= 0 ||
+        !std::all_of(anchor.begin(), anchor.end(),
+                     [](float value) { return std::isfinite(value); }) ||
+        !std::all_of(course_offsets.begin(), course_offsets.end(),
+                     [](float value) { return std::isfinite(value); }) ||
+        !std::all_of(matrix.begin(), matrix.begin() + 8,
+                     [](float value) { return std::isfinite(value); })) {
         return std::nullopt;
     }
-    // Recovered from FUN_00424f80 telemetry correlation on Course A1:
-    // track_X = 199.1213*x + 199.1213*y, track_Y = 68.74*x - 68.74*y - 119.0*z
-    constexpr double kMxX = 199.1213;
-    constexpr double kMxY = 199.1213;
-    constexpr double kMyX = 68.74;
-    constexpr double kMyY = -68.74;
-    constexpr double kMyZ = -119.0;
-    const double dx = pos_x - start_pos_x;
-    const double dy = pos_y - start_pos_y;
-    const auto cam_x = static_cast<long double>(start_camera[0]) +
-        std::round(static_cast<long double>(kMxX * dx + kMxY * dy));
-    const auto cam_y = static_cast<long double>(start_camera[1]) +
-        std::round(static_cast<long double>(kMyX * dx + kMyY * dy + kMyZ * pos_z));
+
+    // Keep the left-to-right x87 accumulation order and its extended
+    // intermediate precision. FUN_00451f30 truncates toward zero before the
+    // viewport half-size is subtracted.
+    long double projected_x =
+        static_cast<long double>(anchor[2]) * matrix[2];
+    projected_x += static_cast<long double>(anchor[1]) * matrix[1];
+    projected_x += static_cast<long double>(anchor[0]) * matrix[0];
+    projected_x -= static_cast<long double>(course_offsets[0]);
+    projected_x += static_cast<long double>(matrix[3]);
+    projected_x += 0.5L;
+
+    long double projected_y =
+        static_cast<long double>(anchor[2]) * matrix[6];
+    projected_y += static_cast<long double>(anchor[1]) * matrix[5];
+    projected_y += static_cast<long double>(anchor[0]) * matrix[4];
+    projected_y = static_cast<long double>(course_offsets[1]) - projected_y;
+    projected_y -= static_cast<long double>(matrix[7]);
+    projected_y += 0.5L;
+
+    projected_x = std::trunc(projected_x) - viewport_width / 2;
+    projected_y = std::trunc(projected_y) - viewport_height / 2;
+    const auto min_i32 = static_cast<long double>(
+        std::numeric_limits<std::int32_t>::min());
+    const auto max_i32 = static_cast<long double>(
+        std::numeric_limits<std::int32_t>::max());
+    if (!std::isfinite(projected_x) || !std::isfinite(projected_y) ||
+        projected_x < min_i32 || projected_x > max_i32 ||
+        projected_y < min_i32 || projected_y > max_i32) {
+        return std::nullopt;
+    }
     return std::array<std::int32_t, 2U>{
-        clamp_camera_component(cam_x, viewport_width),
-        clamp_camera_component(cam_y, viewport_height)};
+        static_cast<std::int32_t>(projected_x),
+        static_cast<std::int32_t>(projected_y)};
+}
+
+std::optional<std::array<std::int32_t, 2U>>
+project_original_race_world_point(
+    std::array<double, 3U> point,
+    std::span<const float, 16U> matrix,
+    std::array<float, 2U> course_offsets) noexcept {
+    if (!std::all_of(point.begin(), point.end(),
+                     [](double value) { return std::isfinite(value); }) ||
+        !std::all_of(course_offsets.begin(), course_offsets.end(),
+                     [](float value) { return std::isfinite(value); }) ||
+        !std::all_of(matrix.begin(), matrix.begin() + 8,
+                     [](float value) { return std::isfinite(value); })) {
+        return std::nullopt;
+    }
+
+    long double projected_x =
+        static_cast<long double>(point[2]) * matrix[2];
+    projected_x += static_cast<long double>(point[1]) * matrix[1];
+    projected_x += static_cast<long double>(point[0]) * matrix[0];
+    projected_x -= static_cast<long double>(course_offsets[0]);
+    projected_x += static_cast<long double>(matrix[3]);
+    projected_x += 0.5L;
+
+    long double projected_y =
+        static_cast<long double>(point[2]) * matrix[6];
+    projected_y += static_cast<long double>(point[1]) * matrix[5];
+    projected_y += static_cast<long double>(point[0]) * matrix[4];
+    projected_y = static_cast<long double>(course_offsets[1]) - projected_y;
+    projected_y -= static_cast<long double>(matrix[7]);
+    projected_y += 0.5L;
+
+    projected_x = std::trunc(projected_x);
+    projected_y = std::trunc(projected_y);
+    const auto min_i32 = static_cast<long double>(
+        std::numeric_limits<std::int32_t>::min());
+    const auto max_i32 = static_cast<long double>(
+        std::numeric_limits<std::int32_t>::max());
+    if (!std::isfinite(projected_x) || !std::isfinite(projected_y) ||
+        projected_x < min_i32 || projected_x > max_i32 ||
+        projected_y < min_i32 || projected_y > max_i32) {
+        return std::nullopt;
+    }
+    return std::array<std::int32_t, 2U>{
+        static_cast<std::int32_t>(projected_x),
+        static_cast<std::int32_t>(projected_y)};
+}
+
+std::optional<std::array<std::int32_t, 2U>>
+native_original_race_camera_origin(
+    std::array<double, 3U> position,
+    std::array<double, 3U> source_vector,
+    float camera_center,
+    std::array<float, 2U> course_offsets,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height) noexcept {
+    const auto anchor = original_race_camera_anchor(
+        position, source_vector, camera_center);
+    if (!anchor) return std::nullopt;
+    const auto matrix = original_race_camera_matrix();
+    return project_original_race_camera_anchor(
+        *anchor, matrix, course_offsets, viewport_width, viewport_height);
 }
 
 std::optional<NativeDriveShadowPose> pose_native_drive_shadow(

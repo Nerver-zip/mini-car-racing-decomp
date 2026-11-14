@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-13** during **MCR-10 (Original vehicle physics, course contact, drifting, skid marks, and per-model shadows)**.
+Last updated **2026-11-14** during **MCR-10 (Original vehicle physics, course contact, drifting, skid marks, and per-model shadows)**.
 
 ## Canonical reference
 
@@ -25,14 +25,15 @@ eGames Mini Car Racing remains out of scope
 
 ## Current state
 
-- **MCR-10 native driving physics (`original_physics`):** `mcr_race_viewer --drive` now steps the ported `AsphaltDuell.exe` physics (`FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, `FUN_0040b460`, `FUN_0040d440` upgrade scaling) across all 35 courses and 8 vehicle models, with `CourseCollisionWorld` barrier collisions, 3D ramp/airborne contact and `pitch`/`roll` projection, grip-loss drifting (`grip_state == 0`, `slip_ratio > 50.0f`), 4-wheel `SkidMarkPool` RGB565 compositing, and per-model dynamic XY bounding-box ground shadows (`make_native_drive_shadow_source_from_bounds`). See [MCR-10-VEHICLE-PHYSICS.md](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md), [MCR-10-COURSE-CONTACT.md](../analysis/evidence/MCR-10-COURSE-CONTACT.md), and [MCR-10-RUNTIME-COMPARISON.md](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md).
+- **MCR-10 native driving path:** `mcr_race_viewer --drive` advances one `OriginalVehicleState`; reset, sampled input, telemetry, v1 replay checkpoints, scene updates and rendering use that state. Original/native driving parity and the 35-course start-slot rule remain unresolved. Static x86 tracing recovers the patterned, clipped skid line, 5,000-record pool, randomized per-record lifetime, `0x2104` RGB565 color, and 1,200-tick fade. The viewer now ingests emitted lines after each fixed step and composites individual 2×2 records with that lifetime/fade behavior; focused native tests pass. Static contact tracing and the active native drive path now derive four model-specific anchors from DAT bounds/header fields, apply `Rz(yaw)*Ry(-pitch)*Rx(roll)`, the `0.7` scale, and origin translation. `FUN_004083f0` uses their XY bounds for ground candidates; `FUN_0040b460` consumes them for skid endpoints; `FUN_0040a0a0` still samples terrain at driver center. The barrier broadphase remains center-radius based. Native pitch/roll evolution has not been behaviorally compared with original driver fields `+0x780/+0x788`; the slope-azimuth mapping remains unresolved. Focused tests cover fixture geometry, active-step use, replay playback with environment-supplied geometry, and all 104 model resources. The native C2 center-contact invariants pass on all 600 steps. Four per-wheel ground heights and original anchor/wheel visual parity remain unverified. Static skid tracing now establishes the zero initial phase: `FUN_00407ce0` clears all four driver bytes `+0xb31..+0xb34`, and native rendering starts each wheel at zero. The clipped-sample phase mismatch is also fixed; phase changes only for in-range samples. The renderer LCG begins at zero but omits other shared-RNG callers. The replay-visible line-history pool remains a private-stream, 5,000-line, 2,400-tick buffer; a drainable per-step event queue feeds rendering before history replacement and stays outside v1 replay digests. The line-walk, phase, mask and persistence helpers pass bounded static-contract checks; the renderer’s private RNG is a known **FAIL** for the original shared-stream contract, while original/native skid visual parity remains **UNVERIFIED**. The live row table, backing surface and wheel-contact geometry remain unresolved. The canonical A1 stationary shadow footprint remains preserved; turning and other-model shadows are unverified. See the [MCR-10 QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md), [vehicle physics](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md), [course contact](../analysis/evidence/MCR-10-COURSE-CONTACT.md), and [runtime comparison](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md).
 
 - The final MCR-09 shadow follow-up on Draft PR #12 derives an estimated
   ground-plane axle from the captured source quad and DAT axle, retaining the
   stationary quad while preventing its height/view displacement from rotating
   around the wheel-height anchor. Static x86 establishes source XY bounds and
-  projection/placement; live height correction and moving-pose parity remain
-  unresolved. The native-only before/after replay is under ignored
+  projection/placement, including the `+0x118` correction arithmetic from
+  renderer `+0x2bc` and `+0x11c`; the fields' physical mapping and moving-pose
+  parity remain unresolved. The native-only before/after replay is under ignored
   `analysis/raw/mcr09-shadow-followup/`; its first requested tick 0 was
   captured at tick 30. An unmatched owner-supplied original screenshot includes
   trailing dark lines whose relationship to the ground quad is unverified.
@@ -79,19 +80,165 @@ eGames Mini Car Racing remains out of scope
   `+0x8b4` grip/slide flag (`1 = grip`, `0 = sliding`), `FUN_0040b460`
   skid-mark emission (`FUN_00424f80`/`FUN_00425010`), and Course A1 Row 2 vs
   Row 1 original-runtime telemetry (`analysis/scripts/analyze_mcr10_telemetry.py`).
-  See [MCR-10 vehicle physics](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md),
+  The telemetry analyzer now reports observed control-change brackets: the
+  retained streams skip at least one tick in 25.5–34.1% of adjacent samples,
+  and the nominal Row 2/Row 1 turn transitions differ. Their native RMSE
+  launch/full-trace comparisons remain exploratory because applied six-tick
+  inputs are not established. A telemetry-seeded diagnostic now finds close
+  short-horizon straight-throttle position/speed agreement, but its seeded
+  Up+Left window has 0% grip agreement (22/22 samples: original grip, native
+  slide) and `0.2873` rad heading RMSE. Missing recovery/attitude/face state and
+  asynchronous input observations leave the cause unresolved; steering and
+  grip fidelity remain unverified. See [MCR-10 vehicle physics](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md),
   [MCR-10 course contact](../analysis/evidence/MCR-10-COURSE-CONTACT.md), and
   [MCR-10 runtime comparison](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md).
+
+- **MCR-10 start-grid and camera investigation:** The portable course payload
+  parser decodes eight XYZ/yaw start slots. Static x86 tracing of the pinned
+  EXE shows fresh standard setup assigning descriptor slots `[0..7]`, passing
+  them through `FUN_00421f10`, and seeding driver row `i` from slot `i` in
+  `FUN_0041fce0` when that map reaches the call unchanged. A new call-boundary
+  trace confirms no post-copy mutation on the mode-1/5/6 route. The pre-copy
+  `FUN_0041eca0` body has no direct map write, but callee aliases remain
+  unverified. C2's pre-copy map and seed-time player row remain uncaptured. Seeding is followed by the
+  model-bound correction in `FUN_0040d440`.
+  The native drive initializer currently uses slot 1 on all courses and the
+  selected model payload's header-derived recenter and `+0x80c` correction.
+  C2 tick-5 input-eligible driver0 numerically matches slot 1 plus correction,
+  but tick 5 is after initialization. Static tracing found a standard setup
+  default of `[0..7]` and a coordinator state-2 path that restores the map from
+  a mutable profile record selected by `+0x33a4`; its eight slot values are at
+  record `+0x2c0..+0x2dc`. The available ignored-prefix
+  `AsphaltDuell.ini` has all eight persisted maps set to zero, which also maps
+  row 0 to slot 0. A read-only follow-up traced the branch source: `FUN_00418da0`
+  copies the setup buffer dword at `+0x14` to selector `+0x3034` (VA
+  `0x418e40–0x418e43`), unless setup byte `+0x18` forces value 5; value 2 in
+  `FUN_00419000` takes the profile path. Its sole resolved direct caller
+  initializes those stack fields to `+0x14=1`, `+0x18=0`, then conditionally
+  invokes `FUN_00450260` before the selector call. Static argument tracing shows
+  that helper receives the setup pointer as its second argument but does not
+  dereference or forward it; it loads resource `0x99` into the first, heap
+  buffer argument. `FUN_00419000` then passes selector `+0x3034` to
+  `FUN_0042e2b0`, which reads the mode but retains/forwards the pointer into UI
+  helper state; it shows no direct store through that pointer, while indirect
+  callback effects remain unverified. The resolved caller's setup value
+  predicts the standard `[0..7]` map absent those effects, but the C2 capture
+  lacks the setup buffer, runtime branch value, and pre-copy descriptor. Its
+  tick-5 input-eligible driver0 pose matches slot 1, leaving the mapping from
+  that driver to the setup row unexplained. A follow-up traced the post-setup
+  coordinator remap through `FUN_004231b0`: it rebuilds `+0x4148c` from
+  participant arrays and flags before `FUN_0041b1c0` copies that map to
+  `+0x335c` and remaps `+0x337c`. `FUN_00444d30` reads the retained map for UI
+  labels, with no write-through found in that body. C2 captures the post-setup
+  input map/flags at tick 5 (one participant maps to driver0), but not the
+  source participant arrays or pre-seed descriptor. `FUN_004201b0` runs update
+  paths that can write driver X/Y before tick 5; no evidence shows that they
+  caused the slot-space difference. This still does not identify the original
+  start slot. Static reset evidence shows driver velocity `+0x738=1.0`, `+0x740=0.0`, and transient `+0x870/+0x874/+0xa54=0` before the DAT position seed; `+0x970=-1` leaves one separate impulse path unarmed unless changed later. Ordinary first-update movement remains possible, so the retained C2 tick-5/6 pose does not isolate its seed position. The native all-course slot-1 rule remains
+  an unverified extrapolation and is a blocking P0 acceptance failure until
+  the original player-row/slot rule and every course start are established. A
+  read-only callback-boundary trace resolved the pre-setup vtables in
+  `FUN_00419580` to UI/dialog handlers. Their analyzed bodies show no direct
+  write to `+0x337c` or the copied descriptor. The discovered `WM 0x465`
+  dispatch now resolves to WndProc RVA `0x26050`; its inspected direct stores
+  target `+0xc3b0`, `+0xc5cc`, `+0x11a4`, and `+0xcb38`, not `+0x337c` or
+  `+0x335c`, and it dispatches paint/redraw handling. Direct `WM_PAINT`
+  targets at selector vtable slots `+0x2c/+0x90` are resolved for both
+  pre-copy vtables and show no direct map/descriptor store. The `+0x3c` child
+  calls from `0x405380` are on controls from the `CourseSelect` dialog resource
+  `0x7a`; `0x405970` handles control `0x451`, while other controls fall through
+  to `0x447590`. Navigation buttons dispatch through vtable `+0x64` to
+  `0x404f70`, which updates the course-selection UI. `0x447590` calls vtable
+  slot `+0xb4` at `0x44769a`; the pinned table word at `0x45cbf0` points to
+  `0x447a40`, a UI child/bounds helper. The adjacent `+0xb8` word points to
+  thunk `0x447a30` -> `0x427120`, but the pre-copy modal pumps are the separate
+  direct calls at `0x4199b3` and `0x419a28`. Its `0x447a40` callback's direct
+  callees resolve to DirectDraw locking, 16-bit surface compositing, integer
+  conversion, and unlock; this path does not write the start-map fields.
+  A message callback also enqueues and compacts at most 100 fixed-size records
+  under coordinator `+0x1274`. A read-only static trace now follows that queue
+  to the DirectSound manager at `+0xad3c` and its active buffer records; the six
+  and seventeen computed calls in `FUN_00443050` and `FUN_00443170` dispatch
+  through those `IDirectSoundBuffer*` receivers. The `CreateSoundBuffer` and
+  `DuplicateSoundBuffer` method names are inferred from the x86 vtable calls
+  and DirectSound ABI. This closes that specific queue path as a selector-child
+  alias candidate. The inspected `+0x3c` paths for CourseSelect controls
+  `0x451`, `0x520`, `0x521`, and `0x57a` show no direct map write. The latest
+  WndProc pass corrects the `0x426216` case to `WM_DESTROY` (`uMsg=2`);
+  `WM_CREATE` falls through to `DefWindowProcA`. For the two modal vtables,
+  checked `0x465/0x467/0x469` branches dispatch paint, scan selector pointers,
+  or redraw UI, with no direct start-map write. Direct bodies of the destroy helpers and selected callback targets
+  contain no map/descriptor write; indirect release/child-control effects,
+  other control IDs and global aliases remain open. The participant helper `FUN_0041b4a0` is
+  also resolved: its complete body writes participant configuration and
+  `+0x3000` output-count state, not the start map or display descriptor.
+  The setup-stage indirect call at VA `0x41e0c3` now resolves through
+  coordinator subobject `+0x29278` to `FUN_0042cce0`, whose nested `+0x24`
+  target `FUN_00427de0` loads a dialog resource. No direct tracked driver-field
+  store is identified, but `FUN_004297d0` passes the pointer from `+0x16c8` to
+  `ReadFile` as a destination when resource `0x99` is present. Static x86 now
+  traces this pointer to `align_up(B+0x2e000,4)`, where `B` is loaded from
+  coordinator `+0x16c0`; the producer and extent of `B` remain unknown, so
+  overlap with driver state is unresolved. This conditional write path is not
+  confirmed to execute in C2. See the
+  [setup callback evidence](../analysis/evidence/MCR-10-START-GRID-QA.md).
+  `FUN_00421f10` is called directly after the snapshot without an intervening
+  indirect call. Its slot sidecar is indexed by driver row; it separately
+  builds the participant-to-driver map, which `FUN_0041fce0` does not use to
+  select a start slot. The tick-5 participant map reports participant 0 to
+  driver0, but does not establish the seed-time row. Conditional on C2 taking
+  the resolved mode-1/5/6 path with the standard `[0..7]` map unchanged,
+  driver row0 uses slot0; no extra `+1` is applied. C2's actual selector path
+  and pre-copy map remain uncaptured. A separate state-2 profile branch exists,
+  but the captures do not show that it ran. The known `+0x335c`
+  display-pointer path is later and contains no identified write-through. The
+  copied descriptor and immediate post-seed driver pose remain uncaptured, so
+  the C2 tick-5 slot-1 numeric fit and original player-row/slot rule are still
+  unexplained. The DAT
+  matrix checks 280 raw slots and 29,120 course/slot/vehicle-variant corrected
+  poses on road-profile faces with zero measured Z error; it does not validate
+  original player-row selection or contact state. The native C2 capture shows
+  the car on the asphalt using the reconstructed camera path. A bounded,
+  asynchronous original/native C2 comparison is pixel-identical across
+  148,800 background pixels (50.54% of the viewport); dynamic vehicle/HUD and
+  full-frame parity remain unverified. C2 camera samples reproduce raster
+  origin `(5454,3444)`, while the `+0x750` to `OriginalVehicleState.forward`
+  mapping remains inferred. An offline saved-pose audit finds corrected
+  slot-1 numeric candidates in A1 (tick 0, model rows 0–2), A5 (tick 1), and
+  C2 (tick 5). The A1 correction extent is invariant across all 13 pinned
+  variants for each captured model row; row 2 likewise covers the A5 candidate.
+  Original variants were not recorded, and C2 records the original `+0x80c`
+  correction. The copied descriptor remains uncaptured, so these matches do
+  not establish original slot selection or the all-course rule. The ignored
+  all-variant report is
+  `analysis/raw/mcr10-start-grid/saved-start-slot-variant-envelope-audit-20261114.json`.
+  See
+  [start-grid data](../analysis/evidence/MCR-10-START-GRID-DATA.md),
+  [start-grid QA](../analysis/evidence/MCR-10-START-GRID-QA.md), and
+  [camera evidence](../analysis/evidence/MCR-10-ORIGINAL-CAMERA.md).
 
 - `mcr_race_viewer --drive` now supports CLI and interactive selection across
   all 35 confirmed A–G courses (`--course 0-34`, `,`/`.`), all 8 vehicle model
   rows (`--model 0-7`, `0`–`7`), and all 13 variants (`--variant 0-12`, `[`/`]`
   or `PageUp`/`PageDown`), and reports recovered `OriginalVehicleAttributes`
   and `OriginalVehicleUiStats`. W/Up accelerates, S/Down brakes then reverses,
-  A/Left and D/Right steer, R resets, and Escape exits. Portable deterministic
-  simulation and tick-indexed replay remain in the MCR-09 provisional bicycle
-  model pending MCR-10B replacement with `FUN_00408590`. See
-  [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
+  A/Left and D/Right steer, R resets, and Escape exits. `--drive` uses the
+  original-state v1 replay path; focused tests cover native determinism for
+  reset, collision, grip/skids and contact/landing. `--legacy-drive` explicitly
+  retains the v2 path, whose verified `VehicleState` still differs from the
+  `OriginalVehicleState` used by its visual callback (**FAIL** for replay/view
+  consistency). The active replay checks do not establish original-game
+  physics parity. See [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md)
+  and the [MCR-10 QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md).
+
+- **Full local verification (2026-11-14):** The `dev` and `core` presets both
+  configured successfully; their builds were up to date (`ninja: no work to
+  do`). CTest passed 41/41 dev tests in 64.87 seconds and 37/37 core tests in
+  28.42 seconds. The focused capture-helper suite passed 5/5, and
+  `analysis/scripts/check_docs.py` passed. These runs include native renderer
+  and local-asset checks, but do not establish original-game parity. No Wine
+  run occurred. See the [QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md)
+  for command details and fidelity limits.
 
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
   resources. Vehicle fidelity boundaries are recorded in
@@ -279,6 +426,9 @@ and [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 - What are the original controlled driver's position/velocity units and the
   live values of `+0x8b8` and the other confirmed-width fields, and how do they
   map to the DAT raster camera?
+- How are per-wheel skid pattern bytes initialized and carried across line
+  calls, and which live span table, backing buffer, colors, randomized lifetime
+  and fade rules govern the original skid compositor?
 - What original input-slot defaults, braking/reverse transition, steering
   response, wheel angles and moving-shadow rules should replace the current
   native approximations?
@@ -291,20 +441,18 @@ cmake --preset core && cmake --build --preset core && ctest --preset core --outp
 python3 analysis/scripts/check_docs.py
 build/dev/mcr_race_viewer
 build/dev/mcr_race_viewer --drive --course 0 --model 2 --variant 8
-build/dev/mcr_race_viewer --drive --record-trace /tmp/a1-drive.mcrtrace
-build/dev/mcr_vehicle_replay /tmp/a1-drive.mcrtrace
+build/dev/mcr_race_viewer --drive --record-original-trace /tmp/a1-original-drive.mcrtrace
+build/dev/mcr_race_viewer --drive --original-drive-replay /tmp/a1-original-drive.mcrtrace
+build/dev/mcr_race_viewer --drive --original-drive-live-replay /tmp/a1-original-drive.mcrtrace
+build/dev/mcr_race_viewer --legacy-drive --legacy-record-trace /tmp/a1-legacy-drive.mcrtrace
+build/dev/mcr_race_viewer --legacy-drive --legacy-drive-replay /tmp/a1-legacy-drive.mcrtrace
 cmake --preset release
-cmake --build --preset release --target mcr_race_viewer mcr_vehicle_replay
+cmake --build --preset release --target mcr_race_viewer
 build/release/mcr_race_viewer --drive --course 0 --model 2 --variant 8 \
-  --size 640 460 --drive-diagnostics \
-  --drive-diagnostic-trace /tmp/mcr09-iris-live.csv
-build/release/mcr_race_viewer --drive --drive-replay \
-  tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics
-build/release/mcr_race_viewer --drive --drive-replay \
-  tests/fixtures/mcr09-drive-coherence.mcrtrace --size 640 460 --drive-diagnostics
-SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=0 \
-  build/release/mcr_race_viewer --drive --drive-live-replay \
-  tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics
+  --record-original-trace /tmp/a1-release-original.mcrtrace \
+  --drive-diagnostics --drive-diagnostic-trace /tmp/mcr10-original-live.csv
+build/release/mcr_race_viewer --drive --original-drive-replay \
+  /tmp/a1-release-original.mcrtrace --drive-diagnostics
 ```
 
 The race viewer uses the local DAT and pinned executable paths by default;

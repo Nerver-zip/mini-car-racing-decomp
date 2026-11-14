@@ -69,6 +69,16 @@ void write_float(std::vector<std::byte>& bytes, std::size_t offset,
         geometry_base - (table_end - 0xf8U));
     write_u32(bytes, table_end + 4U, std::bit_cast<std::uint32_t>(relative));
 
+    for (std::size_t slot = 0;
+         slot < mcr::formats::asphalt_duell_course_start_slot_count; ++slot) {
+        const auto xyz_offset = geometry_base + slot * 12U;
+        write_float(bytes, xyz_offset, static_cast<float>(slot) + 0.25F);
+        write_float(bytes, xyz_offset + 4U, -static_cast<float>(slot) - 0.5F);
+        write_float(bytes, xyz_offset + 8U, static_cast<float>(slot) * 0.1F);
+        write_float(bytes, geometry_base + 0xc0U + slot * 4U,
+                    static_cast<float>(slot) * 0.125F);
+    }
+
     write_u32(bytes, geometry_base + 0x100U, 0U);
     write_u32(bytes, grid_dimension_offset, 2U);
     write_float(bytes, height_samples_offset, 0.0F);
@@ -207,6 +217,16 @@ int main() {
         course->face_grid_cell_size() != 0.9375F || course->vertex_count != 3U ||
         course->face_count != 1U) {
         return 1;
+    }
+    const auto start0 = course->start_slot(0U);
+    const auto start7 = course->start_slot(7U);
+    if (course->start_grid_offset != 0x280U || !start0 || !start7 ||
+        start0->position.x != 0.25F || start0->position.y != -0.5F ||
+        start0->position.z != 0.0F || start0->yaw != 0.0F ||
+        start7->position.x != 7.25F || start7->position.y != -7.5F ||
+        start7->position.z != 0.7F || start7->yaw != 0.875F ||
+        course->start_slot(mcr::formats::asphalt_duell_course_start_slot_count)) {
+        return 37;
     }
     const auto row = course->tile_map_row(120U);
     const auto pattern = course->tile_pattern(120U, 321);

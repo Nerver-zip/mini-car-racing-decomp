@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <vector>
 
 using namespace mcr;
@@ -142,6 +143,9 @@ void test_c2_ramp_and_3d_contact(const std::filesystem::path& dat_path) {
     double max_z = state.pos_z;
     double max_abs_pitch = 0.0;
     double max_abs_roll = 0.0;
+    std::size_t grounded_ticks = 0U;
+    std::size_t triangle_contact_ticks = 0U;
+    double max_ground_snap_error = 0.0;
     for (int t = 0; t < 600; ++t) {
         assert(simulation::step_original_vehicle(state, {0.0F, 1.0F, 0U},
                                                  cruiser, world));
@@ -149,6 +153,16 @@ void test_c2_ramp_and_3d_contact(const std::filesystem::path& dat_path) {
         max_z = std::max(max_z, state.pos_z);
         max_abs_pitch = std::max(max_abs_pitch, std::abs(state.pitch));
         max_abs_roll = std::max(max_abs_roll, std::abs(state.roll));
+        if (state.contact_state == simulation::GroundContactState::airborne) {
+            assert(state.airborne_flag != 0U);
+        } else {
+            assert(state.airborne_flag == 0U);
+            assert(std::isfinite(state.ground_z));
+            ++grounded_ticks;
+            if (state.face_id >= 0) ++triangle_contact_ticks;
+            max_ground_snap_error = std::max(
+                max_ground_snap_error, std::abs(state.pos_z - state.ground_z));
+        }
     }
 
     std::cout << std::fixed << std::setprecision(4)
@@ -157,9 +171,15 @@ void test_c2_ramp_and_3d_contact(const std::filesystem::path& dat_path) {
               << " z_range=[" << min_z << "," << max_z << "]"
               << " final_face_id=" << state.face_id
               << " max_pitch=" << max_abs_pitch
-              << " max_roll=" << max_abs_roll << '\n';
+              << " max_roll=" << max_abs_roll
+              << " grounded_ticks=" << grounded_ticks
+              << " triangle_contact_ticks=" << triangle_contact_ticks
+              << " max_ground_snap_error=" << max_ground_snap_error << '\n';
     assert(max_z > min_z + 0.01);
     assert(max_abs_pitch > 0.001 || max_abs_roll > 0.001);
+    assert(grounded_ticks > 0U);
+    assert(triangle_contact_ticks > 0U);
+    assert(max_ground_snap_error == 0.0);
 }
 
 int dump_sim_csv(const std::filesystem::path& dat_path,
@@ -214,6 +234,76 @@ int dump_sim_csv(const std::filesystem::path& dat_path,
     return 0;
 }
 
+int dump_seeded_sim_csv(const std::filesystem::path& dat_path,
+                        std::size_t model_idx,
+                        const std::filesystem::path& seed_csv,
+                        const std::filesystem::path& inputs_csv,
+                        const std::filesystem::path& out_csv) {
+    const auto raw = read_course_payload(dat_path, 0U);
+    const auto parsed = formats::decode_asphalt_duell_course_payload(raw);
+    const auto* payload =
+        std::get_if<formats::AsphaltDuellCoursePayloadView>(&parsed);
+    if (!payload) return 1;
+    const auto world =
+        simulation::CourseCollisionWorld::from_course_payload(*payload);
+    const auto params =
+        simulation::OriginalVehicleParameters::from_model_index(model_idx);
+    simulation::SkidMarkPool skid_marks;
+    auto state = simulation::canonical_a1_initial_state();
+
+    std::ifstream seed_file(seed_csv);
+    std::string seed_line;
+    if (!seed_file || !std::getline(seed_file, seed_line)) return 2;
+    std::replace(seed_line.begin(), seed_line.end(), ',', ' ');
+    std::istringstream seed_stream(seed_line);
+    std::uint64_t initial_tick = 0U;
+    unsigned grip = 1U;
+    unsigned airborne = 0U;
+    float initial_steer = 0.0F;
+    float initial_throttle = 0.0F;
+    if (!(seed_stream >> initial_tick >> state.pos_x >> state.pos_y >> state.pos_z
+          >> state.vel_x >> state.vel_y >> state.vel_z >> state.yaw
+          >> state.forward_x >> state.forward_y >> state.forward_z
+          >> grip >> airborne >> initial_steer >> initial_throttle)) {
+        return 3;
+    }
+    state.tick = initial_tick;
+    state.ground_z = state.pos_z;
+    state.grip_state = static_cast<std::uint8_t>(grip != 0U);
+    state.airborne_flag = static_cast<std::uint8_t>(airborne != 0U);
+    state.contact_state = airborne != 0U
+        ? simulation::GroundContactState::airborne
+        : simulation::GroundContactState::on_ground;
+    state.ctrl_steer = initial_steer;
+    state.ctrl_throttle = initial_throttle;
+
+    std::ifstream in_file(inputs_csv);
+    std::ofstream out_file(out_csv);
+    if (!in_file || !out_file) return 4;
+    out_file << "tick,pos_x,pos_y,pos_z,speed,vel_x,vel_y,vel_z,heading_rad,grip,slip,skid_count,barrier\n";
+    out_file << std::fixed << std::setprecision(8);
+
+    std::uint32_t tick = 0;
+    float steer = 0.0F;
+    float throttle = 0.0F;
+    char comma1 = ',';
+    char comma2 = ',';
+    while (in_file >> tick >> comma1 >> steer >> comma2 >> throttle) {
+        if (!simulation::step_original_vehicle(
+                state, {steer, throttle, 0U}, params, world, &skid_marks, true)) {
+            return 5;
+        }
+        out_file << tick << ',' << state.pos_x << ',' << state.pos_y << ','
+                 << state.pos_z << ',' << state.speed_2d << ',' << state.vel_x
+                 << ',' << state.vel_y << ',' << state.vel_z << ','
+                 << state.yaw << ',' << static_cast<unsigned>(state.grip_state)
+                 << ',' << state.slip_ratio << ','
+                 << skid_marks.segments().size() << ','
+                 << (state.barrier_collided_this_tick ? 1 : 0) << '\n';
+    }
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -227,6 +317,14 @@ int main(int argc, char** argv) {
             std::stod(argv[7]),
             std::filesystem::path(argv[8]),
             std::filesystem::path(argv[9]));
+    }
+    if (argc == 7 && std::string_view(argv[1]) == "--dump-seeded-sim-csv") {
+        return dump_seeded_sim_csv(
+            std::filesystem::path(argv[2]),
+            static_cast<std::size_t>(std::stoul(argv[3])),
+            std::filesystem::path(argv[4]),
+            std::filesystem::path(argv[5]),
+            std::filesystem::path(argv[6]));
     }
     const std::filesystem::path dat_path =
         (argc > 1) ? std::filesystem::path(argv[1])

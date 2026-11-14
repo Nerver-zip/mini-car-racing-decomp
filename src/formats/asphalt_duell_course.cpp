@@ -11,6 +11,9 @@ constexpr std::size_t word_size = sizeof(std::uint32_t);
 constexpr std::size_t header_word_count = 8U;
 constexpr std::size_t geometry_prefix_offset = 0x100U;
 constexpr std::size_t geometry_data_offset = 0x104U;
+constexpr std::size_t start_grid_end_offset =
+    0xc0U + asphalt_duell_course_start_slot_count * sizeof(float);
+static_assert(start_grid_end_offset <= geometry_data_offset);
 constexpr std::size_t opaque_metadata_prefix_size =
     asphalt_duell_course_metadata_word_count * word_size;
 constexpr std::uint32_t maximum_height_grid_dimension = 4096U;
@@ -149,6 +152,12 @@ std::optional<float> AsphaltDuellCoursePayloadView::height_sample(
     }
     return std::bit_cast<float>(read_u32_le(
         encoded, height_samples_offset + sample_index * word_size));
+}
+
+std::optional<AsphaltDuellCourseStartSlot>
+AsphaltDuellCoursePayloadView::start_slot(std::size_t index) const noexcept {
+    if (index >= start_grid.size()) return std::nullopt;
+    return start_grid[index];
 }
 
 std::optional<AsphaltDuellCoursePoint> AsphaltDuellCoursePayloadView::vertex(
@@ -302,6 +311,21 @@ AsphaltDuellCourseParseResult decode_asphalt_duell_course_payload(
                     table_end + word_size);
     }
 
+    constexpr std::size_t start_yaw_offset = 0xc0U;
+    // The preceding geometry-base check requires 0x104 bytes from this
+    // address; static_assert above proves the complete 0xe0 start block fits.
+    result.start_grid_offset = *geometry_base;
+    for (std::size_t slot = 0; slot < result.start_grid.size(); ++slot) {
+        const auto xyz_offset = *geometry_base + slot * 3U * word_size;
+        result.start_grid[slot].position = {
+            std::bit_cast<float>(read_u32_le(payload, xyz_offset)),
+            std::bit_cast<float>(read_u32_le(payload, xyz_offset + word_size)),
+            std::bit_cast<float>(read_u32_le(payload, xyz_offset + 2U * word_size)),
+        };
+        const auto yaw_offset = *geometry_base + start_yaw_offset + slot * word_size;
+        result.start_grid[slot].yaw =
+            std::bit_cast<float>(read_u32_le(payload, yaw_offset));
+    }
     result.opaque_prefix_record_count =
         read_u32_le(payload, *geometry_base + geometry_prefix_offset);
     result.opaque_prefix_records_offset = *geometry_base + geometry_data_offset;

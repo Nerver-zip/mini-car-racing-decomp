@@ -1,6 +1,6 @@
 ---
 title: "MCR-10 Course Contact and Collision Evidence"
-summary: "Static x86 inventory of FUN_004117c0, FUN_0044c4c0, FUN_00412ad0, FUN_00412190, FUN_0044cf80, and the course surface-parameter table at 0x44d070."
+summary: "Static x86 inventory of course contact queries, four transformed vehicle anchors, their XY bounds use, and the native grounding boundary."
 category: evidence
 status: current
 tags:
@@ -29,6 +29,84 @@ Called per tick from `FUN_004201b0` (`0x4204d4`–`0x4204e1`):
    - Calls `FUN_00412ad0(candidates, count, vertices, ebx)` for edge-motion clipping.
    - If `WORD PTR [edi+0x4] >= 0`, calls `FUN_00412190(candidates, count, vertices, ebx)` for ground-triangle height.
 4. Loops `ebp = 0 .. [esi+0x60c8] - 1` calling `FUN_0040a680` / `FUN_0040ef00` / `FUN_0040c840` / `FUN_00412650` for scene object/barrier collisions.
+
+## Vehicle anchors and ground-sampling boundary
+
+The following static instructions come from the same pinned executable SHA-256
+listed above. The procedure addresses are RVAs; instruction locations are VAs.
+
+- In the per-update active-driver loop, `FUN_004201b0` calls
+  `FUN_00408470` at VA `0x42027d`. `FUN_00408470` calls `FUN_00408590` at
+  `0x40852d`, then calls `FUN_00408230` at `0x408534` when the driver's
+  update flag at `+0x795` is set. Evidence: `ev_0c548ccd2b3502d12c08ee4de2803c6a9231444f8961c46616afb9e003014593`
+  and `ev_f0b5b57eb2efe7bdb5a61b7b64cb292bb8ac25eaf47c62658eb2283271e522c1`.
+- `FUN_00417830` scans model vertices and stores the first-coordinate extrema
+  at model `+0x5c/+0x94` and second-coordinate extrema at `+0x60/+0x7c`.
+  `FUN_004176d0` recenters vertex coordinates and two header values;
+  `FUN_00417ae0` copies payload header words 2 and 3 to model `+0x2b4/+0x2b8`.
+  `FUN_00417950` exports the extrema using `0.000390625` and those header
+  values using `0.1`. Evidence:
+  `ev_f9d0913b7149706612eff178e11183e4767b62bfff1ea9bc146f152af017aea5`,
+  `ev_8aee08cfd6ceb8f851f8c5afe2d9d5e24179993b2a26f4995670681346dcd2f9`,
+  `ev_6a08fff0e540600a31a81f68cbe98b79de6c82aa9f86abf2b79bafae8583d345`,
+  and `ev_414a5163c21a9c9e0c0cd67c4b4ee4eb2e6ca5dec7d33584511a6cffba8039aa`.
+- `FUN_00408110` maps the scaled model bounds and header-derived values to
+  driver fields `+0x7cc..+0x7dc`, including the `0.605` update scale.
+  `FUN_00408230` (RVA `0x8230`, body `0x408230–0x4083ed`) builds these four
+  local points:
+  `(+0x7d0 - +0x7dc, -+0x7d4, 0)`, `(+0x7d0 - +0x7dc, -+0x7d8, 0)`,
+  `(+0x7cc - +0x7dc, -+0x7d8, 0)`, and `(+0x7cc - +0x7dc, -+0x7d4, 0)`. It
+  applies X(roll=`+0x788`), Y(-pitch=`-+0x780`), then Z(yaw=`+0x770`),
+  applies uniform `0.7` scaling, adds driver origin `+0x6f8/+0x700/+0x708`,
+  and stores transformed XYZ points at `+0x8c4..+0x8f0` with 12-byte spacing.
+  Evidence: `ev_8263770255f6e07b2016c0f3d819a6c885a584ce849c7227da74e177e5595823`,
+  `ev_76d6ae573033010d81439a955988991978e5b64035c79555e877252fbf6e7cae`,
+  `ev_381a6b0d3902ea98c2efb943c61ab1991250f51591dc80d0f385504446024d`,
+  `ev_fce2f750e89c634b553b83c7693ead6a58ccde06599392ec1d1054a1a2648a0c`,
+  `ev_77eb80ec262e353f5a8a298dd1754dc40294aba2b7a1ebf91be3dcd4ad4e8de6`,
+  and earlier transform evidence `ev_72000992d52099ba1cf589eae4e7386b0ececda6cbe66ad5e6e0fab3bf01fb55`,
+  `ev_1a77e649ce9ad96ee3ca8db1d322074abac43e167cb84ed510d409fc2b6a84f9`,
+  and `ev_088c7ff1ed65d8db030d612010dfe19e5b7e68493c177866e3fa2773a889ce84`.
+- `FUN_004083f0` (RVA `0x83f0`) reads those anchors at VA `0x4083f4` and
+  reduces their first two coordinates to an XY AABB. Its loop advances by
+  `0x0c` and compares X/Y values; it does not read the four Z fields. That AABB
+  is passed to `FUN_0044c4c0` for candidate-face collection before
+  `FUN_0040a0a0` performs the driver's terrain/contact update. Evidence:
+  `ev_21691247e3ecc014c8197d2e93664cb626b45bec516b2797c057c98b7f42c33e` and
+  `ev_6c9244496f5c5a456f8141b3cf369ad41078dae4eb58df847f2f03ddf7a79128`.
+- `FUN_0040b460` reads the four anchor records beginning at driver `+0x8c4`
+  and passes their positions to `FUN_00424f80` / `FUN_00425010` for skid-mark
+  endpoint updates. Evidence:
+  `ev_b0369e16e1c36e74240d14506d6f44cd66446d23da9c1a37762b57ad277f8237`.
+- `FUN_0040a0a0` reads the driver's center coordinates `+0x700` and `+0x6f8`
+  at VAs `0x40a0e6` and `0x40a0f4` while testing candidate triangles. The
+  observed call path therefore uses a four-anchor XY bounds query and a
+  center-point height/contact query. It does not establish four independent
+  wheel-to-ground height samples.
+
+The active native `--drive` path derives four local points from the selected
+DAT model with `original_model_contact_anchors`, then applies the recovered
+transform in `transform_original_vehicle_contact_anchors`
+([original_physics.cpp](../../src/simulation/original_physics.cpp)). The
+transformed points provide the ground-query candidate XY AABB and native skid
+endpoints; the separate barrier broadphase still uses a center-radius bound.
+Callers without model geometry retain the older synthetic axle/track fallback
+for isolated tests. The native contact update still samples terrain at the
+chassis center; it does not solve four independent wheel heights. The
+transformation of supplied yaw/pitch/roll values is statically recovered, but
+the mapping from native `state.pitch` / `state.roll` evolution to original
+driver fields `+0x780` / `+0x788` remains unverified because the course
+slope-azimuth mapping is unresolved. The asset test checks finite anchors for
+all 104 model resources, and `original-physics` checks a synthetic model's
+local points, yaw/pitch/roll transforms, and active fixed-step use.
+The C2 native asset test also checks
+airborne flags, triangle-contact ticks, and `pos_z == ground_z` for grounded
+ticks. On the current local DAT it reports `grounded_ticks=600`,
+`triangle_contact_ticks=600`, and `max_ground_snap_error=0.0000`. Reproduce
+with `build/dev/mcr_original_differential_tests
+extracted/asphalt-duell/datfile.dat`. These checks do not compare transformed
+points with original runtime `+0x8c4` values or establish per-anchor ground
+heights, visible wheel attachment, or original parity.
 
 ## Observed spatial query (`FUN_0044c4c0`, RVA `0x4c4c0`)
 

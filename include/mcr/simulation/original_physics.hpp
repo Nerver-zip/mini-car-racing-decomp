@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
 
 #include <array>
@@ -22,6 +23,13 @@ struct OriginalSurfaceParameters {
     float throttle_factor{1.0F};
     float traction_factor{1.0F};
     float drag_factor{1.0F};
+};
+
+// Four local anchor points recovered from FUN_00417950, FUN_00408110, and
+// FUN_00408230. The original uses these for candidate-face bounds and skid
+// emission; their exact visual interpretation as wheel centers is unresolved.
+struct OriginalVehicleContactAnchors {
+    std::array<std::array<float, 3U>, 4U> local_points{};
 };
 
 struct CourseTriangleFace {
@@ -108,6 +116,9 @@ struct OriginalVehicleParameters {
     float aspect_scale{1.5F};
     float barrier_restitution{0.35F};
     float nominal_speed{1.70F};
+    // Filled from the selected DAT model in the active native drive path.
+    // Isolated physics tests may leave it empty and use the retained fallback.
+    std::optional<OriginalVehicleContactAnchors> model_contact_anchors;
 
     [[nodiscard]] static OriginalVehicleParameters from_model_index(
         std::size_t model_index,
@@ -134,6 +145,12 @@ struct SkidMarkSegment {
     std::int16_t lifetime{2400};
     std::uint8_t wheel_index{};
     bool dash_on{true};
+    // Renderer bookkeeping only; excluded from simulation replay digests.
+    std::uint64_t render_sequence{};
+    // Captured at the physics tick that emitted this line, so the renderer can
+    // preserve per-raster-record aging when several fixed steps share a frame.
+    std::uint64_t created_tick{};
+    std::int32_t surface_material{};
 };
 
 class SkidMarkPool {
@@ -141,14 +158,28 @@ public:
     void add_segment(const SkidMarkSegment& segment);
     void step_lifetimes(std::int16_t elapsed_ticks = 1);
     void clear() noexcept;
+    // Renderer event queue, separate from the bounded replay-visible segment
+    // history. Taking it does not alter simulation state or replay digests.
+    [[nodiscard]] std::vector<SkidMarkSegment> take_emitted_segments() noexcept;
 
     [[nodiscard]] const std::vector<SkidMarkSegment>& segments() const noexcept {
         return segments_;
     }
+    [[nodiscard]] std::uint32_t rng_state() const noexcept {
+        return rng_state_;
+    }
+    [[nodiscard]] std::uint64_t render_generation() const noexcept {
+        return render_generation_;
+    }
 
 private:
     std::vector<SkidMarkSegment> segments_;
+    std::vector<SkidMarkSegment> pending_segments_;
+    // Native-only deterministic stream; the original skid pool uses the shared
+    // DAT_00470c4c stream and draws from other engine subsystems as well.
     std::uint32_t rng_state_{0x13579BDFU};
+    std::uint64_t next_render_sequence_{};
+    std::uint64_t render_generation_{};
 };
 
 enum class GroundContactState : std::uint8_t {
@@ -203,7 +234,7 @@ struct OriginalVehicleState {
     std::int32_t face_id{-1};
     std::uint8_t face_flags{};
 
-    // Timers & 4-wheel 3D positions (+0x8c4)
+    // Timers & transformed four-point contact/skid anchors (+0x8c4).
     std::int32_t recovery_timer{};
     double recovery_alpha{};
     std::array<std::array<double, 3U>, 4U> wheel_positions{};
@@ -215,6 +246,30 @@ struct OriginalVehicleState {
 };
 
 [[nodiscard]] OriginalVehicleState canonical_a1_initial_state() noexcept;
+
+// Reproduces the bounded course-slot/model-bound part of the original race
+// initializer: FUN_0040c100 copies the slot pose, then FUN_0040d440 subtracts
+// the model's +0x80c half-extent along the yaw vector. The extent is derived
+// from the model's second-coordinate bounds as in FUN_00417950/FUN_00408110.
+[[nodiscard]] float original_model_start_half_extent(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+// FUN_00408110 stores the scaled midpoint of the same recentered Y bounds at
+// driver +0x7dc. This camera anchor scalar is model data, not a raster scale.
+[[nodiscard]] float original_model_start_camera_center(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+[[nodiscard]] std::optional<OriginalVehicleContactAnchors>
+original_model_contact_anchors(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+[[nodiscard]] OriginalVehicleState make_original_vehicle_start_state(
+    const formats::AsphaltDuellCourseStartSlot& slot,
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+
+// Applies FUN_00408230's Rz(yaw) * Ry(-pitch) * Rx(roll), 0.7 scale, and
+// driver-origin translation to the four model-local anchors.
+[[nodiscard]] std::array<std::array<double, 3U>, 4U>
+transform_original_vehicle_contact_anchors(
+    const OriginalVehicleState& state,
+    const OriginalVehicleContactAnchors& anchors) noexcept;
 
 // Executes one 120 Hz tick following the FUN_004201b0 sequence:
 // 1. FUN_00408590 dynamics (ICR full-grip vs 1.3x sliding, slope drive, drag, gravity)

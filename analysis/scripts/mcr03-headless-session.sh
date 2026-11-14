@@ -82,6 +82,8 @@ case "${1:-}" in
       -o "/proc/self/fd/$trace_fd" \
       env WINEDEBUG=+file,+process,+ddraw wine explorer /desktop=mcr03,640x480 'Y:\AsphaltDuell.exe' >&"$wine_fd" 2>&1 &
     game_pid=$!
+    python3 -c 'import time; print(time.monotonic_ns())' \
+      >"$MCR03_RUN_DIR/action-clock-start-monotonic-ns"
     (
       exec {trace_fd}>&- {wine_fd}>&-
       sleep_pid=""

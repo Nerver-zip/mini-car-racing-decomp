@@ -102,9 +102,9 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertIn("--wait-for-green-start must be from 1 through 60 seconds", result.stderr)
 
     def test_scheduled_capture_is_bounded_before_setup(self):
-        result = self.run_runner("--capture-at", "161", "/not-a-disc")
+        result = self.run_runner("--capture-at", "181", "/not-a-disc")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("--capture-at delay must be at most 160 seconds", result.stderr)
+        self.assertIn("--capture-at delay must be at most 180 seconds", result.stderr)
         self.assertFalse(self.marker.exists())
 
     def test_capture_burst_count_is_bounded_before_setup(self):

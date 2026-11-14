@@ -1,0 +1,409 @@
+#include "mcr/app/native_original_drive_loop.hpp"
+
+#include "mcr/simulation/vehicle_simulation.hpp"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+
+namespace mcr::app {
+namespace {
+
+enum Key : std::size_t { w, up, s, down, a, left, d, right, key_count };
+
+[[nodiscard]] bool set_key(std::array<bool, key_count>& keys,
+                           SDL_Keycode code, bool value) noexcept {
+    std::optional<Key> key;
+    switch (code) {
+    case SDLK_W: key = w; break;
+    case SDLK_UP: key = up; break;
+    case SDLK_S: key = s; break;
+    case SDLK_DOWN: key = down; break;
+    case SDLK_A: key = a; break;
+    case SDLK_LEFT: key = left; break;
+    case SDLK_D: key = d; break;
+    case SDLK_RIGHT: key = right; break;
+    default: return false;
+    }
+    const auto index = static_cast<std::size_t>(*key);
+    const bool changed = keys[index] != value;
+    keys[index] = value;
+    return changed;
+}
+
+[[nodiscard]] simulation::OriginalVehicleInput make_input(
+    const std::array<bool, key_count>& keys) noexcept {
+    const bool turn_left = keys[a] || keys[left];
+    const bool turn_right = keys[d] || keys[right];
+    return {
+        .steering = turn_left == turn_right ? 0.0F
+                    : turn_left ? 1.0F : -1.0F,
+        .throttle = (keys[w] || keys[up]) ? 1.0F
+                    : (keys[s] || keys[down]) ? -1.0F : 0.0F,
+        .buttons = 0U,
+    };
+}
+
+[[nodiscard]] bool same_input(simulation::OriginalVehicleInput a,
+                              simulation::OriginalVehicleInput b) noexcept {
+    return a.steering == b.steering && a.throttle == b.throttle &&
+           a.buttons == b.buttons;
+}
+
+void write_replay(const std::filesystem::path& path,
+                  const simulation::OriginalVehicleReplay& replay) {
+    if (!path.parent_path().empty()) {
+        std::filesystem::create_directories(path.parent_path());
+    }
+    const auto encoded = simulation::serialize_original_vehicle_replay(replay);
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    if (!file) throw std::runtime_error("could not create original replay: " + path.string());
+    file.write(encoded.data(), static_cast<std::streamsize>(encoded.size()));
+    if (!file) throw std::runtime_error("could not write original replay: " + path.string());
+}
+
+[[nodiscard]] simulation::OriginalVehicleReplayCheckpoint make_checkpoint(
+    const simulation::OriginalVehicleState& state,
+    const simulation::SkidMarkPool& skidmarks) noexcept {
+    return {state.tick,
+            simulation::original_vehicle_state_digest(state),
+            simulation::original_vehicle_skidmark_digest(skidmarks)};
+}
+
+void write_telemetry(std::ostream& out,
+                     const simulation::OriginalVehicleState& state,
+                     const simulation::SkidMarkPool& skidmarks,
+                     simulation::OriginalVehicleInput input) {
+    out << state.tick << ',' << input.steering << ',' << input.throttle << ','
+        << state.pos_x << ',' << state.pos_y << ',' << state.pos_z << ','
+        << state.vel_x << ',' << state.vel_y << ',' << state.vel_z << ','
+        << state.yaw << ',' << state.pitch << ',' << state.roll << ','
+        << state.speed << ',' << state.grip_state << ','
+        << static_cast<unsigned>(state.contact_state) << ','
+        << state.face_id << ',' << state.surface_index << ','
+        << (state.barrier_collided_this_tick ? 1 : 0) << ','
+        << skidmarks.segments().size() << '\n';
+    if (!out) throw std::runtime_error("failed writing original drive telemetry");
+}
+
+} // namespace
+
+int run_native_original_drive_loop(
+    SDL_Window* window,
+    OriginalVehicleDriveContext context,
+    NativeOriginalDriveLoopCallbacks callbacks,
+    NativeOriginalDriveLoopOptions options) {
+    if (window == nullptr || !callbacks.update_scene || !callbacks.render) {
+        throw std::invalid_argument(
+            "original drive loop requires a window and scene/render callbacks");
+    }
+    if (options.record_trace_path && options.playback_replay) {
+        throw std::invalid_argument("recording and playing an original replay cannot be combined");
+    }
+    if (options.playback_live_clock && !options.playback_replay) {
+        throw std::invalid_argument("live original replay requires a replay trace");
+    }
+
+    simulation::OriginalVehicleState state = context.initial_state;
+    simulation::SkidMarkPool skidmarks;
+    std::optional<simulation::OriginalVehicleReplayResult> expected_playback;
+    if (options.playback_replay) {
+        const simulation::OriginalVehicleReplayEnvironment environment{
+            context.identity, context.initial_state, context.parameters,
+            &context.collision_world};
+        expected_playback = simulation::run_original_vehicle_replay(
+            *options.playback_replay, environment);
+        if (!*expected_playback) {
+            throw std::invalid_argument(
+                "original replay validation failed (error=" +
+                std::to_string(static_cast<unsigned>(expected_playback->error)) +
+                ", tick=" + std::to_string(expected_playback->failure_tick) + ")");
+        }
+    }
+
+    simulation::OriginalVehicleReplay recording;
+    recording.identity = context.identity;
+    recording.parameters = context.parameters;
+    recording.initial_state_digest =
+        simulation::original_vehicle_state_digest(state);
+    recording.fixed_step_seconds = simulation::kOriginalTimestepSeconds;
+
+    std::ofstream telemetry;
+    if (options.diagnostic_trace_path) {
+        if (!options.diagnostic_trace_path->parent_path().empty()) {
+            std::filesystem::create_directories(
+                options.diagnostic_trace_path->parent_path());
+        }
+        telemetry.open(*options.diagnostic_trace_path,
+                       std::ios::out | std::ios::trunc);
+        if (!telemetry) {
+            throw std::runtime_error("could not create original telemetry: " +
+                                     options.diagnostic_trace_path->string());
+        }
+        telemetry << "tick,input_steering,input_throttle,pos_x,pos_y,pos_z,"
+                     "vel_x,vel_y,vel_z,yaw,pitch,roll,speed,grip,contact,"
+                     "face_id,surface_index,barrier_collision,skid_segments\n";
+    }
+
+    simulation::FixedStepClock clock;
+    std::array<bool, key_count> keys{};
+    simulation::OriginalVehicleInput applied_input{};
+    simulation::OriginalVehicleInput replay_input{};
+    std::size_t transition_index{};
+    std::size_t reset_index{};
+    std::size_t checkpoint_index{};
+    std::uint64_t processed_steps{};
+    std::uint64_t scene_updates{};
+    std::uint64_t rendered_frames{};
+    auto previous_frame = std::chrono::steady_clock::now();
+    const auto start_time = previous_frame;
+    bool running = true;
+    bool scene_changed = true;
+    const bool context_changes_allowed =
+        !options.record_trace_path && !options.playback_replay &&
+        !options.diagnostic_trace_path;
+
+    auto reset_at_current_tick = [&] {
+        if (!options.playback_replay) return;
+        const auto& resets = options.playback_replay->reset_events;
+        while (reset_index < resets.size() &&
+               resets[reset_index].tick == state.tick) {
+            const auto session_tick = state.tick;
+            state = context.initial_state;
+            state.tick = session_tick;
+            skidmarks.clear();
+            replay_input = {};
+            applied_input = {};
+            ++reset_index;
+            scene_changed = true;
+        }
+    };
+    auto check_playback_checkpoint = [&] {
+        if (!options.playback_replay) return;
+        const auto& checkpoints = options.playback_replay->checkpoints;
+        if (checkpoint_index < checkpoints.size() &&
+            checkpoints[checkpoint_index].tick == state.tick) {
+            const auto actual = make_checkpoint(state, skidmarks);
+            if (actual.state_digest != checkpoints[checkpoint_index].state_digest ||
+                actual.skidmark_digest != checkpoints[checkpoint_index].skidmark_digest) {
+                throw std::runtime_error("original replay checkpoint mismatch at tick " +
+                                         std::to_string(state.tick));
+            }
+            ++checkpoint_index;
+        }
+    };
+
+    reset_at_current_tick();
+    check_playback_checkpoint();
+    callbacks.update_scene(state, skidmarks);
+    ++scene_updates;
+    if (options.playback_replay) {
+        std::cout << "original_replay=mode="
+                  << (options.playback_live_clock ? "live_clocked" : "trace_paced")
+                  << " steps=" << options.playback_replay->step_count
+                  << " start_tick=" << state.tick << '\n';
+    } else {
+        std::cout << "original_drive_controls=W/Up accelerate; S/Down brake/reverse; "
+                     "A/Left steer left; D/Right steer right; R reset; Esc exit\n";
+    }
+
+    while (running) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            switch (event.type) {
+            case SDL_EVENT_QUIT:
+                running = false;
+                break;
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+                keys.fill(false);
+                break;
+            case SDL_EVENT_KEY_DOWN:
+                if (event.key.key == SDLK_ESCAPE) {
+                    running = false;
+                } else if (!options.playback_replay && event.key.key == SDLK_R &&
+                           !event.key.repeat) {
+                    const auto session_tick = state.tick;
+                    state = context.initial_state;
+                    state.tick = session_tick;
+                    skidmarks.clear();
+                    keys.fill(false);
+                    applied_input = {};
+                    if (options.record_trace_path &&
+                        (recording.reset_events.empty() ||
+                         recording.reset_events.back().tick != session_tick)) {
+                        recording.reset_events.push_back({session_tick});
+                    }
+                    if (!recording.checkpoints.empty() &&
+                        recording.checkpoints.back().tick == session_tick) {
+                        recording.checkpoints.back() = make_checkpoint(state, skidmarks);
+                    }
+                    clock.reset();
+                    previous_frame = std::chrono::steady_clock::now();
+                    scene_changed = true;
+                } else if (!options.playback_replay && !event.key.repeat &&
+                           !set_key(keys, event.key.key, true) &&
+                           callbacks.on_key_down) {
+                    auto next_context = callbacks.on_key_down(
+                        event.key.key, context_changes_allowed);
+                    if (next_context && context_changes_allowed) {
+                        const auto session_tick = state.tick;
+                        context = std::move(*next_context);
+                        context.initial_state.tick = session_tick;
+                        state = context.initial_state;
+                        skidmarks.clear();
+                        keys.fill(false);
+                        applied_input = {};
+                        clock.reset();
+                        previous_frame = std::chrono::steady_clock::now();
+                        scene_changed = true;
+                        std::cout << "original_drive_context=course="
+                                  << context.identity.course_resource_id
+                                  << " vehicle_resource="
+                                  << context.identity.vehicle_resource_id
+                                  << " model=" << context.identity.model_index
+                                  << " variant=" << context.identity.variant
+                                  << " tick=" << state.tick << '\n';
+                    }
+                }
+                break;
+            case SDL_EVENT_KEY_UP:
+                (void)set_key(keys, event.key.key, false);
+                break;
+            case SDL_EVENT_WINDOW_RESTORED:
+            case SDL_EVENT_WINDOW_SHOWN:
+            case SDL_EVENT_WINDOW_EXPOSED:
+                scene_changed = true;
+                break;
+            default:
+                break;
+            }
+        }
+        if (!running) break;
+        reset_at_current_tick();
+        if (options.playback_replay &&
+            processed_steps >= options.playback_replay->step_count) break;
+
+        const auto frame_time = std::chrono::steady_clock::now();
+        const auto elapsed_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            frame_time - previous_frame).count();
+        previous_frame = frame_time;
+        auto step_count = clock.advance(elapsed_ns).steps;
+        const auto input_now = make_input(keys);
+        if (options.playback_replay) {
+            const auto remaining = options.playback_replay->step_count - processed_steps;
+            if (options.playback_live_clock) {
+                step_count = static_cast<std::uint32_t>(
+                    std::min<std::uint64_t>(remaining, step_count));
+            } else {
+                step_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(
+                    remaining, simulation::FixedStepClock::maximum_steps_per_frame));
+            }
+        }
+
+        for (std::uint32_t step = 0; step < step_count; ++step) {
+            simulation::OriginalVehicleInput input = input_now;
+            if (options.playback_replay) {
+                const auto& transitions = options.playback_replay->input_transitions;
+                while (transition_index < transitions.size() &&
+                       transitions[transition_index].tick == state.tick) {
+                    replay_input = transitions[transition_index].input;
+                    ++transition_index;
+                }
+                input = replay_input;
+            } else if (options.record_trace_path &&
+                       !same_input(input, applied_input)) {
+                recording.input_transitions.push_back({state.tick, input});
+                applied_input = input;
+            }
+            if (!simulation::step_original_vehicle(
+                    state, input, context.parameters, context.collision_world,
+                    &skidmarks, true)) {
+                throw std::runtime_error("original physics rejected a fixed step");
+            }
+            skidmarks.step_lifetimes(1);
+            ++processed_steps;
+            if (telemetry.is_open()) write_telemetry(telemetry, state, skidmarks, input);
+            if (options.record_trace_path && state.tick % 120U == 0U) {
+                recording.checkpoints.push_back(make_checkpoint(state, skidmarks));
+            }
+            reset_at_current_tick();
+            check_playback_checkpoint();
+            if (callbacks.on_step) {
+                callbacks.on_step(state, skidmarks);
+            } else {
+                (void)skidmarks.take_emitted_segments();
+            }
+            scene_changed = true;
+        }
+
+        if (scene_changed) {
+            callbacks.update_scene(state, skidmarks);
+            ++scene_updates;
+            scene_changed = false;
+        }
+        const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+            frame_time - start_time).count();
+        if (elapsed_ms >= 0 && elapsed_ms % 250 < 17) {
+            std::ostringstream title;
+            title << "Asphalt Duell Original Drive | speed "
+                  << std::fixed << std::setprecision(2) << state.speed_2d
+                  << " | tick " << state.tick;
+            (void)SDL_SetWindowTitle(window, title.str().c_str());
+        }
+        callbacks.render(state, skidmarks);
+        ++rendered_frames;
+        int swap_interval{};
+        if (!SDL_GL_GetSwapInterval(&swap_interval) || swap_interval == 0) {
+            SDL_Delay(1);
+        }
+    }
+
+    if (options.playback_replay) {
+        const auto& expected = *expected_playback;
+        if (processed_steps == options.playback_replay->step_count &&
+            (simulation::original_vehicle_state_digest(state) !=
+                 simulation::original_vehicle_state_digest(expected.final_state) ||
+             simulation::original_vehicle_skidmark_digest(skidmarks) !=
+                 simulation::original_vehicle_skidmark_digest(expected.final_skidmarks))) {
+            throw std::runtime_error("original replay final state disagrees with deterministic replay");
+        }
+        std::cout << "original_replay_playback=steps=" << processed_steps
+                  << " expected=" << options.playback_replay->step_count
+                  << " status=" << (processed_steps == options.playback_replay->step_count
+                                          ? "verified" : "interrupted") << '\n';
+    }
+    if (options.record_trace_path) {
+        recording.step_count = state.tick - context.initial_state.tick;
+        if (recording.checkpoints.empty() ||
+            recording.checkpoints.back().tick != state.tick) {
+            recording.checkpoints.push_back(make_checkpoint(state, skidmarks));
+        }
+        write_replay(*options.record_trace_path, recording);
+        std::cout << "original_replay_recorded=" << options.record_trace_path->string()
+                  << " steps=" << recording.step_count
+                  << " inputs=" << recording.input_transitions.size()
+                  << " resets=" << recording.reset_events.size()
+                  << " checkpoints=" << recording.checkpoints.size() << '\n';
+    }
+    if (telemetry.is_open()) {
+        telemetry.flush();
+        if (!telemetry) throw std::runtime_error("failed flushing original telemetry");
+        std::cout << "original_drive_telemetry="
+                  << options.diagnostic_trace_path->string() << '\n';
+    }
+    if (options.collect_diagnostics) {
+        std::cout << "original_drive_perf=frames=" << rendered_frames
+                  << " scene_updates=" << scene_updates
+                  << " ticks=" << processed_steps
+                  << " final_tick=" << state.tick
+                  << " skid_segments=" << skidmarks.segments().size() << '\n';
+    }
+    return 0;
+}
+
+} // namespace mcr::app

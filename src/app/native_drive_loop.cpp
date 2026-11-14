@@ -148,9 +148,9 @@ void write_motion_sample(std::ostream& output,
 
 } // namespace
 
-int run_native_drive_loop(SDL_Window* window,
-                          NativeDriveLoopCallbacks callbacks,
-                          NativeDriveLoopOptions options) {
+int run_native_legacy_drive_loop(SDL_Window* window,
+                                 NativeLegacyDriveLoopCallbacks callbacks,
+                                 NativeLegacyDriveLoopOptions options) {
     if (window == nullptr || !callbacks.update_scene || !callbacks.render) {
         throw std::invalid_argument("native drive loop requires a window and callbacks");
     }

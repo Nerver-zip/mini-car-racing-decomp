@@ -1,6 +1,6 @@
 ---
 title: "Fidelity Verification Methodology"
-summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and the current MCR-06 vehicle, MCR-07 course, and MCR-09 driving fidelity boundaries. Consult it before claiming that anything matches the original."
+summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and current MCR-06, MCR-07, MCR-09, and MCR-10 fidelity boundaries. Consult it before claiming that anything matches the original."
 category: methodology
 status: current
 tags:
@@ -67,6 +67,28 @@ Put the method, inputs, binary hashes, run identity and result in an
 Update the row in [FUNCTION_MAP.md](FUNCTION_MAP.md) and any
 [deviation](DEVIATIONS.md) the comparison reveals. Report divergences; do not
 hide them.
+
+## MCR-10 skid raster record boundary
+
+Static x86 evidence for pinned `AsphaltDuell.exe`
+(`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`)
+establishes a 5,000-entry 2×2 raster-record pool, the shared 15-bit random
+recurrence, per-record lifetime `3600 + floor(600*r/32767)`, RGB565 mark color
+`0x2104`, and the final 1,200-tick fade. Native helper tests now cover those
+bounded formulas, replacement order, expiry, and mask composition; the viewer
+ingests line emissions per fixed simulation step.
+
+The helper checks give a bounded **PASS** for the statically specified line
+walk, mask handling, lifetimes and compositing, not observational equivalence.
+One narrower behavior is a known **FAIL**: native `NativeSkidRasterPool` has a
+private zero-seeded LCG, while the original draws from global
+`DAT_00470c4c`, which has non-skid callers too. The resulting per-race random
+sequence and pixel effect have not been measured. The first per-wheel phase,
+live span table and destination surface at original composition time remain
+unresolved, and no synchronized low-traction original/native capture exists;
+full runtime visual parity is **UNVERIFIED**. See the
+[MCR-10 QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md) and
+[vehicle-physics evidence](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md).
 
 ## MCR-08 provisional composition
 
