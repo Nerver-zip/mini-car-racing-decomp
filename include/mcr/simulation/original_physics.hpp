@@ -129,7 +129,7 @@ struct OriginalVehicleParameters {
 struct OriginalVehicleInput {
     // Normalized controls matching FUN_0040d2b0:
     // throttle in [-1, 1] (+1 forward, -1 brake/reverse)
-    // steering in [-1, 1] (+1 left, -1 right per Asphalt Duell FUN_00408590)
+    // steering in [-1, 1] (-1 left, +1 right per Asphalt Duell FUN_00447f50 / FUN_00408590)
     float steering{};
     float throttle{};
     std::uint32_t buttons{};

@@ -927,14 +927,12 @@ bool step_original_vehicle(
         state.slip_ratio = 0.0F;
     } else {
         // Branch B: Sliding / Airborne dynamics (0x40913e..0x4093eb).
-        double horiz_speed = std::hypot(state.vel_x, state.vel_y);
-        if (state.vel_x * state.forward_x + state.vel_y * state.forward_y < 0.0) {
-            horiz_speed = -horiz_speed;
-        }
+        // Unlike Branch A (0x408fbe), [esi+0x730] stays unsigned (state.speed >= 0);
+        // reverse sign is applied once via throttle_dir ([esi+0x7a4]) at 0x4091b8.
         if (std::abs(delta) > 1e-7 && state.airborne_flag == 0U) {
             const double radius = wheelbase / delta;
             double d_yaw =
-                (horiz_speed * kInvDiv / radius) * kSlideYawMultiplier;
+                (state.speed * kInvDiv / radius) * kSlideYawMultiplier;
             if (ctrl_throttle_eff > 0.0) {
                 state.throttle_dir = 0U;
             } else if (ctrl_throttle_eff < 0.0) {

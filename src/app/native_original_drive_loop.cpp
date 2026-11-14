@@ -38,15 +38,9 @@ enum Key : std::size_t { w, up, s, down, a, left, d, right, key_count };
 
 [[nodiscard]] simulation::OriginalVehicleInput make_input(
     const std::array<bool, key_count>& keys) noexcept {
-    const bool turn_left = keys[a] || keys[left];
-    const bool turn_right = keys[d] || keys[right];
-    return {
-        .steering = turn_left == turn_right ? 0.0F
-                    : turn_left ? 1.0F : -1.0F,
-        .throttle = (keys[w] || keys[up]) ? 1.0F
-                    : (keys[s] || keys[down]) ? -1.0F : 0.0F,
-        .buttons = 0U,
-    };
+    return map_drive_keys_to_original_input(
+        keys[a] || keys[left], keys[d] || keys[right],
+        keys[w] || keys[up], keys[s] || keys[down]);
 }
 
 [[nodiscard]] bool same_input(simulation::OriginalVehicleInput a,
@@ -92,6 +86,20 @@ void write_telemetry(std::ostream& out,
 }
 
 } // namespace
+
+simulation::OriginalVehicleInput map_drive_keys_to_original_input(
+    bool turn_left,
+    bool turn_right,
+    bool accelerate,
+    bool brake_or_reverse) noexcept {
+    return {
+        .steering = turn_left == turn_right ? 0.0F
+                    : turn_left ? -1.0F : 1.0F,
+        .throttle = accelerate == brake_or_reverse ? 0.0F
+                    : accelerate ? 1.0F : -1.0F,
+        .buttons = 0U,
+    };
+}
 
 int run_native_original_drive_loop(
     SDL_Window* window,

@@ -353,6 +353,55 @@ void test_airborne_landing_on_flat_plane() {
     assert(landed);
 }
 
+void test_steering_direction_forward_and_reverse_two_models() {
+    const auto world = CourseCollisionWorld::flat_plane();
+    for (const std::size_t model_index : {0U, 2U}) {
+        const auto params = OriginalVehicleParameters::from_model_index(model_index);
+
+        // Forward + Left (-1.0F): yaw increases (CCW / left on screen),
+        // visual_steer_angle > 0, and car moves toward -X when starting at yaw=pi/2.
+        auto left_fwd = canonical_a1_initial_state();
+        const double start_x = left_fwd.pos_x;
+        const double start_yaw = left_fwd.yaw;
+        for (int i = 0; i < 60; ++i) {
+            assert(step_original_vehicle(left_fwd, {-1.0F, 1.0F, 0U}, params, world));
+        }
+        assert(left_fwd.visual_steer_angle > 0.0F);
+        assert(left_fwd.yaw > start_yaw);
+        assert(left_fwd.pos_x < start_x);
+
+        // Forward + Right (+1.0F): yaw decreases (CW / right on screen),
+        // visual_steer_angle < 0, and car moves toward +X when starting at yaw=pi/2.
+        auto right_fwd = canonical_a1_initial_state();
+        for (int i = 0; i < 60; ++i) {
+            assert(step_original_vehicle(right_fwd, {1.0F, 1.0F, 0U}, params, world));
+        }
+        assert(right_fwd.visual_steer_angle < 0.0F);
+        assert(right_fwd.yaw < start_yaw);
+        assert(right_fwd.pos_x > start_x);
+
+        // Reverse + Left (-1.0F): visual_steer_angle > 0, and backing up
+        // while steered left decreases yaw (nose swings right, rear backs left).
+        auto left_rev = canonical_a1_initial_state();
+        for (int i = 0; i < 60; ++i) {
+            assert(step_original_vehicle(left_rev, {-1.0F, -1.0F, 0U}, params, world));
+        }
+        assert(left_rev.signed_speed < 0.0F);
+        assert(left_rev.visual_steer_angle > 0.0F);
+        assert(left_rev.yaw < start_yaw);
+
+        // Reverse + Right (+1.0F): visual_steer_angle < 0, and backing up
+        // while steered right increases yaw (nose swings left, rear backs right).
+        auto right_rev = canonical_a1_initial_state();
+        for (int i = 0; i < 60; ++i) {
+            assert(step_original_vehicle(right_rev, {1.0F, -1.0F, 0U}, params, world));
+        }
+        assert(right_rev.signed_speed < 0.0F);
+        assert(right_rev.visual_steer_angle < 0.0F);
+        assert(right_rev.yaw > start_yaw);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -362,6 +411,7 @@ int main() {
     test_drift_grip_loss_recovery_and_skid_marks();
         test_skid_pool_capacity_cap();
     test_airborne_landing_on_flat_plane();
+    test_steering_direction_forward_and_reverse_two_models();
     std::cout << "original_physics_test passed\n";
     return 0;
 }

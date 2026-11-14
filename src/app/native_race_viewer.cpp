@@ -1222,7 +1222,7 @@ int run(const Options& options) {
         legacy_callbacks.on_step = [&](const simulation::VehicleInput& in,
                                 std::uint64_t /*tick*/) {
             const simulation::OriginalVehicleInput orig_in{
-                static_cast<float>(in.steering),
+                static_cast<float>(-in.steering),
                 static_cast<float>(in.throttle - in.brake_or_reverse),
                 0U,
             };

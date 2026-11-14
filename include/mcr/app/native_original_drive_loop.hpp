@@ -41,6 +41,14 @@ struct NativeOriginalDriveLoopOptions {
     bool playback_live_clock{};
 };
 
+// Maps held drive controls to OriginalVehicleInput using Asphalt Duell's
+// FUN_00447f50 / FUN_0040d2b0 sign convention (-1.0 left, +1.0 right).
+[[nodiscard]] simulation::OriginalVehicleInput map_drive_keys_to_original_input(
+    bool turn_left,
+    bool turn_right,
+    bool accelerate,
+    bool brake_or_reverse) noexcept;
+
 // Owns the single active OriginalVehicleState used for simulation, replay,
 // checkpoints, telemetry and rendered tick capture.
 [[nodiscard]] int run_native_original_drive_loop(
