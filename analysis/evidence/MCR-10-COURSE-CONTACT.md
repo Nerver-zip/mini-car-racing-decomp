@@ -130,3 +130,37 @@ heights, visible wheel attachment, or original parity.
 - `FUN_0040a0a0` computes the downhill slope velocity term as `-(cos(slope_azimuth) * vel_x + sin(slope_azimuth) * vel_y) * slope_magnitude`.
 - Course `0` (`A1`) is planar (`Z = 0`), while Course `11` (`C2`) has elevated ramp faces up to `Z = 2.50`.
 - **Implemented:** `AsphaltDuellCourseDecodedFace` / `decoded_face` in `include/mcr/formats/asphalt_duell_course.hpp` and `CourseCollisionWorld` in `include/mcr/simulation/original_physics.hpp` / `src/simulation/original_physics.cpp`.
+
+## Observed barrier collision response (`FUN_00409650`, RVA `0x9650`)
+
+Static x86 instructions at VA `0x409650`–`0x409b80` in `AsphaltDuell.exe`:
+- **Oriented bounding ellipse:** Rather than an isotropic circle, the car collision bounds are transformed into local coordinates using vehicle forward vector `(forward_x, forward_y) = (cos(yaw), sin(yaw))` (or `(fy, fx)`). The longitudinal coordinate along the vehicle heading is scaled by `aspect_scale = 1.5f` (`0x45d9a8`), stretching the bounding hull along the vehicle body length.
+- **Edge projection & distance:** For each candidate barrier edge (`neighbor < 0`), vertical height overlap is gated by `abs(pos_z - ground_z) < 0.05` (or `flags & 2`). The segment projection evaluates parameter `t = clamp(dot(p - a, b - a) / |b - a|^2, 0.0, 1.0)` and computes minimum distance.
+- **Normal vector accumulation:** Rather than resolving edges sequentially, unit edge normal vectors pointing inward away from barrier edges are accumulated (`accum_x -= dir_x; accum_y -= dir_y`), and `min_dist_sq` is tracked.
+- **Normal unscaling & normalization:** The accumulated normal is transformed back to world space by reversing the longitudinal stretch:
+  ```cpp
+  float v_long = (accum_x * fy + accum_y * fx) * aspect_scale;
+  float v_lat = accum_y * fy - accum_x * fx;
+  float unscaled_x = v_long * fy + v_lat * fx;
+  float unscaled_y = v_long * -fx + v_lat * fy;
+  ```
+  The resulting vector is normalized to obtain unit collision normal `(nx, ny)`.
+- **Penetration correction:** Single composite displacement:
+  ```cpp
+  float depth = bounding_radius - sqrt(min_dist_sq);
+  pos_x += nx * depth;
+  pos_y += ny * depth;
+  ```
+- **Velocity response & tangential damping:**
+  Normal velocity component `vn = vel_x * nx + vel_y * ny`.
+  Tangential velocity component `vt = vel - vn * n`.
+  Restitution coefficient is speed-dependent:
+  ```cpp
+  float speed = sqrt(vel_x * vel_x + vel_y * vel_y);
+  float coeff = 0.99f + 0.5f * clamp(vn / speed, -1.0f, 0.0f);
+  vel_x = vt_x * coeff - vn * nx * 0.5f;
+  vel_y = vt_y * coeff - vn * ny * 0.5f;
+  ```
+- **Drift trigger:** Contact resets grip state and activates wall drag:
+  `grip_state = 0` (`[esi+0x8b4] = 0`), `wall_drag_active = 1` (`[esi+0x8b0] = 1`).
+

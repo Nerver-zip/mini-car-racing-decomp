@@ -500,10 +500,7 @@ void print_usage(std::ostream& out, const char* executable) {
             std::to_string(static_cast<int>(error.code)) + ")");
     }
     result.payload = *payload;
-    if (resource_id == canonical_course_resource) {
-        result.visibility = render::decode_native_visibility_map(result.encoded);
-        if (!result.visibility) throw std::runtime_error("A1 visibility grid decode failed");
-    }
+    result.visibility = render::decode_native_visibility_map(result.encoded);
     const auto start = app::course_raster_start(resource_id, result.payload,
                                                 raster_width, raster_height);
     result.camera = start.position;
@@ -823,7 +820,7 @@ int run(const Options& options) {
                 const auto& b = active_race_projection->bounds;
                 auto runs = render::build_native_visibility_runs(
                     course.visibility->grid(),
-                    {b.x_origin, b.y_origin, b.x_origin + b.width / 2,
+                    {b.x_origin * 2, b.y_origin, b.x_origin * 2 + b.width,
                      b.y_origin + b.height}, course.camera[0], course.camera[1]);
                 const auto* decoded = std::get_if<render::NativeVisibilityRuns>(&runs);
                 if (!decoded) throw std::runtime_error("A1 visibility runs failed");
@@ -1340,8 +1337,8 @@ int run(const Options& options) {
                 const auto& bounds = active_race_projection->bounds;
                 auto visibility_result = render::build_native_visibility_runs(
                     course.visibility->grid(),
-                    {bounds.x_origin, bounds.y_origin,
-                     bounds.x_origin + bounds.width / 2,
+                    {bounds.x_origin * 2, bounds.y_origin,
+                     bounds.x_origin * 2 + bounds.width,
                      bounds.y_origin + bounds.height},
                     course.camera[0], course.camera[1]);
                 const auto* visibility =
@@ -1350,8 +1347,12 @@ int run(const Options& options) {
                     throw std::runtime_error(
                         "dynamic vehicle visibility could not be rebuilt");
                 }
+                // FUN_004137a0 layer selection: 0x6U for ground (layer 0),
+                // 0x4U for elevated road/bridges (layer != 0).
+                const std::uint16_t vehicle_vis_mask =
+                    (active_state.surface_material == 0) ? 0x6U : 0x4U;
                 renderer.replace_race_visibility(
-                    *visibility, bounds.y_origin, 0x6U);
+                    *visibility, bounds.y_origin, vehicle_vis_mask);
             }
             scene_profile.visibility_nanoseconds +=
                 elapsed_nanoseconds(visibility_start);
@@ -1375,9 +1376,13 @@ int run(const Options& options) {
                     throw std::runtime_error(
                         "dynamic ground-shadow visibility could not be rebuilt");
                 }
+                // FUN_00413a10 shadow layer selection: 0x7U for ground (layer 0),
+                // 0x5U for elevated road/bridges (layer != 0).
+                const std::uint16_t shadow_vis_mask =
+                    (active_state.surface_material == 0) ? 0x7U : 0x5U;
                 renderer.replace_race_ground_shadow(
                     shadow->polygon, *shadow_visibility,
-                    shadow->bounds.top, 0x7U);
+                    shadow->bounds.top, shadow_vis_mask);
             } else {
                 renderer.clear_race_ground_shadow();
             }

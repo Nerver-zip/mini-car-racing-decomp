@@ -1125,9 +1125,23 @@ bool step_original_vehicle(
     }
 
     // 4. FUN_00409650 Barrier / Road Edge Collision (neighbor < 0 on same layer).
+    // Pinned AsphaltDuell.exe VA 0x409650..0x409ee0:
+    // Transforms candidate boundary edges into the vehicle's oriented coordinate
+    // frame, scaled by params.aspect_scale (1.5F) along forward_x/forward_y.
+    // Accumulates contact normals across all colliding edges before applying a
+    // composite position correction and reflected restitution velocity response.
     state.wall_drag_active = 0U;
     const double r_sq = static_cast<double>(params.bounding_radius) *
                         static_cast<double>(params.bounding_radius);
+    const double aspect = static_cast<double>(params.aspect_scale);
+    const double fx = state.forward_x;
+    const double fy = state.forward_y;
+
+    double accum_x = 0.0;
+    double accum_y = 0.0;
+    double min_dist_sq = r_sq * 10.0;
+    bool collided = false;
+
     for (const std::uint32_t fi : barrier_candidates) {
         const auto& f = faces[fi];
         if (static_cast<std::int32_t>(f.layer) != state.surface_material) {
@@ -1140,42 +1154,95 @@ bool step_original_vehicle(
             const auto& a = verts[static_cast<std::size_t>(f.vertices[e])];
             const auto& b =
                 verts[static_cast<std::size_t>(f.vertices[(e + 1U) % 3U])];
-            const double ex = static_cast<double>(b.x - a.x);
-            const double ey = static_cast<double>(b.y - a.y);
-            const double len_sq = ex * ex + ey * ey;
-            if (len_sq <= 1e-12) {
+
+            // Transform relative vertices into car's oriented & aspect-scaled frame
+            const double rel_ax = static_cast<double>(a.x) - state.pos_x;
+            const double rel_ay = static_cast<double>(a.y) - state.pos_y;
+            const double rel_bx = static_cast<double>(b.x) - state.pos_x;
+            const double rel_by = static_cast<double>(b.y) - state.pos_y;
+
+            const double long_a = (rel_ax * fx + rel_ay * fy) * aspect;
+            const double lat_a  =  rel_ax * fy - rel_ay * fx;
+            const double scaled_ax = long_a * fx + lat_a * fy;
+            const double scaled_ay = long_a * fy - lat_a * fx;
+
+            const double long_b = (rel_bx * fx + rel_by * fy) * aspect;
+            const double lat_b  =  rel_bx * fy - rel_by * fx;
+            const double scaled_bx = long_b * fx + lat_b * fy;
+            const double scaled_by = long_b * fy - lat_b * fx;
+
+            const double edx = scaled_bx - scaled_ax;
+            const double edy = scaled_by - scaled_ay;
+            const double edge_len = std::sqrt(edx * edx + edy * edy);
+            if (edge_len <= 1e-12) {
                 continue;
             }
-            const double t = std::clamp(
-                ((state.pos_x - static_cast<double>(a.x)) * ex +
-                 (state.pos_y - static_cast<double>(a.y)) * ey) /
-                    len_sq,
-                0.0, 1.0);
-            const double cx = static_cast<double>(a.x) + t * ex;
-            const double cy = static_cast<double>(a.y) + t * ey;
-            const double dx = state.pos_x - cx;
-            const double dy = state.pos_y - cy;
-            const double dist_sq = dx * dx + dy * dy;
-            if (dist_sq < r_sq && dist_sq > 1e-12) {
-                const double dist = std::sqrt(dist_sq);
-                const double nx = dx / dist;
-                const double ny = dy / dist;
-                const double depth =
-                    static_cast<double>(params.bounding_radius) - dist;
-                state.pos_x += depth * nx;
-                state.pos_y += depth * ny;
-                const double vn = state.vel_x * nx + state.vel_y * ny;
-                if (vn < 0.0) {
-                    const double impulse =
-                        (1.0 + static_cast<double>(params.barrier_restitution)) *
-                        vn;
-                    state.vel_x -= impulse * nx;
-                    state.vel_y -= impulse * ny;
-                }
-                state.grip_state = 0U;
-                state.wall_drag_active = 1U;
-                state.barrier_collided_this_tick = true;
+            const double dir_x = edx / edge_len;
+            const double dir_y = edy / edge_len;
+
+            const double proj = -scaled_ax * dir_x - scaled_ay * dir_y;
+            double dist_sq = 0.0;
+            if (proj < 0.0) {
+                dist_sq = scaled_ax * scaled_ax + scaled_ay * scaled_ay;
+            } else if (proj > edge_len) {
+                const double cx = scaled_ax + edge_len * dir_x;
+                const double cy = scaled_ay + edge_len * dir_y;
+                dist_sq = cx * cx + cy * cy;
+            } else {
+                const double cross = std::abs(dir_y * scaled_ax - dir_x * scaled_ay);
+                dist_sq = cross * cross;
             }
+
+            if (dist_sq < r_sq) {
+                const bool height_ok = ((f.flags & 2U) != 0U) ||
+                    (std::abs(state.pos_z - state.ground_z) < 0.05);
+                if (height_ok) {
+                    accum_x -= dir_x;
+                    accum_y += dir_y;
+                    if (dist_sq < min_dist_sq) {
+                        min_dist_sq = dist_sq;
+                    }
+                    collided = true;
+                }
+            }
+        }
+    }
+
+    if (collided) {
+        // Transform accumulated composite normal back through vehicle aspect scale
+        const double v_long = (accum_x * fy + accum_y * fx) * aspect;
+        const double v_lat  =  accum_y * fy - accum_x * fx;
+        const double unscaled_x = v_long * fx + v_lat * fy;
+        const double unscaled_y = v_long * fy - v_lat * fx;
+        const double norm_len = std::sqrt(unscaled_x * unscaled_x + unscaled_y * unscaled_y);
+        if (norm_len > 1e-12) {
+            const double nx = unscaled_x / norm_len;
+            const double ny = unscaled_y / norm_len;
+
+            const double min_dist = std::sqrt(min_dist_sq);
+            const double depth = static_cast<double>(params.bounding_radius) - min_dist;
+            state.pos_x += depth * nx;
+            state.pos_y += depth * ny;
+
+            const double speed = std::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y);
+            double v_dot_n = 0.0;
+            if (speed > 1e-12) {
+                v_dot_n = (state.vel_x * nx + state.vel_y * ny) / speed;
+                v_dot_n = std::clamp(v_dot_n, -1.0, 0.0);
+            }
+
+            const double coeff = 0.99 + 0.5 * v_dot_n;
+            const double vn = state.vel_x * nx + state.vel_y * ny;
+            const double vt = state.vel_y * nx - state.vel_x * ny;
+
+            const double f6 = -vn * coeff;
+            const double f7 =  vt * coeff;
+            state.vel_x = f6 * nx - f7 * ny;
+            state.vel_y = f6 * ny + f7 * nx;
+
+            state.grip_state = 0U;
+            state.wall_drag_active = 1U;
+            state.barrier_collided_this_tick = true;
         }
     }
 
