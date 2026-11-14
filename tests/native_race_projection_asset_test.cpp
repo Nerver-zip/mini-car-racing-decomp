@@ -498,8 +498,8 @@ struct RaceWheelCoverage {
         const auto& bounds = placed.bounds;
         const auto visibility_result = mcr::render::build_native_visibility_runs(
             course_grid,
-            {bounds.x_origin * 2, bounds.y_origin,
-             bounds.x_origin * 2 + bounds.width,
+            {bounds.x_origin, bounds.y_origin,
+             bounds.x_origin + bounds.width / 2,
              bounds.y_origin + bounds.height},
             (*camera)[0], (*camera)[1]);
         const auto* visibility = std::get_if<
@@ -598,8 +598,8 @@ struct RaceWheelCoverage {
         const auto& bounds = placed.bounds;
         const auto visibility_result = mcr::render::build_native_visibility_runs(
             course_grid,
-            {bounds.x_origin * 2, bounds.y_origin,
-             bounds.x_origin * 2 + bounds.width,
+            {bounds.x_origin, bounds.y_origin,
+             bounds.x_origin + bounds.width / 2,
              bounds.y_origin + bounds.height},
             (*camera)[0], (*camera)[1]);
         const auto* visibility = std::get_if<
@@ -740,8 +740,8 @@ struct RaceWheelCoverage {
         const auto& bounds = placed.bounds;
         const auto visibility_result = mcr::render::build_native_visibility_runs(
             course_grid,
-            {bounds.x_origin * 2, bounds.y_origin,
-             bounds.x_origin * 2 + bounds.width,
+            {bounds.x_origin, bounds.y_origin,
+             bounds.x_origin + bounds.width / 2,
              bounds.y_origin + bounds.height},
             (*camera)[0], (*camera)[1]);
         const auto* visibility = std::get_if<

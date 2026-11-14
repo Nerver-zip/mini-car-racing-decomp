@@ -818,7 +818,7 @@ int run(const Options& options) {
                 const auto& b = active_race_projection->bounds;
                 auto runs = render::build_native_visibility_runs(
                     course.visibility->grid(),
-                    {b.x_origin * 2, b.y_origin, b.x_origin * 2 + b.width,
+                    {b.x_origin, b.y_origin, b.x_origin + b.width / 2,
                      b.y_origin + b.height}, course.camera[0], course.camera[1]);
                 const auto* decoded = std::get_if<render::NativeVisibilityRuns>(&runs);
                 if (decoded) {
@@ -1389,8 +1389,8 @@ int run(const Options& options) {
                 const auto& bounds = active_race_projection->bounds;
                 auto visibility_result = render::build_native_visibility_runs(
                     course.visibility->grid(),
-                    {bounds.x_origin * 2, bounds.y_origin,
-                     bounds.x_origin * 2 + bounds.width,
+                    {bounds.x_origin, bounds.y_origin,
+                     bounds.x_origin + bounds.width / 2,
                      bounds.y_origin + bounds.height},
                     course.camera[0], course.camera[1]);
                 const auto* visibility =
