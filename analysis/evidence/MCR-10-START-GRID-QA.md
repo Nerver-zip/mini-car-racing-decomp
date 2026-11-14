@@ -1399,15 +1399,17 @@ The separate routine that loads `+0x870=4.0` and arms `+0x874` requires
 particular impulse path unless later code changes the field. These counter
 values do not by themselves explain C2's offset.
 
-The reset leaves a nonzero planar velocity source `(+1.0, 0.0)`, and writes
-`+0x7a5=2` (`0x407cfa`). If those values survive setup, ordinary dynamics can
-move the car on the first update; `FUN_00408590` has position integration
-stores at `0x409091/0x40909c`, `0x409130`, and `0x4093cc/0x4093e6`. A zero
-input sample at tick 5/6 does not show the values consumed on earlier updates.
-Setup-helper alias effects, the exact first-update branch, and the copied slot
-descriptor remain unresolved, so the C2 observation cannot distinguish a
-pre-seed slot-map change from movement before its first retained sample. No
-new Wine/runtime sampling was used for this analysis.
+The reset temporarily leaves a nonzero planar velocity source `(+1.0, 0.0)`,
+and writes `+0x7a5=2` (`0x407cfa`). If those values survive setup and any
+activation branch, ordinary dynamics can move the car on the first update;
+`FUN_00408590` has position integration stores at `0x409091/0x40909c`,
+`0x409130`, and `0x4093cc/0x4093e6`. A zero input sample at tick 5/6 does not
+show the values consumed on earlier updates. The row-0 activation path below
+clears that reset velocity before its first `FUN_00408590` call on the
+inspected standard path. Setup-helper alias effects, the exact `+0xb64`
+activation branch, and the copied slot descriptor remain unresolved, so the
+C2 observation cannot distinguish a pre-seed slot-map change from other
+first-update changes. No new Wine/runtime sampling was used for this analysis.
 
 Reproduce the reset, seed, and first-update instruction windows against the
 pinned image with:
@@ -1426,6 +1428,60 @@ The reset and setup Evidence IDs are `ev_d36ee04d04107e207b7a2838c649bce2f96db68
 `FUN_0041fce0` is in the retained post-seed bundle; the first-update assembly
 and pseudocode IDs are listed above. This is static evidence, not a runtime
 reconstruction of the first update.
+
+### Driver-row-0 activation before its first physics call (static x86/Ghidra, 2026-11-14)
+
+The reset's `+0x738 = 1.0` value does not reach driver row 0's first
+`FUN_00408590` invocation on the inspected standard path. In `FUN_00421f10`,
+the per-driver loop sets `EBP = 0` at VA `0x42209e`, pushes that row index at
+`0x4220b8`, and calls `FUN_00407ce0`. The reset copies the low byte of that
+argument to driver `+0x795` at `0x407edb`; row 0 therefore begins with
+`+0x795 = 0`. The same reset writes `+0x90c = 0`, `+0xaf8 = 0`, and
+`+0xb0a = 0` at `0x407d01`, `0x407fa0`, and `0x4080d8`. The later setup
+helper `FUN_0040d440` also writes zero to `+0xb0a` at `0x40d7a9`.
+
+`FUN_004201b0` calls `FUN_00408470` once per driver at `0x42027d`. For row 0,
+the gate sees `+0x795 = 0` and `+0x90c = 0`; with `+0xb0a = 0`, it calls
+`FUN_0040ab00` at `0x4084d2`. That helper sets `+0x795 = 1`, clears planar
+velocity `+0x738/+0x740` and related transient counters, then returns to
+`FUN_00408470`. The gate rereads the now-nonzero `+0x795` and calls
+`FUN_00408590` at `0x40852d` during that same update. Thus the reset's
+`+1.0` planar-velocity value is cleared before row 0's first dynamics call.
+
+The activation helper can also rewrite XYZ, but its inspected branch is
+conditional. Reset leaves `+0xaf8 = 0`; under that branch, `FUN_0040ab00`
+writes driver `+0x6f8/+0x700/+0x708` only if `+0xb64 < 0`. The pre-update
+value of driver `+0xb64` remains unknown. Within `FUN_004201b0`, the calls to
+`FUN_0040d380` at `0x420537` and `FUN_0040c9f0` at `0x420685` also occur after
+the per-driver `FUN_00408470` pass, so their direct writes to activation/timer
+state and `+0xaf8` cannot change this gate's inputs on the same update. The
+observed direct per-frame writer `FUN_0040a0a0` is called at `0x42032f`, also
+after the gate; its `+0xb64` store cannot establish the value consumed earlier
+by the activation helper. Setup-helper alias effects before the first update
+are still not excluded. This narrows the possible first-update behavior but
+does not explain the C2 tick-5 slot-1 fit or resolve the all-course slot rule.
+
+Evidence is pinned to EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+The ignored 35-record Ghidra bundle is
+`analysis/raw/mcr10-start-grid/rea-mcr10-first-update-activation-20261114.json`
+(SHA-256 `24fc882b0ed25df09121d9e8e4b616d5a94d9f0408577428ed3a99047160845e`).
+Relevant Evidence IDs are `ev_bfdc610725b0461e1367c0f2d9adf906fe9d6221462003823d6d015aff2f9aeb`
+(`FUN_00421f10` assembly),
+`ev_2059a30f1500e655aacacac2d335e2379838a3635cf83adf8f0787d7197c7bea`
+(`FUN_00407ce0` assembly),
+`ev_c3fbab010f6cc8c10f30acca6ca223b4d186ebd197305c0a437c97f4b6d905ca`
+(`FUN_00408470` assembly),
+`ev_622d775fdffe7659c999e596bb3978024030677a59ae52d98f1b4265474b0dcf`
+(`FUN_0040ab00` pseudocode),
+`ev_4a6d7922740d3d88d657b9be986acc61a039315a72bcfc5cd1de52bafbcc08db`
+(`FUN_0040d440` assembly), and the retained
+`ev_c8b5336f9a8101376e98e0304c34527cdf58e9cc0c1e38c6d956e7199ba56abc`
+(`FUN_004201b0` assembly),
+`ev_e829da29ba14a770d367a1ae6921602bc8e7018d73930f0efe88a6c56e4caeef`
+(`FUN_0040d380` assembly), and
+`ev_3b0a1ffd337b3d17b6e166a5ae5869dcfd312ba3bef2919f44f1117f0f28a6c5`
+(`FUN_0040c9f0` assembly). Static analysis only; no Wine run was made.
 
 ### Setup-helper direct-body boundary (static x86, 2026-11-14)
 

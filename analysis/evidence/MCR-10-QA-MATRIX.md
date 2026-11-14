@@ -42,16 +42,28 @@ unmeasured manual observation: the tested course, vehicle, input sequence, and
 matched original capture were not supplied. It does not upgrade the contact,
 wheel-alignment, steering, or skid-parity gates above.
 
-For current visual review, the native viewer at commit `653b5de` replayed an
-A1/model-2/variant-8 trace under isolated Xvfb. The early-drive frame requested
-at tick 1 was captured at actual tick 30; the hard-turn frame was captured at
-tick 420. At tick 420 the native telemetry records grip state 0 and 112
-accumulated skid segments. The PR also includes a nearest-neighbor detail crop
-of that same tick-420 frame. Playback completed 640 steps with the native
-replay verifier reporting `status=verified`; this establishes replay playback
-only, not original-game compatibility. No Wine or original-game run was made.
-The raw captures and replay trace remain under ignored `analysis/raw/` and are
-not committed.
+The viewer was clean rebuilt from the current vehicle code at `653b5de`
+(`5c193fb` was a documentation-only PR commit). The previous native `Up+Left`
+skid image showed a later frame after the car had already hit a barrier at tick
+159. It has been replaced with a current-build countersteer sequence that
+makes the skid window visible before a collision.
+The committed diagnostic trace
+[`MCR-10-PR-COUNTERSTEER.mcrtrace`](MCR-10-PR-COUNTERSTEER.mcrtrace) is for
+A1/model-2/variant-8, runs 360 ticks, applies full steering and throttle at
+tick 38, then countersteers with full throttle at tick 125. Captures are at
+actual ticks 30, 120, 180, and 240. Native telemetry first emits skid
+segments at tick 214, reports 108 accumulated segments at tick 240, and records
+the first barrier collision at tick 289. Playback completed 360/360 ticks; the
+diagnostic trace has no state checkpoints, so this is a render/input artifact,
+not a determinism or original-game compatibility result. The images are native
+reconstruction output only. No Wine or original-game run was made.
+
+Reproduce the refreshed captures from the repository root after building the
+viewer; keep output under ignored `analysis/raw/`:
+
+```sh
+timeout 90s xvfb-run -a -s "-screen 0 1400x900x24 +extension GLX +render -noreset -nolisten tcp" env LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11 build/dev/mcr_race_viewer --drive --original-drive-replay analysis/evidence/MCR-10-PR-COUNTERSTEER.mcrtrace --size 640 460 --drive-diagnostics --drive-diagnostic-trace analysis/raw/mcr10-pr-evidence-current/countersteer-captured.csv --drive-capture-at 30 analysis/raw/mcr10-pr-evidence-current/countersteer-tick030.ppm --drive-capture-at 120 analysis/raw/mcr10-pr-evidence-current/countersteer-tick120.ppm --drive-capture-at 180 analysis/raw/mcr10-pr-evidence-current/countersteer-tick180.ppm --drive-capture-at 240 analysis/raw/mcr10-pr-evidence-current/countersteer-tick240.ppm
+```
 
 ## Current gate results
 
@@ -73,7 +85,7 @@ not committed.
 | Skid line walk, phase, masks and persistence | **PASS (bounded static contract); UNVERIFIED (original visual parity)** | `rasterize_native_skid_line` implements the observed dominant-axis 16.16 walk, half-unit bias, and strict signed clipping. Static tracing of `FUN_00439590` shows that the original toggles a wheel byte for each in-range sample, even when phase is off or the visibility mask rejects it, and leaves phase unchanged for out-of-range samples. `FUN_00407ce0` clears driver `+0xb31..+0xb34` during setup; native now starts each wheel at zero and no longer derives the initial phase from `dash_on`. Focused native regressions cover zero seed and clipping/masking boundaries. A per-step drive-loop hook consumes each emitted line once, carries phase per wheel across display batching, and captures the emitting face layer. `NativeSkidRasterPool` stores individual 2×2 records in course coordinates, assigns the observed lifetime formula, and applies the 1,200-tick RGB565 fade toward `0x2104`. Static tracing identifies the original fade input as race-loop tick counter `+0x16d4`, advanced per update; native aging once per 120 Hz fixed step uses that same tick unit. Runtime cadence and visual parity remain unverified. The separate line-history pool remains capped and aged at segment level for v1 replay digests, while a per-step event queue feeds every emitted line to the renderer before history replacement. No synchronized low-traction comparison exists. See [vehicle physics](MCR-10-VEHICLE-PHYSICS.md). |
 | Skid shared RNG sequence | **FAIL (known contract mismatch)** | Original `FUN_0044fcb0` advances global `DAT_00470c4c`; its ten direct callers include skid emission `FUN_0040b460` and per-tick update `FUN_004201b0`. `NativeSkidRasterPool` keeps a private zero-seeded state, so it cannot follow the original shared sequence whenever another caller consumes a draw. The resulting per-race lifetime/replacement sequence and visible pixel difference have not been measured. See [vehicle physics](MCR-10-VEHICLE-PHYSICS.md). |
 | Skid mask input and surface coverage | **PASS (bounded payload mapping and native application); UNVERIFIED (original live table and full coverage)** | The course grid, per-cell span-pointer table, and row stride map to the payload fields decoded by `NativeVisibilityMap`; course resource 0 matches the descriptor and 3,948-cell extent. Each newly observed native skid line queries spans around its complete clipped extent and uses the face layer captured on the emitting tick to choose mode `0x0006` or `0x0104`; persistent raster records are redrawn in the current crop with camera-relative coordinates. `FUN_00423c50` composes marks before later same-frame row-table generation, so the live retained table at composition time remains unresolved. Backing-buffer identity and full original surface coverage remain unverified. |
-| Original/native skid visual comparison | **UNVERIFIED** | No synchronized low-traction turn captures compare original wheel attachment, mark paths, density, persistence, or reset/course-switch clearing. Static trigger and raster traces do not substitute for visual runtime QA. |
+| Original/native skid visual comparison | **UNVERIFIED** | A current native-only countersteer sequence shows emitted marks before the first barrier collision (108 accumulated segments at tick 240); it does not compare original wheel attachment, mark paths, density, persistence, or reset/course-switch clearing. Static trigger and raster traces do not substitute for synchronized visual runtime QA. |
 | C2 static background pixels | **PASS (bounded image regions)** | The retained original C2 screenshot and native-only Xvfb capture are not frame-locked, but two background regions compare pixel-for-pixel: 148,800 unique pixels (50.54% of the 640×460 viewport). This checks static background placement only; it does not establish vehicle, HUD, or camera-follow parity. |
 | Active `--drive` state and replay | **PASS (bounded deterministic contract)** | `--drive` advances one `OriginalVehicleState`; reset, sampled inputs, telemetry, replay checkpoints, skid digests, scene updates and render tick all use that state. Replay v1 stores scalar controls and identity; playback gets model-derived anchor geometry from the identity-matched environment because v1 does not serialize mesh geometry. Tests cover serialize/parse, collision, reset, grip/skids, contact/landing and mismatch cases. This is native determinism, not original-game parity. |
 | Explicit `--legacy-drive` compatibility path | **FAIL (visual/replay state mismatch)** | The v2 loop verifies `VehicleState` while its viewer callback also advances and renders `OriginalVehicleState`. It is isolated behind an explicit flag, but its replay-verified state is not the state shown. |
