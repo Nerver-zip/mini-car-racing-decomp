@@ -200,7 +200,7 @@ int dump_sim_csv(const std::filesystem::path& dat_path,
     const auto world =
         simulation::CourseCollisionWorld::from_course_payload(*payload);
     auto params =
-        simulation::OriginalVehicleParameters::from_model_index(model_idx, 0, 0);
+        simulation::OriginalVehicleParameters::from_model_index(model_idx, 2, 2);
     const auto vehicle_res_id =
         formats::asphalt_duell_vehicle_model_resource_id(model_idx, -1);
     if (vehicle_res_id) {
@@ -260,7 +260,7 @@ int dump_seeded_sim_csv(const std::filesystem::path& dat_path,
     const auto world =
         simulation::CourseCollisionWorld::from_course_payload(*payload);
     auto params =
-        simulation::OriginalVehicleParameters::from_model_index(model_idx, 0, 0);
+        simulation::OriginalVehicleParameters::from_model_index(model_idx, 2, 2);
     const auto vehicle_res_id =
         formats::asphalt_duell_vehicle_model_resource_id(model_idx, -1);
     if (vehicle_res_id) {
