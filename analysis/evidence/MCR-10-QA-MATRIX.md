@@ -42,27 +42,29 @@ unmeasured manual observation: the tested course, vehicle, input sequence, and
 matched original capture were not supplied. It does not upgrade the contact,
 wheel-alignment, steering, or skid-parity gates above.
 
-The viewer was clean rebuilt from the current vehicle code at `653b5de`
-(`5c193fb` was a documentation-only PR commit). The previous native `Up+Left`
-skid image showed a later frame after the car had already hit a barrier at tick
-159. It has been replaced with a current-build countersteer sequence that
-makes the skid window visible before a collision.
+The current PR head is `65a3499`; the viewer implementation is unchanged from
+code commit `653b5de` (`5c193fb` and `65a3499` add documentation and evidence
+only). A fresh serial Xvfb replay recaptured the A1/model-2/variant-8 trace from
+that current native build. The old `Up+Left` frame had already hit a barrier at
+tick 159; the current countersteer images show the skid window before impact.
 The committed diagnostic trace
 [`MCR-10-PR-COUNTERSTEER.mcrtrace`](MCR-10-PR-COUNTERSTEER.mcrtrace) is for
 A1/model-2/variant-8, runs 360 ticks, applies full steering and throttle at
-tick 38, then countersteers with full throttle at tick 125. Captures are at
-actual ticks 30, 120, 180, and 240. Native telemetry first emits skid
-segments at tick 214, reports 108 accumulated segments at tick 240, and records
-the first barrier collision at tick 289. Playback completed 360/360 ticks; the
-diagnostic trace has no state checkpoints, so this is a render/input artifact,
-not a determinism or original-game compatibility result. The images are native
+tick 38, then countersteers with full throttle at tick 125. New captures are at
+actual ticks 30, 120, and 240; the PR uses the start and tick-240 images. Native
+telemetry first emits skid segments at tick 214, reports 108 accumulated
+segments at tick 240, and records the first barrier collision at tick 289. A
+requested tick-280 frame arrived at actual tick 300, after the impact, so it was
+excluded from the PR images. Playback completed 360/360 ticks; the diagnostic
+trace has no state checkpoints, so this is a render/input artifact, not a
+determinism or original-game compatibility result. The images are native
 reconstruction output only. No Wine or original-game run was made.
 
 Reproduce the refreshed captures from the repository root after building the
 viewer; keep output under ignored `analysis/raw/`:
 
 ```sh
-timeout 90s xvfb-run -a -s "-screen 0 1400x900x24 +extension GLX +render -noreset -nolisten tcp" env LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11 build/dev/mcr_race_viewer --drive --original-drive-replay analysis/evidence/MCR-10-PR-COUNTERSTEER.mcrtrace --size 640 460 --drive-diagnostics --drive-diagnostic-trace analysis/raw/mcr10-pr-evidence-current/countersteer-captured.csv --drive-capture-at 30 analysis/raw/mcr10-pr-evidence-current/countersteer-tick030.ppm --drive-capture-at 120 analysis/raw/mcr10-pr-evidence-current/countersteer-tick120.ppm --drive-capture-at 180 analysis/raw/mcr10-pr-evidence-current/countersteer-tick180.ppm --drive-capture-at 240 analysis/raw/mcr10-pr-evidence-current/countersteer-tick240.ppm
+timeout 90s xvfb-run -a -s "-screen 0 1400x900x24 +extension GLX +render -noreset -nolisten tcp" env LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11 build/dev/mcr_race_viewer --drive --original-drive-replay analysis/evidence/MCR-10-PR-COUNTERSTEER.mcrtrace --size 640 460 --drive-diagnostics --drive-diagnostic-trace analysis/raw/mcr10-pr-evidence-20261114-current/countersteer-captured.csv --drive-capture-at 30 analysis/raw/mcr10-pr-evidence-20261114-current/countersteer-tick030.ppm --drive-capture-at 120 analysis/raw/mcr10-pr-evidence-20261114-current/countersteer-tick120.ppm --drive-capture-at 240 analysis/raw/mcr10-pr-evidence-20261114-current/countersteer-tick240.ppm --drive-capture-at 280 analysis/raw/mcr10-pr-evidence-20261114-current/countersteer-tick280.ppm
 ```
 
 ## Current gate results
