@@ -34,6 +34,25 @@ is a static trace of the remaining pre-seed slot-map mutation path. The original
 player-row-to-slot rule still has no safe code change supported by current
 evidence.
 
+## Owner manual report and current native captures (2026-11-14)
+
+The owner reports that the levitating-car issue appears fixed and that skidding
+looks improved, while still differing from the original. This is an
+unmeasured manual observation: the tested course, vehicle, input sequence, and
+matched original capture were not supplied. It does not upgrade the contact,
+wheel-alignment, steering, or skid-parity gates above.
+
+For current visual review, the native viewer at commit `653b5de` replayed an
+A1/model-2/variant-8 trace under isolated Xvfb. The early-drive frame requested
+at tick 1 was captured at actual tick 30; the hard-turn frame was captured at
+tick 420. At tick 420 the native telemetry records grip state 0 and 112
+accumulated skid segments. The PR also includes a nearest-neighbor detail crop
+of that same tick-420 frame. Playback completed 640 steps with the native
+replay verifier reporting `status=verified`; this establishes replay playback
+only, not original-game compatibility. No Wine or original-game run was made.
+The raw captures and replay trace remain under ignored `analysis/raw/` and are
+not committed.
+
 ## Current gate results
 
 | Gate | Status | Evidence and boundary |
