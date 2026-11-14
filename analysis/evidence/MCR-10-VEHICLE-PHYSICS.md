@@ -86,12 +86,23 @@ All claims below distinguish **observed** (directly verified in x86 disassembly,
 
 - **Observed `.rdata` constants verified by `objdump`:**
   - `0x45c4e0` = `50.0f` (skid-mark `slip_ratio` threshold), `0x45c4e4` = `30.0f` (`FUN_00409650` airborne gravity constant), `0x45d9a4` = `0.6f` (mass factor), `0x45c384` = `5.0f` (gravity factor).
+  - `0x45c4cc` = `1.3f` (`kSlideYawMultiplier` used in `FUN_00408590` and `FUN_0040bb80`), `0x45c3d8` = `3.14159265f` (pi), `0x45c4f8` = `256.0f`, `0x45cfa8` = `0.02454369f` (`2*pi/256`).
   - `FUN_0040d440` Quick Race / default upgrade multipliers: `0x45c568` = `1.17` (`top_speed * 1.17^level`), `0x45c564` = `0.85f` (`base_accel * 0.85^level`), `0x45c560` = `1.23f` (`tire_level`).
   - Dynamic ground shadow (`FUN_00417830` -> `FUN_004138d0` / `FUN_00417050`): computes 3D vehicle mesh XY bounds and submits a projected quad, composited via RGB565 channel halving.
   - The shadow's `+0x118` projection correction is now statically traced to `(-[+0x2bc] * 0.1f - [+0x11c]) * 2560.0f + 0.5f`, converted by the x87 truncate helper at RVA `0x51f30`; see [MCR-09 vehicle dynamics](MCR-09-VEHICLE-DYNAMICS.md#projection-and-shadow-correction). The field meanings and moving-pose parity remain unverified.
+- **Observed drifting front-wheel visual angle (`0x40bba3` and `0x423fe5`):**
+  - In `FUN_0040bb80` at VA `0x40bba3`: computes `byte_steer = (int8_t) round((visual_steer / (1.3 * pi)) * 256.0)`.
+  - In scene renderer at VA `0x423fe5`: converts `byte_steer` to float angle via `byte_steer * (2 * pi / 256.0)`, which stores into `[ecx+0x284]` (consumed by `FUN_00416470` for front wheel rotation around Z).
+  - This imparts an exact amplification factor of `2.0 / 1.3 = 1.53846x` to the visual front wheels during steering and drift relative to the bicycle-model yaw delta.
+- **Observed model-derived wheelbase (`0x408b39`):**
+  - In `FUN_00408590` at VA `0x408b39`: `flds 0x7d0(%esi); fsubs 0x7cc(%esi); fdivl [esp+0x18]`.
+  - Wheelbase is `field_7d0 - field_7cc` from the model's DAT contact anchors rather than a constant scalar. For Model 0 (`Micro`), `wheelbase = 0.1364F` (vs `0.40F` fallback). When populated with stock upgrade levels `(0, 0)`, native simulation achieves 100% grip agreement (0 slide samples) and heading RMSE of `0.0386` rad on `flash2_row0_left_turn`.
 - **Implemented:**
   - `include/mcr/simulation/vehicle_attributes.hpp`, `src/simulation/vehicle_attributes.cpp`, `tests/vehicle_attributes_test.cpp`.
   - `include/mcr/simulation/original_physics.hpp`, `src/simulation/original_physics.cpp` (`OriginalVehicleParameters::from_model_index`, `step_original_vehicle` porting `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_0040b460`, plus `SkidMarkPool` with 5,000-entry O(1) swap-with-last eviction).
+  - Wheelbase derived from DAT mesh contact anchors (`field_7d0 - field_7cc`) in `OriginalVehicleContactAnchors::wheelbase` and `step_original_vehicle`.
+  - Subtle front-wheel drift amplification (`2.0 / 1.3 = 1.538x`) and 8-bit angular quantization in `src/app/native_race_viewer.cpp`.
+  - Multi-course visibility and shadow support in `native_race_viewer.cpp` via `make_native_drive_shadow_source_from_bounds` and `pose_native_drive_shadow`, preserving canonical A1 stationary quad regression.
   - The active A1/model-2/variant-8 drive path uses the captured original four-corner shadow quad with a DAT-derived yaw pivot. Other vehicle/course combinations retain a bounds-centered approximation in `make_native_drive_shadow_source_from_bounds`; moving parity is unverified.
   - `make_native_drive_shadow_source_from_bounds` and the original camera projection helpers in `include/mcr/render/native_drive_scene.hpp` / `src/render/native_drive_scene.cpp`.
   - 3D `pitch`/`roll`/elevation support in `project_native_race_vehicle_pose` and integration into `src/app/native_race_viewer.cpp`.

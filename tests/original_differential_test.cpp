@@ -1,4 +1,6 @@
 #include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -197,8 +199,19 @@ int dump_sim_csv(const std::filesystem::path& dat_path,
     if (!payload) return 1;
     const auto world =
         simulation::CourseCollisionWorld::from_course_payload(*payload);
-    const auto params =
-        simulation::OriginalVehicleParameters::from_model_index(model_idx);
+    auto params =
+        simulation::OriginalVehicleParameters::from_model_index(model_idx, 0, 0);
+    const auto vehicle_res_id =
+        formats::asphalt_duell_vehicle_model_resource_id(model_idx, -1);
+    if (vehicle_res_id) {
+        const auto mesh_raw = read_course_payload(dat_path, *vehicle_res_id);
+        const auto mesh_parsed = formats::decode_asphalt_duell_mesh_payload(mesh_raw);
+        if (const auto* mesh_view =
+                std::get_if<formats::AsphaltDuellMeshPayloadView>(&mesh_parsed)) {
+            params.model_contact_anchors =
+                simulation::original_model_contact_anchors(*mesh_view);
+        }
+    }
     simulation::SkidMarkPool skid_marks;
     auto state = simulation::canonical_a1_initial_state();
     state.pos_x = init_x;
@@ -246,8 +259,19 @@ int dump_seeded_sim_csv(const std::filesystem::path& dat_path,
     if (!payload) return 1;
     const auto world =
         simulation::CourseCollisionWorld::from_course_payload(*payload);
-    const auto params =
-        simulation::OriginalVehicleParameters::from_model_index(model_idx);
+    auto params =
+        simulation::OriginalVehicleParameters::from_model_index(model_idx, 0, 0);
+    const auto vehicle_res_id =
+        formats::asphalt_duell_vehicle_model_resource_id(model_idx, -1);
+    if (vehicle_res_id) {
+        const auto mesh_raw = read_course_payload(dat_path, *vehicle_res_id);
+        const auto mesh_parsed = formats::decode_asphalt_duell_mesh_payload(mesh_raw);
+        if (const auto* mesh_view =
+                std::get_if<formats::AsphaltDuellMeshPayloadView>(&mesh_parsed)) {
+            params.model_contact_anchors =
+                simulation::original_model_contact_anchors(*mesh_view);
+        }
+    }
     simulation::SkidMarkPool skid_marks;
     auto state = simulation::canonical_a1_initial_state();
 

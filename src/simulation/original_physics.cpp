@@ -617,6 +617,7 @@ std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
         static_cast<long double>(two) * static_cast<long double>(scale));
 
     OriginalVehicleContactAnchors result;
+    result.wheelbase = field_7d0 - field_7cc;
     result.local_points = {{
         {{field_7d0 - field_7dc, -field_7d4, 0.0F}},
         {{field_7d0 - field_7dc, -field_7d8, 0.0F}},
@@ -825,8 +826,13 @@ bool step_original_vehicle(
                          static_cast<double>(params.steer_sensitivity) *
                          static_cast<double>(kSteerDegToRadNegative) * k_steer;
     state.visual_steer_angle = static_cast<float>(delta);
+    // In AsphaltDuell.exe FUN_00408590 at VA 0x408b39:
+    // flds 0x7d0(%esi); fsubs 0x7cc(%esi) computes (field_7d0 - field_7cc),
+    // which is the model-derived wheelbase from DAT mesh contact anchors.
     const double wheelbase =
-        static_cast<double>(params.front_axle_offset - params.rear_axle_offset);
+        (params.model_contact_anchors && params.model_contact_anchors->wheelbase > 0.0F)
+            ? static_cast<double>(params.model_contact_anchors->wheelbase)
+            : static_cast<double>(params.front_axle_offset - params.rear_axle_offset);
 
     // Exact [esp+0x40] slope drive-force (0x408b55..0x408c28).
     double slope_force = 0.0;

@@ -814,28 +814,68 @@ int run(const Options& options) {
         active_race_projection = vehicle.race_projection;
         if (active_race_projection) {
             renderer.replace_race_projection(*active_race_projection, true);
-            if (course.resource_id == canonical_course_resource &&
-                vehicle.model == canonical_vehicle_model &&
-                vehicle.variant == canonical_vehicle_variant && course.visibility) {
+            if (course.visibility) {
                 const auto& b = active_race_projection->bounds;
                 auto runs = render::build_native_visibility_runs(
                     course.visibility->grid(),
                     {b.x_origin * 2, b.y_origin, b.x_origin * 2 + b.width,
                      b.y_origin + b.height}, course.camera[0], course.camera[1]);
                 const auto* decoded = std::get_if<render::NativeVisibilityRuns>(&runs);
-                if (!decoded) throw std::runtime_error("A1 visibility runs failed");
-                renderer.replace_race_visibility(*decoded, b.y_origin, 0x6U);
-                // Four projected records captured from FUN_00413a10's A1
-                // zero-angle quad. This is a single stationary-state replay.
-                std::vector<render::NativeProjectedVertex> shadow_quad{
-                    {18800368, 233, 0, 0}, {22843402, 214, 0, 0},
-                    {24471448, 222, 0, 0}, {20428414, 241, 0, 0}};
-                auto shadow_runs = render::build_native_visibility_runs(
-                    course.visibility->grid(), {286, 214, 374, 241},
-                    course.camera[0], course.camera[1]);
-                const auto* ground = std::get_if<render::NativeVisibilityRuns>(&shadow_runs);
-                if (!ground) throw std::runtime_error("A1 ground visibility runs failed");
-                renderer.replace_race_ground_shadow(std::move(shadow_quad), *ground, 214, 0x7U);
+                if (decoded) {
+                    renderer.replace_race_visibility(*decoded, b.y_origin, 0x6U);
+                }
+                if (course.resource_id == canonical_course_resource &&
+                    vehicle.model == canonical_vehicle_model &&
+                    vehicle.variant == canonical_vehicle_variant) {
+                    // Four projected records captured from FUN_00413a10's A1
+                    // zero-angle quad. This is a single stationary-state replay.
+                    std::vector<render::NativeProjectedVertex> shadow_quad{
+                        {18800368, 233, 0, 0}, {22843402, 214, 0, 0},
+                        {24471448, 222, 0, 0}, {20428414, 241, 0, 0}};
+                    auto shadow_runs = render::build_native_visibility_runs(
+                        course.visibility->grid(), {286, 214, 374, 241},
+                        course.camera[0], course.camera[1]);
+                    const auto* ground = std::get_if<render::NativeVisibilityRuns>(&shadow_runs);
+                    if (ground) {
+                        renderer.replace_race_ground_shadow(std::move(shadow_quad), *ground, 214, 0x7U);
+                    }
+                } else if (vehicle.prepared_race_body_source && vehicle.mesh.native_wheels) {
+                    std::array<double, 2U> axle_source{
+                        static_cast<double>(vehicle.prepared_race_body_source->prepared_vertices.translation.x),
+                        static_cast<double>(vehicle.prepared_race_body_source->prepared_vertices.translation.y)};
+                    for (const auto& wheel : vehicle.mesh.native_wheels->wheels) {
+                        axle_source[0] += wheel.center[0] / 4.0;
+                        axle_source[1] += wheel.center[1] / 4.0;
+                    }
+                    const auto tx = static_cast<double>(
+                        vehicle.prepared_race_body_source->prepared_vertices.translation.x);
+                    const auto ty = static_cast<double>(
+                        vehicle.prepared_race_body_source->prepared_vertices.translation.y);
+                    const double min_sx = static_cast<double>(vehicle.mesh.source_bounds.minimum.x) + tx;
+                    const double min_sy = static_cast<double>(vehicle.mesh.source_bounds.minimum.y) + ty;
+                    const double max_sx = static_cast<double>(vehicle.mesh.source_bounds.maximum.x) + tx;
+                    const double max_sy = static_cast<double>(vehicle.mesh.source_bounds.maximum.y) + ty;
+                    const std::array<double, 2U> anchor{
+                        static_cast<double>(b.x_origin * 2 + b.width / 2),
+                        static_cast<double>(b.y_origin + b.height / 2),
+                    };
+                    const auto shadow_src = render::make_native_drive_shadow_source_from_bounds(
+                        min_sx, min_sy, max_sx, max_sy, axle_source,
+                        captured_a1_main_matrix(), anchor);
+                    if (shadow_src) {
+                        const auto shadow = render::pose_native_drive_shadow(*shadow_src, 0.0, anchor);
+                        if (shadow) {
+                            auto shadow_runs = render::build_native_visibility_runs(
+                                course.visibility->grid(), shadow->bounds,
+                                course.camera[0], course.camera[1]);
+                            const auto* ground = std::get_if<render::NativeVisibilityRuns>(&shadow_runs);
+                            if (ground) {
+                                renderer.replace_race_ground_shadow(
+                                    shadow->polygon, *ground, shadow->bounds.top, 0x7U);
+                            }
+                        }
+                    }
+                }
             }
         }
     };
@@ -1297,11 +1337,23 @@ int run(const Options& options) {
                 captured_vehicle_anchor[1] - airborne_height_px,
             };
             const auto projection_start = std::chrono::steady_clock::now();
+            // Original AsphaltDuell.exe FUN_0040bb80 (0x40bba3) -> 0x423fe5:
+            // visual steer byte is quantized with kSlideYawMultiplier (1.3f) and pi,
+            // then reconstructed with 2*pi/256, giving an amplification factor
+            // of 2.0 / 1.3 (~1.538x) for visual front wheel steering during drift/turn.
+            constexpr float kPi = 3.14159265358979323846F;
+            constexpr float kSlideYawMultiplier = 1.3F;
+            const auto byte_steer = static_cast<std::int8_t>(std::clamp(
+                std::lround((static_cast<double>(active_state.visual_steer_angle) /
+                             (static_cast<double>(kSlideYawMultiplier) * static_cast<double>(kPi))) * 256.0),
+                -128L, 127L));
+            const double visual_wheel_steer =
+                static_cast<double>(byte_steer) * (2.0 * static_cast<double>(kPi) / 256.0);
             const auto pose_result = render::project_native_race_vehicle_pose(
                 vehicle.payload, *vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
                 vehicle.prepared_race_body_source->z_alignment_reference,
-                visual_heading, static_cast<double>(active_state.visual_steer_angle),
+                visual_heading, visual_wheel_steer,
                 static_cast<double>(active_state.wheel_spin),
                 captured_a1_face_orientation_matrix(), captured_a1_light,
                 active_state.pitch, active_state.roll);
