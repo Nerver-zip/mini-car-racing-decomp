@@ -249,6 +249,26 @@ commands
   continue
 end
 
+break *0x420063
+commands
+  silent
+  set $mcr_coord = $ebx
+  set $mcr_driver = $ebp
+  set $mcr_row = ($mcr_driver-($mcr_coord+0x234b8))/0xbb8
+  printf "MCR10_PRE_MODEL_CORRECTION row=%d driver=%#x xyz=(%.17g,%.17g,%.17g) yaw=%.17g extent_80c=%.9g\n", $mcr_row, $mcr_driver, *(double*)($mcr_driver+0x6f8), *(double*)($mcr_driver+0x700), *(double*)($mcr_driver+0x708), *(double*)($mcr_driver+0x770), *(float*)($mcr_driver+0x80c)
+  continue
+end
+
+break *0x42006a
+commands
+  silent
+  set $mcr_coord = $ebx
+  set $mcr_driver = $ebp
+  set $mcr_row = ($mcr_driver-($mcr_coord+0x234b8))/0xbb8
+  printf "MCR10_POST_MODEL_CORRECTION row=%d driver=%#x xyz=(%.17g,%.17g,%.17g) yaw=%.17g extent_80c=%.9g\n", $mcr_row, $mcr_driver, *(double*)($mcr_driver+0x6f8), *(double*)($mcr_driver+0x700), *(double*)($mcr_driver+0x708), *(double*)($mcr_driver+0x770), *(float*)($mcr_driver+0x80c)
+  continue
+end
+
 break *0x4201b0
 commands
   silent
@@ -314,6 +334,8 @@ def validate_seed_trace_output(output: str) -> list[str]:
         "MCR10_COPY_BOUNDARY",
         "MCR10_POST_SEED",
         "MCR10_SETUP_RETURN_BEFORE_FUN_0041b1c0",
+        "MCR10_PRE_MODEL_CORRECTION",
+        "MCR10_POST_MODEL_CORRECTION",
         "MCR10_FIRST_UPDATE_PRE",
         "MCR10_FIRST_UPDATE_POST",
         "MCR10_TRACE_COMPLETE=1",
@@ -337,7 +359,9 @@ def wait_for_seed_trace_armed(
         except OSError:
             output = ""
         if "MCR10_GDB_ARMED" in output:
-            expected_breakpoints = ("421f8e", "422249", "41af0f", "4201b0")
+            expected_breakpoints = (
+                "421f8e", "422249", "41af0f", "420063", "42006a", "4201b0"
+            )
             missing = [address for address in expected_breakpoints
                        if address not in output.lower()]
             if missing:

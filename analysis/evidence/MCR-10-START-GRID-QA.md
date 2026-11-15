@@ -167,7 +167,9 @@ breakpoints at `0x421f8e` (driver-to-slot sidecar before
 consumption), `0x422249` (immediately after `FUN_0041fce0` seeds and corrects
 driver rows), `0x41af0f` (after `FUN_00421f10` returns but before
 `FUN_0041b1c0` clears/remaps `+0x337c`), and `0x4201b0` (first update, sampled
-before and after). The log includes selector `+0x3034`, profile index `+0x33a4`,
+before and after). It also samples `0x420063` and `0x42006a`, immediately
+before and after the `FUN_0040d440` correction call inside `FUN_0041fce0`, for
+each driver row. The log includes selector `+0x3034`, profile index `+0x33a4`,
 resource `+0x414b0`, participant map/flags, source and copied slot maps,
 course XYZ/yaw arrays, all eight driver poses and model correction fields,
 raw contact-region bytes, and camera origins/matrix fields. A capture fails if
