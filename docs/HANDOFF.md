@@ -222,6 +222,11 @@ eGames Mini Car Racing remains out of scope
   not establish original slot selection or the all-course rule. The ignored
   all-variant report is
   `analysis/raw/mcr10-start-grid/saved-start-slot-variant-envelope-audit-20261114.json`.
+  The C2 route was scheduled through the Zeitfahren menu click, but its
+  archived JSON records no mode selector or pre-copy slot descriptor. A GDB
+  seed-boundary trace is prepared and has not been run under the existing
+  no-Wine restriction. One isolated C2 Zeitfahren run with explicit owner
+  authorization is the next step to resolve the copied map and seed-time pose.
   See
   [start-grid data](../analysis/evidence/MCR-10-START-GRID-DATA.md),
   [start-grid QA](../analysis/evidence/MCR-10-START-GRID-QA.md), and

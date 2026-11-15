@@ -98,7 +98,7 @@ python3 analysis/scripts/audit_mcr10_saved_start_slot_matches.py \
 ```
 
 The ignored report SHA-256 is
-`06480773be6debbb4b0f77dc5af672390263fd66e457ea94a57bb7a8b30071eb`.
+`031cd81a5dd68983d6a15f776963e1b5192893b3959e5aa3ca83c6041c8e809a`.
 
 ## Shared original start-state path
 
@@ -147,6 +147,40 @@ The coordinator is found by scanning writable process memory for vtable value `0
 The tracked probe `analysis/scripts/capture_mcr10_start_state.py` reuses the isolated runner's menu sequence and direct `process_vm_readv` reads. It drives only the menu, sends no race-driving input, waits for coordinator tick `>0`, reads the shared start-array pointers and slots, participant map/flags, each direct driver state, renderer camera origins, and view coefficients, then schedules a private Xvfb screenshot. It records both requested UI actions and the actual selected resource ID from coordinator `+0x414b0`; only the latter may identify the captured course. To request resource N among the confirmed A-G stages, `--course N` sends `N // 5` `>>` league advances and `N % 5` `>` stage advances. A previous probe omitted the `>>` action: `--course 5` produced a screenshot that visually shows A5; its 24 XYZ floats match DAT resource 4 at relative `+0x340b3d`, but that run did not record `+0x414b0`, so its selected ID remains unverified directly. Course values are zero-based resources: league representatives A1/B1/C1/D1/E1/F1/G1 are `0/5/10/15/20/25/30`; a complete matrix uses `0..34`. The scheduled screenshot is a camera image, not a frame-locked camera-state measurement. No controller edge timestamps are inferred from the samples. For numeric camera origin, static tracing identifies `FUN_004215c0`'s raster origin as the value passed to `FUN_00441740`; its previous origins are stored per participant at the renderer owner `+0x3d8/+0x3e8`, with frame deltas at `+0x3b8/+0x3c8`. The renderer owner is resolved as `read32(0x0046f164)+0xbfb8` on each run.
 
 The verified menu timing now used by the tracked probe is: Return at second 60 to dismiss the trailer (the old `--skip-trailer-after 15` arrives too early), main menu visible by 72; click `(82,110)` at 76 and 80 for single player; `(82,398)` at 86 for mode selection; `(530,410)` at 94 for Zeitfahren; `(443,449)` at 100 for car selection; model-row clicks `(530,373)` beginning at 110, spaced 3 seconds apart; `(438,432)` to enter the course selector; course selector visible by four seconds later; then `>>` and `>` stage navigation at 2-second intervals, followed by OK `(443,449)`. The course start confirmation is delayed six seconds after the final selector action. The high-water route (`--course 34 --model-row 7`) schedules its last course navigation at second 159, start at 167, screenshot at 175, and runner timeout at 178 seconds, within the 185-second bound.
+
+The retained C2 capture follows the probe's intended Zeitfahren route: its
+`start_click_runner_second` is 138, and its course-navigation clicks are at
+126, 128 and 130. The archived C2 JSON does not preserve the earlier
+Zeitfahren-selection click or a selector value before setup, so this is route
+intent corroboration rather than a captured mode identifier. It still samples
+at tick 5, after the start descriptor was consumed and `+0x337c` was reset.
+The existing pose match therefore cannot establish whether row 0 used slot 0
+at seed time and moved later, or whether a different descriptor reached the
+seed routine.
+
+### Seed-boundary probe preparation (2026-11-15)
+
+The tracked `capture_mcr10_start_state.py` now records every scheduled menu
+action, including the requested Zeitfahren click, and defaults to a bounded
+WineDbg GDB remote trace through the existing isolated runner pattern. It arms
+breakpoints at `0x421f8e` (driver-to-slot sidecar before
+consumption), `0x422249` (immediately after `FUN_0041fce0` seeds and corrects
+driver rows), `0x41af0f` (after `FUN_00421f10` returns but before
+`FUN_0041b1c0` clears/remaps `+0x337c`), and `0x4201b0` (first update, sampled
+before and after). The log includes selector `+0x3034`, profile index `+0x33a4`,
+resource `+0x414b0`, participant map/flags, source and copied slot maps,
+course XYZ/yaw arrays, all eight driver poses and model correction fields,
+raw contact-region bytes, and camera origins/matrix fields. A capture fails if
+GDB or WineDbg is unavailable, the Wine process is ambiguous, or the remote
+session does not resolve the breakpoints; `--no-seed-boundary-trace` is
+explicitly legacy passive polling and does not satisfy this gate.
+
+Probe syntax compilation and the offline probe suite passed (7/7) on
+2026-11-15. No Wine run was made: the prior owner restriction remains in
+effect, and the new breakpoint trace has not been exercised against the game.
+The next decisive original measurement still requires explicit authorization
+for one isolated Zeitfahren run on C2/resource 11. Do not treat the prepared
+probe as runtime evidence.
 
 The original intended run sequence (historical; do not run under the current no-Wine constraint) was:
 

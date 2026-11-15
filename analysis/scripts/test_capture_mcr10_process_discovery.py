@@ -93,9 +93,26 @@ class CandidateIdentityTest(unittest.TestCase):
                        for index, value in enumerate(clicks)
                        if value == "--key-hold-after"])
         self.assertEqual(
-            [(item["runner_second"], item["action"]) for item in route],
+            [(item["runner_second"], item["action"]) for item in route[:8]],
+            [
+                (60, "dismiss-trailer"),
+                (76, "single-player"),
+                (80, "single-player"),
+                (86, "game-mode-selection"),
+                (94, "Zeitfahren"),
+                (100, "vehicle-selection"),
+                (110, "select-model-row"),
+                (113, "select-model-row"),
+            ],
+        )
+        self.assertEqual(
+            [(item["runner_second"], item["action"])
+             for item in route if item["action"] in {">>", ">"}],
             [(126, ">>"), (128, ">>"), (130, ">")],
         )
+        self.assertIn((120, "enter-course-selector"),
+                      [(item["runner_second"], item["action"]) for item in route])
+        self.assertEqual(route[-1]["action"], "confirm-start")
         self.assertEqual(start, 138)
         max_start = probe.build_clicks(34, 7)[1]
         max_capture = max_start + 8
@@ -117,6 +134,39 @@ class CandidateIdentityTest(unittest.TestCase):
             (run_dir / "action-clock-start-monotonic-ns").write_text(
                 "not-a-clock\n", encoding="ascii")
             self.assertIsNone(probe.read_action_clock_start(run_dir))
+
+    def test_seed_trace_targets_copy_seed_setup_and_first_update_boundaries(self) -> None:
+        commands = probe.seed_trace_gdb_commands(12345)
+        for marker in (
+            "target remote localhost:12345",
+            "break *0x421f8e",
+            "break *0x422249",
+            "break *0x41af0f",
+            "break *0x4201b0",
+            "tbreak *$mcr10_first_update_return",
+            "MCR10_DRIVER_TO_START_SLOT_DESCRIPTOR_BEFORE_COPY_CONSUMPTION",
+            "MCR10_COPIED_DRIVER_TO_START_SLOT_DESCRIPTOR",
+            "MCR10_FIRST_UPDATE_PRE",
+            "MCR10_FIRST_UPDATE_POST",
+        ):
+            self.assertIn(marker, commands)
+        self.assertNotIn("  finish\n", commands)
+
+    def test_seed_trace_output_requires_every_decisive_boundary(self) -> None:
+        required = (
+            "MCR10_GDB_ARMED",
+            "MCR10_COPY_BOUNDARY",
+            "MCR10_POST_SEED",
+            "MCR10_SETUP_RETURN_BEFORE_FUN_0041b1c0",
+            "MCR10_FIRST_UPDATE_PRE",
+            "MCR10_FIRST_UPDATE_POST",
+            "MCR10_TRACE_COMPLETE=1",
+        )
+        self.assertEqual(probe.validate_seed_trace_output("\n".join(required)), [])
+        self.assertEqual(
+            probe.validate_seed_trace_output("MCR10_COPY_BOUNDARY"),
+            [marker for marker in required if marker != "MCR10_COPY_BOUNDARY"],
+        )
 
 
 if __name__ == "__main__":

@@ -239,7 +239,7 @@ python3 analysis/scripts/audit_mcr10_saved_start_slot_matches.py \
 ```
 
 The ignored variant-envelope report SHA-256 is
-`06480773be6debbb4b0f77dc5af672390263fd66e457ea94a57bb7a8b30071eb`. It
+`031cd81a5dd68983d6a15f776963e1b5192893b3959e5aa3ca83c6041c8e809a`. It
 confirms the A1 numeric correction across the captured model rows, but does not
 capture the descriptor copied into the original seed routine and does not
 resolve the standard-path slot-0 prediction.
