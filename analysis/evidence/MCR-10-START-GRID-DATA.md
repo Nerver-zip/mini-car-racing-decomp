@@ -260,10 +260,12 @@ numerically matches slot 1 plus the same correction. The captured `+0x337c`
 values are post-clear and do not expose the copied setup sidecar. This is a
 static/runtime discrepancy: the tick-5 pose is later than the seed, so it does
 not show the immediate post-`FUN_0040d440` state or establish whether the
-first update's possible position writers explain the Y change. The C2 result
-is positive one-sample
-corroboration for the slot-1 candidate; it does not prove slot 1 seeded driver
-row 0 or establish the selection rule on other courses.
+first update's possible position writers explain the Y change. This tick-5
+pose is numeric corroboration only and cannot show how the pose changed after
+seeding. The separate authorized seed-boundary trace observed selector 3 and
+descriptor 1 at the C2 seed call, directly establishing slot 1 for that route;
+the common course loader applies the same descriptor to each selected course's
+own start arrays.
 
 The start-grid parser reuses the course parser's resolved geometry base and
 reads eight XYZ/yaw records from that address. The existing preceding geometry
