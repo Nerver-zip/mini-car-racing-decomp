@@ -269,6 +269,8 @@ struct OriginalVehicleState {
 // initializer: FUN_0040c100 copies the slot pose, then FUN_0040d440 subtracts
 // the model's +0x80c half-extent along the yaw vector. The extent is derived
 // from the model's second-coordinate bounds as in FUN_00417950/FUN_00408110.
+// The helper also seeds native ground/contact/grip fields for simulation;
+// those startup policy values have not been observed in original runtime data.
 [[nodiscard]] float original_model_start_half_extent(
     const formats::AsphaltDuellMeshPayloadView& model) noexcept;
 // FUN_00408110 stores the scaled midpoint of the same recentered Y bounds at

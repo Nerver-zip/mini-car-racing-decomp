@@ -972,7 +972,8 @@ int run(const Options& options) {
                       << " model_half_extent="
                       << simulation::original_model_start_half_extent(
                              vehicle.payload)
-                      << " ground_z_source=slot-z contact=on-ground\n";
+                      << " ground_z_source=slot-z-assumption"
+                      << " contact=on-ground-assumption\n";
             return *state;
         };
         simulation::OriginalVehicleState orig_state = make_course_initial_state();

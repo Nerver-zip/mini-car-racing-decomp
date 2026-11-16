@@ -20,7 +20,7 @@ tags:
 - `datfile.dat` SHA-256: `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
 - Original runtime path: `analysis/scripts/run-mcr03-wine.sh`, default isolated headless Xvfb, bubblewrap network isolation, dedicated ignored Wine prefix, read-only mounted ISO. Earlier attempts stopped at display/process discovery. The authorized run `20261116T001732Z-52391` resolved the game PID from Wine's `NtCreateUserProcess` log, attached the bounded GDB probe, and captured the selector-3 seed call before the probe stopped short of post-seed/first-update markers. The resolver has therefore been exercised in the game runner. No host display, network, or driving input was used.
 - Runtime reads: earlier telemetry uses Linux `process_vm_readv`; the 2026-11-16 seed-boundary trace uses read-only GDB breakpoints through the isolated WineDbg proxy. It does not modify target memory.
-- Static function evidence: RE inspection identified `FUN_00421f10` -> `FUN_0041fce0`, with coordinator `this` and driver array `this+0x234b8` (stride 3000 bytes). `FUN_0041fce0` loads pointer fields at `this+0x7cdc` and `this+0x7ce0`; at those pointers it indexes XYZ floats by `driver_index*12` and yaw floats by `driver_index*4`. Runtime addresses must be resolved afresh because process state can change. The participant-to-driver map is at coordinator `+0x2b0bc`; controller dispatch also checks the mapped driver's flags at `+0x2af9c`. Driver 0 is the control target only when the observed map selects row 0 and the corresponding flag bit permits input dispatch; this does not identify which setup selector Zeitfahren uses.
+- Static function evidence: RE inspection identified `FUN_00421f10` -> `FUN_0041fce0`, with coordinator `this` and driver array `this+0x234b8` (stride 3000 bytes). `FUN_0041fce0` loads pointer fields at `this+0x7cdc` and `this+0x7ce0`; at those pointers it indexes XYZ floats by `driver_index*12` and yaw floats by `driver_index*4`. Runtime addresses must be resolved afresh because process state can change. The participant-to-driver map is at coordinator `+0x2b0bc`; controller dispatch also checks the mapped driver's flags at `+0x2af9c`. Driver 0 is the control target only when the observed map selects row 0 and the corresponding flag bit permits input dispatch. The later C2 trace associates the requested Zeitfahren route with selector 3; the exact UI event/result edge remains uninstrumented.
 - Runtime screenshots and JSON remain under ignored `analysis/raw/mcr10-start-grid/`; original game assets remain local-only.
 
 ## Authorized C2 seed-boundary runtime trace (2026-11-16)
@@ -326,7 +326,7 @@ python3 analysis/scripts/capture_mcr10_start_state.py --course 25 --model-row 2
 python3 analysis/scripts/capture_mcr10_start_state.py --course 30 --model-row 2
 ```
 
-The proposed first-stage league representatives and high-water course index 34 were not captured. The retained C2 and A5 files are limited observations described in the matrix; they do not complete a 35-course runtime sweep. No further original runtime attempt is included in the current authorization.
+The proposed first-stage league representatives and high-water course index 34 were not captured. The retained C2 and A5 files are limited observations described in the matrix; they do not complete a 35-course runtime sweep. A later authorized C2 seed-boundary capture is recorded above, but no additional original runtime course sweep was run.
 
 ## Explicit 35-course status matrix
 
@@ -378,12 +378,12 @@ describes the pre-edit code path.
 | 33 | G4 | face-0 centroid, yaw `pi/2` | **UNVERIFIED** | **UNVERIFIED** |
 | 34 | G5 | face-0 centroid, yaw `pi/2` | **UNVERIFIED** | **UNVERIFIED** |
 
-## Limitations and next checks
+## Historical limitations and next checks (2026-11-14 snapshot)
 
 - **Observed:** the native pre-edit fallback and static original shared-array reader described above; initialized A1 states for model rows 0-2; A5 tick-1 shared start-array values for slots 0-7 and an A5 grid screenshot from a run requested as course index 5, later identified as DAT resource 4/A5 by its captured start-array bytes and image; exact canonical local hashes; isolated runner smoke pass. The native C2 tick-0 capture shows the vehicle on green/rocky scenery away from the roadway; C2 face-0 vertices and centroid are in `analysis/raw/mcr10-start-grid/native-c2-face0.txt`.
 - **Inferred:** one runner click moves one course selector item; a screenshot at start-click plus eight seconds shows the static starting camera after the start gate. This must be checked in the output logs and image for each course.
-- **Unverified:** pre-seed participant source arrays/flags and active driver-row-to-slot mapping for A1, A5, and the remaining selections (C2 records only the post-setup input-dispatch map/flags); all-course original start positions/yaw; numerical camera state; race mode effects; and whether row-dependent A1 offsets are true car-selection offsets or a capture/init-state difference.
-- Captures requested by 100 Hz polling are not guaranteed to coincide with the start initialization instruction. Keep the first active tick record as a sampled runtime value; if exact initialization ordering matters, use the newly identified shared start path and verify its call/owner/slot in a separate bounded run.
+- **Unverified at this snapshot:** pre-seed participant source arrays/flags and active driver-row-to-slot mapping for A1, A5, and other setup selectors; all-course original start positions/yaw; numerical camera state; race-mode effects; and whether row-dependent A1 offsets are true car-selection offsets or a capture/init-state difference. The later authorized C2 trace resolved selector 3, participant 0 → driver row 0, and descriptor 1 for the requested Zeitfahren route, as recorded above.
+- Captures requested by 100 Hz polling are not guaranteed to coincide with the start initialization instruction. Keep the first active tick record as a sampled runtime value. The remaining original-runtime gaps are the UI event/result edge and the immediate post-correction/first-update state, contact fields, and seed-time camera.
 - Do not use this note to claim course-start parity. The native course raster uses a separate navigation/camera transform and is not evidence of the original race camera.
 
 ### Corrected C2 capture attempt (2026-11-13)
@@ -713,10 +713,12 @@ identifies where the branch value comes from, but not how a selected UI option
 populates the buffer or which route C2 used. The C2 capture did not record
 this buffer, `+0x3034` before the branch, or selected profile index `+0x33a4`;
 its post-remap `+0x337c` cannot distinguish the standard and profile paths.
-Thus the branch producer is **PARTIALLY TRACED**, while the C2 branch and
-original player-slot selection remain **UNVERIFIED**. No runtime read was obtained;
-the sole authorized 2026-11-15 runner attempt stopped at its prelaunch Wine
-`DISPLAY` check, so the game was not launched.
+Thus the branch producer was **PARTIALLY TRACED** in this static-analysis
+snapshot. The later authorized 2026-11-16 C2 capture observed selector 3 at
+dispatcher entry and descriptor 1 at the seed call; it resolves the requested
+Zeitfahren route's slot selection. The precise UI event/result edge and
+post-seed state remain unverified. The 2026-11-15 attempt described here
+stopped at its prelaunch Wine `DISPLAY` check; that failure is historical.
 
 The direct caller initializes the setup fields: `FUN_00450040` loads 1 into
 `ESI` at VA `0x450158`, writes it to setup-buffer `+0x14` at `0x45017d`, and
@@ -784,8 +786,10 @@ A read-only mode-pipeline check adds one boundary to that inference. The
 its analyzed body. It passes the pointer to `FUN_0044d780`, which stores it in
 temporary helper field `+0x16cc` at VA `0x44d791` without directly
 dereferencing it in that body. Later UI consumers or callback effects remain
-unverified. This does not establish which route or selector value the C2
-capture used; the live branch and copied map remain uncaptured. Also, at the
+unverified. At the time of this static pass, the C2 live branch and copied map
+were uncaptured. The later authorized 2026-11-16 trace captured selector 3 and
+descriptor 1 for the requested Zeitfahren route, resolving slot selection but
+not the menu event/result edge. Also, at the
 captured yaw of π, `FUN_0040d440`'s `+0x80c` correction changes X and leaves Y
 unchanged to float precision (`0x40d4ef–0x40d4fd`). It cannot explain the
 approximately `-0.230001` Y difference between the slot-0 prediction and C2
@@ -968,9 +972,11 @@ that no other indirect window path exists. In `FUN_0041ac40` (RVA `0x1ac40`), th
 copied at VAs `0x41ad69–0x41ad7b` and `0x41ae21–0x41ae31`, then modes 1, 5,
 and 6 directly call `FUN_00421f10` at `0x41af0a`, without an intervening
 indirect call. The known `+0x335c` display path occurs after this setup call
-and has no identified write-through. The immediate post-seed pose and copied
-sidecar remain uncaptured, so this static trace does not resolve the original
-player-row/slot discrepancy. No Wine or runtime capture was used.
+and has no identified write-through. This 2026-11-14 static trace did not
+resolve the player-row/slot discrepancy at that time. The authorized
+2026-11-16 C2 seed-boundary trace later observed participant 0 → driver row 0
+and descriptor 1 at the selector-3 call, resolving the requested route's slot
+assignment. Immediate post-seed pose and first-update state remain uncaptured.
 
 Evidence is pinned to EXE SHA-256
 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. The
@@ -1194,9 +1200,12 @@ inference from the pinned x86 call sites, corroborated by Microsoft's
 [`IDirectSound::CreateSoundBuffer`](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/mt708943%28v%3Dvs.85%29)
 and
 [`IDirectSound::DuplicateSoundBuffer`](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/mt708944%28v%3Dvs.85%29)
-documentation; no audio output or runtime callback was captured. The original
-copied descriptor and post-seed pose remain uncaptured; no player-row/start-slot
-rule is established.
+documentation; no audio output or runtime callback was captured. This
+2026-11-14 static analysis did not capture the copied descriptor or establish
+a player-row/start-slot rule. The later authorized 2026-11-16 C2 trace captured
+participant 0 → driver row 0 and descriptor 1 at the selector-3 seed call,
+resolving that route's assignment. Post-seed pose and first-update state
+remain uncaptured.
 
 These resolved selector methods directly update course-selection and UI
 fields; their inspected bodies do not directly store to coordinator
@@ -1205,8 +1214,10 @@ the direct `0x447a30` calls at VAs `0x4199b3` and `0x419a28` in
 `FUN_00419580`; they enter `0x427120`, whose message path reaches
 `FUN_004267d0` and WndProc `0x426050`. The inspected WndProc direct stores
 target UI fields rather than `+0x337c` or `+0x335c`. Remaining message
-branches and indirect callback aliases are not fully ruled out, and the
-call-entry descriptor remains uncaptured. No Wine or runtime capture was used.
+branches and indirect callback aliases are not fully ruled out. This
+2026-11-14 pass did not capture the call-entry descriptor and did not use
+Wine; the later authorized 2026-11-16 C2 trace captured descriptor 1 for the
+requested selector-3 route. The exact UI event/result edge remains uncaptured.
 
 ### Remaining WndProc branch audit (read-only Ghidra and pinned x86, 2026-11-14)
 
@@ -1778,8 +1789,10 @@ destination's bounds and any overlap with driver rows or the slot map remain
 unknown: this is a statically identified conditional write path, but neither
 an alias nor disjointness is established, and execution in C2 is unverified.
 This closes the callback-target and pointer-derivation questions only; it does
-not prove the driver's reset values survive setup or establish the C2 runtime
-selector path.
+not prove the driver's reset values survive setup. The C2 runtime selector
+path was subsequently captured at selector 3 with descriptor 1, resolving the
+requested route's slot assignment; the exact UI event/result edge remains
+uncaptured.
 
 The pinned x86 checks are reproducible with:
 

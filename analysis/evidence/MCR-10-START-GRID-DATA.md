@@ -435,9 +435,10 @@ descriptor 1 resolves the slot-index difference; the remaining unavailable
 measurement is the immediate post-correction pose and first-update state.
 
 Native startup currently sets `ground_z` equal to the DAT slot Z and marks the
-state on-ground. Original setup evidence establishes the copied Z, but does
-not establish this native contact-state assignment or an immediate terrain
-snap. The native renderer now uses `original_race_camera_matrix`, the course
+state on-ground. These are native simulation policy choices: original setup
+evidence establishes the copied Z, but does not establish a terrain query,
+ground height, contact flag, grip flag, or immediate snap before the first
+update. The native renderer now uses `original_race_camera_matrix`, the course
 projection biases, the model's `+0x7dc` camera-center scalar, and a projected
 vehicle anchor. The C2 input-eligible driver's sampled origin is `(5454,3444)`;
 the current slot-1 candidate and model camera-center reproduce that origin in
@@ -606,9 +607,10 @@ build/dev/mcr_race_viewer \
 
 The C2/resource-11 model-row-2 native run printed
 `slot=1 slot_selection=selector3-literal-descriptor`, position
-`(7.20785302,-8.25437642,0)`, yaw `-3.14159274`, and `contact=on-ground`.
-This is native output from the implemented rule; it does not claim an
-immediate original post-seed or ground-contact match.
+`(7.20785302,-8.25437642,0)`, yaw `-3.14159274`, and
+`contact=on-ground-assumption`. This is native output from the implemented
+rule; it does not claim an immediate original post-seed or ground-contact
+match.
 
 ## Validation boundary
 

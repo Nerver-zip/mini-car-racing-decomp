@@ -24,20 +24,25 @@ first-update markers; the trace and its limits are documented in
 [start-grid QA](MCR-10-START-GRID-QA.md#authorized-c2-seed-boundary-runtime-trace-2026-11-16).
 Earlier display/process-discovery failures are historical attempts.
 
-## Independent QA re-review (2026-11-14)
+## Independent QA re-review (2026-11-14; pre-C2 capture)
 
 The independent QA agent reviewed the current implementation and evidence
 without editing source or running the game. Its initial review affirmed the
 blocking all-course start gate; camera, driving, ground alignment, and collision
 comparisons remain unverified; the A1 stationary shadow is a bounded regression
 pass while dynamic shadow parity remains unverified; and original-state replay
-is a bounded native determinism pass only. A focused follow-up corrected one
+is a bounded native determinism pass only. Its statement that the original
+player-row-to-slot rule lacked a supported implementation was accurate before
+the authorized C2 trace and is superseded by the current selector-3 evidence
+above. A focused follow-up corrected one
 overbroad skid status: the line-walk/mask/persistence helpers pass bounded
 static-contract checks, the native shared-RNG sequence is a known failure, and
 full skid visual parity remains unverified. Its highest-value start-grid action
-is a static trace of the remaining pre-seed slot-map mutation path. The original
-player-row-to-slot rule still has no safe code change supported by current
-evidence.
+was a static trace of the remaining pre-seed slot-map mutation path. The
+authorized C2 capture has since resolved selector-3 descriptor 1 for the
+requested Time Trial route. Remaining start-grid evidence gaps are the direct
+UI event/result edge, post-correction and first-update state, and original
+contact/camera initialization; see the current gate row above.
 
 ## Owner manual report and current native captures (2026-11-14)
 
@@ -84,7 +89,7 @@ timeout 90s xvfb-run -a -s "-screen 0 1400x900x24 +extension GLX +render -norese
 | Steering and trajectory | **UNVERIFIED; seeded turn hypothesis mismatches** | In one 40-tick seeded Up+Left replay, all 22 matched original samples remain grip state 1 while all 22 native samples slide; heading RMSE is `0.2873` rad. The sampled-input window has a maximum six-tick poll gap, and pitch/roll/recovery/face state are absent from the seed, so the discrepancy does not isolate its cause or establish a general steering verdict. See [runtime comparison](MCR-10-RUNTIME-COMPARISON.md). |
 | Grip and recovery | **UNVERIFIED; turn window mismatch observed** | The seeded Up+Left replay disagrees on grip for every matched sample (original 1, native 0). Recovery timing and other dynamic seed fields are not captured, so synchronized slide-onset and recovery parity remain unverified. |
 | Input synchronization | **FAIL** | Offline analysis now preserves the last-old/first-new sample tick brackets without inventing application ticks. In the nominal Row 2/Row 1 comparison, Row 2 samples a direct Up+Left to Up+Right transition at ticks `2549–2550`; Row 1 samples an Up-only interval from `2562` to `2568`. The flash2 comparison traces also differ. At least one tick is skipped in 25.5–34.1% of adjacent observations, with maximum gaps of 12–18 ticks. The exact controller sample consumed at each six-tick boundary remains unknown. See [runtime comparison](MCR-10-RUNTIME-COMPARISON.md). |
-| Ramp and ground contact | **UNVERIFIED** | The C2 native asset simulation reports 600/600 grounded triangle-contact steps and zero `pos_z`-to-`ground_z` error; the test checks snap equality and airborne-flag consistency on each step. This validates the native center-point contact contract only. No synchronized original ramp traversal is retained, and original ground/contact flags at race initialization remain unknown. See [course contact](MCR-10-COURSE-CONTACT.md). |
+| Ramp and ground contact | **UNVERIFIED** | The C2 native asset simulation reports 600/600 grounded triangle-contact steps and zero `pos_z`-to-`ground_z` error; the test checks snap equality and airborne-flag consistency on each step. This validates the native center-point contact contract only. The start helper's `ground_z=slot Z`, `contact=on-ground`, and `grip=1` are native startup assumptions; original ground/contact/grip fields at race initialization remain uncaptured. No synchronized original ramp traversal is retained. See [course contact](MCR-10-COURSE-CONTACT.md). |
 | Wheel-to-ground alignment | **UNVERIFIED** | The native path now derives model-specific local points from the selected DAT mesh and applies the traced roll/pitch/yaw transform and `0.7` scale. The mapping from native pitch/roll evolution to original driver fields `+0x780/+0x788` remains unverified because the course slope-azimuth mapping is unresolved. `FUN_004083f0` uses anchor XY bounds for candidate collection; `FUN_0040b460` reads the four points for skid endpoints. `FUN_0040a0a0` samples terrain at the driver center, so no per-anchor ground heights are established. Local math and asset checks pass, but no original runtime anchor coordinates or rendered wheel-contact comparison exists. See [course contact](MCR-10-COURSE-CONTACT.md). |
 | Collision response | **UNVERIFIED** | Native barrier collision tests exist. Retained original telemetry has no collision-event field, and no tick-aligned original impact is compared; pairwise car/scene-object collision coverage is incomplete. |
 | Dynamic shadows | **PASS (canonical stationary A1 regression); UNVERIFIED (moving and multi-model parity)** | The active A1/model-2/variant-8 `--drive` setup now starts from the captured four-corner quad and derives its turn pivot from the DAT bounds and generated wheel centers. The hash-pinned local asset test applies that posed zero-heading quad and preserves the original 539-pixel mask (`0x74a67a716043d250`). Other models use an explicitly unverified bounds-centered approximation. No frame-matched original turning, slope, or airborne shadow comparison is available. |

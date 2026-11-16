@@ -120,7 +120,10 @@ eGames Mini Car Racing remains out of scope
   Native `OriginalRaceMode::time_trial` now chooses slot 1 through an explicit
   mode rule, reads each course's own DAT start record, applies the model-bound
   `+0x80c` correction from `FUN_0040d440` (`position.xy -= extent *
-  (cos(yaw), sin(yaw))`), and initializes orientation/contact state once.
+  (cos(yaw), sin(yaw))`), and initializes orientation from the selected slot.
+  Its `ground_z=slot Z`, on-ground contact, and grip startup values are native
+  simulation assumptions; the original seed-time contact fields were not
+  captured.
   Reset and course/model changes reuse that initializer. The asset suite checks
   35 courses × 104 models for finite corrected states, road-profile height,
   deterministic reset, and bounded camera projection. The camera transform
@@ -136,8 +139,8 @@ eGames Mini Car Racing remains out of scope
 
 - **Full local verification (2026-11-16):** `cmake --preset dev`,
   `cmake --build --preset dev`, and `ctest --preset dev --output-on-failure`
-  passed 41/41 tests (42.14 seconds); the corresponding Core commands passed
-  37/37 (17.71 seconds). The course asset test checked 29,120 generic
+  passed 41/41 tests (48.84 seconds); the corresponding Core commands passed
+  37/37 (21.35 seconds). The course asset test checked 29,120 generic
   course/slot/model states and 3,640 Time Trial course/model states, camera
   projections, and resets. The isolated-probe Python suite passed 10/10,
   runner syntax, docs validation, and `git diff --check` passed. These validate

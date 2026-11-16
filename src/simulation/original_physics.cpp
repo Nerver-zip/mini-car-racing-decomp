@@ -718,10 +718,13 @@ OriginalVehicleState make_original_vehicle_start_state(
     state.pos_y = static_cast<double>(slot.position.y) -
                   static_cast<double>(model_half_extent) * std::sin(yaw);
     state.pos_z = static_cast<double>(slot.position.z);
+    // Native startup policy only: the original setup copy proves slot Z, but
+    // no retained runtime sample establishes terrain/contact before update 1.
     state.ground_z = state.pos_z;
     state.forward_x = std::cos(yaw);
     state.forward_y = std::sin(yaw);
     state.forward_z = 0.0;
+    // These simulation defaults are not claimed as original seed-time flags.
     state.contact_state = GroundContactState::on_ground;
     state.grip_state = 1U;
     return state;
