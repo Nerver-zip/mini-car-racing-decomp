@@ -324,8 +324,10 @@ All samples show zero velocity and controls at the sampled tick; this does not
 claim they remained motionless throughout their full capture intervals. A1
 samples lack an explicit `course` field in two of the three trace files, but
 their A1/resource-0 identity is recorded in the companion runtime comparison
-and saved native comparison report. None of these samples reveals the copied
-pre-clear descriptor or proves a common player-slot rule across other tracks.
+and saved native comparison report. These saved-pose samples do not reveal the
+copied pre-clear descriptor. The later C2 seed-boundary trace captured
+selector 3 and descriptor 1; the shared course loader and literal selector-3
+descriptor support applying this rule to each course's own slot arrays.
 
 An asset-backed local check decodes all 35 confirmed A-G resource IDs through
 the existing course payload parser and checks that each of the eight XYZ/yaw
@@ -342,12 +344,12 @@ to `FUN_0042e2b0` at VA `0x419150`; the parser reads `*param_3` at
 it to `FUN_0044d780`. That helper stores it at `+0x16cc` (VA `0x44d791`) and
 does not dereference it in its analyzed body; later UI consumers or callback
 effects remain unverified. On the resolved static caller path, the standard
-branch maps setup row 0 to slot 0. This still does not prove which route or
-runtime selector value the C2 capture used. That capture did not preserve the
-selector fields or copied descriptor before remapping. Its input-eligible
-driver0 pose at tick 5 matches slot 1 plus correction, not slot 0 plus
-correction, so the relationship between that driver and the setup row that
-seeded it remains unresolved. At the captured yaw of π, the `FUN_0040d440`
+branch maps setup row 0 to slot 0. At the time of this analysis, it was
+unknown which route or runtime selector value the C2 capture used, and the
+tick-5 pose alone could not distinguish seed-time slot 1 from later movement.
+The later authorized C2 seed-boundary trace captured selector 3 and descriptor
+1 for participant 0 → driver row 0, resolving that route's initial slot
+assignment. At the captured yaw of π, the `FUN_0040d440`
 `+0x80c` correction changes X and leaves Y unchanged to float precision
 (`0x40d4ef–0x40d4fd`); it cannot explain the approximately `-0.230001` Y
 difference from the slot-0 prediction, which equals the slot spacing. A1
