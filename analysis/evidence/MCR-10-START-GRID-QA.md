@@ -1,6 +1,6 @@
 ---
 title: "MCR-10 Start Grid and Camera QA"
-summary: "Original start-array evidence, A1 all-variant corrected slot-1 candidates, static descriptor trace, and explicit 35-course status matrix."
+summary: "Original start-array evidence, mode-value 3 slot-1 branch, A1 all-variant corrected candidates, and explicit 35-course status matrix."
 category: evidence
 status: current
 tags:
@@ -14,14 +14,50 @@ tags:
 
 ## Provenance
 
-- Investigation date: 2026-11-13.
+- Investigation date: 2026-11-16.
 - Reference: Asphalt Duell only; MCR-10 branch baseline `a3cfa21`.
 - `AsphaltDuell.exe` SHA-256: `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
 - `datfile.dat` SHA-256: `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
-- Original runtime path: `analysis/scripts/run-mcr03-wine.sh`, default isolated headless Xvfb, bubblewrap network isolation, dedicated ignored Wine prefix, read-only mounted ISO. The recorded isolation smoke and start captures are historical; the user has since prohibited further Wine runs after the authorized C2 capture.
-- Runtime memory reads: Linux `process_vm_readv`, sampled from the probe process that launches the isolated runner. No GDB breakpoint or target memory write is used.
-- Static function evidence: RE inspection identified `FUN_00421f10` -> `FUN_0041fce0`, with coordinator `this` and driver array `this+0x234b8` (stride 3000 bytes). `FUN_0041fce0` loads pointer fields at `this+0x7cdc` and `this+0x7ce0`; at those pointers it indexes XYZ floats by `driver_index*12` and yaw floats by `driver_index*4`. Runtime addresses must be resolved afresh because process state can change. The active human participant index is selected through coordinator configuration at `+0x2b0bc` with flags at `+0x2af9c`; do not assume driver 0 is the player until the map/flag interpretation is established.
+- Original runtime path: `analysis/scripts/run-mcr03-wine.sh`, default isolated headless Xvfb, bubblewrap network isolation, dedicated ignored Wine prefix, read-only mounted ISO. Earlier attempts stopped at display/process discovery. The authorized run `20261116T001732Z-52391` resolved the game PID from Wine's `NtCreateUserProcess` log, attached the bounded GDB probe, and captured the selector-3 seed call before the probe stopped short of post-seed/first-update markers. The resolver has therefore been exercised in the game runner. No host display, network, or driving input was used.
+- Runtime reads: earlier telemetry uses Linux `process_vm_readv`; the 2026-11-16 seed-boundary trace uses read-only GDB breakpoints through the isolated WineDbg proxy. It does not modify target memory.
+- Static function evidence: RE inspection identified `FUN_00421f10` -> `FUN_0041fce0`, with coordinator `this` and driver array `this+0x234b8` (stride 3000 bytes). `FUN_0041fce0` loads pointer fields at `this+0x7cdc` and `this+0x7ce0`; at those pointers it indexes XYZ floats by `driver_index*12` and yaw floats by `driver_index*4`. Runtime addresses must be resolved afresh because process state can change. The participant-to-driver map is at coordinator `+0x2b0bc`; controller dispatch also checks the mapped driver's flags at `+0x2af9c`. Driver 0 is the control target only when the observed map selects row 0 and the corresponding flag bit permits input dispatch; this does not identify which setup selector Zeitfahren uses.
 - Runtime screenshots and JSON remain under ignored `analysis/raw/mcr10-start-grid/`; original game assets remain local-only.
+
+## Authorized C2 seed-boundary runtime trace (2026-11-16)
+
+The run targeted C2/resource 11, model row 2 through the scripted Zeitfahren
+route. At `FUN_0041ac40` RVA `0x1ac40`, entry VA `0x41aec8`, the trace observed
+selector value `3`. It then hit the selector-3 seed call in `FUN_00422290` at
+VA `0x4224bd`; the call-side course resource was 11 and its descriptor pointer
+`0x1f52a4` contained `1`. The call-side state dump reported one participant,
+one driver, participant 0 mapped to driver row 0, and row-0 flags `1`; the
+controller path in `FUN_00447f50` skips only when flag bit 1 is set, so row 0
+is eligible. The pinned dispatcher table and branch stores independently
+identify selector 3 as the initializer that supplies this literal descriptor.
+
+This resolves the apparent slot-0/slot-1 contradiction for the captured route:
+the `[0..7]` expectation is the separate selector 1/5/6 path through
+`FUN_00421f10`, while selector 3 reaches `FUN_00422290` and seeds row 0 from
+slot 1. The course loader supplies course-local start arrays before dispatch,
+so this descriptor rule applies to each selected course without per-track
+coordinates. The direct menu-control event/result was not instrumented; the
+observed association is the requested Zeitfahren route reaching selector 3.
+
+The GDB trace did not reach `MCR10_MODE_3_POST_SEED` or the first
+`FUN_004201b0` update. It ended with `Argument to arithmetic operation not a
+number or boolean`. The seed-call output also included `selector=0` from a
+temporary helper pointer; that value is invalid for selector identification.
+Use selector `3` from dispatcher entry, not the helper-context field. This
+run establishes the selected slot descriptor, course, and driver mapping, but
+does not directly establish the post-correction XYZ, first active pose,
+original ground-contact flags, or seed-time camera state. Exact current
+captures and hashes are recorded in
+[start-grid data](MCR-10-START-GRID-DATA.md#c2-selector-and-descriptor-capture-2026-11-16).
+
+**Historical-note boundary:** Dated sections below preserve the scope and
+conclusions of earlier static reviews and failed captures. The current C2
+selector/descriptor verdict is recorded above and in the mission-gate table
+near the end of this note.
 
 ## Question
 
@@ -120,9 +156,9 @@ copied sidecar value for row `i` to index the course XYZ table
 mapped to driver row 0 therefore uses descriptor row 0. Under the ordinary
 `[0..7]` initializer that is slot 0. The resolved direct caller route sets
 mode 1 and takes that ordinary branch; the state-2 profile restore is separate
-and is not demonstrated for these captures. The C2 call-entry descriptor was
-not captured. This resolves the index semantics without resolving the
-original slot rule.
+and is not demonstrated for these captures. The C2 call-entry descriptor was not captured in this earlier analysis; the
+authorized 2026-11-16 run later captured descriptor 1 on the selector-3 path,
+documented at the top of this note.
 
 Against the pinned EXE SHA-256
 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, the
@@ -140,7 +176,79 @@ objdump -d -Mintel --start-address=0x421f80 --stop-address=0x422058 original/asp
 objdump -d -Mintel --start-address=0x41fd81 --stop-address=0x42006e original/asphalt-duell/AsphaltDuell.exe
 ```
 
-The coordinator is found by scanning writable process memory for vtable value `0x0045CED0` and verifying the divisor at `candidate+0x234b8+0x8b8`. Prior telemetry located it at `0x001F715C`, with driver 0 at `0x0021A614`; these addresses are historical examples only. Current captures resolve pointers each run and record all eight start-array slots. The active participant count is at `+0x41000`; `+0x2b0bc` contains an inline `int32_t` participant-to-driver map, and `+0x2af9c` contains inline flags. The input dispatch follows the mapped driver when `flags[driver_index] & 2 == 0`. Record those fields and all driver states before assigning a user-facing player identity.
+### Mode-value 3 one-participant start branch (2026-11-15)
+
+A fresh pinned-x86 call trace identifies a separate start initializer from
+the previously traced mode-1/5/6 `FUN_00421f10` route. In
+`FUN_0041ac40` (RVA `0x1ac40`), the selector dword at coordinator `+0x3034`
+is decremented and used to index the jump table at VA `0x41b0cc`
+(`0x41aec8–0x41aeec`). Selector value 3 gives table index 2; its dword at
+`0x41b0d4` is `0x0041af88`. That arm passes the coordinator and a local setup
+record to `FUN_00422290` at call VA `0x41af94`.
+
+At its separate function entry VA `0x422290`, `FUN_00422290` initializes the
+three coordinator count fields `+0x41000`, `+0x40ffc`, and `+0x41004` to 1,
+the first participant-to-driver entry `+0x2b0bc` to 0, and the corresponding
+flags dword `+0x2af9c` to 1 (`0x4222e5–0x4222fd`). It sets a local descriptor
+dword at `[ESP+0x18]` to literal 1 (`0x4222c3`). No instruction before the
+seed call rewrites that dword; its address is passed to `FUN_0041fce0` at
+`0x4224b5–0x4224bd`. In `FUN_0041fce0`, the descriptor dword is read as the
+index into the course XYZ and yaw arrays (`0x41fd81–0x41fda8`), then XYZ is
+seeded through `FUN_0040c100` and the correction helper follows. Thus, when
+coordinator selector value 3 reaches this branch, driver row 0 is initialized
+from course slot 1. The descriptor is literal and course-independent in this
+branch; the course-specific start values still come from the selected course
+arrays.
+
+The same dispatch table sends selector values 7, 8, and 9 through
+`FUN_004229f0` (call VA `0x41af69`). That function copies one descriptor dword
+per row from each input record's `+0x378` field (record stride `0x6c`, copy at
+`0x422a5b–0x422ab8`) into a local array, then passes it to
+`FUN_0041fce0` at `0x422cb8`. Those three branches therefore have
+input-dependent start slots; they are not covered by the selector-3 literal
+slot-1 result.
+
+This resolves the start-slot behavior of the selector-value-3 branch. Static
+analysis alone does not map the visible `Zeitfahren` control (ID 2) to that
+selector: the traced direct `FUN_00450040` caller supplies selector 1 only if
+its conditional `FUN_00418da0` call is reached, and the corresponding ID-2
+result skips that direct call. The later authorized C2 run targeted the
+Zeitfahren route and observed selector 3 at dispatcher entry followed by the
+selector-3 seed call with descriptor 1. The UI event ID/result itself was not
+instrumented, so the mode association is runtime-corroborated for the
+requested route rather than proven by a direct click-to-selector trace.
+
+The other direct `FUN_0041fce0` caller in this setup dispatcher is also
+separate: selector values 7, 8, and 9 reach `FUN_004229f0` through the switch
+arms at `0x41af29`, `0x41af3a`, and `0x41af4f`. That routine copies per-row
+descriptor dwords from its input bundle at `+0x378` into a local array
+(`0x422a5b–0x422ab8`) and passes the array to `FUN_0041fce0` at `0x422cb8`.
+Unlike the selector-value-3 branch, this route does not use a literal slot
+descriptor. It has not been linked to the Zeitfahren event or the retained C2
+run; its descriptor values remain input-dependent.
+
+Reproduce the switch, jump-table entry, initializer and descriptor consumer
+against the pinned binary with:
+
+```sh
+sha256sum original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x41aec8 --stop-address=0x41af9d original/asphalt-duell/AsphaltDuell.exe
+objdump -s --start-address=0x41b0cc --stop-address=0x41b0ec original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x422290 --stop-address=0x4224c2 original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x422a54 --stop-address=0x422abc original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x422ca9 --stop-address=0x422cc0 original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x41fd81 --stop-address=0x41fdbb original/asphalt-duell/AsphaltDuell.exe
+```
+
+The coordinator is found by scanning writable process memory for vtable value `0x0045CED0` and verifying the divisor at `candidate+0x234b8+0x8b8`. Prior telemetry located it at `0x001F715C`, with driver 0 at `0x0021A614`; these addresses are historical examples only. Current captures resolve pointers each run and record all eight start-array slots. The active participant count is at `+0x41000`; `+0x2b0bc` contains an inline `int32_t` participant-to-driver map, and `+0x2af9c` contains inline flags. The pinned executable's `FUN_0041efe0` setup at `0x41efaa–0x41efba` passes the driver array, participant count, map and flags to the controller bundle. `FUN_00447f10` stores them at bundle offsets `+0`, `+4`, `+8` and `+0xc` (`0x447f18–0x447f2a`). `FUN_00447f50` loops participant entries, reads `map[i]`, tests byte `flags[driver_index] & 2`, and when clear calls `FUN_0040d2b0` for that driver's 3000-byte-stride record (`0x44806c–0x448079`, `0x4480b2–0x4480c8`). In the selector-value-3 initializer, count is 1, map entry 0 is driver 0 and flags are 1; therefore that branch dispatches normalized controls to driver row 0. Retained C2 tick-5 map/flags likewise select row 0 with bit 2 clear, but do not record a nonzero controller sample or the setup selector. This establishes the control target conditional on those values, not that selector 3 is Zeitfahren or that the saved pose was seeded through that branch. Record those fields and all driver states before assigning a user-facing player identity.
+
+Reproduce the controller-bundle and input-dispatch instructions against the pinned executable SHA-256 above with:
+
+```sh
+objdump -d -Mintel --start-address=0x41ef88 --stop-address=0x41efc8 original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x447f10 --stop-address=0x447f4c original/asphalt-duell/AsphaltDuell.exe
+objdump -d -Mintel --start-address=0x44806c --stop-address=0x4480d9 original/asphalt-duell/AsphaltDuell.exe
+```
 
 ## Cross-league capture route
 
@@ -160,31 +268,52 @@ seed routine.
 
 ### Seed-boundary probe preparation (2026-11-15)
 
-The tracked `capture_mcr10_start_state.py` now records every scheduled menu
-action, including the requested Zeitfahren click, and defaults to a bounded
-WineDbg GDB remote trace through the existing isolated runner pattern. It arms
-breakpoints at `0x421f8e` (driver-to-slot sidecar before
-consumption), `0x422249` (immediately after `FUN_0041fce0` seeds and corrects
-driver rows), `0x41af0f` (after `FUN_00421f10` returns but before
-`FUN_0041b1c0` clears/remaps `+0x337c`), and `0x4201b0` (first update, sampled
-before and after). It also samples `0x420063` and `0x42006a`, immediately
-before and after the `FUN_0040d440` correction call inside `FUN_0041fce0`, for
-each driver row. The log includes selector `+0x3034`, profile index `+0x33a4`,
-resource `+0x414b0`, participant map/flags, source and copied slot maps,
-course XYZ/yaw arrays, all eight driver poses and model correction fields,
-raw contact-region bytes, and camera origins/matrix fields. A capture fails if
-GDB or WineDbg is unavailable, the Wine process is ambiguous, or the remote
-session does not resolve the breakpoints; `--no-seed-boundary-trace` is
-explicitly legacy passive polling and does not satisfy this gate.
+The tracked `capture_mcr10_start_state.py` records every scheduled menu action,
+including the requested Zeitfahren click, and defaults to a bounded WineDbg
+GDB remote trace through the existing isolated runner pattern. It now captures
+selector `+0x3034` at dispatcher entry `0x41aec8` and the descriptor at each
+direct `FUN_0041fce0` call boundary: `0x422244` for selectors 1/5/6,
+`0x4224bd` for selector 3, and `0x422cb8` for selectors 7–9. The latter
+records the local descriptor array copied from input records at `+0x378`.
+Post-seed breakpoints `0x422249`, `0x4224c2`, and `0x422cbd` capture the
+branch-specific results. The common initializer join is `0x41af9d`; it runs
+before the later conditional `FUN_0041b1c0` remap at `0x41b059` (selector 3
+skips that remap). The probe also samples `0x420063` and `0x42006a`, directly
+before and after the `FUN_0040d440` correction inside `FUN_0041fce0`, and
+`0x4201b0` for the first update before and after. Its output includes profile
+index `+0x33a4`, resource `+0x414b0`, participant map/flags, source and copied
+slot maps, course XYZ/yaw arrays, all eight driver poses and model correction
+fields, raw contact-region bytes, and camera origins/matrix fields. A capture
+fails if GDB or WineDbg is unavailable, the Wine process is ambiguous, or the
+remote session does not resolve the breakpoints; `--no-seed-boundary-trace` is
+legacy passive polling and does not satisfy this gate.
 
 Probe syntax compilation and the offline probe suite passed (7/7) on
-2026-11-15. No Wine run was made: the prior owner restriction remains in
-effect, and the new breakpoint trace has not been exercised against the game.
-The next decisive original measurement still requires explicit authorization
-for one isolated Zeitfahren run on C2/resource 11. Do not treat the prepared
-probe as runtime evidence.
+2026-11-15. The first bounded C2 invocation used the runner's default isolated
+headless mode and stopped before game launch because its Wine `DISPLAY` probe
+did not report `:99`. Its logs are under
+`analysis/raw/runtime-traces/mcr03/followup/20261115T214226Z-30847`; the Xvfb
+and input-helper smoke passed, while the Wine probe log contains only Mesa
+DRI3 warnings and X-connection shutdown.
 
-The original intended run sequence (historical; do not run under the current no-Wine constraint) was:
+A later bounded C2 invocation at
+`analysis/raw/runtime-traces/mcr03/followup/20261115T233727Z-45746` passed the
+full smoke, including `Wine DISPLAY confirmed`, and verified the pinned EXE,
+DAT, launcher, and read-only mounted ISO hashes. The trace log records
+`NtCreateUserProcess` for `Y:\AsphaltDuell.exe` as Wine process `0x00ec`; the
+file-access log records reads of the EXE and `datfile.dat` from the read-only
+mounted media, and the Wine log records 640x480 DirectDraw surfaces. The probe
+then failed at `find_wine_game_process`: its single immediate `winedbg info
+proc` query listed Explorer and Wine services but no `AsphaltDuell.exe`, even
+though the runtime log shows that process had just been created. GDB did not
+attach, so this attempt provides no selector, copied descriptor, seed-time
+pose, or camera measurement. The probe now retries Wine process discovery for
+up to 12 seconds; the retry path is covered by the offline probe test but
+remains unverified in Wine. No host-display fallback was used. Do not treat
+either failed capture attempt or the prepared probe code as selector/seed
+evidence.
+
+The original intended run sequence (historical; a multi-course sweep is outside the bounded C2 trace attempt) was:
 
 ```sh
 bash analysis/scripts/run-mcr03-wine.sh --smoke-only '/run/media/nerver/Asphalt Duell'
@@ -197,13 +326,21 @@ python3 analysis/scripts/capture_mcr10_start_state.py --course 25 --model-row 2
 python3 analysis/scripts/capture_mcr10_start_state.py --course 30 --model-row 2
 ```
 
-The proposed first-stage league representatives and high-water course index 34 were not captured. The retained C2 and A5 files are limited observations described in the matrix; they do not complete a 35-course runtime sweep. Further original runtime captures are excluded under the current no-Wine constraint.
+The proposed first-stage league representatives and high-water course index 34 were not captured. The retained C2 and A5 files are limited observations described in the matrix; they do not complete a 35-course runtime sweep. No further original runtime attempt is included in the current authorization.
 
 ## Explicit 35-course status matrix
 
-“Native baseline” describes the pre-edit code path. “Original start” is **UNVERIFIED** until the active player index and active-tick start arrays are validated for that course. An offline audit of retained captures finds corrected slot-1 numeric matches for A1 tick-0 samples (model rows 0–2), A5 tick 1, and C2 tick 5. For A1 rows 0–2, the candidate correction is invariant across all 13 pinned model variants per row; A5 uses the same row-2 geometry. C2 records its `+0x80c` value directly. The A5 and C2 captured start arrays match DAT resources 4 and 11 exactly. Only C2 records selected resource 11 and an input-eligible participant map. None of these captures contains the copied pre-clear slot descriptor, and the static standard setup predicts row 0 -> slot 0 absent mutation. The three-course numeric pattern therefore does not establish the all-course player-slot rule. Separate C2 ramp telemetry remains terrain evidence only; the remaining course rows stay unverified.
+The selector-3 assignment rule is **PASS** for the requested Zeitfahren C2
+route: the runtime dispatcher selected 3, and its seed call used descriptor 1
+for driver row 0. Static control flow takes the same selector-3 branch after
+loading each selected course's start arrays. The native resource matrix
+validates that slot 1 and the corrected pose work across all 35 course
+resources and all 104 model resources. The table below records direct
+per-course original runtime pose/camera samples; a generic selector rule does
+not fabricate missing per-course runtime snapshots. “Native baseline”
+describes the pre-edit code path.
 
-| Resource | Course | Native baseline at `a3cfa21` | Original active start | Camera evidence |
+| Resource | Course | Native baseline at `a3cfa21` | Original runtime pose evidence | Camera evidence |
 | ---: | --- | --- | --- | --- |
 | 0 | A1 | canonical fixed state | Partial: rows 0/1/2 initialized tick-0 poses numerically match corrected DAT slot 1 across all 13 variants per model row; active player map and copied descriptor are absent | Existing A1 screen evidence; no synchronized camera fields |
 | 1 | A2 | face-0 centroid, yaw `pi/2` | **UNVERIFIED** | **UNVERIFIED** |
@@ -216,7 +353,7 @@ The proposed first-stage league representatives and high-water course index 34 w
 | 8 | B4 | face-0 centroid, yaw `pi/2` | **UNVERIFIED** | **UNVERIFIED** |
 | 9 | B5 | face-0 centroid, yaw `pi/2` | **UNVERIFIED** | **UNVERIFIED** |
 | 10 | C1 | face-0 centroid, yaw `pi/2` | **UNVERIFIED** | **UNVERIFIED** |
-| 11 | C2 | **FAIL (historical baseline)** at native tick 0: the removed face-0 centroid and A1 projection placed the car on green scenery. Current native slot-1/camera path capture shows the vehicle on the C2 asphalt grid; this is a native diagnostic result, not original/native parity. | **Observed post-update numeric candidate**: selected resource ID 11; eight runtime start-array rows byte-match DAT resource 11. At tick 5, input-eligible driver0's direct pose matches slot 1 plus the measured `+0x80c` correction within float storage precision. The copied descriptor array was not captured; static setup defaults to `[0..7]`, so the original slot-selection semantics remain **UNVERIFIED**. The current native viewer applies slot 1 to all courses. A1/A5/C2 all have numeric slot-1 pose candidates; only C2 also records the selected resource, post-setup input-eligible participant map, and direct `+0x80c` sample. | **C2 numeric camera path PASS (bounded samples)**: tick-5 and tick-633 raster origin is `(5454,3444)` with the captured matrix/bias/viewport. Current native candidate reproduces that origin; its `OriginalVehicleState.forward` mapping to `+0x750` remains inferred. Native screenshot shows the road, but original/native image and course-wide camera parity remain **UNVERIFIED**. The old `(5776,2210)` course view was navigation-only. |
+| 11 | C2 | **FAIL (historical baseline)** at native tick 0: the removed face-0 centroid and A1 projection placed the car on green scenery. Current native slot-1/camera path capture shows the vehicle on the C2 asphalt grid; this is a native diagnostic result, not original/native parity. | **Selector/slot PASS; exact pose UNVERIFIED**: dispatcher selector 3 was observed at VA `0x41aec8`; its seed call at VA `0x4224bd` used course resource 11 and descriptor 1. The call-side state reports participant 0 → driver row 0 and eligible row-0 flags. The immediate post-`FUN_0040d440` state and first update were not captured. The tick-5 pose independently matches corrected slot 1 numerically. | **C2 numeric camera path PASS (bounded samples)**: tick-5 and tick-633 raster origin is `(5454,3444)` with the captured matrix/bias/viewport. Current native candidate reproduces that origin; its `OriginalVehicleState.forward` mapping to `+0x750` remains inferred. Native screenshot shows the road, but original/native image and course-wide camera parity remain **UNVERIFIED**. The old `(5776,2210)` course view was navigation-only. |
 | 12 | C3 | face-0 centroid, yaw `pi/2` | **UNVERIFIED** | **UNVERIFIED** |
 | 13 | C4 | face-0 centroid, yaw `pi/2` | **UNVERIFIED** | **UNVERIFIED** |
 | 14 | C5 | face-0 centroid, yaw `pi/2` | **UNVERIFIED** | **UNVERIFIED** |
@@ -460,25 +597,28 @@ python3 analysis/scripts/capture_mcr10_start_state.py --course 11 --model-row 2 
 ```
 
 
-## Current mission-gate status (2026-11-14)
+## Mission-gate status after C2 trace (updated 2026-11-16)
 
-The native initializer removes the pre-change face-0 centroid/A1 fallback and
-uses DAT slot 1 plus the model-bound correction in `--drive`. The C2
-input-eligible driver0 sample at tick 5 numerically matches slot 1 after the
-observed `+0x80c=0.1499502063` correction. This is positive one-sample
-corroboration only: the standard setup branch initializes row 0 to slot 0,
-while an alternate coordinator state-2 branch can restore a row-to-slot map
-from mutable configuration. The copied descriptor array, branch selector,
-configuration index, and record contents were not captured before initialization;
-tick 5 is after initialization. The current code applies slot 1 on all 35
-courses even though the runtime selection rule is unverified for the other 34.
-Do not treat the native generalization as an original-runtime PASS.
+The selector-3 route is now observed at dispatcher entry and at its seed call:
+resource 11, participant 0 to driver row 0, descriptor 1. The earlier
+mode-1/5/6 slot-0 expectation described a different branch and does not
+contradict the captured selector-3 assignment. The native mode-specific
+initializer selects slot 1 and applies the traced model correction. The
+selector-3 branch is course-generic; all 35 course/model combinations are
+covered by the local native asset matrix.
 
-The A1 tick-0 comparison above adds a bounded native numeric cross-check for
-three model rows. It does not resolve the discrepancy between the observed
-coordinates and the static row-0-to-slot-0 setup path because the original
-capture omits its selected vehicle variant and the immediate post-seed C2 state
-is still absent.
+**Verdict:** PASS for the selector-3 player-to-slot rule and the native A–G
+initialization matrix. The start-selection P0 can close. Keep full
+original/native initial-pose, ground-contact, and camera parity **UNVERIFIED**:
+the single authorized trace stopped before the post-correction and first
+update snapshots, and the menu event-to-selector edge was not captured. This
+separates the now-resolved slot assignment from the remaining pose/camera
+measurements.
+
+The A1 tick-0 comparison above remains bounded numeric corroboration for three
+model rows. The C2 trace now resolves the slot descriptor directly for the
+requested route; the old A1/A5/C2 position comparisons still do not capture
+the immediate post-correction pose.
 
 A read-only Ghidra review of the pinned executable found no direct pre-copy
 mutation that explains the discrepancy. `FUN_00419580` calls
@@ -560,7 +700,7 @@ The state-2 branch input has a static producer. `FUN_00418da0` (RVA
 flag is nonzero, the branch at `0x418f52` instead forces `+0x3034` to 5 at
 `0x418f56`. Otherwise the copied dword is passed into `FUN_00419000` at
 `0x418f95`. There, value 2 selects the profile restore path already described
-above; the other path writes `[0..7]`.
+above; the non-profile path writes `[0..7]`, which the mode-1/5/6 seed branch consumes.
 
 `FUN_00450040` is the only resolved direct caller of `FUN_00418da0` in the
 complete Ghidra caller result. A full disassembly search of the pinned `.text`
@@ -574,8 +714,9 @@ populates the buffer or which route C2 used. The C2 capture did not record
 this buffer, `+0x3034` before the branch, or selected profile index `+0x33a4`;
 its post-remap `+0x337c` cannot distinguish the standard and profile paths.
 Thus the branch producer is **PARTIALLY TRACED**, while the C2 branch and
-original player-slot selection remain **UNVERIFIED**. No runtime read or Wine
-run was performed.
+original player-slot selection remain **UNVERIFIED**. No runtime read was obtained;
+the sole authorized 2026-11-15 runner attempt stopped at its prelaunch Wine
+`DISPLAY` check, so the game was not launched.
 
 The direct caller initializes the setup fields: `FUN_00450040` loads 1 into
 `ESI` at VA `0x450158`, writes it to setup-buffer `+0x14` at `0x45017d`, and
@@ -587,16 +728,52 @@ the two stack arguments. In `FUN_00450260`, the first argument is passed to
 `FUN_004297d0`. The setup-buffer pointer is the second argument: the helper
 loads its value at `0x4503f0`, saves it at `0x450418`, and restores it through
 `FS:[0]` at `0x4506c5`; the pointer is not dereferenced or forwarded to a
-callee. Thus this resolved helper path shows no write through the setup
-pointer before `FUN_00418da0` reads it. On this static caller path the selector
-value is 1 and the flag is 0, so `FUN_00419000` takes its standard branch and
-writes `[0..7]` at `0x419326–0x419337`.
+callee. This rules out a write through that pointer inside this helper, but
+does not establish that this is the C2 race-setup route.
 
-This narrows the discrepancy but does not prove the C2 runtime branch or the
-mapping from input-eligible driver0 to the setup row that seeded its pose.
-The C2 capture has neither the setup fields nor the copied descriptor before
-the post-setup remap. The tick-5 slot-1 pose therefore remains unexplained;
-the native all-course slot-1 choice is still **UNVERIFIED**.
+### Zeitfahren control event versus race selector (pinned x86, 2026-11-15)
+
+The mode-selection screen shows the `Zeitfahren` button (ignored screenshot
+`analysis/raw/mcr10-start-grid/ui-mode-89s.png`, SHA-256
+`0b15e8c8c307fdbc3d809dbd93dec0d1217477d62ba5a98f1d4ba101fb8fcb54`). In
+`FUN_0042df30` (RVA `0x2df30`), VA `0x42df56` obtains string resource `0x95`,
+then pushes control ID 2 at `0x42df65` with that string to `FUN_00428e00`.
+The screenshot identifies that visible control as `Zeitfahren`; it establishes
+the UI control/event ID, not coordinator selector `+0x3034`.
+
+In the resolved direct caller `FUN_00450040`, single-player state
+(`byte [0x46f164+0xc637] == 0`) invokes dialog-result handler
+`FUN_00450260` at `0x4501b7`. The handler reads the selected result through
+thunk VA `0x447a30` (to `FUN_00427120`) at `0x450437`. Result 2 branches to
+cleanup at `0x4504a4`; the handler returns zero at `0x4505a9`. The caller tests
+that return at `0x4501bf` and takes cleanup at `0x4501e8`, skipping its direct
+`FUN_00418da0` call at `0x4501cd`. The control-to-result mapping is visible in
+the pinned instructions: `FUN_0042dd10` sets the dialog root vtable to
+`0x45d220` at `0x42de59`; that table's slot `+0x64` (`0x45d284`) points to
+`FUN_0042e000`. `FUN_00427300` dispatches the relevant `0x466` child event
+through slot `+0x64` at `0x4279cb`. `FUN_0042e000` reads the selected child's
+ID at `0x42e014–0x42e01b`; ID 2 dispatches argument 2 through root vtable slot
+`+0x04` at `0x42e05b–0x42e061`. That slot points to `FUN_004272e0`, which
+stores 2 in the root result field `+0x8` at `0x4272e7–0x4272ef`. The event
+pump `FUN_00427120` returns that field at `0x42720e–0x427213`. Thus a child
+event for this Zeitfahren control, if delivered through this callback, returns
+result 2 to `FUN_00450260`, which returns zero and causes `FUN_00450040` to
+skip its direct `FUN_00418da0` call. No retained C2 artifact records the
+click/event transition. Result `0x3ea`
+is a distinct branch that returns true; it is not the result produced by this
+control-ID-2 callback path. The control ID is not itself coordinator selector
+`+0x3034`, and the constructor's separate temporary `+0x3034=5` is not
+evidence of the active race selector.
+
+Consequently, this direct caller's standard `[0..7]` initialization is
+skipped for the corresponding single-player dialog-event path. This static
+callback trace does not reveal the subsequent race-mode entry. A later
+authorized C2 run targeting Zeitfahren observed selector 3 at dispatcher
+entry, then hit the selector-3 seed call at VA `0x4224bd` with descriptor 1
+for resource 11. That runtime result resolves the slot rule for the requested
+route and supersedes the earlier pose-only inference. The direct control
+ID/result transition itself remains unrecorded, so the precise UI event-to-mode
+edge remains an open measurement.
 
 A read-only mode-pipeline check adds one boundary to that inference. The
 `FUN_00418c10` initializer writes mode 5 at VA `0x418c18`, but the resolved
@@ -698,15 +875,15 @@ framing and course-wide following-camera parity remain unverified.
 | --- | --- | --- |
 | Pre-change non-A1 face-centroid/A1 fallback | **FAIL (historical baseline; removed)** | The C2 tick-0 native baseline placed the face-0 centroid over green scenery. Current startup no longer uses that heuristic. |
 | Current native C2 road placement | **PASS (native diagnostic only)** | The slot-1 camera-path screenshot places the car on the C2 asphalt. No synchronized original/native screenshot comparison exists. |
-| Original start slot and pose semantics for C2 | **UNVERIFIED** | Tick-5/6 driver0 numerically matches corrected slot 1, but static descriptor order predicts slot 0 absent mutation. The reset starts `+0x738` at `1.0`, so ordinary first-update motion cannot be ruled out; neither the copied descriptor nor the immediate post-seed/first-update state was captured. |
-| Slot-selection rule across all 35 courses | **UNVERIFIED — BLOCKING P0 ACCEPTANCE FAILURE** | Saved A1/A5/C2 samples provide numeric slot-1 candidates, but their copied pre-clear descriptors are absent and the static standard setup predicts row 0 to slot 0 absent mutation. Static DAT geometry and helper tests do not establish the original player slot on the remaining courses; `--drive` still applies slot 1 to all 35. Until the player-row/slot rule and every course start are established, this acceptance gate fails. |
+| Original start slot and pose semantics for C2 | **PASS (slot assignment); exact pose UNVERIFIED** | The seed call at VA `0x4224bd` captured resource 11 and descriptor 1 for the selector-3 route, with participant 0 mapped to eligible driver row 0. The probe stopped before the post-correction state and first update; tick-5/6 remains later numeric corroboration only. |
+| Slot-selection rule across all 35 courses | **PASS (shared selector-3 branch); exact pose/camera parity UNVERIFIED** | Selector 3 dispatches to the initializer that passes slot 1 to the common course-array consumer. The C2 runtime trace confirmed this branch; native asset coverage checks all 35 resources × 104 models for transformed pose, road height, reset and camera projection. The direct UI-event edge, post-correction runtime pose, contact flags, and original camera remain unmeasured. |
 | 35-course × 8-slot × 104-variant DAT geometry/helper matrix | **PASS (asset/helper coverage only)** | All 29,120 corrected states lie on road-profile faces at slot Z; maximum measured Z error is 0. Static camera origins are calculable for all combinations. |
 | Model start correction and camera-center helper | **PASS (bounded static/runtime checks)** | Mode-1 arithmetic was independently reviewed; all 104 variants are finite. C2 `+0x80c` and camera-center scalars have one runtime cross-check each. |
 | C2 numeric follow-camera projection and raster origin | **PASS (sampled values)** | Captured C2 data and the current candidate path yield `(5454,3444)`; active-start and tick-633 samples are not frame-locked to screenshots. |
 | C2 static background pixel regions | **PASS (bounded asynchronous images)** | Original/native image regions `240x320+400+140` and `640x180+0+280` match exactly after viewport crops; the union is 148,800 pixels. Full-frame, car, HUD, and camera-follow parity are not established. |
 | Camera image and following-motion parity | **UNVERIFIED** | Native C2 screenshot is diagnostic; no synchronized original/native frame or motion sequence exists. Other courses are unmeasured. |
 | Initial ground/contact state | **UNVERIFIED** | Original copied Z is observed; native on-ground/grip assignments and immediate terrain snap lack direct original field evidence. |
-| Other course starts/cameras | **UNVERIFIED** | DAT blocks and geometry are present for all 35, but original active start/player-row/camera evidence is not. |
+| Other course starts/cameras | **PASS (slot rule); exact per-course runtime pose/camera UNVERIFIED** | Selector 3 uses the same course loader and literal slot 1 for each selected resource. The native asset suite covers the per-course DAT geometry; no original runtime pose/camera snapshots were collected for the other 34 resources. |
 
 ### Participant-map rebuild and selector display (read-only Ghidra follow-up, 2026-11-14)
 
@@ -752,8 +929,10 @@ Wine or runtime capture was used. Supporting Evidence IDs are
 (`FUN_0041f960`). The 14-record evidence bundle is retained under ignored
 `analysis/raw/mcr10-start-grid/rea-mcr10-static-ui-map-followup-20261114.json`
 (SHA-256 `81f2a51fe0e22454c21df9cafa9c5b23eec77ff21b6d80d6811cfaab00cd0994`).
-The slot-1 rule therefore remains unverified; no gameplay selection change is
-supported by this evidence.
+This 2026-11-14 static-only follow-up did not establish the slot-1 rule or
+support a gameplay selection change. The authorized C2 runtime trace later
+recorded selector 3 and descriptor 1; the current verdict is summarized in
+the 2026-11-16 mission-gate section.
 
 ### Resolved pre-copy virtual-call targets (read-only Ghidra, 2026-11-14)
 
@@ -1372,7 +1551,7 @@ relevant direct-call instructions are at VAs `0x40852d` (`e8 5e 00 00 00`),
 `0x42027d` (`e8 ee 81 fe ff`), and `0x4202bd` (`e8 ee d6 fe ff`).
 
 The static/runtime conflict therefore remains **UNVERIFIED**: the known
-fresh standard map is `[0..7]`, while A1/A5/C2 saved poses fit slot 1. The
+fresh mode-1/5/6 map is `[0..7]`, while A1/A5/C2 saved poses fit slot 1. The
 specific hypothesis that the standard seed and `FUN_0040d440` alone produce
 the C2 slot-1 Y coordinate is **FAIL**. Resolution requires the actual
 `+0x3034` mode, state-2 `+0x33a4` record when applicable, the copied
@@ -1416,7 +1595,7 @@ that they caused the retained C2 displacement.
 
 ### Reset-to-first-update bounds (static x86, 2026-11-14)
 
-On the inspected standard setup path, `FUN_00421f10` calls the per-driver
+On the inspected mode-1/5/6 standard setup path, `FUN_00421f10` calls the per-driver
 reset `FUN_00407ce0` at VA `0x4220bb`, then reaches `FUN_0041fce0` at
 `0x422244`. The reset does **not** leave planar velocity at zero: `+0x738`
 is initialized to the 64-bit double `1.0` (`EAX=0x3ff00000` at `0x407de1`,
@@ -1652,7 +1831,7 @@ value; its body has no stores. The next consumer is the direct call to
 reaches the per-driver slot map unchanged along this analyzed mode-1/5/6 call
 path.
 
-Combined with the fresh standard initialization `[0..7]` at
+Combined with the fresh mode-1/5/6 initialization `[0..7]` at
 `0x419326–0x419337`, this establishes a conditional result: if that standard
 map reaches the copy unchanged and the relevant vehicle is driver row 0,
 `FUN_0041fce0` seeds it from slot 0. This narrows the static question; it does
@@ -1702,7 +1881,7 @@ This excludes a direct `+0x337c` rewrite in the analyzed `FUN_0041ac40` and
 `FUN_0041eca0` instructions before the copy. It does not exclude a global or
 computed alias effect inside their callees, selector callbacks before entry,
 or the state-2 profile producer; those paths are not proven absent by this
-instruction window. The standard `[0..7]` result therefore remains conditional
+instruction window. The mode-1/5/6 `[0..7]` result therefore remains conditional
 on the map reaching `FUN_0041ac40` without an earlier alias mutation. C2's
 runtime selector and pre-copy values remain missing.
 
@@ -1716,3 +1895,26 @@ objdump -d -Mintel --start-address=0x44fc10 --stop-address=0x44fc16 original/asp
 
 All observations are from EXE SHA-256
 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+### Delayed C2 seed-boundary trace attempt (2026-11-16)
+
+The read-only ISO mount was verified as `iso9660,ro`; the isolated Xvfb smoke
+passed and the pinned executable opened `Y:\AsphaltDuell.exe` and
+`Y:\datfile.dat`. The requested route targeted C2/resource 11 and model row 2,
+with course navigation clicks scheduled at seconds 126–130 and the race-start
+click at second 138. The helper was delayed until second 108 so Wine could
+finish startup, but its `winedbg --command "info proc"` calls timed out for 12
+seconds even though the Wine log contained the game process creation record
+with Windows PID `00ec`. The probe stopped before the course-navigation clicks;
+it captured no mode selector, descriptor, seeded pose, first update, or race
+camera. Run logs are under
+`analysis/raw/runtime-traces/mcr03/followup/20261116T000651Z-50198/`; the
+capture driver's failure record is under
+`analysis/raw/mcr10-start-grid/c2-seed-trace-20261116-final/`.
+
+The helper now parses the PID from Wine's exact
+`NtCreateUserProcess ... AsphaltDuell.exe ... pid ... tid` log line before
+falling back to `winedbg info proc`. Offline tests cover the observed log
+format. This fix is not runtime-validated, and no further original run has been
+authorized. The Time Trial selector-to-dispatch mapping and the copied
+driver-to-slot descriptor therefore remain the exact missing measurements.

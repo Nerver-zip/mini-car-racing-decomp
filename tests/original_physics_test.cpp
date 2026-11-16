@@ -116,6 +116,47 @@ void test_original_course_start_initializer() {
             std::array<std::int32_t, 2U>{5454, 3444}));
 }
 
+void test_original_time_trial_start_assignment() {
+    std::array<std::byte, 64U> encoded{};
+    const auto model = make_model_261_view(encoded);
+    mcr::formats::AsphaltDuellCoursePayloadView course;
+    course.start_grid[0] = {
+        .position = {7.0579028F, -8.0243759F, 0.0F},
+        .yaw = 0.0F,
+    };
+    course.start_grid[1] = {
+        .position = {7.0579028F, -8.2543764F, 0.0F},
+        .yaw = -std::numbers::pi_v<float>,
+    };
+
+    const auto slot_index =
+        original_player_start_slot(OriginalRaceMode::time_trial);
+    assert(slot_index && *slot_index == 1U);
+    const auto state = make_original_race_start_state(
+        course, model, OriginalRaceMode::time_trial);
+    assert(state);
+    const auto expected = make_original_vehicle_start_state(
+        course.start_grid[1], model);
+    assert(state->pos_x == expected.pos_x);
+    assert(state->pos_y == expected.pos_y);
+    assert(state->pos_z == expected.pos_z);
+    assert(state->yaw == expected.yaw);
+    assert(state->ground_z == state->pos_z);
+    assert(state->contact_state == GroundContactState::on_ground);
+
+    const auto reset_state = make_original_race_start_state(
+        course, model, OriginalRaceMode::time_trial);
+    assert(reset_state);
+    assert(reset_state->pos_x == state->pos_x);
+    assert(reset_state->pos_y == state->pos_y);
+    assert(reset_state->pos_z == state->pos_z);
+    assert(reset_state->yaw == state->yaw);
+
+    const auto unsupported_mode = static_cast<OriginalRaceMode>(0xffU);
+    assert(!original_player_start_slot(unsupported_mode));
+    assert(!make_original_race_start_state(course, model, unsupported_mode));
+}
+
 void test_original_model_contact_anchors() {
     std::array<std::byte, 64U> encoded{};
     const auto model = make_model_261_view(encoded);
@@ -406,6 +447,7 @@ void test_steering_direction_forward_and_reverse_two_models() {
 
 int main() {
     test_original_course_start_initializer();
+    test_original_time_trial_start_assignment();
     test_original_model_contact_anchors();
     test_model_parameters_differ();
     test_drift_grip_loss_recovery_and_skid_marks();

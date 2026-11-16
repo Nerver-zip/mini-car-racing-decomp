@@ -190,6 +190,22 @@ enum class GroundContactState : std::uint8_t {
     on_ground = 2,
 };
 
+enum class OriginalRaceMode : std::uint8_t {
+    time_trial,
+};
+
+// The pinned selector-3 initializer seeds its sole participant from slot 1.
+// A bounded C2 run targeting Zeitfahren reached that branch; the menu-event
+// edge and post-seed state were not captured. Other modes need explicit rules.
+[[nodiscard]] constexpr std::optional<std::size_t>
+original_player_start_slot(OriginalRaceMode mode) noexcept {
+    switch (mode) {
+    case OriginalRaceMode::time_trial:
+        return 1U;
+    }
+    return std::nullopt;
+}
+
 struct OriginalVehicleState {
     // 64-bit world pose & velocity (+0x6f8..+0x788)
     double pos_x{};
@@ -265,6 +281,11 @@ original_model_contact_anchors(
 [[nodiscard]] OriginalVehicleState make_original_vehicle_start_state(
     const formats::AsphaltDuellCourseStartSlot& slot,
     const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+[[nodiscard]] std::optional<OriginalVehicleState>
+make_original_race_start_state(
+    const formats::AsphaltDuellCoursePayloadView& course,
+    const formats::AsphaltDuellMeshPayloadView& model,
+    OriginalRaceMode mode) noexcept;
 
 // Applies FUN_00408230's Rz(yaw) * Ry(-pitch) * Rx(roll), 0.7 scale, and
 // driver-origin translation to the four model-local anchors.

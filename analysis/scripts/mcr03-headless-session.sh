@@ -228,6 +228,15 @@ case "${1:-}" in
               "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
         ) >"$MCR03_RUN_DIR/map-loader-entry.log" 2>&1 &
         input_pids+=("$!")
+      elif [[ "$action" == mcr10-seed-boundary:* ]]; then
+        trace_after="${action#*:}"
+        timeout_seconds=$((seconds + 5))
+        (
+          sleep "$trace_after"
+          timeout --signal=TERM --kill-after=2s "${timeout_seconds}s" \
+            python3 -u "$(dirname "$0")/mcr10-winedbg-seed-trace.py"
+        ) >"$MCR03_RUN_DIR/mcr10-seed-boundary-launch.log" 2>&1 &
+        input_pids+=("$!")
       else
         IFS=: read -r click_after click_x click_y <<<"$action"
         (

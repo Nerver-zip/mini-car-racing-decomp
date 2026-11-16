@@ -727,6 +727,17 @@ OriginalVehicleState make_original_vehicle_start_state(
     return state;
 }
 
+std::optional<OriginalVehicleState> make_original_race_start_state(
+    const formats::AsphaltDuellCoursePayloadView& course,
+    const formats::AsphaltDuellMeshPayloadView& model,
+    OriginalRaceMode mode) noexcept {
+    const auto slot_index = original_player_start_slot(mode);
+    if (!slot_index) return std::nullopt;
+    const auto slot = course.start_slot(*slot_index);
+    if (!slot) return std::nullopt;
+    return make_original_vehicle_start_state(*slot, model);
+}
+
 bool step_original_vehicle(
     OriginalVehicleState& state,
     OriginalVehicleInput requested_input,

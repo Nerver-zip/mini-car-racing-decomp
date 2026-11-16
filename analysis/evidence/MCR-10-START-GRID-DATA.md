@@ -1,6 +1,6 @@
 ---
 title: "MCR-10 Original Start Grid Data"
-summary: "Pinned-binary start-table flow, A1 all-variant corrected slot-1 candidates, reconstructed C2 camera path, and explicit runtime-validation boundaries."
+summary: "Pinned-binary selector-3 start assignment, the authorized C2 descriptor capture, model correction, and native A-G validation with runtime limits."
 category: evidence
 status: current
 tags:
@@ -20,15 +20,72 @@ This note and decoder target the canonical Asphalt Duell files only:
 - `datfile.dat` SHA-256:
   `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`
 
-The payload decoder exposes the eight DAT start slots for portable inspection.
-The current `--drive` path initializes from slot 1, applies the traced
-model-bound correction, and uses a reconstructed race-camera transform.
-Retained A1, A5 and C2 runtime samples numerically support a corrected slot-1
-candidate; only C2 captures the original `+0x80c` correction and
-input-eligibility map. The original copied descriptor array was not captured,
-and static standard setup defaults to slot order `[0..7]`. Slot 1 is therefore
-an evidence-backed candidate for three captured course groups, not a verified
-rule for all 35 courses.
+The payload decoder exposes eight DAT start slots. The selector-value-3 arm
+dispatches through the pinned jump table to `FUN_00422290`, which passes the
+literal descriptor `1` for driver row 0 into `FUN_0041fce0`. The authorized C2
+run targeting the Zeitfahren route observed selector 3 at dispatcher entry,
+then hit that branch's seed call with C2/resource 11 and descriptor `1`.
+The standard mode-1/5/6 path is a separate path that defaults to descriptors
+`[0..7]`; it does not define the selector-3 route. The selector-3 rule is
+course-generic because both paths load the selected course's shared start
+arrays before dispatch. The native `--drive` path now selects slot 1 through
+an explicit race-mode rule, applies the existing model-bound correction, and
+initializes the reconstructed camera from that state. The asset test covers
+all 35 courses and 104 model resources. Exact UI-event-to-selector linkage,
+immediate post-seed/first-update state, original ground-contact flags, and full
+camera parity remain unverified; see the runtime record in the QA note.
+
+## C2 selector and descriptor capture (2026-11-16)
+
+This bounded original-runtime trace used the established isolated runner with
+the read-only, hash-verified ISO, network isolation, and no driving input. The
+reference EXE SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`; the DAT
+SHA-256 is `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+The run is retained under
+`analysis/raw/runtime-traces/mcr03/followup/20261116T001732Z-52391/`.
+Its GDB log SHA-256 is
+`2795ba04766761da77a44836cc7ca34c1db1c770f5eb6906e9824d4bfab8ff58`.
+
+At `FUN_0041ac40` RVA `0x1ac40`, entry VA `0x41aec8`, GDB read selector `3`.
+At the unique selector-3 seed call site VA `0x4224bd` in
+`FUN_00422290` (RVA `0x22290`), the trace observed course resource `11`,
+descriptor pointer `0x1f52a4`, and descriptor dword `1`. The call-side state
+dump showed one participant and one driver, participant entry 0 mapped to
+driver row 0, and row-0 flags `1` (bit 1 clear, so the controller path does
+not skip that row). These values agree with the stores in
+`FUN_00422290` and the controller filter in `FUN_00447f50` (RVA `0x47f50`).
+The race screenshot at the same run shows the game in its active starting
+scene. The route script targeted Zeitfahren, but it did not record a control
+ID/result event; the observed selector-to-menu-event edge is therefore a
+bounded runtime association, not a directly instrumented UI event.
+
+The seed-call breakpoint is inside a helper context, not at the dispatcher
+coordinator. The old probe printed `selector=0` from that temporary context;
+that field is not a selector observation. Selector `3` is read from the
+coordinator at dispatcher entry, and static control flow plus the subsequent
+hit at VA `0x4224bd` ties it to the literal-descriptor branch. The probe
+stopped before the mode-3 post-seed marker and before the first
+`FUN_004201b0` update; GDB reported `Argument to arithmetic operation not a
+number or boolean`. Therefore this run establishes the copied descriptor,
+selected course, participant/driver assignment, and direction input, but not
+the exact driver XYZ immediately after `FUN_0040d440`, first-update pose,
+ground-contact flags, or seed-time camera. Later C2 samples remain post-setup
+corroboration only.
+
+The apparent slot-0/slot-1 contradiction is resolved: the earlier `[0..7]`
+expectation belongs to selector values 1/5/6 and `FUN_00421f10`; the observed
+selector-3 branch calls `FUN_00422290`, which passes slot 1 directly. The C2
+slot-1 match is no longer only a numeric candidate. The generic course loader
+publishes the same XYZ/yaw start arrays for resources 0–34, and selector 3's
+literal descriptor is independent of course ID. The 35-course native asset
+matrix verifies that this slot exists and yields valid transformed states for
+all supported models; it is not 35 separate original-runtime observations.
+
+**Historical-note boundary:** Dated analyses below retain their contemporaneous
+scope. Any earlier statement that the C2 selector or descriptor was unknown
+reflects the captures available then; the 2026-11-16 result above is current
+for the requested C2 route.
 
 ## Static path and data layout
 
@@ -84,15 +141,31 @@ array. Thus, on the fresh standard branch, the statically initialized copied
 sidecar is `[0,1,2,3,4,5,6,7]`; absent an intervening indirect mutation,
 `FUN_0041fce0` uses slot `i` for driver row `i`. The stack copy itself has not
 been captured live, and event-driven mutation through the escaped `+0x335c`
-pointer path has not been ruled out. This path remains separate from the
-participant-to-driver map `+0x2b0bc`; it does not establish which driver row a
-solo human controls or assign a special role to slot 0. The static default's
-row-0/slot-0 implication conflicts with the later C2 driver0 pose's numeric fit
-to slot 1 after correction. Static analysis confirms that the first active
-update contains branch-dependent X/Y writers in `FUN_00408590` and a possible
-pairwise-collision writer in `FUN_0040d9b0`; whether any path caused this C2
-difference remains unverified. The copied descriptor and immediate post-seed
-pose were not captured.
+pointer path has not been ruled out. This mode-1/5/6 path is separate from the participant-to-driver map
+`+0x2b0bc` and from selector 3. The C2 run later captured selector 3 and its
+literal descriptor 1 directly, resolving the earlier apparent row-0/slot-0
+conflict. The participant map does not choose the start slot. Static analysis
+still shows branch-dependent first-update X/Y writers in `FUN_00408590` and
+a possible pairwise-collision writer in `FUN_0040d9b0`; because the trace
+stopped before the first update, movement and contact changes remain
+unmeasured even though the C2 slot descriptor is known.
+
+The caller value above is not evidence that Time Trial takes the standard
+branch. `FUN_0042df30` registers the visible `Zeitfahren` control with ID 2
+(string resource `0x95`); its `WM 0x466` callback path returns result 2 through
+`FUN_0042e000`, `FUN_004272e0`, and `FUN_00427120`. In the resolved
+`FUN_00450040` single-player path, `FUN_00450260` maps result 2 to a zero
+return, and the caller skips its direct `FUN_00418da0` call at VA `0x4501cd`.
+Static x86 identifies a separate coordinator selector-value-3 branch in
+`FUN_0041ac40`: it calls one-participant initializer `FUN_00422290`, which
+passes literal start descriptor 1 for driver row 0 to `FUN_0041fce0`. The
+authorized C2 trace later observed selector 3 at dispatcher entry and
+descriptor 1 at the resource-11 seed call while targeting the Zeitfahren
+route. The exact menu event ID/result was not recorded, so the mode association
+is runtime-corroborated for that route rather than directly instrumented. See
+the capture section above for the immediate-pose and camera limits.
+See the detailed pinned-instruction chain in
+[start-grid QA](MCR-10-START-GRID-QA.md#zeitfahren-control-event-versus-race-selector-pinned-x86-2026-11-15).
 
 `FUN_0040c100` writes the selected float32 XYZ directly as three doubles at
 driver `+0x6f8/+0x700/+0x708` (VAs `0x40c10b–0x40c129`). The same
@@ -319,14 +392,14 @@ The report is ignored local evidence with SHA-256
 
 The current worktree replaces the pre-edit face-0 centroid and canonical-A1
 fallback with a data-backed implementation. In
-`src/app/native_race_viewer.cpp`, `make_course_initial_state` requests course
-start slot 1 and fails if the slot is unavailable or produces a non-finite
-pose. Slot 1 is chosen because the C2 input-eligible driver0 sample matches
-that row after correction; the source-side copied row remains unresolved, and
-this choice is not validated for the other 34 courses.
-`simulation::make_original_vehicle_start_state` in
-`src/simulation/original_physics.cpp` copies the slot XYZ/yaw and applies the
-model-bound correction from `FUN_0040d440`.
+`src/app/native_race_viewer.cpp`, `make_course_initial_state` selects
+`OriginalRaceMode::time_trial` and calls
+`simulation::make_original_race_start_state`. That mode maps to slot 1 from the
+selector-3 literal descriptor observed in the C2 seed call. The helper reads
+the selected course's own slot XYZ/yaw and calls
+`make_original_vehicle_start_state`, which applies the model-bound correction
+from `FUN_0040d440`. The shared branch is course-independent; the native asset
+matrix validates the result for all 35 courses and 104 model resources.
 
 `simulation::original_model_start_half_extent` reproduces the mode-1
 `FUN_004176d0` / `FUN_00417830` / `FUN_00417950` / `FUN_00408110` path: it
@@ -343,11 +416,12 @@ explicit context assumption.
 
 For model-resource bounds `[-594,675]` (DAT resource 261), the helper returns
 `+0x80c = 0.1499502063f` and camera-center `+0x7dc = 0.0421845727f`. Applied
-to C2 resource 11 slot 1, the candidate initializer predicts the sampled
+to C2 resource 11 slot 1, the native initializer predicts the later sampled
 driver0 position `(7.207853,-8.254376,0)` within source float32/double-store
-precision at yaw `-pi`. The sample is later than setup, and the static fresh
-branch predicts slot 0 absent mutation, so this is numeric corroboration of a
-candidate rather than proof of the original player-slot assignment.
+precision at yaw `-pi`. The authorized seed-boundary run independently
+captured selector 3 and descriptor 1 before the original seed call. The
+immediate post-correction original pose remains unavailable, so the later
+sample corroborates the transform but is not a seed-time parity measurement.
 
 The complete 221-instruction Ghidra assembly view of `FUN_0040d440` (RVA
 `0xd440`) shows the model correction explicitly: it loads `+0x80c` at VA
@@ -356,8 +430,9 @@ direction component at a time, and stores the corrected X/Y values at
 `0x40d4ef–0x40d500`. The remaining body initializes model, upgrade, steering,
 and contact-related fields; it has no additional world-position adjustment.
 Therefore `FUN_0040d440` does not explain the residual `-0.230001` Y difference
-between corrected slot 0 and the tick-5 C2 sample. The discrepancy must arise
-from slot selection or an operation outside this function.
+between corrected slot 0 and the tick-5 C2 sample. The captured selector-3
+descriptor 1 resolves the slot-index difference; the remaining unavailable
+measurement is the immediate post-correction pose and first-update state.
 
 Native startup currently sets `ground_z` equal to the DAT slot Z and marks the
 state on-ground. Original setup evidence establishes the copied Z, but does
@@ -386,7 +461,8 @@ remaining indirect-write possibility to event/virtual calls in
 write the slot array (details below).
 
 A further read-only Ghidra 12.1.2 review of the pinned EXE found no
-statically established pre-copy slot mutation. `FUN_00419580` (RVA `0x19580`)
+statically established pre-copy slot mutation on the separate mode-1/5/6
+standard path. `FUN_00419580` (RVA `0x19580`)
 calls `FUN_0041c130` at VA `0x41a200`; that function reads coordinator
 `+0x337c` into a local structure at `0x41c18c–0x41c1ea` before calling
 `FUN_00440350`, with no direct store to the coordinator array in its body.
@@ -397,7 +473,8 @@ identified. A literal displacement scan found direct `+0x335c` references at
 VAs `0x419e15`, `0x41b387`, `0x41b3fe`, and `0x41b466`; the latter three are
 inside `FUN_0041b1c0` and occur after `FUN_00421f10` returns. This rules out a
 known direct writer in the inspected path, not every alias or opaque callback.
-The live copied stack sidecar remains uncaptured.
+That mode-1/5/6 copied stack sidecar remains uncaptured; the selector-3 C2
+descriptor is captured in the 2026-11-16 runtime section above.
 
 A separate read-only follow-up traced the source of the post-setup map.
 `FUN_004231b0` (RVA `0x231b0`) rebuilds `+0x4148c` from active participant
@@ -412,8 +489,10 @@ capture does record the post-setup input-dispatch map (`+0x2b0bc`, sole
 participant -> driver0) and flags (`+0x2af9c`, value 1) at tick 5. It does not
 record the source participant arrays/flags used by `FUN_004231b0`, the
 generated `+0x335c` map immediately before start seeding, or the copied
-`param+0xdc` sidecar. The slot-1 rule therefore remains unverified. No new
-runtime capture or Wine run was used.
+`param+0xdc` sidecar. At the time of this 2026-11-14 follow-up, the slot-1
+rule remained unverified and no new runtime capture was used. The later
+authorized 2026-11-16 trace above resolves the selector-3 descriptor for the
+requested C2 route; the immediate post-seed pose remains unavailable.
 
 Evidence IDs: `ev_6159953ea6b7de42fb8e416c83968f467545eb8a19e18a891bb251fa27b71959`
 (`FUN_0041b1c0`),
@@ -484,8 +563,10 @@ it has no identified write-through and does not establish a pre-copy change.
 
 This is a static call-boundary result for the pinned EXE
 (`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`), not a
-runtime trace. The copied `param+0xdc` sidecar and immediate post-seed pose
-remain uncaptured, so the start-slot rule remains **UNVERIFIED**. The 22-record
+runtime trace. At that time, the copied `param+0xdc` sidecar and immediate
+post-seed pose were still uncaptured. The later authorized selector-3 capture
+above resolves the slot descriptor for the requested C2 route, but the
+immediate post-seed pose remains unavailable. The 22-record
 Ghidra bundle is retained under ignored `analysis/raw/` as
 `analysis/raw/mcr10-start-grid/rea-mcr10-sidecar-callback-boundary-20261114.json`
 (SHA-256 `2769bce14c433e0c1608786e091e8f52332f6af723ca55cefe7320d7537512d4`).
@@ -510,10 +591,30 @@ and `ev_f66097014d3409563cfae9d457ba8d494cd60faf60256ad61c767439122ae3a0`
 `ev_19422a54084e689ba9d1a16325470bc9bcccc591344bed2185d5a6e0bf77085b`
 (`FUN_00444d30` pseudocode). No Wine or runtime capture was used.
 
+## Manual native Time Trial check
+
+Run the native viewer with a local display to inspect a selected course/model
+start. Course IDs are the 35 zero-based resource IDs; model rows are the
+existing picker rows 0–7.
+
+```sh
+build/dev/mcr_race_viewer \
+  --dat extracted/asphalt-duell/datfile.dat \
+  --exe original/asphalt-duell/AsphaltDuell.exe \
+  --course 11 --model 2 --variant 0 --drive --size 640 460
+```
+
+The C2/resource-11 model-row-2 native run printed
+`slot=1 slot_selection=selector3-literal-descriptor`, position
+`(7.20785302,-8.25437642,0)`, yaw `-3.14159274`, and `contact=on-ground`.
+This is native output from the implemented rule; it does not claim an
+immediate original post-seed or ground-contact match.
+
 ## Validation boundary
 
 The focused synthetic regression covers byte offsets, slot decoding, and
-out-of-range access. The optional local DAT test can validate the 35 resource
-blocks when the hash-pinned local archive exists; missing local assets are
-reported as a skip by the existing asset-test gate. Neither test establishes
-start placement fidelity in the native viewer.
+out-of-range access. The local DAT asset test validates the 35 resource blocks
+and the native Time Trial initializer for all 35 courses × 104 models,
+including reset and bounded camera projection. If the hash-pinned archive is
+missing, the asset test reports a skip. Native asset coverage does not replace
+the bounded original trace or establish original pose/contact/camera parity.

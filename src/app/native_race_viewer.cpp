@@ -946,38 +946,34 @@ int run(const Options& options) {
             render::original_race_camera_matrix();
         simulation::SkidMarkPool skid_marks;
         const auto make_course_initial_state = [&] {
-            // Slot 1 is only a diagnostic candidate: the C2 tick-5 pose fits
-            // after +0x80c, but update paths can also write XY before tick 5.
-            // Static tracing shows the standard map is [0..7], while the
-            // available saved profile arrays map row 0 to slot 0. The C2
-            // capture lacks the setup branch and pre-copy descriptor, so the
-            // original player-slot selection remains unverified.
-            constexpr std::size_t diagnostic_start_slot_candidate = 1U;
-            const auto start_slot = course.payload.start_slot(
-                diagnostic_start_slot_candidate);
-            if (!start_slot) {
+            constexpr auto race_mode =
+                simulation::OriginalRaceMode::time_trial;
+            const auto start_slot_index =
+                simulation::original_player_start_slot(race_mode);
+            const auto state = simulation::make_original_race_start_state(
+                course.payload, vehicle.payload, race_mode);
+            if (!start_slot_index || !state) {
                 throw std::runtime_error(
-                    "selected course has no start slot candidate 1");
+                    "selected course has no original Time Trial player start slot");
             }
-            auto state = simulation::make_original_vehicle_start_state(
-                *start_slot, vehicle.payload);
-            if (!std::isfinite(state.pos_x) || !std::isfinite(state.pos_y) ||
-                !std::isfinite(state.pos_z) || !std::isfinite(state.yaw)) {
+            if (!std::isfinite(state->pos_x) || !std::isfinite(state->pos_y) ||
+                !std::isfinite(state->pos_z) || !std::isfinite(state->yaw)) {
                 throw std::runtime_error(
                     "selected course/model produced an invalid original start pose");
             }
             std::cout << std::setprecision(9)
                       << "drive_start=course_resource=" << course.resource_id
                       << " model_resource=" << vehicle.dat_resource
-                      << " slot=1 slot_selection=unverified-slot1-candidate"
-                      << " position=" << state.pos_x << ','
-                      << state.pos_y << ',' << state.pos_z
-                      << " yaw=" << state.yaw
+                      << " slot=" << *start_slot_index
+                      << " slot_selection=selector3-literal-descriptor"
+                      << " position=" << state->pos_x << ','
+                      << state->pos_y << ',' << state->pos_z
+                      << " yaw=" << state->yaw
                       << " model_half_extent="
                       << simulation::original_model_start_half_extent(
                              vehicle.payload)
-                      << " ground_z_source=slot-z contact=assumed-on-ground\n";
-            return state;
+                      << " ground_z_source=slot-z contact=on-ground\n";
+            return *state;
         };
         simulation::OriginalVehicleState orig_state = make_course_initial_state();
         double start_world_yaw = orig_state.yaw;

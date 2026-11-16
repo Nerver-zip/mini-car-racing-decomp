@@ -10,16 +10,13 @@ from __future__ import annotations
 
 import argparse
 import ctypes
-import hashlib
 import json
 import os
 import re
 import shutil
-import socket
 import struct
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -137,11 +134,11 @@ def late_camera_deadline(action_clock_started_at: float, capture_sec: int) -> fl
 def seed_trace_gdb_commands(port: int) -> str:
     """Return bounded debugger commands for the actual start-seeding path.
 
-    The breakpoints record the descriptor at FUN_00421f10's copy boundary,
-    the local descriptor map and driver states after FUN_0041fce0 returns,
-    the setup return before FUN_0041b1c0 remaps +0x337c, and the first
-    FUN_004201b0 update before/after it runs. This must only be used with the
-    repository's authorized isolated Wine runner.
+    The breakpoints record the live selector at FUN_0041ac40 entry, each of
+    its three distinct FUN_0041fce0 descriptor call boundaries, driver states
+    after seeding/model correction, the shared setup join before later remaps,
+    and the first FUN_004201b0 update before/after it runs. This must only be
+    used with the repository's authorized isolated Wine runner.
     """
     return rf"""set pagination off
 set confirm off
@@ -152,6 +149,8 @@ set width 0
 set height 0
 set disassembly-flavor intel
 target remote localhost:{port}
+set $mcr10_dispatch_coordinator = 0
+set $mcr10_dispatch_selector = 0
 
 define mcr10_dump_participants
   printf "MCR10_PARTICIPANTS count=%u course_resource=%u selector=%d profile=%d\n", *(unsigned int*)($mcr_coord+0x41000), *(unsigned int*)($mcr_coord+0x414b0), *(int*)($mcr_coord+0x3034), *(int*)($mcr_coord+0x33a4)
@@ -164,6 +163,16 @@ end
 define mcr10_dump_slot_map
   printf "MCR10_COORDINATOR_SLOT_MAP_337C\n"
   x/8dw $mcr_coord+0x337c
+end
+
+define mcr10_dump_seed_descriptor
+  set $mcr_seed_descriptor = $arg0
+  printf "MCR10_DRIVER_TO_START_SLOT_DESCRIPTOR pointer=%#x participant_count=%u driver_count=%u\n", $mcr_seed_descriptor, *(unsigned int*)($mcr_coord+0x41000), *(unsigned int*)($mcr_coord+0x40ffc)
+  if $arg1 == 1
+    x/1dw $mcr_seed_descriptor
+  else
+    x/8dw $mcr_seed_descriptor
+  end
 end
 
 define mcr10_dump_course_starts
@@ -213,22 +222,46 @@ define mcr10_dump_camera
   x/2fw $mcr_coord+0x843c+0x1ac90
 end
 
+break *0x41aec8
+commands
+  silent
+  set $mcr_coord = $ebp
+  set $mcr10_dispatch_coordinator = $mcr_coord
+  set $mcr10_dispatch_selector = *(int*)($mcr_coord+0x3034)
+  printf "MCR10_MODE_DISPATCH_ENTRY pc=%#x coordinator=%#x selector=%d course_resource=%u profile=%d\n", $pc, $mcr_coord, *(int*)($mcr_coord+0x3034), *(unsigned int*)($mcr_coord+0x414b0), *(int*)($mcr_coord+0x33a4)
+  mcr10_dump_participants
+  mcr10_dump_slot_map
+  continue
+end
+
 break *0x421f8e
 commands
   silent
-  set $mcr_coord = $esi
+  set $mcr_coord = $mcr10_dispatch_coordinator
   set $mcr_setup_descriptor = $eax
-  printf "MCR10_COPY_BOUNDARY pc=%#x coordinator=%#x setup_descriptor=%#x sidecar=%#x selector=%d profile=%d\n", $pc, $mcr_coord, $mcr_setup_descriptor, $mcr_setup_descriptor+0x370, *(int*)($mcr_coord+0x3034), *(int*)($mcr_coord+0x33a4)
+  printf "MCR10_COPY_BOUNDARY pc=%#x coordinator=%#x setup_descriptor=%#x sidecar=%#x selector_at_dispatch=%d profile=%d\n", $pc, $mcr_coord, $mcr_setup_descriptor, $mcr_setup_descriptor+0x370, $mcr10_dispatch_selector, *(int*)($mcr_coord+0x33a4)
   printf "MCR10_DRIVER_TO_START_SLOT_DESCRIPTOR_BEFORE_COPY_CONSUMPTION\n"
   x/8dw $mcr_setup_descriptor+0x370
   mcr10_dump_slot_map
   continue
 end
 
+break *0x422244
+commands
+  silent
+  set $mcr_coord = $mcr10_dispatch_coordinator
+  set $mcr_seed_descriptor = *(unsigned int*)($esp+4)
+  printf "MCR10_MODE_1_5_6_SEED_CALL pc=%#x coordinator=%#x selector_at_dispatch=%d course_resource=%u descriptor_pointer=%#x\n", $pc, $mcr_coord, $mcr10_dispatch_selector, *(unsigned int*)($mcr_coord+0x414b0), $mcr_seed_descriptor
+  mcr10_dump_seed_descriptor $mcr_seed_descriptor 8
+  mcr10_dump_participants
+  mcr10_dump_course_starts
+  continue
+end
+
 break *0x422249
 commands
   silent
-  set $mcr_coord = $esi
+  set $mcr_coord = $mcr10_dispatch_coordinator
   printf "MCR10_POST_SEED pc=%#x local_slot_map=%#x\n", $pc, $esp+0x20
   printf "MCR10_COPIED_DRIVER_TO_START_SLOT_DESCRIPTOR\n"
   x/8dw $esp+0x20
@@ -238,11 +271,61 @@ commands
   continue
 end
 
-break *0x41af0f
+break *0x4224bd
 commands
   silent
-  set $mcr_coord = $ebp
-  printf "MCR10_SETUP_RETURN_BEFORE_FUN_0041b1c0 pc=%#x coordinator=%#x\n", $pc, $mcr_coord
+  set $mcr_coord = $mcr10_dispatch_coordinator
+  set $mcr_seed_descriptor = *(unsigned int*)($esp+4)
+  printf "MCR10_MODE_3_SEED_CALL pc=%#x coordinator=%#x selector_at_dispatch=%d course_resource=%u descriptor_pointer=%#x\n", $pc, $mcr_coord, $mcr10_dispatch_selector, *(unsigned int*)($mcr_coord+0x414b0), $mcr_seed_descriptor
+  mcr10_dump_seed_descriptor $mcr_seed_descriptor 1
+  mcr10_dump_participants
+  mcr10_dump_course_starts
+  continue
+end
+
+break *0x4224c2
+commands
+  silent
+  set $mcr_coord = $mcr10_dispatch_coordinator
+  printf "MCR10_MODE_3_POST_SEED pc=%#x local_slot_map=%#x\n", $pc, $esp+0x18
+  mcr10_dump_seed_descriptor $esp+0x18 1
+  mcr10_dump_participants
+  mcr10_dump_course_starts
+  mcr10_dump_drivers
+  mcr10_dump_camera
+  continue
+end
+
+break *0x422cb8
+commands
+  silent
+  set $mcr_coord = $mcr10_dispatch_coordinator
+  set $mcr_seed_descriptor = *(unsigned int*)($esp+4)
+  printf "MCR10_MODE_7_8_9_SEED_CALL pc=%#x coordinator=%#x selector_at_dispatch=%d course_resource=%u descriptor_pointer=%#x input_record_pointer=%#x\n", $pc, $mcr_coord, $mcr10_dispatch_selector, *(unsigned int*)($mcr_coord+0x414b0), $mcr_seed_descriptor, *(unsigned int*)$esp
+  mcr10_dump_seed_descriptor $mcr_seed_descriptor 8
+  mcr10_dump_participants
+  mcr10_dump_course_starts
+  continue
+end
+
+break *0x422cbd
+commands
+  silent
+  set $mcr_coord = $mcr10_dispatch_coordinator
+  printf "MCR10_MODE_7_8_9_POST_SEED pc=%#x local_slot_map=%#x\n", $pc, $esp+0x18
+  mcr10_dump_seed_descriptor $esp+0x18 8
+  mcr10_dump_participants
+  mcr10_dump_course_starts
+  mcr10_dump_drivers
+  mcr10_dump_camera
+  continue
+end
+
+break *0x41af9d
+commands
+  silent
+  set $mcr_coord = $mcr10_dispatch_coordinator
+  printf "MCR10_MODE_INITIALIZER_JOIN pc=%#x coordinator=%#x selector_at_dispatch=%d course_resource=%u\n", $pc, $mcr_coord, $mcr10_dispatch_selector, *(unsigned int*)($mcr_coord+0x414b0)
   mcr10_dump_participants
   mcr10_dump_slot_map
   mcr10_dump_camera
@@ -272,6 +355,7 @@ end
 break *0x4201b0
 commands
   silent
+  set $mcr_coord = $mcr10_dispatch_coordinator
   printf "MCR10_FIRST_UPDATE_PRE pc=%#x tick=%u\n", $pc, *(unsigned int*)($mcr_coord+0x16d4)
   mcr10_dump_drivers
   mcr10_dump_camera
@@ -292,75 +376,67 @@ quit
 """
 
 
-def find_wine_game_process(winedbg: str) -> tuple[str, str]:
-    """Resolve the Wine process ID used by the repository's WineDbg proxy."""
-    env = os.environ.copy()
-    env["WINEPREFIX"] = str(DEDICATED_WINEPREFIX)
-    result = subprocess.run(
-        [winedbg, "--command", "info proc"],
-        cwd=REPO,
-        env=env,
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=15,
-    )
-    listing = result.stdout + result.stderr
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"winedbg info proc failed with exit {result.returncode}: {listing[-1200:]}"
-        )
-    matches = []
-    for line in listing.splitlines():
-        if "asphaltduell.exe" not in line.lower():
-            continue
-        match = re.search(
-            r"(?<![A-Za-z0-9])(?:0x)?([0-9a-fA-F]{4,8})(?![A-Za-z0-9])", line
-        )
-        if match:
-            matches.append((match.group(1), line.strip()))
-    if len(matches) != 1:
-        raise RuntimeError(
-            "winedbg did not resolve exactly one AsphaltDuell.exe process: "
-            f"{listing[-1200:]}"
-        )
-    return matches[0]
-
-
 def validate_seed_trace_output(output: str) -> list[str]:
     """Return required trace markers absent from a completed GDB log."""
     required = (
         "MCR10_GDB_ARMED",
-        "MCR10_COPY_BOUNDARY",
-        "MCR10_POST_SEED",
-        "MCR10_SETUP_RETURN_BEFORE_FUN_0041b1c0",
+        "MCR10_MODE_DISPATCH_ENTRY",
+        "MCR10_MODE_INITIALIZER_JOIN",
         "MCR10_PRE_MODEL_CORRECTION",
         "MCR10_POST_MODEL_CORRECTION",
         "MCR10_FIRST_UPDATE_PRE",
         "MCR10_FIRST_UPDATE_POST",
         "MCR10_TRACE_COMPLETE=1",
     )
-    return [marker for marker in required if marker not in output]
+    missing = [marker for marker in required if marker not in output]
+    branch_markers = (
+        ("MCR10_MODE_1_5_6_SEED_CALL", "MCR10_POST_SEED"),
+        ("MCR10_MODE_3_SEED_CALL", "MCR10_MODE_3_POST_SEED"),
+        ("MCR10_MODE_7_8_9_SEED_CALL", "MCR10_MODE_7_8_9_POST_SEED"),
+    )
+    observed = [pair for pair in branch_markers if pair[0] in output]
+    if not observed:
+        missing.append("one branch-specific FUN_0041fce0 seed call")
+    for _, post_seed in observed:
+        if post_seed not in output:
+            missing.append(post_seed)
+    return missing
 
 
 def wait_for_seed_trace_armed(
-    process: subprocess.Popen, log_path: Path, timeout_sec: float = 15.0,
+    runner_process: subprocess.Popen,
+    run_dir: Path,
+    timeout_sec: float = 25.0,
 ) -> None:
-    """Fail before continuing the menu run unless GDB armed its breakpoints."""
+    """Wait for the in-runner GDB helper to arm all breakpoints."""
+    log_path = run_dir / "mcr10-seed-boundary-gdb.log"
+    helper_log_path = run_dir / "mcr10-seed-boundary-launch.log"
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
-        if process.poll() is not None:
-            detail = log_path.read_text(encoding="utf-8", errors="replace")
+        if runner_process.poll() is not None:
+            detail = helper_log_path.read_text(encoding="utf-8", errors="replace") if helper_log_path.exists() else ""
             raise RuntimeError(
-                f"seed-boundary GDB exited before arming; see {log_path}: {detail[-1200:]}"
+                f"runner exited before seed-boundary GDB armed; see "
+                f"{helper_log_path}: {detail[-1200:]}"
             )
         try:
             output = log_path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             output = ""
+        try:
+            helper_output = helper_log_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            helper_output = ""
+        if "MCR10_TRACE_HELPER_ERROR=" in helper_output:
+            raise RuntimeError(
+                f"in-runner seed-boundary helper failed; see "
+                f"{helper_log_path}: {helper_output[-1200:]}"
+            )
         if "MCR10_GDB_ARMED" in output:
             expected_breakpoints = (
-                "421f8e", "422249", "41af0f", "420063", "42006a", "4201b0"
+                "41aec8", "421f8e", "422244", "422249", "4224bd",
+                "4224c2", "422cb8", "422cbd", "41af9d", "420063",
+                "42006a", "4201b0",
             )
             missing = [address for address in expected_breakpoints
                        if address not in output.lower()]
@@ -371,27 +447,11 @@ def wait_for_seed_trace_armed(
                 )
             return
         time.sleep(0.05)
-    raise TimeoutError(f"seed-boundary GDB did not arm within {timeout_sec:g}s; see {log_path}")
-
-
-def wait_for_seed_trace_complete(
-    process: subprocess.Popen, log_path: Path, timeout_sec: float = 15.0,
-) -> str:
-    """Wait for the first-update trace to detach and validate its log."""
-    try:
-        process.wait(timeout=timeout_sec)
-    except subprocess.TimeoutExpired as error:
-        raise TimeoutError(
-            f"seed-boundary GDB did not finish after the first update; see {log_path}"
-        ) from error
-    output = log_path.read_text(encoding="utf-8", errors="replace")
-    missing = validate_seed_trace_output(output)
-    if process.returncode != 0 or missing:
-        raise RuntimeError(
-            f"seed-boundary trace incomplete (exit={process.returncode}, "
-            f"missing={missing}); see {log_path}"
-        )
-    return output
+    detail = helper_log_path.read_text(encoding="utf-8", errors="replace") if helper_log_path.exists() else ""
+    raise TimeoutError(
+        f"in-runner seed-boundary GDB did not arm within {timeout_sec:g}s; "
+        f"see {helper_log_path}: {detail[-1200:]}"
+    )
 
 
 def find_game_process(
@@ -665,16 +725,19 @@ def capture(course: int, model_row: int, iso: Path, outdir: Path,
     clicks, start_sec, route = build_clicks(course, model_row)
     capture_sec = start_sec + 8
     timeout_sec = capture_sec + 3
-    cmd = ["bash", str(RUNNER), *clicks,
-           "--capture-at", str(capture_sec), str(iso)]
+    cmd = ["bash", str(RUNNER), *clicks]
+    trace_after = max(1, start_sec - 30)
+    if trace_seed_boundary:
+        cmd += ["--trace-mcr10-seed-boundary-after", str(trace_after)]
+    cmd += ["--capture-at", str(capture_sec), str(iso)]
     env = os.environ.copy()
     env["MCR03_TIMEOUT_SECONDS"] = str(timeout_sec)
     env["MCR03_CAPTURE_DELAY_SECONDS"] = str(capture_sec)
     env["MCR03_CAPTURE_SCREEN"] = "1"
     env["MCR09_INPUT_SEQUENCE"] = "0"
-    gdb_executable = shutil.which("gdb") if trace_seed_boundary else None
-    winedbg_executable = shutil.which("winedbg") if trace_seed_boundary else None
-    if trace_seed_boundary and (gdb_executable is None or winedbg_executable is None):
+    if trace_seed_boundary and (
+        shutil.which("gdb") is None or shutil.which("winedbg") is None
+    ):
         raise RuntimeError(
             "gdb and winedbg are required for the seed-boundary trace; "
             "refusing to launch an uninstrumented original-runtime capture"
@@ -690,15 +753,12 @@ def capture(course: int, model_row: int, iso: Path, outdir: Path,
     game_run_dir = None
     game_seen_at = None
     coordinator = None
-    trace_process = None
-    debugger_proxy = None
     wine_pid = None
     wine_process_line = None
     debugger_port = None
     trace_log_path = outdir / f"{label}-seed-boundary-gdb.log"
-    trace_log_handle = None
-    trace_temp_dir = None
     trace_command_sha256 = None
+    trace_run_log_path = None
     try:
         wait_start = time.monotonic()
         while time.monotonic() - wait_start < 120:
@@ -713,48 +773,9 @@ def capture(course: int, model_row: int, iso: Path, outdir: Path,
         if not game_pid:
             raise TimeoutError("timed out waiting for AsphaltDuell.exe")
         if trace_seed_boundary:
-            wine_pid, wine_process_line = find_wine_game_process(winedbg_executable)
-            with socket.socket() as port_probe:
-                port_probe.bind(("127.0.0.1", 0))
-                debugger_port = port_probe.getsockname()[1]
-            print(f"[MCR10_WINE_TARGET] wpid={wine_pid} {wine_process_line}")
-            trace_commands = seed_trace_gdb_commands(debugger_port)
-            trace_command_sha256 = hashlib.sha256(
-                trace_commands.encode("utf-8")).hexdigest()
-            trace_temp_dir = tempfile.TemporaryDirectory(
-                prefix="mcr10-seed-boundary-")
-            trace_command_path = Path(trace_temp_dir.name) / "trace.gdb"
-            trace_command_path.write_text(trace_commands, encoding="utf-8")
-            trace_log_handle = trace_log_path.open("w", encoding="utf-8")
-            trace_env = os.environ.copy()
-            trace_env["LC_ALL"] = "C"
-            trace_env["DEBUGINFOD_URLS"] = ""
-            trace_env["WINEPREFIX"] = str(DEDICATED_WINEPREFIX)
-            debugger_proxy = subprocess.Popen(
-                [winedbg_executable, "--gdb", "--no-start", "--port",
-                 str(debugger_port), f"0x{wine_pid}"],
-                cwd=REPO,
-                env=trace_env,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-            )
-            time.sleep(0.25)
-            if debugger_proxy.poll() is not None:
-                proxy_output = debugger_proxy.stdout.read() if debugger_proxy.stdout else ""
-                raise RuntimeError(
-                    "WineDbg GDB proxy exited before attach "
-                    f"({debugger_proxy.returncode}): {proxy_output[-1200:]}"
-                )
-            trace_process = subprocess.Popen(
-                [gdb_executable, "--quiet", "--nx", "--batch",
-                 "--command", str(trace_command_path)],
-                cwd=REPO, env=trace_env, stdout=trace_log_handle,
-                stderr=subprocess.STDOUT,
-            )
-            wait_for_seed_trace_armed(trace_process, trace_log_path)
+            trace_run_log_path = game_run_dir / "mcr10-seed-boundary-gdb.log"
+            wait_for_seed_trace_armed(
+                proc, game_run_dir, timeout_sec=trace_after + 24)
         action_clock_started_at = None
         for _ in range(50):
             action_clock_started_at = read_action_clock_start(game_run_dir)
@@ -973,29 +994,38 @@ def capture(course: int, model_row: int, iso: Path, outdir: Path,
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
-        if trace_process is not None and trace_process.poll() is None:
-            trace_process.terminate()
-            try:
-                trace_process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                trace_process.kill()
-                trace_process.wait()
-        if debugger_proxy is not None and debugger_proxy.poll() is None:
-            debugger_proxy.terminate()
-            try:
-                debugger_proxy.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                debugger_proxy.kill()
-                debugger_proxy.wait()
-        if trace_log_handle is not None:
-            trace_log_handle.close()
-        if trace_temp_dir is not None:
-            trace_temp_dir.cleanup()
 
     if trace_seed_boundary:
-        if trace_process is None:
-            raise RuntimeError("seed-boundary GDB was not started")
-        wait_for_seed_trace_complete(trace_process, trace_log_path, timeout_sec=0.1)
+        if trace_run_log_path is None or not trace_run_log_path.is_file():
+            raise RuntimeError(
+                f"in-runner seed-boundary GDB log is missing; see {game_run_dir}"
+            )
+        trace_output = trace_run_log_path.read_text(
+            encoding="utf-8", errors="replace")
+        missing = validate_seed_trace_output(trace_output)
+        metadata_path = game_run_dir / "mcr10-seed-boundary-metadata.json"
+        if not metadata_path.is_file():
+            raise RuntimeError(
+                f"in-runner seed-boundary metadata is missing; see {game_run_dir}"
+            )
+        trace_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        if trace_metadata.get("status") != "complete" or missing:
+            raise RuntimeError(
+                "in-runner seed-boundary trace incomplete "
+                f"(status={trace_metadata.get('status')}, missing={missing}, "
+                f"error={trace_metadata.get('error')}); see {game_run_dir}"
+            )
+        trace_command_sha256 = trace_metadata.get("gdb_command_sha256")
+        wine_pid = trace_metadata.get("winedbg_process_id")
+        wine_process_line = trace_metadata.get("winedbg_process_line")
+        debugger_port = trace_metadata.get("gdb_remote_port")
+        for source in (
+            trace_run_log_path,
+            game_run_dir / "mcr10-seed-boundary-launch.log",
+            metadata_path,
+        ):
+            if source.is_file():
+                shutil.copyfile(source, outdir / f"{label}-{source.name}")
 
     if first_observed_active_sample is None:
         raise RuntimeError(f"no active tick captured; see {log_path}")
@@ -1010,7 +1040,7 @@ def capture(course: int, model_row: int, iso: Path, outdir: Path,
         "exe_sha256": "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af",
         "dat_sha256": "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4",
         "capture_method": (
-            "isolated Wine/Xvfb; WineDbg GDB-remote breakpoints at the start-slot copy, "
+            "isolated Wine/Xvfb; in-runner WineDbg GDB-remote breakpoints at the start-slot copy, "
             "post-FUN_0041fce0 seed, setup return, and first update, plus "
             "process_vm_readv post-setup samples; no driving input"
             if trace_seed_boundary else

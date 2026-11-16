@@ -206,6 +206,9 @@ int main(int argc, char** argv) {
     std::size_t pattern_references{};
     std::size_t static_start_states{};
     std::size_t static_camera_origins{};
+    std::size_t time_trial_start_states{};
+    std::size_t time_trial_camera_origins{};
+    std::size_t time_trial_reset_states{};
     std::size_t road_surface_start_slots{};
     std::size_t road_surface_model_starts{};
     double maximum_start_surface_z_error{};
@@ -320,6 +323,86 @@ int main(int argc, char** argv) {
                     ++static_start_states;
                 }
             }
+
+            const auto time_trial_slot_index =
+                mcr::simulation::original_player_start_slot(
+                    mcr::simulation::OriginalRaceMode::time_trial);
+            if (!time_trial_slot_index || *time_trial_slot_index != 1U) {
+                return fail("Time Trial did not resolve the observed player slot 1");
+            }
+            const auto time_trial_slot = course->start_slot(
+                *time_trial_slot_index);
+            if (!time_trial_slot) {
+                return fail("a Time Trial course did not contain its selected slot");
+            }
+            for (const auto& model : model_views) {
+                const auto state =
+                    mcr::simulation::make_original_race_start_state(
+                        *course, model,
+                        mcr::simulation::OriginalRaceMode::time_trial);
+                if (!state || !std::isfinite(state->pos_x) ||
+                    !std::isfinite(state->pos_y) ||
+                    !std::isfinite(state->pos_z) ||
+                    state->yaw != static_cast<double>(time_trial_slot->yaw) ||
+                    state->pos_z != static_cast<double>(time_trial_slot->position.z) ||
+                    state->ground_z != state->pos_z ||
+                    state->contact_state !=
+                        mcr::simulation::GroundContactState::on_ground) {
+                    return fail("a Time Trial course/model start was invalid");
+                }
+                const auto expected =
+                    mcr::simulation::make_original_vehicle_start_state(
+                        *time_trial_slot, model);
+                if (state->pos_x != expected.pos_x ||
+                    state->pos_y != expected.pos_y ||
+                    state->pos_z != expected.pos_z ||
+                    state->yaw != expected.yaw) {
+                    return fail("Time Trial changed the common course-slot/model transform");
+                }
+                const auto reset_state =
+                    mcr::simulation::make_original_race_start_state(
+                        *course, model,
+                        mcr::simulation::OriginalRaceMode::time_trial);
+                if (!reset_state || reset_state->pos_x != state->pos_x ||
+                    reset_state->pos_y != state->pos_y ||
+                    reset_state->pos_z != state->pos_z ||
+                    reset_state->yaw != state->yaw ||
+                    reset_state->ground_z != state->ground_z ||
+                    reset_state->contact_state != state->contact_state) {
+                    return fail("Time Trial reset did not reproduce the selected start");
+                }
+                const auto camera_center =
+                    mcr::simulation::original_model_start_camera_center(model);
+                const auto camera_anchor =
+                    mcr::render::original_race_camera_anchor(
+                        {state->pos_x, state->pos_y, state->pos_z},
+                        {state->forward_x, state->forward_y, state->forward_z},
+                        camera_center);
+                if (!camera_anchor ||
+                    !mcr::render::project_original_race_camera_anchor(
+                        *camera_anchor, original_camera_matrix,
+                        course_camera_offsets, 640, 460)) {
+                    return fail("a Time Trial course/model start did not produce a bounded camera origin");
+                }
+                const auto surface = road_face_match(
+                    collision_world, state->pos_x, state->pos_y, state->pos_z);
+                if (!surface) {
+                    return fail("a Time Trial corrected start did not lie on road-profile geometry");
+                }
+                const double tolerance =
+                    8.0 * static_cast<double>(
+                              std::numeric_limits<float>::epsilon()) *
+                    surface->float32_scale;
+                if (surface->absolute_z_error > tolerance) {
+                    return fail("a Time Trial corrected start height disagreed with its road face");
+                }
+                maximum_start_surface_z_error = std::max(
+                    maximum_start_surface_z_error,
+                    surface->absolute_z_error);
+                ++time_trial_start_states;
+                ++time_trial_camera_origins;
+                ++time_trial_reset_states;
+            }
         }
 
         std::size_t resource_rows{};
@@ -367,6 +450,8 @@ int main(int argc, char** argv) {
     constexpr std::size_t expected_static_start_states =
         35U * mcr::formats::asphalt_duell_course_start_slot_count *
         model_variant_count;
+    constexpr std::size_t expected_time_trial_start_states =
+        35U * model_variant_count;
     if (static_start_states != expected_static_start_states) {
         return fail("the A-G course/model start-state matrix was incomplete");
     }
@@ -377,6 +462,11 @@ int main(int argc, char** argv) {
     }
     if (static_camera_origins != expected_static_start_states) {
         return fail("the A-G course/slot/model camera-origin matrix was incomplete");
+    }
+    if (time_trial_start_states != expected_time_trial_start_states ||
+        time_trial_camera_origins != expected_time_trial_start_states ||
+        time_trial_reset_states != expected_time_trial_start_states) {
+        return fail("the A-G Time Trial selection/reset/camera matrix was incomplete");
     }
 
     std::cout << "TOTAL pass=" << candidate_ids.size()
@@ -394,7 +484,15 @@ int main(int argc, char** argv) {
               << " static_course_model_start_states=" << static_start_states
               << "/" << expected_static_start_states
               << " static_camera_origins=" << static_camera_origins
-              << "/" << expected_static_start_states << '\n';
+              << "/" << expected_static_start_states
+              << " time_trial_slot=1"
+              << " time_trial_course_model_start_states="
+              << time_trial_start_states << "/"
+              << expected_time_trial_start_states
+              << " time_trial_camera_origins=" << time_trial_camera_origins
+              << "/" << expected_time_trial_start_states
+              << " time_trial_reset_states=" << time_trial_reset_states
+              << "/" << expected_time_trial_start_states << '\n';
     if (runtime_capture_directory) {
         std::cout << "PASS: course 0 map cells (120,321) and (121,322) matched"
                      " captured 1,024-byte runtime patterns\n";
