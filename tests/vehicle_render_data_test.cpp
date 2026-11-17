@@ -435,7 +435,7 @@ int main() {
     race_payload.vertices_offset = 40U;
     const auto prepared_race_vertices =
         mcr::render::prepare_native_race_body_source_vertices(
-            race_payload, 31);
+            race_payload, 0);
     if (const auto* prepared = std::get_if<
             mcr::render::NativeRaceBodyPreparedVertices>(
                 &prepared_race_vertices)) {
@@ -446,10 +446,28 @@ int main() {
                         prepared->vertices[0].y == 138 &&
                         prepared->vertices[1].y == 238 &&
                         prepared->vertices[0].z == 31,
-                    "mode-1 race preparation derives the Y shift from header words 2/3 and uses an explicit Z baseline");
+                    "mode-1 race preparation derives the Y shift from header words 2/3 and caps the Z minimum with the wheel-ring records");
     } else {
         ok &= check(false,
                     "mode-1 race preparation accepts a valid source table");
+    }
+    {
+        // Model-6-like body whose lowest vertex is below the wheel-ring floor:
+        // the Z translation is -(min - ref) and the +0x2e0 argument shifts it.
+        std::vector<std::byte> low_bytes;
+        for (const auto word : race_header) append_u32(low_bytes, word);
+        append_vertex(low_bytes, 0, 0, -172);
+        append_vertex(low_bytes, 0, 0, 40);
+        mcr::formats::AsphaltDuellMeshPayloadView low = race_payload;
+        low.encoded = low_bytes;
+        low.vertex_count = 2U;
+        const auto flat = mcr::render::prepare_native_race_body_source_vertices(low, 0);
+        const auto shifted = mcr::render::prepare_native_race_body_source_vertices(low, -89);
+        const auto* a = std::get_if<mcr::render::NativeRaceBodyPreparedVertices>(&flat);
+        const auto* b = std::get_if<mcr::render::NativeRaceBodyPreparedVertices>(&shifted);
+        ok &= check(a != nullptr && b != nullptr && a->translation.z == 172 &&
+                        b->translation.z == 83 && a->vertices[0].z == 0,
+                    "race preparation applies -(min(body,0) - reference) to body Z");
     }
     const auto race_vertices_without_third_correction =
         mcr::render::prepare_native_race_body_source_vertices(
@@ -1648,6 +1666,60 @@ int main() {
     }
     ok &= check(heading_anchor_stable,
                 "projection bounds of different turn widths share one body anchor");
+
+    {
+        std::vector<std::byte> shadow_bytes;
+        for (const auto word : race_header) append_u32(shadow_bytes, word);
+        append_vertex(shadow_bytes, -128, -256, -172);
+        append_vertex(shadow_bytes, 128, 256, 40);
+        mcr::formats::AsphaltDuellMeshPayloadView shadow_payload = race_payload;
+        shadow_payload.encoded = shadow_bytes;
+        shadow_payload.vertex_count = 2U;
+
+        mcr::render::NativeWheelAssembly shadow_wheels;
+        for (std::size_t i = 0U; i < shadow_wheels.vertices.size(); ++i) {
+            const auto group = static_cast<std::uint8_t>(i / 16U + 1U);
+            shadow_wheels.wheels[group - 1U].center = {100.0, 200.0, -56.0};
+            shadow_wheels.vertices[i].wheel_id = group;
+            shadow_wheels.vertices[i].position = {100.0, 200.0, -56.0};
+        }
+
+        const std::array<float, 16U> shadow_main_matrix{{
+            24.0F, 24.0F, 0.0F, 0.0F,
+            -4.0F, 4.0F, 15.0F, 0.0F,
+            12.0F, -12.0F, 6.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F,
+        }};
+
+        const auto shadow_flat_ref0 = mcr::render::project_native_race_ground_shadow(
+            shadow_payload, shadow_wheels, shadow_main_matrix, 0,
+            0.0, 0.0, 0.0, 0.0F, 320, 230, 640, 460);
+        const auto shadow_flat_ref_neg89 = mcr::render::project_native_race_ground_shadow(
+            shadow_payload, shadow_wheels, shadow_main_matrix, -89,
+            0.0, 0.0, 0.0, 0.0F, 320, 230, 640, 460);
+        const auto shadow_airborne = mcr::render::project_native_race_ground_shadow(
+            shadow_payload, shadow_wheels, shadow_main_matrix, 0,
+            0.0, 0.0, 0.0, 2.0F, 320, 230, 640, 460);
+        const auto shadow_posed = mcr::render::project_native_race_ground_shadow(
+            shadow_payload, shadow_wheels, shadow_main_matrix, 0,
+            0.6, 0.05, -0.04, 0.0F, 320, 230, 640, 460);
+        const auto shadow_offscreen = mcr::render::project_native_race_ground_shadow(
+            shadow_payload, shadow_wheels, shadow_main_matrix, 0,
+            0.0, 0.0, 0.0, 0.0F, -5000, -5000, 640, 460);
+
+        ok &= check(shadow_flat_ref0 && shadow_flat_ref_neg89 &&
+                        shadow_airborne && shadow_posed &&
+                        !shadow_offscreen &&
+                        shadow_flat_ref0->bounds[2] > shadow_flat_ref0->bounds[0] &&
+                        shadow_flat_ref0->bounds[3] > shadow_flat_ref0->bounds[1] &&
+                        !same_shadow_polygon(shadow_flat_ref0->polygon,
+                                             shadow_flat_ref_neg89->polygon) &&
+                        !same_shadow_polygon(shadow_flat_ref0->polygon,
+                                             shadow_airborne->polygon) &&
+                        !same_shadow_polygon(shadow_flat_ref0->polygon,
+                                             shadow_posed->polygon),
+                    "ground shadow projection responds to z_alignment_reference, height_above_ground, pose, and viewport culling");
+    }
 
     return ok ? 0 : 1;
 }

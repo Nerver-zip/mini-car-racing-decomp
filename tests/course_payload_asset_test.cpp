@@ -205,6 +205,8 @@ int main(int argc, char** argv) {
     std::size_t mapped_cells{};
     std::size_t pattern_references{};
     std::size_t static_start_states{};
+    std::size_t original_seed_references_checked{};
+    std::size_t driving_checks{};
     std::size_t static_camera_origins{};
     std::size_t time_trial_start_states{};
     std::size_t time_trial_camera_origins{};
@@ -335,6 +337,39 @@ int main(int argc, char** argv) {
             if (!time_trial_slot) {
                 return fail("a Time Trial course did not contain its selected slot");
             }
+            // Original-runtime references (isolated Wine trace, pinned EXE,
+            // seed call 0x4224bd descriptor 1, pre-FUN_0040d440 pose at
+            // 0x420063 and camera view shift at coordinator+0x843c+0x1ac90).
+            // See analysis/evidence/MCR-10-START-GRID-DATA.md (2026-11-17).
+            struct OriginalSeedReference {
+                std::uint32_t resource;
+                float x, y, yaw;
+                bool has_view_shift;
+                float shift_x, shift_y;
+            };
+            constexpr std::array<OriginalSeedReference, 3U> original_seeds{{
+                {0U, -0.021477982401847839F, -2.3499999046325684F,
+                 1.5707963705062866F, false, 0.0F, 0.0F},
+                {11U, 7.0579028129577637F, -8.2543764114379883F,
+                 -3.1415927410125732F, true, -5973.63818F, 2617.61304F},
+                {15U, -1.1554268598556519F, 8.5833988189697266F,
+                 -0.39269909262657166F, true, -5973.63818F, 2251.87939F},
+            }};
+            for (const auto& ref : original_seeds) {
+                if (ref.resource != resource_id) continue;
+                if (static_cast<float>(time_trial_slot->position.x) != ref.x ||
+                    static_cast<float>(time_trial_slot->position.y) != ref.y ||
+                    static_cast<float>(time_trial_slot->position.z) != 0.0F ||
+                    static_cast<float>(time_trial_slot->yaw) != ref.yaw) {
+                    return fail("Time Trial slot disagreed with the original seed capture");
+                }
+                if (ref.has_view_shift &&
+                    (course_camera_offsets[0] != ref.shift_x ||
+                     course_camera_offsets[1] != ref.shift_y)) {
+                    return fail("course camera offsets disagreed with the original view shift");
+                }
+                ++original_seed_references_checked;
+            }
             for (const auto& model : model_views) {
                 const auto state =
                     mcr::simulation::make_original_race_start_state(
@@ -370,6 +405,33 @@ int main(int argc, char** argv) {
                     reset_state->ground_z != state->ground_z ||
                     reset_state->contact_state != state->contact_state) {
                     return fail("Time Trial reset did not reproduce the selected start");
+                }
+                {
+                    // Driving check: full throttle, no steering. The car must
+                    // travel along its own heading (not sideways/backwards) on
+                    // every course, i.e. world velocity follows (cos yaw, sin yaw).
+                    const auto model_index = static_cast<std::size_t>(
+                        &model - model_views.data()) /
+                        mcr::formats::asphalt_duell_vehicle_variant_count;
+                    const auto params =
+                        mcr::simulation::OriginalVehicleParameters::from_model_index(
+                            model_index);
+                    const auto world =
+                        mcr::simulation::CourseCollisionWorld::from_course_payload(*course);
+                    auto driven = *state;
+                    for (int tick = 0; tick < 90; ++tick) {
+                        mcr::simulation::step_original_vehicle(
+                            driven, {0.0F, 1.0F, 0U}, params, world, nullptr, true);
+                    }
+                    const double dx = driven.pos_x - state->pos_x;
+                    const double dy = driven.pos_y - state->pos_y;
+                    const double dist = std::hypot(dx, dy);
+                    const double along = dx * std::cos(state->yaw) + dy * std::sin(state->yaw);
+                    if (!std::isfinite(dist) || dist < 0.05 ||
+                        along < 0.95 * dist) {
+                        return fail("throttle did not move the car along its start heading");
+                    }
+                    ++driving_checks;
                 }
                 const auto camera_center =
                     mcr::simulation::original_model_start_camera_center(model);
@@ -469,6 +531,12 @@ int main(int argc, char** argv) {
         return fail("the A-G Time Trial selection/reset/camera matrix was incomplete");
     }
 
+    if (driving_checks != 35U * model_variant_count) {
+        return fail("not every course/model drive heading check ran");
+    }
+    if (original_seed_references_checked != 3U) {
+        return fail("not every original seed capture reference was checked");
+    }
     std::cout << "TOTAL pass=" << candidate_ids.size()
               << " expected=50 candidate_table_entries=50 excluded_resource=40"
               << " tile_map_rows=" << populated_rows

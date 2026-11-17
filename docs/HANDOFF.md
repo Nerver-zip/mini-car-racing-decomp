@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-16** during **MCR-10 Time Trial start-grid investigation**.
+Last updated **2026-11-17** during **MCR-10 Time Trial start-grid, projection & shadow reconstruction**.
 
 ## Canonical reference
 
@@ -27,13 +27,13 @@ eGames Mini Car Racing remains out of scope
 
 - **MCR-10 barrier collision & scenery occlusion fidelity:**
   - Barrier collision in `CourseCollisionWorld::resolve_barrier_collision` (`src/simulation/original_physics.cpp`) now reconstructs canonical `FUN_00409650`: transforms the vehicle into an oriented bounding ellipse (1.5 longitudinal aspect stretch along forward heading `(fy, fx)`), evaluates candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`, `+0x8b0 = 1`).
-  - Vehicle scenery occlusion in `native_race_viewer.cpp` decodes the visibility grid across all 35 Liga courses (removing the A1-only restriction). Viewport bounds passed to `build_native_visibility_runs` are converted to 640-pixel screen coordinates (`bounds.x_origin * 2` matching `course.camera[0]`), restoring scenery and bridge occlusion runs.
+  - Vehicle scenery occlusion in `native_race_viewer.cpp` decodes the visibility grid across all 35 Liga courses (removing the A1-only restriction). Viewport bounds passed to `build_native_visibility_runs` are converted to 640-pixel screen coordinates (`{bounds.x_origin, bounds.y_origin, bounds.x_origin + bounds.width / 2, bounds.y_origin + bounds.height}`, matching `course.camera[0]`), restoring scenery and bridge occlusion runs.
   - Layer codes from `FUN_004137a0` and `FUN_00413a10` are ported: vehicle visibility uses `surface_material == 0 ? 0x6 : 0x4` and ground shadow uses `surface_material == 0 ? 0x7 : 0x5`.
-  - Ground shadows now render across all 35 courses and 8 vehicle models in `native_race_viewer.cpp` (`refresh_race_projection` and `update_original_scene`) while preserving the canonical A1 stationary quad regression. `native_renderer.cpp:1332` scanline coordinates verified: `x` operates in 1280-pixel intermediate space correctly aligning with `run.right_x * 2`.
+  - Ground shadows across all 35 courses and 8 vehicle models now use the x86-reconstructed `project_native_race_ground_shadow` pipeline (`src/render/native_projection.cpp`, `src/app/native_race_viewer.cpp`) matching `FUN_004176d0` (`+0x2bc`), `FUN_00417830`, `FUN_00416f50` (`+0x11c`), `FUN_004138d0`, and `FUN_00413a60(mode=0)`, removing the canonical A1 hardcode and bounds-centered fallback. On canonical A1 it preserves exact vertices, `{286,214,374,242}` bounds, and the 539-pixel FNV-1a mask (`0x74a67a716043d250`); all 8 models (`0..7`) project valid in-viewport shadows, and `compare_mcr10_body_captures.py` passes `15/15` (`0x424278` captures, `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013px`). Remaining limits: static `(0, +pi/4)` sun configuration on a local flat ground plane; airborne (`height_above_ground > 0`), sloped terrain, and frame-locked turning motion remain unverified against runtime captures. `native_renderer.cpp` scanline coordinates operate in 1280-pixel intermediate space aligning with `run.right_x * 2`.
   - Subtle drifting wheel effect reconstructed from `FUN_0040bb80` (`0x40bba3`) and `0x423fe5`: visual steering angle is quantized to 8-bit angular units divided by `1.3 * pi`, then reconstructed with `2*pi/256`, producing the canonical `2.0 / 1.3 = 1.538x` front-wheel steer amplification during cornering and drift.
   - Model-derived wheelbase recovered from `FUN_00408590` at VA `0x408b39` (`field_7d0 - field_7cc`): populated from DAT mesh contact anchors (`OriginalVehicleContactAnchors::wheelbase`) and used by bicycle-model yaw integration. Together with Quick Race default upgrade levels `(0, 0)`, this achieves 100% grip agreement (0 slide samples) and reduces heading RMSE to `0.0386` rad on `flash2_row0_left_turn`.
 
-- **MCR-10 native driving path:** `mcr_race_viewer --drive` advances one `OriginalVehicleState`; reset, sampled input, telemetry, v1 replay checkpoints, scene updates and rendering use that state. Original/native driving parity remains unresolved. The Time Trial player-slot rule now follows the selector-3 descriptor-1 branch across the 35-course asset matrix; exact original post-seed pose, ground/contact, and camera parity remain open. Static x86 tracing recovers the patterned, clipped skid line, 5,000-record pool, randomized per-record lifetime, `0x2104` RGB565 color, and 1,200-tick fade. The viewer now ingests emitted lines after each fixed step and composites individual 2×2 records with that lifetime/fade behavior; focused native tests pass. Static contact tracing and the active native drive path now derive four model-specific anchors from DAT bounds/header fields, apply `Rz(yaw)*Ry(-pitch)*Rx(roll)`, the `0.7` scale, and origin translation. `FUN_004083f0` uses their XY bounds for ground candidates; `FUN_0040b460` consumes them for skid endpoints; `FUN_0040a0a0` still samples terrain at driver center. The barrier broadphase remains center-radius based. Native pitch/roll evolution has not been behaviorally compared with original driver fields `+0x780/+0x788`; the slope-azimuth mapping remains unresolved. Focused tests cover fixture geometry, active-step use, replay playback with environment-supplied geometry, and all 104 model resources. The native C2 center-contact invariants pass on all 600 steps. Four per-wheel ground heights and original anchor/wheel visual parity remain unverified. Static skid tracing now establishes the zero initial phase: `FUN_00407ce0` clears all four driver bytes `+0xb31..+0xb34`, and native rendering starts each wheel at zero. The clipped-sample phase mismatch is also fixed; phase changes only for in-range samples. The renderer LCG begins at zero but omits other shared-RNG callers. The replay-visible line-history pool remains a private-stream, 5,000-line, 2,400-tick buffer; a drainable per-step event queue feeds rendering before history replacement and stays outside v1 replay digests. The line-walk, phase, mask and persistence helpers pass bounded static-contract checks; the renderer’s private RNG is a known **FAIL** for the original shared-stream contract, while original/native skid visual parity remains **UNVERIFIED**. The owner reports that the car no longer appears to levitate and skidding has improved but still differs from the original; this is unmeasured manual feedback and does not change those fidelity gates. The live row table, backing surface and wheel-contact geometry remain unresolved. Fresh native-only A1 countersteer images were recaptured from the current viewer code at exact ticks 30 and 240 (an additional tick-280 request arrived at actual tick 300, after the first collision at 289, so it was excluded). Telemetry records first skid emission at tick 214 and 108 accumulated segments at 240. The diagnostic trace is tracked at `analysis/evidence/MCR-10-PR-COUNTERSTEER.mcrtrace`; these images do not compare the original renderer. The canonical A1 stationary shadow footprint remains preserved; turning and other-model shadows are unverified. See the [MCR-10 QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md), [vehicle physics](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md), [course contact](../analysis/evidence/MCR-10-COURSE-CONTACT.md), and [runtime comparison](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md).
+- **MCR-10 native driving path:** `mcr_race_viewer --drive` advances one `OriginalVehicleState`; reset, sampled input, telemetry, v1 replay checkpoints, scene updates and rendering use that state. Original/native driving parity remains unresolved. The Time Trial player-slot rule now follows the selector-3 descriptor-1 branch across the 35-course asset matrix; exact original post-seed pose, ground/contact, and camera parity remain open. Static x86 tracing recovers the patterned, clipped skid line, 5,000-record pool, randomized per-record lifetime, `0x2104` RGB565 color, and 1,200-tick fade. The viewer now ingests emitted lines after each fixed step and composites individual 2×2 records with that lifetime/fade behavior; focused native tests pass. Static contact tracing and the active native drive path now derive four model-specific anchors from DAT bounds/header fields, apply `Rz(yaw)*Ry(-pitch)*Rx(roll)`, the `0.7` scale, and origin translation. `FUN_004083f0` uses their XY bounds for ground candidates; `FUN_0040b460` consumes them for skid endpoints; `FUN_0040a0a0` still samples terrain at driver center. The barrier broadphase remains center-radius based. Native pitch/roll evolution has not been behaviorally compared with original driver fields `+0x780/+0x788`; the slope-azimuth mapping remains unresolved. Focused tests cover fixture geometry, active-step use, replay playback with environment-supplied geometry, and all 104 model resources. The native C2 center-contact invariants pass on all 600 steps. Four per-wheel ground heights and original anchor/wheel visual parity remain unverified. Static skid tracing now establishes the zero initial phase: `FUN_00407ce0` clears all four driver bytes `+0xb31..+0xb34`, and native rendering starts each wheel at zero. The clipped-sample phase mismatch is also fixed; phase changes only for in-range samples. The renderer LCG begins at zero but omits other shared-RNG callers. The replay-visible line-history pool remains a private-stream, 5,000-line, 2,400-tick buffer; a drainable per-step event queue feeds rendering before history replacement and stays outside v1 replay digests. The line-walk, phase, mask and persistence helpers pass bounded static-contract checks; the renderer’s private RNG is a known **FAIL** for the original shared-stream contract, while original/native skid visual parity remains **UNVERIFIED**. The owner reports that the car no longer appears to levitate and skidding has improved but still differs from the original; this is unmeasured manual feedback and does not change those fidelity gates. The live row table, backing surface and wheel-contact geometry remain unresolved. Fresh native-only A1 countersteer images were recaptured from the current viewer code at exact ticks 30 and 240 (an additional tick-280 request arrived at actual tick 300, after the first collision at 289, so it was excluded). Telemetry records first skid emission at tick 214 and 108 accumulated segments at 240. The diagnostic trace is tracked at `analysis/evidence/MCR-10-PR-COUNTERSTEER.mcrtrace`; these images do not compare the original renderer. The canonical A1 stationary shadow mask (`0x74a67a716043d250`) and 44 start-grid pairs (8 models, 35 courses, 7 directions; `97.3%–100.0%` exact, mean `99.7%` in `MCR-10-START-GRID-COMPARISON.md`) match visually at start; frame-locked turning, airborne, and sloped shadows remain unverified. See the [MCR-10 QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md), [vehicle physics](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md), [course contact](../analysis/evidence/MCR-10-COURSE-CONTACT.md), [runtime comparison](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md), and [start-grid comparison](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md).
 
 - **Start-grid first-update limit:** Static mode-1/5/6 setup and activation fields remain relevant to that separate branch. The authorized selector-3 C2 trace captured descriptor 1, but stopped before post-correction and first-update snapshots; the retained tick-5 state therefore does not establish original ground-contact or movement-at-start behavior. See the [start-grid evidence](../analysis/evidence/MCR-10-START-GRID-QA.md).
 
@@ -130,21 +130,54 @@ eGames Mini Car Racing remains out of scope
   remains reconstructed; original camera fields and full-frame parity are not
   established by these tests.
 
-  **Gate status:** PASS for selector-3 player-slot assignment and the native
-  all-course start matrix. The start-selection P0 may close. Original
-  post-correction/first-update pose, contact flags, and camera parity remain
-  **UNVERIFIED** because the GDB trace stopped before those snapshots; the
-  route's direct UI-event edge is also unrecorded. Do not report those broader
-  parity claims as passed.
+  **Gate status (2026-11-17):** slot selection, seed XYZ/yaw, model correction
+  and camera raster origin are **PASS** against the original runtime on **all 35
+  course resources** (35 of 35 from the committed script, model rows 0-7 sampled;
+  max position difference 4.95e-9, yaw 4.75e-9, extents identical at 9-digit
+  print precision, origins equal as integers; see the
+  matrix in the start-grid data note and
+  `analysis/scripts/compare_mcr10_original_matrix.py`). The selector-3 arm
+  (`0x41af88` → `FUN_00422290` on the live race coordinator) seeds descriptor 1;
+  the first-update pose matches native within float32 tolerance (the original
+  rewrites yaw as float64). Zeitfahren = selector 3 is **PASS (observed
+  chain, replicate with control id, probe-level negative)**: the Zeitfahren click at `(530,410)` leads through the
+  WndProc `0x426050` message `0x466` handler and the virtual call at `0x4279cb`
+  to `FUN_0042eb50`, whose store `mov [ecx],edx` at `0x42eee5` was observed
+  writing 3 (old 1) to the session selector (`store_address=0x255ff8`); the
+  radio index to value map is {1, 2, 3}; a replicate printed `control_id=0x438`,
+  `radio_index=2` at the store (Zeitfahren by click position and screenshot; the
+  names of indices 0 and 1, Neue Meisterschaft and Meisterschaft laden, follow the
+  screen order and are not observed). Two no-click runs (courses 15 and 30) with the
+  store probe armed never executed the store, the dialog never returned and the
+  game exited. Seed-time
+  ground/contact is **PASS**: for every course resource with a dumped capture (all 35 have at least one: 31
+  in the original batch, four re-captured under `matrix/`) `+0x7a5 = 2`,
+  `+0x8b4 = +0x8b5 = 1` and Z (`+0x7b0`) = 0 at first-update entry and exit, and
+  the static audit shows `+0x7a5` has exactly four writers storing only 0
+  (airborne) or 2 (grounded) and readers test zero versus nonzero, matching
+  native `on_ground` and `grip_state = 1`. Remaining limits:
+  image-level framing is whole-crop agreement (640x460 including HUD and car) on
+  all 35 courses (96.5 to
+  98.4 percent of pixels within 8 per channel; best wrong-course control at most
+  19.8 percent, 8-pixel shift in four directions at most 37.1 percent), not frame-locked or
+  full-image parity (the countdown lights overlay and minor 1-ramp-step
+  face-shading rounding differ; 44 in-race start pairs match at 97.3%–100.0%
+  exact in [start-grid comparison](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md)
+  and 15 `0x424278` body captures match within 0.013 px in
+  `compare_mcr10_body_captures.py`); the matrix covers seed
+  pose, extent, camera origin and seed-time contact, not driving or images. The start-grid P0 may
+  close. See the [start-grid data](../analysis/evidence/MCR-10-START-GRID-DATA.md).
 
-- **Full local verification (2026-11-16):** `cmake --preset dev`,
+- **Full local verification (2026-11-17):** `cmake --preset dev`,
   `cmake --build --preset dev`, and `ctest --preset dev --output-on-failure`
-  passed 41/41 tests (48.84 seconds); the corresponding Core commands passed
-  37/37 (21.35 seconds). The course asset test checked 29,120 generic
+  passed 41/41 tests; the corresponding Core commands passed
+  37/37 tests (plus Python `unittest` suites, `check_docs.py`,
+  `compare_mcr10_body_captures.py` 15/15, `compare_mcr10_original_matrix.py`
+  35/35, and `git diff --check`). The course asset test checked 29,120 generic
   course/slot/model states and 3,640 Time Trial course/model states, camera
-  projections, and resets. The isolated-probe Python suite passed 10/10,
-  runner syntax, docs validation, and `git diff --check` passed. These validate
-  native contracts, not the original post-seed/contact/camera behavior. See
+  projections, and resets, and `native-race-projection-local-capture` checked
+  reconstructed canonical A1 ground-shadow pixel parity (539 pixels, FNV-1a
+  `0x74a67a716043d250`) and all 8 models (`0..7`). See
   the [QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md) for the current
   fidelity boundary.
 

@@ -1,4 +1,5 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_drive_scene.hpp"
@@ -1083,7 +1084,7 @@ int main(int argc, char** argv) {
     if (!body_bounds) return fail("resource 261 has no source bounds");
     const std::array<std::int32_t, 3U> captured_light{10498, 10498, 0};
     const auto lit_pose_result = mcr::render::project_native_race_vehicle_pose(
-        *payload, *mesh->native_wheels, main_matrix, body_bounds->minimum.z,
+        *payload, *mesh->native_wheels, main_matrix, 0,
         0.0, 0.0, 0.0, face_orientation_matrix, captured_light);
     const auto* lit_pose = std::get_if<mcr::render::NativePickerProjection>(
         &lit_pose_result);
@@ -1119,7 +1120,7 @@ int main(int argc, char** argv) {
             return fail("local A1 visible face-light levels differ");
     }
     const auto turned_lit_result = mcr::render::project_native_race_vehicle_pose(
-        *payload, *mesh->native_wheels, main_matrix, body_bounds->minimum.z,
+        *payload, *mesh->native_wheels, main_matrix, 0,
         1.5707963267948966, 0.0, 0.0, face_orientation_matrix,
         captured_light);
     const auto* turned_lit = std::get_if<mcr::render::NativePickerProjection>(
@@ -1128,12 +1129,12 @@ int main(int argc, char** argv) {
                            lit_pose->native_face_light_levels) {
         return fail("body orientation did not update the face light levels");
     }
-    // The observed row-2 body has no Z translation. Supplying min-Z as the
-    // loader reference gives that baseline while keeping the helper generic.
+    // The observed row-2 body has no Z translation: the loader's +0x2e0
+    // argument is 0 and its minimum Z is capped by the wheel-ring records.
     const auto projection_result =
         mcr::render::project_native_race_vehicle_zero_angle(
             *payload, *mesh->native_wheels, main_matrix,
-            body_bounds->minimum.z, face_orientation_matrix);
+            0, face_orientation_matrix);
     const auto* projection = std::get_if<
         mcr::render::NativePickerProjection>(&projection_result);
     if (projection == nullptr || projection->vertices.size() != 198U ||
@@ -1146,7 +1147,7 @@ int main(int argc, char** argv) {
     const auto zero_pose_result =
         mcr::render::project_native_race_vehicle_pose(
             *payload, *mesh->native_wheels, main_matrix,
-            body_bounds->minimum.z, 0.0, 0.0, 0.0,
+            0, 0.0, 0.0, 0.0,
             face_orientation_matrix);
     const auto* zero_pose = std::get_if<
         mcr::render::NativePickerProjection>(&zero_pose_result);
@@ -1189,12 +1190,12 @@ int main(int argc, char** argv) {
     const auto body_gate_unspun_result =
         mcr::render::project_native_race_vehicle_pose(
             *payload, *mesh->native_wheels, main_matrix,
-            body_bounds->minimum.z, 20.0 * std::numbers::pi / 180.0,
+            0, 20.0 * std::numbers::pi / 180.0,
             0.0, 0.0, face_orientation_matrix);
     const auto body_gate_spinning_result =
         mcr::render::project_native_race_vehicle_pose(
             *payload, *mesh->native_wheels, main_matrix,
-            body_bounds->minimum.z, 20.0 * std::numbers::pi / 180.0,
+            0, 20.0 * std::numbers::pi / 180.0,
             0.15, 1.4, face_orientation_matrix);
     const auto* body_gate_unspun = std::get_if<
         mcr::render::NativePickerProjection>(&body_gate_unspun_result);
@@ -1269,7 +1270,7 @@ int main(int argc, char** argv) {
     if (!trace_pose_diagnostics(
             *payload, *mesh->native_wheels, main_matrix,
             face_orientation_matrix,
-            body_bounds->minimum.z, *drive_trace, stable_anchor_target,
+            0, *drive_trace, stable_anchor_target,
             stable_zero)) {
         return fail("MCR-09 trace moved the axle anchor or reset pose");
     }
@@ -1288,7 +1289,7 @@ int main(int argc, char** argv) {
             std::bit_cast<float>(payload->header_words[3U]));
     const auto prepared_body =
         mcr::render::prepare_native_race_body_source_vertices(
-            *payload, body_bounds->minimum.z, true);
+            *payload, 0, true);
     const auto* prepared_source = std::get_if<
         mcr::render::NativeRaceBodyPreparedVertices>(&prepared_body);
     if (prepared_source == nullptr) {
@@ -1317,8 +1318,27 @@ int main(int argc, char** argv) {
             (front_axle[0] + rear_axle[0]) / 2.0,
         old_policy_zero.bounds.y_origin +
             (front_axle[1] + rear_axle[1]) / 2.0};
-    if (std::hypot(anchor_before[0] - projected_axle_midpoint[0],
-                   anchor_before[1] - projected_axle_midpoint[1]) > 0.5) {
+    // The zero-angle (captured-pose) projection anchors on the DAT axle
+    // midpoint; the pose path anchors on the prepared-space model origin, which
+    // original B1 captures show the game pins at a fixed screen point.
+    auto axle_zero_result = mcr::render::project_native_race_vehicle_zero_angle(
+        *payload, *mesh->native_wheels, main_matrix, 0,
+        face_orientation_matrix);
+    auto* axle_zero = std::get_if<mcr::render::NativePickerProjection>(
+        &axle_zero_result);
+    if (axle_zero == nullptr || !axle_zero->reference_anchor.valid ||
+        !mcr::render::apply_native_main_viewport_mode1(
+            *axle_zero, 640, 460, (*old_policy_offsets)[0],
+            (*old_policy_offsets)[1])) {
+        return fail("zero-angle axle projection could not be placed");
+    }
+    const auto axle_anchor = logical_reference_anchor(*axle_zero);
+    if (std::hypot(axle_anchor[0] - projected_axle_midpoint[0],
+                   axle_anchor[1] - projected_axle_midpoint[1]) > 0.5 ||
+        !zero_pose->reference_anchor.valid ||
+        (zero_pose->reference_anchor.x_16_16 ==
+             axle_zero->reference_anchor.x_16_16 &&
+         zero_pose->reference_anchor.y == axle_zero->reference_anchor.y)) {
         return fail("screen reference did not match the projected DAT axle midpoint");
     }
     const auto projected_wheelbase = std::hypot(
@@ -1429,7 +1449,7 @@ int main(int argc, char** argv) {
     const auto moving_pose_result =
         mcr::render::project_native_race_vehicle_pose(
             *payload, *mesh->native_wheels, main_matrix,
-            body_bounds->minimum.z, 0.3, 0.2, 1.1,
+            0, 0.3, 0.2, 1.1,
             face_orientation_matrix);
     const auto* moving_pose = std::get_if<
         mcr::render::NativePickerProjection>(&moving_pose_result);
@@ -1469,7 +1489,7 @@ int main(int argc, char** argv) {
         const auto posed_result =
             mcr::render::project_native_race_vehicle_pose(
                 *payload, *mesh->native_wheels, main_matrix,
-                body_bounds->minimum.z, heading, 0.18, heading * 1.7,
+                0, heading, 0.18, heading * 1.7,
                 face_orientation_matrix);
         const auto* posed = std::get_if<
             mcr::render::NativePickerProjection>(&posed_result);
@@ -1540,7 +1560,7 @@ int main(int argc, char** argv) {
         const auto posed_result =
             mcr::render::project_native_race_vehicle_pose(
                 *payload, *mesh->native_wheels, main_matrix,
-                body_bounds->minimum.z, 0.25, steer_cases[case_index], 0.0,
+                0, 0.25, steer_cases[case_index], 0.0,
                 face_orientation_matrix);
         const auto* posed = std::get_if<
             mcr::render::NativePickerProjection>(&posed_result);
@@ -1625,20 +1645,20 @@ int main(int argc, char** argv) {
     if (!trace_wheel_visibility_regression(
             *payload, *mesh, *mesh->native_wheels, main_matrix,
             face_orientation_matrix,
-            body_bounds->minimum.z, *drive_trace, grid->grid(),
+            0, *drive_trace, grid->grid(),
             stable_anchor_target)) {
         return fail("projected face/depth visibility lost a front or rear wheel");
     }
     if (!trace_full_turn_wheel_visibility(
             *payload, *mesh, *mesh->native_wheels, main_matrix,
             face_orientation_matrix,
-            body_bounds->minimum.z, grid->grid(), stable_anchor_target)) {
+            0, grid->grid(), stable_anchor_target)) {
         return fail("DAT wheel occlusion failed during a full heading sweep");
     }
     if (!trace_driven_full_turn_wheel_visibility(
             *payload, *mesh, *mesh->native_wheels, main_matrix,
             face_orientation_matrix,
-            body_bounds->minimum.z, grid->grid(), stable_anchor_target)) {
+            0, grid->grid(), stable_anchor_target)) {
         return fail("wheel coverage failed during the driven 360-degree diagnostic");
     }
     const auto runs_result = mcr::render::build_native_visibility_runs(
@@ -1719,7 +1739,104 @@ int main(int argc, char** argv) {
     if (shadow_mask_hash != 0x74a67a716043d250ULL)
         return fail("A1 ground shadow mask positions differ from captured target");
 
+    const auto a1_reconstructed_shadow =
+        mcr::render::project_native_race_ground_shadow(
+            *payload, *mesh->native_wheels, main_matrix, 0,
+            0.0, 0.0, 0.0, 0.0F, 320, 230, 640, 460);
+    if (!a1_reconstructed_shadow ||
+        a1_reconstructed_shadow->bounds !=
+            std::array<std::int32_t, 4U>{286, 214, 374, 242} ||
+        !std::equal(a1_reconstructed_shadow->polygon.begin(),
+                    a1_reconstructed_shadow->polygon.end(),
+                    shadow_quad.begin(),
+                    [](const auto& actual, const auto& expected) {
+                        return actual.x_16_16 == expected.x_16_16 &&
+                               actual.y == expected.y;
+                    })) {
+        return fail("reconstructed A1 ground shadow does not match captured quad/bounds");
+    }
+    auto reconstructed_runs_result = mcr::render::build_native_visibility_runs(
+        grid->grid(),
+        {a1_reconstructed_shadow->bounds[0],
+         a1_reconstructed_shadow->bounds[1],
+         a1_reconstructed_shadow->bounds[2],
+         a1_reconstructed_shadow->bounds[3]},
+        5143, 1925);
+    const auto* reconstructed_runs =
+        std::get_if<mcr::render::NativeVisibilityRuns>(&reconstructed_runs_result);
+    std::vector<std::uint16_t> reconstructed_pixels(640U * 460U, 0xffffU);
+    if (!reconstructed_runs ||
+        !mcr::render::apply_native_ground_shadow_rgb565(
+            reconstructed_pixels, 640, 460,
+            a1_reconstructed_shadow->polygon, *reconstructed_runs,
+            a1_reconstructed_shadow->bounds[1], 7) ||
+        std::count(reconstructed_pixels.begin(), reconstructed_pixels.end(),
+                   0x7befU) != 539) {
+        return fail("reconstructed A1 ground shadow footprint differs from 539-pixel target");
+    }
+    std::uint64_t reconstructed_hash = 14695981039346656037ULL;
+    for (const auto pixel : reconstructed_pixels) {
+        reconstructed_hash ^= static_cast<std::uint64_t>(pixel != 0xffffU);
+        reconstructed_hash *= 1099511628211ULL;
+    }
+    if (reconstructed_hash != 0x74a67a716043d250ULL) {
+        return fail("reconstructed A1 ground shadow FNV-1a mask differs from captured target");
+    }
+
+    for (std::size_t model = 0U;
+         model < mcr::formats::asphalt_duell_vehicle_model_count; ++model) {
+        const auto resource_id =
+            mcr::formats::asphalt_duell_vehicle_model_resource_id(model, 8);
+        if (!resource_id) return fail("missing variant-8 resource id for model");
+        const auto model_extent = index->entry(*resource_id);
+        if (!model_extent) return fail("missing DAT extent for model");
+        std::vector<std::byte> model_bytes(model_extent->length);
+        if (!read_exact(dat_stream, model_bytes, model_extent->offset)) {
+            return fail("failed to read model DAT payload");
+        }
+        const auto model_payload_result =
+            mcr::formats::decode_asphalt_duell_mesh_payload(model_bytes);
+        const auto* model_payload =
+            std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(
+                &model_payload_result);
+        if (model_payload == nullptr) return fail("model payload decode failed");
+        const auto model_mesh_result =
+            mcr::render::prepare_vehicle_mesh(*model_payload);
+        const auto* model_mesh =
+            std::get_if<mcr::render::VehicleMesh>(&model_mesh_result);
+        if (model_mesh == nullptr || !model_mesh->native_wheels) {
+            return fail("model wheel assembly missing");
+        }
+        const std::int32_t z_ref = model == 7U ? -89 : 0;
+        const auto model_shadow =
+            mcr::render::project_native_race_ground_shadow(
+                *model_payload, *model_mesh->native_wheels, main_matrix, z_ref,
+                0.0, 0.0, 0.0, 0.0F, 320, 230, 640, 460);
+        if (!model_shadow ||
+            model_shadow->bounds[2] <= model_shadow->bounds[0] ||
+            model_shadow->bounds[3] <= model_shadow->bounds[1]) {
+            return fail("model failed to project an in-viewport ground shadow");
+        }
+        const auto spans_result = mcr::render::rasterize_native_projected_polygon(
+            model_shadow->polygon, 640, 460);
+        const auto* spans =
+            std::get_if<std::vector<mcr::render::NativeScanlineSpan>>(
+                &spans_result);
+        if (spans == nullptr || spans->empty()) {
+            return fail("model ground shadow produced no scanline spans");
+        }
+        std::size_t pixel_count = 0U;
+        for (const auto& span : *spans) {
+            pixel_count += static_cast<std::size_t>(
+                std::max(0, span.right_x - span.left_x));
+        }
+        if (pixel_count == 0U) {
+            return fail("model ground shadow rasterized zero pixels");
+        }
+    }
+
     std::cout << "PASS: 198 B1 projected records and mode-1 bounds match; "
-                 "canonical A1 zero-pose shadow preserves the 539-pixel mask\n";
+                 "reconstructed A1 zero-pose shadow preserves the 539-pixel mask "
+                 "and all 8 models project valid ground shadows\n";
     return 0;
 }

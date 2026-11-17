@@ -131,6 +131,104 @@ def late_camera_deadline(action_clock_started_at: float, capture_sec: int) -> fl
     return action_clock_started_at + capture_sec - 0.3
 
 
+def selector_change_sites_gdb(path: str | None) -> str:
+    """Optional change detector: Python breakpoints (armed lazily when the mode
+    dialog's modal pump starts, at 0x419159) that never stop the game and print
+    the first site where the session selector (+0x3034, tracked from the
+    0x418e43 write) differs from its last value. The site list is a file of
+    hexadecimal addresses (env MCR10_EXTRA_SITES or the in-repo default path)."""
+    if not path:
+        return ""
+    addrs = [int(raw, 16) for raw in Path(path).read_text(encoding="utf-8").split()]
+    listing = ",".join(f"{a:#x}" for a in addrs)
+    probes = []
+    probe_file = Path(path).with_name("vcall-probes.txt")
+    if probe_file.is_file():
+        for line in probe_file.read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            if len(parts) == 3:
+                probes.append((int(parts[0], 16), parts[1], int(parts[2], 16)))
+    return (
+        "python\n"
+        "import gdb, time\n"
+        f"VCALL_PROBES = {probes!r}\n"
+        "class Mcr10ChangeSite(gdb.Breakpoint):\n"
+        "    def stop(self):\n"
+        "        ptr = int(gdb.parse_and_eval('$mcr_selptr')) & 0xffffffff\n"
+        "        if ptr == 0:\n"
+        "            return False\n"
+        "        now = int(gdb.parse_and_eval('*(int*)%d' % ptr))\n"
+        "        last = int(gdb.parse_and_eval('$mcr_last'))\n"
+        "        if now != last:\n"
+        "            pc = int(gdb.parse_and_eval('$pc')) & 0xffffffff\n"
+        "            print('MCR10_SELECTOR_CHANGE pc=%#x old=%d new=%d ts=%.3f' % (pc, last, now, time.time()))\n"
+        "            gdb.execute('set $mcr_last = %d' % now)\n"
+        "        return False\n"
+        "class Mcr10VcallProbe(gdb.Breakpoint):\n"
+        "    def stop(self):\n"
+        "        reg = int(gdb.parse_and_eval('$' + self.reg)) & 0xffffffff\n"
+        "        target = int(gdb.parse_and_eval('*(unsigned int*)%d' % (reg + self.disp))) & 0xffffffff\n"
+        "        esp = int(gdb.parse_and_eval('$esp')) & 0xffffffff\n"
+        "        arg0 = int(gdb.parse_and_eval('*(unsigned int*)%d' % esp)) & 0xffffffff\n"
+        "        sel = int(gdb.parse_and_eval('*(int*)%d' % (int(gdb.parse_and_eval('$mcr_selptr')) & 0xffffffff)))\n"
+        "        print('MCR10_VCALL pc=%#x target=%#x this=%#x arg0=%#x selector=%d ts=%.3f' % (self.addr, target, int(gdb.parse_and_eval('$esi')) & 0xffffffff, arg0, sel, time.time()))\n"
+        "        return False\n"
+        "def mcr10_arm_change_sites():\n"
+        f"    for a in [{listing}]:\n"
+        "        Mcr10ChangeSite('*%#x' % a, internal=True)\n"
+        "    for line in VCALL_PROBES:\n"
+        "        addr, reg, disp = line\n"
+        "        probe = Mcr10VcallProbe('*%#x' % addr, internal=True)\n"
+        "        probe.reg = reg\n"
+        "        probe.disp = disp\n"
+        "        probe.addr = addr\n"
+        "    print('MCR10_CHANGE_SITES_ARMED')\n"
+        "end\n\n")
+
+
+BODY_TRACE_FLAG = REPO / "analysis/raw/mcr10-start-grid/body-trace.flag"
+
+
+def body_trace_gdb() -> str:
+    """Optional B1 capture (FUN_00413700 return, VA 0x424278) of the first
+    projected body: renderer matrices and the projected vertex records at the
+    race start. Enabled when env MCR10_BODY_TRACE=1 or the in-repo flag file
+    exists (the in-runner helper has no env passthrough)."""
+    if os.environ.get("MCR10_BODY_TRACE") != "1" and not BODY_TRACE_FLAG.is_file():
+        return ""
+    return r"""
+set $mcr10_body_hits = 0
+break *0x424278
+commands
+  silent
+  set $mcr10_body_hits = $mcr10_body_hits + 1
+  set $b_node = (unsigned int)$edi
+  set $b_ren = *(unsigned int*)($b_node + 0x14)
+  printf "MCR10_BODY_B1 hit=%d visible=%u node=%#x renderer=%#x node_xy=%d,%d caller_offsets=%d,%d mode=%u bounds=%d,%d,%d,%d screen=%d,%d count=%d\n", $mcr10_body_hits, $al, $b_node, $b_ren, *(short*)($b_node+4), *(short*)($b_node+6), $ebx, $ebp, *(unsigned int*)($b_ren+0x174), *(int*)($b_ren+0x144), *(int*)($b_ren+0x148), *(int*)($b_ren+0x150), *(int*)($b_ren+0x154), *(int*)($b_ren+0x0c), *(int*)($b_ren+0x10), *(int*)($b_ren+0x48)
+  printf "MCR10_BODY_MATRIX_244 "
+  x/16wx $b_ren+0x244
+  printf "MCR10_BODY_MATRIX_184 "
+  x/16wx $b_ren+0x184
+  printf "MCR10_BODY_MATRIX_1C4 "
+  x/16wx $b_ren+0x1c4
+  printf "MCR10_BODY_MATRIX_204 "
+  x/16wx $b_ren+0x204
+  printf "MCR10_BODY_RENDERER_280 "
+  x/19wx $b_ren+0x280
+  printf "MCR10_BODY_RENDERER_2D0 "
+  x/12wx $b_ren+0x2d0
+  printf "MCR10_BODY_VERTICES count=%d\n", *(int*)($b_ren+0x48)
+  if $mcr10_body_hits <= 2 && *(int*)($b_ren+0x48) > 0 && *(int*)($b_ren+0x48) <= 512
+    x/2100wx *(unsigned int*)($b_ren+0x40)
+  end
+  printf "MCR10_BODY_END hit=%d\n", $mcr10_body_hits
+  if $mcr10_body_hits < 2
+    continue
+  end
+end
+"""
+
+
 def seed_trace_gdb_commands(port: int) -> str:
     """Return bounded debugger commands for the actual start-seeding path.
 
@@ -140,6 +238,13 @@ def seed_trace_gdb_commands(port: int) -> str:
     and the first FUN_004201b0 update before/after it runs. This must only be
     used with the repository's authorized isolated Wine runner.
     """
+    sites_file = os.environ.get("MCR10_EXTRA_SITES")
+    default_sites = REPO / "analysis/raw/mcr10-start-grid/selector-sites.txt"
+    if not sites_file and default_sites.is_file():
+        sites_file = str(default_sites)  # the in-runner helper has no env passthrough
+    body = body_trace_gdb()
+    extra_sites = selector_change_sites_gdb(sites_file) + body
+    body_wait = 'continue\n' if body else ''
     return rf"""set pagination off
 set confirm off
 set debuginfod enabled off
@@ -150,6 +255,25 @@ set height 0
 set disassembly-flavor intel
 target remote localhost:{port}
 set $mcr10_dispatch_coordinator = 0
+set $mcr_selptr = 0
+set $mcr_last = 0
+python
+import gdb
+class Mcr10SelectorWatch(gdb.Breakpoint):
+    selector_address = 0
+    def stop(self):
+        pc = int(gdb.parse_and_eval("$pc")) & 0xffffffff
+        value = int(gdb.parse_and_eval("*(int*)%d" % self.selector_address))
+        print("MCR10_SELECTOR_WATCH pc=%#x new_value=%d address=%#x" % (pc, value, self.selector_address))
+        return False
+def mcr10_arm_change_sites():
+    pass
+def mcr10_arm_selector_watch():
+    base = (int(gdb.parse_and_eval("$ebp")) & 0xffffffff) + 0x3034
+    watch = Mcr10SelectorWatch("*(int*)%d" % base, gdb.BP_WATCHPOINT, gdb.WP_WRITE)
+    watch.selector_address = base
+    print("MCR10_SELECTOR_WATCH_ARMED address=%#x" % base)
+end
 set $mcr10_dispatch_selector = 0
 
 define mcr10_dump_participants
@@ -196,6 +320,9 @@ define mcr10_dump_drivers
     printf "MCR10_DRIVER row=%d base=%#x xyz=(%.17g,%.17g,%.17g) yaw=%.17g camera_center_7dc=%.9g model_extent_80c=%.9g\n", $mcr_i, $mcr_driver, *(double*)($mcr_driver+0x6f8), *(double*)($mcr_driver+0x700), *(double*)($mcr_driver+0x708), *(double*)($mcr_driver+0x770), *(float*)($mcr_driver+0x7dc), *(float*)($mcr_driver+0x80c)
     printf "MCR10_DRIVER_CONTACT_REGION_RAW row=%d\n", $mcr_i
     x/16bx $mcr_driver+0x8b0
+    printf "MCR10_DRIVER_GROUND_REGION_7A0 row=%d\n", $mcr_i
+    x/16bx $mcr_driver+0x7a0
+    x/1fw $mcr_driver+0x7b0
     set $mcr_i = $mcr_i+1
   end
 end
@@ -222,10 +349,109 @@ define mcr10_dump_camera
   x/2fw $mcr_coord+0x843c+0x1ac90
 end
 
+break *0x418e43
+commands
+  silent
+  printf "MCR10_SELECTOR_WRITE pc=%#x selector_value=%d menu_config=%#x coordinator_ebp=%#x\\n", $pc, $ecx, $eax, $ebp
+  python mcr10_arm_selector_watch()
+  set $mcr_selptr = (unsigned int)$ebp + 0x3034
+  set $mcr_last = (int)$ecx
+  continue
+end
+
+break *0x422506
+commands
+  silent
+  printf "MCR10_MODE_3_AFTER_FIRST_UPDATE_HELPER pc=%#x eax=%#x\\n", $pc, $eax
+  continue
+end
+
+break *0x4229a0
+commands
+  silent
+  printf "MCR10_MODE_3_SECOND_SEED_PASS pc=%#x\\n", $pc
+  continue
+end
+
+break *0x4196e4
+commands
+  silent
+  printf "MCR10_SELECTOR_BRACKET site=dialog_0041cd70 phase=before pc=%#x selector=%d session=%#x\\n", $pc, *(int*)((unsigned int)$ebp+0x3034), (unsigned int)$ebp
+  continue
+end
+
+break *0x4196e9
+commands
+  silent
+  printf "MCR10_SELECTOR_BRACKET site=dialog_0041cd70 phase=after pc=%#x selector=%d ret_eax=%d\\n", $pc, *(int*)((unsigned int)$ebp+0x3034), $eax
+  continue
+end
+
+break *0x419150
+commands
+  silent
+  printf "MCR10_SELECTOR_BRACKET site=call_0042e2b0 phase=before pc=%#x selector=%d session=%#x\\n", $pc, *(int*)((unsigned int)$esi+0x3034), (unsigned int)$esi
+  continue
+end
+
+break *0x419155
+commands
+  silent
+  printf "MCR10_SELECTOR_BRACKET site=call_0042e2b0 phase=after pc=%#x selector=%d ret_eax=%d\\n", $pc, *(int*)((unsigned int)$esi+0x3034), $eax
+  continue
+end
+
+break *0x41aca0
+commands
+  silent
+  printf "MCR10_SELECTOR_BRACKET site=FUN_0041eca0 phase=before pc=%#x selector=%d session=%#x\\n", $pc, *(int*)((unsigned int)$ebp+0x3034), (unsigned int)$ebp
+  continue
+end
+
+break *0x41aca5
+commands
+  silent
+  printf "MCR10_SELECTOR_BRACKET site=FUN_0041eca0 phase=after pc=%#x selector=%d ret_al=%d\\n", $pc, *(int*)((unsigned int)$ebp+0x3034), $eax & 0xff
+  continue
+end
+
+break *0x419347
+commands
+  silent
+  printf "MCR10_SELECTOR_BRACKET site=FUN_00419580 phase=before pc=%#x selector=%d session=%#x\\n", $pc, *(int*)((unsigned int)$esi+0x3034), (unsigned int)$esi
+  continue
+end
+
+break *0x419159
+commands
+  silent
+  printf "MCR10_SELECTOR_BRACKET site=ui_pump_00447a30 phase=before pc=%#x selector=%d session=%#x\\n", $pc, *(int*)((unsigned int)$esi+0x3034), (unsigned int)$esi
+  python print("MCR10_TS_PUMP_BEFORE %.3f" % __import__("time").time())
+  python mcr10_arm_change_sites()
+  continue
+end
+
+break *0x41915e
+commands
+  silent
+  printf "MCR10_SELECTOR_BRACKET site=ui_pump_00447a30 phase=after pc=%#x selector=%d ret_eax=%d\\n", $pc, *(int*)((unsigned int)$esi+0x3034), $eax
+  continue
+end
+
+break *0x42eee5
+commands
+  silent
+  printf "MCR10_SELECTOR_STORE pc=%#x store_address=%#x stored_value=%d old_value=%d dialog_this=%#x\\n", $pc, $ecx, $edx, *(int*)$ecx, $esi
+  set $mcr_arg = *(unsigned int*)($esp+0x1834)
+  set $mcr_ctl = *(unsigned int*)($mcr_arg+0x2c)
+  printf "MCR10_SELECTOR_STORE_CONTEXT control_id=%#x radio_index=%d\\n", *(unsigned short*)($mcr_ctl+0x10), *(int*)($esp+0x10)
+  continue
+end
+
 break *0x41aec8
 commands
   silent
-  set $mcr_coord = $ebp
+  set $mcr_coord = (unsigned int)$ebp
   set $mcr10_dispatch_coordinator = $mcr_coord
   set $mcr10_dispatch_selector = *(int*)($mcr_coord+0x3034)
   printf "MCR10_MODE_DISPATCH_ENTRY pc=%#x coordinator=%#x selector=%d course_resource=%u profile=%d\n", $pc, $mcr_coord, *(int*)($mcr_coord+0x3034), *(unsigned int*)($mcr_coord+0x414b0), *(int*)($mcr_coord+0x33a4)
@@ -335,9 +561,11 @@ end
 break *0x420063
 commands
   silent
-  set $mcr_coord = $ebx
-  set $mcr_driver = $ebp
+  set $mcr_coord = (unsigned int)$ebx
+  set $mcr10_dispatch_coordinator = $mcr_coord
+  set $mcr_driver = (unsigned int)$ebp
   set $mcr_row = ($mcr_driver-($mcr_coord+0x234b8))/0xbb8
+  printf "MCR10_SEEDED_OBJECT coordinator=%#x selector_3034=%d course_resource_414b0=%u participants_41000=%u\\n", $mcr_coord, *(int*)($mcr_coord+0x3034), *(unsigned int*)($mcr_coord+0x414b0), *(unsigned int*)($mcr_coord+0x41000)
   printf "MCR10_PRE_MODEL_CORRECTION row=%d driver=%#x xyz=(%.17g,%.17g,%.17g) yaw=%.17g extent_80c=%.9g\n", $mcr_row, $mcr_driver, *(double*)($mcr_driver+0x6f8), *(double*)($mcr_driver+0x700), *(double*)($mcr_driver+0x708), *(double*)($mcr_driver+0x770), *(float*)($mcr_driver+0x80c)
   continue
 end
@@ -345,8 +573,9 @@ end
 break *0x42006a
 commands
   silent
-  set $mcr_coord = $ebx
-  set $mcr_driver = $ebp
+  set $mcr_coord = (unsigned int)$ebx
+  set $mcr10_dispatch_coordinator = $mcr_coord
+  set $mcr_driver = (unsigned int)$ebp
   set $mcr_row = ($mcr_driver-($mcr_coord+0x234b8))/0xbb8
   printf "MCR10_POST_MODEL_CORRECTION row=%d driver=%#x xyz=(%.17g,%.17g,%.17g) yaw=%.17g extent_80c=%.9g\n", $mcr_row, $mcr_driver, *(double*)($mcr_driver+0x6f8), *(double*)($mcr_driver+0x700), *(double*)($mcr_driver+0x708), *(double*)($mcr_driver+0x770), *(float*)($mcr_driver+0x80c)
   continue
@@ -364,13 +593,13 @@ commands
   continue
 end
 
-info break
+{extra_sites}info break
 printf "MCR10_GDB_ARMED\n"
 continue
 printf "MCR10_FIRST_UPDATE_POST tick=%u\n", *(unsigned int*)($mcr_coord+0x16d4)
 mcr10_dump_drivers
 mcr10_dump_camera
-detach
+{body_wait}detach
 printf "MCR10_TRACE_COMPLETE=1\n"
 quit
 """
@@ -670,7 +899,8 @@ def decode_start_configuration_sample(
     }
 
 
-def build_clicks(course: int, model_row: int) -> tuple[list[str], int, list[dict[str, int | str]]]:
+def build_clicks(course: int, model_row: int,
+                 skip_zeitfahren: bool = False) -> tuple[list[str], int, list[dict[str, int | str]]]:
     # These state-gated times were established by isolated captures: the old
     # sec15 Return missed the trailer window; sec60 Return reaches the main
     # menu; checkpoints then navigate through the car/course selectors.
@@ -685,6 +915,8 @@ def build_clicks(course: int, model_row: int) -> tuple[list[str], int, list[dict
         (94, 530, 410, "Zeitfahren"),
         (100, 443, 449, "vehicle-selection"),
     ]:
+        if skip_zeitfahren and action == "Zeitfahren":
+            continue  # control route: leave the default radio selected
         cmd += ["--click-after", str(sec), str(x), str(y)]
         route.append({"runner_second": sec, "action": action, "x": x, "y": y})
     last_model_click = 100
@@ -719,14 +951,17 @@ def build_clicks(course: int, model_row: int) -> tuple[list[str], int, list[dict
 
 
 def capture(course: int, model_row: int, iso: Path, outdir: Path,
-            trace_seed_boundary: bool = True) -> dict:
+            trace_seed_boundary: bool = True,
+            trace_after_override: int | None = None,
+            skip_zeitfahren: bool = False) -> dict:
     outdir.mkdir(parents=True, exist_ok=True)
     label = f"mcr10-start-course-{course:02d}-model-{model_row}"
-    clicks, start_sec, route = build_clicks(course, model_row)
+    clicks, start_sec, route = build_clicks(course, model_row, skip_zeitfahren)
     capture_sec = start_sec + 8
     timeout_sec = capture_sec + 3
     cmd = ["bash", str(RUNNER), *clicks]
-    trace_after = max(1, start_sec - 30)
+    trace_after = (trace_after_override if trace_after_override is not None
+                   else max(1, start_sec - 30))
     if trace_seed_boundary:
         cmd += ["--trace-mcr10-seed-boundary-after", str(trace_after)]
     cmd += ["--capture-at", str(capture_sec), str(iso)]
@@ -1088,12 +1323,22 @@ def main() -> int:
     parser.add_argument("--outdir", type=Path,
                         default=REPO / "analysis/raw/mcr10-start-grid")
     parser.add_argument(
+        "--skip-zeitfahren", action="store_true",
+        help="control route: do not click the Zeitfahren radio (default mode)",
+    )
+    parser.add_argument(
+        "--trace-after", type=int, default=None,
+        help="runner second at which the GDB helper attaches (default: start-30)",
+    )
+    parser.add_argument(
         "--no-seed-boundary-trace", action="store_true",
         help="use legacy passive polling only; does not resolve the copied slot descriptor",
     )
     args = parser.parse_args()
     manifest = capture(args.course, args.model_row, args.iso, args.outdir,
-                       trace_seed_boundary=not args.no_seed_boundary_trace)
+                       trace_seed_boundary=not args.no_seed_boundary_trace,
+                       trace_after_override=args.trace_after,
+                       skip_zeitfahren=args.skip_zeitfahren)
     print(json.dumps(manifest, indent=2))
     return 0
 

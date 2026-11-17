@@ -624,3 +624,670 @@ and the native Time Trial initializer for all 35 courses × 104 models,
 including reset and bounded camera projection. If the hash-pinned archive is
 missing, the asset test reports a skip. Native asset coverage does not replace
 the bounded original trace or establish original pose/contact/camera parity.
+
+## Selector-3 post-seed pose path (static x86, 2026-11-16)
+
+Scope: read-only static analysis of the pinned `AsphaltDuell.exe` (SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`). REA's
+Ghidra provider was unavailable (installed 12.2; REA accepts 12.1.x), Hopper was
+not installed, and IDA and Kuna were not configured. Instructions were read with
+GNU objdump 2.47 and grepped by function body, so coverage is not exhaustive.
+Addresses are VAs (RVA = VA - `0x400000`). No Wine or game run. Labels: *observed*
+(instruction read), *inferred*, *unverified*.
+
+Setup facts (observed): FUN_00422290 (RVA `0x22290`) stores descriptor literal
+`1` at `[esp+0x18]` (`0x4222c3`), sets `[coord+0x16e0]=1` (`0x4222cd`),
+`[coord+0x413ef]=1` (`0x4222df`) and `[coord+0x16d8]=1` (`0x422303`). Driver row
+`i` record is `D_i = coord + 0x234b8 + i*0xbb8`; the calls below use `ECX=D_0`.
+
+### 1. Ordered writes (question 1)
+
+Pass 1 is FUN_0041fce0 (RVA `0x1fce0`), called at `0x4224bd`, row 0, slot 1:
+
+| VA | Writer | Fields written, D = `D_0` |
+|---|---|---|
+| `0x41fd78` | FUN_00408110 | `+0x7dc` center; `+0x80c` half-extent (float32, store at `0x4081e3`) |
+| `0x41fd92` | FUN_0040c100 (`&XYZ[slot]`) | `+0x6f8` X, `+0x700` Y, `+0x708` Z (doubles, `0x40c10d/0x40c116/0x40c129`); `+0x7bc=0`; 24 copies of XYZ at `+0x448..+0x564` |
+| `0x41fda3..0x41fdc0` | inline x87 | `+0x770` yaw (double, from float); `+0x750` cos(yaw); `+0x758` sin(yaw) |
+| `0x41fdc3..0x41fdf8` | inline | `+0xac4=-1`; `+0xac8=coord+0x41420`; `+0xacc=0`; `+0xad4`,`+0xad8=coord+0x8424`; byte `+0xad0=1`; byte `+0xad1=0` |
+| `0x420065` | FUN_0040d440 (4 args, `ret 0x10`) | `+0x6f8 -= h*cos(yaw)`, `+0x700 -= h*sin(yaw)` (`0x40d4ef..0x40d500`, `h` = float `+0x80c`); `+0x708` unchanged; `+0x56c` 3x4 matrix = Rz(yaw) (`0x40d502..0x40d525`); plus stores to `+0x8bc/+0x8c0`, `+0xac0`, and others whose meaning is unidentified |
+
+Pitch and roll (`+0x780`, `+0x788`) and grip (`+0x8b0`, `+0x8b4`) have no
+writes in the pass-1 or pass-2 bodies (observed).
+
+Pass 2 is the common tail of FUN_00422290, reached after the call at `0x422501`
+returns 0 (see section 3):
+
+| VA | Writer | Effect |
+|---|---|---|
+| `0x4228e2` | FUN_00408110 | re-stores `+0x7dc`/`+0x80c` |
+| `0x4228fa` | FUN_0040c100 (`&XYZ[1]`) | resets X/Y/Z to raw slot values, discarding any update movement |
+| `0x422905..0x422938` | inline | `+0x770`, `+0x750`, `+0x758` (yaw/cos/sin) |
+| `0x42290e..0x42292a` | inline | zero dwords `+0x738`, `+0x73c`, `+0x740`, `+0x744` (pass 1 does not write these) |
+| `0x42293e..0x422986` | inline | `+0xad4/+0xad8`, `+0xac4`, `+0xac8`, `+0xacc`, byte `+0xad0=1`, byte `+0xad1=0` |
+| `0x4229a0` | FUN_0040d440 (**3 pushes**) | XY correction again on the fresh raw XY |
+| `0x4229a5` | FUN_0041efe0 | second update entry |
+
+No seed write touches `+0x7b0` or `+0x708` after pass 1 except through the first
+update (section 3).
+
+### 2. Seed-time camera (question 2)
+
+- `0x41fcfb`: FUN_00423590 with `ECX = CAM = coord+0x843c`, before the row loop.
+  It reads the model object (`coord+0x1a9a4`), course floats (`+0x3808`, `+0x380c`,
+  `+0x3818`), and the constant `0.7f` (`0x3f333333`), and calls FUN_00417690 per
+  row. It does not read driver pose in the parts inspected.
+- `0x4235f1` calls FUN_00423600(CAM) (heads only read). It passes camera constants
+  `0xbf490fdb`, `0xbf9c61aa`, `0x438ccccd` to FUN_00439b20 (`ECX = coord+0xdef0`).
+- `0x4227b8` (common path, after update 1 and before pass 2): FUN_00407810 with
+  `ECX = coord+0x3a334` stores CAM at `+0x13cc` and the **pointer** `D_0` at
+  `+0x13d0`. The camera therefore references the driver record rather than copying
+  its pose.
+- `0x4228a0` calls FUN_00423600(CAM) again before pass 2.
+
+Inferred: camera pose is read from `D_0` at its own update. Unverified: the
+bodies of FUN_00423600 and FUN_00439b20 beyond their heads, and when the first
+camera frame reads `D_0`.
+
+### 3. Between seed and first update (question 3)
+
+- After pass 1, `0x4224fa` calls FUN_0040e6a0 (`ECX=D_0`; writes `+0xa58`,
+  `+0xa5c`, `+0xa68` only).
+- `0x422501` calls FUN_0041efe0. Its prologue writes coordinator fields only.
+  For each driver it calls FUN_0040d2b0(zero controls) at `0x41f0eb`
+  (`ret 0xc`, `0x40d2b0..0x40d32e`; no XY/Z/yaw writes). It then calls
+  FUN_004201b0 unconditionally at `0x41f103`, with no gate on the call itself.
+- Observed: no XYZ, yaw, pitch, roll or Z write exists between pass-1 `0x420065`
+  and the first `0x41f103`. At that moment `[16d8]=1` (`0x41f04d` selects
+  `[coord+0x41014]=0xf0`). FUN_004201b0's zero-control loop is gated on
+  `[16d8]==2` (`0x4201c9`), so it is skipped. The `[16d8]=2` store is in a
+  different function (FUN_004229f0, `0x422a12`), not FUN_00422290.
+- Therefore the first update sees pass-1 pose: `X = slot.x - h*cos(yaw)`,
+  `Y = slot.y - h*sin(yaw)`, `Z = slot.z`, `yaw = slot.yaw`.
+- Pose writers inside that first update, in static order (observed):
+  pairwise FUN_0040d9b0 at `0x4202bd` (writes X/Y at `0x40e039/0x40e049`
+  and yaw at `0x40e1b4`); ground query FUN_004083f0 (no pose stores);
+  FUN_0040a0a0 at `0x42032f`, which copies `[D+0x7b0]` into `+0x708` (Z) at
+  `0x40a5a5/0x40a5ab`, writes grip `[+0x8b0]` at `0x40a259` and `[+0x8b4]=0` at
+  `0x40a43f`, and writes `+0x738/+0x740/+0x748`; barrier FUN_00409650 at `0x420344`
+  (X/Y at `0x409ba5/0x409bb9`); skid FUN_0040b460 (no pose stores).
+- **Open:** FUN_0041efe0 returns 0 (`0x41f3bf`), 3 (`0x41f386`), -1
+  (`0x41f3b4`) or a stack value (`0x41f3a1`). Whether pass 2 runs depends on
+  the return at `0x422506`, which static reading does not resolve.
+- **Arity anomaly (unverified):** the pass-2 call at `0x4229a0` pushes 3 dwords,
+  but FUN_0040d440 is `ret 0x10` (`0x40d7b5`) and reads `[ebp+0x14]`. If pass 2
+  runs, ESP would be off by 4 after the call. This may mean the pass-2 path is
+  rarely reached or the call site is mis-typed in this build.
+
+### 4. Comparison with native `make_original_vehicle_start_state` (question 4)
+
+| Field | Original (observed unless noted) | Native | Status |
+|---|---|---|---|
+| X | `slot.x - h*cos` (`0x40d4ef`), `h` from `0x408110` | same | match (native `h` not re-verified here) |
+| Y | `slot.y - h*sin` | same | match |
+| Z at seed | `slot.z` (`0x40c129`) | `pos_z = slot.z` | match |
+| Z after update 1 | `[+0x7b0]` copied to `+0x708` (`0x40a5a5`) | `ground_z = slot.z` ("slot-z-assumption") | **discrepancy in mechanism**; numerically consistent on the DAT asset check (29,120 states, Z error 0, per notes) |
+| yaw | `slot.yaw` as double (`0x41fda8`) | same | match |
+| forward x/y | `+0x750/+0x758` cos/sin | `(cos, sin)` | match; `forward_z` not identified |
+| pitch, roll | no seed write (`+0x780/+0x788`) | `0` | consistent; initial source unverified |
+| contact | byte `+0xad0=1`, meaning unidentified | `on_ground` | **not established** |
+| grip | no seed write; written in update (`0x40a259`, `0x40a43f`) | `grip_state=1` | **no seed-time support** |
+| velocity | `+0x738..+0x744` zeroed in pass 2 only | `0` | matches only if pass 2 runs |
+
+Native struct comments (`+0x6f8..+0x788` as a contiguous layout) do not match the
+observed original offsets (e.g., original yaw is `+0x770`). This is a
+documentation risk only.
+
+Discrepancies to resolve before claiming parity:
+(a) the native ground Z is an assumption where the original takes a terrain
+value inside update 1;
+(b) the original runs update 1 before a re-seed (if the return at `0x422506` is 0),
+which resets XYZ and discards update 1's displacement in those fields, and the
+native model does not reproduce that;
+(c) the original's start grip and contact flags are not established.
+
+### Smallest runtime experiment still needed (not run)
+
+One GDB session on the isolated runner, with raw numeric addresses (the
+2026-11-16 symbolic probe failed on arithmetic):
+1. Break at `0x422506` and print `eax`. This decides whether pass 2 runs.
+2. At `0x422501` and `0x422506`, and at first `0x4201b0` entry, dump `D_0`
+   (`coord+0x234b8`): `+0x6f8`, `+0x700`, `+0x708`, `+0x770`, `+0x750`,
+   `+0x758`, `+0x80c`, `+0x7dc`, `+0x7b0`, byte `+0xad0/+0xad1`,
+   `+0x8b0/+0x8b4`, `+0x780/+0x788`, `+0x738..+0x744`.
+3. A hardware watchpoint on `D_0+0x6f8` (8 bytes) from `0x41fce0` to `0x4229a5`
+   lists every writer VA. This settles question 3 directly.
+
+### Limits
+
+Static only; no REA/Ghidra output used; no new runtime evidence. Field meanings
+for most unnamed offsets are unverified. The FUN_00423600/FUN_00439b20 bodies,
+the FUN_0041efe0 return values, and the FUN_004201b0 integration body were not
+fully read.
+
+
+## Original-runtime seed-to-first-update capture (2026-11-17)
+
+Authorized isolated Wine/Xvfb runs (hash-verified ISO, network isolation, no
+driving input). The probe's earlier GDB failure was a script bug, not a game
+fault: `$ebx`/`$ebp` are `void*`, so the driver-row subtraction was invalid.
+The registers are now cast to integers. Raw logs are under the ignored
+`analysis/raw/mcr10-start-grid/` (`a1-seed-trace-m2`, `seed-c15-m2`,
+`seed-c11-m2`). The A1 model-0 rerun failed at Wine CD-ROM registration before
+the game started and produced no data.
+
+**Observed.** In every run the selector-3 seed call at VA `0x4224bd` passed
+descriptor pointer `0x1f52a4`; the driver row-0 object was `0x21a614` and the
+first-update entry `0x4201b0` (tick 0) saw the post-correction pose below.
+`D = pre-correction slot pose (0x420063)`, `post = after FUN_0040d440 (0x42006a)`.
+After the first update the driver yaw is rewritten (not merely wrapped): A1 reads `1.570796327`, C2 `3.141592654` and D1 `5.89048622625`, i.e. float64 values within 0.4 float32 ulp of the seed yaw modulo 2π; native keeps the float32 slot yaw, so first-update yaw agreement is within float32 tolerance only.
+
+| Course (model row 2) | Pre (slot 1 XYZ, yaw) | Post-correction XYZ | Native `--drive` XYZ |
+| --- | --- | --- | --- |
+| A1 (0) | `(-0.0214780, -2.35, 0)`, 1.5707964 | `(-0.0214780, -2.4999501, 0)` | `(-0.0214780, -2.4999501, 0)` |
+| C2 (11) | `(7.0579028, -8.2543764, 0)`, -π | `(7.2078530, -8.2543764, 0)` | `(7.2078530, -8.2543764, 0)` |
+| D1 (15) | `(-1.1554269, 8.5833988, 0)`, -0.3926991 | `(-1.2939628, 8.6407823, 0)` | `(-1.2939628, 8.6407823, 0)` |
+
+Correction shift equals `+0x80c` (0.149950206) along `-(cos,sin)(yaw)`,
+matching `FUN_0040d440` at `0x420065`. C2 pre-pose equals DAT slot 1 (slot 0 has
+y=-8.0244). Z is 0 and unchanged through the first update.
+
+**Objects and selector (resolved).** `FUN_0041ac40` dispatches on `[ebp+0x3034]`
+at VA `0x41aec8`, where `ebp` (observed `0x252fc4`) is the session object that
+holds the menu-chosen mode: selector 3 in every run. The pinned-EXE jump table at
+`0x41b0cc` maps selector 3 to `0x41af88`, which does
+`lea ecx,[esp+0x7b4]; call 0x422290` (`0x41af94`). That `ecx` object is the
+**live race coordinator**, a large stack-resident object in `FUN_0041ac40`'s
+frame: it is the same address (`0x1f715c`) the probe's coordinator scan reports
+at ticks 1-6 of every run, it carries the selected course at `+0x414b0`, and it
+holds the drivers at `+0x234b8`. Its own `+0x3034` reads 0 (the dispatcher's
+object, not the race coordinator, holds the selector), so the earlier
+"selector read from a different object" concern is explained by design.
+Selectors 1/5/6 map to `0x41aef3` (the `[0..7]` path), 7/8/9 to
+`0x41af29/3a/4f`. The dispatch-time dumps use the session object and are
+invalid for participants and camera; dumps after `0x420063` use the race
+coordinator and are valid. The selector's source is the menu configuration:
+`FUN_00450260` fills a config struct whose field `+0x14` (defaulted to 1 at
+`0x45017d`) `FUN_00418da0` copies into `[ebp+0x3034]` at `0x418e43`; the only
+immediate writes to `+0x3034` are 5 (`0x418c18`, `0x418f56`) and 1 (`0x419315`).
+
+**More models and a G course.** Model row 5 on A1: pre `(-0.0214780, -2.35)`,
+post `(-0.0214780, -2.4930966)`, extent `0.143096685`; native `--model 5`:
+`(-0.0214779761, -2.49309659)`. Model row 7 on G1 (resource 30): pre
+`(0.2656137, 3.9894385)`, post `(0.2656137, 3.8546133)`, extent `0.1348252`;
+native `--model 7`: `(0.265613741, 3.85461333)`. Both match to float32.
+Coverage is now rows 0-2, 5, 7 over leagues A, C, D, G.
+
+**Model rows 3, 4, 6 (observed).** B1 row 3: post `(-0.5195999682, 0.7653602213)`,
+extent `0.136006847`; E1 row 4: `(-6.8345169962, -7.8862431645)`, `0.136243165`;
+F1 row 6: `(-4.5431628166, -5.2020108551)`, `0.139433607`. Native `--model 3/4/6`
+gives `(-0.519599968, 0.765360221)`, `(-6.834517, -7.88624316)`,
+`(-4.54316282, -5.20201086)` with identical extents. Model rows 2-7 now have
+original samples (rows 0-2 from the saved A1 tick-0 poses), over one stage in each of leagues A-G (7 of 35 courses).
+
+**Camera origin parity (observed).** The capture manifests record the renderer's
+raster origin shortly after the first draw (ticks 1-6, delta `(0,0)`, unchanged
+at the late sample). Native `--drive --course N --model R` prints
+`drive_camera=origin=` and equals the original in all seven cases:
+A1 row 5 `(5143,1925)`, B1 row 3 `(5693,1743)`, C2 row 2 `(5454,3444)`,
+D1 row 2 `(7112,1342)`, E1 row 4 `(2710,1903)`, F1 row 6 `(3701,1904)`,
+G1 row 7 `(6461,1793)`. Native `vector_source` is still the inferred
+`OriginalVehicleState.forward`; image-level framing parity is separate.
+Seed-time camera inputs: view matrix `199.121277, 199.121277, 0, 0 /
+-68.1034851, 68.1034851, 264.617432, 0` (equal to native
+`original_race_camera_matrix`) and view shift equal to the course metadata
+offsets (C2 `(-5973.63818, 2617.61304)`, D1 `(-5973.63818, 2251.87939)`,
+pinned in `tests/course_payload_asset_test.cpp`). The raster origins hold the
+`-4000000` sentinel until the first draw.
+
+**Contact/grip (observed + static).** Row init (`0x407e86/0x407e8c`) sets
+`+0x8b4 = +0x8b5 = 1`; the trace shows them unchanged through the first update,
+with `+0x8b8 = 0x78` and `+0x8bc = 0.6f`. The dynamics branch on
+`+0x8b4 == 0` as the sliding case (`0x408eb6`), the collision/skid code clears it
+(`0x409df2`, `0x40d294`), and skid emission runs only when it is 0
+(`0x40b573`); native `grip_state` follows the same rule (value 1 at start).
+The byte at `+0x7a5` is 2 at seed, at first-update entry and exit, and gates the
+dynamics ground branch (`0x408eb8`: zero skips it). `+0x7a0` is 0 at seed and
+1.0f after the first update; Z (`+0x7b0`) stays 0. Native seeds
+`contact_state = on_ground`, `grip_state = 1`, `ground_z = slot.z`, consistent
+with these observations. The name of the `+0x7a5` field remains inferred.
+
+**Remaining caveats.** (1) The Zeitfahren menu click is not directly
+instrumented: with the debugger attached at second 50 the breakpoint at
+`0x418e43` fires once with value 1 and the dispatcher later reads 3, with no
+identified writer in between (see the selector-write paragraph below; runs
+attached later never see that write). Selector 3 (not the default 1) is
+observed on the session object in every run routed through the Zeitfahren radio
+(screenshot `ui-mode-93s.png`, click `(530,410)`), which is an association, not
+a traced event. (2) The `+0x7a5` field name and any use of its value 2 beyond the
+zero test are inferred. (3) Image-level framing was compared only as background raster agreement (see
+the framing paragraph below), not frame-locked. (4) The possible second
+`FUN_0040d440` pass at `0x4229a0` was not reached at race start in any run (see
+the second-pass paragraph).
+
+### Image-level framing and second-pass findings (2026-11-17)
+
+**Framing (observed).** For each of the seven runs (A1 row 5, B1 row 3, C2,
+D1, E1 row 4, F1 row 6, G1 row 7) the original runner screenshot
+(`*-picker-146s.ppm`, 1024x768, viewport at (0,0)) was compared with the native
+`--drive --drive-capture-at 0` frame (640x460) per pixel, tolerance +/-8 per
+channel. Agreement: 97.9, 97.3, 96.8, 97.5, 97.1, 97.4, 97.0 percent. Negative
+controls on D1: against native C2 5.4 percent, native G1 2.4 percent; an 8-pixel
+x or y shift of the correct pair drops it to 27.8 and 23.5 percent. The residual
+(~2.5 percent for D1, bounding box x 9-593, y 0-244) is the vehicle, shadow and
+overlay region, whose fidelity is outside this goal. The background raster
+agreement therefore supports the camera framing for one stage in each of the
+seven leagues (7 of 35 courses); it is background raster agreement, not a
+frame-locked or full-image parity claim. The screenshot is not frame-locked to the memory reads
+(8 seconds after the start click, car stationary; the manifests show the origin
+unchanged at the late sample).
+
+**Second `FUN_0040d440` pass (observed, bounded).** The probe now breaks at
+`0x422506` (return of `FUN_0041efe0`) and `0x4229a0` (second pass). Neither
+fired through the first update and the later capture point, while the first
+update completed. `FUN_0041efe0` therefore runs the race from the first update
+onward; the second pass is reached only after it returns. It does not run at
+race start.
+
+**Selector write (observed).** With the helper attached at runner second 50,
+the breakpoint at `0x418e43` fired once: `selector_value=1`, menu config
+`0x252fa4`, session object `0x252fc4`; the dispatcher then reads 3 from the same
+object. The immediate writes to `+0x3034` are 1 and 5 only, so 3 is stored by
+code that writes through a pointer to the struct at `+0x3034` (the
+`FUN_00419580` call to `FUN_0041cd70` passes that pointer). A hardware
+watchpoint armed from Python was accepted by the debugger stub but reported no
+hits, so the exact writing instruction is **not** identified.
+
+**Control route attempt (negative result).** A control run with the same route
+minus the Zeitfahren click (`--skip-zeitfahren`, helper attached at second 50)
+did not reach a race: the game process exited with status 1 before the
+coordinator scan, so no selector value was produced
+(`analysis/raw/mcr10-start-grid/control-no-zeitfahren/`). The Neue Meisterschaft
+flow needs its own navigation script, which is not built. The Zeitfahren link
+to selector 3 therefore remains an observed association (selector 3, not the
+default 1, on every Zeitfahren-routed run, with the radio click and label
+visible in `ui-mode-93s.png`), not a traced event or a controlled comparison.
+
+**Selector change localized (observed, 2026-11-17).** Brackets added to the probe
+(`MCR10_SELECTOR_BRACKET`, helper attached at second 50, three captures under
+`analysis/raw/mcr10-start-grid/seed-c0-m2-bracket*/`) print the session
+object's `+0x3034` around the calls in `FUN_00419000` and `FUN_0041ac40`:
+
+| Site (pinned EXE VA) | Selector |
+| --- | --- |
+| `0x418e43` config copy | writes 1 (config default) |
+| before / after `call 0x42e2b0` (`0x419150`/`0x419155`) | 1 / 1 |
+| before `call 0x447a30` (`0x419159`) | 1 |
+| after `call 0x447a30` (`0x41915e`) | **3** (returns 1) |
+| before `FUN_00419580` (`0x419347`), `FUN_0041eca0` (`0x41aca0`/`0x41aca5`) | 3 / 3 / 3 |
+| `FUN_0041ac40` dispatch (`0x41aec8`) | 3 |
+
+The instruction range `0x419155-0x419347` contains no store to `+0x3034` (the
+only immediate writes anywhere are 1 and 5), so the 1 to 3 change is made
+through the pointer to `&selector` that `0x42e2b0` was given, inside the modal
+UI run `FUN_00447a30` (its handlers execute while the Einzelspieler screen with
+the Neue Meisterschaft / Zeitfahren radios is open). This replaces the earlier
+"no identified writer in between": the change is localized to that UI call. The
+individual handler instruction that stores 3 and the click event itself are still
+not traced, and the control route (no Zeitfahren click) could not be run, so
+"Zeitfahren radio sets 3" remains the only consistent explanation, not a
+controlled comparison.
+
+**Ground-contact flag `+0x7a5` (static, complete writer list).** The EXE has four
+stores to `[row+0x7a5]`: `0x407cfa` (row init, value 2), `0x40a379` (value 0,
+immediately after the slope/height test that also negates `+0x7bc`),
+`0x40a446` (value 0, together with `+0x8b4 = 0`) and `0x40a561` (value 2, after
+the ground-height/pitch/roll update `+0x780/+0x788/+0x748` in `FUN_0040a0a0`).
+No other value is ever written. The readers (`0x4088a8`, `0x408b6c`,
+`0x408c28`, `0x408d1a`, `0x408e29`, `0x408eb8`, `0x408f8c`, `0x40934a`, ...) all
+test zero versus nonzero, and `FUN_00408590` skips its ground branch when it is
+zero (`0x408ec4`). So the flag is a two-state ground-contact flag: 2 means
+grounded, 0 means airborne. The trace observed 2 at seed, at first-update entry
+and at first-update exit in every run, and the native Time Trial seed sets
+`contact_state = on_ground` with the same gating (`!= airborne`). Together with
+`+0x8b4 = 1` (grip, not sliding) and Z = 0 this closes the seed-time
+ground/contact gate; native's intermediate `landing` state has no original
+counterpart in the observed writers and is not exercised at start.
+
+**Handler search dead ends (static, 2026-11-17).** `0x42e2b0` stores its third
+argument (`&selector`, from `FUN_00419000`/`FUN_00419580`) at UI-object field
+`+0x1778` (`0x42e338`). The only dereference of that field in this class is at
+`0x42fb00-0x42fb11`, which writes 0 to `[ptr]` and `[ptr+4]` (the cancel path);
+its accept path (`0x42fb52`) copies eight dwords into `[obj+0x1754]` (the
+profile pointer), not into the selector. `FUN_0041cd70` keeps a pointer to the
+same struct at `+0x8fa4` but only indexes it for reads in the ranges inspected.
+So the instruction that stores 3 is in a handler not reached through these
+fields. Remaining smallest experiments: (a) a debug-register or software
+watchpoint on the selector address across the pump window with the click
+scripted at a known time (winedbg's hardware watchpoints reported no hits, and
+single-stepping the whole pump is too slow for the click timing), or (b) a
+controlled Neue Meisterschaft route (the control attempt exited before the race)
+to show the selector differs without the Zeitfahren click.
+
+**Control route with brackets (negative result, 2026-11-17).** The route minus
+the Zeitfahren click, with the selector brackets and helper attached at second
+50, shows selector 1 before the modal call at `0x419159` (same as the
+Zeitfahren runs) and then the game exits with status 1 inside that call: there
+is no `after` bracket and no race. The probe's own trailing error is the
+expected consequence (it prints post-update state that was never reached). The
+run is under `analysis/raw/runtime-traces/mcr03/followup/20261117T032519Z-388021/`
+(ignored). It shows the dialog cannot complete through this route without the
+Zeitfahren selection, but it does not give a selector value, so it is not a
+controlled comparison either.
+
+**Call-tree change detection attempt (negative result, 2026-11-17).** The probe
+can now take a list of call-return sites (`MCR10_EXTRA_SITES` or
+`analysis/raw/mcr10-start-grid/selector-sites.txt`, read inside the isolated
+runner) and report the first site at which the session selector differs from
+its last value. A static call tree rooted at the pump `FUN_00447a30` gave 18, 79
+and 227 sites at depths 2, 3 and 4. The first run (sites not visible inside the
+runner) saw none; with the sites visible, the game process exited with code 1
+at depths 3 and 4 before the selector write, so some statically derived
+return sites (objdump call lines can come from data bytes) are not safe
+breakpoint addresses. No change report was obtained. A safe next attempt would
+validate each site against known function starts (for example from the REA
+Ghidra project once that provider runs) before inserting it.
+
+### Zeitfahren to selector 3: controlled comparison (2026-11-17)
+
+**Root cause of the earlier crashes.** `0x447a30` is only a thunk (`jmp
+0x427120`); the first call tree was built from unrelated bytes after it. Rooted
+at the real pump `FUN_00427120` and using recursive descent (reachable
+instructions only), the call tree has 14-17 direct call-return sites. The
+probe's change detector (`MCR10_EXTRA_SITES`, or an in-repo
+`analysis/raw/mcr10-start-grid/selector-sites.txt`; the file is not kept so
+default runs are unaffected) printed the first site at which the session
+selector changed.
+
+**With the Zeitfahren click (observed).** Epoch times from one run: the
+`game-mode-selection` click at 299.629; pump `FUN_00427120` entered at 306.877
+(selector 1); Zeitfahren click `(530,410)` at 307.604; OK click `(443,449)` at
+313.609; selector change `old=1 new=3` first seen at site `0x4271da` (return of
+`call 0x4267d0`, the modal loop body) at 316.818; the pump then returns 1 at
+`0x41915e`. The selector read 1 at every loop-site hit between the Zeitfahren
+click and about 3.2 s after the OK click, so the radio click itself does not
+store it: the dialog stores the chosen mode when OK is accepted.
+
+**Without the Zeitfahren click (control, observed).** Same route, same attach
+(second 50), same sites: pump entered at 487.723 (selector 1), OK click at
+495.382, later route clicks until 505.380, and the process exited with status 1
+at about 538.6 (roughly 43 s after OK). No selector change was reported, the
+pump never returned, and no race started. The only difference between the two
+routes is the one Zeitfahren click, so selector 3 is committed at OK only when
+Zeitfahren was selected, and OK does not complete the dialog otherwise (in this
+profile). This is a controlled comparison, not a trace of the individual store:
+the instruction that writes 3 inside the dialog's accept handling (reached
+through virtual calls) is still not identified.
+
+### Original-derived 35-course matrix (2026-11-17)
+
+All 35 course resources were captured in the isolated original runtime (28
+additional runs, one per remaining course, one attempt each per the batch log;
+model row = course mod 8 for those 28, and together with the seven earlier
+captures every model row 0-7 is sampled), then compared with native `--drive` by
+`analysis/scripts/compare_mcr10_original_matrix.py`. For each case the check
+requires: the original's selected course ID equals the requested resource; the
+pose after `FUN_0040d440` (`0x42006a`) matches native within 2e-8 in XYZ and yaw;
+`+0x80c` matches within 2e-9; and the original renderer raster origin equals
+native `drive_camera=origin=` exactly. Result from the committed script (viewer
+stopped with SIGINT so its buffered output is kept; an earlier SIGTERM variant
+lost one native capture, course 19, which passed on a manual rerun): 35 of 35
+PASS, maximum position difference 4.95e-9, maximum yaw difference 4.75e-9,
+extents identical at the 9-digit print precision. The 9-digit native print is
+the precision floor; an independent QA pass recomputed 19 cases natively and all
+35 from the DAT start records and agreed.
+
+| Course | Model row | Result | max pos diff | yaw diff | extent diff | camera origin (original = native) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 (A1) | 5 | PASS | 4.69e-11 | 5.06e-10 | 0.00e+00 | (5143,1925) |
+| 1 (A2) | 1 | PASS | 4.95e-09 | 5.06e-10 | 0.00e+00 | (5755,2259) |
+| 2 (A3) | 2 | PASS | 1.76e-09 | 5.06e-10 | 0.00e+00 | (3962,1999) |
+| 3 (A4) | 3 | PASS | 7.07e-10 | 0.00e+00 | 0.00e+00 | (4211,2281) |
+| 4 (A5) | 4 | PASS | 3.73e-09 | 0.00e+00 | 0.00e+00 | (5826,2152) |
+| 5 (B1) | 3 | PASS | 2.67e-10 | 5.06e-10 | 0.00e+00 | (5693,1743) |
+| 6 (B2) | 6 | PASS | 1.47e-09 | 5.06e-10 | 0.00e+00 | (5018,1889) |
+| 7 (B3) | 7 | PASS | 2.85e-09 | 5.06e-10 | 0.00e+00 | (5048,2750) |
+| 8 (B4) | 0 | PASS | 6.93e-10 | 5.06e-10 | 0.00e+00 | (6261,2547) |
+| 9 (B5) | 1 | PASS | 1.45e-09 | 5.06e-10 | 0.00e+00 | (5228,1795) |
+| 10 (C1) | 2 | PASS | 4.76e-09 | 5.06e-10 | 0.00e+00 | (5767,2534) |
+| 11 (C2) | 2 | PASS | 4.55e-09 | 1.01e-09 | 0.00e+00 | (5454,3444) |
+| 12 (C3) | 4 | PASS | 4.57e-09 | 5.06e-10 | 0.00e+00 | (5962,2877) |
+| 13 (C4) | 5 | PASS | 2.07e-09 | 4.75e-09 | 0.00e+00 | (4719,2089) |
+| 14 (C5) | 6 | PASS | 2.47e-09 | 5.06e-10 | 0.00e+00 | (3238,1753) |
+| 15 (D1) | 2 | PASS | 4.29e-09 | 3.73e-10 | 0.00e+00 | (7112,1342) |
+| 16 (D2) | 0 | PASS | 4.49e-09 | 5.06e-10 | 0.00e+00 | (4994,1473) |
+| 17 (D3) | 1 | PASS | 3.13e-09 | 5.06e-10 | 0.00e+00 | (3610,1918) |
+| 18 (D4) | 2 | PASS | 5.28e-11 | 5.06e-10 | 0.00e+00 | (5488,2042) |
+| 19 (D5) | 3 | PASS | 2.53e-09 | 1.01e-09 | 0.00e+00 | (3775,2981) |
+| 20 (E1) | 4 | PASS | 4.54e-09 | 5.06e-10 | 0.00e+00 | (2710,1903) |
+| 21 (E2) | 5 | PASS | 3.41e-09 | 5.06e-10 | 0.00e+00 | (4665,1694) |
+| 22 (E3) | 6 | PASS | 2.09e-09 | 1.01e-09 | 0.00e+00 | (6825,2455) |
+| 23 (E4) | 7 | PASS | 2.61e-09 | 5.06e-10 | 0.00e+00 | (3979,1959) |
+| 24 (E5) | 0 | PASS | 1.20e-09 | 5.06e-10 | 0.00e+00 | (4926,2110) |
+| 25 (F1) | 6 | PASS | 4.92e-09 | 5.06e-10 | 0.00e+00 | (3701,1904) |
+| 26 (F2) | 2 | PASS | 7.13e-10 | 5.06e-10 | 0.00e+00 | (5327,2254) |
+| 27 (F3) | 3 | PASS | 4.82e-09 | 4.73e-09 | 0.00e+00 | (5690,1863) |
+| 28 (F4) | 4 | PASS | 2.73e-09 | 5.06e-10 | 0.00e+00 | (6672,2263) |
+| 29 (F5) | 5 | PASS | 1.30e-09 | 5.06e-10 | 0.00e+00 | (7509,3024) |
+| 30 (G1) | 7 | PASS | 3.94e-09 | 5.06e-10 | 0.00e+00 | (6461,1793) |
+| 31 (G2) | 7 | PASS | 3.41e-09 | 5.06e-10 | 0.00e+00 | (7299,2609) |
+| 32 (G3) | 0 | PASS | 4.90e-09 | 5.06e-10 | 0.00e+00 | (4482,2242) |
+| 33 (G4) | 1 | PASS | 1.12e-09 | 5.06e-10 | 0.00e+00 | (3710,2242) |
+| 34 (G5) | 2 | PASS | 4.46e-09 | 5.06e-10 | 0.00e+00 | (4674,2899) |
+
+Limits of this matrix: it checks seed pose, model extent and camera raster
+origin per course; it does not compare images, driving, or contact beyond the
+seed (see the contact and framing paragraphs above). Raw captures stay under the
+ignored `analysis/raw/mcr10-start-grid/matrix/`.
+
+**Control replicate (observed, course 15, model row 2).** Same no-Zeitfahren
+route with the change-detection sites: pump entered at epoch 1794894914.239
+(selector 1), OK click at 921.036, further route clicks until 934.042, and the
+process exited with status 1 at about 970.5 (about 49 s after OK). No selector
+change was reported and the pump never returned, matching the course-0 control
+(about 43 s). Two controls without the click against the Zeitfahren runs in which
+the selector reads 3 at dispatch on all 35 captures and, in the instrumented
+run, changes 1 to 3 at the OK commit. The individual store instruction (reached
+through virtual dispatch) remains unidentified.
+
+### Seed-time ground/contact across all 35 original captures (2026-11-17)
+
+The probe's ground-region dump (`+0x7a0..+0x7af`, `+0x7b0` float, and `+0x8b0..`)
+was taken at `FUN_004201b0` entry and exit in the original runtime for every
+course resource (four earliest captures, courses 0, 11, 15 and 30, were
+re-captured into `analysis/raw/mcr10-start-grid/matrix/`; every course has at
+least one capture with the dump, though not every older directory has it). In
+every course, at both points: byte
+`+0x7a5 = 2`, bytes `+0x8b4 = +0x8b5 = 1`, and the float at `+0x7b0` (ground Z)
+is 0.0. There are no exceptions, so the seed-time ground-contact state is the
+same for every course and model row sampled (rows 0-7). This is observed
+behaviour and does not depend on the inferred field names; the static writer and
+reader audit above shows `+0x7a5` can only hold 0 or 2 and that the dynamics
+branches on zero versus nonzero. Native seeds the matching state
+(`contact_state = on_ground`, `grip_state = 1`, `ground_z = slot.z`; slot Z is 0
+on all 35 courses per the asset test).
+
+### Zeitfahren click to selector store: identified (2026-11-17)
+
+**Observed chain (isolated original runtime, helper attached at second 50).**
+1. Route click `(530,410)` (the Zeitfahren radio) is injected at epoch
+   1794897725.077 in the final run (earlier run: click 531.226).
+2. The modal loop `FUN_00427120` (`call 0x4267d0` body, standard
+   Peek/Translate/DispatchMessage) dispatches a window message through the WndProc
+   `0x426050`; its handler for custom message `0x466` performs the virtual call at
+   `0x4279cb` (`call [eax+0x64]`). The Python probe (lazily armed at `0x419159`)
+   recorded the first such call about 0.45 s after the click: `target=0x42eb50`,
+   `this=0x24e6e8`, selector still 1.
+3. `FUN_0042eb50` (dialog method, vtable slot `+0x64`) executes the store at
+   VA **`0x42eee5`: `mov DWORD PTR [ecx],edx`**. A plain breakpoint there printed
+   `store_address=0x255ff8 stored_value=3 old_value=1 dialog_this=0x24e6e8`;
+   `0x255ff8 = 0x252fc4 + 0x3034` is the session selector. The change detector
+   independently saw `old=1 new=3` 12 ms after the virtual call.
+4. The pump returns after the OK click and `FUN_0041ac40` dispatches on 3.
+
+**Static meaning of the store (pinned EXE).** `FUN_0042eb50` reads the control id
+word at `[[arg+0x2c]+0x10]`; ids `0x436/0x437/0x438` map through the jump table at
+`0x42f004` to radio index 0/1/2 (`0x42ed1b`, `0x42ed51`, `0x42ed57`, stored in
+`[esp+0x10]`). The pointer `ecx = [esi+0x1754]` is the selector; the code reads
+its current value and, if it is 1, 2 or 3 (`0x42ed2b-0x42ed3e`), stores
+`[esp+index*4+0x20]` = {1, 2, 3} (built at `0x42ebf0-0x42ebf8`), otherwise
+`[esp+index*4+0x2c]` = {5, 6, 7}. The three radios in order on the Einzelspieler
+screen (Neue Meisterschaft, Meisterschaft laden, Zeitfahren, screenshot
+`ui-mode-93s.png`) therefore store 1, 2 and 3, and Zeitfahren is the third
+radio. The mapping is now observed (see the replicate below). Evidence limits
+from the independent QA review that preceded the replicate: the chain combined
+two runs (the virtual call and
+the 1 to 3 change in the run with the click at 531.226, the store breakpoint in
+the run with the click at 1794897725.077), the store breakpoint was observed in
+two runs but there is no replicate with a printed control id, and the
+earlier no-click runs (course 0: `20261117T030210Z-370229`,
+`20261117T032519Z-388021`, `20261117T034945Z-414645`; course 15:
+`20261117T055331Z-444546`) only show that the change detector
+(armed at the pump loop, which did report the change in the click run) saw no
+selector change and that the dialog never returned; the store probe was not
+armed in them, so they are supporting, not a probe-level negative. The earlier
+statement that the change happens "at OK" came from coarse pump-loop sites and
+is superseded by the later runs, which show the store between pump entry and pump return,
+with the click earlier; only run `20261117T063708Z-453527` times the virtual call
+0.45 s after the click; the earlier timing difference is not otherwise
+explained. The no-click durations quoted elsewhere (about 43 s and 49 s) are
+derived from GDB-log file modification times and are approximate. Two early runs
+that read the wrong driver base (`a1-seed-trace-m2` and
+`20261117T020130Z-324411`) are excluded from the contact table.
+
+**Replicate and probe-level negative (observed, course 15, model row 2,
+2026-11-17).** The probe now also prints the dialog's control id and radio index at
+the store (`[[arg+0x2c]+0x10]` and `[esp+0x10]`).
+- *With the Zeitfahren click* (run `20261117T065130Z-459261`; clicks: mode screen
+  1794898385.120, Zeitfahren `(530,410)` 393.119, OK 399.119):
+  `MCR10_SELECTOR_STORE pc=0x42eee5 store_address=0x255ff8 stored_value=3
+  old_value=1 dialog_this=0x24e6e8` and `MCR10_SELECTOR_STORE_CONTEXT
+  control_id=0x438 radio_index=2`; the pump then returns and the dispatcher reads 3.
+  So control `0x438` (radio index 2, the third radio, Zeitfahren) stores 3 as the
+  static map predicts.
+- *Without the click, store probe armed* (run `20261117T065420Z-460013`; clicks:
+  mode screen 555.762, OK 569.763, later route clicks to 582.764): the breakpoint
+  at `0x42eee5` never fired, the pump never returned, and the game exited with
+  status 1 (GDB log ends at about 618.5). This is a probe-level negative: without
+  the Zeitfahren click the selector store is not executed.
+This closes the two residuals recorded in the independent QA verdict (no
+replicate with a printed control id, no probe-level negative).
+
+### Image-level framing across all 35 courses (2026-11-17)
+
+`analysis/scripts/compare_mcr10_original_framing.py` compares each course's
+original runner screenshot (`*-picker-146s.ppm`, 1024x768, viewport at the
+top-left, 640x460) with the native `--drive --drive-capture-at 0` frame for the
+same course and model row (a pixel agrees when every channel is within 8).
+All 35 courses: match 96.5 to 98.4 percent (course 34 lowest, course 2 highest).
+Negative controls per course: the best agreement of the same screenshot with any
+other course's native frame is at most 19.8 percent, and an 8-pixel x or y shift
+of the correct pair (four directions) gives at most 37.1 percent. The metric is
+whole-crop agreement over the 640x460 crop, which includes the HUD (LAP badge and
+timer) and the car; the residual 1.6 to 3.5 percent is mostly the HUD (68 to 90
+percent of mismatched pixels per independent QA), plus the vehicle and shadow, and
+the screenshots
+are not frame-locked (taken 8 s after the start click with the car stationary and
+the original origin unchanged at the late sample). This supersedes the earlier
+seven-case framing figure: the whole-crop framing agrees with the original
+on every course resource.
+
+**Second probe-level negative (observed, course 30, model row 7, 2026-11-17).**
+Run `20261117T070810Z-464447`, same route minus the Zeitfahren click, helper
+attached at second 50, store breakpoint at `0x42eee5` present in the GDB command
+file: the pump was entered with the selector at 1, clicks were the mode screen at
+1794899386.961, OK at 1794899400.961 and later route clicks until about
+1794899459.965, no
+`MCR10_SELECTOR_STORE` line was printed, the pump never returned, and the game
+exited with status 1 (GDB log ends at about 470.7). With the course-15 run above
+this is two probe-level negatives against two runs (course 15 and the earlier
+`20261117T065130Z-459261` replicate) in which the store fired with
+`control_id=0x438 radio_index=2`.
+
+**Terminology note.** Earlier sections of this note and QA matrix Updates 5-12 use
+"background raster agreement" for the framing comparison. The metric is
+whole-crop agreement over the 640x460 viewport (HUD and car included, not frame-
+locked); the 35-course section above is the current statement, and the older
+wording and the seven-case figures are superseded by it.
+
+## Visual heading defect found by the owner (post-QA correction)
+
+Observed by the owner: the car was only aligned with the grid when the course start yaw was the A1 one (north-east); on other courses it looked backwards or sideways and drove sideways relative to its drawing.
+Cause: `src/app/native_race_viewer.cpp` drew the body, wheels and shadow at `yaw - start_world_yaw`, where `start_world_yaw` was the *current course's* start yaw. The captured projection matrices come from A1 (yaw pi/2, slot 1), so every course was drawn with the A1 orientation while physics used the true yaw. The numeric pose, extent and camera-origin matrix did not exercise rendering, so it passed.
+Fix: heading is now `yaw - pi/2` (named constant `captured_projection_world_yaw`), independent of course and reset. Check: native `--drive --size 640 460 --drive-capture-at 0` crops vs original runner screenshots for courses 3, 8, 11, 15, 19, 26, 31 (distinct yaws) show the same body heading and placement within the grid box by eye. Not a pixel-parity claim: the body uses the A1 matrix as a diagnostic projection, so a few pixels of anchor/size difference remain. Dev 41/41 passes.
+
+## Vehicle body placement recovered from original B1 captures (replaces the proxy)
+
+The owner reported misaligned cars and wheels on non-A1 stages. Instead of tuning, the original renderer was probed: `capture_mcr10_start_state.py` (flag file `analysis/raw/mcr10-start-grid/body-trace.flag`) breaks at VA `0x424278` (FUN_00413700 return, the projected-body B1 site) during the real Zeitfahren start and logs the renderer matrices (`+0x184/+0x1c4/+0x204/+0x244`), wheel fields (`+0x280..+0x2cc`), `+0x2d0..+0x2fc` and every projected vertex record (stride 28).
+
+**Observed (all captured pairs, `analysis/raw/mcr10-start-grid/body-c<course>-m<row>/`):**
+- Body node xy minus camera origin is exactly (320,230) for every course and model: the model origin is pinned at a fixed screen point.
+- The body is rotated about the prepared-space model origin (0,0), not the axle midpoint. With that pivot and the origin pinned, all compared projected vertices across all 15 `0x424278` captures (`c00 m2`, `c03 m5`, `c11 m2`, `c15 m0..m7`, `c19 m2`, `c22 m6`, `c26 m3`, `c30 m0`) match the original with `0.000-0.013 px` X difference, `0 px` Y difference, equal bounds, and `|dz_16_16| <= 256` (`c15` models 3/6/7 compared over all `210/258/220` records; `c22 m6` and `c26 m3` compared over the first `200` GDB-printed records).
+- Renderer `+0x2e0` (loader `FUN_00417ae0`, stored at VA `0x417af9` from its sixth stack argument) reads 0 for models 1, 4, 6 and `0xffffffa7` (-89) for model 7. The caller table at VA `0x41e3c6-0x41e3f7` is zero for rows 0-6 and -89 for row 7.
+- `FUN_004176d0` (VA `0x4176d0`): Z centre = min Z over all vertex records (`+0x48`, body plus wheel-ring records, whose ring-local minimum is 0) minus `+0x2e0`; it is subtracted only from the body vertices (`+0x298`). It also shifts wheel Y offsets (`+0x2b4/+0x2b8`) and the wheel height (`+0x2bc`; header -0.88 -> -0.2081 for model 6 with Z translation 172).
+
+**Implementation:** `prepare_native_race_body_source_vertices` caps the body minimum with 0 (race path); the viewer passes the `+0x2e0` table value; the yaw pivot is the model origin and the reference anchor is the projected model origin, pinned at (320,230); the wheel height is adjusted by the Z translation. The earlier "source-minimum Z" baseline, axle pivot and AABB-centre anchor (correct only for DAT 261 at A1 yaw) are removed.
+
+**Not covered (at time of initial B1 body capture):** superseded for shadows and multi-course body coverage by the reconstruction below.
+
+## Reconstructed multi-model ground shadow & 7-direction verification (2026-11-17)
+
+Static x86 disassembly of canonical `AsphaltDuell.exe`
+(`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`; REA Evidence
+ID `ev_766084f7b04f36c50e59d7a3f9c2f24f9dc8c22dc75b7258269c1933fda94492`, parent
+`ev_30d6e15e68796143cacd408362abc0f39463d381e801cf51b64de341b9f621a1`) recovers
+the full per-model/per-pose ground-shadow pipeline, removing the earlier A1 quad
+hardcode and bounds-centered fallback in `src/app/native_race_viewer.cpp`:
+
+**Observed x86 behavior (`AsphaltDuell.exe`):**
+- `0x41eee4` / `0x41ef2c..0x41ef98` -> `FUN_004234f0` -> `FUN_004237c0` -> `FUN_00413450`
+  (`0x41358e..0x4136dc`): sun angles `(0.0f, +pi/4)` set directional light
+  `(+10498, +10498, 0)` at `[ebx+0x128..+0x130]` and shadow sun-ray offsets
+  `(+2560, 0, +2560)` at `[ebx+0x10c..+0x114]`.
+- `FUN_004176d0` (`0x417810..0x417820`): updates `[esi+0x2bc]` (`adjusted_vertical_offset`)
+  as `header[4] - z_center * (1.0f / 256.0f)`.
+- `FUN_00417830` (`0x41784b..0x4178e6`): scans XY min/max across all `[esi+0x48]`
+  records (`prepared->vertices` plus the 64 ring-local wheel vertices) and computes
+  `z_corner = trunc(adjusted_vertical_offset * 256.0f + 0.5f)` to populate the
+  four corners `{min_x,min_y,z_corner}`, `{min_x,max_y,z_corner}`,
+  `{max_x,max_y,z_corner}`, `{max_x,min_y,z_corner}`.
+- `0x40bbcf..0x40bc05` -> `0x423e49..0x423e64` -> `FUN_00416f50` (`0x416f99`):
+  stores `height_above_ground = max(0.0f, pos_z - ground_z)` at `+0x11c`, then
+  passes the same vehicle `(screen_x, screen_y)` offset to `FUN_004138d0` (`0x423e64`)
+  and `FUN_00413700` (`0x42402e`).
+- `FUN_004138d0` (`0x4138e9..0x413a03`) -> `FUN_00413a60(..., 4, 0, 0)`: computes
+  `v118 = trunc((-adjusted_vertical_offset * 0.1f - height_above_ground) * 2560.0f + 0.5f)`
+  (float `0.1f` at `0x45c60c`, `0x3dcccccd`). With race mode `[edi+0x174] == 1`,
+  `FUN_00413a60` scales matrix row 0 by `0.5f` (`0x425200`), quantizes signed
+  `8.8`, adds `2560 * v118` to transformed X and Y, normalizes with `mode = 0`,
+  translates polygon vertices and `{left, top, right, bottom}` by `(screen_x, screen_y)`,
+  and culls off-viewport bounds (`bottom <= 0 || right <= 0 || left >= vw || top >= vh`).
+
+**Observed verification outputs:**
+- `project_native_race_ground_shadow` (`include/mcr/render/native_projection.hpp`,
+  `src/render/native_projection.cpp`, `tests/native_race_projection_asset_test.cpp`):
+  reproduces the canonical A1 quad `{18800368,233}`, `{22843402,214}`, `{24471448,222}`,
+  `{20428414,241}`, bounds `{286,214,374,242}`, and 539-pixel FNV-1a mask
+  `0x74a67a716043d250` bit-for-bit, and produces valid in-viewport shadows for
+  all 8 models (`model 0..7` at variant 8).
+- `python3 analysis/scripts/compare_mcr10_body_captures.py`: `15 captures, 0 failures`
+  (`c00 m2`, `c03 m5`, `c11 m2`, `c15 m0..m7`, `c19 m2`, `c22 m6`, `c26 m3`, `c30 m0`;
+  `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013px`).
+- `python3 analysis/scripts/compare_mcr10_original_matrix.py`: `35 cases; 35 PASS`
+  (`dpos <= 4.95e-09`, `dyaw <= 4.75e-09`, `dext = 0.00e+00`, `cam = ok`).
+- `python3 analysis/scripts/build_mcr10_grid_comparison.py --report analysis/evidence/MCR-10-START-GRID-COMPARISON.md`:
+  excludes two retained pre-race menu captures (`body-c0-m2` `140s` `bar_mean=46.5`,
+  `body-c15-m7` `161s` `bar_mean=46.3`; `body-c15-m5` has no PPM) and compares all
+  44 valid in-race course/model captures across all 35 courses, 8 models, and 7 start
+  directions (`97.3%–100.0%` exact, mean `99.7%` within the `(240,170,400,280)` crop).
+  Inspection of `c07-m7` (`97.3%`) confirms 0-pixel ground-shadow difference; the
+  delta consists of lit green start countdown lights and a 1-ramp-step (`~8/255`)
+  hood face-shading difference.
+
+**Inferred / unverified:**
+- Start captures reflect flat ground (`height_above_ground = 0`, `pitch = 0`, `roll = 0`)
+  and non-frame-locked original countdown timing; airborne `pos_z - ground_z > 0`,
+  sloped terrain shadow projection, and frame-locked turning motion remain unverified
+  against runtime captures (synthetic unit tests cover nonzero `z_alignment_reference`,
+  `height_above_ground`, pose angles, and off-viewport culling in
+  `tests/vehicle_render_data_test.cpp`).
