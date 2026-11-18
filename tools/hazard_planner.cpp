@@ -4,12 +4,18 @@
 // into a QA scenario file for `mcr_qa_harness.py compare --scenario`. The model-derived
 // wheelbase and barrier ellipse are applied like the viewer does; without them the search
 // uses a wrong steering response.
-// Usage: mcr_hazard_planner DAT_PATH COURSE_RESOURCE MODEL_ROW RECORD_TYPE [INDEX]
+// Usage: mcr_hazard_planner DAT_PATH COURSE_RESOURCE MODEL_ROW RECORD_TYPE [INDEX [pos|neg|zero]]
+// RECORD_TYPE 99 = lap mode (experimental): beam search along the checkpoint order with a
+// face-adjacency geodesic heuristic. On course 0 it passes checkpoints 1 and 2 and then stalls
+// near (4.1, 0.24): the figure-eight crossing needs the layer-aware route, which the
+// layer-blind face graph does not provide, so no finishing route has been produced yet.
+// Environment: PLANNER_DEPTH (macros), PLANNER_WIDTH (lap beam), PLANNER_ALLOW_DAMAGE.
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/time_trial_session.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,6 +24,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
+#include <queue>
 #include <variant>
 #include <string>
 #include <vector>
@@ -62,6 +70,129 @@ int main(int argc, char** argv) {
     params.model_contact_anchors = simulation::original_model_contact_anchors(*model);
     auto start = simulation::make_original_race_start_state(*course, *model, simulation::OriginalRaceMode::time_trial);
     start->max_health = start->current_health = params.max_health;
+    if (want_type == 99) {
+        // Lap mode: drive one Time Trial lap (checkpoint order, finish line) with the embedded
+        // TimeTrialSession; prints `span` lines plus `finish tick`.
+        auto cfg = simulation::make_time_trial_config(
+            *course, simulation::original_model_start_half_extent(*model), 1, params.max_health);
+        struct LapNode { simulation::OriginalVehicleState st; simulation::TimeTrialSession se; std::vector<std::uint8_t> acts; double score; double prog; };
+        for (const auto& g : cfg.segments) std::cerr << "seg kind=" << int(g.kind) << " idx=" << g.checkpoint_index << " (" << g.x0 << ',' << g.y0 << ")->(" << g.x1 << ',' << g.y1 << ")\n";
+        std::cerr << "required=" << cfg.required_checkpoints << "\n";
+        simulation::TimeTrialSession session(cfg);
+        {
+            simulation::OriginalVehicleState dummy; dummy.pos_x = 1.0e6; dummy.pos_y = 1.0e6;
+            while (session.countdown_stage() < simulation::kCountdownGreenStage) {
+                (void)session.begin_tick(); (void)session.pre_step(dummy); session.post_step(dummy);
+            }
+        }
+        const std::array<std::array<float, 2>, 6> lm{{{-1, 1}, {0, 1}, {1, 1}, {-1, 0}, {0, 0}, {1, 0}}};
+        std::vector<LapNode> beam;
+        beam.push_back(LapNode{*start, session, {}, 0.0, 0.0});
+        const std::size_t lwidth = std::getenv("PLANNER_WIDTH") ? std::stoul(std::getenv("PLANNER_WIDTH")) : 300;
+        const int lmax = std::getenv("PLANNER_DEPTH") ? std::atoi(std::getenv("PLANNER_DEPTH")) : 1500;
+        // Geodesic heuristic: Dijkstra over the face adjacency graph (edge = centroid distance,
+        // barrier edges excluded) from the face nearest each target segment.
+        const auto& faces = world.faces();
+        const auto& verts = world.vertices();
+        std::vector<std::array<double, 2>> centroid(faces.size());
+        for (std::size_t i = 0; i < faces.size(); ++i) {
+            double cx = 0, cy = 0;
+            for (int k = 0; k < 3; ++k) { const auto& v = verts[static_cast<std::size_t>(faces[i].vertices[k])]; cx += v.x / 3.0; cy += v.y / 3.0; }
+            centroid[i] = {cx, cy};
+        }
+        std::map<int, std::vector<double>> field;  // key: need (-1 finish)
+        const auto build_field = [&](int need) {
+            std::vector<double> dist(faces.size(), 1.0e9);
+            using QE = std::pair<double, std::size_t>;
+            std::priority_queue<QE, std::vector<QE>, std::greater<QE>> pq;
+            for (const auto& g : cfg.segments) {
+                const bool match = need < 0 ? g.kind == 2 : (g.kind == 1 && g.checkpoint_index == need);
+                if (!match) continue;
+                // every face whose centroid lies within 0.6 of the segment's midpoint seeds the field
+                const double mx = (g.x0 + g.x1) * 0.5, my = (g.y0 + g.y1) * 0.5;
+                for (std::size_t i = 0; i < faces.size(); ++i)
+                    if (std::hypot(centroid[i][0] - mx, centroid[i][1] - my) < 0.6) { dist[i] = 0.0; pq.push({0.0, i}); }
+            }
+            while (!pq.empty()) {
+                const auto [d, i] = pq.top(); pq.pop();
+                if (d > dist[i]) continue;
+                for (int e = 0; e < 3; ++e) {
+                    const int nb = faces[i].neighbors[e];
+                    if (nb < 0 || static_cast<std::size_t>(nb) >= faces.size()) continue;
+                    const auto j = static_cast<std::size_t>(nb);
+                    const double w = std::hypot(centroid[i][0] - centroid[j][0], centroid[i][1] - centroid[j][1]);
+                    if (d + w < dist[j]) { dist[j] = d + w; pq.push({d + w, j}); }
+                }
+            }
+            field[need] = std::move(dist);
+        };
+        for (int need = 1; need <= cfg.required_checkpoints; ++need) build_field(need);
+        build_field(-1);
+        const auto geo = [&](const LapNode& n) {
+            const auto& d = n.se.driver();
+            const int need = d.checkpoint_progress < cfg.required_checkpoints ? d.checkpoint_progress + 1 : -1;
+            const auto it = field.find(need);
+            if (it == field.end() || n.st.face_id < 0 || static_cast<std::size_t>(n.st.face_id) >= faces.size()) return 1.0e6;
+            return it->second[static_cast<std::size_t>(n.st.face_id)];
+        };
+        const auto target_of = [&](const LapNode& n) { return geo(n); };
+        const auto target_of_euclid = [&](const LapNode& n) {
+            const auto& d = n.se.driver();
+            const int need = d.checkpoint_progress < cfg.required_checkpoints ? d.checkpoint_progress + 1 : -1;
+            double best = 1.0e9;
+            for (const auto& g : cfg.segments) {
+                const bool match = need < 0 ? g.kind == 2 : (g.kind == 1 && g.checkpoint_index == need);
+                if (!match) continue;
+                const double mx = (g.x0 + g.x1) * 0.5, my = (g.y0 + g.y1) * 0.5;
+                best = std::min(best, std::hypot(n.st.pos_x - mx, n.st.pos_y - my));
+            }
+            return best;
+        };
+        for (int depth = 0; depth < lmax; ++depth) {
+            std::vector<LapNode> next;
+            for (const auto& n : beam) {
+                for (std::size_t a = 0; a < lm.size(); ++a) {
+                    LapNode c = n;
+                    bool bad = false;
+                    for (int t = 0; t < 6; ++t) {
+                        simulation::OriginalVehicleInput in{lm[a][0], lm[a][1], 0U};
+                        if (c.se.begin_tick()) in = {};
+                        const bool run = c.se.pre_step(c.st);
+                        if (c.se.controls_locked()) in = {};
+                        if (run) {
+                            if (!simulation::step_original_vehicle(c.st, in, params, world, nullptr, true)) { bad = true; break; }
+                        } else { ++c.st.tick; }
+                        c.se.post_step(c.st);
+                    }
+                    if (bad || c.st.current_health <= 0 || !c.st.car_active || c.se.driver().destroyed_count > 0) continue;
+                    c.acts.push_back(static_cast<std::uint8_t>(a));
+                    const auto& d = c.se.driver();
+                    c.prog = (d.laps_started + 1) * 1000.0 + d.checkpoint_progress * 100.0;
+                    c.score = -c.prog + target_of(c) - c.st.current_health * 0.0;
+                    if (c.se.finished()) {
+                        std::cout << "FINISH ticks=" << c.acts.size() * 6 << " hp=" << c.st.current_health << '\n';
+                        for (std::size_t i = 0; i < c.acts.size(); ++i)
+                            std::cout << "span " << i * 6 << ' ' << (i + 1) * 6 << ' ' << lm[c.acts[i]][0] << ' ' << lm[c.acts[i]][1] << '\n';
+                        return 0;
+                    }
+                    next.push_back(std::move(c));
+                }
+            }
+            if (next.empty()) { std::cerr << "lap beam empty\n"; return 4; }
+            std::sort(next.begin(), next.end(), [](const LapNode& x, const LapNode& y) { return x.score < y.score; });
+            std::vector<LapNode> pruned;
+            for (auto& n : next) {
+                bool dup = false;
+                for (const auto& p : pruned) if (std::hypot(p.st.pos_x - n.st.pos_x, p.st.pos_y - n.st.pos_y) < 0.03 && std::abs(p.st.yaw - n.st.yaw) < 0.04 && std::abs(p.st.speed - n.st.speed) < 0.1 && p.prog == n.prog) { dup = true; break; }
+                if (!dup) pruned.push_back(std::move(n));
+                if (pruned.size() >= lwidth) break;
+            }
+            beam = std::move(pruned);
+            if (depth % 50 == 0) std::cerr << "lap depth " << depth << " prog " << beam.front().prog << " target_dist " << target_of(beam.front())  << " hp " << beam.front().st.current_health << " pos " << beam.front().st.pos_x << ',' << beam.front().st.pos_y << " speed " << beam.front().st.speed << " face " << beam.front().st.face_id << '\n';
+        }
+        std::cout << "NOFINISH\n";
+        return 1;
+    }
     std::vector<simulation::CourseHazard> targets;
     for (const auto& h : world.hazards()) if (h.record_type == want_type) targets.push_back(h);
     if (targets.size() <= which) { std::cerr << "no such record\n"; return 3; }

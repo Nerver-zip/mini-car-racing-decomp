@@ -569,3 +569,16 @@ The viewer default `--time-trial-laps` is now 1. Observed for one course/model o
 standard Zeitfahren route; whether other tracks change the value is unverified. The post-finish
 braking term (`+0xad3`) still has no capture, but with one lap a finishing capture is
 now short enough to attempt.
+
+### Lap-mode planner (experimental, no finishing route yet)
+
+`mcr_hazard_planner DAT COURSE MODEL 99` drives the embedded `TimeTrialSession` through the
+checkpoint order (beam search over 6-tick macros, face-graph geodesic heuristic towards
+the next kind-1 checkpoint or the kind-2 finish segment). On course 0 / model 2 it
+passes the start line and checkpoints 1 and 2 (progress 1200) with health 73, then stalls
+near (4.1, 0.24) at the figure-eight crossing: the face adjacency graph ignores layers
+(`layer`/bridge), so the geodesic leads into a barrier. Without a finishing route the
+post-finish control lock and the extra braking term (`+0xad3`, `+0x848 * [0x45c450] / 120`
+in `FUN_00408590` `0x408ce5..0x408d05`) cannot be captured; checkpoint kinds seen on course
+0 are 1 (cp1 at y = 1.75, cp2 at (5.5, 0.5), cp3 at x = -1.37, cp4 further), 2 (start/finish
+at y = -2.25) and many kind-0 guide segments.
