@@ -746,3 +746,14 @@ roundel, ...), **not** explosion frames. Resources 198..222 have a different sma
 `{w, h, data_bytes, ...}` (36x27, 38x25, 20x13, 18x10 ...) and are the remaining candidates for HUD
 digit/letter sprites and effect frames; their compression was not decoded and none was matched to
 the HUD or the explosion, so both remain unlocated.
+
+Follow-up 4 (HUD digit sprites located, format not decoded): rendering the `(x, mask)` pairs of
+resources 198..222 shows **italic digit outlines** (a `1`, a `2`, an `8`/`0` at 18x10 up to 38x25 px),
+so these small-sprite resources are the race-HUD digit/letter glyphs (observed: shapes; inferred: the
+role). Layout seen in resource 209: `u32 w, u32 h`, a table of `h` u32 row offsets (layer A), a second
+table of `h - 1` u32 offsets (layer B), then per-row byte pairs `(x, v)` with `v` taking values such as
+`0x03, 0x40, 0xa0, 0xe0, 0x60, 0x01, 0x02, 0x80, 0x20` (a mix of high-bit and low-bit patterns).
+Treating each pair as an 8-pixel bitmask at pixel `x` (either bit order) gives recognisable but
+scrambled shapes, so the pair semantics (probably a sub-pixel or two-layer coverage code like the
+minimap mask) remain **undecoded**. Mapping a glyph resource id to each character and the on-screen
+string layout was not done either; the 5x7 placeholder stays until the pair semantics are known.
