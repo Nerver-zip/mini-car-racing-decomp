@@ -164,3 +164,95 @@ Static x86 instructions at VA `0x409650`–`0x409b80` in `AsphaltDuell.exe`:
 - **Drift trigger:** Contact resets grip state and activates wall drag:
   `grip_state = 0` (`[esi+0x8b4] = 0`), `wall_drag_active = 1` (`[esi+0x8b0] = 1`).
 
+
+## 2026-11-18 exact ground-selection trace and the course-10 bridge round trip
+
+Pinned `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`; REA
+assembly evidence for every claim below.
+
+### Exact selection pipeline (`FUN_004201b0` 0x42055x..0x4205xx)
+
+Per active driver, in order: `FUN_004083f0` reduces the four transformed
+anchors (`+0x8c4`) to an XY AABB; `FUN_0044c4c0` collects ONE deduplicated
+candidate list (payload per-cell face lists, row-major Y outer / X inner,
+capped at 400); the same list feeds `FUN_0040a0a0` (center ground query) and
+`FUN_00409650` (barrier ellipse). The native center-radius barrier
+broadphase is retired: the anchor AABB is the original's.
+
+- `FUN_0040a0a0` selection (0x40a0bc..0x40a1d4): latch `[+0x900] = float32
+  ([+0x7b0])`, then accept the FIRST candidate containing the center and
+  replace it only while `|cand - latched| < 0.05000000074505806` (double at
+  `0x45c4c0`). The full 64-bit copy `+0x708/+0x70c = +0x7b0/+0x7b4`
+  (0x40a599..0x40a5ab) grounds the car; the airborne path stores the
+  pitch-rate gate `+0x7bc` and `+0x7a5 = 0`.
+- `FUN_00409ee0` port: the edge-crossing interpolation with the two-winding
+  parameter branches, the closed Y-range test, the horizontal-edge t = 0
+  sample, the two-crossing lerp at the query X and the n != 2 average path.
+- `FUN_0044cf80` port: float32 world coordinates, one-rounded grid mapping
+  `(coord + c) * dim / (2c)`, chop `FUN_00451f30` conversion, `[0, dim-1)`
+  clamp with 0.0 outside, float32 remainders, row-axis-first bilinear.
+- `FUN_00409650` gates (0x4096ed..0x409922): barrier edges require
+  `neighbor < 0`, face layer == driver `+0x7b8`, and `face flags & 2` or
+  `|pos_z - ground_z| < 0.05` (double `0x45c488`). The barrier transform,
+  projection and restitution match the earlier trace.
+- `FUN_0044c4c0` quirk: the 401st unique face returns count 0 and skips the
+  mark cleanup (0x44c5c8..0x44c5d1), leaving stale `+0x10` marks. Native
+  keeps a capped list; documented as a deviation (no known course exceeds
+  400 unique faces in a car-sized query).
+
+### Course-10 bridge round trip (`analysis/raw/qa-harness/bridge-c10`)
+
+Course 10 (0-based resource) contains a genuine multilayer junction: the
+layer-0 north road at Z = 0 (faces 6/7, `x [1.01,2.01] x y [-0.05,3.55]`)
+passes under a layer-1 bridge deck at Z = 0.5 (faces 8/9,
+`x [-0.29,3.31] x y [1.25,2.25]`) whose L0 continuation at Z = 0.5 spans
+`x [-8.7,9.0]`. A 6450-tick planner route
+(`analysis/qa_harness/scenarios/bridge_c10_round_trip.json`, captured with
+`mcr_qa_harness.py capture-original` on the isolated runner) drives north
+under the deck twice, climbs the south-east ramp Z 0 -> 1.0, descends to the
+Z 0.5 east road and crosses the deck twice more.
+
+Official `compare` verdict (raw pose within tolerance unless noted):
+
+| Case (GOAL.md section 7) | Ticks | Max native pos error | Result |
+| --- | --- | ---: | --- |
+| 1. Under the elevated road, stays on the lower surface | 510..572, 1035..1091 | 1.0e-5 | **Verified** (Z stays 0.000, layer 0, deck overhead at Z 0.5) |
+| 2. Travels ON the elevated road without falling through | 3186..3410 | 2.3e-2 | **Verified** (Z stays 0.500; the original's `+0x7b8` flips to layer 1 for 213 ticks; the native layer window matches within 1 boundary tick) |
+| 3. Ascends a real connecting ramp | 1810..2050 | 1.1e-4 | **Verified** (Z 0 -> 1.0 on the south-east ramp) |
+| 6. Repeated crossing of the same XY, no spontaneous Z/layer change | 4 passes of the junction XY | 4.3e-2 over the whole 5639-tick segment | **Verified** (2 passes at Z 0 under the deck, 2 passes at Z 0.5 on it; per-pass errors above) |
+
+First divergence: raw pose tick 5639 (0.0515 > 0.05) during the second
+east-end turnaround; the earlier kinematic speed channel diverges at tick
+2783 (0.119, within the raw tolerance until 5639). The post-5639 route
+(planner's third deck crossing) is not matched: the original stops at the
+east U-turn while the native completes it.
+
+### Ramp takeoff, airborne trajectory and landing (course 24 / model 7)
+
+The `left_turn` capture (`analysis/raw/qa-harness/batch-c24-m7-left_turn`)
+contains a slope-crest hop: the car leaves the ground at tick 195, is
+airborne with a landing transform at tick 198, and continues (the grip
+flip at 221 and the signed speed store at 222 now match exactly; raw pose
+matches all 360 ticks). This demonstrates GOAL.md cases 4 and 5 on a
+slope-induced launch. A larger dedicated launch ramp was not located in the
+35-course face census: course 11's Z 1.5 -> 0.1 descent ramp
+(faces 50/51, `x [0.96,5.15] x y [7.38,8.38]`) ends flush with the deck, and
+its Z 2.5 plateau is barrier-walled on the sampled edges, so no lip launch
+exists there; the course-19 summit search (`PLANNER_TARGET` waypoint mode)
+reached Z 4.39 but its waypoint field stayed unreached and produced no
+route. Cases 4/5 are therefore classified **Partially verified**: verified
+on the slope-crest hop with synchronized original/native telemetry; a
+dedicated jump-ramp original capture remains open.
+
+### Course-24 left-turn residual (updated)
+
+The tick-222 grip delay and signed-speed flip are fixed (the stored
+`+0x898` throttle rule below). Remaining: a slow drift appears at tick 223
+in the reverse phase (~0.001 velocity per tick, within tolerance until the
+tick-283 wall graze). At tick 283 the original bounces off the road edge
+(scaled distance 0.06366 vs radius 0.06357 — a boundary case within 3e-5 of
+the ellipse) while the native, 0.005 farther out, misses it and first
+diverges at tick 284 (speed channel). The wall-graze is a knife-edge case
+decided by the accumulated sub-tolerance drift; the drive term responsible
+for the 223+ drift was not located after two analysis passes.

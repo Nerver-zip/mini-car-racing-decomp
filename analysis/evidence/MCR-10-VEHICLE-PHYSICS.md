@@ -537,3 +537,66 @@ surface selector `+0x7c8` is written only by constant stores in the disassembly 
 `0x40a658`, `0x40a666`), so the 3-entry table's third row has no observed trigger. Inferred: flag 2
 marks the crossing/layer transition rather than an off-road class; not verified on the other nine
 courses or on themes 1 and 9 (snow/water tables), whose off-road class-1 values are unmeasured.
+
+## 2026-11-18 drift smoke (GOAL.md section 9): trigger, pool, and render trace
+
+Pinned `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. REA
+assembly/pseudocode evidence; no synchronized original smoke frame was
+captured (the QA frames are pre-HUD 640x460 and the effect is small).
+
+### Trigger (FUN_0040b460 0x40b5a1..0x40b624)
+
+While the driver is active, grounded (`+0x7a5 != 0`), sliding (`+0x8b4 == 0`)
+and not suppressed, `+0xa00 > 30` (the skid marks need `> 50`) emits one puff
+per wheel. An off-road selected face (`+0xa15 & 1`) arms the suppression
+counter `+0xa08 = (120 * 0x3c) / 100 = 45` and resets `+0xb30`; while armed
+the suppressed branch (kinds 2/4/5 keyed by the untraced `+0xa10`) runs and
+kind-1 drift smoke is skipped.
+
+### Pool (FUN_00413060, FUN_00413220, FUN_00413320)
+
+- 80 sub-objects of 0x13c bytes (4 wheels x 20 driver slots); each wheel
+  pool holds 12 slots of 0x18 bytes: 3 position floats, lifetime short at
+  +0x0c, id at +0x0e, layer byte at +0x10, direction bytes at +0x11/+0x12
+  (from `FUN_0040b870`: the unit planar velocity), kind at +0x16.
+- The per-wheel ring cursor advances ONLY when the shared owner gate
+  `+0x62d4` (cycled 2,1,0 by the per-tick aging) is zero: one slot per wheel
+  every 3rd qualifying tick. Kind-1 lifetime `(50 * 24) / 100 = 12`.
+- `FUN_00413220` (called from `FUN_004201b0` once per tick, before the
+  emission loop) decrements every lifetime; flagged sub-objects add
+  `0.3 / [+0x62c8]` to the slot Z each tick (the rise-flag writer was not
+  located); it also tracks the alive average position.
+
+### Render (FUN_00424c70 -> FUN_00439c90 -> FUN_0043a7d0/FUN_0043a090)
+
+The scene render's type-2 pass (`FUN_00423c50` 0x423c.., list head
+`+0x1ac08`) passes the pool to `FUN_00424c70`/`FUN_00413320`, collects the
+alive slots and rasterizes one quad per puff:
+
+- Size grows with age: `(0x18 - lifetime) * 0.0416666 * scale[kind]`, with
+  kind-1 scale `0.03` from the `FUN_00439b20` configuration table (kind 0:
+  0.06, kinds 2/4/5: ~0.049).
+- Alpha fades with age: `lifetime * 0xff / 0x18` (127 at spawn, 0 at expiry).
+- The quad endpoints are the position offset by the direction bytes times
+  the grown size (`byte * size * 0.007874016`), so the puff elongates along
+  the car's motion axis.
+- Kind-1 per-vertex colors are `0xFFFFFF` and `0xB0C0FF` blended through
+  the gouraud ramp at `0x46484c` with per-pixel interpolated attributes;
+  the rasterizer shares the course span table (`FUN_0044c0c0`) used by the
+  skid compositor.
+
+### Native implementation and its limits
+
+`OriginalSmokePool` (`include/mcr/simulation/original_physics.hpp`) ports
+the ring, the 3-tick gate, the 12-tick lifetime, the per-wheel anchor
+positions, the layer byte and the direction; `step_original_vehicle` gates
+it on the real slip state (`kOriginalDriftSmokeSlipThreshold = 30`) with the
+45-tick off-road suppression. The viewer projects the alive puffs and blends
+a soft disk toward light gray with the original age-grown size and
+age-faded alpha (`composite_native_drift_smoke_rgb565`). The skid marks are
+untouched. Classification: **Partially verified** — the emission model is
+x86-traced and regression-tested, but the render is a visual approximation
+(no original smoke frame was captured for pixel comparison), the gouraud
+`0x46484c` blend is not bit-matched, and the suppressed off-road dust kinds
+(2/4/5, keyed by `+0xa10`) and the rise flag remain untraced.

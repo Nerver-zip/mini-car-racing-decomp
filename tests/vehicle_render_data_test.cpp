@@ -1029,6 +1029,37 @@ int main() {
                     "zero-lifetime skid records retain the original 255/256 fade arithmetic");
     }
 
+    {
+        // FUN_0043a7d0/FUN_0043a090 drift-smoke blend: a fresh puff (alpha 127)
+        // must leave the destination mostly intact and stay subtle, and a
+        // zero-alpha puff must not touch it.
+        std::vector<std::uint16_t> pixels(16U, 0x2104U);
+        const std::array<mcr::render::NativeDriftSmokeRecord, 1U> fresh{{
+            {11, 21, 1, 127U}}};
+        ok &= check(mcr::render::composite_native_drift_smoke_rgb565(
+                        pixels, 4, 4, 10, 20, fresh) &&
+                        pixels[5] != 0x2104U && pixels[5] > 0x2104U,
+                    "a fresh drift-smoke puff lightens the covered pixels subtly");
+        ok &= check(pixels[5] < 0x8000U,
+                    "the drift-smoke blend stays subtle on a dark background");
+
+        std::vector<std::uint16_t> untouched(16U, 0x2104U);
+        const std::array<mcr::render::NativeDriftSmokeRecord, 1U> dead{{
+            {11, 21, 1, 0U}}};
+        ok &= check(mcr::render::composite_native_drift_smoke_rgb565(
+                        untouched, 4, 4, 10, 20, dead) &&
+                        untouched[5] == 0x2104U,
+                    "a zero-alpha drift-smoke record does not change the destination");
+
+        std::vector<std::uint16_t> outside(16U, 0x2104U);
+        const std::array<mcr::render::NativeDriftSmokeRecord, 1U> clipped{{
+            {400, 400, 2, 255U}}};
+        ok &= check(mcr::render::composite_native_drift_smoke_rgb565(
+                        outside, 4, 4, 10, 20, clipped) &&
+                        outside[5] == 0x2104U,
+                    "off-screen drift-smoke records are clipped");
+    }
+
     const mcr::render::NativeVisibilityGrid offset_grid{
         0, 0, 0, 0, 1U,
         std::span<const mcr::render::NativeVisibilityCell>(solid_cells.data(), 1U)};

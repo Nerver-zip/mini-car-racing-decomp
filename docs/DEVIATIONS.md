@@ -37,3 +37,30 @@ meant to be removed, and delete the row only when the code no longer differs.
 Differences caused by the reference environment (for example the isolated
 Wine/Xvfb runner used to observe the original) are verification boundaries,
 not implementation deviations. Record them in [COMPARISON.md](COMPARISON.md).
+
+## 2026-11-18 multilayer query and drift smoke
+
+- **`FUN_0044c4c0` overflow quirk not replicated.** The original returns a
+  count of 0 (and skips its candidate-mark cleanup) when a query rectangle
+  touches a 401st unique face, leaving stale `+0x10` dedup marks; the native
+  keeps a capped 400-entry candidate list instead. No known course produces
+  more than 400 unique faces in a car-sized anchor query, so the behavioral
+  difference is unexercised.
+- **Drift smoke render is a visual approximation.** The emission trigger,
+  3-tick cadence, 12-slot ring, 12-tick lifetime, per-wheel anchor
+  positions and layer byte follow the traced `FUN_0040b460`/`FUN_00413060`/
+  `FUN_00413220`, but the puff is drawn as a soft light-gray disk with the
+  original age-grown size and age-faded alpha rather than the gouraud
+  `0x46484c` ramp blend with `0xFFFFFF`/`0xB0C0FF` vertex colors
+  (`FUN_0043a7d0`/`FUN_0043a090`). No original smoke frame was captured for
+  pixel comparison.
+- **Off-road smoke suppression is partial.** The 45-tick `+0xa08` counter
+  and the `+0xb30` skid-segment reset are ported, but the suppressed branch
+  (dust puffs of kinds 2/4/5 selected by the untraced `+0xa10`) is not
+  implemented.
+- **Course-24 reverse-phase drift.** After the tick-222 fixes the capture
+  matches exactly through tick 222; a ~0.001/tick velocity drift then
+  accumulates in the reverse phase and decides a tick-283 wall graze at the
+  ellipse boundary (scaled distance within 3e-5 of the radius). The drive
+  term responsible was not located after two analysis passes; the residual is
+  documented in MCR-10-COURSE-CONTACT.md.

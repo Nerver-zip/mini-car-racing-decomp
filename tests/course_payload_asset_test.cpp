@@ -477,7 +477,7 @@ int main(int argc, char** argv) {
                     auto driven = *state;
                     for (int tick = 0; tick < 90; ++tick) {
                         mcr::simulation::step_original_vehicle(
-                            driven, {0.0F, 1.0F, 0U}, params, world, nullptr, true);
+                            driven, {0.0F, 1.0F, 0U}, params, world, nullptr, nullptr, true);
                     }
                     if (model_index == 2U &&
                         (&model - model_views.data()) %
@@ -496,7 +496,7 @@ int main(int argc, char** argv) {
                             const bool run = session.pre_step(car);
                             if (run) {
                                 mcr::simulation::step_original_vehicle(
-                                    car, {0.0F, 1.0F, 0U}, params, world, nullptr, true);
+                                    car, {0.0F, 1.0F, 0U}, params, world, nullptr, nullptr, true);
                             } else { ++car.tick; }
                             session.post_step(car);
                             if (cross_tick < 0 && session.driver().start_line_flag) cross_tick = tick;
@@ -542,7 +542,7 @@ int main(int argc, char** argv) {
                                 if (run) {
                                     mcr::simulation::step_original_vehicle(
                                         c2, {0.0F, tick < 120 ? 1.0F : 0.0F, 0U}, params,
-                                        world, nullptr, true);
+                                        world, nullptr, nullptr, true);
                                 } else { ++c2.tick; }
                                 s2.post_step(c2);
                                 if (hp_tick < 0 && c2.current_health == -999920) hp_tick = tick;

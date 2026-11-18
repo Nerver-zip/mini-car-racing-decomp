@@ -968,6 +968,8 @@ int run(const Options& options) {
         const auto original_camera_matrix =
             render::original_race_camera_matrix();
         simulation::SkidMarkPool skid_marks;
+        // FUN_00413060/FUN_00413220 drift-smoke pool (kind 1, slip > 30).
+        simulation::OriginalSmokePool drift_smoke;
         const auto make_course_initial_state = [&] {
             constexpr auto race_mode =
                 simulation::OriginalRaceMode::time_trial;
@@ -1268,7 +1270,7 @@ int run(const Options& options) {
             };
             simulation::step_original_vehicle(
                 orig_state, orig_in, orig_params, collision_world,
-                &skid_marks, true);
+                &skid_marks, &drift_smoke, true);
             skid_marks.step_lifetimes(1);
             ingest_skid_emissions(orig_state, skid_marks, true);
         };
@@ -1299,7 +1301,50 @@ int run(const Options& options) {
                 course.camera = *next_camera;
                 scene.background_raster_camera = course.camera;
             }
-            if (!native_skid_raster_pool.records().empty() || hud_lamps != 0U ||
+            // Drift-smoke overlay (FUN_00413060/FUN_0043a7d0 kind-1 puffs):
+            // project the alive puffs into course-raster space and blend them
+            // with their age-grown size and age-faded alpha.
+            std::vector<render::NativeDriftSmokeRecord> drift_smoke_records;
+            if (!drift_smoke.alive_puffs().empty()) {
+                const auto raster_camera = *next_camera;
+                const auto projection_offsets = course_camera_offsets();
+                for (const auto& puff : drift_smoke.alive_puffs()) {
+                    const auto projected = render::project_original_race_world_point(
+                        {puff.x, puff.y, puff.z}, original_camera_matrix,
+                        projection_offsets);
+                    if (!projected) continue;
+                    // FUN_0043a7d0: size = (24 - lifetime) / 24 * 0.03 (kind 1).
+                    const double world_half_size =
+                        (24.0 - static_cast<double>(puff.lifetime)) / 24.0 *
+                        0.03;
+                    const auto projected_edge =
+                        render::project_original_race_world_point(
+                            {puff.x + world_half_size, puff.y, puff.z},
+                            original_camera_matrix, projection_offsets);
+                    std::int64_t radius = 1;
+                    if (projected_edge) {
+                        radius = std::llabs(
+                            static_cast<std::int64_t>((*projected_edge)[0]) -
+                            static_cast<std::int64_t>((*projected)[0]));
+                    }
+                    if (radius < 1) radius = 1;
+                    if (radius > 8) radius = 8;
+                    // FUN_0043a7d0: alpha = lifetime * 255 / 24.
+                    const auto alpha = static_cast<std::uint8_t>(
+                        std::clamp<std::int64_t>(
+                            static_cast<std::int64_t>(puff.lifetime) * 255 /
+                                24,
+                            0, 255));
+                    drift_smoke_records.push_back(
+                        render::NativeDriftSmokeRecord{
+                            static_cast<std::int32_t>((*projected)[0]),
+                            static_cast<std::int32_t>((*projected)[1]),
+                            static_cast<std::int32_t>(radius),
+                            alpha});
+                }
+            }
+            if (!native_skid_raster_pool.records().empty() ||
+                !drift_smoke_records.empty() || hud_lamps != 0U ||
                 hud_active || hud_explosion_age >= 0) {
                 composited_raster_pixels = course.raster.pixels;
                 if (!native_skid_raster_pool.records().empty() &&
@@ -1311,6 +1356,16 @@ int run(const Options& options) {
                         native_skid_raster_pool.records())) {
                     throw std::runtime_error(
                         "skid raster records could not be composited into the course image");
+                }
+                if (!drift_smoke_records.empty() &&
+                    !render::composite_native_drift_smoke_rgb565(
+                        composited_raster_pixels,
+                        static_cast<std::int32_t>(course.raster.width),
+                        static_cast<std::int32_t>(course.raster.height),
+                        course.camera[0], course.camera[1],
+                        drift_smoke_records)) {
+                    throw std::runtime_error(
+                        "drift smoke records could not be composited into the course image");
                 }
                 if (hud_active) {
                     if (!hud_sprites_tried) {

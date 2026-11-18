@@ -665,6 +665,58 @@ std::vector<SkidMarkSegment> SkidMarkPool::take_emitted_segments() noexcept {
     return emitted;
 }
 
+void OriginalSmokePool::emit(std::size_t wheel, const OriginalSmokePuff& puff) {
+    if (wheel >= kWheelCount) return;
+    // FUN_00413060 0x4130a8..0x4130bc: the per-wheel ring cursor advances only
+    // when the shared gate (owner +0x62d4) is zero, wrapping at 12 slots.
+    if (cursor_gate_ == 0U) {
+        cursors_[wheel] = (cursors_[wheel] + 1U) % kSlotsPerWheel;
+    }
+    slots_[wheel][cursors_[wheel]] = puff;
+    ++generation_;
+}
+
+void OriginalSmokePool::step_lifetimes(std::int16_t elapsed_ticks) {
+    // FUN_00413220 0x413223..0x41323e: the shared cursor gate cycles 2,1,0.
+    for (std::int16_t t = 0; t < elapsed_ticks; ++t) {
+        if (cursor_gate_ == 0U) {
+            cursor_gate_ = 2U;
+        } else {
+            --cursor_gate_;
+        }
+    }
+    for (auto& wheel_slots : slots_) {
+        for (auto& slot : wheel_slots) {
+            if (slot.lifetime >= 0) {
+                slot.lifetime = static_cast<std::int16_t>(slot.lifetime - elapsed_ticks);
+            }
+        }
+    }
+}
+
+void OriginalSmokePool::clear() noexcept {
+    slots_ = {};
+    cursors_ = {};
+    cursor_gate_ = 0U;
+    ++generation_;
+}
+
+const OriginalSmokePuff* OriginalSmokePool::puff(std::size_t wheel,
+                                                 std::size_t slot) const noexcept {
+    if (wheel >= kWheelCount || slot >= kSlotsPerWheel) return nullptr;
+    return &slots_[wheel][slot];
+}
+
+std::vector<OriginalSmokePuff> OriginalSmokePool::alive_puffs() const {
+    std::vector<OriginalSmokePuff> alive;
+    for (const auto& wheel_slots : slots_) {
+        for (const auto& slot : wheel_slots) {
+            if (slot.lifetime >= 0) alive.push_back(slot);
+        }
+    }
+    return alive;
+}
+
 OriginalVehicleState canonical_a1_initial_state() noexcept {
     OriginalVehicleState s;
     s.pos_x = -0.021;
@@ -933,6 +985,7 @@ bool step_original_vehicle(
     const OriginalVehicleParameters& params,
     const CourseCollisionWorld& world,
     SkidMarkPool* skid_marks,
+    OriginalSmokePool* smoke_pool,
     bool latch_input_every_6_ticks) noexcept {
     if (!std::isfinite(state.pos_x) || !std::isfinite(state.pos_y) ||
         !std::isfinite(state.pos_z) || !std::isfinite(state.vel_x) ||
@@ -1688,7 +1741,44 @@ bool step_original_vehicle(
 
     update_wheel_positions(state, params);
 
-    // 5. FUN_0040b460 4-wheel skid-mark emission.
+    // 5. FUN_0040b460: drift smoke (slip > 30) then 4-wheel skid-mark emission.
+    // 0x40b5a1..0x40b5b7: an off-road face (flag 1) arms the `+0xa08` 45-tick
+    // suppression counter and resets the skid-segment state; while armed, the
+    // suppressed branch (kinds 2/4/5 keyed by the untraced `+0xa10`) runs and
+    // the kind-1 drift smoke is skipped.
+    if (state.face_flags & 1U) {
+        state.smoke_suppress_ticks = 45;
+        state.skidmark_active = 0U;
+    }
+    // FUN_00413220 runs once per tick before FUN_0040b460's emission loop.
+    if (smoke_pool != nullptr) {
+        smoke_pool->step_lifetimes(1);
+    }
+    if (state.smoke_suppress_ticks > 0) {
+        --state.smoke_suppress_ticks;
+    } else if (state.grip_state == 0U && state.airborne_flag == 0U &&
+               state.slip_ratio > kOriginalDriftSmokeSlipThreshold) {
+        // FUN_0040b870: the unit planar velocity direction orients the puff.
+        if (smoke_pool != nullptr) {
+            const double planar_speed = std::hypot(state.vel_x, state.vel_y);
+            const float dir_x =
+                planar_speed > 0.0 ? static_cast<float>(state.vel_x / planar_speed) : 0.0F;
+            const float dir_y =
+                planar_speed > 0.0 ? static_cast<float>(state.vel_y / planar_speed) : 0.0F;
+            for (std::size_t w = 0; w < 4U; ++w) {
+                smoke_pool->emit(w, OriginalSmokePuff{
+                    state.wheel_positions[w][0],
+                    state.wheel_positions[w][1],
+                    state.wheel_positions[w][2],
+                    OriginalSmokePool::kPuffLifetime,
+                    static_cast<std::uint8_t>(state.surface_material),
+                    dir_x,
+                    dir_y,
+                    state.tick,
+                });
+            }
+        }
+    }
     if (state.grip_state == 0U && state.airborne_flag == 0U &&
         state.slip_ratio > kOriginalSkidMarkSlipThreshold) {
         if (state.skidmark_active == 0U) {

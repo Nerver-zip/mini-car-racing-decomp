@@ -79,7 +79,7 @@ void test_a1_drift_and_barrier_collision(const std::filesystem::path& dat_path) 
             in = {1.0F, 1.0F, 0U};
         }
         assert(simulation::step_original_vehicle(state, in, cruiser, world,
-                                                 &skid_marks, true));
+                                                 &skid_marks, nullptr, true));
         max_speed = std::max(max_speed, static_cast<double>(state.speed_2d));
         peak_slip = std::max(peak_slip, state.slip_ratio);
         if (state.grip_state == 0U) saw_slide = true;
@@ -235,7 +235,7 @@ int dump_sim_csv(const std::filesystem::path& dat_path,
     char comma2 = ',';
     while (in_file >> tick >> comma1 >> steer >> comma2 >> throttle) {
         simulation::step_original_vehicle(
-            state, {steer, throttle, 0U}, params, world, &skid_marks, true);
+            state, {steer, throttle, 0U}, params, world, &skid_marks, nullptr, true);
         out_file << tick << ',' << state.pos_x << ',' << state.pos_y << ','
                  << state.pos_z << ',' << state.speed_2d << ',' << state.vel_x
                  << ',' << state.vel_y << ',' << state.vel_z << ','
@@ -314,7 +314,7 @@ int dump_seeded_sim_csv(const std::filesystem::path& dat_path,
     char comma2 = ',';
     while (in_file >> tick >> comma1 >> steer >> comma2 >> throttle) {
         if (!simulation::step_original_vehicle(
-                state, {steer, throttle, 0U}, params, world, &skid_marks, true)) {
+                state, {steer, throttle, 0U}, params, world, &skid_marks, nullptr, true)) {
             return 5;
         }
         out_file << tick << ',' << state.pos_x << ',' << state.pos_y << ','

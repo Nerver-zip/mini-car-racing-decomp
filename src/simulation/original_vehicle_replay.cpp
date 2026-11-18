@@ -320,7 +320,7 @@ OriginalVehicleReplayResult run_original_vehicle_replay(
         if (!step_original_vehicle(result.final_state, input,
                                    environment.parameters,
                                    *environment.collision_world,
-                                   &result.final_skidmarks, true)) {
+                                   &result.final_skidmarks, nullptr, true)) {
             result.error = OriginalVehicleReplayError::step_failed;
             result.failure_tick = result.final_state.tick;
             return result;

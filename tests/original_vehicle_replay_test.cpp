@@ -141,7 +141,7 @@ void test_collision_and_reset_replay() {
                 original_vehicle_skidmark_digest(expected_skids)});
         }
         assert(step_original_vehicle(expected, {}, params, world,
-                                     &expected_skids, true));
+                                     &expected_skids, nullptr, true));
         expected_skids.step_lifetimes(1);
         saw_collision |= expected.barrier_collided_this_tick;
         if (expected.tick == 1U || expected.tick == 4U) {
@@ -248,7 +248,7 @@ void test_grip_skid_and_contact_replay() {
             ++transition;
         }
         assert(step_original_vehicle(expected, input, params, world,
-                                     &expected_skids, true));
+                                     &expected_skids, nullptr, true));
         expected_skids.step_lifetimes(1);
         saw_grip_loss |= expected.grip_state == 0U;
         if (expected.tick == 360U || expected.tick == 540U ||
@@ -293,7 +293,7 @@ void test_grip_skid_and_contact_replay() {
     bool saw_landed = false;
     for (std::uint64_t tick = 0; tick < contact_replay.step_count; ++tick) {
         assert(step_original_vehicle(contact_state, {}, params, world,
-                                     &contact_skids, true));
+                                     &contact_skids, nullptr, true));
         contact_skids.step_lifetimes(1);
         saw_airborne |= contact_state.airborne_flag == 1U;
         saw_landed |= contact_state.contact_state != GroundContactState::airborne &&

@@ -337,6 +337,68 @@ bool composite_native_skid_records_rgb565(
     return true;
 }
 
+bool composite_native_drift_smoke_rgb565(
+    std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
+    std::int32_t camera_x, std::int32_t camera_y,
+    std::span<const NativeDriftSmokeRecord> records) noexcept {
+    if (width <= 0 || height <= 0 ||
+        static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) !=
+            pixels.size()) {
+        return false;
+    }
+
+    constexpr std::int32_t kRedMask = 0xf800;
+    constexpr std::int32_t kGreenMask = 0x07e0;
+    constexpr std::int32_t kBlueMask = 0x001f;
+    // Light gray in RGB565 (about 200,200,200). The original kind-1 puff
+    // blends through the 0x46484c ramp with 0xFFFFFF/0xB0C0FF vertex colors;
+    // this is a subtle stand-in, not a bit-matched blend.
+    constexpr std::int32_t kRed = 0xcc00;
+    constexpr std::int32_t kGreen = 0x0640;
+    constexpr std::int32_t kBlue = 0x0019;
+    // The puff is faint: the original alpha (lifetime * 255 / 24) drives at
+    // most a quarter of the channel mix.
+    constexpr std::int32_t kPeakMix = 64;
+
+    for (const auto& record : records) {
+        if (record.alpha == 0U || record.radius <= 0) continue;
+        const auto cx = static_cast<std::int64_t>(record.x) - camera_x;
+        const auto cy = static_cast<std::int64_t>(record.y) - camera_y;
+        const auto r = static_cast<std::int64_t>(record.radius);
+        const auto alpha_max = static_cast<std::int32_t>(record.alpha);
+        for (auto dy = -r; dy <= r; ++dy) {
+            const auto py = cy + dy;
+            if (py < 0 || py >= height) continue;
+            for (auto dx = -r; dx <= r; ++dx) {
+                const auto px = cx + dx;
+                if (px < 0 || px >= width) continue;
+                const auto dist_sq = dx * dx + dy * dy;
+                if (dist_sq > r * r) continue;
+                // Soft falloff: full mix at the center, zero at the rim.
+                const auto falloff = (r * r - dist_sq) * 256 / (r * r + 1);
+                const auto alpha = alpha_max * falloff * kPeakMix /
+                                    (255 * 256);
+                if (alpha <= 0) continue;
+                const auto inverse_alpha = 255 - alpha;
+                auto& pixel = pixels[static_cast<std::size_t>(py) *
+                                         static_cast<std::size_t>(width) +
+                                     static_cast<std::size_t>(px)];
+                const auto destination = static_cast<std::int32_t>(pixel);
+                const auto red = (((destination & kRedMask) * inverse_alpha +
+                                   kRed * alpha) >> 8) & kRedMask;
+                const auto green = (((destination & kGreenMask) *
+                                         inverse_alpha +
+                                     kGreen * alpha) >> 8) &
+                                    kGreenMask;
+                const auto blue = (((destination & kBlueMask) * inverse_alpha +
+                                    kBlue * alpha) >> 8) & kBlueMask;
+                pixel = static_cast<std::uint16_t>(red | green | blue);
+            }
+        }
+    }
+    return true;
+}
+
 bool apply_native_ground_shadow_rgb565(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     std::span<const NativeProjectedVertex> polygon,

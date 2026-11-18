@@ -289,32 +289,54 @@ void test_drift_grip_loss_recovery_and_skid_marks() {
     const auto params = OriginalVehicleParameters::from_model_index(2U);
     const auto world = CourseCollisionWorld::flat_plane();
     SkidMarkPool skid_marks;
+    OriginalSmokePool drift_smoke;
 
     auto state = canonical_a1_initial_state();
     // Accelerate straight for 3 seconds (360 ticks) to reach high speed.
     for (int i = 0; i < 360; ++i) {
         assert(step_original_vehicle(state, {0.0F, 1.0F, 0U}, params, world,
-                                     &skid_marks, true));
+                                     &skid_marks, &drift_smoke, true));
     }
     assert(state.grip_state == 1U);
     assert(state.speed_2d > 1.0F);
+    // Full grip produces no drift smoke (FUN_0040b460 requires +0x8b4 == 0).
+    assert(drift_smoke.alive_puffs().empty());
 
     // Hard left turn at high speed should trigger grip loss (grip_state == 0)
-    // and emit skid marks once slip_ratio > 50.0f.
+    // and emit drift smoke once slip_ratio > 30 and skid marks once > 50.
     bool saw_slide = false;
     bool saw_skid_marks = false;
+    bool saw_drift_smoke = false;
     for (int i = 0; i < 180; ++i) {
         assert(step_original_vehicle(state, {-1.0F, 1.0F, 0U}, params, world,
-                                     &skid_marks, true));
+                                     &skid_marks, &drift_smoke, true));
         if (state.grip_state == 0U) {
             saw_slide = true;
         }
         if (!skid_marks.segments().empty()) {
             saw_skid_marks = true;
         }
+        if (!drift_smoke.alive_puffs().empty()) {
+            saw_drift_smoke = true;
+        }
     }
     assert(saw_slide);
     assert(saw_skid_marks);
+    assert(saw_drift_smoke);
+    {
+        // FUN_00413060: kind-1 puffs live 12 ticks and land at the wheel
+        // anchors with the unit planar velocity direction; FUN_00413220 ages
+        // them once per tick. FUN_0040b460 emits through the shared 3-tick
+        // cursor gate, so at most 4 puffs per wheel are alive at once during a
+        // sustained slide.
+        const auto puffs = drift_smoke.alive_puffs();
+        for (const auto& puff : puffs) {
+            assert(puff.lifetime >= 0 && puff.lifetime <= 12);
+            assert(std::hypot(static_cast<double>(puff.dir_x),
+                              static_cast<double>(puff.dir_y)) <= 1.0 + 1e-6);
+        }
+        assert(!puffs.empty());
+    }
     assert(std::all_of(skid_marks.segments().begin(), skid_marks.segments().end(),
         [&](const auto& segment) {
             return segment.created_tick < state.tick && segment.surface_material == 0;
@@ -332,7 +354,7 @@ void test_drift_grip_loss_recovery_and_skid_marks() {
     bool recovered_grip = false;
     for (int i = 0; i < 360; ++i) {
         assert(step_original_vehicle(state, {0.0F, 0.0F, 0U}, params, world,
-                                     &skid_marks, true));
+                                     &skid_marks, nullptr, true));
         if (state.grip_state == 1U) {
             recovered_grip = true;
             break;

@@ -196,4 +196,26 @@ using NativeVisibilityRunResult =
     std::int32_t offset_x, std::int32_t offset_y,
     std::size_t max_intervals_per_row = 128U);
 
+// One projected drift-smoke puff in course-raster space (FUN_0043a7d0 quad
+// reduced to its screen footprint): the center, the grown radius in pixels and
+// the age-faded alpha. The original quad's endpoints are the center offset by
+// the unit planar velocity times the age-grown size
+// ((24 - lifetime) / 24 * 0.03 for kind 1); the alpha is
+// lifetime * 255 / 24.
+struct NativeDriftSmokeRecord {
+    std::int32_t x{};
+    std::int32_t y{};
+    std::int32_t radius{};
+    std::uint8_t alpha{};
+};
+
+// Blends each record as a soft disk toward light gray. This models the
+// FUN_0043a7d0/FUN_0043a090 age-grown, age-faded kind-1 puff visually; the
+// original's gouraud table blend (0x46484c ramp with 0xFFFFFF/0xB0C0FF kind-1
+// colors) is not bit-matched and the effect is kept subtle.
+[[nodiscard]] bool composite_native_drift_smoke_rgb565(
+    std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
+    std::int32_t camera_x, std::int32_t camera_y,
+    std::span<const NativeDriftSmokeRecord> records) noexcept;
+
 } // namespace mcr::render

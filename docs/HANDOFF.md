@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-18** after the `/goal` run on **MCR-10 Time Trial** was interrupted by a usage limit (see "Interrupted goal status").
+Last updated **2026-11-18** after the `/goal` run on GOAL.md sections 7 (multilayer, ramp, jump and landing) and 9 (drift smoke). See "Interrupted goal status" below for the previous state and the current section-14 table for results.
 
 ## Canonical reference
 
@@ -41,10 +41,10 @@ core 43/43 tests. Per-outcome detail: [Time Trial report](MCR-10-TIME-TRIAL-REPO
 | Off-road slowdown | V on class 1 (courses 8, 23); face flag 2 shows no effect on course 0; snow/water themes unmeasured |
 | Green/red boosters | V (courses 20, 23) |
 | Oil, glue, type-2 and type-5 hazards | Effects V per record type; in-game names inferred from sprite appearance, not read from the binary; glue on one record only |
-| Ramp, jump, landing | Partially V; course 24 left-turn capture keeps a 1-tick grip delay and a speed sign flip |
-| No layer teleport at crossings | V on one case only (course 11 straight launch under an overpass, 240 ticks). GOAL.md lists six acceptance cases and calls this a hard blocker; ramp ascent, elevated-road travel and repeated crossings are not demonstrated |
-| Collisions | V for barriers (courses 0, 24); trackside obstacles, high-speed and height-aware cases not covered |
-| Drifting wheel effect / light smoke | Wheel steer amplification only; the smoke effect of GOAL.md section 9 is **not investigated** |
+| Ramp, jump, landing | **Partially V**; course-24 hop matches exactly through tick 222 (grip flip and signed speed) and raw pose over all 360 ticks; residual: a ~0.001/tick reverse drift from tick 223 and a tick-283 wall graze at the ellipse boundary (kinematic divergence at 284). Takeoff/landing also rides the slope-crest hop; a dedicated jump ramp was not found in the census |
+| No layer teleport at crossings | V (course 10 bridge round trip, 6450 ticks): under the deck twice at Z 0 (error 1e-5), ON the layer-1 deck twice at Z 0.5 with matching layer windows, one ramp ascent Z 0→1.0 (error 1.1e-4); raw pose within tolerance through tick 5639. The earlier 240-tick underpass case is course 10 (the "course 11" label was wrong) |
+| Collisions | V for barriers (courses 0, 24); the barrier candidate list is now the original four-anchor AABB. Trackside obstacles, high-speed and height-aware cases not covered |
+| Drifting wheel effect / light smoke | Emission **V** (x86-traced: slip > 30 while sliding and grounded, off-road-suppressed; one puff per wheel every 3rd tick, 12-slot ring, 12-tick lifetime, wheel anchors, layer, motion direction) and implemented natively; the puff **render** is a subtle soft-disk approximation — the original gouraud blend is traced but not bit-matched, and no original smoke frame was captured |
 | Minimap | Outline decoded and drawn, car marker approximated from a fitted transform; not pixel-compared |
 | Timer and completion | Format, lap/finish, lock and post-finish braking V on a 3468-tick one-lap capture (official `compare` MATCH); lap total read as 1 on course 0 only |
 | HUD | Digits (resources 198-217) and `BZ:` label (252) decoded from the DAT; `LAP` label, colons, status bar, event banners still placeholders or absent |
@@ -66,14 +66,13 @@ colon sprites, and any banner-order check, all need original frames taken with t
 visible (the QA frames are pre-HUD) or REA tracing of the render path.
 
 **Still open, by priority**
-1. Multilayer acceptance cases 2-6 of GOAL.md section 7 (hard blocker); ramp-up, elevated travel, repeated crossings, face/layer/contact state records.
-2. Smoke/drift effect (GOAL section 9): not started.
+1. GOAL.md section 7 acceptance: cases 1, 2, 3, 6 are **Verified** on the course-10 bridge round trip and case 4/5 (takeoff/airborne/landing) is **Partially verified** on the course-24 slope-crest hop; remaining work is a dedicated jump-ramp capture (none found in the census) and the course-24 reverse-phase drift / tick-283 wall graze.
+2. Smoke render fidelity: the emission is traced and implemented; the gouraud `0x46484c` blend, the off-road dust kinds (`+0xa10`) and the puff rise flag remain untraced; no original smoke frame captured.
 3. Collision coverage: obstacles, high speed, jump landing, elevated structures.
-4. Landing grip-delay and speed-sign discrepancy on course 24.
-5. Cross-course/model verification of the Time Trial session (lap total, courses/rows beyond those captured); glue on a second record.
-6. Visuals: explosion renderer, `LAP`/colon sprites, status bar, banner mapping (needs a HUD-visible original capture), minimap marker compare.
-7. Unmodelled mine/control-malfunction status (kinds 0-2; unreachable from course records, spawn sources untraced).
-8. Deliverables not yet produced: visual before/after comparisons, per-attribute runtime-consumer account, manual test commands for the owner, PR/draft state check.
+4. Cross-course/model verification of the Time Trial session (lap total, courses/rows beyond those captured); glue on a second record.
+5. Visuals: explosion renderer, `LAP`/colon sprites, status bar, banner mapping (needs a HUD-visible original capture), minimap marker compare.
+6. Unmodelled mine/control-malfunction status (kinds 0-2; unreachable from course records, spawn sources untraced).
+7. Deliverables not yet produced: visual before/after comparisons, per-attribute runtime-consumer account, manual test commands for the owner, PR/draft state check.
 
 **Suggested next step.** Drop the unsatisfiable stop condition. Re-scope the goal to item 1
 (the stated hard blocker), then item 2, and treat the visual items as a separate

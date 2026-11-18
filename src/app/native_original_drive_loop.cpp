@@ -376,7 +376,7 @@ int run_native_original_drive_loop(
             if (run_physics) {
                 if (!simulation::step_original_vehicle(
                         state, input, context.parameters, context.collision_world,
-                        &skidmarks, true)) {
+                        &skidmarks, nullptr, true)) {
                     throw std::runtime_error("original physics rejected a fixed step");
                 }
             } else {

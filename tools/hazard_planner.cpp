@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
         car.speed = std::hypot(vx, vy);
         for (int t = 0; t < 150; ++t) {
             car.finish_lock = std::getenv("PLANNER_NOLOCK") == nullptr;
-            simulation::step_original_vehicle(car, {0.0F, 0.0F, 0U}, params, world, nullptr, true);
+            simulation::step_original_vehicle(car, {0.0F, 0.0F, 0U}, params, world, nullptr, nullptr, true);
             std::cout << "c " << t << ' ' << car.speed << ' ' << car.pos_x << ' ' << car.pos_y << '\n';
         }
         return 0;
@@ -140,7 +140,7 @@ int main(int argc, char** argv) {
             if (session.begin_tick()) in = {};
             const bool run = session.pre_step(car);
             if (session.controls_locked()) in = {};
-            if (run) simulation::step_original_vehicle(car, in, params, world, nullptr, true); else ++car.tick;
+            if (run) simulation::step_original_vehicle(car, in, params, world, nullptr, nullptr, true); else ++car.tick;
             session.post_step(car);
             std::cout << "t " << t << ' ' << car.pos_x << ' ' << car.pos_y << ' ' << car.yaw << ' ' << car.speed << ' ' << car.current_health << ' ' << session.driver().laps_started << ' ' << session.driver().total_ticks << ' ' << car.vel_x << ' ' << car.vel_y << ' ' << car.vel_z << ' ' << car.pos_z << ' ' << int(car.grip_state) << ' ' << session.controls_locked() << ' ' << session.driver().lap_ticks << '\n';
         }
@@ -236,7 +236,7 @@ int main(int argc, char** argv) {
                         const bool run = c.se.pre_step(c.st);
                         if (c.se.controls_locked()) in = {};
                         if (run) {
-                            if (!simulation::step_original_vehicle(c.st, in, params, world, nullptr, true)) { bad = true; break; }
+                            if (!simulation::step_original_vehicle(c.st, in, params, world, nullptr, nullptr, true)) { bad = true; break; }
                         } else { ++c.st.tick; }
                         c.se.post_step(c.st);
                     }
@@ -269,6 +269,124 @@ int main(int argc, char** argv) {
         std::cout << "NOFINISH\n";
         return 1;
     }
+    if (want_type == 100) {
+        // Waypoint mode: beam-search a route through PLANNER_TARGET waypoints
+        // ("x,y,zmin;x,y,zmin;..." — zmin optionally requires reaching that height,
+        // letting a route target an elevated deck rather than the road beneath it).
+        // Prints `span` lines like the other modes.
+        const char* tenv = std::getenv("PLANNER_TARGET");
+        if (tenv == nullptr) { std::cerr << "PLANNER_TARGET unset\n"; return 3; }
+        struct Way { double x{}, y{}, zmin{}; };
+        std::vector<Way> ways;
+        {
+            std::istringstream ws(tenv);
+            std::string item;
+            while (std::getline(ws, item, ';')) {
+                std::istringstream is(item);
+                Way w;
+                char c1{}, c2{};
+                if (is >> w.x >> c1 >> w.y >> c2 >> w.zmin) ways.push_back(w);
+                else if (std::istringstream(item) >> w.x >> c1 >> w.y) ways.push_back(w);
+                else { std::cerr << "bad PLANNER_TARGET item " << item << '\n'; return 3; }
+            }
+        }
+        const auto& faces = world.faces();
+        const auto& verts = world.vertices();
+        std::vector<std::array<double, 2>> centroid(faces.size());
+        for (std::size_t i = 0; i < faces.size(); ++i) {
+            double cx = 0, cy = 0;
+            for (int k = 0; k < 3; ++k) { const auto& v = verts[static_cast<std::size_t>(faces[i].vertices[k])]; cx += v.x / 3.0; cy += v.y / 3.0; }
+            centroid[i] = {cx, cy};
+        }
+        // Per-waypoint face-graph Dijkstra field; faces near the waypoint with
+        // a height >= zmin seed distance 0 (the beam is pulled onto the deck).
+        std::vector<std::vector<double>> field(ways.size());
+        for (std::size_t w = 0; w < ways.size(); ++w) {
+            std::vector<double>& dist = field[w];
+            dist.assign(faces.size(), 1.0e9);
+            using QE = std::pair<double, std::size_t>;
+            std::priority_queue<QE, std::vector<QE>, std::greater<QE>> pq;
+            double zmax = 0;
+            for (const auto& f : faces) {
+                double zbest = -1.0e9;
+                for (int k = 0; k < 3; ++k) zbest = std::max(zbest, (double)verts[static_cast<std::size_t>(f.vertices[k])].z);
+                zmax = std::max(zmax, zbest);
+            }
+            for (std::size_t i = 0; i < faces.size(); ++i) {
+                const double d = std::hypot(centroid[i][0] - ways[w].x, centroid[i][1] - ways[w].y);
+                if (d > 1.2) continue;
+                double zbest = -1.0e9;
+                for (int k = 0; k < 3; ++k) zbest = std::max(zbest, (double)verts[static_cast<std::size_t>(faces[i].vertices[k])].z);
+                if (ways[w].zmin > 0 && zbest < ways[w].zmin - 0.05) continue;
+                if (d < dist[i]) { dist[i] = d; pq.push({d, i}); }
+            }
+            while (!pq.empty()) {
+                const auto [d, i] = pq.top(); pq.pop();
+                if (d > dist[i]) continue;
+                for (int e = 0; e < 3; ++e) {
+                    const int nb = faces[i].neighbors[e];
+                    if (nb < 0 || static_cast<std::size_t>(nb) >= faces.size()) continue;
+                    const auto j = static_cast<std::size_t>(nb);
+                    const double wgt = std::hypot(centroid[i][0] - centroid[j][0], centroid[i][1] - centroid[j][1]);
+                    if (d + wgt < dist[j]) { dist[j] = d + wgt; pq.push({d + wgt, j}); }
+                }
+            }
+        }
+        struct WNode { simulation::OriginalVehicleState st; std::vector<std::uint8_t> acts; double score; std::size_t wp; };
+        const std::array<std::array<float, 2>, 6> lm{{{-1, 1}, {0, 1}, {1, 1}, {-1, 0}, {0, 0}, {1, 0}}};
+        std::vector<WNode> beam; beam.push_back(WNode{*start, {}, 0.0, 0});
+        const std::size_t lwidth = std::getenv("PLANNER_WIDTH") ? std::stoul(std::getenv("PLANNER_WIDTH")) : 300;
+        const int lmax = std::getenv("PLANNER_DEPTH") ? std::atoi(std::getenv("PLANNER_DEPTH")) : 1500;
+        const auto dist_now = [&](const WNode& n) {
+            const std::size_t w = n.wp < ways.size() ? n.wp : ways.size() - 1;
+            if (n.st.face_id < 0 || static_cast<std::size_t>(n.st.face_id) >= faces.size()) return 1.0e6;
+            return field[w][static_cast<std::size_t>(n.st.face_id)];
+        };
+        const auto reached = [&](const WNode& n) {
+            if (n.wp >= ways.size()) return true;
+            const Way& w = ways[n.wp];
+            if (std::hypot(n.st.pos_x - w.x, n.st.pos_y - w.y) > 0.5) return false;
+            if (w.zmin > 0 && n.st.pos_z < w.zmin - 0.02) return false;
+            return true;
+        };
+        for (int depth = 0; depth < lmax; ++depth) {
+            std::vector<WNode> next;
+            for (auto& n : beam) {
+                for (std::size_t a = 0; a < lm.size(); ++a) {
+                    WNode c = n;
+                    bool bad = false;
+                    for (int t = 0; t < 6; ++t) {
+                        simulation::OriginalVehicleInput in{lm[a][0], lm[a][1], 0U};
+                        if (!simulation::step_original_vehicle(c.st, in, params, world, nullptr, nullptr, true)) { bad = true; break; }
+                    }
+                    if (bad || c.st.current_health <= 0 || !c.st.car_active) continue;
+                    c.acts.push_back(static_cast<std::uint8_t>(a));
+                    if (reached(c) && c.wp < ways.size()) ++c.wp;
+                    c.score = -1000.0 * static_cast<double>(c.wp) + dist_now(c) - 0.6 * std::min(c.st.speed, 2.0) + (c.st.speed < 0.15 ? 2.0 : 0.0);
+                    if (c.wp >= ways.size()) {
+                        std::cout << "WAYDONE ticks=" << c.acts.size() * 6 << " hp=" << c.st.current_health << '\n';
+                        for (std::size_t i = 0; i < c.acts.size(); ++i)
+                            std::cout << "span " << i * 6 << ' ' << (i + 1) * 6 << ' ' << lm[c.acts[i]][0] << ' ' << lm[c.acts[i]][1] << '\n';
+                        return 0;
+                    }
+                    next.push_back(std::move(c));
+                }
+            }
+            if (next.empty()) { std::cerr << "way beam empty\n"; return 4; }
+            std::sort(next.begin(), next.end(), [](const WNode& x, const WNode& y) { return x.score < y.score; });
+            std::vector<WNode> pruned;
+            for (auto& n : next) {
+                bool dup = false;
+                for (const auto& p : pruned) if (p.wp == n.wp && std::hypot(p.st.pos_x - n.st.pos_x, p.st.pos_y - n.st.pos_y) < 0.03 && std::abs(p.st.yaw - n.st.yaw) < 0.04 && std::abs(p.st.speed - n.st.speed) < 0.1) { dup = true; break; }
+                if (!dup) pruned.push_back(std::move(n));
+                if (pruned.size() >= lwidth) break;
+            }
+            beam = std::move(pruned);
+            if (depth % 50 == 0) std::cerr << "way depth " << depth << " wp " << beam.front().wp << " dist " << dist_now(beam.front()) << " hp " << beam.front().st.current_health << " pos " << beam.front().st.pos_x << ',' << beam.front().st.pos_y << " z " << beam.front().st.pos_z << " speed " << beam.front().st.speed << " face " << beam.front().st.face_id << '\n';
+        }
+        std::cout << "NOWAY\n";
+        return 1;
+    }
     std::vector<simulation::CourseHazard> targets;
     for (const auto& h : world.hazards()) if (h.record_type == want_type) targets.push_back(h);
     if (targets.size() <= which) { std::cerr << "no such record\n"; return 3; }
@@ -288,7 +406,7 @@ int main(int argc, char** argv) {
                 bool bad = false;
                 bool hit = false;
                 for (int t = 0; t < 6; ++t) {
-                    if (!simulation::step_original_vehicle(c.st, {macros[a][0], macros[a][1], 0U}, params, clean, nullptr, true)) { bad = true; break; }
+                    if (!simulation::step_original_vehicle(c.st, {macros[a][0], macros[a][1], 0U}, params, clean, nullptr, nullptr, true)) { bad = true; break; }
                     if (want_type == 1 && c.st.glue_active) hit = true;
                     if (want_type == 5 && c.st.spin_active && !c.st.spin_prev) {
                         // first overlapping tick: spin_dir was just chosen from ctrl_steer
@@ -314,7 +432,7 @@ int main(int argc, char** argv) {
                         auto re = *start;
                         for (std::size_t i = 0; i < c.acts.size(); ++i) {
                             for (int t = 0; t < 6; ++t) {
-                                simulation::step_original_vehicle(re, {macros[c.acts[i]][0], macros[c.acts[i]][1], 0U}, params, clean, nullptr, true);
+                                simulation::step_original_vehicle(re, {macros[c.acts[i]][0], macros[c.acts[i]][1], 0U}, params, clean, nullptr, nullptr, true);
                                 if ((re.tick % 6) == 0) std::cout << "pos " << re.tick << ' ' << re.pos_x << ' ' << re.pos_y << ' ' << re.yaw << ' ' << re.speed << ' ' << re.ctrl_steer << ' ' << re.grip_state << '\n';
                             }
                         }
