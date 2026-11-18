@@ -50,6 +50,7 @@ ORIGINAL_VEHICLE_ATTRIBUTES: tuple[tuple[float, float, float, float, float], ...
     (3.60, 11.00, 0.15, 0.10, 13.00),
     (3.80, 10.00, 0.12, 0.10, 11.00),
 )
+ORIGINAL_VEHICLE_ARMOR_UNITS: tuple[int, ...] = (3, 3, 4, 5, 5, 4, 4, 4)
 
 KEY_BITS: dict[str, int] = {
     "up": 1 << 0,
@@ -61,7 +62,7 @@ KEY_BITS: dict[str, int] = {
 }
 
 # Exact packed layout of QaTelemetryRecord in analysis/qa_harness/shim/qa_telemetry.h.
-RECORD_STRUCT = struct.Struct("<IHHIIiiIIIiii15d9fi4b2B4B2BiiII5I")
+RECORD_STRUCT = struct.Struct("<IHHIIiiIIIiii15d9fi4b2B4B2BiiIIii3Bb4h")
 if RECORD_STRUCT.size != RECORD_SIZE:
     raise AssertionError(
         f"QaTelemetryRecord struct size mismatch: {RECORD_STRUCT.size} != {RECORD_SIZE}"
@@ -121,6 +122,16 @@ class QaTelemetryRecord:
     camera_y: int
     sim_tick_index: int
     call_seq: int
+    current_health: int = 0
+    driver_race_ticks: int = 0
+    completed_laps: int = 0
+    oil_spin_active: int = 0
+    crossed_start: int = 0
+    current_layer: int = 0
+    booster_timer: int = 0
+    max_health: int = 0
+    oil_spin_timer: int = 0
+    reserved1: int = 0
 
     @property
     def is_countdown_frozen(self) -> bool:
@@ -204,6 +215,16 @@ class QaTelemetryRecord:
             camera_y=vals[51],
             sim_tick_index=vals[52],
             call_seq=vals[53],
+            current_health=vals[54],
+            driver_race_ticks=vals[55],
+            completed_laps=vals[56],
+            oil_spin_active=vals[57],
+            crossed_start=vals[58],
+            current_layer=vals[59],
+            booster_timer=vals[60],
+            max_health=vals[61],
+            oil_spin_timer=vals[62],
+            reserved1=vals[63],
         )
 
     def pack(self) -> bytes:
@@ -262,11 +283,16 @@ class QaTelemetryRecord:
             self.camera_y,
             self.sim_tick_index,
             self.call_seq,
-            0,
-            0,
-            0,
-            0,
-            0,
+            self.current_health,
+            self.driver_race_ticks,
+            self.completed_laps,
+            self.oil_spin_active,
+            self.crossed_start,
+            self.current_layer,
+            self.booster_timer,
+            self.max_health,
+            self.oil_spin_timer,
+            self.reserved1,
         )
 
     def to_dict(self) -> dict:
@@ -377,6 +403,15 @@ CSV_FIELDS = (
     "camera_x",
     "camera_y",
     "rng_state",
+    "current_health",
+    "max_health",
+    "driver_race_ticks",
+    "completed_laps",
+    "oil_spin_active",
+    "crossed_start",
+    "current_layer",
+    "booster_timer",
+    "oil_spin_timer",
 )
 
 
@@ -467,9 +502,11 @@ def resolve_vehicle_resource_id(model: int, variant: int = 8) -> int:
 def compute_original_vehicle_parameters(
     model: int,
     engine_upgrade_level: int = 2,
-    tire_upgrade_level: int = 0,
+    tire_upgrade_level: int = 2,
+    armor_upgrade_level: int = 0,
 ) -> dict[str, float]:
     """Compute exact OriginalVehicleParameters matching C++ OriginalVehicleParameters::from_model_index."""
+    _ = armor_upgrade_level  # Health lives in max_health; v1 replay params stay 16 scalars.
     if not (0 <= model < len(ORIGINAL_VEHICLE_ATTRIBUTES)):
         attr = ORIGINAL_VEHICLE_ATTRIBUTES[2]
     else:
@@ -621,14 +658,20 @@ def original_vehicle_state_digest(
     forward_y: float,
     forward_z: float = 0.0,
     ground_z: float | None = None,
+    prev_ground_z: float | None = None,
     contact_state: int = 2,
     grip_state: int = 1,
+    max_health: int = 80,
+    current_health: int = 80,
+    current_layer: int = 0,
+    car_active: bool = True,
     tick: int = 0,
 ) -> int:
     """Compute FNV-1a 64-bit digest matching C++ original_vehicle_state_digest."""
     fnv_val = 14695981039346656037
     fnv_prime = 1099511628211
     gz = pos_z if ground_z is None else ground_z
+    pgz = gz if prev_ground_z is None else prev_ground_z
 
     def add_bytes(data: bytes) -> None:
         nonlocal fnv_val
@@ -671,6 +714,17 @@ def original_vehicle_state_digest(
     add_i32(0)   # surface_index
     add_i32(-1)  # face_id
     add_u8(0)    # face_flags
+    add_f64(pgz) # prev_ground_z
+    add_i32(current_layer)
+    add_i32(max_health)
+    add_i32(current_health)
+    add_u8(1 if car_active else 0)
+    add_i32(0)   # respawn_timer
+    add_i32(0)   # booster_timer
+    add_f32(0.0) # booster_accel
+    add_u8(0)    # oil_spin_active
+    add_f32(0.0) # oil_spin_dir
+    add_i32(0)   # oil_spin_timer
     add_i32(0)   # recovery_timer
     add_f64(0.0) # recovery_alpha
     for _ in range(8 * 3):
@@ -699,6 +753,12 @@ def compute_original_initial_state_and_digest(
     pos_z = sz
     fwd_x = math.cos(yaw)
     fwd_y = math.sin(yaw)
+    armor = (
+        ORIGINAL_VEHICLE_ARMOR_UNITS[model]
+        if 0 <= model < len(ORIGINAL_VEHICLE_ARMOR_UNITS)
+        else ORIGINAL_VEHICLE_ARMOR_UNITS[2]
+    )
+    max_hp = armor * 20
     digest = original_vehicle_state_digest(
         pos_x=pos_x,
         pos_y=pos_y,
@@ -708,6 +768,9 @@ def compute_original_initial_state_and_digest(
         forward_y=fwd_y,
         forward_z=0.0,
         ground_z=pos_z,
+        prev_ground_z=pos_z,
+        max_health=max_hp,
+        current_health=max_hp,
     )
     state = {
         "pos_x": pos_x,

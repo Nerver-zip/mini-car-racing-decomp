@@ -53,6 +53,16 @@ public:
     [[nodiscard]] static CourseCollisionWorld from_course_payload(
         const formats::AsphaltDuellCoursePayloadView& payload);
 
+    // Creates a synthetic mesh + heightfield + theme world for deterministic unit tests.
+    [[nodiscard]] static CourseCollisionWorld from_triangles(
+        std::vector<formats::AsphaltDuellCoursePoint> vertices,
+        std::vector<CourseTriangleFace> faces,
+        float world_half_extent = 20.0F,
+        std::uint32_t course_theme = 0U,
+        std::vector<float> height_samples = {},
+        std::uint32_t height_grid_dim = 0U,
+        std::uint32_t face_grid_dim = 32U);
+
     // Creates an infinite flat ground plane at z = 0 for isolated unit tests.
     [[nodiscard]] static CourseCollisionWorld flat_plane(
         float half_extent = 10.0F);
@@ -62,6 +72,9 @@ public:
     }
     [[nodiscard]] float world_half_extent() const noexcept {
         return world_half_extent_;
+    }
+    [[nodiscard]] std::uint32_t course_theme() const noexcept {
+        return course_theme_;
     }
     [[nodiscard]] std::size_t face_count() const noexcept {
         return faces_.size();
@@ -91,6 +104,7 @@ private:
     std::vector<float> height_samples_;
     std::uint32_t height_grid_dim_{};
     float world_half_extent_{10.0F};
+    std::uint32_t course_theme_{};
     std::uint32_t face_grid_dim_{};
     float face_grid_cell_size_{1.0F};
     std::vector<std::vector<std::uint32_t>> face_grid_;
@@ -118,6 +132,11 @@ struct OriginalVehicleParameters {
     float aspect_scale{1.5F};
     float barrier_restitution{0.35F};
     float nominal_speed{1.70F};
+    std::int32_t armor_units{4};
+    int engine_upgrade_level{2};
+    int tire_upgrade_level{2};
+    int armor_upgrade_level{0};
+    std::int32_t max_health{80};
     // Filled from the selected DAT model in the active native drive path.
     // Isolated physics tests may leave it empty and use the retained fallback.
     std::optional<OriginalVehicleContactAnchors> model_contact_anchors;
@@ -125,7 +144,8 @@ struct OriginalVehicleParameters {
     [[nodiscard]] static OriginalVehicleParameters from_model_index(
         std::size_t model_index,
         int engine_upgrade_level = 2,
-        int tire_upgrade_level = 0) noexcept;
+        int tire_upgrade_level = 2,
+        int armor_upgrade_level = 0) noexcept;
 };
 
 struct OriginalVehicleInput {
@@ -251,6 +271,19 @@ struct OriginalVehicleState {
     std::int32_t surface_index{};
     std::int32_t face_id{-1};
     std::uint8_t face_flags{};
+    double prev_ground_z{};
+    std::int32_t current_layer{};
+
+    // Health, active & hazard timers (FUN_0040d440 / FUN_00408590 / FUN_0040d380).
+    std::int32_t max_health{80};
+    std::int32_t current_health{80};
+    bool car_active{true};
+    std::int32_t respawn_timer{};
+    std::int32_t booster_timer{};
+    float booster_accel{};
+    std::uint8_t oil_spin_active{};
+    float oil_spin_dir{};
+    std::int32_t oil_spin_timer{};
 
     // Timers & transformed four-point contact/skid anchors (+0x8c4).
     std::int32_t recovery_timer{};

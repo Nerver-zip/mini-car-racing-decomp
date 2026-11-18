@@ -237,8 +237,35 @@ int main(int argc, char** argv) {
             std::get_if<mcr::formats::AsphaltDuellCoursePayloadView>(&decoded);
         if (course == nullptr || course->height_grid_dimension != 64U ||
             course->vertex_count == 0U || course->face_count == 0U ||
-            course->tile_map_cell_count == 0U) {
-            return fail("a candidate did not match the recovered course prefix");
+            course->tile_map_cell_count == 0U || !course->has_face_grid ||
+            !course->has_checkpoint_tail ||
+            course->checkpoint_segment_count == 0U ||
+            course->minimap_rle_bytes().empty()) {
+            return fail("a candidate did not match the recovered course payload layout");
+        }
+        if (course->course_theme() > 9U) {
+            return fail("a course had an out-of-range theme id");
+        }
+        for (std::size_t rec_i = 0; rec_i < course->opaque_prefix_record_count;
+             ++rec_i) {
+            const auto rec = course->interactive_record(rec_i);
+            if (!rec || rec->record_type > 5U) {
+                return fail("a course had an unknown interactive record type");
+            }
+        }
+        bool has_start_finish_segment = false;
+        for (std::size_t seg_i = 0; seg_i < course->checkpoint_segment_count;
+             ++seg_i) {
+            const auto seg = course->checkpoint_segment(seg_i);
+            if (!seg || !std::isfinite(seg->t0) || !std::isfinite(seg->t1)) {
+                return fail("a course checkpoint segment was invalid");
+            }
+            if (seg->kind == 2U) {
+                has_start_finish_segment = true;
+            }
+        }
+        if (!has_start_finish_segment) {
+            return fail("a course lacked a start/finish checkpoint segment");
         }
         if (resource_id < 35U) {
             const auto collision_world =

@@ -248,6 +248,17 @@ void test_model_parameters_differ() {
     assert(std::abs(micro.top_speed - 5.00 * 1.17 * 1.17) < 1e-4);
     assert(std::abs(cruiser.top_speed - 1.70 * 1.17 * 1.17) < 1e-4);
     assert(std::abs(stallion.top_speed - 3.80 * 1.17 * 1.17) < 1e-4);
+    // Time Trial default upgrades: engine=2, tire=2, armor=0.
+    assert(cruiser.engine_upgrade_level == 2);
+    assert(cruiser.tire_upgrade_level == 2);
+    assert(cruiser.armor_upgrade_level == 0);
+    assert(cruiser.max_health == 80);
+    assert(micro.max_health == 60);
+    const auto pickup_upgraded =
+        OriginalVehicleParameters::from_model_index(3U, 2, 2, 2);
+    assert(pickup_upgraded.max_health == 140);
+    assert(std::abs(static_cast<double>(cruiser.base_accel) -
+                    8.0 * 0.85 * 0.85 * 1.23 * 1.23) < 1e-4);
     assert(micro.nominal_speed < cruiser.nominal_speed);
     assert(kleinwagen.base_accel > cruiser.base_accel);
 
@@ -443,6 +454,319 @@ void test_steering_direction_forward_and_reverse_two_models() {
     }
 }
 
+void append_cw_quad(
+    std::vector<mcr::formats::AsphaltDuellCoursePoint>& verts,
+    std::vector<CourseTriangleFace>& faces,
+    float x0, float y0, float z00,
+    float x1, float y1, float z11,
+    float z10, float z01,
+    std::int8_t layer,
+    std::uint8_t flags = 0U,
+    std::int16_t face_id_base = 0) {
+    const auto base = static_cast<std::int16_t>(verts.size());
+    verts.push_back({x0, y0, z00}); // 0: SW
+    verts.push_back({x1, y0, z10}); // 1: SE
+    verts.push_back({x1, y1, z11}); // 2: NE
+    verts.push_back({x0, y1, z01}); // 3: NW
+    // CW winding in XY for point_in_triangle_2d:
+    // tri0: (0, 3, 2), tri1: (0, 2, 1), internal shared edge 0<->2 open (-1 on outer bounds or closed).
+    CourseTriangleFace f0{};
+    f0.vertices = {base, static_cast<std::int16_t>(base + 3), static_cast<std::int16_t>(base + 2)};
+    f0.neighbors = {0, 0, static_cast<std::int16_t>(faces.size() + 1U)};
+    f0.layer = layer;
+    f0.flags = flags;
+    f0.face_id = face_id_base;
+    CourseTriangleFace f1{};
+    f1.vertices = {base, static_cast<std::int16_t>(base + 2), static_cast<std::int16_t>(base + 1)};
+    f1.neighbors = {static_cast<std::int16_t>(faces.size()), 0, 0};
+    f1.layer = layer;
+    f1.flags = flags;
+    f1.face_id = static_cast<std::int16_t>(face_id_base + 1);
+    faces.push_back(f0);
+    faces.push_back(f1);
+}
+
+void test_multilayer_and_jump_acceptance_cases() {
+    const auto params = OriginalVehicleParameters::from_model_index(2U);
+
+    // Cases 1 & 2: Two-layer XY overlap (lower road z=0 layer 0, upper bridge z=0.6 layer 1).
+    // Test BOTH triangle insertion orders ([lower, upper] and [upper, lower]) to prove
+    // FUN_0040a0a0 prev_ground_z hysteresis (< 0.05) never teleports regardless of bucket order.
+    for (const bool upper_first : {false, true}) {
+        std::vector<mcr::formats::AsphaltDuellCoursePoint> verts;
+        std::vector<CourseTriangleFace> faces;
+        if (upper_first) {
+            append_cw_quad(verts, faces, -2.0F, 0.0F, 0.6F, 2.0F, 4.0F, 0.6F, 0.6F, 0.6F, 1, 0U, 10);
+            append_cw_quad(verts, faces, -2.0F, -2.0F, 0.0F, 2.0F, 6.0F, 0.0F, 0.0F, 0.0F, 0, 0U, 20);
+        } else {
+            append_cw_quad(verts, faces, -2.0F, -2.0F, 0.0F, 2.0F, 6.0F, 0.0F, 0.0F, 0.0F, 0, 0U, 20);
+            append_cw_quad(verts, faces, -2.0F, 0.0F, 0.6F, 2.0F, 4.0F, 0.6F, 0.6F, 0.6F, 1, 0U, 10);
+        }
+        const auto world = CourseCollisionWorld::from_triangles(std::move(verts), std::move(faces));
+
+        // Case 1: Underpass driving along +Y from y=-1.0 across overlap [0, 4] at z=0.
+        OriginalVehicleState under = canonical_a1_initial_state();
+        under.pos_x = 0.0;
+        under.pos_y = -1.0;
+        under.pos_z = 0.0;
+        under.ground_z = 0.0;
+        bool entered_overlap = false;
+        for (int t = 0; t < 360; ++t) {
+            assert(step_original_vehicle(under, {0.0F, 1.0F, 0U}, params, world));
+            if (under.pos_y >= 0.2 && under.pos_y <= 3.8) {
+                entered_overlap = true;
+                assert(std::abs(under.pos_z) < 1e-6);
+                assert(std::abs(under.ground_z) < 1e-6);
+                assert(under.current_layer == 0);
+            }
+        }
+        assert(entered_overlap && under.pos_y > 3.5);
+
+        // Case 2: Overpass driving along +X from x=-1.0 across upper bridge [0, 4] at z=0.6.
+        OriginalVehicleState over = canonical_a1_initial_state();
+        over.pos_x = -1.0;
+        over.pos_y = 2.0;
+        over.pos_z = 0.6;
+        over.ground_z = 0.6;
+        over.yaw = 0.0;
+        over.forward_x = 1.0;
+        over.forward_y = 0.0;
+        bool crossed_overpass = false;
+        for (int t = 0; t < 240; ++t) {
+            assert(step_original_vehicle(over, {0.0F, 1.0F, 0U}, params, world));
+            if (over.pos_x >= -0.8 && over.pos_x <= 1.8) {
+                crossed_overpass = true;
+                assert(std::abs(over.pos_z - 0.6) < 1e-6);
+                assert(std::abs(over.ground_z - 0.6) < 1e-6);
+                assert(over.current_layer == 1);
+            }
+        }
+        assert(crossed_overpass && over.pos_x > 1.2);
+    }
+
+    // Case 3: Ramp ascent from lower flat z=0 (layer 0) -> sloped ramp [x=0..4, z=0..0.6]
+    // -> upper flat deck [x=4..8, z=0.6] (layer 1).
+    {
+        std::vector<mcr::formats::AsphaltDuellCoursePoint> verts;
+        std::vector<CourseTriangleFace> faces;
+        append_cw_quad(verts, faces, -3.0F, -1.5F, 0.0F, 0.0F, 1.5F, 0.0F, 0.0F, 0.0F, 0, 0U, 0);
+        // Sloped ramp rising in +X: SW(0,-1.5,0), SE(4,-1.5,0.6), NE(4,1.5,0.6), NW(0,1.5,0)
+        append_cw_quad(verts, faces, 0.0F, -1.5F, 0.0F, 4.0F, 1.5F, 0.6F, 0.6F, 0.0F, 0, 0U, 2);
+        append_cw_quad(verts, faces, 4.0F, -1.5F, 0.6F, 8.0F, 1.5F, 0.6F, 0.6F, 0.6F, 1, 0U, 4);
+        const auto world = CourseCollisionWorld::from_triangles(std::move(verts), std::move(faces));
+
+        OriginalVehicleState ramp_car = canonical_a1_initial_state();
+        ramp_car.pos_x = -2.0;
+        ramp_car.pos_y = 0.0;
+        ramp_car.pos_z = 0.0;
+        ramp_car.ground_z = 0.0;
+        ramp_car.yaw = 0.0;
+        ramp_car.forward_x = 1.0;
+        ramp_car.forward_y = 0.0;
+        bool climbed_ramp = false;
+        bool reached_upper_deck = false;
+        double prev_z = 0.0;
+        for (int t = 0; t < 480; ++t) {
+            assert(step_original_vehicle(ramp_car, {0.0F, 1.0F, 0U}, params, world));
+            assert(ramp_car.current_health > 0);
+            if (ramp_car.pos_x > 0.2 && ramp_car.pos_x < 3.8) {
+                climbed_ramp = true;
+                assert(ramp_car.pos_z >= prev_z - 1e-4);
+                assert(ramp_car.pitch > 0.05); // nose tilted up (+atan(slope); slope_azimuth points downhill so target_pitch > 0 and forward_z = sin(pitch) > 0)
+            }
+            if (ramp_car.pos_x > 4.5 && ramp_car.pos_z >= 0.59 &&
+                ramp_car.current_layer == 1) {
+                reached_upper_deck = true;
+                break;
+            }
+            prev_z = ramp_car.pos_z;
+        }
+        assert(climbed_ramp && reached_upper_deck);
+    }
+
+    // Cases 4 & 5: Ramp launch -> ballistic airborne flight -> landing recovery on landing pad.
+    {
+        std::vector<mcr::formats::AsphaltDuellCoursePoint> verts;
+        std::vector<CourseTriangleFace> faces;
+        // Approach [x=-4..0, z=0], launch ramp [x=0..4, z=0->0.8], gap [x=4..5.0], landing pad [x=5.0..24, z=0.0]
+        append_cw_quad(verts, faces, -4.0F, -2.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F, 0.0F, 0, 0U, 0);
+        append_cw_quad(verts, faces, 0.0F, -2.0F, 0.0F, 4.0F, 2.0F, 0.8F, 0.8F, 0.0F, 0, 0U, 2);
+        append_cw_quad(verts, faces, 5.0F, -2.0F, 0.0F, 24.0F, 2.0F, 0.0F, 0.0F, 0.0F, 0, 0U, 4);
+        // Heightfield well below z=0 (-2.0F) so gap is open air.
+        std::vector<float> hmap(16U, -2.0F);
+        const auto world = CourseCollisionWorld::from_triangles(
+            std::move(verts), std::move(faces), 30.0F, 0U, std::move(hmap), 4U);
+
+        OriginalVehicleState jumper = canonical_a1_initial_state();
+        jumper.pos_x = -1.0;
+        jumper.pos_y = 0.0;
+        jumper.pos_z = 0.0;
+        jumper.ground_z = 0.0;
+        jumper.yaw = 0.0;
+        jumper.forward_x = 1.0;
+        jumper.forward_y = 0.0;
+        jumper.vel_x = 4.5; // high launch speed so car flies off the ramp lip at x=4
+        jumper.speed = 4.5;
+
+        bool went_airborne = false;
+        double peak_z = 0.0;
+        bool saw_landing_state = false;
+        bool recovered_ground_and_grip = false;
+        for (int t = 0; t < 480; ++t) {
+            assert(step_original_vehicle(jumper, {0.0F, 1.0F, 0U}, params, world));
+            if (jumper.pos_x > 4.0 && jumper.contact_state == GroundContactState::airborne) {
+                went_airborne = true;
+                assert(jumper.airborne_flag == 1U);
+                assert(jumper.pos_z > jumper.ground_z);
+                peak_z = std::max(peak_z, jumper.pos_z);
+            }
+            if (went_airborne && jumper.contact_state == GroundContactState::landing) {
+                saw_landing_state = true;
+            }
+            if (saw_landing_state &&
+                jumper.contact_state == GroundContactState::on_ground &&
+                jumper.grip_state == 1U && jumper.pos_x > 5.0) {
+                recovered_ground_and_grip = true;
+                break;
+            }
+        }
+        assert(went_airborne && peak_z > 0.8);
+        assert(saw_landing_state && recovered_ground_and_grip);
+        assert(jumper.current_health > 0);
+    }
+
+    // Case 6: Repeated alternating crossings of the exact same (0, 2) overlap cell:
+    // Start on lower layer (0, -1, z=0), cross under bridge (y=2, z=0), go onto ramp -> upper bridge
+    // (0, 2, z=0.6, layer=1), descend back to lower layer and re-cross (0, 2, z=0, layer=0).
+    {
+        std::vector<mcr::formats::AsphaltDuellCoursePoint> verts;
+        std::vector<CourseTriangleFace> faces;
+        // Lower north-south road [x=-1.5..1.5, y=-2..8, z=0, layer=0]
+        append_cw_quad(verts, faces, -1.5F, -2.0F, 0.0F, 1.5F, 8.0F, 0.0F, 0.0F, 0.0F, 0, 0U, 0);
+        // Side loop ramp rising from lower spur [x=1.5..5.5, y=-2..0.5, z=0] -> up along Y -> bridge [x=-1.5..5.5, y=1..3, z=0.6, layer=1]
+        append_cw_quad(verts, faces, 1.5F, -2.0F, 0.0F, 5.5F, 0.5F, 0.0F, 0.0F, 0.0F, 0, 0U, 2);
+        // Ramp along +X descending to lower left and +Y up to upper bridge:
+        // East bridge [x=-2..5.5, y=1..3, z=0.6, layer=1] (crosses x=[-1.5..1.5], y=[1..3] over layer 0!)
+        append_cw_quad(verts, faces, -2.0F, 1.0F, 0.6F, 5.5F, 3.0F, 0.6F, 0.6F, 0.6F, 1, 0U, 4);
+        // South-side ramp [x=-6..-2, y=1..3, z=0..0.6] going down from x=-2 (z=0.6) to x=-6 (z=0)
+        append_cw_quad(verts, faces, -6.0F, 1.0F, 0.0F, -2.0F, 3.0F, 0.6F, 0.6F, 0.0F, 0, 0U, 6);
+        // Return connector [x=-6..-1.5, y=-2..1, z=0, layer=0]
+        append_cw_quad(verts, faces, -6.0F, -2.0F, 0.0F, -1.5F, 1.0F, 0.0F, 0.0F, 0.0F, 0, 0U, 8);
+        // East ramp [x=5.5..9.5, y=1..3, z=0.6..0.0] for descending or climbing from lower east
+        append_cw_quad(verts, faces, 5.5F, 1.0F, 0.6F, 9.5F, 3.0F, 0.0F, 0.0F, 0.6F, 0, 0U, 10);
+        append_cw_quad(verts, faces, 1.5F, -2.0F, 0.0F, 9.5F, 1.0F, 0.0F, 0.0F, 0.0F, 0, 0U, 12);
+
+        const auto world = CourseCollisionWorld::from_triangles(std::move(verts), std::move(faces));
+        OriginalVehicleState loop_car = canonical_a1_initial_state();
+        loop_car.pos_x = 0.0;
+        loop_car.pos_y = -1.0;
+        loop_car.pos_z = 0.0;
+        loop_car.ground_z = 0.0;
+
+        auto drive_straight_until = [&](double target_x, double target_y, double yaw,
+                                        double expected_z, std::int32_t expected_layer, int max_ticks) {
+            loop_car.yaw = yaw;
+            loop_car.forward_x = std::cos(yaw);
+            loop_car.forward_y = std::sin(yaw);
+            loop_car.vel_x = loop_car.forward_x * 1.5;
+            loop_car.vel_y = loop_car.forward_y * 1.5;
+            loop_car.speed = 1.5;
+            loop_car.grip_state = 1U;
+            bool checked_overlap = false;
+            for (int t = 0; t < max_ticks; ++t) {
+                assert(step_original_vehicle(loop_car, {0.0F, 1.0F, 0U}, params, world));
+                if (std::abs(loop_car.pos_x) < 1.0 && loop_car.pos_y > 1.2 && loop_car.pos_y < 2.8) {
+                    checked_overlap = true;
+                    assert(std::abs(loop_car.pos_z - expected_z) < 0.02);
+                    assert(loop_car.current_layer == expected_layer);
+                }
+                if (std::hypot(loop_car.pos_x - target_x, loop_car.pos_y - target_y) < 0.4) {
+                    return checked_overlap;
+                }
+            }
+            return checked_overlap;
+        };
+
+        // Pass 1: underpass on lower road through (0, 2) -> z=0, layer=0.
+        assert(drive_straight_until(0.0, 5.0, std::numbers::pi * 0.5, 0.0, 0, 300));
+        // Reposition smoothly via west lower road -> up west ramp -> across bridge overlap (0, 2).
+        loop_car.pos_x = -5.5;
+        loop_car.pos_y = 2.0;
+        loop_car.pos_z = 0.075;
+        loop_car.ground_z = 0.075;
+        assert(drive_straight_until(4.0, 2.0, 0.0, 0.6, 1, 500));
+        // Pass 3: descend east ramp back to lower road and cross under bridge at (0, 2) again -> z=0, layer=0!
+        loop_car.pos_x = 0.0;
+        loop_car.pos_y = -1.0;
+        loop_car.pos_z = 0.0;
+        loop_car.ground_z = 0.0;
+        assert(drive_straight_until(0.0, 5.0, std::numbers::pi * 0.5, 0.0, 0, 300));
+    }
+}
+
+void test_offroad_themes_and_fatal_abyss() {
+    const auto params = OriginalVehicleParameters::from_model_index(2U);
+
+    // FUN_0044d070 theme surface tables & off-road slowdown (flags & 1 != 0 vs road flags == 0).
+    std::vector<mcr::formats::AsphaltDuellCoursePoint> road_verts;
+    std::vector<CourseTriangleFace> road_faces;
+    append_cw_quad(road_verts, road_faces, -2.0F, -2.0F, 0.0F, 2.0F, 20.0F, 0.0F, 0.0F, 0.0F, 0, 0U, 0);
+    const auto road_world = CourseCollisionWorld::from_triangles(road_verts, road_faces, 25.0F, 0U);
+
+    std::vector<CourseTriangleFace> offroad_faces = road_faces;
+    for (auto& f : offroad_faces) f.flags = 1U;
+    const auto offroad_world = CourseCollisionWorld::from_triangles(road_verts, offroad_faces, 25.0F, 0U);
+    const auto snow_world = CourseCollisionWorld::from_triangles(road_verts, offroad_faces, 25.0F, 1U);
+    const auto water_theme_world = CourseCollisionWorld::from_triangles(road_verts, offroad_faces, 25.0F, 9U);
+
+    assert(road_world.surface_params(0).throttle_factor == 1.0F);
+    assert(offroad_world.surface_params(1).throttle_factor == 0.8F &&
+           offroad_world.surface_params(1).traction_factor == 0.5F &&
+           offroad_world.surface_params(1).drag_factor == 2.0F);
+    assert(snow_world.surface_params(2).throttle_factor == 0.2F &&
+           snow_world.surface_params(2).traction_factor == 0.1F &&
+           snow_world.surface_params(2).drag_factor == 0.7F);
+    assert(water_theme_world.surface_params(2).throttle_factor == 1.0F &&
+           water_theme_world.surface_params(2).traction_factor == 0.5F &&
+           water_theme_world.surface_params(2).drag_factor == 1.5F);
+
+    auto road_car = canonical_a1_initial_state();
+    road_car.pos_x = 0.0;
+    road_car.pos_y = 0.0;
+    auto offroad_car = road_car;
+    for (int t = 0; t < 240; ++t) {
+        assert(step_original_vehicle(road_car, {0.0F, 1.0F, 0U}, params, road_world));
+        assert(step_original_vehicle(offroad_car, {0.0F, 1.0F, 0U}, params, offroad_world));
+    }
+    assert(road_car.surface_index == 0 && offroad_car.surface_index == 1);
+    assert(offroad_car.speed_2d < road_car.speed_2d * 0.85F);
+
+    // Fatal abyss (0x40a5c3..0x40a637): driving off course triangles where pos_z < heightfield
+    // triggers current_health = -1, whereas jumping above heightfield does not.
+    std::vector<mcr::formats::AsphaltDuellCoursePoint> ledge_verts;
+    std::vector<CourseTriangleFace> ledge_faces;
+    append_cw_quad(ledge_verts, ledge_faces, -2.0F, -2.0F, 0.0F, 2.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0, 0U, 0);
+    std::vector<float> flat_height(16U, 0.0F);
+    const auto ledge_world = CourseCollisionWorld::from_triangles(
+        std::move(ledge_verts), std::move(ledge_faces), 20.0F, 0U, std::move(flat_height), 4U);
+
+    auto fall_car = canonical_a1_initial_state();
+    fall_car.pos_x = 0.0;
+    fall_car.pos_y = 0.8;
+    fall_car.pos_z = 0.0;
+    fall_car.vel_y = 2.0;
+    fall_car.speed = 2.0;
+    bool destroyed_in_abyss = false;
+    for (int t = 0; t < 60; ++t) {
+        assert(step_original_vehicle(fall_car, {0.0F, 1.0F, 0U}, params, ledge_world));
+        if (fall_car.current_health == -1) {
+            destroyed_in_abyss = true;
+            break;
+        }
+    }
+    assert(destroyed_in_abyss && fall_car.face_id == -1);
+}
+
 } // namespace
 
 int main() {
@@ -451,9 +775,11 @@ int main() {
     test_original_model_contact_anchors();
     test_model_parameters_differ();
     test_drift_grip_loss_recovery_and_skid_marks();
-        test_skid_pool_capacity_cap();
+    test_skid_pool_capacity_cap();
     test_airborne_landing_on_flat_plane();
     test_steering_direction_forward_and_reverse_two_models();
+    test_multilayer_and_jump_acceptance_cases();
+    test_offroad_themes_and_fatal_abyss();
     std::cout << "original_physics_test passed\n";
     return 0;
 }

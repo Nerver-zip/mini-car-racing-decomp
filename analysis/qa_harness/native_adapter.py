@@ -62,6 +62,13 @@ class NativeTickRecord:
     surface_index: int = 0
     barrier_collision: int = 0
     skid_segments: int = 0
+    health: int = 80
+    max_health: int = 80
+    layer: int = 0
+    car_active: int = 1
+    respawn_timer: int = 0
+    booster_timer: int = 0
+    oil_spin_active: int = 0
 
 
 @dataclasses.dataclass(slots=True)
@@ -160,6 +167,13 @@ def load_native_diagnostic_csv_with_schema(path: Path) -> tuple[str, list[Native
                     surface_index=int(row.get("surface_index", 0)),
                     barrier_collision=int(row.get("barrier_collision", 0)),
                     skid_segments=int(row.get("skid_segments", 0)),
+                    health=int(row.get("health", 80)),
+                    max_health=int(row.get("max_health", 80)),
+                    layer=int(row.get("layer", 0)),
+                    car_active=int(row.get("car_active", 1)),
+                    respawn_timer=int(row.get("respawn_timer", 0)),
+                    booster_timer=int(row.get("booster_timer", 0)),
+                    oil_spin_active=int(row.get("oil_spin_active", 0)),
                 )
             )
     elif {

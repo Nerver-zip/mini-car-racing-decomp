@@ -244,12 +244,102 @@ void update_wheel_positions(OriginalVehicleState& state,
     }
 }
 
+void compute_missing_face_slopes(
+    const std::vector<formats::AsphaltDuellCoursePoint>& vertices,
+    std::vector<CourseTriangleFace>& faces) noexcept {
+    for (auto& f : faces) {
+        if (f.slope_magnitude == 0.0F &&
+            f.vertices[0] >= 0 && f.vertices[1] >= 0 && f.vertices[2] >= 0 &&
+            static_cast<std::size_t>(f.vertices[0]) < vertices.size() &&
+            static_cast<std::size_t>(f.vertices[1]) < vertices.size() &&
+            static_cast<std::size_t>(f.vertices[2]) < vertices.size()) {
+            const auto& v0 = vertices[static_cast<std::size_t>(f.vertices[0])];
+            const auto& v1 = vertices[static_cast<std::size_t>(f.vertices[1])];
+            const auto& v2 = vertices[static_cast<std::size_t>(f.vertices[2])];
+            const float ux = v1.x - v0.x;
+            const float uy = v1.y - v0.y;
+            const float uz = v1.z - v0.z;
+            const float vx = v2.x - v0.x;
+            const float vy = v2.y - v0.y;
+            const float vz = v2.z - v0.z;
+            float nx = uy * vz - uz * vy;
+            float ny = uz * vx - ux * vz;
+            float nz = ux * vy - uy * vx;
+            if (nz < 0.0F) {
+                nx = -nx;
+                ny = -ny;
+                nz = -nz;
+            }
+            const float horiz = std::hypot(nx, ny);
+            if (nz > 1e-6F && horiz > 1e-6F) {
+                f.slope_azimuth = std::atan2(ny, nx);
+                f.slope_magnitude = horiz / nz;
+            }
+        }
+    }
+}
+
+[[nodiscard]] std::array<OriginalSurfaceParameters, 3U>
+surface_table_for_theme(std::uint32_t theme) noexcept {
+    // Matches FUN_0044d070 (0x44d070..0x44d2ee) surface parameter table by theme (0..9).
+    OriginalSurfaceParameters road{1.0F, 1.0F, 1.0F};
+    OriginalSurfaceParameters offroad1{0.8F, 0.5F, 2.0F};
+    OriginalSurfaceParameters offroad2{0.8F, 0.5F, 2.0F};
+    if (theme == 1U) {
+        offroad2 = {0.2F, 0.1F, 0.7F};
+    } else if (theme == 9U) {
+        offroad2 = {1.0F, 0.5F, 1.5F};
+    }
+    return {road, offroad1, offroad2};
+}
+
+void build_face_grid_from_aabbs(
+    const std::vector<formats::AsphaltDuellCoursePoint>& vertices,
+    const std::vector<CourseTriangleFace>& faces,
+    std::uint32_t face_grid_dim,
+    float face_grid_cell_size,
+    float world_half_extent,
+    std::vector<std::vector<std::uint32_t>>& out_grid) {
+    out_grid.clear();
+    if (face_grid_dim == 0U || face_grid_cell_size <= 0.0F) return;
+    const std::size_t cell_count =
+        static_cast<std::size_t>(face_grid_dim) *
+        static_cast<std::size_t>(face_grid_dim);
+    out_grid.resize(cell_count);
+    const int max_cell = static_cast<int>(face_grid_dim) - 1;
+    const auto coord_to_cell = [&](float coord) -> int {
+        const int idx = static_cast<int>(std::floor(
+            (coord + world_half_extent) / face_grid_cell_size));
+        return std::clamp(idx, 0, max_cell);
+    };
+    for (std::uint32_t fi = 0; fi < faces.size(); ++fi) {
+        const auto& f = faces[fi];
+        const auto& v0 = vertices[static_cast<std::size_t>(f.vertices[0])];
+        const auto& v1 = vertices[static_cast<std::size_t>(f.vertices[1])];
+        const auto& v2 = vertices[static_cast<std::size_t>(f.vertices[2])];
+        const int ix0 = coord_to_cell(std::min({v0.x, v1.x, v2.x}));
+        const int ix1 = coord_to_cell(std::max({v0.x, v1.x, v2.x}));
+        const int iy0 = coord_to_cell(std::min({v0.y, v1.y, v2.y}));
+        const int iy1 = coord_to_cell(std::max({v0.y, v1.y, v2.y}));
+        for (int gy = iy0; gy <= iy1; ++gy) {
+            for (int gx = ix0; gx <= ix1; ++gx) {
+                const std::size_t cell =
+                    static_cast<std::size_t>(gy) * face_grid_dim +
+                    static_cast<std::size_t>(gx);
+                out_grid[cell].push_back(fi);
+            }
+        }
+    }
+}
+
 } // namespace
 
 CourseCollisionWorld CourseCollisionWorld::from_course_payload(
     const formats::AsphaltDuellCoursePayloadView& payload) {
     CourseCollisionWorld world;
     world.world_half_extent_ = payload.world_half_extent();
+    world.course_theme_ = payload.course_theme();
+    world.surface_table_ = surface_table_for_theme(world.course_theme_);
     world.height_grid_dim_ = payload.height_grid_dimension;
     world.face_grid_dim_ = payload.face_grid_dimension();
     world.face_grid_cell_size_ = payload.face_grid_cell_size();
@@ -264,46 +354,18 @@ CourseCollisionWorld CourseCollisionWorld::from_course_payload(
     world.faces_.reserve(payload.face_count);
     for (std::uint32_t i = 0; i < payload.face_count; ++i) {
         if (const auto f = payload.decoded_face(i)) {
-            float az = f->slope_azimuth;
-            float mag = f->slope_magnitude;
-            if (mag == 0.0F &&
-                static_cast<std::size_t>(f->vertices[0]) < world.vertices_.size() &&
-                static_cast<std::size_t>(f->vertices[1]) < world.vertices_.size() &&
-                static_cast<std::size_t>(f->vertices[2]) < world.vertices_.size()) {
-                const auto& v0 = world.vertices_[static_cast<std::size_t>(f->vertices[0])];
-                const auto& v1 = world.vertices_[static_cast<std::size_t>(f->vertices[1])];
-                const auto& v2 = world.vertices_[static_cast<std::size_t>(f->vertices[2])];
-                const float ux = v1.x - v0.x;
-                const float uy = v1.y - v0.y;
-                const float uz = v1.z - v0.z;
-                const float vx = v2.x - v0.x;
-                const float vy = v2.y - v0.y;
-                const float vz = v2.z - v0.z;
-                float nx = uy * vz - uz * vy;
-                float ny = uz * vx - ux * vz;
-                float nz = ux * vy - uy * vx;
-                if (nz < 0.0F) {
-                    nx = -nx;
-                    ny = -ny;
-                    nz = -nz;
-                }
-                const float horiz = std::hypot(nx, ny);
-                if (nz > 1e-6F && horiz > 1e-6F) {
-                    az = std::atan2(ny, nx);
-                    mag = horiz / nz;
-                }
-            }
             world.faces_.push_back(CourseTriangleFace{
                 f->vertices,
                 f->neighbors,
                 f->layer,
                 f->flags,
                 f->face_id,
-                az,
-                mag,
+                f->slope_azimuth,
+                f->slope_magnitude,
             });
         }
     }
+    compute_missing_face_slopes(world.vertices_, world.faces_);
 
     const std::size_t height_count =
         static_cast<std::size_t>(world.height_grid_dim_) *
@@ -316,36 +378,58 @@ CourseCollisionWorld CourseCollisionWorld::from_course_payload(
         }
     }
 
-    if (world.face_grid_dim_ > 0U && world.face_grid_cell_size_ > 0.0F) {
+    if (payload.has_face_grid && world.face_grid_dim_ > 0U) {
         const std::size_t cell_count =
             static_cast<std::size_t>(world.face_grid_dim_) *
             static_cast<std::size_t>(world.face_grid_dim_);
         world.face_grid_.resize(cell_count);
-        const int max_cell = static_cast<int>(world.face_grid_dim_) - 1;
-        const auto coord_to_cell = [&](float coord) -> int {
-            const int idx = static_cast<int>(std::floor(
-                (coord + world.world_half_extent_) / world.face_grid_cell_size_));
-            return std::clamp(idx, 0, max_cell);
-        };
-        for (std::uint32_t fi = 0; fi < world.faces_.size(); ++fi) {
-            const auto& f = world.faces_[fi];
-            const auto& v0 = world.vertices_[static_cast<std::size_t>(f.vertices[0])];
-            const auto& v1 = world.vertices_[static_cast<std::size_t>(f.vertices[1])];
-            const auto& v2 = world.vertices_[static_cast<std::size_t>(f.vertices[2])];
-            const int ix0 = coord_to_cell(std::min({v0.x, v1.x, v2.x}));
-            const int ix1 = coord_to_cell(std::max({v0.x, v1.x, v2.x}));
-            const int iy0 = coord_to_cell(std::min({v0.y, v1.y, v2.y}));
-            const int iy1 = coord_to_cell(std::max({v0.y, v1.y, v2.y}));
-            for (int gy = iy0; gy <= iy1; ++gy) {
-                for (int gx = ix0; gx <= ix1; ++gx) {
-                    const std::size_t cell =
-                        static_cast<std::size_t>(gy) * world.face_grid_dim_ +
-                        static_cast<std::size_t>(gx);
-                    world.face_grid_[cell].push_back(fi);
+        for (std::size_t cell = 0; cell < cell_count; ++cell) {
+            const auto range = payload.face_grid_cell(cell);
+            if (!range || range->count <= 0) continue;
+            auto& bucket = world.face_grid_[cell];
+            bucket.reserve(static_cast<std::size_t>(range->count));
+            for (std::int16_t k = 0; k < range->count; ++k) {
+                if (const auto fi = payload.face_grid_ref_index(
+                        static_cast<std::size_t>(range->first_ref) +
+                        static_cast<std::size_t>(k))) {
+                    bucket.push_back(static_cast<std::uint32_t>(*fi));
                 }
             }
         }
+    } else {
+        build_face_grid_from_aabbs(
+            world.vertices_, world.faces_, world.face_grid_dim_,
+            world.face_grid_cell_size_, world.world_half_extent_,
+            world.face_grid_);
     }
+    return world;
+}
+
+CourseCollisionWorld CourseCollisionWorld::from_triangles(
+    std::vector<formats::AsphaltDuellCoursePoint> vertices,
+    std::vector<CourseTriangleFace> faces,
+    float world_half_extent,
+    std::uint32_t course_theme,
+    std::vector<float> height_samples,
+    std::uint32_t height_grid_dim,
+    std::uint32_t face_grid_dim) {
+    CourseCollisionWorld world;
+    world.vertices_ = std::move(vertices);
+    world.faces_ = std::move(faces);
+    compute_missing_face_slopes(world.vertices_, world.faces_);
+    world.world_half_extent_ = world_half_extent;
+    world.course_theme_ = course_theme;
+    world.surface_table_ = surface_table_for_theme(course_theme);
+    world.height_grid_dim_ = height_grid_dim;
+    world.height_samples_ = std::move(height_samples);
+    world.face_grid_dim_ = face_grid_dim;
+    world.face_grid_cell_size_ = (face_grid_dim > 0U)
+        ? (2.0F * world_half_extent) / static_cast<float>(face_grid_dim)
+        : 1.0F;
+    build_face_grid_from_aabbs(
+        world.vertices_, world.faces_, world.face_grid_dim_,
+        world.face_grid_cell_size_, world.world_half_extent_,
+        world.face_grid_);
     return world;
 }
 
@@ -393,20 +477,25 @@ void CourseCollisionWorld::collect_faces(
 
 double CourseCollisionWorld::sample_heightfield(double x,
                                                 double y) const noexcept {
-    if (height_grid_dim_ == 0U || height_samples_.empty() ||
+    if (height_grid_dim_ < 2U || height_samples_.empty() ||
         world_half_extent_ <= 0.0F) {
         return 0.0;
     }
     const double n = static_cast<double>(height_grid_dim_);
     const double h = static_cast<double>(world_half_extent_);
-    const double gx = std::clamp((x + h) * n / (2.0 * h), 0.0, n - 1.0);
-    const double gy = std::clamp((y + h) * n / (2.0 * h), 0.0, n - 1.0);
-    const std::size_t ix0 = static_cast<std::size_t>(std::floor(gx));
-    const std::size_t iy0 = static_cast<std::size_t>(std::floor(gy));
-    const std::size_t ix1 =
-        std::min(ix0 + 1U, static_cast<std::size_t>(height_grid_dim_ - 1U));
-    const std::size_t iy1 =
-        std::min(iy0 + 1U, static_cast<std::size_t>(height_grid_dim_ - 1U));
+    const double gx = (x + h) * n / (2.0 * h);
+    const double gy = (y + h) * n / (2.0 * h);
+    const std::int64_t ix_s = static_cast<std::int64_t>(std::trunc(gx));
+    const std::int64_t iy_s = static_cast<std::int64_t>(std::trunc(gy));
+    const std::int64_t max_idx = static_cast<std::int64_t>(height_grid_dim_) - 1;
+    // Matches FUN_0044cf80 (0x44cff6..0x44d005): returns 0.0 outside [0, dim - 1).
+    if (ix_s < 0 || ix_s >= max_idx || iy_s < 0 || iy_s >= max_idx) {
+        return 0.0;
+    }
+    const std::size_t ix0 = static_cast<std::size_t>(ix_s);
+    const std::size_t iy0 = static_cast<std::size_t>(iy_s);
+    const std::size_t ix1 = ix0 + 1U;
+    const std::size_t iy1 = iy0 + 1U;
     const double fx = gx - static_cast<double>(ix0);
     const double fy = gy - static_cast<double>(iy0);
 
@@ -435,7 +524,8 @@ OriginalSurfaceParameters CourseCollisionWorld::surface_params(
 OriginalVehicleParameters OriginalVehicleParameters::from_model_index(
     std::size_t model_index,
     int engine_upgrade_level,
-    int tire_upgrade_level) noexcept {
+    int tire_upgrade_level,
+    int armor_upgrade_level) noexcept {
     const auto attr = original_vehicle_attributes(model_index)
                           .value_or(original_vehicle_attributes(2U).value());
     OriginalVehicleParameters p;
@@ -444,8 +534,15 @@ OriginalVehicleParameters OriginalVehicleParameters::from_model_index(
     p.k_roll = static_cast<double>(attr.rolling_resistance);
     p.base_accel = attr.raw_acceleration;
     p.steer_sensitivity = attr.steering_sensitivity;
-    // Matches FUN_0040d440 (0x40d651..0x40d696): engine level scales top_speed
-    // by 1.17 and base_accel by 0.85f; tire level scales base_accel by 1.23f.
+    p.armor_units = attr.armor_units;
+    p.engine_upgrade_level = engine_upgrade_level;
+    p.tire_upgrade_level = tire_upgrade_level;
+    p.armor_upgrade_level = armor_upgrade_level;
+    // Matches FUN_00407dde / FUN_0040d440 (0x40d633..0x40d696):
+    // max_health = (armor_units + armor_upgrade_level) * 20;
+    // engine level scales top_speed by 1.17 and base_accel by 0.85f;
+    // tire level scales base_accel by 1.23f (Time Trial uses +0/+2/+2).
+    p.max_health = (attr.armor_units + armor_upgrade_level) * 20;
     for (int i = 0; i < engine_upgrade_level; ++i) {
         p.top_speed *= 1.1699999570846558;
         p.base_accel *= 0.8500000238418579F;
@@ -721,6 +818,7 @@ OriginalVehicleState make_original_vehicle_start_state(
     // Native startup policy only: the original setup copy proves slot Z, but
     // no retained runtime sample establishes terrain/contact before update 1.
     state.ground_z = state.pos_z;
+    state.prev_ground_z = state.pos_z;
     state.forward_x = std::cos(yaw);
     state.forward_y = std::sin(yaw);
     state.forward_z = 0.0;
@@ -869,7 +967,7 @@ bool step_original_vehicle(
     // Aerodynamic cubic drag & rolling resistance (0x408c28..0x408db5).
     const double v = state.speed;
     const double f_drag =
-        (state.surface_index == 0 && state.recovery_timer == 0)
+        (state.contact_state != GroundContactState::airborne && state.recovery_timer == 0)
             ? (params.k_drag * v * v * v + params.k_roll)
             : (params.k_drag * v * v * v / 5.0);
     double dv_loss =
@@ -1047,6 +1145,12 @@ bool step_original_vehicle(
     }
 
     // 3. FUN_0040a0a0 3D Ground Contact & Flight State Machine.
+    // Match 0x40a0bc..0x40a208: latch prev_ground_z as float32 before scanning
+    // overlapping faces, and only replace the selected triangle when another
+    // overlapping triangle stays within 0.05000000074505806 (0x45c4c0) of prev_ground_z.
+    constexpr double kMultilayerSnapTolerance = 0.05000000074505806;
+    state.prev_ground_z = static_cast<double>(static_cast<float>(state.ground_z));
+
     const auto& verts = world.vertices();
     const auto& faces = world.faces();
     std::int32_t best_face_idx = -1;
@@ -1060,9 +1164,11 @@ bool step_original_vehicle(
         const auto& v1 = verts[static_cast<std::size_t>(f.vertices[1])];
         const auto& v2 = verts[static_cast<std::size_t>(f.vertices[2])];
         if (point_in_triangle_2d(px, py, v0, v1, v2)) {
-            const double z = static_cast<double>(
-                evaluate_triangle_height_00409ee0(px, py, v0, v1, v2));
-            if (best_face_idx < 0 || z > best_ground_z) {
+            const float cand_z_f =
+                evaluate_triangle_height_00409ee0(px, py, v0, v1, v2);
+            const double z = static_cast<double>(cand_z_f);
+            if (best_face_idx < 0 ||
+                std::abs(z - state.prev_ground_z) < kMultilayerSnapTolerance) {
                 best_face_idx = static_cast<std::int32_t>(fi);
                 best_ground_z = z;
             }
@@ -1075,6 +1181,7 @@ bool step_original_vehicle(
         state.face_id = f.face_id;
         state.face_flags = f.flags;
         state.surface_material = f.layer;
+        state.current_layer = f.layer;
         state.slope_azimuth = f.slope_azimuth;
         state.slope_magnitude = f.slope_magnitude;
 
@@ -1090,9 +1197,11 @@ bool step_original_vehicle(
         state.ground_z = world.sample_heightfield(state.pos_x, state.pos_y);
         state.face_id = -1;
         state.face_flags = 0U;
-        state.slope_magnitude = 0.0F;
-        state.target_pitch = 0.0F;
-        state.target_roll = 0.0F;
+        if (!world.empty_geometry() && state.pos_z < state.ground_z) {
+            // Matches 0x40a5c3..0x40a637: falling below off-mesh heightfield sets
+            // health to -1 for fatal destruction in FUN_0040c840 / FUN_0040d380.
+            state.current_health = -1;
+        }
     }
 
     if (state.pos_z <= state.ground_z) {

@@ -212,6 +212,12 @@ std::uint64_t original_vehicle_state_digest(
     d.add_float(s.target_roll); d.add_float(s.slope_magnitude);
     d.add_float(s.slope_azimuth); d.add_i32(s.surface_material);
     d.add_i32(s.surface_index); d.add_i32(s.face_id); d.add_u8(s.face_flags);
+    d.add_double(s.prev_ground_z); d.add_i32(s.current_layer);
+    d.add_i32(s.max_health); d.add_i32(s.current_health);
+    d.add_u8(s.car_active ? 1U : 0U); d.add_i32(s.respawn_timer);
+    d.add_i32(s.booster_timer); d.add_float(s.booster_accel);
+    d.add_u8(s.oil_spin_active); d.add_float(s.oil_spin_dir);
+    d.add_i32(s.oil_spin_timer);
     d.add_i32(s.recovery_timer); d.add_double(s.recovery_alpha);
     for (const auto& wheel : s.wheel_positions) {
         for (double value : wheel) d.add_double(value);

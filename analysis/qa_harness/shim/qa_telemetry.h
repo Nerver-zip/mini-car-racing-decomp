@@ -74,7 +74,16 @@ typedef struct QaTelemetryRecord {
     int32_t  camera_y;          /* 0xe0: engine_root+0xbfb8+0x3e8 */
     uint32_t sim_tick_index;    /* 0xe4: unfrozen driving tick index (UINT32_MAX during countdown) */
     uint32_t call_seq;          /* 0xe8: monotonic 120Hz step call counter */
-    uint32_t reserved[5];       /* 0xec..0xff: zero */
+    int32_t  current_health;    /* 0xec: car+0x908 */
+    int32_t  driver_race_ticks; /* 0xf0: car+0xae8 (elapsed 120Hz race ticks) */
+    uint8_t  completed_laps;    /* 0xf4: car+0xac4 clamped 0..255 */
+    uint8_t  oil_spin_active;   /* 0xf5: car+0x888 */
+    uint8_t  crossed_start;     /* 0xf6: car+0xad1 */
+    int8_t   current_layer;     /* 0xf7: car+0xb60 clamped -128..127 */
+    int16_t  booster_timer;     /* 0xf8: car+0x874 */
+    int16_t  max_health;        /* 0xfa: car+0x904 */
+    int16_t  oil_spin_timer;    /* 0xfc: car+0x890 */
+    int16_t  reserved1;         /* 0xfe: 0 */
 } QaTelemetryRecord;
 #pragma pack(pop)
 

@@ -70,6 +70,42 @@ struct AsphaltDuellCourseDecodedFace {
     float slope_magnitude{};
 };
 
+// Decoded 28-byte interactive prefix record at [geometry_base + 0x104].
+// FUN_0044cc50 / FUN_0041fce0 / FUN_00421d70:
+// types: 0=oil, 1=glue, 2=water, 3=green booster, 4=red booster, 5=mine.
+struct AsphaltDuellCourseInteractiveRecord {
+    AsphaltDuellCoursePoint position;
+    AsphaltDuellCoursePoint direction;
+    std::uint16_t record_type{};
+    std::int16_t layer{};
+};
+
+// Per-gantry red/yellow/green lamp positions stored in metadata_words[3..38]
+// (FUN_0044c6f0 +0x3814 / FUN_00421170).
+struct AsphaltDuellCourseGantrySet {
+    AsphaltDuellCoursePoint red;
+    AsphaltDuellCoursePoint yellow;
+    AsphaltDuellCoursePoint green;
+};
+
+struct AsphaltDuellCourseGridCellRange {
+    std::uint32_t first_ref{};
+    std::int16_t count{};
+};
+
+// Decoded 60-byte checkpoint segment record from FUN_0044c6f0 / FUN_0044cc50:
+// kind == 1: sequential checkpoint (1-based checkpoint_index), kind == 2: start/finish.
+struct AsphaltDuellCourseCheckpointSegment {
+    AsphaltDuellCoursePoint p0;
+    AsphaltDuellCoursePoint p1;
+    float t0{};
+    float t1{};
+    std::uint32_t aux{};
+    std::int16_t checkpoint_index{};
+    std::uint8_t kind{};
+    std::uint8_t scratch{};
+};
+
 struct AsphaltDuellCoursePayloadView {
     // Borrows input storage; retain encoded while using this view.
     std::span<const std::byte> encoded;
@@ -103,8 +139,34 @@ struct AsphaltDuellCoursePayloadView {
     std::uint32_t face_count{};
     std::size_t faces_offset{};
 
+    // Minimap RLE sprite & scale stored between table_end + 8 and geometry_base
+    // (FUN_0044c8a9 / FUN_0043bcac).
+    float minimap_scale{};
+    std::size_t minimap_rle_offset{};
+    std::size_t minimap_rle_size{};
+
+    // Face spatial grid immediately following faces (FUN_0044c9c6..0x44ca4b).
+    bool has_face_grid{};
+    std::size_t face_grid_first_refs_offset{};
+    std::size_t face_grid_counts_offset{};
+    std::uint32_t face_grid_total_refs{};
+    std::size_t face_grid_indices_offset{};
+
+    // Checkpoint segments and spatial grid following aligned face grid (0x44ca5b..0x44cadb).
+    bool has_checkpoint_tail{};
+    std::uint32_t checkpoint_header_word{};
+    std::uint32_t required_checkpoints{};
+    std::uint32_t checkpoint_segment_count{};
+    std::size_t checkpoint_segments_offset{};
+    std::size_t checkpoint_grid_first_refs_offset{};
+    std::size_t checkpoint_grid_counts_offset{};
+    std::uint32_t checkpoint_grid_total_refs{};
+    std::size_t checkpoint_grid_indices_offset{};
+
     [[nodiscard]] std::optional<float> height_sample(
         std::size_t row, std::size_t column) const noexcept;
+    [[nodiscard]] std::optional<AsphaltDuellCourseInteractiveRecord>
+    interactive_record(std::size_t index) const noexcept;
     [[nodiscard]] std::optional<AsphaltDuellCourseStartSlot> start_slot(
         std::size_t index) const noexcept;
     [[nodiscard]] std::optional<AsphaltDuellCoursePoint> vertex(
@@ -117,6 +179,29 @@ struct AsphaltDuellCoursePayloadView {
     tile_map_row(std::size_t row) const noexcept;
     [[nodiscard]] std::optional<AsphaltDuellCourseTilePatternView>
     tile_pattern(std::size_t row, std::int32_t column) const noexcept;
+
+    [[nodiscard]] float minimap_world_scale() const noexcept {
+        return minimap_scale;
+    }
+    [[nodiscard]] std::span<const std::byte> minimap_rle_bytes() const noexcept;
+    [[nodiscard]] std::uint32_t course_theme() const noexcept {
+        return metadata_words[40U];
+    }
+    [[nodiscard]] std::uint32_t gantry_light_count() const noexcept;
+    [[nodiscard]] std::optional<AsphaltDuellCourseGantrySet>
+    gantry_light_set(std::size_t index) const noexcept;
+
+    [[nodiscard]] std::optional<AsphaltDuellCourseGridCellRange>
+    face_grid_cell(std::size_t cell_index) const noexcept;
+    [[nodiscard]] std::optional<std::uint16_t>
+    face_grid_ref_index(std::size_t ref_index) const noexcept;
+
+    [[nodiscard]] std::optional<AsphaltDuellCourseCheckpointSegment>
+    checkpoint_segment(std::size_t index) const noexcept;
+    [[nodiscard]] std::optional<AsphaltDuellCourseGridCellRange>
+    checkpoint_grid_cell(std::size_t cell_index) const noexcept;
+    [[nodiscard]] std::optional<std::uint16_t>
+    checkpoint_grid_ref_index(std::size_t ref_index) const noexcept;
 
     // FUN_0044cf80 scales coordinates by this value when indexing the
     // height grid. It is stored as geometry_words[3] in the payload.
@@ -145,6 +230,11 @@ enum class AsphaltDuellCourseErrorCode {
     truncated_faces,
     invalid_world_half_extent,
     face_index_out_of_range,
+    truncated_face_spatial_grid,
+    invalid_face_spatial_grid_ref,
+    truncated_checkpoint_segments,
+    truncated_checkpoint_spatial_grid,
+    invalid_checkpoint_spatial_grid_ref,
 };
 
 struct AsphaltDuellCourseError {

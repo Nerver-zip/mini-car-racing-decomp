@@ -953,12 +953,14 @@ int run(const Options& options) {
                 simulation::OriginalRaceMode::time_trial;
             const auto start_slot_index =
                 simulation::original_player_start_slot(race_mode);
-            const auto state = simulation::make_original_race_start_state(
+            auto state = simulation::make_original_race_start_state(
                 course.payload, vehicle.payload, race_mode);
             if (!start_slot_index || !state) {
                 throw std::runtime_error(
                     "selected course has no original Time Trial player start slot");
             }
+            state->max_health = orig_params.max_health;
+            state->current_health = orig_params.max_health;
             if (!std::isfinite(state->pos_x) || !std::isfinite(state->pos_y) ||
                 !std::isfinite(state->pos_z) || !std::isfinite(state->yaw)) {
                 throw std::runtime_error(

@@ -105,8 +105,16 @@ typedef char* LPSTR;
 #define OFF_CAR_GRIP_STATE       0x008B4U
 #define OFF_CAR_GRIP_PREV        0x008B5U
 #define OFF_CAR_INV_HZ           0x008B8U
+#define OFF_CAR_BOOSTER_TIMER    0x00874U
+#define OFF_CAR_OIL_SPIN_ACTIVE  0x00888U
+#define OFF_CAR_OIL_SPIN_TIMER   0x00890U
+#define OFF_CAR_MAX_HEALTH       0x00904U
+#define OFF_CAR_HEALTH           0x00908U
+#define OFF_CAR_COMPLETED_LAPS   0x00AC4U
 #define OFF_CAR_CROSSED_START    0x00AD1U
+#define OFF_CAR_RACE_TICKS       0x00AE8U
 #define OFF_CAR_SKID_PHASES      0x00B31U
+#define OFF_CAR_CURRENT_LAYER    0x00B60U
 #define OFF_CAR_GROUND_FACE_IDX  0x00B64U
 #define OFF_CAR_THROT_TARGET     0x00B78U
 
@@ -757,6 +765,23 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
     }
     rec.sim_tick_index = sim_tick_val;
     rec.call_seq = g_call_seq;
+    rec.current_health = rd_i32(car, OFF_CAR_HEALTH);
+    rec.driver_race_ticks = rd_i32(car, OFF_CAR_RACE_TICKS);
+    {
+        int32_t laps = rd_i32(car, OFF_CAR_COMPLETED_LAPS);
+        int32_t layer = rd_i32(car, OFF_CAR_CURRENT_LAYER);
+        int32_t btimer = rd_i32(car, OFF_CAR_BOOSTER_TIMER);
+        int32_t mhealth = rd_i32(car, OFF_CAR_MAX_HEALTH);
+        int32_t otimer = rd_i32(car, OFF_CAR_OIL_SPIN_TIMER);
+        rec.completed_laps = (uint8_t)(laps < 0 ? 0 : (laps > 255 ? 255 : laps));
+        rec.oil_spin_active = rd_u8(car, OFF_CAR_OIL_SPIN_ACTIVE);
+        rec.crossed_start = rd_u8(car, OFF_CAR_CROSSED_START);
+        rec.current_layer = (int8_t)(layer < -128 ? -128 : (layer > 127 ? 127 : layer));
+        rec.booster_timer = (int16_t)(btimer < -32768 ? -32768 : (btimer > 32767 ? 32767 : btimer));
+        rec.max_health = (int16_t)(mhealth < -32768 ? -32768 : (mhealth > 32767 ? 32767 : mhealth));
+        rec.oil_spin_timer = (int16_t)(otimer < -32768 ? -32768 : (otimer > 32767 ? 32767 : otimer));
+        rec.reserved1 = 0;
+    }
 
     uint16_t flags = 0U;
     if (frozen_flag) flags |= QA_FLAG_COUNTDOWN_FROZEN;

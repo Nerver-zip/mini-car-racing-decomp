@@ -1,5 +1,6 @@
 #include "mcr/formats/asphalt_duell_course.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <limits>
@@ -17,6 +18,8 @@ static_assert(start_grid_end_offset <= geometry_data_offset);
 constexpr std::size_t opaque_metadata_prefix_size =
     asphalt_duell_course_metadata_word_count * word_size;
 constexpr std::uint32_t maximum_height_grid_dimension = 4096U;
+constexpr std::uint32_t maximum_spatial_grid_dimension = 256U;
+constexpr std::size_t checkpoint_segment_size = 60U;
 
 [[nodiscard]] std::uint32_t read_u32_le(std::span<const std::byte> bytes,
                                         std::size_t offset) noexcept {
@@ -259,6 +262,141 @@ AsphaltDuellCoursePayloadView::tile_pattern(
         resource_offset, encoded.subspan(resource_offset)};
 }
 
+std::optional<AsphaltDuellCourseInteractiveRecord>
+AsphaltDuellCoursePayloadView::interactive_record(
+    std::size_t index) const noexcept {
+    if (index >= opaque_prefix_record_count ||
+        opaque_prefix_records_offset > encoded.size() ||
+        index >= (encoded.size() - opaque_prefix_records_offset) /
+                     asphalt_duell_course_opaque_prefix_record_size) {
+        return std::nullopt;
+    }
+    const auto off = opaque_prefix_records_offset +
+                     index * asphalt_duell_course_opaque_prefix_record_size;
+    AsphaltDuellCourseInteractiveRecord rec{};
+    rec.position = {
+        std::bit_cast<float>(read_u32_le(encoded, off + 0U)),
+        std::bit_cast<float>(read_u32_le(encoded, off + 4U)),
+        std::bit_cast<float>(read_u32_le(encoded, off + 8U)),
+    };
+    rec.direction = {
+        std::bit_cast<float>(read_u32_le(encoded, off + 12U)),
+        std::bit_cast<float>(read_u32_le(encoded, off + 16U)),
+        std::bit_cast<float>(read_u32_le(encoded, off + 20U)),
+    };
+    rec.record_type = read_u16_le(encoded, off + 24U);
+    rec.layer = std::bit_cast<std::int16_t>(read_u16_le(encoded, off + 26U));
+    return rec;
+}
+
+std::span<const std::byte>
+AsphaltDuellCoursePayloadView::minimap_rle_bytes() const noexcept {
+    if (minimap_rle_size == 0U || minimap_rle_offset > encoded.size() ||
+        minimap_rle_size > encoded.size() - minimap_rle_offset) {
+        return {};
+    }
+    return encoded.subspan(minimap_rle_offset, minimap_rle_size);
+}
+
+std::uint32_t
+AsphaltDuellCoursePayloadView::gantry_light_count() const noexcept {
+    return std::min(metadata_words[2U], std::uint32_t{4U});
+}
+
+std::optional<AsphaltDuellCourseGantrySet>
+AsphaltDuellCoursePayloadView::gantry_light_set(
+    std::size_t index) const noexcept {
+    if (index >= gantry_light_count()) return std::nullopt;
+    const auto base = 3U + index * 9U;
+    if (base + 8U >= metadata_words.size()) return std::nullopt;
+    const auto pt = [&](std::size_t w) noexcept {
+        return AsphaltDuellCoursePoint{
+            std::bit_cast<float>(metadata_words[w]),
+            std::bit_cast<float>(metadata_words[w + 1U]),
+            std::bit_cast<float>(metadata_words[w + 2U]),
+        };
+    };
+    return AsphaltDuellCourseGantrySet{pt(base), pt(base + 3U), pt(base + 6U)};
+}
+
+std::optional<AsphaltDuellCourseGridCellRange>
+AsphaltDuellCoursePayloadView::face_grid_cell(
+    std::size_t cell_index) const noexcept {
+    const auto gdim = static_cast<std::size_t>(face_grid_dimension());
+    if (!has_face_grid || gdim == 0U || cell_index >= gdim * gdim) {
+        return std::nullopt;
+    }
+    return AsphaltDuellCourseGridCellRange{
+        read_u32_le(encoded, face_grid_first_refs_offset + cell_index * word_size),
+        std::bit_cast<std::int16_t>(read_u16_le(
+            encoded, face_grid_counts_offset + cell_index * sizeof(std::uint16_t))),
+    };
+}
+
+std::optional<std::uint16_t>
+AsphaltDuellCoursePayloadView::face_grid_ref_index(
+    std::size_t ref_index) const noexcept {
+    if (!has_face_grid || ref_index >= face_grid_total_refs) {
+        return std::nullopt;
+    }
+    return read_u16_le(encoded,
+                       face_grid_indices_offset + ref_index * sizeof(std::uint16_t));
+}
+
+std::optional<AsphaltDuellCourseCheckpointSegment>
+AsphaltDuellCoursePayloadView::checkpoint_segment(
+    std::size_t index) const noexcept {
+    if (!has_checkpoint_tail || index >= checkpoint_segment_count) {
+        return std::nullopt;
+    }
+    const auto off = checkpoint_segments_offset + index * checkpoint_segment_size;
+    AsphaltDuellCourseCheckpointSegment seg{};
+    seg.p0 = {
+        std::bit_cast<float>(read_u32_le(encoded, off + 0U)),
+        std::bit_cast<float>(read_u32_le(encoded, off + 4U)),
+        std::bit_cast<float>(read_u32_le(encoded, off + 8U)),
+    };
+    seg.p1 = {
+        std::bit_cast<float>(read_u32_le(encoded, off + 12U)),
+        std::bit_cast<float>(read_u32_le(encoded, off + 16U)),
+        std::bit_cast<float>(read_u32_le(encoded, off + 20U)),
+    };
+    seg.t0 = std::bit_cast<float>(read_u32_le(encoded, off + 24U));
+    seg.t1 = std::bit_cast<float>(read_u32_le(encoded, off + 28U));
+    seg.aux = read_u32_le(encoded, off + 32U);
+    seg.checkpoint_index =
+        std::bit_cast<std::int16_t>(read_u16_le(encoded, off + 36U));
+    seg.kind = std::to_integer<std::uint8_t>(encoded[off + 38U]);
+    seg.scratch = std::to_integer<std::uint8_t>(encoded[off + 39U]);
+    return seg;
+}
+
+std::optional<AsphaltDuellCourseGridCellRange>
+AsphaltDuellCoursePayloadView::checkpoint_grid_cell(
+    std::size_t cell_index) const noexcept {
+    const auto gdim = static_cast<std::size_t>(face_grid_dimension());
+    if (!has_checkpoint_tail || gdim == 0U || cell_index >= gdim * gdim) {
+        return std::nullopt;
+    }
+    return AsphaltDuellCourseGridCellRange{
+        read_u32_le(encoded,
+                    checkpoint_grid_first_refs_offset + cell_index * word_size),
+        std::bit_cast<std::int16_t>(read_u16_le(
+            encoded,
+            checkpoint_grid_counts_offset + cell_index * sizeof(std::uint16_t))),
+    };
+}
+
+std::optional<std::uint16_t>
+AsphaltDuellCoursePayloadView::checkpoint_grid_ref_index(
+    std::size_t ref_index) const noexcept {
+    if (!has_checkpoint_tail || ref_index >= checkpoint_grid_total_refs) {
+        return std::nullopt;
+    }
+    return read_u16_le(
+        encoded, checkpoint_grid_indices_offset + ref_index * sizeof(std::uint16_t));
+}
+
 float AsphaltDuellCoursePayloadView::world_half_extent() const noexcept {
     return std::bit_cast<float>(geometry_words[3]);
 }
@@ -309,6 +447,12 @@ AsphaltDuellCourseParseResult decode_asphalt_duell_course_payload(
         payload.size() - *geometry_base < geometry_data_offset) {
         return fail(AsphaltDuellCourseErrorCode::invalid_geometry_relative_offset,
                     table_end + word_size);
+    }
+
+    if (table_end + 3U * word_size <= *geometry_base) {
+        result.minimap_scale = std::bit_cast<float>(read_u32_le(payload, table_end + 8U));
+        result.minimap_rle_offset = table_end + 12U;
+        result.minimap_rle_size = *geometry_base - result.minimap_rle_offset;
     }
 
     constexpr std::size_t start_yaw_offset = 0xc0U;
@@ -431,6 +575,141 @@ AsphaltDuellCourseParseResult decode_asphalt_duell_course_payload(
                             result.faces_offset + face_index *
                                 asphalt_duell_course_face_record_size +
                                 corner * sizeof(std::uint16_t));
+            }
+        }
+    }
+
+    // Decode face spatial grid and checkpoint tail when present after faces.
+    const auto after_faces = result.faces_offset +
+        static_cast<std::size_t>(result.face_count) *
+            asphalt_duell_course_face_record_size;
+    const auto tail_limit =
+        (result.header_words[3] >= after_faces &&
+         static_cast<std::size_t>(result.header_words[3]) <= payload.size())
+            ? static_cast<std::size_t>(result.header_words[3])
+            : payload.size();
+    const auto gdim = result.face_grid_dimension();
+    if (gdim > 0U && gdim <= maximum_spatial_grid_dimension) {
+        const auto gcells = static_cast<std::size_t>(gdim) * static_cast<std::size_t>(gdim);
+        const auto fg_header_bytes =
+            gcells * (word_size + sizeof(std::uint16_t)) + word_size;
+        if (tail_limit >= after_faces &&
+            tail_limit - after_faces >= fg_header_bytes) {
+            result.face_grid_first_refs_offset = after_faces;
+            result.face_grid_counts_offset = after_faces + gcells * word_size;
+            const auto fg_total_offset =
+                result.face_grid_counts_offset + gcells * sizeof(std::uint16_t);
+            result.face_grid_total_refs = read_u32_le(payload, fg_total_offset);
+            result.face_grid_indices_offset = fg_total_offset + word_size;
+            if (!range_fits(tail_limit, result.face_grid_indices_offset,
+                            result.face_grid_total_refs,
+                            sizeof(std::uint16_t))) {
+                return fail(AsphaltDuellCourseErrorCode::truncated_face_spatial_grid,
+                            result.face_grid_indices_offset);
+            }
+            for (std::size_t cell = 0; cell < gcells; ++cell) {
+                const auto first = read_u32_le(
+                    payload, result.face_grid_first_refs_offset + cell * word_size);
+                const auto count = std::bit_cast<std::int16_t>(read_u16_le(
+                    payload,
+                    result.face_grid_counts_offset + cell * sizeof(std::uint16_t)));
+                if (count < 0 ||
+                    (count > 0 &&
+                     (first > result.face_grid_total_refs ||
+                      static_cast<std::size_t>(count) >
+                          result.face_grid_total_refs - first))) {
+                    return fail(
+                        AsphaltDuellCourseErrorCode::truncated_face_spatial_grid,
+                        result.face_grid_first_refs_offset + cell * word_size);
+                }
+            }
+            for (std::size_t i = 0; i < result.face_grid_total_refs; ++i) {
+                const auto fi = read_u16_le(
+                    payload,
+                    result.face_grid_indices_offset + i * sizeof(std::uint16_t));
+                if (fi >= result.face_count) {
+                    return fail(
+                        AsphaltDuellCourseErrorCode::invalid_face_spatial_grid_ref,
+                        result.face_grid_indices_offset + i * sizeof(std::uint16_t));
+                }
+            }
+            result.has_face_grid = true;
+
+            const auto cp_offset = align_u32(
+                result.face_grid_indices_offset +
+                static_cast<std::size_t>(result.face_grid_total_refs) *
+                    sizeof(std::uint16_t));
+            if (tail_limit >= cp_offset && tail_limit - cp_offset >= 3U * word_size) {
+                result.checkpoint_header_word = read_u32_le(payload, cp_offset);
+                result.required_checkpoints =
+                    read_u32_le(payload, cp_offset + word_size);
+                result.checkpoint_segment_count =
+                    read_u32_le(payload, cp_offset + 2U * word_size);
+                result.checkpoint_segments_offset = cp_offset + 3U * word_size;
+                if (!range_fits(tail_limit, result.checkpoint_segments_offset,
+                                result.checkpoint_segment_count,
+                                checkpoint_segment_size)) {
+                    return fail(
+                        AsphaltDuellCourseErrorCode::truncated_checkpoint_segments,
+                        result.checkpoint_segments_offset);
+                }
+                const auto cpg_offset = result.checkpoint_segments_offset +
+                    static_cast<std::size_t>(result.checkpoint_segment_count) *
+                        checkpoint_segment_size;
+                if (tail_limit < cpg_offset ||
+                    tail_limit - cpg_offset < fg_header_bytes) {
+                    return fail(
+                        AsphaltDuellCourseErrorCode::truncated_checkpoint_spatial_grid,
+                        cpg_offset);
+                }
+                result.checkpoint_grid_first_refs_offset = cpg_offset;
+                result.checkpoint_grid_counts_offset =
+                    cpg_offset + gcells * word_size;
+                const auto cpg_total_offset =
+                    result.checkpoint_grid_counts_offset +
+                    gcells * sizeof(std::uint16_t);
+                result.checkpoint_grid_total_refs =
+                    read_u32_le(payload, cpg_total_offset);
+                result.checkpoint_grid_indices_offset = cpg_total_offset + word_size;
+                if (!range_fits(tail_limit, result.checkpoint_grid_indices_offset,
+                                result.checkpoint_grid_total_refs,
+                                sizeof(std::uint16_t))) {
+                    return fail(
+                        AsphaltDuellCourseErrorCode::truncated_checkpoint_spatial_grid,
+                        result.checkpoint_grid_indices_offset);
+                }
+                for (std::size_t cell = 0; cell < gcells; ++cell) {
+                    const auto first = read_u32_le(
+                        payload,
+                        result.checkpoint_grid_first_refs_offset + cell * word_size);
+                    const auto count = std::bit_cast<std::int16_t>(read_u16_le(
+                        payload, result.checkpoint_grid_counts_offset +
+                                     cell * sizeof(std::uint16_t)));
+                    if (count < 0 ||
+                        (count > 0 &&
+                         (first > result.checkpoint_grid_total_refs ||
+                          static_cast<std::size_t>(count) >
+                              result.checkpoint_grid_total_refs - first))) {
+                        return fail(AsphaltDuellCourseErrorCode::
+                                        truncated_checkpoint_spatial_grid,
+                                    result.checkpoint_grid_first_refs_offset +
+                                        cell * word_size);
+                    }
+                }
+                for (std::size_t i = 0; i < result.checkpoint_grid_total_refs;
+                     ++i) {
+                    const auto si = read_u16_le(
+                        payload,
+                        result.checkpoint_grid_indices_offset +
+                            i * sizeof(std::uint16_t));
+                    if (si >= result.checkpoint_segment_count) {
+                        return fail(AsphaltDuellCourseErrorCode::
+                                        invalid_checkpoint_spatial_grid_ref,
+                                    result.checkpoint_grid_indices_offset +
+                                        i * sizeof(std::uint16_t));
+                    }
+                }
+                result.has_checkpoint_tail = true;
             }
         }
     }

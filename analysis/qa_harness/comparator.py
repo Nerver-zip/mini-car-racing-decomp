@@ -363,6 +363,10 @@ def compare_runs(
                     "orig_input_steer": orig_steer,
                     "native_input_steer": n.input_steering,
                     "native_grip": n.grip,
+                    "orig_health": o.current_health,
+                    "native_health": n.health,
+                    "orig_layer": o.current_layer,
+                    "native_layer": n.layer,
                 })
             per_tick_rows.append(row)
 

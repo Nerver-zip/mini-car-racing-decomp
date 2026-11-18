@@ -77,11 +77,15 @@ void write_telemetry(std::ostream& out,
         << state.pos_x << ',' << state.pos_y << ',' << state.pos_z << ','
         << state.vel_x << ',' << state.vel_y << ',' << state.vel_z << ','
         << state.yaw << ',' << state.pitch << ',' << state.roll << ','
-        << state.speed << ',' << state.grip_state << ','
+        << state.speed << ',' << static_cast<unsigned>(state.grip_state) << ','
         << static_cast<unsigned>(state.contact_state) << ','
         << state.face_id << ',' << state.surface_index << ','
         << (state.barrier_collided_this_tick ? 1 : 0) << ','
-        << skidmarks.segments().size() << '\n';
+        << skidmarks.segments().size() << ','
+        << state.current_health << ',' << state.max_health << ','
+        << state.current_layer << ',' << (state.car_active ? 1 : 0) << ','
+        << state.respawn_timer << ',' << state.booster_timer << ','
+        << static_cast<unsigned>(state.oil_spin_active) << '\n';
     if (!out) throw std::runtime_error("failed writing original drive telemetry");
 }
 
@@ -155,7 +159,9 @@ int run_native_original_drive_loop(
         }
         telemetry << "tick,input_steering,input_throttle,pos_x,pos_y,pos_z,"
                      "vel_x,vel_y,vel_z,yaw,pitch,roll,speed,grip,contact,"
-                     "face_id,surface_index,barrier_collision,skid_segments\n";
+                     "face_id,surface_index,barrier_collision,skid_segments,"
+                     "health,max_health,layer,car_active,respawn_timer,"
+                     "booster_timer,oil_spin_active\n";
     }
 
     simulation::FixedStepClock clock;
