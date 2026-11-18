@@ -406,6 +406,20 @@ int run_native_original_drive_loop(
             title << "Asphalt Duell Original Drive | speed "
                   << std::fixed << std::setprecision(2) << state.speed_2d
                   << " | tick " << state.tick;
+            if (session) {
+                // HUD data model (no original HUD layout recovered yet): race time
+                // in the time-table format and the gantry lamp state.
+                const auto text = simulation::format_original_race_time(
+                    session->driver().total_ticks);
+                const auto lamps = session->lamps();
+                title << " | " << text.data() << " lamps="
+                      << ((lamps & simulation::kLampRed) ? 'R' : '-')
+                      << ((lamps & simulation::kLampYellow) ? 'Y' : '-')
+                      << ((lamps & simulation::kLampGreen) ? 'G' : '-')
+                      << " lap " << std::max(0, session->driver().laps_started)
+                      << '/' << session->config().laps
+                      << (session->driver().destroyed_count > 0 ? " DESTROYED" : "");
+            }
             (void)SDL_SetWindowTitle(window, title.str().c_str());
         }
         callbacks.render(state, skidmarks);

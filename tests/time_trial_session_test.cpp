@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 
 using namespace mcr::simulation;
 
@@ -74,6 +75,28 @@ void test_countdown_stage_schedule() {
     CHECK(t.driver().lap_ticks == 1 && t.driver().total_ticks == 1);
 }
 
+void test_lamps_and_time_format() {
+    TimeTrialSession s(make_config());
+    auto car = make_car(-5.0);
+    for (int k = 0; k < 1202; ++k) {
+        tick(s, car);
+        if (k == 118) CHECK(s.lamps() == 0U);
+        if (k == 119) CHECK(s.lamps() == kLampRed);
+        if (k == 239) CHECK(s.lamps() == (kLampRed | kLampYellow));
+        if (k == 359) CHECK(s.lamps() == kLampGreen);
+        if (k == 1198) CHECK(s.lamps() == kLampGreen);
+        if (k == 1199) CHECK(s.lamps() == 0U);  // countdown retired (stage -1)
+    }
+    const auto t0 = format_original_race_time(0);
+    CHECK(std::string(t0.data()) == "00:00:00");
+    // 120 ticks = 1.00 s; 125 ticks = 1.04 s (125 * 100 / 120 = 104 cs).
+    CHECK(std::string(format_original_race_time(120).data()) == "00:01:00");
+    CHECK(std::string(format_original_race_time(125).data()) == "00:01:04");
+    // 7320 ticks = 61.00 s -> 01:01:00.
+    CHECK(std::string(format_original_race_time(7320).data()) == "01:01:00");
+    CHECK(std::string(format_original_race_time(-5).data()) == "00:00:00");
+}
+
 void test_false_start_destroys_and_pins_respawn() {
     TimeTrialSession s(make_config());
     auto car = make_car(-0.5);
@@ -143,6 +166,7 @@ void test_finish_locks_controls() {
 
 int main() {
     test_finish_locks_controls();
+    test_lamps_and_time_format();
     test_countdown_stage_schedule();
     test_false_start_destroys_and_pins_respawn();
     test_valid_start_after_green();

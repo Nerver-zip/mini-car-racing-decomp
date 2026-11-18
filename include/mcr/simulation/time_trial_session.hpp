@@ -41,6 +41,43 @@ inline constexpr float kRespawnLift = 0.2F;              // 0x45c4d0 (double of 
 inline constexpr std::int32_t kHudEventDestroyed = 7;    // FUN_0040eb50(7)
 inline constexpr std::int32_t kHudEventFalseStart = 8;   // FUN_0040eb50(8)
 
+// Starting-light lamps shown on each gantry (FUN_00421170 0x421170..0x421236,
+// returns for stage < 1): stage 1 red; stage 2 red + yellow; stage >= 3 green
+// only (red and yellow are skipped once stage > 2).
+inline constexpr std::uint8_t kLampRed = 1U;
+inline constexpr std::uint8_t kLampYellow = 2U;
+inline constexpr std::uint8_t kLampGreen = 4U;
+
+[[nodiscard]] constexpr std::uint8_t lamps_for_stage(std::int32_t stage) noexcept {
+    if (stage < 1) return 0U;
+    if (stage == 1) return kLampRed;
+    if (stage == 2) return static_cast<std::uint8_t>(kLampRed | kLampYellow);
+    return kLampGreen;
+}
+
+// Time table text (`0x405b00..0x405be4`, format string `"%02d:%02d:%02d"` at
+// 0x46105c): centiseconds = ticks * 100 / 120, shown as minutes:seconds:hundredths.
+// The in-race HUD timer's own format has not been located; this is the format
+// the original uses for recorded times.
+[[nodiscard]] inline std::array<char, 16U> format_original_race_time(
+    std::int32_t ticks) noexcept {
+    const std::int64_t clamped = ticks < 0 ? 0 : ticks;
+    const std::int64_t centis = clamped * 100 / 120;
+    const std::int64_t total_seconds = centis / 100;
+    std::array<char, 16U> text{};
+    const auto two = [](std::int64_t v, char* out) {
+        out[0] = static_cast<char>('0' + (v / 10) % 10);
+        out[1] = static_cast<char>('0' + v % 10);
+    };
+    two(total_seconds / 60, &text[0]);
+    text[2] = ':';
+    two(total_seconds % 60, &text[3]);
+    text[5] = ':';
+    two(centis % 100, &text[6]);
+    text[8] = '\0';
+    return text;
+}
+
 struct TimeTrialSegment {
     float x0{}, y0{}, x1{}, y1{};
     std::int16_t checkpoint_index{};
@@ -111,6 +148,7 @@ public:
         return stage_ >= kCountdownGreenStage || stage_ < 0;
     }
     [[nodiscard]] bool lamp_flag() const noexcept { return lamp_flag_; }  // +0x410d2
+    [[nodiscard]] std::uint8_t lamps() const noexcept { return lamps_for_stage(stage_); }
     [[nodiscard]] bool go_signal() const noexcept { return go_signal_; }  // +0x2b244
     [[nodiscard]] const TimeTrialDriverState& driver() const noexcept { return driver_; }
     // `+0xad3` (0x4084e1..0x408521): once the final lap has been started and

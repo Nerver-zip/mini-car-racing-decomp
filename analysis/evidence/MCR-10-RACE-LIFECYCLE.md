@@ -298,3 +298,20 @@ patterns on course 26, the straight run on course 32) could not reach one
 without hitting barriers first. Unit test: `original_physics_test`
 (direction/steering forcing only). Regressions: courses 8, 23, 24 captures
 still match on pose.
+
+## HUD data model: starting lamps and time text (static; rendering not done)
+
+- `FUN_00421170` (`0x421170..0x421236`) draws nothing for stage < 1 and
+  otherwise, per gantry set (stride `0x24`, points red `+0`, yellow `+0xc`,
+  green `+0x18`): stage 1 red, stage 2 red + yellow, stage >= 3 green only.
+  Native: `lamps_for_stage` / `TimeTrialSession::lamps()` (test: lamps empty
+  until record 118, red at 119, red+yellow at 239, green from 359 until the
+  countdown retires at 1199).
+- Time text: the best-time table formatter (`0x405b00..0x405be4`) turns
+  `ticks * 100 / 120` centiseconds into `"%02d:%02d:%02d"` (format string at
+  `0x46105c`) as minutes:seconds:hundredths. Native:
+  `format_original_race_time`, shown with the lap counter and a DESTROYED tag
+  in the viewer window title when `--time-trial` is on. The in-race HUD timer's
+  screen position, font and format were not located, and no lamp or minimap
+  sprites are drawn: pixel-level HUD, the explosion effect and the minimap
+  remain UNIMPLEMENTED.
