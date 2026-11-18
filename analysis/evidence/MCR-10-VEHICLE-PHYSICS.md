@@ -461,3 +461,26 @@ The longitudinal difference of about 0.04 that appears one tick later (tick
 199: original -1.5219, native -1.4788) is still unexplained; the previous
 "friction onset" note above is superseded: `+0x8ac/+0x8b0` are floats (slope
 magnitude/azimuth), so the QA `sliding` field is a misread of those bits.
+
+## Vehicle attribute dataflow (GOAL.md section 4), verified on all eight models
+
+Native chain: DAT/attribute row -> `OriginalVehicleParameters::from_model_index`
+(Time Trial upgrade setting engine +2, tires +2, armor +0) -> `step_original_vehicle`.
+Runtime consumers, each checked against original captures
+(`analysis/raw/qa-harness/batch-*`, isolated Wine, models 0..7):
+
+| Attribute | Runtime field | Consumer | Evidence |
+| --- | --- | --- | --- |
+| Speed (drive power) | `top_speed = row * 1.17^2` | forward drive `dv = (throttle * top_speed + slope) / 120`; `nominal_speed` (400-tick simulation * 1.05) feeds the steering attenuation and the collision-damage divisor | Straight launches on models 5, 3, 1 and turns on 0, 7, 4, 6 match pose/speed to <= 1e-5 |
+| Acceleration | `base_accel * 0.85^2 * 1.23^2` | becomes `max_lat_accel`, the grip/slide threshold (lateral dv per tick) | all of the above (grip changes land on the same ticks) |
+| Traction | surface `traction_factor` * `max_lat_accel` | `lat_threshold` and lateral friction | off-road factors checked in `original_physics_test`; original off-road capture still missing |
+| Armor | `max_health = (armor_units + armor_upgrade) * 20` | health `+0x908` reset value (`FUN_0040ab00`), collision damage target | runtime `max_health` equals native for all eight models: 60, 60, 80, 100, 100, 80, 80, 80 (rows 0..7) |
+| Drag / rolling | `k_drag`, `k_roll` | cubic drag `FUN_00408590` `0x408c28` | same captures |
+| Steering | `steer_sensitivity` | `delta`, with speed attenuation `0.5..1.2` | same captures |
+| Model geometry | DAT bounds | `+0x7e0/+0x7e4` barrier ellipse, `+0x80c` start offset, probe extent | wall-hit captures (rows 2 and 7) |
+
+Limits: only the Quick Race / Time Trial upgrade setting (+0/+2/+2) was captured;
+upgrade levels 0-5 for every row, a UI-bar-to-physics comparison, and the
+meaning of "traction" as a selection-screen stat versus `max_lat_accel` are
+UNVERIFIED. No armor-dependent damage reduction was found: damage depends on
+speed, impact angle and `nominal_speed`, while armor only scales total health.
