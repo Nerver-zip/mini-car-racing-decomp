@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-18** during **MCR-10 Time Trial race lifecycle (countdown, false start, respawn)**.
+Last updated **2026-11-18** after the `/goal` run on **MCR-10 Time Trial** was interrupted by a usage limit (see "Interrupted goal status").
 
 ## Canonical reference
 
@@ -23,9 +23,65 @@ Asphalt Duell only, hash-pinned:
 eGames Mini Car Racing remains out of scope
 ([ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md)).
 
+## Interrupted goal status (GOAL.md MCR-10, as of commit `b66fafe`)
+
+Branch `mcr-10a-dynamics-foundation`, 73 commits ahead of `main`, clean tree. Work was
+done in two stages: an earlier Gemini session (start grid, QA integration, countdown/false
+start/respawn, barrier damage) and a Claude `/goal` run ("continue from where gemini
+stopped") that ended at the 5-hour limit at 12:38 UTC. Last verified locally: dev 47/47,
+core 43/43 tests. Per-outcome detail: [Time Trial report](MCR-10-TIME-TRIAL-REPORT.md).
+
+**GOAL.md section 14 vs. state** (V = verified against original captures):
+
+| Section 14 outcome | State |
+| --- | --- |
+| Countdown and lights; valid/false start | V logic and timing (course 0, row 2; all 35 courses reproduce the false start); lamp sprite approximate |
+| Destruction and damage | Damage, respawn timer and pose V; explosion visual is a frame-fitted 2D overlay, original renderer code **not located** |
+| Speed/accel/traction/armor dataflow | V at Time Trial upgrade levels (engine +2, tires +2, armor +0); other levels formula-only, unreachable in this mode |
+| Off-road slowdown | V on class 1 (courses 8, 23); face flag 2 shows no effect on course 0; snow/water themes unmeasured |
+| Green/red boosters | V (courses 20, 23) |
+| Oil, glue, type-2 and type-5 hazards | Effects V per record type; in-game names inferred from sprite appearance, not read from the binary; glue on one record only |
+| Ramp, jump, landing | Partially V; course 24 left-turn capture keeps a 1-tick grip delay and a speed sign flip |
+| No layer teleport at crossings | V on one case only (course 11 straight launch under an overpass, 240 ticks). GOAL.md lists six acceptance cases and calls this a hard blocker; ramp ascent, elevated-road travel and repeated crossings are not demonstrated |
+| Collisions | V for barriers (courses 0, 24); trackside obstacles, high-speed and height-aware cases not covered |
+| Drifting wheel effect / light smoke | Wheel steer amplification only; the smoke effect of GOAL.md section 9 is **not investigated** |
+| Minimap | Outline decoded and drawn, car marker approximated from a fitted transform; not pixel-compared |
+| Timer and completion | Format, lap/finish, lock and post-finish braking V on a 3468-tick one-lap capture (official `compare` MATCH); lap total read as 1 on course 0 only |
+| HUD | Digits (resources 198-217) and `BZ:` label (252) decoded from the DAT; `LAP` label, colons, status bar, event banners still placeholders or absent |
+| Differential QA | Delivered (scenarios, `finish_lock` replay event) |
+
+**Where it stopped.** The last 15 turns (about 12:07-12:38 UTC) were a HUD/explosion sprite
+hunt: font resources, widget path, DAT image survey, digit decoding, banner resources
+233-252, then the banner-to-event slot hypothesis (`FUN_0040eb50`, resource 250 for
+`Fehlstart!`). The hypothesis is **unverified**: no original frame shows a banner.
+
+**Was it looping?** Partly. The gameplay mechanics were not looped on; they closed with
+captures. The `/goal` stop condition ("section 14 satisfied") could never turn true because
+visual items remained, so every pause ended with "section 14 is still not satisfied" and
+re-triggered work. The agent also said several times it would stop rather than start an
+open-ended search, then did so one commit later. Two earlier diagnoses were wrong and later
+corrected (late-lap drift "chaos"; `FUN_0040c840`/`FUN_0040d380` as explosion code). Items
+that are hard blocked rather than looping: the explosion renderer, the `LAP` label and
+colon sprites, and any banner-order check, all need original frames taken with the HUD
+visible (the QA frames are pre-HUD) or REA tracing of the render path.
+
+**Still open, by priority**
+1. Multilayer acceptance cases 2-6 of GOAL.md section 7 (hard blocker); ramp-up, elevated travel, repeated crossings, face/layer/contact state records.
+2. Smoke/drift effect (GOAL section 9): not started.
+3. Collision coverage: obstacles, high speed, jump landing, elevated structures.
+4. Landing grip-delay and speed-sign discrepancy on course 24.
+5. Cross-course/model verification of the Time Trial session (lap total, courses/rows beyond those captured); glue on a second record.
+6. Visuals: explosion renderer, `LAP`/colon sprites, status bar, banner mapping (needs a HUD-visible original capture), minimap marker compare.
+7. Unmodelled mine/control-malfunction status (kinds 0-2; unreachable from course records, spawn sources untraced).
+8. Deliverables not yet produced: visual before/after comparisons, per-attribute runtime-consumer account, manual test commands for the owner, PR/draft state check.
+
+**Suggested next step.** Drop the unsatisfiable stop condition. Re-scope the goal to item 1
+(the stated hard blocker), then item 2, and treat the visual items as a separate
+approved-capture task.
+
 ## Current state
 
-- **MCR-10 race lifecycle (opt-in `mcr_race_viewer --drive --time-trial [--time-trial-laps N]`):** `TimeTrialSession` (`src/simulation/time_trial_session.cpp`) reconstructs `FUN_00420fb0` countdown stages (ticks 120/240/360 to green), the start-line false-start rule (a probe crossing a kind-2 checkpoint segment while stage <= 2 applies 1,000,000 damage via `FUN_0040ef00`; the respawn timer stays pinned at 120 until green), `FUN_0040d380` destruction, `FUN_0040ab00` respawn on the last crossed segment, lap counting and the post-finish control lock. Observed: destruction is triggered by crossing the line, not by throttle alone; control zeroing during the countdown is only for `[+0x16d8]==2`. All 35 courses reproduce the false start under full throttle; course 0 / model row 2 matches an original capture (crossing at sim tick 35, health `-999920`, physics frozen from tick 37). The green (type 3) and red (type 4) arrow boosters match 600-tick course-20 and 330-tick course-23 captures (push along the record direction, `FUN_00408470`/`FUN_0040e480`), the type-5 spin hazard three course-32 captures (negative, positive and zero steering at contact), and hazard types 0 and 2 course 23/24 captures; the red booster (type 4) matches a 330-tick course-23 capture; type 1 (glue, an unscaled `2 v^5` drag) matches a 624-tick course-23 capture, and a planner-routed one-lap capture confirmed the finish lock and the post-finish braking term. The post-green respawn (tick 478, gantry pose) and stage schedule also match a 720-tick original capture. **UNVERIFIED:** other courses/models against the original, the Time Trial lap count, spatial-grid candidate ordering, explosion/lamp/HUD rendering and dead-car physics. The session is rejected with replay record/playback. See [race lifecycle evidence](../analysis/evidence/MCR-10-RACE-LIFECYCLE.md). Barrier collision is verified against an original capture (course 0, model row 2, `wall_hit` scenario): damage formula, model-derived collision ellipse (`FUN_00408110` `+0x7e0/+0x7e4`) and removal of a non-original wall-drag term bring a 360-tick wall run to 5e-6 agreement; other models/courses are unverified. Next increments: starting-light and HUD rendering, explosion effect, then surfaces (oil/glue/boosters, `FUN_0040fb10` area) and barrier damage.
+- **MCR-10 race lifecycle (opt-in `mcr_race_viewer --drive --time-trial [--time-trial-laps N]`):** `TimeTrialSession` (`src/simulation/time_trial_session.cpp`) reconstructs `FUN_00420fb0` countdown stages (ticks 120/240/360 to green), the start-line false-start rule (a probe crossing a kind-2 checkpoint segment while stage <= 2 applies 1,000,000 damage via `FUN_0040ef00`; the respawn timer stays pinned at 120 until green), `FUN_0040d380` destruction, `FUN_0040ab00` respawn on the last crossed segment, lap counting and the post-finish control lock. Observed: destruction is triggered by crossing the line, not by throttle alone; control zeroing during the countdown is only for `[+0x16d8]==2`. All 35 courses reproduce the false start under full throttle; course 0 / model row 2 matches an original capture (crossing at sim tick 35, health `-999920`, physics frozen from tick 37). The green (type 3) and red (type 4) arrow boosters match 600-tick course-20 and 330-tick course-23 captures (push along the record direction, `FUN_00408470`/`FUN_0040e480`), the type-5 spin hazard three course-32 captures (negative, positive and zero steering at contact), and hazard types 0 and 2 course 23/24 captures; the red booster (type 4) matches a 330-tick course-23 capture; type 1 (glue, an unscaled `2 v^5` drag) matches a 624-tick course-23 capture, and a planner-routed one-lap capture confirmed the finish lock and the post-finish braking term. The post-green respawn (tick 478, gantry pose) and stage schedule also match a 720-tick original capture. **UNVERIFIED:** other courses/models against the original, the Time Trial lap count, spatial-grid candidate ordering, explosion/lamp/HUD rendering and dead-car physics. The session is rejected with replay record/playback. See [race lifecycle evidence](../analysis/evidence/MCR-10-RACE-LIFECYCLE.md). Barrier collision is verified against an original capture (course 0, model row 2, `wall_hit` scenario): damage formula, model-derived collision ellipse (`FUN_00408110` `+0x7e0/+0x7e4`) and removal of a non-original wall-drag term bring a 360-tick wall run to 5e-6 agreement; other models/courses are unverified. Remaining work is listed under "Interrupted goal status".
 
 - **MCR-10 barrier collision & scenery occlusion fidelity:**
   - Barrier collision in `CourseCollisionWorld::resolve_barrier_collision` (`src/simulation/original_physics.cpp`) now reconstructs canonical `FUN_00409650`: transforms the vehicle into an oriented bounding ellipse (1.5 longitudinal aspect stretch along forward heading `(fy, fx)`), evaluates candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`, `+0x8b0 = 1`).
