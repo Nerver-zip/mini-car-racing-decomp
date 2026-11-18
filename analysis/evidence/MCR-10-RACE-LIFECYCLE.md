@@ -122,3 +122,28 @@ reconstructed natively; no hazard behavior should be claimed from the
 `booster_timer` / `oil_spin_*` state fields, whose original-offset names were
 chosen by an earlier session without verification. An original QA capture
 over a course containing each record type is the next required experiment.
+
+## Barrier collision damage (implemented, formula observed, mapping partly inferred)
+
+`FUN_00409650` `0x409c21..0x409d24` (constants read from `.rdata`: `0x45c1c0 =
+0.5`, `0x45c4a0 = 1.4`, `0x45c49c = 0.45`, `0x45c39c = 10.0`):
+
+```
+n      = accumulated barrier normal (pointing into the track)
+vnr    = clamp((v . n) / |v|, -1, 0)           // pre-bounce planar velocity
+u      = clamp(-(fwd . n), 0, 0.5) + 0.5
+raw    = -(u * vnr) * |v|
+s      = clamp(raw / (+0xaa8 / 2) * 1.4 - 0.45, 0, 1)
+damage = ftol(s * 10 + 0.5)                    // FUN_0040ef00(damage, cause)
+```
+
+Native: `step_original_vehicle` subtracts that damage from `current_health` on a
+barrier hit (`src/simulation/original_physics.cpp`); regression
+`tests/original_physics_test.cpp` (head-on run costs 1..10 of 80 health, free
+driving none). Limitations: `+0xaa8` is the divisor in `speed / +0xaa8`
+(`0x408aa1`); mapping it to `OriginalVehicleParameters::nominal_speed` is
+UNVERIFIED, the hit-sound / `+0xab8` cooldown / `+0xb7c` side effects and the
+cause index are not reconstructed, and no original capture of a damaging
+barrier hit has been compared (current health is in QA telemetry, so this is
+the next check). Outside a `TimeTrialSession` health below zero does not yet
+destroy the car.

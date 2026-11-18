@@ -1360,6 +1360,24 @@ bool step_original_vehicle(
                 v_dot_n = std::clamp(v_dot_n, -1.0, 0.0);
             }
 
+            // Collision damage, FUN_00409650 0x409c21..0x409d24 (static x86;
+            // see MCR-10-RACE-LIFECYCLE.md). u = clamp(-fwd.n, 0, 0.5) + 0.5,
+            // raw = -u * (v.n/|v|) * |v|, s = clamp(raw / (+0xaa8 / 2) * 1.4
+            // - 0.45, 0, 1), damage = ftol(s * 10 + 0.5) via FUN_0040ef00.
+            // +0xaa8 is the divisor of `speed / +0xaa8` in FUN_00408590
+            // (0x408aa1), mapped here to nominal_speed (UNVERIFIED mapping).
+            if (params.nominal_speed > 0.0F) {
+                const double head_on =
+                    -(state.forward_x * nx + state.forward_y * ny);
+                const double u = std::clamp(head_on, 0.0, 0.5) + 0.5;
+                const double raw = -(u * v_dot_n) * speed;
+                const double scale = std::clamp(
+                    raw / (static_cast<double>(params.nominal_speed) * 0.5) *
+                            1.4 - 0.45, 0.0, 1.0);
+                state.current_health -=
+                    static_cast<std::int32_t>(scale * 10.0 + 0.5);
+            }
+
             const double coeff = 0.99 + 0.5 * v_dot_n;
             const double vn = state.vel_x * nx + state.vel_y * ny;
             const double vt = state.vel_y * nx - state.vel_x * ny;

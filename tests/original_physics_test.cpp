@@ -741,6 +741,34 @@ void test_offroad_themes_and_fatal_abyss() {
     assert(road_car.surface_index == 0 && offroad_car.surface_index == 1);
     assert(offroad_car.speed_2d < road_car.speed_2d * 0.85F);
 
+    // Barrier collision damage (FUN_00409650 0x409c21..0x409d24): a full-throttle
+    // head-on run into a barrier edge costs 1..10 health; free driving costs none.
+    {
+        std::vector<mcr::formats::AsphaltDuellCoursePoint> wall_verts{
+            {0.0F, -4.0F, 0.0F}, {4.0F, 4.0F, 0.0F}, {0.0F, 4.0F, 0.0F}};
+        CourseTriangleFace wall_face;
+        wall_face.vertices = {0, 2, 1};  // clockwise
+        wall_face.neighbors = {-1, 0, 0};  // edge (0,-4)->(0,4) at x = 0
+        wall_face.layer = 0;
+        const auto wall_world = CourseCollisionWorld::from_triangles(
+            wall_verts, {wall_face}, 25.0F, 0U);
+        auto wall_car = canonical_a1_initial_state();
+        wall_car.pos_x = 3.0;
+        wall_car.pos_y = 3.0;
+        wall_car.yaw = std::numbers::pi;
+        wall_car.forward_x = -1.0;
+        wall_car.forward_y = 0.0;
+        wall_car.max_health = wall_car.current_health = 80;
+        bool hit = false;
+        for (int t = 0; t < 2400 && !hit; ++t) {
+            assert(step_original_vehicle(wall_car, {0.0F, 1.0F, 0U}, params, wall_world));
+            hit = wall_car.barrier_collided_this_tick;
+            if (!hit && wall_car.current_health != 80) { std::cerr << "t=" << t << " hp=" << wall_car.current_health << " x=" << wall_car.pos_x << " y=" << wall_car.pos_y << "\n"; std::abort(); }
+        }
+        assert(hit);
+        assert(wall_car.current_health < 80 && wall_car.current_health >= 70);
+    }
+
     // Fatal abyss (0x40a5c3..0x40a637): driving off course triangles where pos_z < heightfield
     // triggers current_health = -1, whereas jumping above heightfield does not.
     std::vector<mcr::formats::AsphaltDuellCoursePoint> ledge_verts;
