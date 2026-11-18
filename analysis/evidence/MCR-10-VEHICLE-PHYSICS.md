@@ -521,5 +521,5 @@ to tick 720; ignored output `analysis/raw/qa-harness/offroad-c8/`) showed:
   values `(0.8, 0.5, 2.0)` for off-road 1 are confirmed by this capture.
 
 Not verified: the second off-road class (`flags & 2`), themes 1 and 9, the
-water/snow tables, and re-entry/destruction rules for invalid areas. Course 23
-(right) reaches off-road from tick 160 natively and is the next capture.
+water/snow tables, and re-entry/destruction rules for invalid areas. A second capture, course 23 (right, ~327 off-road
+ticks from tick 160, model 2), also matches within 1e-5 over 720 ticks.
