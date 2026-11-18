@@ -396,3 +396,40 @@ ctest --test-dir build/dev -R '^vehicle-render-data$' --output-on-failure
 Both commands passed; CTest reported `vehicle-render-data` 1/1. The zero seed
 and clipped-sample toggle now match the cited static x86 initialization and
 branch behavior. Original/native skid visual output remains unverified.
+
+## 2026-11-18 cross-course differential batch (original vs native)
+
+Seven isolated-Wine captures compared with `mcr_qa_harness.py compare` (cached
+originals under ignored `analysis/raw/qa-harness/batch-*`), 240-360 ticks each:
+c3/m5 straight, c9/m0 left turn, c14/m6 chicane, c19/m3 straight, c24/m7 left
+turn, c29/m4 chicane, c33/m1 straight. Five matched immediately; two exposed
+the telemetry sign of `+0x730` and one exposed airborne-dynamics errors.
+
+Observed and fixed:
+
+- **Signed speed.** `+0x730` is stored signed on the full-grip branch
+  (`FUN_00408590` `0x408ecc`) and unsigned on the sliding branch. Native
+  `speed` stays a magnitude; `OriginalVehicleState::speed_negative` (not in the
+  digest) records the sign and the diagnostic CSV emits it.
+- **Airborne steering.** Native zeroed steering and skipped the sliding-branch
+  yaw update while airborne. The original does neither: the only gate in the
+  `0x408982..0x40913e` path is the ground-contact byte `+0x7a5`, which zeroes
+  the smoothed throttle (`+0x898`, `0x409142`). On course 24 / model 7 the car
+  leaves the ground by 0.0015 on a slope and keeps steering; yaw, z, pitch
+  and speed now match the original through the 14-tick hop (z within 1e-4).
+- Native airborne throttle scaling (`0.1 / speed`) was replaced by zero
+  throttle drive, per `0x409142`.
+
+Still open in the same capture: after the landing at tick 198 the original
+loses speed in steps (planar velocity drops at ticks 198, 202-205, apparent
+repeated wall contacts) and native diverges from tick ~200 (speed 1.78 vs
+1.66 at tick 202). The landing velocity formula, the airborne lateral-grip
+threshold (`max_lat_accel * 0.1`, not located in the original) and the
+second wall contacts are unresolved.
+
+Booster/oil state fields (observed in `FUN_00408590` `0x408629..0x4086ed`):
+`+0x874` counts down while adding `+0x870 * forward / 120` to planar velocity
+(a timed boost; `FUN_0040b3xx` sets `+0x870 = 4.0f`), and `+0xa54` counts down
+while adding `(+0xa48, +0xa4c) / 120`; `+0x888` replaces steering with the
+spin direction `+0x88c` and scales throttle (`0x408803..0x408866`). Their
+triggers are not yet traced.

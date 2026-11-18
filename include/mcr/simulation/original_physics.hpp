@@ -235,6 +235,9 @@ struct OriginalVehicleState {
     double vel_y{};
     double vel_z{};
     double speed{};
+    // True when the full-grip branch stored a negative signed +0x730 this tick
+    // (FUN_00408590 0x408ecc); `speed` stays the magnitude. Not in the digest.
+    bool speed_negative{};
     double forward_x{1.0};
     double forward_y{};
     double forward_z{};

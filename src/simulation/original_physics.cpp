@@ -906,6 +906,7 @@ bool step_original_vehicle(
     state.speed = std::sqrt(state.vel_x * state.vel_x +
                             state.vel_y * state.vel_y +
                             state.vel_z * state.vel_z);
+    state.speed_negative = false;
 
     double lat_threshold = 0.0;
     if (state.recovery_timer > 0) {
@@ -923,12 +924,7 @@ bool step_original_vehicle(
             params.max_lat_accel * static_cast<double>(surface.traction_factor);
     } else {
         lat_threshold = params.max_lat_accel * 0.1;
-        if (state.speed <= 0.05) {
-            ctrl_throttle_eff *= 20.0;
-        } else {
-            ctrl_throttle_eff *= (0.1 / state.speed);
-        }
-        ctrl_steer_eff = 0.0;
+        ctrl_throttle_eff = 0.0;  // 0x409142: contact state 0 zeroes +0x898
     }
 
     // Self-centering 1/32 quadrant snap when steering is neutral (0x408982).
@@ -1049,6 +1045,7 @@ bool step_original_vehicle(
             horiz_speed = -horiz_speed;
         }
         state.speed = std::abs(horiz_speed);
+        state.speed_negative = horiz_speed < 0.0;
         if (std::abs(delta) > 1e-7) {
             const double radius = wheelbase / delta;
             const double d_theta = (horiz_speed * dt_scale) * kInvDiv / radius;
@@ -1074,7 +1071,7 @@ bool step_original_vehicle(
         // Branch B: Sliding / Airborne dynamics (0x40913e..0x4093eb).
         // Unlike Branch A (0x408fbe), [esi+0x730] stays unsigned (state.speed >= 0);
         // reverse sign is applied once via throttle_dir ([esi+0x7a4]) at 0x4091b8.
-        if (std::abs(delta) > 1e-7 && state.airborne_flag == 0U) {
+        if (std::abs(delta) > 1e-7) {
             const double radius = wheelbase / delta;
             double d_yaw =
                 (state.speed * kInvDiv / radius) * kSlideYawMultiplier;

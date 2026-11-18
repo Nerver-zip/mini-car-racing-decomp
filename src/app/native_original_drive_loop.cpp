@@ -78,7 +78,8 @@ void write_telemetry(std::ostream& out,
         << state.pos_x << ',' << state.pos_y << ',' << state.pos_z << ','
         << state.vel_x << ',' << state.vel_y << ',' << state.vel_z << ','
         << state.yaw << ',' << state.pitch << ',' << state.roll << ','
-        << state.speed << ',' << static_cast<unsigned>(state.grip_state) << ','
+        << (state.speed_negative ? -state.speed : state.speed)  // original +0x730 is signed on the full-grip branch
+        << ',' << static_cast<unsigned>(state.grip_state) << ','
         << static_cast<unsigned>(state.contact_state) << ','
         << state.face_id << ',' << state.surface_index << ','
         << (state.barrier_collided_this_tick ? 1 : 0) << ','
