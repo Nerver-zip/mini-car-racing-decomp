@@ -69,7 +69,7 @@ typedef struct QaTelemetryRecord {
     uint8_t  grip_prev;         /* 0xd5: car+0x8b5 */
     uint8_t  skid_phases[4];    /* 0xd6: car+0xb31..0xb34 */
     uint8_t  input_mask;        /* 0xda: active QA_KEY_* mask */
-    uint8_t  reserved0;         /* 0xdb: 0 */
+    uint8_t  reserved0;         /* 0xdb: driver lap total car+0xac8 (clamped) */
     int32_t  camera_x;          /* 0xdc: engine_root+0xbfb8+0x3d8 */
     int32_t  camera_y;          /* 0xe0: engine_root+0xbfb8+0x3e8 */
     uint32_t sim_tick_index;    /* 0xe4: unfrozen driving tick index (UINT32_MAX during countdown) */
@@ -83,7 +83,7 @@ typedef struct QaTelemetryRecord {
     int16_t  booster_timer;     /* 0xf8: car+0x874 */
     int16_t  max_health;        /* 0xfa: car+0x904 */
     int16_t  oil_spin_timer;    /* 0xfc: car+0x890 */
-    int16_t  reserved1;         /* 0xfe: 0 */
+    int16_t  reserved1;         /* 0xfe: coordinator lap total coord+0x41420 */
 } QaTelemetryRecord;
 #pragma pack(pop)
 

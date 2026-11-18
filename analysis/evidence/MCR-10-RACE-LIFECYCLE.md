@@ -324,7 +324,7 @@ still match on pose.
   (`0x422967`). The Time Trial lap count is therefore a setup value carried in
   the setup structure, not a constant in the race code. Its default/menu
   source was not traced and no original run was long enough to complete a lap,
-  so `--time-trial-laps` (default 3) remains an UNVERIFIED stand-in.
+  so `--time-trial-laps` (default 3) remains an UNVERIFIED stand-in. **Update:** see "Time Trial lap total = 1" below.
 - **Upgrade levels.** Every cached original capture (eight vehicle rows, 15+
   captures at the harness's Zeitfahren route) matches native only with the
   Time Trial setting engine +2 / tires +2 / armor +0 (`from_model_index`
@@ -555,3 +555,17 @@ zero steering (`zero`) (`analysis/raw/qa-harness/spin-c32-pos`, `spin-c32-zero`)
 0 when the record is left. Native matches both runs completely (pose, speed and yaw;
 peak position error 3.5e-4 at tick 604). Together with the negative-steering run
 (`haz-c32-t5`) all three direction branches are verified for this record.
+
+
+### Time Trial lap total = 1 (runtime memory read)
+
+The QA shim now reports `coord+0x41420` in `reserved1` and the driver copy `car+0xac8`
+in `reserved0` of every telemetry record. An original idle Zeitfahren run on course 0
+(`capture-original --scenario idle_start --rebuild-shim`, `analysis/raw/qa-harness/lap-probe`)
+reads **1 and 1** in all 120 records, with `completed_laps` (ac4) at -1/0 before the
+first start-line crossing. The Time Trial therefore ends after a single lap: the lap
+counter reaches `+0xac8` at the second start-line crossing with all checkpoints passed.
+The viewer default `--time-trial-laps` is now 1. Observed for one course/model on the
+standard Zeitfahren route; whether other tracks change the value is unverified. The post-finish
+braking term (`+0xad3`) still has no capture, but with one lap a finishing capture is
+now short enough to attempt.

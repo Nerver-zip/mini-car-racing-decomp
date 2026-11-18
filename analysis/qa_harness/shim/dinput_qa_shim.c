@@ -69,6 +69,8 @@ typedef char* LPSTR;
 #define OFF_COORD_PARTICIPANTS   0x41000U
 #define OFF_COORD_COUNTDOWN      0x41078U
 #define OFF_COORD_COURSE_ID      0x414B0U
+#define OFF_COORD_LAP_TOTAL      0x41420U
+#define OFF_CAR_LAP_TOTAL        0x00AC8U
 
 #define OFF_DDRAW_CAM_X          0x003D8U
 #define OFF_DDRAW_CAM_Y          0x003E8U
@@ -780,7 +782,13 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
         rec.booster_timer = (int16_t)(btimer < -32768 ? -32768 : (btimer > 32767 ? 32767 : btimer));
         rec.max_health = (int16_t)(mhealth < -32768 ? -32768 : (mhealth > 32767 ? 32767 : mhealth));
         rec.oil_spin_timer = (int16_t)(otimer < -32768 ? -32768 : (otimer > 32767 ? 32767 : otimer));
-        rec.reserved1 = 0;
+        /* Lap total: coordinator +0x41420 (reserved1) and the driver copy +0xac8 (reserved0). */
+        {
+            const int32_t lap_total = rd_i32(coord, OFF_COORD_LAP_TOTAL);
+            const int32_t car_laps = rd_i32(car, OFF_CAR_LAP_TOTAL);
+            rec.reserved1 = (int16_t)(lap_total < -32768 ? -32768 : (lap_total > 32767 ? 32767 : lap_total));
+            rec.reserved0 = (uint8_t)(car_laps < 0 ? 0 : (car_laps > 255 ? 255 : car_laps));
+        }
     }
 
     uint16_t flags = 0U;

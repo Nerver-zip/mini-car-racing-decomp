@@ -115,7 +115,7 @@ struct Options {
     std::int32_t projected_culling_mode{1};
     bool drive_mode{};
     bool time_trial{};
-    std::size_t time_trial_laps{3};  // Time Trial lap count is UNVERIFIED
+    std::size_t time_trial_laps{1};  // observed in the original Time Trial: [coord+0x41420] = 1
     bool legacy_drive_mode{};
     bool drive_diagnostics{};
     int width{1280};
