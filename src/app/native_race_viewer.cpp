@@ -1326,10 +1326,16 @@ int run(const Options& options) {
                     render::hud_draw_text(composited_raster_pixels, rw, rh, 40, 1, 3.6, 4.7,
                                           19.0, lap_digit, white);
                     if (hud_minimap) {
+                        const double msx = 108.0 / hud_minimap->width;
+                        const double msy = 122.0 / hud_minimap->height;
                         render::hud_draw_minimap(composited_raster_pixels, rw, rh, 15, 15,
-                                                 108.0 / hud_minimap->width,
-                                                 122.0 / hud_minimap->height,
-                                                 *hud_minimap, white);
+                                                 msx, msy, *hud_minimap, white);
+                        const auto marker = formats::course_minimap_position(
+                            active_state.pos_x, active_state.pos_y,
+                            course.payload.minimap_world_scale());
+                        render::hud_draw_disc(composited_raster_pixels, rw, rh,
+                                              15 + marker.x * msx, 15 + marker.y * msy, 3.0,
+                                              render::hud_rgb565(200, 225, 20));
                     }
                     const auto time_text = simulation::format_original_race_time(hud_time_ticks);
                     const auto best_text = simulation::format_original_race_time(0);

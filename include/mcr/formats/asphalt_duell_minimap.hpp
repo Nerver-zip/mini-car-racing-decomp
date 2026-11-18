@@ -27,4 +27,22 @@ struct CourseMinimapMask {
 [[nodiscard]] std::optional<CourseMinimapMask> decode_course_minimap_mask(
     std::span<const std::byte> slice);
 
+// World position -> minimap mask pixel (fitted, see MCR-10-RACE-LIFECYCLE.md): a 45 degree
+// rotation, y flipped, `minimap_world_scale` (5.16667) pixels per world unit, centred near
+// (75.5, 75.5). With it the Time Trial start slot of 34 of the 35 Liga courses lies within
+// 1 px of the decoded outline (mean 0.57 px); the translation is only determined to about
+// +-2 px and the exact original transform has not been located.
+struct MinimapPoint {
+    double x{};
+    double y{};
+};
+
+[[nodiscard]] inline MinimapPoint course_minimap_position(double world_x, double world_y,
+                                                          double world_scale) noexcept {
+    constexpr double c = 0.70710678118654752;  // cos(pi / 4) == sin(pi / 4)
+    const double a = world_x;
+    const double b = -world_y;
+    return {75.5 + (a * c - b * c) * world_scale, 75.5 + (a * c + b * c) * world_scale};
+}
+
 } // namespace mcr::formats

@@ -255,6 +255,22 @@ int main(int argc, char** argv) {
                 for (const auto v : mask->pixels) lit += v != 0U ? 1U : 0U;
             }
             if (!mask || lit < 50U) return fail("a course minimap did not decode to an outline");
+            // The fitted world->minimap transform puts the Time Trial start slot on the
+            // outline (<= 3 px) for every Liga course (resource ids 0..34; 34 of 35 within 1 px).
+            if (resource_id <= 34U) {
+                const auto slot = course->start_slot(1U);
+                if (!slot) return fail("a course has no Time Trial start slot");
+                const auto at = mcr::formats::course_minimap_position(
+                    slot->position.x, slot->position.y, course->minimap_world_scale());
+                double best = 1.0e9;
+                for (std::uint32_t row = 0; row < mask->height; ++row) {
+                    for (std::uint32_t col = 0; col < mask->width; ++col) {
+                        if (mask->pixels[static_cast<std::size_t>(row) * mask->width + col] == 0U) continue;
+                        best = std::min(best, std::hypot(col - at.x, row - at.y));
+                    }
+                }
+                if (best > 3.0) return fail("minimap marker transform misses the track outline");
+            }
         }
         if (course->course_theme() > 9U) {
             return fail("a course had an out-of-range theme id");

@@ -493,3 +493,19 @@ matches either way.)
 Side fix from the same captures: the full-grip `+0x730` sign flip
 (`0x408f6d..0x408fc5`) runs only when the steering angle is non-zero, so
 straight reverse driving reports a positive speed.
+
+### Minimap car marker (fitted transform)
+
+An original race screenshot shows a small yellow-green dot on the white outline
+(the car marker, about 3 px at HUD scale). The world -> minimap-mask mapping was
+fitted instead of read from the binary: over the 35 Liga courses the Time Trial
+start slot, mapped with a 45 degree rotation, y flipped, scale
+`minimap_world_scale` = 5.16667 px/unit and centre ~(75.5, 75.5), lies within
+1 px of the decoded outline on 34 courses (mean 0.57 px, versus 9.1 px for random
+transforms); the translation is only determined to about +-2 px because the start
+slots do not pin it uniquely, and the rotation fits at 0.775-0.815 rad.
+`course_minimap_position` implements it; `course-candidate-local-asset` requires
+every Liga start slot to land within 3 px of the outline. The viewer's `--time-trial`
+HUD draws the dot at the car position (checked on course 0 at tick 900: the dot
+rides the right lobe of the figure-eight). The original draws a thicker outline and
+its own sprite; those are not matched.

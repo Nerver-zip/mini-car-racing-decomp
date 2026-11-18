@@ -106,4 +106,17 @@ inline void hud_draw_minimap(std::vector<std::uint16_t>& pixels, std::size_t wid
     }
 }
 
+// Filled disc (the minimap car marker: small yellow-green dot in the original).
+inline void hud_draw_disc(std::vector<std::uint16_t>& pixels, std::size_t width,
+                          std::size_t height, double cx, double cy, double radius,
+                          std::uint16_t color) {
+    for (long y = static_cast<long>(cy - radius - 1); y <= static_cast<long>(cy + radius + 1); ++y) {
+        for (long x = static_cast<long>(cx - radius - 1); x <= static_cast<long>(cx + radius + 1); ++x) {
+            const double dx = x - cx;
+            const double dy = y - cy;
+            if (dx * dx + dy * dy <= radius * radius) hud_put(pixels, width, height, x, y, color);
+        }
+    }
+}
+
 } // namespace mcr::render
