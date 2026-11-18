@@ -765,3 +765,10 @@ is unexplained). Native now draws the HUD lap number and both time lines with th
 local DAT is present (checked visually against an original screenshot: the italic digit shapes match;
 pitch, size and colon/letter glyphs are still placeholders). The explosion sprites were not among
 resources 198..225.
+
+Follow-up 6 (resources 218..225): decoded with the same reading they are two-letter italic chunks
+`LA` (218), `ST` (219), `NL`/`AL`-like (220), `RL`/`HL`-like (221), `TH` (222) and three small marks
+(223 a dot/tick, 224 an `x`-like mark, 225 a dash). They look like pieces of status-panel words
+(for example `LAST`), not of the `LAP` or `BZ:` labels, and none is a colon. The `LAP`, `BZ` and colon
+glyph sprites are therefore still unlocated (the HUD keeps 5x7 placeholders for them), and the
+explosion sprites are not in resources 198..225 either.
