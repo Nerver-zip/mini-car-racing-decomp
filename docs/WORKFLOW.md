@@ -163,6 +163,11 @@ considered the game process; Wine may list it only as an unnamed Explorer
 child. The result is runtime evidence for that selected vehicle/course, not a
 viewer-visibility or image-parity result.
 
+For deterministic 120 Hz Original-vs-Native differential comparison, frame-locked
+pre-HUD captures, and interactive chunked agent play inside the same isolated
+Xvfb/bubblewrap sandbox, see [QA-HARNESS.md](QA-HARNESS.md) and
+`analysis/scripts/mcr_qa_harness.py`.
+
 ```sh
 python3 analysis/scripts/probe_mcr06_race_visibility.py \
   --iso '/path/to/ISO mount' --course desert --select-row 2 \

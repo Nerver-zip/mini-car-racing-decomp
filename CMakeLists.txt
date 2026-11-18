@@ -456,6 +456,15 @@ if(MCR_BUILD_TESTS)
       add_test(NAME docs-validator-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_check_docs.py")
+      add_test(NAME qa-harness-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qa_harness.py")
+      add_test(NAME qa-harness-local-integration
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qa_harness_integration.py"
+                --ctest-skip-77)
+      set_tests_properties(qa-harness-local-integration
+        PROPERTIES SKIP_RETURN_CODE 77)
       if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_test(NAME headless-runner-safety
           COMMAND "${Python3_EXECUTABLE}"

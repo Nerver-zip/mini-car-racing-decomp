@@ -106,6 +106,62 @@ class CheckDocsTest(unittest.TestCase):
         errors = "\n".join(check_docs.check(Path(r.name)))
         self.assertIn("does not link to docs/ORPHAN.md", errors)
 
+    def test_valid_skill_md_and_reference_passes(self):
+        r = good_repo()
+        self.addCleanup(r.cleanup)
+        r.write(
+            ".agents/skills/demo-skill/SKILL.md",
+            "---\n"
+            "name: demo-skill\n"
+            "description: >-\n"
+            "  Run deterministic checks and compare traces across builds.\n"
+            "metadata:\n"
+            "  author: test\n"
+            "---\n\n# Demo\n\nSee [schema](references/SCHEMA.md).\n",
+        )
+        r.write(
+            ".agents/skills/demo-skill/references/SCHEMA.md",
+            doc(title="Schema", category="specification", body="# Schema\n"),
+        )
+        self.assertEqual(check_docs.check(Path(r.name)), [])
+
+    def test_skill_md_name_mismatch_fails(self):
+        r = good_repo()
+        self.addCleanup(r.cleanup)
+        r.write(
+            ".agents/skills/demo-skill/SKILL.md",
+            "---\n"
+            "name: wrong-name\n"
+            'description: "Long enough description for testing directory mismatch."\n'
+            "---\n\n# Demo\n",
+        )
+        errors = "\n".join(check_docs.check(Path(r.name)))
+        self.assertIn("must match directory 'demo-skill'", errors)
+
+    def test_skill_md_missing_description_fails(self):
+        r = good_repo()
+        self.addCleanup(r.cleanup)
+        r.write(
+            ".agents/skills/demo-skill/SKILL.md",
+            "---\nname: demo-skill\n---\n\n# Demo\n",
+        )
+        errors = "\n".join(check_docs.check(Path(r.name)))
+        self.assertIn("missing skill frontmatter field 'description'", errors)
+
+    def test_skill_md_unknown_field_fails(self):
+        r = good_repo()
+        self.addCleanup(r.cleanup)
+        r.write(
+            ".agents/skills/demo-skill/SKILL.md",
+            "---\n"
+            "name: demo-skill\n"
+            'description: "Valid description length for skill validation tests."\n'
+            "category: guide\n"
+            "---\n\n# Demo\n",
+        )
+        errors = "\n".join(check_docs.check(Path(r.name)))
+        self.assertIn("unknown skill frontmatter field 'category'", errors)
+
 
 if __name__ == "__main__":
     unittest.main()

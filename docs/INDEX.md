@@ -60,8 +60,17 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [WORKFLOW.md](WORKFLOW.md) | REA/Ghidra workflow, isolated runtime, low-level reconstruction rules. |
+| [QA-HARNESS.md](QA-HARNESS.md) | Deterministic PE32 `dinput.dll` QA harness, scenarios, interactive play, Native diffing. |
 | [analysis/evidence/TEMPLATE.md](../analysis/evidence/TEMPLATE.md) | Template for an evidence note. |
 | [analysis/baselines/README.md](../analysis/baselines/README.md) | Where baseline scenario descriptions go. |
+
+### Local workspace agent skills
+
+| Skill | Purpose |
+| --- | --- |
+| [qa-differential-harness](../.agents/skills/qa-differential-harness/SKILL.md) | Batch Original-vs-Native comparison and fast `<5s` cached re-comparison ([schema](../.agents/skills/qa-differential-harness/references/TELEMETRY-SCHEMA.md)). |
+| [agent-race-play](../.agents/skills/agent-race-play/SKILL.md) | Paused 120 Hz chunked interactive Wine play and live inspection. |
+| [reconstruct-subsystem](../.agents/skills/reconstruct-subsystem/SKILL.md) | End-to-end subsystem reconstruction loop using differential QA. |
 
 ## Binary formats
 
@@ -113,6 +122,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-08-RACE-SCENE.md](../analysis/evidence/MCR-08-RACE-SCENE.md) | Race-scene composition evidence, integration plan, and remaining camera and pose questions. |
 | [analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md) | Pinned-binary input/update path, bounded original A1 observation, native driving/replay, and approximation boundary. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
+| [analysis/evidence/QA-DIFFERENTIAL-HARNESS.md](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md) | Canonical `75df2508...` PE hook signatures, telemetry offsets, and differential QA validation. |
 
 ## Architecture decisions
 

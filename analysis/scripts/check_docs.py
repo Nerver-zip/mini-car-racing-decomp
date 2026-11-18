@@ -33,8 +33,13 @@ CATEGORIES = {
 }
 STATUSES = {"current", "historical", "superseded", "in-progress"}
 REQUIRED = ("title", "summary", "category", "status", "tags")
+SKILL_REQUIRED = ("name", "description")
+SKILL_ALLOWED = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 INDEX = "docs/INDEX.md"
 _STEM = re.compile(r"[A-Z0-9_-]+")
+_SKILL_MD = re.compile(r"^\.(?:agents|claude)/skills/([a-z0-9-]+)/SKILL\.md$")
+_SKILL_REF = re.compile(r"^\.(?:agents|claude)/skills/([a-z0-9-]+)/references/[A-Z0-9_-]+\.md$")
+_SKILL_NAME = re.compile(r"[a-z0-9-]+")
 _LINK = re.compile(r"(?<!!)\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 
@@ -69,16 +74,45 @@ def split_frontmatter(text: str) -> tuple[list[str] | None, str]:
     return None, text
 
 
-def parse_frontmatter(block: list[str]) -> tuple[dict, list[str]]:
+def parse_frontmatter(
+    block: list[str],
+    allow_block_scalars: bool = False,
+    allow_mappings: set[str] | None = None,
+) -> tuple[dict, list[str]]:
     """Parse the restricted schema: scalar keys plus a ``tags`` list."""
     data: dict = {}
     errors: list[str] = []
     key = None
+    mapping_key: str | None = None
+    block_key: str | None = None
+    block_style = ""
+    block_lines: list[str] = []
+
+    def flush_block() -> None:
+        nonlocal block_key, block_style, block_lines
+        if block_key is None:
+            return
+        sep = " " if block_style.startswith(">") else "\n"
+        data[block_key] = sep.join(line.strip() for line in block_lines).strip()
+        block_key = None
+        block_style = ""
+        block_lines = []
+
     for raw in block:
+        if block_key is not None:
+            if not raw.strip():
+                block_lines.append("")
+                continue
+            if raw.startswith(" "):
+                block_lines.append(raw)
+                continue
+            flush_block()
+
         if not raw.strip():
             continue
-        m = re.fullmatch(r"([a-z]+):(?:\s+(.*))?", raw.rstrip())
+        m = re.fullmatch(r"([a-z][a-z0-9-]*):(?:\s+(.*))?", raw.rstrip())
         if m and not raw.startswith(" "):
+            mapping_key = None
             key, value = m.group(1), m.group(2)
             if key in data:
                 errors.append(f"duplicate key '{key}'")
@@ -86,6 +120,16 @@ def parse_frontmatter(block: list[str]) -> tuple[dict, list[str]]:
                 if value:
                     errors.append("tags must be a block list")
                 data[key] = []
+            elif allow_mappings and key in allow_mappings:
+                if value:
+                    errors.append(f"mapping key '{key}' must have nested entries")
+                data[key] = {}
+                mapping_key = key
+            elif allow_block_scalars and value in {"|", "|-", ">", ">-"}:
+                block_key = key
+                block_style = value
+                block_lines = []
+                data[key] = ""
             elif value is None:
                 errors.append(f"key '{key}' has no value")
                 data[key] = ""
@@ -105,8 +149,41 @@ def parse_frontmatter(block: list[str]) -> tuple[dict, list[str]]:
         if item and key == "tags":
             data["tags"].append(item.group(1).strip())
             continue
+        if mapping_key is not None and raw.startswith(" "):
+            sub = re.fullmatch(r"\s+([A-Za-z0-9_.-]+):\s*(.*)", raw.rstrip())
+            if sub:
+                data[mapping_key][sub.group(1)] = sub.group(2).strip().strip('"')
+                continue
         errors.append(f"unparseable frontmatter line: {raw!r}")
+    flush_block()
     return data, errors
+
+
+def validate_skill_frontmatter(path: str, expected_name: str, text: str) -> list[str]:
+    block, _ = split_frontmatter(text)
+    if block is None:
+        return [f"{path}: missing YAML frontmatter"]
+    data, errs = parse_frontmatter(
+        block, allow_block_scalars=True, allow_mappings={"metadata"}
+    )
+    out = [f"{path}: {e}" for e in errs]
+    for field in SKILL_REQUIRED:
+        if field not in data:
+            out.append(f"{path}: missing skill frontmatter field '{field}'")
+    for field in data:
+        if field not in SKILL_ALLOWED:
+            out.append(f"{path}: unknown skill frontmatter field '{field}'")
+    name = data.get("name", "")
+    if "name" in data:
+        if not _SKILL_NAME.fullmatch(name):
+            out.append(f"{path}: skill name '{name}' must match [a-z0-9-]+")
+        elif name != expected_name:
+            out.append(
+                f"{path}: skill name '{name}' must match directory '{expected_name}'"
+            )
+    if "description" in data and len(data["description"].strip()) < 40:
+        out.append(f"{path}: skill description too short to be useful")
+    return out
 
 
 def validate_frontmatter(path: str, text: str) -> list[str]:
@@ -199,6 +276,10 @@ def check_links(root: Path, path: str, text: str, tracked: set[str],
     return errors, linked
 
 
+def is_skill_doc(path: str) -> bool:
+    return bool(_SKILL_MD.fullmatch(path) or _SKILL_REF.fullmatch(path))
+
+
 def check(root: Path) -> list[str]:
     files = tracked_files(root)
     tracked = set(files)
@@ -213,7 +294,10 @@ def check(root: Path) -> list[str]:
         if not (name.endswith(".md") and _STEM.fullmatch(name[:-3])):
             errors.append(f"{path}: Markdown filename must be uppercase (e.g. {name[:-3].upper()}.md)")
         text = (root / path).read_text(encoding="utf-8")
-        if "/" in path:
+        m_skill = _SKILL_MD.fullmatch(path)
+        if m_skill:
+            errors += validate_skill_frontmatter(path, m_skill.group(1), text)
+        elif "/" in path:
             errors += validate_frontmatter(path, text)
         elif split_frontmatter(text)[0] is not None:
             errors.append(f"{path}: repository-root documents must not have frontmatter")
@@ -225,7 +309,7 @@ def check(root: Path) -> list[str]:
         errors.append(f"{INDEX}: documentation index is missing")
     else:
         for path in mds:
-            if path != INDEX and path not in index_links:
+            if path != INDEX and not is_skill_doc(path) and path not in index_links:
                 errors.append(f"{INDEX}: does not link to {path}")
     return errors
 

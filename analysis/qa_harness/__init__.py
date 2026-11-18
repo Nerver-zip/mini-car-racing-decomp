@@ -1,0 +1,41 @@
+"""Deterministic Original-vs-Native differential QA harness for Asphalt Duell."""
+
+from .telemetry import (
+    KEY_BITS,
+    QA_FLAG_ACTIVE_CAR,
+    QA_FLAG_COUNTDOWN_FROZEN,
+    QA_FLAG_FRAME_CAPTURED,
+    QA_FLAG_INTERACTIVE,
+    QA_FLAG_ON_GROUND,
+    QA_FLAG_SLIDING,
+    RECORD_SIZE,
+    TELEMETRY_MAGIC,
+    TELEMETRY_VERSION,
+    QaTelemetryRecord,
+    export_csv,
+    export_jsonl,
+    filter_sim_records,
+    load_telemetry_bin,
+    mask_to_names,
+    names_to_mask,
+)
+
+__all__ = [
+    "KEY_BITS",
+    "QA_FLAG_ACTIVE_CAR",
+    "QA_FLAG_COUNTDOWN_FROZEN",
+    "QA_FLAG_FRAME_CAPTURED",
+    "QA_FLAG_INTERACTIVE",
+    "QA_FLAG_ON_GROUND",
+    "QA_FLAG_SLIDING",
+    "QaTelemetryRecord",
+    "RECORD_SIZE",
+    "TELEMETRY_MAGIC",
+    "TELEMETRY_VERSION",
+    "export_csv",
+    "export_jsonl",
+    "filter_sim_records",
+    "load_telemetry_bin",
+    "mask_to_names",
+    "names_to_mask",
+]
