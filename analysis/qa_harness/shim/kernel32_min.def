@@ -1,0 +1,16 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CloseHandle@4
+CreateDirectoryA@8
+CreateFileA@28
+DeleteFileA@4
+DisableThreadLibraryCalls@4
+ExitProcess@4
+FlushFileBuffers@4
+GetFileAttributesA@4
+GetTickCount@0
+MoveFileExA@12
+ReadFile@20
+Sleep@4
+VirtualProtect@16
+WriteFile@20

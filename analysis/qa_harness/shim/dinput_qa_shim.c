@@ -1,0 +1,1192 @@
+/*
+ * Freestanding 32-bit dinput.dll QA shim for canonical AsphaltDuell.exe
+ * (SHA-256 75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af).
+ *
+ * Provides deterministic 120 Hz virtual timing, fail-closed .text callsite hooks,
+ * DirectInput keyboard state injection, lossless 256-byte telemetry streaming,
+ * pre-HUD 640x460 RGB565 frame capture, and interactive chunked stepping.
+ */
+
+#include <stdint.h>
+#include "qa_telemetry.h"
+
+/* Minimal Win32 types and constants (freestanding, no <windows.h> / CRT). */
+typedef int BOOL;
+typedef uint32_t DWORD;
+typedef uint16_t WORD;
+typedef uint8_t BYTE;
+typedef int32_t LONG;
+typedef int32_t HRESULT;
+typedef void* HANDLE;
+typedef void* HWND;
+typedef void* HINSTANCE;
+typedef void* LPVOID;
+typedef const char* LPCSTR;
+typedef char* LPSTR;
+
+#define TRUE 1
+#define FALSE 0
+#define INVALID_HANDLE_VALUE ((HANDLE)(uintptr_t)-1)
+
+#define PAGE_EXECUTE_READWRITE 0x40U
+#define GENERIC_READ           0x80000000U
+#define GENERIC_WRITE          0x40000000U
+#define FILE_SHARE_READ        0x00000001U
+#define FILE_SHARE_WRITE       0x00000002U
+#define CREATE_ALWAYS          2U
+#define OPEN_EXISTING          3U
+#define FILE_ATTRIBUTE_NORMAL  0x00000080U
+#define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFU
+#define MOVEFILE_REPLACE_EXISTING 0x1U
+#define PM_REMOVE              0x0001U
+
+#define DI_OK                  ((HRESULT)0x00000000L)
+#define E_NOINTERFACE          ((HRESULT)0x80004002L)
+#define E_NOTIMPL              ((HRESULT)0x80004001L)
+#define E_POINTER              ((HRESULT)0x80004003L)
+
+/* DirectInput keyboard scan codes (set 1) verified in FUN_0042a022 / default config. */
+#define DIK_ESCAPE 0x01U
+#define DIK_R      0x13U
+#define DIK_RETURN 0x1CU
+#define DIK_SPACE  0x39U
+#define DIK_UP     0xC8U
+#define DIK_LEFT   0xCBU
+#define DIK_RIGHT  0xCDU
+#define DIK_DOWN   0xD0U
+
+/* Canonical AsphaltDuell.exe (75df2508...) VAs verified via objdump. */
+#define VA_GLOBAL_ENGINE_PTR 0x0046F164U
+#define VA_GLOBAL_RNG_PTR    0x00470C4CU
+
+#define OFF_ENGINE_DDRAW_MGR     0x0BFB8U
+#define OFF_ENGINE_WINDOW_STATE  0x0C5CCU
+
+#define OFF_COORD_TICK           0x016D4U
+#define OFF_COORD_RACE_TYPE      0x016D8U
+#define OFF_COORD_INPUT_MGR      0x2341CU
+#define OFF_COORD_CAR0           0x234B8U
+#define OFF_COORD_PARTICIPANTS   0x41000U
+#define OFF_COORD_COUNTDOWN      0x41078U
+#define OFF_COORD_COURSE_ID      0x414B0U
+
+#define OFF_DDRAW_CAM_X          0x003D8U
+#define OFF_DDRAW_CAM_Y          0x003E8U
+
+#define OFF_CAR_POS_X            0x006F8U
+#define OFF_CAR_POS_Y            0x00700U
+#define OFF_CAR_POS_Z            0x00708U
+#define OFF_CAR_VEL_X            0x00710U
+#define OFF_CAR_VEL_Y            0x00718U
+#define OFF_CAR_VEL_Z            0x00720U
+#define OFF_CAR_SPEED            0x00730U
+#define OFF_CAR_PLANAR_VX        0x00738U
+#define OFF_CAR_PLANAR_VY        0x00740U
+#define OFF_CAR_FWD_X            0x00750U
+#define OFF_CAR_FWD_Y            0x00758U
+#define OFF_CAR_FWD_Z            0x00760U
+#define OFF_CAR_YAW              0x00770U
+#define OFF_CAR_VISUAL_STEER     0x00778U
+#define OFF_CAR_PITCH            0x00780U
+#define OFF_CAR_ROLL             0x00788U
+#define OFF_CAR_WHEEL_SPIN       0x00790U
+#define OFF_CAR_ACTIVE           0x00795U
+#define OFF_CAR_ON_GROUND        0x007A5U
+#define OFF_CAR_GROUND_Z         0x007B0U
+#define OFF_CAR_SURFACE_LAYER    0x007B8U
+#define OFF_CAR_CAMERA_CENTER    0x007DCU
+#define OFF_CAR_HALF_EXTENT      0x0080CU
+#define OFF_CAR_RECOVERY_TIMER   0x00878U
+#define OFF_CAR_STEER_SMOOTHED   0x00894U
+#define OFF_CAR_THROT_SMOOTHED   0x00898U
+#define OFF_CAR_DRIVER_BUTTONS   0x0089CU
+#define OFF_CAR_STEER_TARGET     0x008A8U
+#define OFF_CAR_SLIDING          0x008B0U
+#define OFF_CAR_GRIP_STATE       0x008B4U
+#define OFF_CAR_GRIP_PREV        0x008B5U
+#define OFF_CAR_INV_HZ           0x008B8U
+#define OFF_CAR_SKID_PHASES      0x00B31U
+#define OFF_CAR_GROUND_FACE_IDX  0x00B64U
+#define OFF_CAR_THROT_TARGET     0x00B78U
+
+#define TARGET_LOOP_STEP     0x004201B0U
+#define TARGET_LOOP_RENDER   0x004215C0U
+#define TARGET_MSG_PUMP      0x00426870U
+#define TARGET_GET_CLOCK_MS  0x00426D30U
+#define TARGET_SCENE_UNLOCK  0x00441680U
+#define TARGET_INPUT_POLL    0x00447F50U
+
+typedef struct MSG_MIN {
+    HWND hwnd;
+    DWORD message;
+    DWORD wParam;
+    DWORD lParam;
+    DWORD time;
+    int32_t pt_x;
+    int32_t pt_y;
+} MSG_MIN;
+
+/* Kernel32 / User32 stdcall imports resolved via .def import libraries. */
+__declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE hObject);
+__declspec(dllimport) BOOL __stdcall CreateDirectoryA(LPCSTR lpPathName, LPVOID lpSecurityAttributes);
+__declspec(dllimport) HANDLE __stdcall CreateFileA(
+    LPCSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode, LPVOID lpSecurityAttributes,
+    DWORD dwCreationDisposition, DWORD dwFlagsAndAttributes, HANDLE hTemplateFile);
+__declspec(dllimport) BOOL __stdcall DeleteFileA(LPCSTR lpFileName);
+__declspec(dllimport) BOOL __stdcall DisableThreadLibraryCalls(HINSTANCE hLibModule);
+__declspec(dllimport) void __stdcall ExitProcess(DWORD uExitCode);
+__declspec(dllimport) BOOL __stdcall FlushFileBuffers(HANDLE hFile);
+__declspec(dllimport) DWORD __stdcall GetFileAttributesA(LPCSTR lpFileName);
+__declspec(dllimport) DWORD __stdcall GetTickCount(void);
+__declspec(dllimport) BOOL __stdcall MoveFileExA(LPCSTR lpExistingFileName, LPCSTR lpNewFileName, DWORD dwFlags);
+__declspec(dllimport) BOOL __stdcall ReadFile(HANDLE hFile, LPVOID lpBuffer, DWORD nNumberOfBytesToRead, DWORD* lpNumberOfBytesRead, LPVOID lpOverlapped);
+__declspec(dllimport) void __stdcall Sleep(DWORD dwMilliseconds);
+__declspec(dllimport) BOOL __stdcall VirtualProtect(LPVOID lpAddress, DWORD dwSize, DWORD flNewProtect, DWORD* lpflOldProtect);
+__declspec(dllimport) BOOL __stdcall WriteFile(HANDLE hFile, const void* lpBuffer, DWORD nNumberOfBytesToWrite, DWORD* lpNumberOfBytesWritten, LPVOID lpOverlapped);
+
+__declspec(dllimport) DWORD __stdcall DispatchMessageA(const MSG_MIN* lpMsg);
+__declspec(dllimport) int16_t __stdcall GetAsyncKeyState(int vKey);
+__declspec(dllimport) BOOL __stdcall PeekMessageA(MSG_MIN* lpMsg, HWND hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax, DWORD wRemoveMsg);
+__declspec(dllimport) BOOL __stdcall TranslateMessage(const MSG_MIN* lpMsg);
+
+/* Provide freestanding CRT markers/helpers so lld-link needs zero external CRT. */
+int _fltused = 1;
+
+void* __cdecl memset(void* dst, int val, unsigned int n) {
+    uint8_t* p = (uint8_t*)dst;
+    for (unsigned int i = 0; i < n; ++i) {
+        p[i] = (uint8_t)val;
+    }
+    return dst;
+}
+
+void* __cdecl memcpy(void* dst, const void* src, unsigned int n) {
+    uint8_t* d = (uint8_t*)dst;
+    const uint8_t* s = (const uint8_t*)src;
+    for (unsigned int i = 0; i < n; ++i) {
+        d[i] = s[i];
+    }
+    return dst;
+}
+
+/* Safe typed unaligned memory readers over canonical VAs. */
+static inline const uint8_t* read_ptr(uint32_t va) {
+    return *(const uint8_t* const*)(uintptr_t)va;
+}
+static inline int8_t rd_i8(const uint8_t* p, uint32_t off) {
+    return *(const int8_t*)(p + off);
+}
+static inline uint8_t rd_u8(const uint8_t* p, uint32_t off) {
+    return *(const uint8_t*)(p + off);
+}
+static inline int32_t rd_i32(const uint8_t* p, uint32_t off) {
+    int32_t v;
+    memcpy(&v, p + off, sizeof(v));
+    return v;
+}
+static inline uint32_t rd_u32(const uint8_t* p, uint32_t off) {
+    uint32_t v;
+    memcpy(&v, p + off, sizeof(v));
+    return v;
+}
+static inline float rd_f32(const uint8_t* p, uint32_t off) {
+    float v;
+    memcpy(&v, p + off, sizeof(v));
+    return v;
+}
+static inline double rd_f64(const uint8_t* p, uint32_t off) {
+    double v;
+    memcpy(&v, p + off, sizeof(v));
+    return v;
+}
+
+/* Small freestanding string/number helpers (no CRT). */
+static unsigned int c_strlen(const char* s) {
+    unsigned int n = 0;
+    while (s[n]) ++n;
+    return n;
+}
+
+static int c_streq(const char* a, const char* b) {
+    unsigned int i = 0;
+    while (a[i] && b[i]) {
+        if (a[i] != b[i]) return 0;
+        ++i;
+    }
+    return a[i] == b[i];
+}
+
+static uint32_t parse_u32(const char* s, const char** endp) {
+    uint32_t v = 0;
+    if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
+        s += 2;
+        while (*s) {
+            uint32_t d;
+            if (*s >= '0' && *s <= '9') d = (uint32_t)(*s - '0');
+            else if (*s >= 'a' && *s <= 'f') d = (uint32_t)(*s - 'a' + 10);
+            else if (*s >= 'A' && *s <= 'F') d = (uint32_t)(*s - 'A' + 10);
+            else break;
+            v = (v << 4) | d;
+            ++s;
+        }
+    } else {
+        while (*s >= '0' && *s <= '9') {
+            v = v * 10U + (uint32_t)(*s - '0');
+            ++s;
+        }
+    }
+    if (endp) *endp = s;
+    return v;
+}
+
+static char* append_str(char* p, const char* s) {
+    while (*s) *p++ = *s++;
+    return p;
+}
+
+static char* append_u32(char* p, uint32_t v) {
+    char tmp[16];
+    int n = 0;
+    if (v == 0) {
+        *p++ = '0';
+        return p;
+    }
+    while (v > 0 && n < 16) {
+        tmp[n++] = (char)('0' + (v % 10U));
+        v /= 10U;
+    }
+    while (n > 0) *p++ = tmp[--n];
+    return p;
+}
+
+static char* append_u32_pad6(char* p, uint32_t v) {
+    char tmp[6];
+    for (int i = 5; i >= 0; --i) {
+        tmp[i] = (char)('0' + (v % 10U));
+        v /= 10U;
+    }
+    for (int i = 0; i < 6; ++i) *p++ = tmp[i];
+    return p;
+}
+
+static char* append_hex32(char* p, uint32_t v) {
+    *p++ = '0';
+    *p++ = 'x';
+    for (int shift = 28; shift >= 0; shift -= 4) {
+        uint32_t nib = (v >> shift) & 0xFU;
+        *p++ = (char)(nib < 10 ? ('0' + nib) : ('a' + nib - 10));
+    }
+    return p;
+}
+
+/* Format double as signed micro-units/fixed 6 decimal places without %f CRT. */
+static char* append_f64_6(char* p, double val) {
+    if (val != val) return append_str(p, "nan");
+    if (val < 0.0) {
+        *p++ = '-';
+        val = -val;
+    }
+    if (val > 4000000000.0) return append_str(p, "inf");
+    uint32_t whole = (uint32_t)val;
+    double rem = (val - (double)whole) * 1000000.0 + 0.5;
+    uint32_t frac = (uint32_t)rem;
+    if (frac >= 1000000U) {
+        ++whole;
+        frac -= 1000000U;
+    }
+    p = append_u32(p, whole);
+    *p++ = '.';
+    char tmp[6];
+    for (int i = 5; i >= 0; --i) {
+        tmp[i] = (char)('0' + (frac % 10U));
+        frac /= 10U;
+    }
+    for (int i = 0; i < 6; ++i) *p++ = tmp[i];
+    return p;
+}
+
+static char* append_i32(char* p, int32_t v) {
+    if (v < 0) {
+        *p++ = '-';
+        uint32_t uv = (uint32_t)(-(v + 1)) + 1U;
+        return append_u32(p, uv);
+    }
+    return append_u32(p, (uint32_t)v);
+}
+
+/* IO paths inside isolated Wine drive_c/qa-io. */
+#define QA_IO_DIR          "C:\\qa-io"
+#define QA_FRAMES_DIR      "C:\\qa-io\\frames"
+#define QA_CONFIG_PATH     "C:\\qa-io\\config.txt"
+#define QA_LOG_PATH        "C:\\qa-io\\shim.log"
+#define QA_TELEM_PATH      "C:\\qa-io\\telemetry.bin"
+#define QA_STEP_STATE_TMP  "C:\\qa-io\\step_state.tmp"
+#define QA_STEP_STATE_PATH "C:\\qa-io\\step_state.txt"
+#define QA_STEP_CMD_PATH   "C:\\qa-io\\step_cmd.txt"
+
+typedef struct QaKeySpan {
+    uint32_t start_tick;
+    uint32_t end_tick; /* exclusive */
+    uint8_t  mask;
+} QaKeySpan;
+
+#define MAX_KEY_SPANS     4096U
+#define MAX_CAPTURE_TICKS 512U
+
+enum QaMode {
+    QA_MODE_DISABLED = 0,
+    QA_MODE_BATCH = 1,
+    QA_MODE_INTERACTIVE = 2
+};
+
+/* Global shim state (BSS-initialized cleanly on DLL load). */
+static uint32_t g_mode = QA_MODE_DISABLED;
+static uint32_t g_max_sim_ticks = 720U;
+static uint32_t g_max_total_steps = 8000U;
+static uint32_t g_render_stride = 1U;
+static uint32_t g_capture_every = 0U;
+static uint32_t g_exit_on_done = 1U;
+static uint32_t g_pause_at_start = 1U;
+
+static QaKeySpan g_key_spans[MAX_KEY_SPANS];
+static uint32_t  g_num_key_spans = 0U;
+static uint32_t  g_capture_ticks[MAX_CAPTURE_TICKS];
+static uint32_t  g_num_capture_ticks = 0U;
+
+static HANDLE g_log_handle = INVALID_HANDLE_VALUE;
+static HANDLE g_telem_handle = INVALID_HANDLE_VALUE;
+
+static int      g_hooks_installed = 0;
+static int      g_in_race = 0;
+static uint32_t g_base_ms = 10000U;
+static uint32_t g_virt_ms = 10000U;
+static uint32_t g_call_seq = 0U;
+static uint32_t g_sim_ticks = 0U;
+static uint32_t g_pending_frame_sim_tick = 0xFFFFFFFFU;
+static uint32_t g_captured_this_step = 0U;
+static int      g_has_last_record = 0;
+static QaTelemetryRecord g_last_record;
+static uint8_t  g_last_driver_steer_i8 = 0U;
+static uint8_t  g_last_driver_throt_i8 = 0U;
+static const uint8_t* g_race_coord = 0;
+static uint32_t g_step_rec_sim_tick = 0xFFFFFFFFU;
+static int      g_step_frozen = 0;
+static uint8_t  g_step_active_mask = 0U;
+
+/* Interactive state. */
+static uint32_t g_interactive_mask = 0U;
+static uint32_t g_interactive_stop_sim_tick = 0xFFFFFFFFU;
+static uint32_t g_last_cmd_seq = 0U;
+
+/* Scratch buffer for atomic text/PPM IO (~900 KB for 640x460 RGB24). */
+static uint8_t g_ppm_buf[64U + 640U * 460U * 3U];
+
+static void ensure_dirs(void) {
+    CreateDirectoryA(QA_IO_DIR, 0);
+    CreateDirectoryA(QA_FRAMES_DIR, 0);
+}
+
+static void write_log_line(const char* msg) {
+    if (g_log_handle == INVALID_HANDLE_VALUE) {
+        g_log_handle = CreateFileA(
+            QA_LOG_PATH, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+            0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    }
+    if (g_log_handle != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(g_log_handle, msg, (DWORD)c_strlen(msg), &written, 0);
+        WriteFile(g_log_handle, "\n", 1U, &written, 0);
+        FlushFileBuffers(g_log_handle);
+    }
+}
+
+static int file_exists(const char* path) {
+    DWORD attr = GetFileAttributesA(path);
+    return attr != INVALID_FILE_ATTRIBUTES;
+}
+
+static DWORD read_whole_file(const char* path, char* buf, DWORD cap) {
+    HANDLE h = CreateFileA(
+        path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    DWORD total = 0;
+    while (total + 1 < cap) {
+        DWORD got = 0;
+        if (!ReadFile(h, buf + total, cap - 1 - total, &got, 0) || got == 0) break;
+        total += got;
+    }
+    CloseHandle(h);
+    buf[total] = '\0';
+    return total;
+}
+
+static void write_text_atomic(const char* tmp_path, const char* final_path, const char* text, unsigned int len) {
+    HANDLE h = CreateFileA(
+        tmp_path, GENERIC_WRITE, FILE_SHARE_READ,
+        0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    WriteFile(h, text, (DWORD)len, &written, 0);
+    FlushFileBuffers(h);
+    CloseHandle(h);
+    MoveFileExA(tmp_path, final_path, MOVEFILE_REPLACE_EXISTING);
+}
+
+static uint32_t ms_for_tick(uint32_t tick) {
+    /* Exact inverse of ((now - base) * 120) / 1000 used in FUN_0041f0d0:
+     * 3 ticks == 25 ms -> r=0:+0ms, r=1:+9ms (1080/1000=1), r=2:+17ms (2040/1000=2).
+     */
+    uint32_t groups = tick / 3U;
+    uint32_t rem = tick % 3U;
+    uint32_t rem_ms = (rem == 0U) ? 0U : ((rem == 1U) ? 9U : 17U);
+    return g_base_ms + groups * 25U + rem_ms;
+}
+
+static int is_countdown_frozen(const uint8_t* coord) {
+    if (!coord) return 0;
+    int32_t race_type = rd_i32(coord, OFF_COORD_RACE_TYPE);
+    int32_t stage = rd_i32(coord, OFF_COORD_COUNTDOWN);
+    return (race_type == 2 && stage >= 0 && stage < 3) ? 1 : 0;
+}
+
+static uint8_t lookup_batch_mask(uint32_t sim_tick) {
+    uint8_t mask = 0U;
+    for (uint32_t i = 0; i < g_num_key_spans; ++i) {
+        if (sim_tick >= g_key_spans[i].start_tick && sim_tick < g_key_spans[i].end_tick) {
+            mask |= g_key_spans[i].mask;
+        }
+    }
+    return mask;
+}
+
+static uint8_t current_active_mask(void) {
+    if (!g_in_race) return 0U;
+    if (g_mode == QA_MODE_INTERACTIVE) {
+        return (uint8_t)(g_interactive_mask & 0xFFU);
+    }
+    return lookup_batch_mask(g_sim_ticks);
+}
+
+static int should_capture_sim_tick(uint32_t sim_tick) {
+    if (g_capture_every > 0U && (sim_tick % g_capture_every) == 0U) return 1;
+    for (uint32_t i = 0; i < g_num_capture_ticks; ++i) {
+        if (g_capture_ticks[i] == sim_tick) return 1;
+    }
+    if (g_mode == QA_MODE_BATCH && sim_tick + 1U >= g_max_sim_ticks) return 1;
+    if (g_mode == QA_MODE_INTERACTIVE && g_interactive_stop_sim_tick != 0xFFFFFFFFU &&
+        sim_tick + 1U >= g_interactive_stop_sim_tick) {
+        return 1;
+    }
+    return 0;
+}
+
+static void parse_config_line(const char* key, const char* val) {
+    if (c_streq(key, "MODE")) {
+        if (c_streq(val, "interactive")) g_mode = QA_MODE_INTERACTIVE;
+        else if (c_streq(val, "batch")) g_mode = QA_MODE_BATCH;
+    } else if (c_streq(key, "MAX_SIM_TICKS")) {
+        g_max_sim_ticks = parse_u32(val, 0);
+    } else if (c_streq(key, "MAX_TOTAL_STEPS")) {
+        g_max_total_steps = parse_u32(val, 0);
+    } else if (c_streq(key, "RENDER_STRIDE")) {
+        uint32_t s = parse_u32(val, 0);
+        g_render_stride = (s == 0U) ? 1U : s;
+    } else if (c_streq(key, "CAPTURE_EVERY")) {
+        g_capture_every = parse_u32(val, 0);
+    } else if (c_streq(key, "EXIT_ON_DONE")) {
+        g_exit_on_done = parse_u32(val, 0);
+    } else if (c_streq(key, "PAUSE_AT_START")) {
+        g_pause_at_start = parse_u32(val, 0);
+    } else if (c_streq(key, "CAPTURE")) {
+        if (g_num_capture_ticks < MAX_CAPTURE_TICKS) {
+            g_capture_ticks[g_num_capture_ticks++] = parse_u32(val, 0);
+        }
+    } else if (c_streq(key, "KEY")) {
+        if (g_num_key_spans < MAX_KEY_SPANS) {
+            const char* p = val;
+            uint32_t st = parse_u32(p, &p);
+            if (*p == ':') {
+                ++p;
+                uint32_t en = parse_u32(p, &p);
+                if (*p == ':') {
+                    ++p;
+                    uint32_t m = parse_u32(p, &p);
+                    g_key_spans[g_num_key_spans].start_tick = st;
+                    g_key_spans[g_num_key_spans].end_tick = en;
+                    g_key_spans[g_num_key_spans].mask = (uint8_t)(m & 0xFFU);
+                    ++g_num_key_spans;
+                }
+            }
+        }
+    }
+}
+
+static void load_config_file(void) {
+    static char cfg_buf[131072];
+    if (!file_exists(QA_CONFIG_PATH)) {
+        g_mode = QA_MODE_DISABLED;
+        return;
+    }
+    ensure_dirs();
+    g_mode = QA_MODE_BATCH;
+    DWORD len = read_whole_file(QA_CONFIG_PATH, cfg_buf, sizeof(cfg_buf));
+    if (len == 0) {
+        write_log_line("WARN empty config.txt, defaulting to batch");
+        return;
+    }
+    char* cur = cfg_buf;
+    while (*cur) {
+        while (*cur == ' ' || *cur == '\t' || *cur == '\r' || *cur == '\n') ++cur;
+        if (!*cur) break;
+        char* line = cur;
+        while (*cur && *cur != '\r' && *cur != '\n') ++cur;
+        if (*cur) *cur++ = '\0';
+        if (line[0] == '#') continue;
+        char* eq = line;
+        while (*eq && *eq != '=') ++eq;
+        if (*eq == '=') {
+            *eq = '\0';
+            parse_config_line(line, eq + 1);
+        }
+    }
+    char msg[128];
+    char* p = append_str(msg, "INFO loaded config mode=");
+    p = append_u32(p, g_mode);
+    p = append_str(p, " max_sim=");
+    p = append_u32(p, g_max_sim_ticks);
+    p = append_str(p, " spans=");
+    p = append_u32(p, g_num_key_spans);
+    *p = '\0';
+    write_log_line(msg);
+}
+
+static void publish_step_state(const char* state_name) {
+    char buf[1024];
+    char* p = append_str(buf, "STATE=");
+    p = append_str(p, state_name);
+    p = append_str(p, "\nCMD_SEQ=");
+    p = append_u32(p, g_last_cmd_seq);
+    p = append_str(p, "\nNEXT_SIM_TICK=");
+    p = append_u32(p, g_sim_ticks);
+    p = append_str(p, "\nCALL_SEQ=");
+    p = append_u32(p, g_call_seq);
+    if (g_has_last_record) {
+        p = append_str(p, "\nLAST_SIM_TICK=");
+        p = append_u32(p, g_last_record.sim_tick_index);
+        p = append_str(p, "\nGAME_TICK=");
+        p = append_u32(p, g_last_record.game_tick);
+        p = append_str(p, "\nCOURSE_ID=");
+        p = append_u32(p, g_last_record.course_id);
+        p = append_str(p, "\nCOUNTDOWN_STAGE=");
+        p = append_i32(p, g_last_record.countdown_stage);
+        p = append_str(p, "\nPOS_X=");
+        p = append_f64_6(p, g_last_record.pos_x);
+        p = append_str(p, "\nPOS_Y=");
+        p = append_f64_6(p, g_last_record.pos_y);
+        p = append_str(p, "\nPOS_Z=");
+        p = append_f64_6(p, g_last_record.pos_z);
+        p = append_str(p, "\nSPEED=");
+        p = append_f64_6(p, (double)g_last_record.speed);
+        p = append_str(p, "\nYAW=");
+        p = append_f64_6(p, g_last_record.yaw);
+        p = append_str(p, "\nSURFACE=");
+        p = append_i32(p, (int32_t)g_last_record.surface_layer);
+        p = append_str(p, "\nFLAGS=");
+        p = append_hex32(p, (uint32_t)g_last_record.flags);
+        p = append_str(p, "\nMASK=");
+        p = append_hex32(p, (uint32_t)g_last_record.input_mask);
+    }
+    *p++ = '\n';
+    write_text_atomic(QA_STEP_STATE_TMP, QA_STEP_STATE_PATH, buf, (unsigned int)(p - buf));
+}
+
+/* Hook targets matching canonical AsphaltDuell.exe (75df2508...) call rel32 instructions. */
+typedef char (__thiscall *fn_coord_bool_t)(void* coord);
+typedef uint32_t (__cdecl *fn_get_clock_ms_t)(void);
+typedef void (__thiscall *fn_input_poll_t)(void* driver_mgr);
+typedef void (__thiscall *fn_scene_unlock_t)(void* ddraw_mgr, uint16_t** pp_pixels);
+
+static char __fastcall hook_init_step(void* coord);
+static char __fastcall hook_loop_step(void* coord);
+static char __fastcall hook_loop_render(void* coord);
+static uint32_t __cdecl hook_clk_init(void);
+static uint32_t __cdecl hook_clk_loop(void);
+static uint32_t __cdecl hook_clk_virtual(void);
+static uint32_t __cdecl hook_msg_pump(void);
+static void __fastcall hook_input_poll(void* driver_mgr);
+static void __fastcall hook_scene_unlock(void* ddraw_mgr, uint32_t unused_edx, uint16_t** pp_pixels);
+
+typedef struct HookSite {
+    const char* name;
+    uint32_t    call_va;
+    uint32_t    expected_target;
+    void*       hook_fn;
+} HookSite;
+
+static const HookSite g_hook_sites[] = {
+    { "init_step",  0x0041F103U, TARGET_LOOP_STEP,    (void*)hook_init_step },
+    { "clk_init0",  0x0041F121U, TARGET_GET_CLOCK_MS, (void*)hook_clk_init },
+    { "clk_init1",  0x0041F134U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
+    { "clk_loop",   0x0041F13DU, TARGET_GET_CLOCK_MS, (void*)hook_clk_loop },
+    { "inp_poll",   0x0041F17DU, TARGET_INPUT_POLL,   (void*)hook_input_poll },
+    { "clk_paus0",  0x0041F189U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
+    { "msg_pump",   0x0041F190U, TARGET_MSG_PUMP,     (void*)hook_msg_pump },
+    { "clk_paus1",  0x0041F1A2U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
+    { "clk_dlg0",   0x0041F1C8U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
+    { "clk_dlg1",   0x0041F1E3U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
+    { "clk_sleep",  0x0041F20AU, TARGET_GET_CLOCK_MS, (void*)hook_clk_loop },
+    { "loop_step",  0x0041F234U, TARGET_LOOP_STEP,    (void*)hook_loop_step },
+    { "loop_rend",  0x0041F24FU, TARGET_LOOP_RENDER,  (void*)hook_loop_render },
+    { "clk_fps",    0x0041F331U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
+    { "scn_unlk",   0x004218C8U, TARGET_SCENE_UNLOCK, (void*)hook_scene_unlock },
+};
+
+static int install_hooks_fail_closed(void) {
+    if (g_hooks_installed) return 1;
+    const unsigned int count = (unsigned int)(sizeof(g_hook_sites) / sizeof(g_hook_sites[0]));
+
+    /* Pass 1: fail-closed verification of every 5-byte call rel32 signature. */
+    for (unsigned int i = 0; i < count; ++i) {
+        const HookSite* s = &g_hook_sites[i];
+        const uint8_t* insn = (const uint8_t*)(uintptr_t)s->call_va;
+        if (insn[0] != 0xE8U) {
+            char msg[128];
+            char* p = append_str(msg, "ERROR sig_opcode ");
+            p = append_str(p, s->name);
+            p = append_str(p, " va=");
+            p = append_hex32(p, s->call_va);
+            *p = '\0';
+            write_log_line(msg);
+            return 0;
+        }
+        int32_t rel = 0;
+        memcpy(&rel, insn + 1, sizeof(rel));
+        uint32_t actual_target = s->call_va + 5U + (uint32_t)rel;
+        if (actual_target != s->expected_target) {
+            char msg[128];
+            char* p = append_str(msg, "ERROR sig_target ");
+            p = append_str(p, s->name);
+            p = append_str(p, " got=");
+            p = append_hex32(p, actual_target);
+            *p = '\0';
+            write_log_line(msg);
+            return 0;
+        }
+    }
+
+    /* Pass 2: atomic per-site rel32 redirect. */
+    for (unsigned int i = 0; i < count; ++i) {
+        const HookSite* s = &g_hook_sites[i];
+        uint8_t* insn = (uint8_t*)(uintptr_t)s->call_va;
+        DWORD old_prot = 0;
+        if (!VirtualProtect((LPVOID)insn, 5U, PAGE_EXECUTE_READWRITE, &old_prot)) {
+            write_log_line("ERROR VirtualProtect failed");
+            return 0;
+        }
+        int32_t new_rel = (int32_t)((uintptr_t)s->hook_fn - (uintptr_t)(s->call_va + 5U));
+        memcpy(insn + 1, &new_rel, sizeof(new_rel));
+        DWORD dummy = 0;
+        VirtualProtect((LPVOID)insn, 5U, old_prot, &dummy);
+    }
+
+    g_hooks_installed = 1;
+    write_log_line("INFO installed 15 verified QA hooks on canonical AsphaltDuell.exe");
+    return 1;
+}
+
+static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val, int frozen_flag, uint8_t mask) {
+    QaTelemetryRecord rec;
+    memset(&rec, 0, sizeof(rec));
+    rec.magic = QA_TELEM_MAGIC;
+    rec.version = QA_TELEM_VERSION;
+    rec.game_tick = rd_u32(coord, OFF_COORD_TICK);
+    rec.virtual_ms = g_virt_ms;
+    rec.race_type = rd_i32(coord, OFF_COORD_RACE_TYPE);
+    rec.countdown_stage = rd_i32(coord, OFF_COORD_COUNTDOWN);
+    rec.course_id = rd_u32(coord, OFF_COORD_COURSE_ID);
+    rec.participant_count = rd_u32(coord, OFF_COORD_PARTICIPANTS);
+    rec.rng_state = *(const uint32_t*)(uintptr_t)VA_GLOBAL_RNG_PTR;
+
+    const uint8_t* car = coord + OFF_COORD_CAR0;
+    rec.ground_face_idx = rd_i32(car, OFF_CAR_GROUND_FACE_IDX);
+    rec.recovery_timer = rd_i32(car, OFF_CAR_RECOVERY_TIMER);
+    rec.inv_hz = rd_i32(car, OFF_CAR_INV_HZ);
+    rec.pos_x = rd_f64(car, OFF_CAR_POS_X);
+    rec.pos_y = rd_f64(car, OFF_CAR_POS_Y);
+    rec.pos_z = rd_f64(car, OFF_CAR_POS_Z);
+    rec.vel_x = rd_f64(car, OFF_CAR_VEL_X);
+    rec.vel_y = rd_f64(car, OFF_CAR_VEL_Y);
+    rec.vel_z = rd_f64(car, OFF_CAR_VEL_Z);
+    rec.planar_vx = rd_f64(car, OFF_CAR_PLANAR_VX);
+    rec.planar_vy = rd_f64(car, OFF_CAR_PLANAR_VY);
+    rec.fwd_x = rd_f64(car, OFF_CAR_FWD_X);
+    rec.fwd_y = rd_f64(car, OFF_CAR_FWD_Y);
+    rec.fwd_z = rd_f64(car, OFF_CAR_FWD_Z);
+    rec.yaw = rd_f64(car, OFF_CAR_YAW);
+    rec.pitch = rd_f64(car, OFF_CAR_PITCH);
+    rec.roll = rd_f64(car, OFF_CAR_ROLL);
+    rec.ground_z = rd_f64(car, OFF_CAR_GROUND_Z);
+    rec.speed = (float)rd_f64(car, OFF_CAR_SPEED);
+    rec.visual_steer = rd_f32(car, OFF_CAR_VISUAL_STEER);
+    rec.wheel_spin = rd_f32(car, OFF_CAR_WHEEL_SPIN);
+    rec.steer_smoothed = rd_f32(car, OFF_CAR_STEER_SMOOTHED);
+    rec.throttle_smoothed = rd_f32(car, OFF_CAR_THROT_SMOOTHED);
+    rec.steer_target = rd_f32(car, OFF_CAR_STEER_TARGET);
+    rec.throttle_target = rd_f32(car, OFF_CAR_THROT_TARGET);
+    rec.camera_center = rd_f32(car, OFF_CAR_CAMERA_CENTER);
+    rec.half_extent = rd_f32(car, OFF_CAR_HALF_EXTENT);
+    rec.driver_buttons = rd_i32(car, OFF_CAR_DRIVER_BUTTONS);
+    rec.driver_steer_i8 = (int8_t)g_last_driver_steer_i8;
+    rec.driver_throt_i8 = (int8_t)g_last_driver_throt_i8;
+    rec.surface_layer = (int8_t)rd_i32(car, OFF_CAR_SURFACE_LAYER);
+    rec.sliding = rd_i8(car, OFF_CAR_SLIDING);
+    rec.grip_state = rd_u8(car, OFF_CAR_GRIP_STATE);
+    rec.grip_prev = rd_u8(car, OFF_CAR_GRIP_PREV);
+    for (int i = 0; i < 4; ++i) {
+        rec.skid_phases[i] = rd_u8(car, OFF_CAR_SKID_PHASES + (uint32_t)i);
+    }
+    rec.input_mask = mask;
+    const uint8_t* engine_root = read_ptr(VA_GLOBAL_ENGINE_PTR);
+    if (engine_root) {
+        rec.camera_x = rd_i32(engine_root, OFF_ENGINE_DDRAW_MGR + OFF_DDRAW_CAM_X);
+        rec.camera_y = rd_i32(engine_root, OFF_ENGINE_DDRAW_MGR + OFF_DDRAW_CAM_Y);
+    }
+    rec.sim_tick_index = sim_tick_val;
+    rec.call_seq = g_call_seq;
+
+    uint16_t flags = 0U;
+    if (frozen_flag) flags |= QA_FLAG_COUNTDOWN_FROZEN;
+    if (rd_u8(car, OFF_CAR_ON_GROUND) != 0U) flags |= QA_FLAG_ON_GROUND;
+    if (rd_u8(car, OFF_CAR_ACTIVE) != 0U) flags |= QA_FLAG_ACTIVE_CAR;
+    if (g_captured_this_step) flags |= QA_FLAG_FRAME_CAPTURED;
+    if (g_mode == QA_MODE_INTERACTIVE) flags |= QA_FLAG_INTERACTIVE;
+    if (rec.sliding != 0) flags |= QA_FLAG_SLIDING;
+    rec.flags = flags;
+
+    g_last_record = rec;
+    g_has_last_record = 1;
+
+    if (g_telem_handle != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(g_telem_handle, &rec, (DWORD)sizeof(rec), &written, 0);
+    }
+}
+
+static void write_rgb565_ppm(uint32_t sim_tick, const uint16_t* pixels, uint32_t stride_words) {
+    const uint32_t width = 640U;
+    const uint32_t height = 460U;
+    if (!pixels || stride_words < width || stride_words > 4096U) return;
+
+    char path[128];
+    char* fp = append_str(path, QA_FRAMES_DIR "\\frame_");
+    fp = append_u32_pad6(fp, sim_tick);
+    fp = append_str(fp, ".ppm");
+    *fp = '\0';
+
+    const char* hdr = "P6\n640 460\n255\n";
+    unsigned int hlen = c_strlen(hdr);
+    memcpy(g_ppm_buf, hdr, hlen);
+    uint8_t* dst = g_ppm_buf + hlen;
+
+    for (uint32_t y = 0; y < height; ++y) {
+        const uint16_t* row = pixels + y * stride_words;
+        for (uint32_t x = 0; x < width; ++x) {
+            uint16_t p = row[x];
+            uint32_t r5 = (p >> 11) & 0x1FU;
+            uint32_t g6 = (p >> 5) & 0x3FU;
+            uint32_t b5 = p & 0x1FU;
+            *dst++ = (uint8_t)((r5 << 3) | (r5 >> 2));
+            *dst++ = (uint8_t)((g6 << 2) | (g6 >> 4));
+            *dst++ = (uint8_t)((b5 << 3) | (b5 >> 2));
+        }
+    }
+
+    HANDLE hf = CreateFileA(
+        path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (hf != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(hf, g_ppm_buf, (DWORD)(hlen + width * height * 3U), &written, 0);
+        FlushFileBuffers(hf);
+        CloseHandle(hf);
+    }
+}
+
+static void pump_win32_messages(void) {
+    MSG_MIN msg;
+    while (PeekMessageA(&msg, 0, 0U, 0U, PM_REMOVE)) {
+        TranslateMessage(&msg);
+        DispatchMessageA(&msg);
+    }
+}
+
+static void finish_and_exit_cleanly(const char* final_state) {
+    g_race_coord = 0;
+    if (g_telem_handle != INVALID_HANDLE_VALUE) {
+        FlushFileBuffers(g_telem_handle);
+        CloseHandle(g_telem_handle);
+        g_telem_handle = INVALID_HANDLE_VALUE;
+    }
+    publish_step_state(final_state);
+    write_log_line("INFO QA session finished cleanly");
+    if (g_log_handle != INVALID_HANDLE_VALUE) {
+        FlushFileBuffers(g_log_handle);
+        CloseHandle(g_log_handle);
+        g_log_handle = INVALID_HANDLE_VALUE;
+    }
+    if (g_exit_on_done) {
+        ExitProcess(0U);
+    }
+}
+
+static void poll_interactive_commands(void) {
+    static char cmd_buf[4096];
+    if (g_telem_handle != INVALID_HANDLE_VALUE) {
+        FlushFileBuffers(g_telem_handle);
+    }
+    publish_step_state("PAUSED");
+
+    for (;;) {
+        pump_win32_messages();
+        if (file_exists(QA_STEP_CMD_PATH)) {
+            DWORD len = read_whole_file(QA_STEP_CMD_PATH, cmd_buf, sizeof(cmd_buf));
+            if (len > 0) {
+                uint32_t seq = 0U;
+                uint32_t ticks = 0U;
+                uint32_t mask = 0U;
+                int is_step = 0;
+                int is_stop = 0;
+
+                char* cur = cmd_buf;
+                while (*cur) {
+                    while (*cur == ' ' || *cur == '\t' || *cur == '\r' || *cur == '\n') ++cur;
+                    if (!*cur) break;
+                    char* line = cur;
+                    while (*cur && *cur != '\r' && *cur != '\n') ++cur;
+                    if (*cur) *cur++ = '\0';
+                    char* eq = line;
+                    while (*eq && *eq != '=') ++eq;
+                    if (*eq != '=') continue;
+                    *eq = '\0';
+                    const char* k = line;
+                    const char* v = eq + 1;
+                    if (c_streq(k, "SEQ")) seq = parse_u32(v, 0);
+                    else if (c_streq(k, "TICKS")) ticks = parse_u32(v, 0);
+                    else if (c_streq(k, "MASK")) mask = parse_u32(v, 0);
+                    else if (c_streq(k, "CMD")) {
+                        if (c_streq(v, "STEP")) is_step = 1;
+                        else if (c_streq(v, "STOP")) is_stop = 1;
+                    }
+                }
+
+                if (seq > g_last_cmd_seq) {
+                    g_last_cmd_seq = seq;
+                    if (is_stop) {
+                        finish_and_exit_cleanly("STOPPED");
+                        return;
+                    }
+                    if (is_step) {
+                        g_interactive_mask = mask & 0xFFU;
+                        g_interactive_stop_sim_tick = g_sim_ticks + ticks;
+                        publish_step_state("RUNNING");
+                        return;
+                    }
+                }
+            }
+        }
+        Sleep(10U);
+    }
+}
+
+/* ---------------- Hook Implementations ---------------- */
+
+static char __fastcall hook_init_step(void* coord) {
+    g_in_race = 1;
+    g_race_coord = (const uint8_t*)coord;
+    g_base_ms = 10000U;
+    g_virt_ms = 10000U;
+    g_call_seq = 0U;
+    g_sim_ticks = 0U;
+    g_pending_frame_sim_tick = 0xFFFFFFFFU;
+    g_step_rec_sim_tick = 0xFFFFFFFFU;
+    g_step_frozen = 0;
+    g_step_active_mask = 0U;
+    g_has_last_record = 0;
+    g_last_driver_steer_i8 = 0U;
+    g_last_driver_throt_i8 = 0U;
+    if (g_telem_handle != INVALID_HANDLE_VALUE) CloseHandle(g_telem_handle);
+    g_telem_handle = CreateFileA(
+        QA_TELEM_PATH, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    write_log_line("INFO hook_init_step race entered");
+    fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
+    char ok = real_fn(coord);
+    publish_step_state("INIT");
+    return ok;
+}
+
+static uint32_t __cdecl hook_clk_init(void) {
+    g_base_ms = 10000U;
+    g_virt_ms = 10000U;
+    return g_base_ms;
+}
+
+static uint32_t __cdecl hook_clk_loop(void) {
+    const uint8_t* coord = g_race_coord;
+    if (!coord) return g_virt_ms;
+    uint32_t tick = rd_u32(coord, OFF_COORD_TICK);
+    g_virt_ms = ms_for_tick(tick);
+    return g_virt_ms;
+}
+
+static uint32_t __cdecl hook_clk_virtual(void) {
+    return g_virt_ms;
+}
+
+static uint32_t __cdecl hook_msg_pump(void) {
+    /* Headless Xvfb captures can trigger focus-loss (engine_root+0xc5cc == 1), which
+     * causes FUN_00426870 to spin forever inside GetMessageA waiting for focus. */
+    pump_win32_messages();
+    uint8_t* engine_root = *(uint8_t* const*)(uintptr_t)VA_GLOBAL_ENGINE_PTR;
+    if (!engine_root) return 0U;
+    uint32_t st = rd_u32(engine_root, OFF_ENGINE_WINDOW_STATE);
+    if (st == 1U) {
+        uint32_t zero = 0U;
+        memcpy(engine_root + OFF_ENGINE_WINDOW_STATE, &zero, sizeof(zero));
+        return 0U;
+    }
+    return st;
+}
+
+static void __fastcall hook_input_poll(void* driver_mgr) {
+    fn_input_poll_t real_fn = (fn_input_poll_t)(uintptr_t)TARGET_INPUT_POLL;
+    real_fn(driver_mgr);
+    if (driver_mgr) {
+        g_last_driver_steer_i8 = rd_u8((const uint8_t*)driver_mgr, 0x10U);
+        g_last_driver_throt_i8 = rd_u8((const uint8_t*)driver_mgr, 0x11U);
+    }
+}
+
+static char __fastcall hook_loop_step(void* coord) {
+    const uint8_t* cptr = (const uint8_t*)coord;
+    g_race_coord = cptr;
+    int frozen = is_countdown_frozen(cptr);
+    uint8_t active_mask = frozen ? 0U : current_active_mask();
+
+    fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
+    char ok = real_fn(coord);
+
+    uint32_t rec_sim_tick = 0xFFFFFFFFU;
+    g_pending_frame_sim_tick = 0xFFFFFFFFU;
+    g_captured_this_step = 0U;
+
+    if (!frozen) {
+        rec_sim_tick = g_sim_ticks;
+        if (should_capture_sim_tick(rec_sim_tick) ||
+            (g_mode == QA_MODE_INTERACTIVE && g_pause_at_start && rec_sim_tick == 0U)) {
+            g_pending_frame_sim_tick = rec_sim_tick;
+            g_captured_this_step = 1U;
+        }
+        ++g_sim_ticks;
+    }
+
+    g_step_rec_sim_tick = rec_sim_tick;
+    g_step_frozen = frozen;
+    g_step_active_mask = active_mask;
+
+    if (!ok) {
+        append_telemetry_record(cptr, rec_sim_tick, frozen, active_mask);
+        ++g_call_seq;
+        finish_and_exit_cleanly("RACE_ENDED");
+    }
+    return ok;
+}
+
+static char __fastcall hook_loop_render(void* coord) {
+    int must_render = (g_render_stride <= 1U) || (g_pending_frame_sim_tick != 0xFFFFFFFFU);
+    if (!must_render && g_step_rec_sim_tick != 0xFFFFFFFFU) {
+        if ((g_step_rec_sim_tick % g_render_stride) == 0U) {
+            must_render = 1;
+        }
+    }
+
+    char ok = 1;
+    if (must_render) {
+        fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_RENDER;
+        ok = real_fn(coord);
+    }
+    g_pending_frame_sim_tick = 0xFFFFFFFFU;
+
+    append_telemetry_record(
+        (const uint8_t*)coord, g_step_rec_sim_tick, g_step_frozen, g_step_active_mask);
+    ++g_call_seq;
+
+    if (g_mode == QA_MODE_BATCH) {
+        if (g_sim_ticks >= g_max_sim_ticks || g_call_seq >= g_max_total_steps) {
+            finish_and_exit_cleanly("DONE");
+        }
+    } else if (g_mode == QA_MODE_INTERACTIVE) {
+        if (g_call_seq >= g_max_total_steps) {
+            finish_and_exit_cleanly("MAX_STEPS");
+        } else if (g_pause_at_start && g_sim_ticks == 1U && g_interactive_stop_sim_tick == 0xFFFFFFFFU) {
+            poll_interactive_commands();
+        } else if (g_interactive_stop_sim_tick != 0xFFFFFFFFU && g_sim_ticks >= g_interactive_stop_sim_tick) {
+            poll_interactive_commands();
+        }
+    }
+    return ok;
+}
+
+static void __fastcall hook_scene_unlock(void* ddraw_mgr, uint32_t unused_edx, uint16_t** pp_pixels) {
+    (void)unused_edx;
+    if (g_pending_frame_sim_tick != 0xFFFFFFFFU && pp_pixels && *pp_pixels) {
+        /* 0x4418c0 Lock stores stride_words right at [caller_esp+0x1c] = ((uint32_t*)pp_pixels)[2]. */
+        const uint32_t* stack_slot = (const uint32_t*)pp_pixels;
+        uint32_t stride_words = stack_slot[2];
+        write_rgb565_ppm(g_pending_frame_sim_tick, *pp_pixels, stride_words);
+    }
+    fn_scene_unlock_t real_fn = (fn_scene_unlock_t)(uintptr_t)TARGET_SCENE_UNLOCK;
+    real_fn(ddraw_mgr, pp_pixels);
+}
+
+/* ---------------- Minimal DirectInput COM Implementation ---------------- */
+
+static HRESULT __stdcall kbd_QueryInterface(void* self, const void* riid, void** ppv) {
+    (void)self; (void)riid;
+    if (ppv) *ppv = 0;
+    return E_NOINTERFACE;
+}
+static DWORD __stdcall kbd_AddRef(void* self) { (void)self; return 1U; }
+static DWORD __stdcall kbd_Release(void* self) { (void)self; return 0U; }
+static HRESULT __stdcall kbd_GetCapabilities(void* self, void* caps) { (void)self; (void)caps; return E_NOTIMPL; }
+static HRESULT __stdcall kbd_EnumObjects(void* self, void* cb, void* ctx, DWORD fl) { (void)self; (void)cb; (void)ctx; (void)fl; return DI_OK; }
+static HRESULT __stdcall kbd_GetProperty(void* self, const void* g, void* p) { (void)self; (void)g; (void)p; return E_NOTIMPL; }
+static HRESULT __stdcall kbd_SetProperty(void* self, const void* g, const void* p) { (void)self; (void)g; (void)p; return DI_OK; }
+static HRESULT __stdcall kbd_Acquire(void* self) { (void)self; return DI_OK; }
+static HRESULT __stdcall kbd_Unacquire(void* self) { (void)self; return DI_OK; }
+
+static HRESULT __stdcall kbd_GetDeviceState(void* self, DWORD cbData, void* lpvData) {
+    (void)self;
+    if (!lpvData) return E_POINTER;
+    memset(lpvData, 0, (unsigned int)cbData);
+    if (cbData < 256U) return DI_OK;
+
+    uint8_t* keys = (uint8_t*)lpvData;
+    if (!g_in_race) {
+        /* Forward navigation keys from X11 while navigating intro/menus. */
+        if (GetAsyncKeyState(0x0D) & 0x8000) keys[DIK_RETURN] = 0x80U;
+        if (GetAsyncKeyState(0x1B) & 0x8000) keys[DIK_ESCAPE] = 0x80U;
+        if (GetAsyncKeyState(0x20) & 0x8000) keys[DIK_SPACE]  = 0x80U;
+        return DI_OK;
+    }
+
+    if (is_countdown_frozen(g_race_coord)) return DI_OK;
+
+    uint8_t mask = current_active_mask();
+    if (mask & QA_KEY_UP)    keys[DIK_UP]    = 0x80U;
+    if (mask & QA_KEY_DOWN)  keys[DIK_DOWN]  = 0x80U;
+    if (mask & QA_KEY_LEFT)  keys[DIK_LEFT]  = 0x80U;
+    if (mask & QA_KEY_RIGHT) keys[DIK_RIGHT] = 0x80U;
+    if (mask & QA_KEY_SPACE) keys[DIK_SPACE] = 0x80U;
+    if (mask & QA_KEY_R)     keys[DIK_R]     = 0x80U;
+    return DI_OK;
+}
+
+static HRESULT __stdcall kbd_GetDeviceData(void* s, DWORD a, void* b, DWORD* c, DWORD d) {
+    (void)s; (void)a; (void)b; (void)d;
+    if (c) *c = 0U;
+    return DI_OK;
+}
+static HRESULT __stdcall kbd_SetDataFormat(void* s, const void* fmt) { (void)s; (void)fmt; return DI_OK; }
+static HRESULT __stdcall kbd_SetEventNotification(void* s, HANDLE h) { (void)s; (void)h; return DI_OK; }
+static HRESULT __stdcall kbd_SetCooperativeLevel(void* s, HWND h, DWORD fl) { (void)s; (void)h; (void)fl; return DI_OK; }
+static HRESULT __stdcall kbd_GetObjectInfo(void* s, void* a, DWORD b, DWORD c) { (void)s; (void)a; (void)b; (void)c; return E_NOTIMPL; }
+static HRESULT __stdcall kbd_GetDeviceInfo(void* s, void* a) { (void)s; (void)a; return E_NOTIMPL; }
+static HRESULT __stdcall kbd_RunControlPanel(void* s, HWND h, DWORD fl) { (void)s; (void)h; (void)fl; return DI_OK; }
+static HRESULT __stdcall kbd_Initialize(void* s, HINSTANCE h, DWORD v, const void* g) { (void)s; (void)h; (void)v; (void)g; return DI_OK; }
+
+static void* const g_kbd_vtbl[18] = {
+    (void*)kbd_QueryInterface,
+    (void*)kbd_AddRef,
+    (void*)kbd_Release,
+    (void*)kbd_GetCapabilities,
+    (void*)kbd_EnumObjects,
+    (void*)kbd_GetProperty,
+    (void*)kbd_SetProperty,
+    (void*)kbd_Acquire,
+    (void*)kbd_Unacquire,
+    (void*)kbd_GetDeviceState,
+    (void*)kbd_GetDeviceData,
+    (void*)kbd_SetDataFormat,
+    (void*)kbd_SetEventNotification,
+    (void*)kbd_SetCooperativeLevel,
+    (void*)kbd_GetObjectInfo,
+    (void*)kbd_GetDeviceInfo,
+    (void*)kbd_RunControlPanel,
+    (void*)kbd_Initialize,
+};
+
+typedef struct FakeComObj {
+    void* const* lpVtbl;
+} FakeComObj;
+
+static FakeComObj g_kbd_obj = { g_kbd_vtbl };
+
+static HRESULT __stdcall di_QueryInterface(void* self, const void* riid, void** ppv) {
+    (void)self; (void)riid;
+    if (ppv) *ppv = 0;
+    return E_NOINTERFACE;
+}
+static DWORD __stdcall di_AddRef(void* self) { (void)self; return 1U; }
+static DWORD __stdcall di_Release(void* self) { (void)self; return 0U; }
+static HRESULT __stdcall di_CreateDevice(void* self, const void* rguid, void** lplpDevice, void* pUnkOuter) {
+    (void)self; (void)rguid; (void)pUnkOuter;
+    if (!lplpDevice) return E_POINTER;
+    *lplpDevice = &g_kbd_obj;
+    return DI_OK;
+}
+static HRESULT __stdcall di_EnumDevices(void* self, DWORD devType, void* cb, void* ctx, DWORD fl) {
+    (void)self; (void)devType; (void)cb; (void)ctx; (void)fl;
+    /* Intentionally enumerate 0 joysticks so only deterministic keyboard drives input. */
+    return DI_OK;
+}
+static HRESULT __stdcall di_GetDeviceStatus(void* self, const void* rguid) {
+    (void)self; (void)rguid;
+    /* 0x42a71d checks GetDeviceStatus(GUID_SysKeyboard) == 0 before CreateDevice. */
+    return DI_OK;
+}
+static HRESULT __stdcall di_RunControlPanel(void* self, HWND h, DWORD fl) { (void)self; (void)h; (void)fl; return DI_OK; }
+static HRESULT __stdcall di_Initialize(void* self, HINSTANCE h, DWORD v) { (void)self; (void)h; (void)v; return DI_OK; }
+
+static void* const g_di_vtbl[8] = {
+    (void*)di_QueryInterface,
+    (void*)di_AddRef,
+    (void*)di_Release,
+    (void*)di_CreateDevice,
+    (void*)di_EnumDevices,
+    (void*)di_GetDeviceStatus,
+    (void*)di_RunControlPanel,
+    (void*)di_Initialize,
+};
+
+static FakeComObj g_di_obj = { g_di_vtbl };
+
+HRESULT __stdcall DirectInputCreateA(HINSTANCE hinst, DWORD dwVersion, void** lplpDirectInput, void* punkOuter) {
+    (void)hinst; (void)dwVersion; (void)punkOuter;
+    if (!lplpDirectInput) return E_POINTER;
+    *lplpDirectInput = &g_di_obj;
+    return DI_OK;
+}
+
+BOOL __stdcall DllMainCRTStartup(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
+    (void)lpvReserved;
+    if (fdwReason == 1U) {
+        DisableThreadLibraryCalls(hinstDLL);
+        load_config_file();
+        if (g_mode != QA_MODE_DISABLED) {
+            install_hooks_fail_closed();
+        }
+    }
+    return TRUE;
+}

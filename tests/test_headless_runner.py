@@ -187,6 +187,44 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertTrue(written.endswith(b"[diagnostic output truncated]\n"))
         self.assertLess(len(written), len(data))
 
+    def test_qa_shim_config_rejects_missing_file_before_setup(self):
+        result = self.run_runner("--qa-shim-config", "/nonexistent/qa.txt", "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--qa-shim-config file is not readable", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_qa_shim_io_dir_requires_config_before_setup(self):
+        result = self.run_runner("--qa-io-dir", self.temp.name, "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--qa-io-dir requires --qa-shim-config", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_qa_shim_config_requires_headless_mode_before_setup(self):
+        cfg = self.bin / "qa.txt"
+        cfg.write_text("MODE=batch\n", encoding="utf-8")
+        result = self.run_runner(
+            "--display-mode", "host", "--qa-shim-config", str(cfg), "/not-a-disc"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--qa-shim-config is available only in headless mode", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_qa_shim_config_requires_game_run_before_setup(self):
+        cfg = self.bin / "qa.txt"
+        cfg.write_text("MODE=batch\n", encoding="utf-8")
+        result = self.run_runner(
+            "--smoke-only", "--qa-shim-config", str(cfg), "/not-a-disc"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--qa-shim-config requires a game run", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_default_timeout_cap_remains_185_without_qa_shim(self):
+        result = self.run_runner("/not-a-disc", MCR03_TIMEOUT_SECONDS="186")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("runtime and capture delay must be at most 185 seconds", result.stderr)
+        self.assertFalse(self.marker.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

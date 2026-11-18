@@ -82,7 +82,14 @@ case "${1:-}" in
       -o "/proc/self/fd/$trace_fd" \
       env WINEDEBUG=+file,+process,+ddraw wine explorer /desktop=mcr03,640x480 'Y:\AsphaltDuell.exe' >&"$wine_fd" 2>&1 &
     game_pid=$!
-    ( sleep "$seconds"; printf 'deadline reached\n' >"$MCR03_RUN_DIR/timeout-triggered" ) &
+    (
+      exec {trace_fd}>&- {wine_fd}>&-
+      sleep_pid=""
+      trap '[[ -n "$sleep_pid" ]] && kill "$sleep_pid" 2>/dev/null || true; exit 0' TERM INT
+      sleep "$seconds" &
+      sleep_pid=$!
+      wait "$sleep_pid" && printf 'deadline reached\n' >"$MCR03_RUN_DIR/timeout-triggered"
+    ) &
     watchdog_pid=$!
     input_pids=()
     if (( skip_after > 0 )); then
@@ -231,7 +238,10 @@ case "${1:-}" in
     done
     trap 'kill "$game_pid" "$watchdog_pid" "${input_pids[@]}" 2>/dev/null || true; wait "$game_pid" "$watchdog_pid" "${input_pids[@]}" 2>/dev/null || true' EXIT INT TERM
     if [[ "$capture" == 1 ]]; then
-      sleep "$delay"
+      for ((elapsed=0; elapsed<delay; elapsed++)); do
+        kill -0 "$game_pid" 2>/dev/null || break
+        sleep 1
+      done
       if kill -0 "$game_pid" 2>/dev/null; then
         timeout --signal=TERM --kill-after=1s 5s import -window root "$MCR03_RUN_DIR/screen.png" \
           >"$MCR03_RUN_DIR/screenshot.log" 2>&1 || true

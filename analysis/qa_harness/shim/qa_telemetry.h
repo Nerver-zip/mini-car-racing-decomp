@@ -1,0 +1,82 @@
+#ifndef MCR_QA_TELEMETRY_H
+#define MCR_QA_TELEMETRY_H
+
+#include <stdint.h>
+
+#define QA_TELEM_MAGIC 0x3141514dU /* 'MQA1' little-endian */
+#define QA_TELEM_VERSION 1U
+
+#define QA_FLAG_COUNTDOWN_FROZEN (1U << 0)
+#define QA_FLAG_ON_GROUND        (1U << 1)
+#define QA_FLAG_ACTIVE_CAR       (1U << 2)
+#define QA_FLAG_FRAME_CAPTURED   (1U << 3)
+#define QA_FLAG_INTERACTIVE      (1U << 4)
+#define QA_FLAG_SLIDING          (1U << 5)
+
+#define QA_KEY_UP    (1U << 0)
+#define QA_KEY_DOWN  (1U << 1)
+#define QA_KEY_LEFT  (1U << 2)
+#define QA_KEY_RIGHT (1U << 3)
+#define QA_KEY_SPACE (1U << 4)
+#define QA_KEY_R     (1U << 5)
+
+#pragma pack(push, 1)
+typedef struct QaTelemetryRecord {
+    uint32_t magic;             /* 0x00: 'MQA1' (0x3141514d) */
+    uint16_t version;           /* 0x04: 1 */
+    uint16_t flags;             /* 0x06: QA_FLAG_* bitmask */
+    uint32_t game_tick;         /* 0x08: coord+0x16d4 */
+    uint32_t virtual_ms;        /* 0x0c: synthetic 120Hz clock ms */
+    int32_t  race_type;         /* 0x10: coord+0x16d8 */
+    int32_t  countdown_stage;   /* 0x14: coord+0x41078 */
+    uint32_t course_id;         /* 0x18: coord+0x414b0 */
+    uint32_t participant_count; /* 0x1c: coord+0x41000 */
+    uint32_t rng_state;         /* 0x20: *(uint32_t*)0x00470c4c */
+    int32_t  ground_face_idx;   /* 0x24: car+0xb64 */
+    int32_t  recovery_timer;    /* 0x28: car+0x878 */
+    int32_t  inv_hz;            /* 0x2c: car+0x8b8 */
+    double   pos_x;             /* 0x30: car+0x6f8 */
+    double   pos_y;             /* 0x38: car+0x700 */
+    double   pos_z;             /* 0x40: car+0x708 */
+    double   vel_x;             /* 0x48: car+0x710 */
+    double   vel_y;             /* 0x50: car+0x718 */
+    double   vel_z;             /* 0x58: car+0x720 */
+    double   planar_vx;         /* 0x60: car+0x738 */
+    double   planar_vy;         /* 0x68: car+0x740 */
+    double   fwd_x;             /* 0x70: car+0x750 */
+    double   fwd_y;             /* 0x78: car+0x758 */
+    double   fwd_z;             /* 0x80: car+0x760 */
+    double   yaw;               /* 0x88: car+0x770 */
+    double   pitch;             /* 0x90: car+0x780 */
+    double   roll;              /* 0x98: car+0x788 */
+    double   ground_z;          /* 0xa0: car+0x7b0 */
+    float    speed;             /* 0xa8: car+0x730 */
+    float    visual_steer;      /* 0xac: car+0x778 */
+    float    wheel_spin;        /* 0xb0: car+0x790 */
+    float    steer_smoothed;    /* 0xb4: car+0x894 */
+    float    throttle_smoothed; /* 0xb8: car+0x898 */
+    float    steer_target;      /* 0xbc: car+0x8a8 */
+    float    throttle_target;   /* 0xc0: car+0xb78 */
+    float    camera_center;     /* 0xc4: car+0x7dc */
+    float    half_extent;       /* 0xc8: car+0x80c */
+    int32_t  driver_buttons;    /* 0xcc: car+0x89c */
+    int8_t   driver_steer_i8;   /* 0xd0: input_mgr+0x10 */
+    int8_t   driver_throt_i8;   /* 0xd1: input_mgr+0x11 */
+    int8_t   surface_layer;     /* 0xd2: (int8_t)(*(int32_t*)(car+0x7b8)) */
+    int8_t   sliding;           /* 0xd3: car+0x8b0 */
+    uint8_t  grip_state;        /* 0xd4: car+0x8b4 */
+    uint8_t  grip_prev;         /* 0xd5: car+0x8b5 */
+    uint8_t  skid_phases[4];    /* 0xd6: car+0xb31..0xb34 */
+    uint8_t  input_mask;        /* 0xda: active QA_KEY_* mask */
+    uint8_t  reserved0;         /* 0xdb: 0 */
+    int32_t  camera_x;          /* 0xdc: engine_root+0xbfb8+0x3d8 */
+    int32_t  camera_y;          /* 0xe0: engine_root+0xbfb8+0x3e8 */
+    uint32_t sim_tick_index;    /* 0xe4: unfrozen driving tick index (UINT32_MAX during countdown) */
+    uint32_t call_seq;          /* 0xe8: monotonic 120Hz step call counter */
+    uint32_t reserved[5];       /* 0xec..0xff: zero */
+} QaTelemetryRecord;
+#pragma pack(pop)
+
+_Static_assert(sizeof(QaTelemetryRecord) == 256, "QaTelemetryRecord must be 256 bytes");
+
+#endif /* MCR_QA_TELEMETRY_H */

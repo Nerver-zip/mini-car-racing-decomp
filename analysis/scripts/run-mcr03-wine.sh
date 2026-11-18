@@ -8,13 +8,14 @@ readonly EXTRACTED_DAT="$REPO_ROOT/extracted/asphalt-duell/datfile.dat"
 readonly EXTRACTED_LAUNCHER="$REPO_ROOT/extracted/asphalt-duell/StartUp.exe"
 readonly WINE_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03"
 readonly RUN_ROOT="$REPO_ROOT/analysis/raw/runtime-traces/mcr03/followup"
+readonly QA_SHIM_DLL="$REPO_ROOT/analysis/raw/qa-harness/bin/dinput.dll"
 readonly EXPECTED_ISO_SHA256="13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee"
 readonly EXPECTED_EXE_SHA256="75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
 readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -58,6 +59,8 @@ done
 DISPLAY_MODE=headless
 SMOKE_ONLY=0
 SKIP_TRAILER_AFTER=0
+QA_SHIM_CONFIG=""
+QA_IO_DIR=""
 declare -a CLICK_ACTIONS=()
 declare -a KEY_HOLD_ACTIONS=()
 declare -a RACE_START_KEY_ACTIONS=()
@@ -91,6 +94,16 @@ while [[ $# -gt 0 ]]; do
       SKIP_TRAILER_AFTER="$2"
       shift 2
       ;;
+    --qa-shim-config)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      QA_SHIM_CONFIG="$2"
+      shift 2
+      ;;
+    --qa-io-dir)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      QA_IO_DIR="$2"
+      shift 2
+      ;;
     --click-after)
       [[ $# -ge 4 ]] || { usage; exit 2; }
       click_after="$2"
@@ -98,7 +111,7 @@ while [[ $# -gt 0 ]]; do
       click_y="$4"
       [[ "$click_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--click-after delay must be a positive integer'
       [[ "$click_x" =~ ^(0|[1-9][0-9]{0,3})$ && "$click_y" =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail '--click-after coordinates must be nonnegative integers'
-      (( click_after <= 140 )) || fail '--click-after delay must be at most 140 seconds'
+      (( click_after <= 180 )) || fail '--click-after delay must be at most 180 seconds'
       (( click_x < 1024 && click_y < 768 )) || fail '--click-after coordinates must fit the 1024x768 private display'
       CLICK_ACTIONS+=("$click_after:$click_x:$click_y")
       shift 4
@@ -250,9 +263,33 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ $# -eq 1 && ( "$DISPLAY_MODE" == headless || "$DISPLAY_MODE" == host ) ]] || { usage; exit 2; }
+if [[ -n "$QA_IO_DIR" && -z "$QA_SHIM_CONFIG" ]]; then
+  fail '--qa-io-dir requires --qa-shim-config'
+fi
+if [[ -n "$QA_SHIM_CONFIG" ]]; then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--qa-shim-config is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--qa-shim-config requires a game run'
+  [[ -r "$QA_SHIM_CONFIG" ]] || fail "--qa-shim-config file is not readable: $QA_SHIM_CONFIG"
+  [[ -r "$QA_SHIM_DLL" ]] || fail "QA shim DLL not found: $QA_SHIM_DLL (build via analysis/qa_harness/build_shim.py)"
+  QA_SHIM_CONFIG="$(readlink -m -- "$QA_SHIM_CONFIG")"
+  if [[ -n "$QA_IO_DIR" ]]; then
+    QA_IO_DIR="$(readlink -m -- "$QA_IO_DIR")"
+  fi
+fi
 [[ "$SKIP_TRAILER_AFTER" == 0 || "$SKIP_TRAILER_AFTER" =~ ^[1-9][0-9]*$ ]] || fail '--skip-trailer-after must be 0 or a positive integer'
 [[ ${#SKIP_TRAILER_AFTER} -le 3 ]] || fail '--skip-trailer-after must be at most 120 seconds'
 (( SKIP_TRAILER_AFTER <= 120 )) || fail '--skip-trailer-after must be at most 120 seconds'
+
+TIMEOUT_SECONDS="${MCR03_TIMEOUT_SECONDS:-20}"
+[[ "$TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_TIMEOUT_SECONDS must be a positive integer'
+CAPTURE_DELAY="${MCR03_CAPTURE_DELAY_SECONDS:-6}"
+[[ "$CAPTURE_DELAY" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_CAPTURE_DELAY_SECONDS must be a positive integer'
+MAX_TIMEOUT_SECONDS=185
+if [[ -n "$QA_SHIM_CONFIG" ]]; then
+  MAX_TIMEOUT_SECONDS=900
+fi
+[[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail "runtime and capture delay must be at most $MAX_TIMEOUT_SECONDS seconds"
+(( TIMEOUT_SECONDS <= MAX_TIMEOUT_SECONDS && CAPTURE_DELAY <= MAX_TIMEOUT_SECONDS )) || fail "runtime and capture delay must be at most $MAX_TIMEOUT_SECONDS seconds"
 if [[ "$DISPLAY_MODE" == headless ]]; then
   DISPLAY_BACKEND=headless
   if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
@@ -302,12 +339,6 @@ verify_sha256 'mounted executable' "$CD_ROOT/AsphaltDuell.exe" "$EXPECTED_EXE_SH
 verify_sha256 'mounted DAT' "$CD_ROOT/datfile.dat" "$EXPECTED_DAT_SHA256"
 verify_sha256 'mounted launcher' "$CD_ROOT/StartUp.exe" "$EXPECTED_LAUNCHER_SHA256"
 
-TIMEOUT_SECONDS="${MCR03_TIMEOUT_SECONDS:-20}"
-[[ "$TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_TIMEOUT_SECONDS must be a positive integer'
-CAPTURE_DELAY="${MCR03_CAPTURE_DELAY_SECONDS:-6}"
-[[ "$CAPTURE_DELAY" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_CAPTURE_DELAY_SECONDS must be a positive integer'
-[[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail 'runtime and capture delay must be at most 185 seconds'
-(( TIMEOUT_SECONDS <= 185 && CAPTURE_DELAY <= 185 )) || fail 'runtime and capture delay must be at most 185 seconds'
 CAPTURE_SCREEN="${MCR03_CAPTURE_SCREEN:-0}"
 [[ "$CAPTURE_SCREEN" == 0 || "$CAPTURE_SCREEN" == 1 ]] || fail 'MCR03_CAPTURE_SCREEN must be 0 or 1'
 if ((${#CAPTURE_ACTIONS[@]} > 0 || ${#CAPTURE_BURST_ACTIONS[@]} > 0)); then
@@ -510,6 +541,9 @@ fi
 # caller-supplied, verified read-only ISO9660 mount.
 ln -sfn "$CD_VIEW" "$WINE_PREFIX/dosdevices/y:"
 
+QA_BWRAP_ARGS=()
+QA_ENV_ARGS=()
+
 run_isolated() {
   bwrap \
     --die-with-parent \
@@ -522,6 +556,7 @@ run_isolated() {
     --proc /proc \
     --bind "$WINE_PREFIX" "$WINE_PREFIX" \
     --bind "$RUN_DIR" "$RUN_DIR" \
+    "${QA_BWRAP_ARGS[@]}" \
     "${X11_BIND_ARGS[@]}" \
     --ro-bind "$CD_ROOT" "$CD_VIEW" \
     --chdir "$CD_VIEW" \
@@ -542,7 +577,20 @@ run_isolated() {
     --setenv MCR08_PROJECTED_BODY_TRACE "$TRACE_PROJECTED_BODY" \
     --setenv MCR09_DYNAMICS_TRACE "$TRACE_MCR09_DYNAMICS" \
     --setenv MCR09_INPUT_SEQUENCE "$INPUT_MCR09_SEQUENCE" \
+    "${QA_ENV_ARGS[@]}" \
     "$@"
+}
+
+restore_prefix_qa_shim() {
+  local syswow="$WINE_PREFIX/drive_c/windows/syswow64"
+  if [[ -f "$syswow/dinput.wine-builtin.dll" ]]; then
+    mv -f -- "$syswow/dinput.wine-builtin.dll" "$syswow/dinput.dll"
+  fi
+  if [[ -d "$WINE_PREFIX/drive_c/qa-io" || -L "$WINE_PREFIX/drive_c/qa-io" ]]; then
+    rm -rf -- "$WINE_PREFIX/drive_c/qa-io"
+  fi
+  QA_BWRAP_ARGS=()
+  QA_ENV_ARGS=()
 }
 
 cleanup_prefix() {
@@ -550,6 +598,7 @@ cleanup_prefix() {
   # Wine processes using the user's ordinary ~/.wine or another prefix.
   run_isolated timeout --signal=TERM --kill-after=2s 10s wineserver -k \
     >/dev/null 2>&1 || true
+  restore_prefix_qa_shim
 }
 trap cleanup_prefix EXIT
 trap 'exit 130' INT
@@ -569,6 +618,8 @@ elif [[ "$DISPLAY_BACKEND" == x11 ]]; then
     python3 "$REPO_ROOT/analysis/scripts/mcr03-host-x11-probe.py" \
     >"$RUN_DIR/host-probe.log" 2>&1 || fail "host X11 connection failed; see $RUN_DIR/host-probe.log"
 fi
+
+restore_prefix_qa_shim
 
 if [[ ! -f "$WINE_PREFIX/system.reg" ]]; then
   run_isolated timeout --signal=TERM --kill-after=2s 60s wineboot -u \
@@ -597,6 +648,20 @@ if ! rg -qi '^Y:' "$RUN_DIR/current-directory.txt"; then
   fail 'Wine did not resolve the current directory to Y:; see current-directory.txt'
 fi
 cleanup_prefix
+
+if [[ -n "$QA_SHIM_CONFIG" ]]; then
+  restore_prefix_qa_shim
+  QA_IO_DIR="${QA_IO_DIR:-$RUN_DIR/qa-io}"
+  mkdir -p "$QA_IO_DIR/frames" "$WINE_PREFIX/drive_c/qa-io"
+  cp -- "$QA_SHIM_CONFIG" "$QA_IO_DIR/config.txt"
+  rm -f -- "$QA_IO_DIR/step_cmd.txt" "$QA_IO_DIR/step_state.txt" "$QA_IO_DIR/step_state.tmp"
+  syswow="$WINE_PREFIX/drive_c/windows/syswow64"
+  [[ -f "$syswow/dinput.dll" ]] || fail "expected 32-bit Wine dinput.dll at $syswow/dinput.dll"
+  cp -- "$syswow/dinput.dll" "$syswow/dinput.wine-builtin.dll"
+  cp -- "$QA_SHIM_DLL" "$syswow/dinput.dll"
+  QA_BWRAP_ARGS=(--bind "$QA_IO_DIR" "$WINE_PREFIX/drive_c/qa-io")
+  QA_ENV_ARGS=(--setenv MCR_QA_SHIM_ACTIVE 1 --setenv WINEDLLOVERRIDES dinput=n)
+fi
 
 set +e
 if [[ "$DISPLAY_MODE" == headless ]]; then

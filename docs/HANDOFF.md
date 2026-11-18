@@ -224,8 +224,13 @@ eGames Mini Car Racing remains out of scope
   observations.
 - One bounded in-process-observation feasibility check found no Frida CLI or
   Python binding and no `i686-w64-mingw32-gcc` executable in PATH. GDB remains
-  available as the existing instrumentation path; no proxy or alternate hook
-  was adopted.
+  available as the existing instrumentation path for ad-hoc traps; in addition,
+  a freestanding 32-bit `dinput.dll` QA shim compiled via Clang/LLVM
+  (`i686-pc-windows-msvc`, `llvm-dlltool`, `lld-link`) is now integrated behind
+  `--qa-shim-config` on [run-mcr03-wine.sh](../analysis/scripts/run-mcr03-wine.sh)
+  and orchestrated by [mcr_qa_harness.py](../analysis/scripts/mcr_qa_harness.py)
+  (see [QA-HARNESS.md](QA-HARNESS.md) and
+  [QA harness evidence](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md)).
 
 ## Next implementation milestone
 
