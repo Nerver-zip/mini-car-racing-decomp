@@ -139,6 +139,10 @@ compared; motion planar velocity lives at `+0x738/+0x740`.
 
 Flight length 151 airborne ticks, peak z 0.8796, 8.9 units of westward
 ground covered, max speed 8.2646 (the push decays to 0 at tick 852 mid-flight).
+Pitch matches to 8.9e-7 and roll to 2.6e-6 over the entire run (including
+the airborne pitch integration and the landing snap: tick 735
+pitch 0.23612538166344166 / roll 0.2087162733078003 on both sides, tick 887
+both at 0 after the transform).
 
 ## 5. Root cause of the first divergence (Phase B, observed)
 
