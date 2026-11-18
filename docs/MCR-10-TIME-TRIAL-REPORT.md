@@ -61,7 +61,7 @@ holding `up` for 600 ticks.
 ## Limitations and unresolved questions
 
 - Glue is verified on one record; the one-lap match was measured with a local per-tick script, not the official `compare` report.
-- The in-game name of the type-2 hazard (appearance not located) and of type 5, off-road class 2 are unverified and upgrade levels other than the Time Trial setting are formula-only (not reachable in the mode); the Time Trial lap total was observed as 1 on course 0 only.
+- The in-game name of the type-2 hazard (a red star patch, 20 damage) and of type 5, off-road class 2 are unverified and upgrade levels other than the Time Trial setting are formula-only (not reachable in the mode); the Time Trial lap total was observed as 1 on course 0 only.
 - Explosion, lamps, HUD font/status bar and minimap are native approximations (frame-fitted or placeholder), not decoded from the original renderer.
 - Open-loop scenarios could not reach every hazard record; verification is per record, not per course.
 - A 1-tick grip-recovery delay and speed-sign flip remain on the course 24 left-turn capture.

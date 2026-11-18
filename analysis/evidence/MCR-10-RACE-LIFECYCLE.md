@@ -719,3 +719,12 @@ in-race screenshot's italic `LAP 1` / `BZ:` / `00:13:81` glyphs are about 17-20 
 8-10 px for `CGSYSTEMFONT6/8`. The race HUD therefore draws pre-rendered glyph sprites (most likely
 frames in `datfile.dat`); the drawing routine and the resource ids were not found, so the placeholder
 glyphs stay.
+
+### Type-2 hazard appearance (course 24, original frames)
+
+Final frames of `haz-c24-t2hit` (record 239) and `haz-c24-type2` (record 239) on course 24 show a
+**red star-shaped patch** on the road deck at the type-2 record. In `t2hit` the car is past it after
+losing 20 health (80 -> 60 at record 209); in `type2` the car passed 0.0613 beside it and health stayed
+80. So the 20-damage hazard (`FUN_0040e550`, 24-tick `+0x7a8` timer) renders as a red star, next to
+the black star (oil, type 0) and the gold star (glue, type 1). Observed: shape, colour, position
+relative to the car; the game's own name for it is not read from the binary.
