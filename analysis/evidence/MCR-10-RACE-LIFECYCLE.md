@@ -281,7 +281,7 @@ Still unverified: record type 1 (`+0x7a6`, consumer not found), type 5 (spin;
 a type-5 record on course 17 lies 0.57 below the start plane), the object
 radius/layer rules on layered courses, and any non-Time-Trial object use.
 
-### Record type 5 spin state (implemented from static decode; UNVERIFIED)
+### Record type 5 spin state (implemented from static decode; verified on course 32)
 
 Native now models `+0x888/+0x889/+0x88c` (`spin_active`, `spin_prev`, `spin_dir`):
 a type-5 record (object kind 13, radius 0.14 added to the car ellipse) sets the
@@ -414,3 +414,20 @@ timing and rough sizes agree, but the fire texture, debris counts/shapes and
 motion are invented to fit the frames, not decoded from `FUN_0040c840` /
 `FUN_0040d380` (3D particles). `MCR_DEBUG_AUTOTHROTTLE=1` holds full throttle
 for headless captures.
+
+
+### Record type 5 verified (course 32, model 2, 1100 ticks)
+
+A native search found a left pulse (tick 160, 12 ticks) that carries the car
+through the type-5 record at (0.0487, 7.8572) after three wall contacts
+(`analysis/raw/qa-harness/haz-c32-t5`, scenario `up` for 1100 ticks plus
+`up,left` at 160..171). The original capture shows, while crossing the record
+(ticks ~1075-1100): `steer_smoothed = -1.00` forced, `throttle_smoothed` falling
+to 0.038 / 0.000 (the `0.1 / speed` scaling, stored back every tick), `grip = 0`.
+Native (spin state as documented above, direction -1) matches the whole run:
+position, speed and yaw agree to 8e-6 (peak raw position error 7e-6), including
+health 62 after the wall contacts. So the spin trigger geometry (ellipse plus
+0.14 object radius), the first-tick direction rule for this case, the
+throttle/steering/threshold overrides and the flag lifetime are verified for
+one record. Still unverified: the direction rule when steering is positive or
+exactly zero, and record type 1.
