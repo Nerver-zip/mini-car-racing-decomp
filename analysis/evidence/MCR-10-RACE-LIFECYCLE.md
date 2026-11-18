@@ -640,3 +640,23 @@ replay path runs `step_original_vehicle` without the `TimeTrialSession`, so it h
 (throttle zeroing and the `top_speed * 0.5 / 120` brake). The session-aware per-tick comparison
 above covers that phase (position <= 8e-7, speed <= 3e-7). Making the harness replay carry the
 finish lock (it is a session flag, not a replay field) is not done.
+
+### In-game identity of the hazard records (visual corroboration, course 23 and 32)
+
+Final pre-HUD frames of the existing original captures (kept under ignored `analysis/raw/`):
+
+- `haz-c23-oil` (frame 239): the car stands about 1.5 world units past the type-0 record
+  (-5.273, -1.672); a **black star-shaped splat** on the asphalt sits behind it. Type 0 therefore
+  renders as an **oil patch**, and its measured effect matches the GOAL.md oil hypotheses:
+  180-tick recovery window `+0x878`, grip lost, steering blended with the previous latch and
+  throttle scaled toward `arg/6`.
+- `glue-c23b` (frame 623): the car is about 1.5 units past the type-1 record (-7.297, 2.820);
+  a **gold star-shaped patch** lies behind it. Type 1 renders as the **glue** patch (unscaled
+  `2 v^5` drag, verified).
+- `spin-c32-pos` (frame 979): the type-5 area shows **black curved skid marks** on the road; its
+  effect is the forced-spin state `+0x888` (direction from steering), i.e. an "uncontrolled
+  rotation" oil-slick variant. Whether the game's own name for it is oil is not established.
+
+Observed: sprite colour/shape and positions relative to the car; inferred: the labels
+oil (type 0) and glue (type 1). The type-2 record (20 damage, 24-tick `+0x7a8` timer) was not
+located in a frame, so its in-game appearance stays unidentified. Mines are not a GOAL.md item.

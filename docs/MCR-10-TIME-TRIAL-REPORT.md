@@ -31,7 +31,7 @@ within tolerance unless noted).
 | Speed, acceleration, traction, armor dataflow | **Verified** at the Time Trial upgrade setting | Eight vehicle rows match 15+ captures; `max_health` 60..100 equals runtime. Other upgrade levels are not reachable in Time Trial (the mode fixes engine +2 / tires +2 / armor +0, read from the runtime slot struct passed to `FUN_0040d440` at `0x420065`); the 1.17^n / 0.85^n / 1.23^m ladder is covered by a C++ test cross-checked with the Python parameter model, with no original capture. |
 | Off-road slowdown | **Verified** (courses 8, 23, off-road class 1) | Throttle factor compounds per tick (`0x40861b`); 720-tick runs match to 1e-5. Class 2, snow/water themes unverified. |
 | Green and red boosters | **Verified** | Record types 3/4 push along the record direction (`FUN_00408470`/`FUN_0040e480`); course 20 (green) and course 23 (red) captures match to 1e-5. |
-| Oil | **Verified** | Record type 0 sets the 180-tick recovery window and the input-latch blend (`FUN_0040d2b0`); course 23 capture matches. |
+| Oil | **Verified** | Record type 0 sets the 180-tick recovery window and the input-latch blend (`FUN_0040d2b0`); course 23 capture matches. The record renders as a black star-shaped splat in the original frame (glue is a gold star); type 5 (forced spin) shows black skid marks. Labels are inferred from sprites plus measured effects. |
 | Glue | **Verified** (one record) | Record type 1 flag `+0x7a6` adds an unscaled `2 v^5` to the drag; course 23 planner route: original speed 2.77 -> 0.038 in two ticks, native matches to 4e-5 over 624 ticks. |
 | Type-2 and type-5 hazards | **Verified** (types 2 and 5) | Type 2: -20 health + 24-tick cooldown (course 24 hit and near-miss); type 5: spin state incl. all three steering-direction branches (course 32). GOAL.md does not mention mines (earlier labels came from the previous session); the in-game names of types 2 and 5 are not established. |
 | Improved ramp, jump and landing physics | **Partially verified** | Airborne steering/throttle, landing velocity transform and post-touchdown throttle fixed; courses 24 hop matches over 360 ticks except a 1-tick grip delay at tick 222 and a speed sign flip. |
@@ -61,7 +61,7 @@ holding `up` for 600 ticks.
 ## Limitations and unresolved questions
 
 - Glue is verified on one record; the one-lap match was measured with a local per-tick script, not the official `compare` report.
-- The in-game name/semantics of the type-2 and type-5 hazards, off-road class 2 are unverified and upgrade levels other than the Time Trial setting are formula-only (not reachable in the mode); the Time Trial lap total was observed as 1 on course 0 only.
+- The in-game name of the type-2 hazard (appearance not located) and of type 5, off-road class 2 are unverified and upgrade levels other than the Time Trial setting are formula-only (not reachable in the mode); the Time Trial lap total was observed as 1 on course 0 only.
 - Explosion, lamps, HUD font/status bar and minimap are native approximations (frame-fitted or placeholder), not decoded from the original renderer.
 - Open-loop scenarios could not reach every hazard record; verification is per record, not per course.
 - A 1-tick grip-recovery delay and speed-sign flip remain on the course 24 left-turn capture.
