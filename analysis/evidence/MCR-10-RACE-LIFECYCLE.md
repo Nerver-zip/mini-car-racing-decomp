@@ -710,4 +710,12 @@ not the large italic race-HUD digits seen in the original screenshot, and `datfi
 no `FONT` string, so the HUD digit glyphs are still unlocated (probably sprite frames in a DAT
 resource). The 5x7 placeholder in `hud_overlay.hpp` therefore stays; the HUD time string itself
 is formatted by `0x405bd9` (`%02d:%02d:%02d`) and sent to a UI text widget via `FUN_00428e00`
-(ids `0x520`, `0x521`), which suggests the race HUD may render through the UI layer.
+(ids `0x520`, `0x521`).
+
+Follow-up (negative): `FUN_00428e00` is a menu-widget value setter (a widget list at `+0x38`, 0x30-byte
+entries keyed by id), so `0x405bd9` formats the **menu/results** time, not the in-race HUD. The
+executable contains no `BZ` or `LAP` string (only `Runden`/`Laps` menu labels at `0x46ae04`), and the
+in-race screenshot's italic `LAP 1` / `BZ:` / `00:13:81` glyphs are about 17-20 px tall against
+8-10 px for `CGSYSTEMFONT6/8`. The race HUD therefore draws pre-rendered glyph sprites (most likely
+frames in `datfile.dat`); the drawing routine and the resource ids were not found, so the placeholder
+glyphs stay.
