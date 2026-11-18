@@ -186,3 +186,25 @@ are not reconstructed; only one wall geometry/model (course 0, row 2) is
 verified; the `+0xaa8 == nominal_speed` mapping is consistent with this single
 hit only; outside a `TimeTrialSession` health below zero does not destroy the
 car. Rotated-model tests keep the 0.135/1.5 fallback when no model is given.
+
+## Booster / interactive-record findings (static, 2026-11-18; corrects earlier labels)
+
+- **The timed boost is a driver power-up, not a track arrow.** `FUN_0040aef0`
+  (`0x40aef0`; tail `0x40b364..0x40b3b8`) edge-detects button bits
+  (`~prev(+0x8a0) & cur(+0x89c)`); with item id `+0x970 == 1` and no active
+  boost it sets `+0x870 = 4.0f`, decrements the item count `+0x978`, and sets
+  `+0x874 = 7 * 2 * +0x8b8 * 0.4 / 4 = 168` ticks (1.4 s). `FUN_00408590`
+  (`0x408629..0x40868e`) then adds `+0x870 * forward / 120` to the planar
+  velocity every tick. The QA telemetry field `booster_timer` is `+0x874`.
+  Which Time Trial setups own such an item (upgrade slots at `+0x910..`) is
+  not traced; no native implementation yet.
+- **Record types 3 and 4 do not spawn objects and look like camera data.**
+  `FUN_00404bb0` (`0x404bb0..0x404c72`) walks the 28-byte records, takes type 3
+  records whose layer (`+0x1a`) equals the driver layer (`+0x7b8`) and tests
+  distance/projection against camera fields (`+0x12c`, `+0x17c/+0x180`);
+  `FUN_0044cc50` (`0x44cd8c..0x44cdb7`) copies type 3 and 4 records into a
+  separate array. This contradicts the earlier assumption (`green/red
+  booster`) in `asphalt_duell_course.hpp`; the type names there are
+  UNVERIFIED and should not be used to implement gameplay.
+- Types 0, 1, 2 and 5 become objects of kind 6, 7, 8 and 12 (see above); only
+  kind 12 reaches a non-empty collision case.
