@@ -681,3 +681,22 @@ Static review of the functions earlier notes pointed at (binary SHA-256 `75df250
 
 Consequence: the native explosion stays the frame-fitted 2D overlay and is **not** a
 reconstruction of the original effect; it is labelled approximate in the report.
+
+### Object-kind dispatch and the control-malfunction status system (static, not implemented)
+
+`FUN_0040fcd0` dispatches on the object kind (`0..0x17`) through a byte table at `0x410134` into a
+jump table at `0x410104`. Decoded (observed from the binary bytes): kinds 0, 1, 2 -> handlers
+0, 1, 2; kind 10 -> 3 (oil: 180-tick `+0x878`); kind 11 -> 4 (glue `+0x7a6`); kind 12 -> 5 (20
+damage + `+0x7a8` timer); kind 13 -> 6 (spin, `0x4100ba`); kinds 20..23 -> 7..10; everything else
+-> 11 (no effect). The four course-record kinds 10..13 are the ones verified in this note.
+
+Kinds 0..2 and 20..23 were not traced to any course record. Handler 1 (`0x40fef2`) applies 10
+damage through `FUN_0040ef00` and then `FUN_0040e5a0`, a random **control-malfunction** status:
+the effect index is `ftol(frac * 3.9999)` from a pseudo-random product of `+0x750` and `+0x740`
+(constants `0x45c3b8 = 687.0`, `0x45c3d0 = 65536.0`, `0x45c598 = 3.9999`), the effect sets bit `n`
+of the mask `+0xa1c` and a 360-tick timer at `+0xa20 + 4n`; the timers are decremented in
+`FUN_00409xxx` (`0x409600..0x40963f`, six slots) and `FUN_00408590` consumes the mask at
+`0x4085c2..0x408618`: bit 0 zeroes the throttle, bit 1 negates it, bit 2 negates the steering,
+bit 3 forces steering to -1. Native does not model `+0xa1c` (no course record in the verified
+set produces it). Whether any Time Trial course places kind 0..2 objects is unverified; the earlier
+"mine" label from the previous session may refer to kind 1, but that is not established.
