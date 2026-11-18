@@ -606,3 +606,18 @@ ticks, i.e. the game leaves the race shortly after the finish):
   0.0003 at tick 1500 and 0.015 at ticks 2500-3000, then diverges (0.82 at tick 3200) and
   finishes about 30 ticks earlier than the original (3200 vs 3228); the source of that late
   divergence was not isolated, so only the post-finish braking and lock are verified here.
+
+#### Late-lap drift on the one-lap capture (diagnosed, not eliminated)
+
+Per-tick comparison of the native session replay with `lap-c0` (tool: `mcr_hazard_planner ... 98 SPANS`):
+position error grows smoothly from 1e-5 (tick 271) to 1e-3 (tick 1598) and 0.0017-0.0145 by tick
+3000, with health, grip state and speed matching at every wall hit until 3288. The large
+divergence starts at ticks 2008-2009 and 3050: the original registers a barrier contact one tick
+earlier (original reflects velocity at record 2008, native at 2009; same at 3050/3052) because the
+accumulated sub-0.002 position residual crosses the contact threshold a tick apart; one tick of a
+different Branch-B yaw step and speed sign then separates the trajectories (0.39 by tick 3100).
+So the lap-end divergence is amplified chaos from a small steady residual, not a missing rule;
+the source of the smooth residual (about 1e-5 per 100 ticks from tick 271) is not isolated.
+The native lap therefore finishes ~30 ticks earlier than the original (3200 vs 3228). The
+post-finish braking term was verified by seeding native from original state (above), which
+removes this drift from the comparison.

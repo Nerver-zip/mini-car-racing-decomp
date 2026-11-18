@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
             if (session.controls_locked()) in = {};
             if (run) simulation::step_original_vehicle(car, in, params, world, nullptr, true); else ++car.tick;
             session.post_step(car);
-            std::cout << "t " << t << ' ' << car.pos_x << ' ' << car.pos_y << ' ' << car.yaw << ' ' << car.speed << ' ' << car.current_health << ' ' << session.driver().laps_started << ' ' << session.driver().total_ticks << '\n';
+            std::cout << "t " << t << ' ' << car.pos_x << ' ' << car.pos_y << ' ' << car.yaw << ' ' << car.speed << ' ' << car.current_health << ' ' << session.driver().laps_started << ' ' << session.driver().total_ticks << ' ' << car.vel_x << ' ' << car.vel_y << ' ' << car.vel_z << ' ' << car.pos_z << ' ' << int(car.grip_state) << '\n';
         }
         return 0;
     }
