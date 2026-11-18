@@ -66,6 +66,24 @@ record/playback; the default `--drive` path is unchanged.
   `0.1460..0.1516` is required for the tick-35 crossing; `|+0x80c| = 0.14995`
   fits, `0.7 * 0.14995 = 0.105` does not (it crossed at tick 42 before the fix).
 
+## Post-green respawn (observed, `false_start_long`, course 0, model row 2)
+
+`mcr_qa_harness.py capture-original --scenario false_start_long` (720 ticks,
+throttle for ticks 0..119, ignored output
+`analysis/raw/qa-harness/false-start-long-c0/`):
+
+- Stages first appear at records 119 / 239 / 359 (`countdown_stage` 1 / 2 / 3),
+  so the coordinator tick at sim_tick `k` is `k + 2`; the session starts at
+  tick 1 to match.
+- Health `-999920` and `crossed_start = 1` at record 35; the car stays frozen
+  and `crossed_start` stays 1 through the whole countdown; `driver_race_ticks`
+  stays 0 and reads 1 at record 359.
+- Respawn is visible at record 478 (health 80, speed 0, z 0.19979 falling to
+  0): position `(-0.021477, -2.39995)` = gantry point at parameter 0.5994 minus
+  `+0x80c` along heading, yaw `1.570796327` = `atan2(dx, -dy)`, z lift 0.2.
+  All of it equals the `FUN_0040ab00` formula; `course-candidate-local-asset`
+  asserts hit tick 35, green tick 359, respawn tick 478 and the pose.
+
 ## Verification
 
 - `ctest --preset dev -R time-trial-session`: stage schedule (121/241/361/481/
@@ -78,11 +96,10 @@ record/playback; the default `--drive` path is unchanged.
 
 ## Limitations (UNVERIFIED / not reconstructed)
 
-- **Partially verified only.** Course 0 / model row 2 is compared against the
-  original capture above (crossing tick 35, health -999920, freeze from tick
-  37; asserted in `course-candidate-local-asset`). Other courses/models, the
-  post-green respawn (the capture ends at tick 119, before green), the
-  countdown stage transitions beyond stage 1, and all rendering are
+- **Partially verified.** Course 0 / model row 2 matches two original captures
+  (crossing tick 35, health -999920, freeze from tick 37, stage schedule,
+  respawn tick 478 and pose; asserted in `course-candidate-local-asset`).
+  Other courses/models, the explosion/lamp/HUD rendering and sounds are
   native-only or unobserved.
 - `+0x808 == -(+0x80c)` is derived from `FUN_00408110`, not read from a
   runtime dump (the rear probe is not exercised by the capture). The original walks only the

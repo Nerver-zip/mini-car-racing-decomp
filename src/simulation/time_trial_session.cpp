@@ -36,6 +36,11 @@ TimeTrialSession::TimeTrialSession(TimeTrialConfig config)
     driver_.laps_started = -1;
     driver_.crossing_flag = true;
     driver_.start_line_flag = false;
+    // Original capture (false_start_long, course 0): the first QA-visible sim
+    // record (sim_tick 0) already sees tick 2, i.e. one coordinator tick ran
+    // before it; stage 1/2/3 appear at records 119/239/359. The session
+    // therefore starts at tick 1 so that native step k matches sim_tick k.
+    timer_ = 1;
 }
 
 bool TimeTrialSession::begin_tick() noexcept {

@@ -99,6 +99,14 @@ PRESETS: dict[str, Scenario] = {
         ),
         capture_ticks=(0, 120, 239, 359),
     ),
+    "false_start_long": Scenario(
+        name="false_start_long",
+        description="Throttle for 1.0s through the pre-green start line, then release for 7s to observe destruction, the pinned respawn timer and the post-green respawn (ALLOW_FALSE_START=1).",
+        max_sim_ticks=720,
+        spans=(KeySpan(0, 120, names_to_mask("up")),),
+        capture_ticks=(0, 119, 480, 719),
+        allow_false_start=True,
+    ),
     "false_start": Scenario(
         name="false_start",
         description="Intentional pre-green throttle false-start probe (ALLOW_FALSE_START=1) to verify jump-start penalty.",

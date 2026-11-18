@@ -50,25 +50,27 @@ void test_countdown_stage_schedule() {
     TimeTrialSession s(make_config());
     auto car = make_car(-5.0);
     CHECK(s.countdown_stage() == 0 && !s.green());
-    for (int i = 1; i <= 1200; ++i) {
+    // Step k (0-based) matches the original's sim_tick k: stages 1/2/3 first
+    // appear at k = 119 / 239 / 359 (observed in the false_start_long capture).
+    for (int k = 0; k < 1200; ++k) {
         tick(s, car);
-        if (i == 120) CHECK(s.countdown_stage() == 0);
-        if (i == 121) CHECK(s.countdown_stage() == 1 && s.lamp_flag());
-        if (i == 240) CHECK(s.countdown_stage() == 1);
-        if (i == 241) CHECK(s.countdown_stage() == 2 && !s.lamp_flag());
-        if (i == 360) CHECK(s.countdown_stage() == 2 && !s.green());
-        if (i == 361) CHECK(s.countdown_stage() == 3 && s.green() && s.go_signal());
-        if (i == 481) CHECK(s.countdown_stage() == 4);
-        if (i == 1200) CHECK(s.countdown_stage() == 4);
+        if (k == 118) CHECK(s.countdown_stage() == 0);
+        if (k == 119) CHECK(s.countdown_stage() == 1 && s.lamp_flag());
+        if (k == 238) CHECK(s.countdown_stage() == 1);
+        if (k == 239) CHECK(s.countdown_stage() == 2 && !s.lamp_flag());
+        if (k == 358) CHECK(s.countdown_stage() == 2 && !s.green());
+        if (k == 359) CHECK(s.countdown_stage() == 3 && s.green() && s.go_signal());
+        if (k == 479) CHECK(s.countdown_stage() == 4);
+        if (k == 1198) CHECK(s.countdown_stage() == 4);
     }
     tick(s, car);
     CHECK(s.countdown_stage() == -1 && s.green());
     // Pre-green tick counters stay zero (0x42111e..0x421126) and then run.
     TimeTrialSession t(make_config());
     auto car2 = make_car(-5.0);
-    for (int i = 0; i < 360; ++i) tick(t, car2);
+    for (int i = 0; i < 359; ++i) tick(t, car2);
     CHECK(t.driver().lap_ticks == 0 && t.driver().total_ticks == 0);
-    tick(t, car2);
+    tick(t, car2);  // sim_tick 359: driver_race_ticks reads 1 in the capture
     CHECK(t.driver().lap_ticks == 1 && t.driver().total_ticks == 1);
 }
 
@@ -100,7 +102,7 @@ void test_false_start_destroys_and_pins_respawn() {
 void test_valid_start_after_green() {
     TimeTrialSession s(make_config());
     auto car = make_car(-0.5);
-    for (int i = 0; i < 361; ++i) tick(s, car);
+    for (int i = 0; i < 360; ++i) tick(s, car);
     CHECK(s.green());
     car.pos_x = 0.5;
     tick(s, car);
@@ -115,7 +117,7 @@ void test_finish_locks_controls() {
     config.required_checkpoints = 1;
     TimeTrialSession s(config);
     auto car = make_car(-0.5);
-    for (int i = 0; i < 361; ++i) tick(s, car);
+    for (int i = 0; i < 360; ++i) tick(s, car);
     car.pos_x = 0.5;
     tick(s, car);                      // laps_started -1 -> 0
     CHECK(!s.finished() && !s.controls_locked());
@@ -124,7 +126,7 @@ void test_finish_locks_controls() {
     c2.segments.push_back({2.0F, 1.0F, 2.0F, -1.0F, 1, 1U, 0U});
     TimeTrialSession t(c2);
     auto car2 = make_car(-0.5);
-    for (int i = 0; i < 361; ++i) tick(t, car2);
+    for (int i = 0; i < 360; ++i) tick(t, car2);
     car2.pos_x = 0.5;  tick(t, car2);  // start crossing
     car2.pos_x = 2.5;  tick(t, car2);  // checkpoint 1 -> progress 1
     CHECK(t.driver().checkpoint_progress == 1);

@@ -493,6 +493,46 @@ int main(int argc, char** argv) {
                         if (time_trial_false_starts == 0U && cross_tick != 35) {
                             return fail("native false-start tick disagrees with the original capture (35)");
                         }
+                        if (time_trial_false_starts == 0U) {
+                            // Original capture false_start_long (course 0, model row 2):
+                            // throttle for ticks 0..119 then released. Observed: false
+                            // start at tick 35 (health -999920), stage 3 at 359, respawn
+                            // visible at tick 478 on the gantry at (-0.021477,-2.39995)
+                            // with yaw pi/2 and z = 0.2 after the lift.
+                            mcr::simulation::TimeTrialSession s2(cfg);
+                            auto c2 = *state;
+                            c2.max_health = c2.current_health = params.max_health;
+                            int hp_tick = -1, green_tick = -1, respawn_tick = -1;
+                            double rx = 0.0, ry = 0.0, ryaw = 0.0, rz = 0.0;
+                            for (int tick = 0; tick < 720; ++tick) {
+                                (void)s2.begin_tick();
+                                const bool was_dead = !c2.car_active;
+                                const bool run = s2.pre_step(c2);
+                                if (was_dead && c2.car_active && respawn_tick < 0) {
+                                    respawn_tick = tick;
+                                    rx = c2.pos_x; ry = c2.pos_y; ryaw = c2.yaw; rz = c2.pos_z;
+                                }
+                                if (run) {
+                                    mcr::simulation::step_original_vehicle(
+                                        c2, {0.0F, tick < 120 ? 1.0F : 0.0F, 0U}, params,
+                                        world, nullptr, true);
+                                } else { ++c2.tick; }
+                                s2.post_step(c2);
+                                if (hp_tick < 0 && c2.current_health == -999920) hp_tick = tick;
+                                if (green_tick < 0 && s2.countdown_stage() == 3) green_tick = tick;
+                            }
+                            if (hp_tick != 35 || green_tick != 359 || respawn_tick != 478 ||
+                                std::abs(rx - (-0.021477)) > 1e-5 ||
+                                std::abs(ry - (-2.39995)) > 1e-5 ||
+                                std::abs(ryaw - 1.5707963) > 1e-5 ||
+                                std::abs(rz - 0.2) > 1e-6) {
+                                std::cerr << "false_start_long mismatch: hp=" << hp_tick
+                                          << " green=" << green_tick << " respawn=" << respawn_tick
+                                          << " pos=" << rx << ',' << ry << " yaw=" << ryaw
+                                          << " z=" << rz << '\n';
+                                return fail("Time Trial respawn disagrees with the original capture");
+                            }
+                        }
                         ++time_trial_false_starts;
                     }
                     const double dx = driven.pos_x - state->pos_x;
