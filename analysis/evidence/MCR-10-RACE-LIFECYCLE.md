@@ -315,3 +315,19 @@ still match on pose.
   screen position, font and format were not located, and no lamp or minimap
   sprites are drawn: pixel-level HUD, the explosion effect and the minimap
   remain UNIMPLEMENTED.
+
+## Time Trial lap count and upgrade levels (static + capture inference)
+
+- **Lap count.** `FUN_00422290` (selector-3 one-participant initializer,
+  `0x422309..0x422310`) stores `[input + 0x74]` into the coordinator lap total
+  `[+0x41420]`, which race init copies to each driver's `+0xac8`
+  (`0x422967`). The Time Trial lap count is therefore a setup value carried in
+  the setup structure, not a constant in the race code. Its default/menu
+  source was not traced and no original run was long enough to complete a lap,
+  so `--time-trial-laps` (default 3) remains an UNVERIFIED stand-in.
+- **Upgrade levels.** Every cached original capture (eight vehicle rows, 15+
+  captures at the harness's Zeitfahren route) matches native only with the
+  Time Trial setting engine +2 / tires +2 / armor +0 (`from_model_index`
+  defaults): top speed, acceleration, grip threshold and `max_health` (60..100)
+  agree to <= 1e-5. This verifies that setting for all eight rows; other
+  upgrade levels (the shop's 0..5 range) were never captured.
