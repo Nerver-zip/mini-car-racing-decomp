@@ -432,7 +432,7 @@ throttle/steering/threshold overrides and the flag lifetime are verified for
 one record. Still unverified: the direction rule when steering is positive or
 exactly zero, and record type 1.
 
-### Record type 1 = glue (static decode; implemented, UNVERIFIED)
+### Record type 1 = glue (static decode; implemented, verified on course 23)
 
 `FUN_00408590` `0x408c8e..0x408cd9`: when `+0x7a6` is set, the per-tick speed
 loss gains `2 * v^5` **without** the `1/120` scaling that applies to the other
@@ -524,3 +524,21 @@ raster in `--time-trial`. Compared pixel-by-pixel with the original screenshot r
 the differences are the original's horizontal bevel/texture variation, which is not
 reproduced. The viewer has no separate 20-row strip, so the bar overlays game pixels
 instead of sitting below the 460-row view.
+
+
+### Record type 1 (glue) verified; hazard planner (course 23, model 2)
+
+Open-loop pulses could not reach a type-1 record, so `tools/hazard_planner.cpp`
+(`mcr_hazard_planner DAT COURSE MODEL TYPE [INDEX]`) searches 6-tick steer/throttle
+macros with the native physics (beam width 400, no damage allowed) and prints a route.
+Planner route to the type-1 record at (-7.2974, 2.8199) on course 23 (384 ticks, then
+`up` to 624; `analysis/raw/qa-harness/glue-c23b`): in the original the speed falls from
+2.7708 (tick 378) to 0.0381 (tick 380), i.e. the `2 * v^5` term removes essentially all
+speed in one tick, then recovers about 0.018 per tick (0.39 by tick 420) under normal
+drive; health stays 80. Native (glue flag, unscaled `2 v^5`, hit radius 0 against the car
+ellipse) matches position, speed and yaw to 2.5e-5 / 4.2e-5 / 3.9e-4 over all 624 ticks.
+The first planner attempt omitted the model-derived wheelbase (contact anchors), made
+steering 2.4x too weak and produced a route that missed the record, which exposed that
+requirement. The same planner reaches the other hazard types (course 23 record 0 for
+oil); courses 7 (record 0), 22, 29 and 33 had no damage-free route to their type-1
+records.

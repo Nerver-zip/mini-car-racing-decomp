@@ -131,6 +131,8 @@ endif()
 add_executable(mini-car-racing src/app/main.cpp)
 target_link_libraries(mini-car-racing PRIVATE mcr_core)
 
+add_executable(mcr_hazard_planner tools/hazard_planner.cpp)
+target_link_libraries(mcr_hazard_planner PRIVATE mcr_vehicle_simulation)
 add_executable(mcr_datfile_catalog tools/datfile_catalog.cpp)
 target_link_libraries(mcr_datfile_catalog PRIVATE mcr_core)
 if(MSVC)

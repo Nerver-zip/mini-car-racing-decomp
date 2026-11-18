@@ -32,8 +32,8 @@ within tolerance unless noted).
 | Off-road slowdown | **Verified** (courses 8, 23, off-road class 1) | Throttle factor compounds per tick (`0x40861b`); 720-tick runs match to 1e-5. Class 2, snow/water themes unverified. |
 | Green and red boosters | **Verified** | Record types 3/4 push along the record direction (`FUN_00408470`/`FUN_0040e480`); course 20 (green) and course 23 (red) captures match to 1e-5. |
 | Oil | **Verified** | Record type 0 sets the 180-tick recovery window and the input-latch blend (`FUN_0040d2b0`); course 23 capture matches. |
-| Glue | **Unverified** | Record type 1 flag `+0x7a6` adds `2 v^5` to the drag (decoded, unit test only); no capture could reach a type-1 record. |
-| Mines / type-2 and type-5 hazards | **Verified** (types 2 and 5) | Type 2: -20 health + 24-tick cooldown (course 24 hit and near-miss); type 5: spin state (course 32). Which record type is the in-game "mine" is not established. |
+| Glue | **Verified** (one record) | Record type 1 flag `+0x7a6` adds an unscaled `2 v^5` to the drag; course 23 planner route: original speed 2.77 -> 0.038 in two ticks, native matches to 4e-5 over 624 ticks. |
+| Type-2 and type-5 hazards | **Verified** (types 2 and 5) | Type 2: -20 health + 24-tick cooldown (course 24 hit and near-miss); type 5: spin state (course 32). GOAL.md does not mention mines (earlier labels came from the previous session); the in-game names of types 2 and 5 are not established. |
 | Improved ramp, jump and landing physics | **Partially verified** | Airborne steering/throttle, landing velocity transform and post-touchdown throttle fixed; courses 24 hop matches over 360 ticks except a 1-tick grip delay at tick 222 and a speed sign flip. |
 | No spontaneous layer teleport at crossings | **Verified** (course 11 straight launch under the overpass) | 240-tick comparison, max error 5e-6. |
 | Boundary and obstacle collisions | **Verified** (courses 0, 24) | Model-derived barrier ellipse, damage formula and no extra wall drag; wall-hit captures to 5e-6. |
@@ -60,7 +60,7 @@ holding `up` for 600 ticks.
 
 ## Limitations and unresolved questions
 
-- Glue (record type 1) and the post-finish braking term (`+0xad3` branch of the drag block) have no original capture.
+- The post-finish braking term (`+0xad3` branch of the drag block) has no original capture; glue is verified on one record.
 - The Time Trial lap total, the in-game name/semantics of the type-2 and type-5 hazards, off-road class 2 and other upgrade levels are unverified.
 - Explosion, lamps, HUD font/status bar and minimap are native approximations (frame-fitted or placeholder), not decoded from the original renderer.
 - Open-loop scenarios could not reach every hazard record; verification is per record, not per course.
