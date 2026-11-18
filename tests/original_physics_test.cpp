@@ -769,6 +769,42 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(wall_car.current_health < 80 && wall_car.current_health >= 70);
     }
 
+    // Course hazard records (FUN_0040fcd0 kinds 10 and 12; verified against original
+    // captures on courses 23 and 24): a type-2 record costs 20 health and arms a
+    // 24-tick cooldown, a type-0 record sets the 180-tick recovery counter.
+    {
+        auto world_with = [&](std::uint16_t type) {
+            auto w = road_world;
+            w.add_hazard({type, 0.0F, 0.5F, 0.0F});
+            return w;
+        };
+        const auto damage_world = world_with(2U);
+        auto car = canonical_a1_initial_state();
+        car.pos_x = 0.0;
+        car.pos_y = -0.5;
+        car.max_health = car.current_health = 80;
+        int lost = 0;
+        for (int t = 0; t < 200; ++t) {
+            const int before = car.current_health;
+            assert(step_original_vehicle(car, {0.0F, 1.0F, 0U}, params, damage_world));
+            if (car.current_health < before) lost += before - car.current_health;
+        }
+        assert(lost >= 20 && lost % 20 == 0 && lost <= 40);
+
+        const auto oil_world = world_with(0U);
+        auto oil_car = canonical_a1_initial_state();
+        oil_car.pos_x = 0.0;
+        oil_car.pos_y = -0.5;
+        bool recovering = false;
+        for (int t = 0; t < 200 && !recovering; ++t) {
+            assert(step_original_vehicle(oil_car, {0.0F, 1.0F, 0U}, params, oil_world));
+            recovering = oil_car.recovery_timer > 0;
+        }
+        assert(recovering);
+        assert(step_original_vehicle(oil_car, {0.0F, 1.0F, 0U}, params, oil_world));
+        assert(oil_car.recovery_timer > 0 && oil_car.recovery_timer <= 180);
+    }
+
     // Fatal abyss (0x40a5c3..0x40a637): driving off course triangles where pos_z < heightfield
     // triggers current_health = -1, whereas jumping above heightfield does not.
     std::vector<mcr::formats::AsphaltDuellCoursePoint> ledge_verts;

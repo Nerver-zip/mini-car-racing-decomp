@@ -239,3 +239,44 @@ with `+0x10 >= 0`. Not yet recovered: the per-definition radii (`def+0x10`,
 `def+0x1c`), the object consume/re-arm logic at `0x41001c`, and the consumers
 of `+0x7a6` and `+0x7a8`. Nothing here is implemented natively and no original
 capture over a hazard exists, so none of it is verified.
+
+## Hazard records types 0 and 2: implemented and verified against original captures
+
+Native (`CourseCollisionWorld::hazards`, object pass at the end of
+`step_original_vehicle`) now applies, per `FUN_0040cf60` / `FUN_0040fcd0` /
+`FUN_0040e550`:
+
+- hit test: vertical separation along the car's up axis within +-0.02, then the
+  same car ellipse as the barrier (`+0x7e0` radius, `+0x7e4` stretch) against
+  the object radius (0 for definitions 6, 7, 8; 0.14 for definition 12);
+- type 0: `recovery_timer = 180` on every overlapping tick;
+- type 2: 20 damage when the cooldown `+0x7a8` is 0, then cooldown 24
+  (`+0x7a8` decrements once per tick at `0x409554..0x409571`);
+- input latch during recovery (`FUN_0040d2b0` `0x40d331..0x40d369`):
+  `steer = (1 - a) * arg + a * prev`, `throttle = (1 - a) * arg + a * arg / 6`
+  with `a = +0x880 = min(1, 2 * timer / 180)`; airborne leaves steering alone.
+
+Original captures (isolated Wine, model 2, ignored `analysis/raw/qa-harness/`):
+
+- `haz-c24-t2hit` (course 24, a 6-tick right pulse at tick 30 steers the car
+  0.016 off a type-2 record 2.85 m ahead): original health 80 -> 60 at record
+  209; native now also drops to 60 at 209 and the whole run matches.
+- `haz-c24-type2` (straight launch on the same course, car passes 0.0613 from
+  the record, outside the 0.0604 lateral reach): original health stays 80;
+  native stays 80 too.
+- `haz-c23-oil` (course 23, left pulse t0 = 54, n = 22 drives through the
+  type-0 record at (-5.2729, -1.6722)): original `recovery_timer` jumps to 180 at
+  tick 155 (grip lost at 156, throttle_smoothed 1.0 -> 0.1667 at the next
+  latch, tick 162). Native pose/speed/yaw match within 1.3e-5 over all 240
+  ticks only with the latch blend above; before it, speed diverged by 0.11 at
+  tick 169.
+
+Observation that changes an earlier note: native's old "airborne" block
+(`lat_threshold = 0.1 * max`, throttle `0.1 / speed`, `x20` at low speed,
+steering replaced) is the **spin state `+0x888`** (`0x408803..0x408866`), not an
+airborne rule; it is still wired to `airborne_flag` and should be re-attached to
+a spin flag (record type 5 / `FUN_0040efd0`) once that is verified.
+
+Still unverified: record type 1 (`+0x7a6`, consumer not found), type 5 (spin;
+a type-5 record on course 17 lies 0.57 below the start plane), the object
+radius/layer rules on layered courses, and any non-Time-Trial object use.

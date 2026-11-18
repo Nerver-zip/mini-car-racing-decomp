@@ -344,6 +344,13 @@ CourseCollisionWorld CourseCollisionWorld::from_course_payload(
     world.face_grid_dim_ = payload.face_grid_dimension();
     world.face_grid_cell_size_ = payload.face_grid_cell_size();
 
+    for (std::size_t i = 0; i < payload.opaque_prefix_record_count; ++i) {
+        if (const auto record = payload.interactive_record(i)) {
+            world.hazards_.push_back({record->record_type, record->position.x,
+                                      record->position.y, record->position.z});
+        }
+    }
+
     world.vertices_.reserve(payload.vertex_count);
     for (std::uint32_t i = 0; i < payload.vertex_count; ++i) {
         if (const auto v = payload.vertex(i)) {
@@ -887,8 +894,25 @@ bool step_original_vehicle(
         const float throttle = std::isfinite(requested_input.throttle)
             ? std::clamp(requested_input.throttle, -1.0F, 1.0F)
             : 0.0F;
-        state.ctrl_steer = steer;
-        state.ctrl_throttle = throttle;
+        // FUN_0040d2b0 (0x40d2b0..0x40d370): with the recovery counter `+0x878`
+        // active, the latched steering is blended with the previous value and the
+        // throttle is scaled toward arg / 6 by the recovery alpha `+0x880`
+        // (observed: oil hit on course 23, throttle_smoothed 1.0 -> 0.1667).
+        // `+0x7a5 == 0` (airborne) leaves the steering untouched.
+        if (state.recovery_timer > 0) {
+            const double alpha = state.recovery_alpha;
+            if (state.contact_state != GroundContactState::airborne) {
+                state.ctrl_steer = static_cast<float>(
+                    (1.0 - alpha) * steer + alpha * state.ctrl_steer);
+            }
+            state.ctrl_throttle = static_cast<float>(
+                (1.0 - alpha) * throttle + (throttle / 6.0) * alpha);
+        } else {
+            if (state.contact_state != GroundContactState::airborne) {
+                state.ctrl_steer = steer;
+            }
+            state.ctrl_throttle = throttle;
+        }
     }
 
     state.barrier_collided_this_tick = false;
@@ -1434,6 +1458,49 @@ bool step_original_vehicle(
             state.grip_state = 0U;
             state.wall_drag_active = 1U;
             state.barrier_collided_this_tick = true;
+        }
+    }
+
+    // End-of-dynamics bookkeeping (0x409554..0x409571): the type-2 cooldown
+    // `+0x7a8` counts down once per tick.
+    // Object pass (FUN_0040f900 -> FUN_0040cf60 -> FUN_0040fcd0): a hazard
+    // record touching the driver's ellipse and within 0.02 of its up axis acts.
+    // Type 0 (kind 10): `+0x878 = 180` recovery; type 2 (kind 12, FUN_0040e550):
+    // 20 damage when the cooldown is 0, then cooldown 24. Types 1 and 5 have
+    // known stores (`+0x7a6`, spin) but unverified consumers and are skipped.
+    if (state.hazard_cooldown > 0) --state.hazard_cooldown;
+    if (!world.hazards().empty()) {
+        const double fx = state.forward_x;
+        const double fy = state.forward_y;
+        const double cr = std::cos(state.roll);
+        const double sr = std::sin(state.roll);
+        const double cp = std::cos(state.pitch);
+        const double sp = std::sin(state.pitch);
+        const double up_z = cr * cp;
+        const double up_x = (-cr * sp) * std::cos(state.yaw) + sr * std::sin(state.yaw);
+        const double up_y = (-cr * sp) * std::sin(state.yaw) - sr * std::cos(state.yaw);
+        const double aspect = static_cast<double>(params.aspect_scale);
+        const double car_r = static_cast<double>(params.bounding_radius);
+        for (const auto& hazard : world.hazards()) {
+            if (hazard.record_type != 0U && hazard.record_type != 2U) continue;
+            const double dx = static_cast<double>(hazard.x) - state.pos_x;
+            const double dy = static_cast<double>(hazard.y) - state.pos_y;
+            const double dz = static_cast<double>(hazard.z) - state.pos_z;
+            const double vertical = dx * up_x + dy * up_y + dz * up_z;
+            if (vertical < -0.02 || vertical > 0.02) continue;
+            const double along = (fy * dy + fx * dx) * aspect;
+            const double side = -fx * dy + fy * dx;
+            const double rx = side * fy + along * fx;
+            const double ry = -side * fx + along * fy;
+            if (!(rx * rx + ry * ry < car_r * car_r)) continue;
+            if (hazard.record_type == 0U) {
+                state.recovery_timer = 3 * static_cast<std::int32_t>(
+                                               kOriginalIntegrationDivisor) / 2;
+            } else if (state.hazard_cooldown == 0) {
+                state.current_health -= 20;
+                state.hazard_cooldown = static_cast<std::int32_t>(
+                    kOriginalIntegrationDivisor) / 5;
+            }
         }
     }
 

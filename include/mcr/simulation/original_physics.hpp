@@ -44,6 +44,16 @@ struct CourseTriangleFace {
     float slope_magnitude{};
 };
 
+// Course interactive record (28-byte, `AsphaltDuellCourseInteractiveRecord`)
+// spawned as an object by FUN_0040f630. record_type 0, 1, 2, 5 -> definition
+// 6, 7, 8, 12 -> object kind 10, 11, 12, 13 (MCR-10-RACE-LIFECYCLE.md).
+struct CourseHazard {
+    std::uint16_t record_type{};
+    float x{};
+    float y{};
+    float z{};
+};
+
 // Spatial grid + heightfield + surface-parameter world built from a decoded
 // DAT course payload (matching FUN_0044c4c0, FUN_0044cf80, and 0x44d070).
 class CourseCollisionWorld {
@@ -98,7 +108,13 @@ public:
     [[nodiscard]] OriginalSurfaceParameters surface_params(
         std::int32_t surface_index) const noexcept;
 
+    [[nodiscard]] const std::vector<CourseHazard>& hazards() const noexcept {
+        return hazards_;
+    }
+    void add_hazard(const CourseHazard& hazard) { hazards_.push_back(hazard); }
+
 private:
+    std::vector<CourseHazard> hazards_;
     std::vector<formats::AsphaltDuellCoursePoint> vertices_;
     std::vector<CourseTriangleFace> faces_;
     std::vector<float> height_samples_;
@@ -290,6 +306,8 @@ struct OriginalVehicleState {
 
     // Timers & transformed four-point contact/skid anchors (+0x8c4).
     std::int32_t recovery_timer{};
+    // `+0x7a8`: cooldown armed by a type-2 hazard hit (24 ticks); not in the digest.
+    std::int32_t hazard_cooldown{};
     double recovery_alpha{};
     std::array<std::array<double, 3U>, 4U> wheel_positions{};
     std::array<std::array<double, 3U>, 4U> prev_wheel_positions{};
