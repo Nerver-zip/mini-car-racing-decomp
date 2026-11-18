@@ -728,3 +728,12 @@ losing 20 health (80 -> 60 at record 209); in `type2` the car passed 0.0613 besi
 80. So the 20-damage hazard (`FUN_0040e550`, 24-tick `+0x7a8` timer) renders as a red star, next to
 the black star (oil, type 0) and the gold star (glue, type 1). Observed: shape, colour, position
 relative to the car; the game's own name for it is not read from the binary.
+
+Follow-up 2 (static, partial): the in-race HUD/status function (`0x43dxxx`; its health read is
+`0x43de6d`) draws through `FUN_0043fda0` called on the renderer object at `ctx + 0xe80` with an image
+handle from the HUD object (`+0x2d4..+0x2e4`), a pointer into a per-slot table at `+0x6c + 4*slot`
+(`0x43dfb3`, the same table `FUN_0043ed20` fills for the system fonts) and the per-driver value (for
+example `+0x940`, `+0x958`, `+0x970`). `FUN_0043ecc0` is only RGB packing (5:5:5 masks `0x7c00 /
+0x3e0 / 0x1f`, display config initialised at `0x413380`). The sprite handles themselves are
+loaded by generic stream decoders (`0x4169xx`, `0x417axx`) whose DAT resource ids were not traced, so
+neither the HUD digit sprites nor the explosion sprites are located. Both stay approximate.
