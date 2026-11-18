@@ -11,7 +11,9 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-18** after the `/goal` run on GOAL.md sections 7 (multilayer, ramp, jump and landing) and 9 (drift smoke). See "Interrupted goal status" below for the previous state and the current section-14 table for results.
+Last updated **2026-11-18** after the `/goal` run on GOAL.md (MCR-10: course-4 ramp +
+booster jump parity — GOAL old §7 cases 4/5 now **Verified**). See "Interrupted goal
+status" below for the previous state and the current section-14 table for results.
 
 ## Canonical reference
 
@@ -41,8 +43,8 @@ core 43/43 tests. Per-outcome detail: [Time Trial report](MCR-10-TIME-TRIAL-REPO
 | Off-road slowdown | V on class 1 (courses 8, 23); face flag 2 shows no effect on course 0; snow/water themes unmeasured |
 | Green/red boosters | V (courses 20, 23) |
 | Oil, glue, type-2 and type-5 hazards | Effects V per record type; in-game names inferred from sprite appearance, not read from the binary; glue on one record only |
-| Ramp, jump, landing | **Partially V**; course-24 hop matches exactly through tick 222 (grip flip and signed speed) and raw pose over all 360 ticks; residual: a ~0.001/tick reverse drift from tick 223 and a tick-283 wall graze at the ellipse boundary (kinematic divergence at 284). Takeoff/landing also rides the slope-crest hop; a dedicated jump ramp was not found in the census |
-| No layer teleport at crossings | V (course 10 bridge round trip, 6450 ticks): under the deck twice at Z 0 (error 1e-5), ON the layer-1 deck twice at Z 0.5 with matching layer windows, one ramp ascent Z 0→1.0 (error 1.1e-4); raw pose within tolerance through tick 5639. The earlier 240-tick underpass case is course 10 (the "course 11" label was wrong) |
+| Ramp, jump, landing | **Verified** (course-4 ramp + booster jump, 2026-11-18; course-24 hop raw pose and course-10 bridge remain regression-verified): takeoff tick 735, 151-tick flight (peak z 0.8796), landing tick 887 and 510 post-touchdown ticks match an official `compare` on course 4 / model 2 / variant 8 with explicit `pos_z`/`vel_z` channels and an exact booster push counter (peaks: raw pos 6.2e-5, pos_z 2.4e-5, vel_z 7.4e-5, yaw 1.3e-5). Root cause fixed from x86: the neutral-steering yaw snap (`0x408982..0x408a50`) is gated only on steer_target `+0x8a8` == 0 and steer_smoothed `+0x894` == 0 (no airborne/speed check; the target latches every 6-tick call while the smoothed value updates only when grounded — `FUN_0040d2b0`), so the original keeps snapping the airborne yaw after touchdown; the native's extra `airborne_flag` gate froze it one step in. The same fix also resolved the bridge round trip's former tick-5639 divergence (now MATCH over all 6450 ticks). The booster push z-component (`+0xa50`) is dead storage — takeoff vertical velocity comes from the ramp slope clamp. Residual (separate item): the course-24 signed-speed reverse-phase drift from tick 223 is a different root cause and stays open |
+| No layer teleport at crossings | V (course 10 bridge round trip, 6450 ticks): under the deck twice at Z 0 (error 1e-5), ON the layer-1 deck twice at Z 0.5 with matching layer windows, one ramp ascent Z 0→1.0 (error 1.1e-4); after the course-4 yaw-snap fix the raw pose and kinematics MATCH the original over the full 6450 ticks (peak raw pos 1.1e-4 at tick 1992; the former tick-5639 second-east-U-turn divergence is gone). The earlier 240-tick underpass case is course 10 (the "course 11" label was wrong) |
 | Collisions | V for barriers (courses 0, 24); the barrier candidate list is now the original four-anchor AABB. Trackside obstacles, high-speed and height-aware cases not covered |
 | Drifting wheel effect / light smoke | Emission **V** (x86-traced: slip > 30 while sliding and grounded, off-road-suppressed; one puff per wheel every 3rd tick, 12-slot ring, 12-tick lifetime, wheel anchors, layer, motion direction) and implemented natively; the puff **render** is a subtle soft-disk approximation — the original gouraud blend is traced but not bit-matched, and no original smoke frame was captured |
 | Minimap | Outline decoded and drawn, car marker approximated from a fitted transform; not pixel-compared |
@@ -66,7 +68,7 @@ colon sprites, and any banner-order check, all need original frames taken with t
 visible (the QA frames are pre-HUD) or REA tracing of the render path.
 
 **Still open, by priority**
-1. GOAL.md section 7 acceptance: cases 1, 2, 3, 6 are **Verified** on the course-10 bridge round trip and case 4/5 (takeoff/airborne/landing) is **Partially verified** on the course-24 slope-crest hop; remaining work is a dedicated jump-ramp capture (none found in the census) and the course-24 reverse-phase drift / tick-283 wall graze.
+1. GOAL.md section 7 acceptance: cases 1, 2, 3, 6 remain **Verified** on the course-10 bridge round trip; cases 4/5 (takeoff/airborne/landing) are now **Verified** on the course-4 ramp + booster jump (official `compare` MATCH over the full flight and 510 post-touchdown ticks). Remaining in this area: the course-24 signed-speed reverse-phase drift from tick 223 (separate root cause from the course-4 yaw snap; documented in the [course-4 jump evidence](../analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md)) and the second model/variant generalization of the course-4 jump (unverified, no original capture).
 2. Smoke render fidelity: the emission is traced and implemented; the gouraud `0x46484c` blend, the off-road dust kinds (`+0xa10`) and the puff rise flag remain untraced; no original smoke frame captured.
 3. Collision coverage: obstacles, high speed, jump landing, elevated structures.
 4. Cross-course/model verification of the Time Trial session (lap total, courses/rows beyond those captured); glue on a second record.
@@ -241,6 +243,27 @@ approved-capture task.
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
   resources. Vehicle fidelity boundaries are recorded in
   [COMPARISON.md](COMPARISON.md).
+
+- **Course-4 ramp + booster jump (2026-11-18, MCR-10 cases 4/5 verified):**
+  the dedicated jump on course 4 (A5) — three green booster records on the
+  east-hill ramp face 28 pushing along the ramp tangent, a crest-cap lip at
+  z 0.5 — is captured and replayable
+  (`analysis/qa_harness/scenarios/c4_ramp_booster_jump.json`, retained
+  original under ignored `analysis/raw/qa-harness/c4-ramp-jump/`). The
+  official `compare` MATCHes raw pose, kinematics, `pos_z`, `vel_z`
+  (car+0x748) and the booster push counter over takeoff (tick 735), the
+  151-tick flight, landing (tick 887) and 510 post-touchdown ticks. The
+  one divergence the baseline exposed was original-derived and fixed: the
+  self-centering yaw snap `0x408982..0x408a50` is gated only on the latched
+  steering target `+0x8a8` and smoothed steering `+0x894` being zero (no
+  airborne/speed gate in x86), so it runs while airborne after touchdown;
+  the native's extra `airborne_flag` gate froze the yaw one grid step in.
+  The fix models the target latch of `FUN_0040d2b0` (stored every 6-tick
+  call regardless of contact) and also resolved the bridge round trip's
+  former tick-5639 divergence. The QA telemetry record moved to semantics
+  version 2 (push counter `car+0xa54`; `vel_z` reads `car+0x748`), with the
+  compare gating the new channels on the manifest version. See
+  [course-4 jump evidence](../analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md).
 - `mcr_track_viewer` opens in the camera-aligned raster composed from DAT course
   tiles, using the observed camera for A1-A3 and a tile-coverage navigation
   start for other resources. Press `V` to open the inferred textured,
@@ -439,6 +462,13 @@ cmake --preset core && cmake --build --preset core && ctest --preset core --outp
 python3 analysis/scripts/check_docs.py
 build/dev/mcr_race_viewer
 build/dev/mcr_race_viewer --drive --course 0 --model 2 --variant 8
+# course-4 ramp + booster jump (owner manual test: drive east, take the
+# northeast curve, then west over the ramp boosters and jump):
+build/dev/mcr_race_viewer --drive --course 4 --model 2 --variant 8
+# differential re-check against the retained course-4 original capture:
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --original-run analysis/raw/qa-harness/c4-ramp-jump/original \
+  --out-dir analysis/raw/qa-harness/c4-ramp-jump/compare-recheck
 build/dev/mcr_race_viewer --drive --record-original-trace /tmp/a1-original-drive.mcrtrace
 build/dev/mcr_race_viewer --drive --original-drive-replay /tmp/a1-original-drive.mcrtrace
 build/dev/mcr_race_viewer --drive --original-drive-live-replay /tmp/a1-original-drive.mcrtrace

@@ -34,8 +34,8 @@ within tolerance unless noted).
 | Oil | **Verified** | Record type 0 sets the 180-tick recovery window and the input-latch blend (`FUN_0040d2b0`); course 23 capture matches. The record renders as a black star-shaped splat in the original frame (glue is a gold star); type 5 (forced spin) shows black skid marks. Labels are inferred from sprites plus measured effects. |
 | Glue | **Verified** (one record) | Record type 1 flag `+0x7a6` adds an unscaled `2 v^5` to the drag; course 23 planner route: original speed 2.77 -> 0.038 in two ticks, native matches to 4e-5 over 624 ticks. |
 | Type-2 and type-5 hazards | **Verified** (types 2 and 5) | Type 2: -20 health + 24-tick cooldown (course 24 hit and near-miss); type 5: spin state incl. all three steering-direction branches (course 32). GOAL.md does not mention mines (earlier labels came from the previous session); the in-game names of types 2 and 5 are not established. |
-| Improved ramp, jump and landing physics | **Verified** | Landing velocity transform (`FUN_0040a0a0` 0x40a385..0x40a506), the post-touchdown throttle rule and the stored airborne throttle zeroing fixed; the course-24 `left_turn` capture matches exactly through tick 222 (grip flip 221, signed speed 222) and its raw pose matches all 360 ticks. Residual: a ~0.001/tick reverse-phase drift from tick 223 decides a tick-283 wall graze at the ellipse boundary (first kinematic divergence tick 284). |
-| No spontaneous layer teleport at crossings | **Verified** (course 10 bridge round trip, 6450 ticks) | Under the deck twice (Z stays 0.000, max error 1e-5), ON the layer-1 deck twice (Z stays 0.500, layer byte flips to 1 for 213 ticks matching within 1 boundary tick), one ramp ascent Z 0→1.0 (max error 1.1e-4); raw pose within tolerance through tick 5639, first divergence at the second east U-turn. Fixture: `analysis/qa_harness/scenarios/bridge_c10_round_trip.json`. |
+| Improved ramp, jump and landing physics | **Verified** (course-4 ramp + booster jump, 2026-11-18) | Takeoff, the full 151-tick airborne interval, the landing transform and 510 post-touchdown ticks match an official `compare` (raw pose, kinematics, `pos_z`/`vel_z` channels, exact booster push counter; peaks: pos 6.2e-5, pos_z 2.4e-5, vel_z 7.4e-5, yaw 1.3e-5). Root-cause fix: the original's neutral-steering yaw snap (`0x408982..0x408a50`) has no airborne/speed gate; the native's extra `airborne_flag` gate froze the yaw one snap step in at the first post-touchdown tick. The booster push z-component is dead storage (`+0xa50` never read), so takeoff vertical velocity comes from the ramp slope clamp. Earlier: landing transform (`FUN_0040a0a0` 0x40a385..0x40a506), post-touchdown throttle rule and stored airborne throttle zeroing verified via the course-24 hop (raw pose over all 360 ticks). See [course-4 jump evidence](../analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md). |
+| No spontaneous layer teleport at crossings | **Verified** (course 10 bridge round trip, 6450 ticks) | Under the deck twice (Z stays 0.000, max error 1e-5), ON the layer-1 deck twice (Z stays 0.500, layer byte flips to 1 for 213 ticks matching within 1 boundary tick), one ramp ascent Z 0→1.0 (max error 1.1e-4); after the course-4 yaw-snap fix the raw pose and kinematics MATCH the original over the full 6450 ticks (peak raw pos 1.1e-4 at tick 1992; the former tick-5639 second-east-U-turn divergence is gone). Fixture: `analysis/qa_harness/scenarios/bridge_c10_round_trip.json`. |
 | Drifting wheel effects / light smoke | **Partially verified** (2026-11-18) | Emission x86-traced: sliding with slip > 30 (skid marks need 50), grounded, off-road-suppressed for 45 ticks; one puff per wheel every 3rd tick into a 12-slot ring, 12-tick lifetime, wheel-anchor positions, layer byte, unit-velocity direction (`FUN_0040b460`/`FUN_00413060`/`FUN_00413220`). Native renders age-grown, age-faded soft gray puffs; the gouraud blend is an approximation (no original smoke frame captured). Skid marks unchanged. |
 | Boundary and obstacle collisions | **Verified** (courses 0, 24) | Model-derived barrier ellipse, damage formula and no extra wall drag; wall-hit captures to 5e-6. |
 | Drifting wheel effects | Carried from earlier work | `FUN_0040bb80` wheel-steer amplification; the GOAL.md section 9 smoke is now traced and implemented (see the "Drifting wheel effects / light smoke" row above). |
@@ -59,14 +59,27 @@ run: `python3 analysis/scripts/mcr_qa_harness.py compare --scenario long600.json
 --course 20 --model 2 --out-dir analysis/raw/qa-harness/boost-c20` with a scenario
 holding `up` for 600 ticks.
 
+Course-4 ramp + booster jump (takeoff ~tick 735, apex z 0.88, landing ~tick 887):
+
+```sh
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --scenario analysis/qa_harness/scenarios/c4_ramp_booster_jump.json \
+  --course 4 --model 2 --variant 8 --iso /mnt/asphalt \
+  --out-dir analysis/raw/qa-harness/c4-ramp-jump
+# fast re-check against the retained capture:
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --original-run analysis/raw/qa-harness/c4-ramp-jump/original \
+  --out-dir analysis/raw/qa-harness/c4-ramp-jump/compare-recheck
+```
+
 ## Limitations and unresolved questions
 
 - Glue is verified on one record; the one-lap match was measured with a local per-tick script, not the official `compare` report.
 - The in-game name of the type-2 hazard (a red star patch, 20 damage) and of type 5, off-road class 2 are unverified and upgrade levels other than the Time Trial setting are formula-only (not reachable in the mode); the Time Trial lap total was observed as 1 on course 0 only.
 - Explosion, lamps, HUD font/status bar and minimap are native approximations (frame-fitted or placeholder), not decoded from the original renderer.
 - Open-loop scenarios could not reach every hazard record; verification is per record, not per course.
-- Course-24 `left_turn`: a ~0.001/tick reverse-phase drift from tick 223 accumulates to a tick-283 wall graze that sits 3e-5 inside the collision ellipse; the drive term behind the drift was not located (two analysis passes). The bridge round-trip's third deck crossing is unmatched after tick 5639 (the original stops at the east U-turn the native completes).
-- A dedicated jump-ramp original capture was not found in the 35-course census (course 11's ramps end flush and its Z 2.5 plateau is walled); takeoff/landing is verified on the course-24 slope-crest hop only.
+- Course-24 `left_turn`: a ~0.001/tick reverse-phase drift from tick 223 accumulates to a tick-283 wall graze that sits 3e-5 inside the collision ellipse; the drive term behind the drift was not located (two analysis passes). The course-24 residual is not the course-4 yaw-snap root cause (that run's post-landing window holds nonzero latched steering, gating the snap off in both engines; its drift is in signed speed, not yaw). The bridge round-trip now MATCHes the original over all 6450 ticks after the course-4 yaw-snap fix (the former second-east-U-turn divergence at tick 5639 is gone).
+- The course-4 ramp+booster jump is verified on model row 2 / variant 8 only; a second model row or variant is **unverified** (no original capture). The original's `car+0xb64` face numbering is not the payload face index (landing-surface equality verified geometrically). The `+0xa10 == 5` booster arming variant and the four bridge-deck southbound boosters on course 4 remain unmodelled/unarmed respectively.
 - The drift-smoke render is a visual approximation; no original smoke frame was captured, the off-road dust kinds (2/4/5 keyed by `+0xa10`) and the puff rise flag are untraced.
 
 ## Recommended merge boundary

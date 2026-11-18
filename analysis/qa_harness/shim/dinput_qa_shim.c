@@ -80,7 +80,10 @@ typedef char* LPSTR;
 #define OFF_CAR_POS_Z            0x00708U
 #define OFF_CAR_VEL_X            0x00710U
 #define OFF_CAR_VEL_Y            0x00718U
-#define OFF_CAR_VEL_Z            0x00720U
+/* The +0x710/+0x718/+0x720 triple carries decaying seed values; the motion
+ * vertical velocity (gravity 0x408dbb, landing transform 0x40a439) is
+ * +0x748. */
+#define OFF_CAR_VEL_Z            0x00748U
 #define OFF_CAR_SPEED            0x00730U
 #define OFF_CAR_PLANAR_VX        0x00738U
 #define OFF_CAR_PLANAR_VY        0x00740U
@@ -108,6 +111,7 @@ typedef char* LPSTR;
 #define OFF_CAR_GRIP_PREV        0x008B5U
 #define OFF_CAR_INV_HZ           0x008B8U
 #define OFF_CAR_BOOSTER_TIMER    0x00874U
+#define OFF_CAR_BOOST_PUSH_TICKS 0x00A54U
 #define OFF_CAR_OIL_SPIN_ACTIVE  0x00888U
 #define OFF_CAR_OIL_SPIN_TIMER   0x00890U
 #define OFF_CAR_MAX_HEALTH       0x00904U
@@ -782,12 +786,14 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
         rec.booster_timer = (int16_t)(btimer < -32768 ? -32768 : (btimer > 32767 ? 32767 : btimer));
         rec.max_health = (int16_t)(mhealth < -32768 ? -32768 : (mhealth > 32767 ? 32767 : mhealth));
         rec.oil_spin_timer = (int16_t)(otimer < -32768 ? -32768 : (otimer > 32767 ? 32767 : otimer));
-        /* Lap total: coordinator +0x41420 (reserved1) and the driver copy +0xac8 (reserved0). */
+        /* Driver lap total copy +0xac8 (reserved0). The former coordinator
+         * lap total (+0x41420) slot now carries the green/red arrow booster
+         * push counter +0xa54 (see qa_telemetry.h). */
         {
-            const int32_t lap_total = rd_i32(coord, OFF_COORD_LAP_TOTAL);
             const int32_t car_laps = rd_i32(car, OFF_CAR_LAP_TOTAL);
-            rec.reserved1 = (int16_t)(lap_total < -32768 ? -32768 : (lap_total > 32767 ? 32767 : lap_total));
+            const int32_t push_ticks = rd_i32(car, OFF_CAR_BOOST_PUSH_TICKS);
             rec.reserved0 = (uint8_t)(car_laps < 0 ? 0 : (car_laps > 255 ? 255 : car_laps));
+            rec.push_ticks = (int16_t)(push_ticks < -32768 ? -32768 : (push_ticks > 32767 ? 32767 : push_ticks));
         }
     }
 

@@ -70,6 +70,7 @@ class NativeTickRecord:
     respawn_timer: int = 0
     booster_timer: int = 0
     oil_spin_active: int = 0
+    push_ticks: int = 0
 
 
 @dataclasses.dataclass(slots=True)
@@ -175,6 +176,7 @@ def load_native_diagnostic_csv_with_schema(path: Path) -> tuple[str, list[Native
                     respawn_timer=int(row.get("respawn_timer", 0)),
                     booster_timer=int(row.get("booster_timer", 0)),
                     oil_spin_active=int(row.get("oil_spin_active", 0)),
+                    push_ticks=int(row.get("push_ticks", 0)),
                 )
             )
     elif {

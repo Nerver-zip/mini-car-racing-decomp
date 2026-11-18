@@ -363,6 +363,27 @@ void build_face_grid_from_aabbs(
 
 } // namespace
 
+double original_neutral_steer_yaw_snap(double yaw, double speed) noexcept {
+    // 0x408982..0x408a50. max_steps = chop(speed * [0x45c470] / [+0x8b8]) with
+    // [0x45c470] = 3000.0 and [+0x8b8] = 120; the fixed-point yaw divides by
+    // [0x45c468] (the float-pi double) and [0x45c3f0] = 2.0, scales by
+    // [0x45c3b0] = 65536.0 through the chop helper, and converts back with
+    // [0x45c460] = 6.283185308. __ftol truncates toward zero and the original
+    // yaw is not wrapped between snaps (captured range -0.325..6.56), so a
+    // slightly negative yaw rounds up.
+    const std::int32_t max_steps =
+        static_cast<std::int32_t>(std::floor(speed * 3000.0 / 120.0));
+    const std::int32_t theta_fixed =
+        static_cast<std::int32_t>(
+            std::trunc((yaw / kOriginalPiFloat / 2.0) * 65536.0)) &
+        0xFFFF;
+    const std::int32_t q = theta_fixed & 0x7FF;
+    std::int32_t dq = (q <= 1023) ? -q : (2048 - q);
+    dq = std::clamp(dq, -max_steps, max_steps);
+    const std::int32_t snapped = (theta_fixed + dq) & 0xFFFF;
+    return (static_cast<double>(snapped) / 65536.0) * kOriginalTwoPiBack;
+}
+
 CourseCollisionWorld CourseCollisionWorld::from_course_payload(
     const formats::AsphaltDuellCoursePayloadView& payload) {
     CourseCollisionWorld world;
@@ -1003,11 +1024,16 @@ bool step_original_vehicle(
         const float throttle = std::isfinite(requested_input.throttle)
             ? std::clamp(requested_input.throttle, -1.0F, 1.0F)
             : 0.0F;
-        // FUN_0040d2b0 (0x40d2b0..0x40d370): with the recovery counter `+0x878`
-        // active, the latched steering is blended with the previous value and the
-        // throttle is scaled toward arg / 6 by the recovery alpha `+0x880`
-        // (observed: oil hit on course 23, throttle_smoothed 1.0 -> 0.1667).
-        // `+0x7a5 == 0` (airborne) leaves the steering untouched.
+        // FUN_0040d2b0 (0x40d2b0..0x40d370): the steering TARGET `+0x8a8`
+        // (0x40d2c2) and the throttle target `+0xb78` (0x40d2c8) are stored on
+        // EVERY latch call, before the `+0x7a5` airborne test at 0x40d2ce.
+        // With the recovery counter `+0x878` active, the latched smoothing is
+        // blended with the previous value and the throttle is scaled toward
+        // arg / 6 by the recovery alpha `+0x880` (observed: oil hit on course
+        // 23, throttle_smoothed 1.0 -> 0.1667). The smoothed steering
+        // `+0x894` is written only when NOT airborne; `+0x7a5 == 0`
+        // (airborne) leaves it untouched.
+        state.ctrl_steer_target = steer;
         if (state.recovery_timer > 0) {
             const double alpha = state.recovery_alpha;
             if (state.contact_state != GroundContactState::airborne) {
@@ -1107,22 +1133,25 @@ bool step_original_vehicle(
     }
 
     // Self-centering 1/32 quadrant snap when steering is neutral (0x408982).
-    if (ctrl_steer_eff == 0.0 && state.airborne_flag == 0U && state.speed > 0.0) {
-        const double max_steps_d = std::floor(state.speed * 3000.0 * kInvDiv);
-        const std::int32_t max_steps = static_cast<std::int32_t>(max_steps_d);
-        if (max_steps > 0) {
-            // __ftol truncates toward zero and the original yaw is not wrapped between
-            // snaps (captured range -0.325..6.56), so a slightly negative yaw rounds up.
-            const std::int32_t theta_fixed =
-                static_cast<std::int32_t>(
-                    std::trunc((state.yaw / kOriginalPiFloat / 2.0) * 65536.0)) &
-                0xFFFF;
-            const std::int32_t q = theta_fixed & 0x7FF;
-            std::int32_t dq = (q <= 1023) ? -q : (2048 - q);
-            dq = std::clamp(dq, -max_steps, max_steps);
-            const std::int32_t snapped = (theta_fixed + dq) & 0xFFFF;
-            state.yaw = (static_cast<double>(snapped) / 65536.0) * kOriginalTwoPiBack;
-        }
+    // The x86 block (0x408982..0x408a50) gates on steer_target (+0x8a8)
+    // == 0.0f AND steer_smoothed (+0x894) == 0.0f (two FCOMPs against
+    // [0x45c358] = 0.0f); there is no airborne and no speed check. Because
+    // FUN_0040d2b0 latches the target on every call while the smoothed value
+    // only updates when grounded, an airborne car whose 6-tick window
+    // switches to a nonzero steering input stops snapping (course-10 bridge
+    // telemetry: the yaw freezes the tick the span turns while airborne at
+    // tick 2748), while an airborne car whose window holds neutral steering
+    // keeps snapping (course-4 ramp+booster jump: the post-touchdown bounce
+    // steps -124, -121, -121, -120, -110 fixed units per tick and freezes
+    // exactly on the grid point, telemetry 1.02700013762354 ->
+    // 0.981747704375). The earlier native airborne gate froze the yaw one
+    // step in (rel_yaw divergence 0.0232 > 0.02 at the first post-touchdown
+    // tick). With max_steps <= 0 the original still rewrites yaw as the
+    // quantized, wrapped grid value (dq == 0), so the speed early-out is
+    // dropped as well.
+    if (ctrl_steer_eff == 0.0 &&
+        static_cast<double>(state.ctrl_steer_target) == 0.0) {
+        state.yaw = original_neutral_steer_yaw_snap(state.yaw, state.speed);
     }
 
     // 0x408a46..0x408a97: right after the yaw snap, the forward fields are
@@ -1146,7 +1175,13 @@ bool step_original_vehicle(
     const double delta = ctrl_steer_eff *
                          static_cast<double>(params.steer_sensitivity) *
                          static_cast<double>(kSteerDegToRadNegative) * k_steer;
-    state.visual_steer_angle = static_cast<float>(delta);
+    // 0x408b04..0x408b22: the visual steering angle `+0x778` is the same
+    // product but over the latched steering TARGET `+0x8a8`, not the smoothed
+    // `+0x894`, so it tracks the current 6-tick input even while airborne.
+    state.visual_steer_angle = static_cast<float>(
+        static_cast<double>(state.ctrl_steer_target) *
+        static_cast<double>(params.steer_sensitivity) *
+        static_cast<double>(kSteerDegToRadNegative) * k_steer);
     // In AsphaltDuell.exe FUN_00408590 at VA 0x408b39:
     // flds 0x7d0(%esi); fsubs 0x7cc(%esi) computes (field_7d0 - field_7cc),
     // which is the model-derived wheelbase from DAT mesh contact anchors.

@@ -61,6 +61,18 @@ struct CourseHazard {
     float dz{};
 };
 
+// Self-centering yaw snap of FUN_00408590 (0x408982..0x408a50), active when
+// steer_target (+0x8a8) and steer_smoothed (+0x894) are both exactly 0.0f:
+// quantizes the yaw onto the 1/65536-turn fixed-point grid (dividing by the
+// float-pi double 3.141592502593994 first), steps toward the nearest
+// 1/32-turn grid point by at most floor(speed * 3000 / 120) units, wraps into
+// [0, 2*pi) and converts back with 6.283185308. There is no airborne and no
+// speed gate in the original: an airborne post-touchdown car keeps snapping
+// (course-4 ramp+booster jump telemetry: -124, -121, -121, -120, -110 units
+// per tick, freezing exactly on the grid point), and a non-positive step
+// count leaves the quantize+wrap rewrite.
+[[nodiscard]] double original_neutral_steer_yaw_snap(double yaw, double speed) noexcept;
+
 // Spatial grid + heightfield + surface-parameter world built from a decoded
 // DAT course payload (matching FUN_0044c4c0, FUN_0044cf80, and 0x44d070).
 class CourseCollisionWorld {
@@ -318,7 +330,13 @@ struct OriginalVehicleState {
     // Visual & control state
     float visual_steer_angle{};
     float wheel_spin{};
-    float ctrl_steer{};
+    float ctrl_steer{};          // +0x894 smoothed steering (latched only when
+                                 // grounded; blended during oil recovery)
+    float ctrl_steer_target{};   // +0x8a8 steering target (latched every 6-tick
+                                 // call of FUN_0040d2b0 regardless of contact;
+                                 // gates the neutral-steer yaw snap at
+                                 // 0x408982 and drives visual_steer at
+                                 // 0x408b16)
     float ctrl_throttle{};
     float lat_accel{};
     float slip_ratio{};

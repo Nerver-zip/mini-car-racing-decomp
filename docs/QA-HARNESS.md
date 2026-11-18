@@ -113,8 +113,9 @@ python3 analysis/scripts/mcr_qa_harness.py play stop \
 ## Alignment, steering sign, and branch behavior
 
 - `native_adapter.py` uses exact CLI flag regexes on `mcr_race_viewer --help` so
-  the harness supports `MCR-10` (`--original-drive-replay` + 19-column
-  `OriginalVehicleState` CSV and `--legacy-drive --legacy-drive-replay`) as well
+  the harness supports `MCR-10` (`--original-drive-replay` + the per-tick
+  `OriginalVehicleState` CSV including `pos_z`/`vel_z`/`push_ticks` and
+  `--legacy-drive --legacy-drive-replay`) as well
   as `MCR-09` (`--drive --drive-replay`). When reading `MCR-10` diagnostic CSVs,
   uncast `uint8_t grip_state` raw bytes (`\x00`/`\x01`) are normalized cleanly.
 - **Steering sign:** Canonical `AsphaltDuell.exe` and `MCR-10`
@@ -133,6 +134,18 @@ python3 analysis/scripts/mcr_qa_harness.py play stop \
   at `tick = 1` (`vel_x/y`), `comparator.py` aligns
   `Original[sim_tick_index = k]` with `Native[tick = k + 1]` and matches
   `frame_<k>.ppm` against `native_<k+1>.ppm`.
+- **Telemetry record semantics:** `capture-original` manifests record
+  `telemetry_semantics`. Version `2` (the current shim) reads the green/red
+  arrow booster push counter `car+0xa54` in the `0xfe` slot (formerly the
+  coordinator lap total at `coord+0x41420`; the driver lap copy stays in
+  `reserved0` at `car+0xac8`) and the dynamics vertical velocity `car+0x748`
+  in the `vel_z` slot (the gravity block `0x408dbb` and the landing transform
+  `0x40a439/0x40a4c4` read and write `+0x748`; pre-semantics-2 captures
+  carried the decaying `+0x720` seed-triple member there). `compare_runs()`
+  enforces the `vel_z` and `booster_push_ticks` channels only when the
+  original manifest declares `telemetry_semantics >= 2`; earlier captures
+  keep their recorded field meanings. The `vel_x`/`vel_y` slots still sample
+  the decaying `car+0x710/+0x718` seed triple and are never compared.
 - Because `native_drive_loop` (`trace_paced`) runs up to 30 ticks per rendered
   frame, `native_adapter.py` automatically runs a trimmed replay whenever a
   requested capture tick jumps past an exact boundary, ensuring 1-tick accuracy.

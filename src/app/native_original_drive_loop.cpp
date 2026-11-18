@@ -88,7 +88,8 @@ void write_telemetry(std::ostream& out,
         << state.current_health << ',' << state.max_health << ','
         << state.current_layer << ',' << (state.car_active ? 1 : 0) << ','
         << state.respawn_timer << ',' << state.booster_timer << ','
-        << static_cast<unsigned>(state.oil_spin_active);
+        << static_cast<unsigned>(state.oil_spin_active) << ','
+        << state.push_ticks;
     if (session != nullptr) {
         const auto& d = session->driver();
         out << ',' << session->countdown_stage() << ',' << session->countdown_timer()
@@ -179,7 +180,7 @@ int run_native_original_drive_loop(
                      "vel_x,vel_y,vel_z,yaw,pitch,roll,speed,grip,contact,"
                      "face_id,surface_index,barrier_collision,skid_segments,"
                      "health,max_health,layer,car_active,respawn_timer,"
-                     "booster_timer,oil_spin_active";
+                     "booster_timer,oil_spin_active,push_ticks";
         if (session) {
             telemetry << ",countdown_stage,countdown_timer,laps_started,"
                          "checkpoint_progress,lap_ticks,total_ticks,"

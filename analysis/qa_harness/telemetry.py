@@ -131,7 +131,9 @@ class QaTelemetryRecord:
     booster_timer: int = 0
     max_health: int = 0
     oil_spin_timer: int = 0
-    reserved1: int = 0
+    # Green/red arrow booster push counter (car+0xa54; formerly the
+    # coordinator lap total, see qa_telemetry.h).
+    push_ticks: int = 0
 
     @property
     def is_countdown_frozen(self) -> bool:
@@ -224,7 +226,7 @@ class QaTelemetryRecord:
             booster_timer=vals[60],
             max_health=vals[61],
             oil_spin_timer=vals[62],
-            reserved1=vals[63],
+            push_ticks=vals[63],
         )
 
     def pack(self) -> bytes:
@@ -292,7 +294,7 @@ class QaTelemetryRecord:
             self.booster_timer,
             self.max_health,
             self.oil_spin_timer,
-            self.reserved1,
+            self.push_ticks,
         )
 
     def to_dict(self) -> dict:
@@ -412,6 +414,7 @@ CSV_FIELDS = (
     "current_layer",
     "booster_timer",
     "oil_spin_timer",
+    "push_ticks",
 )
 
 

@@ -39,9 +39,15 @@ typedef struct QaTelemetryRecord {
     double   pos_x;             /* 0x30: car+0x6f8 */
     double   pos_y;             /* 0x38: car+0x700 */
     double   pos_z;             /* 0x40: car+0x708 */
-    double   vel_x;             /* 0x48: car+0x710 */
-    double   vel_y;             /* 0x50: car+0x718 */
-    double   vel_z;             /* 0x58: car+0x720 */
+    /* 0x48/0x50: the +0x710/+0x718 seed triple decays from spawn values and is
+     * never the motion velocity; keep for lineage. */
+    double   vel_x;             /* 0x48: car+0x710 (seed/aux, not motion) */
+    double   vel_y;             /* 0x50: car+0x718 (seed/aux, not motion) */
+    /* The vertical velocity the gravity block (0x408dbb FSUBR) and the
+     * landing transform (0x40a439/0x40a4c4) read and write. Formerly (and
+     * still in pre-semantics-2 captures) this slot read car+0x720, a member
+     * of the decaying seed triple. */
+    double   vel_z;             /* 0x58: car+0x748 (dynamics vertical velocity) */
     double   planar_vx;         /* 0x60: car+0x738 */
     double   planar_vy;         /* 0x68: car+0x740 */
     double   fwd_x;             /* 0x70: car+0x750 */
@@ -83,7 +89,11 @@ typedef struct QaTelemetryRecord {
     int16_t  booster_timer;     /* 0xf8: car+0x874 */
     int16_t  max_health;        /* 0xfa: car+0x904 */
     int16_t  oil_spin_timer;    /* 0xfc: car+0x890 */
-    int16_t  reserved1;         /* 0xfe: coordinator lap total coord+0x41420 */
+    /* 0xfe: green/red arrow booster push counter car+0xa54 (FUN_0040e480 arms
+     * 120, 0x4086af decrements). Formerly the coordinator lap total
+     * (+0x41420); that value stays observable via the driver copy in
+     * reserved0 (car+0xac8). */
+    int16_t  push_ticks;        /* 0xfe: car+0xa54 clamped -32768..32767 */
 } QaTelemetryRecord;
 #pragma pack(pop)
 

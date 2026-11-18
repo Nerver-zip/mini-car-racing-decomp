@@ -439,6 +439,108 @@ void test_airborne_landing_on_flat_plane() {
     assert(landed);
 }
 
+void test_neutral_steer_yaw_snap_course4_recurrence() {
+    // Course-4 ramp+booster jump original telemetry (ignored
+    // analysis/raw/qa-harness/c4-ramp-jump): after the landing bounce the
+    // tick-888 input latch neutralizes steering while the car is airborne,
+    // and the original keeps snapping the yaw toward the 1/32-turn grid.
+    // The observed original (yaw, speed) -> yaw sequence is reproduced
+    // bit-exactly by original_neutral_steer_yaw_snap.
+    const std::array<std::array<double, 3>, 5> seq{{
+        {-5.24434900758403, 4.9993, 1.0270001376235351},
+        {1.02700013762354, 4.8707, 1.0153994079136353},
+        {1.01539940791364, 4.8483, 1.0037986782037354},
+        {1.00379867820374, 4.8263, 0.9922938222930908},
+        {0.99229382229309, 4.8046, 0.981747704375},
+    }};
+    for (const auto& item : seq) {
+        const double got = original_neutral_steer_yaw_snap(item[0], item[1]);
+        assert(std::abs(got - item[2]) < 1e-12);
+    }
+    // The grid point is a fixed point of the snap.
+    assert(original_neutral_steer_yaw_snap(0.981747704375, 4.8046) ==
+           0.981747704375);
+    // A non-positive step count still performs the quantize+wrap rewrite
+    // (dq == 0): the original has no speed gate at 0x408982.
+    const double slow = original_neutral_steer_yaw_snap(-5.24434900758403, 0.0);
+    const auto theta = static_cast<std::int32_t>(std::trunc(
+        -5.24434900758403 / 3.141592502593994 / 2.0 * 65536.0)) & 0xFFFF;
+    const double expect_slow =
+        (static_cast<double>(theta) / 65536.0) * 6.283185308;
+    assert(slow == expect_slow);
+    assert(slow > 0.0 && slow < 6.283185308);
+
+    // Integration: an airborne step with neutral latched steering snaps the
+    // yaw (wrapped, on the 1/65536 grid); a latched steering input keeps
+    // the yaw off-grid while airborne.
+    const auto world = CourseCollisionWorld::flat_plane();
+    const auto params = OriginalVehicleParameters::from_model_index(2U);
+    const auto grid_distance = [](double yaw) {
+        const auto theta = static_cast<std::int32_t>(std::trunc(
+            yaw / 3.141592502593994 / 2.0 * 65536.0));
+        return std::abs(yaw -
+                       (static_cast<double>(theta) / 65536.0) * 6.283185308);
+    };
+    {
+        auto state = canonical_a1_initial_state();
+        state.pos_z = 0.5;
+        state.vel_x = 4.87;
+        state.vel_y = 0.0;
+        state.vel_z = 0.0;
+        state.yaw = 1.0270001376235351;
+        state.contact_state = GroundContactState::airborne;
+        state.airborne_flag = 1U;
+        assert(step_original_vehicle(state, {0.0F, 0.0F, 0U}, params, world));
+        assert(state.yaw >= 0.0 && state.yaw < 6.283185308);
+        assert(grid_distance(state.yaw) < 1e-9);
+    }
+    {
+        auto state = canonical_a1_initial_state();
+        state.pos_z = 0.5;
+        state.vel_x = 4.87;
+        state.vel_y = 0.0;
+        state.vel_z = 0.0;
+        state.yaw = 1.0270001376235351;
+        state.contact_state = GroundContactState::airborne;
+        state.airborne_flag = 1U;
+        state.ctrl_steer = -1.0F;          // latched smoothed steering survives
+        state.ctrl_steer_target = -1.0F;   // while airborne
+        const double yaw_before = state.yaw;
+        for (int i = 0; i < 6; ++i) {
+            // 6-tick latch + airborne: the smoothed steering keeps its
+            // latched value, so both snap-gate inputs stay nonzero and the
+            // yaw stays off-grid.
+            assert(step_original_vehicle(
+                state, {-1.0F, 1.0F, 0U}, params, world, nullptr, nullptr, true));
+            assert(grid_distance(state.yaw) > 1e-9);
+        }
+        assert(state.yaw != yaw_before);  // Branch B sliding yaw still runs.
+    }
+    {
+        // Course-10 bridge round trip telemetry (tick 2748): an airborne car
+        // whose 6-tick window switches to a nonzero steering input latches a
+        // nonzero TARGET (+0x8a8, FUN_0040d2b0 0x40d2c2 stores it before the
+        // airborne test) while the smoothed value stays at its grounded 0.
+        // The snap gate needs both fields zero, so the original freezes the
+        // yaw there instead of snapping.
+        auto state = canonical_a1_initial_state();
+        state.pos_z = 0.5;
+        state.vel_x = 1.89;
+        state.vel_y = 0.0;
+        state.vel_z = 0.0;
+        state.yaw = 4.667041;
+        state.contact_state = GroundContactState::airborne;
+        state.airborne_flag = 1U;
+        state.ctrl_steer = 0.0F;
+        state.ctrl_steer_target = 1.0F;
+        for (int i = 0; i < 4; ++i) {
+            assert(step_original_vehicle(
+                state, {1.0F, 1.0F, 0U}, params, world, nullptr, nullptr, true));
+            assert(std::abs(state.yaw - 4.667041) < 1e-12);
+        }
+    }
+}
+
 void test_steering_direction_forward_and_reverse_two_models() {
     const auto world = CourseCollisionWorld::flat_plane();
     for (const std::size_t model_index : {0U, 2U}) {
@@ -967,6 +1069,7 @@ int main() {
     test_drift_grip_loss_recovery_and_skid_marks();
     test_skid_pool_capacity_cap();
     test_airborne_landing_on_flat_plane();
+    test_neutral_steer_yaw_snap_course4_recurrence();
     test_steering_direction_forward_and_reverse_two_models();
     test_multilayer_and_jump_acceptance_cases();
     test_offroad_themes_and_fatal_abyss();
