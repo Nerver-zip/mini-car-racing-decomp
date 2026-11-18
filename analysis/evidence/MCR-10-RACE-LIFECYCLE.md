@@ -208,3 +208,34 @@ car. Rotated-model tests keep the 0.135/1.5 fallback when no model is given.
   UNVERIFIED and should not be used to implement gameplay.
 - Types 0, 1, 2 and 5 become objects of kind 6, 7, 8 and 12 (see above); only
   kind 12 reaches a non-empty collision case.
+
+## Hazard dispatch resolved from the object definition table (static, 2026-11-18)
+
+Corrects the "Hazard / interactive-record dispatch" section above: the
+`FUN_0040f630(record, N, ...)` argument 6/7/8/12 is a **definition index**, not
+an object kind. `FUN_0040f060` (`0x40f060..0x40f504`) builds the definition
+array on its stack (stride `0x20`, first dword = kind). Reading the stores
+(`0x40f085..0x40f4cb`): definition 0 -> kind 0, 1 -> 10, 2 -> 11, 3 -> 1,
+4 -> 2, 5 -> 20, **6 -> 10, 7 -> 11, 8 -> 12**, 9 -> 21, 10 -> 22, 11 -> 23,
+**12 -> 13**. Course record types therefore resolve as:
+
+| Record type | Definition | Object kind | `FUN_0040fcd0` case (`0x410134` index) | Effect on the touching driver |
+| --- | --- | --- | --- | --- |
+| 0 | 6 | 10 | `0x40fd60` | `+0x878 = +0x8b8 * 3 / 2 = 180` ticks: the recovery counter that forces `grip_state = 0` and shrinks the lateral threshold (`FUN_00408590` `0x408750..0x40880x`, native `recovery_timer`) |
+| 1 | 7 | 11 | `0x40fda1` | `+0x7a6 = 1` (flag; consumer not yet traced) |
+| 2 | 8 | 12 | `0x40fdd5` | `FUN_0040e550`: 20 damage once and a `+0x7a8` timer of `+0x8b8 / 5` = 24 ticks |
+| 5 | 12 | 13 | `0x4100ba` | `FUN_0040efd0`: `+0x888 = 1`, spin direction `+0x88c` from the sign of smoothed steering (steering override in `FUN_00408590` `0x408803..0x408866`) |
+
+The earlier labels oil / glue / water / mine came from the previous session and
+are not supported by this table; type 0 (a 180-tick grip-loss window) behaves
+like an oil patch, type 5 like a spin-out trigger, and the other two are
+unidentified. Hit test: `FUN_0040cf60` (`0x40cf60..0x40d17e`) requires the
+driver alive (`+0x795`), checks the vertical separation along the car's up
+vector against `.rdata` limits `0x45c544/0x45c548`, rotates the offset into the
+car frame (the same `+0x7e4` stretch as the barrier ellipse) and compares the
+squared distance with `(radius + +0x7e0)^2`. Per-driver, the broadphase
+`FUN_0040f900` walks the 64 hash buckets and calls `FUN_0040fcd0` for objects
+with `+0x10 >= 0`. Not yet recovered: the per-definition radii (`def+0x10`,
+`def+0x1c`), the object consume/re-arm logic at `0x41001c`, and the consumers
+of `+0x7a6` and `+0x7a8`. Nothing here is implemented natively and no original
+capture over a hazard exists, so none of it is verified.
