@@ -1044,6 +1044,12 @@ bool step_original_vehicle(
             : (params.k_drag * v * v * v / 5.0);
     double dv_loss =
         (f_drag * kInvDiv) * static_cast<double>(surface.drag_factor);
+    // 0x408c8e..0x408cd9: with the glue flag `+0x7a6` set (type-1 record, kind
+    // 11) the per-tick loss gains 2 * v^5 *without* the 1/120 scaling, so the car
+    // loses almost all its speed in one tick.
+    if (state.glue_active) {
+        dv_loss += 2.0 * v * v * v * v * v;
+    }
     // No extra wall-contact drag: an earlier native 2*v^5 term for
     // `wall_drag_active` was not in the original. Without it a 360-tick course-0
     // wall run (two impacts, ~200 ticks of wall contact) matches the original
@@ -1488,6 +1494,8 @@ bool step_original_vehicle(
     // below re-asserts the spin flag for the next tick while overlapping.
     state.spin_prev = state.spin_active;
     state.spin_active = false;
+    state.glue_prev = state.glue_active;  // 0x409542 / 0x40955a, cleared at 0x4095c7
+    state.glue_active = false;
     if (!world.hazards().empty()) {
         const double fx = state.forward_x;
         const double fy = state.forward_y;
@@ -1501,8 +1509,8 @@ bool step_original_vehicle(
         const double aspect = static_cast<double>(params.aspect_scale);
         const double car_r = static_cast<double>(params.bounding_radius);
         for (const auto& hazard : world.hazards()) {
-            if (hazard.record_type != 0U && hazard.record_type != 2U &&
-                hazard.record_type != 5U) continue;
+            if (hazard.record_type != 0U && hazard.record_type != 1U &&
+                hazard.record_type != 2U && hazard.record_type != 5U) continue;
             const double dx = static_cast<double>(hazard.x) - state.pos_x;
             const double dy = static_cast<double>(hazard.y) - state.pos_y;
             const double dz = static_cast<double>(hazard.z) - state.pos_z;
@@ -1516,6 +1524,10 @@ bool step_original_vehicle(
             // (record type 5), added to the car ellipse radius.
             const double reach = car_r + (hazard.record_type == 5U ? 0.14 : 0.0);
             if (!(rx * rx + ry * ry < reach * reach)) continue;
+            if (hazard.record_type == 1U) {
+                state.glue_active = true;  // kind 11 handler 0x40fda1: +0x7a6 = 1
+                continue;
+            }
             if (hazard.record_type == 5U) {
                 // FUN_0040efd0 (0x40efd0): direction chosen only on the first
                 // overlapping tick, from the sign of the smoothed steering, or the

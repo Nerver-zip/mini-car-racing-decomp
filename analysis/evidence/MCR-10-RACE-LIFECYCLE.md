@@ -431,3 +431,24 @@ health 62 after the wall contacts. So the spin trigger geometry (ellipse plus
 throttle/steering/threshold overrides and the flag lifetime are verified for
 one record. Still unverified: the direction rule when steering is positive or
 exactly zero, and record type 1.
+
+### Record type 1 = glue (static decode; implemented, UNVERIFIED)
+
+`FUN_00408590` `0x408c8e..0x408cd9`: when `+0x7a6` is set, the per-tick speed
+loss gains `2 * v^5` **without** the `1/120` scaling that applies to the other
+drag terms (the sum is then clamped to `v` at the next step), so the car loses
+most of its speed in a tick at normal speeds (`v^4 > 0.5` removes everything;
+at v = 0.5 it is 0.0625 per tick). The type-1 object (kind 11, handler
+`0x40fda1`) sets `+0x7a6 = 1` on every overlapping tick with object radius 0;
+the end-of-dynamics tail copies it to `+0x7a7` and clears it (`0x409542`,
+`0x40955a`, `0x4095c7`). This matches the GOAL.md description of glue
+("abrupt deceleration") and explains why the earlier native 2*v^5 term (wired to
+wall contacts) was removed: it belongs to this hazard, not to barriers.
+Native: `glue_active` / `glue_prev`, hazard pass type 1, drag term in
+`step_original_vehicle`; unit-tested only. No original capture exists: the six
+type-1 records (courses 7, 22, 23, 29, 33) sit 2.4-6 m sideways or on a ramp
+and native searches (course 23 left/right pulses, course 7 right/left pulses)
+could not reach them without hitting barriers first.
+Also seen in the same drag block: when `+0xad3` (finish lock) is set, an extra
+braking term `+0x848 * [0x45c450] / 120` is added and the boost fields
+`+0x870/+0x874` are cleared; the post-finish brake is not implemented.

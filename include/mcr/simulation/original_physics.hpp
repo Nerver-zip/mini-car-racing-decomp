@@ -312,6 +312,10 @@ struct OriginalVehicleState {
     // (FUN_0040efd0), its previous-tick copy and the forced steering direction.
     // Not in the digest.
     bool spin_active{};
+    // `+0x7a6` / `+0x7a7`: glue flag set by a type-1 hazard record (FUN_0040fcd0
+    // kind 11) and its previous-tick copy. Not in the digest.
+    bool glue_active{};
+    bool glue_prev{};
     bool spin_prev{};
     float spin_dir{1.0F};
     double recovery_alpha{};

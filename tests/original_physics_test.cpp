@@ -805,6 +805,28 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(oil_car.recovery_timer > 0 && oil_car.recovery_timer <= 180);
     }
 
+    // Type-1 record (kind 11, glue): the next tick's drag gains 2 * v^5 without the
+    // 1/120 scaling, so a car at speed loses most of it in a tick (UNVERIFIED against
+    // an original capture; decoded statically from 0x408c8e..0x408cd9).
+    {
+        auto glue_world = road_world;
+        glue_world.add_hazard({1U, 0.0F, 0.5F, 0.0F});
+        auto car = canonical_a1_initial_state();
+        car.pos_x = 0.0;
+        car.pos_y = -0.5;
+        double before = 0.0;
+        bool dropped = false;
+        for (int t = 0; t < 200 && !dropped; ++t) {
+            before = car.speed_2d;
+            assert(step_original_vehicle(car, {0.0F, 1.0F, 0U}, params, glue_world));
+            if (car.glue_active) {
+                assert(step_original_vehicle(car, {0.0F, 1.0F, 0U}, params, glue_world));
+                dropped = car.speed_2d < before * 0.5F;
+            }
+        }
+        assert(dropped);
+    }
+
     // Type-5 record (kind 13, FUN_0040efd0): the spin state forces steering to
     // the direction chosen on the first overlapping tick (UNVERIFIED against an
     // original capture; decoded statically).
