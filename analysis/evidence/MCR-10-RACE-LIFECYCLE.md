@@ -350,9 +350,8 @@ exact anchor are not matched (the two cameras differed in the one numeric
 comparison, so no pixel-level offset was measured). The `MCR_DEBUG_FORCE_LAMPS`
 environment variable forces a lamp mask for QA replays.
 
-Not implemented: the explosion effect itself (3D particles/panels of
-`FUN_0040c840` / `FUN_0040d380`, fire and smoke sprites), the pixel-level HUD
-and the minimap.
+Not implemented: the explosion effect itself (fire and smoke sprites), the pixel-level HUD
+and the minimap. See "Explosion code search" below for what the named functions actually are.
 
 ## Minimap decode and placeholder HUD (native, Time Trial mode)
 
@@ -663,3 +662,22 @@ Final pre-HUD frames of the existing original captures (kept under ignored `anal
 Observed: sprite colour/shape and positions relative to the car; inferred: the labels
 oil (type 0) and glue (type 1). The type-2 record (20 damage, 24-tick `+0x7a8` timer) was not
 located in a frame, so its in-game appearance stays unidentified. Mines are not a GOAL.md item.
+
+
+### Explosion code search (negative result)
+
+Static review of the functions earlier notes pointed at (binary SHA-256 `75df2508...18af`):
+
+- `FUN_0040c840` (`0x40c840..0x40c84e`) is only the predicate `+0x908 < 0` (health negative); it
+  contains no particle or drawing code.
+- `FUN_0040d380` (`0x40d380..0x40d43d`) is the destroyed-driver handler (clears `+0x795`, arms the
+  respawn timer, plays sound `0x16c`, calls `FUN_0040eb50(7)`); no particle spawn is inline.
+- `FUN_0040eb50` (`0x40eb50..`) is the per-driver HUD-event handler (a jump table over
+  `+0xaec`; event 7 bumps the lives counter `+0xaf4` and a message counter); no particles.
+- The only renderer reads of `+0x795` are the minimap car dot (`0x43d1bb`) and the false-start
+  damage loop (`0x448171`); the readers of `+0x908` outside physics are the HUD bar code
+  (`0x43de6d`) and bookkeeping. So the 3D explosion (panel quads, fire, smoke, road decal seen in
+  the original frames) is drawn by renderer code keyed on a state this search did not locate.
+
+Consequence: the native explosion stays the frame-fitted 2D overlay and is **not** a
+reconstruction of the original effect; it is labelled approximate in the report.
