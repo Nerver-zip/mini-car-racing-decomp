@@ -698,5 +698,5 @@ of the mask `+0xa1c` and a 360-tick timer at `+0xa20 + 4n`; the timers are decre
 `FUN_00409xxx` (`0x409600..0x40963f`, six slots) and `FUN_00408590` consumes the mask at
 `0x4085c2..0x408618`: bit 0 zeroes the throttle, bit 1 negates it, bit 2 negates the steering,
 bit 3 forces steering to -1. Native does not model `+0xa1c` (no course record in the verified
-set produces it). Whether any Time Trial course places kind 0..2 objects is unverified; the earlier
+set produces it). Course hazard records (types 0, 1, 2, 5) are converted through definitions 6, 7, 8, 12 to kinds 10..13 only (`FUN_0040f060`, above) and types 3/4 never become objects, so kinds 0..2 are not course-placed; whether other code spawns them during a Time Trial race is not traced. The earlier
 "mine" label from the previous session may refer to kind 1, but that is not established.
