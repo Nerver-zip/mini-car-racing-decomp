@@ -280,3 +280,21 @@ a spin flag (record type 5 / `FUN_0040efd0`) once that is verified.
 Still unverified: record type 1 (`+0x7a6`, consumer not found), type 5 (spin;
 a type-5 record on course 17 lies 0.57 below the start plane), the object
 radius/layer rules on layered courses, and any non-Time-Trial object use.
+
+### Record type 5 spin state (implemented from static decode; UNVERIFIED)
+
+Native now models `+0x888/+0x889/+0x88c` (`spin_active`, `spin_prev`, `spin_dir`):
+a type-5 record (object kind 13, radius 0.14 added to the car ellipse) sets the
+spin flag on every overlapping tick; direction is chosen on the first tick from
+the sign of the smoothed steering, or the parity of `ftol(forward.x * 65536)`
+when exactly zero (`FUN_0040efd0`); the dynamics tail copies/clears the flag
+(`0x409542..0x409585`); while set and not recovering, `0x408803..0x408866`
+scales the lateral threshold by 0.1, multiplies the stored throttle by
+`0.1 / speed` each tick (x20 at speed <= 0.05) and forces the smoothed steering
+to the spin direction. This replaces the earlier native rule that attached those
+effects to the airborne flag (airborne now only zeroes the throttle drive).
+No original capture over a type-5 record exists: a native search (108 steering
+patterns on course 26, the straight run on course 32) could not reach one
+without hitting barriers first. Unit test: `original_physics_test`
+(direction/steering forcing only). Regressions: courses 8, 23, 24 captures
+still match on pose.

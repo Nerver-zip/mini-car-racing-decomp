@@ -308,6 +308,12 @@ struct OriginalVehicleState {
     std::int32_t recovery_timer{};
     // `+0x7a8`: cooldown armed by a type-2 hazard hit (24 ticks); not in the digest.
     std::int32_t hazard_cooldown{};
+    // `+0x888` / `+0x889` / `+0x88c`: spin state set by a type-5 hazard record
+    // (FUN_0040efd0), its previous-tick copy and the forced steering direction.
+    // Not in the digest.
+    bool spin_active{};
+    bool spin_prev{};
+    float spin_dir{1.0F};
     double recovery_alpha{};
     std::array<std::array<double, 3U>, 4U> wheel_positions{};
     std::array<std::array<double, 3U>, 4U> prev_wheel_positions{};

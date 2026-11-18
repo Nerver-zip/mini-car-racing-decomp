@@ -805,6 +805,25 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(oil_car.recovery_timer > 0 && oil_car.recovery_timer <= 180);
     }
 
+    // Type-5 record (kind 13, FUN_0040efd0): the spin state forces steering to
+    // the direction chosen on the first overlapping tick (UNVERIFIED against an
+    // original capture; decoded statically).
+    {
+        auto spin_world = road_world;
+        spin_world.add_hazard({5U, 0.0F, 0.5F, 0.0F});
+        auto car = canonical_a1_initial_state();
+        car.pos_x = 0.0;
+        car.pos_y = -0.5;
+        bool spun = false;
+        for (int t = 0; t < 200 && !spun; ++t) {
+            assert(step_original_vehicle(car, {-1.0F, 1.0F, 0U}, params, spin_world));
+            spun = car.spin_active;
+        }
+        assert(spun && car.spin_dir == -1.0F);
+        assert(step_original_vehicle(car, {-1.0F, 1.0F, 0U}, params, spin_world));
+        assert(car.ctrl_steer == -1.0F);
+    }
+
     // Fatal abyss (0x40a5c3..0x40a637): driving off course triangles where pos_z < heightfield
     // triggers current_health = -1, whereas jumping above heightfield does not.
     std::vector<mcr::formats::AsphaltDuellCoursePoint> ledge_verts;

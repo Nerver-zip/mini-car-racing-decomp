@@ -947,6 +947,21 @@ bool step_original_vehicle(
         lat_threshold =
             (params.max_lat_accel / (4.0 * state.recovery_alpha + 1.0)) *
             static_cast<double>(surface.traction_factor);
+    } else if (state.spin_active) {
+        // 0x408803..0x408866 (+0x888 set by a type-5 hazard): lateral threshold
+        // scaled by 0.1, the stored throttle scaled by 0.1 / speed (x20 at
+        // speed <= 0.05) every tick, and the smoothed steering forced to +0x88c.
+        state.recovery_alpha = 0.0;
+        lat_threshold = params.max_lat_accel * 0.1;
+        state.ctrl_throttle = static_cast<float>(
+            static_cast<double>(state.ctrl_throttle) *
+            (state.speed > 0.05 ? 0.1 / state.speed : 20.0));
+        ctrl_throttle_eff = static_cast<double>(state.ctrl_throttle);
+        state.ctrl_steer = state.spin_dir;
+        ctrl_steer_eff = static_cast<double>(state.spin_dir);
+        if (state.contact_state == GroundContactState::airborne) {
+            ctrl_throttle_eff = 0.0;
+        }
     } else if (state.airborne_flag == 0U) {
         state.recovery_alpha = 0.0;
         lat_threshold =
@@ -1469,6 +1484,10 @@ bool step_original_vehicle(
     // 20 damage when the cooldown is 0, then cooldown 24. Types 1 and 5 have
     // known stores (`+0x7a6`, spin) but unverified consumers and are skipped.
     if (state.hazard_cooldown > 0) --state.hazard_cooldown;
+    // 0x409542..0x409585: `+0x889 = +0x888`, then `+0x888 = 0`; the object pass
+    // below re-asserts the spin flag for the next tick while overlapping.
+    state.spin_prev = state.spin_active;
+    state.spin_active = false;
     if (!world.hazards().empty()) {
         const double fx = state.forward_x;
         const double fy = state.forward_y;
@@ -1482,7 +1501,8 @@ bool step_original_vehicle(
         const double aspect = static_cast<double>(params.aspect_scale);
         const double car_r = static_cast<double>(params.bounding_radius);
         for (const auto& hazard : world.hazards()) {
-            if (hazard.record_type != 0U && hazard.record_type != 2U) continue;
+            if (hazard.record_type != 0U && hazard.record_type != 2U &&
+                hazard.record_type != 5U) continue;
             const double dx = static_cast<double>(hazard.x) - state.pos_x;
             const double dy = static_cast<double>(hazard.y) - state.pos_y;
             const double dz = static_cast<double>(hazard.z) - state.pos_z;
@@ -1492,7 +1512,28 @@ bool step_original_vehicle(
             const double side = -fx * dy + fy * dx;
             const double rx = side * fy + along * fx;
             const double ry = -side * fx + along * fy;
-            if (!(rx * rx + ry * ry < car_r * car_r)) continue;
+            // Object radius: 0 for definitions 6, 7, 8; 0.14 for definition 12
+            // (record type 5), added to the car ellipse radius.
+            const double reach = car_r + (hazard.record_type == 5U ? 0.14 : 0.0);
+            if (!(rx * rx + ry * ry < reach * reach)) continue;
+            if (hazard.record_type == 5U) {
+                // FUN_0040efd0 (0x40efd0): direction chosen only on the first
+                // overlapping tick, from the sign of the smoothed steering, or the
+                // parity of ftol(forward.x * 65536) when it is exactly zero.
+                if (!state.spin_prev) {
+                    if (state.ctrl_steer < 0.0F) {
+                        state.spin_dir = -1.0F;
+                    } else if (state.ctrl_steer > 0.0F) {
+                        state.spin_dir = 1.0F;
+                    } else {
+                        const auto trunc =
+                            static_cast<std::int64_t>(state.forward_x * 65536.0);
+                        state.spin_dir = (trunc & 1) != 0 ? -1.0F : 1.0F;
+                    }
+                }
+                state.spin_active = true;
+                continue;
+            }
             if (hazard.record_type == 0U) {
                 state.recovery_timer = 3 * static_cast<std::int32_t>(
                                                kOriginalIntegrationDivisor) / 2;
