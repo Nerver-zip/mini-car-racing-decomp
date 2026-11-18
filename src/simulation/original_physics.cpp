@@ -179,20 +179,50 @@ struct OriginalModelScaledBounds {
     const formats::AsphaltDuellCoursePoint& v0,
     const formats::AsphaltDuellCoursePoint& v1,
     const formats::AsphaltDuellCoursePoint& v2) noexcept {
-    // Exact plane interpolation over the 3D triangle (equivalent to FUN_00409ee0).
-    const float ux = v1.x - v0.x;
-    const float uy = v1.y - v0.y;
-    const float uz = v1.z - v0.z;
-    const float vx = v2.x - v0.x;
-    const float vy = v2.y - v0.y;
-    const float vz = v2.z - v0.z;
-    const float nx = uy * vz - uz * vy;
-    const float ny = uz * vx - ux * vz;
-    const float nz = ux * vy - uy * vx;
-    if (std::abs(nz) > 1e-7F) {
-        return v0.z - (nx * (px - v0.x) + ny * (py - v0.y)) / nz;
+    // FUN_00409ee0 (RVA 0x9ee0), pinned AsphaltDuell.exe: for each directed
+    // edge a -> b whose closed y-range spans py, interpolate the crossing x/z
+    // at py. The parameter runs a -> b in both orientation branches:
+    // a.y <= b.y -> t = (py - a.y) / (b.y - a.y); otherwise
+    // t = (py - b.y) / (a.y - b.y). A horizontal edge at py contributes a
+    // t = 0 sample. With exactly two crossings, z is interpolated at px
+    // between them; any other crossing count averages the z samples
+    // (0x40a081..0x40a0a3 average path, 0x40a05e..0x40a080 two-crossing path).
+    const std::array<const formats::AsphaltDuellCoursePoint*, 3U> verts{&v0, &v1, &v2};
+    std::array<float, 3U> cross_x{};
+    std::array<float, 3U> cross_z{};
+    int crossings = 0;
+    for (int k = 0; k < 3; ++k) {
+        const auto& a = *verts[static_cast<std::size_t>(k)];
+        const auto& b = *verts[static_cast<std::size_t>((k + 1) % 3)];
+        const float lo = std::min(a.y, b.y);
+        const float hi = std::max(a.y, b.y);
+        if (!(py >= lo && py <= hi)) {
+            continue;
+        }
+        float t = 0.0F;
+        if (hi != lo) {
+            t = (a.y <= b.y) ? ((py - lo) / (hi - lo))
+                             : ((py - hi) / (lo - hi));
+        }
+        cross_x[static_cast<std::size_t>(crossings)] =
+            (1.0F - t) * a.x + t * b.x;
+        cross_z[static_cast<std::size_t>(crossings)] =
+            t * b.z + (1.0F - t) * a.z;
+        ++crossings;
     }
-    return (v0.z + v1.z + v2.z) / 3.0F;
+    if (crossings == 2) {
+        const float u = (px - cross_x[0]) / (cross_x[1] - cross_x[0]);
+        return cross_z[1] * u + (1.0F - u) * cross_z[0];
+    }
+    if (crossings == 0) {
+        return 0.0F;
+    }
+    float sum = 0.0F;
+    const float n_f = static_cast<float>(crossings);
+    for (int i = 0; i < crossings; ++i) {
+        sum += cross_z[static_cast<std::size_t>(i)] / n_f;
+    }
+    return sum;
 }
 
 [[nodiscard]] float compute_nominal_speed(
@@ -489,35 +519,60 @@ double CourseCollisionWorld::sample_heightfield(double x,
         world_half_extent_ <= 0.0F) {
         return 0.0;
     }
+    // FUN_0044cf80 (RVA 0x4cf80), pinned AsphaltDuell.exe: callers round the
+    // world coordinates to float32 (FUN_0040a0a0 0x40a5c3..0x40a5ea), the grid
+    // mapping (coord + c) * dim / (2c) is evaluated once and rounded to
+    // float32 (c = [course+0x3f4c] = world half extent), the index conversion
+    // is the chop-rounding __ftol helper (truncate toward zero), and the
+    // bilinear weights are the float32 remainders. Samples come from
+    // [course+0x384c] row-major with stride dim; the second coordinate (y)
+    // selects the row.
+    const float xf = static_cast<float>(x);
+    const float yf = static_cast<float>(y);
+    const double c = static_cast<double>(world_half_extent_);
     const double n = static_cast<double>(height_grid_dim_);
-    const double h = static_cast<double>(world_half_extent_);
-    const double gx = (x + h) * n / (2.0 * h);
-    const double gy = (y + h) * n / (2.0 * h);
-    const std::int64_t ix_s = static_cast<std::int64_t>(std::trunc(gx));
-    const std::int64_t iy_s = static_cast<std::int64_t>(std::trunc(gy));
+    const float gx_f = static_cast<float>(
+        (static_cast<double>(xf) + c) * n / (c + c));
+    const float gy_f = static_cast<float>(
+        (static_cast<double>(yf) + c) * n / (c + c));
+    const std::int64_t ix_s = static_cast<std::int64_t>(
+        std::trunc(static_cast<double>(gx_f)));
+    const std::int64_t iy_s = static_cast<std::int64_t>(
+        std::trunc(static_cast<double>(gy_f)));
     const std::int64_t max_idx = static_cast<std::int64_t>(height_grid_dim_) - 1;
-    // Matches FUN_0044cf80 (0x44cff6..0x44d005): returns 0.0 outside [0, dim - 1).
+    // Matches FUN_0044cf80 0x44cff6..0x44d005: returns 0.0 outside
+    // [0, dim - 1) on either axis.
     if (ix_s < 0 || ix_s >= max_idx || iy_s < 0 || iy_s >= max_idx) {
         return 0.0;
     }
+    const float tx = static_cast<float>(
+        static_cast<double>(gx_f) - static_cast<double>(
+            static_cast<float>(ix_s)));
+    const float ty = static_cast<float>(
+        static_cast<double>(gy_f) - static_cast<double>(
+            static_cast<float>(iy_s)));
     const std::size_t ix0 = static_cast<std::size_t>(ix_s);
     const std::size_t iy0 = static_cast<std::size_t>(iy_s);
     const std::size_t ix1 = ix0 + 1U;
     const std::size_t iy1 = iy0 + 1U;
-    const double fx = gx - static_cast<double>(ix0);
-    const double fy = gy - static_cast<double>(iy0);
 
-    const auto sample = [&](std::size_t r, std::size_t c) noexcept {
+    const auto sample = [&](std::size_t r, std::size_t c2) noexcept {
         return static_cast<double>(
-            height_samples_[r * static_cast<std::size_t>(height_grid_dim_) + c]);
+            height_samples_[r * static_cast<std::size_t>(height_grid_dim_) + c2]);
     };
     const double z00 = sample(iy0, ix0);
     const double z10 = sample(iy0, ix1);
     const double z01 = sample(iy1, ix0);
     const double z11 = sample(iy1, ix1);
-    const double z0 = (1.0 - fx) * z00 + fx * z10;
-    const double z1 = (1.0 - fx) * z01 + fx * z11;
-    return (1.0 - fy) * z0 + fy * z1;
+    // FUN_0044cf80 interpolates along the row axis first (weight ty, stack
+    // order at 0x44d00c..0x44d032) and then along the column axis (weight tx,
+    // 0x44d034..0x44d056).
+    const double col0 = (1.0 - static_cast<double>(ty)) * z00 +
+                        static_cast<double>(ty) * z01;
+    const double col1 = (1.0 - static_cast<double>(ty)) * z10 +
+                        static_cast<double>(ty) * z11;
+    return (1.0 - static_cast<double>(tx)) * col0 +
+           static_cast<double>(tx) * col1;
 }
 
 OriginalSurfaceParameters CourseCollisionWorld::surface_params(
@@ -987,15 +1042,16 @@ bool step_original_vehicle(
             params.max_lat_accel * static_cast<double>(surface.traction_factor);
     } else {
         lat_threshold = params.max_lat_accel * 0.1;
-        ctrl_throttle_eff = 0.0;  // 0x409142: contact state 0 zeroes +0x898
+        // 0x409142 (0x40913e..0x409147): while the contact byte `+0x7a5` is 0
+        // (airborne), the STORED smoothed throttle `+0x898` is zeroed, not
+        // just this tick's drive value. Because `+0x898` is only refreshed by
+        // the 6-tick input latch (FUN_00447f50 -> FUN_0040d2b0), the drive
+        // stays off after touchdown until the next latch tick (course 24
+        // original capture: throttle_smoothed 0.000 from the hop through the
+        // landing ticks 198..203 and back to 1.000 at the 204 latch).
+        state.ctrl_throttle = 0.0F;
+        ctrl_throttle_eff = 0.0;
     }
-
-    // Observed (course 24 / model 7 hop, MCR-10-VEHICLE-PHYSICS.md): the step after
-    // a touchdown, while the contact byte +0x7a5 is still 1 (landing), applies no
-    // throttle drive either. Treating it like the airborne case (0x409142)
-    // brings the whole 360-tick capture to a pose match (<= 0.02); the exact
-    // original condition has not been located.
-    if (state.contact_state == GroundContactState::landing) ctrl_throttle_eff = 0.0;
 
     // Self-centering 1/32 quadrant snap when steering is neutral (0x408982).
     if (ctrl_steer_eff == 0.0 && state.airborne_flag == 0U && state.speed > 0.0) {
@@ -1016,6 +1072,13 @@ bool step_original_vehicle(
         }
     }
 
+    // 0x408a46..0x408a97: right after the yaw snap, the forward fields are
+    // refreshed from the (post-snap) yaw and pitch every tick:
+    // +0x750/+0x758 = (cos yaw, sin yaw) * cos(pitch), +0x760 = sin(pitch).
+    // Branch A's steered path (0x4090c8..0x4090de) later overwrites +0x750/+0x758
+    // with the UNPITCHED (cos yaw, sin yaw) and leaves +0x760; the zero-delta
+    // Branch A path (0x40910d) keeps this refresh, and Branch B (0x4091f0..0x409231)
+    // re-stores the pitched triple after its yaw update.
     const double cos_pitch = std::cos(state.pitch);
     state.forward_x = std::cos(state.yaw) * cos_pitch;
     state.forward_y = std::sin(state.yaw) * cos_pitch;
@@ -1147,8 +1210,10 @@ bool step_original_vehicle(
             state.pos_x = cx + dx * c - dy * s;
             state.pos_y = cy + dy * c + dx * s;
             state.yaw = state.yaw + d_theta;
-            state.forward_x = std::cos(state.yaw) * cos_pitch;
-            state.forward_y = std::sin(state.yaw) * cos_pitch;
+            // 0x4090c8..0x4090de: Branch A stores the UNPITCHED forward and
+            // does not touch +0x760 (fwd_z keeps its previous value).
+            state.forward_x = std::cos(state.yaw);
+            state.forward_y = std::sin(state.yaw);
             state.vel_x = horiz_speed * std::cos(state.yaw);
             state.vel_y = horiz_speed * std::sin(state.yaw);
         } else {
@@ -1160,23 +1225,26 @@ bool step_original_vehicle(
         // Branch B: Sliding / Airborne dynamics (0x40913e..0x4093eb).
         // Unlike Branch A (0x408fbe), [esi+0x730] stays unsigned (state.speed >= 0);
         // reverse sign is applied once via throttle_dir ([esi+0x7a4]) at 0x4091b8.
+        // 0x409185..0x4091b1 update throttle_dir from the smoothed throttle and
+        // 0x4091f0..0x409231 refresh the pitched forward EVERY Branch B tick;
+        // only the d_yaw formula (0x409159..0x409177) is gated on delta != 0.
+        double d_yaw = 0.0;
         if (std::abs(delta) > 1e-7) {
             const double radius = wheelbase / delta;
-            double d_yaw =
-                (state.speed * kInvDiv / radius) * kSlideYawMultiplier;
-            if (ctrl_throttle_eff > 0.0) {
-                state.throttle_dir = 0U;
-            } else if (ctrl_throttle_eff < 0.0) {
-                state.throttle_dir = 1U;
-            }
-            if (state.throttle_dir != 0U) {
-                d_yaw = -d_yaw;
-            }
-            state.yaw = state.yaw + d_yaw;
-            state.forward_x = std::cos(state.yaw) * cos_pitch;
-            state.forward_y = std::sin(state.yaw) * cos_pitch;
-            state.forward_z = std::sin(state.pitch);
+            d_yaw = (state.speed * kInvDiv / radius) * kSlideYawMultiplier;
         }
+        if (ctrl_throttle_eff > 0.0) {
+            state.throttle_dir = 0U;
+        } else if (ctrl_throttle_eff < 0.0) {
+            state.throttle_dir = 1U;
+        }
+        if (state.throttle_dir != 0U) {
+            d_yaw = -d_yaw;
+        }
+        state.yaw = state.yaw + d_yaw;
+        state.forward_x = std::cos(state.yaw) * cos_pitch;
+        state.forward_y = std::sin(state.yaw) * cos_pitch;
+        state.forward_z = std::sin(state.pitch);
 
         state.vel_x += dv_drive * state.forward_x;
         state.vel_y += dv_drive * state.forward_y;
@@ -1259,40 +1327,27 @@ bool step_original_vehicle(
     update_wheel_positions(state, params);
 
     std::vector<std::uint32_t> ground_candidates;
-    std::vector<std::uint32_t> barrier_candidates;
     if (!world.empty_geometry()) {
-        const float margin = params.bounding_radius * 2.0F;
-        if (params.model_contact_anchors) {
-            float min_x = static_cast<float>(state.wheel_positions[0][0]);
-            float max_x = min_x;
-            float min_y = static_cast<float>(state.wheel_positions[0][1]);
-            float max_y = min_y;
-            for (const auto& anchor : state.wheel_positions) {
-                const float x = static_cast<float>(anchor[0]);
-                const float y = static_cast<float>(anchor[1]);
-                min_x = std::min(min_x, x);
-                max_x = std::max(max_x, x);
-                min_y = std::min(min_y, y);
-                max_y = std::max(max_y, y);
-            }
-            world.collect_faces(min_x, min_y, max_x, max_y,
-                                ground_candidates);
-            // The separate native edge-collision implementation still uses a
-            // center-radius broadphase; retain it until that path is recovered.
-            world.collect_faces(static_cast<float>(state.pos_x) - margin,
-                                static_cast<float>(state.pos_y) - margin,
-                                static_cast<float>(state.pos_x) + margin,
-                                static_cast<float>(state.pos_y) + margin,
-                                barrier_candidates);
-        } else {
-            world.collect_faces(static_cast<float>(state.pos_x) - margin,
-                                static_cast<float>(state.pos_y) - margin,
-                                static_cast<float>(state.pos_x) + margin,
-                                static_cast<float>(state.pos_y) + margin,
-                                ground_candidates);
-            barrier_candidates = ground_candidates;
+        // FUN_004201b0 (0x42055x..0x4205xx) collects ONE candidate list from
+        // the four transformed contact anchors' XY bounds (FUN_004083f0 ->
+        // FUN_0044c4c0) and passes that same list to both FUN_0040a0a0
+        // (center ground query) and FUN_00409650 (barrier ellipse). The
+        // former center-radius barrier broadphase is not the original's.
+        float min_x = static_cast<float>(state.wheel_positions[0][0]);
+        float max_x = min_x;
+        float min_y = static_cast<float>(state.wheel_positions[0][1]);
+        float max_y = min_y;
+        for (const auto& anchor : state.wheel_positions) {
+            const float ax = static_cast<float>(anchor[0]);
+            const float ay = static_cast<float>(anchor[1]);
+            min_x = std::min(min_x, ax);
+            max_x = std::max(max_x, ax);
+            min_y = std::min(min_y, ay);
+            max_y = std::max(max_y, ay);
         }
+        world.collect_faces(min_x, min_y, max_x, max_y, ground_candidates);
     }
+    const std::vector<std::uint32_t>& barrier_candidates = ground_candidates;
 
     // 3. FUN_0040a0a0 3D Ground Contact & Flight State Machine.
     // Match 0x40a0bc..0x40a208: latch prev_ground_z as float32 before scanning
@@ -1403,7 +1458,12 @@ bool step_original_vehicle(
         if (state.contact_state != GroundContactState::airborne) {
             const float rate = kAirbornePitchRateNumerator /
                                static_cast<float>(kOriginalIntegrationDivisor);
-            state.airborne_pitch_rate = (state.signed_speed >= 0.0F) ? -rate : rate;
+            // FUN_0040a0a0 airborne-entry block: the rate starts positive and
+            // flips when the planar velocity has a positive forward component
+            // (0 < vel_y * fwd_y + vel_x * fwd_x), not by signed speed.
+            const double fwd_dot = state.vel_y * state.forward_y +
+                                   state.vel_x * state.forward_x;
+            state.airborne_pitch_rate = (fwd_dot > 0.0) ? -rate : rate;
         }
         state.contact_state = GroundContactState::airborne;
         state.airborne_flag = 1U;
