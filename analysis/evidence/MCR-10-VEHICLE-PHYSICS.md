@@ -433,3 +433,17 @@ Booster/oil state fields (observed in `FUN_00408590` `0x408629..0x4086ed`):
 while adding `(+0xa48, +0xa4c) / 120`; `+0x888` replaces steering with the
 spin direction `+0x88c` and scales throttle (`0x408803..0x408866`). Their
 triggers are not yet traced.
+
+### Landing divergence detail (course 24 / model 7, left_turn; unresolved)
+
+Aligned records 196-209: both runs land at tick 198 (contact 1, pitch -0.110
+identical). From 199 native applies sliding lateral friction at full strength
+(speed 1.8115 -> 1.794 -> 1.7835 -> 1.7238 -> 1.6645, about -0.06 per tick from
+201) while the original speed rises to 1.8194 at 199, creeps down by about
+0.0075 per tick until 202, and only reaches the same -0.06 per tick slope at
+203-204. The late slope is identical, so the lateral-friction mechanism is
+right and its onset after a landing is wrong by about four ticks. Candidates
+(none confirmed): a post-landing grace counter; the byte at `+0x8b0`, which the
+QA record shows cycling through -37/0 and is therefore not the boolean native
+treats as `wall_drag_active`; `+0xa00`, cleared at `0x408eb0`. The original
+`recovery_timer` (`+0x878`) stays 0 here, so it is not the grace mechanism.
