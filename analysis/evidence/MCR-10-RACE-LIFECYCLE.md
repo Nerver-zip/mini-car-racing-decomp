@@ -509,3 +509,18 @@ every Liga start slot to land within 3 px of the outline. The viewer's `--time-t
 HUD draws the dot at the car position (checked on course 0 at tick 900: the dot
 rides the right lobe of the figure-eight). The original draws a thicker outline and
 its own sprite; those are not matched.
+
+### Status bar (health meter) approximation
+
+The bottom 20 rows of the original 640x480 screen are a bevelled gray panel with an
+inset slot at x = 160..211 (rows +2..+7) holding a pure green (0,255,0) fill. Across
+four original race screenshots the fill is 50 px wide when undamaged and 46 px with
+the remainder black in one capture that took a small hit, so the bar is read as a
+health meter (`health / max_health` of 50 px; the exact scaling is inferred from two
+widths). `hud_draw_status_bar` reproduces the vertical colour profile sampled at
+x = 300 and the slot geometry and is drawn over the bottom 20 rows of the viewer
+raster in `--time-trial`. Compared pixel-by-pixel with the original screenshot rows
+(excluding the slot): 41.6 % of pixels within 8/255 per channel, 81.9 % within 24/255;
+the differences are the original's horizontal bevel/texture variation, which is not
+reproduced. The viewer has no separate 20-row strip, so the bar overlays game pixels
+instead of sitting below the 460-row view.

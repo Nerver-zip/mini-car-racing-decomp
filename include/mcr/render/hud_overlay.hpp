@@ -119,4 +119,42 @@ inline void hud_draw_disc(std::vector<std::uint16_t>& pixels, std::size_t width,
     }
 }
 
+// Bottom status bar sampled from an original 640x480 race screenshot (rows 460..479 of
+// the screen, x = 300): a bevelled gray panel with an inset slot at x = 160..211
+// (rows +2..+7) holding a green fill. The fill width follows health: in the original
+// captures the fill is 50 px when undamaged and ~46 px after a small hit with the
+// remainder black, so it is drawn as `health / max_health` of the 50 px slot.
+// Drawn over the bottom 20 rows of the 460-row raster (the viewer has no separate strip).
+inline void hud_draw_status_bar(std::vector<std::uint16_t>& pixels, std::size_t width,
+                                std::size_t height, double health_fraction) {
+    static constexpr std::array<std::array<std::uint8_t, 3U>, 20U> kRows{{
+        {173, 162, 165}, {90, 85, 82}, {66, 61, 66}, {90, 81, 82}, {99, 89, 90},
+        {90, 89, 82}, {90, 85, 82}, {82, 77, 82}, {74, 73, 74}, {74, 69, 66},
+        {66, 61, 66}, {66, 57, 58}, {58, 57, 58}, {58, 53, 49}, {49, 49, 49},
+        {58, 57, 58}, {82, 81, 82}, {99, 97, 99}, {82, 77, 74}, {41, 40, 41}}};
+    if (height < 20U) return;
+    const long y0 = static_cast<long>(height) - 20;
+    for (long row = 0; row < 20; ++row) {
+        const auto& c = kRows[static_cast<std::size_t>(row)];
+        for (long x = 0; x < static_cast<long>(width); ++x) {
+            hud_put(pixels, width, height, x, y0 + row, hud_rgb565(c[0], c[1], c[2]));
+        }
+    }
+    const std::uint16_t dark = hud_rgb565(66, 61, 58);
+    const std::uint16_t black = hud_rgb565(0, 0, 0);
+    const std::uint16_t green = hud_rgb565(0, 255, 0);
+    const long filled = static_cast<long>(std::clamp(health_fraction, 0.0, 1.0) * 50.0 + 0.5);
+    for (long x = 160; x <= 212; ++x) {
+        hud_put(pixels, width, height, x, y0 + 1, dark);
+        hud_put(pixels, width, height, x, y0 + 8, dark);
+    }
+    for (long row = 2; row <= 7; ++row) {
+        hud_put(pixels, width, height, 160, y0 + row, dark);
+        hud_put(pixels, width, height, 212, y0 + row, dark);
+        for (long x = 161; x <= 211; ++x) {
+            hud_put(pixels, width, height, x, y0 + row, x - 161 < filled ? green : black);
+        }
+    }
+}
+
 } // namespace mcr::render

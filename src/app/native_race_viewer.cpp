@@ -1337,6 +1337,12 @@ int run(const Options& options) {
                                               15 + marker.x * msx, 15 + marker.y * msy, 3.0,
                                               render::hud_rgb565(200, 225, 20));
                     }
+                    render::hud_draw_status_bar(
+                        composited_raster_pixels, rw, rh,
+                        active_state.max_health > 0
+                            ? static_cast<double>(std::max(0, active_state.current_health)) /
+                                  static_cast<double>(active_state.max_health)
+                            : 1.0);
                     const auto time_text = simulation::format_original_race_time(hud_time_ticks);
                     const auto best_text = simulation::format_original_race_time(0);
                     char best_line[24];
