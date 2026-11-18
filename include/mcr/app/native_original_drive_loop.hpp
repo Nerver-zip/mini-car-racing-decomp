@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/simulation/original_vehicle_replay.hpp"
+#include "mcr/simulation/time_trial_session.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -39,6 +40,10 @@ struct NativeOriginalDriveLoopOptions {
     bool collect_diagnostics{};
     std::optional<simulation::OriginalVehicleReplay> playback_replay;
     bool playback_live_clock{};
+    // Opt-in Time Trial race lifecycle (countdown, false-start destruction,
+    // checkpoint respawn). Cannot be combined with replay recording/playback:
+    // the v1 replay validator does not model the session.
+    std::optional<simulation::TimeTrialConfig> time_trial;
 };
 
 // Maps held drive controls to OriginalVehicleInput using Asphalt Duell's

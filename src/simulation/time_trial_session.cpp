@@ -1,0 +1,240 @@
+#include "mcr/simulation/time_trial_session.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace mcr::simulation {
+
+TimeTrialConfig make_time_trial_config(
+    const formats::AsphaltDuellCoursePayloadView& course,
+    float probe_half_extent,
+    std::int32_t laps,
+    std::int32_t max_health) {
+    TimeTrialConfig config;
+    config.probe_half_extent = probe_half_extent;
+    config.laps = laps;
+    config.max_health = max_health;
+    config.required_checkpoints =
+        static_cast<std::int32_t>(course.required_checkpoints);
+    for (std::size_t i = 0; i < course.checkpoint_segment_count; ++i) {
+        const auto segment = course.checkpoint_segment(i);
+        if (!segment) break;
+        config.segments.push_back({segment->p0.x, segment->p0.y,
+                                   segment->p1.x, segment->p1.y,
+                                   segment->checkpoint_index, segment->kind,
+                                   segment->aux});
+    }
+    return config;
+}
+
+TimeTrialSession::TimeTrialSession(TimeTrialConfig config)
+    : config_(std::move(config)) {
+    // Race initializer 0x42294a..0x42298c: +0xad4 = +0xad8 = [+0x8424],
+    // +0xac4 = -1, +0xad0 = 1, +0xad1 = 0, tick = stage = 0.
+    driver_.checkpoint_progress = config_.required_checkpoints;
+    driver_.laps_started = -1;
+    driver_.crossing_flag = true;
+    driver_.start_line_flag = false;
+}
+
+bool TimeTrialSession::begin_tick() noexcept {
+    ++timer_;  // 0x4201bc: [+0x41074]++
+    // 0x4201c9..0x4201e1: zero-control loop only for [+0x16d8] == 2.
+    return config_.lock_controls_during_countdown && stage_ >= 0 &&
+           stage_ < kCountdownGreenStage;
+}
+
+bool TimeTrialSession::pre_step(OriginalVehicleState& car) {
+    if (driver_.hud_event_ticks > 0) --driver_.hud_event_ticks;
+    if (!car.car_active && car.respawn_timer > 0) {
+        // 0x4084a7..0x4084d2: `+0x795 == 0 && +0x90c > 0`, decrement, and
+        // FUN_0040ab00 when it reaches zero (`+0xb0a == 0` is assumed).
+        --car.respawn_timer;
+        if (car.respawn_timer == 0) respawn(car);
+    }
+    if (car.car_active && driver_.laps_started >= config_.laps &&
+        driver_.lap_ticks > kRespawnDelayTicks / 2) {
+        driver_.finish_lock = true;  // 0x4084e1..0x408506
+    }
+    return car.car_active;
+}
+
+void TimeTrialSession::post_step(OriginalVehicleState& car) {
+    // Destroyed pass, 0x420512..0x420537: `+0x795 != 0 && health < 0`.
+    if (car.car_active && car.current_health < 0) on_destroyed(car);
+    update_probes(car);           // FUN_0040c8a0 (0x420666)
+    // FUN_0040c9f0 (0x420685): counters advance for every driver, the
+    // intersection tests only for an alive one (0x40ca18).
+    ++driver_.lap_ticks;
+    if (driver_.laps_started < config_.laps) ++driver_.total_ticks;
+    if (car.car_active) test_checkpoint_crossings();
+    update_countdown(car);        // FUN_00420fb0 (0x420b97)
+}
+
+void TimeTrialSession::update_probes(const OriginalVehicleState& car) {
+    // FUN_0040c8a0 copies +0x720 to +0x710, then maps the local points
+    // (+0x80c,0,0) and (+0x808,0,0) through the car's rotation
+    // Rz(yaw)*Ry(-pitch)*Rx(roll) plus its position. Original false-start
+    // capture (analysis/raw/qa-harness/false-start-c0, course 0 model 2):
+    // crossed_start first reads 1 at sim tick 35, which requires an extent of
+    // 0.1460..0.1516 against |+0x80c| = 0.14995, i.e. NO 0.7 scale. (The 0.7
+    // factor belongs to the FUN_00408230 model-point matrix only.)
+    const float h = config_.probe_half_extent;
+    const float pitch = static_cast<float>(car.pitch);
+    const float yaw = static_cast<float>(car.yaw);
+    const float cx = std::cos(pitch) * std::cos(yaw);
+    const float cy = std::cos(pitch) * std::sin(yaw);
+    const float px = static_cast<float>(car.pos_x);
+    const float py = static_cast<float>(car.pos_y);
+    const std::array<std::array<float, 2U>, 2U> world{{
+        {{px + h * cx, py + h * cy}},
+        {{px - h * cx, py - h * cy}},
+    }};
+    for (std::size_t p = 0; p < 2U; ++p) {
+        // After a respawn FUN_0040ab00 writes the same value to both slots.
+        driver_.probe_prev[p] = driver_.probes_valid ? driver_.probe_cur[p] : world[p];
+        driver_.probe_cur[p] = world[p];
+    }
+    driver_.probes_valid = true;
+}
+
+void TimeTrialSession::test_checkpoint_crossings() {
+    for (std::size_t p = 0; p < 2U; ++p) {
+        const float px = driver_.probe_prev[p][0];
+        const float py = driver_.probe_prev[p][1];
+        const float qx = driver_.probe_cur[p][0] - px;
+        const float qy = driver_.probe_cur[p][1] - py;
+        for (std::size_t i = 0; i < config_.segments.size(); ++i) {
+            const auto& s = config_.segments[i];
+            const float sx = s.x1 - s.x0;
+            const float sy = s.y1 - s.y0;
+            const float det = sx * qy - sy * qx;
+            if (det == 0.0F) continue;
+            const float inv = 1.0F / det;
+            const float wx = px - s.x0;
+            const float wy = py - s.y0;
+            const float u = (wx * qy - wy * qx) * inv;
+            if (u < 0.0F || u > 1.0F) continue;
+            const float v = -(((s.x0 - px) * sy - (s.y0 - py) * sx)) * inv;
+            if (v < 0.0F || v > 1.0F) continue;
+            driver_.last_segment = static_cast<std::int32_t>(i);
+            driver_.last_segment_t = u;
+            driver_.crossing_flag = !((sx * wy - sy * wx) > 0.0F);
+            on_segment_crossed(i);
+        }
+    }
+}
+
+void TimeTrialSession::on_segment_crossed(std::size_t segment_index) {
+    const auto& s = config_.segments[segment_index];
+    driver_.start_line_flag = false;  // 0x40cbc2
+    if (s.kind == 2U) {
+        driver_.start_line_flag = true;  // 0x40cbe5
+        if (driver_.checkpoint_progress != config_.required_checkpoints) return;
+        // Lap/finish bookkeeping, 0x40cc1e..0x40cdb8 (sounds, best-lap and
+        // per-lap statistics are not reconstructed).
+        ++driver_.laps_started;
+        driver_.lap_ticks = 0;
+        driver_.checkpoint_progress = 0;
+        return;
+    }
+    // 0x40cdc0..0x40ce07: sequential checkpoints advance only in order.
+    if (driver_.laps_started >= config_.laps) return;
+    if (s.kind == 1U &&
+        static_cast<std::int32_t>(s.checkpoint_index) - 1 ==
+            driver_.checkpoint_progress) {
+        ++driver_.checkpoint_progress;
+    }
+}
+
+void TimeTrialSession::apply_damage(OriginalVehicleState& car,
+                                    std::int32_t amount) {
+    // FUN_0040ef00 main path (the `+0xb8c` hit-sound branch only applies to
+    // 16 <= amount < 1000 and is not reconstructed).
+    car.current_health -= amount;
+}
+
+void TimeTrialSession::on_destroyed(OriginalVehicleState& car) {
+    // FUN_0040d380: +0x795 = 0, +0x90c = +0x8b8, input-latch fields cleared,
+    // FUN_0040eb50(7).
+    car.car_active = false;
+    car.respawn_timer = kRespawnDelayTicks;
+    car.ctrl_steer = 0.0F;
+    car.ctrl_throttle = 0.0F;
+    ++driver_.destroyed_count;
+    driver_.last_hud_event = kHudEventDestroyed;
+    driver_.hud_event_ticks = kRespawnDelayTicks * 3 / 2;
+}
+
+void TimeTrialSession::respawn(OriginalVehicleState& car) {
+    // FUN_0040ab00.
+    car.current_health = config_.max_health;
+    car.vel_x = car.vel_y = car.vel_z = 0.0;
+    car.speed = 0.0;
+    car.speed_2d = 0.0F;
+    car.signed_speed = 0.0F;
+    car.pitch = 0.0;
+    car.roll = 0.0;
+    car.car_active = true;
+    if (driver_.last_segment >= 0) {
+        const auto& s =
+            config_.segments[static_cast<std::size_t>(driver_.last_segment)];
+        float t = driver_.last_segment_t;
+        if (t < kRespawnSegmentMin) t = kRespawnSegmentMin;
+        if (!(t <= kRespawnSegmentMax)) t = kRespawnSegmentMax;
+        const float inv = 1.0F - t;
+        const double x = static_cast<double>(t * s.x1 + inv * s.x0);
+        const double y = static_cast<double>(t * s.y1 + inv * s.y0);
+        const float dx = s.x1 - s.x0;
+        const float dy = s.y1 - s.y0;
+        const float yaw = std::atan2(dx, -dy);  // fpatan(st1 = dx, st0 = -dy)
+        car.yaw = static_cast<double>(yaw);
+        car.forward_x = std::cos(car.yaw);
+        car.forward_y = std::sin(car.yaw);
+        const double h = static_cast<double>(config_.probe_half_extent);
+        car.pos_x = x - h * car.forward_x;
+        car.pos_y = y - h * car.forward_y;
+    }
+    // 0x40ada4: Z += double(0.2f). The fallback when no segment was crossed
+    // (face-centroid placement from +0xb60) is not reconstructed.
+    car.pos_z += static_cast<double>(kRespawnLift);
+    car.ctrl_steer = 0.0F;
+    car.ctrl_throttle = 0.0F;
+    driver_.probes_valid = false;  // both probe slots are rewritten (0x40ae5d)
+    update_probes(car);
+}
+
+void TimeTrialSession::update_countdown(OriginalVehicleState& car) {
+    // 0x420b8b..0x420b93: FUN_00420fb0 is skipped once the stage is negative.
+    if (stage_ < 0) return;
+    // FUN_00420fb0 stage advance (0x420fef..0x4210b7).
+    while (stage_ >= 0 && stage_ < 5 &&
+           timer_ > kCountdownStageThresholds[static_cast<std::size_t>(stage_)]) {
+        const std::int32_t old_stage = stage_++;
+        switch (old_stage) {
+        case 0: lamp_flag_ = true; break;
+        case 1: lamp_flag_ = false; break;
+        case 2: lamp_flag_ = false; go_signal_ = true; break;  // sound 0x169
+        default: break;
+        }
+    }
+    // Per-driver pass (0x4210c3..0x42113b).
+    if (driver_.start_line_flag && stage_ <= 2) {
+        if (car.car_active) {
+            apply_damage(car, kFalseStartDamage);
+            driver_.last_hud_event = kHudEventFalseStart;
+            driver_.hud_event_ticks = kRespawnDelayTicks * 3 / 2;
+        }
+        // 0x42110d: `+0x90c = ftol(+0x8b8)` for every flagged driver, which
+        // pins the respawn countdown at 120 until green.
+        car.respawn_timer = kRespawnDelayTicks;
+    }
+    if (stage_ <= 2) {
+        driver_.total_ticks = 0;  // +0xae8
+        driver_.lap_ticks = 0;    // +0xadc
+    }
+    if (stage_ == 5) stage_ = -1;  // 0x421154
+}
+
+} // namespace mcr::simulation

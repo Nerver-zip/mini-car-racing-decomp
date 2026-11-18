@@ -72,7 +72,8 @@ void write_replay(const std::filesystem::path& path,
 void write_telemetry(std::ostream& out,
                      const simulation::OriginalVehicleState& state,
                      const simulation::SkidMarkPool& skidmarks,
-                     simulation::OriginalVehicleInput input) {
+                     simulation::OriginalVehicleInput input,
+                     const simulation::TimeTrialSession* session) {
     out << state.tick << ',' << input.steering << ',' << input.throttle << ','
         << state.pos_x << ',' << state.pos_y << ',' << state.pos_z << ','
         << state.vel_x << ',' << state.vel_y << ',' << state.vel_z << ','
@@ -85,7 +86,15 @@ void write_telemetry(std::ostream& out,
         << state.current_health << ',' << state.max_health << ','
         << state.current_layer << ',' << (state.car_active ? 1 : 0) << ','
         << state.respawn_timer << ',' << state.booster_timer << ','
-        << static_cast<unsigned>(state.oil_spin_active) << '\n';
+        << static_cast<unsigned>(state.oil_spin_active);
+    if (session != nullptr) {
+        const auto& d = session->driver();
+        out << ',' << session->countdown_stage() << ',' << session->countdown_timer()
+            << ',' << d.laps_started << ',' << d.checkpoint_progress << ','
+            << d.lap_ticks << ',' << d.total_ticks << ',' << d.destroyed_count
+            << ',' << d.last_hud_event;
+    }
+    out << '\n';
     if (!out) throw std::runtime_error("failed writing original drive telemetry");
 }
 
@@ -114,6 +123,11 @@ int run_native_original_drive_loop(
         throw std::invalid_argument(
             "original drive loop requires a window and scene/render callbacks");
     }
+    if (options.time_trial &&
+        (options.record_trace_path || options.playback_replay)) {
+        throw std::invalid_argument(
+            "the Time Trial session cannot be combined with replay record/playback");
+    }
     if (options.record_trace_path && options.playback_replay) {
         throw std::invalid_argument("recording and playing an original replay cannot be combined");
     }
@@ -123,6 +137,8 @@ int run_native_original_drive_loop(
 
     simulation::OriginalVehicleState state = context.initial_state;
     simulation::SkidMarkPool skidmarks;
+    std::optional<simulation::TimeTrialSession> session;
+    if (options.time_trial) session.emplace(*options.time_trial);
     std::optional<simulation::OriginalVehicleReplayResult> expected_playback;
     if (options.playback_replay) {
         const simulation::OriginalVehicleReplayEnvironment environment{
@@ -161,7 +177,13 @@ int run_native_original_drive_loop(
                      "vel_x,vel_y,vel_z,yaw,pitch,roll,speed,grip,contact,"
                      "face_id,surface_index,barrier_collision,skid_segments,"
                      "health,max_health,layer,car_active,respawn_timer,"
-                     "booster_timer,oil_spin_active\n";
+                     "booster_timer,oil_spin_active";
+        if (session) {
+            telemetry << ",countdown_stage,countdown_timer,laps_started,"
+                         "checkpoint_progress,lap_ticks,total_ticks,"
+                         "destroyed_count,hud_event";
+        }
+        telemetry << '\n';
     }
 
     simulation::FixedStepClock clock;
@@ -247,6 +269,7 @@ int run_native_original_drive_loop(
                     skidmarks.clear();
                     keys.fill(false);
                     applied_input = {};
+                    if (session) session.emplace(*options.time_trial);
                     if (options.record_trace_path &&
                         (recording.reset_events.empty() ||
                          recording.reset_events.back().tick != session_tick)) {
@@ -264,7 +287,7 @@ int run_native_original_drive_loop(
                            callbacks.on_key_down) {
                     auto next_context = callbacks.on_key_down(
                         event.key.key, context_changes_allowed);
-                    if (next_context && context_changes_allowed) {
+                    if (next_context && context_changes_allowed && !session) {
                         const auto session_tick = state.tick;
                         context = std::move(*next_context);
                         context.initial_state.tick = session_tick;
@@ -334,14 +357,29 @@ int run_native_original_drive_loop(
                 recording.input_transitions.push_back({state.tick, input});
                 applied_input = input;
             }
-            if (!simulation::step_original_vehicle(
-                    state, input, context.parameters, context.collision_world,
-                    &skidmarks, true)) {
-                throw std::runtime_error("original physics rejected a fixed step");
+            bool run_physics = true;
+            if (session) {
+                if (session->begin_tick()) input = {};
+                run_physics = session->pre_step(state);
+                if (session->controls_locked()) input = {};
             }
+            if (run_physics) {
+                if (!simulation::step_original_vehicle(
+                        state, input, context.parameters, context.collision_world,
+                        &skidmarks, true)) {
+                    throw std::runtime_error("original physics rejected a fixed step");
+                }
+            } else {
+                // Destroyed driver (+0x795 == 0): physics, contact and skid
+                // emission are skipped; coasting/explosion motion is not
+                // reconstructed (see MCR-10-RACE-LIFECYCLE.md).
+                ++state.tick;
+            }
+            if (session) session->post_step(state);
             skidmarks.step_lifetimes(1);
             ++processed_steps;
-            if (telemetry.is_open()) write_telemetry(telemetry, state, skidmarks, input);
+            if (telemetry.is_open()) write_telemetry(telemetry, state, skidmarks, input,
+                                                    session ? &*session : nullptr);
             if (options.record_trace_path && state.tick % 120U == 0U) {
                 recording.checkpoints.push_back(make_checkpoint(state, skidmarks));
             }

@@ -111,6 +111,8 @@ struct Options {
     std::vector<DriveCaptureRequest> drive_captures;
     std::int32_t projected_culling_mode{1};
     bool drive_mode{};
+    bool time_trial{};
+    std::size_t time_trial_laps{3};  // Time Trial lap count is UNVERIFIED
     bool legacy_drive_mode{};
     bool drive_diagnostics{};
     int width{1280};
@@ -214,6 +216,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << " [--legacy-drive] [--legacy-record-trace PATH.mcrtrace]"
         << " [--legacy-drive-replay PATH.mcrtrace]"
         << " [--legacy-drive-live-replay PATH.mcrtrace]\n"
+        << " [--time-trial] [--time-trial-laps N]"
         << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
         << " [--drive-capture-at TICK PATH.ppm]...\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
@@ -256,6 +259,13 @@ void print_usage(std::ostream& out, const char* executable) {
             std::exit(0);
         } else if (arg == "--drive") {
             options.drive_mode = true;
+        } else if (arg == "--time-trial") {
+            options.time_trial = true;
+        } else if (arg == "--time-trial-laps") {
+            std::size_t laps{};
+            if (!parse_size(take("--time-trial-laps"), laps) || laps == 0U || laps > 99U)
+                throw std::runtime_error("--time-trial-laps must be 1..99");
+            options.time_trial_laps = laps;
         } else if (arg == "--legacy-drive") {
             options.legacy_drive_mode = true;
         } else if (arg == "--record-original-trace") {
@@ -335,6 +345,11 @@ void print_usage(std::ostream& out, const char* executable) {
                               options.legacy_live_replay_path;
     if (options.drive_mode && options.legacy_drive_mode) {
         throw std::runtime_error("--drive and --legacy-drive are mutually exclusive");
+    }
+    if (options.time_trial &&
+        (!options.drive_mode || original_trace)) {
+        throw std::runtime_error(
+            "--time-trial requires --drive and cannot be combined with replay options");
     }
     if (original_trace && !options.drive_mode) {
         throw std::runtime_error("original trace options require --drive");
@@ -1597,6 +1612,13 @@ int run(const Options& options) {
             drive_options.playback_replay = original_drive_playback;
             drive_options.playback_live_clock =
                 options.original_live_replay_path.has_value();
+            if (options.time_trial) {
+                drive_options.time_trial = simulation::make_time_trial_config(
+                    course.payload,
+                    simulation::original_model_start_half_extent(vehicle.payload),
+                    static_cast<std::int32_t>(options.time_trial_laps),
+                    orig_params.max_health);
+            }
             drive_result = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),
                 std::move(original_callbacks), std::move(drive_options));

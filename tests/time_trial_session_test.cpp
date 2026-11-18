@@ -1,0 +1,150 @@
+#include "mcr/simulation/time_trial_session.hpp"
+
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+
+using namespace mcr::simulation;
+
+namespace {
+
+int g_failures = 0;
+#define CHECK(cond)                                                          \
+    do {                                                                     \
+        if (!(cond)) {                                                       \
+            std::cerr << __FILE__ << ':' << __LINE__ << " CHECK failed: "   \
+                      << #cond << '\n';                                      \
+            ++g_failures;                                                    \
+        }                                                                    \
+    } while (false)
+
+// Gantry segment drawn so that FUN_0040ab00's atan2(dx, -dy) yields yaw 0.
+TimeTrialConfig make_config() {
+    TimeTrialConfig config;
+    config.segments.push_back({0.0F, 1.0F, 0.0F, -1.0F, 0, 2U, 0U});
+    config.required_checkpoints = 1;  // both probes cross; the second sees progress 0
+    config.laps = 3;
+    config.probe_half_extent = 0.15F;
+    config.max_health = 80;
+    return config;
+}
+
+OriginalVehicleState make_car(double x) {
+    OriginalVehicleState car;
+    car.pos_x = x;
+    car.pos_y = 0.0;
+    car.pos_z = 0.0;
+    car.yaw = 0.0;
+    car.current_health = 80;
+    car.max_health = 80;
+    return car;
+}
+
+void tick(TimeTrialSession& s, OriginalVehicleState& car) {
+    (void)s.begin_tick();
+    (void)s.pre_step(car);
+    s.post_step(car);
+}
+
+void test_countdown_stage_schedule() {
+    TimeTrialSession s(make_config());
+    auto car = make_car(-5.0);
+    CHECK(s.countdown_stage() == 0 && !s.green());
+    for (int i = 1; i <= 1200; ++i) {
+        tick(s, car);
+        if (i == 120) CHECK(s.countdown_stage() == 0);
+        if (i == 121) CHECK(s.countdown_stage() == 1 && s.lamp_flag());
+        if (i == 240) CHECK(s.countdown_stage() == 1);
+        if (i == 241) CHECK(s.countdown_stage() == 2 && !s.lamp_flag());
+        if (i == 360) CHECK(s.countdown_stage() == 2 && !s.green());
+        if (i == 361) CHECK(s.countdown_stage() == 3 && s.green() && s.go_signal());
+        if (i == 481) CHECK(s.countdown_stage() == 4);
+        if (i == 1200) CHECK(s.countdown_stage() == 4);
+    }
+    tick(s, car);
+    CHECK(s.countdown_stage() == -1 && s.green());
+    // Pre-green tick counters stay zero (0x42111e..0x421126) and then run.
+    TimeTrialSession t(make_config());
+    auto car2 = make_car(-5.0);
+    for (int i = 0; i < 360; ++i) tick(t, car2);
+    CHECK(t.driver().lap_ticks == 0 && t.driver().total_ticks == 0);
+    tick(t, car2);
+    CHECK(t.driver().lap_ticks == 1 && t.driver().total_ticks == 1);
+}
+
+void test_false_start_destroys_and_pins_respawn() {
+    TimeTrialSession s(make_config());
+    auto car = make_car(-0.5);
+    for (int i = 0; i < 49; ++i) tick(s, car);
+    CHECK(car.car_active && car.current_health == 80);
+    car.pos_x = 0.5;  // probes sweep across the kind-2 gantry segment
+    tick(s, car);
+    CHECK(s.driver().start_line_flag);
+    CHECK(car.current_health < 0);                       // FUN_0040ef00 1e6
+    CHECK(s.driver().last_hud_event == kHudEventFalseStart);
+    tick(s, car);                                        // destroyed pass
+    CHECK(!car.car_active && s.driver().destroyed_count == 1);
+    CHECK(car.respawn_timer == kRespawnDelayTicks);
+    // Respawn timer stays pinned until green (stage <= 2).
+    for (int i = 0; i < 100; ++i) tick(s, car);
+    CHECK(!car.car_active && car.respawn_timer == kRespawnDelayTicks);
+    while (s.countdown_stage() < kCountdownGreenStage) tick(s, car);
+    CHECK(!car.car_active);
+    int guard = 0;
+    while (!car.car_active && guard++ < 1000) tick(s, car);
+    CHECK(car.car_active && car.current_health == 80);
+    CHECK(std::abs(car.pos_y) < 1e-6 && std::abs(car.pos_x - (-0.15)) < 1e-6);
+    CHECK(std::abs(car.pos_z - 0.2) < 1e-6 && car.speed == 0.0);
+}
+
+void test_valid_start_after_green() {
+    TimeTrialSession s(make_config());
+    auto car = make_car(-0.5);
+    for (int i = 0; i < 361; ++i) tick(s, car);
+    CHECK(s.green());
+    car.pos_x = 0.5;
+    tick(s, car);
+    CHECK(car.car_active && car.current_health == 80);
+    CHECK(s.driver().laps_started == 0);  // first crossing: -1 -> 0
+    CHECK(!s.finished());
+}
+
+void test_finish_locks_controls() {
+    auto config = make_config();
+    config.laps = 1;
+    config.required_checkpoints = 1;
+    TimeTrialSession s(config);
+    auto car = make_car(-0.5);
+    for (int i = 0; i < 361; ++i) tick(s, car);
+    car.pos_x = 0.5;
+    tick(s, car);                      // laps_started -1 -> 0
+    CHECK(!s.finished() && !s.controls_locked());
+    // Complete the sequential lap: re-arm progress as the checkpoint pass would.
+    TimeTrialConfig c2 = config;
+    c2.segments.push_back({2.0F, 1.0F, 2.0F, -1.0F, 1, 1U, 0U});
+    TimeTrialSession t(c2);
+    auto car2 = make_car(-0.5);
+    for (int i = 0; i < 361; ++i) tick(t, car2);
+    car2.pos_x = 0.5;  tick(t, car2);  // start crossing
+    car2.pos_x = 2.5;  tick(t, car2);  // checkpoint 1 -> progress 1
+    CHECK(t.driver().checkpoint_progress == 1);
+    car2.pos_x = -0.5; tick(t, car2);
+    car2.pos_x = 0.5;  tick(t, car2);  // finish line with progress == required
+    CHECK(t.finished());
+    for (int i = 0; i < 59; ++i) tick(t, car2);
+    CHECK(!t.controls_locked());
+    for (int i = 0; i < 3; ++i) tick(t, car2);
+    CHECK(t.controls_locked());
+}
+
+} // namespace
+
+int main() {
+    test_finish_locks_controls();
+    test_countdown_stage_schedule();
+    test_false_start_destroys_and_pins_respawn();
+    test_valid_start_after_green();
+    if (g_failures != 0) return EXIT_FAILURE;
+    std::cout << "time_trial_session_test passed\n";
+    return EXIT_SUCCESS;
+}

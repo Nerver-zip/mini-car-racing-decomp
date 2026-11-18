@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-17** during **MCR-10 Time Trial start-grid, projection & shadow reconstruction**.
+Last updated **2026-11-18** during **MCR-10 Time Trial race lifecycle (countdown, false start, respawn)**.
 
 ## Canonical reference
 
@@ -24,6 +24,8 @@ eGames Mini Car Racing remains out of scope
 ([ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md)).
 
 ## Current state
+
+- **MCR-10 race lifecycle (opt-in `mcr_race_viewer --drive --time-trial [--time-trial-laps N]`):** `TimeTrialSession` (`src/simulation/time_trial_session.cpp`) reconstructs `FUN_00420fb0` countdown stages (ticks 120/240/360 to green), the start-line false-start rule (a probe crossing a kind-2 checkpoint segment while stage <= 2 applies 1,000,000 damage via `FUN_0040ef00`; the respawn timer stays pinned at 120 until green), `FUN_0040d380` destruction, `FUN_0040ab00` respawn on the last crossed segment, lap counting and the post-finish control lock. Observed: destruction is triggered by crossing the line, not by throttle alone; control zeroing during the countdown is only for `[+0x16d8]==2`. All 35 courses reproduce the false start under full throttle; course 0 / model row 2 matches an original capture (crossing at sim tick 35, health `-999920`, physics frozen from tick 37). **UNVERIFIED:** the post-green respawn, other courses/models against the original, the Time Trial lap count, spatial-grid candidate ordering, explosion/lamp/HUD rendering and dead-car physics. The session is rejected with replay record/playback. See [race lifecycle evidence](../analysis/evidence/MCR-10-RACE-LIFECYCLE.md). Next increments: starting-light and HUD rendering, explosion effect, then surfaces (oil/glue/boosters, `FUN_0040fb10` area) and barrier damage.
 
 - **MCR-10 barrier collision & scenery occlusion fidelity:**
   - Barrier collision in `CourseCollisionWorld::resolve_barrier_collision` (`src/simulation/original_physics.cpp`) now reconstructs canonical `FUN_00409650`: transforms the vehicle into an oriented bounding ellipse (1.5 longitudinal aspect stretch along forward heading `(fy, fx)`), evaluates candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`, `+0x8b0 = 1`).

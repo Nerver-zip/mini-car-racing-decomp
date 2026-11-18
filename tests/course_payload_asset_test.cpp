@@ -5,6 +5,7 @@
 #include "mcr/render/native_drive_scene.hpp"
 #include "mcr/render/track_world_mesh.hpp"
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/time_trial_session.hpp"
 
 #include <algorithm>
 #include <array>
@@ -211,6 +212,7 @@ int main(int argc, char** argv) {
     std::size_t time_trial_start_states{};
     std::size_t time_trial_camera_origins{};
     std::size_t time_trial_reset_states{};
+    std::size_t time_trial_false_starts{};
     std::size_t road_surface_start_slots{};
     std::size_t road_surface_model_starts{};
     double maximum_start_surface_z_error{};
@@ -450,6 +452,49 @@ int main(int argc, char** argv) {
                         mcr::simulation::step_original_vehicle(
                             driven, {0.0F, 1.0F, 0U}, params, world, nullptr, true);
                     }
+                    if (model_index == 2U &&
+                        (&model - model_views.data()) %
+                                static_cast<std::ptrdiff_t>(
+                                    mcr::formats::asphalt_duell_vehicle_variant_count) == 0) {
+                        auto cfg = mcr::simulation::make_time_trial_config(
+                            *course,
+                            mcr::simulation::original_model_start_half_extent(model),
+                            3, params.max_health);
+                        mcr::simulation::TimeTrialSession session(cfg);
+                        auto car = *state;
+                        car.max_health = car.current_health = params.max_health;
+                        int cross_tick = -1;
+                        for (int tick = 0; tick < 700; ++tick) {
+                            (void)session.begin_tick();
+                            const bool run = session.pre_step(car);
+                            if (run) {
+                                mcr::simulation::step_original_vehicle(
+                                    car, {0.0F, 1.0F, 0U}, params, world, nullptr, true);
+                            } else { ++car.tick; }
+                            session.post_step(car);
+                            if (cross_tick < 0 && session.driver().start_line_flag) cross_tick = tick;
+                        }
+                        // Full throttle from the Time Trial slot crosses the start
+                        // line during the 360 pre-green ticks on every course, which
+                        // destroys the car once (FUN_00420fb0 / FUN_0040ef00) and
+                        // respawns it on the gantry after green.
+                        if (cross_tick < 1 || cross_tick > 300 ||
+                            session.driver().destroyed_count != 1 ||
+                            !car.car_active || session.countdown_stage() < 3) {
+                            std::cerr << "time trial false-start probe: course="
+                                      << course->header_words[0]
+                                      << " cross_tick=" << cross_tick
+                                      << " destroyed=" << session.driver().destroyed_count
+                                      << " alive=" << car.car_active << '\n';
+                            return fail("Time Trial false-start session did not behave as recovered");
+                        }
+                        // Original capture (isolated Wine, course 0, model row 2):
+                        // crossed_start=1 and health 80-1,000,000 at sim tick 35.
+                        if (time_trial_false_starts == 0U && cross_tick != 35) {
+                            return fail("native false-start tick disagrees with the original capture (35)");
+                        }
+                        ++time_trial_false_starts;
+                    }
                     const double dx = driven.pos_x - state->pos_x;
                     const double dy = driven.pos_y - state->pos_y;
                     const double dist = std::hypot(dx, dy);
@@ -587,7 +632,8 @@ int main(int argc, char** argv) {
               << " time_trial_camera_origins=" << time_trial_camera_origins
               << "/" << expected_time_trial_start_states
               << " time_trial_reset_states=" << time_trial_reset_states
-              << "/" << expected_time_trial_start_states << '\n';
+              << " time_trial_false_starts=" << time_trial_false_starts
+              << "/35" << '\n';
     if (runtime_capture_directory) {
         std::cout << "PASS: course 0 map cells (120,321) and (121,322) matched"
                      " captured 1,024-byte runtime patterns\n";

@@ -25,6 +25,7 @@ target_compile_features(mcr_core PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_simulation STATIC
   src/simulation/original_physics.cpp
+  src/simulation/time_trial_session.cpp
   src/simulation/original_vehicle_replay.cpp
   src/simulation/vehicle_attributes.cpp
   src/simulation/vehicle_simulation.cpp
@@ -202,6 +203,19 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME original-physics
       COMMAND mcr_original_physics_tests)
+
+    add_executable(mcr_time_trial_session_tests
+      tests/time_trial_session_test.cpp)
+    target_link_libraries(mcr_time_trial_session_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_time_trial_session_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_time_trial_session_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME time-trial-session
+      COMMAND mcr_time_trial_session_tests)
 
     add_executable(mcr_original_vehicle_replay_tests
       tests/original_vehicle_replay_test.cpp)
