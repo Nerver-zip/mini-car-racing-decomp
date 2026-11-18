@@ -898,9 +898,14 @@ bool step_original_vehicle(
     // 1. FUN_00408590 dynamics integration.
     state.surface_index = (state.face_flags & 1U) ? 1 : 0;
     const auto surface = world.surface_params(state.surface_index);
-    double ctrl_throttle_eff =
+    // 0x40861b: `+0x898 *= factor` is stored back every tick, so off-road the
+    // latched throttle decays (0.8^k) until the next 6-tick input latch
+    // (observed in the course 8 off-road capture: deceleration grows within
+    // each 6-tick cycle and resets at the latch).
+    state.ctrl_throttle = static_cast<float>(
         static_cast<double>(state.ctrl_throttle) *
-        static_cast<double>(surface.throttle_factor);
+        static_cast<double>(surface.throttle_factor));
+    double ctrl_throttle_eff = static_cast<double>(state.ctrl_throttle);
     double ctrl_steer_eff = static_cast<double>(state.ctrl_steer);
 
     state.speed = std::sqrt(state.vel_x * state.vel_x +

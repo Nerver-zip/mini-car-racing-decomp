@@ -500,3 +500,26 @@ constant speed offset of about 0.037 and grip regained one tick late (native
 tick 222 vs original 221), so the exact original condition (probably the
 contact byte read at a different point of the tick) is not located. The earlier
 "longitudinal gap" note is resolved by this change.
+
+## Off-road slowdown (GOAL.md section 5): verified on course 8, model 2
+
+A native-only sweep (35 courses x steer-left/steer-right, 720 ticks) found
+off-road contact only on course 8 (left, from tick 179) and course 23. An
+original capture of course 8 (`probe_l`: 90 ticks throttle, then throttle+left
+to tick 720; ignored output `analysis/raw/qa-harness/offroad-c8/`) showed:
+
+- Entry at tick 178 matches the native face/surface flag (`face flags & 1`) and
+  the first off-road tick's speed to 1e-5.
+- The original deceleration grows within each 6-tick cycle (-0.0091, -0.0111,
+  -0.0127, -0.0138, -0.0147, -0.0154, then back to -0.0093) and resets at the
+  input latch; native applied the factor once per tick without compounding.
+- Cause: `FUN_00408590` `0x40861b` stores `+0x898 = +0x898 * throttle_factor`
+  back every tick, so the latched throttle decays by `0.8^k` until the next
+  latch. Native now stores the scaled value too.
+- Result: the whole 720-tick run (about 540 off-road ticks, wall contacts,
+  spin-outs) matches within 1e-5 on position, speed and yaw. Surface table
+  values `(0.8, 0.5, 2.0)` for off-road 1 are confirmed by this capture.
+
+Not verified: the second off-road class (`flags & 2`), themes 1 and 9, the
+water/snow tables, and re-entry/destruction rules for invalid areas. Course 23
+(right) reaches off-road from tick 160 natively and is the next capture.
