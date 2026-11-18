@@ -824,6 +824,20 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(best_gain > 0.5);
     }
 
+    // Neutral-steering yaw snap (0x4089d5): a yaw that sits on an exact 1/65536 quantum
+    // (stored with the original 6.283185308 constant) advances by exactly max_steps = 50
+    // quanta toward the quadrant; exact 2*pi constants dropped one quantum (one-lap capture,
+    // tick 245).
+    {
+        auto snap = canonical_a1_initial_state();
+        snap.vel_y = 2.0;
+        snap.speed = 2.0;
+        snap.yaw = (24004.0 / 65536.0) * 6.283185308;
+        assert(step_original_vehicle(snap, {0.0F, 0.0F, 0U}, params, road_world));
+        const double steps = snap.yaw / 6.283185308 * 65536.0;
+        assert(std::abs(steps - 24054.0) < 0.01);
+    }
+
     // Finish lock (+0xad3): zero input plus the extra `top_speed * 0.5 / 120` loss per tick
     // slows a coasting car faster than the same car without the lock (verified against the
     // one-lap original capture).

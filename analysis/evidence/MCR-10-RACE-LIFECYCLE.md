@@ -607,17 +607,24 @@ ticks, i.e. the game leaves the race shortly after the finish):
   finishes about 30 ticks earlier than the original (3200 vs 3228); the source of that late
   divergence was not isolated, so only the post-finish braking and lock are verified here.
 
-#### Late-lap drift on the one-lap capture (diagnosed, not eliminated)
+#### Late-lap drift on the one-lap capture (resolved: three small rules)
 
-Per-tick comparison of the native session replay with `lap-c0` (tool: `mcr_hazard_planner ... 98 SPANS`):
-position error grows smoothly from 1e-5 (tick 271) to 1e-3 (tick 1598) and 0.0017-0.0145 by tick
-3000, with health, grip state and speed matching at every wall hit until 3288. The large
-divergence starts at ticks 2008-2009 and 3050: the original registers a barrier contact one tick
-earlier (original reflects velocity at record 2008, native at 2009; same at 3050/3052) because the
-accumulated sub-0.002 position residual crosses the contact threshold a tick apart; one tick of a
-different Branch-B yaw step and speed sign then separates the trajectories (0.39 by tick 3100).
-So the lap-end divergence is amplified chaos from a small steady residual, not a missing rule;
-the source of the smooth residual (about 1e-5 per 100 ticks from tick 271) is not isolated.
-The native lap therefore finishes ~30 ticks earlier than the original (3200 vs 3228). The
-post-finish braking term was verified by seeding native from original state (above), which
-removes this drift from the comparison.
+An earlier diagnosis blamed accumulated chaos; it was wrong, partly because the planner's replay
+mode printed with 6 significant digits. With full precision the per-tick comparison with
+`lap-c0` (`mcr_hazard_planner DAT 0 2 98 SPANS`) located three real defects, all fixed:
+
+1. **Yaw snap constants** (`FUN_00408590` neutral-steering snap, `0x4089d5..0x408a34`): the
+   original divides the yaw by the float constant `0x45c468 = 3.141592502593994`, then by 2, scales
+   by 65536 and truncates; it converts back with `0x45c460 = 6.283185308` (not exact 2*pi). Exact
+   2*pi in both directions dropped one 1/65536 quantum at tick 245.
+2. **Unwrapped yaw and truncation.** The original yaw is never wrapped between snaps (captured
+   range -0.325..6.56) and `__ftol` truncates toward zero, so a slightly negative yaw rounds up
+   (tick 1002). Native now keeps the yaw unwrapped and uses `trunc`.
+3. **Finish-lock control zeroing** (`0x40850d..0x408521`): while `+0xad3` is set the original zeroes
+   `+0x894/+0x898/+0x89c` every tick, not only at the 6-tick latch (native kept a stale throttle
+   for 5 ticks after the lock).
+
+Result on the whole 3468-record capture (6 wall hits, finish at record 3228, lock, stop): max
+position error 7.9e-7, max |speed| error 2.8e-7, 0 health mismatches, native finish tick 3228 =
+original. The comparison is my per-tick script over `telemetry.bin`; the official `compare`
+report was not re-run for this capture.

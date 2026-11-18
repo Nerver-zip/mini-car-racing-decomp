@@ -14,6 +14,11 @@ namespace {
 
 constexpr double kPi = std::numbers::pi;
 constexpr double kTwoPi = 2.0 * std::numbers::pi;
+// 0x408982 snap constants read from .rdata: 0x45c468 = 3.141592502593994 (float pi) divides
+// the yaw before the 2x and 65536 scale; 0x45c460 = 6.283185308 converts back. Using exact 2*pi
+// in both directions loses one 1/65536 quantum when the product lands just below an integer.
+constexpr double kOriginalPiFloat = 3.141592502593994;
+constexpr double kOriginalTwoPiBack = 6.283185308;
 constexpr float kWheelbaseUnits = 0.4F;
 constexpr float kSteerDegToRadNegative = -0.017508848F;
 constexpr double kSlideYawMultiplier = 1.3;
@@ -918,6 +923,14 @@ bool step_original_vehicle(
         }
     }
 
+    // 0x40850d..0x408521: with the finish lock `+0xad3` set the smoothed steering `+0x894`,
+    // throttle `+0x898` and `+0x89c` are zeroed every tick before FUN_00408590, not only at
+    // the next 6-tick latch (original one-lap capture: throttle_smoothed 1 -> 0 at the lock tick).
+    if (state.finish_lock) {
+        state.ctrl_steer = 0.0F;
+        state.ctrl_throttle = 0.0F;
+    }
+
     state.barrier_collided_this_tick = false;
     constexpr double kInvDiv =
         1.0 / static_cast<double>(kOriginalIntegrationDivisor);
@@ -996,15 +1009,17 @@ bool step_original_vehicle(
         const double max_steps_d = std::floor(state.speed * 3000.0 * kInvDiv);
         const std::int32_t max_steps = static_cast<std::int32_t>(max_steps_d);
         if (max_steps > 0) {
-            const double wrapped = wrap_two_pi(state.yaw);
+            // __ftol truncates toward zero and the original yaw is not wrapped between
+            // snaps (captured range -0.325..6.56), so a slightly negative yaw rounds up.
             const std::int32_t theta_fixed =
-                static_cast<std::int32_t>(std::floor((wrapped / kTwoPi) * 65536.0)) &
+                static_cast<std::int32_t>(
+                    std::trunc((state.yaw / kOriginalPiFloat / 2.0) * 65536.0)) &
                 0xFFFF;
             const std::int32_t q = theta_fixed & 0x7FF;
             std::int32_t dq = (q <= 1023) ? -q : (2048 - q);
             dq = std::clamp(dq, -max_steps, max_steps);
             const std::int32_t snapped = (theta_fixed + dq) & 0xFFFF;
-            state.yaw = (static_cast<double>(snapped) / 65536.0) * kTwoPi;
+            state.yaw = (static_cast<double>(snapped) / 65536.0) * kOriginalTwoPiBack;
         }
     }
 
@@ -1138,7 +1153,7 @@ bool step_original_vehicle(
             const double s = std::sin(-d_theta);
             state.pos_x = cx + dx * c - dy * s;
             state.pos_y = cy + dy * c + dx * s;
-            state.yaw = wrap_two_pi(state.yaw + d_theta);
+            state.yaw = state.yaw + d_theta;
             state.forward_x = std::cos(state.yaw) * cos_pitch;
             state.forward_y = std::sin(state.yaw) * cos_pitch;
             state.vel_x = horiz_speed * std::cos(state.yaw);
@@ -1164,7 +1179,7 @@ bool step_original_vehicle(
             if (state.throttle_dir != 0U) {
                 d_yaw = -d_yaw;
             }
-            state.yaw = wrap_two_pi(state.yaw + d_yaw);
+            state.yaw = state.yaw + d_yaw;
             state.forward_x = std::cos(state.yaw) * cos_pitch;
             state.forward_y = std::sin(state.yaw) * cos_pitch;
             state.forward_z = std::sin(state.pitch);

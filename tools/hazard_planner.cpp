@@ -27,6 +27,7 @@
 #include <map>
 #include <queue>
 #include <variant>
+#include <iomanip>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -111,6 +112,7 @@ int main(int argc, char** argv) {
             int a, b; float st, th;
             if (is >> a >> b >> st >> th) macro.push_back({st, th});
         }
+        std::cout << std::setprecision(12);
         auto car = *start;
         const int extra = std::getenv("PLANNER_EXTRA") ? std::atoi(std::getenv("PLANNER_EXTRA")) : 480;
         const int total = static_cast<int>(macro.size()) * 6 + extra;
@@ -122,7 +124,7 @@ int main(int argc, char** argv) {
             if (session.controls_locked()) in = {};
             if (run) simulation::step_original_vehicle(car, in, params, world, nullptr, true); else ++car.tick;
             session.post_step(car);
-            std::cout << "t " << t << ' ' << car.pos_x << ' ' << car.pos_y << ' ' << car.yaw << ' ' << car.speed << ' ' << car.current_health << ' ' << session.driver().laps_started << ' ' << session.driver().total_ticks << ' ' << car.vel_x << ' ' << car.vel_y << ' ' << car.vel_z << ' ' << car.pos_z << ' ' << int(car.grip_state) << '\n';
+            std::cout << "t " << t << ' ' << car.pos_x << ' ' << car.pos_y << ' ' << car.yaw << ' ' << car.speed << ' ' << car.current_health << ' ' << session.driver().laps_started << ' ' << session.driver().total_ticks << ' ' << car.vel_x << ' ' << car.vel_y << ' ' << car.vel_z << ' ' << car.pos_z << ' ' << int(car.grip_state) << ' ' << session.controls_locked() << ' ' << session.driver().lap_ticks << '\n';
         }
         return 0;
     }
