@@ -778,3 +778,15 @@ Follow-up 7 (banners, observed): resources 233..252 are the HUD event banners in
 second header layout; resource 252 is the `BZ:` label seen in the screenshot HUD. Native now draws the
 original `BZ:` sprite; the colon between digit groups, `LAP` and the event-to-banner mapping are
 still unlocated or untraced.
+
+Follow-up 8 (HUD event slots, static): `FUN_0040eb50(slot)` keeps eight message slots per driver:
+a counter `+0x980 + 4*slot`, a show state `+0x9a4 + 4*slot` and a timer `+0x9c8 + 4*slot` set to
+`3 * 120 / 2` = 180 ticks (the destroyed handler uses slot 7). A jump table on the game-mode word
+`+0xaec` (set by `FUN_0040ecf0`) selects one of four variants that accept different slot sets
+(mode -1: any slot, increments only the counter and the show state; mode 0: slots 1, 4, 5, 7; modes 1
+and 2: slots 3, 4, 5, and slots 1/3 also bump the lives counter `+0xaf4`). Hypothesis (inferred from the
+order of the eight first English banner resources 233..240: `Last Lap!`, `Ammo up!`, `Wrong Way!`,
+`Attack Bonus!`, `Lapping Bonus!`, `$$$ !`, `Armor up!`, `False Start!`): slot n shows banner 233 + n
+(German 243 + n), which would make slot 7 the false-start banner. This was not verified against an
+original frame: the QA frames are pre-HUD and the HUD screenshot contains no banner. Native keeps
+`hud_event_ticks = 180` but draws no banner.
