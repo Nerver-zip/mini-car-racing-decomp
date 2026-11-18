@@ -72,6 +72,24 @@ int main(int argc, char** argv) {
     params.model_contact_anchors = simulation::original_model_contact_anchors(*model);
     auto start = simulation::make_original_race_start_state(*course, *model, simulation::OriginalRaceMode::time_trial);
     start->max_health = start->current_health = params.max_health;
+    if (want_type == 96) {
+        // Face-flag census: counts of face flag values for the course (env nothing needed).
+        std::map<int, int> census;
+        for (const auto& f : world.faces()) ++census[static_cast<int>(f.flags)];
+        for (const auto& [k, v] : census) std::cout << "flags " << k << ' ' << v << '\n';
+        if (std::getenv("PLANNER_FACES")) {
+            const int want = std::atoi(std::getenv("PLANNER_FACES"));
+            for (const auto& f : world.faces()) {
+                if (static_cast<int>(f.flags) != want) continue;
+                // centroid is computed from the world vertices via the accessor below
+                const auto& vs = world.vertices();
+                double cx = 0, cy = 0;
+                for (int k = 0; k < 3; ++k) { cx += vs[static_cast<std::size_t>(f.vertices[k])].x / 3.0; cy += vs[static_cast<std::size_t>(f.vertices[k])].y / 3.0; }
+                std::cout << "face " << f.face_id << " layer " << int(f.layer) << " centroid " << cx << ' ' << cy << '\n';
+            }
+        }
+        return 0;
+    }
     if (want_type == 97) {
         // Seeded coast mode: STATE="x y yaw vx vy grip" (original telemetry), zero input, finish
         // lock on (or off with PLANNER_NOLOCK); prints per-tick speed.

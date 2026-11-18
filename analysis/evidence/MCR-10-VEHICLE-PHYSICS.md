@@ -523,3 +523,17 @@ to tick 720; ignored output `analysis/raw/qa-harness/offroad-c8/`) showed:
 Not verified: the second off-road class (`flags & 2`), themes 1 and 9, the
 water/snow tables, and re-entry/destruction rules for invalid areas. A second capture, course 23 (right, ~327 off-road
 ticks from tick 160, model 2), also matches within 1e-5 over 720 ticks.
+
+## Face flag `2` census and its (absent) surface effect
+
+`mcr_hazard_planner DAT COURSE 2 96` (with `PLANNER_FACES=2` for centroids) counts face flag values.
+Flag `2` faces exist on 10 of the 35 courses (0, 1, 6, 11, 14, 15, 16, 23, 30, 33; 4-14 faces each);
+flag `1` (off-road class 1) on most others. On course 0 the flag-2 faces are two thin strips
+(y 0.08..0.42, x 2.0..4.5 and -4.5..-2.2) at the figure-eight crossing. The planner-routed one-lap
+original capture (`lap-c0`) reports a ground face in that id set for 946 of its 3468 ticks, and
+native, which selects the surface table from `flags & 1` only, matches it to 8e-7 over the whole
+run. Observed: flag-2 faces cause no slowdown or traction change on course 0 (a road course); the
+surface selector `+0x7c8` is written only by constant stores in the disassembly (`0x40801a`,
+`0x40a658`, `0x40a666`), so the 3-entry table's third row has no observed trigger. Inferred: flag 2
+marks the crossing/layer transition rather than an off-road class; not verified on the other nine
+courses or on themes 1 and 9 (snow/water tables), whose off-road class-1 values are unmeasured.
