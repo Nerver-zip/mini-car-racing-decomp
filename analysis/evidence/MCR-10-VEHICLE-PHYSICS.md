@@ -484,3 +484,19 @@ upgrade levels 0-5 for every row, a UI-bar-to-physics comparison, and the
 meaning of "traction" as a selection-screen stat versus `max_lat_accel` are
 UNVERIFIED. No armor-dependent damage reduction was found: damage depends on
 speed, impact angle and `nominal_speed`, while armor only scales total health.
+
+### Post-touchdown throttle (course 24 / model 7): whole capture now pose-matches
+
+Debug output showed the native contact state toggling airborne/landing/on-ground
+exactly like the original's on-ground bit (198 on, 199-200 off, 201+ on), so the
+contact criteria are right. The step that starts with contact = landing (1) was
+still applying full throttle (`+7.1 / 120` per tick for model 7) plus rolling
+resistance, while the original does not. Zeroing the throttle drive for
+`landing` as for `airborne` (`0x409142` zeroes `+0x898` when `+0x7a5 == 0`)
+makes the whole 360-tick capture (hop, landing, wall contacts) match within
+tolerance (`raw_pos_dist` peak 0.019). All nine cached captures (course 0 wall
+hit, courses 3, 9, 11, 14, 19, 24, 29, 33) still match on pose. Residual: a
+constant speed offset of about 0.037 and grip regained one tick late (native
+tick 222 vs original 221), so the exact original condition (probably the
+contact byte read at a different point of the tick) is not located. The earlier
+"longitudinal gap" note is resolved by this change.

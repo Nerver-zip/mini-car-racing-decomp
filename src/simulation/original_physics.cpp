@@ -927,6 +927,13 @@ bool step_original_vehicle(
         ctrl_throttle_eff = 0.0;  // 0x409142: contact state 0 zeroes +0x898
     }
 
+    // Observed (course 24 / model 7 hop, MCR-10-VEHICLE-PHYSICS.md): the step after
+    // a touchdown, while the contact byte +0x7a5 is still 1 (landing), applies no
+    // throttle drive either. Treating it like the airborne case (0x409142)
+    // brings the whole 360-tick capture to a pose match (<= 0.02); the exact
+    // original condition has not been located.
+    if (state.contact_state == GroundContactState::landing) ctrl_throttle_eff = 0.0;
+
     // Self-centering 1/32 quadrant snap when steering is neutral (0x408982).
     if (ctrl_steer_eff == 0.0 && state.airborne_flag == 0U && state.speed > 0.0) {
         const double max_steps_d = std::floor(state.speed * 3000.0 * kInvDiv);
