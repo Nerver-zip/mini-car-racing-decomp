@@ -52,6 +52,10 @@ struct CourseHazard {
     float x{};
     float y{};
     float z{};
+    // Record direction vector (the push direction of type 3 / 4 records).
+    float dx{};
+    float dy{};
+    float dz{};
 };
 
 // Spatial grid + heightfield + surface-parameter world built from a decoded
@@ -315,6 +319,10 @@ struct OriginalVehicleState {
     // `+0x7a6` / `+0x7a7`: glue flag set by a type-1 hazard record (FUN_0040fcd0
     // kind 11) and its previous-tick copy. Not in the digest.
     bool glue_active{};
+    // `+0xa54` push counter and `+0xa48..+0xa50` push vector set by a type-3/4 booster
+    // record (FUN_00408470 -> FUN_0040e480); not in the digest.
+    std::int32_t push_ticks{};
+    std::array<float, 3U> push_vec{};
     bool glue_prev{};
     bool spin_prev{};
     float spin_dir{1.0F};

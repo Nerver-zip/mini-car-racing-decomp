@@ -805,6 +805,25 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(oil_car.recovery_timer > 0 && oil_car.recovery_timer <= 180);
     }
 
+    // Type-3 record (green booster, FUN_00408470 / FUN_0040e480): passing over it arms
+    // a decaying push along the record direction; the same run without the record is
+    // slower (verified against the course 20 capture).
+    {
+        auto boost_world = road_world;
+        boost_world.add_hazard({3U, 0.0F, 0.5F, 0.0F, 0.0F, 1.0F, 0.0F});
+        auto boosted = canonical_a1_initial_state();
+        auto plain = boosted;
+        boosted.pos_x = plain.pos_x = 0.0;
+        boosted.pos_y = plain.pos_y = -0.5;
+        double best_gain = 0.0;
+        for (int t = 0; t < 200; ++t) {
+            assert(step_original_vehicle(boosted, {0.0F, 1.0F, 0U}, params, boost_world));
+            assert(step_original_vehicle(plain, {0.0F, 1.0F, 0U}, params, road_world));
+            best_gain = std::max(best_gain, static_cast<double>(boosted.speed_2d) - static_cast<double>(plain.speed_2d));
+        }
+        assert(best_gain > 0.5);
+    }
+
     // Type-1 record (kind 11, glue): the next tick's drag gains 2 * v^5 without the
     // 1/120 scaling, so a car at speed loses most of it in a tick (UNVERIFIED against
     // an original capture; decoded statically from 0x408c8e..0x408cd9).

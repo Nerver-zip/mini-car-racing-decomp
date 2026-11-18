@@ -452,3 +452,40 @@ could not reach them without hitting barriers first.
 Also seen in the same drag block: when `+0xad3` (finish lock) is set, an extra
 braking term `+0x848 * [0x45c450] / 120` is added and the boost fields
 `+0x870/+0x874` are cleared; the post-finish brake is not implemented.
+
+## Green / red arrow boosters = record types 3 and 4 (verified on course 20)
+
+**Correction of the earlier "camera data" reading.** `FUN_00404bb0` is the
+camera, but the physics consumer of types 3 and 4 is `FUN_00408470`
+(`0x408539..0x408576`, run after `FUN_00408590` / `FUN_00408230` for each
+driver): it loops over the type-3/4 record array (`+0x3f20/+0x3f28`, built by
+`FUN_0044cd8c`), tests each record with `FUN_0040cf60` (object radius `0.1`,
+mode `-1` for type 3 and `+1` for type 4), and on a hit calls `FUN_0040e480`
+with the record's **direction vector** (`record + 0xc`):
+
+- amplitude `A = +30` (type 3, green) or `-20` (type 4, red);
+- `A' = A * k_drag^2 * 18 + A / 2` (`+0x850` is the cubic drag coefficient;
+  the `+0xa10 == 5` variant that triples the decay and doubles `A'` is not
+  modelled);
+- `+0xa54 = 120` ticks (`+0x8b8`) and `+0xa48..+0xa50 = direction * A' / 120`.
+
+`FUN_00408590` (`0x40868e..0x4086ed`) then adds `push_vec * (counter / 120)` to
+the planar velocity each tick and decrements the counter, so the push decays
+linearly. This is *not* the `+0x870/+0x874` timed boost (a driver power-up).
+Native: `CourseHazard` carries the direction, `push_ticks` / `push_vec` state,
+the hit pass after the dynamics step in `step_original_vehicle`, the push at the
+start of the next dynamics step.
+
+Original capture `boost-c20` (course 20, model 2, throttle straight for 600
+ticks, ignored `analysis/raw/qa-harness/boost-c20/`): at tick ~377 the car
+(y = -1.58, 0.38 before the two type-3 records at y = -1.203, x = -7.45 and
+-6.43) jumps from 2.53 to 3.18 in 4 ticks and to 5.75 by tick 416, then hits a
+wall; native without the booster stayed at 2.6 (peak speed error 3.07). With
+the booster native matches position, speed and yaw to 1e-5 over all 600 ticks.
+The red booster (type 4, `-20`) is decoded identically but unverified: the
+course 23 reverse capture (`boost-c23-rev`) passes 0.168 from the type-4 record,
+just outside its 0.160 reach, and matches natively either way.
+
+Side fix from the same captures: the full-grip `+0x730` sign flip
+(`0x408f6d..0x408fc5`) runs only when the steering angle is non-zero, so
+straight reverse driving reports a positive speed.

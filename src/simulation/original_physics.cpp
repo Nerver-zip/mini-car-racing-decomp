@@ -347,7 +347,9 @@ CourseCollisionWorld CourseCollisionWorld::from_course_payload(
     for (std::size_t i = 0; i < payload.opaque_prefix_record_count; ++i) {
         if (const auto record = payload.interactive_record(i)) {
             world.hazards_.push_back({record->record_type, record->position.x,
-                                      record->position.y, record->position.z});
+                                      record->position.y, record->position.z,
+                                      record->direction.x, record->direction.y,
+                                      record->direction.z});
         }
     }
 
@@ -932,6 +934,16 @@ bool step_original_vehicle(
     double ctrl_throttle_eff = static_cast<double>(state.ctrl_throttle);
     double ctrl_steer_eff = static_cast<double>(state.ctrl_steer);
 
+    // 0x40868e..0x4086ed: the booster push. While `+0xa54 > 0` the planar velocity
+    // gains `push_vec * (counter / 120)` and the counter decrements (the counter
+    // value before the decrement is used).
+    if (state.push_ticks > 0) {
+        const double scale = static_cast<double>(state.push_ticks) * kInvDiv;
+        --state.push_ticks;
+        state.vel_x += static_cast<double>(state.push_vec[0]) * scale;
+        state.vel_y += static_cast<double>(state.push_vec[1]) * scale;
+    }
+
     state.speed = std::sqrt(state.vel_x * state.vel_x +
                             state.vel_y * state.vel_y +
                             state.vel_z * state.vel_z);
@@ -1102,7 +1114,10 @@ bool step_original_vehicle(
             horiz_speed = -horiz_speed;
         }
         state.speed = std::abs(horiz_speed);
-        state.speed_negative = horiz_speed < 0.0;
+        // 0x408f6d..0x408fc5: the sign flip only runs when the steering angle is
+        // non-zero (the zero-delta path jumps to 0x40910d), so straight reverse
+        // driving reports a positive +0x730 (course 23 reverse capture).
+        state.speed_negative = (std::abs(delta) > 1e-7) && horiz_speed < 0.0;
         if (std::abs(delta) > 1e-7) {
             const double radius = wheelbase / delta;
             const double d_theta = (horiz_speed * dt_scale) * kInvDiv / radius;
@@ -1183,6 +1198,43 @@ bool step_original_vehicle(
     state.wheel_spin += static_cast<float>(
         v_forward / (2.0 * static_cast<double>(params.wheel_radius) *
                      static_cast<double>(kOriginalIntegrationDivisor)));
+
+    // FUN_00408470 0x408539..0x408576 (after FUN_00408590 / FUN_00408230): every
+    // type-3 / type-4 record is tested with FUN_0040cf60 (object radius 0.1) and
+    // FUN_0040e480 arms the push: A = 30 (type 3) or -20 (type 4),
+    // A' = A * k_drag^2 * 18 + A / 2 (the +0xa10 == 5 variant is not modelled),
+    // counter = 120, push_vec = direction * A' / 120.
+    for (const auto& hazard : world.hazards()) {
+        if (hazard.record_type != 3U && hazard.record_type != 4U) continue;
+        const double fx = state.forward_x;
+        const double fy = state.forward_y;
+        const double cr = std::cos(state.roll);
+        const double sr = std::sin(state.roll);
+        const double cp = std::cos(state.pitch);
+        const double sp = std::sin(state.pitch);
+        const double up_z = cr * cp;
+        const double up_x = (-cr * sp) * std::cos(state.yaw) + sr * std::sin(state.yaw);
+        const double up_y = (-cr * sp) * std::sin(state.yaw) - sr * std::cos(state.yaw);
+        const double dx = static_cast<double>(hazard.x) - state.pos_x;
+        const double dy = static_cast<double>(hazard.y) - state.pos_y;
+        const double dz = static_cast<double>(hazard.z) - state.pos_z;
+        const double vertical = dx * up_x + dy * up_y + dz * up_z;
+        if (vertical < -0.02 || vertical > 0.02) continue;
+        const double aspect = static_cast<double>(params.aspect_scale);
+        const double along = (fy * dy + fx * dx) * aspect;
+        const double side = -fx * dy + fy * dx;
+        const double rx = side * fy + along * fx;
+        const double ry = -side * fx + along * fy;
+        const double reach = static_cast<double>(params.bounding_radius) + 0.1;
+        if (!(rx * rx + ry * ry < reach * reach)) continue;
+        const double magnitude = hazard.record_type == 3U ? 30.0 : -20.0;
+        const double k2 = params.k_drag * params.k_drag;
+        const double amplitude = magnitude * k2 * 18.0 + magnitude / 2.0;
+        state.push_ticks = static_cast<std::int32_t>(kOriginalIntegrationDivisor);
+        state.push_vec = {static_cast<float>(amplitude * hazard.dx * kInvDiv),
+                          static_cast<float>(amplitude * hazard.dy * kInvDiv),
+                          static_cast<float>(amplitude * hazard.dz * kInvDiv)};
+    }
 
     // 2. FUN_00408230 produces four transformed anchors; FUN_004083f0 reduces
     // their XY coordinates to the exact ground-query candidate AABB.
