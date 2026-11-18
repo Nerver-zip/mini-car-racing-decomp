@@ -253,6 +253,18 @@ void test_model_parameters_differ() {
     assert(cruiser.tire_upgrade_level == 2);
     assert(cruiser.armor_upgrade_level == 0);
     assert(cruiser.max_health == 80);
+    // Upgrade ladder (FUN_0040d440 multipliers: top_speed 1.17^n, accel 0.85^n * 1.23^m). Values
+    // cross-checked against analysis/qa_harness/telemetry.py for model 2; levels other than the
+    // Time Trial setting (2/2/0) are formula-verified only, no original capture exists.
+    {
+        const double expect_top[6] = {1.7, 1.989, 2.32713, 2.72274, 3.18561, 3.72716};
+        const double expect_acc[6] = {8.0, 8.364, 8.74456, 9.14244, 9.55842, 9.99333};
+        for (int lv = 0; lv < 6; ++lv) {
+            const auto p = OriginalVehicleParameters::from_model_index(2U, lv, lv);
+            assert(std::abs(p.top_speed - expect_top[lv]) < 1e-4);
+            assert(std::abs(static_cast<double>(p.base_accel) - expect_acc[lv]) < 1e-3);
+        }
+    }
     assert(micro.max_health == 60);
     const auto pickup_upgraded =
         OriginalVehicleParameters::from_model_index(3U, 2, 2, 2);

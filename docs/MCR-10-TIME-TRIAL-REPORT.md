@@ -28,7 +28,7 @@ within tolerance unless noted).
 | Starting lights and countdown (stages 120/240/360 ticks) | **Partially verified** | Stage schedule and false-start timeline match `false_start_long` (records 119/239/359). Lamps drawn at the gantry light points with an approximate sprite. |
 | Valid / false start rules | **Verified** (course 0, row 2) | False start = bumper probe crossing a kind-2 checkpoint segment while stage <= 2; crossing tick 35 and health -999920 match; respawn pinned until green, respawn tick 478 and pose match. |
 | Vehicle destruction and damage | **Partially verified** | Damage values, 120-tick respawn timer and pose match; the explosion sprite effect is fitted to a dense original frame sequence, not the original's 3D particle code. |
-| Speed, acceleration, traction, armor dataflow | **Verified** at the Time Trial upgrade setting | Eight vehicle rows match 15+ captures; `max_health` 60..100 equals runtime. Other upgrade levels uncaptured. |
+| Speed, acceleration, traction, armor dataflow | **Verified** at the Time Trial upgrade setting | Eight vehicle rows match 15+ captures; `max_health` 60..100 equals runtime. Other upgrade levels are not reachable in Time Trial (the mode fixes engine +2 / tires +2 / armor +0, read from the runtime slot struct passed to `FUN_0040d440` at `0x420065`); the 1.17^n / 0.85^n / 1.23^m ladder is covered by a C++ test cross-checked with the Python parameter model, with no original capture. |
 | Off-road slowdown | **Verified** (courses 8, 23, off-road class 1) | Throttle factor compounds per tick (`0x40861b`); 720-tick runs match to 1e-5. Class 2, snow/water themes unverified. |
 | Green and red boosters | **Verified** | Record types 3/4 push along the record direction (`FUN_00408470`/`FUN_0040e480`); course 20 (green) and course 23 (red) captures match to 1e-5. |
 | Oil | **Verified** | Record type 0 sets the 180-tick recovery window and the input-latch blend (`FUN_0040d2b0`); course 23 capture matches. |
@@ -61,7 +61,7 @@ holding `up` for 600 ticks.
 ## Limitations and unresolved questions
 
 - Glue is verified on one record; the one-lap match was measured with a local per-tick script, not the official `compare` report.
-- The in-game name/semantics of the type-2 and type-5 hazards, off-road class 2 and other upgrade levels are unverified; the Time Trial lap total was observed as 1 on course 0 only.
+- The in-game name/semantics of the type-2 and type-5 hazards, off-road class 2 are unverified and upgrade levels other than the Time Trial setting are formula-only (not reachable in the mode); the Time Trial lap total was observed as 1 on course 0 only.
 - Explosion, lamps, HUD font/status bar and minimap are native approximations (frame-fitted or placeholder), not decoded from the original renderer.
 - Open-loop scenarios could not reach every hazard record; verification is per record, not per course.
 - A 1-tick grip-recovery delay and speed-sign flip remain on the course 24 left-turn capture.
