@@ -447,3 +447,17 @@ right and its onset after a landing is wrong by about four ticks. Candidates
 QA record shows cycling through -37/0 and is therefore not the boolean native
 treats as `wall_drag_active`; `+0xa00`, cleared at `0x408eb0`. The original
 `recovery_timer` (`+0x878`) stays 0 here, so it is not the grace mechanism.
+
+### Landing velocity formula (fixed, verified on the course 24 hop)
+
+`FUN_0040a0a0` `0x40a385..0x40a506` transforms the velocity at touchdown using
+the angle `ang = -((v . (cos az, sin az)) / |v|) * slope_magnitude` (`|v| = 1`
+when zero; `az`/magnitude are the landing face's `+0x14` / `+0x18` stored at
+`+0x8b0` / `+0x8ac`), then `A = vz sin + |v| cos`, `B = (vz cos - |v| sin) / -3`,
+horizontal speed `(A cos - B sin + |v|) / 2`, `vz = A sin + B cos`. Native used
+the car's pre-landing pitch instead. With the original formula the landing tick
+(198) and the next tick's lateral velocity agree with the capture to 4 digits.
+The longitudinal difference of about 0.04 that appears one tick later (tick
+199: original -1.5219, native -1.4788) is still unexplained; the previous
+"friction onset" note above is superseded: `+0x8ac/+0x8b0` are floats (slope
+magnitude/azimuth), so the QA `sliding` field is a misread of those bits.

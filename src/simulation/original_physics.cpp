@@ -1233,17 +1233,24 @@ bool step_original_vehicle(
             // Landing event (0x40a0a0).
             state.grip_state = 0U;
             state.contact_state = GroundContactState::landing;
-            const double v_horiz = std::hypot(state.vel_x, state.vel_y);
-            if (v_horiz > 1e-7) {
-                const double cp = std::cos(state.pitch);
-                const double sp = std::sin(state.pitch);
-                const double f7 = cp * v_horiz + state.vel_z * sp;
-                const double f8 = (state.vel_z * cp - v_horiz * sp) / -3.0;
-                state.vel_z = f8 * cp + f7 * sp;
-                const double new_horiz = ((f7 * cp - f8 * sp) + v_horiz) * 0.5;
-                state.vel_x = (state.vel_x / v_horiz) * new_horiz;
-                state.vel_y = (state.vel_y / v_horiz) * new_horiz;
-            }
+            // 0x40a385..0x40a506: the landing angle is the ground slope seen along
+            // the velocity direction, ang = -((v . (cos az, sin az)) / |v|) * mag
+            // (|v| = 1 when zero), NOT the car's pitch.
+            const double hypot_v = std::hypot(state.vel_x, state.vel_y);
+            const double v_horiz = hypot_v > 0.0 ? hypot_v : 1.0;
+            const double az = static_cast<double>(state.slope_azimuth);
+            const double ang =
+                -((state.vel_y * std::sin(az) + state.vel_x * std::cos(az)) /
+                  v_horiz) *
+                static_cast<double>(state.slope_magnitude);
+            const double cp = std::cos(ang);
+            const double sp = std::sin(ang);
+            const double f7 = state.vel_z * sp + v_horiz * cp;
+            const double f8 = (state.vel_z * cp - v_horiz * sp) / -3.0;
+            const double new_horiz = (f7 * cp - f8 * sp + v_horiz) / 2.0;
+            state.vel_z = f7 * sp + f8 * cp;
+            state.vel_x = (state.vel_x / v_horiz) * new_horiz;
+            state.vel_y = (state.vel_y / v_horiz) * new_horiz;
             state.pitch = static_cast<double>(state.target_pitch);
             state.roll = static_cast<double>(state.target_roll);
         } else {
