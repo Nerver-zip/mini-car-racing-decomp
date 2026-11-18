@@ -737,3 +737,12 @@ example `+0x940`, `+0x958`, `+0x970`). `FUN_0043ecc0` is only RGB packing (5:5:5
 0x3e0 / 0x1f`, display config initialised at `0x413380`). The sprite handles themselves are
 loaded by generic stream decoders (`0x4169xx`, `0x417axx`) whose DAT resource ids were not traced, so
 neither the HUD digit sprites nor the explosion sprites are located. Both stay approximate.
+
+Follow-up 3 (DAT image-resource survey, observed headers only): resources `0x8c..0x9d` (140..157)
+are the ids pushed to the UI loader `FUN_004297d0` (the 640x480 screens plus a few small ones).
+Resources 125..137 are 62x44 RGB565 images (raw when the first u32 is 0, 20-byte header, 5476
+bytes): rendered, they are the vehicle livery thumbnails (a yellow `-` roundel, a blue number-5
+roundel, ...), **not** explosion frames. Resources 198..222 have a different small-sprite header
+`{w, h, data_bytes, ...}` (36x27, 38x25, 20x13, 18x10 ...) and are the remaining candidates for HUD
+digit/letter sprites and effect frames; their compression was not decoded and none was matched to
+the HUD or the explosion, so both remain unlocated.
