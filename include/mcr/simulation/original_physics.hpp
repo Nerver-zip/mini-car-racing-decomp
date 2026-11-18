@@ -310,6 +310,14 @@ struct OriginalVehicleState {
 // driver +0x7dc. This camera anchor scalar is model data, not a raster scale.
 [[nodiscard]] float original_model_start_camera_center(
     const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+// Sets the barrier ellipse from the selected model like FUN_00408110: radius
+// `+0x7e0 = halfwidth * scale`, stretch `+0x7e4 = radius / (halflength * scale)`.
+// Verified against an original wall hit (course 0, model row 2): hit tick,
+// post-bounce velocity and damage match. The fixed 0.135/1.5 defaults are
+// fallbacks for model-less unit tests only.
+bool apply_original_model_collision_ellipse(
+    OriginalVehicleParameters& params,
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
 [[nodiscard]] std::optional<OriginalVehicleContactAnchors>
 original_model_contact_anchors(
     const formats::AsphaltDuellMeshPayloadView& model) noexcept;

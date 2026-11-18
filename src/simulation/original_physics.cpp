@@ -667,6 +667,31 @@ float original_model_start_camera_center(
         : std::numeric_limits<float>::quiet_NaN();
 }
 
+bool apply_original_model_collision_ellipse(
+    OriginalVehicleParameters& params,
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept {
+    // FUN_00408110 0x408168..0x4081b7: +0x7e0 = (maxX - minX) / 2 * scale and
+    // +0x7e4 = +0x7e0 / ((maxY - minY) / 2 * scale). FUN_00409650 uses +0x7e0
+    // as the barrier radius and +0x7e4 as the longitudinal stretch.
+    OriginalModelScaledBounds bounds;
+    if (!original_model_scaled_bounds(model, bounds)) return false;
+    constexpr long double two = 2.0L;
+    const long double scale = original_model_update_scale();
+    const float radius = store_x87_float(
+        (static_cast<long double>(bounds.maximum_first) -
+         static_cast<long double>(bounds.minimum_first)) / two * scale);
+    const long double half_length =
+        (static_cast<long double>(bounds.maximum_second) -
+         static_cast<long double>(bounds.minimum_second)) / two * scale;
+    if (!(radius > 0.0F) || !(half_length > 0.0L)) return false;
+    const float aspect = store_x87_float(
+        static_cast<long double>(radius) / half_length);
+    if (!std::isfinite(radius) || !std::isfinite(aspect)) return false;
+    params.bounding_radius = radius;
+    params.aspect_scale = aspect;
+    return true;
+}
+
 std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
     const formats::AsphaltDuellMeshPayloadView& model) noexcept {
     OriginalModelScaledBounds bounds;
@@ -972,9 +997,11 @@ bool step_original_vehicle(
             : (params.k_drag * v * v * v / 5.0);
     double dv_loss =
         (f_drag * kInvDiv) * static_cast<double>(surface.drag_factor);
-    if (state.wall_drag_active != 0U) {
-        dv_loss += (2.0 * v * v * v * v * v) * kInvDiv;
-    }
+    // No extra wall-contact drag: an earlier native 2*v^5 term for
+    // `wall_drag_active` was not in the original. Without it a 360-tick course-0
+    // wall run (two impacts, ~200 ticks of wall contact) matches the original
+    // QA capture to 5e-6 (MCR-10-RACE-LIFECYCLE.md); with it speed diverged by
+    // 0.36 at tick 216. The flag is kept for state-digest compatibility only.
     if (state.contact_state != GroundContactState::airborne && delta != 0.0) {
         dv_loss += (std::abs(std::sin(delta)) * v) * kInvDiv;
     }
@@ -1361,14 +1388,15 @@ bool step_original_vehicle(
             }
 
             // Collision damage, FUN_00409650 0x409c21..0x409d24 (static x86;
-            // see MCR-10-RACE-LIFECYCLE.md). u = clamp(-fwd.n, 0, 0.5) + 0.5,
+            // see MCR-10-RACE-LIFECYCLE.md). u = clamp(1 + fwd.n, 0, 0.5) + 0.5
+            // (x87: -d - 0.5 reversed-subtracted from 0.5 = 1 + d),
             // raw = -u * (v.n/|v|) * |v|, s = clamp(raw / (+0xaa8 / 2) * 1.4
             // - 0.45, 0, 1), damage = ftol(s * 10 + 0.5) via FUN_0040ef00.
             // +0xaa8 is the divisor of `speed / +0xaa8` in FUN_00408590
             // (0x408aa1), mapped here to nominal_speed (UNVERIFIED mapping).
             if (params.nominal_speed > 0.0F) {
                 const double head_on =
-                    -(state.forward_x * nx + state.forward_y * ny);
+                    1.0 + (state.forward_x * nx + state.forward_y * ny);
                 const double u = std::clamp(head_on, 0.0, 0.5) + 0.5;
                 const double raw = -(u * v_dot_n) * speed;
                 const double scale = std::clamp(

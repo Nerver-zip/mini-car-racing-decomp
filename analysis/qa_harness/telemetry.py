@@ -504,6 +504,7 @@ def compute_original_vehicle_parameters(
     engine_upgrade_level: int = 2,
     tire_upgrade_level: int = 2,
     armor_upgrade_level: int = 0,
+    collision: tuple[float, float] | None = None,
 ) -> dict[str, float]:
     """Compute exact OriginalVehicleParameters matching C++ OriginalVehicleParameters::from_model_index."""
     _ = armor_upgrade_level  # Health lives in max_health; v1 replay params stay 16 scalars.
@@ -549,8 +550,8 @@ def compute_original_vehicle_parameters(
         "gravity_scale": gravity_scale,
         "dt_scale": _f32(1.0),
         "wheel_radius": _f32(0.03),
-        "bounding_radius": _f32(0.135),
-        "aspect_scale": _f32(1.5),
+        "bounding_radius": _f32(collision[0] if collision else 0.135),
+        "aspect_scale": _f32(collision[1] if collision else 1.5),
         "barrier_restitution": _f32(0.35),
         "nominal_speed": nominal_speed,
     }
@@ -646,6 +647,34 @@ def _decode_model_half_extent(mesh_payload: bytes) -> float:
     update_scale = _f32(_f32(17.6) / _f32(25.6) * _f32(0.88))
     midpoint = _f32(((bmax + bmin) / 2.0) * update_scale)
     return _f32(update_scale * bmax - midpoint)
+
+
+def _decode_model_collision_ellipse(mesh_payload: bytes) -> tuple[float, float]:
+    """Barrier radius (+0x7e0) and stretch (+0x7e4) per FUN_00408110 0x408168..0x4081b7."""
+    mode = struct.unpack_from("<I", mesh_payload, 0)[0]
+    header_words = 10 if mode == 1 else 9
+    header_bytes = header_words * 4
+    h2, h3 = struct.unpack_from("<ff", mesh_payload, 2 * 4)
+    vertex_count = struct.unpack_from("<I", mesh_payload, (header_words - 1) * 4)[0]
+    tenth = _f32(0.1)
+    coord_scale_up = _f32(2560.0)
+    round_bias = _f32(0.5)
+    off1 = int(math.trunc(h2 * tenth * coord_scale_up + round_bias))
+    off2 = int(math.trunc(h3 * tenth * coord_scale_up + round_bias))
+    recenter = _wrap_i32(_c_idiv(_wrap_i32(off1 + off2), 2) + _c_idiv(_wrap_i32(off2 - off1), 3))
+    xs = []
+    ys = []
+    for idx in range(vertex_count):
+        vx, vy = struct.unpack_from("<ii", mesh_payload, header_bytes + idx * 12)
+        xs.append(vx)
+        ys.append(_wrap_i32(vy - recenter))
+    down = _f32(0.000390625)
+    update_scale = _f32(_f32(17.6) / _f32(25.6) * _f32(0.88))
+    min_x, max_x = _f32(min(xs) * down), _f32(max(xs) * down)
+    min_y, max_y = _f32(min(ys) * down), _f32(max(ys) * down)
+    radius = _f32((max_x - min_x) / 2.0 * update_scale)
+    half_length = (max_y - min_y) / 2.0 * update_scale
+    return radius, _f32(radius / half_length)
 
 
 def original_vehicle_state_digest(
@@ -747,6 +776,7 @@ def compute_original_initial_state_and_digest(
     entries = _read_dat_entries(dat_source, (course, veh_res))
     sx, sy, sz, yaw = _decode_course_slot1(entries[course])
     half_extent = _decode_model_half_extent(entries[veh_res])
+    collision = _decode_model_collision_ellipse(entries[veh_res])
 
     pos_x = sx - float(half_extent) * math.cos(yaw)
     pos_y = sy - float(half_extent) * math.sin(yaw)
@@ -778,6 +808,8 @@ def compute_original_initial_state_and_digest(
         "pos_z": pos_z,
         "yaw": yaw,
         "half_extent": half_extent,
+        "collision_radius": collision[0],
+        "collision_aspect": collision[1],
         "vehicle_resource_id": veh_res,
     }
     return state, digest
@@ -898,7 +930,8 @@ def _recontext_original_replay(
     state_info, digest = compute_original_initial_state_and_digest(
         dat_source, course, model, variant
     )
-    params = compute_original_vehicle_parameters(model)
+    params = compute_original_vehicle_parameters(
+        model, collision=(state_info["collision_radius"], state_info["collision_aspect"]))
     return serialize_original_replay(
         course=course,
         vehicle_resource_id=int(state_info["vehicle_resource_id"]),
@@ -924,7 +957,8 @@ def telemetry_to_original_replay(
     state_info, digest = compute_original_initial_state_and_digest(
         dat_source, course, model, variant
     )
-    params = compute_original_vehicle_parameters(model)
+    params = compute_original_vehicle_parameters(
+        model, collision=(state_info["collision_radius"], state_info["collision_aspect"]))
     step_count = len(sim_records)
     transitions: list[tuple[int, float, float, int]] = []
     resets: list[int] = []
@@ -1002,7 +1036,8 @@ def mcrtrace_to_original_replay(
     state_info, digest = compute_original_initial_state_and_digest(
         dat_source, course, model, variant
     )
-    params = compute_original_vehicle_parameters(model)
+    params = compute_original_vehicle_parameters(
+        model, collision=(state_info["collision_radius"], state_info["collision_aspect"]))
     return serialize_original_replay(
         course=course,
         vehicle_resource_id=int(state_info["vehicle_resource_id"]),

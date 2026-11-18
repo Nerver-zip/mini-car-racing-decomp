@@ -954,6 +954,8 @@ int run(const Options& options) {
             simulation::CourseCollisionWorld::from_course_payload(course.payload);
         simulation::OriginalVehicleParameters orig_params =
             simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
+        (void)simulation::apply_original_model_collision_ellipse(
+            orig_params, vehicle.payload);
         float original_camera_center =
             simulation::original_model_start_camera_center(vehicle.payload);
         if (!std::isfinite(original_camera_center)) {
@@ -1051,6 +1053,11 @@ int run(const Options& options) {
             }
             orig_params =
                 simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
+            if (!simulation::apply_original_model_collision_ellipse(
+                    orig_params, vehicle.payload)) {
+                throw std::runtime_error(
+                    "selected vehicle has no recoverable collision ellipse");
+            }
             orig_params.model_contact_anchors =
                 simulation::original_model_contact_anchors(vehicle.payload);
             if (!orig_params.model_contact_anchors) {
@@ -1495,6 +1502,8 @@ int run(const Options& options) {
                 replace_vehicle();
                 orig_params = simulation::OriginalVehicleParameters::from_model_index(
                     vehicle.model);
+                (void)simulation::apply_original_model_collision_ellipse(
+                    orig_params, vehicle.payload);
                 original_camera_center =
                     simulation::original_model_start_camera_center(vehicle.payload);
                 if (!std::isfinite(original_camera_center)) {

@@ -123,27 +123,49 @@ reconstructed natively; no hazard behavior should be claimed from the
 chosen by an earlier session without verification. An original QA capture
 over a course containing each record type is the next required experiment.
 
-## Barrier collision damage (implemented, formula observed, mapping partly inferred)
+## Barrier collision (damage, ellipse, wall drag): verified against an original capture
 
-`FUN_00409650` `0x409c21..0x409d24` (constants read from `.rdata`: `0x45c1c0 =
-0.5`, `0x45c4a0 = 1.4`, `0x45c49c = 0.45`, `0x45c39c = 10.0`):
+Original capture: `mcr_qa_harness.py capture-original --scenario wall_hit
+--course 0 --model 2` (isolated Wine, 360 ticks: 60 ticks throttle, then
+throttle+left into the left barrier; ignored output
+`analysis/raw/qa-harness/wall-hit-c0/`). Observed: one damaging hit at sim tick
+133 (health 80 -> 78, speed 1.9169, post-bounce planar velocity
+`(0.89319, 0.74653)`), then a second, non-damaging wall contact near tick 219.
+
+`FUN_00409650` damage (`0x409c21..0x409d24`; `.rdata` constants `0.5`, `1.4`,
+`0.45`, `10.0`):
 
 ```
-n      = accumulated barrier normal (pointing into the track)
 vnr    = clamp((v . n) / |v|, -1, 0)           // pre-bounce planar velocity
-u      = clamp(-(fwd . n), 0, 0.5) + 0.5
+u      = clamp(1 + fwd . n, 0, 0.5) + 0.5      // x87: 0.5 - (-d - 0.5)
 raw    = -(u * vnr) * |v|
 s      = clamp(raw / (+0xaa8 / 2) * 1.4 - 0.45, 0, 1)
 damage = ftol(s * 10 + 0.5)                    // FUN_0040ef00(damage, cause)
 ```
 
-Native: `step_original_vehicle` subtracts that damage from `current_health` on a
-barrier hit (`src/simulation/original_physics.cpp`); regression
-`tests/original_physics_test.cpp` (head-on run costs 1..10 of 80 health, free
-driving none). Limitations: `+0xaa8` is the divisor in `speed / +0xaa8`
-(`0x408aa1`); mapping it to `OriginalVehicleParameters::nominal_speed` is
-UNVERIFIED, the hit-sound / `+0xab8` cooldown / `+0xb7c` side effects and the
-cause index are not reconstructed, and no original capture of a damaging
-barrier hit has been compared (current health is in QA telemetry, so this is
-the next check). Outside a `TimeTrialSession` health below zero does not yet
-destroy the car.
+With `+0xaa8` = `nominal_speed` (3.3583 for row 2) the hit evaluates to 2.6 ->
+2, matching the original. (A first draft with `-fwd.n` gave 8; the capture
+exposed the algebra error.)
+
+Two further native defects were exposed and fixed by the same capture:
+
+1. **Barrier ellipse.** The fixed `bounding_radius = 0.135`, `aspect = 1.5`
+   were wrong. `FUN_00408110` (`0x408168..0x4081b7`) sets `+0x7e0 =
+   (maxX - minX) / 2 * scale` (0.06038 for row 2) and `+0x7e4 = +0x7e0 /
+   ((maxY - minY) / 2 * scale)` (0.40268), i.e. a car-shaped ellipse that
+   reaches `halfLength` forward and `halfWidth` sideways.
+   `apply_original_model_collision_ellipse` (native viewer) and
+   `_decode_model_collision_ellipse` (QA Python) now derive both from the
+   model; with them the native hit lands on the same tick with identical
+   post-bounce velocity.
+2. **Wall drag.** The native extra `2 v^5` drag while `wall_drag_active` was
+   not in the original. Removing it makes the whole 360-tick run (two impacts
+   and ~200 ticks of wall contact) match the original within 5e-6 on position,
+   speed, yaw and planar velocity. `wall_drag_active` remains in the state
+   digest only.
+
+Remaining limits: hit sound, `+0xab8` cooldown, `+0xb7c`, and the cause index
+are not reconstructed; only one wall geometry/model (course 0, row 2) is
+verified; the `+0xaa8 == nominal_speed` mapping is consistent with this single
+hit only; outside a `TimeTrialSession` health below zero does not destroy the
+car. Rotated-model tests keep the 0.135/1.5 fallback when no model is given.
