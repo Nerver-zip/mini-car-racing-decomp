@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include "mcr/render/explosion_overlay.hpp"
 #include "mcr/render/hud_overlay.hpp"
 #include <filesystem>
 #include <fstream>
@@ -1051,6 +1052,7 @@ int run(const Options& options) {
         std::uint8_t hud_lamps{};
         // Time Trial HUD (layout from an original race screenshot; placeholder font).
         bool hud_active{};
+        int hud_explosion_age{-1};
         int hud_lap{1};
         std::int32_t hud_time_ticks{};
         std::optional<formats::CourseMinimapMask> hud_minimap;
@@ -1293,7 +1295,7 @@ int run(const Options& options) {
                 scene.background_raster_camera = course.camera;
             }
             if (!native_skid_raster_pool.records().empty() || hud_lamps != 0U ||
-                hud_active) {
+                hud_active || hud_explosion_age >= 0) {
                 composited_raster_pixels = course.raster.pixels;
                 if (!native_skid_raster_pool.records().empty() &&
                     !render::composite_native_skid_records_rgb565(
@@ -1337,6 +1339,29 @@ int run(const Options& options) {
                                           10.0, best_line, white);
                     render::hud_draw_text(composited_raster_pixels, rw, rh, 501, 38, 2.2, 2.9,
                                           12.0, time_text.data(), white);
+                }
+                if (hud_explosion_age >= 0) {
+                    const auto offsets = course_camera_offsets();
+                    const auto here = render::project_original_race_world_point(
+                        {static_cast<float>(active_state.pos_x),
+                         static_cast<float>(active_state.pos_y),
+                         static_cast<float>(active_state.pos_z)},
+                        original_camera_matrix, offsets);
+                    const auto ahead = render::project_original_race_world_point(
+                        {static_cast<float>(active_state.pos_x + active_state.forward_x),
+                         static_cast<float>(active_state.pos_y + active_state.forward_y),
+                         static_cast<float>(active_state.pos_z)},
+                        original_camera_matrix, offsets);
+                    if (here && ahead) {
+                        const double cx = static_cast<double>((*here)[0]) - course.camera[0];
+                        const double cy = static_cast<double>((*here)[1]) - course.camera[1] - 8.0;
+                        const double yaw_screen = std::atan2(
+                            static_cast<double>((*ahead)[1] - (*here)[1]),
+                            static_cast<double>((*ahead)[0] - (*here)[0]));
+                        render::draw_explosion(composited_raster_pixels,
+                                               course.raster.width, course.raster.height,
+                                               cx, cy, yaw_screen, hud_explosion_age);
+                    }
                 }
                 if (hud_lamps != 0U) {
                     // Lamp discs at the gantry light points (metadata words 3..38).
@@ -1546,6 +1571,18 @@ int run(const Options& options) {
             }
             scene_profile.shadow_nanoseconds +=
                 elapsed_nanoseconds(shadow_start);
+            if (hud_explosion_age >= 0) {
+                // Destroyed driver (+0x795 == 0): the car and its shadow are gone;
+                // the explosion effect is composited into the raster instead.
+                // Keep the projection installed (the renderer requires one) but move
+                // every vertex far below the viewport so the car is not visible.
+                auto hidden = *active_race_projection;
+                for (auto& vertex : hidden.vertices) vertex.y += 100000;
+                std::fill(hidden.native_face_visibility.begin(),
+                          hidden.native_face_visibility.end(), std::uint8_t{0});
+                renderer.replace_race_projection(hidden, true);
+                renderer.clear_race_ground_shadow();
+            }
         };
         legacy_callbacks.update_scene = [&](const simulation::VehicleState& state) {
             current_legacy_drive_state = state;
@@ -1683,6 +1720,7 @@ int run(const Options& options) {
                 [&](const simulation::TimeTrialSession& session) {
                     hud_lamps = session.lamps();
                     hud_active = true;
+                    hud_explosion_age = session.driver().explosion_age;
                     hud_lap = std::clamp(session.driver().laps_started + 1, 1,
                                          std::max(1, session.config().laps));
                     hud_time_ticks = session.driver().lap_ticks;

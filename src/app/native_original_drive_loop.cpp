@@ -6,6 +6,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -332,7 +333,10 @@ int run_native_original_drive_loop(
             frame_time - previous_frame).count();
         previous_frame = frame_time;
         auto step_count = clock.advance(elapsed_ns).steps;
-        const auto input_now = make_input(keys);
+        auto input_now = make_input(keys);
+        if (std::getenv("MCR_DEBUG_AUTOTHROTTLE") != nullptr) {
+            input_now.throttle = 1.0F;  // QA aid: headless full-throttle drive
+        }
         if (options.playback_replay) {
             const auto remaining = options.playback_replay->step_count - processed_steps;
             if (options.playback_live_clock) {

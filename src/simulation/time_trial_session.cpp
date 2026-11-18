@@ -66,6 +66,7 @@ bool TimeTrialSession::pre_step(OriginalVehicleState& car) {
 }
 
 void TimeTrialSession::post_step(OriginalVehicleState& car) {
+    if (driver_.explosion_age >= 0) ++driver_.explosion_age;
     // Destroyed pass, 0x420512..0x420537: `+0x795 != 0 && health < 0`.
     if (car.car_active && car.current_health < 0) on_destroyed(car);
     update_probes(car);           // FUN_0040c8a0 (0x420666)
@@ -168,6 +169,7 @@ void TimeTrialSession::on_destroyed(OriginalVehicleState& car) {
     car.ctrl_steer = 0.0F;
     car.ctrl_throttle = 0.0F;
     ++driver_.destroyed_count;
+    driver_.explosion_age = 0;
     driver_.last_hud_event = kHudEventDestroyed;
     driver_.hud_event_ticks = kRespawnDelayTicks * 3 / 2;
 }
@@ -182,6 +184,7 @@ void TimeTrialSession::respawn(OriginalVehicleState& car) {
     car.pitch = 0.0;
     car.roll = 0.0;
     car.car_active = true;
+    driver_.explosion_age = -1;
     if (driver_.last_segment >= 0) {
         const auto& s =
             config_.segments[static_cast<std::size_t>(driver_.last_segment)];

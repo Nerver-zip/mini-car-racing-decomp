@@ -393,3 +393,24 @@ The minimap content boxes are not comparable (the original screenshot is a
 different, diagonal course); glyph shapes, the italic style and the lap-number
 height remain placeholders. This is a layout comparison against one original
 screenshot, not a pixel comparison.
+
+## Destruction effect (original frame sequence; native approximation)
+
+Dense pre-HUD capture of a false start (`capture-original --scenario fs_dense`,
+course 0, model 2; ignored `analysis/raw/qa-harness/fs-dense/`, frames 34..199)
+shows the original effect: tick 34 intact car; 36-38 bright white-yellow flash
+with a ~45 px glow; 40-48 an elongated pale fireball shrinking; 54-100 a growing
+rough orange fireball (about 60 px) rising slowly with four black tire discs and
+a dark body box flying out; 110-140 dark red smoke with yellow panel quads
+falling; 160-180 thin yellow fragments and tires resting on the road. The car
+and its shadow are gone from the flash on.
+
+Native (`mcr/render/explosion_overlay.hpp`, `TimeTrialDriverState::explosion_age`,
+viewer `--time-trial`): the destroyed driver's car/shadow are hidden and a 2D
+sprite approximation with the same phase timeline (flash, fireball, smoke,
+tires, panels, scorch decal) is composited at the car's raster position until
+respawn. Compared visually side by side against the original frames; phase
+timing and rough sizes agree, but the fire texture, debris counts/shapes and
+motion are invented to fit the frames, not decoded from `FUN_0040c840` /
+`FUN_0040d380` (3D particles). `MCR_DEBUG_AUTOTHROTTLE=1` holds full throttle
+for headless captures.

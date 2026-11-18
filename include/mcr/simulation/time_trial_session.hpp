@@ -118,6 +118,7 @@ struct TimeTrialDriverState {
     std::int32_t destroyed_count{};
     std::int32_t last_hud_event{};          // FUN_0040eb50 argument
     std::int32_t hud_event_ticks{};         // 3 * 120 / 2 = 180 ticks
+    std::int32_t explosion_age{-1};         // ticks since the destroyed pass, -1 = none
     bool finish_lock{};                     // +0xad3
     bool probes_valid{};
     std::array<std::array<float, 2U>, 2U> probe_prev{};  // +0x710..+0x71c
