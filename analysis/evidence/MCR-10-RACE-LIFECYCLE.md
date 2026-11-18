@@ -331,3 +331,25 @@ still match on pose.
   defaults): top speed, acceleration, grip threshold and `max_health` (60..100)
   agree to <= 1e-5. This verifies that setting for all eight rows; other
   upgrade levels (the shop's 0..5 range) were never captured.
+
+## Starting lamps are drawn (approximate sprite), explosion is not
+
+The QA pre-HUD frames of `false-start-long-c0` show that the original draws the
+starting lamps as part of the scene (record 119: red lamps lit in the four
+gantry sockets; record 719: green lamps in the lower socket row) and, after the
+false start, a destruction effect (yellow car-panel quads, orange fire, smoke
+and a red decal on the road at record 119). Native now draws filled lamp discs
+(radius 5 px, red / yellow / green by `TimeTrialSession::lamps()`) into the
+composited background raster at the four gantry light sets parsed from the
+course metadata (`gantry_light_set`, projected with the same
+`project_original_race_world_point` used for skid marks) when run with
+`mcr_race_viewer --drive --time-trial`. Checked visually against the original
+frames at ticks 120 and 360 on course 0: the discs sit in the correct sockets
+and the red/green rows swap as in the original; sprite size, glow, halo and
+exact anchor are not matched (the two cameras differed in the one numeric
+comparison, so no pixel-level offset was measured). The `MCR_DEBUG_FORCE_LAMPS`
+environment variable forces a lamp mask for QA replays.
+
+Not implemented: the explosion effect itself (3D particles/panels of
+`FUN_0040c840` / `FUN_0040d380`, fire and smoke sprites), the pixel-level HUD
+and the minimap.

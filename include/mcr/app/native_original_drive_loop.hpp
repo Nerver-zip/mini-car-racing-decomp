@@ -30,6 +30,9 @@ struct NativeOriginalDriveLoopCallbacks {
                        const simulation::SkidMarkPool&)> render;
     // Trace runs pass false so callers can reject course/model changes before
     // mutating their renderer context. Interactive runs may return a new one.
+    // Time Trial only: called with the session before the first frame and after
+    // every completed step so renderers can mirror lamp/HUD state.
+    std::function<void(const simulation::TimeTrialSession&)> on_session;
     std::function<std::optional<OriginalVehicleDriveContext>(
         SDL_Keycode, bool context_changes_allowed)> on_key_down;
 };

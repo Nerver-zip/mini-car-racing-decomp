@@ -1045,6 +1045,11 @@ int run(const Options& options) {
         const simulation::SkidMarkPool* skid_cache_pool{};
         std::uint64_t skid_cache_generation{};
         bool skid_background_uploaded{};
+        // Time Trial starting lamps (FUN_00421170): mask of simulation::kLamp*.
+        std::uint8_t hud_lamps{};
+        if (const char* forced = std::getenv("MCR_DEBUG_FORCE_LAMPS")) {
+            hud_lamps = static_cast<std::uint8_t>(std::atoi(forced));  // QA aid only
+        }
 
         const auto prepare_drive_context = [&] {
             if (!vehicle.mesh.native_wheels || !vehicle.prepared_race_body_source) {
@@ -1280,9 +1285,10 @@ int run(const Options& options) {
                 course.camera = *next_camera;
                 scene.background_raster_camera = course.camera;
             }
-            if (!native_skid_raster_pool.records().empty()) {
+            if (!native_skid_raster_pool.records().empty() || hud_lamps != 0U) {
                 composited_raster_pixels = course.raster.pixels;
-                if (!render::composite_native_skid_records_rgb565(
+                if (!native_skid_raster_pool.records().empty() &&
+                    !render::composite_native_skid_records_rgb565(
                         composited_raster_pixels,
                         static_cast<std::int32_t>(course.raster.width),
                         static_cast<std::int32_t>(course.raster.height),
@@ -1290,6 +1296,45 @@ int run(const Options& options) {
                         native_skid_raster_pool.records())) {
                     throw std::runtime_error(
                         "skid raster records could not be composited into the course image");
+                }
+                if (hud_lamps != 0U) {
+                    // Lamp discs at the gantry light points (metadata words 3..38).
+                    // Sprite look is approximate; positions use the same world->raster
+                    // projection as the skid marks.
+                    const auto offsets = course_camera_offsets();
+                    const auto draw_disc = [&](const formats::AsphaltDuellCoursePoint& p,
+                                               std::uint16_t color) {
+                        const auto projected = render::project_original_race_world_point(
+                            {p.x, p.y, p.z}, original_camera_matrix, offsets);
+                        if (!projected) return;
+                        const std::int64_t cx = static_cast<std::int64_t>((*projected)[0]) - course.camera[0];
+                        const std::int64_t cy = static_cast<std::int64_t>((*projected)[1]) - course.camera[1];
+                        constexpr std::int64_t radius = 5;
+                        for (std::int64_t y = -radius; y <= radius; ++y) {
+                            for (std::int64_t x = -radius; x <= radius; ++x) {
+                                if (x * x + y * y > radius * radius) continue;
+                                const std::int64_t px = cx + x;
+                                const std::int64_t py = cy + y;
+                                if (px < 0 || py < 0 ||
+                                    px >= static_cast<std::int64_t>(course.raster.width) ||
+                                    py >= static_cast<std::int64_t>(course.raster.height)) {
+                                    continue;
+                                }
+                                composited_raster_pixels[static_cast<std::size_t>(py) *
+                                    course.raster.width + static_cast<std::size_t>(px)] = color;
+                            }
+                        }
+                    };
+                    const auto rgb565 = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+                        return static_cast<std::uint16_t>(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+                    };
+                    for (std::size_t g = 0; g < course.payload.gantry_light_count(); ++g) {
+                        const auto set = course.payload.gantry_light_set(g);
+                        if (!set) continue;
+                        if (hud_lamps & simulation::kLampRed) draw_disc(set->red, rgb565(255, 40, 30));
+                        if (hud_lamps & simulation::kLampYellow) draw_disc(set->yellow, rgb565(255, 220, 40));
+                        if (hud_lamps & simulation::kLampGreen) draw_disc(set->green, rgb565(60, 255, 80));
+                    }
                 }
                 const auto background_upload_start = std::chrono::steady_clock::now();
                 renderer.replace_background_rgb565(
@@ -1592,6 +1637,10 @@ int run(const Options& options) {
                 [&](const simulation::OriginalVehicleState& state,
                     simulation::SkidMarkPool& marks) {
                     ingest_skid_emissions(state, marks, true);
+                };
+            original_callbacks.on_session =
+                [&](const simulation::TimeTrialSession& session) {
+                    hud_lamps = session.lamps();
                 };
             original_callbacks.update_scene =
                 [&](const simulation::OriginalVehicleState& state,

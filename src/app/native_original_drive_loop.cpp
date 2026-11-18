@@ -237,6 +237,7 @@ int run_native_original_drive_loop(
 
     reset_at_current_tick();
     check_playback_checkpoint();
+    if (session && callbacks.on_session) callbacks.on_session(*session);
     callbacks.update_scene(state, skidmarks);
     ++scene_updates;
     if (options.playback_replay) {
@@ -376,7 +377,10 @@ int run_native_original_drive_loop(
                 // reconstructed (see MCR-10-RACE-LIFECYCLE.md).
                 ++state.tick;
             }
-            if (session) session->post_step(state);
+            if (session) {
+                session->post_step(state);
+                if (callbacks.on_session) callbacks.on_session(*session);
+            }
             skidmarks.step_lifetimes(1);
             ++processed_steps;
             if (telemetry.is_open()) write_telemetry(telemetry, state, skidmarks, input,
