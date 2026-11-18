@@ -1313,23 +1313,30 @@ int run(const Options& options) {
                     const auto white = render::hud_rgb565(255, 255, 255);
                     const std::size_t rw = course.raster.width;
                     const std::size_t rh = course.raster.height;
-                    char lap_text[16];
-                    std::snprintf(lap_text, sizeof lap_text, "LAP %d", hud_lap);
-                    render::hud_draw_text(composited_raster_pixels, rw, rh, 10, 6, 4,
-                                          lap_text, white);
+                    // Layout fitted to the bounding boxes measured in an original
+                    // 640x460 race screenshot: "LAP" 10,2 .. ~36,16, the lap number
+                    // 40,1 .. 58,34, minimap canvas from 15,15 (108 px wide, content
+                    // to y = 137), best time 483..592 (y 20..), running time 501..597.
+                    char lap_digit[8];
+                    std::snprintf(lap_digit, sizeof lap_digit, "%d", hud_lap);
+                    render::hud_draw_text(composited_raster_pixels, rw, rh, 10, 3, 1.4, 2.0,
+                                          8.5, "LAP", white);
+                    render::hud_draw_text(composited_raster_pixels, rw, rh, 40, 1, 3.6, 4.7,
+                                          19.0, lap_digit, white);
                     if (hud_minimap) {
-                        render::hud_draw_minimap(composited_raster_pixels, rw, rh, 12, 52, 1,
+                        render::hud_draw_minimap(composited_raster_pixels, rw, rh, 15, 15,
+                                                 108.0 / hud_minimap->width,
+                                                 122.0 / hud_minimap->height,
                                                  *hud_minimap, white);
                     }
                     const auto time_text = simulation::format_original_race_time(hud_time_ticks);
                     const auto best_text = simulation::format_original_race_time(0);
                     char best_line[24];
                     std::snprintf(best_line, sizeof best_line, "BZ:%s", best_text.data());
-                    render::hud_draw_text(composited_raster_pixels, rw, rh,
-                                          static_cast<long>(rw) - 170, 6, 2, best_line, white);
-                    render::hud_draw_text(composited_raster_pixels, rw, rh,
-                                          static_cast<long>(rw) - 146, 26, 2,
-                                          time_text.data(), white);
+                    render::hud_draw_text(composited_raster_pixels, rw, rh, 483, 20, 1.9, 2.0,
+                                          10.0, best_line, white);
+                    render::hud_draw_text(composited_raster_pixels, rw, rh, 501, 38, 2.2, 2.9,
+                                          12.0, time_text.data(), white);
                 }
                 if (hud_lamps != 0U) {
                     // Lamp discs at the gantry light points (metadata words 3..38).

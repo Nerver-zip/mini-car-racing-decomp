@@ -375,3 +375,21 @@ and the minimap.
   matches the screenshot's positions only approximately; placeholder 5x7 font,
   no best-time storage, no car marker, no status bar, minimap scaled 1:1 rather
   than the original's size and orientation).
+
+### HUD layout fit (numeric, bounding boxes)
+
+Bounding boxes of white pixels measured in the original 640x460 race screenshot
+versus the native overlay (course 0, tick 1500, `--time-trial`, white = all
+channels > 235):
+
+| Element | Original | Native |
+| --- | --- | --- |
+| "LAP" + lap number | (10,1)-(58,34) | (10,1)-(53,32) |
+| best time `BZ:...` | x 483..592, y from 20 | (483,20)-(591,33) |
+| running time | (501,36)-(597,58) | starts (501,38); y to 57 |
+| minimap canvas | origin (15,15), 108 px wide, content to y 137 | canvas scaled to 108 x 122 at (15,15) |
+
+The minimap content boxes are not comparable (the original screenshot is a
+different, diagonal course); glyph shapes, the italic style and the lap-number
+height remain placeholders. This is a layout comparison against one original
+screenshot, not a pixel comparison.

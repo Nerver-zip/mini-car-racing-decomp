@@ -2,6 +2,7 @@
 
 #include "mcr/formats/asphalt_duell_minimap.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -51,49 +52,54 @@ inline void hud_put(std::vector<std::uint16_t>& pixels, std::size_t width,
     pixels[static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)] = color;
 }
 
-// Draws `text` with a 1-pixel dark shadow; returns the x after the last glyph.
+// Draws `text` with a 1-pixel dark shadow. Glyph cells are scaled by (sx, sy)
+// and advance by `advance` pixels; returns the x after the last glyph.
 inline long hud_draw_text(std::vector<std::uint16_t>& pixels, std::size_t width,
-                          std::size_t height, long x, long y, int scale,
-                          std::string_view text, std::uint16_t color) {
+                          std::size_t height, long x, long y, double sx, double sy,
+                          double advance, std::string_view text, std::uint16_t color) {
     const std::uint16_t shadow = hud_rgb565(0, 0, 0);
+    double pen = static_cast<double>(x);
     for (const char c : text) {
         const auto glyph = hud_glyph(c);
         for (int pass = 0; pass < 2; ++pass) {
-            const long ox = pass == 0 ? 1 : 0;
-            const long oy = pass == 0 ? 1 : 0;
+            const long off = pass == 0 ? 1 : 0;
             for (int row = 0; row < 7; ++row) {
                 for (int col = 0; col < 5; ++col) {
-                    if ((glyph[static_cast<std::size_t>(row)] >> (4 - col)) & 1U) {
-                        for (int sy = 0; sy < scale; ++sy) {
-                            for (int sx = 0; sx < scale; ++sx) {
-                                hud_put(pixels, width, height,
-                                        x + col * scale + sx + ox,
-                                        y + row * scale + sy + oy,
-                                        pass == 0 ? shadow : color);
-                            }
+                    if (!((glyph[static_cast<std::size_t>(row)] >> (4 - col)) & 1U)) continue;
+                    const long x0 = static_cast<long>(pen + col * sx);
+                    const long x1 = static_cast<long>(pen + (col + 1) * sx);
+                    const long y0 = y + static_cast<long>(row * sy);
+                    const long y1 = y + static_cast<long>((row + 1) * sy);
+                    for (long yy = y0; yy < std::max(y1, y0 + 1); ++yy) {
+                        for (long xx = x0; xx < std::max(x1, x0 + 1); ++xx) {
+                            hud_put(pixels, width, height, xx + off, yy + off,
+                                    pass == 0 ? shadow : color);
                         }
                     }
                 }
             }
         }
-        x += 6L * scale;
+        pen += advance;
     }
-    return x;
+    return static_cast<long>(pen);
 }
 
-// Blits the decoded minimap outline (one white pixel per non-empty mask pixel,
-// duplicated `scale` times) with its top-left corner at (x, y).
+// Blits the decoded minimap outline (one pixel per non-empty mask pixel) with its
+// top-left corner at (x, y), nearest-neighbour scaled by (sx, sy).
 inline void hud_draw_minimap(std::vector<std::uint16_t>& pixels, std::size_t width,
-                             std::size_t height, long x, long y, int scale,
+                             std::size_t height, long x, long y, double sx, double sy,
                              const formats::CourseMinimapMask& mask,
                              std::uint16_t color) {
     for (std::uint32_t row = 0; row < mask.height; ++row) {
         for (std::uint32_t col = 0; col < mask.width; ++col) {
             if (mask.pixels[static_cast<std::size_t>(row) * mask.width + col] == 0U) continue;
-            for (int sy = 0; sy < scale; ++sy) {
-                for (int sx = 0; sx < scale; ++sx) {
-                    hud_put(pixels, width, height, x + col * scale + sx,
-                            y + row * scale + sy, color);
+            const long x0 = x + static_cast<long>(col * sx);
+            const long x1 = x + static_cast<long>((col + 1) * sx);
+            const long y0 = y + static_cast<long>(row * sy);
+            const long y1 = y + static_cast<long>((row + 1) * sy);
+            for (long yy = y0; yy < std::max(y1, y0 + 1); ++yy) {
+                for (long xx = x0; xx < std::max(x1, x0 + 1); ++xx) {
+                    hud_put(pixels, width, height, xx, yy, color);
                 }
             }
         }
