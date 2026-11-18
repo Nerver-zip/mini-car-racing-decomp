@@ -358,6 +358,10 @@ int run_native_original_drive_loop(
                     ++transition_index;
                 }
                 input = replay_input;
+                if (options.playback_replay->finish_lock_tick &&
+                    state.tick >= *options.playback_replay->finish_lock_tick) {
+                    state.finish_lock = true;
+                }
             } else if (options.record_trace_path &&
                        !same_input(input, applied_input)) {
                 recording.input_transitions.push_back({state.tick, input});

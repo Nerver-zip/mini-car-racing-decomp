@@ -629,17 +629,20 @@ position error 7.9e-7, max |speed| error 2.8e-7, 0 health mismatches, native fin
 original. The comparison is my per-tick script over `telemetry.bin`; the official `compare`
 report was not re-run for this capture.
 
-#### Official `compare` on the one-lap capture
+#### Official `compare` on the one-lap capture (passes)
 
 `mcr_qa_harness.py compare --scenario lap.json --course 0 --model 2 --original-run analysis/raw/qa-harness/lap-c0/original`
-(scenario = planner spans, `max_sim_ticks` 3468; backend `original-drive-replay`; 3468 aligned
-ticks): no raw-pose or kinematic divergence above tolerance (0.05 pose / 0.1 speed) for ticks
-0..3294, yaw difference at most 9e-6 rad over the whole run. The first reported divergence
-(speed at tick 3295, pose at 3311, peak 0.90 at tick 3387) is the post-finish phase: the cached
-replay path runs `step_original_vehicle` without the `TimeTrialSession`, so it has no finish lock
-(throttle zeroing and the `top_speed * 0.5 / 120` brake). The session-aware per-tick comparison
-above covers that phase (position <= 8e-7, speed <= 3e-7). Making the harness replay carry the
-finish lock (it is a session flag, not a replay field) is not done.
+(scenario = planner spans, `max_sim_ticks` 3468; backend `original-drive-replay`): **MATCH within
+tolerances on raw pose and spawn-relative kinematics over all 3468 aligned ticks**; peak deltas
+raw position 7e-6 (tick 2620), speed 5e-6, planar velocity 7e-6, yaw 9e-6 rad.
+
+The cached replay path previously ran `step_original_vehicle` without the Time Trial session, so it
+diverged after the finish (first speed divergence at tick 3295, peak 0.90). The replay format now
+has an optional `finish_lock TICK` record (`OriginalVehicleReplay::finish_lock_tick`, parsed and
+serialized in C++ and Python); the replay runner and the drive loop set
+`OriginalVehicleState::finish_lock` from that tick. `telemetry_to_original_replay` derives the tick
+from the original telemetry as the first record with `completed_laps >= 1` plus 62 (the lock is
+set once `lap_ticks > 60`). Replays without the record behave as before.
 
 ### In-game identity of the hazard records (visual corroboration, course 23 and 32)
 

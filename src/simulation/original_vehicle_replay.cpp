@@ -314,6 +314,9 @@ OriginalVehicleReplayResult run_original_vehicle_replay(
             input = replay.input_transitions[transition_index].input;
             ++transition_index;
         }
+        if (replay.finish_lock_tick && result.final_state.tick >= *replay.finish_lock_tick) {
+            result.final_state.finish_lock = true;
+        }
         if (!step_original_vehicle(result.final_state, input,
                                    environment.parameters,
                                    *environment.collision_world,
@@ -369,6 +372,7 @@ std::string serialize_original_vehicle_replay(
     for (const auto& event : replay.reset_events) {
         out << "reset " << event.tick << '\n';
     }
+    if (replay.finish_lock_tick) out << "finish_lock " << *replay.finish_lock_tick << '\n';
     for (const auto& checkpoint : replay.checkpoints) {
         out << "checkpoint " << checkpoint.tick << ' ' << std::hex
             << checkpoint.state_digest << ' ' << checkpoint.skidmark_digest
@@ -457,6 +461,13 @@ OriginalVehicleReplayParseResult parse_original_vehicle_replay(
                     return parse_error(line_number, "invalid reset event");
                 }
                 replay.reset_events.push_back(event);
+            } else if (fields[0] == "finish_lock") {
+                std::uint64_t tick{};
+                if (fields.size() != 2U || !parse_integer(fields[1], tick) ||
+                    replay.finish_lock_tick) {
+                    return parse_error(line_number, "invalid or duplicate finish_lock event");
+                }
+                replay.finish_lock_tick = tick;
             } else if (fields[0] == "checkpoint") {
                 OriginalVehicleReplayCheckpoint checkpoint;
                 if (fields.size() != 4U ||

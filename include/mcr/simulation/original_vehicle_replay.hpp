@@ -3,6 +3,7 @@
 #include "mcr/simulation/original_physics.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -48,6 +49,9 @@ struct OriginalVehicleReplay {
     std::vector<OriginalVehicleReplayResetEvent> reset_events;
     std::vector<OriginalVehicleReplayInputTransition> input_transitions;
     std::vector<OriginalVehicleReplayCheckpoint> checkpoints;
+    // Optional Time Trial finish lock (`+0xad3`): from this tick on the vehicle step runs with
+    // `OriginalVehicleState::finish_lock` set. Serialized as `finish_lock TICK`.
+    std::optional<std::uint64_t> finish_lock_tick;
 };
 
 struct OriginalVehicleReplayEnvironment {

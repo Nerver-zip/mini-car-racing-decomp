@@ -826,6 +826,7 @@ def serialize_original_replay(
     step_count: int,
     transitions: list[tuple[int, float, float, int]],
     resets: list[int] | None = None,
+    finish_lock_tick: int | None = None,
 ) -> str:
     """Serialize MCR-ORIGINAL-REPLAY 1 1 matching C++ serialize_original_vehicle_replay."""
     variant_index = 0 if variant == -1 else variant
@@ -864,6 +865,9 @@ def serialize_original_replay(
         prev_reset = rtick
         lines.append(f"reset {rtick}")
 
+    if finish_lock_tick is not None:
+        lines.append(f"finish_lock {int(finish_lock_tick)}")
+
     return "\n".join(lines) + "\n"
 
 
@@ -889,12 +893,15 @@ def parse_original_replay_header(text: str) -> dict:
     fixed_dt: float | None = None
     transitions: list[tuple[int, float, float, int]] = []
     resets: list[int] = []
+    finish_lock_tick: int | None = None
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
         fields = line.split()
         tag = fields[0]
+        if tag == "finish_lock" and len(fields) == 2:
+            finish_lock_tick = int(fields[1])
         if tag == "context" and len(fields) == 5:
             context = tuple(int(x) for x in fields[1:5])  # type: ignore[assignment]
         elif tag == "start" and len(fields) == 4:
@@ -912,6 +919,7 @@ def parse_original_replay_header(text: str) -> dict:
         "step_count": step_count,
         "transitions": transitions,
         "resets": resets,
+        "finish_lock_tick": finish_lock_tick,
     }
 
 
@@ -942,6 +950,7 @@ def _recontext_original_replay(
         step_count=step_count,
         transitions=parsed["transitions"],
         resets=parsed["resets"],
+        finish_lock_tick=parsed["finish_lock_tick"],
     )
 
 
@@ -981,7 +990,19 @@ def telemetry_to_original_replay(
         step_count=step_count,
         transitions=transitions,
         resets=resets,
+        finish_lock_tick=_derive_finish_lock_tick(sim_records),
     )
+
+
+def _derive_finish_lock_tick(sim_records: list[QaTelemetryRecord]) -> int | None:
+    """Time Trial finish lock tick: the lap total is reached at record F, `+0xad3` is set
+    62 records later (lap_ticks > 60 at the next pre-step; MCR-10-RACE-LIFECYCLE.md)."""
+    laps_total = 1
+    for idx, rec in enumerate(sim_records):
+        if rec.completed_laps >= laps_total:
+            lock = idx + 62
+            return lock if lock < len(sim_records) else None
+    return None
 
 
 def mcrtrace_to_original_replay(

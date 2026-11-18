@@ -177,6 +177,41 @@ void test_collision_and_reset_replay() {
     assert(mismatch.failure_tick == corrupted.checkpoints.back().tick);
 }
 
+void test_finish_lock_event() {
+    const auto world = make_barrier_world();
+    auto initial = collision_start();
+    initial.pos_z = 0.0;
+    initial.ground_z = 0.0;
+    initial.vel_z = 0.0;
+    initial.vel_x = 0.0;
+    initial.vel_y = 1.0;
+    initial.speed = 1.0;
+    initial.contact_state = GroundContactState::on_ground;
+    initial.airborne_flag = 0U;
+    const auto params = OriginalVehicleParameters::from_model_index(2U);
+    const OriginalVehicleReplayIdentity identity{11U, 261U, 2U, 8U};
+    const OriginalVehicleReplayEnvironment environment{identity, initial, params, &world};
+
+    OriginalVehicleReplay replay;
+    replay.identity = identity;
+    replay.parameters = params;
+    replay.initial_state_digest = original_vehicle_state_digest(initial);
+    replay.step_count = 30U;
+    replay.input_transitions = {{0U, {0.0F, 1.0F, 0U}}};
+    const auto free_run = run_original_vehicle_replay(replay, environment);
+    assert(free_run);
+
+    replay.finish_lock_tick = 5U;
+    const auto parsed = parse_original_vehicle_replay(serialize_original_vehicle_replay(replay));
+    assert(std::holds_alternative<OriginalVehicleReplay>(parsed));
+    const auto& decoded = std::get<OriginalVehicleReplay>(parsed);
+    assert(decoded.finish_lock_tick && *decoded.finish_lock_tick == 5U);
+    const auto locked_run = run_original_vehicle_replay(decoded, environment);
+    assert(locked_run);
+    // Throttle is zeroed and the post-finish brake applies, so the locked run is slower.
+    assert(locked_run.final_state.speed < free_run.final_state.speed);
+}
+
 void test_grip_skid_and_contact_replay() {
     const auto world = CourseCollisionWorld::flat_plane();
     auto params = OriginalVehicleParameters::from_model_index(2U);
@@ -282,6 +317,7 @@ void test_grip_skid_and_contact_replay() {
 int main() {
     test_skid_render_metadata_is_not_replay_state();
     test_collision_and_reset_replay();
+    test_finish_lock_event();
     test_grip_skid_and_contact_replay();
     std::cout << "original_vehicle_replay_test passed\n";
     return 0;
