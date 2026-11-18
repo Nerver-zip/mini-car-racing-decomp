@@ -824,6 +824,24 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(best_gain > 0.5);
     }
 
+    // Finish lock (+0xad3): zero input plus the extra `top_speed * 0.5 / 120` loss per tick
+    // slows a coasting car faster than the same car without the lock (verified against the
+    // one-lap original capture).
+    {
+        auto locked = canonical_a1_initial_state();
+        locked.pos_x = 0.0;
+        locked.pos_y = -0.5;
+        locked.vel_y = 2.0;
+        locked.speed = 2.0;
+        auto free_car = locked;
+        locked.finish_lock = true;
+        for (int t = 0; t < 120; ++t) {
+            assert(step_original_vehicle(locked, {0.0F, 0.0F, 0U}, params, road_world));
+            assert(step_original_vehicle(free_car, {0.0F, 0.0F, 0U}, params, road_world));
+        }
+        assert(locked.speed_2d < free_car.speed_2d - 0.3F);
+    }
+
     // Type-1 record (kind 11, glue): the next tick's drag gains 2 * v^5 without the
     // 1/120 scaling, so a car at speed loses most of it in a tick (UNVERIFIED against
     // an original capture; decoded statically from 0x408c8e..0x408cd9).

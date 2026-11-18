@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstdlib>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -1061,6 +1062,14 @@ bool step_original_vehicle(
     // loses almost all its speed in one tick.
     if (state.glue_active) {
         dv_loss += 2.0 * v * v * v * v * v;
+    }
+    // 0x408cdd..0x408d05: with the finish lock `+0xad3` set the loss gains
+    // `+0x848 * 0.5 / 120` (drive power `+0x848` = top speed) and the booster push is cleared.
+    // Verified against the original one-lap capture: seeded at record 3300 native matches the
+    // original speed to 4 decimals over 150 ticks only with this term (MCR-10-RACE-LIFECYCLE.md).
+    if (state.finish_lock) {
+        state.push_ticks = 0;
+        dv_loss += params.top_speed * 0.5 * kInvDiv;
     }
     // No extra wall-contact drag: an earlier native 2*v^5 term for
     // `wall_drag_active` was not in the original. Without it a 360-tick course-0

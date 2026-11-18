@@ -62,6 +62,7 @@ bool TimeTrialSession::pre_step(OriginalVehicleState& car) {
         driver_.lap_ticks > kRespawnDelayTicks / 2) {
         driver_.finish_lock = true;  // 0x4084e1..0x408506
     }
+    car.finish_lock = driver_.finish_lock;
     return car.car_active;
 }
 

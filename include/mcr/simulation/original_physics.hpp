@@ -319,6 +319,9 @@ struct OriginalVehicleState {
     // `+0x7a6` / `+0x7a7`: glue flag set by a type-1 hazard record (FUN_0040fcd0
     // kind 11) and its previous-tick copy. Not in the digest.
     bool glue_active{};
+    // `+0xad3` finish lock mirrored from the Time Trial session for the drag block's
+    // post-finish brake term (0x408ce5); not in the digest.
+    bool finish_lock{};
     // `+0xa54` push counter and `+0xa48..+0xa50` push vector set by a type-3/4 booster
     // record (FUN_00408470 -> FUN_0040e480); not in the digest.
     std::int32_t push_ticks{};

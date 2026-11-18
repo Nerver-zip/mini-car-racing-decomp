@@ -39,7 +39,7 @@ within tolerance unless noted).
 | Boundary and obstacle collisions | **Verified** (courses 0, 24) | Model-derived barrier ellipse, damage formula and no extra wall drag; wall-hit captures to 5e-6. |
 | Drifting wheel effects | Carried from earlier work | `FUN_0040bb80` wheel-steer amplification; not re-verified here. |
 | Original-style minimap | **Partially implemented** | Course minimap slice decoded for all 50 candidates; drawn at the observed HUD position/size; no car marker, not pixel-compared. |
-| Race timer / completion | **Partially verified** | Timer format `mm:ss:cc` from the original time table, lap/finish bookkeeping and finish control lock implemented; lap total observed as 1 in the original runtime (shim read); the post-finish braking term is unverified. |
+| Race timer / completion | **Partially verified** | Timer format `mm:ss:cc` from the original time table, lap/finish bookkeeping and finish control lock implemented; lap total observed as 1 in the original runtime (shim read); a planner-routed one-lap original capture confirms the finish (lap timer freeze), the 61-tick control lock and the post-finish braking term (150-tick speed series to 4 decimals). A late-lap native drift (0.8 at tick 3200) remains unexplained. |
 | HUD | **Partially implemented** | Layout fitted to measured bounding boxes of one original screenshot; placeholder font, no status bar. |
 | Reproducible differential QA | **Delivered** | New scenarios (`wall_hit`, `false_start_long`) and ad-hoc scenario files; stale cached replays regenerate when barrier parameters change. |
 
@@ -60,7 +60,7 @@ holding `up` for 600 ticks.
 
 ## Limitations and unresolved questions
 
-- The post-finish braking term (`+0xad3` branch of the drag block) has no original capture; glue is verified on one record.
+- Glue is verified on one record; a late-lap divergence of the native session replay from the original one-lap capture (from about tick 3000) is not yet explained.
 - The in-game name/semantics of the type-2 and type-5 hazards, off-road class 2 and other upgrade levels are unverified; the Time Trial lap total was observed as 1 on course 0 only.
 - Explosion, lamps, HUD font/status bar and minimap are native approximations (frame-fitted or placeholder), not decoded from the original renderer.
 - Open-loop scenarios could not reach every hazard record; verification is per record, not per course.

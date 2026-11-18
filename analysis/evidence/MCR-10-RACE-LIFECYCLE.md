@@ -582,3 +582,27 @@ post-finish control lock and the extra braking term (`+0xad3`, `+0x848 * [0x45c4
 in `FUN_00408590` `0x408ce5..0x408d05`) cannot be captured; checkpoint kinds seen on course
 0 are 1 (cp1 at y = 1.75, cp2 at (5.5, 0.5), cp3 at x = -1.37, cp4 further), 2 (start/finish
 at y = -2.25) and many kind-0 guide segments.
+
+### One-lap capture: finish, control lock and post-finish braking (verified)
+
+The lap-mode planner (`mcr_hazard_planner DAT 0 2 99`, width 600, 3186 ticks, predicted
+health 62) found a route that the **original** completes (`analysis/raw/qa-harness/lap-c0`,
+scenario = planner spans plus `up` for 480 more ticks; the original run ended at 3468 sim
+ticks, i.e. the game leaves the race shortly after the finish):
+
+- `completed_laps` becomes 1 at record 3228 and `driver_race_ticks` freezes at 3230
+  (the lap timer stops at the finish; 26.9 s); final health 62 as predicted.
+- 61 ticks after the finish (record 3289-3290) `throttle_smoothed` and the steering/buttons
+  drop to 0 although the key stays held (`+0xad3` control lock at `lap ticks > 60`).
+- The same capture contains an unplanned wall hit at record 3288 (62 -> 58 health).
+- **Post-finish braking term.** Seeding the native physics with the original state at record
+  3300 (position, yaw, planar velocity, grip 0), zero input and the finish lock set, the speed
+  series equals the original's to 4 decimals for 150 ticks (1.8600, 1.5744 at +12, 1.1003 at
+  +36, 0.7562 at +60, 0.4288 at +90, 0.1172 at +120, 0.0000 at +149) only when the per-tick loss
+  gains `top_speed * 0.5 / 120` (`FUN_00408590` `0x408cdd..0x408d05`, `+0x848` = drive power =
+  `top_speed`); without the term native coasts to 1.05 instead of 0. Implemented in
+  `step_original_vehicle` (`OriginalVehicleState::finish_lock`, set by `TimeTrialSession`).
+- Whole-lap check: the native session replay of the same inputs tracks the original within
+  0.0003 at tick 1500 and 0.015 at ticks 2500-3000, then diverges (0.82 at tick 3200) and
+  finishes about 30 ticks earlier than the original (3200 vs 3228); the source of that late
+  divergence was not isolated, so only the post-finish braking and lock are verified here.

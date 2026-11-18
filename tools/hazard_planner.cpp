@@ -27,6 +27,7 @@
 #include <map>
 #include <queue>
 #include <variant>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -47,7 +48,7 @@ int main(int argc, char** argv) {
     const std::size_t course_id = std::stoul(argv[2]);
     const std::size_t model_index = std::stoul(argv[3]);
     const unsigned want_type = static_cast<unsigned>(std::stoul(argv[4]));
-    const std::size_t which = argc > 5 ? std::stoul(argv[5]) : 0;
+    const std::size_t which = (argc > 5 && want_type != 98) ? std::stoul(argv[5]) : 0;
     // Optional 6th argument for type 5: require the steering at the first overlapping tick to be
     // `pos`, `neg` or `zero` (selects the FUN_0040efd0 direction branch).
     const std::string want_steer = argc > 6 ? argv[6] : "";
@@ -70,6 +71,61 @@ int main(int argc, char** argv) {
     params.model_contact_anchors = simulation::original_model_contact_anchors(*model);
     auto start = simulation::make_original_race_start_state(*course, *model, simulation::OriginalRaceMode::time_trial);
     start->max_health = start->current_health = params.max_health;
+    if (want_type == 97) {
+        // Seeded coast mode: STATE="x y yaw vx vy grip" (original telemetry), zero input, finish
+        // lock on (or off with PLANNER_NOLOCK); prints per-tick speed.
+        auto car = *start;
+        std::istringstream is(std::getenv("STATE"));
+        double x, y, yaw, vx, vy; int grip;
+        is >> x >> y >> yaw >> vx >> vy >> grip;
+        car.pos_x = x; car.pos_y = y; car.yaw = yaw; car.vel_x = vx; car.vel_y = vy;
+        car.forward_x = std::cos(yaw); car.forward_y = std::sin(yaw);
+        car.grip_state = static_cast<std::uint8_t>(grip);
+        car.speed = std::hypot(vx, vy);
+        for (int t = 0; t < 150; ++t) {
+            car.finish_lock = std::getenv("PLANNER_NOLOCK") == nullptr;
+            simulation::step_original_vehicle(car, {0.0F, 0.0F, 0U}, params, world, nullptr, true);
+            std::cout << "c " << t << ' ' << car.speed << ' ' << car.pos_x << ' ' << car.pos_y << '\n';
+        }
+        return 0;
+    }
+    if (want_type == 98) {
+        // Replay mode: reads `span START END STEER THROTTLE` lines from the file given as INDEX
+        // (argv[5]) and prints `tick x y yaw speed hp laps rt` per tick with the session active
+        // (countdown fast-forwarded to green); extra ticks of full throttle follow the last span.
+        auto cfg = simulation::make_time_trial_config(
+            *course, simulation::original_model_start_half_extent(*model), 1, params.max_health);
+        simulation::TimeTrialSession session(cfg);
+        {
+            simulation::OriginalVehicleState dummy; dummy.pos_x = 1.0e6; dummy.pos_y = 1.0e6;
+            while (session.countdown_stage() < simulation::kCountdownGreenStage) {
+                (void)session.begin_tick(); (void)session.pre_step(dummy); session.post_step(dummy);
+            }
+        }
+        std::ifstream spans(argv[5]);
+        std::vector<std::array<float, 2>> macro;
+        std::string line;
+        while (std::getline(spans, line)) {
+            if (line.rfind("span ", 0) != 0) continue;
+            std::istringstream is(line.substr(5));
+            int a, b; float st, th;
+            if (is >> a >> b >> st >> th) macro.push_back({st, th});
+        }
+        auto car = *start;
+        const int extra = std::getenv("PLANNER_EXTRA") ? std::atoi(std::getenv("PLANNER_EXTRA")) : 480;
+        const int total = static_cast<int>(macro.size()) * 6 + extra;
+        for (int t = 0; t < total; ++t) {
+            const auto m = static_cast<std::size_t>(t / 6) < macro.size() ? macro[static_cast<std::size_t>(t / 6)] : std::array<float, 2>{0.0F, 1.0F};
+            simulation::OriginalVehicleInput in{m[0], m[1], 0U};
+            if (session.begin_tick()) in = {};
+            const bool run = session.pre_step(car);
+            if (session.controls_locked()) in = {};
+            if (run) simulation::step_original_vehicle(car, in, params, world, nullptr, true); else ++car.tick;
+            session.post_step(car);
+            std::cout << "t " << t << ' ' << car.pos_x << ' ' << car.pos_y << ' ' << car.yaw << ' ' << car.speed << ' ' << car.current_health << ' ' << session.driver().laps_started << ' ' << session.driver().total_ticks << '\n';
+        }
+        return 0;
+    }
     if (want_type == 99) {
         // Lap mode: drive one Time Trial lap (checkpoint order, finish line) with the embedded
         // TimeTrialSession; prints `span` lines plus `finish tick`.
@@ -168,7 +224,7 @@ int main(int argc, char** argv) {
                     c.acts.push_back(static_cast<std::uint8_t>(a));
                     const auto& d = c.se.driver();
                     c.prog = (d.laps_started + 1) * 1000.0 + d.checkpoint_progress * 100.0;
-                    c.score = -c.prog + target_of(c) - c.st.current_health * 0.0;
+                    c.score = -c.prog + target_of(c) - 0.6 * std::min(c.st.speed, 2.0) + (c.st.speed < 0.15 ? 2.0 : 0.0);
                     if (c.se.finished()) {
                         std::cout << "FINISH ticks=" << c.acts.size() * 6 << " hp=" << c.st.current_health << '\n';
                         for (std::size_t i = 0; i < c.acts.size(); ++i)
