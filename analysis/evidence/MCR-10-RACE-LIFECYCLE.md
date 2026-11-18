@@ -482,9 +482,13 @@ ticks, ignored `analysis/raw/qa-harness/boost-c20/`): at tick ~377 the car
 -6.43) jumps from 2.53 to 3.18 in 4 ticks and to 5.75 by tick 416, then hits a
 wall; native without the booster stayed at 2.6 (peak speed error 3.07). With
 the booster native matches position, speed and yaw to 1e-5 over all 600 ticks.
-The red booster (type 4, `-20`) is decoded identically but unverified: the
-course 23 reverse capture (`boost-c23-rev`) passes 0.168 from the type-4 record,
-just outside its 0.160 reach, and matches natively either way.
+The red booster (type 4, `-20`) is verified by `boost-c23-red` (course 23, model 2,
+reverse for 330 ticks with a 12-tick right pulse at tick 84 that carries the car
+0.055 from the type-4 record at (-4.71, -5.89)): the original's reversing speed
+jumps from 2.2 (tick 177) to 4.9 (tick 216) because the push acts against the
+arrow direction; native matches position, speed and yaw to 1.1e-5 over all 330
+ticks. (The straight reverse run `boost-c23-rev` missed the record by 8 mm and
+matches either way.)
 
 Side fix from the same captures: the full-grip `+0x730` sign flip
 (`0x408f6d..0x408fc5`) runs only when the steering angle is non-zero, so
