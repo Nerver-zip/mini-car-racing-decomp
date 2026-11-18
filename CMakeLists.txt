@@ -15,6 +15,7 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
   src/formats/asphalt_duell_course.cpp
+  src/formats/asphalt_duell_minimap.cpp
   src/formats/asphalt_duell_tile_pattern.cpp
   src/formats/asphalt_duell_vehicle_resource_map.cpp
   src/formats/datfile_catalog.cpp
@@ -203,6 +204,15 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME original-physics
       COMMAND mcr_original_physics_tests)
+
+    add_executable(mcr_course_minimap_tests tests/course_minimap_test.cpp)
+    target_link_libraries(mcr_course_minimap_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_course_minimap_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_minimap_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME course-minimap COMMAND mcr_course_minimap_tests)
 
     add_executable(mcr_time_trial_session_tests
       tests/time_trial_session_test.cpp)

@@ -1,4 +1,5 @@
 #include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_minimap.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
@@ -244,6 +245,16 @@ int main(int argc, char** argv) {
             course->checkpoint_segment_count == 0U ||
             course->minimap_rle_bytes().empty()) {
             return fail("a candidate did not match the recovered course payload layout");
+        }
+        {
+            // Every course minimap slice decodes to a non-empty outline mask.
+            const auto mask = mcr::formats::decode_course_minimap_mask(
+                course->minimap_rle_bytes());
+            std::size_t lit = 0;
+            if (mask) {
+                for (const auto v : mask->pixels) lit += v != 0U ? 1U : 0U;
+            }
+            if (!mask || lit < 50U) return fail("a course minimap did not decode to an outline");
         }
         if (course->course_theme() > 9U) {
             return fail("a course had an out-of-range theme id");

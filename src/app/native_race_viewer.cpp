@@ -29,7 +29,9 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include "mcr/render/hud_overlay.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -1047,6 +1049,11 @@ int run(const Options& options) {
         bool skid_background_uploaded{};
         // Time Trial starting lamps (FUN_00421170): mask of simulation::kLamp*.
         std::uint8_t hud_lamps{};
+        // Time Trial HUD (layout from an original race screenshot; placeholder font).
+        bool hud_active{};
+        int hud_lap{1};
+        std::int32_t hud_time_ticks{};
+        std::optional<formats::CourseMinimapMask> hud_minimap;
         if (const char* forced = std::getenv("MCR_DEBUG_FORCE_LAMPS")) {
             hud_lamps = static_cast<std::uint8_t>(std::atoi(forced));  // QA aid only
         }
@@ -1285,7 +1292,8 @@ int run(const Options& options) {
                 course.camera = *next_camera;
                 scene.background_raster_camera = course.camera;
             }
-            if (!native_skid_raster_pool.records().empty() || hud_lamps != 0U) {
+            if (!native_skid_raster_pool.records().empty() || hud_lamps != 0U ||
+                hud_active) {
                 composited_raster_pixels = course.raster.pixels;
                 if (!native_skid_raster_pool.records().empty() &&
                     !render::composite_native_skid_records_rgb565(
@@ -1296,6 +1304,32 @@ int run(const Options& options) {
                         native_skid_raster_pool.records())) {
                     throw std::runtime_error(
                         "skid raster records could not be composited into the course image");
+                }
+                if (hud_active) {
+                    if (!hud_minimap) {
+                        hud_minimap = formats::decode_course_minimap_mask(
+                            course.payload.minimap_rle_bytes());
+                    }
+                    const auto white = render::hud_rgb565(255, 255, 255);
+                    const std::size_t rw = course.raster.width;
+                    const std::size_t rh = course.raster.height;
+                    char lap_text[16];
+                    std::snprintf(lap_text, sizeof lap_text, "LAP %d", hud_lap);
+                    render::hud_draw_text(composited_raster_pixels, rw, rh, 10, 6, 4,
+                                          lap_text, white);
+                    if (hud_minimap) {
+                        render::hud_draw_minimap(composited_raster_pixels, rw, rh, 12, 52, 1,
+                                                 *hud_minimap, white);
+                    }
+                    const auto time_text = simulation::format_original_race_time(hud_time_ticks);
+                    const auto best_text = simulation::format_original_race_time(0);
+                    char best_line[24];
+                    std::snprintf(best_line, sizeof best_line, "BZ:%s", best_text.data());
+                    render::hud_draw_text(composited_raster_pixels, rw, rh,
+                                          static_cast<long>(rw) - 170, 6, 2, best_line, white);
+                    render::hud_draw_text(composited_raster_pixels, rw, rh,
+                                          static_cast<long>(rw) - 146, 26, 2,
+                                          time_text.data(), white);
                 }
                 if (hud_lamps != 0U) {
                     // Lamp discs at the gantry light points (metadata words 3..38).
@@ -1641,6 +1675,10 @@ int run(const Options& options) {
             original_callbacks.on_session =
                 [&](const simulation::TimeTrialSession& session) {
                     hud_lamps = session.lamps();
+                    hud_active = true;
+                    hud_lap = std::clamp(session.driver().laps_started + 1, 1,
+                                         std::max(1, session.config().laps));
+                    hud_time_ticks = session.driver().lap_ticks;
                 };
             original_callbacks.update_scene =
                 [&](const simulation::OriginalVehicleState& state,

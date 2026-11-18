@@ -353,3 +353,25 @@ environment variable forces a lamp mask for QA replays.
 Not implemented: the explosion effect itself (3D particles/panels of
 `FUN_0040c840` / `FUN_0040d380`, fire and smoke sprites), the pixel-level HUD
 and the minimap.
+
+## Minimap decode and placeholder HUD (native, Time Trial mode)
+
+- **Original HUD layout (observed, full-screen screenshot of a Zeitfahren race,
+  ignored `analysis/raw/runtime-traces/mcr03/followup/20261106T081422Z-2860383/race-after-up-115s.png`):**
+  "LAP 1" in large italic white text at the top-left; the course outline
+  (white, thick) below it; "BZ:00:00:00" (best time) and the running time
+  "00:13:81" (`mm:ss:cc`) at the top-right; a gray status bar below the 460-pixel
+  viewport containing a green segment (health/status; not reproduced).
+- **Minimap slice format (inferred):** `u32 width, u32 height` (155 x 155), a
+  row-offset table of `height` u32, then per-row `(x, mask)` byte pairs.
+  `mcr::formats::decode_course_minimap_mask` decodes it (unit test with a
+  synthetic slice; `course-candidate-local-asset` requires every one of the 50
+  candidate courses to decode to an outline of >= 50 lit pixels). One pixel per
+  pair renders a clean track-outline figure (course 0 is a figure-eight); the
+  mask-bit meaning is UNVERIFIED.
+- **Native overlay:** `include/mcr/render/hud_overlay.hpp` draws "LAP n", the
+  minimap outline, `BZ:00:00:00` and the lap timer into the composited course
+  raster when `--time-trial` is on (checked on course 0, tick 245: layout
+  matches the screenshot's positions only approximately; placeholder 5x7 font,
+  no best-time storage, no car marker, no status bar, minimap scaled 1:1 rather
+  than the original's size and orientation).
