@@ -27,7 +27,17 @@ tags:
 - Not established: the meaning of word `X` (356 for the 38 x 25 digit `0`, 98 for the 18 x 10 digit
   `1`) and of the second offset table that follows the row data table.
 
-## Layout (little-endian u32 words)
+## Banner sprites (resources 233..252)
+
+Rendered with the same row coding, these are the race-event banners in English (233..242: `Last Lap!`,
+`Ammo up!`, `Wrong Way!`, `Attack Bonus!`, `Lapping Bonus!`, `$$$ !`, `Armor up!`, `False Start!`, `PTS:`,
+`BT:`) and German (243..252: `Letzte Runde!`, `Munition!`, `Falsche Richtung!`, `Angriffs Bonus!`,
+`Gegner ueberrundet!`, `$$$ !`, `Panzerung erneuert!`, `Fehlstart!`, `PKT:`, `BZ:`). Their header is
+`{rows + 1, width, X, rows + 1 offsets}` (for example `BZ:` = `{16, 21, 220, ...}` -> 21 x 15). The
+order matches the language pairs; which gameplay event shows which banner (for example `Fehlstart!`
+on a false start) is **not** traced. The screenshot HUD label `BZ:` is resource 252 (the build is German).
+
+## Layout of the digit sprites (little-endian u32 words)
 
 | Word | Meaning |
 | --- | --- |

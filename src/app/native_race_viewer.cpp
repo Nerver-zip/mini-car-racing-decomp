@@ -1059,6 +1059,7 @@ int run(const Options& options) {
         // Original HUD digit sprites (DAT resources 198..207 large, 208..217 small).
         std::array<std::optional<formats::HudSprite>, 10> hud_big_digits;
         std::array<std::optional<formats::HudSprite>, 10> hud_small_digits;
+        std::optional<formats::HudSprite> hud_bz_label;  // resource 252 (German `BZ:`)
         bool hud_sprites_tried = false;
         if (const char* forced = std::getenv("MCR_DEBUG_FORCE_LAMPS")) {
             hud_lamps = static_cast<std::uint8_t>(std::atoi(forced));  // QA aid only
@@ -1321,7 +1322,10 @@ int run(const Options& options) {
                                 hud_small_digits[d] = formats::decode_hud_sprite(read_resource(
                                     dat_file, index, 208U + d, 4096U, "HUD digit"));
                             }
+                            hud_bz_label = formats::decode_hud_sprite(
+                                read_resource(dat_file, index, 252U, 4096U, "HUD label"));
                         } catch (const std::exception&) {
+                            hud_bz_label.reset();
                             hud_big_digits = {};
                             hud_small_digits = {};
                         }
@@ -1385,7 +1389,14 @@ int run(const Options& options) {
                     const auto best_text = simulation::format_original_race_time(0);
                     char best_line[24];
                     std::snprintf(best_line, sizeof best_line, "BZ:%s", best_text.data());
-                    draw_hud_string(483, 20, 10.0, 1.9, 2.0, best_line, hud_small_digits);
+                    if (hud_bz_label) {
+                        render::hud_draw_sprite(composited_raster_pixels, rw, rh, 483, 21,
+                                                *hud_bz_label, 255, 255, 255);
+                        draw_hud_string(483 + static_cast<long>(hud_bz_label->width) + 2, 20, 10.0,
+                                        1.9, 2.0, best_text.data(), hud_small_digits);
+                    } else {
+                        draw_hud_string(483, 20, 10.0, 1.9, 2.0, best_line, hud_small_digits);
+                    }
                     draw_hud_string(501, 38, 12.0, 2.2, 2.9, time_text.data(), hud_small_digits);
                 }
                 if (hud_explosion_age >= 0) {

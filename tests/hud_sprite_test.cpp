@@ -47,6 +47,12 @@ int main() {
             f.seekg(o); f.read(reinterpret_cast<char*>(v.data()), l);
             return v;
         };
+        const auto bz = decode_hud_sprite(entry(252));  // German `BZ:` banner
+        CHECK(bz.has_value());
+        if (bz) { CHECK(bz->width == 21U && bz->height == 15U); }
+        const auto last_lap = decode_hud_sprite(entry(233));  // `Last Lap!`
+        CHECK(last_lap.has_value());
+        if (last_lap) { CHECK(last_lap->width == 99U && last_lap->height == 25U); }
         for (std::size_t id = 198; id <= 217; ++id) {
             const auto sprite = decode_hud_sprite(entry(id));
             CHECK(sprite.has_value());

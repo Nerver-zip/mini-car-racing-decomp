@@ -772,3 +772,9 @@ Follow-up 6 (resources 218..225): decoded with the same reading they are two-let
 (for example `LAST`), not of the `LAP` or `BZ:` labels, and none is a colon. The `LAP`, `BZ` and colon
 glyph sprites are therefore still unlocated (the HUD keeps 5x7 placeholders for them), and the
 explosion sprites are not in resources 198..225 either.
+
+Follow-up 7 (banners, observed): resources 233..252 are the HUD event banners in English and German
+(`Last Lap!`, `Wrong Way!`, `False Start!`/`Fehlstart!`, `Armor up!`, `Lapping Bonus!`, ...) with a
+second header layout; resource 252 is the `BZ:` label seen in the screenshot HUD. Native now draws the
+original `BZ:` sprite; the colon between digit groups, `LAP` and the event-to-banner mapping are
+still unlocated or untraced.
