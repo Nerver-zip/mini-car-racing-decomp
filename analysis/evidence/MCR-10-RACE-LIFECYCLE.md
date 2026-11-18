@@ -757,3 +757,11 @@ Treating each pair as an 8-pixel bitmask at pixel `x` (either bit order) gives r
 scrambled shapes, so the pair semantics (probably a sub-pixel or two-layer coverage code like the
 minimap mask) remain **undecoded**. Mapping a glyph resource id to each character and the on-screen
 string layout was not done either; the 5x7 placeholder stays until the pair semantics are known.
+
+Follow-up 5 (HUD digit sprites decoded): `FUN_0043f760` is the alpha-run sprite blit; with its word
+reading (`x`, `alpha << 5 | run - 1`) resources 198..207 (large) and 208..217 (small) render as clean
+italic digits 0..9 (see `formats/ASPHALT-DUELL-HUD-SPRITE.md`; the row table starts at word 3, word 2
+is unexplained). Native now draws the HUD lap number and both time lines with these sprites when the
+local DAT is present (checked visually against an original screenshot: the italic digit shapes match;
+pitch, size and colon/letter glyphs are still placeholders). The explosion sprites were not among
+resources 198..225.

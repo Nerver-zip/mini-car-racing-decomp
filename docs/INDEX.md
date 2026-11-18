@@ -79,6 +79,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [formats/README.md](../formats/README.md) | Format overview. |
 | [formats/DATFILE.md](../formats/DATFILE.md) | `datfile.dat` index specification. |
 | [formats/RESOURCE139.md](../formats/RESOURCE139.md) | Resource 139 structure. |
+| [formats/ASPHALT-DUELL-HUD-SPRITE.md](../formats/ASPHALT-DUELL-HUD-SPRITE.md) | Race-HUD digit/word sprites (DAT resources 198..225). |
 | [formats/ASPHALT-DUELL-SYSTEM-FONT.md](../formats/ASPHALT-DUELL-SYSTEM-FONT.md) | System bitmap font resources (GDATA CGSYSTEMFONT6/8). |
 | [formats/ASPHALT-DUELL-RECORD-CHAIN.md](../formats/ASPHALT-DUELL-RECORD-CHAIN.md) | Variable-step record chain. |
 | [formats/ASPHALT-DUELL-MESH-PAYLOAD.md](../formats/ASPHALT-DUELL-MESH-PAYLOAD.md) | Mode resource payload read by `FUN_00417ae0`. |

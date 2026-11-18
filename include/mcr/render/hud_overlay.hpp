@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/formats/asphalt_duell_hud_sprite.hpp"
 #include "mcr/formats/asphalt_duell_minimap.hpp"
 
 #include <algorithm>
@@ -82,6 +83,30 @@ inline long hud_draw_text(std::vector<std::uint16_t>& pixels, std::size_t width,
         pen += advance;
     }
     return static_cast<long>(pen);
+}
+
+// Blends an original HUD sprite (coverage 0..8) into an RGB565 raster at (x, y): the colour
+// weight is coverage / 8 over the existing pixel (FUN_0043f760).
+inline void hud_draw_sprite(std::vector<std::uint16_t>& pixels, std::size_t width,
+                            std::size_t height, long x, long y,
+                            const formats::HudSprite& sprite, std::uint8_t r, std::uint8_t g,
+                            std::uint8_t b) {
+    for (std::uint32_t row = 0; row < sprite.height; ++row) {
+        for (std::uint32_t col = 0; col < sprite.width; ++col) {
+            const unsigned cov = sprite.coverage[static_cast<std::size_t>(row) * sprite.width + col];
+            if (cov == 0U) continue;
+            const long px = x + static_cast<long>(col);
+            const long py = y + static_cast<long>(row);
+            if (px < 0 || py < 0 || static_cast<std::size_t>(px) >= width ||
+                static_cast<std::size_t>(py) >= height) continue;
+            auto& dst = pixels[static_cast<std::size_t>(py) * width + static_cast<std::size_t>(px)];
+            const unsigned dr = (dst >> 11) & 31U, dg = (dst >> 5) & 63U, db = dst & 31U;
+            const unsigned nr = (dr * (8U - cov) + (r >> 3) * cov) / 8U;
+            const unsigned ng = (dg * (8U - cov) + (g >> 2) * cov) / 8U;
+            const unsigned nb = (db * (8U - cov) + (b >> 3) * cov) / 8U;
+            dst = static_cast<std::uint16_t>((nr << 11) | (ng << 5) | nb);
+        }
+    }
 }
 
 // Blits the decoded minimap outline (one pixel per non-empty mask pixel) with its

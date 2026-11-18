@@ -1056,6 +1056,10 @@ int run(const Options& options) {
         int hud_lap{1};
         std::int32_t hud_time_ticks{};
         std::optional<formats::CourseMinimapMask> hud_minimap;
+        // Original HUD digit sprites (DAT resources 198..207 large, 208..217 small).
+        std::array<std::optional<formats::HudSprite>, 10> hud_big_digits;
+        std::array<std::optional<formats::HudSprite>, 10> hud_small_digits;
+        bool hud_sprites_tried = false;
         if (const char* forced = std::getenv("MCR_DEBUG_FORCE_LAMPS")) {
             hud_lamps = static_cast<std::uint8_t>(std::atoi(forced));  // QA aid only
         }
@@ -1308,6 +1312,20 @@ int run(const Options& options) {
                         "skid raster records could not be composited into the course image");
                 }
                 if (hud_active) {
+                    if (!hud_sprites_tried) {
+                        hud_sprites_tried = true;
+                        try {
+                            for (std::size_t d = 0; d < 10U; ++d) {
+                                hud_big_digits[d] = formats::decode_hud_sprite(read_resource(
+                                    dat_file, index, 198U + d, 4096U, "HUD digit"));
+                                hud_small_digits[d] = formats::decode_hud_sprite(read_resource(
+                                    dat_file, index, 208U + d, 4096U, "HUD digit"));
+                            }
+                        } catch (const std::exception&) {
+                            hud_big_digits = {};
+                            hud_small_digits = {};
+                        }
+                    }
                     if (!hud_minimap) {
                         hud_minimap = formats::decode_course_minimap_mask(
                             course.payload.minimap_rle_bytes());
@@ -1319,12 +1337,32 @@ int run(const Options& options) {
                     // 640x460 race screenshot: "LAP" 10,2 .. ~36,16, the lap number
                     // 40,1 .. 58,34, minimap canvas from 15,15 (108 px wide, content
                     // to y = 137), best time 483..592 (y 20..), running time 501..597.
+                    // Draws `text`; digits use the original sprites when they decoded, the rest
+                    // (letters, colons) stays on the 5x7 placeholder glyphs.
+                    const auto draw_hud_string = [&](long px, long py, double pitch, double sx,
+                                                     double sy, std::string_view text,
+                                                     const auto& digits) {
+                        double pen = static_cast<double>(px);
+                        for (const char ch : text) {
+                            if (ch >= '0' && ch <= '9' && digits[static_cast<std::size_t>(ch - '0')]) {
+                                render::hud_draw_sprite(composited_raster_pixels, rw, rh,
+                                                        static_cast<long>(pen), py,
+                                                        *digits[static_cast<std::size_t>(ch - '0')],
+                                                        255, 255, 255);
+                            } else {
+                                const char one[2] = {ch, '\0'};
+                                render::hud_draw_text(composited_raster_pixels, rw, rh,
+                                                      static_cast<long>(pen), py, sx, sy, pitch,
+                                                      one, white);
+                            }
+                            pen += pitch;
+                        }
+                    };
                     char lap_digit[8];
                     std::snprintf(lap_digit, sizeof lap_digit, "%d", hud_lap);
                     render::hud_draw_text(composited_raster_pixels, rw, rh, 10, 3, 1.4, 2.0,
                                           8.5, "LAP", white);
-                    render::hud_draw_text(composited_raster_pixels, rw, rh, 40, 1, 3.6, 4.7,
-                                          19.0, lap_digit, white);
+                    draw_hud_string(40, 1, 19.0, 3.6, 4.7, lap_digit, hud_big_digits);
                     if (hud_minimap) {
                         const double msx = 108.0 / hud_minimap->width;
                         const double msy = 122.0 / hud_minimap->height;
@@ -1347,10 +1385,8 @@ int run(const Options& options) {
                     const auto best_text = simulation::format_original_race_time(0);
                     char best_line[24];
                     std::snprintf(best_line, sizeof best_line, "BZ:%s", best_text.data());
-                    render::hud_draw_text(composited_raster_pixels, rw, rh, 483, 20, 1.9, 2.0,
-                                          10.0, best_line, white);
-                    render::hud_draw_text(composited_raster_pixels, rw, rh, 501, 38, 2.2, 2.9,
-                                          12.0, time_text.data(), white);
+                    draw_hud_string(483, 20, 10.0, 1.9, 2.0, best_line, hud_small_digits);
+                    draw_hud_string(501, 38, 12.0, 2.2, 2.9, time_text.data(), hud_small_digits);
                 }
                 if (hud_explosion_age >= 0) {
                     const auto offsets = course_camera_offsets();

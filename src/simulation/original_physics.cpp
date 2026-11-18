@@ -27,13 +27,6 @@ constexpr std::size_t kMaxCollectedFaces = 400U;
 constexpr std::uint32_t kOriginalSkidReplacementRange = 4000U;
 constexpr std::uint32_t kOriginalRandomMaximum = 0x7fffU;
 
-[[nodiscard]] double wrap_two_pi(double angle) noexcept {
-    double wrapped = std::fmod(angle, kTwoPi);
-    if (wrapped < 0.0) {
-        wrapped += kTwoPi;
-    }
-    return wrapped;
-}
 
 [[nodiscard]] std::int32_t wrap_add_i32(
     std::int32_t left, std::int32_t right) noexcept {
