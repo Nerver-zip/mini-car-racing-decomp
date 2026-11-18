@@ -542,3 +542,16 @@ steering 2.4x too weak and produced a route that missed the record, which expose
 requirement. The same planner reaches the other hazard types (course 23 record 0 for
 oil); courses 7 (record 0), 22, 29 and 33 had no damage-free route to their type-1
 records.
+
+
+### Type-5 direction rule verified for positive and zero steering (course 32, planner routes)
+
+`mcr_hazard_planner ... 32 2 5 0 pos|zero` (with `PLANNER_ALLOW_DAMAGE=1
+PLANNER_DEPTH=260`) produced two 780-tick routes to the type-5 record at (0.0487,
+7.8572) whose first overlapping tick has positive smoothed steering (`pos`) or exactly
+zero steering (`zero`) (`analysis/raw/qa-harness/spin-c32-pos`, `spin-c32-zero`). Original:
+`steer_smoothed` is forced to +1.0 after contact in the `pos` run and to -1.0 in the
+`zero` run (the `ftol(forward.x * 65536)` parity branch of `FUN_0040efd0`), reverting to
+0 when the record is left. Native matches both runs completely (pose, speed and yaw;
+peak position error 3.5e-4 at tick 604). Together with the negative-steering run
+(`haz-c32-t5`) all three direction branches are verified for this record.

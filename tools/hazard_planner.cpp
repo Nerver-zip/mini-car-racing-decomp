@@ -14,10 +14,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <variant>
+#include <string>
 #include <vector>
 
 using namespace mcr;
@@ -38,6 +40,9 @@ int main(int argc, char** argv) {
     const std::size_t model_index = std::stoul(argv[3]);
     const unsigned want_type = static_cast<unsigned>(std::stoul(argv[4]));
     const std::size_t which = argc > 5 ? std::stoul(argv[5]) : 0;
+    // Optional 6th argument for type 5: require the steering at the first overlapping tick to be
+    // `pos`, `neg` or `zero` (selects the FUN_0040efd0 direction branch).
+    const std::string want_steer = argc > 6 ? argv[6] : "";
     std::ifstream s(argv[1], std::ios::binary);
     std::array<std::byte, formats::datfile_index_size> ib{};
     s.read(reinterpret_cast<char*>(ib.data()), static_cast<std::streamsize>(ib.size()));
@@ -67,7 +72,8 @@ int main(int argc, char** argv) {
     const std::array<std::array<float, 2>, 6> macros{{{-1, 1}, {0, 1}, {1, 1}, {-1, 0}, {0, 0}, {1, 0}}};
     std::vector<Node> beam; beam.push_back(Node{*start, {}, 0.0});
     const std::size_t width = 400;
-    for (int depth = 0; depth < 120; ++depth) {
+    const int max_depth = std::getenv("PLANNER_DEPTH") ? std::atoi(std::getenv("PLANNER_DEPTH")) : 120;
+    for (int depth = 0; depth < max_depth; ++depth) {
         std::vector<Node> next;
         for (const auto& n : beam) {
             for (std::size_t a = 0; a < macros.size(); ++a) {
@@ -77,10 +83,18 @@ int main(int argc, char** argv) {
                 for (int t = 0; t < 6; ++t) {
                     if (!simulation::step_original_vehicle(c.st, {macros[a][0], macros[a][1], 0U}, params, clean, nullptr, true)) { bad = true; break; }
                     if (want_type == 1 && c.st.glue_active) hit = true;
-                    if (want_type == 5 && c.st.spin_active) hit = true;
+                    if (want_type == 5 && c.st.spin_active && !c.st.spin_prev) {
+                        // first overlapping tick: spin_dir was just chosen from ctrl_steer
+                        if (want_steer.empty() ||
+                            (want_steer == "pos" && c.st.spin_dir > 0.0F && c.st.ctrl_steer > 0.0F) ||
+                            (want_steer == "neg" && c.st.spin_dir < 0.0F && c.st.ctrl_steer < 0.0F) ||
+                            (want_steer == "zero" && c.st.ctrl_steer == 0.0F)) {
+                            hit = true;
+                        }
+                    }
                     if (want_type == 0 && c.st.recovery_timer > 0) hit = true;
                 }
-                if (bad || c.st.current_health < n.st.current_health || c.st.current_health < 0) continue;  // no damage allowed
+                if (bad || c.st.current_health < 0 || (!std::getenv("PLANNER_ALLOW_DAMAGE") && c.st.current_health < n.st.current_health)) continue;  // no damage unless PLANNER_ALLOW_DAMAGE
                 c.acts.push_back(static_cast<std::uint8_t>(a));
                 const double d = std::hypot(c.st.pos_x - tgt.x, c.st.pos_y - tgt.y);
                 c.score = d;
