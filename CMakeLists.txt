@@ -216,6 +216,16 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME course-minimap COMMAND mcr_course_minimap_tests)
 
+    add_executable(mcr_system_font_tests tests/system_font_test.cpp)
+    target_link_libraries(mcr_system_font_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_system_font_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_system_font_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME system-font COMMAND mcr_system_font_tests
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
     add_executable(mcr_time_trial_session_tests
       tests/time_trial_session_test.cpp)
     target_link_libraries(mcr_time_trial_session_tests

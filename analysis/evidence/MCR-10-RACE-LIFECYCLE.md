@@ -700,3 +700,14 @@ of the mask `+0xa1c` and a 360-tick timer at `+0xa20 + 4n`; the timers are decre
 bit 3 forces steering to -1. Native does not model `+0xa1c` (no course record in the verified
 set produces it). Course hazard records (types 0, 1, 2, 5) are converted through definitions 6, 7, 8, 12 to kinds 10..13 only (`FUN_0040f060`, above) and types 3/4 never become objects, so kinds 0..2 are not course-placed; whether other code spawns them during a Time Trial race is not traced. The earlier
 "mine" label from the previous session may refer to kind 1, but that is not established.
+
+
+### HUD font search (partial result)
+
+The only font resources in the executable are the PE `GDATA` resources `CGSYSTEMFONT6/8`,
+decoded in `formats/ASPHALT-DUELL-SYSTEM-FONT.md` (4-bit antialiased, 8-10 px digits). They are
+not the large italic race-HUD digits seen in the original screenshot, and `datfile.dat` contains
+no `FONT` string, so the HUD digit glyphs are still unlocated (probably sprite frames in a DAT
+resource). The 5x7 placeholder in `hud_overlay.hpp` therefore stays; the HUD time string itself
+is formatted by `0x405bd9` (`%02d:%02d:%02d`) and sent to a UI text widget via `FUN_00428e00`
+(ids `0x520`, `0x521`), which suggests the race HUD may render through the UI layer.
