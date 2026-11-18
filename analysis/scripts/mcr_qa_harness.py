@@ -23,21 +23,28 @@ from analysis.qa_harness.interactive import (
     step_session,
     stop_session,
 )
-from analysis.qa_harness.native_adapter import run_native_replay
+from analysis.qa_harness.native_adapter import (
+    discover_native_viewer,
+    probe_native_capabilities,
+    run_native_replay,
+)
 from analysis.qa_harness.scenario import (
     PRESETS,
     build_zeitfahren_clicks,
     resolve_scenario,
     scenario_to_mcrtrace,
+    scenario_to_original_replay,
     summary_dict,
     write_shim_config,
 )
 from analysis.qa_harness.telemetry import (
+    classify_original_run,
     export_csv,
     export_jsonl,
     filter_sim_records,
     load_telemetry_bin,
     telemetry_to_mcrtrace,
+    telemetry_to_original_replay,
 )
 
 RUNNER_SCRIPT = REPO_ROOT / "analysis" / "scripts" / "run-mcr03-wine.sh"
@@ -128,12 +135,39 @@ def capture_original_run(
 
     all_recs = load_telemetry_bin(telem_bin)
     sim_recs = filter_sim_records(all_recs)
+    if len(sim_recs) != sc.max_sim_ticks:
+        raise RuntimeError(
+            f"Truncated Original telemetry in {telem_bin}: "
+            f"got {len(sim_recs)} sim ticks, expected {sc.max_sim_ticks}"
+        )
+    run_status = classify_original_run(all_recs)
+    if run_status["false_start_detected"] and not sc.allow_false_start:
+        raise RuntimeError(
+            "Pre-green false start detected during non-false-start Original capture "
+            f"(sim_tick={run_status['false_start_sim_tick']}, "
+            f"call_seq={run_status['false_start_call_seq']}); check shim countdown gating"
+        )
+
     export_csv(all_recs, out_dir / "telemetry_all.csv")
     export_csv(sim_recs, out_dir / "telemetry.csv")
     export_jsonl(sim_recs, out_dir / "telemetry.jsonl")
     (out_dir / "replay.mcrtrace").write_text(
         telemetry_to_mcrtrace(sim_recs), encoding="utf-8"
     )
+    orig_replay_path: Path | None = None
+    default_dat = REPO_ROOT / "extracted" / "asphalt-duell" / "datfile.dat"
+    if default_dat.is_file():
+        orig_replay_path = out_dir / "original_replay.mcrtrace"
+        orig_replay_path.write_text(
+            telemetry_to_original_replay(
+                sim_recs,
+                dat_source=default_dat,
+                course=sc.course,
+                model=sc.model,
+                variant=sc.variant,
+            ),
+            encoding="utf-8",
+        )
 
     png_dir = out_dir / "frames"
     png_dir.mkdir(parents=True, exist_ok=True)
@@ -145,6 +179,7 @@ def capture_original_run(
 
     manifest = {
         "scenario": summary_dict(sc),
+        "run_status": run_status,
         "shim_dll": str(dll_path),
         "shim_sha256": sha256_file(dll_path),
         "total_records": len(all_recs),
@@ -154,6 +189,7 @@ def capture_original_run(
         "telemetry_bin": str(telem_bin),
         "telemetry_csv": str(out_dir / "telemetry.csv"),
         "mcrtrace": str(out_dir / "replay.mcrtrace"),
+        "original_replay": str(orig_replay_path) if orig_replay_path else None,
     }
     (out_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
@@ -212,6 +248,7 @@ def cmd_capture_original(args: argparse.Namespace) -> int:
 def cmd_run_native(args: argparse.Namespace) -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     cap_ticks: list[int] = []
+    eff_dat = args.dat or (REPO_ROOT / "extracted" / "asphalt-duell" / "datfile.dat")
     if args.mcrtrace is not None:
         trace_path = args.mcrtrace
         course = 0 if args.course is None else args.course
@@ -224,10 +261,23 @@ def cmd_run_native(args: argparse.Namespace) -> int:
             model=args.model,
             variant=args.variant,
         )
-        trace_path = args.out_dir / "replay.mcrtrace"
-        trace_path.write_text(scenario_to_mcrtrace(sc), encoding="utf-8")
         course, model, variant = sc.course, sc.model, sc.variant
         cap_ticks = [t + 1 for t in sc.capture_ticks]
+        caps = probe_native_capabilities(discover_native_viewer(args.viewer))
+        use_original_trace = (
+            args.native_backend != "mcr09"
+            and caps.supports_original_drive_replay
+            and eff_dat.is_file()
+        )
+        if use_original_trace:
+            trace_path = args.out_dir / "original_replay.mcrtrace"
+            trace_path.write_text(
+                scenario_to_original_replay(sc, dat_source=eff_dat),
+                encoding="utf-8",
+            )
+        else:
+            trace_path = args.out_dir / "replay.mcrtrace"
+            trace_path.write_text(scenario_to_mcrtrace(sc), encoding="utf-8")
 
     if args.capture_ticks:
         cap_ticks = [int(tok) for tok in args.capture_ticks.split(",") if tok.strip()]
@@ -241,9 +291,11 @@ def cmd_run_native(args: argparse.Namespace) -> int:
         capture_ticks=cap_ticks,
         viewer_path=args.viewer,
         dat_path=args.dat,
+        backend=args.native_backend,
     )
     summary = {
         "mode": res.mode,
+        "schema": res.schema,
         "note": res.note,
         "viewer": str(res.viewer_path),
         "mcrtrace": str(res.mcrtrace_path),
@@ -264,6 +316,8 @@ def cmd_compare(args: argparse.Namespace) -> int:
         course = int(sc_meta.get("course", 0)) if args.course is None else args.course
         model = int(sc_meta.get("model", 2)) if args.model is None else args.model
         variant = int(sc_meta.get("variant", 8)) if args.variant is None else args.variant
+        expected_ticks = int(sc_meta["max_sim_ticks"]) if "max_sim_ticks" in sc_meta else None
+        allow_false_start = bool(args.allow_false_start or sc_meta.get("allow_false_start", False))
     else:
         orig_dir = args.out_dir / "original"
         manifest = capture_original_run(
@@ -282,13 +336,36 @@ def cmd_compare(args: argparse.Namespace) -> int:
         course = int(sc_meta["course"])
         model = int(sc_meta["model"])
         variant = int(sc_meta["variant"])
+        expected_ticks = int(sc_meta["max_sim_ticks"])
+        allow_false_start = bool(args.allow_false_start or sc_meta.get("allow_false_start", False))
 
     all_recs = load_telemetry_bin(telem_bin)
     sim_recs = filter_sim_records(all_recs)
     native_dir = args.out_dir / "native"
     native_dir.mkdir(parents=True, exist_ok=True)
-    trace_path = args.out_dir / "aligned_replay.mcrtrace"
-    trace_path.write_text(telemetry_to_mcrtrace(sim_recs), encoding="utf-8")
+
+    eff_dat = args.dat or (REPO_ROOT / "extracted" / "asphalt-duell" / "datfile.dat")
+    caps = probe_native_capabilities(discover_native_viewer(args.viewer))
+    use_original_trace = (
+        args.native_backend != "mcr09"
+        and caps.supports_original_drive_replay
+        and eff_dat.is_file()
+    )
+    if use_original_trace:
+        trace_path = args.out_dir / "aligned_original_replay.mcrtrace"
+        trace_path.write_text(
+            telemetry_to_original_replay(
+                sim_recs,
+                dat_source=eff_dat,
+                course=course,
+                model=model,
+                variant=variant,
+            ),
+            encoding="utf-8",
+        )
+    else:
+        trace_path = args.out_dir / "aligned_replay.mcrtrace"
+        trace_path.write_text(telemetry_to_mcrtrace(sim_recs), encoding="utf-8")
 
     orig_cap_ticks: list[int] = []
     if orig_frames_dir.is_dir():
@@ -308,6 +385,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
         capture_ticks=native_cap_ticks,
         viewer_path=args.viewer,
         dat_path=args.dat,
+        backend=args.native_backend,
     )
     tols = {
         "planar_rel_dist": args.pos_tol,
@@ -324,7 +402,11 @@ def cmd_compare(args: argparse.Namespace) -> int:
         out_dir=args.out_dir,
         tolerances=tols,
         native_mode=nat.mode,
+        native_schema=nat.schema,
         native_note=nat.note,
+        expected_ticks=expected_ticks,
+        all_original_records=all_recs,
+        allow_false_start=allow_false_start,
     )
     print(json.dumps(report, indent=2))
     return 0
@@ -352,6 +434,8 @@ def cmd_play(args: argparse.Namespace) -> int:
             ticks=args.ticks,
             keys=args.keys,
             compare_native=args.compare_native,
+            native_backend=args.native_backend,
+            allow_false_start=args.allow_false_start,
             step_timeout_s=args.step_timeout,
         )
     elif args.play_cmd == "stop":
@@ -395,6 +479,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_nat.add_argument("--capture-ticks", default="")
     p_nat.add_argument("--viewer", type=Path, default=None)
     p_nat.add_argument("--dat", type=Path, default=None)
+    p_nat.add_argument(
+        "--native-backend",
+        choices=("auto", "original", "mcr09"),
+        default="auto",
+        help="Select Native replay backend (auto prefers MCR-10 --original-drive-replay when available)",
+    )
     p_nat.set_defaults(func=cmd_run_native)
 
     p_cmp = sub.add_parser("compare", help="Compare Original Wine telemetry+frames against Native")
@@ -409,6 +499,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_cmp.add_argument("--rebuild-shim", action="store_true")
     p_cmp.add_argument("--viewer", type=Path, default=None)
     p_cmp.add_argument("--dat", type=Path, default=None)
+    p_cmp.add_argument(
+        "--native-backend",
+        choices=("auto", "original", "mcr09"),
+        default="auto",
+        help="Select Native replay backend (auto prefers MCR-10 --original-drive-replay when available)",
+    )
+    p_cmp.add_argument(
+        "--allow-false-start",
+        action="store_true",
+        help="Allow comparing telemetry that triggered a pre-green false start instead of failing closed",
+    )
     p_cmp.add_argument("--pos-tol", type=float, default=0.05)
     p_cmp.add_argument("--speed-tol", type=float, default=0.10)
     p_cmp.add_argument("--yaw-tol", type=float, default=0.02)
@@ -439,6 +540,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_pstep.add_argument("--ticks", type=int, default=60)
     p_pstep.add_argument("--keys", default="")
     p_pstep.add_argument("--compare-native", action="store_true")
+    p_pstep.add_argument("--native-backend", choices=("auto", "original", "mcr09"), default="auto")
+    p_pstep.add_argument("--allow-false-start", action="store_true")
     p_pstep.add_argument("--step-timeout", type=float, default=60.0)
     p_pstep.set_defaults(func=cmd_play)
 

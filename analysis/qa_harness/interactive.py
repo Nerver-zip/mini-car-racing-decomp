@@ -12,7 +12,13 @@ from pathlib import Path
 from .comparator import compare_runs, ppm_to_png
 from .native_adapter import run_native_replay
 from .scenario import build_zeitfahren_clicks, write_shim_config
-from .telemetry import filter_sim_records, load_telemetry_bin, names_to_mask, telemetry_to_mcrtrace
+from .telemetry import (
+    filter_sim_records,
+    load_telemetry_bin,
+    names_to_mask,
+    telemetry_to_mcrtrace,
+    telemetry_to_original_replay,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNNER_SCRIPT = REPO_ROOT / "analysis" / "scripts" / "run-mcr03-wine.sh"
@@ -229,6 +235,8 @@ def step_session(
     ticks: int,
     keys: str = "",
     compare_native: bool = False,
+    native_backend: str = "auto",
+    allow_false_start: bool = False,
     step_timeout_s: float = 60.0,
 ) -> dict:
     meta = load_session_meta(session_dir)
@@ -262,22 +270,42 @@ def step_session(
 
     diff_summary = None
     if compare_native and (qa_io_dir / "telemetry.bin").is_file():
-        sim_recs = filter_sim_records(load_telemetry_bin(qa_io_dir / "telemetry.bin"))
+        all_recs = load_telemetry_bin(qa_io_dir / "telemetry.bin")
+        sim_recs = filter_sim_records(all_recs)
         if sim_recs:
             step_cmp_dir = session_dir / f"compare_seq_{next_seq:04d}"
             step_cmp_dir.mkdir(parents=True, exist_ok=True)
-            trace_path = step_cmp_dir / "replay.mcrtrace"
-            trace_path.write_text(telemetry_to_mcrtrace(sim_recs), encoding="utf-8")
+            course = int(meta["course"])
+            model = int(meta["model"])
+            variant = int(meta["variant"])
+            dat_path = REPO_ROOT / "extracted" / "asphalt-duell" / "datfile.dat"
+            if dat_path.is_file():
+                trace_path = step_cmp_dir / "replay_original.mcrtrace"
+                trace_path.write_text(
+                    telemetry_to_original_replay(
+                        sim_recs,
+                        dat_source=dat_path,
+                        course=course,
+                        model=model,
+                        variant=variant,
+                    ),
+                    encoding="utf-8",
+                )
+            else:
+                trace_path = step_cmp_dir / "replay.mcrtrace"
+                trace_path.write_text(telemetry_to_mcrtrace(sim_recs), encoding="utf-8")
             cap_ticks = [sim_tick_int] if sim_tick_int is not None else []
             viewer = Path(meta["viewer_path"]) if meta.get("viewer_path") else None
             nat = run_native_replay(
                 trace_path,
                 step_cmp_dir / "native",
-                course=int(meta["course"]),
-                model=int(meta["model"]),
-                variant=int(meta["variant"]),
+                course=course,
+                model=model,
+                variant=variant,
                 capture_ticks=[t + 1 for t in cap_ticks],
                 viewer_path=viewer,
+                dat_path=dat_path if dat_path.is_file() else None,
+                backend=native_backend,
             )
             diff_summary = compare_runs(
                 sim_recs,
@@ -286,7 +314,11 @@ def step_session(
                 native_frames_dir=step_cmp_dir / "native" / "frames",
                 out_dir=step_cmp_dir,
                 native_mode=nat.mode,
+                native_schema=nat.schema,
                 native_note=nat.note,
+                expected_ticks=len(sim_recs),
+                all_original_records=all_recs,
+                allow_false_start=allow_false_start,
             )
 
     return {

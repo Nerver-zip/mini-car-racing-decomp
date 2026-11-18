@@ -105,6 +105,7 @@ typedef char* LPSTR;
 #define OFF_CAR_GRIP_STATE       0x008B4U
 #define OFF_CAR_GRIP_PREV        0x008B5U
 #define OFF_CAR_INV_HZ           0x008B8U
+#define OFF_CAR_CROSSED_START    0x00AD1U
 #define OFF_CAR_SKID_PHASES      0x00B31U
 #define OFF_CAR_GROUND_FACE_IDX  0x00B64U
 #define OFF_CAR_THROT_TARGET     0x00B78U
@@ -347,6 +348,7 @@ static uint32_t g_render_stride = 1U;
 static uint32_t g_capture_every = 0U;
 static uint32_t g_exit_on_done = 1U;
 static uint32_t g_pause_at_start = 1U;
+static uint32_t g_allow_false_start = 0U;
 
 static QaKeySpan g_key_spans[MAX_KEY_SPANS];
 static uint32_t  g_num_key_spans = 0U;
@@ -444,10 +446,9 @@ static uint32_t ms_for_tick(uint32_t tick) {
 }
 
 static int is_countdown_frozen(const uint8_t* coord) {
-    if (!coord) return 0;
-    int32_t race_type = rd_i32(coord, OFF_COORD_RACE_TYPE);
+    if (!coord || g_allow_false_start != 0U) return 0;
     int32_t stage = rd_i32(coord, OFF_COORD_COUNTDOWN);
-    return (race_type == 2 && stage >= 0 && stage < 3) ? 1 : 0;
+    return (stage >= 0 && stage < 3) ? 1 : 0;
 }
 
 static uint8_t lookup_batch_mask(uint32_t sim_tick) {
@@ -498,6 +499,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_exit_on_done = parse_u32(val, 0);
     } else if (c_streq(key, "PAUSE_AT_START")) {
         g_pause_at_start = parse_u32(val, 0);
+    } else if (c_streq(key, "ALLOW_FALSE_START")) {
+        g_allow_false_start = parse_u32(val, 0);
     } else if (c_streq(key, "CAPTURE")) {
         if (g_num_capture_ticks < MAX_CAPTURE_TICKS) {
             g_capture_ticks[g_num_capture_ticks++] = parse_u32(val, 0);
@@ -762,6 +765,11 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
     if (g_captured_this_step) flags |= QA_FLAG_FRAME_CAPTURED;
     if (g_mode == QA_MODE_INTERACTIVE) flags |= QA_FLAG_INTERACTIVE;
     if (rec.sliding != 0) flags |= QA_FLAG_SLIDING;
+    if (rec.countdown_stage >= 0 && rec.countdown_stage <= 2 &&
+        rd_u8(car, OFF_CAR_CROSSED_START) != 0U &&
+        rd_u8(car, OFF_CAR_ACTIVE) == 0U) {
+        flags |= QA_FLAG_FALSE_START;
+    }
     rec.flags = flags;
 
     g_last_record = rec;

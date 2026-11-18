@@ -23,11 +23,18 @@ feature branch.
 ## 2. Capture Canonical Original Ground Truth Once
 
 - Pick or author a scenario targeting the failing behavior (or drive interactively
-  with `agent-race-play` to capture edge cases).
+  with `agent-race-play` to capture edge cases). Driving scenarios gate inputs
+  until green light (`countdown_stage >= 3`); use `--scenario false_start` (or
+  `--allow-false-start` on `compare`) when intentionally probing jump starts.
 - Run `capture-original` or `compare` with `--iso /mnt/asphalt` into an ignored
   directory under `analysis/raw/qa-harness/<topic>/`.
-- Record which fields in `telemetry.csv` or pixels in `frames/frame_*.png`
-  confirm the target behavior in the original game.
+- Record which fields in `telemetry.csv` (`planar_vx`/`planar_vy` match world
+  velocity `OriginalVehicleState.vel_x`/`vel_y`, while `vel_x..z` track camera
+  smoothing) or pixels in `frames/frame_*.png` confirm the target behavior in
+  the original game.
+- Remember the steering sign convention: `Original` and `MCR-10`
+  (`MCR-ORIGINAL-REPLAY 1 1`) use `-1.0 = left`, `+1.0 = right`, whereas legacy
+  `MCR-09` (`MCRTRACE,2,1`) uses `+1.0 = left`, `-1.0 = right`.
 
 ## 3. Reconstruct in Portable C++
 

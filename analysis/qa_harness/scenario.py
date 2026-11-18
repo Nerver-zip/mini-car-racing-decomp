@@ -6,7 +6,17 @@ import dataclasses
 import json
 from pathlib import Path
 
-from .telemetry import KEY_BITS, mask_to_names, mask_to_vehicle_input, names_to_mask, serialize_mcrtrace
+from .telemetry import (
+    KEY_BITS,
+    compute_original_initial_state_and_digest,
+    compute_original_vehicle_parameters,
+    mask_to_names,
+    mask_to_original_input,
+    mask_to_vehicle_input,
+    names_to_mask,
+    serialize_mcrtrace,
+    serialize_original_replay,
+)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -28,6 +38,7 @@ class Scenario:
     course: int = 0
     model: int = 2
     variant: int = 8
+    allow_false_start: bool = False
 
 
 PRESETS: dict[str, Scenario] = {
@@ -78,6 +89,14 @@ PRESETS: dict[str, Scenario] = {
         ),
         capture_ticks=(0, 119, 180, 299),
     ),
+    "false_start": Scenario(
+        name="false_start",
+        description="Intentional pre-green throttle false-start probe (ALLOW_FALSE_START=1) to verify jump-start penalty.",
+        max_sim_ticks=120,
+        spans=(KeySpan(0, 120, names_to_mask("up")),),
+        capture_ticks=(0, 36, 119),
+        allow_false_start=True,
+    ),
 }
 
 
@@ -102,6 +121,7 @@ def load_scenario_file(path: Path) -> Scenario:
         course=int(raw.get("course", 0)),
         model=int(raw.get("model", 2)),
         variant=int(raw.get("variant", 8)),
+        allow_false_start=bool(raw.get("allow_false_start", False)),
     )
 
 
@@ -139,15 +159,21 @@ def write_shim_config(
     max_total_steps: int = 8000,
     pause_at_start: bool = True,
 ) -> None:
+    effective_total = max(
+        max_total_steps,
+        (scenario.max_sim_ticks + 1000) if scenario is not None else max_total_steps,
+    )
     lines = [
         f"MODE={mode}",
-        f"MAX_TOTAL_STEPS={max_total_steps}",
+        f"MAX_TOTAL_STEPS={effective_total}",
         "EXIT_ON_DONE=1",
     ]
     if scenario is not None and mode == "batch":
         effective_stride = render_stride if render_stride > 1 else scenario.render_stride
         lines.append(f"MAX_SIM_TICKS={scenario.max_sim_ticks}")
         lines.append(f"RENDER_STRIDE={effective_stride}")
+        if scenario.allow_false_start:
+            lines.append("ALLOW_FALSE_START=1")
         if scenario.capture_every > 0:
             lines.append(f"CAPTURE_EVERY={scenario.capture_every}")
         for t in scenario.capture_ticks:
@@ -161,25 +187,71 @@ def write_shim_config(
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def scenario_to_mcrtrace(scenario: Scenario, step_limit: int | None = None) -> str:
+def _build_scenario_masks(scenario: Scenario, step_limit: int | None = None) -> list[int]:
     steps = scenario.max_sim_ticks if step_limit is None else min(step_limit, scenario.max_sim_ticks)
     if steps <= 0:
-        return serialize_mcrtrace(0, [])
+        return []
     masks = [0] * steps
-    resets: list[int] = []
     for span in scenario.spans:
         for t in range(max(0, span.start_tick), min(steps, span.end_tick)):
             masks[t] |= span.mask
+    return masks
+
+
+def scenario_to_mcrtrace(scenario: Scenario, step_limit: int | None = None) -> str:
+    masks = _build_scenario_masks(scenario, step_limit)
+    steps = len(masks)
+    if steps == 0:
+        return serialize_mcrtrace(0, [])
+    resets: list[int] = []
     transitions: list[tuple[int, float, float, float]] = []
     prev_input: tuple[float, float, float] | None = None
-    for t in range(steps):
-        if masks[t] & KEY_BITS["r"]:
-            resets.append(t)
-        cur = mask_to_vehicle_input(masks[t])
+    for t, mask in enumerate(masks):
+        if mask & KEY_BITS["r"]:
+            if not resets or resets[-1] != t:
+                resets.append(t)
+        cur = mask_to_vehicle_input(mask)
         if prev_input is None or cur != prev_input:
             transitions.append((t, cur[0], cur[1], cur[2]))
             prev_input = cur
     return serialize_mcrtrace(steps, transitions, resets=resets)
+
+
+def scenario_to_original_replay(
+    scenario: Scenario,
+    *,
+    dat_source: Path | bytes | bytearray | memoryview,
+    step_limit: int | None = None,
+) -> str:
+    """Serialize a QA Scenario directly into MCR-ORIGINAL-REPLAY 1 1 for MCR-10."""
+    masks = _build_scenario_masks(scenario, step_limit)
+    steps = len(masks)
+    state_info, digest = compute_original_initial_state_and_digest(
+        dat_source, scenario.course, scenario.model, scenario.variant
+    )
+    params = compute_original_vehicle_parameters(scenario.model)
+    resets: list[int] = []
+    transitions: list[tuple[int, float, float, int]] = []
+    prev_input: tuple[float, float, int] | None = None
+    for t, mask in enumerate(masks):
+        if mask & KEY_BITS["r"]:
+            if not resets or resets[-1] != t:
+                resets.append(t)
+        cur = mask_to_original_input(mask)
+        if prev_input is None or cur != prev_input:
+            transitions.append((t, cur[0], cur[1], cur[2]))
+            prev_input = cur
+    return serialize_original_replay(
+        course=scenario.course,
+        vehicle_resource_id=int(state_info["vehicle_resource_id"]),
+        model=scenario.model,
+        variant=scenario.variant,
+        params=params,
+        initial_state_digest=digest,
+        step_count=steps,
+        transitions=transitions,
+        resets=resets,
+    )
 
 
 def build_zeitfahren_clicks(course: int, model: int) -> tuple[list[tuple[int, int, int]], int]:
@@ -223,6 +295,7 @@ def summary_dict(scenario: Scenario) -> dict:
         "course": scenario.course,
         "model": scenario.model,
         "variant": scenario.variant,
+        "allow_false_start": scenario.allow_false_start,
         "capture_ticks": list(scenario.capture_ticks),
         "spans": [
             {

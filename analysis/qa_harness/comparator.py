@@ -10,7 +10,7 @@ import zlib
 from pathlib import Path
 
 from .native_adapter import NativeTickRecord
-from .telemetry import QaTelemetryRecord
+from .telemetry import QaTelemetryRecord, classify_original_run, mask_to_original_input
 
 DEFAULT_TOLERANCES = {
     "pos_x_delta": 0.05,
@@ -185,16 +185,61 @@ def compare_runs(
     out_dir: Path,
     tolerances: dict[str, float] | None = None,
     native_mode: str = "unknown",
+    native_schema: str = "mcr09_vehicle_state",
     native_note: str = "",
+    expected_ticks: int | None = None,
+    all_original_records: list[QaTelemetryRecord] | None = None,
+    allow_false_start: bool = False,
 ) -> dict:
+    if not original_records:
+        raise ValueError("Cannot compare empty Original telemetry record list")
+    if not native_records:
+        raise ValueError("Cannot compare empty Native telemetry record list")
+    if expected_ticks is not None and len(original_records) != expected_ticks:
+        raise ValueError(
+            f"Truncated Original telemetry: got {len(original_records)} sim ticks, expected {expected_ticks}"
+        )
+    if len(original_records) != len(native_records):
+        raise ValueError(
+            f"Original/Native tick count mismatch: Original={len(original_records)}, Native={len(native_records)}"
+        )
+
+    for idx, (o, n) in enumerate(zip(original_records, native_records)):
+        if o.sim_tick_index != idx:
+            raise ValueError(
+                f"Non-contiguous Original sim_tick_index at position {idx}: got {o.sim_tick_index}"
+            )
+        if n.tick != idx + 1:
+            raise ValueError(
+                f"Non-contiguous Native tick at position {idx}: got {n.tick} (expected {idx + 1})"
+            )
+        for val in (
+            o.pos_x, o.pos_y, o.pos_z, o.planar_vx, o.planar_vy, o.speed, o.yaw,
+            n.map_x_units, n.map_y_units, n.pos_z, n.vel_x, n.vel_y,
+            n.forward_speed_units_per_second, n.heading_radians,
+        ):
+            if not math.isfinite(val):
+                raise ValueError(f"Non-finite telemetry value encountered at sim_tick={idx}")
+
+    run_status = classify_original_run(
+        all_original_records if all_original_records is not None else original_records
+    )
+    if run_status["false_start_detected"] and not allow_false_start:
+        raise ValueError(
+            "Pre-green false start detected in Original telemetry "
+            f"(sim_tick={run_status['false_start_sim_tick']}, "
+            f"call_seq={run_status['false_start_call_seq']}, "
+            f"max_speed={run_status['max_speed']:.4f}); pass --allow-false-start to compare intentionally"
+        )
+
     tols = dict(DEFAULT_TOLERANCES)
     if tolerances:
         tols.update(tolerances)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     # Original sim_tick_index k represents state after step k (1st..N-th step),
-    # matching Native tick k + 1 in native_drive_loop CSV.
-    n_aligned = min(len(original_records), len(native_records))
+    # matching Native tick k + 1 in native diagnostic CSV.
+    n_aligned = len(original_records)
     first_raw_div: DivergenceFinding | None = None
     first_rel_div: DivergenceFinding | None = None
 
@@ -204,18 +249,21 @@ def compare_runs(
         "speed_diff": 0.0,
         "yaw_diff_rad": 0.0,
     }
+    if native_schema == "original_vehicle_state":
+        max_abs.update({
+            "pos_z_diff": 0.0,
+            "planar_vel_diff": 0.0,
+            "raw_yaw_diff_rad": 0.0,
+        })
     max_tick = {k: 0 for k in max_abs}
     per_tick_rows: list[dict] = []
 
-    if n_aligned > 0:
-        o0 = original_records[0]
-        n0 = native_records[0]
-        orig_x0, orig_y0 = o0.pos_x, o0.pos_y
-        orig_yaw0 = o0.yaw
-        nat_x0, nat_y0 = n0.map_x_units, n0.map_y_units
-        nat_yaw0 = n0.heading_radians
-    else:
-        orig_x0 = orig_y0 = orig_yaw0 = nat_x0 = nat_y0 = nat_yaw0 = 0.0
+    o0 = original_records[0]
+    n0 = native_records[0]
+    orig_x0, orig_y0 = o0.pos_x, o0.pos_y
+    orig_yaw0 = o0.yaw
+    nat_x0, nat_y0 = n0.map_x_units, n0.map_y_units
+    nat_yaw0 = n0.heading_radians
 
     for i in range(n_aligned):
         o = original_records[i]
@@ -247,15 +295,32 @@ def compare_runs(
             max_abs["yaw_diff_rad"] = yaw_diff
             max_tick["yaw_diff_rad"] = o.sim_tick_index
 
-        if first_raw_div is None and raw_dist > tols["planar_rel_dist"]:
-            first_raw_div = DivergenceFinding(
-                o.sim_tick_index,
-                "raw_planar_pos",
-                math.hypot(o.pos_x, o.pos_y),
-                math.hypot(n.map_x_units, n.map_y_units),
-                raw_dist,
-                tols["planar_rel_dist"],
-            )
+        pos_z_diff = abs(o.pos_z - n.pos_z)
+        planar_vel_diff = math.hypot(o.planar_vx - n.vel_x, o.planar_vy - n.vel_y)
+        raw_yaw_diff = abs(_wrap_angle(o.yaw - n.heading_radians))
+        if native_schema == "original_vehicle_state":
+            if pos_z_diff > max_abs["pos_z_diff"]:
+                max_abs["pos_z_diff"] = pos_z_diff
+                max_tick["pos_z_diff"] = o.sim_tick_index
+            if planar_vel_diff > max_abs["planar_vel_diff"]:
+                max_abs["planar_vel_diff"] = planar_vel_diff
+                max_tick["planar_vel_diff"] = o.sim_tick_index
+            if raw_yaw_diff > max_abs["raw_yaw_diff_rad"]:
+                max_abs["raw_yaw_diff_rad"] = raw_yaw_diff
+                max_tick["raw_yaw_diff_rad"] = o.sim_tick_index
+
+        if first_raw_div is None:
+            for ch, oval, nval, diff, tol in (
+                ("raw_planar_pos", math.hypot(o.pos_x, o.pos_y), math.hypot(n.map_x_units, n.map_y_units), raw_dist, tols["planar_rel_dist"]),
+                ("raw_yaw_rad", o.yaw, n.heading_radians, raw_yaw_diff, tols["yaw_rad"]),
+            ):
+                if ch == "raw_yaw_rad" and native_schema != "original_vehicle_state":
+                    continue
+                if diff > tol:
+                    first_raw_div = DivergenceFinding(
+                        o.sim_tick_index, ch, oval, nval, diff, tol
+                    )
+                    break
 
         if first_rel_div is None:
             for ch, oval, nval, diff, tol in (
@@ -270,23 +335,36 @@ def compare_runs(
                     break
 
         if i < 5 or i == n_aligned - 1 or i % 30 == 0:
-            per_tick_rows.append(
-                {
-                    "sim_tick": o.sim_tick_index,
-                    "native_tick": n.tick,
-                    "orig_pos": [round(o.pos_x, 6), round(o.pos_y, 6), round(o.pos_z, 6)],
-                    "native_pos": [round(n.map_x_units, 6), round(n.map_y_units, 6)],
-                    "orig_speed": round(o.speed, 6),
-                    "native_speed": round(n.forward_speed_units_per_second, 6),
-                    "orig_yaw": round(o.yaw, 6),
-                    "native_yaw": round(n.heading_radians, 6),
-                    "rel_disp_dist": round(rel_dist, 6),
-                    "speed_diff": round(spd_diff, 6),
-                    "yaw_diff_rad": round(yaw_diff, 6),
-                    "orig_surface": o.surface_layer,
-                    "orig_on_ground": o.is_on_ground,
-                }
-            )
+            row = {
+                "sim_tick": o.sim_tick_index,
+                "native_tick": n.tick,
+                "orig_pos": [round(o.pos_x, 6), round(o.pos_y, 6), round(o.pos_z, 6)],
+                "native_pos": (
+                    [round(n.map_x_units, 6), round(n.map_y_units, 6), round(n.pos_z, 6)]
+                    if native_schema == "original_vehicle_state"
+                    else [round(n.map_x_units, 6), round(n.map_y_units, 6)]
+                ),
+                "orig_speed": round(o.speed, 6),
+                "native_speed": round(n.forward_speed_units_per_second, 6),
+                "orig_yaw": round(o.yaw, 6),
+                "native_yaw": round(n.heading_radians, 6),
+                "rel_disp_dist": round(rel_dist, 6),
+                "speed_diff": round(spd_diff, 6),
+                "yaw_diff_rad": round(yaw_diff, 6),
+                "orig_surface": o.surface_layer,
+                "orig_on_ground": o.is_on_ground,
+            }
+            if native_schema == "original_vehicle_state":
+                orig_steer, _orig_throt, _ = mask_to_original_input(o.input_mask)
+                row.update({
+                    "pos_z_diff": round(pos_z_diff, 6),
+                    "planar_vel_diff": round(planar_vel_diff, 6),
+                    "raw_yaw_diff_rad": round(raw_yaw_diff, 6),
+                    "orig_input_steer": orig_steer,
+                    "native_input_steer": n.input_steering,
+                    "native_grip": n.grip,
+                })
+            per_tick_rows.append(row)
 
     image_diffs: list[dict] = []
     if orig_frames_dir and native_frames_dir and orig_frames_dir.is_dir():
@@ -309,7 +387,9 @@ def compare_runs(
 
     report = {
         "native_mode": native_mode,
+        "native_schema": native_schema,
         "native_note": native_note,
+        "original_run_status": run_status,
         "original_sim_ticks": len(original_records),
         "native_ticks": len(native_records),
         "aligned_ticks": n_aligned,
@@ -333,10 +413,15 @@ def compare_runs(
 
 
 def format_report_markdown(report: dict) -> str:
+    run_status = report.get("original_run_status", {})
     lines = [
         "# Original vs Native Differential QA Report",
         "",
-        f"- **Native backend:** `{report['native_mode']}`",
+        f"- **Native backend:** `{report['native_mode']}` (schema `{report.get('native_schema', 'unknown')}`)",
+        f"- **Original run classification:** `{run_status.get('outcome', 'unknown')}` "
+        f"(green_ticks=`{run_status.get('green_light_sim_ticks', 0)}`, "
+        f"pre_green_ticks=`{run_status.get('pre_green_sim_ticks', 0)}`, "
+        f"max_speed=`{run_status.get('max_speed', 0.0):.4f}`)",
         f"- **Aligned ticks:** `{report['aligned_ticks']}` "
         f"(Original `{report['original_sim_ticks']}`, Native `{report['native_ticks']}`)",
     ]

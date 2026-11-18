@@ -43,13 +43,24 @@ tags:
 - **Virtual clock formula (`0x41f13d..0x41f173`):** `target_tick = ((now - start) * 120) / 1000`
   computed via `0x10624dd3 >> 6`. `ms_for_tick(t)` computes exact groups of 3 ticks
   per 25 ms (`+0/+9/+17`) so `target_tick == coord+0x16d4` without sleep spins or catch-up skips.
-- **Countdown freeze gate (`0x4201c9..0x420213`):** frozen when
-  `coord+0x16d8 == 2` and `0 <= coord+0x41078 < 3`; `0x4201fd` zeroes all car inputs.
-- **Ground and driver fields (`0x40a1d4..0x40a249`, `0x404240`, `0x40874a`, `0x40d2b0..0x40d320`, `0x447f50`):**
-  `car0+0x730` is `QWORD speed` (`double`), `car0+0x7b0` is `QWORD ground_z`, `car0+0x7b8` is `DWORD surface_layer`
+- **Countdown freeze gate & false-start penalty (`0x4201c9..0x420213`, `0x420fb0..0x421164`, `0x4210dc`):**
+  `FUN_00420fb0` steps `coord+0x41078` through pre-green stages `0..2` across
+  `360` ticks before turning green (`stage == 3` at `361` steps). While
+  `0x4201c9` explicitly calls `0x40d2b0` only for `race_type == 2`, holding
+  throttle pre-green in Zeitfahren (`race_type == 1`) crosses the start trigger
+  (`car0+0xad1`, `0x4210dc`), invoking `0x40eb50` and clearing `car0+0x795`
+  (jump-start penalty). The shim therefore gates injected inputs whenever
+  `0 <= coord+0x41078 < 3` unless `ALLOW_FALSE_START=1` is set (`QA_FLAG_FALSE_START`
+  bit `6`).
+- **Ground, velocity, and driver fields (`0x40a1d4..0x40a249`, `0x404240`, `0x40874a`, `0x40d2b0..0x40d320`, `0x447f50`):**
+  `car0+0x730` is `QWORD speed` (`double`), `car0+0x738/+0x740` (`planar_vx/vy`)
+  store the true 2D world driving velocity matching `MCR-10`
+  `OriginalVehicleState.vel_x/vel_y` (while `car0+0x710..+0x720` hold smoothed
+  pose/camera state), `car0+0x7b0` is `QWORD ground_z`, `car0+0x7b8` is `DWORD surface_layer`
   sign-extended from `[face+0xc]`, `car0+0xb64` is `DWORD ground_face_idx`,
   `car0+0x8a8` is `float steer_target`, `car0+0xb78` is `float throttle_target`,
-  and `driver_mgr+0x10 / +0x11` receive player 0 `int8_t` steer/throttle (`-100 / 0 / +100`).
+  and `driver_mgr+0x10 / +0x11` receive player 0 `int8_t` steer/throttle (`-100 / 0 / +100`,
+  where left steer = `-1.0` in Original / `MCR-10` vs `+1.0` in `MCR-09`).
 - **Focus-loss hang (`0x426870..0x42692b`):** `0x4268da..0x42691e` blocks inside
   `GetMessageA` while `*(uint32_t*)(engine_root + 0xc5cc) == 1`; `hook_msg_pump`
   clears headless focus-loss `1 -> 0` after draining `PeekMessageA`.
@@ -74,37 +85,30 @@ tags:
 
 - **Observed deterministic PE32 shim build:** `python3 analysis/qa_harness/build_shim.py`
   builds `analysis/raw/qa-harness/bin/dinput.dll` reproducibly
-  (`SHA-256 b1df0cf8318e9d7873fa01bb0bd0f52769c6775bc1113c5f4275e46948e0af8b` verified
+  (`SHA-256 c812b82ef4c5c5171dd9d3b2f5bff0f65249b536825f44d36e0a02e88edaa4ae` verified
   across consecutive runs via `lld-link /Brepro`) using `clang --target=i686-pc-windows-msvc`,
   `llvm-dlltool`, and `lld-link`, with undecorated `DirectInputCreateA` export verified via
-  `objdump -p`. The live Wine runs recorded below executed against the identical machine-code
-  build (`SHA-256 90028fadb965c39059a386486820441210e06b999a57ee79b0feb21324150485`, prior to
-  adding `/Brepro` and fixing two comment lines in `qa_telemetry.h`).
-- **Observed live batch Wine + Native differential comparison (`left_turn`, `course 0`, `model 2`):**
-  `python3 analysis/scripts/mcr_qa_harness.py compare --scenario left_turn --course 0 --model 2 --iso /mnt/asphalt --out-dir analysis/raw/qa-harness/verify-left-turn`
-  exited `0` with `original_sim_ticks: 360`, `native_ticks: 360`,
-  `aligned_ticks: 360` (`mcr09-drive-replay`), populated camera telemetry
-  (`(5143, 1925) -> (5165, 1918)`), `first_raw_divergence` at `sim_tick 0`
-  (`raw_planar_pos` `2.49988` vs `0.00035`), `first_relative_divergence` at
-  `sim_tick 4` (`speed` `0.094297` vs `0.208333`), and 5 rendered triptychs
-  (`mae_rgb`: `0.1259` at tick `0`, `26.23` at tick `119`, `23.45` at tick `180`,
-  `31.46` at tick `240`, `39.95` at tick `359`).
-- **Observed cached Native re-comparison:** Running `compare` against
-  `analysis/raw/qa-harness/verify-left-turn/original` without launching Wine
-  (`verify-cached`) exited `0` in `7.747s` (`360` aligned ticks).
-- **Observed interactive play smoke test (`verify-play`, `course 0`, `model 2`):**
-  - `play start` reached `STATE=PAUSED` (`PID 51540`, `LAST_SIM_TICK=0`,
-    `POS_X=-0.021478`, `POS_Y=-2.499950`, `YAW=1.570796`).
-  - `play status` confirmed `alive: true`, `telemetry_records: 1`, and
-    `frame_000000.ppm`.
-  - `play step --ticks 60 --keys up` stepped to `LAST_SIM_TICK=60`
-    (`POS_Y=-2.390199`, `SPEED=0.691109`, `MASK=0x00000001`).
-  - `play step --ticks 60 --keys up,left --compare-native` stepped to
-    `LAST_SIM_TICK=120` (`COUNTDOWN_STAGE=1`, `MASK=0x00000005`), producing
-    `aligned_ticks=121` (`first_relative_divergence` at `sim_tick 3` on `speed`)
-    and `triptych_000120.png` (`mae_rgb=26.34`); pre-HUD frame inspection showed
-    Original triggering a false-start explosion when holding throttle during the
-    red-light countdown while `main`-branch Native drove forward.
-  - `play stop` exited `0` (`stopped: true`, `sim_records: 121`, `STATE=STOPPED`),
-    and prefix checks confirmed `drive_c/windows/syswow64/dinput.dll` (`306316`
-    bytes) restored with `dinput.wine-builtin.dll` and `drive_c/qa-io` absent.
+  `objdump -p`.
+- **Observed live green-light Original capture & MCR-10 comparison (`left_turn`, `course 0`, `model 2`, `variant 8`):**
+  - `python3 analysis/scripts/mcr_qa_harness.py capture-original --scenario left_turn --course 0 --model 2 --iso /mnt/asphalt --out-dir analysis/raw/qa-harness/cached-green-left-turn/original`
+    exited `0` with `total_records: 720` (`360` countdown-frozen + `360` green-light `sim_records`),
+    `run_status.outcome: valid_drive` (`false_start_detected: false`, `max_speed: 2.148185`),
+    generated `original_replay.mcrtrace` (`MCR-ORIGINAL-REPLAY 1 1`), and cleanly restored `syswow64/dinput.dll` (`306316` bytes, `dinput.wine-builtin.dll` and `drive_c/qa-io` absent).
+  - Cached comparison against unmodified `mcr-10a-dynamics-foundation` (`1138165`) `mcr_race_viewer`
+    (`verify-mcr10-left-turn`) exited `0` with `native_mode: original-drive-replay`,
+    `native_schema: original_vehicle_state`, `aligned_ticks: 360`, exact straight-launch parity
+    through tick `90` (`speed_diff <= 4e-6`, `planar_vel_diff <= 4e-6`, `raw_yaw_diff_rad = 4e-6`),
+    and pixel parity `mae_rgb: 0.2257` at tick `0` and `0.2313` at tick `119` (`99.85%` pixels
+    within `8`, remaining diff limited to gantry green start lights). Divergence during left-turn
+    sliding (`grip=0`) first exceeded `0.05` planar displacement at `sim_tick 172` (`0.051412`),
+    peaking at `raw_pos_dist: 0.336319` (`sim_tick 293`).
+  - `python3 tests/test_qa_harness_integration.py -v` passed `4/4` (`13.281s`), covering
+    multi-context `MCR-ORIGINAL-REPLAY` (`(0,2,8)`, `(0,0,0)`, `(11,7,12)`), full `left_turn`
+    `MCR-10` comparison (`input_steering == -1.0`), fail-closed false-start rejection vs explicit
+    `--allow-false-start` classification on `verify-left-turn/original`, and `MCR-09` fallback.
+- **Earlier pre-countdown-fix baseline runs (built with identical shim ABI prior to `c812b82ef...`):**
+  - `verify-left-turn` against `main`-branch `mcr09-drive-replay` (`360` ticks, now classified as
+    `false_start`) and cached `verify-cached` (`7.747s`).
+  - Interactive play smoke test (`verify-play`, `course 0`, `model 2`): `play start`, `play status`,
+    `play step 60 up`, `play step 60 up,left --compare-native` (`triptych_000120.png` observed
+    Original's countdown false-start explosion under throttle vs Native driving forward), and `play stop`.

@@ -26,7 +26,7 @@ one packed 256-byte `QaTelemetryRecord`
 | `0x06` | 2 | `u16` | `flags` | Bitmask (`QA_FLAG_*`) |
 | `0x08` | 4 | `u32` | `game_tick` | `coord+0x16d4` |
 | `0x0c` | 4 | `u32` | `virtual_ms` | Deterministic 120 Hz synthetic clock |
-| `0x10` | 4 | `i32` | `race_type` | `coord+0x16d8` (`2` gates countdown) |
+| `0x10` | 4 | `i32` | `race_type` | `coord+0x16d8` (`1` = Zeitfahren, `2` = multi-car; countdown `0..2` gated in all modes) |
 | `0x14` | 4 | `i32` | `countdown_stage` | `coord+0x41078` (`0..2` frozen, `>=3` active) |
 | `0x18` | 4 | `u32` | `course_id` | `coord+0x414b0` |
 | `0x1c` | 4 | `u32` | `participant_count` | `coord+0x41000` |
@@ -43,14 +43,15 @@ Flag bits (`flags`):
 - bit `3` (`0x08`): `QA_FLAG_FRAME_CAPTURED` (pre-HUD `640x460` PPM written)
 - bit `4` (`0x10`): `QA_FLAG_INTERACTIVE`
 - bit `5` (`0x20`): `QA_FLAG_SLIDING` (`car0+0x8b0 != 0`)
+- bit `6` (`0x40`): `QA_FLAG_FALSE_START` (`0 <= countdown_stage <= 2`, `car0+0xad1 != 0`, and `car0+0x795 == 0`)
 
 ## Vehicle pose, kinematics, controls, and counters
 
 | Offset | Size | Type | Field | Offset (`car0 = coord + 0x234b8`) |
 | --- | ---: | --- | --- | --- |
 | `0x30..0x47` | 24 | `f64[3]` | `pos_{x,y,z}` | `+0x6f8, +0x700, +0x708` |
-| `0x48..0x5f` | 24 | `f64[3]` | `vel_{x,y,z}` | `+0x710, +0x718, +0x720` |
-| `0x60..0x6f` | 16 | `f64[2]` | `planar_v{x,y}` | `+0x738, +0x740` |
+| `0x48..0x5f` | 24 | `f64[3]` | `vel_{x,y,z}` | `+0x710, +0x718, +0x720` (smoothed pose/camera state, not world drive velocity) |
+| `0x60..0x6f` | 16 | `f64[2]` | `planar_v{x,y}` | `+0x738, +0x740` (world planar velocity matching Native `vel_x, vel_y`) |
 | `0x70..0x87` | 24 | `f64[3]` | `fwd_{x,y,z}` | `+0x750, +0x758, +0x760` |
 | `0x88..0xa7` | 32 | `f64[4]` | `yaw, pitch, roll, ground_z` | `+0x770, +0x780, +0x788, +0x7b0` |
 | `0xa8` | 4 | `f32` | `speed` | `(float)*(double*)(car0+0x730)` |

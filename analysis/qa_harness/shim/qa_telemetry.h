@@ -12,6 +12,7 @@
 #define QA_FLAG_FRAME_CAPTURED   (1U << 3)
 #define QA_FLAG_INTERACTIVE      (1U << 4)
 #define QA_FLAG_SLIDING          (1U << 5)
+#define QA_FLAG_FALSE_START      (1U << 6)
 
 #define QA_KEY_UP    (1U << 0)
 #define QA_KEY_DOWN  (1U << 1)

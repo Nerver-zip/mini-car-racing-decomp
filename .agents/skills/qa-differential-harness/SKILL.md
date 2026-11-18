@@ -24,7 +24,7 @@ telemetry and visual diffs against `mcr_race_viewer`.
 ## Standard Commands
 
 1. List built-in scenarios (`idle_start`, `straight_launch`, `left_turn`,
-   `chicane`, `brake_reverse`):
+   `chicane`, `brake_reverse`, `false_start`):
 
    ```sh
    python3 analysis/scripts/mcr_qa_harness.py list-scenarios
@@ -40,6 +40,10 @@ telemetry and visual diffs against `mcr_race_viewer`.
      --out-dir analysis/raw/qa-harness/left-turn-check
    ```
 
+   Options:
+   - `--native-backend auto|original|mcr09` (`auto` prefers `MCR-10` `--original-drive-replay` when supported and otherwise runs `--legacy-drive-replay` or `--drive-replay`).
+   - `--allow-false-start` permits comparing jump-start captures instead of failing closed.
+
 3. Fast (`< 5s`) iterate-and-recompare loop after editing C++ simulation/render
    code (reuses cached `original/` telemetry and `.ppm` frames without launching
    Wine):
@@ -52,7 +56,8 @@ telemetry and visual diffs against `mcr_race_viewer`.
    ```
 
 4. Original-only capture (exports `telemetry.csv`, `telemetry.jsonl`,
-   `replay.mcrtrace`, and `frames/frame_*.png`):
+   `replay.mcrtrace`, `original_replay.mcrtrace`, `manifest.json`, and
+   `frames/frame_*.png`):
 
    ```sh
    python3 analysis/scripts/mcr_qa_harness.py capture-original \
@@ -66,9 +71,14 @@ Always read generated outputs before making claims:
 
 - `<out_dir>/original/qa-io/shim.log`: must contain `verified QA hooks on canonical AsphaltDuell.exe`.
 - `<out_dir>/diff_report.md` and `<out_dir>/diff_report.json`: check
-  `first_raw_divergence`, `first_relative_divergence`, `max_abs`, and `native_mode`.
+  `original_run_status` (`valid_drive` vs `false_start`), `native_mode`,
+  `native_schema` (`original_vehicle_state` vs `mcr09_vehicle_state`),
+  `first_raw_divergence`, `first_relative_divergence`, and `max_abs`.
 - `<out_dir>/triptychs/triptych_*.png`: inspect visually with `read_file` to
   check layout (`Original | Native | 4x AbsDiff`), shading, shadows, and orientation.
+- Steering sign convention: `Original` and `MCR-10` (`MCR-ORIGINAL-REPLAY 1 1`)
+  use `-1.0 = left, +1.0 = right`; legacy `MCR-09` (`MCRTRACE,2,1`) uses
+  `+1.0 = left, -1.0 = right`.
 
 ## Safety & Invariants
 

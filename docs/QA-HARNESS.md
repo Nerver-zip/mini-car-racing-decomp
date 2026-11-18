@@ -69,7 +69,7 @@ python3 analysis/qa_harness/build_shim.py
 ```
 
 List presets and run a full batch comparison (`idle_start`, `straight_launch`,
-`left_turn`, `chicane`, `brake_reverse`):
+`left_turn`, `chicane`, `brake_reverse`, `false_start`):
 
 ```sh
 python3 analysis/scripts/mcr_qa_harness.py list-scenarios
@@ -78,6 +78,15 @@ python3 analysis/scripts/mcr_qa_harness.py compare \
   --iso /mnt/asphalt \
   --out-dir analysis/raw/qa-harness/left-turn
 ```
+
+Useful comparison flags:
+
+- `--native-backend auto|original|mcr09`: `auto` uses `MCR-ORIGINAL-REPLAY 1 1`
+  with `--drive --original-drive-replay` when supported, and falls back to
+  `MCRTRACE,2,1` (`--legacy-drive-replay` or `--drive-replay`).
+- `--allow-false-start`: permits comparing captures containing pre-green jump
+  starts instead of failing closed (`false_start` preset sets
+  `ALLOW_FALSE_START=1`).
 
 Iterate rapidly after C++ changes without re-running Wine (reuses cached
 `original/` telemetry and frames):
@@ -101,14 +110,27 @@ python3 analysis/scripts/mcr_qa_harness.py play stop \
   --session-dir analysis/raw/qa-harness/play
 ```
 
-## Alignment and branch behavior
+## Alignment, steering sign, and branch behavior
 
-- `native_adapter.py` probes `mcr_race_viewer --help` so the harness works both
-  on `main` (`mcr09-drive-replay` via `--drive --drive-replay`, A1 `VehicleState`
-  starting at `(0,0)`) and on branches that add `--original-drive-replay`.
+- `native_adapter.py` uses exact CLI flag regexes on `mcr_race_viewer --help` so
+  the harness supports `MCR-10` (`--original-drive-replay` + 19-column
+  `OriginalVehicleState` CSV and `--legacy-drive --legacy-drive-replay`) as well
+  as `MCR-09` (`--drive --drive-replay`). When reading `MCR-10` diagnostic CSVs,
+  uncast `uint8_t grip_state` raw bytes (`\x00`/`\x01`) are normalized cleanly.
+- **Steering sign:** Canonical `AsphaltDuell.exe` and `MCR-10`
+  (`MCR-ORIGINAL-REPLAY 1 1`) use `-1.0 = left`, `+1.0 = right`, whereas legacy
+  `MCR-09` (`MCRTRACE,2,1`) uses `+1.0 = left`, `-1.0 = right`.
+  `telemetry.py` negates steering cleanly whenever translating between formats.
+- **Countdown gating & false starts:** In `AsphaltDuell.exe`, `FUN_00420fb0`
+  counts through stages `0..2` across `360` pre-green ticks before stage `3`
+  lights green; `dinput_qa_shim.c` freezes injected driving keys during stages
+  `0..2` across all race types unless `ALLOW_FALSE_START=1` is requested.
+  `compare_runs()` fails closed on empty, truncated, non-contiguous, non-finite,
+  or accidental false-start runs.
 - Because `AsphaltDuell.exe` writes `QaTelemetryRecord` at the end of each
-  unfrozen physics step starting at `sim_tick_index = 0`, while `mcr_race_viewer`
-  logs its first post-step CSV row at `tick = 1`, `comparator.py` aligns
+  unfrozen physics step starting at `sim_tick_index = 0` (`planar_vx/vy` at
+  `car0+0x738/+0x740`), while `mcr_race_viewer` logs its first post-step CSV row
+  at `tick = 1` (`vel_x/y`), `comparator.py` aligns
   `Original[sim_tick_index = k]` with `Native[tick = k + 1]` and matches
   `frame_<k>.ppm` against `native_<k+1>.ppm`.
 - Because `native_drive_loop` (`trace_paced`) runs up to 30 ticks per rendered
