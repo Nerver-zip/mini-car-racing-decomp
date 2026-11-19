@@ -150,6 +150,9 @@ typedef char* LPSTR;
 #define TARGET_GET_CLOCK_MS  0x00426D30U
 #define TARGET_SCENE_UNLOCK  0x00441680U
 #define TARGET_INPUT_POLL    0x00447F50U
+/* x87 cos/sin/st helper entries called from FUN_00408590. */
+#define TARGET_TRIG_COS      0x00452800U
+#define TARGET_TRIG_SQRT     0x004528B0U
 
 typedef struct MSG_MIN {
     HWND hwnd;
@@ -355,6 +358,8 @@ static char* append_i32(char* p, int32_t v) {
 #define QA_CONFIG_PATH     "C:\\qa-io\\config.txt"
 #define QA_LOG_PATH        "C:\\qa-io\\shim.log"
 #define QA_TELEM_PATH      "C:\\qa-io\\telemetry.bin"
+#define QA_SF_TRACE_TMP    "C:\\qa-io\\sf_trace.tmp"
+#define QA_SF_TRACE_PATH   "C:\\qa-io\\sf_trace.txt"
 #define QA_STEP_STATE_TMP  "C:\\qa-io\\step_state.tmp"
 #define QA_STEP_STATE_PATH "C:\\qa-io\\step_state.txt"
 #define QA_STEP_CMD_PATH   "C:\\qa-io\\step_cmd.txt"
@@ -467,6 +472,148 @@ static void write_text_atomic(const char* tmp_path, const char* final_path, cons
     FlushFileBuffers(h);
     CloseHandle(h);
     MoveFileExA(tmp_path, final_path, MOVEFILE_REPLACE_EXISTING);
+}
+
+/* MCR-10 c4-bounce diagnosis: slope-force capture globals, written by the
+ * minimal all-proven trampoline (hook_lat_cos_minimal) at the lateral-block
+ * cos call 0x408e43 and drained by flush_hook_capture_rows into
+ * qa-io/sf_trace.txt from the telemetry-stream context. The velx/vely/grip
+ * columns stay zero with this trampoline (it performs no ESI derefs); the
+ * column layout is kept for the trace parser. */
+
+static uint32_t g_cap_seen = 0U;
+static uint32_t g_cap_call_seq = 0U;
+static uint32_t g_cap_sim_tick = 0U;
+static uint32_t g_cap_sf_lo = 0U, g_cap_sf_hi = 0U;
+static uint32_t g_cap_delta_lo = 0U, g_cap_delta_hi = 0U;
+static uint32_t g_cap_velx_lo = 0U, g_cap_velx_hi = 0U;
+static uint32_t g_cap_vely_lo = 0U, g_cap_vely_hi = 0U;
+static uint32_t g_cap_grip = 0U;
+
+/* Called directly from the naked trampoline after the capture globals are
+ * filled: copies one row into the in-memory ring. Integer operations only
+ * (no file I/O, no x87) so it is safe from the mid-coordinator stack
+ * context. The rows are flushed to qa-io/sf_trace.txt from
+ * append_telemetry_record, whose per-frame context is the proven-safe one
+ * used by the telemetry stream itself.
+ * SIZE NOTE: the ring is ONE row, not 4096. The fire rate is at most one
+ * per driver-update tick and append_telemetry_record drains per tick, so
+ * one row of headroom suffices - and a large zero-fill array grew the DLL
+ * .data VirtualSize from 0x1054CC to 0x1320E0, which correlates with
+ * pre-race menu-phase hangs (the envctl build with the smaller image
+ * succeeds minutes apart under identical conditions). */
+#define SF_PENDING_FIELDS 11U
+#define SF_PENDING_MAX 2U
+static uint32_t g_sf_pending[SF_PENDING_MAX * SF_PENDING_FIELDS];
+static uint32_t g_sf_pending_count = 0U;
+static uint32_t g_sf_pending_dropped = 0U;
+static HANDLE g_sf_trace_handle = INVALID_HANDLE_VALUE;
+
+static void flush_hook_capture_rows(void) {
+    /* The minimal trampoline writes the g_cap_* globals directly; drain
+     * one row per fire into the pending ring, then flush the ring. */
+    if (g_cap_seen) {
+        g_cap_seen = 0U;
+        if (g_sf_pending_count < SF_PENDING_MAX) {
+            uint32_t* row = &g_sf_pending[g_sf_pending_count * SF_PENDING_FIELDS];
+            row[0] = g_cap_sim_tick;
+            row[1] = g_cap_call_seq;
+            row[2] = g_cap_sf_lo;
+            row[3] = g_cap_sf_hi;
+            row[4] = g_cap_delta_lo;
+            row[5] = g_cap_delta_hi;
+            row[6] = g_cap_velx_lo;
+            row[7] = g_cap_velx_hi;
+            row[8] = g_cap_vely_lo;
+            row[9] = g_cap_vely_hi;
+            row[10] = g_cap_grip;
+            ++g_sf_pending_count;
+        } else {
+            g_sf_pending_dropped = 1U;
+        }
+    }
+    if (g_sf_pending_count == 0U) return;
+    static char buf[128U * 24U];
+    char* p = buf;
+    const uint32_t n = (g_sf_pending_count < 24U)
+        ? g_sf_pending_count : 24U;
+    for (uint32_t i = 0U; i < n; ++i) {
+        const uint32_t* r = &g_sf_pending[i * SF_PENDING_FIELDS];
+        p = append_str(p, "SF,");
+        p = append_u32(p, r[0]);
+        *p++ = ',';
+        p = append_u32(p, r[1]);
+        *p++ = ',';
+        p = append_hex32(p, r[3]);
+        p = append_hex32(p, r[2]);
+        *p++ = ',';
+        p = append_hex32(p, r[5]);
+        p = append_hex32(p, r[4]);
+        *p++ = ',';
+        p = append_hex32(p, r[7]);
+        p = append_hex32(p, r[6]);
+        *p++ = ',';
+        p = append_hex32(p, r[9]);
+        p = append_hex32(p, r[8]);
+        *p++ = ',';
+        p = append_u32(p, r[10]);
+        *p++ = '\n';
+    }
+    if (g_sf_pending_dropped) {
+        p = append_str(p, "DROPPED\n");
+        g_sf_pending_dropped = 0U;
+    }
+    /* Keep any rows beyond this batch pending for the next frame. */
+    for (uint32_t i = n; i < g_sf_pending_count; ++i) {
+        uint32_t* dst = &g_sf_pending[(i - n) * SF_PENDING_FIELDS];
+        const uint32_t* src = &g_sf_pending[i * SF_PENDING_FIELDS];
+        for (uint32_t k = 0U; k < SF_PENDING_FIELDS; ++k) dst[k] = src[k];
+    }
+    g_sf_pending_count -= n;
+    if (g_sf_trace_handle == INVALID_HANDLE_VALUE) {
+        g_sf_trace_handle = CreateFileA(
+            QA_SF_TRACE_PATH, GENERIC_WRITE, FILE_SHARE_READ,
+            0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    }
+    if (g_sf_trace_handle != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(g_sf_trace_handle, buf, (DWORD)(p - buf), &written, 0);
+        FlushFileBuffers(g_sf_trace_handle);
+    }
+}
+
+/* MCR-10 c4-bounce diagnosis: the minimal all-proven capture trampoline at
+ * the lateral-block cos callsite 0x408e43. Every component is individually
+ * validated by a bit-identical capture arm:
+ *   - site 0x408e43 patched with a pushad/push-ret body: ctrl2;
+ *   - the four stack reads [esp+0x64/0x68/0x3c/0x40]: ctrl5 (these map to
+ *     the caller's slope-force [esp+0x40] pair and delta [esp+0x18] pair);
+ *   - writes into the late .data capture globals: ctrl4.
+ * No ESI derefs (ctrl6 hangs with them), no C calls from the trampoline,
+ * no VEH/int3 (four VEH builds hung in the menus while the known-good
+ * image succeeded 2/2 - the VEH route is abandoned in this environment).
+ * The flush reads the globals from append_telemetry_record's per-frame
+ * context, the proven telemetry-stream path. */
+__attribute__((unused)) __declspec(naked) static void hook_lat_cos_minimal(void) {
+    __asm {
+        pushad
+        mov  eax, dword ptr [esp+0x64]        ; caller [esp+0x40] slope force low
+        mov  g_cap_sf_lo, eax
+        mov  eax, dword ptr [esp+0x68]        ; slope force high
+        mov  g_cap_sf_hi, eax
+        mov  eax, dword ptr [esp+0x3c]        ; caller [esp+0x18] delta low
+        mov  g_cap_delta_lo, eax
+        mov  eax, dword ptr [esp+0x40]        ; delta high
+        mov  g_cap_delta_hi, eax
+        mov  eax, dword ptr g_sim_ticks
+        mov  g_cap_sim_tick, eax
+        mov  eax, dword ptr g_call_seq
+        mov  g_cap_call_seq, eax
+        mov  dword ptr g_cap_seen, 1
+        popad
+        push 0x452800                        ; real cos(st0) helper (absolute)
+        ret                                  ; tail-jump; caller retaddr stays for cos
+    }
 }
 
 static uint32_t ms_for_tick(uint32_t tick) {
@@ -677,6 +824,9 @@ static const HookSite g_hook_sites[] = {
     { "loop_rend",  0x0041F24FU, TARGET_LOOP_RENDER,  (void*)hook_loop_render },
     { "clk_fps",    0x0041F331U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
     { "scn_unlk",   0x004218C8U, TARGET_SCENE_UNLOCK, (void*)hook_scene_unlock },
+    /* MCR-10 c4-bounce sf capture: the minimal all-proven trampoline at
+     * the lateral-block cos call. */
+    { "lat_cos",    0x00408E43U, TARGET_TRIG_COS,      (void*)hook_lat_cos_minimal },
 };
 
 static int install_hooks_fail_closed(void) {
@@ -728,13 +878,16 @@ static int install_hooks_fail_closed(void) {
     }
 
     g_hooks_installed = 1;
-    write_log_line("INFO installed 15 verified QA hooks on canonical AsphaltDuell.exe");
+    write_log_line("INFO installed 16 verified QA hooks on canonical AsphaltDuell.exe");
     return 1;
 }
 
 static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val, int frozen_flag, uint8_t mask) {
     QaTelemetryRecord rec;
     memset(&rec, 0, sizeof(rec));
+    /* MCR-10 c4-bounce sf trace: flush pending mid-function capture rows
+     * through the proven per-frame file path. */
+    flush_hook_capture_rows();
     rec.magic = QA_TELEM_MAGIC;
     rec.version = QA_TELEM_VERSION;
     rec.game_tick = rd_u32(coord, OFF_COORD_TICK);
