@@ -1,6 +1,6 @@
 ---
 title: "MCR-10 Course 4 Bounce Evidence"
-summary: "Course-4 (A5) manual-bounce parity investigation: scenario fixture verification, instrument-streamed driver inputs that exclude the input-latch phase as the divergence cause, the x86 term-by-term verification of the movement path, the residual localization to the first full-grip turn tick on the ramp, and the reusable 512-byte v2 telemetry diagnostic record."
+summary: "Course-4 (A5) manual-bounce parity: scenario fixture verification, instrument-streamed driver inputs excluding the input-latch phase, the x86 term-by-term movement verification, the slope-force capture pinning the unpitched-forward root cause during active steering, the no-face heightfield path pinning that landings never run off-mesh, the pre-death compare verification (booster channels bit-exact, tick-2801 z/vz matching to the digit), the owner-scoped deferral of post-death behavior, and the retained minimal all-proven capture trampoline."
 category: evidence
 status: current
 tags:
@@ -67,7 +67,7 @@ Observed. The 2-tick booster arming delay (original tick 852 vs native 854)
 is a downstream consequence of a small position offset, not an input-phase
 artefact.
 
-## 3. Movement-path verification (Phase B) — Verified formulas, residual unresolved
+## 3. Movement-path verification (Phase B) — Verified formulas, residual resolved in §6
 
 Every movement term in `FUN_00408590` was re-verified against the pinned
 binary this session (RVA table):
@@ -179,14 +179,193 @@ GOAL's stop rule this is reported as **Blocked with evidence** rather than
 implemented as an approximation. The faithful fix is the original's 3D
 course-scene pass, which is outside this goal's scope.
 
-## 6. Status
+## 6. Tick-823 residual — pinned by the slope-force capture — Verified
+
+The residual (first full-grip turning tick on the ramp diverging −4.17e-4,
+growing through the turn, delaying the booster arming by 2 ticks) was
+localized by capturing the original's actual `[esp+0x40]` slope-force
+argument at the lateral-block cos call `0x408e43`:
+
+- Capture route (after the bisect matrix): a patched trampoline at
+  `0x408e43` doing exactly the four caller-stack reads
+  `[esp+0x64/0x68/0x3c/0x40]` (the caller's slope-force `[esp+0x40]` pair
+  and steering-delta `[esp+0x18]` pair), writing them into `.data`
+  capture globals, then `push 0x452800; ret` (the real `cos` helper).
+  Every component was individually validated by a bit-identical capture
+  arm (site: ctrl2; reads: ctrl5; write region: ctrl4). No ESI derefs, no
+  C calls, no VEH/int3. The rows drain to `qa-io/sf_trace.txt` from the
+  telemetry-stream context. Retained run:
+  `analysis/raw/qa-harness/c4-bounce/original-sfmin/` (1791 rows,
+  trajectory bit-identical to the retained original: worst channel delta
+  0.000e+00 over 2820 aligned ticks).
+- The captured slope force at tick 823 is **−0.869418128**, matching the
+  *unpitched-forward* prediction −0.869418098 (3.0e-08) — the native's
+  then-current pitched-forward formula predicts −0.852611718. Over the
+  whole turn window 823–833 the unpitched prediction tracks the capture
+  at 3–6e-08 while the pitched one is off by up to 0.026.
+- Mechanism (x86): the pitched forward refresh `0x408a46..0x408a97`
+  (`+0x750/+0x758 = (cos yaw, sin yaw)·cos(pitch)`, `+0x760 = sin(pitch)`)
+  lives **inside the neutral-steering snap path only** — the
+  active-steering gate at `0x408993` (steer_target or steer_smoothed
+  nonzero) jumps straight to `0x408aa1`, so during a turn `+0x750/+0x758`
+  keep the **unpitched** `(cos yaw, sin yaw)` stored by the previous
+  tick's Branch-A steered path (`0x4090c8..0x4090de`); Branch B re-stores
+  the pitched triple after its yaw update (`0x4091f0..0x409231`).
+- Fix in `src/simulation/original_physics.cpp`: the forward refresh runs
+  only inside the neutral-steering branch (documented at the site).
+
+Result: the booster's 2-tick arming delay and the entire 902–2800 window
+resolved in one change; the yaw peak delta dropped from 6.2e-03 to 5e-06
+rad.
+
+## 7. Off-map landing path — no landing off-mesh — Verified
+
+With the steering fix the first divergence moved to the off-map edge
+(tick 2801 `vel_z`, 2804 raw planar): the original freezes at
+z = 0.0238 under the off-map heightfield (ground_z = 0.0245) with
+`vel_z = -3.2799` and health −1, while the native performed a landing
+restitution (bounce to +1.02). The x86 pins the difference:
+
+- `FUN_0040a0a0` structure: after the face scan,
+  `0x40a217: jl 0x40a5c3` enters the heightfield fallback when no face
+  was found. The landing/downhill block `0x40a385..0x40a5c1` (landing
+  transform, `pos_z = ground_z` snap, `vel_z` ×0.85/×1.1) is reachable
+  **only** through the face-found compare `0x40a2fd`
+  (`fld [+0x708]; fcomp [+0x7b0]; test ah,0x41; jne 0x40a385`).
+- The fallback `0x40a5c3..0x40a637`: heightfield sample (thiscall
+  `0x44cf80` with `[esi+0x9f0]`), ground_z store, the fatal destruction
+  stores (`+0x908 = -1` at `0x40a621`, `+0xa0c`/`+0x9ec` bookkeeping)
+  when `pos_z < ground_z`, clears the face-flags latch `+0xa15`, then
+  falls straight to the common tail `0x40a63e`: `pitch += [+0x7bc]` (the
+  existing airborne rate) and the `+0x7c8` face-flags-bit0 latch write.
+  **No landing transform, no snap, no contact-state transition** — the
+  contact state (`+0x7a5`: 0 airborne / bl on-ground / 2 at the landing
+  event `0x40a561`) is written only on the face-found paths.
+- Fix in `src/simulation/original_physics.cpp`: three-way branch — no
+  face → tail only; face found and `pos_z <= ground_z` → landing/on-ground;
+  face found and above → airborne entry/rate. The captured original at
+  ticks 2802–2819 (frozen, no bounce) confirms it.
+
+Scope decision (owner, 2026-11-19): **post-death behavior is out of
+scope** for this goal — the destruction function (`FUN_0040d380`), the
+respawn (`FUN_0040ab00`) and the coordinator destroyed pass
+(`0x420512..0x420537`, clearing `+0x795`) are deferred to dedicated
+tracing. The sessionless replay backend intentionally does not mirror the
+freeze (documented in `src/app/native_original_drive_loop.cpp`), so a
+replay whose driver dies keeps integrating past the death tick.
+
+Verification (`analysis/raw/qa-harness/c4-bounce/compare-fixed2/`):
+pre-death window `[0, 2801]` vs tolerances — planar pos max 0.000050
+(tol 0.05), speed 0.000005 (0.10), pos_z 0.000005 (0.05), vel_z 0.000005
+(0.10), `booster_timer`/`push_ticks` **bit-exact** (the 2-tick arming
+offset is gone). At the off-map touch tick 2801 both sides hold
+z = +0.0238, `vel_z = -3.2799`, health −1 — to the digit. The first
+out-of-tolerance tick is 2803, inside the deferred post-death window.
+
+## 8. Test reconciliation and capture-mechanism cleanup — Verified
+
+The verified no-face semantics (no ground contact without faces) changed
+synthetic-world tests that had encoded the old approximation, in which
+the heightfield fallback acted as drivable ground:
+
+- `test_model_parameters_differ`, `test_drift_grip_loss_recovery_and_skid_marks`,
+  `test_steering_direction_forward_and_reverse_two_models`,
+  `test_grip_skid_and_contact_replay` and the airborne-landing case now
+  drive on faced ground worlds (`CourseCollisionWorld::from_triangles`
+  quads) so the face-found contact path supplies real ground.
+- The no-face behavior itself is pinned by new assertions: over a
+  face-less world a falling car never lands (`test_airborne_landing_on_flat_plane`
+  passthrough case), and in the multilayer jump case the gap crossing
+  (x ∈ (4,5), heightfield −2.0) keeps `on_ground` with the apex z = 0.831
+  while still marked on_ground; the airborne transition happens only over
+  the pad faces (x > 5) and the landing event/restitution/grip recovery
+  proceed unchanged there.
+- `dinput_qa_shim.c` cleanup: the abandoned DR0/VEH route and all TEMP
+  bisect bodies were removed (four VEH builds hung pre-race while the
+  known-good image succeeded 2/2 minutes apart — environment-correlated,
+  not pursued). The minimal all-proven trampoline
+  (`hook_lat_cos_minimal`) is kept as the durable capture mechanism and
+  byte-verified after cleanup: same VA, same instruction sequence, globals
+  re-linked to the smaller `.data` layout.
+
+
+## 9. Status
 
 | Item | Status |
 | --- | --- |
 | Scenario fixture reproduces the recorded drive | Verified |
 | Input-latch phase excluded as the divergence cause | Verified (instrument) |
 | Movement formulas vs x86 | Verified term-by-term (table above) |
-| Tick-823 turn residual root cause | Blocked (next: mid-function `[esp+0x40]` hook) |
-| Booster 2-tick delay | Explained as downstream of the residual; fix pending on the residual |
-| Off-map repeated background | Not started (first decode recorded above) |
-| Regression suites | dev 47/47, core 43/43, Python harness suites OK, `check_docs.py` OK |
+| Tick-823 turn residual root cause | Verified (sf capture §6: unpitched forward during active steering) — fixed |
+| Booster 2-tick delay | Verified resolved (`booster_timer`/`push_ticks` bit-exact, §7) |
+| Off-map landing (tick 2801) | Verified (no-face path never lands, §7) — fixed; z/vz match to the digit |
+| Pre-death window within GOAL tolerances | Verified (compare-fixed2, §7) |
+| Post-death behavior (destruction, respawn, freeze) | Out of scope (owner decision, §7); deferred to dedicated tracing |
+| Off-map repeated background | Blocked with evidence (Phase C §5: separate 3D scene pass, no tile wrap) |
+| Regression suites | dev 47/47, core 43/43 (post-fix); full retained-capture compare sweep: see goal report |
+
+## 10. Goal report (GOAL.md §0 disposition)
+
+Per-item status against the GOAL.md definition of done:
+
+1. **Official compare MATCH — Verified within the owner-scoped pre-death
+   window.** Over `[0, 2801]` (everything up to and including the off-map
+   fatal tick): planar pos max 0.000050 (tol 0.05), speed max 0.000005
+   (0.10), `pos_z` max 0.000005 (0.05), `vel_z` max 0.000005 (0.10),
+   `booster_timer`/`push_ticks` bit-exact (the 2-tick arming offset is
+   gone). Post-death ticks 2802+ diverge by owner decision (destruction
+   and respawn are deferred to dedicated tracing); the first
+   out-of-tolerance tick is 2803. A full-window MATCH is **not** claimed.
+2. **Landing/second-contact tick and vertical velocity — Verified.** At
+   tick 2801 both sides hold z = +0.0238, `vel_z = -3.2799`, health -1
+   (the pre-fix native bounced to +1.03). The original freezes from
+   2802 (destruction machinery, out of scope); the native keeps
+   integrating — accepted divergence, documented at the loop site.
+3. **Off-map frames without unexplained black — Blocked with evidence**
+   (§5): the original's off-map coverage is a separate camera-synced 3D
+   scene pass, not a tile wrap; a repeated-tile fill would be a guess
+   presented as recovered, which the stop rule forbids. The faithful fix
+   needs that render pass reverse-engineered — outside this goal.
+4. **Prior verified captures — Verified.** The retained-capture sweep
+   (`analysis/raw/qa-harness/regression-mcr10/SUMMARY.txt`, regenerated
+   with the current build): 23/25 MATCH, including `c4-ramp-jump`, the
+   batch battery, boosters, hazards, off-road, spin, glue and the
+   course-11 bridge. Exceptions: `c4-bounce` itself diverges only at 2803
+   (item 1), and `verify-left-turn` is a never-passing false-start
+   artifact (its retained report already shows DIVERGE@0; the pre-green
+   control-lock mechanism is unimplemented — pre-existing, untouched by
+   this work). Suites: dev 47/47, core 43/43; Python 160 passed / 1
+   pre-existing failure (`datfile_catalog_cli_test.py` direct-execution
+   PermissionError; the file is mode 100644 in the index and unmodified
+   by this work); `check_docs.py` passed.
+5. **Evidence note + goal report — this section.**
+
+Reproducible verification commands:
+
+```bash
+cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
+cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --original-run analysis/raw/qa-harness/c4-bounce/original \
+  --out-dir analysis/raw/qa-harness/c4-bounce/compare-fixed2
+python3 -m pytest tests/ -q
+python3 analysis/scripts/check_docs.py
+```
+
+Limitations and unresolved questions:
+
+- **Post-death behavior is deferred (owner decision):** FUN_0040d380
+  (destruction), FUN_0040ab00 (respawn) and the coordinator destroyed
+  pass (`0x420512..0x420537`, clearing `+0x795`) need their own tracing;
+  until then any replay whose driver dies diverges after the death tick.
+- **The off-map 3D scene pass (item 3) stays Blocked** and needs a
+  dedicated render-path effort.
+- The cleaned shim (`f7daa2b4…`) is validated by `-Werror` compile and
+  byte-level trampoline verification against the run that produced the
+  sf capture (same VA, same instruction sequence, globals re-linked); an
+  end-to-end re-capture with the cleaned image was not re-run this
+  session. The retained evidence run `original-sfmin` used the
+  pre-cleanup image `1cadaff7…`.
+- The session ran past the GOAL's hard budget long ago; continuation was
+  reviewer-directed at each boundary.
+
