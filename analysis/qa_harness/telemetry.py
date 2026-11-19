@@ -11,8 +11,9 @@ from pathlib import Path
 from typing import Iterable
 
 TELEMETRY_MAGIC = 0x3141514D  # 'MQA1' little-endian
-TELEMETRY_VERSION = 1
+TELEMETRY_VERSION = 2
 RECORD_SIZE = 256
+RECORD_SIZE_V2 = 512
 
 QA_FLAG_COUNTDOWN_FROZEN = 1 << 0
 QA_FLAG_ON_GROUND = 1 << 1
@@ -66,6 +67,16 @@ RECORD_STRUCT = struct.Struct("<IHHIIiiIIIiii15d9fi4b2B4B2BiiIIii3Bb4h")
 if RECORD_STRUCT.size != RECORD_SIZE:
     raise AssertionError(
         f"QaTelemetryRecord struct size mismatch: {RECORD_STRUCT.size} != {RECORD_SIZE}"
+    )
+
+# v2 (512-byte) diagnostic extension: 16 float channels + 4 int channels +
+# zero padding (qa_telemetry.h). The 256-byte v1 prefix is byte-identical.
+RECORD_STRUCT_V2 = struct.Struct(
+    RECORD_STRUCT.format + "16f4i" + "x" * (RECORD_SIZE_V2 - RECORD_SIZE - 16 * 4 - 4 * 4)
+)
+if RECORD_STRUCT_V2.size != RECORD_SIZE_V2:
+    raise AssertionError(
+        f"QaTelemetryRecord v2 struct size mismatch: {RECORD_STRUCT_V2.size} != {RECORD_SIZE_V2}"
     )
 
 
@@ -134,6 +145,27 @@ class QaTelemetryRecord:
     # Green/red arrow booster push counter (car+0xa54; formerly the
     # coordinator lap total, see qa_telemetry.h).
     push_ticks: int = 0
+    # v2 diagnostic channels (512-byte records; 0 on v1 captures).
+    slope_magnitude: float = 0.0
+    slope_azimuth: float = 0.0
+    gravity_factor: float = 0.0
+    mass_factor: float = 0.0
+    base_accel_f: float = 0.0
+    lat_threshold_f: float = 0.0
+    k_drag_f: float = 0.0
+    k_roll_f: float = 0.0
+    top_speed_f: float = 0.0
+    steer_sens_f: float = 0.0
+    nominal_f: float = 0.0
+    dt_scale_f: float = 0.0
+    mini_push_amp: float = 0.0
+    slip_ratio_f: float = 0.0
+    lat_accel_f: float = 0.0
+    wall_drag_timer: float = 0.0
+    surface_index: int = 0
+    mini_push_counter: int = 0
+    skid_mode: int = 0
+    skid_counter: int = 0
 
     @property
     def is_countdown_frozen(self) -> bool:
@@ -157,15 +189,16 @@ class QaTelemetryRecord:
 
     @classmethod
     def unpack(cls, chunk: bytes) -> "QaTelemetryRecord":
-        if len(chunk) != RECORD_SIZE:
-            raise ValueError(f"Expected {RECORD_SIZE} bytes, got {len(chunk)}")
-        vals = RECORD_STRUCT.unpack(chunk)
+        if len(chunk) not in (RECORD_SIZE, RECORD_SIZE_V2):
+            raise ValueError(f"Expected {RECORD_SIZE} or {RECORD_SIZE_V2} bytes, got {len(chunk)}")
+        use_v2 = len(chunk) == RECORD_SIZE_V2
+        vals = (RECORD_STRUCT_V2 if use_v2 else RECORD_STRUCT).unpack(chunk)
         magic, version = vals[0], vals[1]
         if magic != TELEMETRY_MAGIC:
             raise ValueError(f"Invalid telemetry magic 0x{magic:08x}")
-        if version != TELEMETRY_VERSION:
+        if version != (2 if use_v2 else 1):
             raise ValueError(f"Unsupported telemetry version {version}")
-        return cls(
+        rec = cls(
             magic=vals[0],
             version=vals[1],
             flags=vals[2],
@@ -228,8 +261,62 @@ class QaTelemetryRecord:
             oil_spin_timer=vals[62],
             push_ticks=vals[63],
         )
+        if use_v2:
+            return dataclasses.replace(
+                rec,
+                slope_magnitude=vals[64],
+                slope_azimuth=vals[65],
+                gravity_factor=vals[66],
+                mass_factor=vals[67],
+                base_accel_f=vals[68],
+                lat_threshold_f=vals[69],
+                k_drag_f=vals[70],
+                k_roll_f=vals[71],
+                top_speed_f=vals[72],
+                steer_sens_f=vals[73],
+                nominal_f=vals[74],
+                dt_scale_f=vals[75],
+                mini_push_amp=vals[76],
+                slip_ratio_f=vals[77],
+                lat_accel_f=vals[78],
+                wall_drag_timer=vals[79],
+                surface_index=vals[80],
+                mini_push_counter=vals[81],
+                skid_mode=vals[82],
+                skid_counter=vals[83],
+                version=2,
+            )
+        return rec
 
     def pack(self) -> bytes:
+        if self.version >= 2:
+            base = self._pack_v1()
+            return RECORD_STRUCT_V2.pack(
+                *RECORD_STRUCT.unpack(base),
+                self.slope_magnitude,
+                self.slope_azimuth,
+                self.gravity_factor,
+                self.mass_factor,
+                self.base_accel_f,
+                self.lat_threshold_f,
+                self.k_drag_f,
+                self.k_roll_f,
+                self.top_speed_f,
+                self.steer_sens_f,
+                self.nominal_f,
+                self.dt_scale_f,
+                self.mini_push_amp,
+                self.slip_ratio_f,
+                self.lat_accel_f,
+                self.wall_drag_timer,
+                self.surface_index,
+                self.mini_push_counter,
+                self.skid_mode,
+                self.skid_counter,
+            )
+        return self._pack_v1()
+
+    def _pack_v1(self) -> bytes:
         return RECORD_STRUCT.pack(
             self.magic,
             self.version,
@@ -350,13 +437,17 @@ def mask_to_original_input(mask: int) -> tuple[float, float, int]:
 
 def load_telemetry_bin(path: Path) -> list[QaTelemetryRecord]:
     data = path.read_bytes()
-    if len(data) % RECORD_SIZE != 0:
+    first_version = None
+    if len(data) >= 6:
+        first_version = struct.unpack_from("<H", data, 4)[0]
+    stride = RECORD_SIZE_V2 if first_version == 2 else RECORD_SIZE
+    if len(data) % stride != 0:
         raise ValueError(
-            f"Telemetry file {path} size {len(data)} is not a multiple of {RECORD_SIZE}"
+            f"Telemetry file {path} size {len(data)} is not a multiple of {stride}"
         )
     records: list[QaTelemetryRecord] = []
-    for offset in range(0, len(data), RECORD_SIZE):
-        records.append(QaTelemetryRecord.unpack(data[offset : offset + RECORD_SIZE]))
+    for offset in range(0, len(data), stride):
+        records.append(QaTelemetryRecord.unpack(data[offset : offset + stride]))
     return records
 
 
@@ -415,6 +506,27 @@ CSV_FIELDS = (
     "booster_timer",
     "oil_spin_timer",
     "push_ticks",
+    # v2 diagnostic channels (absent/0 on v1 captures).
+    "slope_magnitude",
+    "slope_azimuth",
+    "gravity_factor",
+    "mass_factor",
+    "base_accel_f",
+    "lat_threshold_f",
+    "k_drag_f",
+    "k_roll_f",
+    "top_speed_f",
+    "steer_sens_f",
+    "nominal_f",
+    "dt_scale_f",
+    "mini_push_amp",
+    "slip_ratio_f",
+    "lat_accel_f",
+    "wall_drag_timer",
+    "surface_index",
+    "mini_push_counter",
+    "skid_mode",
+    "skid_counter",
 )
 
 

@@ -27,7 +27,7 @@ tick and pre-HUD frame against native `mcr_race_viewer`.
     ├─ 15 fail-closed call rel32 hooks in .text (0x41f103..0x4218c8)
     ├─ deterministic 120 Hz virtual clock (no wall-time drift/catch-up)
     ├─ COM IDirectInputDevice::GetDeviceState keyboard injection
-    ├─ 256-byte telemetry stream ──▶ C:\qa-io\telemetry.bin
+    ├─ 256-byte (v1) / 512-byte (v2) telemetry stream ──▶ C:\qa-io\telemetry.bin
     └─ pre-HUD RGB565 frames     ──▶ C:\qa-io\frames\frame_NNNNNN.ppm
                                          │
                                          ▼
@@ -157,6 +157,11 @@ python3 analysis/scripts/mcr_qa_harness.py play stop \
 - All 15 `.text` hooks verify exact `e8 <rel32>` target bytes in Pass 1 before
   mutating any instruction in Pass 2 (`install_hooks_fail_closed`).
 - All outputs under `analysis/raw/` remain Git-ignored.
-- Unit tests cover the 256-byte binary codec, replay trim/conversion, PNG
+- Unit tests cover the 256-byte v1 and 512-byte v2 binary codecs (the v2
+  record appends the per-tick driver movement/slope inputs — slope
+  magnitude/azimuth, gravity/mass factors, lateral threshold, slip, wall-drag
+  and mini-push state — used by the MCR-10 course-4 bounce diagnosis),
+  replay trim/conversion, PNG
   triptych math, interactive handshake, and runner isolation without requiring
-  canonical game assets.
+  canonical game assets. `telemetry_semantics` 3 in a capture manifest marks
+  v2 records; v1 captures parse unchanged.

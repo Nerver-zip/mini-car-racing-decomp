@@ -264,6 +264,32 @@ approved-capture task.
   version 2 (push counter `car+0xa54`; `vel_z` reads `car+0x748`), with the
   compare gating the new channels on the manifest version. See
   [course-4 jump evidence](../analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md).
+
+- **Course-4 manual bounce (2026-11-19, MCR-10 c4_bounce_replay):** the
+  owner-reproduced huge bounce (deck touch at tick 2556, peak z 1.83 at
+  2669-2671, landing at 2804) is captured
+  (`analysis/qa_harness/scenarios/c4_bounce_replay.json`, 58 spans, 2820
+  ticks; retained original/compare under ignored
+  `analysis/raw/qa-harness/c4-bounce/`). The scenario fixture is verified
+  against the owner's recorded trace (all 27 checkpoint digests replay
+  bit-exact), and the input-latch phase is **excluded** as the divergence
+  cause with instrument evidence: the original polls input on the same
+  6-tick grid the native latches, the shim-injected masks match, the first
+  mid-grid sliding turn matches to ~1e-6, and a new 512-byte v2 telemetry
+  record streams the driver's movement/slope inputs (`car+0x8ac` etc.),
+  which are bit-equal to the native's at the first divergence tick (823).
+  Every movement block of `FUN_00408590` was re-verified term-by-term
+  against the x86. **OPEN:** the first full-grip *turning* tick on the ramp
+  carries a `-4.17e-4` per-tick speed residual (~6% of the slope-force
+  term) with every streamed input bit-equal; the booster's 2-tick arming
+  delay and the tick-2804 landing difference are downstream of it. Next
+  lever: a mid-function shim hook streaming `[esp+0x40]` (the slope force)
+  at `0x408ee0`. The off-map black-frame background (the native shows 42%
+  black at tick 2670 where the original repeats terrain) is not yet
+  addressed; the tile blitter `FUN_0044bd80` was decoded (clamped rows,
+  per-row populated cell ranges, no wrap at the blit layer) so the
+  repetition originates in the caller's camera math, untraced. See
+  [course-4 bounce evidence](../analysis/evidence/MCR-10-COURSE-4-BOUNCE.md).
 - `mcr_track_viewer` opens in the camera-aligned raster composed from DAT course
   tiles, using the observed camera for A1-A3 and a tile-coverage navigation
   start for other resources. Press `V` to open the inferred textured,

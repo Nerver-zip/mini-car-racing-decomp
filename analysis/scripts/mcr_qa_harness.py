@@ -188,8 +188,11 @@ def capture_original_run(
         # vertical velocity car+0x748 (formerly the +0x720 seed triple
         # member). The compare gates the booster_push_ticks and vel_z
         # channels on this version so pre-extension captures keep their
-        # recorded field semantics.
-        "telemetry_semantics": 2,
+        # recorded field semantics. Version 3 additionally means the shim
+        # streamed 512-byte v2 records whose trailing channels carry the
+        # per-tick movement/slope inputs (slope_magnitude and friends in
+        # qa_telemetry.h).
+        "telemetry_semantics": 2 + (1 if (all_recs and all_recs[0].version >= 2) else 0),
         "total_records": len(all_recs),
         "sim_records": len(sim_recs),
         "countdown_records": len(all_recs) - len(sim_recs),

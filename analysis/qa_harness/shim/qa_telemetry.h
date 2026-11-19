@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #define QA_TELEM_MAGIC 0x3141514dU /* 'MQA1' little-endian */
-#define QA_TELEM_VERSION 1U
+#define QA_TELEM_VERSION 2U
 
 #define QA_FLAG_COUNTDOWN_FROZEN (1U << 0)
 #define QA_FLAG_ON_GROUND        (1U << 1)
@@ -94,9 +94,34 @@ typedef struct QaTelemetryRecord {
      * (+0x41420); that value stays observable via the driver copy in
      * reserved0 (car+0xac8). */
     int16_t  push_ticks;        /* 0xfe: car+0xa54 clamped -32768..32767 */
+    /* ---- v2 diagnostic extension (record grows to 512 bytes): the per-tick
+     * movement/slope inputs FUN_00408590 reads, streamed losslessly so a
+     * native divergence can be attributed to an exact driver field. The v1
+     * 256-byte prefix is unchanged; v1 readers reject v2 records by version. */
+    float    slope_magnitude;    /* 0x100: car+0x8ac selected-face slope tan */
+    float    slope_azimuth;      /* 0x104: car+0x8b0 */
+    float    gravity_factor;     /* 0x108: car+0x8c0 */
+    float    mass_factor;       /* 0x10c: car+0x8bc */
+    float    base_accel_f;      /* 0x110: car+0x868 */
+    float    lat_threshold_f;    /* 0x114: car+0x860 */
+    float    k_drag_f;          /* 0x118: car+0x850 */
+    float    k_roll_f;          /* 0x11c: car+0x858 */
+    float    top_speed_f;       /* 0x120: car+0x848 */
+    float    steer_sens_f;      /* 0x124: car+0x86c */
+    float    nominal_f;         /* 0x128: car+0xaa8 */
+    float    dt_scale_f;        /* 0x12c: car+0x8a4 */
+    float    mini_push_amp;     /* 0x130: car+0x870 */
+    float    slip_ratio_f;      /* 0x134: car+0xa00 */
+    float    lat_accel_f;       /* 0x138: car+0xb88 */
+    float    wall_drag_timer;   /* 0x13c: car+0x8f8 */
+    int32_t  surface_index;     /* 0x140: car+0x7c8 */
+    int32_t  mini_push_counter; /* 0x144: car+0x874 */
+    int32_t  skid_mode;         /* 0x148: car+0x970 */
+    int32_t  skid_counter;      /* 0x14c: car+0x978 */
+    uint8_t  reserved2[512 - 0x150];
 } QaTelemetryRecord;
 #pragma pack(pop)
 
-_Static_assert(sizeof(QaTelemetryRecord) == 256, "QaTelemetryRecord must be 256 bytes");
+_Static_assert(sizeof(QaTelemetryRecord) == 512, "QaTelemetryRecord must be 512 bytes");
 
 #endif /* MCR_QA_TELEMETRY_H */

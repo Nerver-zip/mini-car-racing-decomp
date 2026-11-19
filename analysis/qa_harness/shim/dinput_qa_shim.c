@@ -112,6 +112,26 @@ typedef char* LPSTR;
 #define OFF_CAR_INV_HZ           0x008B8U
 #define OFF_CAR_BOOSTER_TIMER    0x00874U
 #define OFF_CAR_BOOST_PUSH_TICKS 0x00A54U
+/* v2 diagnostic movement/slope inputs (qa_telemetry.h). */
+#define OFF_CAR_SLOPE_MAG        0x008ACU
+#define OFF_CAR_SLOPE_AZ         0x008B0U
+#define OFF_CAR_GRAVITY_F        0x008C0U
+#define OFF_CAR_MASS_F           0x008BCU
+#define OFF_CAR_BASE_ACCEL       0x00868U
+#define OFF_CAR_LAT_THRESHOLD    0x00860U
+#define OFF_CAR_K_DRAG           0x00850U
+#define OFF_CAR_K_ROLL           0x00858U
+#define OFF_CAR_TOP_SPEED2       0x00848U
+#define OFF_CAR_STEER_SENS       0x0086CU
+#define OFF_CAR_NOMINAL          0x00AA8U
+#define OFF_CAR_DT_SCALE         0x008A4U
+#define OFF_CAR_MINI_PUSH_AMP    0x00870U
+#define OFF_CAR_SLIP_RATIO       0x00A00U
+#define OFF_CAR_LAT_ACCEL        0x00B88U
+#define OFF_CAR_WALL_DRAG_TIMER  0x008F8U
+#define OFF_CAR_SURFACE_INDEX    0x007C8U
+#define OFF_CAR_SKID_MODE        0x00970U
+#define OFF_CAR_SKID_COUNTER     0x00978U
 #define OFF_CAR_OIL_SPIN_ACTIVE  0x00888U
 #define OFF_CAR_OIL_SPIN_TIMER   0x00890U
 #define OFF_CAR_MAX_HEALTH       0x00904U
@@ -796,6 +816,29 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
             rec.push_ticks = (int16_t)(push_ticks < -32768 ? -32768 : (push_ticks > 32767 ? 32767 : push_ticks));
         }
     }
+
+    /* v2 diagnostic channels (qa_telemetry.h): the exact per-tick movement
+     * inputs FUN_00408590 reads. */
+    rec.slope_magnitude = rd_f32(car, OFF_CAR_SLOPE_MAG);
+    rec.slope_azimuth = rd_f32(car, OFF_CAR_SLOPE_AZ);
+    rec.gravity_factor = rd_f32(car, OFF_CAR_GRAVITY_F);
+    rec.mass_factor = rd_f32(car, OFF_CAR_MASS_F);
+    rec.base_accel_f = rd_f32(car, OFF_CAR_BASE_ACCEL);
+    rec.lat_threshold_f = rd_f32(car, OFF_CAR_LAT_THRESHOLD);
+    rec.k_drag_f = rd_f32(car, OFF_CAR_K_DRAG);
+    rec.k_roll_f = rd_f32(car, OFF_CAR_K_ROLL);
+    rec.top_speed_f = rd_f32(car, OFF_CAR_TOP_SPEED2);
+    rec.steer_sens_f = rd_f32(car, OFF_CAR_STEER_SENS);
+    rec.nominal_f = rd_f32(car, OFF_CAR_NOMINAL);
+    rec.dt_scale_f = rd_f32(car, OFF_CAR_DT_SCALE);
+    rec.mini_push_amp = rd_f32(car, OFF_CAR_MINI_PUSH_AMP);
+    rec.slip_ratio_f = rd_f32(car, OFF_CAR_SLIP_RATIO);
+    rec.lat_accel_f = rd_f32(car, OFF_CAR_LAT_ACCEL);
+    rec.wall_drag_timer = rd_f32(car, OFF_CAR_WALL_DRAG_TIMER);
+    rec.surface_index = rd_i32(car, OFF_CAR_SURFACE_INDEX);
+    rec.mini_push_counter = rd_i32(car, OFF_CAR_BOOSTER_TIMER);
+    rec.skid_mode = rd_i32(car, OFF_CAR_SKID_MODE);
+    rec.skid_counter = rd_i32(car, OFF_CAR_SKID_COUNTER);
 
     uint16_t flags = 0U;
     if (frozen_flag) flags |= QA_FLAG_COUNTDOWN_FROZEN;

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import pathlib
 import stat
@@ -42,7 +43,9 @@ from analysis.qa_harness.telemetry import (
     QA_FLAG_FALSE_START,
     QA_FLAG_ON_GROUND,
     RECORD_SIZE,
+    RECORD_SIZE_V2,
     RECORD_STRUCT,
+    RECORD_STRUCT_V2,
     TELEMETRY_MAGIC,
     TELEMETRY_VERSION,
     QaTelemetryRecord,
@@ -226,6 +229,77 @@ class QaHarnessTest(unittest.TestCase):
             self.assertIn("STEP,0.0083333333333333332,2", trace)
             self.assertIn("INPUT,0,1,0,1", trace)   # up+left -> steering +1
             self.assertIn("INPUT,1,1,0,-1", trace)  # up+right -> steering -1
+
+    def test_telemetry_v2_record_roundtrip_and_v1_backcompat(self):
+        # qa_telemetry.h grew to a 512-byte v2 record whose trailing channels
+        # stream the driver movement/slope inputs (car+0x8ac/0x8b0/...); the
+        # 256-byte v1 prefix is byte-identical and v1 captures parse unchanged.
+        self.assertEqual(RECORD_STRUCT_V2.size, RECORD_SIZE_V2)
+        self.assertEqual(RECORD_STRUCT.size, RECORD_SIZE)
+        base = make_sample_record(sim_tick_index=823, call_seq=1183)
+        v2 = dataclasses.replace(
+            base,
+            version=2,
+            slope_magnitude=0.29208162,
+            slope_azimuth=0.0,
+            gravity_factor=0.6,
+            mass_factor=5.0,
+            base_accel_f=8.744562,
+            lat_threshold_f=8.744562,
+            k_drag_f=-1.0842021724855044e-19,
+            k_roll_f=2.0,
+            top_speed_f=46420.4453125,
+            steer_sens_f=12.0,
+            nominal_f=3.3582966,
+            dt_scale_f=1.0,
+            mini_push_amp=0.0,
+            slip_ratio_f=0.0,
+            lat_accel_f=-7.042,
+            wall_drag_timer=0.0,
+            surface_index=0,
+            mini_push_counter=0,
+            skid_mode=-1,
+            skid_counter=0,
+        )
+        blob = v2.pack()
+        self.assertEqual(len(blob), RECORD_SIZE_V2)
+        loaded = QaTelemetryRecord.unpack(blob)
+        self.assertEqual(loaded.version, 2)
+        self.assertAlmostEqual(loaded.slope_magnitude, 0.29208162, places=7)
+        self.assertAlmostEqual(loaded.lat_accel_f, -7.042, places=4)
+        self.assertEqual(loaded.skid_mode, -1)
+        # The v1 prefix layout is preserved bit-for-bit; only the version word
+        # differs (the loader dispatches on it).
+        v1_prefix = dataclasses.replace(base, version=1).pack()
+        self.assertEqual(blob[:4], v1_prefix[:4])  # magic
+        self.assertEqual(blob[6:RECORD_SIZE], v1_prefix[6:RECORD_SIZE])
+
+        v1 = dataclasses.replace(base, version=1)
+        self.assertEqual(len(v1.pack()), RECORD_SIZE)
+        v1_loaded = QaTelemetryRecord.unpack(v1.pack())
+        self.assertEqual(v1_loaded.version, 1)
+        self.assertEqual(v1_loaded.slope_magnitude, 0.0)
+        with self.assertRaises(ValueError):
+            QaTelemetryRecord.unpack(v1.pack() + b"\x00" * 7)  # 263 bytes
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_path = pathlib.Path(tmp) / "telemetry.bin"
+            bin_path.write_bytes(
+                v2.pack()
+                + dataclasses.replace(v2, sim_tick_index=824, call_seq=1184).pack()
+            )
+            loaded_file = load_telemetry_bin(bin_path)
+            self.assertEqual([r.sim_tick_index for r in loaded_file], [823, 824])
+            self.assertEqual([r.version for r in loaded_file], [2, 2])
+            self.assertAlmostEqual(
+                loaded_file[1].slope_magnitude, 0.29208162, places=7
+            )
+            # CSV export carries the diagnostic channels.
+            csv_path = pathlib.Path(tmp) / "telemetry.csv"
+            export_csv(loaded_file, csv_path)
+            csv_text = csv_path.read_text(encoding="utf-8")
+            self.assertIn("slope_magnitude", csv_text)
+            self.assertIn("lat_accel_f", csv_text)
 
     def test_scenario_presets_config_and_clicks(self):
         self.assertIn("left_turn", PRESETS)
