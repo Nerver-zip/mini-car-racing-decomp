@@ -141,20 +141,43 @@ python3 analysis/scripts/mcr_qa_harness.py capture-original \
   --rebuild-shim
 ```
 
-## 5. Off-map background (Phase C) — not started; first decode
+## 5. Off-map background (Phase C) — wrap hypothesis disproven with evidence
 
-`FUN_0044bd80` (called once, at `0x421718` in the coordinator's render path)
-is the course tile blitter: rows are addressed by
-round-toward-zero `map_y/16` clamped to `[0, 511]`, columns by each row's
-populated `[first, last]` cell range from the loader tables at
-`[course+0x810]`, tiles are blitted with 16px edge clipping
-(`FUN_00406f10`/`FUN_00406f50`), and cells outside a row's populated range are
-skipped — **no wrap at the blit layer**. The owner-observed off-map
-repetition therefore originates in the caller's camera math
-(`0x4216db..0x421718` region) or the per-row table content; both are
-**unverified**. The native's `clear_pixel` fill is the visible deviation:
-at tick 2670 the native frame is 42% black (the top ~55% of rows are
-essentially 100% black) while the original panel has no dark rows at all.
+The GOAL's Phase C premise was that the original "fills the screen by
+repeating/wrapping the course tile map". Four independent probes refute a
+tile-map wrap and localize the original's off-map coverage to a different
+render pass:
+
+- `FUN_0044bd80` (single call site `0x421718`) is the course tile blitter:
+  rows addressed by round-toward-zero `map_y/16`, clamped to `[0, 511]`;
+  columns gated by each row's populated `[first, last]` cell range from the
+  loader tables (`[course+0x810]` counts, `[course+0x610]` pointer lists);
+  cells outside a row's populated range are **skipped** — no wrap, no
+  modulo, no edge repetition at the blit layer.
+- The camera projections `FUN_00424bf0`/`FUN_00424c30` are affine
+  world-to-raster maps (coefficients at `ctx+0x1ac10..0x1ac2c`, minus
+  viewport-half fields at `[coord+0x41068]/[coord+0x4106c]`, rounded via
+  `ftol` after +0.5) — **no wrap**.
+- The v2 telemetry streams the original's raster camera
+  (`engine+0xbfb8+0x3d8/+0x3e8`). At tick 2670 it is `(4532, 706)` px =
+  tile-map rows 44..72 for the 460px screen. The DAT course-4 tile map has
+  **empty rows 40..54** (bounds table `[-1..0]`) — the top ~40% of the
+  screen has no tiles to draw at that camera, at tick 2804 rows 59+ are
+  populated but tick 2670's top band is not.
+- The original's frames at 2670/2671/2672 are fully covered and **scroll
+  with the camera** (~7 px/tick horizontally, whole screen, including the
+  empty-row band) — the content is live, not stale backbuffer.
+
+Conclusion (observed): the original's off-map coverage at the captured
+ticks is not the tile raster at all — it is a separate camera-synced 3D
+scene pass drawing the course surface beyond the tile map. The native's
+black band at tick 2670 corresponds exactly to the empty tile rows (rows
+0-183 of the frame ≈ the unpopulated map rows 44-55; the native's lower
+half matches the populated rows 56+). Replacing that with a generic
+repeated-tile fill would be a visual guess, not a recovered rule — per the
+GOAL's stop rule this is reported as **Blocked with evidence** rather than
+implemented as an approximation. The faithful fix is the original's 3D
+course-scene pass, which is outside this goal's scope.
 
 ## 6. Status
 
