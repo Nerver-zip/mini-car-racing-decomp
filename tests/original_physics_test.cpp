@@ -163,13 +163,14 @@ void test_original_model_contact_anchors() {
     const auto anchors = original_model_contact_anchors(model);
     assert(anchors);
 
-    // FUN_00417950/FUN_00408110 bounds and FUN_00408230 local corner writes,
-    // evaluated from the fixture's two vertices and pinned header words.
+    // FUN_004176d0 (1/256 recenter scale at 0x45c61c), FUN_00417950/FUN_00408110
+    // bounds and FUN_00408230 local corner writes, evaluated from the fixture's
+    // two vertices and pinned header words.
     constexpr std::array<std::array<float, 3U>, 4U> expected_local{{
-        {{0.063926756F, 0.060500003F, 0.0F}},
-        {{0.063926756F, -0.060263675F, 0.0F}},
-        {{-0.098818243F, -0.060263675F, 0.0F}},
-        {{-0.098818243F, 0.060500003F, 0.0F}},
+        {{0.093278725F, 0.060500003F, 0.0F}},
+        {{0.093278725F, -0.060263675F, 0.0F}},
+        {{-0.069466293F, -0.060263675F, 0.0F}},
+        {{-0.069466293F, 0.060500003F, 0.0F}},
     }};
     for (std::size_t point = 0; point < expected_local.size(); ++point) {
         for (std::size_t axis = 0; axis < 3U; ++axis) {
@@ -185,10 +186,10 @@ void test_original_model_contact_anchors() {
     state.yaw = std::numbers::pi_v<double> * 0.5;
     const auto yawed = transform_original_vehicle_contact_anchors(state, *anchors);
     constexpr std::array<std::array<double, 3U>, 4U> expected_yawed{{
-        {{0.957650006, 2.044748783, 3.0}},
-        {{1.042184591, 2.044748783, 3.0}},
-        {{1.042184591, 1.930827260, 3.0}},
-        {{0.957650006, 1.930827260, 3.0}},
+        {{0.957650006, 2.065295219, 3.0}},
+        {{1.042184591, 2.065295219, 3.0}},
+        {{1.042184591, 1.951373577, 3.0}},
+        {{0.957650006, 1.951373577, 3.0}},
     }};
     for (std::size_t point = 0; point < expected_yawed.size(); ++point) {
         for (std::size_t axis = 0; axis < 3U; ++axis) {
@@ -1136,6 +1137,125 @@ void test_offroad_themes_and_fatal_abyss() {
     assert(destroyed_in_abyss && fall_car.face_id == -1);
 }
 
+void test_drift_lean_and_offroad_dust() {
+    // 1. FUN_0040b9c0 visual drift roll: lat_accel / -300, clamped [-0.3, 0.3],
+    // zeroed during spinout.
+    OriginalVehicleState lean_state;
+    lean_state.lat_accel = 30.0F;
+    assert(std::abs(original_vehicle_visual_drift_roll(lean_state) - (-0.1F)) < 1e-6F);
+    lean_state.lat_accel = -60.0F;
+    assert(std::abs(original_vehicle_visual_drift_roll(lean_state) - 0.2F) < 1e-6F);
+    lean_state.lat_accel = 200.0F;
+    assert(std::abs(original_vehicle_visual_drift_roll(lean_state) - (-0.3F)) < 1e-6F);
+    lean_state.lat_accel = -200.0F;
+    assert(std::abs(original_vehicle_visual_drift_roll(lean_state) - 0.3F) < 1e-6F);
+    lean_state.spin_active = true;
+    assert(original_vehicle_visual_drift_roll(lean_state) == 0.0F);
+
+    // 2. FUN_00408590 Branch B keeps signed lat_accel (+0xb88) across opposite turns.
+    const auto params = OriginalVehicleParameters::from_model_index(2U);
+    const auto flat_world = make_ground_world(32.0F);
+    const auto drive_turn = [&](float steer) {
+        auto s = canonical_a1_initial_state();
+        for (int i = 0; i < 360; ++i) {
+            assert(step_original_vehicle(s, {0.0F, 1.0F, 0U}, params, flat_world,
+                                         nullptr, nullptr, true));
+        }
+        float slide_lat_accel = 0.0F;
+        bool saw_slide = false;
+        for (int i = 0; i < 60; ++i) {
+            assert(step_original_vehicle(s, {steer, 1.0F, 0U}, params, flat_world,
+                                         nullptr, nullptr, true));
+            if (s.grip_state == 0U && s.slip_ratio > 10.0F) {
+                saw_slide = true;
+                slide_lat_accel = s.lat_accel;
+                assert(std::abs(std::abs(s.lat_accel) - s.slip_ratio / 4.0F) < 1e-4F);
+                break;
+            }
+        }
+        assert(saw_slide);
+        return slide_lat_accel;
+    };
+    const float left_lat = drive_turn(-1.0F);
+    const float right_lat = drive_turn(1.0F);
+    assert(left_lat != 0.0F && right_lat != 0.0F &&
+           (left_lat > 0.0F) != (right_lat > 0.0F));
+
+    // 3. FUN_0040b460 off-road dust theme mapping, 72-tick suppression & skid gate.
+    assert(original_offroad_dust_kind_for_theme(0U) == 2U);
+    assert(original_offroad_dust_kind_for_theme(1U) == 4U);
+    assert(original_offroad_dust_kind_for_theme(8U) == 2U);
+    assert(original_offroad_dust_kind_for_theme(9U) == 5U);
+    assert(original_smoke_initial_lifetime(1U, 0) == 12);
+    assert(original_smoke_initial_lifetime(2U, 0) == 16);
+
+    const auto make_offroad_world = [](std::uint32_t theme, std::uint8_t flags) {
+        std::vector<mcr::formats::AsphaltDuellCoursePoint> verts{
+            {-32.0F, -32.0F, 0.0F},
+            {32.0F, -32.0F, 0.0F},
+            {32.0F, 32.0F, 0.0F},
+            {-32.0F, 32.0F, 0.0F},
+        };
+        std::vector<CourseTriangleFace> faces{
+            {{0, 3, 2}, {1, -1, -1}, 0, flags, 0, 0.0F, 0.0F},
+            {{0, 2, 1}, {-1, -1, 0}, 0, flags, 1, 0.0F, 0.0F},
+        };
+        return CourseCollisionWorld::from_triangles(
+            std::move(verts), std::move(faces), 32.0F, theme);
+    };
+    const auto theme1_offroad = make_offroad_world(1U, 1U);
+    SkidMarkPool offroad_skids;
+    OriginalSmokePool offroad_smoke;
+    assert(offroad_smoke.cursor_gate() == 2U);
+    auto offroad_car = canonical_a1_initial_state();
+    // Force high slip while touching an off-road face (flag 1): should arm
+    // 72 ticks, emit theme-1 kind-4 dust, and suppress skid marks completely.
+    offroad_car.vel_x = 1.5;
+    offroad_car.vel_y = 1.5;
+    offroad_car.speed = std::hypot(1.5, 1.5);
+    offroad_car.grip_state = 0U;
+    assert(step_original_vehicle(offroad_car, {0.0F, 1.0F, 0U}, params,
+                                 theme1_offroad, &offroad_skids,
+                                 &offroad_smoke, true));
+    assert(offroad_car.smoke_suppress_ticks == 71);
+    assert(offroad_skids.segments().empty());
+    const auto trail0 = offroad_smoke.wheel_trail_puffs(0U);
+    assert(trail0.size() == 1U && trail0[0].kind == 4U &&
+           trail0[0].sequence == 0U && trail0[0].lifetime == (71 * 100 / 72) * 24 / 100);
+    // Run 18 more ticks on a road face (flag 0) while still sliding: multiple
+    // dust ribbon slots accumulate newest-to-oldest and skid marks stay suppressed.
+    const auto road_world = make_offroad_world(1U, 0U);
+    for (int t = 0; t < 18; ++t) {
+        offroad_car.grip_state = 0U;
+        offroad_car.vel_x = 1.5;
+        assert(step_original_vehicle(offroad_car, {-1.0F, 1.0F, 0U}, params,
+                                     road_world, &offroad_skids,
+                                     &offroad_smoke, true));
+    }
+    const auto trail_mid = offroad_smoke.wheel_trail_puffs(0U);
+    assert(trail_mid.size() == 7U &&
+           trail_mid.front().kind == 4U &&
+           trail_mid.front().sequence > trail_mid.back().sequence);
+    assert(offroad_skids.segments().empty());
+
+    // Finish the remaining 53 cooldown ticks: on tick 72 (`smoke_suppress_ticks`
+    // reaches 0 -> `life_pct == 0`), FUN_00413060 uses kind-4 default 70% = 16 ticks,
+    // and skid marks remain suppressed throughout.
+    for (int t = 0; t < 53; ++t) {
+        offroad_car.grip_state = 0U;
+        offroad_car.vel_x = 1.5;
+        assert(step_original_vehicle(offroad_car, {-1.0F, 1.0F, 0U}, params,
+                                     road_world, &offroad_skids,
+                                     &offroad_smoke, true));
+    }
+    assert(offroad_car.smoke_suppress_ticks == 0);
+    assert(offroad_skids.segments().empty());
+    const auto trail_after = offroad_smoke.wheel_trail_puffs(0U);
+    assert(!trail_after.empty() &&
+           trail_after.front().kind == 4U &&
+           trail_after.front().lifetime == 16);
+}
+
 } // namespace
 
 int main() {
@@ -1150,6 +1270,7 @@ int main() {
     test_steering_direction_forward_and_reverse_two_models();
     test_multilayer_and_jump_acceptance_cases();
     test_offroad_themes_and_fatal_abyss();
+    test_drift_lean_and_offroad_dust();
     std::cout << "original_physics_test passed\n";
     return 0;
 }

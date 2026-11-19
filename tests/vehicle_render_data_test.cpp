@@ -178,6 +178,18 @@ int main() {
                     mcr::render::PinnedWheelTextureErrorCode::invalid_descriptor,
                 "embedded wheel material rejects palette indexes outside its table");
 
+    const auto fallback_noise = mcr::render::fallback_smoke_noise_table();
+    ok &= check(fallback_noise.size() == 8192U &&
+                    std::all_of(fallback_noise.begin(), fallback_noise.end(),
+                                [](std::uint8_t v) { return v == 128U; }),
+                "fallback smoke noise table provides deterministic uniform 128 entries");
+    const auto missing_noise =
+        mcr::render::load_pinned_smoke_noise_table("nonexistent-asphalt-duell.exe");
+    ok &= check(std::holds_alternative<mcr::render::PinnedWheelTextureError>(missing_noise) &&
+                    std::get<mcr::render::PinnedWheelTextureError>(missing_noise).code ==
+                        mcr::render::PinnedWheelTextureErrorCode::cannot_open,
+                "pinned smoke noise loader rejects missing executable paths cleanly");
+
     auto encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0});
     const auto decoded = mcr::formats::decode_asphalt_duell_mesh_payload(encoded);
     ok &= check(std::holds_alternative<mcr::formats::AsphaltDuellMeshPayloadView>(decoded),
@@ -1030,34 +1042,93 @@ int main() {
     }
 
     {
-        // FUN_0043a7d0/FUN_0043a090 drift-smoke blend: a fresh puff (alpha 127)
-        // must leave the destination mostly intact and stay subtle, and a
-        // zero-alpha puff must not touch it.
-        std::vector<std::uint16_t> pixels(16U, 0x2104U);
-        const std::array<mcr::render::NativeDriftSmokeRecord, 1U> fresh{{
-            {11, 21, 1, 127U}}};
-        ok &= check(mcr::render::composite_native_drift_smoke_rgb565(
-                        pixels, 4, 4, 10, 20, fresh) &&
-                        pixels[5] != 0x2104U && pixels[5] > 0x2104U,
-                    "a fresh drift-smoke puff lightens the covered pixels subtly");
-        ok &= check(pixels[5] < 0x8000U,
-                    "the drift-smoke blend stays subtle on a dark background");
+        // FUN_004399a0 / FUN_0043aa10 / FUN_0043a7d0 / FUN_0043a090 smoke/dust ribbon pipeline:
+        // verify alpha LUT, 6-kind RGB565 colors (lit & 1/3 shadowed), quad head/tail
+        // alpha=0 taper, visibility occlusion/shadowing, and RGB565 blending.
+        const auto alpha_lut = mcr::render::build_native_smoke_alpha_lut();
+        ok &= check(alpha_lut[0U * 32U + 16U] == 0U &&
+                        alpha_lut[255U * 32U + 16U] == 254U &&
+                        alpha_lut[255U * 32U + 0U] == 15U &&
+                        alpha_lut[255U * 32U + 31U] == 47U,
+                    "FUN_004399a0 smoke alpha LUT matches fixed-point column falloff");
 
-        std::vector<std::uint16_t> untouched(16U, 0x2104U);
-        const std::array<mcr::render::NativeDriftSmokeRecord, 1U> dead{{
-            {11, 21, 1, 0U}}};
-        ok &= check(mcr::render::composite_native_drift_smoke_rgb565(
-                        untouched, 4, 4, 10, 20, dead) &&
-                        untouched[5] == 0x2104U,
-                    "a zero-alpha drift-smoke record does not change the destination");
+        const auto lit_smoke = mcr::render::native_smoke_kind_rgb565_components(1U, false);
+        const auto dark_smoke = mcr::render::native_smoke_kind_rgb565_components(1U, true);
+        const auto lit_dirt = mcr::render::native_smoke_kind_rgb565_components(2U, false);
+        const auto lit_soot = mcr::render::native_smoke_kind_rgb565_components(5U, false);
+        ok &= check(lit_smoke[0] == ((0xc0U >> 3U) << 11U) &&
+                        lit_smoke[1] == ((0xc0U >> 2U) << 5U) &&
+                        lit_smoke[2] == (0xffU >> 3U) &&
+                        dark_smoke[0] == (((0xc0U / 3U) >> 3U) << 11U) &&
+                        lit_dirt[0] == ((0xc8U >> 3U) << 11U) &&
+                        lit_dirt[1] == ((0xaaU >> 2U) << 5U) &&
+                        lit_dirt[2] == (0x60U >> 3U) &&
+                        lit_soot[0] == 0U && lit_soot[1] == 0U && lit_soot[2] == 0U,
+                    "FUN_0043aa10 smoke/dust kinds produce exact lit and 1/3-shadowed RGB565 masks");
 
-        std::vector<std::uint16_t> outside(16U, 0x2104U);
-        const std::array<mcr::render::NativeDriftSmokeRecord, 1U> clipped{{
-            {400, 400, 2, 255U}}};
-        ok &= check(mcr::render::composite_native_drift_smoke_rgb565(
-                        outside, 4, 4, 10, 20, clipped) &&
-                        outside[5] == 0x2104U,
-                    "off-screen drift-smoke records are clipped");
+        ok &= check(std::abs(mcr::render::native_smoke_kind_scale(1U) - 0.03F) < 1e-7F &&
+                        std::abs(mcr::render::native_smoke_kind_scale(2U) - 0.048F) < 1e-7F,
+                    "FUN_00439b20 smoke/dust kind world scales match");
+
+        const std::array<float, 16U> identity_cam{{
+            100.0F, 0.0F, 0.0F, 16.0F,
+            0.0F, -100.0F, 0.0F, -16.0F,
+            0.0F, 0.0F, 1.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F,
+        }};
+        const std::array<mcr::render::NativeSmokeTrailPuffInput, 4U> puffs{{
+            {0.0, 0.0, 0.0, 12, 9U, 1U, 0U, 1.0F, 0.0F},
+            {-0.05, 0.0, 0.0, 9, 6U, 1U, 0U, 1.0F, 0.0F},
+            {-0.10, 0.0, 0.0, 6, 3U, 1U, 0U, 1.0F, 0.0F},
+            {-0.15, 0.0, 0.0, 3, 0U, 1U, 0U, 1.0F, 0.0F},
+        }};
+        const auto quads = mcr::render::build_native_smoke_ribbon_quads(
+            puffs, identity_cam, {0.0F, 0.0F}, 0, 0, 64, 64);
+        ok &= check(quads.size() == 3U && quads.front().alpha0 == 0 &&
+                        quads.back().alpha1 == 0 && quads[1].alpha0 > 0 &&
+                        quads[1].u0 == (6 << 8) / 20,
+                    "FUN_0043a7d0 ribbon builder generates tapered quads with noise row mapping");
+
+        const auto fallback_noise = mcr::render::fallback_smoke_noise_table();
+        std::vector<std::uint16_t> pixels(64U * 64U, 0x2104U);
+        ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(
+                        pixels, 64, 64, quads, fallback_noise),
+                    "smoke ribbon compositor runs cleanly over a valid RGB565 surface");
+        const auto changed = std::count_if(pixels.begin(), pixels.end(),
+                                           [](std::uint16_t p) { return p != 0x2104U; });
+        ok &= check(changed > 0, "smoke ribbon visibly blends covered RGB565 pixels");
+
+        // Visibility occlusion gate: layer 0 tests code & 0x6.
+        std::vector<std::uint16_t> occluded_pixels(64U * 64U, 0x2104U);
+        auto occluded_quads = quads;
+        for (auto& q : occluded_quads) {
+            mcr::render::NativeVisibilityRuns vis;
+            vis.left_x = 0;
+            vis.right_x = 64;
+            vis.rows.assign(64U, {{0, 64, 0x2U}});
+            q.visibility_runs = std::move(vis);
+            q.visibility_top = 0;
+        }
+        ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(
+                        occluded_pixels, 64, 64, occluded_quads, fallback_noise) &&
+                        std::all_of(occluded_pixels.begin(), occluded_pixels.end(),
+                                    [](std::uint16_t p) { return p == 0x2104U; }),
+                    "visibility code bit 2 occludes layer-0 smoke ribbons");
+
+        // Zero-alpha quad leaves surface unchanged; invalid buffer dimensions reject safely.
+        std::vector<std::uint16_t> untouched(64U * 64U, 0x2104U);
+        auto dead_quads = quads;
+        for (auto& q : dead_quads) {
+            q.alpha0 = 0;
+            q.alpha1 = 0;
+        }
+        ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(
+                        untouched, 64, 64, dead_quads, fallback_noise) &&
+                        std::all_of(untouched.begin(), untouched.end(),
+                                    [](std::uint16_t p) { return p == 0x2104U; }) &&
+                        !mcr::render::composite_native_smoke_ribbons_rgb565(
+                            untouched, 32, 32, quads, fallback_noise),
+                    "zero-alpha quads preserve destination and mismatched buffer sizes fail closed");
     }
 
     const mcr::render::NativeVisibilityGrid offset_grid{

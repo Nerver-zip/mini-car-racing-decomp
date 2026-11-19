@@ -688,17 +688,21 @@ std::vector<SkidMarkSegment> SkidMarkPool::take_emitted_segments() noexcept {
 
 void OriginalSmokePool::emit(std::size_t wheel, const OriginalSmokePuff& puff) {
     if (wheel >= kWheelCount) return;
-    // FUN_00413060 0x4130a8..0x4130bc: the per-wheel ring cursor advances only
-    // when the shared gate (owner +0x62d4) is zero, wrapping at 12 slots.
+    // FUN_00413060 0x4130a0..0x4130ca: mark trail active, advance the per-wheel
+    // ring cursor only when the shared gate (owner +0x62d4) is zero, wrapping at
+    // 12 slots, then assign monotonic sequence (+0x138) on every call.
+    active_[wheel] = true;
     if (cursor_gate_ == 0U) {
         cursors_[wheel] = (cursors_[wheel] + 1U) % kSlotsPerWheel;
     }
-    slots_[wheel][cursors_[wheel]] = puff;
+    auto stored = puff;
+    stored.sequence = sequences_[wheel]++;
+    slots_[wheel][cursors_[wheel]] = stored;
     ++generation_;
 }
 
 void OriginalSmokePool::step_lifetimes(std::int16_t elapsed_ticks) {
-    // FUN_00413220 0x413223..0x41323e: the shared cursor gate cycles 2,1,0.
+    // FUN_00413220 0x413223..0x413245: the shared cursor gate cycles 2,1,0.
     for (std::int16_t t = 0; t < elapsed_ticks; ++t) {
         if (cursor_gate_ == 0U) {
             cursor_gate_ = 2U;
@@ -706,19 +710,26 @@ void OriginalSmokePool::step_lifetimes(std::int16_t elapsed_ticks) {
             --cursor_gate_;
         }
     }
-    for (auto& wheel_slots : slots_) {
-        for (auto& slot : wheel_slots) {
+    for (std::size_t w = 0; w < kWheelCount; ++w) {
+        if (!active_[w]) continue;
+        bool any_alive = false;
+        for (auto& slot : slots_[w]) {
             if (slot.lifetime >= 0) {
-                slot.lifetime = static_cast<std::int16_t>(slot.lifetime - elapsed_ticks);
+                slot.lifetime =
+                    static_cast<std::int16_t>(slot.lifetime - elapsed_ticks);
+                if (slot.lifetime >= 0) any_alive = true;
             }
         }
+        active_[w] = any_alive;
     }
 }
 
 void OriginalSmokePool::clear() noexcept {
     slots_ = {};
     cursors_ = {};
-    cursor_gate_ = 0U;
+    sequences_ = {};
+    active_ = {};
+    cursor_gate_ = 2U;
     ++generation_;
 }
 
@@ -736,6 +747,21 @@ std::vector<OriginalSmokePuff> OriginalSmokePool::alive_puffs() const {
         }
     }
     return alive;
+}
+
+std::vector<OriginalSmokePuff> OriginalSmokePool::wheel_trail_puffs(
+    std::size_t wheel) const {
+    std::vector<OriginalSmokePuff> trail;
+    if (wheel >= kWheelCount || !active_[wheel]) return trail;
+    trail.reserve(kSlotsPerWheel);
+    for (std::size_t offset = 0U; offset < kSlotsPerWheel; ++offset) {
+        const auto slot_index =
+            (cursors_[wheel] + kSlotsPerWheel - offset) % kSlotsPerWheel;
+        const auto& slot = slots_[wheel][slot_index];
+        if (slot.lifetime < 0) break;
+        trail.push_back(slot);
+    }
+    return trail;
 }
 
 OriginalVehicleState canonical_a1_initial_state() noexcept {
@@ -837,10 +863,11 @@ std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
         return std::nullopt;
     }
 
-    // FUN_004176d0 recenters both +0x2b4/+0x2b8 by this same integer offset
-    // before FUN_00417950 exports them. The payload stores those original
-    // float words at header indices 2 and 3.
-    constexpr float coordinate_scale = 0.000390625F;
+    // FUN_004176d0 (0x4177e7..0x41780e) recenters both +0x2b4/+0x2b8 by
+    // subtracting `y_recenter * [0x45c61c]` (`0.00390625f = 1/256`) BEFORE
+    // FUN_00417950 (0x417986..0x4179a5) multiplies them by 0.1f. The payload
+    // stores those original float words at header indices 2 and 3.
+    constexpr float coordinate_scale = 0.00390625F;
     constexpr float tenth = 0.1F;
     constexpr float two = 2.0F;
     const auto adjusted_header = [y_recenter](std::uint32_t word) noexcept {
@@ -962,6 +989,39 @@ transform_original_vehicle_contact_anchors(
         }
     }
     return result;
+}
+
+float original_vehicle_visual_drift_roll(
+    const OriginalVehicleState& state) noexcept {
+    // FUN_0040b9c0 (0x40b9d2..0x40bad9): `lat_accel (+0xb88) / -300.0f`
+    // ([0x45c510]), clamped to [-0.3f, +0.3f] ([0x45c3c0]), zeroed when spinout
+    // (+0x888 != 0) is active.
+    if (state.spin_active) return 0.0F;
+    const float lean = state.lat_accel / -300.0F;
+    return std::clamp(lean, -0.3F, 0.3F);
+}
+
+std::uint8_t original_offroad_dust_kind_for_theme(
+    std::uint32_t course_theme) noexcept {
+    // FUN_0040b460 (0x40b474..0x40b4c7): stack LUT for +0xa10 (course theme).
+    constexpr std::array<std::uint8_t, 10U> kOffroadDustKindByTheme{
+        2U, 4U, 2U, 2U, 2U, 2U, 2U, 2U, 2U, 5U,
+    };
+    return course_theme < kOffroadDustKindByTheme.size()
+        ? kOffroadDustKindByTheme[course_theme]
+        : 2U;
+}
+
+std::int16_t original_smoke_initial_lifetime(
+    std::uint8_t kind, std::int32_t life_pct) noexcept {
+    // FUN_00413060 (0x413068..0x413158): defaults `{100, 50, 70, 50, 70, 70}`.
+    constexpr std::array<std::int32_t, 6U> kDefaultLifePct{
+        100, 50, 70, 50, 70, 70,
+    };
+    const std::int32_t effective_pct = (life_pct == 0)
+        ? (kind < kDefaultLifePct.size() ? kDefaultLifePct[kind] : 70)
+        : life_pct;
+    return static_cast<std::int16_t>((effective_pct * 24) / 100);
 }
 
 OriginalVehicleState make_original_vehicle_start_state(
@@ -1347,10 +1407,12 @@ bool step_original_vehicle(
             const double lat_ny = state.forward_x;
             const double v_lat = lat_nx * state.vel_x + lat_ny * state.vel_y;
             const double max_lat_dv = (lat_threshold / 5.0) * kInvDiv;
-            const double slip =
-                (max_lat_dv > 0.0) ? std::abs(v_lat / max_lat_dv) : 0.0;
-            state.slip_ratio = static_cast<float>(slip);
-            state.lat_accel = static_cast<float>(slip / 4.0);
+            // FUN_00408590 0x4092d7..0x4092f9: +0xa00 (slip_ratio) is fabs(ratio)
+            // while +0xb88 (lat_accel) keeps the signed ratio divided by 4.0.
+            const double signed_slip =
+                (max_lat_dv > 0.0) ? (v_lat / max_lat_dv) : 0.0;
+            state.slip_ratio = static_cast<float>(std::abs(signed_slip));
+            state.lat_accel = static_cast<float>(signed_slip / 4.0);
 
             if (std::abs(v_lat) < max_lat_dv) {
                 state.grip_state = 1U;
@@ -1800,69 +1862,105 @@ bool step_original_vehicle(
 
     update_wheel_positions(state, params);
 
-    // 5. FUN_0040b460: drift smoke (slip > 30) then 4-wheel skid-mark emission.
-    // 0x40b5a1..0x40b5b7: an off-road face (flag 1) arms the `+0xa08` 45-tick
-    // suppression counter and resets the skid-segment state; while armed, the
-    // suppressed branch (kinds 2/4/5 keyed by the untraced `+0xa10`) runs and
-    // the kind-1 drift smoke is skipped.
-    if (state.face_flags & 1U) {
-        state.smoke_suppress_ticks = 45;
-        state.skidmark_active = 0U;
-    }
-    // FUN_00413220 runs once per tick before FUN_0040b460's emission loop.
+    // FUN_00413220 runs once per tick before FUN_0040b460's emission loop
+    // (0x420618 -> 0x420653).
     if (smoke_pool != nullptr) {
         smoke_pool->step_lifetimes(1);
     }
-    if (state.smoke_suppress_ticks > 0) {
-        --state.smoke_suppress_ticks;
-    } else if (state.grip_state == 0U && state.airborne_flag == 0U &&
-               state.slip_ratio > kOriginalDriftSmokeSlipThreshold) {
-        // FUN_0040b870: the unit planar velocity direction orients the puff.
-        if (smoke_pool != nullptr) {
-            const double planar_speed = std::hypot(state.vel_x, state.vel_y);
-            const float dir_x =
-                planar_speed > 0.0 ? static_cast<float>(state.vel_x / planar_speed) : 0.0F;
-            const float dir_y =
-                planar_speed > 0.0 ? static_cast<float>(state.vel_y / planar_speed) : 0.0F;
-            for (std::size_t w = 0; w < 4U; ++w) {
-                smoke_pool->emit(w, OriginalSmokePuff{
-                    state.wheel_positions[w][0],
-                    state.wheel_positions[w][1],
-                    state.wheel_positions[w][2],
-                    OriginalSmokePool::kPuffLifetime,
-                    static_cast<std::uint8_t>(state.surface_material),
-                    dir_x,
-                    dir_y,
-                    state.tick,
-                });
-            }
-        }
-    }
-    if (state.grip_state == 0U && state.airborne_flag == 0U &&
-        state.slip_ratio > kOriginalSkidMarkSlipThreshold) {
-        if (state.skidmark_active == 0U) {
-            state.skidmark_active = 1U;
-        } else if (skid_marks != nullptr) {
-            for (std::size_t w = 0; w < 4U; ++w) {
-                state.wheel_skid_active[w] ^= 1U;
-                skid_marks->add_segment(SkidMarkSegment{
-                    state.prev_wheel_positions[w][0],
-                    state.prev_wheel_positions[w][1],
-                    state.prev_wheel_positions[w][2],
-                    state.wheel_positions[w][0],
-                    state.wheel_positions[w][1],
-                    state.wheel_positions[w][2],
-                    2400,
-                    static_cast<std::uint8_t>(w),
-                    state.wheel_skid_active[w] != 0U,
-                    0U,
-                    state.tick,
-                    state.surface_material,
-                });
-            }
-        }
-    } else {
+
+    // 5. FUN_0040b460 (0x40b4ce..0x40b6a5): off-road dust / drift smoke / 4-wheel
+    // skid-mark emission, gated by groundedness (+0x7a5 != 0).
+    if (state.airborne_flag != 0U) {
         state.skidmark_active = 0U;
+    } else {
+        if ((state.face_flags & 1U) != 0U) {
+            state.smoke_suppress_ticks = kOriginalOffroadSmokeSuppressTicks;
+            state.skidmark_active = 0U;
+        }
+        // FUN_0040b870: unit planar velocity direction (defaults to (1, 0) at rest).
+        const auto planar_dir = [&]() -> std::array<float, 2U> {
+            const float planar_speed = static_cast<float>(
+                std::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y));
+            if (planar_speed == 0.0F) return {1.0F, 0.0F};
+            return {static_cast<float>(state.vel_x) / planar_speed,
+                    static_cast<float>(state.vel_y) / planar_speed};
+        };
+
+        if (state.smoke_suppress_ticks > 0) {
+            --state.smoke_suppress_ticks;
+            if (smoke_pool != nullptr) {
+                const auto [dir_x, dir_y] = planar_dir();
+                const auto life_pct = (state.smoke_suppress_ticks * 100) /
+                                      kOriginalOffroadSmokeSuppressTicks;
+                const auto dust_kind =
+                    original_offroad_dust_kind_for_theme(world.course_theme());
+                const auto lifetime =
+                    original_smoke_initial_lifetime(dust_kind, life_pct);
+                for (std::size_t w = 0; w < 4U; ++w) {
+                    smoke_pool->emit(w, OriginalSmokePuff{
+                        state.wheel_positions[w][0],
+                        state.wheel_positions[w][1],
+                        state.wheel_positions[w][2],
+                        lifetime,
+                        static_cast<std::uint8_t>(state.surface_material),
+                        dir_x,
+                        dir_y,
+                        dust_kind,
+                        0U,
+                        state.tick,
+                    });
+                }
+            }
+            // 0x40b56e: jmp 0x40b6a5 — skip kind-1 drift smoke and skid marks.
+        } else if (state.grip_state == 0U) {
+            if (smoke_pool != nullptr &&
+                state.slip_ratio > kOriginalDriftSmokeSlipThreshold) {
+                const auto [dir_x, dir_y] = planar_dir();
+                const auto lifetime = original_smoke_initial_lifetime(1U, 0);
+                for (std::size_t w = 0; w < 4U; ++w) {
+                    smoke_pool->emit(w, OriginalSmokePuff{
+                        state.wheel_positions[w][0],
+                        state.wheel_positions[w][1],
+                        state.wheel_positions[w][2],
+                        lifetime,
+                        static_cast<std::uint8_t>(state.surface_material),
+                        dir_x,
+                        dir_y,
+                        1U,
+                        0U,
+                        state.tick,
+                    });
+                }
+            }
+            if (state.slip_ratio > kOriginalSkidMarkSlipThreshold &&
+                !state.spin_active) {
+                if (state.skidmark_active == 0U) {
+                    state.skidmark_active = 1U;
+                } else if (skid_marks != nullptr) {
+                    for (std::size_t w = 0; w < 4U; ++w) {
+                        state.wheel_skid_active[w] ^= 1U;
+                        skid_marks->add_segment(SkidMarkSegment{
+                            state.prev_wheel_positions[w][0],
+                            state.prev_wheel_positions[w][1],
+                            state.prev_wheel_positions[w][2],
+                            state.wheel_positions[w][0],
+                            state.wheel_positions[w][1],
+                            state.wheel_positions[w][2],
+                            2400,
+                            static_cast<std::uint8_t>(w),
+                            state.wheel_skid_active[w] != 0U,
+                            0U,
+                            state.tick,
+                            state.surface_material,
+                        });
+                    }
+                }
+            } else {
+                state.skidmark_active = 0U;
+            }
+        } else {
+            state.skidmark_active = 0U;
+        }
     }
 
     ++state.tick;

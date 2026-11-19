@@ -140,6 +140,7 @@ int run_native_original_drive_loop(
 
     simulation::OriginalVehicleState state = context.initial_state;
     simulation::SkidMarkPool skidmarks;
+    simulation::OriginalSmokePool smoke_pool;
     std::optional<simulation::TimeTrialSession> session;
     if (options.time_trial) session.emplace(*options.time_trial);
     std::optional<simulation::OriginalVehicleReplayResult> expected_playback;
@@ -216,6 +217,7 @@ int run_native_original_drive_loop(
             state = context.initial_state;
             state.tick = session_tick;
             skidmarks.clear();
+            smoke_pool.clear();
             replay_input = {};
             applied_input = {};
             ++reset_index;
@@ -240,7 +242,7 @@ int run_native_original_drive_loop(
     reset_at_current_tick();
     check_playback_checkpoint();
     if (session && callbacks.on_session) callbacks.on_session(*session);
-    callbacks.update_scene(state, skidmarks);
+    callbacks.update_scene(state, skidmarks, smoke_pool);
     ++scene_updates;
     if (options.playback_replay) {
         std::cout << "original_replay=mode="
@@ -271,6 +273,7 @@ int run_native_original_drive_loop(
                     state = context.initial_state;
                     state.tick = session_tick;
                     skidmarks.clear();
+                    smoke_pool.clear();
                     keys.fill(false);
                     applied_input = {};
                     if (session) session.emplace(*options.time_trial);
@@ -297,6 +300,7 @@ int run_native_original_drive_loop(
                         context.initial_state.tick = session_tick;
                         state = context.initial_state;
                         skidmarks.clear();
+                        smoke_pool.clear();
                         keys.fill(false);
                         applied_input = {};
                         clock.reset();
@@ -384,13 +388,15 @@ int run_native_original_drive_loop(
             if (run_physics) {
                 if (!simulation::step_original_vehicle(
                         state, input, context.parameters, context.collision_world,
-                        &skidmarks, nullptr, true)) {
+                        &skidmarks, &smoke_pool, true)) {
                     throw std::runtime_error("original physics rejected a fixed step");
                 }
             } else {
                 // Destroyed driver (+0x795 == 0): physics, contact and skid
-                // emission are skipped; coasting/explosion motion is not
+                // emission are skipped, while global FUN_00413220 still ages
+                // already-emitted trails; coasting/explosion motion is not
                 // reconstructed (see MCR-10-RACE-LIFECYCLE.md).
+                smoke_pool.step_lifetimes(1);
                 ++state.tick;
             }
             if (session) {
@@ -415,7 +421,7 @@ int run_native_original_drive_loop(
         }
 
         if (scene_changed) {
-            callbacks.update_scene(state, skidmarks);
+            callbacks.update_scene(state, skidmarks, smoke_pool);
             ++scene_updates;
             scene_changed = false;
         }

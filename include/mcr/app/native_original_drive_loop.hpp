@@ -25,7 +25,8 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(const simulation::OriginalVehicleState&,
                        simulation::SkidMarkPool&)> on_step;
     std::function<void(const simulation::OriginalVehicleState&,
-                       const simulation::SkidMarkPool&)> update_scene;
+                       const simulation::SkidMarkPool&,
+                       const simulation::OriginalSmokePool&)> update_scene;
     std::function<void(const simulation::OriginalVehicleState&,
                        const simulation::SkidMarkPool&)> render;
     // Trace runs pass false so callers can reject course/model changes before

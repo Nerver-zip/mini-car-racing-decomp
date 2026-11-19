@@ -332,6 +332,13 @@ struct NativeRenderer::Impl {
     std::vector<NativeProjectedVertex> ground_shadow_polygon;
     std::int32_t ground_shadow_top{};
     std::uint16_t ground_shadow_mask{};
+    std::array<std::uint8_t, kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth>
+        race_smoke_noise_table{[]() {
+            std::array<std::uint8_t, kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> t{};
+            t.fill(128U);
+            return t;
+        }()};
+    std::vector<NativeSmokeRibbonQuad> race_smoke_ribbons;
     bool race_projection_clipping_succeeded{};
     GLuint texture_vao{};
     GLuint texture_vbo{};
@@ -1116,6 +1123,15 @@ struct NativeRenderer::Impl {
             !apply_native_ground_shadow_rgb565(resolved_pixels, surface_width, surface_height,
                 ground_shadow_polygon, *ground_shadow_runs, ground_shadow_top, ground_shadow_mask))
             throw std::runtime_error("race ground shadow exceeds its bounded surface or runs");
+        // FUN_00423c50 pass order: terrain + skids (0x423cbb) -> ground shadows
+        // (0x423dbc) -> smoke/dust ribbons (0x424093) -> vehicle bodies (0x42410a).
+        if (race_projection_enabled && !race_smoke_ribbons.empty() &&
+            !composite_native_smoke_ribbons_rgb565(
+                resolved_pixels, surface_width, surface_height,
+                race_smoke_ribbons, race_smoke_noise_table)) {
+            throw std::runtime_error(
+                "race smoke/dust ribbons could not be composited into the frame");
+        }
         scanline_geometry_pixels = 0U;
 
         std::vector<std::size_t> face_order;
@@ -1687,6 +1703,22 @@ void NativeRenderer::replace_race_ground_shadow(
 void NativeRenderer::clear_race_ground_shadow() {
     impl_->ground_shadow_runs.reset();
     impl_->ground_shadow_polygon.clear();
+}
+
+void NativeRenderer::set_race_smoke_noise_table(
+    std::span<const std::uint8_t,
+              kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> noise_table) {
+    std::copy(noise_table.begin(), noise_table.end(),
+              impl_->race_smoke_noise_table.begin());
+}
+
+void NativeRenderer::replace_race_smoke_ribbons(
+    std::vector<NativeSmokeRibbonQuad> quads) {
+    impl_->race_smoke_ribbons = std::move(quads);
+}
+
+void NativeRenderer::clear_race_smoke_ribbons() {
+    impl_->race_smoke_ribbons.clear();
 }
 
 void NativeRenderer::replace_scene(const VehicleMesh& mesh,

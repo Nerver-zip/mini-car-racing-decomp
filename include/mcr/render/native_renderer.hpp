@@ -95,6 +95,11 @@ public:
                                     NativeVisibilityRuns runs, std::int32_t top,
                                     std::uint16_t mask);
     void clear_race_ground_shadow();
+    void set_race_smoke_noise_table(
+        std::span<const std::uint8_t,
+                  kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> noise_table);
+    void replace_race_smoke_ribbons(std::vector<NativeSmokeRibbonQuad> quads);
+    void clear_race_smoke_ribbons();
     void replace_scene(const VehicleMesh& mesh,
                        const DiagnosticMaterial& material);
     void draw(const OrbitCamera& camera,

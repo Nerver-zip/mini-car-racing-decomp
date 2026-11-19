@@ -16,10 +16,13 @@ inline constexpr std::uint32_t kOriginalIntegrationDivisor = 120U;
 inline constexpr double kOriginalTimestepSeconds =
     1.0 / static_cast<double>(kOriginalIntegrationDivisor);
 inline constexpr float kOriginalSkidMarkSlipThreshold = 50.0F;
-// FUN_0040b460 0x40b5b2: the kind-1 drift-smoke emission gate (`30.0 < +0xa00`)
-// precedes the skid-mark gate at 50.
+// FUN_0040b460 0x40b581..0x40b5b2: the kind-1 drift-smoke emission gate (`30.0 < +0xa00`)
+// precedes the skid-mark gate at 50 (`50.0 < +0xa00`).
 inline constexpr float kOriginalDriftSmokeSlipThreshold = 30.0F;
 inline constexpr float kOriginalTireScreechSlipThreshold = 30.0F;
+// FUN_0040b460 0x40b484..0x40b4ac: `(tick_rate * 3 * 5 * 4) / 100 = 72` ticks at 120 Hz.
+inline constexpr std::int32_t kOriginalOffroadSmokeSuppressTicks =
+    static_cast<std::int32_t>((kOriginalIntegrationDivisor * 60U) / 100U);
 inline constexpr std::size_t kOriginalSkidMarkPoolCapacity = 5000U;
 
 struct OriginalSurfaceParameters {
@@ -210,28 +213,31 @@ struct SkidMarkSegment {
     std::int32_t surface_material{};
 };
 
-// One drift-smoke puff record (FUN_00413060 slot, 0x18 bytes in the original):
-// position floats at +0x00..+0x0c, lifetime short at +0x0c, layer byte at
-// +0x10, direction bytes at +0x11/+0x12 (from the unit planar velocity,
-// FUN_0040b870) and kind byte at +0x16.
+// One drift-smoke / off-road-dust puff record (FUN_00413060 slot, 0x18 bytes in
+// the original): position floats at +0x00..+0x0c, lifetime short at +0x0c,
+// sequence int16 at +0x0e, layer byte at +0x10, direction bytes at +0x11/+0x12
+// (from the unit planar velocity, FUN_0040b870) and kind byte at +0x16.
+// Default lifetime is -1 (inactive slot).
 struct OriginalSmokePuff {
     double x{};
     double y{};
     double z{};
-    // FUN_00413060 kind-1 lifetime: (50 * 24) / 100 = 12 ticks.
-    std::int16_t lifetime{12};
+    std::int16_t lifetime{-1};
     std::uint8_t layer{};
     float dir_x{};
     float dir_y{};
+    std::uint8_t kind{1U};
+    std::uint16_t sequence{};
     // Renderer bookkeeping only; excluded from simulation replay digests.
     std::uint64_t created_tick{};
 };
 
-// Pinned AsphaltDuell.exe drift-smoke pool (FUN_0040b460 emission, FUN_00413060
-// ring writer, FUN_00413220 aging): 12 slots per wheel, one pool per driver,
-// with a single shared 3-phase cursor gate (owner +0x62d4 cycles 2,1,0 and the
-// per-wheel cursors advance only when it is zero), so all four wheels emit one
-// puff every 3rd qualifying tick. Aging decrements each lifetime once per tick.
+// Pinned AsphaltDuell.exe drift-smoke / dust pool (FUN_0040b460 emission,
+// FUN_00412f50 init, FUN_00413060 ring writer, FUN_00413220 aging, FUN_00413320
+// reader): 12 slots per wheel, one pool per driver, with a single shared 3-phase
+// cursor gate (owner +0x62d4 initialized to 2; cycles 1,0,2 and the per-wheel
+// cursors advance only when it is zero), so all four wheels emit one new slot
+// every 3rd qualifying tick. Aging decrements each lifetime once per tick.
 class OriginalSmokePool {
 public:
     static constexpr std::size_t kWheelCount = 4U;
@@ -239,20 +245,27 @@ public:
     static constexpr std::int16_t kPuffLifetime = 12;
 
     void emit(std::size_t wheel, const OriginalSmokePuff& puff);
-    // FUN_00413220: age every slot once. Returns false if the pool is inactive.
+    // FUN_00413220: age every slot once.
     void step_lifetimes(std::int16_t elapsed_ticks = 1);
     void clear() noexcept;
 
     [[nodiscard]] const OriginalSmokePuff* puff(std::size_t wheel, std::size_t slot) const noexcept;
     [[nodiscard]] std::vector<OriginalSmokePuff> alive_puffs() const;
+    // FUN_00413320: returns alive puffs for `wheel` ordered newest-to-oldest
+    // from the ring cursor, stopping at the first dead slot (max 12).
+    [[nodiscard]] std::vector<OriginalSmokePuff> wheel_trail_puffs(std::size_t wheel) const;
     [[nodiscard]] std::uint64_t generation() const noexcept { return generation_; }
     [[nodiscard]] std::uint32_t cursor_gate() const noexcept { return cursor_gate_; }
 
 private:
     std::array<std::array<OriginalSmokePuff, kSlotsPerWheel>, kWheelCount> slots_{};
-    // FUN_00413060 per-wheel ring cursors and the shared owner +0x62d4 gate.
+    // FUN_00413060 per-wheel ring cursors (+0x120), active flags (+0x134),
+    // monotonic sequence counters (+0x138), and the shared owner +0x62d4 gate
+    // (FUN_00412f50 0x412fb4 initializes +0x62d4 to 2).
     std::array<std::size_t, kWheelCount> cursors_{};
-    std::uint32_t cursor_gate_{};
+    std::array<std::uint16_t, kWheelCount> sequences_{};
+    std::array<bool, kWheelCount> active_{};
+    std::uint32_t cursor_gate_{2U};
     std::uint64_t generation_{};
 };
 
@@ -379,10 +392,10 @@ struct OriginalVehicleState {
     std::int32_t recovery_timer{};
     // `+0x7a8`: cooldown armed by a type-2 hazard hit (24 ticks); not in the digest.
     std::int32_t hazard_cooldown{};
-    // `+0xa08` (FUN_0040b460 0x40b5a1..0x40b5b7): while the selected face has
-    // flag 1 (off-road), this counter is armed with `(120 * 0x3c) / 100 = 45`
-    // and suppresses the kind-1 drift-smoke emission until it counts down. The
-    // suppressed branch emits kinds 2/4/5 selected by the untraced `+0xa10`.
+    // `+0xa08` (FUN_0040b460 0x40b4dc..0x40b56e): while grounded and on a face
+    // with flag 1 (off-road), this counter is armed with `(120 * 60) / 100 = 72`
+    // and emits off-road dust (kinds 2/4/5 selected by course theme `+0xa10`)
+    // while skipping kind-1 drift smoke and skid marks until it counts down.
     // Not in the replay digest.
     std::int32_t smoke_suppress_ticks{};
     // `+0x888` / `+0x889` / `+0x88c`: spin state set by a type-5 hazard record
@@ -451,6 +464,23 @@ make_original_race_start_state(
 transform_original_vehicle_contact_anchors(
     const OriginalVehicleState& state,
     const OriginalVehicleContactAnchors& anchors) noexcept;
+
+// FUN_0040b9c0 (0x40b9d2..0x40bad9): visual body roll offset from signed
+// lateral acceleration (+0xb88), clamped to [-0.3, +0.3] rad and zeroed
+// during spinout (+0x888 != 0).
+[[nodiscard]] float original_vehicle_visual_drift_roll(
+    const OriginalVehicleState& state) noexcept;
+
+// FUN_0040b460 (0x40b474..0x40b4c7, 0x40b533..0x40b539): maps course theme
+// (+0xa10 = course[+0x3f6c]) to off-road dust kind {2, 4, 2, 2, 2, 2, 2, 2, 2, 5}.
+[[nodiscard]] std::uint8_t original_offroad_dust_kind_for_theme(
+    std::uint32_t course_theme) noexcept;
+
+// FUN_00413060 (0x4130f3..0x413158): computes initial puff lifetime
+// `(effective_pct * 24) / 100`, falling back to kind default {100, 50, 70, 50, 70, 70}
+// when `life_pct == 0`.
+[[nodiscard]] std::int16_t original_smoke_initial_lifetime(
+    std::uint8_t kind, std::int32_t life_pct) noexcept;
 
 // Executes one 120 Hz tick following the FUN_004201b0 sequence:
 // 1. FUN_00408590 dynamics (ICR full-grip vs 1.3x sliding, slope drive, drag, gravity)

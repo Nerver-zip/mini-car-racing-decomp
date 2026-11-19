@@ -583,6 +583,25 @@ void print_usage(std::ostream& out, const char* executable) {
     return *texture;
 }
 
+[[nodiscard]] render::PinnedSmokeNoiseTable load_smoke_noise_table(
+    const Options& options) {
+    if (!std::filesystem::is_regular_file(options.executable_path)) {
+        if (options.executable_explicit)
+            throw std::runtime_error("pinned executable is missing: " + options.executable_path.string());
+        std::cerr << "smoke_noise_table=unavailable executable_missing uniform_fallback\n";
+        return render::fallback_smoke_noise_table();
+    }
+    const auto loaded = render::load_pinned_smoke_noise_table(options.executable_path);
+    const auto* table = std::get_if<render::PinnedSmokeNoiseTable>(&loaded);
+    if (table == nullptr) {
+        const auto& error = std::get<render::PinnedWheelTextureError>(loaded);
+        if (error.code == render::PinnedWheelTextureErrorCode::digest_mismatch)
+            throw std::runtime_error("smoke noise executable SHA-256 is not the pinned build");
+        throw std::runtime_error("could not read pinned executable smoke noise table");
+    }
+    return *table;
+}
+
 [[nodiscard]] std::array<float, 16U> captured_a1_main_matrix() {
     // Captured from the mode-1 renderer's +0x204 matrix for FUN_00413700
     // (RVA 0x13700), group zero, in pinned AsphaltDuell.exe SHA-256
@@ -839,6 +858,7 @@ int run(const Options& options) {
     std::ifstream dat_file;
     const auto index = read_dat_index(options.dat_path, dat_file);
     const auto wheel_texture = load_wheel_texture(options);
+    const auto smoke_noise_table = load_smoke_noise_table(options);
     auto course = load_course(dat_file, index, options.initial_course);
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
                                 options.initial_variant, wheel_texture);
@@ -859,6 +879,7 @@ int run(const Options& options) {
     renderer_config.height = options.height;
     renderer_config.hidden = options.capture_path.has_value();
     render::NativeRenderer renderer(renderer_config);
+    renderer.set_race_smoke_noise_table(smoke_noise_table);
     const bool drive_profile_enabled = (options.drive_mode || options.legacy_drive_mode) &&
         (options.drive_diagnostics || options.drive_diagnostic_trace_path.has_value());
     renderer.set_render_profiling_enabled(drive_profile_enabled);
@@ -1277,10 +1298,12 @@ int run(const Options& options) {
         legacy_callbacks.on_reset = [&] {
             orig_state = make_course_initial_state();
             skid_marks.clear();
+            drift_smoke.clear();
         };
         const auto update_original_scene = [&] (
             const simulation::OriginalVehicleState& active_state,
-            const simulation::SkidMarkPool& active_skid_marks) {
+            const simulation::SkidMarkPool& active_skid_marks,
+            const simulation::OriginalSmokePool& active_smoke_pool) {
             ++scene_profile.scene_updates;
             synchronize_skid_generation(active_skid_marks);
             const auto next_camera = camera_origin_for_state(active_state);
@@ -1301,50 +1324,8 @@ int run(const Options& options) {
                 course.camera = *next_camera;
                 scene.background_raster_camera = course.camera;
             }
-            // Drift-smoke overlay (FUN_00413060/FUN_0043a7d0 kind-1 puffs):
-            // project the alive puffs into course-raster space and blend them
-            // with their age-grown size and age-faded alpha.
-            std::vector<render::NativeDriftSmokeRecord> drift_smoke_records;
-            if (!drift_smoke.alive_puffs().empty()) {
-                const auto raster_camera = *next_camera;
-                const auto projection_offsets = course_camera_offsets();
-                for (const auto& puff : drift_smoke.alive_puffs()) {
-                    const auto projected = render::project_original_race_world_point(
-                        {puff.x, puff.y, puff.z}, original_camera_matrix,
-                        projection_offsets);
-                    if (!projected) continue;
-                    // FUN_0043a7d0: size = (24 - lifetime) / 24 * 0.03 (kind 1).
-                    const double world_half_size =
-                        (24.0 - static_cast<double>(puff.lifetime)) / 24.0 *
-                        0.03;
-                    const auto projected_edge =
-                        render::project_original_race_world_point(
-                            {puff.x + world_half_size, puff.y, puff.z},
-                            original_camera_matrix, projection_offsets);
-                    std::int64_t radius = 1;
-                    if (projected_edge) {
-                        radius = std::llabs(
-                            static_cast<std::int64_t>((*projected_edge)[0]) -
-                            static_cast<std::int64_t>((*projected)[0]));
-                    }
-                    if (radius < 1) radius = 1;
-                    if (radius > 8) radius = 8;
-                    // FUN_0043a7d0: alpha = lifetime * 255 / 24.
-                    const auto alpha = static_cast<std::uint8_t>(
-                        std::clamp<std::int64_t>(
-                            static_cast<std::int64_t>(puff.lifetime) * 255 /
-                                24,
-                            0, 255));
-                    drift_smoke_records.push_back(
-                        render::NativeDriftSmokeRecord{
-                            static_cast<std::int32_t>((*projected)[0]),
-                            static_cast<std::int32_t>((*projected)[1]),
-                            static_cast<std::int32_t>(radius),
-                            alpha});
-                }
-            }
             if (!native_skid_raster_pool.records().empty() ||
-                !drift_smoke_records.empty() || hud_lamps != 0U ||
+                hud_lamps != 0U ||
                 hud_active || hud_explosion_age >= 0) {
                 composited_raster_pixels = course.raster.pixels;
                 if (!native_skid_raster_pool.records().empty() &&
@@ -1356,16 +1337,6 @@ int run(const Options& options) {
                         native_skid_raster_pool.records())) {
                     throw std::runtime_error(
                         "skid raster records could not be composited into the course image");
-                }
-                if (!drift_smoke_records.empty() &&
-                    !render::composite_native_drift_smoke_rgb565(
-                        composited_raster_pixels,
-                        static_cast<std::int32_t>(course.raster.width),
-                        static_cast<std::int32_t>(course.raster.height),
-                        course.camera[0], course.camera[1],
-                        drift_smoke_records)) {
-                    throw std::runtime_error(
-                        "drift smoke records could not be composited into the course image");
                 }
                 if (hud_active) {
                     if (!hud_sprites_tried) {
@@ -1560,6 +1531,13 @@ int run(const Options& options) {
                 -128L, 127L));
             const double visual_wheel_steer =
                 static_cast<double>(byte_steer) * (2.0 * static_cast<double>(kPi) / 256.0);
+            // FUN_0040b9c0 (0x40b9d2..0x40bad9, 0x40bb5d..0x40bb82): body roll
+            // adds visual drift lean (`lat_accel / -300`, clamped `[-0.3, 0.3]`,
+            // zeroed while spinning), while shadow roll at 0x40bc33 omits it.
+            const double visual_roll =
+                active_state.roll +
+                static_cast<double>(
+                    simulation::original_vehicle_visual_drift_roll(active_state));
             const auto pose_result = render::project_native_race_vehicle_pose(
                 vehicle.payload, *vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
@@ -1567,7 +1545,7 @@ int run(const Options& options) {
                 visual_heading, visual_wheel_steer,
                 static_cast<double>(active_state.wheel_spin),
                 captured_a1_face_orientation_matrix(), captured_a1_light,
-                active_state.pitch, active_state.roll);
+                active_state.pitch, visual_roll);
             const auto* pose =
                 std::get_if<render::NativePickerProjection>(&pose_result);
             if (!pose) {
@@ -1695,10 +1673,46 @@ int run(const Options& options) {
                 renderer.replace_race_projection(hidden, true);
                 renderer.clear_race_ground_shadow();
             }
+
+            // FUN_00423c50 (0x424093..0x42410a): build smoke/dust ribbon quads for
+            // the renderer to draw after shadows (0x423dbc) and before vehicle
+            // bodies (0x42410a) via FUN_0043a7d0/FUN_0043a090.
+            std::vector<render::NativeSmokeRibbonQuad> smoke_quads;
+            const auto smoke_offsets = course_camera_offsets();
+            const std::optional<render::NativeVisibilityGrid> smoke_visibility_grid =
+                course.visibility ? std::optional<render::NativeVisibilityGrid>(
+                                        course.visibility->grid())
+                                  : std::nullopt;
+            for (std::size_t wheel = 0U;
+                 wheel < simulation::OriginalSmokePool::kWheelCount; ++wheel) {
+                const auto trail = active_smoke_pool.wheel_trail_puffs(wheel);
+                if (trail.size() < 2U) continue;
+                std::vector<render::NativeSmokeTrailPuffInput> inputs;
+                inputs.reserve(trail.size());
+                for (const auto& puff : trail) {
+                    inputs.push_back(render::NativeSmokeTrailPuffInput{
+                        puff.x, puff.y, puff.z, puff.lifetime, puff.sequence,
+                        puff.kind, puff.layer, puff.dir_x, puff.dir_y});
+                }
+                auto wheel_quads = render::build_native_smoke_ribbon_quads(
+                    inputs, original_camera_matrix, smoke_offsets,
+                    course.camera[0], course.camera[1],
+                    static_cast<std::int32_t>(raster_width),
+                    static_cast<std::int32_t>(raster_height),
+                    smoke_visibility_grid ? &*smoke_visibility_grid : nullptr);
+                smoke_quads.insert(smoke_quads.end(),
+                                   std::make_move_iterator(wheel_quads.begin()),
+                                   std::make_move_iterator(wheel_quads.end()));
+            }
+            if (smoke_quads.empty()) {
+                renderer.clear_race_smoke_ribbons();
+            } else {
+                renderer.replace_race_smoke_ribbons(std::move(smoke_quads));
+            }
         };
         legacy_callbacks.update_scene = [&](const simulation::VehicleState& state) {
             current_legacy_drive_state = state;
-            update_original_scene(orig_state, skid_marks);
+            update_original_scene(orig_state, skid_marks, drift_smoke);
         };
         const auto handle_context_key = [&](SDL_Keycode key,
                                             bool context_change_allowed) -> bool {
@@ -1764,6 +1778,7 @@ int run(const Options& options) {
                         "selected course produced an invalid original start camera");
                 }
                 skid_marks.clear();
+                drift_smoke.clear();
             }
             if (reload_vehicle || reload_course) {
                 prepare_drive_context();
@@ -1839,8 +1854,9 @@ int run(const Options& options) {
                 };
             original_callbacks.update_scene =
                 [&](const simulation::OriginalVehicleState& state,
-                    const simulation::SkidMarkPool& marks) {
-                    update_original_scene(state, marks);
+                    const simulation::SkidMarkPool& marks,
+                    const simulation::OriginalSmokePool& smoke_pool) {
+                    update_original_scene(state, marks, smoke_pool);
                 };
             original_callbacks.render =
                 [&](const simulation::OriginalVehicleState& state,
