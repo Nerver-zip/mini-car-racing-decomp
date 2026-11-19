@@ -1783,6 +1783,73 @@ int main(int argc, char** argv) {
         return fail("reconstructed A1 ground shadow FNV-1a mask differs from captured target");
     }
 
+    // Focused MCR-10 airborne rule regression (course-4 jump evidence,
+    // FUN_004138d0 0x4138e9..0x413914 + FUN_00413a60 mode 0
+    // 0x413c8b..0x413cb0): the only height-above-ground term in the
+    // original's shadow path is v118 = trunc((-voff*0.1 - h)*2560 + 0.5),
+    // applied as x' += 2560*v118 and y' += 2560*v118 (the renderer
+    // constructor FUN_00413450 stores [+0x10c]=2560, [+0x110]=0 and
+    // [+0x114]=2560, so both rows receive the same 2560*v118 displacement;
+    // the body path FUN_00413700 passes mode '\x01' and receives no sun
+    // term at all, so the body anchor never shifts with height). With the
+    // captured A1 matrix the grounded v118 is +102, so a 0.25 height step
+    // crosses the trunc-toward-zero boundary (delta -639, then -640), but
+    // the projected quad still translates by exactly (-25, +25) pixels per
+    // step with its shape preserved: down-left while airborne, converging
+    // under the car at touchdown (verified against the original frames on
+    // the dense course-4 jump capture).
+    {
+        const std::array<std::array<std::int32_t, 4U>, 2U> expected_bounds{{
+            std::array<std::int32_t, 4U>{261, 239, 349, 267},
+            std::array<std::int32_t, 4U>{236, 264, 324, 292}}};
+        const std::array<std::array<std::int64_t, 4U>, 2U>
+            expected_vertex_x_delta{{
+                std::array<std::int64_t, 4U>{-1'635'840LL, -1'635'840LL,
+                                            -1'635'840LL, -1'635'840LL},
+                std::array<std::int64_t, 4U>{-3'274'240LL, -3'274'240LL,
+                                            -3'274'240LL, -3'274'240LL}}};
+        const std::array<float, 2U> heights{0.25F, 0.5F};
+        for (std::size_t step = 0U; step < heights.size(); ++step) {
+            const auto airborne_shadow =
+                mcr::render::project_native_race_ground_shadow(
+                    *payload, *mesh->native_wheels, main_matrix, 0,
+                    0.0, 0.0, 0.0, heights[step], 320, 230, 640, 460);
+            if (!airborne_shadow) {
+                return fail("airborne A1 ground shadow failed to project");
+            }
+            if (airborne_shadow->bounds != expected_bounds[step]) {
+                return fail("airborne ground shadow bounds do not follow the "
+                            "recovered 2560*v118 sun displacement");
+            }
+            if (airborne_shadow->bounds[2] - airborne_shadow->bounds[0] !=
+                    a1_reconstructed_shadow->bounds[2] -
+                        a1_reconstructed_shadow->bounds[0] ||
+                airborne_shadow->bounds[3] - airborne_shadow->bounds[1] !=
+                    a1_reconstructed_shadow->bounds[3] -
+                        a1_reconstructed_shadow->bounds[1]) {
+                return fail("airborne ground shadow changed size; the sun rule "
+                            "is a pure translation");
+            }
+            for (std::size_t index = 0U;
+                 index < a1_reconstructed_shadow->polygon.size(); ++index) {
+                if (static_cast<std::int64_t>(
+                        airborne_shadow->polygon[index].x_16_16) -
+                        static_cast<std::int64_t>(
+                            a1_reconstructed_shadow->polygon[index].x_16_16) !=
+                    expected_vertex_x_delta[step][index]) {
+                    return fail("airborne ground shadow vertex x does not follow "
+                                "the recovered 2560*v118 sun displacement");
+                }
+                if (airborne_shadow->polygon[index].y -
+                        a1_reconstructed_shadow->polygon[index].y !=
+                    static_cast<std::int16_t>(25 * static_cast<int>(step) + 25)) {
+                    return fail("airborne ground shadow vertex y does not follow "
+                                "the recovered sun displacement");
+                }
+            }
+        }
+    }
+
     for (std::size_t model = 0U;
          model < mcr::formats::asphalt_duell_vehicle_model_count; ++model) {
         const auto resource_id =
@@ -1837,6 +1904,8 @@ int main(int argc, char** argv) {
 
     std::cout << "PASS: 198 B1 projected records and mode-1 bounds match; "
                  "reconstructed A1 zero-pose shadow preserves the 539-pixel mask "
-                 "and all 8 models project valid ground shadows\n";
+                 "and all 8 models project valid ground shadows; airborne "
+                 "height displaces the shadow by the recovered 2560*v118 sun "
+                 "rule (pure translation, (-25,+25) px per 0.25 world unit)\n";
     return 0;
 }

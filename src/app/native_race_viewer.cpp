@@ -1539,16 +1539,14 @@ int run(const Options& options) {
             }
 
             const double visual_heading = active_state.yaw - captured_projection_world_yaw;
-            const double airborne_height_px =
-                std::max(0.0, active_state.pos_z - active_state.ground_z) * 119.0;
-            // The original pins the body's model origin at a fixed screen point
-            // (node xy - camera origin == (320,230) in every B1 capture), so no
-            // per-yaw anchor correction applies.
-            const std::array<double, 2U>& frame_vehicle_anchor = captured_vehicle_anchor;
-            const std::array<double, 2U> airborne_anchor{
-                frame_vehicle_anchor[0],
-                frame_vehicle_anchor[1] - airborne_height_px,
-            };
+            // Original body placement (FUN_00423c50 -> FUN_00416e60/FUN_00413700):
+            // the body path passes no height-above-ground state, and FUN_00413a60
+            // applies the v118 sun displacement only in the shadow mode
+            // (param_4 == 0; the body calls it with param_4 == 1). The airborne
+            // body therefore keeps the pinned anchor exactly, and the earlier
+            // * 119.0 upward anchor shift was an inference, not original
+            // behavior (removed; see MCR-10-COURSE-4-AIRBORNE-RENDER.md).
+            const std::array<double, 2U>& airborne_anchor = captured_vehicle_anchor;
             const auto projection_start = std::chrono::steady_clock::now();
             // Original AsphaltDuell.exe FUN_0040bb80 (0x40bba3) -> 0x423fe5:
             // visual steer byte is quantized with kSlideYawMultiplier (1.3f) and pi,
