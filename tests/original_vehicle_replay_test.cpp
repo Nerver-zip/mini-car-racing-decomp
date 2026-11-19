@@ -212,8 +212,39 @@ void test_finish_lock_event() {
     assert(locked_run.final_state.speed < free_run.final_state.speed);
 }
 
+[[nodiscard]] CourseCollisionWorld make_ground_world(float half_extent) {
+    // Faced flat ground at z = 0 (two CW triangles sharing the diagonal, the
+    // winding/neighbor convention of original_physics_test.cpp's
+    // append_cw_quad). Unlike CourseCollisionWorld::flat_plane() (a face-less,
+    // heightfield-only world) driving here touches the mesh, so the
+    // face-found contact path of FUN_0040a0a0 runs every tick; the heightfield
+    // fallback (0x40a217 -> 0x40a5c3..0x40a637) never runs the landing block.
+    std::vector<mcr::formats::AsphaltDuellCoursePoint> verts{
+        {-half_extent, -half_extent, 0.0F},  // 0: SW
+        {half_extent, -half_extent, 0.0F},    // 1: SE
+        {half_extent, half_extent, 0.0F},    // 2: NE
+        {-half_extent, half_extent, 0.0F},   // 3: NW
+    };
+    std::vector<CourseTriangleFace> faces;
+    CourseTriangleFace tri0{};
+    tri0.vertices = {0, 3, 2};
+    tri0.neighbors = {0, 0, 1};  // diagonal links to tri1; outer edges closed
+    tri0.face_id = 0;
+    CourseTriangleFace tri1{};
+    tri1.vertices = {0, 2, 1};
+    tri1.neighbors = {0, 0, 0};  // diagonal links back to tri0
+    tri1.face_id = 1;
+    faces.push_back(tri0);
+    faces.push_back(tri1);
+    return CourseCollisionWorld::from_triangles(std::move(verts),
+                                                std::move(faces), half_extent);
+}
+
 void test_grip_skid_and_contact_replay() {
-    const auto world = CourseCollisionWorld::flat_plane();
+    // Grip loss, skid marks and the airborne->contact landing are
+    // grounded-contact behaviors: drive on a faced ground world so the
+    // face-found path of FUN_0040a0a0 supplies real ground.
+    const auto world = make_ground_world(32.0F);
     auto params = OriginalVehicleParameters::from_model_index(2U);
     OriginalVehicleContactAnchors model_anchors;
     model_anchors.local_points = {{

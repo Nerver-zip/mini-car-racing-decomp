@@ -232,6 +232,35 @@ void test_original_model_contact_anchors() {
     assert(!original_model_contact_anchors(invalid_model));
 }
 
+[[nodiscard]] CourseCollisionWorld make_ground_world(float half_extent) {
+    // Faced flat ground at z = 0: four corners, two CW triangles sharing the
+    // diagonal, in the same winding/neighbor convention as append_cw_quad
+    // below. Unlike CourseCollisionWorld::flat_plane() (a face-less,
+    // heightfield-only world) driving here actually touches the mesh, so the
+    // face-found contact path of FUN_0040a0a0 runs every tick. The heightfield
+    // fallback (0x40a217 jl 0x40a5c3..0x40a637) exists only for off-mesh
+    // positions and never runs the landing block.
+    std::vector<mcr::formats::AsphaltDuellCoursePoint> verts{
+        {-half_extent, -half_extent, 0.0F},  // 0: SW
+        {half_extent, -half_extent, 0.0F},    // 1: SE
+        {half_extent, half_extent, 0.0F},    // 2: NE
+        {-half_extent, half_extent, 0.0F},   // 3: NW
+    };
+    std::vector<CourseTriangleFace> faces;
+    CourseTriangleFace tri0{};
+    tri0.vertices = {0, 3, 2};
+    tri0.neighbors = {0, 0, 1};  // diagonal links to tri1; outer edges closed
+    tri0.face_id = 0;
+    CourseTriangleFace tri1{};
+    tri1.vertices = {0, 2, 1};
+    tri1.neighbors = {0, 0, 0};  // diagonal links back to tri0
+    tri1.face_id = 1;
+    faces.push_back(tri0);
+    faces.push_back(tri1);
+    return CourseCollisionWorld::from_triangles(std::move(verts),
+                                                std::move(faces), half_extent);
+}
+
 void test_model_parameters_differ() {
     const auto micro_stock = OriginalVehicleParameters::from_model_index(0U, 0U, 0U);
     const auto cruiser_stock = OriginalVehicleParameters::from_model_index(2U, 0U, 0U);
@@ -275,7 +304,10 @@ void test_model_parameters_differ() {
     assert(kleinwagen.base_accel > cruiser.base_accel);
 
     // Verify different models accelerate differently under identical input.
-    const auto world = CourseCollisionWorld::flat_plane();
+    // A faced ground world is required: model-parameter differences show up
+    // through the face-found contact path, the only ground contact
+    // FUN_0040a0a0 performs (the face-less heightfield fallback never lands).
+    const auto world = make_ground_world(32.0F);
     auto s_micro = canonical_a1_initial_state();
     auto s_cruiser = canonical_a1_initial_state();
     for (int i = 0; i < 120; ++i) {
@@ -287,7 +319,10 @@ void test_model_parameters_differ() {
 
 void test_drift_grip_loss_recovery_and_skid_marks() {
     const auto params = OriginalVehicleParameters::from_model_index(2U);
-    const auto world = CourseCollisionWorld::flat_plane();
+    // Grip loss, skid marks and drift smoke are grounded-contact behaviors:
+    // drive on a faced ground world so the face-found path of FUN_0040a0a0
+    // supplies the ground the original car actually has.
+    const auto world = make_ground_world(32.0F);
     SkidMarkPool skid_marks;
     OriginalSmokePool drift_smoke;
 
@@ -410,9 +445,9 @@ void test_skid_pool_capacity_cap() {
 }
 
 void test_airborne_landing_on_flat_plane() {
-    // Test airborne descent and landing restitution on synthetic flat ground.
-    // This case does not construct or exercise a ramp.
-    const auto world = CourseCollisionWorld::flat_plane();
+    // Test airborne descent and landing restitution on a faced flat ground
+    // mesh. This case does not construct or exercise a ramp.
+    const auto world = make_ground_world(16.0F);
     const auto params = OriginalVehicleParameters::from_model_index(2U);
     auto state = canonical_a1_initial_state();
     state.pos_z = 0.5;
@@ -437,6 +472,30 @@ void test_airborne_landing_on_flat_plane() {
     }
     assert(stayed_airborne_initially);
     assert(landed);
+
+    // Pinned no-face behavior: 0x40a217 (jl 0x40a5c3) routes a face-less
+    // position straight to the heightfield block, which falls through to the
+    // common tail 0x40a63e WITHOUT the landing block 0x40a385..0x40a5c1 - no
+    // pos_z = ground_z snap, no vel_z 0.85/1.1 restitution, no contact-state
+    // transition. The c4-bounce capture shows the same path at the off-map
+    // edge: the original holds z = 0.0238 below ground_z = 0.0245 with
+    // vel_z = -3.2799 and never bounces (ticks 2802..2819).
+    const auto faceless = CourseCollisionWorld::flat_plane();
+    auto falling = canonical_a1_initial_state();
+    falling.pos_z = 0.5;
+    falling.vel_x = 0.0;
+    falling.vel_y = 1.5;
+    falling.vel_z = -0.5;
+    falling.contact_state = GroundContactState::airborne;
+    falling.airborne_flag = 1U;
+    for (int i = 0; i < 240; ++i) {
+        assert(step_original_vehicle(falling, {0.0F, 0.0F, 0U}, params,
+                                      faceless));
+        assert(falling.contact_state == GroundContactState::airborne);
+        assert(falling.airborne_flag == 1U);
+        assert(falling.ground_z == 0.0);
+    }
+    assert(falling.pos_z < 0.0);  // fell through the heightfield level
 }
 
 void test_neutral_steer_yaw_snap_course4_recurrence() {
@@ -542,7 +601,9 @@ void test_neutral_steer_yaw_snap_course4_recurrence() {
 }
 
 void test_steering_direction_forward_and_reverse_two_models() {
-    const auto world = CourseCollisionWorld::flat_plane();
+    // Steering geometry while driving on the ground: use the faced ground
+    // world so the face-found contact path supplies real ground contact.
+    const auto world = make_ground_world(32.0F);
     for (const std::size_t model_index : {0U, 2U}) {
         const auto params = OriginalVehicleParameters::from_model_index(model_index);
 
@@ -744,17 +805,32 @@ void test_multilayer_and_jump_acceptance_cases() {
         jumper.vel_x = 4.5; // high launch speed so car flies off the ramp lip at x=4
         jumper.speed = 4.5;
 
+        // Pinned no-face semantics (0x40a217 jl 0x40a5c3..0x40a637): over the
+        // face-less gap the contact update only stores the heightfield
+        // ground_z (-2.0 here). The contact state keeps its on_ground value
+        // across the whole gap - the ballistic apex (z > 0.8) happens while
+        // the car is still marked on_ground - and the airborne transition
+        // first becomes possible over the pad faces (x > 5).
+        bool saw_gap_tick = false;
+        bool gap_stayed_grounded = true;
         bool went_airborne = false;
         double peak_z = 0.0;
         bool saw_landing_state = false;
         bool recovered_ground_and_grip = false;
         for (int t = 0; t < 480; ++t) {
             assert(step_original_vehicle(jumper, {0.0F, 1.0F, 0U}, params, world));
-            if (jumper.pos_x > 4.0 && jumper.contact_state == GroundContactState::airborne) {
+            peak_z = std::max(peak_z, jumper.pos_z);
+            if (jumper.pos_x > 4.0 && jumper.pos_x < 5.0) {
+                saw_gap_tick = true;
+                gap_stayed_grounded &=
+                    jumper.contact_state == GroundContactState::on_ground &&
+                    jumper.ground_z == -2.0;
+            }
+            if (jumper.pos_x > 5.0 &&
+                jumper.contact_state == GroundContactState::airborne) {
                 went_airborne = true;
                 assert(jumper.airborne_flag == 1U);
                 assert(jumper.pos_z > jumper.ground_z);
-                peak_z = std::max(peak_z, jumper.pos_z);
             }
             if (went_airborne && jumper.contact_state == GroundContactState::landing) {
                 saw_landing_state = true;
@@ -766,6 +842,7 @@ void test_multilayer_and_jump_acceptance_cases() {
                 break;
             }
         }
+        assert(saw_gap_tick && gap_stayed_grounded);
         assert(went_airborne && peak_z > 0.8);
         assert(saw_landing_state && recovered_ground_and_grip);
         assert(jumper.current_health > 0);

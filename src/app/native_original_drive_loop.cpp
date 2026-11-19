@@ -374,6 +374,13 @@ int run_native_original_drive_loop(
                 run_physics = session->pre_step(state);
                 if (session->controls_locked()) input = {};
             }
+            // NOTE: the sessionless replay path (record/playback) intentionally
+            // does NOT mirror the coordinator destroyed pass (0x420512..0x420537
+            // -> FUN_0040d380 clears +0x795): the destruction function and
+            // respawn are deferred to dedicated tracing (MCR-10 scope is
+            // pre-death behavior only). A replay whose driver dies therefore
+            // keeps integrating past the death tick; the c4-bounce compare
+            // accepts divergence after tick 2801 for this reason.
             if (run_physics) {
                 if (!simulation::step_original_vehicle(
                         state, input, context.parameters, context.collision_world,

@@ -1149,22 +1149,27 @@ bool step_original_vehicle(
     // tick). With max_steps <= 0 the original still rewrites yaw as the
     // quantized, wrapped grid value (dq == 0), so the speed early-out is
     // dropped as well.
+    // 0x408a46..0x408a97: the pitched forward refresh runs ONLY on the
+    // neutral-steering snap path. The active-steering gate at 0x408993
+    // (either steer_target or steer_smoothed nonzero) jumps straight to
+    // 0x408aa1, skipping this block, so during a turn +0x750/+0x758 keep
+    // their previous stored value: the Branch A steered path stores the
+    // UNPITCHED (cos yaw, sin yaw) at 0x4090c8..0x4090de and Branch B
+    // re-stores the pitched triple at 0x4091f0..0x409231. Instrument
+    // capture on course 4 (qa-io/sf_trace.txt, original-sfmin run): at
+    // tick 823 the original's [esp+0x40] slope force is -0.869418128,
+    // matching the unpitched-forward prediction -0.869418098 (3.0e-08)
+    // while the pitched prediction gives -0.852611718; over the whole
+    // turn window 823-833 the unpitched prediction tracks the capture at
+    // 3-6e-08.
+    const double cos_pitch = std::cos(state.pitch);
     if (ctrl_steer_eff == 0.0 &&
         static_cast<double>(state.ctrl_steer_target) == 0.0) {
         state.yaw = original_neutral_steer_yaw_snap(state.yaw, state.speed);
+        state.forward_x = std::cos(state.yaw) * cos_pitch;
+        state.forward_y = std::sin(state.yaw) * cos_pitch;
+        state.forward_z = std::sin(state.pitch);
     }
-
-    // 0x408a46..0x408a97: right after the yaw snap, the forward fields are
-    // refreshed from the (post-snap) yaw and pitch every tick:
-    // +0x750/+0x758 = (cos yaw, sin yaw) * cos(pitch), +0x760 = sin(pitch).
-    // Branch A's steered path (0x4090c8..0x4090de) later overwrites +0x750/+0x758
-    // with the UNPITCHED (cos yaw, sin yaw) and leaves +0x760; the zero-delta
-    // Branch A path (0x40910d) keeps this refresh, and Branch B (0x4091f0..0x409231)
-    // re-stores the pitched triple after its yaw update.
-    const double cos_pitch = std::cos(state.pitch);
-    state.forward_x = std::cos(state.yaw) * cos_pitch;
-    state.forward_y = std::sin(state.yaw) * cos_pitch;
-    state.forward_z = std::sin(state.pitch);
 
     // Speed-dependent steering attenuation (0x408aa1..0x408b55).
     const double speed_ratio =
@@ -1491,13 +1496,32 @@ bool step_original_vehicle(
         state.face_id = -1;
         state.face_flags = 0U;
         if (!world.empty_geometry() && state.pos_z < state.ground_z) {
-            // Matches 0x40a5c3..0x40a637: falling below off-mesh heightfield sets
-            // health to -1 for fatal destruction in FUN_0040c840 / FUN_0040d380.
+            // Matches 0x40a5c3..0x40a637: falling below off-mesh heightfield
+            // stores the fatal destruction state (+0x908 = -1 at 0x40a621,
+            // +0xa0c and +0x9ec bookkeeping at 0x40a62b..0x40a631) for
+            // FUN_0040d380 / FUN_0040d380-driven freeze in the coordinator.
             state.current_health = -1;
         }
+        // 0x40a5c3..0x40a637 (heightfield fallback) NEVER runs the
+        // landing/downhill block: 0x40a385..0x40a5c1 (the landing transform,
+        // the pos_z = ground_z snap and the vel_z 0.85/1.1 factors) is
+        // reachable only through the face-found compare at 0x40a2fd. The
+        // fallback stores ground_z, applies the fatal destruction when pos_z
+        // is below it, clears the +0xa15 flag at 0x40a637 and falls straight
+        // to the common tail, so pos_z keeps its integrated value and the
+        // destroyed driver freezes on the next coordinator step
+        // (+0x795 == 0 skips the update). The c4-bounce capture shows the
+        // original at ticks 2801-2819 frozen at z = 0.0238 / vel_z = -3.2799
+        // under the off-map heightfield with health -1 and no landing bounce.
     }
 
-    if (state.pos_z <= state.ground_z) {
+    if (best_face_idx < 0) {
+        // Common tail 0x40a63e reached directly from 0x40a637: the existing
+        // airborne pitch rate (+0x7bc) is applied to pitch (+0x780) unchanged.
+        // No landing block, no rate recompute at 0x40a324..0x40a373, no
+        // contact-state transition, no airborne_flag change.
+        state.pitch += static_cast<double>(state.airborne_pitch_rate);
+    } else if (state.pos_z <= state.ground_z) {
         if (state.contact_state == GroundContactState::airborne) {
             // Landing event (0x40a0a0).
             state.grip_state = 0U;
