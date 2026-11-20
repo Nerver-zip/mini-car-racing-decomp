@@ -67,10 +67,11 @@ overlay or the rules change:
 | File | SHA-256 |
 | --- | --- |
 | `classification.json` | `3bd9f33f20a96f5639511ae45fb88cb155a9c9693085b19726ca76cbc383c9d7` |
-| `reconciliation.json` | `e00e5264b38cb3863643e6184903b00fda9c0fcb588c26b8176cce49e427ede7` |
-| `preservation.json` | `7b56908d21934a49c6d67d3a2524ccaecd1e386cc01be0cd5ad4209a49c7bef0` |
-| `coverage.json` | `d4e53239e7038910993194b13de306902ea7804dddc686ea7801919892a60f8c` |
+| `reconciliation.json` | `c42a12832c032ee239e58bcd5f6b860945ad5c6655cd6ecb1b33719a67789d8b` |
+| `preservation.json` | `f5e65b59474139a9d323e12936f15a5fddfd92fa3563906faa86754a91ad2bb3` |
+| `coverage.json` | `80438ba9747c29d5c5a2e0c100b940567e72f07eb145e007e9a8cda67a51a5e2` |
 | `research_priority.json` | `a65b653a2caf8aff717af431b3dc06fa9299fd13b1c6afbe7420cfa72fa460c7` |
+| `COVERAGE-SUMMARY.md` | `37b9995534ba185340353685bb014e4d04e023f83833ee4c59b0a8c77f2f93e8` |
 
 These hashes bind the committed JSON to this note. They are not a claim that
 future Ghidra or rule changes produce the same files; rerun the wrapper and
@@ -91,19 +92,28 @@ The audit generator fails closed on these conditions:
    unique FUNCTION_MAP row-address count.
 7. The generated outputs are byte-identical across two build runs on the same
    inputs (tested with synthetic fixtures).
+8. Every conflicting FUNCTION_MAP implementation status has an explicit
+   adjudication; adjudications cannot exceed the strongest curated row and
+   unresolved conflicts use the weakest status.
+9. `--check` recomputes all six generated artifacts and compares them
+   byte-for-byte with the committed files; it never writes.
 
 Current result: **validation passed with zero errors** for the pinned snapshot.
 
 Additional checks:
 
-- The synthetic unit suite has 7 tests covering the map parser (including rows
+- The synthetic unit suite has 18 tests covering the map parser (including rows
   with embedded `|` in responsibility and limitations), classification
-  totals, merged and gap addresses, manual precedence, denominators,
-  deterministic output, and a deliberately broken reconciliation.
+  totals, merged and gap addresses, manual precedence, denominators, fidelity
+  bands, status adjudication (including rejection of an optimistic or
+  unresolved conflict), deterministic output, stale-artifact detection for
+  changed FUNCTION_MAP/manual inputs, missing and hand-edited artifacts,
+  working-directory independence, and a deliberately broken reconciliation.
 - `python3 analysis/scripts/mcr_preservation_audit.py --check` exits 0 on the
   committed data and runs 26 representative checks (MCR-07/08/09/10 rows,
   imports, thunks, CRT samples, one unclassified function and the two
-  evidence-only discovery gaps).
+  evidence-only discovery gaps). It also reports the three adjudicated status
+  conflicts and verifies the committed generated artifacts are current.
 - `python3 analysis/scripts/check_docs.py` validates the documentation links
   and frontmatter before the PR.
 

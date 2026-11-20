@@ -66,12 +66,23 @@ No global 1:1 preservation is claimed. The defensible statements are:
 | Curated race-path functions | 61 | 61 (100%) | 42 (68.9%) | 35 (57.4%) |
 
 Here **implemented (any)** means partial, implemented, or intentionally
-replaced by portable platform functionality. **Verified (any)** means at least
-bounded original comparison, indirect capture evidence, strong instruction
-support, or runtime observational equivalence for a stated scope. Unit-test
-success and a compile pass do not count. Two further functions have a
-documented known divergence and are not counted as verified. See
-[PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) for the independent dimensions
+replaced by portable platform functionality. **Verified (any)** is an aggregate
+union of three disjoint evidence bands: direct bounded/runtime comparisons,
+indirect-only capture evidence, and strong whole-routine equivalence. Unit-test
+success and a compile pass do not count. It is not a claim of whole-routine or
+whole-game behavioral equivalence.
+
+| Scope | Denominator | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Whole executable | 1,359 | 67 (4.9%) | 7 (0.5%) | 0 (0.0%) | 2 (0.1%) | 74 (5.4%) |
+| Internal functions | 1,259 | 67 (5.3%) | 7 (0.6%) | 0 (0.0%) | 2 (0.2%) | 74 (5.9%) |
+| Application functions | 619 | 66 (10.7%) | 7 (1.1%) | 0 (0.0%) | 2 (0.3%) | 73 (11.8%) |
+| Game-logic functions | 562 | 66 (11.7%) | 7 (1.2%) | 0 (0.0%) | 2 (0.4%) | 73 (13.0%) |
+| FUNCTION_MAP-linked functions | 143 | 64 (44.8%) | 5 (3.5%) | 0 (0.0%) | 2 (1.4%) | 69 (48.3%) |
+| Curated race-path functions | 61 | 32 (52.5%) | 3 (4.9%) | 0 (0.0%) | 2 (3.3%) | 35 (57.4%) |
+
+The two `known_divergence` functions are excluded from every verification band.
+See [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) for the independent dimensions
 and exact vocabulary.
 
 ## Reference snapshot and method
@@ -204,6 +215,9 @@ that subsystem.
 
 The windowing and menu tags are dominated by platform glue and are not
 reconstructed as game UI. Networking is DirectPlay import/use evidence only.
+`Verified (any)` in this table uses the same union definition as above (direct,
+indirect-only and strong equivalence); subsystem tags overlap, so the rows do
+not sum to the whole-executable totals.
 
 ## Call graph and references
 
@@ -386,13 +400,20 @@ stage.
 - All call-graph endpoints exist in the inventory.
 - Reconciliation address accounting is exact and the four resolution classes
   are disjoint.
+- The three conflicting FUNCTION_MAP implementation statuses have explicit
+  adjudications; a conflict without one fails validation, and an adjudication
+  cannot exceed the strongest curated row.
+- Every committed generated artifact is byte-identical to a fresh
+  recomputation from the inventory, FUNCTION_MAP and manual review; missing,
+  hand-edited or outdated artifacts fail `--check` with the first difference.
 - Representative evidence checks: 26 checks covering MCR-07 tile routines,
   MCR-08 renderer routines, MCR-09 input/update routines, MCR-10
   physics/lifecycle routines, imports, thunks, CRT samples, one unclassified
   function and the two evidence-only discovery gaps. All pass.
 - Synthetic-fixture tests cover the map parser (including malformed rows with
   embedded pipes), classification totals, merged/unrecognized addresses,
-  precedence, denominators, determinism and validation failures.
+  precedence, denominators, fidelity bands, status adjudication, stale-artifact
+  detection and validation failures.
 - `python3 analysis/scripts/check_docs.py` and the repository test presets are
   run before the PR.
 

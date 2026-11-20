@@ -81,6 +81,25 @@ instruction-verified for the reconstructed path, but none has a complete
 whole-routine instruction/dataflow proof including every branch. Claiming
 otherwise would overstate the evidence.
 
+### Fidelity evidence bands
+
+The aggregate `verified_any` column is useful for compatibility, but it is a
+union and is easy to read as "behaviorally equivalent". The audit therefore
+also exposes four disjoint bands and states the union explicitly:
+
+| Band | Values | Meaning |
+| --- | --- | --- |
+| `direct_bounded_or_runtime` | `verified_bounded`, `runtime_observational` | Direct bounded or runtime observational comparison exists. |
+| `indirect_only` | `verified_indirect` | Only aggregate/indirect original evidence supports the routine. |
+| `strong_equivalence` | `strong_equivalence` | Whole-routine instruction/dataflow argument exists (currently none). |
+| `known_divergence` | `known_divergence` | A recorded mismatch exists; excluded from every verification band. |
+| `verified_any` | union of the first three bands | Aggregate evidence indicator, **not** a claim of whole-routine behavioral equivalence. |
+
+`verified_any = direct_bounded_or_runtime + indirect_only +
+strong_equivalence`. The bands use the same denominator as the scope they are
+reported in; a function belongs to exactly one fidelity value and therefore to
+at most one of the first four bands.
+
 ## Counting rules
 
 - A **function record** is one row in the Ghidra `FunctionManager`, including
@@ -99,6 +118,13 @@ otherwise would overstate the evidence.
   paths match while untested branches remain. It is not `implemented`.
 - A function with `known_divergence` is not counted in `verified_any`, even if
   another part of its output matches.
+- `verified_any` is the union of the direct, indirect-only and
+  strong-equivalence bands. It never means whole-routine or whole-game
+  behavioral equivalence.
+- A FUNCTION_MAP status conflict is never resolved by automatically choosing
+  the most optimistic row. It must have a `status_adjudications` entry; without
+  one, validation fails. An adjudication cannot be stronger than every curated
+  row, and an unresolved conflict must use the weakest observed status.
 
 ## Denominators
 
@@ -124,6 +150,17 @@ Whole-executable percentages include the 169 unclassified functions and the
 | Game-logic functions | 562 | 140 (24.9%) | 95 (16.9%) | 73 (13.0%) |
 | FUNCTION_MAP-linked | 143 | 143 (100%) | 95 (66.4%) | 69 (48.3%) |
 | Race-path functions | 61 | 61 (100%) | 42 (68.9%) | 35 (57.4%) |
+
+The same denominators split into evidence bands:
+
+| Scope | Denominator | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Whole executable | 1,359 | 67 (4.9%) | 7 (0.5%) | 0 (0.0%) | 2 (0.1%) | 74 (5.4%) |
+| Internal functions | 1,259 | 67 (5.3%) | 7 (0.6%) | 0 (0.0%) | 2 (0.2%) | 74 (5.9%) |
+| Application functions | 619 | 66 (10.7%) | 7 (1.1%) | 0 (0.0%) | 2 (0.3%) | 73 (11.8%) |
+| Game-logic functions | 562 | 66 (11.7%) | 7 (1.2%) | 0 (0.0%) | 2 (0.4%) | 73 (13.0%) |
+| FUNCTION_MAP-linked | 143 | 64 (44.8%) | 5 (3.5%) | 0 (0.0%) | 2 (1.4%) | 69 (48.3%) |
+| Race-path functions | 61 | 32 (52.5%) | 3 (4.9%) | 0 (0.0%) | 2 (3.3%) | 35 (57.4%) |
 
 The jump from 5.4% whole-executable verification to 57.4% race-path
 verification is not a contradiction: the race path is a small, deliberately
@@ -189,7 +226,12 @@ bootstrap and DirectInput/input setup under D-01/D-02), no `implemented` row,
 and no verified fidelity. The native platform layer is a replacement, not a
 reconstruction of the original DirectDraw/DirectInput behavior.
 
-## What "verified" means for the 74 rows
+## What "verified (any)" means for the 74 rows
+
+`verified_any` is an aggregate over three evidence bands. Of the 74 rows, **67
+are direct** (54 bounded comparisons and 13 runtime-observational scenarios),
+**7 are indirect-only**, and **0 are strong whole-routine equivalence**. The 2
+`known_divergence` rows are outside the aggregate.
 
 - **13 runtime-observational rows** are the routines exercised by official
   differential captures: the movement/contact/lifecycle core and the
@@ -254,6 +296,28 @@ verified scope remains valid; they are not silently promoted.
   dialog glue. Their `replaced` status refers to the portable platform layer,
   not to behavioral equivalence of the original API use.
 
+## FUNCTION_MAP status conflicts
+
+Three addresses carry two curated rows whose implementation-status cells
+disagree. They are not silently resolved to the strongest value; each has an
+explicit adjudication in
+[`manual_review.json`](../analysis/inventory/manual_review.json) under
+`status_adjudications`, reproduced in `reconciliation.json` and the generated
+coverage summary. The original rows remain in FUNCTION_MAP with cross-reference
+notes, so the historical descriptions are preserved.
+
+| Address | Curated rows | Determination | Effective status |
+| --- | --- | --- | --- |
+| `0x00407ce0` | MCR-04 per-driver model record (`ANALYZED`); MCR-09 initialization/reset state (`PARTIALLY_IMPLEMENTED`) | Same routine, different scopes. The native side maps the static attribute table and start state but not the DAT resource-ID lookup, so the partial status is retained. | `PARTIALLY_IMPLEMENTED` |
+| `0x00413320` | MCR-07 generic 12-descriptor walk (`ANALYZED`); MCR-09/MCR-10 per-wheel smoke/dust pool (`IMPLEMENTED`) | Later evidence identifies the same `0x13c`-byte slots as the smoke/dust pool. The native newest-to-oldest walk is implemented and exercised on c3/c8; the MCR-07 consumer `FUN_00424c70` is a separate unreconstructed caller. | `IMPLEMENTED` |
+| `0x004142e0` | MCR-05/06 textured rasterizer (`PARTIALLY_IMPLEMENTED`); MCR-07 static scanline path (`ANALYZED`) | Same routine. The MCR-07 row predates the native scanline reconstruction; the MCR-05/06 scope is current. | `PARTIALLY_IMPLEMENTED` |
+
+Validation enforces three rules: a conflict without an adjudication is an
+error; an adjudication cannot be stronger than every observed row; and an
+`unresolved_conflict` must use the weakest observed status. The generator also
+uses the weakest status for any conflict lacking an adjudication, so a missing
+manual entry cannot inflate metrics.
+
 ## Race-path coverage
 
 The single-player race path is mapped in [RACE-PATH-MAP.md](RACE-PATH-MAP.md):
@@ -302,6 +366,8 @@ camera states, scenery resources) than by missing analysis.
 - classification overrides with rationale and subsystem tags;
 - implementation, understanding and fidelity overrides with scope and
   evidence;
+- `status_adjudications` for conflicting FUNCTION_MAP implementation statuses,
+  with resolution, rationale and evidence;
 - known divergences;
 - evidence-only addresses and game roots;
 - the curated race path.
@@ -321,14 +387,20 @@ python3 analysis/scripts/mcr_preservation_audit.py --check
 ```
 
 `--check` validates the counts, address uniqueness, VA/RVA coherence, call-graph
-endpoints and reconciliation accounting without writing outputs. The export
-wrapper runs the emitter twice and rejects non-deterministic output.
+endpoints and reconciliation accounting **and verifies that every committed
+generated artifact is byte-identical to a fresh recomputation** from the
+inventory, `FUNCTION_MAP.md` and `manual_review.json`. It does not write
+anything; a missing, hand-edited or outdated artifact fails with the first
+difference and the regeneration command. The export wrapper runs the emitter
+twice and rejects non-deterministic output.
 
 ## Claims explicitly not made
 
 - No global 1:1 preservation, whole-game decompilation or complete function
   discovery.
 - No implication that `implemented` means original-equivalent.
+- No implication that `verified_any`, a union of bounded, indirect and
+  strong-equivalence evidence, means whole-routine behavioral equivalence.
 - No implication that a passing CTest or a compiling source tree is fidelity.
 - No claim that the 143 FUNCTION_MAP-linked functions are the only important
   functions; absence from the map means "not investigated", not "unimportant".

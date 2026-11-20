@@ -22,7 +22,9 @@ alternate game modes are not exhaustively reverse-engineered here.
 The **61 functions** listed across nine stages are a curated denominator for
 gameplay-path coverage. They are not the whole game and not every function that
 executes during a race. The separate race-path coverage result is 35 of 61
-verified for the stated scopes. See
+verified for the stated scopes: 32 direct (bounded or runtime observational), 3
+indirect-only, 0 strong whole-routine equivalence, and 2 with a recorded known
+divergence (outside the verified set). See
 [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) for the dimension definitions.
 
 ## Observed versus static

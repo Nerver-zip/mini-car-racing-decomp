@@ -40,7 +40,9 @@ one testable milestone at a time; distinguish **observed**, **inferred**, and
 3. `docs/decisions/0001-ASPHALT-DUELL-REFERENCE.md`, `docs/ROADMAP.md`,
    `docs/WORKFLOW.md`.
 4. For a function or subsystem: its row in `docs/FUNCTION_MAP.md`, then the
-   linked evidence note and `formats/` specification.
+   linked evidence note and `formats/` specification. Before investigating an
+   original routine, also consult `docs/EXECUTABLE-INVENTORY.md`,
+   `docs/PRESERVATION-AUDIT.md`, `docs/RACE-PATH-MAP.md` and the call graph.
 5. Before claiming a match with the original: `docs/COMPARISON.md`; for known
    differences: `docs/DEVIATIONS.md`.
 
@@ -65,6 +67,44 @@ Detailed procedure: `docs/WORKFLOW.md#low-level-reconstruction-rules`.
   prove integration.
 - Passing tests, an implemented feature, a plausible result and a match with the
   original are different claims; use the levels in `docs/COMPARISON.md`.
+
+## Executable inventory maintenance
+
+Before investigating an original routine, consult the MCR-11 inventory and
+preservation audit: `docs/EXECUTABLE-INVENTORY.md`,
+`docs/PRESERVATION-AUDIT.md`, `docs/RACE-PATH-MAP.md`,
+`analysis/inventory/callgraph.json` and the function's `docs/FUNCTION_MAP.md`
+row. The inventory is a snapshot, not a substitute for the instructions.
+
+When understanding, implementation or fidelity changes:
+
+1. Record the evidence note and update the curated `docs/FUNCTION_MAP.md` row
+   (status, native path, fidelity, limitations).
+2. Update `analysis/inventory/manual_review.json` when a classification,
+   fidelity judgment, known divergence or conflicting-status adjudication
+   changes. Adjudications require a resolution, rationale and evidence.
+3. Regenerate the derived audit layer after relevant changes:
+   `python3 analysis/scripts/mcr_preservation_audit.py`.
+4. Never hand-edit generated JSON or `COVERAGE-SUMMARY.md`, and never claim
+   fidelity solely from compilation, unit tests, static reachability or
+   indirect observations.
+
+Maintenance levels:
+
+- **Ordinary native implementation changes:** update code and tests only; no
+  inventory regeneration unless recorded evidence or classifications changed.
+- **New or revised reverse-engineering evidence:** update curated records and
+  run the audit generator.
+- **Ghidra function discovery, function-boundary or analysis-configuration
+  changes:** re-export the inventory
+  (`analysis/scripts/export_mcr_inventory.sh`) and regenerate the dependent
+  audit artifacts.
+
+`python3 analysis/scripts/mcr_preservation_audit.py --check` verifies that the
+committed artifacts are current; it never writes. Ordinary changes do not
+require Ghidra, Wine or differential gameplay runs. Detailed procedure:
+`docs/WORKFLOW.md#executable-inventory-maintenance`; data schema:
+`analysis/inventory/README.md`.
 
 ## Runtime display isolation
 

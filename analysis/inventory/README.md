@@ -126,11 +126,18 @@ the "unresolved call edges" requirement without exporting decompiler output.
   plus native-path groups (many-to-one implementation mappings).
 - `preservation.json` — independent binary-understanding, implementation and
   fidelity dimensions for every record.
-- `coverage.json` — denominators, per-scope metrics, category/subsystem
-  breakdowns, race-path coverage, recognition gaps and validation status.
+- `coverage.json` — denominators, per-scope metrics, fidelity evidence bands,
+  category/subsystem breakdowns, race-path coverage, recognition gaps,
+  status-conflict adjudications and validation status.
 - `research_priority.json` — heuristic ranking with reasons; the final curated
   shortlist is in [PRESERVATION-AUDIT.md](../../docs/PRESERVATION-AUDIT.md).
-- `COVERAGE-SUMMARY.md` — generated Markdown digest of `coverage.json`.
+- `COVERAGE-SUMMARY.md` — generated Markdown digest of `coverage.json`,
+  including the disjoint fidelity bands and the status-conflict table.
+
+`coverage.json` keeps `verified_any` for compatibility but defines it as the
+union of `direct_bounded_or_runtime`, `indirect_only` and
+`strong_equivalence`; `known_divergence` is excluded. Every band reports the
+same denominator as its scope.
 
 ## `manual_review.json`
 
@@ -141,6 +148,12 @@ Hand-maintained overlay. It contains:
 - `implementation_overrides`, `fidelity_overrides`,
   `understanding_overrides` — independent dimension overrides with scope and
   evidence.
+- `status_adjudications` — explicit resolutions for conflicting FUNCTION_MAP
+  implementation statuses, keyed by address, with `adjudicated_status`,
+  `resolution` (`different_scopes`, `superseded`, `outdated_entry` or
+  `unresolved_conflict`), rationale and evidence. A conflict without an entry
+  fails validation; an entry cannot be stronger than every curated row, and an
+  unresolved conflict must use the weakest observed status.
 - `known_divergences` — fidelity divergence notes, optionally downgrading the
   fidelity value.
 - `game_roots` — evidence-backed callbacks not reached by the WinMain call
@@ -167,12 +180,17 @@ bash analysis/scripts/export_mcr_inventory.sh --reanalyze
 bash analysis/scripts/export_mcr_inventory.sh --no-audit
 python3 analysis/scripts/mcr_preservation_audit.py
 
-# Validate without writing generated outputs.
+# Validate without writing and verify the committed generated artifacts.
 python3 analysis/scripts/mcr_preservation_audit.py --check
 
 # Synthetic-fixture tests; no game, Ghidra or network required.
 python3 -m unittest analysis/scripts/test_mcr_preservation_audit.py -v
 ```
+
+`--check` recomputes the complete audit model and compares all six generated
+artifacts with the committed files. A missing, hand-edited or outdated file
+fails with the first differing line and the regeneration command; check mode
+never modifies a file.
 
 The wrapper verifies the SHA-256 of the executable, records the source revision
 in `metadata.json`, runs the exporter twice in temporary directories, compares

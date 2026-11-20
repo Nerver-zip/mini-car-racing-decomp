@@ -271,11 +271,13 @@ named in [MCR-10-HISTORY.md](MCR-10-HISTORY.md); the 2026-11-19 26/26 and
 MCR-11 adds a snapshot-complete function inventory and a preservation audit,
 not a new fidelity claim. Its percentages answer different questions from the levels
 above: binary understanding is not implementation, and implementation or a
-passing test is not behavioral equivalence. The audit's `verified_any` count
-includes only bounded original comparisons, indirect capture evidence,
-instruction-level support and runtime observational matches; the separate
-`known_divergence` rows are excluded. Whole-executable, application-function
-and curated race-path denominators are reported independently. See
+passing test is not behavioral equivalence. The audit's `verified_any` count is
+the union of three disjoint bands: direct bounded/runtime comparisons,
+indirect-only capture evidence, and strong whole-routine equivalence. Quote the
+band when the distinction matters; `verified_any` is not a behavioral-parity
+claim. The separate `known_divergence` rows are excluded from every band.
+Whole-executable, application-function and curated race-path denominators are
+reported independently. See
 [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) and
 [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md).
 

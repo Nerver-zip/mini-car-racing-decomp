@@ -573,6 +573,16 @@ the playable Release build on the target hardware. See
       prologue candidates, and evidence-confirmed WndProc/menu routines outside
       the recognized set.
 - [x] End-to-end single-player race-path map and prioritized MCR-11 shortlist.
+- [x] `--check` verifies every committed generated artifact against a fresh
+      recomputation and fails on missing, stale or hand-edited output.
+- [x] Explicit adjudication of the three conflicting FUNCTION_MAP statuses;
+      conflicts without an adjudication fail validation and cannot inflate
+      implementation coverage.
+- [x] Fidelity coverage separates direct bounded/runtime evidence, indirect-only
+      evidence, strong whole-routine equivalence and known divergences while
+      retaining `verified_any` as a documented union.
+- [x] Lightweight inventory maintenance levels and regeneration rules are part
+      of `AGENTS.md`, `WORKFLOW.md` and `analysis/inventory/README.md`.
 
 **Exit:** reproducible inventory, exact category reconciliation, representative
 function checks, documented uncertainty and a draft PR. Remaining gaps are

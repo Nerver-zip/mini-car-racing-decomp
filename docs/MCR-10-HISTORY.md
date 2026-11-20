@@ -194,7 +194,7 @@ This was the largest phase. It added, in order:
    course-10 bridge round trip and the course-4 ramp + booster jump.
 
 Historical status at the interrupted goal boundary (commit `b66fafe`) is
-preserved in [HANDOFF.md](HANDOFF.md#interrupted-goal-status-goalmd-mcr-10-as-of-commit-b66fafe).
+preserved in [HANDOFF.md](HANDOFF.md#historical-snapshot-interrupted-mcr-10-goal-2026-11-18-commit-b66fafe).
 It is a dated snapshot: several "still open" items were closed later by the
 course-4 jump, drift-smoke, airborne, drift-lean and volcanic work.
 
