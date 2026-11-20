@@ -41,7 +41,7 @@ tags:
 
 ## Dimension totals (whole executable)
 
-**binary_understanding**: `uninvestigated` 642, `identified` 1, `analyzed` 146, `unresolved` 0, `not_applicable` 570
+**binary_understanding**: `uninvestigated` 638, `identified` 1, `analyzed` 150, `unresolved` 0, `not_applicable` 570
 
 **implementation**: `not_implemented` 683, `partial` 77, `implemented` 19, `replaced` 10, `outside_scope` 0, `not_applicable` 570
 
@@ -51,10 +51,10 @@ tags:
 
 | Scope | Functions | Investigated | Implemented (any) | Verified (any) |
 | --- | ---: | ---: | ---: | ---: |
-| `whole_executable` | 1359 | 147 (10.8%) | 106 (7.8%) | 74 (5.4%) |
-| `internal_functions` | 1259 | 147 (11.7%) | 106 (8.4%) | 74 (5.9%) |
-| `application_functions` | 619 | 146 (23.6%) | 105 (17.0%) | 73 (11.8%) |
-| `game_logic_functions` | 562 | 136 (24.2%) | 95 (16.9%) | 73 (13.0%) |
+| `whole_executable` | 1359 | 151 (11.1%) | 106 (7.8%) | 74 (5.4%) |
+| `internal_functions` | 1259 | 151 (12.0%) | 106 (8.4%) | 74 (5.9%) |
+| `application_functions` | 619 | 150 (24.2%) | 105 (17.0%) | 73 (11.8%) |
+| `game_logic_functions` | 562 | 140 (24.9%) | 95 (16.9%) | 73 (13.0%) |
 | `mapped_functions` | 143 | 143 (100.0%) | 95 (66.4%) | 69 (48.3%) |
 | `race_path_functions` | 61 | 61 (100.0%) | 42 (68.9%) | 35 (57.4%) |
 

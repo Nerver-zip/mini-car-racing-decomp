@@ -650,6 +650,22 @@
     "fn_00425a10": {
       "binary_understanding": "analyzed",
       "rationale": "Startup window/display/message setup documented in startup/platform evidence."
+    },
+    "fn_0040cf60": {
+      "binary_understanding": "analyzed",
+      "rationale": "Booster hit test documented in the course-4 ramp-jump and hazard evidence."
+    },
+    "fn_0040d190": {
+      "binary_understanding": "analyzed",
+      "rationale": "Theme-9 lava vertical velocity documented in the volcanic-surface evidence."
+    },
+    "fn_0040e480": {
+      "binary_understanding": "analyzed",
+      "rationale": "Booster push documented in the course-4 ramp-jump and hazard evidence."
+    },
+    "fn_00416e60": {
+      "binary_understanding": "analyzed",
+      "rationale": "Posed body transform documented through the airborne render evidence."
     }
   },
   "known_divergences": {

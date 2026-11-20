@@ -68,9 +68,9 @@ overlay or the rules change:
 | --- | --- |
 | `classification.json` | `3bd9f33f20a96f5639511ae45fb88cb155a9c9693085b19726ca76cbc383c9d7` |
 | `reconciliation.json` | `e00e5264b38cb3863643e6184903b00fda9c0fcb588c26b8176cce49e427ede7` |
-| `preservation.json` | `eac63d07418606a5051c0807dcd986f6e767c9267d72cfa8016e7701910f8fe0` |
-| `coverage.json` | `f629f140bbcfa59ff77a6f84a33a706272cd79e4d9de515e61c20e836249c86d` |
-| `research_priority.json` | `f4e482ed7ff3f5b12abd940577a3cbac38e6188fd823ec4c8f9a793943418f97` |
+| `preservation.json` | `b25cbde96dd16c01134cb068f4e7d9d7c790767bee845911ff4518b3d7a8ecd7` |
+| `coverage.json` | `07f9b1bf57cfc6d7110a331625f7f1879edf1f181a3087b51974bad8b1bd4f51` |
+| `research_priority.json` | `a65b653a2caf8aff717af431b3dc06fa9299fd13b1c6afbe7420cfa72fa460c7` |
 
 These hashes bind the committed JSON to this note. They are not a claim that
 future Ghidra or rule changes produce the same files; rerun the wrapper and

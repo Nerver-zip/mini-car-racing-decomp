@@ -1342,7 +1342,7 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000cf60",
    "entry_va": "0x0040cf60",
    "evidence": [
@@ -1358,7 +1358,7 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000d190",
    "entry_va": "0x0040d190",
    "evidence": [
@@ -1485,7 +1485,7 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000e480",
    "entry_va": "0x0040e480",
    "evidence": [
@@ -2700,7 +2700,7 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00016e60",
    "entry_va": "0x00416e60",
    "evidence": [

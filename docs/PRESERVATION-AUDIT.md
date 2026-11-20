@@ -118,10 +118,10 @@ Whole-executable percentages include the 169 unclassified functions and the
 
 | Scope | Denominator | Investigated | Implemented (any) | Verified (any) |
 | --- | ---: | ---: | ---: | ---: |
-| Whole executable | 1,359 | 147 (10.8%) | 106 (7.8%) | 74 (5.4%) |
-| Internal functions | 1,259 | 147 (11.7%) | 106 (8.4%) | 74 (5.9%) |
-| Application functions | 619 | 146 (23.6%) | 105 (17.0%) | 73 (11.8%) |
-| Game-logic functions | 562 | 136 (24.2%) | 95 (16.9%) | 73 (13.0%) |
+| Whole executable | 1,359 | 151 (11.1%) | 106 (7.8%) | 74 (5.4%) |
+| Internal functions | 1,259 | 151 (12.0%) | 106 (8.4%) | 74 (5.9%) |
+| Application functions | 619 | 150 (24.2%) | 105 (17.0%) | 73 (11.8%) |
+| Game-logic functions | 562 | 140 (24.9%) | 95 (16.9%) | 73 (13.0%) |
 | FUNCTION_MAP-linked | 143 | 143 (100%) | 95 (66.4%) | 69 (48.3%) |
 | Race-path functions | 61 | 61 (100%) | 42 (68.9%) | 35 (57.4%) |
 
@@ -136,7 +136,7 @@ runtime and unreached code. It must never be quoted as whole-game coverage.
 
 | Dimension | Values |
 | --- | --- |
-| Binary understanding | analyzed 146, identified 1, uninvestigated 642, not applicable 570 |
+| Binary understanding | analyzed 150, identified 1, uninvestigated 638, not applicable 570 |
 | Implementation | implemented 19, partial 77, replaced 10, not implemented 683, not applicable 570 |
 | Fidelity | runtime observational 13, verified bounded 54, verified indirect 7, known divergence 2, not compared 713, not applicable 570 |
 
@@ -144,7 +144,7 @@ runtime and unreached code. It must never be quoted as whole-game coverage.
 
 | Dimension | Values |
 | --- | --- |
-| Binary understanding | analyzed 145, identified 1, uninvestigated 473 |
+| Binary understanding | analyzed 149, identified 1, uninvestigated 469 |
 | Implementation | implemented 19, partial 76, replaced 10, not implemented 514 |
 | Fidelity | runtime observational 13, verified bounded 53, verified indirect 7, known divergence 2, not compared 544 |
 
@@ -172,7 +172,7 @@ is not reconstructed; it is not a physics or rendering success claim.
 
 | Category | Functions | Understood | Implemented (any) | Verified (any) |
 | --- | ---: | ---: | ---: | ---: |
-| `game_logic` | 562 | 136 | 95 | 73 |
+| `game_logic` | 562 | 140 | 95 | 73 |
 | `platform_integration` | 57 | 10 | 10 | 0 |
 | `compiler_runtime` | 464 | 1 | 1 | 1 |
 | `external_import` | 100 | 0 (N/A) | 0 (N/A) | 0 (N/A) |
