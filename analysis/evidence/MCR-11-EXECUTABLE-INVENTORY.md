@@ -70,7 +70,7 @@ overlay or the rules change:
 | `reconciliation.json` | `65b3a2780c80524676b7282ec4c16eccebddd6d8a1999b8c3226c22dd0be5068` |
 | `preservation.json` | `eac63d07418606a5051c0807dcd986f6e767c9267d72cfa8016e7701910f8fe0` |
 | `coverage.json` | `f860049a6a5c920a54caaf183731735a1961d174fb4b0bd296315ea4b6b2cc61` |
-| `research_priority.json` | `d777509b6bd2ef5cf5de1e345542fca271dd2336464b73c7eb916436e45e94a9` |
+| `research_priority.json` | `f4e482ed7ff3f5b12abd940577a3cbac38e6188fd823ec4c8f9a793943418f97` |
 
 These hashes bind the committed JSON to this note. They are not a claim that
 future Ghidra or rule changes produce the same files; rerun the wrapper and
