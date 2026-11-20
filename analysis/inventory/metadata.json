@@ -1,0 +1,37 @@
+{
+ "schema_version": "1.0.0",
+ "exporter": { "name": "ExportFunctionInventory.java", "version": "1.0.0" },
+ "program": {
+  "file_name": "AsphaltDuell.exe",
+  "sha256": "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af",
+  "md5": "8acd4139849ae9444c1e9eaebb21b59a",
+  "format": "Portable Executable (PE)",
+  "language_id": "x86:LE:32:default",
+  "compiler_spec_id": "windows",
+  "compiler": "visualstudio:unknown",
+  "image_base": "0x00400000",
+  "min_address": "0x00400000",
+  "max_address": "0xffdfffff"
+ },
+ "ghidra": {
+  "version": "12.2",
+  "release_name": "DEV",
+  "build_date": "2026-Nov-10 2135 GMT"
+ },
+ "analysis": {
+  "mode": "headless-import-default-analyzers",
+  "analysis_timeout_per_file_seconds": 900,
+  "source_revision": "5a871814cfe1"
+ },
+ "counts": {
+  "function_manager_count": 1359,
+  "functions_total": 1359,
+  "functions_internal": 1259,
+  "functions_external": 100,
+  "functions_thunk": 15,
+  "external_symbols": 102,
+  "executable_bytes": 372736,
+  "executable_bytes_in_function_bodies": 302403,
+  "executable_bytes_not_in_function_bodies": 70333
+ }
+}

@@ -16,6 +16,12 @@ functions that existing evidence in this repository already investigated.
 Absence from the table means "not investigated", not "not important". Ghidra's
 function list is not a complete accounting of the game's behavior.
 
+For the complete inventory of every function recognized by the pinned Ghidra
+snapshot, its classification, call graph, coverage metrics and reconciliation
+with this map, see [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) and
+[PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md). This file stays the manually
+curated index; generated entries are not added here.
+
 **Reference binary:** `AsphaltDuell.exe`, SHA-256
 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, image base
 `0x400000`. RVA = virtual address − `0x400000`. Names are Ghidra defaults

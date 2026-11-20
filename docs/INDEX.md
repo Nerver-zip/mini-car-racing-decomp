@@ -40,6 +40,9 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
+| [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) | Complete inventory of Ghidra-recognized functions, classification, call-graph metadata, recognition gaps and FUNCTION_MAP reconciliation. |
+| [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) | Independent binary-understanding, implementation and fidelity metrics with denominators, divergences and the prioritized MCR-11 shortlist. |
+| [RACE-PATH-MAP.md](RACE-PATH-MAP.md) | End-to-end single-player race path: original routines, native entry points, call order, evidence, open branches and deviations. |
 | [MCR-10-HISTORY.md](MCR-10-HISTORY.md) | Reconstructed MCR-10 history from the merged MCR-09 baseline to code head `18486d2`: phase chronology, corrections, preserved visual evidence and current limits. |
 | [ROADMAP.md](ROADMAP.md) | Milestone status and exit gates (current). |
 | [COMPARISON.md](COMPARISON.md#mcr-09-drivable-a1-simulation) | Current A1 driving and scene comparison boundary; includes earlier vehicle and course baselines. |
@@ -94,6 +97,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [FUNCTION_MAP.md](FUNCTION_MAP.md) | Investigated functions: RVA, role, C++ counterpart, status. |
+| [analysis/inventory/README.md](../analysis/inventory/README.md) | Schema, provenance and regeneration of the machine-readable inventory, call graph, classification and audit data. |
+| [analysis/inventory/COVERAGE-SUMMARY.md](../analysis/inventory/COVERAGE-SUMMARY.md) | Generated coverage digest with explicit denominators (do not hand-edit). |
 | [DEVIATIONS.md](DEVIATIONS.md) | Intentional differences from the original. |
 | [analysis/evidence/RESOURCE-CONSUMERS.md](../analysis/evidence/RESOURCE-CONSUMERS.md) | Prioritized archive consumers. |
 | [analysis/evidence/STARTUP-AND-PLATFORM.md](../analysis/evidence/STARTUP-AND-PLATFORM.md) | Startup, platform and graphics boundaries. |
@@ -145,6 +150,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-10-ORIGINAL-CAMERA.md](../analysis/evidence/MCR-10-ORIGINAL-CAMERA.md) | Pinned-binary camera path, C2 numeric transform, bounded static-background pixel comparison, native helper integration, and unresolved full camera parity. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
 | [analysis/evidence/QA-DIFFERENTIAL-HARNESS.md](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md) | Canonical `75df2508...` PE hook signatures, telemetry offsets, and differential QA validation. |
+| [analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md](../analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md) | Provenance and validation record for the pinned Ghidra function inventory: analysis configuration, deterministic export hashes, reconciliation findings, representative checks and discovery gaps. |
 
 ## Architecture decisions
 
@@ -173,6 +179,10 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | `docs/ARCHITECTURE.md` | Evidence-supported architecture |
 | `docs/CI.md` | Automatic CI infrastructure and runner contract |
 | `docs/FUNCTION_MAP.md` | Function inventory and reconstruction state |
+| `docs/EXECUTABLE-INVENTORY.md` | Recognized-function inventory, classification and recognition gaps |
+| `docs/PRESERVATION-AUDIT.md` | Independent preservation/fidelity audit and next priorities |
+| `docs/RACE-PATH-MAP.md` | Curated single-player race execution path |
+| `analysis/inventory/` | Machine-readable inventory, reconciliation and preservation data |
 | `docs/COMPARISON.md` | Fidelity verification methodology |
 | `docs/DEVIATIONS.md` | Intentional differences |
 | `docs/RESEARCH-LOG.md` | Historical investigation record |

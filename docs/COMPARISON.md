@@ -266,6 +266,19 @@ Historical results keep their dates. Current validation is only the PR head
 named in [MCR-10-HISTORY.md](MCR-10-HISTORY.md); the 2026-11-19 26/26 and
 2026-11-20 27/28 sweeps are not interchangeable with it.
 
+## MCR-11 inventory coverage boundary
+
+MCR-11 adds a complete function inventory and a preservation audit, not a new
+fidelity claim. Its percentages answer different questions from the levels
+above: binary understanding is not implementation, and implementation or a
+passing test is not behavioral equivalence. The audit's `verified_any` count
+includes only bounded original comparisons, indirect capture evidence,
+instruction-level support and runtime observational matches; the separate
+`known_divergence` rows are excluded. Whole-executable, application-function
+and curated race-path denominators are reported independently. See
+[EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) and
+[PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md).
+
 ## Current baseline: MCR-06 fidelity boundary
 
 Established (see [MCR-06 handoff](MCR-06-HANDOFF.md) and the

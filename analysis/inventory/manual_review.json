@@ -1,0 +1,1018 @@
+{
+  "schema_version": "1.0.0",
+  "notes": "Hand-maintained judgments. Merge precedence: classification override > FUNCTION_MAP row > automated rule. Implementation/fidelity overrides are applied after FUNCTION_MAP links. This file survives regeneration of the Ghidra export and generated audit JSON.",
+  "classification_overrides": {
+    "fn_00440fd0": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering",
+        "windowing"
+      ],
+      "rationale": "DirectDraw4 creation, SetDisplayMode/CreateSurface and GetPixelFormat calls at 0x4410af/0x441118/0x441241 (STARTUP-AND-PLATFORM.md)."
+    },
+    "fn_00440ef0": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering"
+      ],
+      "rationale": "DirectDrawCreate + IDirectDraw4 QueryInterface/SetCooperativeLevel/GetCaps (STARTUP-AND-PLATFORM.md)."
+    },
+    "fn_00441de0": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering"
+      ],
+      "rationale": "IDirectDrawSurface4::Blt call at 0x441e39 with retry (STARTUP-AND-PLATFORM.md)."
+    },
+    "fn_00441b60": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering"
+      ],
+      "rationale": "IDirectDrawSurface4::BltFast call at 0x441b8b (STARTUP-AND-PLATFORM.md)."
+    },
+    "fn_00441650": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering"
+      ],
+      "rationale": "IDirectDrawSurface4::Flip call at 0x44165d (STARTUP-AND-PLATFORM.md)."
+    },
+    "fn_00441f40": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering"
+      ],
+      "rationale": "DirectDraw surface IsLost/Restore recovery (STARTUP-AND-PLATFORM.md)."
+    },
+    "fn_00442b50": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "audio"
+      ],
+      "rationale": "DirectSoundCreate and DirectSound state initialization (STARTUP-AND-PLATFORM.md)."
+    },
+    "fn_00442d00": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "audio",
+        "resources"
+      ],
+      "rationale": "DirectSound manager resource selection; 70 callers, audio cache path."
+    },
+    "fn_00442e50": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "audio",
+        "resources"
+      ],
+      "rationale": "Reads archive bytes into a DirectSound buffer (STARTUP-AND-PLATFORM.md)."
+    },
+    "fn_004434f0": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "audio"
+      ],
+      "rationale": "DirectSound buffer duplicate path documented in FUNCTION_MAP."
+    },
+    "fn_00443e10": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "audio"
+      ],
+      "rationale": "DirectSound event queue / IDirectSoundBuffer dispatch (FUNCTION_MAP)."
+    },
+    "fn_00444260": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "audio"
+      ],
+      "rationale": "DirectSound event queue compaction (FUNCTION_MAP)."
+    },
+    "fn_00443050": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "audio"
+      ],
+      "rationale": "DirectSound channel record processing (FUNCTION_MAP)."
+    },
+    "fn_00443170": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "audio"
+      ],
+      "rationale": "DirectSound channel record processing (FUNCTION_MAP)."
+    },
+    "fn_0042a6e0": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "input"
+      ],
+      "rationale": "DirectInputCreateA and system keyboard device setup."
+    },
+    "fn_0042b6b0": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "input"
+      ],
+      "rationale": "Reads the 0x100-byte DirectInput keyboard state buffer."
+    },
+    "fn_0042aa70": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "input"
+      ],
+      "rationale": "Dispatches one configured control slot by device type."
+    },
+    "fn_00427de0": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "menus",
+        "windowing"
+      ],
+      "rationale": "Dialog/resource helper reached through the startup coordinator; Win32 dialog path."
+    },
+    "fn_0042cce0": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "menus",
+        "windowing"
+      ],
+      "rationale": "Dialog/resource helper reached through the startup coordinator; Win32 dialog path."
+    },
+    "fn_00450260": {
+      "primary_category": "platform_integration",
+      "confidence": "high",
+      "subsystem_tags": [
+        "menus",
+        "startup"
+      ],
+      "rationale": "Startup dialog/state consumer; receives the ID-2 child event path."
+    },
+    "fn_0040a0a0": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "collision",
+        "physics"
+      ],
+      "rationale": "Driver contact/ground update at 0x42032f; center-point terrain sampling; core physics stage."
+    },
+    "fn_0040d9b0": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "collision",
+        "physics"
+      ],
+      "rationale": "Pairwise car-car collision called from FUN_004201b0; not reconstructed."
+    },
+    "fn_0040c840": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "race_lifecycle",
+        "rendering"
+      ],
+      "rationale": "Destroyed-vehicle/explosion handler reached from FUN_0040ef00 when health < 0."
+    },
+    "fn_0040cf60": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "physics"
+      ],
+      "rationale": "Booster hit test (radius 0.1, mode -1/+1) called from FUN_00408470."
+    },
+    "fn_0040e480": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "physics"
+      ],
+      "rationale": "Booster push application called from FUN_00408470."
+    },
+    "fn_0040d190": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "physics",
+        "collision"
+      ],
+      "rationale": "Theme-9 lava vertical velocity helper."
+    },
+    "fn_0040c280": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "physics",
+        "particles"
+      ],
+      "rationale": "Shared game RNG used by particle and skid paths."
+    },
+    "fn_00421170": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "hud",
+        "race_lifecycle"
+      ],
+      "rationale": "Countdown lamp rendering (FUNCTION_MAP FUN_00420fb0 limitations)."
+    },
+    "fn_00416e60": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering"
+      ],
+      "rationale": "Posed body transform preceding FUN_00413700."
+    },
+    "fn_004148e0": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering"
+      ],
+      "rationale": "Flat-color visible-face path dispatched by FUN_00413df0."
+    },
+    "fn_004237c0": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering"
+      ],
+      "rationale": "Scene object construction helper (FUNCTION_MAP FUN_00424a70)."
+    },
+    "fn_0043e6f0": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering"
+      ],
+      "rationale": "Pixel-format/channel helper used by resource 139 startup."
+    },
+    "fn_0043eb60": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "rendering"
+      ],
+      "rationale": "RGB565 color conversion used by the resource-139 parser."
+    },
+    "fn_0044ee80": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "vehicle_data"
+      ],
+      "rationale": "Per-model float returned to driver record +0xb04."
+    },
+    "fn_004297d0": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "resources"
+      ],
+      "rationale": "Archive cache loader used by the selector/UI resource path."
+    },
+    "fn_0042c5f0": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "resources"
+      ],
+      "rationale": "Opens datfile.dat and loads the 425-entry resource index."
+    },
+    "fn_0042c870": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "resources"
+      ],
+      "rationale": "Bounded archive read rejecting reads past the active entry."
+    },
+    "fn_0044fdf0": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "startup",
+        "persistence"
+      ],
+      "rationale": "Process WinMain called by CRT entry with ret 0x10; also hosts profile/startup initialization."
+    },
+    "fn_00450040": {
+      "primary_category": "game_logic",
+      "confidence": "high",
+      "subsystem_tags": [
+        "startup",
+        "menus"
+      ],
+      "rationale": "Startup state-processing loop; requests resource 139 and display setup."
+    }
+  },
+  "implementation_overrides": {
+    "fn_00440ef0": {
+      "implementation": "replaced",
+      "scope": "SDL3/OpenGL native backend; D-01 covers the graphics API replacement."
+    },
+    "fn_00440fd0": {
+      "implementation": "replaced",
+      "scope": "SDL3/OpenGL native backend; D-01 covers the graphics API replacement."
+    },
+    "fn_00441de0": {
+      "implementation": "replaced",
+      "scope": "SDL3/OpenGL native backend; D-01 covers the graphics API replacement."
+    },
+    "fn_00441b60": {
+      "implementation": "replaced",
+      "scope": "SDL3/OpenGL native backend; D-01 covers the graphics API replacement."
+    },
+    "fn_00441650": {
+      "implementation": "replaced",
+      "scope": "SDL3/OpenGL native backend; D-01 covers the graphics API replacement."
+    },
+    "fn_00441f40": {
+      "implementation": "replaced",
+      "scope": "SDL3/OpenGL native backend; D-01 covers the graphics API replacement."
+    },
+    "fn_0042a6e0": {
+      "implementation": "replaced",
+      "scope": "SDL3 keyboard/mouse input; D-02 covers the DirectInput replacement."
+    },
+    "fn_0042b6b0": {
+      "implementation": "replaced",
+      "scope": "SDL3 keyboard/mouse input; D-02 covers the DirectInput replacement."
+    },
+    "fn_0042aa70": {
+      "implementation": "replaced",
+      "scope": "SDL3 keyboard/mouse input; D-02 covers the DirectInput replacement."
+    },
+    "fn_00425a10": {
+      "implementation": "replaced",
+      "scope": "SDL3 window, event loop and OpenGL context replace the DirectDraw/window bootstrap (D-01/D-02)."
+    },
+    "fn_00407ca0": {
+      "implementation": "implemented",
+      "scope": "Native constant kObservedUpdateFrequencyHz reproduces the divisor 120; no separate routine is needed."
+    },
+    "fn_0040a0a0": {
+      "implementation": "partial",
+      "scope": "Contact/ground update is inlined in step_original_vehicle; the candidate selection and center-point terrain sampling are ported, per-sample original contact values are not."
+    },
+    "fn_0040cf60": {
+      "implementation": "partial",
+      "scope": "Booster hit test is inlined in the booster arming pass; the +0xa10==5 variant is not modelled."
+    },
+    "fn_0040e480": {
+      "implementation": "partial",
+      "scope": "Booster push is inlined in step_original_vehicle; the +0xa10==5 doubled-amplitude variant is not modelled."
+    },
+    "fn_0040d190": {
+      "implementation": "partial",
+      "scope": "Theme-9 lava vertical velocity is inlined in step_original_vehicle; only the course-27 theme-9 case is exercised."
+    },
+    "fn_00416e60": {
+      "implementation": "partial",
+      "scope": "Posed body transform is approximated by project_native_race_vehicle_pose; live moving-camera transforms remain unverified."
+    }
+  },
+  "fidelity_overrides": {
+    "fn_00408590": {
+      "fidelity": "runtime_observational",
+      "scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); course-24 reverse-phase drift and the c4-bounce post-death window remain open.",
+      "evidence": [
+        "docs/COMPARISON.md",
+        "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
+        "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md"
+      ]
+    },
+    "fn_00409650": {
+      "fidelity": "runtime_observational",
+      "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response.",
+      "evidence": [
+        "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+        "docs/COMPARISON.md"
+      ]
+    },
+    "fn_0040b460": {
+      "fidelity": "runtime_observational",
+      "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent.",
+      "evidence": [
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ]
+    },
+    "fn_0040d2b0": {
+      "fidelity": "runtime_observational",
+      "scope": "Course-4 jump and bridge round-trip MATCH (steering target/smoothed split).",
+      "evidence": [
+        "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
+        "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+      ]
+    },
+    "fn_00413060": {
+      "fidelity": "runtime_observational",
+      "scope": "c3/c8 smoke/dust capture parity.",
+      "evidence": [
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ]
+    },
+    "fn_00413220": {
+      "fidelity": "runtime_observational",
+      "scope": "c3/c8 pool aging capture parity.",
+      "evidence": [
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ]
+    },
+    "fn_00413320": {
+      "fidelity": "runtime_observational",
+      "scope": "c3/c8 ordered ribbon connectivity capture parity.",
+      "evidence": [
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ]
+    },
+    "fn_004399a0": {
+      "fidelity": "runtime_observational",
+      "scope": "c3/c8 ribbon/alpha-LUT capture parity.",
+      "evidence": [
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ]
+    },
+    "fn_00439b20": {
+      "fidelity": "runtime_observational",
+      "scope": "c3/c8 smoke-kind scale/color capture parity.",
+      "evidence": [
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ]
+    },
+    "fn_00439d10": {
+      "fidelity": "runtime_observational",
+      "scope": "c3/c8 ribbon vertex placement parity.",
+      "evidence": [
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ]
+    },
+    "fn_0043a7d0": {
+      "fidelity": "runtime_observational",
+      "scope": "c3/c8 ribbon strip construction parity.",
+      "evidence": [
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ]
+    },
+    "fn_0043a090": {
+      "fidelity": "runtime_observational",
+      "scope": "c3/c8 RGB565 blend/occlusion parity.",
+      "evidence": [
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ]
+    },
+    "fn_0043aa10": {
+      "fidelity": "runtime_observational",
+      "scope": "c3/c8 lit/shadow RGB565 component parity.",
+      "evidence": [
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ]
+    },
+    "fn_0040ef00": {
+      "fidelity": "verified_bounded",
+      "scope": "False-start damage (course 0 row 2) and theme-9 -2 health; other collision/hazard callers are not runtime-compared.",
+      "evidence": [
+        "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+        "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md"
+      ]
+    },
+    "fn_00420fb0": {
+      "fidelity": "verified_bounded",
+      "scope": "False-start trigger/damage on course 0 row 2; all 35 courses reproduce the false start; later stages observed but lamp rendering is approximate.",
+      "evidence": [
+        "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+      ]
+    },
+    "fn_0040d380": {
+      "fidelity": "verified_bounded",
+      "scope": "Post-green respawn matches a 420-tick window of the 720-tick course-0 capture; explosion renderer and sounds remain open.",
+      "evidence": [
+        "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+      ]
+    },
+    "fn_0040c9f0": {
+      "fidelity": "verified_bounded",
+      "scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other courses and segment-order edge cases remain open.",
+      "evidence": [
+        "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+        "docs/COMPARISON.md"
+      ]
+    },
+    "fn_00408110": {
+      "fidelity": "verified_bounded",
+      "scope": "35-course start-grid matrix matches corrected extent/camera-center arithmetic.",
+      "evidence": [
+        "analysis/evidence/MCR-10-START-GRID-DATA.md"
+      ]
+    },
+    "fn_00417950": {
+      "fidelity": "verified_bounded",
+      "scope": "35-course start-grid matrix; model extent and camera center.",
+      "evidence": [
+        "analysis/evidence/MCR-10-START-GRID-DATA.md"
+      ]
+    },
+    "fn_0040d440": {
+      "fidelity": "verified_bounded",
+      "scope": "35-course start-grid matrix; position correction matches within 4.95e-9.",
+      "evidence": [
+        "analysis/evidence/MCR-10-START-GRID-DATA.md"
+      ]
+    },
+    "fn_0044edf0": {
+      "fidelity": "verified_bounded",
+      "scope": "All 8 attribute records match binary bytes.",
+      "evidence": [
+        "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+      ]
+    },
+    "fn_0044fc20": {
+      "fidelity": "verified_bounded",
+      "scope": "All 8 binary64 UI metric constants match.",
+      "evidence": [
+        "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+      ]
+    },
+    "fn_0044ee10": {
+      "fidelity": "verified_bounded",
+      "scope": "Variant 8 of the eight picker rows only; -1 default path unverified.",
+      "evidence": [
+        "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+      ]
+    },
+    "fn_0040a0a0": {
+      "fidelity": "verified_indirect",
+      "scope": "Contact/ground stage passes the cached capture battery and the one-lap course-0 ground snaps; per-sample original contact values were not captured.",
+      "evidence": [
+        "analysis/evidence/MCR-10-COURSE-CONTACT.md"
+      ]
+    },
+    "fn_00409ee0": {
+      "fidelity": "verified_indirect",
+      "scope": "One-lap course-0 ground snaps match to 8e-7 over 3,468 ticks; no direct per-sample output capture.",
+      "evidence": [
+        "analysis/evidence/MCR-10-COURSE-CONTACT.md"
+      ]
+    },
+    "fn_0044cf80": {
+      "fidelity": "verified_indirect",
+      "scope": "17 cached captures exercise the heightfield fallback; no direct per-sample original output.",
+      "evidence": [
+        "analysis/evidence/MCR-10-COURSE-CONTACT.md"
+      ]
+    },
+    "fn_0044c4c0": {
+      "fidelity": "verified_indirect",
+      "scope": "Cached capture battery and bridge round trip; candidate ordering is not directly observed.",
+      "evidence": [
+        "analysis/evidence/MCR-10-COURSE-CONTACT.md"
+      ]
+    },
+    "fn_0040cf60": {
+      "fidelity": "verified_bounded",
+      "scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23 captures.",
+      "evidence": [
+        "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md"
+      ]
+    },
+    "fn_0040e480": {
+      "fidelity": "verified_bounded",
+      "scope": "Booster push exercised by course-4 ramp jump (push counter exact) and courses 20/23.",
+      "evidence": [
+        "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md"
+      ]
+    },
+    "fn_0040d190": {
+      "fidelity": "verified_bounded",
+      "scope": "Theme-9 lava hop on course 27; other themes unmeasured.",
+      "evidence": [
+        "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md"
+      ]
+    },
+    "fn_00416e60": {
+      "fidelity": "verified_bounded",
+      "scope": "Body transform feeds the frame-verified course-4 airborne body path.",
+      "evidence": [
+        "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
+      ]
+    },
+    "fn_0044bd80": {
+      "fidelity": "verified_bounded",
+      "scope": "294,400/294,400 RGB565 background pixels at three captured camera states; other cameras and clip states unverified.",
+      "evidence": [
+        "analysis/evidence/MCR-07-COURSE-WORLD.md"
+      ]
+    },
+    "fn_0044c0c0": {
+      "fidelity": "verified_bounded",
+      "scope": "Sampled race-start interface triples replay against the selected DAT grids.",
+      "evidence": [
+        "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+      ]
+    }
+  },
+  "understanding_overrides": {
+    "fn_0040a0a0": {
+      "binary_understanding": "analyzed",
+      "rationale": "Contact/ground update behavior documented in MCR-10 course-contact evidence."
+    },
+    "fn_00421170": {
+      "binary_understanding": "identified",
+      "rationale": "Countdown lamp path is referenced by lifecycle evidence; renderer not reconstructed."
+    },
+    "fn_00442d00": {
+      "binary_understanding": "analyzed",
+      "rationale": "DirectSound resource selection documented in startup/platform evidence."
+    },
+    "fn_00425a10": {
+      "binary_understanding": "analyzed",
+      "rationale": "Startup window/display/message setup documented in startup/platform evidence."
+    }
+  },
+  "known_divergences": {
+    "fn_00417830": {
+      "items": [
+        "D-10: airborne shadow quad is up to ~14 px taller in the original at mid-flight negative-pitch ticks (e.g. tick 1090); apex and touchdown match."
+      ],
+      "fidelity": "known_divergence"
+    },
+    "fn_004138d0": {
+      "items": [
+        "D-10: shadow quad bounds under nonzero pitch; bounded edge residual documented in the course-4 airborne render evidence."
+      ],
+      "fidelity": "known_divergence"
+    },
+    "fn_00408590": {
+      "items": [
+        "Course-24 signed-speed reverse-phase drift from tick 223.",
+        "First full-grip turning tick on c4_bounce_replay (tick 823) carries a -4.17e-4 speed residual.",
+        "c4-bounce post-death divergence from tick 2803 remains in the deferred destruction/respawn window."
+      ]
+    },
+    "fn_0040b460": {
+      "items": [
+        "Native skid fade uses a private zero-seeded LCG rather than the shared original RNG; per-race pixel phase differs."
+      ]
+    },
+    "fn_0044bd80": {
+      "items": [
+        "The c4-bounce off-map background repetition originates in the caller's camera math, not the blitter; caller path untraced."
+      ]
+    }
+  },
+  "game_roots": [
+    {
+      "va": "0x44fdf0",
+      "role": "WinMain",
+      "evidence": [
+        "analysis/evidence/STARTUP-AND-PLATFORM.md"
+      ]
+    },
+    {
+      "va": "0x426050",
+      "role": "WndProc (evidence-only; not recognized as a function)",
+      "evidence": [
+        "analysis/evidence/MCR-10-START-GRID-QA.md"
+      ]
+    }
+  ],
+  "evidence_addresses": [
+    {
+      "address": "0x426050",
+      "role": "Window procedure (WndProc); not a Ghidra-recognized function (inside gap 0x426050..0x42658f)",
+      "evidence": [
+        "analysis/evidence/MCR-10-START-GRID-QA.md",
+        "analysis/evidence/STARTUP-AND-PLATFORM.md"
+      ]
+    },
+    {
+      "address": "0x42eb50",
+      "role": "Menu event handler that stores selector 3 after the Zeitfahren click; not a Ghidra-recognized function (inside gap 0x42eb50..0x42f003)",
+      "evidence": [
+        "analysis/evidence/MCR-10-START-GRID-QA.md"
+      ]
+    },
+    {
+      "address": "0x401a80",
+      "role": "UI metric caller mentioned by FUNCTION_MAP; contained in FUN_004017b0",
+      "evidence": [
+        "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+      ]
+    },
+    {
+      "address": "0x4029ae",
+      "role": "UI metric caller mentioned by FUNCTION_MAP; outside any recognized function (gap 0x402760..0x402bd5)",
+      "evidence": [
+        "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+      ]
+    },
+    {
+      "address": "0x41fc50",
+      "role": "Driver integration divisor caller mentioned by FUNCTION_MAP; contained in FUN_0041fbf0",
+      "evidence": [
+        "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+      ]
+    },
+    {
+      "address": "0x4489b0",
+      "role": "Largest code gap with a function-like prologue; candidate undiscovered function, unverified",
+      "evidence": []
+    }
+  ],
+  "race_path": [
+    {
+      "id": "startup",
+      "order": 1,
+      "name": "Process startup, platform bootstrap and archive open",
+      "functions": [
+        "fn_0044fdf0",
+        "fn_00425a10",
+        "fn_00450040",
+        "fn_0042c5f0",
+        "fn_0042c870"
+      ],
+      "native_entries": [
+        "src/app/native_race_viewer.cpp",
+        "src/formats/datfile_index.cpp"
+      ],
+      "call_order": "entry 0x45326e -> WinMain 0x44fdf0 -> setup 0x425a10 -> state loop 0x450040; archive index 0x42c5f0.",
+      "evidence": [
+        "analysis/evidence/STARTUP-AND-PLATFORM.md",
+        "analysis/evidence/DATFILE-READER.md"
+      ],
+      "verification": "partial",
+      "unresolved": [
+        "Full menu/state machine not reconstructed.",
+        "Profile persistence is only read structurally."
+      ],
+      "deviations": [
+        "D-01",
+        "D-02",
+        "D-03"
+      ]
+    },
+    {
+      "id": "setup",
+      "order": 2,
+      "name": "Race setup, selector-3 seeding and vehicle initialization",
+      "functions": [
+        "fn_0041ac40",
+        "fn_00422290",
+        "fn_0041fce0",
+        "fn_0040c100",
+        "fn_0040d440",
+        "fn_00408110",
+        "fn_00417950",
+        "fn_00407ce0",
+        "fn_0044edf0",
+        "fn_0044ee10",
+        "fn_0044fc20"
+      ],
+      "native_entries": [
+        "src/simulation/original_physics.cpp (make_original_race_start_state)",
+        "src/simulation/vehicle_attributes.cpp",
+        "src/simulation/time_trial_session.cpp"
+      ],
+      "call_order": "FUN_0041ac40 selector 3 -> FUN_00422290 descriptor 1 -> FUN_0041fce0 -> FUN_0040c100 -> FUN_0040d440; FUN_00408110/FUN_00417950 extent and camera center.",
+      "evidence": [
+        "analysis/evidence/MCR-10-START-GRID-DATA.md",
+        "analysis/evidence/MCR-10-START-GRID-QA.md"
+      ],
+      "verification": "verified_bounded",
+      "unresolved": [
+        "Original seed-time contact fields not captured; native ground_z/contact/grip are assumptions."
+      ],
+      "deviations": [
+        "D-09"
+      ]
+    },
+    {
+      "id": "lifecycle",
+      "order": 3,
+      "name": "Countdown, false start, destruction and respawn",
+      "functions": [
+        "fn_00420fb0",
+        "fn_0040ef00",
+        "fn_0040d380",
+        "fn_0040ab00"
+      ],
+      "native_entries": [
+        "src/simulation/time_trial_session.cpp"
+      ],
+      "call_order": "FUN_00420fb0 stages {120,240,360,480,1200} -> green at 360; false-start damage FUN_0040ef00 -> FUN_0040d380 destruction; FUN_0040ab00 activation/respawn.",
+      "evidence": [
+        "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+      ],
+      "verification": "verified_bounded",
+      "unresolved": [
+        "Explosion renderer, lamp sprite, sounds and lives counter are not reconstructed.",
+        "Other race modes and lap totals beyond course 0 unverified."
+      ],
+      "deviations": []
+    },
+    {
+      "id": "input",
+      "order": 4,
+      "name": "Input acquisition and control latch",
+      "functions": [
+        "fn_00447f50",
+        "fn_0040d2b0"
+      ],
+      "native_entries": [
+        "src/simulation/original_physics.cpp (control latch in step_original_vehicle)"
+      ],
+      "call_order": "FUN_00447f50 every 6 race ticks -> FUN_0040d2b0 latches steering target/throttle and updates smoothed values when grounded.",
+      "evidence": [
+        "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+      ],
+      "verification": "verified_bounded",
+      "unresolved": [
+        "General keyboard/controller parity and slot defaults are not reconstructed.",
+        "Native SDL mapping is a deviation."
+      ],
+      "deviations": [
+        "D-02"
+      ]
+    },
+    {
+      "id": "physics",
+      "order": 5,
+      "name": "Per-tick vehicle physics, contact, collision and damage",
+      "functions": [
+        "fn_004201b0",
+        "fn_00408470",
+        "fn_00408590",
+        "fn_0040a0a0",
+        "fn_004117c0",
+        "fn_00412190",
+        "fn_00412ad0",
+        "fn_00409650",
+        "fn_0040b460",
+        "fn_0040c9f0"
+      ],
+      "native_entries": [
+        "src/simulation/original_physics.cpp (step_original_vehicle, CourseCollisionWorld)",
+        "src/simulation/time_trial_session.cpp"
+      ],
+      "call_order": "FUN_004201b0 -> FUN_00408470 activation/booster -> FUN_00408590 movement -> FUN_0040a0a0 contact -> FUN_004117c0 candidates -> FUN_00412190 ground / FUN_00412ad0 edges / FUN_00409650 barriers -> FUN_0040b460 skids/dust -> FUN_0040c9f0 checkpoints.",
+      "evidence": [
+        "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+        "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+        "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+        "docs/COMPARISON.md"
+      ],
+      "verification": "verified_bounded",
+      "unresolved": [
+        "Course-24 reverse-phase drift and c4-bounce post-death window.",
+        "Car-car collision, high-speed, obstacle and height-aware collisions.",
+        "Car+0xb64 face numbering and original per-sample contact values."
+      ],
+      "deviations": [
+        "D-09"
+      ]
+    },
+    {
+      "id": "camera",
+      "order": 6,
+      "name": "Camera and vehicle pose update",
+      "functions": [
+        "fn_004215c0",
+        "fn_0041ed10",
+        "fn_004234f0",
+        "fn_00423590",
+        "fn_00424bf0",
+        "fn_00424c30",
+        "fn_00441740"
+      ],
+      "native_entries": [
+        "src/render/native_drive_scene.cpp",
+        "src/app/native_race_viewer.cpp"
+      ],
+      "call_order": "FUN_004215c0 per-frame camera -> FUN_0041ed10 viewport -> FUN_004234f0 matrix -> FUN_00423590 biases -> FUN_00424bf0/FUN_00424c30 projection -> FUN_00441740 raster origin/delta.",
+      "evidence": [
+        "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
+        "analysis/evidence/MCR-10-START-GRID-QA.md"
+      ],
+      "verification": "verified_bounded",
+      "unresolved": [
+        "C2 numeric transform/origin only; continuous camera motion and full-frame parity unverified."
+      ],
+      "deviations": [
+        "D-08"
+      ]
+    },
+    {
+      "id": "scene",
+      "order": 7,
+      "name": "Scene composition, tile background, vehicle and shadow rendering",
+      "functions": [
+        "fn_00423c50",
+        "fn_0044bd80",
+        "fn_004176d0",
+        "fn_00413700",
+        "fn_00413a60",
+        "fn_00417830",
+        "fn_004138d0",
+        "fn_00413a10",
+        "fn_004399a0",
+        "fn_00439b20",
+        "fn_0043a7d0",
+        "fn_0043a090",
+        "fn_0043aa10",
+        "fn_00420e80",
+        "fn_00423a20",
+        "fn_00424610"
+      ],
+      "native_entries": [
+        "src/app/native_race_viewer.cpp",
+        "src/render/native_projection.cpp",
+        "src/render/native_visibility_runs.cpp",
+        "src/render/native_renderer.cpp"
+      ],
+      "call_order": "FUN_00423c50 pass order: terrain+skids 0x423cbb -> shadows 0x423dbc -> smoke/dust 0x424093..0x42410a -> vehicle bodies 0x42410a..0x4244de; tile background FUN_0044bd80 before generic submission.",
+      "evidence": [
+        "analysis/evidence/MCR-07-COURSE-WORLD.md",
+        "analysis/evidence/MCR-08-RACE-SCENE.md",
+        "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      ],
+      "verification": "verified_bounded",
+      "unresolved": [
+        "D-10 mid-flight shadow edge; off-map background repetition in c4-bounce; static scenery/materials; bridge list dispatch."
+      ],
+      "deviations": [
+        "D-01",
+        "D-08",
+        "D-10"
+      ]
+    },
+    {
+      "id": "hud",
+      "order": 8,
+      "name": "HUD, countdown lamps and messages",
+      "functions": [
+        "fn_00421170"
+      ],
+      "native_entries": [
+        "src/app/native_race_viewer.cpp (approximate HUD)",
+        "formats/ASPHALT-DUELL-HUD-SPRITE.md"
+      ],
+      "call_order": "FUN_00421170 lamp path; HUD digit resources 198-217 and BZ: label 252 decoded.",
+      "evidence": [
+        "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+        "formats/ASPHALT-DUELL-HUD-SPRITE.md"
+      ],
+      "verification": "open",
+      "unresolved": [
+        "Lamp sprite, LAP/colon sprites, status bar and event banners are placeholders or absent."
+      ],
+      "deviations": []
+    },
+    {
+      "id": "audio",
+      "order": 9,
+      "name": "Audio dispatch and DirectSound buffers",
+      "functions": [
+        "fn_00443e10",
+        "fn_00444260",
+        "fn_00443050",
+        "fn_00443170",
+        "fn_00442d00"
+      ],
+      "native_entries": [],
+      "call_order": "FUN_004443e10/0x444260 event queue -> FUN_00443050/0x443170 channel records -> DirectSound buffers; FUN_00442d00 resource selection.",
+      "evidence": [
+        "analysis/evidence/STARTUP-AND-PLATFORM.md",
+        "docs/FUNCTION_MAP.md"
+      ],
+      "verification": "not_implemented",
+      "unresolved": [
+        "No native audio path; sound IDs and playback timing are untraced."
+      ],
+      "deviations": []
+    }
+  ]
+}

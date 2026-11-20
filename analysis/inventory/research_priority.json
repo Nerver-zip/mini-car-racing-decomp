@@ -1,0 +1,1794 @@
+{
+ "candidates": [
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 310,
+   "entry_rva": "0x000138d0",
+   "entry_va": "0x004138d0",
+   "fidelity": "known_divergence",
+   "function_id": "fn_004138d0",
+   "implementation": "partial",
+   "incoming_code_refs": 2,
+   "name": "FUN_004138d0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine",
+    "documented fidelity divergence",
+    "on the mapped single-player race path"
+   ],
+   "score": 13
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 276,
+   "entry_rva": "0x00017830",
+   "entry_va": "0x00417830",
+   "fidelity": "known_divergence",
+   "function_id": "fn_00417830",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00417830",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine",
+    "documented fidelity divergence",
+    "on the mapped single-player race path"
+   ],
+   "score": 13
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1225,
+   "entry_rva": "0x0001fce0",
+   "entry_va": "0x0041fce0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0041fce0",
+   "implementation": "partial",
+   "incoming_code_refs": 3,
+   "name": "FUN_0041fce0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 12
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 881,
+   "entry_rva": "0x000117c0",
+   "entry_va": "0x004117c0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004117c0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_004117c0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 12
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 663,
+   "entry_rva": "0x00012190",
+   "entry_va": "0x00412190",
+   "fidelity": "verified_indirect",
+   "function_id": "fn_00412190",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00412190",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 12
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1061,
+   "entry_rva": "0x00007ce0",
+   "entry_va": "0x00407ce0",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00407ce0",
+   "implementation": "partial",
+   "incoming_code_refs": 4,
+   "name": "FUN_00407ce0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "documented fidelity divergence",
+    "on the mapped single-player race path"
+   ],
+   "score": 11
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 697,
+   "entry_rva": "0x0001ed10",
+   "entry_va": "0x0041ed10",
+   "fidelity": "not_compared",
+   "function_id": "fn_0041ed10",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_0041ed10",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 11
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 826,
+   "entry_rva": "0x0004bd80",
+   "entry_va": "0x0044bd80",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_0044bd80",
+   "implementation": "partial",
+   "incoming_code_refs": 2,
+   "name": "FUN_0044bd80",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "documented fidelity divergence",
+    "on the mapped single-player race path"
+   ],
+   "score": 11
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1879,
+   "entry_rva": "0x00022290",
+   "entry_va": "0x00422290",
+   "fidelity": "not_compared",
+   "function_id": "fn_00422290",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_00422290",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 11
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 3195,
+   "entry_rva": "0x000201b0",
+   "entry_va": "0x004201b0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004201b0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 4,
+   "name": "FUN_004201b0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 10
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 997,
+   "entry_rva": "0x0000ab00",
+   "entry_va": "0x0040ab00",
+   "fidelity": "not_compared",
+   "function_id": "fn_0040ab00",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_0040ab00",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 10
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 893,
+   "entry_rva": "0x00012ad0",
+   "entry_va": "0x00412ad0",
+   "fidelity": "verified_indirect",
+   "function_id": "fn_00412ad0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00412ad0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 10
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 2200,
+   "entry_rva": "0x00023c50",
+   "entry_va": "0x00423c50",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00423c50",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00423c50",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 10
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 528,
+   "entry_rva": "0x0002c5f0",
+   "entry_va": "0x0042c5f0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0042c5f0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_0042c5f0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 10
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 380,
+   "entry_rva": "0x00041740",
+   "entry_va": "0x00441740",
+   "fidelity": "not_compared",
+   "function_id": "fn_00441740",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_00441740",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "2 unresolved indirect call site(s)",
+    "on the mapped single-player race path"
+   ],
+   "score": 10
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 218,
+   "entry_rva": "0x00043e10",
+   "entry_va": "0x00443e10",
+   "fidelity": "not_compared",
+   "function_id": "fn_00443e10",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 42,
+   "name": "FUN_00443e10",
+   "primary_category": "platform_integration",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1008,
+   "entry_rva": "0x0001efe0",
+   "entry_va": "0x0041efe0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0041efe0",
+   "implementation": "partial",
+   "incoming_code_refs": 4,
+   "name": "FUN_0041efe0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine",
+    "5 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 861,
+   "entry_rva": "0x000215c0",
+   "entry_va": "0x004215c0",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_004215c0",
+   "implementation": "partial",
+   "incoming_code_refs": 4,
+   "name": "FUN_004215c0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 301,
+   "entry_rva": "0x00020e80",
+   "entry_va": "0x00420e80",
+   "fidelity": "not_compared",
+   "function_id": "fn_00420e80",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_00420e80",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 474,
+   "entry_rva": "0x00023a20",
+   "entry_va": "0x00423a20",
+   "fidelity": "not_compared",
+   "function_id": "fn_00423a20",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_00423a20",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 78,
+   "entry_rva": "0x0000c100",
+   "entry_va": "0x0040c100",
+   "fidelity": "not_compared",
+   "function_id": "fn_0040c100",
+   "implementation": "partial",
+   "incoming_code_refs": 2,
+   "name": "FUN_0040c100",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 908,
+   "entry_rva": "0x00013a60",
+   "entry_va": "0x00413a60",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00413a60",
+   "implementation": "partial",
+   "incoming_code_refs": 2,
+   "name": "FUN_00413a60",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 864,
+   "entry_rva": "0x00043170",
+   "entry_va": "0x00443170",
+   "fidelity": "not_compared",
+   "function_id": "fn_00443170",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 2,
+   "name": "FUN_00443170",
+   "primary_category": "platform_integration",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "18 unresolved indirect call site(s)",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1193,
+   "entry_rva": "0x0000c9f0",
+   "entry_va": "0x0040c9f0",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_0040c9f0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_0040c9f0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1162,
+   "entry_rva": "0x0001ac40",
+   "entry_va": "0x0041ac40",
+   "fidelity": "not_compared",
+   "function_id": "fn_0041ac40",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_0041ac40",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 672,
+   "entry_rva": "0x00024610",
+   "entry_va": "0x00424610",
+   "fidelity": "not_compared",
+   "function_id": "fn_00424610",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_00424610",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 396,
+   "entry_rva": "0x00047f50",
+   "entry_va": "0x00447f50",
+   "fidelity": "not_compared",
+   "function_id": "fn_00447f50",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_00447f50",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 9
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 198,
+   "entry_rva": "0x0000ef00",
+   "entry_va": "0x0040ef00",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_0040ef00",
+   "implementation": "partial",
+   "incoming_code_refs": 11,
+   "name": "FUN_0040ef00",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 154,
+   "entry_rva": "0x00013700",
+   "entry_va": "0x00413700",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00413700",
+   "implementation": "partial",
+   "incoming_code_refs": 3,
+   "name": "FUN_00413700",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 67,
+   "entry_rva": "0x00013a10",
+   "entry_va": "0x00413a10",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00413a10",
+   "implementation": "partial",
+   "incoming_code_refs": 2,
+   "name": "FUN_00413a10",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 60,
+   "entry_rva": "0x00024bf0",
+   "entry_va": "0x00424bf0",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00424bf0",
+   "implementation": "partial",
+   "incoming_code_refs": 2,
+   "name": "FUN_00424bf0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 60,
+   "entry_rva": "0x00024c30",
+   "entry_va": "0x00424c30",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00424c30",
+   "implementation": "partial",
+   "incoming_code_refs": 2,
+   "name": "FUN_00424c30",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 270,
+   "entry_rva": "0x00008470",
+   "entry_va": "0x00408470",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00408470",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00408470",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 191,
+   "entry_rva": "0x0000d380",
+   "entry_va": "0x0040d380",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_0040d380",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_0040d380",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1536,
+   "entry_rva": "0x000142e0",
+   "entry_va": "0x004142e0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004142e0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_004142e0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "large body (>=500 bytes)",
+    "documented fidelity divergence"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 896,
+   "entry_rva": "0x000156c0",
+   "entry_va": "0x004156c0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004156c0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_004156c0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1588,
+   "entry_rva": "0x00017050",
+   "entry_va": "0x00417050",
+   "fidelity": "not_compared",
+   "function_id": "fn_00417050",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00417050",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 351,
+   "entry_rva": "0x000176d0",
+   "entry_va": "0x004176d0",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_004176d0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_004176d0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 437,
+   "entry_rva": "0x00020fb0",
+   "entry_va": "0x00420fb0",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00420fb0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00420fb0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 288,
+   "entry_rva": "0x00043050",
+   "entry_va": "0x00443050",
+   "fidelity": "not_compared",
+   "function_id": "fn_00443050",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_00443050",
+   "primary_category": "platform_integration",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "6 unresolved indirect call site(s)",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 641,
+   "entry_rva": "0x0004d070",
+   "entry_va": "0x0044d070",
+   "fidelity": "not_compared",
+   "function_id": "fn_0044d070",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_0044d070",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 585,
+   "entry_rva": "0x0004fdf0",
+   "entry_va": "0x0044fdf0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0044fdf0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_0044fdf0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 533,
+   "entry_rva": "0x00050040",
+   "entry_va": "0x00450040",
+   "fidelity": "not_compared",
+   "function_id": "fn_00450040",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_00450040",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 279,
+   "entry_rva": "0x0002c870",
+   "entry_va": "0x0042c870",
+   "fidelity": "not_compared",
+   "function_id": "fn_0042c870",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 100,
+   "name": "FUN_0042c870",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "on the mapped single-player race path"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 152,
+   "entry_rva": "0x00044260",
+   "entry_va": "0x00444260",
+   "fidelity": "not_compared",
+   "function_id": "fn_00444260",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 10,
+   "name": "FUN_00444260",
+   "primary_category": "platform_integration",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "on the mapped single-player race path"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 51,
+   "entry_rva": "0x000255d0",
+   "entry_va": "0x004255d0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004255d0",
+   "implementation": "partial",
+   "incoming_code_refs": 9,
+   "name": "FUN_004255d0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 268,
+   "entry_rva": "0x00023910",
+   "entry_va": "0x00423910",
+   "fidelity": "not_compared",
+   "function_id": "fn_00423910",
+   "implementation": "partial",
+   "incoming_code_refs": 6,
+   "name": "FUN_00423910",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 295,
+   "entry_rva": "0x000137a0",
+   "entry_va": "0x004137a0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004137a0",
+   "implementation": "partial",
+   "incoming_code_refs": 3,
+   "name": "FUN_004137a0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 376,
+   "entry_rva": "0x000153d0",
+   "entry_va": "0x004153d0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004153d0",
+   "implementation": "partial",
+   "incoming_code_refs": 3,
+   "name": "FUN_004153d0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 421,
+   "entry_rva": "0x00016470",
+   "entry_va": "0x00416470",
+   "fidelity": "not_compared",
+   "function_id": "fn_00416470",
+   "implementation": "partial",
+   "incoming_code_refs": 3,
+   "name": "FUN_00416470",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 3995,
+   "entry_rva": "0x0001dd00",
+   "entry_va": "0x0041dd00",
+   "fidelity": "not_compared",
+   "function_id": "fn_0041dd00",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_0041dd00",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "3 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 888,
+   "entry_rva": "0x0000d440",
+   "entry_va": "0x0040d440",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_0040d440",
+   "implementation": "partial",
+   "incoming_code_refs": 2,
+   "name": "FUN_0040d440",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1496,
+   "entry_rva": "0x0000a0a0",
+   "entry_va": "0x0040a0a0",
+   "fidelity": "verified_indirect",
+   "function_id": "fn_0040a0a0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_0040a0a0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 874,
+   "entry_rva": "0x00011e10",
+   "entry_va": "0x00411e10",
+   "fidelity": "not_compared",
+   "function_id": "fn_00411e10",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_00411e10",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 73,
+   "entry_rva": "0x00013df0",
+   "entry_va": "0x00413df0",
+   "fidelity": "not_compared",
+   "function_id": "fn_00413df0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00413df0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 40,
+   "entry_rva": "0x00041680",
+   "entry_va": "0x00441680",
+   "fidelity": "not_compared",
+   "function_id": "fn_00441680",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 42,
+   "name": "FUN_00441680",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine",
+    "1 unresolved indirect call site(s)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 661,
+   "entry_rva": "0x000252c0",
+   "entry_va": "0x004252c0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004252c0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 38,
+   "name": "FUN_004252c0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 389,
+   "entry_rva": "0x0000eb50",
+   "entry_va": "0x0040eb50",
+   "fidelity": "not_compared",
+   "function_id": "fn_0040eb50",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 10,
+   "name": "FUN_0040eb50",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine",
+    "1 unresolved indirect call site(s)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 1298,
+   "entry_rva": "0x0003dc50",
+   "entry_va": "0x0043dc50",
+   "fidelity": "not_compared",
+   "function_id": "fn_0043dc50",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 10,
+   "name": "FUN_0043dc50",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 718,
+   "entry_rva": "0x0000f630",
+   "entry_va": "0x0040f630",
+   "fidelity": "not_compared",
+   "function_id": "fn_0040f630",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 8,
+   "name": "FUN_0040f630",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 433,
+   "entry_rva": "0x000128f0",
+   "entry_va": "0x004128f0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004128f0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_004128f0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine",
+    "1 unresolved indirect call site(s)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 281,
+   "entry_rva": "0x00008110",
+   "entry_va": "0x00408110",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00408110",
+   "implementation": "partial",
+   "incoming_code_refs": 2,
+   "name": "FUN_00408110",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "on the mapped single-player race path"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 114,
+   "entry_rva": "0x00017950",
+   "entry_va": "0x00417950",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00417950",
+   "implementation": "partial",
+   "incoming_code_refs": 2,
+   "name": "FUN_00417950",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "on the mapped single-player race path"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 890,
+   "entry_rva": "0x00021f10",
+   "entry_va": "0x00421f10",
+   "fidelity": "not_compared",
+   "function_id": "fn_00421f10",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_00421f10",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1032,
+   "entry_rva": "0x000229f0",
+   "entry_va": "0x004229f0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004229f0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_004229f0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 152,
+   "entry_rva": "0x000234f0",
+   "entry_va": "0x004234f0",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_004234f0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_004234f0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "on the mapped single-player race path"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 105,
+   "entry_rva": "0x00023590",
+   "entry_va": "0x00423590",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00423590",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00423590",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "on the mapped single-player race path"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 327,
+   "entry_rva": "0x00042d00",
+   "entry_va": "0x00442d00",
+   "fidelity": "not_compared",
+   "function_id": "fn_00442d00",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 70,
+   "name": "FUN_00442d00",
+   "primary_category": "platform_integration",
+   "reasons": [
+    "2 unresolved indirect call site(s)",
+    "on the mapped single-player race path"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 55,
+   "entry_rva": "0x000250e0",
+   "entry_va": "0x004250e0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004250e0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 29,
+   "name": "FUN_004250e0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 47,
+   "entry_rva": "0x0003fd70",
+   "entry_va": "0x0043fd70",
+   "fidelity": "not_compared",
+   "function_id": "fn_0043fd70",
+   "implementation": "partial",
+   "incoming_code_refs": 18,
+   "name": "FUN_0043fd70",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 42,
+   "entry_rva": "0x0004fcb0",
+   "entry_va": "0x0044fcb0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0044fcb0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 18,
+   "name": "FUN_0044fcb0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 943,
+   "entry_rva": "0x0003f9a0",
+   "entry_va": "0x0043f9a0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0043f9a0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 15,
+   "name": "FUN_0043f9a0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 30,
+   "entry_rva": "0x000256f0",
+   "entry_va": "0x004256f0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004256f0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 12,
+   "name": "FUN_004256f0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 95,
+   "entry_rva": "0x00025710",
+   "entry_va": "0x00425710",
+   "fidelity": "not_compared",
+   "function_id": "fn_00425710",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 12,
+   "name": "FUN_00425710",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 2099,
+   "entry_rva": "0x00027300",
+   "entry_va": "0x00427300",
+   "fidelity": "not_compared",
+   "function_id": "fn_00427300",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 10,
+   "name": "FUN_00427300",
+   "primary_category": "unclassified",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "36 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1015,
+   "entry_rva": "0x0004c0c0",
+   "entry_va": "0x0044c0c0",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_0044c0c0",
+   "implementation": "partial",
+   "incoming_code_refs": 10,
+   "name": "FUN_0044c0c0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 519,
+   "entry_rva": "0x000294b0",
+   "entry_va": "0x004294b0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004294b0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 9,
+   "name": "FUN_004294b0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 580,
+   "entry_rva": "0x0002bdb0",
+   "entry_va": "0x0042bdb0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0042bdb0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 9,
+   "name": "FUN_0042bdb0",
+   "primary_category": "unclassified",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 185,
+   "entry_rva": "0x00025200",
+   "entry_va": "0x00425200",
+   "fidelity": "not_compared",
+   "function_id": "fn_00425200",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 8,
+   "name": "FUN_00425200",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 99,
+   "entry_rva": "0x00025560",
+   "entry_va": "0x00425560",
+   "fidelity": "not_compared",
+   "function_id": "fn_00425560",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 8,
+   "name": "FUN_00425560",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 211,
+   "entry_rva": "0x00025610",
+   "entry_va": "0x00425610",
+   "fidelity": "not_compared",
+   "function_id": "fn_00425610",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 7,
+   "name": "FUN_00425610",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 76,
+   "entry_rva": "0x00043fc0",
+   "entry_va": "0x00443fc0",
+   "fidelity": "not_compared",
+   "function_id": "fn_00443fc0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 6,
+   "name": "FUN_00443fc0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 3608,
+   "entry_rva": "0x0004aae0",
+   "entry_va": "0x0044aae0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0044aae0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 6,
+   "name": "FUN_0044aae0",
+   "primary_category": "unclassified",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "10 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 15,
+   "entry_rva": "0x0000c840",
+   "entry_va": "0x0040c840",
+   "fidelity": "not_compared",
+   "function_id": "fn_0040c840",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 5,
+   "name": "FUN_0040c840",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 49,
+   "entry_rva": "0x00017690",
+   "entry_va": "0x00417690",
+   "fidelity": "not_compared",
+   "function_id": "fn_00417690",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 5,
+   "name": "FUN_00417690",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 84,
+   "entry_rva": "0x00044690",
+   "entry_va": "0x00444690",
+   "fidelity": "not_compared",
+   "function_id": "fn_00444690",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 5,
+   "name": "FUN_00444690",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 90,
+   "entry_rva": "0x000446f0",
+   "entry_va": "0x004446f0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004446f0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 5,
+   "name": "FUN_004446f0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 703,
+   "entry_rva": "0x00047590",
+   "entry_va": "0x00447590",
+   "fidelity": "not_compared",
+   "function_id": "fn_00447590",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 5,
+   "name": "FUN_00447590",
+   "primary_category": "unclassified",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 140,
+   "entry_rva": "0x0000cea0",
+   "entry_va": "0x0040cea0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0040cea0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 4,
+   "name": "FUN_0040cea0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 84,
+   "entry_rva": "0x0000d190",
+   "entry_va": "0x0040d190",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_0040d190",
+   "implementation": "partial",
+   "incoming_code_refs": 4,
+   "name": "FUN_0040d190",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 269,
+   "entry_rva": "0x000155b0",
+   "entry_va": "0x004155b0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004155b0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 4,
+   "name": "FUN_004155b0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 329,
+   "entry_rva": "0x000237c0",
+   "entry_va": "0x004237c0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004237c0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 4,
+   "name": "FUN_004237c0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 799,
+   "entry_rva": "0x0002b390",
+   "entry_va": "0x0042b390",
+   "fidelity": "not_compared",
+   "function_id": "fn_0042b390",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 4,
+   "name": "FUN_0042b390",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "2 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 182,
+   "entry_rva": "0x00004af0",
+   "entry_va": "0x00404af0",
+   "fidelity": "not_compared",
+   "function_id": "fn_00404af0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_00404af0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 178,
+   "entry_rva": "0x00013380",
+   "entry_va": "0x00413380",
+   "fidelity": "not_compared",
+   "function_id": "fn_00413380",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_00413380",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 91,
+   "entry_rva": "0x00015550",
+   "entry_va": "0x00415550",
+   "fidelity": "not_compared",
+   "function_id": "fn_00415550",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_00415550",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 411,
+   "entry_rva": "0x00015a40",
+   "entry_va": "0x00415a40",
+   "fidelity": "not_compared",
+   "function_id": "fn_00415a40",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_00415a40",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 308,
+   "entry_rva": "0x00015be0",
+   "entry_va": "0x00415be0",
+   "fidelity": "not_compared",
+   "function_id": "fn_00415be0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_00415be0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 237,
+   "entry_rva": "0x00016e60",
+   "entry_va": "0x00416e60",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00416e60",
+   "implementation": "partial",
+   "incoming_code_refs": 3,
+   "name": "FUN_00416e60",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
+   "body_size": 266,
+   "entry_rva": "0x000179d0",
+   "entry_va": "0x004179d0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004179d0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 3,
+   "name": "FUN_004179d0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  }
+ ],
+ "generated_by": "mcr_preservation_audit.py",
+ "heuristic": "score = race-path function (4) + FUNCTION_MAP partial without bounded verification (5) or partial with bounded verification (2) or analyzed (3) + uninvestigated live-caller function (3) + adjacent to verified (2) + documented divergence (2) + unresolved indirect sites (1) + body >= 500 bytes (1); functions already runtime-observational or implemented are excluded"
+}

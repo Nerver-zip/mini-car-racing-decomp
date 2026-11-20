@@ -11,8 +11,11 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-20** after the MCR-10 volcanic off-road and
-course-21 occlusion session ([volcanic/course-21 report](MCR-10-VOLCANIC-AND-C21-REPORT.md))
+Last updated **2026-11-20** after the MCR-11 executable inventory and
+preservation audit ([inventory](EXECUTABLE-INVENTORY.md),
+[audit](PRESERVATION-AUDIT.md), [race path](RACE-PATH-MAP.md)), the MCR-10
+volcanic off-road and course-21 occlusion session
+([volcanic/course-21 report](MCR-10-VOLCANIC-AND-C21-REPORT.md))
 and the M910q self-hosted CI migration ([CI.md](CI.md)).
 The previous state is the 2026-11-19 drift inclination and wheel-region
 effects session ([drift lean and wheel effects evidence](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md))
@@ -97,6 +100,8 @@ visible (the QA frames are pre-HUD) or REA tracing of the render path.
 approved-capture task.
 
 ## Current state
+
+- **MCR-11 executable inventory and preservation audit (2026-11-20, delivered as a draft PR):** a deterministic headless Ghidra 12.2 export inventories **1,359 recognized function records** (`AsphaltDuell.exe` SHA-256 `75df2508...`): **1,259 internal functions** and **100 external imported functions**, including 15 thunks and 464 compiler-runtime routines. Primary categories reconcile exactly: 562 `game_logic`, 57 `platform_integration`, 464 `compiler_runtime`, 100 `external_import`, 7 `import_thunk`, 0 identified `third_party_library`, and **169 unclassified** game-region candidates. The audit links **143 functions** to the 139 manually curated FUNCTION_MAP rows without flooding that map; the separate machine-readable layer records 27 prose-only addresses, 6 evidence-only addresses, 5 duplicate rows and 3 status conflicts. Independent whole-executable coverage is **147/1,359 investigated (10.8%)**, **106/1,359 implemented-any (7.8%)** and **74/1,359 verified-any (5.4%)**; application coverage is **146/619 investigated (23.6%)**, **105/619 implemented-any (17.0%)**, **73/619 verified-any (11.8%)**; the separate curated race-path denominator is **61 functions across 9 stages, 35 verified (57.4%)**. Recognition gaps remain explicit: 70,333 of 372,736 executable bytes are outside function bodies (48,253 code bytes, 45 prologue candidates), and evidence-confirmed WndProc `0x426050` and menu handler `0x42eb50` are outside the recognized function set. See [inventory](EXECUTABLE-INVENTORY.md), [preservation audit](PRESERVATION-AUDIT.md), [race-path map](RACE-PATH-MAP.md), and [evidence](../analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md); the machine-readable data is in `analysis/inventory/`.
 
 - **MCR-10 race lifecycle (opt-in `mcr_race_viewer --drive --time-trial [--time-trial-laps N]`):** `TimeTrialSession` (`src/simulation/time_trial_session.cpp`) reconstructs `FUN_00420fb0` countdown stages (ticks 120/240/360 to green), the start-line false-start rule (a probe crossing a kind-2 checkpoint segment while stage <= 2 applies 1,000,000 damage via `FUN_0040ef00`; the respawn timer stays pinned at 120 until green), `FUN_0040d380` destruction, `FUN_0040ab00` respawn on the last crossed segment, lap counting and the post-finish control lock. Observed: destruction is triggered by crossing the line, not by throttle alone; control zeroing during the countdown is only for `[+0x16d8]==2`. All 35 courses reproduce the false start under full throttle; course 0 / model row 2 matches an original capture (crossing at sim tick 35, health `-999920`, physics frozen from tick 37). The green (type 3) and red (type 4) arrow boosters match 600-tick course-20 and 330-tick course-23 captures (push along the record direction, `FUN_00408470`/`FUN_0040e480`), the type-5 spin hazard three course-32 captures (negative, positive and zero steering at contact), and hazard types 0 and 2 course 23/24 captures; the red booster (type 4) matches a 330-tick course-23 capture; type 1 (glue, an unscaled `2 v^5` drag) matches a 624-tick course-23 capture, and a planner-routed one-lap capture confirmed the finish lock and the post-finish braking term. The post-green respawn (tick 478, gantry pose) and stage schedule also match a 720-tick original capture. **UNVERIFIED:** other courses/models against the original, the Time Trial lap count, spatial-grid candidate ordering, explosion/lamp/HUD rendering and dead-car physics. The session is rejected with replay record/playback. See [race lifecycle evidence](../analysis/evidence/MCR-10-RACE-LIFECYCLE.md). Barrier collision is verified against an original capture (course 0, model row 2, `wall_hit` scenario): damage formula, model-derived collision ellipse (`FUN_00408110` `+0x7e0/+0x7e4`) and removal of a non-original wall-drag term bring a 360-tick wall run to 5e-6 agreement; other models/courses are unverified. Remaining work is listed under "Interrupted goal status".
 
@@ -478,8 +483,16 @@ approved-capture task.
 
 ## Next implementation milestone
 
+MCR-11's executable inventory, reconciliation and preservation audit are
+delivered in this draft PR as a foundation. The prioritized next investigations
+are in [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md#prioritized-shortlist-for-mcr-11);
+the top items are the course-24 reverse-phase drift and c4-bounce post-death
+window, the dead-car/explosion path, D-10 shadow bounds, collision completeness
+(car-car, obstacles, high speed), and checkpoint/lap generalization.
+
 MCR-10 remains **Draft** (PR #13, `mcr-10a-dynamics-foundation`, head
-`18486d2`, plus a documentation-only commit) and is the active milestone. MCR-09 is merged as PR #12; its
+`18486d2`, plus a documentation-only commit) and is the active reconstruction
+milestone. MCR-09 is merged as PR #12; its
 owner-review notes remain in [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md)
 and are not the current gate.
 
@@ -530,6 +543,11 @@ its unresolved per-face lighting/full-frame parity remain historical; see
 ## Reproduce and validate
 
 ```sh
+# MCR-11 inventory (Ghidra required for the export; audit/tests do not need it)
+bash analysis/scripts/export_mcr_inventory.sh
+python3 analysis/scripts/mcr_preservation_audit.py --check
+python3 -m unittest analysis/scripts/test_mcr_preservation_audit.py -v
+
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
 cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
 python3 analysis/scripts/check_docs.py

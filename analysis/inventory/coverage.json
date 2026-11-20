@@ -1,0 +1,827 @@
+{
+ "category_breakdown": {
+  "compiler_runtime": {
+   "fidelity": {
+    "known_divergence": 0,
+    "not_applicable": 463,
+    "not_compared": 0,
+    "runtime_observational": 0,
+    "strong_equivalence": 0,
+    "verified_bounded": 1,
+    "verified_indirect": 0
+   },
+   "functions": 464,
+   "implementation": {
+    "implemented": 0,
+    "not_applicable": 463,
+    "not_implemented": 0,
+    "outside_scope": 0,
+    "partial": 1,
+    "replaced": 0
+   },
+   "understanding": {
+    "analyzed": 1,
+    "identified": 0,
+    "not_applicable": 463,
+    "uninvestigated": 0,
+    "unresolved": 0
+   }
+  },
+  "external_import": {
+   "fidelity": {
+    "known_divergence": 0,
+    "not_applicable": 100,
+    "not_compared": 0,
+    "runtime_observational": 0,
+    "strong_equivalence": 0,
+    "verified_bounded": 0,
+    "verified_indirect": 0
+   },
+   "functions": 100,
+   "implementation": {
+    "implemented": 0,
+    "not_applicable": 100,
+    "not_implemented": 0,
+    "outside_scope": 0,
+    "partial": 0,
+    "replaced": 0
+   },
+   "understanding": {
+    "analyzed": 0,
+    "identified": 0,
+    "not_applicable": 100,
+    "uninvestigated": 0,
+    "unresolved": 0
+   }
+  },
+  "game_logic": {
+   "fidelity": {
+    "known_divergence": 2,
+    "not_applicable": 0,
+    "not_compared": 487,
+    "runtime_observational": 13,
+    "strong_equivalence": 0,
+    "verified_bounded": 54,
+    "verified_indirect": 6
+   },
+   "functions": 562,
+   "implementation": {
+    "implemented": 19,
+    "not_applicable": 0,
+    "not_implemented": 467,
+    "outside_scope": 0,
+    "partial": 76,
+    "replaced": 0
+   },
+   "understanding": {
+    "analyzed": 135,
+    "identified": 1,
+    "not_applicable": 0,
+    "uninvestigated": 426,
+    "unresolved": 0
+   }
+  },
+  "import_thunk": {
+   "fidelity": {
+    "known_divergence": 0,
+    "not_applicable": 7,
+    "not_compared": 0,
+    "runtime_observational": 0,
+    "strong_equivalence": 0,
+    "verified_bounded": 0,
+    "verified_indirect": 0
+   },
+   "functions": 7,
+   "implementation": {
+    "implemented": 0,
+    "not_applicable": 7,
+    "not_implemented": 0,
+    "outside_scope": 0,
+    "partial": 0,
+    "replaced": 0
+   },
+   "understanding": {
+    "analyzed": 0,
+    "identified": 0,
+    "not_applicable": 7,
+    "uninvestigated": 0,
+    "unresolved": 0
+   }
+  },
+  "platform_integration": {
+   "fidelity": {
+    "known_divergence": 0,
+    "not_applicable": 0,
+    "not_compared": 57,
+    "runtime_observational": 0,
+    "strong_equivalence": 0,
+    "verified_bounded": 0,
+    "verified_indirect": 0
+   },
+   "functions": 57,
+   "implementation": {
+    "implemented": 0,
+    "not_applicable": 0,
+    "not_implemented": 47,
+    "outside_scope": 0,
+    "partial": 0,
+    "replaced": 10
+   },
+   "understanding": {
+    "analyzed": 10,
+    "identified": 0,
+    "not_applicable": 0,
+    "uninvestigated": 47,
+    "unresolved": 0
+   }
+  },
+  "third_party_library": {
+   "fidelity": {
+    "known_divergence": 0,
+    "not_applicable": 0,
+    "not_compared": 0,
+    "runtime_observational": 0,
+    "strong_equivalence": 0,
+    "verified_bounded": 0,
+    "verified_indirect": 0
+   },
+   "functions": 0,
+   "implementation": {
+    "implemented": 0,
+    "not_applicable": 0,
+    "not_implemented": 0,
+    "outside_scope": 0,
+    "partial": 0,
+    "replaced": 0
+   },
+   "understanding": {
+    "analyzed": 0,
+    "identified": 0,
+    "not_applicable": 0,
+    "uninvestigated": 0,
+    "unresolved": 0
+   }
+  },
+  "unclassified": {
+   "fidelity": {
+    "known_divergence": 0,
+    "not_applicable": 0,
+    "not_compared": 169,
+    "runtime_observational": 0,
+    "strong_equivalence": 0,
+    "verified_bounded": 0,
+    "verified_indirect": 0
+   },
+   "functions": 169,
+   "implementation": {
+    "implemented": 0,
+    "not_applicable": 0,
+    "not_implemented": 169,
+    "outside_scope": 0,
+    "partial": 0,
+    "replaced": 0
+   },
+   "understanding": {
+    "analyzed": 0,
+    "identified": 0,
+    "not_applicable": 0,
+    "uninvestigated": 169,
+    "unresolved": 0
+   }
+  }
+ },
+ "denominators": {
+  "application_functions": 619,
+  "game_logic_functions": 562,
+  "internal_functions": 1259,
+  "mapped_functions": 143,
+  "race_path_functions": 61,
+  "whole_executable": 1359
+ },
+ "dimension_counts": {
+  "application_functions": {
+   "binary_understanding": {
+    "analyzed": 145,
+    "identified": 1,
+    "not_applicable": 0,
+    "uninvestigated": 473,
+    "unresolved": 0
+   },
+   "fidelity": {
+    "known_divergence": 2,
+    "not_applicable": 0,
+    "not_compared": 544,
+    "runtime_observational": 13,
+    "strong_equivalence": 0,
+    "verified_bounded": 54,
+    "verified_indirect": 6
+   },
+   "implementation": {
+    "implemented": 19,
+    "not_applicable": 0,
+    "not_implemented": 514,
+    "outside_scope": 0,
+    "partial": 76,
+    "replaced": 10
+   }
+  },
+  "mapped_functions": {
+   "binary_understanding": {
+    "analyzed": 143,
+    "identified": 0,
+    "not_applicable": 0,
+    "uninvestigated": 0,
+    "unresolved": 0
+   },
+   "fidelity": {
+    "known_divergence": 2,
+    "not_applicable": 0,
+    "not_compared": 72,
+    "runtime_observational": 13,
+    "strong_equivalence": 0,
+    "verified_bounded": 51,
+    "verified_indirect": 5
+   },
+   "implementation": {
+    "implemented": 19,
+    "not_applicable": 0,
+    "not_implemented": 48,
+    "outside_scope": 0,
+    "partial": 72,
+    "replaced": 4
+   }
+  },
+  "race_path_functions": {
+   "binary_understanding": {
+    "analyzed": 60,
+    "identified": 1,
+    "not_applicable": 0,
+    "uninvestigated": 0,
+    "unresolved": 0
+   },
+   "fidelity": {
+    "known_divergence": 2,
+    "not_applicable": 0,
+    "not_compared": 24,
+    "runtime_observational": 9,
+    "strong_equivalence": 0,
+    "verified_bounded": 23,
+    "verified_indirect": 3
+   },
+   "implementation": {
+    "implemented": 9,
+    "not_applicable": 0,
+    "not_implemented": 19,
+    "outside_scope": 0,
+    "partial": 32,
+    "replaced": 1
+   }
+  },
+  "whole_executable": {
+   "binary_understanding": {
+    "analyzed": 146,
+    "identified": 1,
+    "not_applicable": 570,
+    "uninvestigated": 642,
+    "unresolved": 0
+   },
+   "fidelity": {
+    "known_divergence": 2,
+    "not_applicable": 570,
+    "not_compared": 713,
+    "runtime_observational": 13,
+    "strong_equivalence": 0,
+    "verified_bounded": 55,
+    "verified_indirect": 6
+   },
+   "implementation": {
+    "implemented": 19,
+    "not_applicable": 570,
+    "not_implemented": 683,
+    "outside_scope": 0,
+    "partial": 77,
+    "replaced": 10
+   },
+   "primary_category": {
+    "compiler_runtime": 464,
+    "external_import": 100,
+    "game_logic": 562,
+    "import_thunk": 7,
+    "platform_integration": 57,
+    "third_party_library": 0,
+    "unclassified": 169
+   }
+  }
+ },
+ "generated_by": "mcr_preservation_audit.py",
+ "inventory": {
+  "executable": "AsphaltDuell.exe",
+  "executable_bytes": 372736,
+  "executable_bytes_in_function_bodies": 302403,
+  "executable_bytes_not_in_function_bodies": 70333,
+  "functions_external": 100,
+  "functions_internal": 1259,
+  "functions_thunk": 15,
+  "functions_total": 1359,
+  "ghidra_build_date": "2026-Nov-10 2135 GMT",
+  "ghidra_version": "12.2",
+  "schema_version": "1.0.0",
+  "sha256": "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af",
+  "source_revision": "5a871814cfe1"
+ },
+ "metrics": {
+  "application_functions": {
+   "denominator": 619,
+   "implemented_any": {
+    "count": 105,
+    "percent": 17.0
+   },
+   "investigated": {
+    "count": 146,
+    "percent": 23.6
+   },
+   "verified_any": {
+    "count": 73,
+    "percent": 11.8
+   }
+  },
+  "game_logic_functions": {
+   "denominator": 562,
+   "implemented_any": {
+    "count": 95,
+    "percent": 16.9
+   },
+   "investigated": {
+    "count": 136,
+    "percent": 24.2
+   },
+   "verified_any": {
+    "count": 73,
+    "percent": 13.0
+   }
+  },
+  "internal_functions": {
+   "denominator": 1259,
+   "implemented_any": {
+    "count": 106,
+    "percent": 8.4
+   },
+   "investigated": {
+    "count": 147,
+    "percent": 11.7
+   },
+   "verified_any": {
+    "count": 74,
+    "percent": 5.9
+   }
+  },
+  "mapped_functions": {
+   "denominator": 143,
+   "implemented_any": {
+    "count": 95,
+    "percent": 66.4
+   },
+   "investigated": {
+    "count": 143,
+    "percent": 100.0
+   },
+   "verified_any": {
+    "count": 69,
+    "percent": 48.3
+   }
+  },
+  "race_path_functions": {
+   "denominator": 61,
+   "implemented_any": {
+    "count": 42,
+    "percent": 68.9
+   },
+   "investigated": {
+    "count": 61,
+    "percent": 100.0
+   },
+   "verified_any": {
+    "count": 35,
+    "percent": 57.4
+   }
+  },
+  "whole_executable": {
+   "denominator": 1359,
+   "implemented_any": {
+    "count": 106,
+    "percent": 7.8
+   },
+   "investigated": {
+    "count": 147,
+    "percent": 10.8
+   },
+   "verified_any": {
+    "count": 74,
+    "percent": 5.4
+   }
+  }
+ },
+ "race_path": {
+  "functions": 61,
+  "stages": 9,
+  "verified_functions": 35,
+  "verified_percent": 57.4
+ },
+ "reconciliation": {
+  "duplicate_addresses": 5,
+  "evidence_note_mapping": {
+   "contained_in_recognized_function": 5,
+   "one_to_one": 332,
+   "outside_recognized_functions": 5
+  },
+  "evidence_note_unique_addresses": 342,
+  "evidence_only_addresses": 6,
+  "function_map_rows": 139,
+  "function_map_unique_addresses": 143,
+  "linked_functions": 143,
+  "mentioned_only_addresses": 27,
+  "merged_addresses": 0,
+  "missing_addresses": 0,
+  "unrecognized_addresses": 0
+ },
+ "region_counts": {
+  "compiler_runtime": 456,
+  "external": 100,
+  "game_code": 788,
+  "import_thunk_table": 7,
+  "internal_thunk": 8
+ },
+ "rules_version": "1.0.0",
+ "section_counts": {
+  ".text": 1259,
+  "EXTERNAL": 100
+ },
+ "subsystem_breakdown": {
+  "audio": {
+   "functions": 21,
+   "game_logic": 12,
+   "implemented": 8,
+   "verified": 6
+  },
+  "camera": {
+   "functions": 12,
+   "game_logic": 12,
+   "implemented": 11,
+   "verified": 8
+  },
+  "collision": {
+   "functions": 22,
+   "game_logic": 22,
+   "implemented": 18,
+   "verified": 14
+  },
+  "hud": {
+   "functions": 12,
+   "game_logic": 12,
+   "implemented": 9,
+   "verified": 8
+  },
+  "input": {
+   "functions": 12,
+   "game_logic": 8,
+   "implemented": 5,
+   "verified": 2
+  },
+  "menus": {
+   "functions": 15,
+   "game_logic": 12,
+   "implemented": 0,
+   "verified": 0
+  },
+  "networking": {
+   "functions": 9,
+   "game_logic": 0,
+   "implemented": 0,
+   "verified": 0
+  },
+  "particles": {
+   "functions": 12,
+   "game_logic": 12,
+   "implemented": 10,
+   "verified": 10
+  },
+  "persistence": {
+   "functions": 22,
+   "game_logic": 21,
+   "implemented": 11,
+   "verified": 11
+  },
+  "physics": {
+   "functions": 26,
+   "game_logic": 26,
+   "implemented": 23,
+   "verified": 20
+  },
+  "race_lifecycle": {
+   "functions": 7,
+   "game_logic": 7,
+   "implemented": 4,
+   "verified": 3
+  },
+  "rendering": {
+   "functions": 63,
+   "game_logic": 56,
+   "implemented": 49,
+   "verified": 29
+  },
+  "resources": {
+   "functions": 32,
+   "game_logic": 24,
+   "implemented": 9,
+   "verified": 6
+  },
+  "startup": {
+   "functions": 28,
+   "game_logic": 27,
+   "implemented": 15,
+   "verified": 14
+  },
+  "timing": {
+   "functions": 6,
+   "game_logic": 2,
+   "implemented": 1,
+   "verified": 0
+  },
+  "vehicle_data": {
+   "functions": 17,
+   "game_logic": 17,
+   "implemented": 15,
+   "verified": 12
+  },
+  "windowing": {
+   "functions": 23,
+   "game_logic": 1,
+   "implemented": 2,
+   "verified": 0
+  }
+ },
+ "unrecognized_code": {
+  "candidate_prologue_bytes": 31789,
+  "candidate_prologue_ranges": 45,
+  "code_bytes": 48253,
+  "data_bytes": 22080,
+  "direct_call_targets_outside_functions": 0,
+  "ranges": 1264,
+  "unresolved_indirect_sites": 438
+ },
+ "validation": {
+  "deterministic_inputs": {
+   "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",
+   "functions.json": "7bb1acadb3117f5bfe4093e8e1e604e4d0da0ebbc4c901c32399f2de1a09f58c",
+   "gaps.json": "e3a3fd203928d343b9f048024b6a2f5e8960754a987310ad8c11d65f8e89e394",
+   "imports.json": "c4b2b047cfff034942ab873bbbdac03919a5370ad54bec6b46afbd8a895902c9",
+   "unresolved_indirect.json": "3f4f01ef6bda68ca0e0a34042c6569fd8a136ddb50fcc2ca7dc418e5fbb77656"
+  },
+  "errors": [],
+  "passed": true,
+  "representative_checks": {
+   "failures": [],
+   "passed": true,
+   "reconciliation": {
+    "evidence_only": 6,
+    "mentioned_only": 27
+   },
+   "rows": [
+    {
+     "address": "0x0044c6f0",
+     "category": "game_logic",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_0044c6f0",
+     "ok": true
+    },
+    {
+     "address": "0x0044bd80",
+     "category": "game_logic",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_0044bd80",
+     "ok": true
+    },
+    {
+     "address": "0x0044c4c0",
+     "category": "game_logic",
+     "fidelity": "verified_indirect",
+     "implementation": "implemented",
+     "mapped": true,
+     "name": "FUN_0044c4c0",
+     "ok": true
+    },
+    {
+     "address": "0x0044c640",
+     "category": "game_logic",
+     "fidelity": "not_compared",
+     "implementation": "not_implemented",
+     "mapped": true,
+     "name": "FUN_0044c640",
+     "ok": true
+    },
+    {
+     "address": "0x00423c50",
+     "category": "game_logic",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_00423c50",
+     "ok": true
+    },
+    {
+     "address": "0x00413700",
+     "category": "game_logic",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_00413700",
+     "ok": true
+    },
+    {
+     "address": "0x00413a60",
+     "category": "game_logic",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_00413a60",
+     "ok": true
+    },
+    {
+     "address": "0x004176d0",
+     "category": "game_logic",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_004176d0",
+     "ok": true
+    },
+    {
+     "address": "0x0041efe0",
+     "category": "game_logic",
+     "fidelity": "not_compared",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_0041efe0",
+     "ok": true
+    },
+    {
+     "address": "0x004201b0",
+     "category": "game_logic",
+     "fidelity": "not_compared",
+     "implementation": "not_implemented",
+     "mapped": true,
+     "name": "FUN_004201b0",
+     "ok": true
+    },
+    {
+     "address": "0x0040d2b0",
+     "category": "game_logic",
+     "fidelity": "runtime_observational",
+     "implementation": "implemented",
+     "mapped": true,
+     "name": "FUN_0040d2b0",
+     "ok": true
+    },
+    {
+     "address": "0x00447f50",
+     "category": "game_logic",
+     "fidelity": "not_compared",
+     "implementation": "not_implemented",
+     "mapped": true,
+     "name": "FUN_00447f50",
+     "ok": true
+    },
+    {
+     "address": "0x00408590",
+     "category": "game_logic",
+     "fidelity": "runtime_observational",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_00408590",
+     "ok": true
+    },
+    {
+     "address": "0x00409650",
+     "category": "game_logic",
+     "fidelity": "runtime_observational",
+     "implementation": "implemented",
+     "mapped": true,
+     "name": "FUN_00409650",
+     "ok": true
+    },
+    {
+     "address": "0x00420fb0",
+     "category": "game_logic",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_00420fb0",
+     "ok": true
+    },
+    {
+     "address": "0x0040ef00",
+     "category": "game_logic",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_0040ef00",
+     "ok": true
+    },
+    {
+     "address": "0x0040d380",
+     "category": "game_logic",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_0040d380",
+     "ok": true
+    },
+    {
+     "address": "0x0040c9f0",
+     "category": "game_logic",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_0040c9f0",
+     "ok": true
+    },
+    {
+     "address": "0x0040b460",
+     "category": "game_logic",
+     "fidelity": "runtime_observational",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "FUN_0040b460",
+     "ok": true
+    },
+    {
+     "address": "0x00413060",
+     "category": "game_logic",
+     "fidelity": "runtime_observational",
+     "implementation": "implemented",
+     "mapped": true,
+     "name": "FUN_00413060",
+     "ok": true
+    },
+    {
+     "address": "0x004399a0",
+     "category": "game_logic",
+     "fidelity": "runtime_observational",
+     "implementation": "implemented",
+     "mapped": true,
+     "name": "FUN_004399a0",
+     "ok": true
+    },
+    {
+     "address": "0x00451f30",
+     "category": "compiler_runtime",
+     "fidelity": "verified_bounded",
+     "implementation": "partial",
+     "mapped": true,
+     "name": "__ftol",
+     "ok": true
+    },
+    {
+     "address": "0x0045326e",
+     "category": "compiler_runtime",
+     "fidelity": "not_applicable",
+     "implementation": "not_applicable",
+     "mapped": false,
+     "name": "entry",
+     "ok": true
+    },
+    {
+     "address": "0x00450bc0",
+     "category": "import_thunk",
+     "fidelity": "not_applicable",
+     "implementation": "not_applicable",
+     "mapped": false,
+     "name": "DirectDrawCreate",
+     "ok": true
+    },
+    {
+     "address": "0x00401000",
+     "category": "compiler_runtime",
+     "fidelity": "not_applicable",
+     "implementation": "not_applicable",
+     "mapped": false,
+     "name": "thunk_FUN_00429840",
+     "ok": true
+    },
+    {
+     "address": "0x0044aae0",
+     "category": "unclassified",
+     "fidelity": "not_compared",
+     "implementation": "not_implemented",
+     "mapped": false,
+     "name": "FUN_0044aae0",
+     "ok": true
+    }
+   ]
+  }
+ }
+}
