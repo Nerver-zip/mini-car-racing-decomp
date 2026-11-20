@@ -61,8 +61,8 @@
     "not_compared": 487,
     "runtime_observational": 13,
     "strong_equivalence": 0,
-    "verified_bounded": 54,
-    "verified_indirect": 6
+    "verified_bounded": 53,
+    "verified_indirect": 7
    },
    "functions": 562,
    "implementation": {
@@ -213,8 +213,8 @@
     "not_compared": 544,
     "runtime_observational": 13,
     "strong_equivalence": 0,
-    "verified_bounded": 54,
-    "verified_indirect": 6
+    "verified_bounded": 53,
+    "verified_indirect": 7
    },
    "implementation": {
     "implemented": 19,
@@ -291,8 +291,8 @@
     "not_compared": 713,
     "runtime_observational": 13,
     "strong_equivalence": 0,
-    "verified_bounded": 55,
-    "verified_indirect": 6
+    "verified_bounded": 54,
+    "verified_indirect": 7
    },
    "implementation": {
     "implemented": 19,

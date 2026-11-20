@@ -363,7 +363,7 @@ Key points:
   570 are not applicable (imports, thunks, and compiler runtime).
 - **Implementation** is independent: 19 implemented, 77 partial, 10 replaced,
   683 not implemented, and 570 not applicable over the whole executable.
-- **Fidelity** is independent: 55 bounded, 6 indirect, 13 runtime
+- **Fidelity** is independent: 54 bounded, 7 indirect, 13 runtime
   observational, 2 known divergence, 713 not compared, and 570 not applicable.
 - The **race-path denominator is separate**: 61 functions across 9 stages, of
   which 35 are verified for the stated scopes. It is not a whole-executable

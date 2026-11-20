@@ -138,7 +138,7 @@ runtime and unreached code. It must never be quoted as whole-game coverage.
 | --- | --- |
 | Binary understanding | analyzed 146, identified 1, uninvestigated 642, not applicable 570 |
 | Implementation | implemented 19, partial 77, replaced 10, not implemented 683, not applicable 570 |
-| Fidelity | runtime observational 13, verified bounded 55, verified indirect 6, known divergence 2, not compared 713, not applicable 570 |
+| Fidelity | runtime observational 13, verified bounded 54, verified indirect 7, known divergence 2, not compared 713, not applicable 570 |
 
 ### Application functions (n = 619)
 
@@ -146,7 +146,7 @@ runtime and unreached code. It must never be quoted as whole-game coverage.
 | --- | --- |
 | Binary understanding | analyzed 145, identified 1, uninvestigated 473 |
 | Implementation | implemented 19, partial 76, replaced 10, not implemented 514 |
-| Fidelity | runtime observational 13, verified bounded 54, verified indirect 6, known divergence 2, not compared 544 |
+| Fidelity | runtime observational 13, verified bounded 53, verified indirect 7, known divergence 2, not compared 544 |
 
 ### FUNCTION_MAP-linked functions (n = 143)
 
@@ -195,13 +195,14 @@ reconstruction of the original DirectDraw/DirectInput behavior.
   differential captures: the movement/contact/lifecycle core and the
   smoke/dust/skid pipeline. Their scopes and residual risks are in
   [COMPARISON.md](COMPARISON.md).
-- **55 verified-bounded rows** include the start-grid arithmetic, attribute
+- **54 verified-bounded rows** include the start-grid arithmetic, attribute
   tables, booster/damage/lifecycle formulas, tile helpers, and the
   partial vehicle/shadow projection. "Bounded" means the stated cases, not
   every branch.
-- **6 verified-indirect rows** are exercised by the cached capture battery
-  without a direct per-sample original output: the heightfield query, face
-  candidate collection, ground-contact curve, and edge clipping.
+- **7 verified-indirect rows** are exercised indirectly without a direct
+  per-sample original output: the heightfield query, face candidate
+  collection, ground-contact curve, edge clipping, and the posed body
+  transform (via body-frame parity).
 - **2 known-divergence rows** are the D-10 shadow-bounds pair
   (`FUN_00417830`, `FUN_004138d0`). Placement and the `2560*v118` sun term are
   verified, but the original quad under nonzero pitch is up to ~14 px taller at

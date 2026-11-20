@@ -2706,8 +2706,8 @@
    "evidence": [
     "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
    ],
-   "fidelity": "verified_bounded",
-   "fidelity_scope": "Body transform feeds the frame-verified course-4 airborne body path.",
+   "fidelity": "verified_indirect",
+   "fidelity_scope": "Body-frame parity on the course-4 airborne capture indirectly exercises the posed transform; no isolated transform output was compared.",
    "id": "fn_00416e60",
    "implementation": "partial",
    "known_divergences": [],

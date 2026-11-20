@@ -45,7 +45,7 @@ tags:
 
 **implementation**: `not_implemented` 683, `partial` 77, `implemented` 19, `replaced` 10, `outside_scope` 0, `not_applicable` 570
 
-**fidelity**: `not_compared` 713, `verified_bounded` 55, `verified_indirect` 6, `strong_equivalence` 0, `runtime_observational` 13, `known_divergence` 2, `not_applicable` 570
+**fidelity**: `not_compared` 713, `verified_bounded` 54, `verified_indirect` 7, `strong_equivalence` 0, `runtime_observational` 13, `known_divergence` 2, `not_applicable` 570
 
 ## Denominators and metrics
 
