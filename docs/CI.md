@@ -176,9 +176,10 @@ not persisted or reused: every job configures fresh, and a cache miss simply
 recompiles. The Debug `-g` build can include the working directory in the cache
 key, so the `dev` and `core` trees may keep separate entries; the main expected
 benefit is fewer recompilations of unchanged translation units across repeated
-runs of the same preset. The first run is cold and gets no speedup. The final
-`ccache --show-stats` output records hits, misses and cache size; it is a
-diagnostic, not a quality gate.
+runs of the same preset. The first run is cold and gets no speedup. The first
+successful self-hosted run measured 146 cacheable calls, 0 hits, 146 misses and
+1.38% of the 2 GB cap. The final `ccache --show-stats` output records hits,
+misses and cache size; it is a diagnostic, not a quality gate.
 
 To clear the cache safely on the M910q host, with no CI job running:
 
@@ -241,39 +242,43 @@ received a read-only `/__e` mount without `/__e/node24/bin/node`, so
 JavaScript-action dependency. Its first run then exposed Git's
 dubious-ownership check on the runner-owned workspace, so the step now adds
 `safe.directory` before init. Both fixes were tested locally in a root
-container with a host-owned workspace; the next ready run is the integration
-check.
+container with a host-owned workspace.
 
-Not performed, by owner instruction: a full `dev` or `core` build, CTest
-suites, graphical regression comparisons, asset validation, or Wine runs. The
-ready runs exercised setup, dependency installation and version recording, then
-failed at checkout first on the missing Node runtime and then on Git ownership;
-both fixes were tested locally. The next ready run is the integration check for
-configure, build, CTest and Xvfb/Mesa; a failed or skipped check is not evidence
-that the migration works.
+The following ready run
+([44786897879](https://github.com/Nerver-zip/mini-car-racing-decomp/actions/runs/44786897879))
+passed in 3m 32s: checkout, dependency installation, `dev` configure/build,
+headless `glxinfo`, `ctest --preset dev` (47 tests, 0 failed, 8 skipped),
+`core` configure/build/test (43 tests, 0 failed, 7 skipped) and the ccache
+report all succeeded. The skipped tests are the existing asset/local-capture
+and QA integration gates; no new skip was added. Ccache was cold on this first
+successful run: 146/146 misses, 1.38% of the 2 GB cap. Later runs should show
+the expected warm-cache hits.
+
+The owner-approved exception covers repeated local full `dev`/`core` builds
+and CTest suites; the self-hosted run above now provides that remote execution
+record. Curated graphical regression comparisons, asset validation and Wine
+runs remain out of scope. A failed or skipped check is not evidence that the
+migration works; the successful run and its logs are the evidence here.
 
 ## Untested assumptions and remaining validation
 
-- The M910q runner and its Docker-in-Docker daemon accept GitHub Actions job
-  containers, can pull the pinned Docker Hub image, and create/persist the
-  named ccache volume with write access. This was not exercised remotely.
-- The runner can reach the Ubuntu archive and security mirrors during the apt
-  step. Package pins are date-specific; an Ubuntu supersession requires a
-  deliberate pin update.
+- The 2026-11-20 run exercised job-container creation, the Docker Hub image
+  pull, Ubuntu archive access, the ccache volume, checkout, configure, build,
+  CTest and headless GL successfully. Repeat-run stability and warm-cache hits
+  remain to be observed.
+- Package pins are date-specific; an Ubuntu supersession requires a deliberate
+  pin update.
 - The shell checkout's `git` HTTP authentication and refspec work against this
   repository. The fetch/checkout sequence was exercised locally against
-  `refs/heads/main` and a pull-request merge ref.
-- The runner service really is pinned to cores `0-1` and the external
-  cross-repository mutex really serializes this job with other repositories.
-  The workflow only limits its own parallelism.
-- The first remote run should be watched for Xvfb/Mesa startup. One first-run
-  `xvfb-run`/`glxinfo` attempt in a freshly installed disposable container
-  stalled before launching `glxinfo`; that probe ran the test shell as PID 1,
-  which has different signal semantics from an Actions `docker exec` step. A
-  clean rerun of the exact final package set, and an `exec`-based rerun in the
-  same container, both completed and reported llvmpipe. The 300-second
-  `glxinfo` timeout and 60-minute job timeout bound a recurrence, but the first
-  remote run is the integration check.
+  `refs/heads/main` and a pull-request merge ref, and remotely on the run above.
+- The runner service is pinned to cores `0-1` by infrastructure; the workflow
+  only limits its own parallelism. The run log showed the `[m910q mutex]` slot
+  being released after the job, consistent with the external serialization.
+- Headless Xvfb/Mesa startup is confirmed by the passing renderer tests. One
+  earlier local probe stalled with the test shell as PID 1; that did not recur
+  remotely.
+- Warm ccache hits are expected but not yet measured. The first successful run
+  was cold (146/146 misses); a later run should show hits in the stats step.
 - Repository settings for fork pull requests (approval policy and runner-group
   access) are not encoded in the workflow. The workflow's same-repository gate
   is defense in depth; keep the runner accessible only to this repository and
