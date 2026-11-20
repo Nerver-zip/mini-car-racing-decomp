@@ -18,6 +18,12 @@ DEFAULT_TOLERANCES = {
     "planar_rel_dist": 0.05,
     "speed": 0.10,
     "yaw_rad": 0.02,
+    # Vertical channels (original_vehicle_state schema only). pos_z shares the
+    # world units of the planar raw-pose bound; vel_z shares the units/second of
+    # the speed bound. They gate ramp/jump/landing acceptance (GOAL MCR-10
+    # section 8: Z and vertical velocity need an explicit, justified bound).
+    "pos_z_delta": 0.05,
+    "vel_z_delta": 0.10,
 }
 
 
@@ -190,6 +196,7 @@ def compare_runs(
     expected_ticks: int | None = None,
     all_original_records: list[QaTelemetryRecord] | None = None,
     allow_false_start: bool = False,
+    original_semantics_version: int = 0,
 ) -> dict:
     if not original_records:
         raise ValueError("Cannot compare empty Original telemetry record list")
@@ -215,7 +222,8 @@ def compare_runs(
             )
         for val in (
             o.pos_x, o.pos_y, o.pos_z, o.planar_vx, o.planar_vy, o.speed, o.yaw,
-            n.map_x_units, n.map_y_units, n.pos_z, n.vel_x, n.vel_y,
+            o.vel_z,
+            n.map_x_units, n.map_y_units, n.pos_z, n.vel_x, n.vel_y, n.vel_z,
             n.forward_speed_units_per_second, n.heading_radians,
         ):
             if not math.isfinite(val):
@@ -255,6 +263,11 @@ def compare_runs(
             "planar_vel_diff": 0.0,
             "raw_yaw_diff_rad": 0.0,
         })
+        # vel_z is only comparable when the original record reads the dynamics
+        # vertical velocity car+0x748 (telemetry semantics >= 2); earlier
+        # captures carry the decaying +0x720 seed-triple member in that slot.
+        if original_semantics_version >= 2:
+            max_abs["vel_z_diff"] = 0.0
     max_tick = {k: 0 for k in max_abs}
     per_tick_rows: list[dict] = []
 
@@ -302,6 +315,11 @@ def compare_runs(
             if pos_z_diff > max_abs["pos_z_diff"]:
                 max_abs["pos_z_diff"] = pos_z_diff
                 max_tick["pos_z_diff"] = o.sim_tick_index
+            if "vel_z_diff" in max_abs:
+                vel_z_diff = abs(o.vel_z - n.vel_z)
+                if vel_z_diff > max_abs["vel_z_diff"]:
+                    max_abs["vel_z_diff"] = vel_z_diff
+                    max_tick["vel_z_diff"] = o.sim_tick_index
             if planar_vel_diff > max_abs["planar_vel_diff"]:
                 max_abs["planar_vel_diff"] = planar_vel_diff
                 max_tick["planar_vel_diff"] = o.sim_tick_index
@@ -313,8 +331,9 @@ def compare_runs(
             for ch, oval, nval, diff, tol in (
                 ("raw_planar_pos", math.hypot(o.pos_x, o.pos_y), math.hypot(n.map_x_units, n.map_y_units), raw_dist, tols["planar_rel_dist"]),
                 ("raw_yaw_rad", o.yaw, n.heading_radians, raw_yaw_diff, tols["yaw_rad"]),
+                ("raw_pos_z", o.pos_z, n.pos_z, pos_z_diff, tols["pos_z_delta"]),
             ):
-                if ch == "raw_yaw_rad" and native_schema != "original_vehicle_state":
+                if ch != "raw_planar_pos" and native_schema != "original_vehicle_state":
                     continue
                 if diff > tol:
                     first_raw_div = DivergenceFinding(
@@ -323,11 +342,24 @@ def compare_runs(
                     break
 
         if first_rel_div is None:
+            push_ticks_diff = abs(o.push_ticks - n.push_ticks)
             for ch, oval, nval, diff, tol in (
                 ("rel_planar_disp", math.hypot(o_rel_x, o_rel_y), math.hypot(n_rel_x, n_rel_y), rel_dist, tols["planar_rel_dist"]),
                 ("speed", o.speed, n.forward_speed_units_per_second, spd_diff, tols["speed"]),
                 ("rel_yaw_rad", o.yaw - orig_yaw0, n.heading_radians - nat_yaw0, yaw_diff, tols["yaw_rad"]),
+                ("vel_z", o.vel_z, n.vel_z, abs(o.vel_z - n.vel_z), tols["vel_z_delta"]),
+                ("booster_push_ticks", o.push_ticks, n.push_ticks, push_ticks_diff, 0.5),
             ):
+                if ch == "vel_z" and (
+                    native_schema != "original_vehicle_state"
+                    or original_semantics_version < 2
+                ):
+                    continue
+                # The push counter slot carried the coordinator lap total in
+                # pre-extension captures; enforce equality only when the
+                # original manifest declares the extended shim semantics.
+                if ch == "booster_push_ticks" and original_semantics_version < 2:
+                    continue
                 if diff > tol:
                     first_rel_div = DivergenceFinding(
                         o.sim_tick_index, ch, oval, nval, diff, tol
@@ -351,7 +383,11 @@ def compare_runs(
                 "rel_disp_dist": round(rel_dist, 6),
                 "speed_diff": round(spd_diff, 6),
                 "yaw_diff_rad": round(yaw_diff, 6),
+                # `orig_surface` is the original face layer `car+0x7b8`, not
+                # the surface profile selector `car+0x7c8`; keep both explicit.
                 "orig_surface": o.surface_layer,
+                "orig_surface_layer": o.surface_layer,
+                "orig_surface_index": o.surface_index,
                 "orig_on_ground": o.is_on_ground,
             }
             if native_schema == "original_vehicle_state":
@@ -360,10 +396,28 @@ def compare_runs(
                     "pos_z_diff": round(pos_z_diff, 6),
                     "planar_vel_diff": round(planar_vel_diff, 6),
                     "raw_yaw_diff_rad": round(raw_yaw_diff, 6),
+                    "orig_face_idx": o.ground_face_idx,
+                    "native_face_id": n.face_id,
                     "orig_input_steer": orig_steer,
                     "native_input_steer": n.input_steering,
                     "native_grip": n.grip,
+                    "orig_health": o.current_health,
+                    "native_health": n.health,
+                    # Original `current_layer` is `car+0xb60` (the face-id
+                    # copy); native `layer` is the selected face material.
+                    # `surface_index` is the comparable profile selector.
+                    "orig_layer": o.current_layer,
+                    "native_layer": n.layer,
+                    "native_surface_index": n.surface_index,
                 })
+                if original_semantics_version >= 2:
+                    row.update({
+                        "vel_z_diff": round(abs(o.vel_z - n.vel_z), 6),
+                        "orig_vel_z": round(o.vel_z, 6),
+                        "native_vel_z": round(n.vel_z, 6),
+                        "orig_push_ticks": o.push_ticks,
+                        "native_push_ticks": n.push_ticks,
+                    })
             per_tick_rows.append(row)
 
     image_diffs: list[dict] = []
@@ -463,6 +517,22 @@ def format_report_markdown(report: dict) -> str:
                 f"| {row['orig_speed']:.3f} | {row['native_speed']:.3f} "
                 f"| {row['rel_disp_dist']:.3f} | {row['yaw_diff_rad']:.4f} |"
             )
+        if report["sampled_ticks"] and report["sampled_ticks"][0].get("vel_z_diff") is not None:
+            lines.extend([
+                "",
+                "### Vertical channels (original_vehicle_state schema)",
+                "",
+                "| sim_tick | orig z | native z | pos_z_diff | orig vel_z | native vel_z | vel_z_diff | orig face | native face | orig surface idx | native surface idx | orig push | native push |",
+                "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ])
+            for row in report["sampled_ticks"]:
+                lines.append(
+                    f"| {row['sim_tick']} | {row['orig_pos'][2]:.4f} | {row['native_pos'][2]:.4f} "
+                    f"| {row['pos_z_diff']:.6f} | {row['orig_vel_z']:.4f} | {row['native_vel_z']:.4f} "
+                    f"| {row['vel_z_diff']:.6f} | {row['orig_face_idx']} | {row['native_face_id']} "
+                    f"| {row['orig_surface_index']} | {row['native_surface_index']} "
+                    f"| {row['orig_push_ticks']} | {row['native_push_ticks']} |"
+                )
 
     if report["image_comparisons"]:
         lines.extend([

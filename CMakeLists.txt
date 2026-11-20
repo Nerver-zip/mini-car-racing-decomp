@@ -15,6 +15,7 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
   src/formats/asphalt_duell_course.cpp
+  src/formats/asphalt_duell_minimap.cpp
   src/formats/asphalt_duell_tile_pattern.cpp
   src/formats/asphalt_duell_vehicle_resource_map.cpp
   src/formats/datfile_catalog.cpp
@@ -24,12 +25,17 @@ target_include_directories(mcr_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
 target_compile_features(mcr_core PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_simulation STATIC
+  src/simulation/original_physics.cpp
+  src/simulation/time_trial_session.cpp
+  src/simulation/original_vehicle_replay.cpp
+  src/simulation/vehicle_attributes.cpp
   src/simulation/vehicle_simulation.cpp
   src/simulation/vehicle_replay.cpp
   src/simulation/vehicle_replay_codec.cpp
 )
 target_include_directories(mcr_vehicle_simulation
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mcr_vehicle_simulation PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
 
 add_library(mcr_vehicle_render_data STATIC
@@ -71,7 +77,8 @@ if(MCR_BUILD_VIEWER)
 
   add_executable(mcr_race_viewer
     src/app/native_race_viewer.cpp
-    src/app/native_drive_loop.cpp)
+    src/app/native_drive_loop.cpp
+    src/app/native_original_drive_loop.cpp)
   target_link_libraries(mcr_race_viewer
     PRIVATE mcr_native_renderer mcr_vehicle_simulation)
 
@@ -124,6 +131,8 @@ endif()
 add_executable(mini-car-racing src/app/main.cpp)
 target_link_libraries(mini-car-racing PRIVATE mcr_core)
 
+add_executable(mcr_hazard_planner tools/hazard_planner.cpp)
+target_link_libraries(mcr_hazard_planner PRIVATE mcr_vehicle_simulation)
 add_executable(mcr_datfile_catalog tools/datfile_catalog.cpp)
 target_link_libraries(mcr_datfile_catalog PRIVATE mcr_core)
 if(MSVC)
@@ -171,6 +180,87 @@ if(MCR_BUILD_TESTS)
     add_test(NAME mcr09-drive-coherence-replay-fixture
       COMMAND mcr_vehicle_replay
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace)
+
+    add_executable(mcr_vehicle_attributes_tests
+      tests/vehicle_attributes_test.cpp)
+    target_link_libraries(mcr_vehicle_attributes_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_vehicle_attributes_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_vehicle_attributes_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME vehicle-attributes
+      COMMAND mcr_vehicle_attributes_tests)
+
+    add_executable(mcr_original_physics_tests
+      tests/original_physics_test.cpp)
+    target_link_libraries(mcr_original_physics_tests
+      PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_original_physics_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_original_physics_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME original-physics
+      COMMAND mcr_original_physics_tests)
+
+    add_executable(mcr_course_minimap_tests tests/course_minimap_test.cpp)
+    target_link_libraries(mcr_course_minimap_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_course_minimap_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_course_minimap_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME course-minimap COMMAND mcr_course_minimap_tests)
+
+    add_executable(mcr_system_font_tests tests/system_font_test.cpp)
+    target_link_libraries(mcr_system_font_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_system_font_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_system_font_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME system-font COMMAND mcr_system_font_tests
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+    add_executable(mcr_hud_sprite_tests tests/hud_sprite_test.cpp)
+    target_link_libraries(mcr_hud_sprite_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_hud_sprite_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_hud_sprite_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME hud-sprite COMMAND mcr_hud_sprite_tests
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+    add_executable(mcr_time_trial_session_tests
+      tests/time_trial_session_test.cpp)
+    target_link_libraries(mcr_time_trial_session_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_time_trial_session_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_time_trial_session_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME time-trial-session
+      COMMAND mcr_time_trial_session_tests)
+
+    add_executable(mcr_original_vehicle_replay_tests
+      tests/original_vehicle_replay_test.cpp)
+    target_link_libraries(mcr_original_vehicle_replay_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_original_vehicle_replay_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_original_vehicle_replay_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME original-vehicle-replay
+      COMMAND mcr_original_vehicle_replay_tests)
 
     add_executable(mcr_native_drive_loop_diagnostics_tests
       tests/native_drive_loop_diagnostics_test.cpp)
@@ -268,7 +358,7 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_course_payload_asset_tests
       tests/course_payload_asset_test.cpp)
     target_link_libraries(mcr_course_payload_asset_tests
-      PRIVATE mcr_vehicle_render_data)
+      PRIVATE mcr_vehicle_render_data mcr_vehicle_simulation)
     if(MSVC)
       target_compile_options(mcr_course_payload_asset_tests PRIVATE /W4)
     else()
@@ -383,7 +473,16 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_record_chain_asset_tests PRIVATE mcr_core)
 
     add_executable(mcr_mesh_payload_asset_tests tests/mesh_payload_asset_test.cpp)
-    target_link_libraries(mcr_mesh_payload_asset_tests PRIVATE mcr_core)
+    target_link_libraries(mcr_mesh_payload_asset_tests
+      PRIVATE mcr_vehicle_simulation)
+
+    add_executable(mcr_original_differential_tests tests/original_differential_test.cpp)
+    target_link_libraries(mcr_original_differential_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_original_differential_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_original_differential_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
 
     if(Python3_Interpreter_FOUND)
       set(MCR_DAT_ASSET "${CMAKE_CURRENT_SOURCE_DIR}/extracted/asphalt-duell/datfile.dat"
@@ -413,9 +512,12 @@ if(MCR_BUILD_TESTS)
       add_test(NAME course-candidate-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_course_payload_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME original-differential-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_original_differential_tests>" "${MCR_DAT_ASSET}")
       set_tests_properties(datfile-index-local-asset record-chain-local-asset
         mesh-payload-local-asset native-race-projection-local-capture
-        course-candidate-local-asset
+        course-candidate-local-asset original-differential-local-asset
         PROPERTIES SKIP_RETURN_CODE 77)
 
       if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)

@@ -1,0 +1,181 @@
+#pragma once
+
+#include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/simulation/original_physics.hpp"
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace mcr::simulation {
+
+// Time Trial race lifecycle reconstructed from AsphaltDuell.exe
+// (SHA-256 75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af).
+//
+// Observed (static x86; see analysis/evidence/MCR-10-RACE-LIFECYCLE.md):
+//  * FUN_004201b0 increments the coordinator tick `[+0x41074]` first, steps the
+//    drivers, runs the destroyed-car pass (`0x420512..0x420600`), runs the
+//    swept bumper/checkpoint tests (FUN_0040c8a0 / FUN_0040c9f0) and finally
+//    calls the countdown FUN_00420fb0 (`0x420b97`).
+//  * FUN_00420fb0 advances stage `[+0x41078]` when the tick exceeds
+//    {120, 240, 360, 480, 1200}; stage 3 is green. While stage <= 2 it zeroes
+//    each driver's lap/total tick counters and, for a driver whose start-line
+//    flag (`+0xad1`) is set and that is alive (`+0x795`), calls FUN_0040ef00
+//    with 1,000,000 damage followed by FUN_0040eb50(8).
+//  * `+0xad1` is set by FUN_0040c9f0 when a bumper probe segment crosses a
+//    kind-2 (start/finish) checkpoint segment.
+//  * FUN_0040ef00 subtracts the damage from health `+0x908`; FUN_0040c840
+//    reports `health < 0`; the destroyed pass then calls FUN_0040d380 which
+//    clears `+0x795`, sets the respawn timer `+0x90c = +0x8b8 (= 120)`.
+//    FUN_00408590 (`0x4084a7`) decrements that timer and, at zero, calls
+//    FUN_0040ab00 which restores health and re-places the car on the last
+//    crossed checkpoint segment.
+inline constexpr std::array<std::int32_t, 5U> kCountdownStageThresholds{
+    120, 240, 360, 480, 1200};
+inline constexpr std::int32_t kCountdownGreenStage = 3;
+inline constexpr std::int32_t kFalseStartDamage = 1'000'000;
+inline constexpr std::int32_t kRespawnDelayTicks = 120;  // +0x8b8
+inline constexpr float kRespawnSegmentMin = 0.1F;        // 0x45c3a8
+inline constexpr float kRespawnSegmentMax = 0.9F;        // 0x45c498
+inline constexpr float kRespawnLift = 0.2F;              // 0x45c4d0 (double of 0.2f)
+inline constexpr std::int32_t kHudEventDestroyed = 7;    // FUN_0040eb50(7)
+inline constexpr std::int32_t kHudEventFalseStart = 8;   // FUN_0040eb50(8)
+
+// Starting-light lamps shown on each gantry (FUN_00421170 0x421170..0x421236,
+// returns for stage < 1): stage 1 red; stage 2 red + yellow; stage >= 3 green
+// only (red and yellow are skipped once stage > 2).
+inline constexpr std::uint8_t kLampRed = 1U;
+inline constexpr std::uint8_t kLampYellow = 2U;
+inline constexpr std::uint8_t kLampGreen = 4U;
+
+[[nodiscard]] constexpr std::uint8_t lamps_for_stage(std::int32_t stage) noexcept {
+    if (stage < 1) return 0U;
+    if (stage == 1) return kLampRed;
+    if (stage == 2) return static_cast<std::uint8_t>(kLampRed | kLampYellow);
+    return kLampGreen;
+}
+
+// Time table text (`0x405b00..0x405be4`, format string `"%02d:%02d:%02d"` at
+// 0x46105c): centiseconds = ticks * 100 / 120, shown as minutes:seconds:hundredths.
+// The in-race HUD timer's own format has not been located; this is the format
+// the original uses for recorded times.
+[[nodiscard]] inline std::array<char, 16U> format_original_race_time(
+    std::int32_t ticks) noexcept {
+    const std::int64_t clamped = ticks < 0 ? 0 : ticks;
+    const std::int64_t centis = clamped * 100 / 120;
+    const std::int64_t total_seconds = centis / 100;
+    std::array<char, 16U> text{};
+    const auto two = [](std::int64_t v, char* out) {
+        out[0] = static_cast<char>('0' + (v / 10) % 10);
+        out[1] = static_cast<char>('0' + v % 10);
+    };
+    two(total_seconds / 60, &text[0]);
+    text[2] = ':';
+    two(total_seconds % 60, &text[3]);
+    text[5] = ':';
+    two(centis % 100, &text[6]);
+    text[8] = '\0';
+    return text;
+}
+
+struct TimeTrialSegment {
+    float x0{}, y0{}, x1{}, y1{};
+    std::int16_t checkpoint_index{};
+    std::uint8_t kind{};  // 1 sequential checkpoint, 2 start/finish
+    std::uint32_t aux{};
+};
+
+struct TimeTrialConfig {
+    std::vector<TimeTrialSegment> segments;
+    // `[+0x8424]` seeds both `+0xad4` (progress) and `+0xad8` (required).
+    std::int32_t required_checkpoints{};
+    // `[coord+0x41420]` -> `+0xac8`. The Time Trial value is UNVERIFIED.
+    std::int32_t laps{1};
+    // |+0x80c| of the selected model; `+0x808` is its negative because both are
+    // measured from the recentred midpoint (FUN_00408110 at 0x4081ca/0x4081e3).
+    float probe_half_extent{};
+    // FUN_004201b0 zeroes driver controls while stage 0..2 only when
+    // `[+0x16d8] == 2`. Time Trial setup selects mode 1, so this stays false.
+    bool lock_controls_during_countdown{false};
+    std::int32_t max_health{80};
+};
+
+[[nodiscard]] TimeTrialConfig make_time_trial_config(
+    const formats::AsphaltDuellCoursePayloadView& course,
+    float probe_half_extent,
+    std::int32_t laps,
+    std::int32_t max_health);
+
+struct TimeTrialDriverState {
+    std::int32_t laps_started{-1};          // +0xac4
+    std::int32_t checkpoint_progress{};     // +0xad4 (reset to 0 after a lap)
+    std::int32_t lap_ticks{};               // +0xadc
+    std::int32_t total_ticks{};             // +0xae8
+    std::int32_t last_segment{-1};          // +0xaf8 (segment index, -1 = none)
+    float last_segment_t{};                 // +0xafc
+    bool crossing_flag{true};               // +0xad0 (1 when cross(S,W) <= 0)
+    bool start_line_flag{};                 // +0xad1
+    std::int32_t destroyed_count{};
+    std::int32_t last_hud_event{};          // FUN_0040eb50 argument
+    std::int32_t hud_event_ticks{};         // 3 * 120 / 2 = 180 ticks
+    std::int32_t explosion_age{-1};         // ticks since the destroyed pass, -1 = none
+    bool finish_lock{};                     // +0xad3
+    bool probes_valid{};
+    std::array<std::array<float, 2U>, 2U> probe_prev{};  // +0x710..+0x71c
+    std::array<std::array<float, 2U>, 2U> probe_cur{};   // +0x720..+0x72c
+};
+
+class TimeTrialSession {
+public:
+    explicit TimeTrialSession(TimeTrialConfig config);
+
+    // Start of FUN_004201b0: coordinator tick `[+0x41074]++`. Returns true
+    // when controls must be zeroed (mode-2 countdown lock only).
+    bool begin_tick() noexcept;
+
+    // FUN_00408590 prologue (`0x4084a7..0x4084d2`): while destroyed, counts the
+    // respawn timer down and re-places the car at zero. Returns true when the
+    // physics step should run for this tick.
+    [[nodiscard]] bool pre_step(OriginalVehicleState& car);
+
+    // Remaining FUN_004201b0 tail after the physics step: destroyed pass,
+    // probe/checkpoint tests, then FUN_00420fb0.
+    void post_step(OriginalVehicleState& car);
+
+    [[nodiscard]] std::int32_t countdown_timer() const noexcept { return timer_; }
+    // 0..2 red phases, 3 green, 4 post-green, -1 after FUN_00420fb0 retires.
+    [[nodiscard]] std::int32_t countdown_stage() const noexcept { return stage_; }
+    [[nodiscard]] bool green() const noexcept {
+        return stage_ >= kCountdownGreenStage || stage_ < 0;
+    }
+    [[nodiscard]] bool lamp_flag() const noexcept { return lamp_flag_; }  // +0x410d2
+    [[nodiscard]] std::uint8_t lamps() const noexcept { return lamps_for_stage(stage_); }
+    [[nodiscard]] bool go_signal() const noexcept { return go_signal_; }  // +0x2b244
+    [[nodiscard]] const TimeTrialDriverState& driver() const noexcept { return driver_; }
+    // `+0xad3` (0x4084e1..0x408521): once the final lap has been started and
+    // the lap tick counter exceeds +0x8b8/2 (60), FUN_00408470 zeroes the
+    // driver's control values every tick; the car then coasts under physics.
+    [[nodiscard]] bool controls_locked() const noexcept { return driver_.finish_lock; }
+    [[nodiscard]] bool finished() const noexcept {
+        return config_.laps > 0 && driver_.laps_started >= config_.laps;
+    }
+    [[nodiscard]] const TimeTrialConfig& config() const noexcept { return config_; }
+
+private:
+    void update_probes(const OriginalVehicleState& car);
+    void test_checkpoint_crossings();
+    void on_segment_crossed(std::size_t segment_index);
+    void update_countdown(OriginalVehicleState& car);
+    void apply_damage(OriginalVehicleState& car, std::int32_t amount);
+    void on_destroyed(OriginalVehicleState& car);
+    void respawn(OriginalVehicleState& car);
+
+    TimeTrialConfig config_;
+    TimeTrialDriverState driver_{};
+    std::int32_t timer_{};
+    std::int32_t stage_{};
+    bool lamp_flag_{};
+    bool go_signal_{};
+};
+
+} // namespace mcr::simulation

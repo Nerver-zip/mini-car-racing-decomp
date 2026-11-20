@@ -82,6 +82,8 @@ case "${1:-}" in
       -o "/proc/self/fd/$trace_fd" \
       env WINEDEBUG=+file,+process,+ddraw wine explorer /desktop=mcr03,640x480 'Y:\AsphaltDuell.exe' >&"$wine_fd" 2>&1 &
     game_pid=$!
+    python3 -c 'import time; print(time.monotonic_ns())' \
+      >"$MCR03_RUN_DIR/action-clock-start-monotonic-ns"
     (
       exec {trace_fd}>&- {wine_fd}>&-
       sleep_pid=""
@@ -225,6 +227,15 @@ case "${1:-}" in
             python3 -u "$(dirname "$0")/mcr03-winedbg-map-loader.py" \
               "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
         ) >"$MCR03_RUN_DIR/map-loader-entry.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == mcr10-seed-boundary:* ]]; then
+        trace_after="${action#*:}"
+        timeout_seconds=$((seconds + 5))
+        (
+          sleep "$trace_after"
+          timeout --signal=TERM --kill-after=2s "${timeout_seconds}s" \
+            python3 -u "$(dirname "$0")/mcr10-winedbg-seed-trace.py"
+        ) >"$MCR03_RUN_DIR/mcr10-seed-boundary-launch.log" 2>&1 &
         input_pids+=("$!")
       else
         IFS=: read -r click_after click_x click_y <<<"$action"

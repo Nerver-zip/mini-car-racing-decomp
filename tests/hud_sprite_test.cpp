@@ -1,0 +1,70 @@
+#include "mcr/formats/asphalt_duell_hud_sprite.hpp"
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <vector>
+
+namespace {
+int failures = 0;
+#define CHECK(c) do { if (!(c)) { std::cerr << __FILE__ << ':' << __LINE__ << " CHECK failed: " #c "\n"; ++failures; } } while (false)
+void put_u32(std::vector<std::byte>& v, std::uint32_t x) {
+    for (int i = 0; i < 4; ++i) v.push_back(static_cast<std::byte>((x >> (8 * i)) & 0xffU));
+}
+}  // namespace
+
+int main() {
+    using namespace mcr::formats;
+    // 4 x 2 sprite: row 0 = solid run of 2 at x=1 (v = 0x01), row 1 = alpha 3 single pixel at x=2.
+    std::vector<std::byte> b;
+    put_u32(b, 4); put_u32(b, 2); put_u32(b, 99);  // width, height, X
+    const std::uint32_t data = 12 + 3 * 4;
+    put_u32(b, data); put_u32(b, data + 2); put_u32(b, data + 4);
+    for (int v : {1, 0x01, 2, 0x60}) b.push_back(static_cast<std::byte>(v));
+    const auto s = decode_hud_sprite(b);
+    CHECK(s.has_value());
+    if (s) {
+        CHECK(s->width == 4U && s->height == 2U);
+        CHECK(s->coverage[0 * 4 + 1] == 8U && s->coverage[0 * 4 + 2] == 8U);
+        CHECK(s->coverage[0 * 4 + 0] == 0U && s->coverage[0 * 4 + 3] == 0U);
+        CHECK(s->coverage[1 * 4 + 2] == 5U);  // alpha 3 -> coverage 8 - 3
+    }
+    CHECK(!decode_hud_sprite({}).has_value());
+    std::vector<std::byte> bad;
+    put_u32(bad, 0); put_u32(bad, 5);
+    CHECK(!decode_hud_sprite(bad).has_value());
+
+    // Local DAT: resources 198..217 are the italic HUD digits (index = 8-byte pairs).
+    const std::filesystem::path dat = "extracted/asphalt-duell/datfile.dat";
+    if (std::filesystem::exists(dat)) {
+        std::ifstream f(dat, std::ios::binary);
+        auto entry = [&](std::size_t id) {
+            f.clear(); f.seekg(static_cast<std::streamoff>(id * 8));
+            std::uint32_t o = 0, l = 0;
+            f.read(reinterpret_cast<char*>(&o), 4); f.read(reinterpret_cast<char*>(&l), 4);
+            std::vector<std::byte> v(l);
+            f.seekg(o); f.read(reinterpret_cast<char*>(v.data()), l);
+            return v;
+        };
+        const auto bz = decode_hud_sprite(entry(252));  // German `BZ:` banner
+        CHECK(bz.has_value());
+        if (bz) { CHECK(bz->width == 21U && bz->height == 15U); }
+        const auto last_lap = decode_hud_sprite(entry(233));  // `Last Lap!`
+        CHECK(last_lap.has_value());
+        if (last_lap) { CHECK(last_lap->width == 99U && last_lap->height == 25U); }
+        for (std::size_t id = 198; id <= 217; ++id) {
+            const auto sprite = decode_hud_sprite(entry(id));
+            CHECK(sprite.has_value());
+            if (sprite) {
+                std::size_t ink = 0;
+                for (auto c : sprite->coverage) ink += c != 0;
+                CHECK(ink > 20);
+                CHECK(sprite->width >= 18 && sprite->width <= 40);
+            }
+        }
+    } else {
+        std::cout << "hud_sprite_test: local DAT missing, asset check skipped\n";
+    }
+    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}

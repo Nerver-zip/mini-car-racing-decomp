@@ -69,6 +69,16 @@ void write_float(std::vector<std::byte>& bytes, std::size_t offset,
         geometry_base - (table_end - 0xf8U));
     write_u32(bytes, table_end + 4U, std::bit_cast<std::uint32_t>(relative));
 
+    for (std::size_t slot = 0;
+         slot < mcr::formats::asphalt_duell_course_start_slot_count; ++slot) {
+        const auto xyz_offset = geometry_base + slot * 12U;
+        write_float(bytes, xyz_offset, static_cast<float>(slot) + 0.25F);
+        write_float(bytes, xyz_offset + 4U, -static_cast<float>(slot) - 0.5F);
+        write_float(bytes, xyz_offset + 8U, static_cast<float>(slot) * 0.1F);
+        write_float(bytes, geometry_base + 0xc0U + slot * 4U,
+                    static_cast<float>(slot) * 0.125F);
+    }
+
     write_u32(bytes, geometry_base + 0x100U, 0U);
     write_u32(bytes, grid_dimension_offset, 2U);
     write_float(bytes, height_samples_offset, 0.0F);
@@ -207,6 +217,16 @@ int main() {
         course->face_grid_cell_size() != 0.9375F || course->vertex_count != 3U ||
         course->face_count != 1U) {
         return 1;
+    }
+    const auto start0 = course->start_slot(0U);
+    const auto start7 = course->start_slot(7U);
+    if (course->start_grid_offset != 0x280U || !start0 || !start7 ||
+        start0->position.x != 0.25F || start0->position.y != -0.5F ||
+        start0->position.z != 0.0F || start0->yaw != 0.0F ||
+        start7->position.x != 7.25F || start7->position.y != -7.5F ||
+        start7->position.z != 0.7F || start7->yaw != 0.875F ||
+        course->start_slot(mcr::formats::asphalt_duell_course_start_slot_count)) {
+        return 37;
     }
     const auto row = course->tile_map_row(120U);
     const auto pattern = course->tile_pattern(120U, 321);
@@ -774,6 +794,113 @@ int main() {
     if (camera.position() != initial_position || camera.yaw_degrees() != 90.0 ||
         camera.pitch_degrees() != -32.0) {
         return 17;
+    }
+
+    // Full course tail decode: minimap slice, interactive prefix record, face grid, checkpoint tail.
+    {
+        std::vector<std::byte> full_bytes(0x5000U);
+        constexpr std::size_t ptr_tbl = 0x100U;
+        constexpr std::size_t tbl_end = ptr_tbl + 4U;
+        constexpr std::size_t gbase = 0x220U;
+        constexpr std::size_t rec_off = gbase + 0x104U;
+        constexpr std::size_t hdim_off = rec_off + 28U;
+        constexpr std::size_t hsamp_off = hdim_off + 4U;
+        constexpr std::size_t meta_off = hsamp_off + 4U * 4U;
+        constexpr std::size_t gwords_off = meta_off + 41U * 4U;
+        constexpr std::size_t verts_off = gwords_off + 5U * 4U;
+        constexpr std::size_t fcnt_off = verts_off + 3U * 12U;
+        constexpr std::size_t faces_off = fcnt_off + 4U;
+        constexpr std::size_t fg_off = faces_off + 28U;
+        constexpr std::size_t fg_tot_off = fg_off + 1U * 6U;
+        constexpr std::size_t fg_idx_off = fg_tot_off + 4U;
+        constexpr std::size_t cp_off = (fg_idx_off + 2U + 3U) & ~std::size_t{3U};
+        constexpr std::size_t cpg_off = cp_off + 12U + 60U;
+        constexpr std::size_t cpg_tot_off = cpg_off + 1U * 6U;
+        constexpr std::size_t cpg_idx_off = cpg_tot_off + 4U;
+        constexpr std::size_t cells_off = (cpg_idx_off + 2U + 3U) & ~std::size_t{3U};
+        constexpr std::size_t bounds_off = cells_off + 16U;
+
+        write_u32(full_bytes, 12U, static_cast<std::uint32_t>(cells_off));
+        write_u32(full_bytes, 16U, static_cast<std::uint32_t>(bounds_off));
+        write_u32(full_bytes, 20U, static_cast<std::uint32_t>(ptr_tbl));
+        write_u32(full_bytes, 24U, 1U);
+        write_u32(full_bytes, 28U, 1U);
+        write_u32(full_bytes, ptr_tbl, 0xffffffffU);
+        const auto rel = static_cast<std::int32_t>(gbase - (tbl_end - 0xf8U));
+        write_u32(full_bytes, tbl_end + 4U, std::bit_cast<std::uint32_t>(rel));
+        write_float(full_bytes, tbl_end + 8U, 5.125F);
+        full_bytes[tbl_end + 12U] = std::byte{0x9b};
+        full_bytes[tbl_end + 13U] = std::byte{0x00};
+
+        write_u32(full_bytes, gbase + 0x100U, 1U);
+        write_float(full_bytes, rec_off + 0U, 1.5F);
+        write_float(full_bytes, rec_off + 4U, -2.5F);
+        write_float(full_bytes, rec_off + 12U, 1.0F);
+        write_u16(full_bytes, rec_off + 24U, 3U); // Green booster
+        write_u16(full_bytes, rec_off + 26U, 0U);
+
+        write_u32(full_bytes, hdim_off, 2U);
+        write_u32(full_bytes, meta_off + 2U * 4U, 2U);  // gantry count
+        write_float(full_bytes, meta_off + 3U * 4U, 4.0F);
+        write_u32(full_bytes, meta_off + 40U * 4U, 9U); // theme 9
+
+        write_u32(full_bytes, gwords_off + 4U, 1U); // 1x1 spatial grid
+        write_float(full_bytes, gwords_off + 8U, 20.0F);
+        write_float(full_bytes, gwords_off + 12U, 10.0F);
+        write_u32(full_bytes, gwords_off + 16U, 3U);
+
+        write_float(full_bytes, verts_off + 12U, 1.0F);
+        write_float(full_bytes, verts_off + 28U, 1.0F);
+        write_u32(full_bytes, fcnt_off, 1U);
+        write_u16(full_bytes, faces_off + 0U, 0U);
+        write_u16(full_bytes, faces_off + 2U, 1U);
+        write_u16(full_bytes, faces_off + 4U, 2U);
+        write_u16(full_bytes, faces_off + 6U, 0xffffU);
+
+        write_u32(full_bytes, fg_off, 0U);
+        write_u16(full_bytes, fg_off + 4U, 1U);
+        write_u32(full_bytes, fg_tot_off, 1U);
+        write_u16(full_bytes, fg_idx_off, 0U);
+
+        write_u32(full_bytes, cp_off + 4U, 1U); // 1 required checkpoint
+        write_u32(full_bytes, cp_off + 8U, 1U); // 1 segment
+        write_float(full_bytes, cp_off + 12U + 0U, -1.0F);
+        write_float(full_bytes, cp_off + 12U + 12U, 1.0F);
+        write_float(full_bytes, cp_off + 12U + 24U, 0.25F);
+        write_float(full_bytes, cp_off + 12U + 28U, 0.75F);
+        write_u16(full_bytes, cp_off + 12U + 36U, 1U);
+        full_bytes[cp_off + 12U + 38U] = std::byte{2U}; // start/finish
+        write_u32(full_bytes, cpg_off, 0U);
+        write_u16(full_bytes, cpg_off + 4U, 1U);
+        write_u32(full_bytes, cpg_tot_off, 1U);
+        write_u16(full_bytes, cpg_idx_off, 0U);
+
+        for (std::size_t row = 0;
+             row < mcr::formats::asphalt_duell_course_tile_map_row_count; ++row) {
+            write_u32(full_bytes, bounds_off + row * 4U, 0xffffffffU);
+        }
+
+        const auto parsed_full = decode_asphalt_duell_course_payload(full_bytes);
+        const auto* full_course =
+            std::get_if<AsphaltDuellCoursePayloadView>(&parsed_full);
+        if (full_course == nullptr ||
+            full_course->minimap_world_scale() != 5.125F ||
+            full_course->minimap_rle_bytes().empty() ||
+            full_course->course_theme() != 9U ||
+            full_course->gantry_light_count() != 2U ||
+            !full_course->gantry_light_set(0U) ||
+            full_course->gantry_light_set(0U)->red.x != 4.0F ||
+            !full_course->interactive_record(0U) ||
+            full_course->interactive_record(0U)->record_type != 3U ||
+            !full_course->has_face_grid ||
+            full_course->face_grid_ref_index(0U) != 0U ||
+            !full_course->has_checkpoint_tail ||
+            full_course->required_checkpoints != 1U ||
+            !full_course->checkpoint_segment(0U) ||
+            full_course->checkpoint_segment(0U)->kind != 2U ||
+            full_course->checkpoint_grid_ref_index(0U) != 0U) {
+            return 39;
+        }
     }
     return 0;
 }

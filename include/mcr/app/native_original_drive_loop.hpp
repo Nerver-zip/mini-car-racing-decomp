@@ -1,0 +1,69 @@
+#pragma once
+
+#include "mcr/simulation/original_vehicle_replay.hpp"
+#include "mcr/simulation/time_trial_session.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <filesystem>
+#include <functional>
+#include <optional>
+
+namespace mcr::app {
+
+struct OriginalVehicleDriveContext {
+    simulation::OriginalVehicleReplayIdentity identity{};
+    simulation::OriginalVehicleState initial_state{};
+    simulation::OriginalVehicleParameters parameters{};
+    simulation::CourseCollisionWorld collision_world{};
+};
+
+struct NativeOriginalDriveLoopCallbacks {
+    // Called once after each completed fixed step, including replay playback.
+    // Renderer-side persistence uses this to consume skid emissions without
+    // depending on display-frame cadence.
+    std::function<void(const simulation::OriginalVehicleState&,
+                       simulation::SkidMarkPool&)> on_step;
+    std::function<void(const simulation::OriginalVehicleState&,
+                       const simulation::SkidMarkPool&,
+                       const simulation::OriginalSmokePool&)> update_scene;
+    std::function<void(const simulation::OriginalVehicleState&,
+                       const simulation::SkidMarkPool&)> render;
+    // Trace runs pass false so callers can reject course/model changes before
+    // mutating their renderer context. Interactive runs may return a new one.
+    // Time Trial only: called with the session before the first frame and after
+    // every completed step so renderers can mirror lamp/HUD state.
+    std::function<void(const simulation::TimeTrialSession&)> on_session;
+    std::function<std::optional<OriginalVehicleDriveContext>(
+        SDL_Keycode, bool context_changes_allowed)> on_key_down;
+};
+
+struct NativeOriginalDriveLoopOptions {
+    std::optional<std::filesystem::path> record_trace_path;
+    std::optional<std::filesystem::path> diagnostic_trace_path;
+    bool collect_diagnostics{};
+    std::optional<simulation::OriginalVehicleReplay> playback_replay;
+    bool playback_live_clock{};
+    // Opt-in Time Trial race lifecycle (countdown, false-start destruction,
+    // checkpoint respawn). Cannot be combined with replay recording/playback:
+    // the v1 replay validator does not model the session.
+    std::optional<simulation::TimeTrialConfig> time_trial;
+};
+
+// Maps held drive controls to OriginalVehicleInput using Asphalt Duell's
+// FUN_00447f50 / FUN_0040d2b0 sign convention (-1.0 left, +1.0 right).
+[[nodiscard]] simulation::OriginalVehicleInput map_drive_keys_to_original_input(
+    bool turn_left,
+    bool turn_right,
+    bool accelerate,
+    bool brake_or_reverse) noexcept;
+
+// Owns the single active OriginalVehicleState used for simulation, replay,
+// checkpoints, telemetry and rendered tick capture.
+[[nodiscard]] int run_native_original_drive_loop(
+    SDL_Window* window,
+    OriginalVehicleDriveContext context,
+    NativeOriginalDriveLoopCallbacks callbacks,
+    NativeOriginalDriveLoopOptions options = {});
+
+} // namespace mcr::app

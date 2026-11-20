@@ -15,7 +15,7 @@ readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a301
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -74,6 +74,7 @@ declare -a COURSE_POINT_QUERY_START_ACTIONS=()
 declare -a MAP_LOADER_ACTIONS=()
 declare -a CAPTURE_ACTIONS=()
 declare -a CAPTURE_BURST_ACTIONS=()
+declare -a MCR10_SEED_BOUNDARY_ACTIONS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --help|-h)
@@ -139,7 +140,7 @@ while [[ $# -gt 0 ]]; do
       [[ "$gate_timeout" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--key-hold-after-race-start wait must be a positive integer'
       [[ "$key_name" =~ ^[A-Za-z0-9_]+$ ]] || fail '--key-hold-after-race-start key must contain only letters, digits, or underscores'
       [[ "$key_hold_ms" =~ ^[1-9][0-9]{0,4}$ ]] || fail '--key-hold-after-race-start duration must be a positive integer'
-      (( gate_after <= 140 )) || fail '--key-hold-after-race-start delay must be at most 140 seconds'
+      (( gate_after <= 170 )) || fail '--key-hold-after-race-start delay must be at most 170 seconds'
       (( gate_timeout <= 60 )) || fail '--key-hold-after-race-start wait must be at most 60 seconds'
       (( key_hold_ms <= 10000 )) || fail '--key-hold-after-race-start duration must be at most 10000 milliseconds'
       RACE_START_KEY_ACTIONS+=("race-start-hold:$gate_after:$gate_timeout:$key_name:$key_hold_ms")
@@ -155,7 +156,7 @@ while [[ $# -gt 0 ]]; do
       [[ "$gate_timeout" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--win32-key-hold-after-race-start wait must be a positive integer'
       [[ "$key_name" =~ ^[A-Za-z0-9_]+$ ]] || fail '--win32-key-hold-after-race-start key must contain only letters, digits, or underscores'
       [[ "$key_hold_ms" =~ ^[1-9][0-9]{0,4}$ ]] || fail '--win32-key-hold-after-race-start duration must be a positive integer'
-      (( gate_after <= 140 )) || fail '--win32-key-hold-after-race-start delay must be at most 140 seconds'
+      (( gate_after <= 170 )) || fail '--win32-key-hold-after-race-start delay must be at most 170 seconds'
       (( gate_timeout <= 60 )) || fail '--win32-key-hold-after-race-start wait must be at most 60 seconds'
       (( key_hold_ms <= 10000 )) || fail '--win32-key-hold-after-race-start duration must be at most 10000 milliseconds'
       RACE_START_SENDINPUT_ACTIONS+=("race-start-sendinput-hold:$gate_after:$gate_timeout:$key_name:$key_hold_ms")
@@ -236,11 +237,19 @@ while [[ $# -gt 0 ]]; do
       MAP_LOADER_ACTIONS+=("$trace_after")
       shift 2
       ;;
+    --trace-mcr10-seed-boundary-after)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      trace_after="$2"
+      [[ "$trace_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--trace-mcr10-seed-boundary-after delay must be a positive integer'
+      (( trace_after <= 170 )) || fail '--trace-mcr10-seed-boundary-after delay must be at most 170 seconds'
+      MCR10_SEED_BOUNDARY_ACTIONS+=("$trace_after")
+      shift 2
+      ;;
     --capture-at)
       [[ $# -ge 2 ]] || { usage; exit 2; }
       capture_after="$2"
       [[ "$capture_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--capture-at delay must be a positive integer'
-      (( capture_after <= 160 )) || fail '--capture-at delay must be at most 160 seconds'
+      (( capture_after <= 180 )) || fail '--capture-at delay must be at most 180 seconds'
       CAPTURE_ACTIONS+=("$capture_after")
       shift 2
       ;;
@@ -488,6 +497,17 @@ if ((${#MAP_LOADER_ACTIONS[@]} > 0)); then
     (( trace_after + 65 < TIMEOUT_SECONDS )) || fail 'map-loader trace may exceed the bounded runtime'
   done
 fi
+if ((${#MCR10_SEED_BOUNDARY_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--trace-mcr10-seed-boundary-after is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--trace-mcr10-seed-boundary-after requires a game run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--trace-mcr10-seed-boundary-after requires MCR03_CAPTURE_SCREEN=1 or --capture-at'
+  command -v gdb >/dev/null 2>&1 || fail 'gdb is required for the MCR-10 seed-boundary trace'
+  command -v winedbg >/dev/null 2>&1 || fail 'winedbg is required for the MCR-10 seed-boundary trace'
+  for trace_after in "${MCR10_SEED_BOUNDARY_ACTIONS[@]}"; do
+    (( trace_after < CAPTURE_DELAY )) || fail 'MCR-10 seed-boundary trace must start before the main screenshot'
+    (( trace_after + 25 < TIMEOUT_SECONDS )) || fail 'MCR-10 seed-boundary trace may not arm before runtime timeout'
+  done
+fi
 
 RUN_ID="$(date -u '+%Y%m%dT%H%M%SZ')-$$"
 RUN_DIR="$RUN_ROOT/$RUN_ID"
@@ -666,6 +686,9 @@ fi
 set +e
 if [[ "$DISPLAY_MODE" == headless ]]; then
   session_actions=("${CLICK_ACTIONS[@]}" "${KEY_HOLD_ACTIONS[@]}" "${RACE_START_KEY_ACTIONS[@]}" "${RACE_START_SENDINPUT_ACTIONS[@]}")
+  for trace_after in "${MCR10_SEED_BOUNDARY_ACTIONS[@]}"; do
+    session_actions+=("mcr10-seed-boundary:$trace_after")
+  done
   for action in "${RACE_START_MAP_CALL_ACTIONS[@]}"; do
     session_actions+=("race-start-map-call:$action")
   done

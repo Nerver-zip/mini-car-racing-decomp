@@ -11,8 +11,18 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-12** during the **MCR-09 driving fidelity follow-up**,
-continuing Draft PR #12 after the static A1 scope of MCR-08.
+Last updated **2026-11-20** after the MCR-10 volcanic off-road and
+course-21 occlusion session ([volcanic/course-21 report](MCR-10-VOLCANIC-AND-C21-REPORT.md)).
+The previous state is the 2026-11-19 drift inclination and wheel-region
+effects session ([drift lean and wheel effects evidence](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md))
+and the course-4 airborne render session ([course-4 airborne render evidence](../analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md)).
+The previous baseline state is recorded below ("Interrupted goal status", dated
+2026-11-18, course-4 ramp + booster jump parity — GOAL old §7 cases 4/5
+**Verified**) and in the current section-14 table.
+
+The complete phase chronology, preserved screenshots and superseded-claim
+register are in [MCR-10-HISTORY.md](MCR-10-HISTORY.md). Historical results in
+this handoff are dated; current-state claims refer to code head `18486d2`; the later documentation commit does not change code.
 
 ## Canonical reference
 
@@ -24,14 +34,114 @@ Asphalt Duell only, hash-pinned:
 eGames Mini Car Racing remains out of scope
 ([ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md)).
 
+## Interrupted goal status (GOAL.md MCR-10, as of commit `b66fafe`)
+
+Branch `mcr-10a-dynamics-foundation`, 73 commits ahead of `main`, clean tree. Work was
+done in two stages: an earlier Gemini session (start grid, QA integration, countdown/false
+start/respawn, barrier damage) and a Claude `/goal` run ("continue from where gemini
+stopped") that ended at the 5-hour limit at 12:38 UTC. Last verified locally: dev 47/47,
+core 43/43 tests. Per-outcome detail: [Time Trial report](MCR-10-TIME-TRIAL-REPORT.md).
+
+This section is a **dated snapshot at `b66fafe`**. Several items it lists as
+open were closed after it was written (course-4 ramp/jump, drift smoke,
+airborne body/shadow, drift lean, volcanic off-road). Read the current-state
+sections below and [MCR-10-HISTORY.md](MCR-10-HISTORY.md) for the later status;
+do not quote this snapshot as current without checking the commit.
+
+**GOAL.md section 14 vs. state** (V = verified against original captures):
+
+| Section 14 outcome | State |
+| --- | --- |
+| Countdown and lights; valid/false start | V logic and timing (course 0, row 2; all 35 courses reproduce the false start); lamp sprite approximate |
+| Destruction and damage | Damage, respawn timer and pose V; explosion visual is a frame-fitted 2D overlay, original renderer code **not located** |
+| Speed/accel/traction/armor dataflow | V at Time Trial upgrade levels (engine +2, tires +2, armor +0); other levels formula-only, unreachable in this mode |
+| Off-road slowdown | V on class 1 (courses 8, 23); face flag 2 shows no effect on course 0; theme-9 volcanic off-road effect (health -2, lava hop, velocity-derived steering kick) **Verified** on course 27 (`MCR-10-VOLCANIC-SURFACE.md`); snow/water themes unmeasured |
+| Green/red boosters | V (courses 20, 23) |
+| Oil, glue, type-2 and type-5 hazards | Effects V per record type; in-game names inferred from sprite appearance, not read from the binary; glue on one record only |
+| Ramp, jump, landing | **Verified** (course-4 ramp + booster jump, 2026-11-18; course-24 hop raw pose and course-10 bridge remain regression-verified): takeoff tick 735, 151-tick flight (peak z 0.8796), landing tick 887 and 510 post-touchdown ticks match an official `compare` on course 4 / model 2 / variant 8 with explicit `pos_z`/`vel_z` channels and an exact booster push counter (peaks: raw pos 6.2e-5, pos_z 2.4e-5, vel_z 7.4e-5, yaw 1.3e-5). Root cause fixed from x86: the neutral-steering yaw snap (`0x408982..0x408a50`) is gated only on steer_target `+0x8a8` == 0 and steer_smoothed `+0x894` == 0 (no airborne/speed check; the target latches every 6-tick call while the smoothed value updates only when grounded — `FUN_0040d2b0`), so the original keeps snapping the airborne yaw after touchdown; the native's extra `airborne_flag` gate froze it one step in. The same fix also resolved the bridge round trip's former tick-5639 divergence (now MATCH over all 6450 ticks). The booster push z-component (`+0xa50`) is dead storage — takeoff vertical velocity comes from the ramp slope clamp. Residual (separate item): the course-24 signed-speed reverse-phase drift from tick 223 is a different root cause and stays open |
+| No layer teleport at crossings | V (course 10 bridge round trip, 6450 ticks): under the deck twice at Z 0 (error 1e-5), ON the layer-1 deck twice at Z 0.5 with matching layer windows, one ramp ascent Z 0→1.0 (error 1.1e-4); after the course-4 yaw-snap fix the raw pose and kinematics MATCH the original over the full 6450 ticks (peak raw pos 1.1e-4 at tick 1992; the former tick-5639 second-east-U-turn divergence is gone). The earlier 240-tick underpass case is course 10 (the "course 11" label was wrong) |
+| Collisions | V for barriers (courses 0, 24); the barrier candidate list is now the original four-anchor AABB. Trackside obstacles, high-speed and height-aware cases not covered |
+| Drifting wheel effect / light smoke / off-road dust | **Verified** on `c3_drift_lean` (kind 1) and `c8_offroad_dust` (kind 2) for emission, body drift roll (`FUN_0040b9c0` + Branch B signed `lat_accel`), `0x45c61c` wheel-anchor/skid recenter scale (`1/256`), 72-tick off-road dust cooldown (`FUN_0040b460`), `FUN_004399a0..FUN_0043aa10` ribbon compositor with SHA-256-verified `.data 0x46484c` noise table, and `FUN_00423c50` pre-body pass order (`c3` MAE `0.675 -> 0.245`, `c8` MAE `0.773 -> 0.155`); bounded residuals remain on ribbon edge noise, skid private-LCG fade, wheel spokes, and unverified theme-1/9 dust kinds 4/5 (`MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md`) |
+| Minimap | Outline decoded and drawn, car marker approximated from a fitted transform; not pixel-compared |
+| Timer and completion | Format, lap/finish, lock and post-finish braking V on a 3468-tick one-lap capture (official `compare` MATCH); lap total read as 1 on course 0 only |
+| HUD | Digits (resources 198-217) and `BZ:` label (252) decoded from the DAT; `LAP` label, colons, status bar, event banners still placeholders or absent |
+| Differential QA | Delivered (scenarios, `finish_lock` replay event) |
+
+**Where it stopped.** The last 15 turns (about 12:07-12:38 UTC) were a HUD/explosion sprite
+hunt: font resources, widget path, DAT image survey, digit decoding, banner resources
+233-252, then the banner-to-event slot hypothesis (`FUN_0040eb50`, resource 250 for
+`Fehlstart!`). The hypothesis is **unverified**: no original frame shows a banner.
+
+**Was it looping?** Partly. The gameplay mechanics were not looped on; they closed with
+captures. The `/goal` stop condition ("section 14 satisfied") could never turn true because
+visual items remained, so every pause ended with "section 14 is still not satisfied" and
+re-triggered work. The agent also said several times it would stop rather than start an
+open-ended search, then did so one commit later. Two earlier diagnoses were wrong and later
+corrected (late-lap drift "chaos"; `FUN_0040c840`/`FUN_0040d380` as explosion code). Items
+that are hard blocked rather than looping: the explosion renderer, the `LAP` label and
+colon sprites, and any banner-order check, all need original frames taken with the HUD
+visible (the QA frames are pre-HUD) or REA tracing of the render path.
+
+**Still open, by priority**
+1. GOAL.md section 7 acceptance: cases 1, 2, 3, 6 remain **Verified** on the course-10 bridge round trip; cases 4/5 (takeoff/airborne/landing) are now **Verified** on the course-4 ramp + booster jump (official `compare` MATCH over the full flight and 510 post-touchdown ticks). Remaining in this area: the course-24 signed-speed reverse-phase drift from tick 223 (separate root cause from the course-4 yaw snap; documented in the [course-4 jump evidence](../analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md)) and the second model/variant generalization of the course-4 jump (unverified, no original capture).
+2. Wheel-region & off-road dust completeness (lower priority): kind-1 drift smoke and kind-2 off-road dust (`FUN_0043a7d0`/`FUN_0043a090`/`0x46484c` + `FUN_00423c50` pre-body pass order) and `FUN_0040b9c0` body drift roll are now implemented and frame-verified (`c3_drift_lean`, `c8_offroad_dust`; [evidence](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md)). Remaining open items: theme-1/9 dust kinds 4/5 captures, the unlocated writer for `FUN_00413220` bit `0x10` rise flag, and the private-LCG skid fade phase vs shared game RNG.
+3. Collision coverage: obstacles, high speed, jump landing, elevated structures.
+4. Cross-course/model verification of the Time Trial session (lap total, courses/rows beyond those captured); glue on a second record.
+5. Visuals: explosion renderer, `LAP`/colon sprites, status bar, banner mapping (needs a HUD-visible original capture), minimap marker compare, and the bounded airborne shadow-edge residual at mid-flight negative pitch (D-10; original quad up to ~14 px taller, cause suspected in the separate shadow-mesh bounds path, unverified).
+6. Unmodelled mine/control-malfunction status (kinds 0-2; unreachable from course records, spawn sources untraced).
+7. ~~Deliverables not yet produced: visual before/after comparisons, per-attribute runtime-consumer account, manual test commands for the owner, PR/draft state check.~~ **Superseded 2026-11-20:** the PR gallery now carries before/after triptychs and start-grid pairs, manual commands are in [MCR-10-HISTORY.md](MCR-10-HISTORY.md#validation-at-the-current-head) and the MCR-10 reports, and PR #13 is still Draft/OPEN.
+
+**Suggested next step (at `b66fafe`).** Drop the unsatisfiable stop condition. Re-scope the goal to item 1
+(the stated hard blocker), then item 2, and treat the visual items as a separate
+approved-capture task.
+
 ## Current state
+
+- **MCR-10 race lifecycle (opt-in `mcr_race_viewer --drive --time-trial [--time-trial-laps N]`):** `TimeTrialSession` (`src/simulation/time_trial_session.cpp`) reconstructs `FUN_00420fb0` countdown stages (ticks 120/240/360 to green), the start-line false-start rule (a probe crossing a kind-2 checkpoint segment while stage <= 2 applies 1,000,000 damage via `FUN_0040ef00`; the respawn timer stays pinned at 120 until green), `FUN_0040d380` destruction, `FUN_0040ab00` respawn on the last crossed segment, lap counting and the post-finish control lock. Observed: destruction is triggered by crossing the line, not by throttle alone; control zeroing during the countdown is only for `[+0x16d8]==2`. All 35 courses reproduce the false start under full throttle; course 0 / model row 2 matches an original capture (crossing at sim tick 35, health `-999920`, physics frozen from tick 37). The green (type 3) and red (type 4) arrow boosters match 600-tick course-20 and 330-tick course-23 captures (push along the record direction, `FUN_00408470`/`FUN_0040e480`), the type-5 spin hazard three course-32 captures (negative, positive and zero steering at contact), and hazard types 0 and 2 course 23/24 captures; the red booster (type 4) matches a 330-tick course-23 capture; type 1 (glue, an unscaled `2 v^5` drag) matches a 624-tick course-23 capture, and a planner-routed one-lap capture confirmed the finish lock and the post-finish braking term. The post-green respawn (tick 478, gantry pose) and stage schedule also match a 720-tick original capture. **UNVERIFIED:** other courses/models against the original, the Time Trial lap count, spatial-grid candidate ordering, explosion/lamp/HUD rendering and dead-car physics. The session is rejected with replay record/playback. See [race lifecycle evidence](../analysis/evidence/MCR-10-RACE-LIFECYCLE.md). Barrier collision is verified against an original capture (course 0, model row 2, `wall_hit` scenario): damage formula, model-derived collision ellipse (`FUN_00408110` `+0x7e0/+0x7e4`) and removal of a non-original wall-drag term bring a 360-tick wall run to 5e-6 agreement; other models/courses are unverified. Remaining work is listed under "Interrupted goal status".
+
+- **MCR-10 barrier collision & scenery occlusion fidelity:**
+  - Barrier collision in `CourseCollisionWorld::resolve_barrier_collision` (`src/simulation/original_physics.cpp`) now reconstructs canonical `FUN_00409650`: transforms the vehicle into an oriented bounding ellipse (1.5 longitudinal aspect stretch along forward heading `(fy, fx)`), evaluates candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`, `+0x8b0 = 1`).
+  - Vehicle scenery occlusion in `native_race_viewer.cpp` decodes the visibility grid across all 35 Liga courses (removing the A1-only restriction). Viewport bounds passed to `build_native_visibility_runs` are converted to 640-pixel screen coordinates (`{bounds.x_origin, bounds.y_origin, bounds.x_origin + bounds.width / 2, bounds.y_origin + bounds.height}`, matching `course.camera[0]`), restoring scenery and bridge occlusion runs.
+  - Layer codes from `FUN_004137a0` and `FUN_00413a10` are ported: vehicle visibility uses `surface_material == 0 ? 0x6 : 0x4` and ground shadow uses `surface_material == 0 ? 0x7 : 0x5`.
+  - Ground shadows across all 35 courses and 8 vehicle models now use the x86-reconstructed `project_native_race_ground_shadow` pipeline (`src/render/native_projection.cpp`, `src/app/native_race_viewer.cpp`) matching `FUN_004176d0` (`+0x2bc`), `FUN_00417830`, `FUN_00416f50` (`+0x11c`), `FUN_004138d0`, and `FUN_00413a60(mode=0)`, removing the canonical A1 hardcode and bounds-centered fallback. On canonical A1 it preserves exact vertices, `{286,214,374,242}` bounds, and the 539-pixel FNV-1a mask (`0x74a67a716043d250`); all 8 models (`0..7`) project valid in-viewport shadows, and `compare_mcr10_body_captures.py` passes `15/15` (`0x424278` captures, `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013px`). **Airborne parity is now frame-verified** on the dense course-4 jump capture (2026-11-19): the original's body path consumes no height-above-ground state (the inferred `*119.0` anchor shift was removed; body centroid error 0 px at every sampled airborne tick), and the shadow's only height term is the instruction-verified `v118 = trunc((-voff*0.1 - h)*2560 + 0.5)` sun displacement applied equally to x and y (`2560*v118`; renderer scalars `[+0x10c]=2560`, `[+0x110]=0`, `[+0x114]=2560` from `FUN_00413450`); the apex frame diff dropped 5248 -> 55 px (84.8% over all 140 frames, tick 1040 frame-identical), with a focused height-step regression test in `tests/native_race_projection_asset_test.cpp`. Bounded residual (D-10 in `DEVIATIONS.md`): at mid-flight negative-pitch ticks the original's shadow quad is up to ~14 px taller than the native's (offset up to (19,10) px at tick 1090), apex and touchdown match; suspected shadow-mesh bounds difference under pitch, unverified. Remaining limits: static `(0, +pi/4)` sun configuration on a local flat ground plane; sloped terrain and frame-locked turning motion remain unverified against runtime captures. `native_renderer.cpp` scanline coordinates operate in 1280-pixel intermediate space aligning with `run.right_x * 2`. See [course-4 airborne render evidence](../analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md).
+  - Subtle drifting wheel effect reconstructed from `FUN_0040bb80` (`0x40bba3`) and `0x423fe5`: visual steering angle is quantized to 8-bit angular units divided by `1.3 * pi`, then reconstructed with `2*pi/256`, producing the canonical `2.0 / 1.3 = 1.538x` front-wheel steer amplification during cornering and drift.
+  - Model-derived wheelbase recovered from `FUN_00408590` at VA `0x408b39` (`field_7d0 - field_7cc`): populated from DAT mesh contact anchors (`OriginalVehicleContactAnchors::wheelbase`) and used by bicycle-model yaw integration. Together with Quick Race default upgrade levels `(0, 0)`, this achieves 100% grip agreement (0 slide samples) and reduces heading RMSE to `0.0386` rad on `flash2_row0_left_turn`.
+
+- **MCR-10 drift inclination & wheel-region effects (2026-11-19, Verified on `c3_drift_lean` & `c8_offroad_dust`):** Aligned physics `pitch`/`roll` (`orig[t]` vs `native[t+1]`) already matches across all 1,134 `c3` ticks to `<= 5.18e-7 rad` (the raw CSV lag was an index-convention offset). Three x86 rendering/anchor fixes resolved the frame diffs: (1) `original_model_contact_anchors` now uses `.rdata 0x45c61c = 0.00390625f` (`1/256`, fixing a 4–7 px longitudinal wheel-anchor and skid-mark shift), (2) Branch B (`FUN_00408590` `0x4092ef..0x4092f9`) preserves signed `lat_accel` for `FUN_0040b9c0` additive body-only `drift_lean = clamp(lat_accel / -300.0f, -0.3f, 0.3f)` (zeroed while spinning, excluded from ground shadow), and (3) `OriginalSmokePool` + `FUN_0040b460` 72-tick off-road dust cooldown (`{2,4,2,2,2,2,2,2,2,5}`), the SHA-256-verified `.data 0x46484c` 8,192-byte noise loader (`D-04`), and the `FUN_004399a0..FUN_0043aa10` ribbon compositor run in `FUN_00423c50` order (`0x423cbb` skids -> `0x423dbc` shadows -> `0x424093` smoke/dust -> `0x42410a` vehicle bodies), eliminating windshield/hood overdraw. Results: `c3_drift_lean` mean MAE `0.6750 -> 0.2454` (car-box `>24` px down `84%–92%`, dark-body IoU `0.553 -> 0.887`), `c8_offroad_dust` mean MAE `0.7733 -> 0.1550` (`>24` px down `88%–97%`, IoU `0.538 -> 0.961`), and `26/26` matching retained captures remain MATCH (`bridge-c10` 6,450 ticks, `c4-shadow-bounce-dense` 140 frames with mean MAE `0.1972 -> 0.1592`). Bounded residuals: ribbon edge rounding/dither, private-LCG skid fade phase, wheel-spoke spin phase, and uncaptured themes 1/9 dust kinds 4/5. See [drift lean and wheel effects evidence](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md).
+
+- **MCR-10 volcanic off-road and course-21 occlusion (2026-11-20, Verified):** Course 27
+  (theme 9) now reproduces `FUN_00408590` `0x408883..0x40897c`: while off-road
+  (`+0x7c8 != 0`) on a theme-9 course, a velocity-derived byte
+  `u = int32((vel_x + vel_y) * 65536) & 0xff` arms a 9-47 tick timer (decremented in the trigger tick), subtracts
+  2 health (`FUN_0040ef00`), applies the `FUN_0040d190` lava vertical velocity
+  (`dot(forward, planar_vel) * sin(pitch) + ((u+0x100)*0.88/800)*speed/3`), and
+  accumulates `(u-0x80)/2000` into smoothed steering every tick. The official
+  course-27 compare now MATCHes all 1,184 ticks (peak raw pose `6.9e-6`, speed
+  `5.1e-6`, yaw `9.9e-6`, `pos_z` `5.5e-9`, `vel_z` `4.3e-7`; former tick-637
+  yaw divergence gone). The original does switch `surface_index` to 1 on the
+  volcanic face; the GOAL's `surface_layer` comparison mixed the separate
+  `+0x7b8` layer field with `+0x7c8`. Course-21's partial-body disappearance is
+  **original behavior**: aligned original/native frames match yellow-body
+  counts to 0-2 px (MAE ~0.11) while the car is progressively clipped by the
+  moving course visibility-layer boundary (qualitatively a raised track crest;
+  exact face/mesh unverified) from ticks 3214-3244, then reappears at 3245. The former "dense collapse"
+  was a `--drive-capture-at` batch-capture artifact (placeholder batch-end
+  frames); the harness trimmed-replay path is authoritative. See
+  [volcanic evidence](../analysis/evidence/MCR-10-VOLCANIC-SURFACE.md),
+  [course-21 evidence](../analysis/evidence/MCR-10-C21-DISAPPEARANCE.md), and the
+  [goal report](MCR-10-VOLCANIC-AND-C21-REPORT.md).
+
+- **MCR-10 native driving path:** `mcr_race_viewer --drive` advances one `OriginalVehicleState`; reset, sampled input, telemetry, v1 replay checkpoints, scene updates and rendering use that state. Original/native driving parity remains unresolved beyond verified differential captures. The Time Trial player-slot rule now follows the selector-3 descriptor-1 branch across the 35-course asset matrix; exact original post-seed pose, ground/contact, and camera parity remain open. Static x86 tracing recovers the patterned, clipped skid line, 5,000-record pool, randomized per-record lifetime, `0x2104` RGB565 color, and 1,200-tick fade. The viewer now ingests emitted lines after each fixed step and composites individual 2×2 records with that lifetime/fade behavior; focused native tests pass. Static contact tracing and the active native drive path now derive four model-specific anchors from DAT bounds/header fields (using `.rdata 0x45c61c = 1/256`), apply `Rz(yaw)*Ry(-pitch)*Rx(roll)`, the `0.7` scale, and origin translation. `FUN_004083f0` uses their XY bounds for ground candidates; `FUN_0040b460` consumes them for skid/smoke/dust endpoints; `FUN_0040a0a0` still samples terrain at driver center. The barrier broadphase remains center-radius based. Native pitch/roll evolution matches original driver fields `+0x780/+0x788` to `5.2e-7 rad` on `c3_drift_lean`; slope-azimuth mapping on general banked geometry remains broader than one course. Focused tests cover fixture geometry, active-step use, replay playback with environment-supplied geometry, and all 104 model resources. The native C2 center-contact invariants pass on all 600 steps. Four per-wheel ground heights remain unverified. Static skid tracing establishes zero initial phase (`+0xb31..+0xb34`), strict-bound phase gating, and visual skid alignment on `c3`/`c8` (`1/256` recenter fix), while the private renderer LCG remains a shared-stream discrepancy vs original fade phase (`c3` single-pixel dither deltas). Fresh native-only A1 countersteer images were recaptured from the current viewer code at exact ticks 30 and 240 (an additional tick-280 request arrived at actual tick 300, after the first collision at 289, so it was excluded). Telemetry records first skid emission at tick 214 and 108 accumulated segments at 240. The diagnostic trace is tracked at `analysis/evidence/MCR-10-PR-COUNTERSTEER.mcrtrace`. The canonical A1 stationary shadow mask (`0x74a67a716043d250`) and 44 start-grid pairs (8 models, 35 courses, 7 directions; `97.3%–100.0%` exact, mean `99.7%` in `MCR-10-START-GRID-COMPARISON.md`) match visually at start; frame-locked turning, airborne, and sloped shadows are partly verified (see `c4-shadow-bounce-dense` above and `D-10`). See the [MCR-10 QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md), [vehicle physics](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md), [course contact](../analysis/evidence/MCR-10-COURSE-CONTACT.md), [runtime comparison](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md), [drift lean and wheel effects](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md), and [start-grid comparison](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md).
+
+- **Start-grid first-update limit:** Static mode-1/5/6 setup and activation fields remain relevant to that separate branch. The authorized selector-3 C2 trace captured descriptor 1, but stopped before post-correction and first-update snapshots; the retained tick-5 state therefore does not establish original ground-contact or movement-at-start behavior. See the [start-grid evidence](../analysis/evidence/MCR-10-START-GRID-QA.md).
 
 - The final MCR-09 shadow follow-up on Draft PR #12 derives an estimated
   ground-plane axle from the captured source quad and DAT axle, retaining the
   stationary quad while preventing its height/view displacement from rotating
   around the wheel-height anchor. Static x86 establishes source XY bounds and
-  projection/placement; live height correction and moving-pose parity remain
-  unresolved. The native-only before/after replay is under ignored
+  projection/placement, including the `+0x118` correction arithmetic from
+  renderer `+0x2bc` and `+0x11c`; the fields' physical mapping and moving-pose
+  parity remain unresolved. The native-only before/after replay is under ignored
   `analysis/raw/mcr09-shadow-followup/`; its first requested tick 0 was
   captured at tick 30. An unmatched owner-supplied original screenshot includes
   trailing dark lines whose relationship to the ground quad is unverified.
@@ -69,41 +179,156 @@ eGames Mini Car Racing remains out of scope
   body-culling bug; wheel visibility parity remains open. See
   [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md).
 
-- `mcr_race_viewer --drive` provides a playable A1 scene with the canonical
-  DAT 261 vehicle. W/Up accelerates, S/Down brakes then reverses, A/Left and
-  D/Right steer, R resets, and Escape exits. Portable deterministic simulation
-  and tick-indexed replay live outside SDL and OpenGL. The RGB565 raster follows
-  the moving vehicle; body yaw, steering, wheel spin and shadow pose update
-  during the drive. The fixed-step loop keeps the observed 120 Hz update rate,
-  accepts at most 250 ms and processes up to 30 ticks per frame; longer stalls
-  are reported as wall-time loss. Replay format 2 records reset events while
-  preserving monotonic session ticks. Dynamic projection and shadow placement
-  now follow a DAT-derived axle midpoint while retaining the captured zero
-  pose, offsets and stationary footprint. The simulator uses geometry-derived
-  wheelbase/radius estimates; movement scale, camera heading offset and handling
-  coefficients remain inferred. The renderer writes zero into uncovered
-  packed RGB565 slots each frame, removing prior-pose pixels. Wheel faces use
-  a partial reconstruction of the traced per-face normal gate and
-  average-depth painter path. Only
-  forward movement has a confirmed original runtime observation. Numeric
-  original fields and handling calibration remain unresolved. Three bounded
-  runtime attempts returned no live values; the latest player-filtered
-  hardware breakpoint was installed but produced no matching driver sample.
-  A 60.79-second isolated
-  Xvfb/llvmpipe live-input run processed all 7,290 available steps with no
-  catch-up drops or frame clamps. A 60-second tick-indexed live-clock replay on
-  the local Iris Xe offscreen OpenGL context processed all 7,200 steps over
-  60.007 seconds with no drops or clamps (4.06 ms average frame). This
-  validates the GPU render path and scheduler under fixture input, not
-  displayed-window pacing or keyboard
-  response. A controlled full-clear/direct-overwrite Release comparison found
-  no material frame-time regression on the tested Xvfb window and Iris Xe
-  offscreen paths. See
-  [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
+- **MCR-10A physics & runtime findings:** Static x86 and isolated
+  `process_vm_readv` telemetry established `+0x8b8 == 120` (`FUN_0041fc50` ->
+  `FUN_00407ca0`, verified across 5,031 + 5,052 samples), the 8-model × 28-byte
+  attribute table at `0x0046c8b0` (`FUN_0044edf0`) and `FUN_0044fc20` UI metric
+  doubles (`include/mcr/simulation/vehicle_attributes.hpp`,
+  `vehicle-attributes` test), the `FUN_004201b0` driver update order, the
+  `+0x8b4` grip/slide flag (`1 = grip`, `0 = sliding`), `FUN_0040b460`
+  skid-mark emission (`FUN_00424f80`/`FUN_00425010`), and Course A1 Row 2 vs
+  Row 1 original-runtime telemetry (`analysis/scripts/analyze_mcr10_telemetry.py`).
+  The telemetry analyzer now reports observed control-change brackets: the
+  retained streams skip at least one tick in 25.5–34.1% of adjacent samples,
+  and the nominal Row 2/Row 1 turn transitions differ. Their native RMSE
+  launch/full-trace comparisons remain exploratory because applied six-tick
+  inputs are not established. A telemetry-seeded diagnostic now finds close
+  short-horizon straight-throttle position/speed agreement, but its seeded
+  Up+Left window has 0% grip agreement (22/22 samples: original grip, native
+  slide) and `0.2873` rad heading RMSE. Missing recovery/attitude/face state and
+  asynchronous input observations leave the cause unresolved; steering and
+  grip fidelity remain unverified. See [MCR-10 vehicle physics](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md),
+  [MCR-10 course contact](../analysis/evidence/MCR-10-COURSE-CONTACT.md), and
+  [MCR-10 runtime comparison](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md).
+
+- **MCR-10 start-grid and camera investigation:** Static x86 shows the pinned
+  dispatcher `FUN_0041ac40` (RVA `0x1ac40`, entry VA `0x41aec8`) routes selector
+  3 to `FUN_00422290` (RVA `0x22290`), whose call at VA `0x4224bd` passes
+  literal start descriptor 1 for driver row 0 into `FUN_0041fce0`. The
+  authorized isolated C2/resource-11 run observed selector 3 at dispatcher
+  entry and descriptor 1 at that seed call. Its call-side map reports
+  participant 0 → driver row 0 with eligible flags. This resolves the earlier
+  contradiction: `[0..7]` belongs to the distinct selector-1/5/6 path through
+  `FUN_00421f10`; selectors 7–9 copy input-dependent descriptors. The route
+  targeted Zeitfahren, though the menu event ID/result was not instrumented.
+  The runtime record and exact limits are in the
+  [start-grid evidence](../analysis/evidence/MCR-10-START-GRID-QA.md) and
+  [start data](../analysis/evidence/MCR-10-START-GRID-DATA.md).
+
+  Native `OriginalRaceMode::time_trial` now chooses slot 1 through an explicit
+  mode rule, reads each course's own DAT start record, applies the model-bound
+  `+0x80c` correction from `FUN_0040d440` (`position.xy -= extent *
+  (cos(yaw), sin(yaw))`), and initializes orientation from the selected slot.
+  Its `ground_z=slot Z`, on-ground contact, and grip startup values are native
+  simulation assumptions; the original seed-time contact fields were not
+  captured.
+  Reset and course/model changes reuse that initializer. The asset suite checks
+  35 courses × 104 models for finite corrected states, road-profile height,
+  deterministic reset, and bounded camera projection. The camera transform
+  remains reconstructed; original camera fields and full-frame parity are not
+  established by these tests.
+
+  **Gate status (2026-11-17):** slot selection, seed XYZ/yaw, model correction
+  and camera raster origin are **PASS** against the original runtime on **all 35
+  course resources** (35 of 35 from the committed script, model rows 0-7 sampled;
+  max position difference 4.95e-9, yaw 4.75e-9, extents identical at 9-digit
+  print precision, origins equal as integers; see the
+  matrix in the start-grid data note and
+  `analysis/scripts/compare_mcr10_original_matrix.py`). The selector-3 arm
+  (`0x41af88` → `FUN_00422290` on the live race coordinator) seeds descriptor 1;
+  the first-update pose matches native within float32 tolerance (the original
+  rewrites yaw as float64). Zeitfahren = selector 3 is **PASS (observed
+  chain, replicate with control id, probe-level negative)**: the Zeitfahren click at `(530,410)` leads through the
+  WndProc `0x426050` message `0x466` handler and the virtual call at `0x4279cb`
+  to `FUN_0042eb50`, whose store `mov [ecx],edx` at `0x42eee5` was observed
+  writing 3 (old 1) to the session selector (`store_address=0x255ff8`); the
+  radio index to value map is {1, 2, 3}; a replicate printed `control_id=0x438`,
+  `radio_index=2` at the store (Zeitfahren by click position and screenshot; the
+  names of indices 0 and 1, Neue Meisterschaft and Meisterschaft laden, follow the
+  screen order and are not observed). Two no-click runs (courses 15 and 30) with the
+  store probe armed never executed the store, the dialog never returned and the
+  game exited. Seed-time
+  ground/contact is **PASS**: for every course resource with a dumped capture (all 35 have at least one: 31
+  in the original batch, four re-captured under `matrix/`) `+0x7a5 = 2`,
+  `+0x8b4 = +0x8b5 = 1` and Z (`+0x7b0`) = 0 at first-update entry and exit, and
+  the static audit shows `+0x7a5` has exactly four writers storing only 0
+  (airborne) or 2 (grounded) and readers test zero versus nonzero, matching
+  native `on_ground` and `grip_state = 1`. Remaining limits:
+  image-level framing is whole-crop agreement (640x460 including HUD and car) on
+  all 35 courses (96.5 to
+  98.4 percent of pixels within 8 per channel; best wrong-course control at most
+  19.8 percent, 8-pixel shift in four directions at most 37.1 percent), not frame-locked or
+  full-image parity (the countdown lights overlay and minor 1-ramp-step
+  face-shading rounding differ; 44 in-race start pairs match at 97.3%–100.0%
+  exact in [start-grid comparison](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md)
+  and 15 `0x424278` body captures match within 0.013 px in
+  `compare_mcr10_body_captures.py`); the matrix covers seed
+  pose, extent, camera origin and seed-time contact, not driving or images. The start-grid P0 may
+  close. See the [start-grid data](../analysis/evidence/MCR-10-START-GRID-DATA.md).
+
+- **Full local verification (2026-11-17):** `cmake --preset dev`,
+  `cmake --build --preset dev`, and `ctest --preset dev --output-on-failure`
+  passed 41/41 tests; the corresponding Core commands passed
+  37/37 tests (plus Python `unittest` suites, `check_docs.py`,
+  `compare_mcr10_body_captures.py` 15/15, `compare_mcr10_original_matrix.py`
+  35/35, and `git diff --check`). The course asset test checked 29,120 generic
+  course/slot/model states and 3,640 Time Trial course/model states, camera
+  projections, and resets, and `native-race-projection-local-capture` checked
+  reconstructed canonical A1 ground-shadow pixel parity (539 pixels, FNV-1a
+  `0x74a67a716043d250`) and all 8 models (`0..7`). See
+  the [QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md) for the current
+  fidelity boundary.
 
 - The native SDL3/OpenGL vehicle viewer covers all 104 known vehicle
   resources. Vehicle fidelity boundaries are recorded in
   [COMPARISON.md](COMPARISON.md).
+
+- **Course-4 ramp + booster jump (2026-11-18, MCR-10 cases 4/5 verified):**
+  the dedicated jump on course 4 (A5) — three green booster records on the
+  east-hill ramp face 28 pushing along the ramp tangent, a crest-cap lip at
+  z 0.5 — is captured and replayable
+  (`analysis/qa_harness/scenarios/c4_ramp_booster_jump.json`, retained
+  original under ignored `analysis/raw/qa-harness/c4-ramp-jump/`). The
+  official `compare` MATCHes raw pose, kinematics, `pos_z`, `vel_z`
+  (car+0x748) and the booster push counter over takeoff (tick 735), the
+  151-tick flight, landing (tick 887) and 510 post-touchdown ticks. The
+  one divergence the baseline exposed was original-derived and fixed: the
+  self-centering yaw snap `0x408982..0x408a50` is gated only on the latched
+  steering target `+0x8a8` and smoothed steering `+0x894` being zero (no
+  airborne/speed gate in x86), so it runs while airborne after touchdown;
+  the native's extra `airborne_flag` gate froze the yaw one grid step in.
+  The fix models the target latch of `FUN_0040d2b0` (stored every 6-tick
+  call regardless of contact) and also resolved the bridge round trip's
+  former tick-5639 divergence. The QA telemetry record moved to semantics
+  version 2 (push counter `car+0xa54`; `vel_z` reads `car+0x748`), with the
+  compare gating the new channels on the manifest version. See
+  [course-4 jump evidence](../analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md).
+
+- **Course-4 manual bounce (2026-11-19, MCR-10 c4_bounce_replay):** the
+  owner-reproduced huge bounce (deck touch at tick 2556, peak z 1.83 at
+  2669-2671, landing at 2804) is captured
+  (`analysis/qa_harness/scenarios/c4_bounce_replay.json`, 58 spans, 2820
+  ticks; retained original/compare under ignored
+  `analysis/raw/qa-harness/c4-bounce/`). The scenario fixture is verified
+  against the owner's recorded trace (all 27 checkpoint digests replay
+  bit-exact), and the input-latch phase is **excluded** as the divergence
+  cause with instrument evidence: the original polls input on the same
+  6-tick grid the native latches, the shim-injected masks match, the first
+  mid-grid sliding turn matches to ~1e-6, and a new 512-byte v2 telemetry
+  record streams the driver's movement/slope inputs (`car+0x8ac` etc.),
+  which are bit-equal to the native's at the first divergence tick (823).
+  Every movement block of `FUN_00408590` was re-verified term-by-term
+  against the x86. **OPEN:** the first full-grip *turning* tick on the ramp
+  carries a `-4.17e-4` per-tick speed residual (~6% of the slope-force
+  term) with every streamed input bit-equal; the booster's 2-tick arming
+  delay and the tick-2804 landing difference are downstream of it. Next
+  lever: a mid-function shim hook streaming `[esp+0x40]` (the slope force)
+  at `0x408ee0`. The off-map black-frame background (the native shows 42%
+  black at tick 2670 where the original repeats terrain) is not yet
+  addressed; the tile blitter `FUN_0044bd80` was decoded (clamped rows,
+  per-row populated cell ranges, no wrap at the blit layer) so the
+  repetition originates in the caller's camera math, untraced. See
+  [course-4 bounce evidence](../analysis/evidence/MCR-10-COURSE-4-BOUNCE.md).
 - `mcr_track_viewer` opens in the camera-aligned raster composed from DAT course
   tiles, using the observed camera for A1-A3 and a tile-coverage navigation
   start for other resources. Press `V` to open the inferred textured,
@@ -236,42 +461,33 @@ eGames Mini Car Racing remains out of scope
 
 ## Next implementation milestone
 
-The MCR-09 follow-up is in Draft pending the owner's manual test on Arch Linux
-with the Intel Iris Xe. The Release geometry-coherence fixture checks straight
-acceleration, both turn directions, steering release, a sustained turn and
-reset. The renderer regression alternates poses with shadow both disabled and
-enabled. The canonical DAT test exercises the traced per-face normal gate and
-average-depth painter at nine stationary headings from 0° through 360°; it
-counts only wheel groups that own at least 40 logical pixels, and the 90° and
-270° samples require one substantial group per axle. A separate 1,086-tick
-native circle reaches 360.025° but leaves the A1 road. The old 20° three-group
-result came from treating raw DAT byte +31 as a runtime marker; the corrected
-marker restores the body, and the native sweep now has at most two substantial
-wheel regions. At end-on 45° and 225°, each group still owns a few pixels;
-the zoomed native crops show no complete tire discs, but no matched original
-end-on image is available. The owner-mask heuristic does not establish
-actual-game visibility. The original side capture follows a separate 40-second Up+Left
-input and has no matching heading or camera sample. The cropped comparison
-shows differences in body silhouette, scale, perspective, shading, shadow and
-detail. No fixed-position original 360° capture exists. The A1 visibility mask
-clips the wheels at one 80.08° off-road sample. A
-Release A/B comparison measured
-full-clear/direct-write means of 17.51/17.74 and 17.34/17.27 ms per frame in
-Xvfb's virtual X11 window
-at 640×460/1280×800, and 5.93/5.33 and 5.38/5.48 ms in Iris Xe offscreen
-OpenGL. The virtual-window run uses llvmpipe and a 60 Hz fallback; neither path
-measures the owner's physical display or keyboard response. Three bounded
-original-runtime attempts returned no live driver or camera values; keep
-movement coefficients explicitly inferred. The maximum-steer full-turn replay
-is a wheel-visibility diagnostic and leaves the A1 road, so curve following
-remains part of the owner's review. The owner should run the Release
-build for 60–120 seconds and visually review tire visibility, both turns,
-steering release, reverse, camera following, shadow attachment and reset before
-recommending merge. MCR-10 owns ground contact, barriers, collision, lap and
-race rules. MCR-08 remains complete for its static A1 scope; original per-face
-lighting, visibility and full-frame parity remain open. See
-[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11)
-and [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
+MCR-10 remains **Draft** (PR #13, `mcr-10a-dynamics-foundation`, head
+`18486d2`, plus a documentation-only commit) and is the active milestone. MCR-09 is merged as PR #12; its
+owner-review notes remain in [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md)
+and are not the current gate.
+
+Next work, in priority order:
+
+1. Close the remaining physics residuals: the course-24 reverse-phase drift
+   from tick 223 and the course-4 bounce post-death window from tick 2803
+   (dead-car physics), plus the off-map background repetition in that window.
+2. Extend collision coverage beyond barriers: obstacles, high speed and
+   height-aware cases.
+3. Reduce the visual approximations: explosion renderer, lamp sprite,
+   `LAP`/colon sprites, status bar, banner mapping, minimap marker pixel
+   compare, and the D-10 mid-flight shadow-edge residual.
+4. Extend cross-course/model captures: Time Trial lap total beyond course 0,
+   glue on a second record, second model/variant for the course-4 jump,
+   theme-1/9 dust kinds, and snow/water off-road tables.
+5. Keep the dated, cumulative record in [MCR-10-HISTORY.md](MCR-10-HISTORY.md)
+   and the PR description additive; do not replace earlier evidence with a
+   newer screenshot.
+
+The owner manual test remains: run the Release live-drive build for 60–120
+seconds and review tire visibility, both turns, steering release, reverse,
+camera following, shadow attachment and reset. The MCR-09 static A1 scope and
+its unresolved per-face lighting/full-frame parity remain historical; see
+[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11).
 
 ## Open questions
 
@@ -287,6 +503,9 @@ and [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 - What are the original controlled driver's position/velocity units and the
   live values of `+0x8b8` and the other confirmed-width fields, and how do they
   map to the DAT raster camera?
+- How are per-wheel skid pattern bytes initialized and carried across line
+  calls, and which live span table, backing buffer, colors, randomized lifetime
+  and fade rules govern the original skid compositor?
 - What original input-slot defaults, braking/reverse transition, steering
   response, wheel angles and moving-shadow rules should replace the current
   native approximations?
@@ -299,20 +518,37 @@ cmake --preset core && cmake --build --preset core && ctest --preset core --outp
 python3 analysis/scripts/check_docs.py
 build/dev/mcr_race_viewer
 build/dev/mcr_race_viewer --drive --course 0 --model 2 --variant 8
-build/dev/mcr_race_viewer --drive --record-trace /tmp/a1-drive.mcrtrace
-build/dev/mcr_vehicle_replay /tmp/a1-drive.mcrtrace
+# course-4 ramp + booster jump (owner manual test: drive east, take the
+# northeast curve, then west over the ramp boosters and jump):
+build/dev/mcr_race_viewer --drive --course 4 --model 2 --variant 8
+# differential re-check against the retained course-4 original capture:
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --original-run analysis/raw/qa-harness/c4-ramp-jump/original \
+  --out-dir analysis/raw/qa-harness/c4-ramp-jump/compare-recheck
+# current-head focused rechecks (no Wine re-run):
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --original-run analysis/raw/qa-harness/c3-drift-lean/original \
+  --out-dir analysis/raw/qa-harness/c3-drift-lean/compare-final
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --original-run analysis/raw/qa-harness/bridge-c10 \
+  --out-dir analysis/raw/qa-harness/bridge-c10/compare-final
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --original-run analysis/raw/qa-harness/c27-volcanic-ground/original \
+  --out-dir analysis/raw/qa-harness/c27-volcanic-ground/compare-final
+# full phase chronology and preserved screenshots:
+# docs/MCR-10-HISTORY.md
+build/dev/mcr_race_viewer --drive --record-original-trace /tmp/a1-original-drive.mcrtrace
+build/dev/mcr_race_viewer --drive --original-drive-replay /tmp/a1-original-drive.mcrtrace
+build/dev/mcr_race_viewer --drive --original-drive-live-replay /tmp/a1-original-drive.mcrtrace
+build/dev/mcr_race_viewer --legacy-drive --legacy-record-trace /tmp/a1-legacy-drive.mcrtrace
+build/dev/mcr_race_viewer --legacy-drive --legacy-drive-replay /tmp/a1-legacy-drive.mcrtrace
 cmake --preset release
-cmake --build --preset release --target mcr_race_viewer mcr_vehicle_replay
+cmake --build --preset release --target mcr_race_viewer
 build/release/mcr_race_viewer --drive --course 0 --model 2 --variant 8 \
-  --size 640 460 --drive-diagnostics \
-  --drive-diagnostic-trace /tmp/mcr09-iris-live.csv
-build/release/mcr_race_viewer --drive --drive-replay \
-  tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics
-build/release/mcr_race_viewer --drive --drive-replay \
-  tests/fixtures/mcr09-drive-coherence.mcrtrace --size 640 460 --drive-diagnostics
-SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=0 \
-  build/release/mcr_race_viewer --drive --drive-live-replay \
-  tests/fixtures/mcr09-drive-60s.mcrtrace --size 640 460 --drive-diagnostics
+  --record-original-trace /tmp/a1-release-original.mcrtrace \
+  --drive-diagnostics --drive-diagnostic-trace /tmp/mcr10-original-live.csv
+build/release/mcr_race_viewer --drive --original-drive-replay \
+  /tmp/a1-release-original.mcrtrace --drive-diagnostics
 ```
 
 The race viewer uses the local DAT and pinned executable paths by default;

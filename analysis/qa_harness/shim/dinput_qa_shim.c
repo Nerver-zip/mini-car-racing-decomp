@@ -69,6 +69,8 @@ typedef char* LPSTR;
 #define OFF_COORD_PARTICIPANTS   0x41000U
 #define OFF_COORD_COUNTDOWN      0x41078U
 #define OFF_COORD_COURSE_ID      0x414B0U
+#define OFF_COORD_LAP_TOTAL      0x41420U
+#define OFF_CAR_LAP_TOTAL        0x00AC8U
 
 #define OFF_DDRAW_CAM_X          0x003D8U
 #define OFF_DDRAW_CAM_Y          0x003E8U
@@ -78,7 +80,10 @@ typedef char* LPSTR;
 #define OFF_CAR_POS_Z            0x00708U
 #define OFF_CAR_VEL_X            0x00710U
 #define OFF_CAR_VEL_Y            0x00718U
-#define OFF_CAR_VEL_Z            0x00720U
+/* The +0x710/+0x718/+0x720 triple carries decaying seed values; the motion
+ * vertical velocity (gravity 0x408dbb, landing transform 0x40a439) is
+ * +0x748. */
+#define OFF_CAR_VEL_Z            0x00748U
 #define OFF_CAR_SPEED            0x00730U
 #define OFF_CAR_PLANAR_VX        0x00738U
 #define OFF_CAR_PLANAR_VY        0x00740U
@@ -105,8 +110,37 @@ typedef char* LPSTR;
 #define OFF_CAR_GRIP_STATE       0x008B4U
 #define OFF_CAR_GRIP_PREV        0x008B5U
 #define OFF_CAR_INV_HZ           0x008B8U
+#define OFF_CAR_BOOSTER_TIMER    0x00874U
+#define OFF_CAR_BOOST_PUSH_TICKS 0x00A54U
+/* v2 diagnostic movement/slope inputs (qa_telemetry.h). */
+#define OFF_CAR_SLOPE_MAG        0x008ACU
+#define OFF_CAR_SLOPE_AZ         0x008B0U
+#define OFF_CAR_GRAVITY_F        0x008C0U
+#define OFF_CAR_MASS_F           0x008BCU
+#define OFF_CAR_BASE_ACCEL       0x00868U
+#define OFF_CAR_LAT_THRESHOLD    0x00860U
+#define OFF_CAR_K_DRAG           0x00850U
+#define OFF_CAR_K_ROLL           0x00858U
+#define OFF_CAR_TOP_SPEED2       0x00848U
+#define OFF_CAR_STEER_SENS       0x0086CU
+#define OFF_CAR_NOMINAL          0x00AA8U
+#define OFF_CAR_DT_SCALE         0x008A4U
+#define OFF_CAR_MINI_PUSH_AMP    0x00870U
+#define OFF_CAR_SLIP_RATIO       0x00A00U
+#define OFF_CAR_LAT_ACCEL        0x00B88U
+#define OFF_CAR_WALL_DRAG_TIMER  0x008F8U
+#define OFF_CAR_SURFACE_INDEX    0x007C8U
+#define OFF_CAR_SKID_MODE        0x00970U
+#define OFF_CAR_SKID_COUNTER     0x00978U
+#define OFF_CAR_OIL_SPIN_ACTIVE  0x00888U
+#define OFF_CAR_OIL_SPIN_TIMER   0x00890U
+#define OFF_CAR_MAX_HEALTH       0x00904U
+#define OFF_CAR_HEALTH           0x00908U
+#define OFF_CAR_COMPLETED_LAPS   0x00AC4U
 #define OFF_CAR_CROSSED_START    0x00AD1U
+#define OFF_CAR_RACE_TICKS       0x00AE8U
 #define OFF_CAR_SKID_PHASES      0x00B31U
+#define OFF_CAR_CURRENT_LAYER    0x00B60U
 #define OFF_CAR_GROUND_FACE_IDX  0x00B64U
 #define OFF_CAR_THROT_TARGET     0x00B78U
 
@@ -116,6 +150,9 @@ typedef char* LPSTR;
 #define TARGET_GET_CLOCK_MS  0x00426D30U
 #define TARGET_SCENE_UNLOCK  0x00441680U
 #define TARGET_INPUT_POLL    0x00447F50U
+/* x87 cos/sin/st helper entries called from FUN_00408590. */
+#define TARGET_TRIG_COS      0x00452800U
+#define TARGET_TRIG_SQRT     0x004528B0U
 
 typedef struct MSG_MIN {
     HWND hwnd;
@@ -321,6 +358,8 @@ static char* append_i32(char* p, int32_t v) {
 #define QA_CONFIG_PATH     "C:\\qa-io\\config.txt"
 #define QA_LOG_PATH        "C:\\qa-io\\shim.log"
 #define QA_TELEM_PATH      "C:\\qa-io\\telemetry.bin"
+#define QA_SF_TRACE_TMP    "C:\\qa-io\\sf_trace.tmp"
+#define QA_SF_TRACE_PATH   "C:\\qa-io\\sf_trace.txt"
 #define QA_STEP_STATE_TMP  "C:\\qa-io\\step_state.tmp"
 #define QA_STEP_STATE_PATH "C:\\qa-io\\step_state.txt"
 #define QA_STEP_CMD_PATH   "C:\\qa-io\\step_cmd.txt"
@@ -433,6 +472,148 @@ static void write_text_atomic(const char* tmp_path, const char* final_path, cons
     FlushFileBuffers(h);
     CloseHandle(h);
     MoveFileExA(tmp_path, final_path, MOVEFILE_REPLACE_EXISTING);
+}
+
+/* MCR-10 c4-bounce diagnosis: slope-force capture globals, written by the
+ * minimal all-proven trampoline (hook_lat_cos_minimal) at the lateral-block
+ * cos call 0x408e43 and drained by flush_hook_capture_rows into
+ * qa-io/sf_trace.txt from the telemetry-stream context. The velx/vely/grip
+ * columns stay zero with this trampoline (it performs no ESI derefs); the
+ * column layout is kept for the trace parser. */
+
+static uint32_t g_cap_seen = 0U;
+static uint32_t g_cap_call_seq = 0U;
+static uint32_t g_cap_sim_tick = 0U;
+static uint32_t g_cap_sf_lo = 0U, g_cap_sf_hi = 0U;
+static uint32_t g_cap_delta_lo = 0U, g_cap_delta_hi = 0U;
+static uint32_t g_cap_velx_lo = 0U, g_cap_velx_hi = 0U;
+static uint32_t g_cap_vely_lo = 0U, g_cap_vely_hi = 0U;
+static uint32_t g_cap_grip = 0U;
+
+/* Called directly from the naked trampoline after the capture globals are
+ * filled: copies one row into the in-memory ring. Integer operations only
+ * (no file I/O, no x87) so it is safe from the mid-coordinator stack
+ * context. The rows are flushed to qa-io/sf_trace.txt from
+ * append_telemetry_record, whose per-frame context is the proven-safe one
+ * used by the telemetry stream itself.
+ * SIZE NOTE: the ring is ONE row, not 4096. The fire rate is at most one
+ * per driver-update tick and append_telemetry_record drains per tick, so
+ * one row of headroom suffices - and a large zero-fill array grew the DLL
+ * .data VirtualSize from 0x1054CC to 0x1320E0, which correlates with
+ * pre-race menu-phase hangs (the envctl build with the smaller image
+ * succeeds minutes apart under identical conditions). */
+#define SF_PENDING_FIELDS 11U
+#define SF_PENDING_MAX 2U
+static uint32_t g_sf_pending[SF_PENDING_MAX * SF_PENDING_FIELDS];
+static uint32_t g_sf_pending_count = 0U;
+static uint32_t g_sf_pending_dropped = 0U;
+static HANDLE g_sf_trace_handle = INVALID_HANDLE_VALUE;
+
+static void flush_hook_capture_rows(void) {
+    /* The minimal trampoline writes the g_cap_* globals directly; drain
+     * one row per fire into the pending ring, then flush the ring. */
+    if (g_cap_seen) {
+        g_cap_seen = 0U;
+        if (g_sf_pending_count < SF_PENDING_MAX) {
+            uint32_t* row = &g_sf_pending[g_sf_pending_count * SF_PENDING_FIELDS];
+            row[0] = g_cap_sim_tick;
+            row[1] = g_cap_call_seq;
+            row[2] = g_cap_sf_lo;
+            row[3] = g_cap_sf_hi;
+            row[4] = g_cap_delta_lo;
+            row[5] = g_cap_delta_hi;
+            row[6] = g_cap_velx_lo;
+            row[7] = g_cap_velx_hi;
+            row[8] = g_cap_vely_lo;
+            row[9] = g_cap_vely_hi;
+            row[10] = g_cap_grip;
+            ++g_sf_pending_count;
+        } else {
+            g_sf_pending_dropped = 1U;
+        }
+    }
+    if (g_sf_pending_count == 0U) return;
+    static char buf[128U * 24U];
+    char* p = buf;
+    const uint32_t n = (g_sf_pending_count < 24U)
+        ? g_sf_pending_count : 24U;
+    for (uint32_t i = 0U; i < n; ++i) {
+        const uint32_t* r = &g_sf_pending[i * SF_PENDING_FIELDS];
+        p = append_str(p, "SF,");
+        p = append_u32(p, r[0]);
+        *p++ = ',';
+        p = append_u32(p, r[1]);
+        *p++ = ',';
+        p = append_hex32(p, r[3]);
+        p = append_hex32(p, r[2]);
+        *p++ = ',';
+        p = append_hex32(p, r[5]);
+        p = append_hex32(p, r[4]);
+        *p++ = ',';
+        p = append_hex32(p, r[7]);
+        p = append_hex32(p, r[6]);
+        *p++ = ',';
+        p = append_hex32(p, r[9]);
+        p = append_hex32(p, r[8]);
+        *p++ = ',';
+        p = append_u32(p, r[10]);
+        *p++ = '\n';
+    }
+    if (g_sf_pending_dropped) {
+        p = append_str(p, "DROPPED\n");
+        g_sf_pending_dropped = 0U;
+    }
+    /* Keep any rows beyond this batch pending for the next frame. */
+    for (uint32_t i = n; i < g_sf_pending_count; ++i) {
+        uint32_t* dst = &g_sf_pending[(i - n) * SF_PENDING_FIELDS];
+        const uint32_t* src = &g_sf_pending[i * SF_PENDING_FIELDS];
+        for (uint32_t k = 0U; k < SF_PENDING_FIELDS; ++k) dst[k] = src[k];
+    }
+    g_sf_pending_count -= n;
+    if (g_sf_trace_handle == INVALID_HANDLE_VALUE) {
+        g_sf_trace_handle = CreateFileA(
+            QA_SF_TRACE_PATH, GENERIC_WRITE, FILE_SHARE_READ,
+            0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    }
+    if (g_sf_trace_handle != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(g_sf_trace_handle, buf, (DWORD)(p - buf), &written, 0);
+        FlushFileBuffers(g_sf_trace_handle);
+    }
+}
+
+/* MCR-10 c4-bounce diagnosis: the minimal all-proven capture trampoline at
+ * the lateral-block cos callsite 0x408e43. Every component is individually
+ * validated by a bit-identical capture arm:
+ *   - site 0x408e43 patched with a pushad/push-ret body: ctrl2;
+ *   - the four stack reads [esp+0x64/0x68/0x3c/0x40]: ctrl5 (these map to
+ *     the caller's slope-force [esp+0x40] pair and delta [esp+0x18] pair);
+ *   - writes into the late .data capture globals: ctrl4.
+ * No ESI derefs (ctrl6 hangs with them), no C calls from the trampoline,
+ * no VEH/int3 (four VEH builds hung in the menus while the known-good
+ * image succeeded 2/2 - the VEH route is abandoned in this environment).
+ * The flush reads the globals from append_telemetry_record's per-frame
+ * context, the proven telemetry-stream path. */
+__attribute__((unused)) __declspec(naked) static void hook_lat_cos_minimal(void) {
+    __asm {
+        pushad
+        mov  eax, dword ptr [esp+0x64]        ; caller [esp+0x40] slope force low
+        mov  g_cap_sf_lo, eax
+        mov  eax, dword ptr [esp+0x68]        ; slope force high
+        mov  g_cap_sf_hi, eax
+        mov  eax, dword ptr [esp+0x3c]        ; caller [esp+0x18] delta low
+        mov  g_cap_delta_lo, eax
+        mov  eax, dword ptr [esp+0x40]        ; delta high
+        mov  g_cap_delta_hi, eax
+        mov  eax, dword ptr g_sim_ticks
+        mov  g_cap_sim_tick, eax
+        mov  eax, dword ptr g_call_seq
+        mov  g_cap_call_seq, eax
+        mov  dword ptr g_cap_seen, 1
+        popad
+        push 0x452800                        ; real cos(st0) helper (absolute)
+        ret                                  ; tail-jump; caller retaddr stays for cos
+    }
 }
 
 static uint32_t ms_for_tick(uint32_t tick) {
@@ -643,6 +824,9 @@ static const HookSite g_hook_sites[] = {
     { "loop_rend",  0x0041F24FU, TARGET_LOOP_RENDER,  (void*)hook_loop_render },
     { "clk_fps",    0x0041F331U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
     { "scn_unlk",   0x004218C8U, TARGET_SCENE_UNLOCK, (void*)hook_scene_unlock },
+    /* MCR-10 c4-bounce sf capture: the minimal all-proven trampoline at
+     * the lateral-block cos call. */
+    { "lat_cos",    0x00408E43U, TARGET_TRIG_COS,      (void*)hook_lat_cos_minimal },
 };
 
 static int install_hooks_fail_closed(void) {
@@ -694,13 +878,16 @@ static int install_hooks_fail_closed(void) {
     }
 
     g_hooks_installed = 1;
-    write_log_line("INFO installed 15 verified QA hooks on canonical AsphaltDuell.exe");
+    write_log_line("INFO installed 16 verified QA hooks on canonical AsphaltDuell.exe");
     return 1;
 }
 
 static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val, int frozen_flag, uint8_t mask) {
     QaTelemetryRecord rec;
     memset(&rec, 0, sizeof(rec));
+    /* MCR-10 c4-bounce sf trace: flush pending mid-function capture rows
+     * through the proven per-frame file path. */
+    flush_hook_capture_rows();
     rec.magic = QA_TELEM_MAGIC;
     rec.version = QA_TELEM_VERSION;
     rec.game_tick = rd_u32(coord, OFF_COORD_TICK);
@@ -757,6 +944,54 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
     }
     rec.sim_tick_index = sim_tick_val;
     rec.call_seq = g_call_seq;
+    rec.current_health = rd_i32(car, OFF_CAR_HEALTH);
+    rec.driver_race_ticks = rd_i32(car, OFF_CAR_RACE_TICKS);
+    {
+        int32_t laps = rd_i32(car, OFF_CAR_COMPLETED_LAPS);
+        int32_t layer = rd_i32(car, OFF_CAR_CURRENT_LAYER);
+        int32_t btimer = rd_i32(car, OFF_CAR_BOOSTER_TIMER);
+        int32_t mhealth = rd_i32(car, OFF_CAR_MAX_HEALTH);
+        int32_t otimer = rd_i32(car, OFF_CAR_OIL_SPIN_TIMER);
+        rec.completed_laps = (uint8_t)(laps < 0 ? 0 : (laps > 255 ? 255 : laps));
+        rec.oil_spin_active = rd_u8(car, OFF_CAR_OIL_SPIN_ACTIVE);
+        rec.crossed_start = rd_u8(car, OFF_CAR_CROSSED_START);
+        rec.current_layer = (int8_t)(layer < -128 ? -128 : (layer > 127 ? 127 : layer));
+        rec.booster_timer = (int16_t)(btimer < -32768 ? -32768 : (btimer > 32767 ? 32767 : btimer));
+        rec.max_health = (int16_t)(mhealth < -32768 ? -32768 : (mhealth > 32767 ? 32767 : mhealth));
+        rec.oil_spin_timer = (int16_t)(otimer < -32768 ? -32768 : (otimer > 32767 ? 32767 : otimer));
+        /* Driver lap total copy +0xac8 (reserved0). The former coordinator
+         * lap total (+0x41420) slot now carries the green/red arrow booster
+         * push counter +0xa54 (see qa_telemetry.h). */
+        {
+            const int32_t car_laps = rd_i32(car, OFF_CAR_LAP_TOTAL);
+            const int32_t push_ticks = rd_i32(car, OFF_CAR_BOOST_PUSH_TICKS);
+            rec.reserved0 = (uint8_t)(car_laps < 0 ? 0 : (car_laps > 255 ? 255 : car_laps));
+            rec.push_ticks = (int16_t)(push_ticks < -32768 ? -32768 : (push_ticks > 32767 ? 32767 : push_ticks));
+        }
+    }
+
+    /* v2 diagnostic channels (qa_telemetry.h): the exact per-tick movement
+     * inputs FUN_00408590 reads. */
+    rec.slope_magnitude = rd_f32(car, OFF_CAR_SLOPE_MAG);
+    rec.slope_azimuth = rd_f32(car, OFF_CAR_SLOPE_AZ);
+    rec.gravity_factor = rd_f32(car, OFF_CAR_GRAVITY_F);
+    rec.mass_factor = rd_f32(car, OFF_CAR_MASS_F);
+    rec.base_accel_f = rd_f32(car, OFF_CAR_BASE_ACCEL);
+    rec.lat_threshold_f = rd_f32(car, OFF_CAR_LAT_THRESHOLD);
+    rec.k_drag_f = rd_f32(car, OFF_CAR_K_DRAG);
+    rec.k_roll_f = rd_f32(car, OFF_CAR_K_ROLL);
+    rec.top_speed_f = rd_f32(car, OFF_CAR_TOP_SPEED2);
+    rec.steer_sens_f = rd_f32(car, OFF_CAR_STEER_SENS);
+    rec.nominal_f = rd_f32(car, OFF_CAR_NOMINAL);
+    rec.dt_scale_f = rd_f32(car, OFF_CAR_DT_SCALE);
+    rec.mini_push_amp = rd_f32(car, OFF_CAR_MINI_PUSH_AMP);
+    rec.slip_ratio_f = rd_f32(car, OFF_CAR_SLIP_RATIO);
+    rec.lat_accel_f = rd_f32(car, OFF_CAR_LAT_ACCEL);
+    rec.wall_drag_timer = rd_f32(car, OFF_CAR_WALL_DRAG_TIMER);
+    rec.surface_index = rd_i32(car, OFF_CAR_SURFACE_INDEX);
+    rec.mini_push_counter = rd_i32(car, OFF_CAR_BOOSTER_TIMER);
+    rec.skid_mode = rd_i32(car, OFF_CAR_SKID_MODE);
+    rec.skid_counter = rd_i32(car, OFF_CAR_SKID_COUNTER);
 
     uint16_t flags = 0U;
     if (frozen_flag) flags |= QA_FLAG_COUNTDOWN_FROZEN;

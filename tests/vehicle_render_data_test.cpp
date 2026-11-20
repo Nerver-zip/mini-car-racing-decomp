@@ -178,6 +178,18 @@ int main() {
                     mcr::render::PinnedWheelTextureErrorCode::invalid_descriptor,
                 "embedded wheel material rejects palette indexes outside its table");
 
+    const auto fallback_noise = mcr::render::fallback_smoke_noise_table();
+    ok &= check(fallback_noise.size() == 8192U &&
+                    std::all_of(fallback_noise.begin(), fallback_noise.end(),
+                                [](std::uint8_t v) { return v == 128U; }),
+                "fallback smoke noise table provides deterministic uniform 128 entries");
+    const auto missing_noise =
+        mcr::render::load_pinned_smoke_noise_table("nonexistent-asphalt-duell.exe");
+    ok &= check(std::holds_alternative<mcr::render::PinnedWheelTextureError>(missing_noise) &&
+                    std::get<mcr::render::PinnedWheelTextureError>(missing_noise).code ==
+                        mcr::render::PinnedWheelTextureErrorCode::cannot_open,
+                "pinned smoke noise loader rejects missing executable paths cleanly");
+
     auto encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0});
     const auto decoded = mcr::formats::decode_asphalt_duell_mesh_payload(encoded);
     ok &= check(std::holds_alternative<mcr::formats::AsphaltDuellMeshPayloadView>(decoded),
@@ -435,7 +447,7 @@ int main() {
     race_payload.vertices_offset = 40U;
     const auto prepared_race_vertices =
         mcr::render::prepare_native_race_body_source_vertices(
-            race_payload, 31);
+            race_payload, 0);
     if (const auto* prepared = std::get_if<
             mcr::render::NativeRaceBodyPreparedVertices>(
                 &prepared_race_vertices)) {
@@ -446,10 +458,28 @@ int main() {
                         prepared->vertices[0].y == 138 &&
                         prepared->vertices[1].y == 238 &&
                         prepared->vertices[0].z == 31,
-                    "mode-1 race preparation derives the Y shift from header words 2/3 and uses an explicit Z baseline");
+                    "mode-1 race preparation derives the Y shift from header words 2/3 and caps the Z minimum with the wheel-ring records");
     } else {
         ok &= check(false,
                     "mode-1 race preparation accepts a valid source table");
+    }
+    {
+        // Model-6-like body whose lowest vertex is below the wheel-ring floor:
+        // the Z translation is -(min - ref) and the +0x2e0 argument shifts it.
+        std::vector<std::byte> low_bytes;
+        for (const auto word : race_header) append_u32(low_bytes, word);
+        append_vertex(low_bytes, 0, 0, -172);
+        append_vertex(low_bytes, 0, 0, 40);
+        mcr::formats::AsphaltDuellMeshPayloadView low = race_payload;
+        low.encoded = low_bytes;
+        low.vertex_count = 2U;
+        const auto flat = mcr::render::prepare_native_race_body_source_vertices(low, 0);
+        const auto shifted = mcr::render::prepare_native_race_body_source_vertices(low, -89);
+        const auto* a = std::get_if<mcr::render::NativeRaceBodyPreparedVertices>(&flat);
+        const auto* b = std::get_if<mcr::render::NativeRaceBodyPreparedVertices>(&shifted);
+        ok &= check(a != nullptr && b != nullptr && a->translation.z == 172 &&
+                        b->translation.z == 83 && a->vertices[0].z == 0,
+                    "race preparation applies -(min(body,0) - reference) to body Z");
     }
     const auto race_vertices_without_third_correction =
         mcr::render::prepare_native_race_body_source_vertices(
@@ -774,6 +804,331 @@ int main() {
                     pixels[0] == 0x7befU && pixels[1] == 0xffffU &&
                     pixels[4] == 0x7befU && pixels[5] == 0xffffU,
                     "ground shadow halves RGB565 only in unmasked spans");
+    }
+
+    {
+        mcr::render::NativeVisibilityRuns clear_rows;
+        clear_rows.rows.resize(8U);
+        for (auto& row : clear_rows.rows) row = {{-32, 64, 0U}};
+
+        const auto horizontal = mcr::render::rasterize_native_skid_line(
+            {2, 3}, {6, 3}, 1U, clear_rows, 0, 0x6U);
+        const auto* horizontal_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&horizontal);
+        ok &= check(horizontal_line && horizontal_line->records.size() == 2U &&
+                        horizontal_line->records[0].x == 2 &&
+                        horizontal_line->records[0].y == 3 &&
+                        horizontal_line->records[0].mask == 0x0fU &&
+                        horizontal_line->records[1].x == 4 &&
+                        horizontal_line->records[1].y == 3 &&
+                        horizontal_line->endpoint.x == 6 &&
+                        horizontal_line->endpoint.y == 3 &&
+                        horizontal_line->pattern_state == 1U,
+                    "original skid raster walks horizontal major axis and toggles per sample");
+
+        const auto zero_initial_phase = mcr::render::rasterize_native_skid_line(
+            {2, 3}, {6, 3}, 0U, clear_rows, 0, 0x6U);
+        const auto* zero_phase_line = std::get_if<mcr::render::NativeSkidRasterLine>(
+            &zero_initial_phase);
+        ok &= check(zero_phase_line && zero_phase_line->records.size() == 2U &&
+                        zero_phase_line->records[0].x == 3 &&
+                        zero_phase_line->records[1].x == 5 &&
+                        zero_phase_line->pattern_state == 0U,
+                    "zero-initialized original wheel phase skips the first sample and alternates subsequent samples");
+
+        const auto diagonal = mcr::render::rasterize_native_skid_line(
+            {0, 0}, {4, 2}, 1U, clear_rows, 0, 0x6U);
+        const auto* diagonal_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&diagonal);
+        ok &= check(diagonal_line && diagonal_line->records.size() == 2U &&
+                        diagonal_line->records[0].x == 0 &&
+                        diagonal_line->records[0].y == 0 &&
+                        diagonal_line->records[1].x == 2 &&
+                        diagonal_line->records[1].y == 1 &&
+                        diagonal_line->endpoint.x == 4 &&
+                        diagonal_line->endpoint.y == 2,
+                    "original skid raster rounds a signed 16.16 minor axis with half bias");
+
+        const auto reverse_diagonal = mcr::render::rasterize_native_skid_line(
+            {4, 2}, {0, 0}, 1U, clear_rows, 0, 0x6U);
+        const auto* reverse_diagonal_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&reverse_diagonal);
+        ok &= check(reverse_diagonal_line &&
+                        reverse_diagonal_line->records.size() == 2U &&
+                        reverse_diagonal_line->records[0].x == 4 &&
+                        reverse_diagonal_line->records[0].y == 2 &&
+                        reverse_diagonal_line->records[1].x == 2 &&
+                        reverse_diagonal_line->records[1].y == 1 &&
+                        reverse_diagonal_line->endpoint.x == 0 &&
+                        reverse_diagonal_line->endpoint.y == 0,
+                    "original skid raster preserves signed division and reverse rounding");
+
+        const auto vertical = mcr::render::rasterize_native_skid_line(
+            {3, 0}, {3, 4}, 1U, clear_rows, 0, 0x6U);
+        const auto* vertical_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&vertical);
+        ok &= check(vertical_line && vertical_line->records.size() == 2U &&
+                        vertical_line->records[0].x == 3 &&
+                        vertical_line->records[0].y == 0 &&
+                        vertical_line->records[1].x == 3 &&
+                        vertical_line->records[1].y == 2 &&
+                        vertical_line->endpoint.x == 3 &&
+                        vertical_line->endpoint.y == 4,
+                    "original skid raster handles vertical major-axis lines");
+
+        mcr::render::NativeVisibilityRuns masked_rows;
+        masked_rows.rows = {
+            {{0, 0, 1U}, {2, 2, 0U}},
+            {{0, 2, 2U}},
+        };
+        const auto masked = mcr::render::rasterize_native_skid_line(
+            {0, 0}, {1, 0}, 1U, masked_rows, 0, 0x6U);
+        const auto* masked_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&masked);
+        ok &= check(masked_line && masked_line->records.size() == 1U &&
+                        masked_line->records[0].mask == 0x03U,
+                    "original skid raster builds the four-bit 2x2 visibility mask");
+
+        masked_rows.rows[0] = {{0, 0, 1U}, {2, 2, 6U}};
+        masked_rows.rows[1] = {{0, 0, 0U}, {2, 2, 6U}};
+        const auto row_major_mask = mcr::render::rasterize_native_skid_line(
+            {0, 0}, {1, 0}, 1U, masked_rows, 0, 0x6U);
+        const auto* row_major_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&row_major_mask);
+        ok &= check(row_major_line && row_major_line->records.size() == 1U &&
+                        row_major_line->records[0].mask == 0x05U,
+                    "original skid raster maps mask bits in row-major pixel order");
+
+        masked_rows.rows[0] = {{0, 2, 0x100U}};
+        masked_rows.rows[1] = {{0, 2, 0U}};
+        const auto nonzero_layer = mcr::render::rasterize_native_skid_line(
+            {0, 0}, {1, 0}, 1U, masked_rows, 0, 0x104U);
+        const auto* nonzero_layer_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&nonzero_layer);
+        ok &= check(nonzero_layer_line &&
+                        nonzero_layer_line->records.size() == 1U &&
+                        nonzero_layer_line->records[0].mask == 0x0cU,
+                    "original skid raster applies the nonzero-surface visibility mode");
+
+        const auto clipped = mcr::render::rasterize_native_skid_line(
+            {-32'767, 0}, {-32'763, 0}, 1U, clear_rows, 0, 0x6U);
+        const auto* clipped_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&clipped);
+        ok &= check(clipped_line && clipped_line->records.size() == 2U &&
+                        clipped_line->records[0].x == -32'766 &&
+                        clipped_line->records[1].x == -32'764 &&
+                        clipped_line->pattern_state == 0U,
+                    "original skid raster skips phase changes for clipped samples and toggles for each in-range sample");
+
+        const auto outside_only = mcr::render::rasterize_native_skid_line(
+            {-32'767, 0}, {-32'766, 0}, 1U, clear_rows, 0, 0x6U);
+        const auto* outside_only_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&outside_only);
+        ok &= check(outside_only_line && outside_only_line->records.empty() &&
+                        outside_only_line->pattern_state == 1U,
+                    "original skid raster preserves phase when every line sample is outside the signed range");
+
+        mcr::render::NativeVisibilityRuns fully_masked_rows;
+        fully_masked_rows.rows = {{{0, 2, 0x6U}}, {{0, 2, 0x6U}}};
+        const auto fully_masked = mcr::render::rasterize_native_skid_line(
+            {0, 0}, {1, 0}, 1U, fully_masked_rows, 0, 0x6U);
+        const auto* fully_masked_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&fully_masked);
+        ok &= check(fully_masked_line && fully_masked_line->records.empty() &&
+                        fully_masked_line->pattern_state == 0U,
+                    "original skid raster toggles phase for an in-range sample rejected by every visibility cell");
+
+        mcr::render::NativeVisibilityRuns positive_boundary_rows;
+        positive_boundary_rows.rows.resize(2U);
+        for (auto& row : positive_boundary_rows.rows) {
+            row = {{32'765, 32'765, 0U}};
+        }
+        const auto positive_clipped = mcr::render::rasterize_native_skid_line(
+            {32'764, 0}, {32'768, 0}, 1U,
+            positive_boundary_rows, 0, 0x6U);
+        const auto* positive_clipped_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&positive_clipped);
+        ok &= check(positive_clipped_line &&
+                        positive_clipped_line->records.size() == 1U &&
+                        positive_clipped_line->records[0].x == 32'764,
+                    "original skid raster excludes the positive signed clip boundary");
+
+        const auto overlong = mcr::render::rasterize_native_skid_line(
+            {0, 0}, {1'000'001, 0}, 1U, clear_rows, 0, 0x6U);
+        ok &= check(std::get_if<mcr::render::NativeSkidRasterError>(&overlong) != nullptr,
+                    "original skid raster rejects input beyond its bounded step cap");
+    }
+
+    {
+        mcr::render::NativeSkidRasterPool pool;
+        pool.add_record({4, 5, 0x0fU});
+        ok &= check(pool.records().size() == 1U &&
+                        pool.records()[0].lifetime == 3600 &&
+                        pool.rng_state() == 0x00269ec3U,
+                    "skid raster records use the pinned 15-bit lifetime draw and base");
+        pool.step_lifetimes(3600);
+        ok &= check(pool.records().size() == 1U &&
+                        pool.records()[0].lifetime == 0,
+                    "skid raster records remain through zero lifetime");
+        pool.step_lifetimes(1);
+        ok &= check(pool.records().empty(),
+                    "skid raster records expire only after their lifetime becomes negative");
+
+        const auto generation = pool.generation();
+        const auto rng_state = pool.rng_state();
+        pool.clear();
+        pool.add_record({6, 7, 1U});
+        ok &= check(pool.generation() == generation + 1U &&
+                        pool.rng_state() != rng_state,
+                    "course clear resets raster records but preserves the shared-stream position");
+    }
+
+    {
+        mcr::render::NativeSkidRasterPool pool;
+        std::uint32_t expected_rng{};
+        const auto next_expected_draw = [&] {
+            expected_rng = expected_rng * 214013U + 0x269ec3U;
+            return static_cast<std::uint16_t>((expected_rng >> 16U) & 0x7fffU);
+        };
+        for (std::size_t i = 0;
+             i < mcr::render::kOriginalSkidRasterRecordCapacity; ++i) {
+            pool.add_record({static_cast<std::int32_t>(i), 0, 1U});
+            (void)next_expected_draw();
+        }
+        const auto replacement_draw = next_expected_draw();
+        const auto replacement_slot = static_cast<std::size_t>(
+            4000U * replacement_draw / 32767U);
+        const auto lifetime_draw = next_expected_draw();
+        const auto expected_lifetime = static_cast<std::int16_t>(
+            mcr::render::kOriginalSkidLifetimeBase +
+            600U * lifetime_draw / 32767U);
+        pool.add_record({5000, 1, 3U});
+        ok &= check(pool.records().size() ==
+                        mcr::render::kOriginalSkidRasterRecordCapacity &&
+                        pool.records()[replacement_slot].x == 5000 &&
+                        pool.records()[replacement_slot].y == 1 &&
+                        pool.records()[replacement_slot].lifetime == expected_lifetime,
+                    "full skid raster pool uses the original replacement draw before lifetime");
+    }
+
+    {
+        std::vector<std::uint16_t> pixels(16U, 0xffffU);
+        const std::array<mcr::render::NativeSkidPersistentRecord, 1U> full{{
+            {11, 21, 0x09U, 4200}}};
+        ok &= check(mcr::render::composite_native_skid_records_rgb565(
+                        pixels, 4, 4, 10, 20, full) &&
+                        pixels[5] == 0x2104U && pixels[10] == 0x2104U &&
+                        pixels[4] == 0xffffU,
+                    "full skid records draw the 2x2 mask in camera-relative RGB565 space");
+
+        std::fill(pixels.begin(), pixels.end(), 0xffffU);
+        auto fading = full;
+        fading[0].lifetime = 1200;
+        ok &= check(mcr::render::composite_native_skid_records_rgb565(
+                        pixels, 4, 4, 10, 20, fading) && pixels[5] == 0x2104U,
+                    "the last full-intensity skid tick stays on the unblended branch");
+
+        std::fill(pixels.begin(), pixels.end(), 0xffffU);
+        fading[0].lifetime = 600;
+        ok &= check(mcr::render::composite_native_skid_records_rgb565(
+                        pixels, 4, 4, 10, 20, fading) && pixels[5] == 0x8c71U,
+                    "skid records blend toward the source color through the fade interval");
+
+        std::fill(pixels.begin(), pixels.end(), 0xffffU);
+        fading[0].lifetime = 0;
+        ok &= check(mcr::render::composite_native_skid_records_rgb565(
+                        pixels, 4, 4, 10, 20, fading) && pixels[5] == 0xf7deU,
+                    "zero-lifetime skid records retain the original 255/256 fade arithmetic");
+    }
+
+    {
+        // FUN_004399a0 / FUN_0043aa10 / FUN_0043a7d0 / FUN_0043a090 smoke/dust ribbon pipeline:
+        // verify alpha LUT, 6-kind RGB565 colors (lit & 1/3 shadowed), quad head/tail
+        // alpha=0 taper, visibility occlusion/shadowing, and RGB565 blending.
+        const auto alpha_lut = mcr::render::build_native_smoke_alpha_lut();
+        ok &= check(alpha_lut[0U * 32U + 16U] == 0U &&
+                        alpha_lut[255U * 32U + 16U] == 254U &&
+                        alpha_lut[255U * 32U + 0U] == 15U &&
+                        alpha_lut[255U * 32U + 31U] == 47U,
+                    "FUN_004399a0 smoke alpha LUT matches fixed-point column falloff");
+
+        const auto lit_smoke = mcr::render::native_smoke_kind_rgb565_components(1U, false);
+        const auto dark_smoke = mcr::render::native_smoke_kind_rgb565_components(1U, true);
+        const auto lit_dirt = mcr::render::native_smoke_kind_rgb565_components(2U, false);
+        const auto lit_soot = mcr::render::native_smoke_kind_rgb565_components(5U, false);
+        ok &= check(lit_smoke[0] == ((0xc0U >> 3U) << 11U) &&
+                        lit_smoke[1] == ((0xc0U >> 2U) << 5U) &&
+                        lit_smoke[2] == (0xffU >> 3U) &&
+                        dark_smoke[0] == (((0xc0U / 3U) >> 3U) << 11U) &&
+                        lit_dirt[0] == ((0xc8U >> 3U) << 11U) &&
+                        lit_dirt[1] == ((0xaaU >> 2U) << 5U) &&
+                        lit_dirt[2] == (0x60U >> 3U) &&
+                        lit_soot[0] == 0U && lit_soot[1] == 0U && lit_soot[2] == 0U,
+                    "FUN_0043aa10 smoke/dust kinds produce exact lit and 1/3-shadowed RGB565 masks");
+
+        ok &= check(std::abs(mcr::render::native_smoke_kind_scale(1U) - 0.03F) < 1e-7F &&
+                        std::abs(mcr::render::native_smoke_kind_scale(2U) - 0.048F) < 1e-7F,
+                    "FUN_00439b20 smoke/dust kind world scales match");
+
+        const std::array<float, 16U> identity_cam{{
+            100.0F, 0.0F, 0.0F, 16.0F,
+            0.0F, -100.0F, 0.0F, -16.0F,
+            0.0F, 0.0F, 1.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F,
+        }};
+        const std::array<mcr::render::NativeSmokeTrailPuffInput, 4U> puffs{{
+            {0.0, 0.0, 0.0, 12, 9U, 1U, 0U, 1.0F, 0.0F},
+            {-0.05, 0.0, 0.0, 9, 6U, 1U, 0U, 1.0F, 0.0F},
+            {-0.10, 0.0, 0.0, 6, 3U, 1U, 0U, 1.0F, 0.0F},
+            {-0.15, 0.0, 0.0, 3, 0U, 1U, 0U, 1.0F, 0.0F},
+        }};
+        const auto quads = mcr::render::build_native_smoke_ribbon_quads(
+            puffs, identity_cam, {0.0F, 0.0F}, 0, 0, 64, 64);
+        ok &= check(quads.size() == 3U && quads.front().alpha0 == 0 &&
+                        quads.back().alpha1 == 0 && quads[1].alpha0 > 0 &&
+                        quads[1].u0 == (6 << 8) / 20,
+                    "FUN_0043a7d0 ribbon builder generates tapered quads with noise row mapping");
+
+        const auto fallback_noise = mcr::render::fallback_smoke_noise_table();
+        std::vector<std::uint16_t> pixels(64U * 64U, 0x2104U);
+        ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(
+                        pixels, 64, 64, quads, fallback_noise),
+                    "smoke ribbon compositor runs cleanly over a valid RGB565 surface");
+        const auto changed = std::count_if(pixels.begin(), pixels.end(),
+                                           [](std::uint16_t p) { return p != 0x2104U; });
+        ok &= check(changed > 0, "smoke ribbon visibly blends covered RGB565 pixels");
+
+        // Visibility occlusion gate: layer 0 tests code & 0x6.
+        std::vector<std::uint16_t> occluded_pixels(64U * 64U, 0x2104U);
+        auto occluded_quads = quads;
+        for (auto& q : occluded_quads) {
+            mcr::render::NativeVisibilityRuns vis;
+            vis.left_x = 0;
+            vis.right_x = 64;
+            vis.rows.assign(64U, {{0, 64, 0x2U}});
+            q.visibility_runs = std::move(vis);
+            q.visibility_top = 0;
+        }
+        ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(
+                        occluded_pixels, 64, 64, occluded_quads, fallback_noise) &&
+                        std::all_of(occluded_pixels.begin(), occluded_pixels.end(),
+                                    [](std::uint16_t p) { return p == 0x2104U; }),
+                    "visibility code bit 2 occludes layer-0 smoke ribbons");
+
+        // Zero-alpha quad leaves surface unchanged; invalid buffer dimensions reject safely.
+        std::vector<std::uint16_t> untouched(64U * 64U, 0x2104U);
+        auto dead_quads = quads;
+        for (auto& q : dead_quads) {
+            q.alpha0 = 0;
+            q.alpha1 = 0;
+        }
+        ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(
+                        untouched, 64, 64, dead_quads, fallback_noise) &&
+                        std::all_of(untouched.begin(), untouched.end(),
+                                    [](std::uint16_t p) { return p == 0x2104U; }) &&
+                        !mcr::render::composite_native_smoke_ribbons_rgb565(
+                            untouched, 32, 32, quads, fallback_noise),
+                    "zero-alpha quads preserve destination and mismatched buffer sizes fail closed");
     }
 
     const mcr::render::NativeVisibilityGrid offset_grid{
@@ -1164,6 +1519,52 @@ int main() {
     ok &= check(rotated_camera == std::array<std::int32_t, 2>{5146, 1922},
                 "A1 course-camera mapping aligns forward movement to the start lane");
 
+    // Corrected C2 sidecar, canonical EXE SHA, tick 633: verifies the
+    // constructor matrix and single-sample follow/projection data path. This
+    // does not establish start-time framing or moving-camera visual parity.
+    const auto original_camera_matrix =
+        mcr::render::original_race_camera_matrix();
+    constexpr std::array<std::uint32_t, 8U> expected_camera_matrix_bits{
+        0x43471f0cU, 0x43471f0cU, 0x00000000U, 0x00000000U,
+        0xc28834fcU, 0x428834fcU, 0x43844f08U, 0x00000000U};
+    bool camera_matrix_matches = true;
+    for (std::size_t i = 0; i < expected_camera_matrix_bits.size(); ++i) {
+        camera_matrix_matches = camera_matrix_matches &&
+            std::bit_cast<std::uint32_t>(original_camera_matrix[i]) ==
+                expected_camera_matrix_bits[i];
+    }
+    ok &= check(camera_matrix_matches,
+                "original race camera constructor reproduces captured C2 float32 matrix coefficients");
+
+    constexpr std::array<double, 3U> c2_camera_position{
+        7.207853019237517, -8.254376424547052, 0.0};
+    constexpr std::array<double, 3U> c2_camera_vector{
+        -1.0, -4.1020685703470686e-10, 0.0};
+    constexpr std::array<float, 2U> c2_camera_offsets{
+        -5973.63818359375F, 2617.613037109375F};
+    const float c2_camera_center = 0.04218457266688347F;
+    const auto c2_anchor = mcr::render::original_race_camera_anchor(
+        c2_camera_position, c2_camera_vector, c2_camera_center);
+    ok &= check(c2_anchor && (*c2_anchor)[0] == 7.250037670135498F &&
+                    (*c2_anchor)[1] == -8.254376411437988F &&
+                    (*c2_anchor)[2] == 0.0F,
+                "original camera follow anchor reproduces captured float32 stores");
+    const auto c2_camera_origin = c2_anchor
+        ? mcr::render::project_original_race_camera_anchor(
+              *c2_anchor, original_camera_matrix, c2_camera_offsets,
+              640, 460)
+        : std::nullopt;
+    ok &= check(c2_camera_origin == std::array<std::int32_t, 2>{5454, 3444},
+                "original camera projection truncates and centers at the captured C2 raster origin");
+    ok &= check(mcr::render::native_original_race_camera_origin(
+                    c2_camera_position, c2_camera_vector,
+                    c2_camera_center, c2_camera_offsets, 640, 460) ==
+                    std::array<std::int32_t, 2>{5454, 3444} &&
+                !mcr::render::original_race_camera_anchor(
+                    c2_camera_position, c2_camera_vector,
+                    std::numeric_limits<float>::quiet_NaN()),
+                "camera data path composes correctly and rejects a non-finite model scalar");
+
     const std::array<mcr::render::NativeProjectedVertex, 4> captured_shadow{{
         {18800368, 233, 0, 0}, {22843402, 214, 0, 0},
         {24471448, 222, 0, 0}, {20428414, 241, 0, 0}}};
@@ -1367,6 +1768,60 @@ int main() {
     }
     ok &= check(heading_anchor_stable,
                 "projection bounds of different turn widths share one body anchor");
+
+    {
+        std::vector<std::byte> shadow_bytes;
+        for (const auto word : race_header) append_u32(shadow_bytes, word);
+        append_vertex(shadow_bytes, -128, -256, -172);
+        append_vertex(shadow_bytes, 128, 256, 40);
+        mcr::formats::AsphaltDuellMeshPayloadView shadow_payload = race_payload;
+        shadow_payload.encoded = shadow_bytes;
+        shadow_payload.vertex_count = 2U;
+
+        mcr::render::NativeWheelAssembly shadow_wheels;
+        for (std::size_t i = 0U; i < shadow_wheels.vertices.size(); ++i) {
+            const auto group = static_cast<std::uint8_t>(i / 16U + 1U);
+            shadow_wheels.wheels[group - 1U].center = {100.0, 200.0, -56.0};
+            shadow_wheels.vertices[i].wheel_id = group;
+            shadow_wheels.vertices[i].position = {100.0, 200.0, -56.0};
+        }
+
+        const std::array<float, 16U> shadow_main_matrix{{
+            24.0F, 24.0F, 0.0F, 0.0F,
+            -4.0F, 4.0F, 15.0F, 0.0F,
+            12.0F, -12.0F, 6.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F,
+        }};
+
+        const auto shadow_flat_ref0 = mcr::render::project_native_race_ground_shadow(
+            shadow_payload, shadow_wheels, shadow_main_matrix, 0,
+            0.0, 0.0, 0.0, 0.0F, 320, 230, 640, 460);
+        const auto shadow_flat_ref_neg89 = mcr::render::project_native_race_ground_shadow(
+            shadow_payload, shadow_wheels, shadow_main_matrix, -89,
+            0.0, 0.0, 0.0, 0.0F, 320, 230, 640, 460);
+        const auto shadow_airborne = mcr::render::project_native_race_ground_shadow(
+            shadow_payload, shadow_wheels, shadow_main_matrix, 0,
+            0.0, 0.0, 0.0, 2.0F, 320, 230, 640, 460);
+        const auto shadow_posed = mcr::render::project_native_race_ground_shadow(
+            shadow_payload, shadow_wheels, shadow_main_matrix, 0,
+            0.6, 0.05, -0.04, 0.0F, 320, 230, 640, 460);
+        const auto shadow_offscreen = mcr::render::project_native_race_ground_shadow(
+            shadow_payload, shadow_wheels, shadow_main_matrix, 0,
+            0.0, 0.0, 0.0, 0.0F, -5000, -5000, 640, 460);
+
+        ok &= check(shadow_flat_ref0 && shadow_flat_ref_neg89 &&
+                        shadow_airborne && shadow_posed &&
+                        !shadow_offscreen &&
+                        shadow_flat_ref0->bounds[2] > shadow_flat_ref0->bounds[0] &&
+                        shadow_flat_ref0->bounds[3] > shadow_flat_ref0->bounds[1] &&
+                        !same_shadow_polygon(shadow_flat_ref0->polygon,
+                                             shadow_flat_ref_neg89->polygon) &&
+                        !same_shadow_polygon(shadow_flat_ref0->polygon,
+                                             shadow_airborne->polygon) &&
+                        !same_shadow_polygon(shadow_flat_ref0->polygon,
+                                             shadow_posed->polygon),
+                    "ground shadow projection responds to z_alignment_reference, height_above_ground, pose, and viewport culling");
+    }
 
     return ok ? 0 : 1;
 }

@@ -182,6 +182,17 @@ def capture_original_run(
         "run_status": run_status,
         "shim_dll": str(dll_path),
         "shim_sha256": sha256_file(dll_path),
+        # Telemetry record semantics version 2: the 0xfe slot carries the
+        # green/red arrow booster push counter (car+0xa54, formerly the
+        # coordinator lap total) and the 0x58 vel_z slot reads the dynamics
+        # vertical velocity car+0x748 (formerly the +0x720 seed triple
+        # member). The compare gates the booster_push_ticks and vel_z
+        # channels on this version so pre-extension captures keep their
+        # recorded field semantics. Version 3 additionally means the shim
+        # streamed 512-byte v2 records whose trailing channels carry the
+        # per-tick movement/slope inputs (slope_magnitude and friends in
+        # qa_telemetry.h).
+        "telemetry_semantics": 2 + (1 if (all_recs and all_recs[0].version >= 2) else 0),
         "total_records": len(all_recs),
         "sim_records": len(sim_recs),
         "countdown_records": len(all_recs) - len(sim_recs),
@@ -407,6 +418,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
         expected_ticks=expected_ticks,
         all_original_records=all_recs,
         allow_false_start=allow_false_start,
+        original_semantics_version=int(manifest.get("telemetry_semantics", 0)),
     )
     print(json.dumps(report, indent=2))
     return 0

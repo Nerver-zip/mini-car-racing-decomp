@@ -11,8 +11,9 @@ from pathlib import Path
 from typing import Iterable
 
 TELEMETRY_MAGIC = 0x3141514D  # 'MQA1' little-endian
-TELEMETRY_VERSION = 1
+TELEMETRY_VERSION = 2
 RECORD_SIZE = 256
+RECORD_SIZE_V2 = 512
 
 QA_FLAG_COUNTDOWN_FROZEN = 1 << 0
 QA_FLAG_ON_GROUND = 1 << 1
@@ -50,6 +51,7 @@ ORIGINAL_VEHICLE_ATTRIBUTES: tuple[tuple[float, float, float, float, float], ...
     (3.60, 11.00, 0.15, 0.10, 13.00),
     (3.80, 10.00, 0.12, 0.10, 11.00),
 )
+ORIGINAL_VEHICLE_ARMOR_UNITS: tuple[int, ...] = (3, 3, 4, 5, 5, 4, 4, 4)
 
 KEY_BITS: dict[str, int] = {
     "up": 1 << 0,
@@ -61,10 +63,20 @@ KEY_BITS: dict[str, int] = {
 }
 
 # Exact packed layout of QaTelemetryRecord in analysis/qa_harness/shim/qa_telemetry.h.
-RECORD_STRUCT = struct.Struct("<IHHIIiiIIIiii15d9fi4b2B4B2BiiII5I")
+RECORD_STRUCT = struct.Struct("<IHHIIiiIIIiii15d9fi4b2B4B2BiiIIii3Bb4h")
 if RECORD_STRUCT.size != RECORD_SIZE:
     raise AssertionError(
         f"QaTelemetryRecord struct size mismatch: {RECORD_STRUCT.size} != {RECORD_SIZE}"
+    )
+
+# v2 (512-byte) diagnostic extension: 16 float channels + 4 int channels +
+# zero padding (qa_telemetry.h). The 256-byte v1 prefix is byte-identical.
+RECORD_STRUCT_V2 = struct.Struct(
+    RECORD_STRUCT.format + "16f4i" + "x" * (RECORD_SIZE_V2 - RECORD_SIZE - 16 * 4 - 4 * 4)
+)
+if RECORD_STRUCT_V2.size != RECORD_SIZE_V2:
+    raise AssertionError(
+        f"QaTelemetryRecord v2 struct size mismatch: {RECORD_STRUCT_V2.size} != {RECORD_SIZE_V2}"
     )
 
 
@@ -121,6 +133,39 @@ class QaTelemetryRecord:
     camera_y: int
     sim_tick_index: int
     call_seq: int
+    current_health: int = 0
+    driver_race_ticks: int = 0
+    completed_laps: int = 0
+    oil_spin_active: int = 0
+    crossed_start: int = 0
+    current_layer: int = 0
+    booster_timer: int = 0
+    max_health: int = 0
+    oil_spin_timer: int = 0
+    # Green/red arrow booster push counter (car+0xa54; formerly the
+    # coordinator lap total, see qa_telemetry.h).
+    push_ticks: int = 0
+    # v2 diagnostic channels (512-byte records; 0 on v1 captures).
+    slope_magnitude: float = 0.0
+    slope_azimuth: float = 0.0
+    gravity_factor: float = 0.0
+    mass_factor: float = 0.0
+    base_accel_f: float = 0.0
+    lat_threshold_f: float = 0.0
+    k_drag_f: float = 0.0
+    k_roll_f: float = 0.0
+    top_speed_f: float = 0.0
+    steer_sens_f: float = 0.0
+    nominal_f: float = 0.0
+    dt_scale_f: float = 0.0
+    mini_push_amp: float = 0.0
+    slip_ratio_f: float = 0.0
+    lat_accel_f: float = 0.0
+    wall_drag_timer: float = 0.0
+    surface_index: int = 0
+    mini_push_counter: int = 0
+    skid_mode: int = 0
+    skid_counter: int = 0
 
     @property
     def is_countdown_frozen(self) -> bool:
@@ -144,15 +189,16 @@ class QaTelemetryRecord:
 
     @classmethod
     def unpack(cls, chunk: bytes) -> "QaTelemetryRecord":
-        if len(chunk) != RECORD_SIZE:
-            raise ValueError(f"Expected {RECORD_SIZE} bytes, got {len(chunk)}")
-        vals = RECORD_STRUCT.unpack(chunk)
+        if len(chunk) not in (RECORD_SIZE, RECORD_SIZE_V2):
+            raise ValueError(f"Expected {RECORD_SIZE} or {RECORD_SIZE_V2} bytes, got {len(chunk)}")
+        use_v2 = len(chunk) == RECORD_SIZE_V2
+        vals = (RECORD_STRUCT_V2 if use_v2 else RECORD_STRUCT).unpack(chunk)
         magic, version = vals[0], vals[1]
         if magic != TELEMETRY_MAGIC:
             raise ValueError(f"Invalid telemetry magic 0x{magic:08x}")
-        if version != TELEMETRY_VERSION:
+        if version != (2 if use_v2 else 1):
             raise ValueError(f"Unsupported telemetry version {version}")
-        return cls(
+        rec = cls(
             magic=vals[0],
             version=vals[1],
             flags=vals[2],
@@ -204,9 +250,73 @@ class QaTelemetryRecord:
             camera_y=vals[51],
             sim_tick_index=vals[52],
             call_seq=vals[53],
+            current_health=vals[54],
+            driver_race_ticks=vals[55],
+            completed_laps=vals[56],
+            oil_spin_active=vals[57],
+            crossed_start=vals[58],
+            current_layer=vals[59],
+            booster_timer=vals[60],
+            max_health=vals[61],
+            oil_spin_timer=vals[62],
+            push_ticks=vals[63],
         )
+        if use_v2:
+            return dataclasses.replace(
+                rec,
+                slope_magnitude=vals[64],
+                slope_azimuth=vals[65],
+                gravity_factor=vals[66],
+                mass_factor=vals[67],
+                base_accel_f=vals[68],
+                lat_threshold_f=vals[69],
+                k_drag_f=vals[70],
+                k_roll_f=vals[71],
+                top_speed_f=vals[72],
+                steer_sens_f=vals[73],
+                nominal_f=vals[74],
+                dt_scale_f=vals[75],
+                mini_push_amp=vals[76],
+                slip_ratio_f=vals[77],
+                lat_accel_f=vals[78],
+                wall_drag_timer=vals[79],
+                surface_index=vals[80],
+                mini_push_counter=vals[81],
+                skid_mode=vals[82],
+                skid_counter=vals[83],
+                version=2,
+            )
+        return rec
 
     def pack(self) -> bytes:
+        if self.version >= 2:
+            base = self._pack_v1()
+            return RECORD_STRUCT_V2.pack(
+                *RECORD_STRUCT.unpack(base),
+                self.slope_magnitude,
+                self.slope_azimuth,
+                self.gravity_factor,
+                self.mass_factor,
+                self.base_accel_f,
+                self.lat_threshold_f,
+                self.k_drag_f,
+                self.k_roll_f,
+                self.top_speed_f,
+                self.steer_sens_f,
+                self.nominal_f,
+                self.dt_scale_f,
+                self.mini_push_amp,
+                self.slip_ratio_f,
+                self.lat_accel_f,
+                self.wall_drag_timer,
+                self.surface_index,
+                self.mini_push_counter,
+                self.skid_mode,
+                self.skid_counter,
+            )
+        return self._pack_v1()
+
+    def _pack_v1(self) -> bytes:
         return RECORD_STRUCT.pack(
             self.magic,
             self.version,
@@ -262,11 +372,16 @@ class QaTelemetryRecord:
             self.camera_y,
             self.sim_tick_index,
             self.call_seq,
-            0,
-            0,
-            0,
-            0,
-            0,
+            self.current_health,
+            self.driver_race_ticks,
+            self.completed_laps,
+            self.oil_spin_active,
+            self.crossed_start,
+            self.current_layer,
+            self.booster_timer,
+            self.max_health,
+            self.oil_spin_timer,
+            self.push_ticks,
         )
 
     def to_dict(self) -> dict:
@@ -322,13 +437,17 @@ def mask_to_original_input(mask: int) -> tuple[float, float, int]:
 
 def load_telemetry_bin(path: Path) -> list[QaTelemetryRecord]:
     data = path.read_bytes()
-    if len(data) % RECORD_SIZE != 0:
+    first_version = None
+    if len(data) >= 6:
+        first_version = struct.unpack_from("<H", data, 4)[0]
+    stride = RECORD_SIZE_V2 if first_version == 2 else RECORD_SIZE
+    if len(data) % stride != 0:
         raise ValueError(
-            f"Telemetry file {path} size {len(data)} is not a multiple of {RECORD_SIZE}"
+            f"Telemetry file {path} size {len(data)} is not a multiple of {stride}"
         )
     records: list[QaTelemetryRecord] = []
-    for offset in range(0, len(data), RECORD_SIZE):
-        records.append(QaTelemetryRecord.unpack(data[offset : offset + RECORD_SIZE]))
+    for offset in range(0, len(data), stride):
+        records.append(QaTelemetryRecord.unpack(data[offset : offset + stride]))
     return records
 
 
@@ -377,6 +496,37 @@ CSV_FIELDS = (
     "camera_x",
     "camera_y",
     "rng_state",
+    "current_health",
+    "max_health",
+    "driver_race_ticks",
+    "completed_laps",
+    "oil_spin_active",
+    "crossed_start",
+    "current_layer",
+    "booster_timer",
+    "oil_spin_timer",
+    "push_ticks",
+    # v2 diagnostic channels (absent/0 on v1 captures).
+    "slope_magnitude",
+    "slope_azimuth",
+    "gravity_factor",
+    "mass_factor",
+    "base_accel_f",
+    "lat_threshold_f",
+    "k_drag_f",
+    "k_roll_f",
+    "top_speed_f",
+    "steer_sens_f",
+    "nominal_f",
+    "dt_scale_f",
+    "mini_push_amp",
+    "slip_ratio_f",
+    "lat_accel_f",
+    "wall_drag_timer",
+    "surface_index",
+    "mini_push_counter",
+    "skid_mode",
+    "skid_counter",
 )
 
 
@@ -467,9 +617,12 @@ def resolve_vehicle_resource_id(model: int, variant: int = 8) -> int:
 def compute_original_vehicle_parameters(
     model: int,
     engine_upgrade_level: int = 2,
-    tire_upgrade_level: int = 0,
+    tire_upgrade_level: int = 2,
+    armor_upgrade_level: int = 0,
+    collision: tuple[float, float] | None = None,
 ) -> dict[str, float]:
     """Compute exact OriginalVehicleParameters matching C++ OriginalVehicleParameters::from_model_index."""
+    _ = armor_upgrade_level  # Health lives in max_health; v1 replay params stay 16 scalars.
     if not (0 <= model < len(ORIGINAL_VEHICLE_ATTRIBUTES)):
         attr = ORIGINAL_VEHICLE_ATTRIBUTES[2]
     else:
@@ -512,8 +665,8 @@ def compute_original_vehicle_parameters(
         "gravity_scale": gravity_scale,
         "dt_scale": _f32(1.0),
         "wheel_radius": _f32(0.03),
-        "bounding_radius": _f32(0.135),
-        "aspect_scale": _f32(1.5),
+        "bounding_radius": _f32(collision[0] if collision else 0.135),
+        "aspect_scale": _f32(collision[1] if collision else 1.5),
         "barrier_restitution": _f32(0.35),
         "nominal_speed": nominal_speed,
     }
@@ -611,6 +764,34 @@ def _decode_model_half_extent(mesh_payload: bytes) -> float:
     return _f32(update_scale * bmax - midpoint)
 
 
+def _decode_model_collision_ellipse(mesh_payload: bytes) -> tuple[float, float]:
+    """Barrier radius (+0x7e0) and stretch (+0x7e4) per FUN_00408110 0x408168..0x4081b7."""
+    mode = struct.unpack_from("<I", mesh_payload, 0)[0]
+    header_words = 10 if mode == 1 else 9
+    header_bytes = header_words * 4
+    h2, h3 = struct.unpack_from("<ff", mesh_payload, 2 * 4)
+    vertex_count = struct.unpack_from("<I", mesh_payload, (header_words - 1) * 4)[0]
+    tenth = _f32(0.1)
+    coord_scale_up = _f32(2560.0)
+    round_bias = _f32(0.5)
+    off1 = int(math.trunc(h2 * tenth * coord_scale_up + round_bias))
+    off2 = int(math.trunc(h3 * tenth * coord_scale_up + round_bias))
+    recenter = _wrap_i32(_c_idiv(_wrap_i32(off1 + off2), 2) + _c_idiv(_wrap_i32(off2 - off1), 3))
+    xs = []
+    ys = []
+    for idx in range(vertex_count):
+        vx, vy = struct.unpack_from("<ii", mesh_payload, header_bytes + idx * 12)
+        xs.append(vx)
+        ys.append(_wrap_i32(vy - recenter))
+    down = _f32(0.000390625)
+    update_scale = _f32(_f32(17.6) / _f32(25.6) * _f32(0.88))
+    min_x, max_x = _f32(min(xs) * down), _f32(max(xs) * down)
+    min_y, max_y = _f32(min(ys) * down), _f32(max(ys) * down)
+    radius = _f32((max_x - min_x) / 2.0 * update_scale)
+    half_length = (max_y - min_y) / 2.0 * update_scale
+    return radius, _f32(radius / half_length)
+
+
 def original_vehicle_state_digest(
     *,
     pos_x: float,
@@ -621,14 +802,20 @@ def original_vehicle_state_digest(
     forward_y: float,
     forward_z: float = 0.0,
     ground_z: float | None = None,
+    prev_ground_z: float | None = None,
     contact_state: int = 2,
     grip_state: int = 1,
+    max_health: int = 80,
+    current_health: int = 80,
+    current_layer: int = 0,
+    car_active: bool = True,
     tick: int = 0,
 ) -> int:
     """Compute FNV-1a 64-bit digest matching C++ original_vehicle_state_digest."""
     fnv_val = 14695981039346656037
     fnv_prime = 1099511628211
     gz = pos_z if ground_z is None else ground_z
+    pgz = gz if prev_ground_z is None else prev_ground_z
 
     def add_bytes(data: bytes) -> None:
         nonlocal fnv_val
@@ -671,6 +858,17 @@ def original_vehicle_state_digest(
     add_i32(0)   # surface_index
     add_i32(-1)  # face_id
     add_u8(0)    # face_flags
+    add_f64(pgz) # prev_ground_z
+    add_i32(current_layer)
+    add_i32(max_health)
+    add_i32(current_health)
+    add_u8(1 if car_active else 0)
+    add_i32(0)   # respawn_timer
+    add_i32(0)   # booster_timer
+    add_f32(0.0) # booster_accel
+    add_u8(0)    # oil_spin_active
+    add_f32(0.0) # oil_spin_dir
+    add_i32(0)   # oil_spin_timer
     add_i32(0)   # recovery_timer
     add_f64(0.0) # recovery_alpha
     for _ in range(8 * 3):
@@ -693,12 +891,19 @@ def compute_original_initial_state_and_digest(
     entries = _read_dat_entries(dat_source, (course, veh_res))
     sx, sy, sz, yaw = _decode_course_slot1(entries[course])
     half_extent = _decode_model_half_extent(entries[veh_res])
+    collision = _decode_model_collision_ellipse(entries[veh_res])
 
     pos_x = sx - float(half_extent) * math.cos(yaw)
     pos_y = sy - float(half_extent) * math.sin(yaw)
     pos_z = sz
     fwd_x = math.cos(yaw)
     fwd_y = math.sin(yaw)
+    armor = (
+        ORIGINAL_VEHICLE_ARMOR_UNITS[model]
+        if 0 <= model < len(ORIGINAL_VEHICLE_ARMOR_UNITS)
+        else ORIGINAL_VEHICLE_ARMOR_UNITS[2]
+    )
+    max_hp = armor * 20
     digest = original_vehicle_state_digest(
         pos_x=pos_x,
         pos_y=pos_y,
@@ -708,6 +913,9 @@ def compute_original_initial_state_and_digest(
         forward_y=fwd_y,
         forward_z=0.0,
         ground_z=pos_z,
+        prev_ground_z=pos_z,
+        max_health=max_hp,
+        current_health=max_hp,
     )
     state = {
         "pos_x": pos_x,
@@ -715,6 +923,8 @@ def compute_original_initial_state_and_digest(
         "pos_z": pos_z,
         "yaw": yaw,
         "half_extent": half_extent,
+        "collision_radius": collision[0],
+        "collision_aspect": collision[1],
         "vehicle_resource_id": veh_res,
     }
     return state, digest
@@ -731,6 +941,7 @@ def serialize_original_replay(
     step_count: int,
     transitions: list[tuple[int, float, float, int]],
     resets: list[int] | None = None,
+    finish_lock_tick: int | None = None,
 ) -> str:
     """Serialize MCR-ORIGINAL-REPLAY 1 1 matching C++ serialize_original_vehicle_replay."""
     variant_index = 0 if variant == -1 else variant
@@ -769,6 +980,9 @@ def serialize_original_replay(
         prev_reset = rtick
         lines.append(f"reset {rtick}")
 
+    if finish_lock_tick is not None:
+        lines.append(f"finish_lock {int(finish_lock_tick)}")
+
     return "\n".join(lines) + "\n"
 
 
@@ -794,12 +1008,15 @@ def parse_original_replay_header(text: str) -> dict:
     fixed_dt: float | None = None
     transitions: list[tuple[int, float, float, int]] = []
     resets: list[int] = []
+    finish_lock_tick: int | None = None
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
         fields = line.split()
         tag = fields[0]
+        if tag == "finish_lock" and len(fields) == 2:
+            finish_lock_tick = int(fields[1])
         if tag == "context" and len(fields) == 5:
             context = tuple(int(x) for x in fields[1:5])  # type: ignore[assignment]
         elif tag == "start" and len(fields) == 4:
@@ -817,6 +1034,7 @@ def parse_original_replay_header(text: str) -> dict:
         "step_count": step_count,
         "transitions": transitions,
         "resets": resets,
+        "finish_lock_tick": finish_lock_tick,
     }
 
 
@@ -835,7 +1053,8 @@ def _recontext_original_replay(
     state_info, digest = compute_original_initial_state_and_digest(
         dat_source, course, model, variant
     )
-    params = compute_original_vehicle_parameters(model)
+    params = compute_original_vehicle_parameters(
+        model, collision=(state_info["collision_radius"], state_info["collision_aspect"]))
     return serialize_original_replay(
         course=course,
         vehicle_resource_id=int(state_info["vehicle_resource_id"]),
@@ -846,6 +1065,7 @@ def _recontext_original_replay(
         step_count=step_count,
         transitions=parsed["transitions"],
         resets=parsed["resets"],
+        finish_lock_tick=parsed["finish_lock_tick"],
     )
 
 
@@ -861,7 +1081,8 @@ def telemetry_to_original_replay(
     state_info, digest = compute_original_initial_state_and_digest(
         dat_source, course, model, variant
     )
-    params = compute_original_vehicle_parameters(model)
+    params = compute_original_vehicle_parameters(
+        model, collision=(state_info["collision_radius"], state_info["collision_aspect"]))
     step_count = len(sim_records)
     transitions: list[tuple[int, float, float, int]] = []
     resets: list[int] = []
@@ -884,7 +1105,19 @@ def telemetry_to_original_replay(
         step_count=step_count,
         transitions=transitions,
         resets=resets,
+        finish_lock_tick=_derive_finish_lock_tick(sim_records),
     )
+
+
+def _derive_finish_lock_tick(sim_records: list[QaTelemetryRecord]) -> int | None:
+    """Time Trial finish lock tick: the lap total is reached at record F, `+0xad3` is set
+    62 records later (lap_ticks > 60 at the next pre-step; MCR-10-RACE-LIFECYCLE.md)."""
+    laps_total = 1
+    for idx, rec in enumerate(sim_records):
+        if rec.completed_laps >= laps_total:
+            lock = idx + 62
+            return lock if lock < len(sim_records) else None
+    return None
 
 
 def mcrtrace_to_original_replay(
@@ -939,7 +1172,8 @@ def mcrtrace_to_original_replay(
     state_info, digest = compute_original_initial_state_and_digest(
         dat_source, course, model, variant
     )
-    params = compute_original_vehicle_parameters(model)
+    params = compute_original_vehicle_parameters(
+        model, collision=(state_info["collision_radius"], state_info["collision_aspect"]))
     return serialize_original_replay(
         course=course,
         vehicle_resource_id=int(state_info["vehicle_resource_id"]),

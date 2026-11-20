@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/render/native_scanline.hpp"
 
 #include <array>
 #include <cstddef>
@@ -153,10 +154,14 @@ project_native_race_vehicle_zero_angle(
     double steering_radians = 0.0,
     double wheel_spin_radians = 0.0,
     const NativeWheelAssembly* face_normal_wheels = nullptr,
-    std::optional<std::array<std::int32_t, 3U>> light = std::nullopt);
+    std::optional<std::array<std::int32_t, 3U>> light = std::nullopt,
+    // false: reference_anchor is the projected axle midpoint (zero-pose
+    // metadata); true: the projected prepared-space model origin, which the
+    // original pins at a fixed screen point (see the pose path).
+    bool reference_anchor_is_model_origin = false);
 
 // Diagnostic pose path for the interactive A1 viewer. It composes an inferred
-// local Z-yaw about the DAT-derived axle midpoint, poses the generated wheel
+// local Z-yaw about the prepared-space model origin (verified against original B1 captures), poses the generated wheel
 // assembly with the existing traced wheel transform, then reuses the evidenced
 // mode-1 8.8 projection. The zero-pose case retains the captured MCR-08 matrix;
 // nonzero body yaw is a reconstruction approximation, not an original camera
@@ -171,7 +176,9 @@ project_native_race_vehicle_zero_angle(
     double steering_radians,
     double wheel_spin_radians,
     std::span<const float> native_face_orientation_matrix = {},
-    std::optional<std::array<std::int32_t, 3U>> light = std::nullopt);
+    std::optional<std::array<std::int32_t, 3U>> light = std::nullopt,
+    double pitch_radians = 0.0,
+    double roll_radians = 0.0);
 
 // Applies the evidenced mode-2 FUN_004156c0 placement and viewport clipping.
 // Offsets and viewport dimensions are in logical pixels; projected vertices
@@ -194,5 +201,35 @@ project_native_race_vehicle_zero_angle(
     std::int32_t viewport_height,
     std::int32_t offset_x,
     std::int32_t offset_y) noexcept;
+
+struct NativeRaceGroundShadow {
+    std::array<NativeProjectedVertex, 4U> polygon{};
+    // Screen-space {left, top, right, bottom} written by FUN_004138d0.
+    std::array<std::int32_t, 4U> bounds{};
+};
+
+// Reconstructs the mode-1 ground-shadow quad pipeline from pinned
+// AsphaltDuell.exe:
+// - FUN_00413450 with sun angles (0.0f, +pi/4): +0x10c = 2560, +0x110 = 0,
+//   +0x114 = 2560 (0x0a00);
+// - FUN_004176d0 + FUN_00417830: scans XY bounds over all prepared body and
+//   ring-local wheel vertices and stores z_corner from adjusted +0x2bc;
+// - FUN_004138d0 + FUN_00413a60(mode=0): applies v118 height offset, projects
+//   with 0.5f-scaled X row, adds screen (screen_x, screen_y), and culls
+//   against viewport_width x viewport_height.
+[[nodiscard]] std::optional<NativeRaceGroundShadow>
+project_native_race_ground_shadow(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    const NativeWheelAssembly& zero_angle_wheels,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::int32_t z_alignment_reference,
+    double heading_radians,
+    double pitch_radians,
+    double roll_radians,
+    float height_above_ground,
+    std::int32_t screen_x,
+    std::int32_t screen_y,
+    std::int32_t viewport_width,
+    std::int32_t viewport_height);
 
 } // namespace mcr::render

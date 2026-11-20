@@ -45,8 +45,11 @@ does not label the triangles as the original road renderer.
 The layout below is supported by instruction-level analysis and successful
 decoding of all three canonical resources. It is a partial format: the eight
 header words, 41-word metadata prefix, fourth face word, remaining face bytes,
-visibility data, and resource suffix are not fully interpreted. The bounded
-decoder retains those bytes or words.
+and resource suffix are not fully interpreted. The visibility-grid layout is
+specified separately in
+[ASPHALT-DUELL-VISIBILITY-MAP.md](ASPHALT-DUELL-VISIBILITY-MAP.md); its
+selected-resource role and relationship to every renderer remain bounded by
+the evidence there.
 
 ## Layout
 
@@ -58,8 +61,8 @@ course resource. Let `word[i]` name the eight 32-bit header words.
 | `word[2]` | 32-bit course palette parameter copied by `FUN_0044c6f0` to object `+0x37f8`, then passed as a signed 16-bit value to `FUN_00407080`; captured course-0 value is 64. |
 | `word[3]` | Resource-relative offset to the flattened signed tile-pattern offset list used by the map rows. |
 | `word[4]` | Resource-relative offset to the 512 signed minimum-column values, followed by 512 signed maximum-column values at `+0x800`. |
-| `word[5]` | Resource-relative offset used with `word[6]` to locate the geometry prefix pointer table. |
-| `word[6]` | Count of 32-bit entries in that geometry pointer table. |
+| `word[5]` | Resource-relative offset to the per-cell visibility span-pointer table. Its end also anchors the geometry-prefix lookup below. |
+| `word[6]` | Number of per-cell visibility span pointers. The geometry-prefix lookup also uses this count to find the table end. |
 | other header words | Retained; their meanings are outside this specification. |
 
 ## Course tile-map rows and cells
@@ -110,6 +113,15 @@ collector `FUN_0044c4c0` (RVA `0x4c4c0`) also tests and sets byte `+0x10` while
 deduplicating candidates, then clears the temporary marks on its normal exit
 (VAs `0x44c5be–0x44c628`). The parser preserves the original resource bytes and
 does not reproduce these in-memory query writes.
+
+The same loader also connects the course resource to the visibility-grid
+payload: `word[7]` points to its five-word descriptor, `word[5]` to its
+per-cell span-pointer table, and `word[6]` supplies the cell count. The loader
+stores the descriptor's trailing cell-byte array at course-object `+0x27b0`,
+the span-pointer table at `+0x27b4`, and `max_tile_x - min_tile_x` at `+0x27d4`
+for `FUN_0044c0c0`. This field mapping and the packed-grid format are detailed
+in [ASPHALT-DUELL-VISIBILITY-MAP.md](ASPHALT-DUELL-VISIBILITY-MAP.md) and the
+[MCR-10 skid evidence](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md#original-skid-raster-and-persistence-path).
 
 ## Coordinate and query behavior
 

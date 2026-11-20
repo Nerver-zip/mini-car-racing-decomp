@@ -1,0 +1,60 @@
+#include "mcr/formats/asphalt_duell_minimap.hpp"
+
+#include <cstring>
+
+namespace mcr::formats {
+namespace {
+
+[[nodiscard]] std::uint32_t read_u32(std::span<const std::byte> b,
+                                     std::size_t offset) noexcept {
+    std::uint32_t value = 0;
+    for (std::size_t i = 0; i < 4U; ++i) {
+        value |= static_cast<std::uint32_t>(std::to_integer<std::uint8_t>(b[offset + i]))
+                 << (8U * i);
+    }
+    return value;
+}
+
+} // namespace
+
+std::optional<CourseMinimapMask> decode_course_minimap_mask(
+    std::span<const std::byte> slice) {
+    if (slice.size() < 8U) return std::nullopt;
+    const auto width = read_u32(slice, 0U);
+    const auto height = read_u32(slice, 4U);
+    if (width == 0U || height == 0U || width > 1024U || height > 1024U) {
+        return std::nullopt;
+    }
+    const std::size_t table_end = 8U + static_cast<std::size_t>(height) * 4U;
+    if (slice.size() < table_end) return std::nullopt;
+
+    CourseMinimapMask mask;
+    mask.width = width;
+    mask.height = height;
+    mask.pixels.assign(static_cast<std::size_t>(width) * height, 0U);
+
+    std::size_t previous = table_end;
+    for (std::uint32_t row = 0; row < height; ++row) {
+        const std::size_t begin = read_u32(slice, 8U + static_cast<std::size_t>(row) * 4U);
+        const std::size_t end =
+            row + 1U < height
+                ? static_cast<std::size_t>(
+                      read_u32(slice, 8U + static_cast<std::size_t>(row + 1U) * 4U))
+                : slice.size();
+        // Observed: the first offset of course 0 (880) exceeds the second (787);
+        // such a row is treated as empty.
+        if (end > slice.size() || begin > slice.size()) return std::nullopt;
+        if (begin > end) continue;
+        (void)previous;
+        for (std::size_t i = begin; i + 1U < end; i += 2U) {
+            const auto x = std::to_integer<std::uint8_t>(slice[i]);
+            const auto m = std::to_integer<std::uint8_t>(slice[i + 1U]);
+            if (x < width && m != 0U) {
+                mask.pixels[static_cast<std::size_t>(row) * width + x] = m;
+            }
+        }
+    }
+    return mask;
+}
+
+} // namespace mcr::formats

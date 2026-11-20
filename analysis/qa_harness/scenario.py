@@ -89,6 +89,24 @@ PRESETS: dict[str, Scenario] = {
         ),
         capture_ticks=(0, 119, 180, 299),
     ),
+    "wall_hit": Scenario(
+        name="wall_hit",
+        description="Launch 0.5s then hold throttle+left for 2.5s to drive into the left barrier and exercise collision damage (360 ticks).",
+        max_sim_ticks=360,
+        spans=(
+            KeySpan(0, 60, names_to_mask("up")),
+            KeySpan(60, 360, names_to_mask("up,left")),
+        ),
+        capture_ticks=(0, 120, 239, 359),
+    ),
+    "false_start_long": Scenario(
+        name="false_start_long",
+        description="Throttle for 1.0s through the pre-green start line, then release for 7s to observe destruction, the pinned respawn timer and the post-green respawn (ALLOW_FALSE_START=1).",
+        max_sim_ticks=720,
+        spans=(KeySpan(0, 120, names_to_mask("up")),),
+        capture_ticks=(0, 119, 480, 719),
+        allow_false_start=True,
+    ),
     "false_start": Scenario(
         name="false_start",
         description="Intentional pre-green throttle false-start probe (ALLOW_FALSE_START=1) to verify jump-start penalty.",
@@ -229,7 +247,9 @@ def scenario_to_original_replay(
     state_info, digest = compute_original_initial_state_and_digest(
         dat_source, scenario.course, scenario.model, scenario.variant
     )
-    params = compute_original_vehicle_parameters(scenario.model)
+    params = compute_original_vehicle_parameters(
+        scenario.model,
+        collision=(state_info["collision_radius"], state_info["collision_aspect"]))
     resets: list[int] = []
     transitions: list[tuple[int, float, float, int]] = []
     prev_input: tuple[float, float, int] | None = None

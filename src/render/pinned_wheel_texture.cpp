@@ -117,6 +117,41 @@ constexpr std::array<std::uint32_t, 64> sha256_round_constants{
            (std::to_integer<std::uint32_t>(bytes[offset + 3U]) << 24U);
 }
 
+[[nodiscard]] std::variant<std::vector<std::byte>, PinnedWheelTextureError>
+read_pinned_executable_region(const std::filesystem::path& executable_path,
+                              std::size_t file_offset,
+                              std::size_t region_size) {
+    std::ifstream input(executable_path, std::ios::binary | std::ios::ate);
+    if (!input) {
+        return PinnedWheelTextureError{PinnedWheelTextureErrorCode::cannot_open, {}};
+    }
+    const auto end = input.tellg();
+    if (end < 0 || static_cast<std::uint64_t>(end) > 128U * 1024U * 1024U) {
+        return PinnedWheelTextureError{PinnedWheelTextureErrorCode::cannot_read, {}};
+    }
+    const auto file_size = static_cast<std::size_t>(end);
+    if (file_offset > file_size || region_size > file_size - file_offset) {
+        return PinnedWheelTextureError{
+            PinnedWheelTextureErrorCode::region_out_of_range, {}};
+    }
+    std::vector<std::byte> executable(file_size);
+    input.seekg(0, std::ios::beg);
+    input.read(reinterpret_cast<char*>(executable.data()),
+               static_cast<std::streamsize>(executable.size()));
+    if (input.gcount() != static_cast<std::streamsize>(executable.size())) {
+        return PinnedWheelTextureError{PinnedWheelTextureErrorCode::cannot_read, {}};
+    }
+
+    const auto digest = sha256_hex(executable);
+    if (digest != pinned_wheel_texture_executable_sha256) {
+        return PinnedWheelTextureError{
+            PinnedWheelTextureErrorCode::digest_mismatch, digest};
+    }
+    return std::vector<std::byte>(
+        executable.begin() + static_cast<std::ptrdiff_t>(file_offset),
+        executable.begin() + static_cast<std::ptrdiff_t>(file_offset + region_size));
+}
+
 } // namespace
 
 PinnedWheelTextureResult decode_pinned_wheel_texture_region(
@@ -166,36 +201,35 @@ PinnedWheelTextureResult decode_pinned_wheel_texture_region(
 
 PinnedWheelTextureResult load_pinned_wheel_texture(
     const std::filesystem::path& executable_path) {
-    std::ifstream input(executable_path, std::ios::binary | std::ios::ate);
-    if (!input) {
-        return PinnedWheelTextureError{PinnedWheelTextureErrorCode::cannot_open, {}};
+    const auto region = read_pinned_executable_region(
+        executable_path, pinned_wheel_texture_file_offset,
+        pinned_wheel_texture_region_size);
+    if (const auto* error = std::get_if<PinnedWheelTextureError>(&region)) {
+        return *error;
     }
-    const auto end = input.tellg();
-    if (end < 0 || static_cast<std::uint64_t>(end) > 128U * 1024U * 1024U) {
-        return PinnedWheelTextureError{PinnedWheelTextureErrorCode::cannot_read, {}};
-    }
-    const auto file_size = static_cast<std::size_t>(end);
-    if (pinned_wheel_texture_file_offset > file_size ||
-        pinned_wheel_texture_region_size > file_size - pinned_wheel_texture_file_offset) {
-        return PinnedWheelTextureError{
-            PinnedWheelTextureErrorCode::region_out_of_range, {}};
-    }
-    std::vector<std::byte> executable(file_size);
-    input.seekg(0, std::ios::beg);
-    input.read(reinterpret_cast<char*>(executable.data()),
-                static_cast<std::streamsize>(executable.size()));
-    if (input.gcount() != static_cast<std::streamsize>(executable.size())) {
-        return PinnedWheelTextureError{PinnedWheelTextureErrorCode::cannot_read, {}};
-    }
+    return decode_pinned_wheel_texture_region(std::get<std::vector<std::byte>>(region));
+}
 
-    const auto digest = sha256_hex(executable);
-    if (digest != pinned_wheel_texture_executable_sha256) {
-        return PinnedWheelTextureError{
-            PinnedWheelTextureErrorCode::digest_mismatch, digest};
+PinnedSmokeNoiseResult load_pinned_smoke_noise_table(
+    const std::filesystem::path& executable_path) {
+    const auto region = read_pinned_executable_region(
+        executable_path, pinned_smoke_noise_file_offset,
+        pinned_smoke_noise_size);
+    if (const auto* error = std::get_if<PinnedWheelTextureError>(&region)) {
+        return *error;
     }
-    const auto region = std::span<const std::byte>(executable).subspan(
-        pinned_wheel_texture_file_offset, pinned_wheel_texture_region_size);
-    return decode_pinned_wheel_texture_region(region);
+    const auto& bytes = std::get<std::vector<std::byte>>(region);
+    PinnedSmokeNoiseTable table{};
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        table[i] = std::to_integer<std::uint8_t>(bytes[i]);
+    }
+    return table;
+}
+
+PinnedSmokeNoiseTable fallback_smoke_noise_table() noexcept {
+    PinnedSmokeNoiseTable table{};
+    table.fill(128U);
+    return table;
 }
 
 bool append_pinned_wheel_texture(DiagnosticMaterial& material,

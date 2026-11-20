@@ -148,9 +148,9 @@ void write_motion_sample(std::ostream& output,
 
 } // namespace
 
-int run_native_drive_loop(SDL_Window* window,
-                          NativeDriveLoopCallbacks callbacks,
-                          NativeDriveLoopOptions options) {
+int run_native_legacy_drive_loop(SDL_Window* window,
+                                 NativeLegacyDriveLoopCallbacks callbacks,
+                                 NativeLegacyDriveLoopOptions options) {
     if (window == nullptr || !callbacks.update_scene || !callbacks.render) {
         throw std::invalid_argument("native drive loop requires a window and callbacks");
     }
@@ -263,6 +263,9 @@ int run_native_drive_loop(SDL_Window* window,
             const auto session_tick = state.tick;
             simulation::reset_vehicle(state);
             state.tick = session_tick;
+            if (callbacks.on_reset) {
+                callbacks.on_reset();
+            }
             playback_input = {};
             applied_input = {};
             ++playback_reset_index;
@@ -329,6 +332,9 @@ int run_native_drive_loop(SDL_Window* window,
                     const auto session_tick = state.tick;
                     simulation::reset_vehicle(state);
                     state.tick = session_tick;
+                    if (callbacks.on_reset) {
+                        callbacks.on_reset();
+                    }
                     if (replay.reset_events.empty() ||
                         replay.reset_events.back().tick != state.tick) {
                         replay.reset_events.push_back({state.tick});
@@ -344,7 +350,27 @@ int run_native_drive_loop(SDL_Window* window,
                     previous_frame = std::chrono::steady_clock::now();
                     scene_changed = true;
                 } else if (!options.playback_replay && !event.key.repeat) {
-                    (void)set_control_key(pressed, event.key.key, true);
+                    if (!set_control_key(pressed, event.key.key, true) &&
+                        callbacks.on_key_down &&
+                        callbacks.on_key_down(event.key.key)) {
+                        const auto session_tick = state.tick;
+                        simulation::reset_vehicle(state);
+                        state.tick = session_tick;
+                        if (replay.reset_events.empty() ||
+                            replay.reset_events.back().tick != state.tick) {
+                            replay.reset_events.push_back({state.tick});
+                        }
+                        if (!replay.checkpoints.empty() &&
+                            replay.checkpoints.back().tick == state.tick) {
+                            replay.checkpoints.back().expected_state = state;
+                        }
+                        clock.reset();
+                        clock_accounting.reset_fractional_phase();
+                        pressed.fill(false);
+                        applied_input = {};
+                        previous_frame = std::chrono::steady_clock::now();
+                        scene_changed = true;
+                    }
                 }
                 break;
             case SDL_EVENT_KEY_UP:
@@ -423,14 +449,19 @@ int run_native_drive_loop(SDL_Window* window,
             const auto simulation_step_start = collect_diagnostics
                 ? std::chrono::steady_clock::now()
                 : std::chrono::steady_clock::time_point{};
+            const auto step_input =
+                options.playback_replay ? current_input : applied_input;
             if (!simulation::simulate_vehicle_step(
                     state,
-                    options.playback_replay ? current_input : applied_input,
+                    step_input,
                     active_step_seconds,
                     options.playback_replay
                         ? options.playback_replay->parameters
                         : options.parameters)) {
                 throw std::runtime_error("vehicle simulation rejected a fixed step");
+            }
+            if (callbacks.on_step) {
+                callbacks.on_step(step_input, state.tick);
             }
             if (collect_diagnostics) {
                 const auto simulation_step_nanoseconds =

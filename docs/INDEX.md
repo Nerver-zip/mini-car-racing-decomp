@@ -40,6 +40,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
+| [MCR-10-HISTORY.md](MCR-10-HISTORY.md) | Reconstructed MCR-10 history from the merged MCR-09 baseline to code head `18486d2`: phase chronology, corrections, preserved visual evidence and current limits. |
 | [ROADMAP.md](ROADMAP.md) | Milestone status and exit gates (current). |
 | [COMPARISON.md](COMPARISON.md#mcr-09-drivable-a1-simulation) | Current A1 driving and scene comparison boundary; includes earlier vehicle and course baselines. |
 
@@ -79,6 +80,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [formats/README.md](../formats/README.md) | Format overview. |
 | [formats/DATFILE.md](../formats/DATFILE.md) | `datfile.dat` index specification. |
 | [formats/RESOURCE139.md](../formats/RESOURCE139.md) | Resource 139 structure. |
+| [formats/ASPHALT-DUELL-HUD-SPRITE.md](../formats/ASPHALT-DUELL-HUD-SPRITE.md) | Race-HUD digit/word sprites (DAT resources 198..225). |
+| [formats/ASPHALT-DUELL-SYSTEM-FONT.md](../formats/ASPHALT-DUELL-SYSTEM-FONT.md) | System bitmap font resources (GDATA CGSYSTEMFONT6/8). |
 | [formats/ASPHALT-DUELL-RECORD-CHAIN.md](../formats/ASPHALT-DUELL-RECORD-CHAIN.md) | Variable-step record chain. |
 | [formats/ASPHALT-DUELL-MESH-PAYLOAD.md](../formats/ASPHALT-DUELL-MESH-PAYLOAD.md) | Mode resource payload read by `FUN_00417ae0`. |
 | [formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md](../formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md) | Model/variant to resource lookup. |
@@ -121,6 +124,24 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-07-COURSE-WORLD.md](../analysis/evidence/MCR-07-COURSE-WORLD.md) | Course loader and spatial consumers, visible tile-raster implementation, one-state runtime comparison, and remaining gaps. |
 | [analysis/evidence/MCR-08-RACE-SCENE.md](../analysis/evidence/MCR-08-RACE-SCENE.md) | Race-scene composition evidence, integration plan, and remaining camera and pose questions. |
 | [analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md) | Pinned-binary input/update path, bounded original A1 observation, native driving/replay, and approximation boundary. |
+| [analysis/evidence/MCR-10-VEHICLE-PHYSICS.md](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md) | Static 8-model attribute table, driver update order, grip/slide state, and original skid raster, lifetime, and composition trace. |
+| [analysis/evidence/MCR-10-COURSE-CONTACT.md](../analysis/evidence/MCR-10-COURSE-CONTACT.md) | Course-face spatial query, model-derived transformed vehicle anchors and XY bounds, center-point ground contact, skid-anchor use, edge clipping, and heightfield fallback. |
+| [analysis/evidence/MCR-10-RUNTIME-COMPARISON.md](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md) | `process_vm_readv` telemetry and launch replay history, plus telemetry-seeded constant-control comparisons with input and state limitations. |
+| [analysis/evidence/MCR-10-QA-MATRIX.md](../analysis/evidence/MCR-10-QA-MATRIX.md) | Current independent status for start grid, camera, bounded C2 background pixel comparison, driving, synchronization, contact, collision, shadows, skid rendering, and active replay. |
+| [analysis/evidence/MCR-10-START-GRID-QA.md](../analysis/evidence/MCR-10-START-GRID-QA.md) | Original coordinator start-array evidence, A1/A5/C2 corrected slot-1 numeric candidates, bounded static-background image check, explicit 35-course status matrix, and current native/start-selection boundary. |
+| [analysis/evidence/MCR-10-START-GRID-DATA.md](../analysis/evidence/MCR-10-START-GRID-DATA.md) | DAT-backed eight-slot start-table decoder, A1/A5/C2 corrected pose candidates, reconstructed camera path, and limits of original player-row validation. |
+| [docs/MCR-10-TIME-TRIAL-REPORT.md](MCR-10-TIME-TRIAL-REPORT.md) | Status matrix of the Time Trial goal outcomes with reproduction commands, limitations and a merge-boundary recommendation. |
+| [docs/MCR-10-AIRBORNE-RENDER-REPORT.md](MCR-10-AIRBORNE-RENDER-REPORT.md) | Status of the course-4 airborne body/ground-shadow parity goal: recovered rules, per-item acceptance evidence, commands, the bounded shadow-edge residual and the next step. |
+| [analysis/evidence/MCR-10-RACE-LIFECYCLE.md](../analysis/evidence/MCR-10-RACE-LIFECYCLE.md) | Countdown stages, start-line false-start destruction, respawn and finish control lock recovered from x86, with native `TimeTrialSession`. |
+| [analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md](../analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md) | Course-4 (A5) ramp + green-booster jump: record geometry, booster push trace (dead z-component), the airborne yaw-snap divergence root cause, and the official original/native compare match over takeoff, flight, landing and 510 post-touchdown ticks. |
+| [analysis/evidence/MCR-10-COURSE-4-BOUNCE.md](../analysis/evidence/MCR-10-COURSE-4-BOUNCE.md) | Course-4 (A5) manual-bounce parity: scenario fixture verification, instrument-streamed driver inputs excluding the input-latch phase, x86 term-by-term movement verification, the unresolved first-turn residual, the 512-byte v2 telemetry diagnostic record, and the first decode of the off-map tile blit. |
+| [analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md](../analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md) | Course-4 (A5) airborne screen-space parity: the binary proof that the body path consumes no height above ground (the removed inferred `*119.0` anchor shift), the instruction-verified `v118` sun displacement applied equally to the shadow quad's x and y, dense-capture frame measurements before and after the fix, the focused height-step regression test, and the bounded mid-flight shadow-edge residual. |
+| [analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md) | Drift inclination (aligned `pitch`/`roll`, `FUN_0040b9c0` body lean, Branch B signed `lat_accel`), `0x45c61c` wheel-anchor/skid recenter fix, `FUN_0040b460` 72-tick off-road dust, and `FUN_0043a7d0`/`FUN_0043a090`/`0x46484c` smoke/dust ribbon compositor. |
+| [analysis/evidence/MCR-10-C21-DISAPPEARANCE.md](../analysis/evidence/MCR-10-C21-DISAPPEARANCE.md) | Course-21 rear-view partial-car disappearance: aligned yellow-mask counts and bounding boxes proving the original does the same, official compare MATCH numbers, the surface/layer trigger at original tick 3244, and the batch-end versus trimmed exact-tick capture artifact. |
+| [analysis/evidence/MCR-10-VOLCANIC-SURFACE.md](../analysis/evidence/MCR-10-VOLCANIC-SURFACE.md) | Theme-9 volcanic off-road rule recovered from `FUN_00408590` `0x408883..0x40897c` (`FUN_0040d190` lava hop, `FUN_0040ef00` health damage, velocity-derived timer/kick), the correction of the `surface_layer`/`surface_index` premise, and the course-27 compare match. |
+| [docs/MCR-10-VOLCANIC-AND-C21-REPORT.md](MCR-10-VOLCANIC-AND-C21-REPORT.md) | Status report for the volcanic/course-21 goal: per-item Verified/Blocked classification, commands, measured peaks, limitations and next step. |
+| [analysis/evidence/MCR-10-START-GRID-COMPARISON.md](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md) | Automated original-vs-native start-grid pixel comparison across all 35 courses, 8 models, and 7 start directions (44 retained in-race pairs). |
+| [analysis/evidence/MCR-10-ORIGINAL-CAMERA.md](../analysis/evidence/MCR-10-ORIGINAL-CAMERA.md) | Pinned-binary camera path, C2 numeric transform, bounded static-background pixel comparison, native helper integration, and unresolved full camera parity. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
 | [analysis/evidence/QA-DIFFERENTIAL-HARNESS.md](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md) | Canonical `75df2508...` PE hook signatures, telemetry offsets, and differential QA validation. |
 

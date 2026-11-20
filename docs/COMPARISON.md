@@ -1,6 +1,6 @@
 ---
 title: "Fidelity Verification Methodology"
-summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and the current MCR-06 vehicle, MCR-07 course, and MCR-09 driving fidelity boundaries. Consult it before claiming that anything matches the original."
+summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and current MCR-06, MCR-07, MCR-09, and MCR-10 fidelity boundaries, including the MCR-10 differential reconstruction and its remaining gaps. Consult it before claiming that anything matches the original."
 category: methodology
 status: current
 tags:
@@ -67,6 +67,28 @@ Put the method, inputs, binary hashes, run identity and result in an
 Update the row in [FUNCTION_MAP.md](FUNCTION_MAP.md) and any
 [deviation](DEVIATIONS.md) the comparison reveals. Report divergences; do not
 hide them.
+
+## MCR-10 skid raster record boundary
+
+Static x86 evidence for pinned `AsphaltDuell.exe`
+(`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`)
+establishes a 5,000-entry 2×2 raster-record pool, the shared 15-bit random
+recurrence, per-record lifetime `3600 + floor(600*r/32767)`, RGB565 mark color
+`0x2104`, and the final 1,200-tick fade. Native helper tests now cover those
+bounded formulas, replacement order, expiry, and mask composition; the viewer
+ingests line emissions per fixed simulation step.
+
+The helper checks give a bounded **PASS** for the statically specified line
+walk, mask handling, lifetimes and compositing, not observational equivalence.
+One narrower behavior is a known **FAIL**: native `NativeSkidRasterPool` has a
+private zero-seeded LCG, while the original draws from global
+`DAT_00470c4c`, which has non-skid callers too. The resulting per-race random
+sequence and pixel effect have not been measured. The first per-wheel phase,
+live span table and destination surface at original composition time remain
+unresolved, and no synchronized low-traction original/native capture exists;
+full runtime visual parity is **UNVERIFIED**. See the
+[MCR-10 QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md) and
+[vehicle-physics evidence](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md).
 
 ## MCR-08 provisional composition
 
@@ -171,6 +193,78 @@ drops or clamps (4.06 ms average frame); this does not measure keyboard
 response or displayed-window pacing.
 The complete MCR-09 evidence and reproduction steps are in
 [MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
+
+## MCR-10 differential race reconstruction
+
+MCR-10 starts from merged MCR-09 (PR #12, merge commit `9c08917`) and adds an
+original/native differential path. MCR-09 was native-only and inferred: it had
+no original start-grid, race-lifecycle, hazard or multilayer comparison. MCR-10
+does not retroactively upgrade MCR-09 claims; it supplies later matched
+evidence for specific scenarios.
+
+The differential harness (merged separately as PR #14) patches the pinned PE32
+`AsphaltDuell.exe` with a `dinput.dll` shim, drives a deterministic 120 Hz
+clock, streams 256-byte telemetry records and captures pre-HUD RGB565 frames.
+`mcr_qa_harness.py compare` aligns original and native ticks, reports first raw
+and spawn-relative divergences, and renders triptychs. See
+[QA-HARNESS.md](QA-HARNESS.md) and
+[QA harness evidence](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md).
+
+### Levels reached
+
+- **Level 1:** canonical EXE/DAT hashes are pinned for every retained capture.
+- **Level 2:** the harness and the start-grid/body/vertex comparators parse the
+  pinned assets; `compare_mcr10_body_captures.py` checks 15/15 body dumps and
+  `compare_mcr10_original_matrix.py` checks 35/35 courses.
+- **Level 3:** original movement, contact, collision, skid and hazard formulas
+  are reconstructed from x86 and replayed in closed-loop scenarios. The
+  strongest results are `c4-ramp-jump` (1,398 ticks), `bridge-c10` (6,450
+  ticks), `lap-c0` (3,468 ticks), `c27-volcanic-ground` (1,184 ticks),
+  `c3-drift-lean` (1,134 ticks) and `c8-offroad-dust` (1,737 ticks), all MATCH
+  under the current `compare` tolerances.
+- **Level 5:** frame comparisons exist for the drift/dust/smoke, volcanic and
+  course-21 cases, plus start-grid and airborne triptychs. These are
+  observational, not full-renderer equivalence.
+
+### Representative current metrics
+
+| Scenario | Result | Bound |
+| --- | --- | --- |
+| Start grid, 35 courses × rows 0–7 | **PASS** | max position `4.95e-9`, yaw `4.75e-9`, extent equal at print precision; image framing 97.3%–100% exact in the grid window |
+| Body/wheel vertex dumps | **PASS 15/15** | `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013 px` |
+| Course-10 bridge round trip | **MATCH 6,450/6,450** | peak raw pose `7.1e-6` |
+| Course-4 ramp + booster jump | **MATCH 1,398/1,398** | peak raw pos `7.4e-6`, speed `5.2e-6`, yaw `5.0e-6` |
+| One-lap course 0 | **MATCH 3,468/3,468** | finish at the same tick; finish lock and post-finish braking |
+| Course-27 volcanic off-road | **MATCH 1,184/1,184** | peak raw pose `6.9e-6`; frame MAE `22.4626 -> 0.1436` |
+| Course-3 drift lean | **MATCH 1,134/1,134** | mean frame MAE `0.675 -> 0.245` |
+| Course-8 off-road dust | **MATCH 1,737/1,737** | mean frame MAE `0.773 -> 0.155` |
+| Course-4 airborne shadow | **PASS (bounded)** | apex frame diff `5248 -> 55 px`; D-10 residual remains |
+| Barrier collision, wall-hit course 0 | **MATCH** | model-derived ellipse, damage, no extra wall drag |
+
+### Not established, or only partially verified
+
+- **General driving/steering/grip parity.** Scenario captures match, but one
+  seeded Up+Left window still disagrees on grip for all 22 matched samples
+  (`0.2873 rad` heading RMSE). Passing native contracts do not prove general
+  original steering behavior.
+- **Collision coverage.** The dedicated course-0 `wall_hit` capture is
+  verified; course 24 exercises the barrier boundary, but its tick-283 graze
+  sits `3e-5` inside the ellipse because of the reverse-phase drift. Obstacles,
+  high-speed, height-aware and jump-landing collisions are not verified.
+- **Post-death physics.** `c4-bounce` diverges at tick 2803, inside the deferred
+  destruction/respawn window; the pre-green `false-start-*` captures diverge
+  after the destruction tick.
+- **Visual approximations.** Explosion, lamp sprite, `LAP`/colon sprites,
+  status bar, banner mapping and minimap marker are frame-fitted or
+  placeholder. The HUD digits and `BZ:` label are decoded.
+- **Full camera/frame parity.** No frame-locked full-image match exists; the
+  start-grid agreement is whole-crop, including HUD and car.
+- **D-10**, shared-RNG skid fade phase, wheel-spoke spin phase, theme-1/9 dust
+  kinds, snow/water off-road tables and mine/control-malfunction status.
+
+Historical results keep their dates. Current validation is only the PR head
+named in [MCR-10-HISTORY.md](MCR-10-HISTORY.md); the 2026-11-19 26/26 and
+2026-11-20 27/28 sweeps are not interchangeable with it.
 
 ## Current baseline: MCR-06 fidelity boundary
 

@@ -1,0 +1,507 @@
+#pragma once
+
+#include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/simulation/vehicle_attributes.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace mcr::simulation {
+
+inline constexpr std::uint32_t kOriginalIntegrationDivisor = 120U;
+inline constexpr double kOriginalTimestepSeconds =
+    1.0 / static_cast<double>(kOriginalIntegrationDivisor);
+inline constexpr float kOriginalSkidMarkSlipThreshold = 50.0F;
+// FUN_0040b460 0x40b581..0x40b5b2: the kind-1 drift-smoke emission gate (`30.0 < +0xa00`)
+// precedes the skid-mark gate at 50 (`50.0 < +0xa00`).
+inline constexpr float kOriginalDriftSmokeSlipThreshold = 30.0F;
+inline constexpr float kOriginalTireScreechSlipThreshold = 30.0F;
+// FUN_0040b460 0x40b484..0x40b4ac: `(tick_rate * 3 * 5 * 4) / 100 = 72` ticks at 120 Hz.
+inline constexpr std::int32_t kOriginalOffroadSmokeSuppressTicks =
+    static_cast<std::int32_t>((kOriginalIntegrationDivisor * 60U) / 100U);
+inline constexpr std::size_t kOriginalSkidMarkPoolCapacity = 5000U;
+
+struct OriginalSurfaceParameters {
+    float throttle_factor{1.0F};
+    float traction_factor{1.0F};
+    float drag_factor{1.0F};
+};
+
+// Four local anchor points recovered from FUN_00417950, FUN_00408110, and
+// FUN_00408230. The original uses these for candidate-face bounds and skid
+// emission; their exact visual interpretation as wheel centers is unresolved.
+struct OriginalVehicleContactAnchors {
+    std::array<std::array<float, 3U>, 4U> local_points{};
+    // Derived wheelbase: field_7d0 - field_7cc from FUN_00408110 / FUN_00408590 (0x408b39).
+    float wheelbase{0.0F};
+};
+
+struct CourseTriangleFace {
+    std::array<std::int16_t, 3> vertices{};
+    std::array<std::int16_t, 3> neighbors{};
+    std::int8_t layer{};
+    std::uint8_t flags{};
+    std::int16_t face_id{};
+    float slope_azimuth{};
+    float slope_magnitude{};
+};
+
+// Course interactive record (28-byte, `AsphaltDuellCourseInteractiveRecord`)
+// spawned as an object by FUN_0040f630. record_type 0, 1, 2, 5 -> definition
+// 6, 7, 8, 12 -> object kind 10, 11, 12, 13 (MCR-10-RACE-LIFECYCLE.md).
+struct CourseHazard {
+    std::uint16_t record_type{};
+    float x{};
+    float y{};
+    float z{};
+    // Record direction vector (the push direction of type 3 / 4 records).
+    float dx{};
+    float dy{};
+    float dz{};
+};
+
+// Self-centering yaw snap of FUN_00408590 (0x408982..0x408a50), active when
+// steer_target (+0x8a8) and steer_smoothed (+0x894) are both exactly 0.0f:
+// quantizes the yaw onto the 1/65536-turn fixed-point grid (dividing by the
+// float-pi double 3.141592502593994 first), steps toward the nearest
+// 1/32-turn grid point by at most floor(speed * 3000 / 120) units, wraps into
+// [0, 2*pi) and converts back with 6.283185308. There is no airborne and no
+// speed gate in the original: an airborne post-touchdown car keeps snapping
+// (course-4 ramp+booster jump telemetry: -124, -121, -121, -120, -110 units
+// per tick, freezing exactly on the grid point), and a non-positive step
+// count leaves the quantize+wrap rewrite.
+[[nodiscard]] double original_neutral_steer_yaw_snap(double yaw, double speed) noexcept;
+
+// Spatial grid + heightfield + surface-parameter world built from a decoded
+// DAT course payload (matching FUN_0044c4c0, FUN_0044cf80, and 0x44d070).
+class CourseCollisionWorld {
+public:
+    CourseCollisionWorld() = default;
+
+    [[nodiscard]] static CourseCollisionWorld from_course_payload(
+        const formats::AsphaltDuellCoursePayloadView& payload);
+
+    // Creates a synthetic mesh + heightfield + theme world for deterministic unit tests.
+    [[nodiscard]] static CourseCollisionWorld from_triangles(
+        std::vector<formats::AsphaltDuellCoursePoint> vertices,
+        std::vector<CourseTriangleFace> faces,
+        float world_half_extent = 20.0F,
+        std::uint32_t course_theme = 0U,
+        std::vector<float> height_samples = {},
+        std::uint32_t height_grid_dim = 0U,
+        std::uint32_t face_grid_dim = 32U);
+
+    // Creates an infinite flat ground plane at z = 0 for isolated unit tests.
+    [[nodiscard]] static CourseCollisionWorld flat_plane(
+        float half_extent = 10.0F);
+
+    [[nodiscard]] bool empty_geometry() const noexcept {
+        return faces_.empty();
+    }
+    [[nodiscard]] float world_half_extent() const noexcept {
+        return world_half_extent_;
+    }
+    [[nodiscard]] std::uint32_t course_theme() const noexcept {
+        return course_theme_;
+    }
+    [[nodiscard]] std::size_t face_count() const noexcept {
+        return faces_.size();
+    }
+    [[nodiscard]] const std::vector<formats::AsphaltDuellCoursePoint>& vertices()
+        const noexcept {
+        return vertices_;
+    }
+    [[nodiscard]] const std::vector<CourseTriangleFace>& faces() const noexcept {
+        return faces_;
+    }
+
+    // Collects deduplicated candidate face indices overlapping [min_x, max_x] x
+    // [min_y, max_y] (capped at 400 per FUN_0044c4c0).
+    void collect_faces(float min_x, float min_y, float max_x, float max_y,
+                       std::vector<std::uint32_t>& out_face_indices) const;
+
+    // Bilinear heightfield query matching FUN_0044cf80.
+    [[nodiscard]] double sample_heightfield(double x, double y) const noexcept;
+
+    [[nodiscard]] OriginalSurfaceParameters surface_params(
+        std::int32_t surface_index) const noexcept;
+
+    [[nodiscard]] const std::vector<CourseHazard>& hazards() const noexcept {
+        return hazards_;
+    }
+    void add_hazard(const CourseHazard& hazard) { hazards_.push_back(hazard); }
+
+private:
+    std::vector<CourseHazard> hazards_;
+    std::vector<formats::AsphaltDuellCoursePoint> vertices_;
+    std::vector<CourseTriangleFace> faces_;
+    std::vector<float> height_samples_;
+    std::uint32_t height_grid_dim_{};
+    float world_half_extent_{10.0F};
+    std::uint32_t course_theme_{};
+    std::uint32_t face_grid_dim_{};
+    float face_grid_cell_size_{1.0F};
+    std::vector<std::vector<std::uint32_t>> face_grid_;
+    std::array<OriginalSurfaceParameters, 3U> surface_table_{
+        OriginalSurfaceParameters{1.0F, 1.0F, 1.0F},
+        OriginalSurfaceParameters{0.8F, 0.5F, 2.0F},
+        OriginalSurfaceParameters{0.8F, 0.5F, 2.0F},
+    };
+};
+
+struct OriginalVehicleParameters {
+    double top_speed{1.70};
+    double k_drag{0.10};
+    double k_roll{0.08};
+    double max_lat_accel{8.0};
+    float base_accel{8.0F};
+    float steer_sensitivity{12.0F};
+    float rear_axle_offset{-0.2F};
+    float front_axle_offset{0.2F};
+    float mass_scale{0.6F};
+    float gravity_scale{5.0F};
+    float dt_scale{1.0F};
+    float wheel_radius{0.03F};
+    float bounding_radius{0.135F};
+    float aspect_scale{1.5F};
+    float barrier_restitution{0.35F};
+    float nominal_speed{1.70F};
+    std::int32_t armor_units{4};
+    int engine_upgrade_level{2};
+    int tire_upgrade_level{2};
+    int armor_upgrade_level{0};
+    std::int32_t max_health{80};
+    // Filled from the selected DAT model in the active native drive path.
+    // Isolated physics tests may leave it empty and use the retained fallback.
+    std::optional<OriginalVehicleContactAnchors> model_contact_anchors;
+
+    [[nodiscard]] static OriginalVehicleParameters from_model_index(
+        std::size_t model_index,
+        int engine_upgrade_level = 2,
+        int tire_upgrade_level = 2,
+        int armor_upgrade_level = 0) noexcept;
+};
+
+struct OriginalVehicleInput {
+    // Normalized controls matching FUN_0040d2b0:
+    // throttle in [-1, 1] (+1 forward, -1 brake/reverse)
+    // steering in [-1, 1] (-1 left, +1 right per Asphalt Duell FUN_00447f50 / FUN_00408590)
+    float steering{};
+    float throttle{};
+    std::uint32_t buttons{};
+};
+
+struct SkidMarkSegment {
+    double x0{};
+    double y0{};
+    double z0{};
+    double x1{};
+    double y1{};
+    double z1{};
+    std::int16_t lifetime{2400};
+    std::uint8_t wheel_index{};
+    bool dash_on{true};
+    // Renderer bookkeeping only; excluded from simulation replay digests.
+    std::uint64_t render_sequence{};
+    // Captured at the physics tick that emitted this line, so the renderer can
+    // preserve per-raster-record aging when several fixed steps share a frame.
+    std::uint64_t created_tick{};
+    std::int32_t surface_material{};
+};
+
+// One drift-smoke / off-road-dust puff record (FUN_00413060 slot, 0x18 bytes in
+// the original): position floats at +0x00..+0x0c, lifetime short at +0x0c,
+// sequence int16 at +0x0e, layer byte at +0x10, direction bytes at +0x11/+0x12
+// (from the unit planar velocity, FUN_0040b870) and kind byte at +0x16.
+// Default lifetime is -1 (inactive slot).
+struct OriginalSmokePuff {
+    double x{};
+    double y{};
+    double z{};
+    std::int16_t lifetime{-1};
+    std::uint8_t layer{};
+    float dir_x{};
+    float dir_y{};
+    std::uint8_t kind{1U};
+    std::uint16_t sequence{};
+    // Renderer bookkeeping only; excluded from simulation replay digests.
+    std::uint64_t created_tick{};
+};
+
+// Pinned AsphaltDuell.exe drift-smoke / dust pool (FUN_0040b460 emission,
+// FUN_00412f50 init, FUN_00413060 ring writer, FUN_00413220 aging, FUN_00413320
+// reader): 12 slots per wheel, one pool per driver, with a single shared 3-phase
+// cursor gate (owner +0x62d4 initialized to 2; cycles 1,0,2 and the per-wheel
+// cursors advance only when it is zero), so all four wheels emit one new slot
+// every 3rd qualifying tick. Aging decrements each lifetime once per tick.
+class OriginalSmokePool {
+public:
+    static constexpr std::size_t kWheelCount = 4U;
+    static constexpr std::size_t kSlotsPerWheel = 12U;
+    static constexpr std::int16_t kPuffLifetime = 12;
+
+    void emit(std::size_t wheel, const OriginalSmokePuff& puff);
+    // FUN_00413220: age every slot once.
+    void step_lifetimes(std::int16_t elapsed_ticks = 1);
+    void clear() noexcept;
+
+    [[nodiscard]] const OriginalSmokePuff* puff(std::size_t wheel, std::size_t slot) const noexcept;
+    [[nodiscard]] std::vector<OriginalSmokePuff> alive_puffs() const;
+    // FUN_00413320: returns alive puffs for `wheel` ordered newest-to-oldest
+    // from the ring cursor, stopping at the first dead slot (max 12).
+    [[nodiscard]] std::vector<OriginalSmokePuff> wheel_trail_puffs(std::size_t wheel) const;
+    [[nodiscard]] std::uint64_t generation() const noexcept { return generation_; }
+    [[nodiscard]] std::uint32_t cursor_gate() const noexcept { return cursor_gate_; }
+
+private:
+    std::array<std::array<OriginalSmokePuff, kSlotsPerWheel>, kWheelCount> slots_{};
+    // FUN_00413060 per-wheel ring cursors (+0x120), active flags (+0x134),
+    // monotonic sequence counters (+0x138), and the shared owner +0x62d4 gate
+    // (FUN_00412f50 0x412fb4 initializes +0x62d4 to 2).
+    std::array<std::size_t, kWheelCount> cursors_{};
+    std::array<std::uint16_t, kWheelCount> sequences_{};
+    std::array<bool, kWheelCount> active_{};
+    std::uint32_t cursor_gate_{2U};
+    std::uint64_t generation_{};
+};
+
+class SkidMarkPool {
+public:
+    void add_segment(const SkidMarkSegment& segment);
+    void step_lifetimes(std::int16_t elapsed_ticks = 1);
+    void clear() noexcept;
+    // Renderer event queue, separate from the bounded replay-visible segment
+    // history. Taking it does not alter simulation state or replay digests.
+    [[nodiscard]] std::vector<SkidMarkSegment> take_emitted_segments() noexcept;
+
+    [[nodiscard]] const std::vector<SkidMarkSegment>& segments() const noexcept {
+        return segments_;
+    }
+    [[nodiscard]] std::uint32_t rng_state() const noexcept {
+        return rng_state_;
+    }
+    [[nodiscard]] std::uint64_t render_generation() const noexcept {
+        return render_generation_;
+    }
+
+private:
+    std::vector<SkidMarkSegment> segments_;
+    std::vector<SkidMarkSegment> pending_segments_;
+    // Native-only deterministic stream; the original skid pool uses the shared
+    // DAT_00470c4c stream and draws from other engine subsystems as well.
+    std::uint32_t rng_state_{0x13579BDFU};
+    std::uint64_t next_render_sequence_{};
+    std::uint64_t render_generation_{};
+};
+
+enum class GroundContactState : std::uint8_t {
+    airborne = 0,
+    landing = 1,
+    on_ground = 2,
+};
+
+enum class OriginalRaceMode : std::uint8_t {
+    time_trial,
+};
+
+// The pinned selector-3 initializer seeds its sole participant from slot 1.
+// A bounded C2 run targeting Zeitfahren reached that branch; the menu-event
+// edge and post-seed state were not captured. Other modes need explicit rules.
+[[nodiscard]] constexpr std::optional<std::size_t>
+original_player_start_slot(OriginalRaceMode mode) noexcept {
+    switch (mode) {
+    case OriginalRaceMode::time_trial:
+        return 1U;
+    }
+    return std::nullopt;
+}
+
+struct OriginalVehicleState {
+    // 64-bit world pose & velocity (+0x6f8..+0x788)
+    double pos_x{};
+    double pos_y{};
+    double pos_z{};
+    double vel_x{};
+    double vel_y{};
+    double vel_z{};
+    double speed{};
+    // True when the full-grip branch stored a negative signed +0x730 this tick
+    // (FUN_00408590 0x408ecc); `speed` stays the magnitude. Not in the digest.
+    bool speed_negative{};
+    double forward_x{1.0};
+    double forward_y{};
+    double forward_z{};
+    double yaw{};
+    double pitch{};
+    double roll{};
+    double ground_z{};
+
+    // Visual & control state
+    float visual_steer_angle{};
+    float wheel_spin{};
+    float ctrl_steer{};          // +0x894 smoothed steering (latched only when
+                                 // grounded; blended during oil recovery)
+    float ctrl_steer_target{};   // +0x8a8 steering target (latched every 6-tick
+                                 // call of FUN_0040d2b0 regardless of contact;
+                                 // gates the neutral-steer yaw snap at
+                                 // 0x408982 and drives visual_steer at
+                                 // 0x408b16)
+    float ctrl_throttle{};
+    float lat_accel{};
+    float slip_ratio{};
+    float signed_speed{};
+    float speed_2d{};
+
+    // Contact, slope & grip state
+    GroundContactState contact_state{GroundContactState::on_ground};
+    std::uint8_t airborne_flag{};
+    std::uint8_t grip_state{1U};
+    std::uint8_t throttle_dir{};
+    std::uint8_t wall_drag_active{};
+    std::uint8_t skidmark_active{};
+    std::array<std::uint8_t, 4U> wheel_skid_active{1U, 1U, 1U, 1U};
+
+    float airborne_pitch_rate{};
+    float target_pitch{};
+    float target_roll{};
+    float slope_magnitude{};
+    float slope_azimuth{};
+    std::int32_t surface_material{};
+    std::int32_t surface_index{};
+    std::int32_t face_id{-1};
+    std::uint8_t face_flags{};
+    double prev_ground_z{};
+    std::int32_t current_layer{};
+
+    // Health, active & hazard timers (FUN_0040d440 / FUN_00408590 / FUN_0040d380).
+    std::int32_t max_health{80};
+    std::int32_t current_health{80};
+    bool car_active{true};
+    std::int32_t respawn_timer{};
+    std::int32_t booster_timer{};
+    float booster_accel{};
+    // `+0x888`: type-5 hazard spin flag (the QA shim labels it
+    // "oil_spin_active"; the semantics are the FUN_0040efd0 spin, not oil).
+    std::uint8_t oil_spin_active{};
+    // `+0x88c`: the forced steering value shared by the type-5 spin block
+    // (0x408803..0x408866, +/-1) and the theme-9 off-road block
+    // (0x408947..0x408964, a small signed kick). Both writers store the same
+    // original field, so the native keeps one value.
+    float oil_spin_dir{};
+    // `+0x890`: timer for the theme-9 off-road periodic effect
+    // (0x4088f2/0x40896a); the QA shim's "oil_spin_timer" label is the same
+    // original field.
+    std::int32_t oil_spin_timer{};
+
+    // Timers & transformed four-point contact/skid anchors (+0x8c4).
+    std::int32_t recovery_timer{};
+    // `+0x7a8`: cooldown armed by a type-2 hazard hit (24 ticks); not in the digest.
+    std::int32_t hazard_cooldown{};
+    // `+0xa08` (FUN_0040b460 0x40b4dc..0x40b56e): while grounded and on a face
+    // with flag 1 (off-road), this counter is armed with `(120 * 60) / 100 = 72`
+    // and emits off-road dust (kinds 2/4/5 selected by course theme `+0xa10`)
+    // while skipping kind-1 drift smoke and skid marks until it counts down.
+    // Not in the replay digest.
+    std::int32_t smoke_suppress_ticks{};
+    // `+0x888` / `+0x889` / `+0x88c`: spin state set by a type-5 hazard record
+    // (FUN_0040efd0), its previous-tick copy and the forced steering direction.
+    // Not in the digest.
+    bool spin_active{};
+    // `+0x7a6` / `+0x7a7`: glue flag set by a type-1 hazard record (FUN_0040fcd0
+    // kind 11) and its previous-tick copy. Not in the digest.
+    bool glue_active{};
+    // `+0xad3` finish lock mirrored from the Time Trial session for the drag block's
+    // post-finish brake term (0x408ce5); not in the digest.
+    bool finish_lock{};
+    // `+0xa54` push counter and `+0xa48..+0xa50` push vector set by a type-3/4 booster
+    // record (FUN_00408470 -> FUN_0040e480); not in the digest.
+    std::int32_t push_ticks{};
+    std::array<float, 3U> push_vec{};
+    bool glue_prev{};
+    bool spin_prev{};
+    double recovery_alpha{};
+    std::array<std::array<double, 3U>, 4U> wheel_positions{};
+    std::array<std::array<double, 3U>, 4U> prev_wheel_positions{};
+
+    // Telemetry / diagnostics
+    bool barrier_collided_this_tick{};
+    std::uint64_t tick{};
+};
+
+[[nodiscard]] OriginalVehicleState canonical_a1_initial_state() noexcept;
+
+// Reproduces the bounded course-slot/model-bound part of the original race
+// initializer: FUN_0040c100 copies the slot pose, then FUN_0040d440 subtracts
+// the model's +0x80c half-extent along the yaw vector. The extent is derived
+// from the model's second-coordinate bounds as in FUN_00417950/FUN_00408110.
+// The helper also seeds native ground/contact/grip fields for simulation;
+// those startup policy values have not been observed in original runtime data.
+[[nodiscard]] float original_model_start_half_extent(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+// FUN_00408110 stores the scaled midpoint of the same recentered Y bounds at
+// driver +0x7dc. This camera anchor scalar is model data, not a raster scale.
+[[nodiscard]] float original_model_start_camera_center(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+// Sets the barrier ellipse from the selected model like FUN_00408110: radius
+// `+0x7e0 = halfwidth * scale`, stretch `+0x7e4 = radius / (halflength * scale)`.
+// Verified against an original wall hit (course 0, model row 2): hit tick,
+// post-bounce velocity and damage match. The fixed 0.135/1.5 defaults are
+// fallbacks for model-less unit tests only.
+bool apply_original_model_collision_ellipse(
+    OriginalVehicleParameters& params,
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+[[nodiscard]] std::optional<OriginalVehicleContactAnchors>
+original_model_contact_anchors(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+[[nodiscard]] OriginalVehicleState make_original_vehicle_start_state(
+    const formats::AsphaltDuellCourseStartSlot& slot,
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+[[nodiscard]] std::optional<OriginalVehicleState>
+make_original_race_start_state(
+    const formats::AsphaltDuellCoursePayloadView& course,
+    const formats::AsphaltDuellMeshPayloadView& model,
+    OriginalRaceMode mode) noexcept;
+
+// Applies FUN_00408230's Rz(yaw) * Ry(-pitch) * Rx(roll), 0.7 scale, and
+// driver-origin translation to the four model-local anchors.
+[[nodiscard]] std::array<std::array<double, 3U>, 4U>
+transform_original_vehicle_contact_anchors(
+    const OriginalVehicleState& state,
+    const OriginalVehicleContactAnchors& anchors) noexcept;
+
+// FUN_0040b9c0 (0x40b9d2..0x40bad9): visual body roll offset from signed
+// lateral acceleration (+0xb88), clamped to [-0.3, +0.3] rad and zeroed
+// during spinout (+0x888 != 0).
+[[nodiscard]] float original_vehicle_visual_drift_roll(
+    const OriginalVehicleState& state) noexcept;
+
+// FUN_0040b460 (0x40b474..0x40b4c7, 0x40b533..0x40b539): maps course theme
+// (+0xa10 = course[+0x3f6c]) to off-road dust kind {2, 4, 2, 2, 2, 2, 2, 2, 2, 5}.
+[[nodiscard]] std::uint8_t original_offroad_dust_kind_for_theme(
+    std::uint32_t course_theme) noexcept;
+
+// FUN_00413060 (0x4130f3..0x413158): computes initial puff lifetime
+// `(effective_pct * 24) / 100`, falling back to kind default {100, 50, 70, 50, 70, 70}
+// when `life_pct == 0`.
+[[nodiscard]] std::int16_t original_smoke_initial_lifetime(
+    std::uint8_t kind, std::int32_t life_pct) noexcept;
+
+// Executes one 120 Hz tick following the FUN_004201b0 sequence:
+// 1. FUN_00408590 dynamics (ICR full-grip vs 1.3x sliding, slope drive, drag, gravity)
+// 2. FUN_0040a0a0 3D ground contact, slope pitch/roll, takeoff & landing
+// 3. FUN_00409650 barrier/edge collision (neighbor < 0 on same layer)
+// 4. FUN_0040b460 4-wheel skid-mark emission
+bool step_original_vehicle(
+    OriginalVehicleState& state,
+    OriginalVehicleInput requested_input,
+    const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world,
+    SkidMarkPool* skid_marks = nullptr,
+    OriginalSmokePool* smoke_pool = nullptr,
+    bool latch_input_every_6_ticks = false) noexcept;
+
+} // namespace mcr::simulation

@@ -14,6 +14,7 @@ from typing import Iterable
 
 from .telemetry import (
     _recontext_original_replay,
+    compute_original_vehicle_parameters,
     compute_original_initial_state_and_digest,
     detect_replay_format,
     mcrtrace_to_original_replay,
@@ -62,6 +63,14 @@ class NativeTickRecord:
     surface_index: int = 0
     barrier_collision: int = 0
     skid_segments: int = 0
+    health: int = 80
+    max_health: int = 80
+    layer: int = 0
+    car_active: int = 1
+    respawn_timer: int = 0
+    booster_timer: int = 0
+    oil_spin_active: int = 0
+    push_ticks: int = 0
 
 
 @dataclasses.dataclass(slots=True)
@@ -160,6 +169,14 @@ def load_native_diagnostic_csv_with_schema(path: Path) -> tuple[str, list[Native
                     surface_index=int(row.get("surface_index", 0)),
                     barrier_collision=int(row.get("barrier_collision", 0)),
                     skid_segments=int(row.get("skid_segments", 0)),
+                    health=int(row.get("health", 80)),
+                    max_health=int(row.get("max_health", 80)),
+                    layer=int(row.get("layer", 0)),
+                    car_active=int(row.get("car_active", 1)),
+                    respawn_timer=int(row.get("respawn_timer", 0)),
+                    booster_timer=int(row.get("booster_timer", 0)),
+                    oil_spin_active=int(row.get("oil_spin_active", 0)),
+                    push_ticks=int(row.get("push_ticks", 0)),
                 )
             )
     elif {
@@ -290,11 +307,25 @@ def _prepare_effective_replay(
             parsed = parse_original_replay_header(text)
             expected_res = resolve_vehicle_resource_id(model, variant)
             variant_idx = 0 if variant == -1 else variant
-            _, expected_digest = compute_original_initial_state_and_digest(
+            state_info_cache, expected_digest = compute_original_initial_state_and_digest(
                 effective_dat, course, model, variant
             )
+            expected_params = compute_original_vehicle_parameters(
+                model,
+                collision=(state_info_cache["collision_radius"],
+                           state_info_cache["collision_aspect"]),
+            )
+            params_line = next(
+                (ln.split() for ln in text.splitlines() if ln.startswith("params ")), []
+            )
+            params_current = (
+                len(params_line) == 17
+                and abs(float(params_line[13]) - expected_params["bounding_radius"]) < 1e-7
+                and abs(float(params_line[14]) - expected_params["aspect_scale"]) < 1e-7
+            )
             if (
-                parsed["context"] == (course, expected_res, model, variant_idx)
+                params_current
+                and parsed["context"] == (course, expected_res, model, variant_idx)
                 and parsed["initial_state_digest_hex"] == f"{expected_digest:x}"
             ):
                 return mcrtrace_path
