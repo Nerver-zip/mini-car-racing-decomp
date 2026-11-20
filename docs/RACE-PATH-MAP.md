@@ -264,6 +264,26 @@ recorded because no native audio path exists.
 | [MCR-08 race scene](../analysis/evidence/MCR-08-RACE-SCENE.md) | Scene submission, body/wheel projection, A1 background |
 | [COMPARISON.md](COMPARISON.md) | Fidelity levels and current metric table |
 
+## Differential harness cross-reference
+
+The official comparisons use the deterministic 120 Hz `dinput.dll` QA harness
+(see [QA-HARNESS.md](QA-HARNESS.md)). The stable scenario fixtures in
+`analysis/qa_harness/scenarios/` are:
+
+| Scenario | Fixture | Retained original capture (ignored) |
+| --- | --- | --- |
+| Course-4 ramp + booster jump | `c4_ramp_booster_jump.json` | `analysis/raw/qa-harness/c4-ramp-jump/` |
+| Course-4 bounce replay | `c4_bounce_replay.json` | `analysis/raw/qa-harness/c4-bounce/` |
+| Course-10 bridge round trip | `bridge_c10_round_trip.json` | `analysis/raw/qa-harness/bridge-c10/` |
+| Course-3 drift lean | `c3_drift_lean.json` | `analysis/raw/qa-harness/c3-drift-lean/` |
+| Course-8 off-road dust | `c8_offroad_dust.json` | `analysis/raw/qa-harness/c8-offroad-dust/` |
+| Course-27 volcanic ground | `c27_volcanic_ground.json` | `analysis/raw/qa-harness/c27-volcanic-ground/` |
+
+The one-lap course-0 and course-0 wall-hit comparisons are retained under
+`analysis/raw/qa-harness/` and documented in the race-lifecycle and comparison
+evidence; they are not separate committed scenario files. All retained original
+captures are local-only and Git-ignored.
+
 ## Static candidates and unresolved dispatch
 
 - 438 indirect control transfers remain unresolved across the binary. The race
