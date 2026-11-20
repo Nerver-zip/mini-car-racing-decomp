@@ -1778,11 +1778,6 @@ def rank_priorities(
 # ---------------------------------------------------------------------------
 
 
-def write_json(path: str, data: Any) -> None:
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(json_text(data))
-
-
 def json_text(data: Any) -> str:
     return json.dumps(data, indent=1, sort_keys=True) + "\n"
 
