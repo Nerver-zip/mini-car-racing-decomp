@@ -206,6 +206,10 @@ Static and focused checks performed on 2026-11-20:
 - The same disposable container ran `glxinfo -B` under
   `xvfb-run` with `LIBGL_ALWAYS_SOFTWARE=1` and reported Mesa llvmpipe
   (LLVM 21.1.8), OpenGL 4.5 core/compatibility.
+- A minimal CMake/Ninja C++ probe using `CMAKE_CXX_COMPILER_LAUNCHER=ccache`
+  and `ccache --set-config=base_dir=...` produced a warm-rebuild hit
+  (1 hit / 1 miss across two builds), confirming the launcher wiring. This
+  is a hello-world probe, not a project build.
 - `python3 analysis/scripts/check_docs.py` for this documentation change.
 
 Not performed, by owner instruction: a full `dev` or `core` build, CTest
