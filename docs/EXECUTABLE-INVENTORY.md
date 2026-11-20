@@ -312,7 +312,10 @@ resolve as follows:
   `0x41fbf0..0x41fcde`).
 - **`0x4029ae` is outside every recognized function**, inside the gap
   `0x402760..0x402bd5`.
-- The other 24 prose addresses match an existing function entry exactly.
+- The other 24 prose addresses match an existing function entry exactly. No
+obsolete row address was found: every row address resolves to a recognized
+function, a containing body, or a code gap. The audit fails if a new row or
+evidence reference resolves to none of those classes.
 
 This is evidence that at least three original routines were merged or missed
 by the analysis snapshot. It does not change the 1,359 recognized count; it

@@ -17,6 +17,8 @@ This audit answers a narrower and more defensible question than "how much of
 the game is decompiled": for every function recognized by the pinned Ghidra
 snapshot, what is known about it, what is implemented, and what has actually
 been compared with the original? The three dimensions are kept independent.
+"Complete" means complete relative to that snapshot, not the true binary
+function surface.
 
 The inventory itself is in [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md).
 The machine-readable audit is

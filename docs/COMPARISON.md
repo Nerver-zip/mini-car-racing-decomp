@@ -268,8 +268,8 @@ named in [MCR-10-HISTORY.md](MCR-10-HISTORY.md); the 2026-11-19 26/26 and
 
 ## MCR-11 inventory coverage boundary
 
-MCR-11 adds a complete function inventory and a preservation audit, not a new
-fidelity claim. Its percentages answer different questions from the levels
+MCR-11 adds a snapshot-complete function inventory and a preservation audit,
+not a new fidelity claim. Its percentages answer different questions from the levels
 above: binary understanding is not implementation, and implementation or a
 passing test is not behavioral equivalence. The audit's `verified_any` count
 includes only bounded original comparisons, indirect capture evidence,
