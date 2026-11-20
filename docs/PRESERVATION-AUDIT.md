@@ -118,9 +118,9 @@ Whole-executable percentages include the 169 unclassified functions and the
 
 | Scope | Denominator | Investigated | Implemented (any) | Verified (any) |
 | --- | ---: | ---: | ---: | ---: |
-| Whole executable | 1,359 | 151 (11.1%) | 106 (7.8%) | 74 (5.4%) |
-| Internal functions | 1,259 | 151 (12.0%) | 106 (8.4%) | 74 (5.9%) |
-| Application functions | 619 | 150 (24.2%) | 105 (17.0%) | 73 (11.8%) |
+| Whole executable | 1,359 | 156 (11.5%) | 106 (7.8%) | 74 (5.4%) |
+| Internal functions | 1,259 | 156 (12.4%) | 106 (8.4%) | 74 (5.9%) |
+| Application functions | 619 | 155 (25.0%) | 105 (17.0%) | 73 (11.8%) |
 | Game-logic functions | 562 | 140 (24.9%) | 95 (16.9%) | 73 (13.0%) |
 | FUNCTION_MAP-linked | 143 | 143 (100%) | 95 (66.4%) | 69 (48.3%) |
 | Race-path functions | 61 | 61 (100%) | 42 (68.9%) | 35 (57.4%) |
@@ -136,7 +136,7 @@ runtime and unreached code. It must never be quoted as whole-game coverage.
 
 | Dimension | Values |
 | --- | --- |
-| Binary understanding | analyzed 150, identified 1, uninvestigated 638, not applicable 570 |
+| Binary understanding | analyzed 155, identified 1, uninvestigated 633, not applicable 570 |
 | Implementation | implemented 19, partial 77, replaced 10, not implemented 683, not applicable 570 |
 | Fidelity | runtime observational 13, verified bounded 54, verified indirect 7, known divergence 2, not compared 713, not applicable 570 |
 
@@ -144,7 +144,7 @@ runtime and unreached code. It must never be quoted as whole-game coverage.
 
 | Dimension | Values |
 | --- | --- |
-| Binary understanding | analyzed 149, identified 1, uninvestigated 469 |
+| Binary understanding | analyzed 154, identified 1, uninvestigated 464 |
 | Implementation | implemented 19, partial 76, replaced 10, not implemented 514 |
 | Fidelity | runtime observational 13, verified bounded 53, verified indirect 7, known divergence 2, not compared 544 |
 

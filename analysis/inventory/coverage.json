@@ -128,10 +128,10 @@
     "replaced": 10
    },
    "understanding": {
-    "analyzed": 10,
+    "analyzed": 15,
     "identified": 0,
     "not_applicable": 0,
-    "uninvestigated": 47,
+    "uninvestigated": 42,
     "unresolved": 0
    }
   },
@@ -201,10 +201,10 @@
  "dimension_counts": {
   "application_functions": {
    "binary_understanding": {
-    "analyzed": 149,
+    "analyzed": 154,
     "identified": 1,
     "not_applicable": 0,
-    "uninvestigated": 469,
+    "uninvestigated": 464,
     "unresolved": 0
    },
    "fidelity": {
@@ -279,10 +279,10 @@
   },
   "whole_executable": {
    "binary_understanding": {
-    "analyzed": 150,
+    "analyzed": 155,
     "identified": 1,
     "not_applicable": 570,
-    "uninvestigated": 638,
+    "uninvestigated": 633,
     "unresolved": 0
    },
    "fidelity": {
@@ -337,8 +337,8 @@
     "percent": 17.0
    },
    "investigated": {
-    "count": 150,
-    "percent": 24.2
+    "count": 155,
+    "percent": 25.0
    },
    "verified_any": {
     "count": 73,
@@ -367,8 +367,8 @@
     "percent": 8.4
    },
    "investigated": {
-    "count": 151,
-    "percent": 12.0
+    "count": 156,
+    "percent": 12.4
    },
    "verified_any": {
     "count": 74,
@@ -412,8 +412,8 @@
     "percent": 7.8
    },
    "investigated": {
-    "count": 151,
-    "percent": 11.1
+    "count": 156,
+    "percent": 11.5
    },
    "verified_any": {
     "count": 74,

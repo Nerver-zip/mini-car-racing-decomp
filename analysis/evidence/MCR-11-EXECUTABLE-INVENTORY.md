@@ -68,8 +68,8 @@ overlay or the rules change:
 | --- | --- |
 | `classification.json` | `3bd9f33f20a96f5639511ae45fb88cb155a9c9693085b19726ca76cbc383c9d7` |
 | `reconciliation.json` | `e00e5264b38cb3863643e6184903b00fda9c0fcb588c26b8176cce49e427ede7` |
-| `preservation.json` | `b25cbde96dd16c01134cb068f4e7d9d7c790767bee845911ff4518b3d7a8ecd7` |
-| `coverage.json` | `07f9b1bf57cfc6d7110a331625f7f1879edf1f181a3087b51974bad8b1bd4f51` |
+| `preservation.json` | `7b56908d21934a49c6d67d3a2524ccaecd1e386cc01be0cd5ad4209a49c7bef0` |
+| `coverage.json` | `d4e53239e7038910993194b13de306902ea7804dddc686ea7801919892a60f8c` |
 | `research_priority.json` | `a65b653a2caf8aff717af431b3dc06fa9299fd13b1c6afbe7420cfa72fa460c7` |
 
 These hashes bind the committed JSON to this note. They are not a claim that

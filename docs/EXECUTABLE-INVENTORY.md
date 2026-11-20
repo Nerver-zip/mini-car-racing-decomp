@@ -58,9 +58,9 @@ No global 1:1 preservation is claimed. The defensible statements are:
 
 | Scope | Denominator | Investigated | Implemented (any) | Verified (any) |
 | --- | ---: | ---: | ---: | ---: |
-| Whole executable | 1,359 | 151 (11.1%) | 106 (7.8%) | 74 (5.4%) |
-| Internal functions | 1,259 | 151 (12.0%) | 106 (8.4%) | 74 (5.9%) |
-| Application functions | 619 | 150 (24.2%) | 105 (17.0%) | 73 (11.8%) |
+| Whole executable | 1,359 | 156 (11.5%) | 106 (7.8%) | 74 (5.4%) |
+| Internal functions | 1,259 | 156 (12.4%) | 106 (8.4%) | 74 (5.9%) |
+| Application functions | 619 | 155 (25.0%) | 105 (17.0%) | 73 (11.8%) |
 | Game-logic functions | 562 | 140 (24.9%) | 95 (16.9%) | 73 (13.0%) |
 | FUNCTION_MAP-linked functions | 143 | 143 (100%) | 95 (66.4%) | 69 (48.3%) |
 | Curated race-path functions | 61 | 61 (100%) | 42 (68.9%) | 35 (57.4%) |
@@ -358,8 +358,8 @@ The machine-readable numbers are in
 
 Key points:
 
-- **Binary understanding** is not implementation and not fidelity. 150
-  functions are analyzed and 1 is identified in existing evidence; 638 are uninvestigated;
+- **Binary understanding** is not implementation and not fidelity. 155
+  functions are analyzed and 1 is identified in existing evidence; 633 are uninvestigated;
   570 are not applicable (imports, thunks, and compiler runtime).
 - **Implementation** is independent: 19 implemented, 77 partial, 10 replaced,
   683 not implemented, and 570 not applicable over the whole executable.

@@ -666,6 +666,26 @@
     "fn_00416e60": {
       "binary_understanding": "analyzed",
       "rationale": "Posed body transform documented through the airborne render evidence."
+    },
+    "fn_00440ef0": {
+      "binary_understanding": "analyzed",
+      "rationale": "DirectDrawCreate/IDirectDraw4 setup documented in the startup/platform evidence."
+    },
+    "fn_00441650": {
+      "binary_understanding": "analyzed",
+      "rationale": "IDirectDrawSurface4 Flip call documented in the startup/platform evidence."
+    },
+    "fn_00441b60": {
+      "binary_understanding": "analyzed",
+      "rationale": "IDirectDrawSurface4 BltFast call documented in the startup/platform evidence."
+    },
+    "fn_00441de0": {
+      "binary_understanding": "analyzed",
+      "rationale": "IDirectDrawSurface4 Blt call documented in the startup/platform evidence."
+    },
+    "fn_00441f40": {
+      "binary_understanding": "analyzed",
+      "rationale": "DirectDraw surface IsLost/Restore recovery documented in the startup/platform evidence."
     }
   },
   "known_divergences": {
