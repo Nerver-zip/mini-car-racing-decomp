@@ -1,0 +1,259 @@
+---
+title: "CI infrastructure"
+summary: "Automatic M910q self-hosted CI: runner contract, digest-pinned Ubuntu 26.04 job container, build/graphics/Python dependency pins, ccache, security gates, resource limits, and migration validation."
+category: guide
+status: current
+tags:
+  - ci
+  - infrastructure
+  - self-hosted
+  - build
+---
+
+# CI infrastructure
+
+This document owns the automatic CI path. The reconstruction, fidelity and
+asset rules remain in [AGENTS.md](../AGENTS.md), [WORKFLOW.md](WORKFLOW.md) and
+[COMPARISON.md](COMPARISON.md); this page describes where and how the existing
+gates run.
+
+## Scope
+
+- [ci.yml](../.github/workflows/ci.yml) is the ordinary automatic CI workflow.
+  It runs for pushes to `main` and for non-draft, same-repository pull requests.
+- [mcr06-protected-assets.yml](../.github/workflows/mcr06-protected-assets.yml)
+  is an independent, manually dispatched validation path. It remains on its
+  dedicated `[self-hosted, linux, mcr-private-assets]` runner and
+  `original-asset-validation` environment. The generic M910q runner does not
+  satisfy those labels, and this migration does not redirect or relax the
+  protected path.
+- No workflow downloads, manufactures, commits or publishes Asphalt Duell
+  assets.
+
+## Runner contract
+
+Automatic CI targets the repository-scoped runner:
+
+```text
+[self-hosted, Linux, X64, m910q]
+```
+
+The M910q infrastructure, not the workflow, owns the following controls:
+
+- CPU affinity restricted to cores `0-1`.
+- The global cross-repository mutex that allows one active CI job.
+- The shared Docker-in-Docker daemon and persistent Docker volumes.
+- Runner registration, labels and repository access.
+
+The workflow submits exactly one job, with no matrix and no parallel jobs. It
+uses at most two parallel compile processes (`--parallel 2`,
+`CMAKE_BUILD_PARALLEL_LEVEL=2`) and keeps CTest serial. The `concurrency` block
+only cancels superseded runs of the same ref inside this repository; it is not
+a substitute for the cross-repository mutex.
+
+The workflow makes no host changes. Its only persistent state is the
+Docker-managed ccache volume described below.
+
+## Job container and dependencies
+
+The job runs in a digest-pinned Ubuntu 26.04 container:
+
+```text
+ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+```
+
+This matches the previous hosted `ubuntu-26.04` operating system and avoids
+depending on the M910q host image, which is not assumed to be Ubuntu. A
+prebuilt CI image would remove install time, but would need a separate registry,
+publication and bootstrap path before the first pull request. The pinned base
+plus one pinned apt transaction keeps this migration self-contained and
+reversible. The dependency install runs once before checkout because the base
+image has no `git`; the same package set then serves both the `dev` and `core`
+configurations.
+
+The build, graphics and Python dependencies are pinned:
+
+| Package | Pin | Purpose |
+| --- | --- | --- |
+| `build-essential` | `12.12ubuntu2.26.04.2` | C++20 compiler and libc headers |
+| `cmake` | `4.2.3-2ubuntu2` | Presets and build system (minimum 3.21) |
+| `ninja-build` | `1.13.2-1` | Preset generator |
+| `ccache` | `4.12.3-1` | Compiler launcher cache |
+| `libsdl3-dev` | `3.4.2+ds-1ubuntu1` | SDL3 development files (same pin as the hosted workflow) |
+| `libgl-dev` | `1.7.0-3` | OpenGL development files |
+| `libgl1-mesa-dri` | `26.0.8-1ubuntu0.3` | Mesa software rasterizer (llvmpipe/swrast) |
+| `libglx-mesa0` | `26.0.8-1ubuntu0.3` | Mesa GLX vendor library |
+| `mesa-utils` | `9.0.0-2build1` | `glxinfo` diagnostic |
+| `xvfb` | `2:21.1.22-1ubuntu1.3` | Virtual X server and `xvfb-run` |
+| `xserver-xorg-core` | `2:21.1.22-1ubuntu1.3` | Xorg server/GLX modules |
+| `xauth` | `1:1.1.2-1.1build1` | `xvfb-run` authorization |
+| `python3` | `3.14.3-0ubuntu2` | CTest Python tests and documentation checks |
+| `python3-pil` | `12.1.1-2ubuntu1.6` | Pillow for the headless input/asset helpers |
+
+`git` and `ca-certificates` are intentionally unpinned: they are transport and
+security prerequisites for checkout and should receive current updates. Their
+installed versions are recorded in the job log. All direct build, graphics and
+Python packages are pinned; if Ubuntu supersedes a pin, the job fails loudly
+and the pins must be updated deliberately.
+
+The install precedes `actions/checkout@v4`. Without `git` in the base image the
+checkout action cannot populate the workspace. The version-recording step also
+asserts that `ccache`, `glxinfo` and `xvfb-run` are present. This is
+intentional: CMake warns and omits the headless renderer tests when
+`xvfb-run` is missing, so a later stage must not silently lose that coverage.
+
+Headless graphics remain software-rendered. The container has no host display
+socket, no GPU requirement and no Wine dependency. Tests registered by CMake
+use `xvfb-run` with `LIBGL_ALWAYS_SOFTWARE=1`; the explicit diagnostic step runs
+`glxinfo -B` under the same Xvfb configuration.
+
+## Gates and commands
+
+The migration keeps the existing gate order, presets and test selection:
+
+| Gate | Hosted workflow | Migrated workflow |
+| --- | --- | --- |
+| Dependency install and version log | One apt step; versions logged | One pinned apt step before checkout; versions and tool paths logged |
+| `dev` configure | `cmake --preset dev` | Same preset plus `CMAKE_CXX_COMPILER_LAUNCHER=ccache` |
+| `dev` build | `cmake --build --preset dev --parallel 2` | Unchanged |
+| Headless OpenGL | `xvfb-run ... glxinfo -B` | Same command wrapped in a 300-second timeout |
+| `dev` tests | `ctest --preset dev` | Unchanged |
+| `core` configure/build/test | `cmake --preset core`, build, `ctest --preset core` | Same presets plus the CXX ccache launcher flag |
+| ccache report | None | `ccache --show-stats` after the gates (diagnostic only) |
+
+No `-R`, `-E`, `continue-on-error`, `if: false` or other test filter was added.
+The CTest presets still carry `outputOnFailure: true`. The protected-asset
+workflow is unchanged.
+
+Draft pull requests are skipped by the same condition as before. The condition
+additionally requires `github.event.pull_request.head.repo.full_name` to equal
+this repository, so external fork pull requests never reach the self-hosted
+runner. Pushes are limited to `main`; there is no `pull_request_target`
+workflow, no write token and no persisted checkout credentials
+(`persist-credentials: false`).
+
+## ccache
+
+The project enables only C++, so CMake is configured with:
+
+```text
+-DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+```
+
+A C launcher can be added if the project starts building C sources.
+
+The cache lives in the Docker named volume
+`mcr-mini-car-racing-decomp-ccache`, mounted at `/ccache`, so it survives job
+containers and checkout cleanups. The job sets:
+
+| Variable | Value | Reason |
+| --- | --- | --- |
+| `CCACHE_DIR` | `/ccache` | Persistent volume |
+| `CCACHE_COMPILERCHECK` | `content` | Invalidate when the compiler binary changes |
+| `CCACHE_MAXSIZE` | `2G` | Bound cache growth on the shared host |
+
+The base directory is written to the cache configuration from the container's
+`$GITHUB_WORKSPACE` after checkout (`ccache --set-config=base_dir=...`). The
+`${{ github.workspace }}` context can still report the runner's host path in a
+container job, so it is not used for the cache path.
+
+Ccache hashes the compiler, command line, preprocessed source and headers, so a
+cache hit cannot substitute incompatible source or flags. Build directories are
+not persisted or reused: every job configures fresh, and a cache miss simply
+recompiles. The Debug `-g` build can include the working directory in the cache
+key, so the `dev` and `core` trees may keep separate entries; the main expected
+benefit is fewer recompilations of unchanged translation units across repeated
+runs of the same preset. The first run is cold and gets no speedup. The final
+`ccache --show-stats` output records hits, misses and cache size; it is a
+diagnostic, not a quality gate.
+
+To clear the cache safely on the M910q host, with no CI job running:
+
+```sh
+docker volume rm mcr-mini-car-racing-decomp-ccache
+```
+
+The volume is recreated by the next job. Do not delete build trees during a job
+and do not add a persisted CMake build directory; ccache is the only compiler
+cache.
+
+## Resource and timeout bounds
+
+The M910q has four CPU cores and approximately 16 GB of RAM. CI is restricted
+to cores `0-1` and is globally serialized. Inside that envelope this workflow
+uses two compile processes, serial CTest, one job and a 60-minute job timeout.
+There is no matrix, no service container and no GPU/display dependency. The
+ccache cap is 2 GB. The job timeout bounds a stuck Xvfb/Mesa process and
+prevents it from holding the cross-repository mutex indefinitely.
+
+## Migration validation
+
+This change is CI infrastructure only. The repository owner explicitly
+authorized skipping a repeated full local `dev`/`core` build and CTest run for
+this task; the general validation rule in [AGENTS.md](../AGENTS.md) is not
+weakened and still applies to code changes.
+
+Static and focused checks performed on 2026-11-20:
+
+- `actionlint` 1.7.12 with `shellcheck` 0.11.0 on both workflow files: no
+  findings. `.github/actionlint.yaml` declares the `m910q` custom label.
+- YAML parse of both workflow files.
+- `bash -n` and `shellcheck` 0.11.0 on all nine `run` blocks in `ci.yml`: no
+  findings.
+- A disposable `ubuntu:26.04@sha256:d66b...` container resolved every pinned
+  package and reported CMake 4.2.3, ccache 4.12.3, Ninja 1.13.2 and Pillow
+  12.1.1.
+- The same disposable container ran `glxinfo -B` under
+  `xvfb-run` with `LIBGL_ALWAYS_SOFTWARE=1` and reported Mesa llvmpipe
+  (LLVM 21.1.8), OpenGL 4.5 core/compatibility.
+- `python3 analysis/scripts/check_docs.py` for this documentation change.
+
+Not performed, by owner instruction: a full `dev` or `core` build, CTest
+suites, graphical regression comparisons, asset validation, Wine runs, or any
+remote CI job. The draft PR's automatic `linux` check is skipped by the
+existing draft policy; a skipped or unrun remote check is not evidence that the
+migration works.
+
+## Untested assumptions and remaining validation
+
+- The M910q runner and its Docker-in-Docker daemon accept GitHub Actions job
+  containers, can pull the pinned Docker Hub image, and create/persist the
+  named ccache volume with write access. This was not exercised remotely.
+- The runner can reach the Ubuntu archive and security mirrors during the apt
+  step. Package pins are date-specific; an Ubuntu supersession requires a
+  deliberate pin update.
+- The runner injects the Node runtime used by `actions/checkout@v4` into the
+  job container as expected by the Actions runner version in use.
+- The runner service really is pinned to cores `0-1` and the external
+  cross-repository mutex really serializes this job with other repositories.
+  The workflow only limits its own parallelism.
+- The first remote run should be watched for Xvfb/Mesa startup. One first-run
+  `xvfb-run`/`glxinfo` attempt in a freshly installed disposable container
+  stalled before launching `glxinfo`; that probe ran the test shell as PID 1,
+  which has different signal semantics from an Actions `docker exec` step. A
+  clean rerun of the exact final package set, and an `exec`-based rerun in the
+  same container, both completed and reported llvmpipe. The 300-second
+  `glxinfo` timeout and 60-minute job timeout bound a recurrence, but the first
+  remote run is the integration check.
+- Repository settings for fork pull requests (approval policy and runner-group
+  access) are not encoded in the workflow. The workflow's same-repository gate
+  is defense in depth; keep the runner accessible only to this repository and
+  keep fork workflows disabled or approval-gated.
+- No required-check or branch-protection configuration was changed. The job id
+  and check name remain `linux`.
+
+## Maintenance
+
+Update the image digest and the pinned package set together, deliberately:
+
+1. Pull the new Ubuntu 26.04 image and record its index digest.
+2. In a disposable container, run `apt-get update` and inspect candidates for
+   every package in the table.
+3. Update the pins and this table, then rerun `actionlint` and the focused
+   container check.
+4. Do not add `continue-on-error`, test filters or a persisted build directory
+   to make a failing gate pass.
+
+The workflow intentionally keeps `actions/checkout@v4` and the existing job id
+to preserve the current check context; pinning actions by commit is a separate
+hardening change.
