@@ -12,7 +12,8 @@ tags:
 # Project handoff
 
 Last updated **2026-11-20** after the MCR-10 volcanic off-road and
-course-21 occlusion session ([volcanic/course-21 report](MCR-10-VOLCANIC-AND-C21-REPORT.md)).
+course-21 occlusion session ([volcanic/course-21 report](MCR-10-VOLCANIC-AND-C21-REPORT.md))
+and the M910q self-hosted CI migration ([CI.md](CI.md)).
 The previous state is the 2026-11-19 drift inclination and wheel-region
 effects session ([drift lean and wheel effects evidence](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md))
 and the course-4 airborne render session ([course-4 airborne render evidence](../analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md)).
@@ -130,6 +131,22 @@ approved-capture task.
   [volcanic evidence](../analysis/evidence/MCR-10-VOLCANIC-SURFACE.md),
   [course-21 evidence](../analysis/evidence/MCR-10-C21-DISAPPEARANCE.md), and the
   [goal report](MCR-10-VOLCANIC-AND-C21-REPORT.md).
+
+- **CI infrastructure (2026-11-20):** automatic [ci.yml](../.github/workflows/ci.yml)
+  now targets the repository-scoped `[self-hosted, Linux, X64, m910q]` runner
+  inside a digest-pinned Ubuntu 26.04 job container. SDL3 3.4.2, Mesa/GLX,
+  Xvfb, Python/Pillow, CMake and Ninja are pinned, and a persistent ccache
+  volume capped at 2 GB accelerates repeat builds. The `dev` and `core`
+  configure, build, CTest and headless `glxinfo` gates are unchanged. Checkout
+  is a shell `git fetch` of the exact event ref: the first ready run
+  (2026-11-20) failed at `actions/checkout` because the DinD job container's
+  read-only `/__e` mount had no Node 24 runtime; its replacement then needed a
+  Git `safe.directory` entry for the runner-owned mount. The following
+  self-hosted run passed in 3m 32s: `dev` 47 tests (0 failed, 8 existing
+  asset/QA skips), `core` 43 tests (0 failed, 7 existing skips), and the
+  headless OpenGL check. Ccache was cold at 146/146 misses. Draft PRs and
+  external fork PRs skip the self-hosted job; the protected
+  `mcr06-protected-assets.yml` workflow remains independent. See [CI.md](CI.md).
 
 - **MCR-10 native driving path:** `mcr_race_viewer --drive` advances one `OriginalVehicleState`; reset, sampled input, telemetry, v1 replay checkpoints, scene updates and rendering use that state. Original/native driving parity remains unresolved beyond verified differential captures. The Time Trial player-slot rule now follows the selector-3 descriptor-1 branch across the 35-course asset matrix; exact original post-seed pose, ground/contact, and camera parity remain open. Static x86 tracing recovers the patterned, clipped skid line, 5,000-record pool, randomized per-record lifetime, `0x2104` RGB565 color, and 1,200-tick fade. The viewer now ingests emitted lines after each fixed step and composites individual 2×2 records with that lifetime/fade behavior; focused native tests pass. Static contact tracing and the active native drive path now derive four model-specific anchors from DAT bounds/header fields (using `.rdata 0x45c61c = 1/256`), apply `Rz(yaw)*Ry(-pitch)*Rx(roll)`, the `0.7` scale, and origin translation. `FUN_004083f0` uses their XY bounds for ground candidates; `FUN_0040b460` consumes them for skid/smoke/dust endpoints; `FUN_0040a0a0` still samples terrain at driver center. The barrier broadphase remains center-radius based. Native pitch/roll evolution matches original driver fields `+0x780/+0x788` to `5.2e-7 rad` on `c3_drift_lean`; slope-azimuth mapping on general banked geometry remains broader than one course. Focused tests cover fixture geometry, active-step use, replay playback with environment-supplied geometry, and all 104 model resources. The native C2 center-contact invariants pass on all 600 steps. Four per-wheel ground heights remain unverified. Static skid tracing establishes zero initial phase (`+0xb31..+0xb34`), strict-bound phase gating, and visual skid alignment on `c3`/`c8` (`1/256` recenter fix), while the private renderer LCG remains a shared-stream discrepancy vs original fade phase (`c3` single-pixel dither deltas). Fresh native-only A1 countersteer images were recaptured from the current viewer code at exact ticks 30 and 240 (an additional tick-280 request arrived at actual tick 300, after the first collision at 289, so it was excluded). Telemetry records first skid emission at tick 214 and 108 accumulated segments at 240. The diagnostic trace is tracked at `analysis/evidence/MCR-10-PR-COUNTERSTEER.mcrtrace`. The canonical A1 stationary shadow mask (`0x74a67a716043d250`) and 44 start-grid pairs (8 models, 35 courses, 7 directions; `97.3%–100.0%` exact, mean `99.7%` in `MCR-10-START-GRID-COMPARISON.md`) match visually at start; frame-locked turning, airborne, and sloped shadows are partly verified (see `c4-shadow-bounce-dense` above and `D-10`). See the [MCR-10 QA matrix](../analysis/evidence/MCR-10-QA-MATRIX.md), [vehicle physics](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md), [course contact](../analysis/evidence/MCR-10-COURSE-CONTACT.md), [runtime comparison](../analysis/evidence/MCR-10-RUNTIME-COMPARISON.md), [drift lean and wheel effects](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md), and [start-grid comparison](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md).
 
@@ -516,6 +533,7 @@ its unresolved per-face lighting/full-frame parity remain historical; see
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
 cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
 python3 analysis/scripts/check_docs.py
+actionlint .github/workflows/ci.yml .github/workflows/mcr06-protected-assets.yml
 build/dev/mcr_race_viewer
 build/dev/mcr_race_viewer --drive --course 0 --model 2 --variant 8
 # course-4 ramp + booster jump (owner manual test: drive east, take the
@@ -579,9 +597,17 @@ the optional trace is written when the drive window closes.
   isolation smoke test is a stop; do not fall back to the host display.
 - Run local builds and tests before committing, pushing, or opening PRs. Draft
   PR remote checks are skipped and do not count as verification.
-- The canonical-asset protected workflow has no configured repository
-  environment or self-hosted runner, as last checked on 2026-11-03. This is a
-  repository-level observation, not a claim about external infrastructure.
+- The canonical-asset protected workflow still targets its dedicated
+  `[self-hosted, linux, mcr-private-assets]` label and
+  `original-asset-validation` environment. Checked read-only on 2026-11-20:
+  GitHub reports no environment of that name and no runner with that label;
+  the generic M910q runner does not satisfy it. The protected path therefore
+  remains unexercised remotely.
+- Automatic CI depends on the repository-scoped M910q runner, Docker
+  job-container support, the runner's CPU `0-1` affinity, and the external
+  cross-repository mutex. The workflow enforces one job, two parallel compile
+  processes and serial CTest, but it does not replace those infrastructure
+  controls. See [CI.md](CI.md).
 
 ## History and evidence
 
