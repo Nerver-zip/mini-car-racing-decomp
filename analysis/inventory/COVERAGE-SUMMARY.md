@@ -30,9 +30,9 @@ tags:
 | `compiler_runtime` | 464 | 1 | 1 | 0 | 0 | 0 | 1 |
 | `platform_integration` | 57 | 10 | 0 | 0 | 0 | 0 | 0 |
 | `third_party_library` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `game_logic` | 562 | 95 | 66 | 7 | 0 | 2 | 73 |
+| `game_logic` | 562 | 102 | 72 | 7 | 0 | 2 | 79 |
 | `unclassified` | 169 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **1359** | **106** | **67** | **7** | **0** | **2** | **74** |
+| **Total** | **1359** | **113** | **73** | **7** | **0** | **2** | **80** |
 
 ## Fidelity evidence bands
 
@@ -51,37 +51,37 @@ tags:
 
 ## Dimension totals (whole executable)
 
-**binary_understanding**: `uninvestigated` 633, `identified` 1, `analyzed` 155, `unresolved` 0, `not_applicable` 570
+**binary_understanding**: `uninvestigated` 627, `identified` 1, `analyzed` 161, `unresolved` 0, `not_applicable` 570
 
-**implementation**: `not_implemented` 683, `partial` 77, `implemented` 19, `replaced` 10, `outside_scope` 0, `not_applicable` 570
+**implementation**: `not_implemented` 676, `partial` 80, `implemented` 23, `replaced` 10, `outside_scope` 0, `not_applicable` 570
 
-**fidelity**: `not_compared` 713, `verified_bounded` 54, `verified_indirect` 7, `strong_equivalence` 0, `runtime_observational` 13, `known_divergence` 2, `not_applicable` 570
+**fidelity**: `not_compared` 707, `verified_bounded` 60, `verified_indirect` 7, `strong_equivalence` 0, `runtime_observational` 13, `known_divergence` 2, `not_applicable` 570
 
 ## Denominators and metrics
 
 | Scope | Functions | Investigated | Implemented (any) | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `whole_executable` | 1359 | 156 (11.5%) | 106 (7.8%) | 67 (4.9%) | 7 (0.5%) | 0 (0.0%) | 2 (0.1%) | 74 (5.4%) |
-| `internal_functions` | 1259 | 156 (12.4%) | 106 (8.4%) | 67 (5.3%) | 7 (0.6%) | 0 (0.0%) | 2 (0.2%) | 74 (5.9%) |
-| `application_functions` | 619 | 155 (25.0%) | 105 (17.0%) | 66 (10.7%) | 7 (1.1%) | 0 (0.0%) | 2 (0.3%) | 73 (11.8%) |
-| `game_logic_functions` | 562 | 140 (24.9%) | 95 (16.9%) | 66 (11.7%) | 7 (1.2%) | 0 (0.0%) | 2 (0.4%) | 73 (13.0%) |
-| `mapped_functions` | 143 | 143 (100.0%) | 95 (66.4%) | 64 (44.8%) | 5 (3.5%) | 0 (0.0%) | 2 (1.4%) | 69 (48.3%) |
+| `whole_executable` | 1359 | 162 (11.9%) | 113 (8.3%) | 73 (5.4%) | 7 (0.5%) | 0 (0.0%) | 2 (0.1%) | 80 (5.9%) |
+| `internal_functions` | 1259 | 162 (12.9%) | 113 (9.0%) | 73 (5.8%) | 7 (0.6%) | 0 (0.0%) | 2 (0.2%) | 80 (6.4%) |
+| `application_functions` | 619 | 161 (26.0%) | 112 (18.1%) | 72 (11.6%) | 7 (1.1%) | 0 (0.0%) | 2 (0.3%) | 79 (12.8%) |
+| `game_logic_functions` | 562 | 146 (26.0%) | 102 (18.1%) | 72 (12.8%) | 7 (1.2%) | 0 (0.0%) | 2 (0.4%) | 79 (14.1%) |
+| `mapped_functions` | 149 | 149 (100.0%) | 102 (68.5%) | 70 (47.0%) | 5 (3.4%) | 0 (0.0%) | 2 (1.3%) | 75 (50.3%) |
 | `race_path_functions` | 61 | 61 (100.0%) | 42 (68.9%) | 32 (52.5%) | 3 (4.9%) | 0 (0.0%) | 2 (3.3%) | 35 (57.4%) |
 
 ## Reconciliation
 
-- FUNCTION_MAP rows: 139
-- Unique addresses in the map: 143
-- Linked recognized functions: 143
-- Native implementation paths: 59 (24 shared by multiple original functions)
+- FUNCTION_MAP rows: 145
+- Unique addresses in the map: 149
+- Linked recognized functions: 149
+- Native implementation paths: 61 (25 shared by multiple original functions)
 - Addresses contained in a larger recognized function: 0
 - Addresses outside any recognized function: 0
 - Missing addresses: 0
-- Addresses mentioned only in FUNCTION_MAP prose: 27
+- Addresses mentioned only in FUNCTION_MAP prose: 28
 - Evidence-note addresses without a FUNCTION_MAP row: 6
-- Unique FUN_ addresses in evidence notes: 342 (332 exact, 5 contained, 5 in code gaps, 0 stale)
-- Duplicate addresses: 5
-- Conflicting status addresses: 3 (3 adjudicated, 0 unresolved)
+- Unique FUN_ addresses in evidence notes: 345 (334 exact, 6 contained, 5 in code gaps, 0 stale)
+- Duplicate addresses: 6
+- Conflicting status addresses: 4 (4 adjudicated, 0 unresolved)
 
 ## Status conflict adjudications
 
@@ -90,6 +90,7 @@ tags:
 | `0x00407ce0` | ANALYZED, PARTIALLY_IMPLEMENTED | `different_scopes` | `PARTIALLY_IMPLEMENTED` | One routine with two curated scopes: the MCR-04 row documents the model/variant resource lookup (+0xb00/+0xb04) while the MCR-09 row documents the attribute and reset-field initialization. The native side maps the static attribute table and start state but not the DAT resource-ID lookup, so PARTIALLY_IMPLEMENTED is the conservative effective status. |
 | `0x00413320` | ANALYZED, IMPLEMENTED | `superseded` | `IMPLEMENTED` | The MCR-07 row read the slot walk as generic 12-descriptor collection; the later MCR-09/MCR-10 evidence identifies the same 0x13c-byte slots as the per-wheel smoke/dust pool. The native OriginalSmokePool::wheel_trail_puffs reproduces the newest-to-oldest walk, the lifetime<0 stop and the returned slots, and c3/c8 captures verify the ordered ribbon connectivity. The MCR-07 consumer FUN_00424c70 is a separate unreconstructed caller. |
 | `0x004142e0` | ANALYZED, PARTIALLY_IMPLEMENTED | `outdated_entry` | `PARTIALLY_IMPLEMENTED` | Both rows describe the same textured software scanline rasterizer. The MCR-07 row records the static call path and its unresolved course-face consumer without crediting the existing MCR-05/06 native scanline implementation, so its ANALYZED/none status is outdated. The MCR-05/06 row is the accurate current implementation scope: the address rule and A1 course-run mask are integrated, while per-face lighting, quad coverage and final pixels remain unverified. |
+| `0x0043ab10` | ANALYZED, PARTIALLY_IMPLEMENTED | `superseded` | `PARTIALLY_IMPLEMENTED` | The MCR-02 row identified the loader's ID selection and pointer fixups; the MCR-11.1 evidence identifies the same routine as the HUD asset constructor and implements the consumed digit/label tables in the native viewer. The staging-buffer layout, the unused banner tables and the multi-player HUD fields remain unreconstructed, so PARTIALLY_IMPLEMENTED is the conservative effective status. |
 
 ## Recognition gaps
 

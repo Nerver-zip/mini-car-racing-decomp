@@ -16,9 +16,10 @@ void put_u32(std::vector<std::byte>& v, std::uint32_t x) {
 
 int main() {
     using namespace mcr::formats;
-    // 4 x 2 sprite: row 0 = solid run of 2 at x=1 (v = 0x01), row 1 = alpha 3 single pixel at x=2.
+    // 4 x 2 sprite, banner header {rows + 1 = 3, width = 4, X}:
+    // row 0 = solid run of 2 at x=1 (v = 0x01), row 1 = alpha 3 single pixel at x=2.
     std::vector<std::byte> b;
-    put_u32(b, 4); put_u32(b, 2); put_u32(b, 99);  // width, height, X
+    put_u32(b, 3); put_u32(b, 4); put_u32(b, 99);  // rows + 1, width, X
     const std::uint32_t data = 12 + 3 * 4;
     put_u32(b, data); put_u32(b, data + 2); put_u32(b, data + 4);
     for (int v : {1, 0x01, 2, 0x60}) b.push_back(static_cast<std::byte>(v));
@@ -35,7 +36,9 @@ int main() {
     put_u32(bad, 0); put_u32(bad, 5);
     CHECK(!decode_hud_sprite(bad).has_value());
 
-    // Local DAT: resources 198..217 are the italic HUD digits (index = 8-byte pairs).
+    // Local DAT: resources 198..217 are the italic HUD digits. The first header
+    // word is `rows + 1` (verified against the prepared runtime structs and the
+    // original full frames): 198 is 25 x 37, 218 (`LAP`) is 31 x 17.
     const std::filesystem::path dat = "extracted/asphalt-duell/datfile.dat";
     if (std::filesystem::exists(dat)) {
         std::ifstream f(dat, std::ios::binary);
@@ -50,9 +53,15 @@ int main() {
         const auto bz = decode_hud_sprite(entry(252));  // German `BZ:` banner
         CHECK(bz.has_value());
         if (bz) { CHECK(bz->width == 21U && bz->height == 15U); }
+        const auto lap = decode_hud_sprite(entry(218));  // `LAP` label
+        CHECK(lap.has_value());
+        if (lap) { CHECK(lap->width == 31U && lap->height == 17U); }
         const auto last_lap = decode_hud_sprite(entry(233));  // `Last Lap!`
         CHECK(last_lap.has_value());
         if (last_lap) { CHECK(last_lap->width == 99U && last_lap->height == 25U); }
+        const auto zero = decode_hud_sprite(entry(198));  // big digit 0
+        CHECK(zero.has_value());
+        if (zero) { CHECK(zero->width == 25U && zero->height == 37U); }
         for (std::size_t id = 198; id <= 217; ++id) {
             const auto sprite = decode_hud_sprite(entry(id));
             CHECK(sprite.has_value());
@@ -60,7 +69,13 @@ int main() {
                 std::size_t ink = 0;
                 for (auto c : sprite->coverage) ink += c != 0;
                 CHECK(ink > 20);
-                CHECK(sprite->width >= 18 && sprite->width <= 40);
+                if (id <= 207) {
+                    CHECK(sprite->width >= 20U && sprite->width <= 29U);
+                    CHECK(sprite->height >= 35U && sprite->height <= 37U);
+                } else {
+                    CHECK(sprite->width >= 10U && sprite->width <= 15U);
+                    CHECK(sprite->height >= 17U && sprite->height <= 19U);
+                }
             }
         }
     } else {

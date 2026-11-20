@@ -32,7 +32,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include "mcr/render/explosion_overlay.hpp"
-#include "mcr/render/hud_overlay.hpp"
+#include "mcr/render/time_trial_hud.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -116,6 +116,7 @@ struct Options {
     bool drive_mode{};
     bool time_trial{};
     std::size_t time_trial_laps{1};  // observed in the original Time Trial: [coord+0x41420] = 1
+    int best_time_centis{};  // --best-time-centis (profile record, see HUD evidence)
     bool legacy_drive_mode{};
     bool drive_diagnostics{};
     int width{1280};
@@ -269,6 +270,11 @@ void print_usage(std::ostream& out, const char* executable) {
             if (!parse_size(take("--time-trial-laps"), laps) || laps == 0U || laps > 99U)
                 throw std::runtime_error("--time-trial-laps must be 1..99");
             options.time_trial_laps = laps;
+        } else if (arg == "--best-time-centis") {
+            std::size_t centis{};
+            if (!parse_size(take("--best-time-centis"), centis) || centis > 9'999'999U)
+                throw std::runtime_error("--best-time-centis must be 0..9999999");
+            options.best_time_centis = static_cast<int>(centis);
         } else if (arg == "--legacy-drive") {
             options.legacy_drive_mode = true;
         } else if (arg == "--record-original-trace") {
@@ -349,10 +355,8 @@ void print_usage(std::ostream& out, const char* executable) {
     if (options.drive_mode && options.legacy_drive_mode) {
         throw std::runtime_error("--drive and --legacy-drive are mutually exclusive");
     }
-    if (options.time_trial &&
-        (!options.drive_mode || original_trace)) {
-        throw std::runtime_error(
-            "--time-trial requires --drive and cannot be combined with replay options");
+    if (options.time_trial && !options.drive_mode) {
+        throw std::runtime_error("--time-trial requires --drive");
     }
     if (original_trace && !options.drive_mode) {
         throw std::runtime_error("original trace options require --drive");
@@ -1065,6 +1069,7 @@ int run(const Options& options) {
                   << " vector_source=OriginalVehicleState.forward-inferred"
                   << " framing_parity=unverified\n";
         std::vector<std::uint16_t> composited_raster_pixels;
+        std::vector<std::uint16_t> full_frame_pixels;
         render::NativeSkidRasterPool native_skid_raster_pool;
         // FUN_00407ce0 clears the four per-wheel phase bytes before race updates.
         std::array<std::uint8_t, 4U> skid_pattern_states{};
@@ -1077,7 +1082,16 @@ int run(const Options& options) {
         bool hud_active{};
         int hud_explosion_age{-1};
         int hud_lap{1};
-        std::int32_t hud_time_ticks{};
+        int hud_time_centis{};
+        int hud_health{};
+        int hud_max_health{80};
+        std::optional<formats::HudSprite> hud_lap_label;  // resource 218
+        std::optional<formats::HudSprite> hud_colon;      // resource 223
+        // Hidden-vehicle direction indicator state (course-10 bridge frame).
+        bool hud_arrow_visible{};
+        double hud_arrow_x{};
+        double hud_arrow_y{};
+        double hud_arrow_angle{};
         std::optional<formats::CourseMinimapMask> hud_minimap;
         // Original HUD digit sprites (DAT resources 198..207 large, 208..217 small).
         std::array<std::optional<formats::HudSprite>, 10> hud_big_digits;
@@ -1338,92 +1352,33 @@ int run(const Options& options) {
                     throw std::runtime_error(
                         "skid raster records could not be composited into the course image");
                 }
-                if (hud_active) {
-                    if (!hud_sprites_tried) {
-                        hud_sprites_tried = true;
-                        try {
-                            for (std::size_t d = 0; d < 10U; ++d) {
-                                hud_big_digits[d] = formats::decode_hud_sprite(read_resource(
-                                    dat_file, index, 198U + d, 4096U, "HUD digit"));
-                                hud_small_digits[d] = formats::decode_hud_sprite(read_resource(
-                                    dat_file, index, 208U + d, 4096U, "HUD digit"));
-                            }
-                            hud_bz_label = formats::decode_hud_sprite(
-                                read_resource(dat_file, index, 252U, 4096U, "HUD label"));
-                        } catch (const std::exception&) {
-                            hud_bz_label.reset();
-                            hud_big_digits = {};
-                            hud_small_digits = {};
+                // HUD sprites and minimap decode once per race.
+                if (hud_active && !hud_sprites_tried) {
+                    hud_sprites_tried = true;
+                    try {
+                        for (std::size_t d = 0; d < 10U; ++d) {
+                            hud_big_digits[d] = formats::decode_hud_sprite(read_resource(
+                                dat_file, index, 198U + d, 4096U, "HUD digit"));
+                            hud_small_digits[d] = formats::decode_hud_sprite(read_resource(
+                                dat_file, index, 208U + d, 4096U, "HUD digit"));
                         }
+                        hud_lap_label = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 218U, 4096U, "HUD label"));
+                        hud_colon = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 223U, 4096U, "HUD colon"));
+                        hud_bz_label = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 252U, 4096U, "HUD label"));
+                    } catch (const std::exception&) {
+                        hud_bz_label.reset();
+                        hud_lap_label.reset();
+                        hud_colon.reset();
+                        hud_big_digits = {};
+                        hud_small_digits = {};
                     }
-                    if (!hud_minimap) {
-                        hud_minimap = formats::decode_course_minimap_mask(
-                            course.payload.minimap_rle_bytes());
-                    }
-                    const auto white = render::hud_rgb565(255, 255, 255);
-                    const std::size_t rw = course.raster.width;
-                    const std::size_t rh = course.raster.height;
-                    // Layout fitted to the bounding boxes measured in an original
-                    // 640x460 race screenshot: "LAP" 10,2 .. ~36,16, the lap number
-                    // 40,1 .. 58,34, minimap canvas from 15,15 (108 px wide, content
-                    // to y = 137), best time 483..592 (y 20..), running time 501..597.
-                    // Draws `text`; digits use the original sprites when they decoded, the rest
-                    // (letters, colons) stays on the 5x7 placeholder glyphs.
-                    const auto draw_hud_string = [&](long px, long py, double pitch, double sx,
-                                                     double sy, std::string_view text,
-                                                     const auto& digits) {
-                        double pen = static_cast<double>(px);
-                        for (const char ch : text) {
-                            if (ch >= '0' && ch <= '9' && digits[static_cast<std::size_t>(ch - '0')]) {
-                                render::hud_draw_sprite(composited_raster_pixels, rw, rh,
-                                                        static_cast<long>(pen), py,
-                                                        *digits[static_cast<std::size_t>(ch - '0')],
-                                                        255, 255, 255);
-                            } else {
-                                const char one[2] = {ch, '\0'};
-                                render::hud_draw_text(composited_raster_pixels, rw, rh,
-                                                      static_cast<long>(pen), py, sx, sy, pitch,
-                                                      one, white);
-                            }
-                            pen += pitch;
-                        }
-                    };
-                    char lap_digit[8];
-                    std::snprintf(lap_digit, sizeof lap_digit, "%d", hud_lap);
-                    render::hud_draw_text(composited_raster_pixels, rw, rh, 10, 3, 1.4, 2.0,
-                                          8.5, "LAP", white);
-                    draw_hud_string(40, 1, 19.0, 3.6, 4.7, lap_digit, hud_big_digits);
-                    if (hud_minimap) {
-                        const double msx = 108.0 / hud_minimap->width;
-                        const double msy = 122.0 / hud_minimap->height;
-                        render::hud_draw_minimap(composited_raster_pixels, rw, rh, 15, 15,
-                                                 msx, msy, *hud_minimap, white);
-                        const auto marker = formats::course_minimap_position(
-                            active_state.pos_x, active_state.pos_y,
-                            course.payload.minimap_world_scale());
-                        render::hud_draw_disc(composited_raster_pixels, rw, rh,
-                                              15 + marker.x * msx, 15 + marker.y * msy, 3.0,
-                                              render::hud_rgb565(200, 225, 20));
-                    }
-                    render::hud_draw_status_bar(
-                        composited_raster_pixels, rw, rh,
-                        active_state.max_health > 0
-                            ? static_cast<double>(std::max(0, active_state.current_health)) /
-                                  static_cast<double>(active_state.max_health)
-                            : 1.0);
-                    const auto time_text = simulation::format_original_race_time(hud_time_ticks);
-                    const auto best_text = simulation::format_original_race_time(0);
-                    char best_line[24];
-                    std::snprintf(best_line, sizeof best_line, "BZ:%s", best_text.data());
-                    if (hud_bz_label) {
-                        render::hud_draw_sprite(composited_raster_pixels, rw, rh, 483, 21,
-                                                *hud_bz_label, 255, 255, 255);
-                        draw_hud_string(483 + static_cast<long>(hud_bz_label->width) + 2, 20, 10.0,
-                                        1.9, 2.0, best_text.data(), hud_small_digits);
-                    } else {
-                        draw_hud_string(483, 20, 10.0, 1.9, 2.0, best_line, hud_small_digits);
-                    }
-                    draw_hud_string(501, 38, 12.0, 2.2, 2.9, time_text.data(), hud_small_digits);
+                }
+                if (hud_active && !hud_minimap) {
+                    hud_minimap = formats::decode_course_minimap_mask(
+                        course.payload.minimap_rle_bytes());
                 }
                 if (hud_explosion_age >= 0) {
                     const auto offsets = course_camera_offsets();
@@ -1482,15 +1437,106 @@ int run(const Options& options) {
                     for (std::size_t g = 0; g < course.payload.gantry_light_count(); ++g) {
                         const auto set = course.payload.gantry_light_set(g);
                         if (!set) continue;
-                        if (hud_lamps & simulation::kLampRed) draw_disc(set->red, rgb565(255, 40, 30));
-                        if (hud_lamps & simulation::kLampYellow) draw_disc(set->yellow, rgb565(255, 220, 40));
-                        if (hud_lamps & simulation::kLampGreen) draw_disc(set->green, rgb565(60, 255, 80));
+                        // Original countdown lamps (owner screenshots plus
+                        // the valid-start full frames): stages 1 and 2 light
+                        // the four red lamps only; stage 3 switches the red
+                        // lamps off and lights the green lamps at the lower
+                        // points. The frames show no separately visible yellow
+                        // row on this course, so the yellow bit is displayed
+                        // as red. Colours are the HUD constructor palette
+                        // (0xff2020 red, 0x60ff60 green).
+                        if (hud_lamps & simulation::kLampRed) {
+                            draw_disc(set->red, rgb565(255, 32, 32));
+                        }
+                        if (hud_lamps & simulation::kLampYellow) {
+                            // The stage-2 row is drawn in the same red shade in
+                            // the original frames; the yellow point sits one
+                            // lamp row below the red point.
+                            draw_disc(set->yellow, rgb565(255, 32, 32));
+                        }
+                        if (hud_lamps & simulation::kLampGreen) {
+                            draw_disc(set->green, rgb565(96, 255, 96));
+                        }
                     }
+                }
+                if (hud_arrow_visible) {
+                    render::hud_draw_hidden_vehicle_arrow(
+                        composited_raster_pixels, course.raster.width,
+                        course.raster.height, hud_arrow_x, hud_arrow_y,
+                        hud_arrow_angle);
+                }
+                // Full 640x480 presentation: the original renders the race
+                // scene into the top 640x460 viewport and the HUD (including
+                // the 20-px bottom status strip) into the 640x480 surface.
+                std::size_t upload_width = course.raster.width;
+                std::size_t upload_height = course.raster.height;
+                const std::vector<std::uint16_t>* upload_pixels =
+                    &composited_raster_pixels;
+                if (hud_active && course.raster.width == 640U) {
+                    if (std::getenv("MCR_DEBUG_HUD_FRAME") != nullptr) {
+                        std::cout << "hud_frame raster=" << course.raster.width << 'x'
+                                  << course.raster.height << " composited="
+                                  << composited_raster_pixels.size() << "\n";
+                    }
+                    constexpr std::size_t full_width = 640U;
+                    constexpr std::size_t full_height = 480U;
+                    full_frame_pixels.assign(full_width * full_height, 0U);
+                    std::copy(composited_raster_pixels.begin(),
+                              composited_raster_pixels.begin() +
+                                  static_cast<std::ptrdiff_t>(full_width * 460U),
+                              full_frame_pixels.begin());
+                    render::TimeTrialHudSprites sprites;
+                    sprites.lap_label = hud_lap_label;
+                    sprites.best_label = hud_bz_label;
+                    sprites.colon = hud_colon;
+                    sprites.big_digits = hud_big_digits;
+                    sprites.small_digits = hud_small_digits;
+                    render::TimeTrialHudState hud_state;
+                    hud_state.lap = hud_lap;
+                    hud_state.time_centis = hud_time_centis;
+                    hud_state.best_centis = options.best_time_centis;
+                    // The session's shadow car owns destruction/respawn; the
+                    // replayed state owns damage already present when the
+                    // replay starts. The lower value is the displayed health.
+                    hud_state.health = std::min(
+                        hud_health, static_cast<int>(active_state.current_health));
+                    hud_state.max_health = hud_max_health;
+                    if (const char* forced_health =
+                            std::getenv("MCR_DEBUG_FORCE_HEALTH")) {
+                        hud_state.health = std::atoi(forced_health);  // QA aid only
+                    }
+                    const auto marker = formats::course_minimap_position(
+                        active_state.pos_x, active_state.pos_y,
+                        course.payload.minimap_world_scale());
+                    hud_state.marker_x = marker.x;
+                    hud_state.marker_y = marker.y;
+                    hud_state.marker_visible = hud_minimap.has_value();
+                    render::draw_time_trial_hud(full_frame_pixels, full_width,
+                                                full_height, sprites, hud_state,
+                                                hud_minimap ? &*hud_minimap : nullptr);
+                    if (std::getenv("MCR_DEBUG_HUD_FRAME_DUMP") != nullptr) {
+                        {
+                            std::vector<std::uint8_t> rgba(full_width * full_height * 4U);
+                            for (std::size_t i = 0; i < full_frame_pixels.size(); ++i) {
+                                const auto v = full_frame_pixels[i];
+                                rgba[i * 4U + 0U] = static_cast<std::uint8_t>(((v >> 11) & 31U) << 3);
+                                rgba[i * 4U + 1U] = static_cast<std::uint8_t>(((v >> 5) & 63U) << 2);
+                                rgba[i * 4U + 2U] = static_cast<std::uint8_t>((v & 31U) << 3);
+                                rgba[i * 4U + 3U] = 255U;
+                            }
+                            write_ppm(std::filesystem::path(
+                                std::getenv("MCR_DEBUG_HUD_FRAME_DUMP")),
+                                static_cast<int>(full_width),
+                                static_cast<int>(full_height), rgba);
+                        }
+                    }
+                    upload_width = full_width;
+                    upload_height = full_height;
+                    upload_pixels = &full_frame_pixels;
                 }
                 const auto background_upload_start = std::chrono::steady_clock::now();
                 renderer.replace_background_rgb565(
-                    course.raster.width, course.raster.height,
-                    composited_raster_pixels);
+                    upload_width, upload_height, *upload_pixels);
                 scene_profile.background_upload_nanoseconds +=
                     elapsed_nanoseconds(background_upload_start);
                 ++scene_profile.raster_updates;
@@ -1625,6 +1671,44 @@ int run(const Options& options) {
                     (active_state.surface_material == 0) ? 0x6U : 0x4U;
                 renderer.replace_race_visibility(
                     *visibility, bounds.y_origin, vehicle_vis_mask);
+                // Hidden-vehicle direction indicator: if the projected body
+                // centre falls in a hidden visibility run, the car is
+                // occluded by world geometry. The owner-supplied course-10
+                // bridge frame shows a yellow chevron at the vehicle position
+                // in exactly that situation.
+                hud_arrow_visible = false;
+                const int centre_x = bounds.x_origin + bounds.width / 4;
+                const int centre_y = bounds.y_origin + bounds.height / 2;
+                const int row = centre_y - bounds.y_origin;
+                if (row >= 0 && static_cast<std::size_t>(row) < visibility->rows.size()) {
+                    for (const auto& run : visibility->rows[static_cast<std::size_t>(row)]) {
+                        if (centre_x < run.left_x || centre_x > run.right_x) continue;
+                        if (run.code != 0U && (run.code & vehicle_vis_mask) == 0U) {
+                            hud_arrow_visible = true;
+                        }
+                        break;
+                    }
+                }
+                if (hud_arrow_visible) {
+                    hud_arrow_x = static_cast<double>(centre_x);
+                    hud_arrow_y = static_cast<double>(centre_y);
+                    const auto offsets = course_camera_offsets();
+                    const auto here = render::project_original_race_world_point(
+                        {static_cast<float>(active_state.pos_x),
+                         static_cast<float>(active_state.pos_y),
+                         static_cast<float>(active_state.pos_z)},
+                        original_camera_matrix, offsets);
+                    const auto ahead = render::project_original_race_world_point(
+                        {static_cast<float>(active_state.pos_x + active_state.forward_x),
+                         static_cast<float>(active_state.pos_y + active_state.forward_y),
+                         static_cast<float>(active_state.pos_z)},
+                        original_camera_matrix, offsets);
+                    if (here && ahead) {
+                        hud_arrow_angle = std::atan2(
+                            static_cast<double>((*ahead)[1] - (*here)[1]),
+                            static_cast<double>((*ahead)[0] - (*here)[0]));
+                    }
+                }
             }
             scene_profile.visibility_nanoseconds +=
                 elapsed_nanoseconds(visibility_start);
@@ -1848,9 +1932,22 @@ int run(const Options& options) {
                     hud_lamps = session.lamps();
                     hud_active = true;
                     hud_explosion_age = session.driver().explosion_age;
-                    hud_lap = std::clamp(session.driver().laps_started + 1, 1,
-                                         std::max(1, session.config().laps));
-                    hud_time_ticks = session.driver().lap_ticks;
+                    // Original display: laps_started == -1 before the start
+                    // line shows `0`; after the crossing it shows `1`. The
+                    // renderer indexes the big-digit table with the raw value
+                    // (base + 0x22c), so the displayed lap is laps_started + 1.
+                    hud_lap = std::clamp(session.driver().laps_started + 1, 0,
+                                         std::max(0, session.config().laps));
+                    // The original current-time field is the driver's race
+                    // tick counter +0xae8 (zeroed while stage <= 2), converted
+                    // with ticks * 100 / 120.
+                    hud_time_centis =
+                        static_cast<int>(session.driver().total_ticks) * 100 / 120;
+                    // The session advances the authoritative HUD car; in
+                    // replay mode this is a shadow copy that still applies the
+                    // false-start damage and respawn.
+                    hud_health = session.driver().hud_health;
+                    hud_max_health = session.driver().hud_max_health;
                 };
             original_callbacks.update_scene =
                 [&](const simulation::OriginalVehicleState& state,

@@ -110,6 +110,34 @@ python3 analysis/scripts/mcr_qa_harness.py play stop \
   --session-dir analysis/raw/qa-harness/play
 ```
 
+## Post-HUD full-frame capture
+
+The shim also captures the complete 640x480 presentation after `FUN_0043c390`
+draws the race HUD. The fail-closed hook `hud_unlk` sits at the HUD unlock call
+`0x43d45e` and writes `frames_full/frame_full_NNNNNN.ppm` before the unlock;
+the pre-HUD 640x460 frames remain unchanged for renderer comparisons.
+`capture-original` exports the full frames to `<out>/frames_full/*.png` and
+lists them in `manifest.json` (`frames_full_png`, `frames_full_dir`).
+
+Compare the native Time Trial full frame against those captures with:
+
+```sh
+python3 analysis/scripts/compare_mcr111_hud_frames.py \
+  --original-run analysis/raw/qa-harness/hud-valid-start \
+  --out-dir /tmp/opencode/hud-valid-compare --ticks 0,120,240,360
+```
+
+The script renders the native viewer at `--size 640 480` with
+`--drive --time-trial --best-time-centis` from the retained original replay
+(exact-tick trimmed replays), then reports full-frame, HUD top-left, minimap,
+times, status-strip, health-slot and background-region metrics and writes
+original/native/4x-difference triptychs. The background region is the
+alignment control; a valid-start replay keeps it near-exact so HUD residuals
+are not confused with camera differences. The original replay's countdown
+phase is not stored in the trace, so runs whose QA capture skipped the frozen
+countdown (the default non-`allow_false_start` path) are not valid for
+lamp/timer comparisons; use an `allow_false_start` scenario for those.
+
 ## Alignment, steering sign, and branch behavior
 
 - `native_adapter.py` uses exact CLI flag regexes on `mcr_race_viewer --help` so

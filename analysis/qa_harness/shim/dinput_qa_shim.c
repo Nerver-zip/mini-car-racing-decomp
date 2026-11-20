@@ -149,6 +149,7 @@ typedef char* LPSTR;
 #define TARGET_MSG_PUMP      0x00426870U
 #define TARGET_GET_CLOCK_MS  0x00426D30U
 #define TARGET_SCENE_UNLOCK  0x00441680U
+#define TARGET_HUD_UNLOCK    0x00441680U
 #define TARGET_INPUT_POLL    0x00447F50U
 /* x87 cos/sin/st helper entries called from FUN_00408590. */
 #define TARGET_TRIG_COS      0x00452800U
@@ -171,6 +172,7 @@ __declspec(dllimport) HANDLE __stdcall CreateFileA(
     LPCSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode, LPVOID lpSecurityAttributes,
     DWORD dwCreationDisposition, DWORD dwFlagsAndAttributes, HANDLE hTemplateFile);
 __declspec(dllimport) BOOL __stdcall DeleteFileA(LPCSTR lpFileName);
+__declspec(dllimport) DWORD __stdcall GetEnvironmentVariableA(LPCSTR lpName, LPSTR lpBuffer, DWORD nSize);
 __declspec(dllimport) BOOL __stdcall DisableThreadLibraryCalls(HINSTANCE hLibModule);
 __declspec(dllimport) void __stdcall ExitProcess(DWORD uExitCode);
 __declspec(dllimport) BOOL __stdcall FlushFileBuffers(HANDLE hFile);
@@ -355,6 +357,8 @@ static char* append_i32(char* p, int32_t v) {
 /* IO paths inside isolated Wine drive_c/qa-io. */
 #define QA_IO_DIR          "C:\\qa-io"
 #define QA_FRAMES_DIR      "C:\\qa-io\\frames"
+/* Post-HUD frames (full 640x480 back buffer after FUN_0043c390). */
+#define QA_FRAMES_FULL_DIR "C:\\qa-io\\frames_full"
 #define QA_CONFIG_PATH     "C:\\qa-io\\config.txt"
 #define QA_LOG_PATH        "C:\\qa-io\\shim.log"
 #define QA_TELEM_PATH      "C:\\qa-io\\telemetry.bin"
@@ -411,6 +415,7 @@ static uint8_t  g_last_driver_steer_i8 = 0U;
 static uint8_t  g_last_driver_throt_i8 = 0U;
 static const uint8_t* g_race_coord = 0;
 static uint32_t g_step_rec_sim_tick = 0xFFFFFFFFU;
+static uint32_t g_dumped_hud = 0U;
 static int      g_step_frozen = 0;
 static uint8_t  g_step_active_mask = 0U;
 
@@ -419,12 +424,13 @@ static uint32_t g_interactive_mask = 0U;
 static uint32_t g_interactive_stop_sim_tick = 0xFFFFFFFFU;
 static uint32_t g_last_cmd_seq = 0U;
 
-/* Scratch buffer for atomic text/PPM IO (~900 KB for 640x460 RGB24). */
-static uint8_t g_ppm_buf[64U + 640U * 460U * 3U];
+/* Scratch buffer for atomic text/PPM IO (~900 KB for 640x480 RGB24). */
+static uint8_t g_ppm_buf[64U + 640U * 480U * 3U];
 
 static void ensure_dirs(void) {
     CreateDirectoryA(QA_IO_DIR, 0);
     CreateDirectoryA(QA_FRAMES_DIR, 0);
+    CreateDirectoryA(QA_FRAMES_FULL_DIR, 0);
 }
 
 static void write_log_line(const char* msg) {
@@ -800,6 +806,7 @@ static uint32_t __cdecl hook_clk_virtual(void);
 static uint32_t __cdecl hook_msg_pump(void);
 static void __fastcall hook_input_poll(void* driver_mgr);
 static void __fastcall hook_scene_unlock(void* ddraw_mgr, uint32_t unused_edx, uint16_t** pp_pixels);
+static void __fastcall hook_hud_unlock(void* ddraw_mgr, uint32_t unused_edx, uint16_t** pp_pixels);
 
 typedef struct HookSite {
     const char* name;
@@ -824,6 +831,7 @@ static const HookSite g_hook_sites[] = {
     { "loop_rend",  0x0041F24FU, TARGET_LOOP_RENDER,  (void*)hook_loop_render },
     { "clk_fps",    0x0041F331U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
     { "scn_unlk",   0x004218C8U, TARGET_SCENE_UNLOCK, (void*)hook_scene_unlock },
+    { "hud_unlk",   0x0043D45EU, TARGET_HUD_UNLOCK,   (void*)hook_hud_unlock },
     /* MCR-10 c4-bounce sf capture: the minimal all-proven trampoline at
      * the lateral-block cos call. */
     { "lat_cos",    0x00408E43U, TARGET_TRIG_COS,      (void*)hook_lat_cos_minimal },
@@ -878,7 +886,7 @@ static int install_hooks_fail_closed(void) {
     }
 
     g_hooks_installed = 1;
-    write_log_line("INFO installed 16 verified QA hooks on canonical AsphaltDuell.exe");
+    write_log_line("INFO installed 17 verified QA hooks on canonical AsphaltDuell.exe");
     return 1;
 }
 
@@ -1029,6 +1037,56 @@ static void write_rgb565_ppm(uint32_t sim_tick, const uint16_t* pixels, uint32_t
 
     const char* hdr = "P6\n640 460\n255\n";
     unsigned int hlen = c_strlen(hdr);
+    memcpy(g_ppm_buf, hdr, hlen);
+    uint8_t* dst = g_ppm_buf + hlen;
+
+    for (uint32_t y = 0; y < height; ++y) {
+        const uint16_t* row = pixels + y * stride_words;
+        for (uint32_t x = 0; x < width; ++x) {
+            uint16_t p = row[x];
+            uint32_t r5 = (p >> 11) & 0x1FU;
+            uint32_t g6 = (p >> 5) & 0x3FU;
+            uint32_t b5 = p & 0x1FU;
+            *dst++ = (uint8_t)((r5 << 3) | (r5 >> 2));
+            *dst++ = (uint8_t)((g6 << 2) | (g6 >> 4));
+            *dst++ = (uint8_t)((b5 << 3) | (b5 >> 2));
+        }
+    }
+
+    HANDLE hf = CreateFileA(
+        path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (hf != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(hf, g_ppm_buf, (DWORD)(hlen + width * height * 3U), &written, 0);
+        FlushFileBuffers(hf);
+        CloseHandle(hf);
+    }
+}
+
+/* Post-HUD capture: the full back buffer after FUN_0043c390 has drawn the
+ * race HUD. Dimensions come from the DirectDraw manager (+0x358 width,
+ * +0x35c height) so the writer follows the live presentation mode. */
+static void write_rgb565_ppm_full(
+    uint32_t sim_tick, const uint16_t* pixels, uint32_t stride_words,
+    uint32_t width, uint32_t height) {
+    if (!pixels || width == 0U || width > 1024U || height == 0U || height > 768U) return;
+    if (stride_words < width || stride_words > 4096U) return;
+
+    char path[128];
+    char* fp = append_str(path, QA_FRAMES_FULL_DIR "\\frame_full_");
+    fp = append_u32_pad6(fp, sim_tick);
+    fp = append_str(fp, ".ppm");
+    *fp = '\0';
+
+    char hdr[48];
+    char* hp = append_str(hdr, "P6\n");
+    hp = append_u32(hp, width);
+    *hp++ = ' ';
+    hp = append_u32(hp, height);
+    hp = append_str(hp, "\n255\n");
+    *hp = '\0';
+    const unsigned int hlen = (unsigned int)(hp - hdr);
     memcpy(g_ppm_buf, hdr, hlen);
     uint8_t* dst = g_ppm_buf + hlen;
 
@@ -1290,6 +1348,135 @@ static void __fastcall hook_scene_unlock(void* ddraw_mgr, uint32_t unused_edx, u
         write_rgb565_ppm(g_pending_frame_sim_tick, *pp_pixels, stride_words);
     }
     fn_scene_unlock_t real_fn = (fn_scene_unlock_t)(uintptr_t)TARGET_SCENE_UNLOCK;
+    real_fn(ddraw_mgr, pp_pixels);
+}
+
+
+/* Diagnostic dump of the coordinator HUD object (coord+0x4107c) and the
+ * player-0 car fields read by the HUD renderer. Written only when
+ * MCR_QA_DUMP_HUD=1; the path is the ignored qa-io directory. */
+static void dump_hud_object(const uint8_t* coord, uint32_t sim_tick) {
+    HANDLE hf = CreateFileA(
+        QA_IO_DIR "\\hud_dump.txt", GENERIC_WRITE, FILE_SHARE_READ, 0,
+        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (hf == INVALID_HANDLE_VALUE) return;
+    static char line[8192];
+    static const uint32_t car_offsets[] = {
+        0x8b8U, 0x9ccU, 0x904U, 0x908U, 0xac4U, 0xac8U, 0xadcU, 0xae8U,
+        0xaf8U, 0xb60U, 0xb64U, 0x730U, 0x908U, 0x90cU, 0x910U, 0x91cU,
+        0x928U, 0x934U, 0x940U, 0x94cU};
+    char* p = line;
+    p = append_str(p, "tick=");
+    p = append_u32(p, sim_tick);
+    p = append_str(p, " coord=");
+    p = append_hex32(p, (uint32_t)(uintptr_t)coord);
+    p = append_str(p, "\nHUD");
+    p = append_str(p, "\n");
+    {
+        DWORD written = 0;
+        WriteFile(hf, line, (DWORD)(p - line), &written, 0);
+    }
+    const uint8_t* hud = coord + 0x4107cU;
+    for (uint32_t row = 0; row < 0x40U; ++row) {
+        char* q = line;
+        q = append_hex32(q, 0x4107cU + row * 16U);
+        q = append_str(q, ":");
+        for (uint32_t col = 0; col < 4U; ++col) {
+            *q++ = ' ';
+            q = append_hex32(q, rd_u32(hud, row * 16U + col * 4U));
+        }
+        *q++ = '\n';
+        DWORD written = 0;
+        WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+    }
+    {
+        char* q = line;
+        q = append_str(q, "CAR0 field dump (coord+0x234b8)\n");
+        DWORD written = 0;
+        WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+    }
+    {
+        /* Full dumps of the two 640x20 / 320x20 HUD resources as loaded. */
+        static const uint32_t res_offsets[2] = {0x2e8U, 0x2ecU};
+        static const char* const res_names[2] = {
+            QA_IO_DIR "\\hud_res_2e8.bin", QA_IO_DIR "\\hud_res_2ec.bin"};
+        for (uint32_t i = 0; i < 2U; ++i) {
+            const uint32_t ptr = rd_u32(hud, res_offsets[i]);
+            if (ptr >= 0x00010000U && ptr < 0x7fff0000U) {
+                HANDLE rf = CreateFileA(res_names[i], GENERIC_WRITE,
+                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+                if (rf != INVALID_HANDLE_VALUE) {
+                    DWORD written = 0;
+                    WriteFile(rf, (const void*)(uintptr_t)ptr, 8192U, &written, 0);
+                    CloseHandle(rf);
+                }
+            }
+        }
+    }
+    {
+        static const uint32_t ptr_offsets[] = {
+            0x22cU, 0x230U, 0x234U, 0x254U, 0x27cU, 0x280U, 0x29cU,
+            0x2a0U, 0x2a4U, 0x2acU, 0x2b0U, 0x2b4U, 0x2c0U, 0x2e8U, 0x2ecU};
+        for (uint32_t i = 0; i < sizeof(ptr_offsets) / sizeof(ptr_offsets[0]); ++i) {
+            const uint32_t ptr = rd_u32(hud, ptr_offsets[i]);
+            char* q = line;
+            q = append_str(q, "PTR +");
+            q = append_hex32(q, ptr_offsets[i]);
+            q = append_str(q, " = ");
+            q = append_hex32(q, ptr);
+            q = append_str(q, " :");
+            if (ptr >= 0x00010000U && ptr < 0x7fff0000U) {
+                const uint8_t* obj = (const uint8_t*)(uintptr_t)ptr;
+                for (uint32_t k = 0; k < 6U; ++k) {
+                    *q++ = ' ';
+                    q = append_hex32(q, rd_u32(obj, k * 4U));
+                }
+            }
+            *q++ = '\n';
+            DWORD written = 0;
+            WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+        }
+    }
+    const uint8_t* car = coord + 0x234b8U;
+    for (uint32_t i = 0; i < sizeof(car_offsets) / sizeof(car_offsets[0]); ++i) {
+        char* q = line;
+        q = append_str(q, "+");
+        q = append_hex32(q, car_offsets[i]);
+        q = append_str(q, " = ");
+        q = append_hex32(q, rd_u32(car, car_offsets[i]));
+        *q++ = '\n';
+        DWORD written = 0;
+        WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+    }
+    CloseHandle(hf);
+}
+
+/* Post-HUD unlock of the full back buffer (call at 0x43d45e inside
+ * FUN_0043c390, after all HUD sprites are composed). Captures the complete
+ * 640x480 presentation; the pre-HUD hook above keeps the 640x460 scene. */
+static void __fastcall hook_hud_unlock(void* ddraw_mgr, uint32_t unused_edx, uint16_t** pp_pixels) {
+    (void)unused_edx;
+    if (g_pending_frame_sim_tick != 0xFFFFFFFFU && pp_pixels && *pp_pixels) {
+        static int logged_first_full_frame = 0;
+        const uint8_t* mgr = (const uint8_t*)ddraw_mgr;
+        const uint32_t width = rd_u32(mgr, 0x358U);
+        const uint32_t height = rd_u32(mgr, 0x35CU);
+        /* FUN_0043c390's lock out-params are {pixels, lock-flag}; the DDraw
+         * surface descriptor reports a 1280-byte pitch for the 640-px 16-bit
+         * back buffer (wine ddraw trace), i.e. stride_words == width. */
+        write_rgb565_ppm_full(g_pending_frame_sim_tick, *pp_pixels, width,
+                              width, height);
+        if (!logged_first_full_frame) {
+            logged_first_full_frame = 1;
+            write_log_line("INFO post-HUD 640x480 frame capture active");
+        }
+        /* Optional HUD-object dump for reverse engineering (ignored path). */
+        if (g_race_coord && g_dumped_hud == 0U) {
+            g_dumped_hud = 1U;
+            dump_hud_object(g_race_coord, g_pending_frame_sim_tick);
+        }
+    }
+    fn_scene_unlock_t real_fn = (fn_scene_unlock_t)(uintptr_t)TARGET_HUD_UNLOCK;
     real_fn(ddraw_mgr, pp_pixels);
 }
 

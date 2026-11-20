@@ -376,15 +376,18 @@ def _run_viewer_cmd(
     variant: int,
     csv_path: Path | None,
     capture_pairs: list[tuple[int, Path]],
+    viewer_size: tuple[int, int] = (640, 460),
+    extra_viewer_args: Iterable[str] = (),
 ) -> tuple[str, str, str, str, dict[int, tuple[int, Path]]]:
     cmd = [
         str(bin_path),
         "--dat",
         str(effective_dat),
         "--size",
-        "640",
-        "460",
+        str(viewer_size[0]),
+        str(viewer_size[1]),
     ]
+    cmd.extend(str(a) for a in extra_viewer_args)
     note = ""
     if selected_backend == "original":
         mode = "original-drive-replay"
@@ -480,6 +483,8 @@ def run_native_replay(
     viewer_path: Path | None = None,
     dat_path: Path | None = None,
     backend: str = "auto",
+    viewer_size: tuple[int, int] = (640, 460),
+    extra_viewer_args: Iterable[str] = (),
 ) -> NativeRunResult:
     bin_path = discover_native_viewer(viewer_path)
     caps = probe_native_capabilities(bin_path)
@@ -521,6 +526,8 @@ def run_native_replay(
         variant=variant,
         csv_path=csv_path,
         capture_pairs=capture_pairs,
+        viewer_size=viewer_size,
+        extra_viewer_args=extra_viewer_args,
     )
 
     # Native trace_paced steps up to 30 ticks per render frame; for any requested
@@ -546,6 +553,8 @@ def run_native_replay(
             variant=variant,
             csv_path=None,
             capture_pairs=[(target_tick, cap_path)],
+            viewer_size=viewer_size,
+            extra_viewer_args=extra_viewer_args,
         )
 
     duration_s = time.monotonic() - t0

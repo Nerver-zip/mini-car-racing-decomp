@@ -177,6 +177,16 @@ def capture_original_run(
         ppm_to_png(ppm, png)
         png_files.append(str(png))
 
+    # Post-HUD frames: the full 640x480 presentation after FUN_0043c390.
+    # Kept separate from the pre-HUD scene frames used by the renderer diffs.
+    full_png_dir = out_dir / "frames_full"
+    full_png_dir.mkdir(parents=True, exist_ok=True)
+    full_png_files: list[str] = []
+    for ppm in sorted((qa_io_dir / "frames_full").glob("frame_full_*.ppm")):
+        png = full_png_dir / f"{ppm.stem}.png"
+        ppm_to_png(ppm, png)
+        full_png_files.append(str(png))
+
     manifest = {
         "scenario": summary_dict(sc),
         "run_status": run_status,
@@ -197,6 +207,8 @@ def capture_original_run(
         "sim_records": len(sim_recs),
         "countdown_records": len(all_recs) - len(sim_recs),
         "frames_png": png_files,
+        "frames_full_png": full_png_files,
+        "frames_full_dir": str(qa_io_dir / "frames_full"),
         "telemetry_bin": str(telem_bin),
         "telemetry_csv": str(out_dir / "telemetry.csv"),
         "mcrtrace": str(out_dir / "replay.mcrtrace"),

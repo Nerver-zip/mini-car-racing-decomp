@@ -1,0 +1,82 @@
+#include "mcr/render/time_trial_hud.hpp"
+
+#include <cstdlib>
+#include <iostream>
+#include <vector>
+
+namespace {
+int failures = 0;
+#define CHECK(c) do { if (!(c)) { std::cerr << __FILE__ << ':' << __LINE__ << " CHECK failed: " #c "\n"; ++failures; } } while (false)
+
+mcr::formats::HudSprite solid(std::uint32_t w, std::uint32_t h) {
+    mcr::formats::HudSprite s;
+    s.width = w;
+    s.height = h;
+    s.coverage.assign(static_cast<std::size_t>(w) * h, 8U);
+    return s;
+}
+}
+
+int main() {
+    using namespace mcr::render;
+
+    // Health-level quantisation measured on the original course-30 damage
+    // frames: 80/80 -> 50 px (level 10), 60/80 -> 40 px (8), 40/80 -> 25 px (5),
+    // 20/80 -> 10 px (2); round-half-to-even.
+    CHECK(hud_health_level(80, 80) == 10);
+    CHECK(hud_health_level(78, 80) == 10);
+    CHECK(hud_health_level(60, 80) == 8);
+    CHECK(hud_health_level(40, 80) == 5);
+    CHECK(hud_health_level(20, 80) == 2);
+    CHECK(hud_health_level(0, 80) == 0);
+    CHECK(hud_health_level(-999920, 80) == 0);
+
+    // Full 640x480 frame: strip rows are written at y = 460..479 only.
+    std::vector<std::uint16_t> frame(640U * 480U, 0U);
+    hud_draw_status_strip(frame, 640U, 480U);
+    CHECK(frame[459U * 640U + 10U] == 0U);
+    CHECK(frame[460U * 640U + 10U] != 0U);
+    CHECK(frame[479U * 640U + 10U] != 0U);
+    // The strip's top-left is lighter than the bottom-right (fitted 2D gradient).
+    CHECK(frame[460U * 640U + 2U] > frame[478U * 640U + 600U]);
+
+    // Health fill: level 8 -> 40 px of fill starting at x = 161, remainder black.
+    std::fill(frame.begin(), frame.end(), 0U);
+    hud_draw_status_strip(frame, 640U, 480U);
+    hud_draw_status_health(frame, 640U, 480U, 60, 80);
+    const auto green = hud_rgb565(132, 255, 24);
+    const auto black = hud_rgb565(0, 0, 0);
+    CHECK(frame[464U * 640U + 160U] == hud_rgb565(66, 61, 58));  // left bevel
+    CHECK(frame[464U * 640U + 161U] == green);
+    CHECK(frame[464U * 640U + 200U] == green);
+    CHECK(frame[464U * 640U + 201U] == black);
+    CHECK(frame[464U * 640U + 210U] == black);
+    CHECK(frame[461U * 640U + 170U] == hud_rgb565(66, 61, 58));  // top bevel
+    CHECK(frame[468U * 640U + 170U] == hud_rgb565(156, 158, 156));  // bottom bevel
+
+    // Timer layout: 6 digits of 13 px and 2 colons of 8 px, starting at x = 500.
+    std::vector<std::uint16_t> timer(640U * 80U, 0U);
+    std::array<std::optional<mcr::formats::HudSprite>, 10U> digits;
+    for (auto& d : digits) d = solid(1U, 1U);
+    const auto colon = solid(1U, 1U);
+    hud_draw_timer(timer, 640U, 80U, kHudTimerX, 40, 123456, digits, colon);
+    // 01:23:45 -> leftmost digit at 500, then 513, colon at 526,
+    // digits at 534/547, colon at 560, digits at 568/581.
+    const std::array<long, 8U> expected{500, 513, 526, 534, 547, 560, 568, 581};
+    for (const long x : expected) {
+        CHECK(timer[40U * 640U + static_cast<std::size_t>(x)] ==
+              hud_rgb565(255, 255, 255));
+    }
+    CHECK(timer[40U * 640U + 594U] == 0U);
+
+    // Hidden-vehicle arrow: yellow pixels around the anchor, none far away.
+    std::vector<std::uint16_t> arrow(640U * 460U, 0U);
+    hud_draw_hidden_vehicle_arrow(arrow, 640U, 460U, 300.0, 210.0, 0.0);
+    // Chevron tip at local (-14, 0); the centre is the open notch.
+    CHECK(arrow[210U * 640U + 286U] == hud_rgb565(255, 232, 0));
+    CHECK(arrow[202U * 640U + 310U] == hud_rgb565(255, 232, 0));
+    CHECK(arrow[210U * 640U + 20U] == 0U);
+
+    if (failures) return EXIT_FAILURE;
+    std::cout << "time_trial_hud_test passed\n";
+}

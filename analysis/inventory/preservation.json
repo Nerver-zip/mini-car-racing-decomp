@@ -8614,28 +8614,33 @@
    "evidence": [
     "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
     "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/RESOURCE-CONSUMERS.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Priority-A structured loader for IDs 198\u2013252: reads each archive entry into a staging area (bounded reads via `FUN_0042c870`). Applies `FUN_0043f710` to IDs 218\u2013225 and to one of two mutually exclusive ten-ID sets (233\u2013242 or 243\u2013252, chosen by a global flag), and `FUN_0043fd70` to IDs 228\u2013232.",
    "id": "fn_0043ab10",
-   "implementation": "not_implemented",
-   "known_divergences": [],
+   "implementation": "partial",
+   "known_divergences": [
+    "FUNCTION_MAP status conflict adjudicated as superseded -> PARTIALLY_IMPLEMENTED (Archive and resources (MCR-01 to MCR-03): ANALYZED; Vehicle rendering (MCR-05/06): PARTIALLY_IMPLEMENTED)"
+   ],
    "mapped_in_function_map": true,
    "name": "FUN_0043ab10",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003bc50",
    "entry_va": "0x0043bc50",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "HUD race-start/finish initializer: stores the course record index at `hud+0x36c`, resolves the profile best time through `FUN_0044ed30` and converts it with `ticks*100/120` into `hud+0x368`.",
    "id": "fn_0043bc50",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043bc50",
    "primary_category": "game_logic"
   },
@@ -8654,16 +8659,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003c390",
    "entry_va": "0x0043c390",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/render/time_trial_hud.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Race-HUD renderer for the 640x480 surface: locks the back buffer, draws the lap/best/running labels and timers, minimap and bottom status area, then unlocks.",
    "id": "fn_0043c390",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043c390",
    "primary_category": "game_logic"
   },
@@ -8724,16 +8732,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003e270",
    "entry_va": "0x0043e270",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Draws a `mm:ss:cc` time from a centisecond value using the small digit table and DAT 223 colon (digit advance 13, colon advance 8).",
    "id": "fn_0043e270",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043e270",
    "primary_category": "game_logic"
   },
@@ -8987,16 +8997,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003f760",
    "entry_va": "0x0043f760",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/formats/asphalt_duell_hud_sprite.hpp",
+    "include/mcr/render/time_trial_hud.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Run-coded HUD sprite blitter: per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage blend `(8-alpha)/8`.",
    "id": "fn_0043f760",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043f760",
    "primary_category": "game_logic"
   },
@@ -9404,16 +9418,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00041470",
    "entry_va": "0x00441470",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Surface lock (full back buffer with dimensions from the DirectDraw manager) and unlock; the HUD pass brackets its drawing with them.",
    "id": "fn_00441470",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00441470",
    "primary_category": "game_logic"
   },
@@ -9474,16 +9490,18 @@
    "primary_category": "platform_integration"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00041680",
    "entry_va": "0x00441680",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Surface lock (full back buffer with dimensions from the DirectDraw manager) and unlock; the HUD pass brackets its drawing with them.",
    "id": "fn_00441680",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00441680",
    "primary_category": "game_logic"
   },

@@ -236,6 +236,15 @@ if(MCR_BUILD_TESTS)
     add_test(NAME hud-sprite COMMAND mcr_hud_sprite_tests
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
+    add_executable(mcr_time_trial_hud_tests tests/time_trial_hud_test.cpp)
+    target_link_libraries(mcr_time_trial_hud_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_time_trial_hud_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_time_trial_hud_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME time-trial-hud COMMAND mcr_time_trial_hud_tests)
+
     add_executable(mcr_time_trial_session_tests
       tests/time_trial_session_test.cpp)
     target_link_libraries(mcr_time_trial_session_tests

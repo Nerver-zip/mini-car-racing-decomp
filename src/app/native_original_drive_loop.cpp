@@ -126,10 +126,9 @@ int run_native_original_drive_loop(
         throw std::invalid_argument(
             "original drive loop requires a window and scene/render callbacks");
     }
-    if (options.time_trial &&
-        (options.record_trace_path || options.playback_replay)) {
+    if (options.time_trial && options.record_trace_path) {
         throw std::invalid_argument(
-            "the Time Trial session cannot be combined with replay record/playback");
+            "the Time Trial session cannot be combined with replay recording");
     }
     if (options.record_trace_path && options.playback_replay) {
         throw std::invalid_argument("recording and playing an original replay cannot be combined");
@@ -139,6 +138,8 @@ int run_native_original_drive_loop(
     }
 
     simulation::OriginalVehicleState state = context.initial_state;
+    simulation::OriginalVehicleState hud_shadow_state = context.initial_state;
+    bool hud_shadow_initialized = false;
     simulation::SkidMarkPool skidmarks;
     simulation::OriginalSmokePool smoke_pool;
     std::optional<simulation::TimeTrialSession> session;
@@ -373,7 +374,13 @@ int run_native_original_drive_loop(
                 applied_input = input;
             }
             bool run_physics = true;
-            if (session) {
+            if (session && options.playback_replay) {
+                // HUD-only session during deterministic playback: mirror the
+                // coordinator tick order (0x4201bc begin, physics, then the
+                // destroyed/probe/countdown passes) on a copy of the replayed
+                // car, without mutating the replayed physics state.
+                (void)session->begin_tick();
+            } else if (session) {
                 if (session->begin_tick()) input = {};
                 run_physics = session->pre_step(state);
                 if (session->controls_locked()) input = {};
@@ -400,7 +407,30 @@ int run_native_original_drive_loop(
                 ++state.tick;
             }
             if (session) {
-                session->post_step(state);
+                if (options.playback_replay) {
+                    // Keep the session-managed fields (health, active flag,
+                    // respawn timer) across ticks while following the
+                    // replayed kinematic state.
+                    if (!hud_shadow_initialized) {
+                        hud_shadow_state = state;
+                        hud_shadow_initialized = true;
+                    } else {
+                        hud_shadow_state.pos_x = state.pos_x;
+                        hud_shadow_state.pos_y = state.pos_y;
+                        hud_shadow_state.pos_z = state.pos_z;
+                        hud_shadow_state.forward_x = state.forward_x;
+                        hud_shadow_state.forward_y = state.forward_y;
+                        hud_shadow_state.forward_z = state.forward_z;
+                        hud_shadow_state.yaw = state.yaw;
+                        hud_shadow_state.pitch = state.pitch;
+                        hud_shadow_state.roll = state.roll;
+                        hud_shadow_state.tick = state.tick;
+                    }
+                    (void)session->pre_step(hud_shadow_state);
+                    session->post_step(hud_shadow_state);
+                } else {
+                    session->post_step(state);
+                }
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
             skidmarks.step_lifetimes(1);

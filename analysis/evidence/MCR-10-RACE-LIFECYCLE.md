@@ -368,7 +368,8 @@ and the minimap. See "Explosion code search" below for what the named functions 
   candidate courses to decode to an outline of >= 50 lit pixels). One pixel per
   pair renders a clean track-outline figure (course 0 is a figure-eight); the
   mask-bit meaning is UNVERIFIED.
-- **Native overlay:** `include/mcr/render/hud_overlay.hpp` draws "LAP n", the
+- **Native overlay:** `include/mcr/render/hud_overlay.hpp` (since replaced by the MCR-11.1
+`time_trial_hud.hpp`; see [MCR-11.1 evidence](MCR-11-1-HUD-FULL-FRAME.md)) draws "LAP n", the
   minimap outline, `BZ:00:00:00` and the lap timer into the composited course
   raster when `--time-trial` is on (checked on course 0, tick 245: layout
   matches the screenshot's positions only approximately; placeholder 5x7 font,
@@ -708,7 +709,8 @@ The only font resources in the executable are the PE `GDATA` resources `CGSYSTEM
 decoded in `formats/ASPHALT-DUELL-SYSTEM-FONT.md` (4-bit antialiased, 8-10 px digits). They are
 not the large italic race-HUD digits seen in the original screenshot, and `datfile.dat` contains
 no `FONT` string, so the HUD digit glyphs are still unlocated (probably sprite frames in a DAT
-resource). The 5x7 placeholder in `hud_overlay.hpp` therefore stays; the HUD time string itself
+resource). The 5x7 placeholder in the then-current `hud_overlay.hpp` therefore stayed
+(MCR-11.1 later replaced it with the decoded sprites); the HUD time string itself
 is formatted by `0x405bd9` (`%02d:%02d:%02d`) and sent to a UI text widget via `FUN_00428e00`
 (ids `0x520`, `0x521`).
 

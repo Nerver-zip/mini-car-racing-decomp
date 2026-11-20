@@ -107,6 +107,32 @@ approved-capture task.
 
 ## Current state
 
+- **MCR-11.1 Time Trial presentation (2026-11-20, in progress, Draft PR
+  `mcr-11.1-time-trial-reconstruction`):** the QA shim now captures the complete
+  post-HUD 640x480 original frame at the HUD unlock `0x43d45e`
+  (`frames_full/frame_full_NNNNNN.ppm`; 17 fail-closed hooks). The HUD was
+  reconstructed from the frames: `LAP` DAT 218 at (9,1), big lap digits
+  198..207 at (40,1), `BZ:` 252 at (480,20), small timer digits 208..217 with
+  the DAT 223 colon at x 500/y 20 and 40, minimap 1:1 at (0,0) with the fitted
+  marker transform, 640x20 status strip at y 460..479 and the health slot
+  x 161..210/y 462..467. The sprite header was corrected to `{rows+1, width}`
+  (198 is 25x37, 218 is 31x17); the minimap slice uses the same run-coded
+  alpha; the running time is `car+0xae8 * 100 / 120`, the lap display is
+  `laps_started + 1`, and the best time comes from the profile table through
+  `--best-time-centis` (course 0 entry 4770 ticks -> 00:39:75). The health fill
+  is `round-half-to-even(health*10/max)*5` px with the measured
+  green/yellow/red ramp; the destroyed bar is black. Countdown lamps light red
+  at stage 1 and red+yellow at stage 2, and are off at green; the lower green
+  discs are static scenery. `compare_mcr111_hud_frames.py` renders the native
+  640x480 frame and compares it with the retained original replay: on a
+  valid-start course-0 run the full-frame MAE is 0.96-1.13, the status strip
+  2.82 and the alignment-control background 0.12-0.45; the health interior is
+  pixel-exact at 40/80 and at destruction. Remaining gaps: status-strip dither
+  phase (D-11), intermediate health colours (D-12), minimap/marker edges, the
+  hidden-vehicle arrow shape (condition implemented), the destruction renderer,
+  and multi-player HUD branches. See
+  [MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
+
 - **MCR-11 executable inventory and preservation audit (2026-11-20, Draft PR #16):** a deterministic headless Ghidra 12.2 export inventories **1,359 recognized function records** (`AsphaltDuell.exe` SHA-256 `75df2508...`): **1,259 internal functions** and **100 external imported functions**, including 15 thunks and 464 compiler-runtime routines. Primary categories reconcile exactly: 562 `game_logic`, 57 `platform_integration`, 464 `compiler_runtime`, 100 `external_import`, 7 `import_thunk`, 0 identified `third_party_library`, and **169 unclassified** game-region candidates. The audit links **143 functions** to the 139 manually curated FUNCTION_MAP rows without flooding that map; the separate machine-readable layer records 27 prose-only addresses, 6 evidence-only addresses, 5 duplicate rows and 3 status conflicts. Independent whole-executable coverage is **156/1,359 investigated (11.5%)**, **106/1,359 implemented-any (7.8%)** and **74/1,359 verified-any (5.4%)**; the 74 verified rows split into **67 direct (bounded/runtime), 7 indirect-only, 0 strong whole-routine equivalence**, with **2 known divergences excluded**. Application coverage is **155/619 investigated (25.0%)**, **105/619 implemented-any (17.0%)**, **73/619 verified-any (11.8%)**; the separate curated race-path denominator is **61 functions across 9 stages, 35 verified (57.4%)** (32 direct, 3 indirect-only, 2 known divergences excluded). The follow-up hardening in PR #16 makes `--check` compare every committed generated artifact against a fresh recomputation, adjudicates the three conflicting FUNCTION_MAP statuses in `manual_review.json`, exposes the fidelity bands separately, and documents the three maintenance levels in `AGENTS.md`/`WORKFLOW.md`. Recognition gaps remain explicit: 70,333 of 372,736 executable bytes are outside function bodies (48,253 code bytes, 45 prologue candidates), and evidence-confirmed WndProc `0x426050` and menu handler `0x42eb50` are outside the recognized function set. See [inventory](EXECUTABLE-INVENTORY.md), [preservation audit](PRESERVATION-AUDIT.md), [race-path map](RACE-PATH-MAP.md), and [evidence](../analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md); the machine-readable data is in `analysis/inventory/`.
 
 - **MCR-10 race lifecycle (opt-in `mcr_race_viewer --drive --time-trial [--time-trial-laps N]`):** `TimeTrialSession` (`src/simulation/time_trial_session.cpp`) reconstructs `FUN_00420fb0` countdown stages (ticks 120/240/360 to green), the start-line false-start rule (a probe crossing a kind-2 checkpoint segment while stage <= 2 applies 1,000,000 damage via `FUN_0040ef00`; the respawn timer stays pinned at 120 until green), `FUN_0040d380` destruction, `FUN_0040ab00` respawn on the last crossed segment, lap counting and the post-finish control lock. Observed: destruction is triggered by crossing the line, not by throttle alone; control zeroing during the countdown is only for `[+0x16d8]==2`. All 35 courses reproduce the false start under full throttle; course 0 / model row 2 matches an original capture (crossing at sim tick 35, health `-999920`, physics frozen from tick 37). The green (type 3) and red (type 4) arrow boosters match 600-tick course-20 and 330-tick course-23 captures (push along the record direction, `FUN_00408470`/`FUN_0040e480`), the type-5 spin hazard three course-32 captures (negative, positive and zero steering at contact), and hazard types 0 and 2 course 23/24 captures; the red booster (type 4) matches a 330-tick course-23 capture; type 1 (glue, an unscaled `2 v^5` drag) matches a 624-tick course-23 capture, and a planner-routed one-lap capture confirmed the finish lock and the post-finish braking term. The post-green respawn (tick 478, gantry pose) and stage schedule also match a 720-tick original capture. **UNVERIFIED:** other courses/models against the original, the Time Trial lap count, spatial-grid candidate ordering, explosion/lamp/HUD rendering and dead-car physics. The session is rejected with replay record/playback. See [race lifecycle evidence](../analysis/evidence/MCR-10-RACE-LIFECYCLE.md). Barrier collision is verified against an original capture (course 0, model row 2, `wall_hit` scenario): damage formula, model-derived collision ellipse (`FUN_00408110` `+0x7e0/+0x7e4`) and removal of a non-original wall-drag term bring a 360-tick wall run to 5e-6 agreement; other models/courses are unverified. Remaining work is tracked in the historical snapshot above and the MCR-11 audit.

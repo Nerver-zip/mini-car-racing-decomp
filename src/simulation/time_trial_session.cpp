@@ -77,6 +77,8 @@ void TimeTrialSession::post_step(OriginalVehicleState& car) {
     if (driver_.laps_started < config_.laps) ++driver_.total_ticks;
     if (car.car_active) test_checkpoint_crossings();
     update_countdown(car);        // FUN_00420fb0 (0x420b97)
+    driver_.hud_health = car.current_health;
+    driver_.hud_max_health = car.max_health;
 }
 
 void TimeTrialSession::update_probes(const OriginalVehicleState& car) {

@@ -281,6 +281,38 @@ reported independently. See
 [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) and
 [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md).
 
+## MCR-11.1 Time Trial presentation boundary
+
+The full 640x480 presentation is now captured from the original executable (the
+post-HUD unlock at `0x43d45e`) and compared against the native viewer at
+`--size 640 480`. See
+[MCR-11.1 full-frame evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
+
+Observed and reconstructed:
+
+- HUD layout: `LAP` (DAT 218) at (9,1), lap digit (198..207) at (40,1),
+  `BZ:` (252) at (480,20), best/running timers at x 500/y 20 and 40, timer
+  colon DAT 223, minimap 1:1 at (0,0), status strip at y 460..479, health slot
+  x 161..210/y 462..467.
+- HUD sprite header `{rows+1, width}` (the height is `word0 - 1`), correcting
+  the earlier swapped decode.
+- Minimap run-coded alpha (same `(x, v)` coding as the HUD sprites), 1:1 draw
+  and the fitted marker transform.
+- Running time from `car+0xae8` (`total_ticks`, zeroed while countdown
+  stage <= 2) converted with `ticks*100/120`; lap display `laps_started + 1`;
+  best time from the profile table through `--best-time-centis`.
+- Health fill quantised to `round-half-to-even(health*10/max)*5` px with the
+  measured green -> yellow -> red ramp; destroyed health is black.
+- Countdown lamps: red at stage 1, red + yellow at stage 2, off at green;
+  the lower green discs are static scenery.
+
+Verification boundary: region metrics and triptychs are reproducible
+(`compare_mcr111_hud_frames.py`), but the status-strip dither phase (D-11),
+intermediate health colours (D-12), minimap/marker edges, the hidden-vehicle
+arrow shape and the destruction renderer remain approximate. The original
+replay trace does not carry the countdown phase, so lamp/timer comparisons
+require an `allow_false_start` capture that starts at tick 0.
+
 ## Current baseline: MCR-06 fidelity boundary
 
 Established (see [MCR-06 handoff](MCR-06-HANDOFF.md) and the
