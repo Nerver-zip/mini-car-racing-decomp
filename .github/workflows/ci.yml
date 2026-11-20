@@ -49,8 +49,8 @@ jobs:
         shell: bash
     steps:
       # The base image has no git. Install the complete dependency set before
-      # checkout so the checkout action works in the container and the same
-      # packages serve both the dev and core configurations.
+      # the shell checkout so it can run in the container and the same packages
+      # serve both the dev and core configurations.
       - name: Install build, headless graphics, and Python dependencies
         run: |
           apt-get -o Acquire::Retries=3 update
@@ -87,9 +87,27 @@ jobs:
           # Fail before configure if a required tool is absent; otherwise CMake
           # would warn and silently omit the headless renderer tests.
           command -v ccache glxinfo xvfb-run
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      # The DinD job container receives a read-only /__e mount, and this image
+      # has no runner Node externals there; JavaScript actions such as
+      # actions/checkout therefore cannot start. Fetch the exact event ref with
+      # git instead. The token is sent in an ephemeral HTTP header and is not
+      # persisted in .git/config.
+      - name: Checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          cd "$GITHUB_WORKSPACE" || exit 1
+          git init -q .
+          git remote remove origin 2>/dev/null || true
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" \
+            fetch --depth=1 --no-tags origin "+${GITHUB_REF}"
+          git reset --hard -q 2>/dev/null || true
+          git clean -ffdx
+          git -c advice.detachedHead=false checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       # github.workspace can still be the host path in a container job. Use
       # GITHUB_WORKSPACE, which is the mounted /__w path, for ccache path
       # rewriting.

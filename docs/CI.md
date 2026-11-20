@@ -96,11 +96,20 @@ installed versions are recorded in the job log. All direct build, graphics and
 Python packages are pinned; if Ubuntu supersedes a pin, the job fails loudly
 and the pins must be updated deliberately.
 
-The install precedes `actions/checkout@v4`. Without `git` in the base image the
-checkout action cannot populate the workspace. The version-recording step also
-asserts that `ccache`, `glxinfo` and `xvfb-run` are present. This is
-intentional: CMake warns and omits the headless renderer tests when
-`xvfb-run` is missing, so a later stage must not silently lose that coverage.
+The install precedes the checkout. Without `git` in the base image the
+workspace cannot be populated. The version-recording step also asserts that
+`ccache`, `glxinfo` and `xvfb-run` are present. This is intentional: CMake warns
+and omits the headless renderer tests when `xvfb-run` is missing, so a later
+stage must not silently lose that coverage.
+
+Checkout is a shell `git fetch`, not a JavaScript action. The first
+self-hosted run (2026-11-20) showed why: the DinD runner mounted `/__e`
+read-only, but the runner's Node 24 runtime was not present at
+`/__e/node24/bin/node`, so `actions/checkout@v4` could not start. The shell
+checkout fetches `+${GITHUB_REF}` (the pull-request merge ref or `main`),
+resets and cleans the workspace, checks out `FETCH_HEAD`, verifies that
+`HEAD == GITHUB_SHA`, and authenticates with an ephemeral
+`http.extraheader`. No JavaScript action remains in the workflow.
 
 Headless graphics remain software-rendered. The container has no host display
 socket, no GPU requirement and no Wine dependency. Tests registered by CMake
@@ -113,6 +122,7 @@ The migration keeps the existing gate order, presets and test selection:
 
 | Gate | Hosted workflow | Migrated workflow |
 | --- | --- | --- |
+| Checkout | `actions/checkout@v4` | Shell `git fetch` of the exact `GITHUB_REF`, `HEAD == GITHUB_SHA` verified |
 | Dependency install and version log | One apt step; versions logged | One pinned apt step before checkout; versions and tool paths logged |
 | `dev` configure | `cmake --preset dev` | Same preset plus `CMAKE_CXX_COMPILER_LAUNCHER=ccache` |
 | `dev` build | `cmake --build --preset dev --parallel 2` | Unchanged |
@@ -129,8 +139,9 @@ Draft pull requests are skipped by the same condition as before. The condition
 additionally requires `github.event.pull_request.head.repo.full_name` to equal
 this repository, so external fork pull requests never reach the self-hosted
 runner. Pushes are limited to `main`; there is no `pull_request_target`
-workflow, no write token and no persisted checkout credentials
-(`persist-credentials: false`).
+workflow and no write token. The shell checkout sends the read-only token in an
+ephemeral `http.extraheader` and stores only the public repository URL in
+`.git/config`.
 
 ## ccache
 
@@ -198,7 +209,7 @@ Static and focused checks performed on 2026-11-20:
 - `actionlint` 1.7.12 with `shellcheck` 0.11.0 on both workflow files: no
   findings. `.github/actionlint.yaml` declares the `m910q` custom label.
 - YAML parse of both workflow files.
-- `bash -n` and `shellcheck` 0.11.0 on all nine `run` blocks in `ci.yml`: no
+- `bash -n` and `shellcheck` 0.11.0 on all ten `run` blocks in `ci.yml`: no
   findings.
 - A disposable `ubuntu:26.04@sha256:d66b...` container resolved every pinned
   package and reported CMake 4.2.3, ccache 4.12.3, Ninja 1.13.2 and Pillow
@@ -210,13 +221,28 @@ Static and focused checks performed on 2026-11-20:
   and `ccache --set-config=base_dir=...` produced a warm-rebuild hit
   (1 hit / 1 miss across two builds), confirming the launcher wiring. This
   is a hello-world probe, not a project build.
+- The shell checkout was exercised against `refs/heads/main` and
+  `refs/pull/15/merge`: the fetched `HEAD` matched the expected commit, an
+  untracked file was removed on reuse, and `.git/config` contained only the
+  public repository URL.
+- Configure-only checks for both `dev` and `core` succeeded in the pinned
+  image with the ccache launcher, and the `dev` test registration included
+  `native-renderer-smoke`, `native-renderer-ghosting` and
+  `native-track-renderer-texture-smoke`. No build or CTest execution was
+  performed.
 - `python3 analysis/scripts/check_docs.py` for this documentation change.
 
+The first ready PR run (2026-11-20) failed before checkout: the DinD container
+received a read-only `/__e` mount without `/__e/node24/bin/node`, so
+`actions/checkout@v4` could not start. The shell checkout removed that
+JavaScript-action dependency; the next ready run is the integration check.
+
 Not performed, by owner instruction: a full `dev` or `core` build, CTest
-suites, graphical regression comparisons, asset validation, Wine runs, or any
-remote CI job. The draft PR's automatic `linux` check is skipped by the
-existing draft policy; a skipped or unrun remote check is not evidence that the
-migration works.
+suites, graphical regression comparisons, asset validation, or Wine runs. The
+first ready run exercised setup, dependency installation and version recording,
+then failed at checkout; the shell-checkout replacement was tested locally. The
+next ready run is the integration check for configure, build, CTest and
+Xvfb/Mesa; a failed or skipped check is not evidence that the migration works.
 
 ## Untested assumptions and remaining validation
 
@@ -226,8 +252,9 @@ migration works.
 - The runner can reach the Ubuntu archive and security mirrors during the apt
   step. Package pins are date-specific; an Ubuntu supersession requires a
   deliberate pin update.
-- The runner injects the Node runtime used by `actions/checkout@v4` into the
-  job container as expected by the Actions runner version in use.
+- The shell checkout's `git` HTTP authentication and refspec work against this
+  repository. The fetch/checkout sequence was exercised locally against
+  `refs/heads/main` and a pull-request merge ref.
 - The runner service really is pinned to cores `0-1` and the external
   cross-repository mutex really serializes this job with other repositories.
   The workflow only limits its own parallelism.
@@ -258,6 +285,8 @@ Update the image digest and the pinned package set together, deliberately:
 4. Do not add `continue-on-error`, test filters or a persisted build directory
    to make a failing gate pass.
 
-The workflow intentionally keeps `actions/checkout@v4` and the existing job id
-to preserve the current check context; pinning actions by commit is a separate
-hardening change.
+The workflow intentionally keeps the existing job id `linux` to preserve the
+current check context and uses no JavaScript actions. If a JavaScript action is
+added later, the job container must provide a usable `/__e/node24` runtime or
+the runner must mount valid externals; otherwise the action cannot start under
+the DinD setup.
