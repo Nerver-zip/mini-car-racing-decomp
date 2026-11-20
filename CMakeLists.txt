@@ -561,6 +561,13 @@ if(MCR_BUILD_TESTS)
       add_test(NAME qa-harness-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qa_harness.py")
+      add_test(NAME inventory-audit-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/test_mcr_preservation_audit.py")
+      add_test(NAME inventory-audit-check
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_preservation_audit.py"
+                --check)
       add_test(NAME qa-harness-local-integration
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qa_harness_integration.py"

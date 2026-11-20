@@ -557,6 +557,40 @@ reference samples. The follow-up remains in Draft until the owner has reviewed
 the playable Release build on the target hardware. See
 [MCR-09 vehicle-dynamics evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
 
+## MCR-11 — Executable inventory and preservation audit (complete foundation)
+
+- [x] Deterministic headless Ghidra 12.2 export of every recognized function,
+      including imports, thunks, callers/callees, reference counts, body ranges
+      and unresolved indirect transfers.
+- [x] Mutually exclusive primary classification with evidence rules and
+      confidence; 169 game-region candidates remain explicitly unclassified.
+- [x] Independent binary-understanding, implementation and fidelity dimensions
+      with whole-executable, application-function, FUNCTION_MAP and curated
+      race-path denominators.
+- [x] Machine-readable reconciliation against `docs/FUNCTION_MAP.md` without
+      adding generated rows to the curated map.
+- [x] Recognition-gap report: 48,253 code bytes outside function bodies, 45
+      prologue candidates, and evidence-confirmed WndProc/menu routines outside
+      the recognized set.
+- [x] End-to-end single-player race-path map and prioritized MCR-11 shortlist.
+- [x] `--check` verifies every committed generated artifact against a fresh
+      recomputation and fails on missing, stale or hand-edited output.
+- [x] Explicit adjudication of the three conflicting FUNCTION_MAP statuses;
+      conflicts without an adjudication fail validation and cannot inflate
+      implementation coverage.
+- [x] Fidelity coverage separates direct bounded/runtime evidence, indirect-only
+      evidence, strong whole-routine equivalence and known divergences while
+      retaining `verified_any` as a documented union.
+- [x] Lightweight inventory maintenance levels and regeneration rules are part
+      of `AGENTS.md`, `WORKFLOW.md` and `analysis/inventory/README.md`.
+
+**Exit:** reproducible inventory, exact category reconciliation, representative
+function checks, documented uncertainty and a draft PR. Remaining gaps are
+future priorities, not blockers. See
+[EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md),
+[PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) and
+[RACE-PATH-MAP.md](RACE-PATH-MAP.md).
+
 ## M2 — Native vertical slice (weeks)
 
 - [ ] Establish an isolated Asphalt Duell runtime reference for graphics,

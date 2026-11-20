@@ -11,19 +11,24 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-20** after the MCR-10 volcanic off-road and
-course-21 occlusion session ([volcanic/course-21 report](MCR-10-VOLCANIC-AND-C21-REPORT.md))
-and the M910q self-hosted CI migration ([CI.md](CI.md)).
+Last updated **2026-11-20**.
+
+**Milestone state:** MCR-10 is **merged** (PR #13). MCR-11 is delivered in
+**Draft PR #16** (`mcr-11-executable-inventory`); its executable inventory,
+reconciliation and preservation audit are the current foundation for choosing
+and scoping future reconstruction work. The outstanding fidelity items in the
+audit are *future investigations*, not unfinished requirements of PR #16.
+
+The dated sections below remain historical records. The MCR-10 work is closed;
+the 2026-11-18 "Interrupted goal status" and the MCR-11 inventory summary are
+snapshots of what was known then, not a list of blockers.
+
 The previous state is the 2026-11-19 drift inclination and wheel-region
 effects session ([drift lean and wheel effects evidence](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md))
 and the course-4 airborne render session ([course-4 airborne render evidence](../analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md)).
-The previous baseline state is recorded below ("Interrupted goal status", dated
-2026-11-18, course-4 ramp + booster jump parity — GOAL old §7 cases 4/5
-**Verified**) and in the current section-14 table.
-
-The complete phase chronology, preserved screenshots and superseded-claim
-register are in [MCR-10-HISTORY.md](MCR-10-HISTORY.md). Historical results in
-this handoff are dated; current-state claims refer to code head `18486d2`; the later documentation commit does not change code.
+Current-state claims refer to the MCR-11 branch head at the time of writing;
+command results are dated in the validation notes. Historical results in this
+handoff are explicitly dated.
 
 ## Canonical reference
 
@@ -35,9 +40,12 @@ Asphalt Duell only, hash-pinned:
 eGames Mini Car Racing remains out of scope
 ([ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md)).
 
-## Interrupted goal status (GOAL.md MCR-10, as of commit `b66fafe`)
+## Historical snapshot: interrupted MCR-10 goal (2026-11-18, commit `b66fafe`)
 
-Branch `mcr-10a-dynamics-foundation`, 73 commits ahead of `main`, clean tree. Work was
+**This is a dated historical record. MCR-10 was subsequently completed and
+merged as PR #13; the open items below were carried into the MCR-11 audit as
+future work.** Branch `mcr-10a-dynamics-foundation`, 73 commits ahead of
+`main`, clean tree. Work was
 done in two stages: an earlier Gemini session (start grid, QA integration, countdown/false
 start/respawn, barrier damage) and a Claude `/goal` run ("continue from where gemini
 stopped") that ended at the 5-hour limit at 12:38 UTC. Last verified locally: dev 47/47,
@@ -45,9 +53,10 @@ core 43/43 tests. Per-outcome detail: [Time Trial report](MCR-10-TIME-TRIAL-REPO
 
 This section is a **dated snapshot at `b66fafe`**. Several items it lists as
 open were closed after it was written (course-4 ramp/jump, drift smoke,
-airborne body/shadow, drift lean, volcanic off-road). Read the current-state
-sections below and [MCR-10-HISTORY.md](MCR-10-HISTORY.md) for the later status;
-do not quote this snapshot as current without checking the commit.
+airborne body/shadow, drift lean, volcanic off-road). MCR-10 was then merged as
+PR #13. Read the current-state sections below and
+[MCR-10-HISTORY.md](MCR-10-HISTORY.md) for the later status; do not quote this
+snapshot as current without checking the commit.
 
 **GOAL.md section 14 vs. state** (V = verified against original captures):
 
@@ -90,7 +99,7 @@ visible (the QA frames are pre-HUD) or REA tracing of the render path.
 4. Cross-course/model verification of the Time Trial session (lap total, courses/rows beyond those captured); glue on a second record.
 5. Visuals: explosion renderer, `LAP`/colon sprites, status bar, banner mapping (needs a HUD-visible original capture), minimap marker compare, and the bounded airborne shadow-edge residual at mid-flight negative pitch (D-10; original quad up to ~14 px taller, cause suspected in the separate shadow-mesh bounds path, unverified).
 6. Unmodelled mine/control-malfunction status (kinds 0-2; unreachable from course records, spawn sources untraced).
-7. ~~Deliverables not yet produced: visual before/after comparisons, per-attribute runtime-consumer account, manual test commands for the owner, PR/draft state check.~~ **Superseded 2026-11-20:** the PR gallery now carries before/after triptychs and start-grid pairs, manual commands are in [MCR-10-HISTORY.md](MCR-10-HISTORY.md#validation-at-the-current-head) and the MCR-10 reports, and PR #13 is still Draft/OPEN.
+7. ~~Deliverables not yet produced: visual before/after comparisons, per-attribute runtime-consumer account, manual test commands for the owner, PR/draft state check.~~ **Superseded 2026-11-20:** the PR gallery now carries before/after triptychs and start-grid pairs, manual commands are in [MCR-10-HISTORY.md](MCR-10-HISTORY.md#validation-at-the-current-head) and the MCR-10 reports, and **MCR-10 was merged as PR #13**. The remaining fidelity investigations are tracked in the MCR-11 audit, not as unfinished MCR-10 deliverables.
 
 **Suggested next step (at `b66fafe`).** Drop the unsatisfiable stop condition. Re-scope the goal to item 1
 (the stated hard blocker), then item 2, and treat the visual items as a separate
@@ -98,7 +107,9 @@ approved-capture task.
 
 ## Current state
 
-- **MCR-10 race lifecycle (opt-in `mcr_race_viewer --drive --time-trial [--time-trial-laps N]`):** `TimeTrialSession` (`src/simulation/time_trial_session.cpp`) reconstructs `FUN_00420fb0` countdown stages (ticks 120/240/360 to green), the start-line false-start rule (a probe crossing a kind-2 checkpoint segment while stage <= 2 applies 1,000,000 damage via `FUN_0040ef00`; the respawn timer stays pinned at 120 until green), `FUN_0040d380` destruction, `FUN_0040ab00` respawn on the last crossed segment, lap counting and the post-finish control lock. Observed: destruction is triggered by crossing the line, not by throttle alone; control zeroing during the countdown is only for `[+0x16d8]==2`. All 35 courses reproduce the false start under full throttle; course 0 / model row 2 matches an original capture (crossing at sim tick 35, health `-999920`, physics frozen from tick 37). The green (type 3) and red (type 4) arrow boosters match 600-tick course-20 and 330-tick course-23 captures (push along the record direction, `FUN_00408470`/`FUN_0040e480`), the type-5 spin hazard three course-32 captures (negative, positive and zero steering at contact), and hazard types 0 and 2 course 23/24 captures; the red booster (type 4) matches a 330-tick course-23 capture; type 1 (glue, an unscaled `2 v^5` drag) matches a 624-tick course-23 capture, and a planner-routed one-lap capture confirmed the finish lock and the post-finish braking term. The post-green respawn (tick 478, gantry pose) and stage schedule also match a 720-tick original capture. **UNVERIFIED:** other courses/models against the original, the Time Trial lap count, spatial-grid candidate ordering, explosion/lamp/HUD rendering and dead-car physics. The session is rejected with replay record/playback. See [race lifecycle evidence](../analysis/evidence/MCR-10-RACE-LIFECYCLE.md). Barrier collision is verified against an original capture (course 0, model row 2, `wall_hit` scenario): damage formula, model-derived collision ellipse (`FUN_00408110` `+0x7e0/+0x7e4`) and removal of a non-original wall-drag term bring a 360-tick wall run to 5e-6 agreement; other models/courses are unverified. Remaining work is listed under "Interrupted goal status".
+- **MCR-11 executable inventory and preservation audit (2026-11-20, Draft PR #16):** a deterministic headless Ghidra 12.2 export inventories **1,359 recognized function records** (`AsphaltDuell.exe` SHA-256 `75df2508...`): **1,259 internal functions** and **100 external imported functions**, including 15 thunks and 464 compiler-runtime routines. Primary categories reconcile exactly: 562 `game_logic`, 57 `platform_integration`, 464 `compiler_runtime`, 100 `external_import`, 7 `import_thunk`, 0 identified `third_party_library`, and **169 unclassified** game-region candidates. The audit links **143 functions** to the 139 manually curated FUNCTION_MAP rows without flooding that map; the separate machine-readable layer records 27 prose-only addresses, 6 evidence-only addresses, 5 duplicate rows and 3 status conflicts. Independent whole-executable coverage is **156/1,359 investigated (11.5%)**, **106/1,359 implemented-any (7.8%)** and **74/1,359 verified-any (5.4%)**; the 74 verified rows split into **67 direct (bounded/runtime), 7 indirect-only, 0 strong whole-routine equivalence**, with **2 known divergences excluded**. Application coverage is **155/619 investigated (25.0%)**, **105/619 implemented-any (17.0%)**, **73/619 verified-any (11.8%)**; the separate curated race-path denominator is **61 functions across 9 stages, 35 verified (57.4%)** (32 direct, 3 indirect-only, 2 known divergences excluded). The follow-up hardening in PR #16 makes `--check` compare every committed generated artifact against a fresh recomputation, adjudicates the three conflicting FUNCTION_MAP statuses in `manual_review.json`, exposes the fidelity bands separately, and documents the three maintenance levels in `AGENTS.md`/`WORKFLOW.md`. Recognition gaps remain explicit: 70,333 of 372,736 executable bytes are outside function bodies (48,253 code bytes, 45 prologue candidates), and evidence-confirmed WndProc `0x426050` and menu handler `0x42eb50` are outside the recognized function set. See [inventory](EXECUTABLE-INVENTORY.md), [preservation audit](PRESERVATION-AUDIT.md), [race-path map](RACE-PATH-MAP.md), and [evidence](../analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md); the machine-readable data is in `analysis/inventory/`.
+
+- **MCR-10 race lifecycle (opt-in `mcr_race_viewer --drive --time-trial [--time-trial-laps N]`):** `TimeTrialSession` (`src/simulation/time_trial_session.cpp`) reconstructs `FUN_00420fb0` countdown stages (ticks 120/240/360 to green), the start-line false-start rule (a probe crossing a kind-2 checkpoint segment while stage <= 2 applies 1,000,000 damage via `FUN_0040ef00`; the respawn timer stays pinned at 120 until green), `FUN_0040d380` destruction, `FUN_0040ab00` respawn on the last crossed segment, lap counting and the post-finish control lock. Observed: destruction is triggered by crossing the line, not by throttle alone; control zeroing during the countdown is only for `[+0x16d8]==2`. All 35 courses reproduce the false start under full throttle; course 0 / model row 2 matches an original capture (crossing at sim tick 35, health `-999920`, physics frozen from tick 37). The green (type 3) and red (type 4) arrow boosters match 600-tick course-20 and 330-tick course-23 captures (push along the record direction, `FUN_00408470`/`FUN_0040e480`), the type-5 spin hazard three course-32 captures (negative, positive and zero steering at contact), and hazard types 0 and 2 course 23/24 captures; the red booster (type 4) matches a 330-tick course-23 capture; type 1 (glue, an unscaled `2 v^5` drag) matches a 624-tick course-23 capture, and a planner-routed one-lap capture confirmed the finish lock and the post-finish braking term. The post-green respawn (tick 478, gantry pose) and stage schedule also match a 720-tick original capture. **UNVERIFIED:** other courses/models against the original, the Time Trial lap count, spatial-grid candidate ordering, explosion/lamp/HUD rendering and dead-car physics. The session is rejected with replay record/playback. See [race lifecycle evidence](../analysis/evidence/MCR-10-RACE-LIFECYCLE.md). Barrier collision is verified against an original capture (course 0, model row 2, `wall_hit` scenario): damage formula, model-derived collision ellipse (`FUN_00408110` `+0x7e0/+0x7e4`) and removal of a non-original wall-drag term bring a 360-tick wall run to 5e-6 agreement; other models/courses are unverified. Remaining work is tracked in the historical snapshot above and the MCR-11 audit.
 
 - **MCR-10 barrier collision & scenery occlusion fidelity:**
   - Barrier collision in `CourseCollisionWorld::resolve_barrier_collision` (`src/simulation/original_physics.cpp`) now reconstructs canonical `FUN_00409650`: transforms the vehicle into an oriented bounding ellipse (1.5 longitudinal aspect stretch along forward heading `(fy, fx)`), evaluates candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`, `+0x8b0 = 1`).
@@ -478,10 +489,19 @@ approved-capture task.
 
 ## Next implementation milestone
 
-MCR-10 remains **Draft** (PR #13, `mcr-10a-dynamics-foundation`, head
-`18486d2`, plus a documentation-only commit) and is the active milestone. MCR-09 is merged as PR #12; its
-owner-review notes remain in [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md)
-and are not the current gate.
+MCR-11's executable inventory, reconciliation and preservation audit are
+delivered in Draft PR #16 and are the current foundation for choosing work.
+The prioritized investigations are in
+[PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md#prioritized-shortlist-for-mcr-11);
+they are future work, not blockers for the MCR-11 PR. The top items are the
+course-24 reverse-phase drift and c4-bounce post-death window, the
+dead-car/explosion path, D-10 shadow bounds, collision completeness (car-car,
+obstacles, high speed), and checkpoint/lap generalization.
+
+MCR-10 is **merged** (PR #13). MCR-09 is merged as PR #12; its owner-review
+notes remain in [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md)
+and are not the current gate. `HANDOFF` carries only current state; dated MCR-10
+detail stays in [MCR-10-HISTORY.md](MCR-10-HISTORY.md).
 
 Next work, in priority order:
 
@@ -496,9 +516,10 @@ Next work, in priority order:
 4. Extend cross-course/model captures: Time Trial lap total beyond course 0,
    glue on a second record, second model/variant for the course-4 jump,
    theme-1/9 dust kinds, and snow/water off-road tables.
-5. Keep the dated, cumulative record in [MCR-10-HISTORY.md](MCR-10-HISTORY.md)
-   and the PR description additive; do not replace earlier evidence with a
-   newer screenshot.
+5. Keep the dated, cumulative MCR-10 record in
+   [MCR-10-HISTORY.md](MCR-10-HISTORY.md) and update the MCR-11 audit when
+   evidence or classifications change; do not accumulate new history in this
+   handoff.
 
 The owner manual test remains: run the Release live-drive build for 60–120
 seconds and review tire visibility, both turns, steering release, reverse,
@@ -530,6 +551,11 @@ its unresolved per-face lighting/full-frame parity remain historical; see
 ## Reproduce and validate
 
 ```sh
+# MCR-11 inventory (Ghidra required for the export; audit/tests do not need it)
+bash analysis/scripts/export_mcr_inventory.sh
+python3 analysis/scripts/mcr_preservation_audit.py --check
+python3 -m unittest analysis/scripts/test_mcr_preservation_audit.py -v
+
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
 cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure
 python3 analysis/scripts/check_docs.py

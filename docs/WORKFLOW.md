@@ -356,7 +356,86 @@ normative form; this section holds the procedure.
    or *unverified*, bind them to the executable SHA-256 and RVA, and record
    negative results and unresolved questions rather than deleting them.
 
-## 5. Suggested first questions to ask an REA-enabled agent
+## 5. Executable inventory maintenance
+
+The MCR-11 inventory is the shared index for original-routine work. Consult it
+before opening Ghidra or REA:
+
+| Artifact | Use |
+| --- | --- |
+| [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) | Recognition totals, taxonomy, call graph and discovery gaps |
+| [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) | Understanding/implementation/fidelity dimensions, evidence bands, divergences and priorities |
+| [RACE-PATH-MAP.md](RACE-PATH-MAP.md) | Curated end-to-end race path and native entry points |
+| [FUNCTION_MAP.md](FUNCTION_MAP.md) | Curated per-routine status, native counterpart, fidelity and limitations |
+| `analysis/inventory/callgraph.json` | Direct callers/callees and call sites |
+| `analysis/inventory/COVERAGE-SUMMARY.md` | Generated counts; never edited by hand |
+
+The data is a snapshot of the pinned executable and the stated Ghidra analysis.
+It is not a substitute for reading the instructions and does not prove complete
+function discovery.
+
+### Maintenance levels
+
+| Level | Trigger | Required work |
+| --- | --- | --- |
+| Ordinary native implementation change | Code or tests change without new original evidence | Build and run the relevant tests. No inventory regeneration, Ghidra export, Wine session or differential gameplay run. |
+| New or revised reverse-engineering evidence | New/updated evidence note, implementation status, fidelity judgment, known divergence or adjudication | Update the curated FUNCTION_MAP row and, when applicable, `analysis/inventory/manual_review.json`; run `python3 analysis/scripts/mcr_preservation_audit.py`; run `--check`. |
+| Inventory/analysis change | Ghidra function discovery, function boundaries, analysis configuration or a new executable snapshot | Run `bash analysis/scripts/export_mcr_inventory.sh` (or `--reanalyze`), then regenerate the audit and run `--check` and the tests. |
+
+Do not run the full export for ordinary source changes. Do not require a Wine
+session or original captures to update a classification or metric; those
+investigations are scheduled separately in the preservation audit.
+
+### Change procedure
+
+1. Record observations in an evidence note and update the curated
+   `docs/FUNCTION_MAP.md` row. Do not copy the evidence into the row.
+2. Put independent judgments in `analysis/inventory/manual_review.json`:
+   classification, implementation/understanding/fidelity overrides, known
+   divergences, evidence-only addresses, race-path stages and status
+   adjudications. Every status adjudication needs a `resolution`, rationale and
+   evidence list.
+3. Regenerate: `python3 analysis/scripts/mcr_preservation_audit.py`.
+4. Verify: `python3 analysis/scripts/mcr_preservation_audit.py --check`. It
+   recomputes the audit from the inventory, FUNCTION_MAP and manual review and
+   compares all six committed generated artifacts byte-for-byte. It never
+   writes; a stale or missing file fails with the first difference and the
+   regeneration command.
+5. Run `python3 -m unittest analysis/scripts/test_mcr_preservation_audit.py -v`
+   and the repository test presets required by `AGENTS.md`.
+
+### Status conflicts
+
+When two curated rows give the same address different implementation statuses,
+the generator does not choose the most optimistic value. The address needs a
+`status_adjudications` entry in `manual_review.json`:
+
+- `different_scopes` — one routine, two documented scopes;
+- `superseded` — newer evidence reinterprets the older row;
+- `outdated_entry` — an old row was overtaken by later reconstruction work;
+- `unresolved_conflict` — evidence is insufficient; use the weakest observed
+  status and keep the conflict visible.
+
+Validation rejects a missing adjudication, an adjudication stronger than every
+curated row, and an unresolved conflict that does not use the weakest status.
+The original rows remain in FUNCTION_MAP with cross-reference notes; the
+generated reconciliation and coverage summary expose both statuses and the
+resolution.
+
+### Fidelity claims
+
+- `verified_any` is the union of direct bounded/runtime, indirect-only and
+  strong-equivalence bands. Quote the band, not just the union, when the
+  distinction matters.
+- Known divergences are outside every verification band.
+- Compilation, passing unit tests, static reachability and indirect
+  observations are not fidelity evidence by themselves.
+- Never hand-edit generated JSON or `COVERAGE-SUMMARY.md`. Change the curated
+  input and regenerate.
+
+Detailed schema and provenance: `analysis/inventory/README.md`.
+
+## 6. Suggested first questions to ask an REA-enabled agent
 
 > Analyze the exact SHA-256-pinned Asphalt Duell PE in my local game directory.
 > First report platform/architecture, import APIs and entry points, with RVA
