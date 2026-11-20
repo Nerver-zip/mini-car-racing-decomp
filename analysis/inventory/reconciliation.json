@@ -8771,6 +8771,527 @@
  ],
  "merged_addresses": [],
  "missing_addresses": [],
+ "multi_function_native_paths": {
+  "include/mcr/formats/asphalt_duell_course.hpp": [
+   "fn_0044bd80",
+   "fn_0044c6f0"
+  ],
+  "include/mcr/formats/asphalt_duell_mesh_payload.hpp": [
+   "fn_00417ae0",
+   "fn_00424a70"
+  ],
+  "include/mcr/formats/asphalt_duell_tile_pattern.hpp": [
+   "fn_00406b20",
+   "fn_00406f10",
+   "fn_00406f50"
+  ],
+  "include/mcr/render/asphalt_duell_tile_renderer.hpp": [
+   "fn_00406990",
+   "fn_00406bf0",
+   "fn_00406da0",
+   "fn_00406ed0",
+   "fn_00406f10",
+   "fn_00406f50",
+   "fn_00406fa0",
+   "fn_00407080",
+   "fn_004070a0",
+   "fn_004073c0",
+   "fn_00407610",
+   "fn_00407770"
+  ],
+  "include/mcr/render/material_diagnostic.hpp": [
+   "fn_00414d00",
+   "fn_004153d0",
+   "fn_00440fd0"
+  ],
+  "include/mcr/render/native_projection.hpp": [
+   "fn_004138d0",
+   "fn_00413a60",
+   "fn_004156c0",
+   "fn_00417830"
+  ],
+  "src/app/native_race_viewer.cpp": [
+   "fn_0040b460",
+   "fn_00413450",
+   "fn_00413700",
+   "fn_004137a0",
+   "fn_004138d0",
+   "fn_00413a10",
+   "fn_00416f50",
+   "fn_00417830",
+   "fn_0041fce0",
+   "fn_004215c0",
+   "fn_00423590",
+   "fn_00423c50"
+  ],
+  "src/formats/asphalt_duell_tile_pattern.cpp": [
+   "fn_00406b20",
+   "fn_00406f10",
+   "fn_00406f50"
+  ],
+  "src/render/asphalt_duell_course_tile_map_renderer.cpp": [
+   "fn_00406bf0",
+   "fn_00406ed0",
+   "fn_00406f10",
+   "fn_00406f50",
+   "fn_00406fa0",
+   "fn_004073c0",
+   "fn_0044bd80"
+  ],
+  "src/render/asphalt_duell_tile_renderer.cpp": [
+   "fn_00406990",
+   "fn_00406bf0",
+   "fn_00406da0",
+   "fn_00406ed0",
+   "fn_00406f10",
+   "fn_00406f50",
+   "fn_00406fa0",
+   "fn_00407080",
+   "fn_004070a0",
+   "fn_004073c0",
+   "fn_00407610",
+   "fn_00407770",
+   "fn_00451f30"
+  ],
+  "src/render/native_drive_scene.cpp": [
+   "fn_004215c0",
+   "fn_004234f0",
+   "fn_00424bf0",
+   "fn_00424c30"
+  ],
+  "src/render/native_projection.cpp": [
+   "fn_00413450",
+   "fn_00413700",
+   "fn_004138d0",
+   "fn_00413a60",
+   "fn_00413e40",
+   "fn_00416470",
+   "fn_00416f50",
+   "fn_004176d0",
+   "fn_00417830"
+  ],
+  "src/render/native_renderer.cpp": [
+   "fn_00413df0",
+   "fn_00413e40",
+   "fn_00414140",
+   "fn_00423c50"
+  ],
+  "src/render/native_visibility_runs.cpp": [
+   "fn_0040b460",
+   "fn_00413a10",
+   "fn_00417050",
+   "fn_004399a0",
+   "fn_00439b20",
+   "fn_00439d10",
+   "fn_00439eb0",
+   "fn_0043a090",
+   "fn_0043a7d0",
+   "fn_0043aa10",
+   "fn_0044c0c0"
+  ],
+  "src/render/pinned_wheel_texture.cpp": [
+   "fn_00415d20",
+   "fn_00415ec0",
+   "fn_0043a090"
+  ],
+  "src/render/vehicle_mesh.cpp": [
+   "fn_00413df0",
+   "fn_004142e0",
+   "fn_00415d20",
+   "fn_00415ec0",
+   "fn_00416470",
+   "fn_00417ae0"
+  ],
+  "src/simulation/original_physics.cpp": [
+   "fn_00407ce0",
+   "fn_00408110",
+   "fn_00408230",
+   "fn_00408470",
+   "fn_00408590",
+   "fn_00409650",
+   "fn_00409ee0",
+   "fn_0040b460",
+   "fn_0040b870",
+   "fn_0040c100",
+   "fn_0040d2b0",
+   "fn_0040d440",
+   "fn_0040ef00",
+   "fn_004117c0",
+   "fn_00412190",
+   "fn_00412ad0",
+   "fn_00413060",
+   "fn_00413220",
+   "fn_00413320",
+   "fn_004138d0",
+   "fn_00417830",
+   "fn_00417950",
+   "fn_0041fce0",
+   "fn_0044c4c0",
+   "fn_0044cf80",
+   "fn_0044d070"
+  ],
+  "src/simulation/time_trial_session.cpp": [
+   "fn_0040c8a0",
+   "fn_0040c9f0",
+   "fn_0040d380",
+   "fn_0040ef00",
+   "fn_00420fb0"
+  ],
+  "src/simulation/vehicle_attributes.cpp": [
+   "fn_0044edf0",
+   "fn_0044fc20"
+  ],
+  "tests/course_tile_renderer_test.cpp": [
+   "fn_00406990",
+   "fn_00406b20",
+   "fn_00406da0",
+   "fn_004073c0",
+   "fn_00407610",
+   "fn_00407770"
+  ],
+  "tests/native_race_projection_asset_test.cpp": [
+   "fn_004138d0",
+   "fn_00413a60",
+   "fn_004176d0",
+   "fn_00417830"
+  ],
+  "tests/original_physics_test.cpp": [
+   "fn_00408590",
+   "fn_00409650",
+   "fn_00413060",
+   "fn_00413320"
+  ],
+  "tests/vehicle_attributes_test.cpp": [
+   "fn_0044edf0",
+   "fn_0044fc20"
+  ],
+  "tests/vehicle_render_data_test.cpp": [
+   "fn_004138d0",
+   "fn_00413a60",
+   "fn_004153d0",
+   "fn_004176d0",
+   "fn_00417830",
+   "fn_004399a0",
+   "fn_00439eb0",
+   "fn_0043a090",
+   "fn_0043a7d0",
+   "fn_0043aa10",
+   "fn_0044c0c0"
+  ]
+ },
+ "native_implementation_groups": {
+  "include/mcr/formats/asphalt_duell_course.hpp": [
+   "fn_0044bd80",
+   "fn_0044c6f0"
+  ],
+  "include/mcr/formats/asphalt_duell_mesh_payload.hpp": [
+   "fn_00417ae0",
+   "fn_00424a70"
+  ],
+  "include/mcr/formats/asphalt_duell_record_chain.hpp": [
+   "fn_0043fd70"
+  ],
+  "include/mcr/formats/asphalt_duell_resource139.hpp": [
+   "fn_0043f2b0"
+  ],
+  "include/mcr/formats/asphalt_duell_tile_pattern.hpp": [
+   "fn_00406b20",
+   "fn_00406f10",
+   "fn_00406f50"
+  ],
+  "include/mcr/formats/asphalt_duell_vehicle_resource_map.hpp": [
+   "fn_0044ee10"
+  ],
+  "include/mcr/formats/datfile_index.hpp": [
+   "fn_0042c5f0"
+  ],
+  "include/mcr/render/asphalt_duell_course_tile_map_renderer.hpp": [
+   "fn_0044bd80"
+  ],
+  "include/mcr/render/asphalt_duell_tile_renderer.hpp": [
+   "fn_00406990",
+   "fn_00406bf0",
+   "fn_00406da0",
+   "fn_00406ed0",
+   "fn_00406f10",
+   "fn_00406f50",
+   "fn_00406fa0",
+   "fn_00407080",
+   "fn_004070a0",
+   "fn_004073c0",
+   "fn_00407610",
+   "fn_00407770"
+  ],
+  "include/mcr/render/material_diagnostic.hpp": [
+   "fn_00414d00",
+   "fn_004153d0",
+   "fn_00440fd0"
+  ],
+  "include/mcr/render/native_projection.hpp": [
+   "fn_004138d0",
+   "fn_00413a60",
+   "fn_004156c0",
+   "fn_00417830"
+  ],
+  "include/mcr/render/native_scanline.hpp": [
+   "fn_004142e0"
+  ],
+  "include/mcr/render/native_visibility_runs.hpp": [
+   "fn_0044c0c0"
+  ],
+  "include/mcr/render/orbit_camera.hpp": [
+   "fn_004255d0"
+  ],
+  "include/mcr/render/scene_state.hpp": [
+   "fn_00423910"
+  ],
+  "include/mcr/render/vehicle_mesh.hpp": [
+   "fn_00424a70"
+  ],
+  "include/mcr/simulation/original_physics.hpp": [
+   "fn_004117c0"
+  ],
+  "src/app/native_original_drive_loop.cpp": [
+   "fn_0041efe0"
+  ],
+  "src/app/native_race_viewer.cpp": [
+   "fn_0040b460",
+   "fn_00413450",
+   "fn_00413700",
+   "fn_004137a0",
+   "fn_004138d0",
+   "fn_00413a10",
+   "fn_00416f50",
+   "fn_00417830",
+   "fn_0041fce0",
+   "fn_004215c0",
+   "fn_00423590",
+   "fn_00423c50"
+  ],
+  "src/app/native_track_viewer.cpp": [
+   "fn_0044bd80"
+  ],
+  "src/formats/asphalt_duell_course.cpp": [
+   "fn_0044c6f0"
+  ],
+  "src/formats/asphalt_duell_mesh_payload.cpp": [
+   "fn_00417ae0"
+  ],
+  "src/formats/asphalt_duell_record_chain.cpp": [
+   "fn_0043fd70"
+  ],
+  "src/formats/asphalt_duell_resource139.cpp": [
+   "fn_0043f2b0"
+  ],
+  "src/formats/asphalt_duell_tile_pattern.cpp": [
+   "fn_00406b20",
+   "fn_00406f10",
+   "fn_00406f50"
+  ],
+  "src/formats/asphalt_duell_vehicle_resource_map.cpp": [
+   "fn_0044ee10"
+  ],
+  "src/formats/datfile_index.cpp": [
+   "fn_0042c5f0"
+  ],
+  "src/render/asphalt_duell_course_tile_map_renderer.cpp": [
+   "fn_00406bf0",
+   "fn_00406ed0",
+   "fn_00406f10",
+   "fn_00406f50",
+   "fn_00406fa0",
+   "fn_004073c0",
+   "fn_0044bd80"
+  ],
+  "src/render/asphalt_duell_tile_renderer.cpp": [
+   "fn_00406990",
+   "fn_00406bf0",
+   "fn_00406da0",
+   "fn_00406ed0",
+   "fn_00406f10",
+   "fn_00406f50",
+   "fn_00406fa0",
+   "fn_00407080",
+   "fn_004070a0",
+   "fn_004073c0",
+   "fn_00407610",
+   "fn_00407770",
+   "fn_00451f30"
+  ],
+  "src/render/material_diagnostic.cpp": [
+   "fn_004153d0"
+  ],
+  "src/render/native_drive_scene.cpp": [
+   "fn_004215c0",
+   "fn_004234f0",
+   "fn_00424bf0",
+   "fn_00424c30"
+  ],
+  "src/render/native_projection.cpp": [
+   "fn_00413450",
+   "fn_00413700",
+   "fn_004138d0",
+   "fn_00413a60",
+   "fn_00413e40",
+   "fn_00416470",
+   "fn_00416f50",
+   "fn_004176d0",
+   "fn_00417830"
+  ],
+  "src/render/native_renderer.cpp": [
+   "fn_00413df0",
+   "fn_00413e40",
+   "fn_00414140",
+   "fn_00423c50"
+  ],
+  "src/render/native_scanline.cpp": [
+   "fn_004142e0"
+  ],
+  "src/render/native_visibility_runs.cpp": [
+   "fn_0040b460",
+   "fn_00413a10",
+   "fn_00417050",
+   "fn_004399a0",
+   "fn_00439b20",
+   "fn_00439d10",
+   "fn_00439eb0",
+   "fn_0043a090",
+   "fn_0043a7d0",
+   "fn_0043aa10",
+   "fn_0044c0c0"
+  ],
+  "src/render/orbit_camera.cpp": [
+   "fn_004255d0"
+  ],
+  "src/render/pinned_wheel_texture.cpp": [
+   "fn_00415d20",
+   "fn_00415ec0",
+   "fn_0043a090"
+  ],
+  "src/render/scene_state.cpp": [
+   "fn_00423910"
+  ],
+  "src/render/vehicle_mesh.cpp": [
+   "fn_00413df0",
+   "fn_004142e0",
+   "fn_00415d20",
+   "fn_00415ec0",
+   "fn_00416470",
+   "fn_00417ae0"
+  ],
+  "src/simulation/original_physics.cpp": [
+   "fn_00407ce0",
+   "fn_00408110",
+   "fn_00408230",
+   "fn_00408470",
+   "fn_00408590",
+   "fn_00409650",
+   "fn_00409ee0",
+   "fn_0040b460",
+   "fn_0040b870",
+   "fn_0040c100",
+   "fn_0040d2b0",
+   "fn_0040d440",
+   "fn_0040ef00",
+   "fn_004117c0",
+   "fn_00412190",
+   "fn_00412ad0",
+   "fn_00413060",
+   "fn_00413220",
+   "fn_00413320",
+   "fn_004138d0",
+   "fn_00417830",
+   "fn_00417950",
+   "fn_0041fce0",
+   "fn_0044c4c0",
+   "fn_0044cf80",
+   "fn_0044d070"
+  ],
+  "src/simulation/original_vehicle_replay.cpp": [
+   "fn_0041efe0"
+  ],
+  "src/simulation/time_trial_session.cpp": [
+   "fn_0040c8a0",
+   "fn_0040c9f0",
+   "fn_0040d380",
+   "fn_0040ef00",
+   "fn_00420fb0"
+  ],
+  "src/simulation/vehicle_attributes.cpp": [
+   "fn_0044edf0",
+   "fn_0044fc20"
+  ],
+  "tests/course_payload_asset_test.cpp": [
+   "fn_0044c6f0"
+  ],
+  "tests/course_payload_test.cpp": [
+   "fn_0044c6f0"
+  ],
+  "tests/course_tile_map_renderer_test.cpp": [
+   "fn_0044bd80"
+  ],
+  "tests/course_tile_pattern_test.cpp": [
+   "fn_00406b20"
+  ],
+  "tests/course_tile_renderer_test.cpp": [
+   "fn_00406990",
+   "fn_00406b20",
+   "fn_00406da0",
+   "fn_004073c0",
+   "fn_00407610",
+   "fn_00407770"
+  ],
+  "tests/datfile_index_test.cpp": [
+   "fn_0042c5f0"
+  ],
+  "tests/native_race_projection_asset_test.cpp": [
+   "fn_004138d0",
+   "fn_00413a60",
+   "fn_004176d0",
+   "fn_00417830"
+  ],
+  "tests/original_differential_test.cpp": [
+   "fn_00408590"
+  ],
+  "tests/original_physics_test.cpp": [
+   "fn_00408590",
+   "fn_00409650",
+   "fn_00413060",
+   "fn_00413320"
+  ],
+  "tests/record_chain_asset_test.cpp": [
+   "fn_0043fd70"
+  ],
+  "tests/record_chain_test.cpp": [
+   "fn_0043fd70"
+  ],
+  "tests/resource139_test.cpp": [
+   "fn_0043f2b0"
+  ],
+  "tests/scene_state_test.cpp": [
+   "fn_00423910"
+  ],
+  "tests/vehicle_attributes_test.cpp": [
+   "fn_0044edf0",
+   "fn_0044fc20"
+  ],
+  "tests/vehicle_render_data_test.cpp": [
+   "fn_004138d0",
+   "fn_00413a60",
+   "fn_004153d0",
+   "fn_004176d0",
+   "fn_00417830",
+   "fn_004399a0",
+   "fn_00439eb0",
+   "fn_0043a090",
+   "fn_0043a7d0",
+   "fn_0043aa10",
+   "fn_0044c0c0"
+  ],
+  "tests/vehicle_resource_map_test.cpp": [
+   "fn_0044ee10"
+  ]
+ },
  "native_path_references": {
   "include/mcr/formats/asphalt_duell_course.hpp": 2,
   "include/mcr/formats/asphalt_duell_mesh_payload.hpp": 2,

@@ -122,7 +122,8 @@ the "unresolved call edges" requirement without exporting decompiler output.
 - `reconciliation.json` — FUNCTION_MAP row/address resolution, merged and
   unrecognized addresses, mentioned-only and evidence-only addresses, duplicate
   rows, native path references, and a scan of every `FUN_<address>` mention in
-  `analysis/evidence/` and `formats/` (exact, contained, gap, or stale).
+  `analysis/evidence/` and `formats/` (exact, contained, gap, or stale),
+  plus native-path groups (many-to-one implementation mappings).
 - `preservation.json` — independent binary-understanding, implementation and
   fidelity dimensions for every record.
 - `coverage.json` — denominators, per-scope metrics, category/subsystem

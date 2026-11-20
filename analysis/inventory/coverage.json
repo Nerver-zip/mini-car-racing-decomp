@@ -442,6 +442,8 @@
   "mentioned_only_addresses": 27,
   "merged_addresses": 0,
   "missing_addresses": 0,
+  "multi_function_native_paths": 24,
+  "native_implementation_paths": 59,
   "unrecognized_addresses": 0
  },
  "region_counts": {

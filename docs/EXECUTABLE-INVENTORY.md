@@ -294,7 +294,7 @@ rows to the inventory.
 | Addresses mentioned only in map prose | 27 | 24 exact, 2 contained, 1 outside |
 | Evidence-note addresses without a map row | 6 | WndProc, menu handler, 3 UI-metric addresses, 1 gap candidate |
 | Unique `FUN_` addresses in evidence notes | 342 | 332 exact, 5 contained in a larger function, 5 in code gaps, 0 stale/missing |
-| Native source/test path references | 59 | All 59 paths exist in the repository |
+| Native source/test path references | 59 | All 59 paths exist; 24 are shared by multiple original functions (many-to-one, recorded separately) |
 
 ### Evidence-note references
 

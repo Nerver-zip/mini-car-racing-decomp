@@ -67,9 +67,9 @@ overlay or the rules change:
 | File | SHA-256 |
 | --- | --- |
 | `classification.json` | `3bd9f33f20a96f5639511ae45fb88cb155a9c9693085b19726ca76cbc383c9d7` |
-| `reconciliation.json` | `65b3a2780c80524676b7282ec4c16eccebddd6d8a1999b8c3226c22dd0be5068` |
+| `reconciliation.json` | `e00e5264b38cb3863643e6184903b00fda9c0fcb588c26b8176cce49e427ede7` |
 | `preservation.json` | `eac63d07418606a5051c0807dcd986f6e767c9267d72cfa8016e7701910f8fe0` |
-| `coverage.json` | `f860049a6a5c920a54caaf183731735a1961d174fb4b0bd296315ea4b6b2cc61` |
+| `coverage.json` | `f629f140bbcfa59ff77a6f84a33a706272cd79e4d9de515e61c20e836249c86d` |
 | `research_priority.json` | `f4e482ed7ff3f5b12abd940577a3cbac38e6188fd823ec4c8f9a793943418f97` |
 
 These hashes bind the committed JSON to this note. They are not a claim that
@@ -145,7 +145,8 @@ as a standalone function list.
   (`PARTIALLY_IMPLEMENTED`/`ANALYZED`). The audit keeps both interpretations
   visible, applies the strongest status, and flags the conflict.
 - 59 distinct native source/test paths are referenced; all 59 exist in the
-  repository.
+  repository. 24 paths are shared by more than one original function, which is
+  why the reconciliation does not force a one-to-one function correspondence.
 - 342 unique `FUN_` addresses are mentioned across `analysis/evidence/*.md`
   and `formats/*.md`: 332 exact entries, 5 contained in a larger recognized
   function, 5 inside code gaps, and 0 stale/missing. The five gap references

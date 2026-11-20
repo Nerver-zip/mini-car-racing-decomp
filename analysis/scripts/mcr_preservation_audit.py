@@ -935,6 +935,7 @@ def reconcile(
     )
 
     linked_functions = []
+    native_groups: Dict[str, set] = defaultdict(set)
     for fn_id, fn_links in sorted(links.items()):
         fn = inv.by_id[fn_id]
         item = classified_by_id[fn_id]
@@ -949,6 +950,9 @@ def reconcile(
                 "rows": fn_links,
             }
         )
+        for row in fn_links:
+            for path in row.get("native_paths", []):
+                native_groups[path].add(fn_id)
 
     return {
         "generated_by": "mcr_preservation_audit.py",
@@ -957,6 +961,14 @@ def reconcile(
         "recognized_addresses": len(resolved_addresses),
         "recognized_function_links": len(links),
         "linked_functions": linked_functions,
+        "native_implementation_groups": {
+            path: sorted(ids) for path, ids in sorted(native_groups.items())
+        },
+        "multi_function_native_paths": {
+            path: sorted(ids)
+            for path, ids in sorted(native_groups.items())
+            if len(ids) > 1
+        },
         "merged_addresses": sorted(merged.values(), key=lambda item: item["address"]),
         "unrecognized_addresses": sorted(
             unrecognized.values(), key=lambda item: item["address"]
@@ -1392,6 +1404,12 @@ def summarize(
                 "function_map_unique_addresses"
             ],
             "linked_functions": reconciliation["recognized_function_links"],
+            "native_implementation_paths": len(
+                reconciliation.get("native_implementation_groups", {})
+            ),
+            "multi_function_native_paths": len(
+                reconciliation.get("multi_function_native_paths", {})
+            ),
             "merged_addresses": len(reconciliation["merged_addresses"]),
             "unrecognized_addresses": len(
                 reconciliation["unrecognized_addresses"]
@@ -1690,6 +1708,9 @@ def write_markdown_summary(
     add(f"- FUNCTION_MAP rows: {rec['function_map_rows']}")
     add(f"- Unique addresses in the map: {rec['function_map_unique_addresses']}")
     add(f"- Linked recognized functions: {rec['linked_functions']}")
+    add(f"- Native implementation paths: {rec['native_implementation_paths']} "
+        f"({rec['multi_function_native_paths']} shared by multiple original "
+        f"functions)")
     add(f"- Addresses contained in a larger recognized function: "
         f"{rec['merged_addresses']}")
     add(f"- Addresses outside any recognized function: "
