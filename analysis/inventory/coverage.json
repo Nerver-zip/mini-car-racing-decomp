@@ -313,6 +313,13 @@
    }
   }
  },
+ "fidelity_band_definitions": {
+  "direct_bounded_or_runtime": "Specific bounded cases compared with traced or captured original values, or official differential scenarios that exercised the routine for a stated scope.",
+  "indirect_only": "Original aggregate or indirect captures exercise the routine, but no direct per-output comparison exists.",
+  "known_divergence": "A known, bounded mismatch is recorded; the routine is not counted as verified in any band.",
+  "strong_equivalence": "Instructions, state initialization, call order and arithmetic establish whole-routine instruction/dataflow equivalence.",
+  "verified_any": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence."
+ },
  "generated_by": "mcr_preservation_audit.py",
  "inventory": {
   "executable": "AsphaltDuell.exe",
@@ -332,6 +339,28 @@
  "metrics": {
   "application_functions": {
    "denominator": 619,
+   "fidelity_bands": {
+    "direct_bounded_or_runtime": {
+     "count": 66,
+     "percent": 10.7
+    },
+    "indirect_only": {
+     "count": 7,
+     "percent": 1.1
+    },
+    "known_divergence": {
+     "count": 2,
+     "percent": 0.3
+    },
+    "strong_equivalence": {
+     "count": 0,
+     "percent": 0.0
+    },
+    "verified_any": {
+     "count": 73,
+     "percent": 11.8
+    }
+   },
    "implemented_any": {
     "count": 105,
     "percent": 17.0
@@ -342,11 +371,34 @@
    },
    "verified_any": {
     "count": 73,
+    "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
     "percent": 11.8
    }
   },
   "game_logic_functions": {
    "denominator": 562,
+   "fidelity_bands": {
+    "direct_bounded_or_runtime": {
+     "count": 66,
+     "percent": 11.7
+    },
+    "indirect_only": {
+     "count": 7,
+     "percent": 1.2
+    },
+    "known_divergence": {
+     "count": 2,
+     "percent": 0.4
+    },
+    "strong_equivalence": {
+     "count": 0,
+     "percent": 0.0
+    },
+    "verified_any": {
+     "count": 73,
+     "percent": 13.0
+    }
+   },
    "implemented_any": {
     "count": 95,
     "percent": 16.9
@@ -357,11 +409,34 @@
    },
    "verified_any": {
     "count": 73,
+    "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
     "percent": 13.0
    }
   },
   "internal_functions": {
    "denominator": 1259,
+   "fidelity_bands": {
+    "direct_bounded_or_runtime": {
+     "count": 67,
+     "percent": 5.3
+    },
+    "indirect_only": {
+     "count": 7,
+     "percent": 0.6
+    },
+    "known_divergence": {
+     "count": 2,
+     "percent": 0.2
+    },
+    "strong_equivalence": {
+     "count": 0,
+     "percent": 0.0
+    },
+    "verified_any": {
+     "count": 74,
+     "percent": 5.9
+    }
+   },
    "implemented_any": {
     "count": 106,
     "percent": 8.4
@@ -372,11 +447,34 @@
    },
    "verified_any": {
     "count": 74,
+    "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
     "percent": 5.9
    }
   },
   "mapped_functions": {
    "denominator": 143,
+   "fidelity_bands": {
+    "direct_bounded_or_runtime": {
+     "count": 64,
+     "percent": 44.8
+    },
+    "indirect_only": {
+     "count": 5,
+     "percent": 3.5
+    },
+    "known_divergence": {
+     "count": 2,
+     "percent": 1.4
+    },
+    "strong_equivalence": {
+     "count": 0,
+     "percent": 0.0
+    },
+    "verified_any": {
+     "count": 69,
+     "percent": 48.3
+    }
+   },
    "implemented_any": {
     "count": 95,
     "percent": 66.4
@@ -387,11 +485,34 @@
    },
    "verified_any": {
     "count": 69,
+    "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
     "percent": 48.3
    }
   },
   "race_path_functions": {
    "denominator": 61,
+   "fidelity_bands": {
+    "direct_bounded_or_runtime": {
+     "count": 32,
+     "percent": 52.5
+    },
+    "indirect_only": {
+     "count": 3,
+     "percent": 4.9
+    },
+    "known_divergence": {
+     "count": 2,
+     "percent": 3.3
+    },
+    "strong_equivalence": {
+     "count": 0,
+     "percent": 0.0
+    },
+    "verified_any": {
+     "count": 35,
+     "percent": 57.4
+    }
+   },
    "implemented_any": {
     "count": 42,
     "percent": 68.9
@@ -402,11 +523,34 @@
    },
    "verified_any": {
     "count": 35,
+    "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
     "percent": 57.4
    }
   },
   "whole_executable": {
    "denominator": 1359,
+   "fidelity_bands": {
+    "direct_bounded_or_runtime": {
+     "count": 67,
+     "percent": 4.9
+    },
+    "indirect_only": {
+     "count": 7,
+     "percent": 0.5
+    },
+    "known_divergence": {
+     "count": 2,
+     "percent": 0.1
+    },
+    "strong_equivalence": {
+     "count": 0,
+     "percent": 0.0
+    },
+    "verified_any": {
+     "count": 74,
+     "percent": 5.4
+    }
+   },
    "implemented_any": {
     "count": 106,
     "percent": 7.8
@@ -417,6 +561,7 @@
    },
    "verified_any": {
     "count": 74,
+    "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
     "percent": 5.4
    }
   }
@@ -428,6 +573,7 @@
   "verified_percent": 57.4
  },
  "reconciliation": {
+  "conflicting_status_addresses": 3,
   "duplicate_addresses": 5,
   "evidence_note_mapping": {
    "contained_in_recognized_function": 5,
@@ -444,7 +590,9 @@
   "missing_addresses": 0,
   "multi_function_native_paths": 24,
   "native_implementation_paths": 59,
-  "unrecognized_addresses": 0
+  "resolved_status_conflicts": 3,
+  "unrecognized_addresses": 0,
+  "unresolved_status_conflicts": 0
  },
  "region_counts": {
   "compiler_runtime": 456,

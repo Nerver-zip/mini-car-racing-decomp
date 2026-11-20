@@ -1,6 +1,41 @@
 {
   "schema_version": "1.0.0",
   "notes": "Hand-maintained judgments. Merge precedence: classification override > FUNCTION_MAP row > automated rule. Implementation/fidelity overrides are applied after FUNCTION_MAP links. This file survives regeneration of the Ghidra export and generated audit JSON.",
+  "status_adjudications": {
+    "0x00407ce0": {
+      "adjudicated_status": "PARTIALLY_IMPLEMENTED",
+      "resolution": "different_scopes",
+      "unresolved": false,
+      "rationale": "One routine with two curated scopes: the MCR-04 row documents the model/variant resource lookup (+0xb00/+0xb04) while the MCR-09 row documents the attribute and reset-field initialization. The native side maps the static attribute table and start state but not the DAT resource-ID lookup, so PARTIALLY_IMPLEMENTED is the conservative effective status.",
+      "evidence": [
+        "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
+        "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+        "docs/FUNCTION_MAP.md"
+      ]
+    },
+    "0x00413320": {
+      "adjudicated_status": "IMPLEMENTED",
+      "resolution": "superseded",
+      "unresolved": false,
+      "rationale": "The MCR-07 row read the slot walk as generic 12-descriptor collection; the later MCR-09/MCR-10 evidence identifies the same 0x13c-byte slots as the per-wheel smoke/dust pool. The native OriginalSmokePool::wheel_trail_puffs reproduces the newest-to-oldest walk, the lifetime<0 stop and the returned slots, and c3/c8 captures verify the ordered ribbon connectivity. The MCR-07 consumer FUN_00424c70 is a separate unreconstructed caller.",
+      "evidence": [
+        "analysis/evidence/MCR-07-COURSE-WORLD.md",
+        "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+        "src/simulation/original_physics.cpp"
+      ]
+    },
+    "0x004142e0": {
+      "adjudicated_status": "PARTIALLY_IMPLEMENTED",
+      "resolution": "outdated_entry",
+      "unresolved": false,
+      "rationale": "Both rows describe the same textured software scanline rasterizer. The MCR-07 row's ANALYZED/none status predates the MCR-05/06 native_scanline reconstruction and only records the static call path. The MCR-05/06 row is the accurate current scope: the address rule and A1 course-run mask are integrated, while per-face lighting, quad coverage and final pixels remain unverified.",
+      "evidence": [
+        "analysis/evidence/MCR-07-COURSE-WORLD.md",
+        "src/render/native_scanline.cpp",
+        "docs/FUNCTION_MAP.md"
+      ]
+    }
+  },
   "classification_overrides": {
     "fn_00440fd0": {
       "primary_category": "platform_integration",

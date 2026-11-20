@@ -23,16 +23,26 @@ tags:
 
 ## Primary categories
 
-| Category | Functions | Implemented (any) | Verified (any) |
-| --- | ---: | ---: | ---: |
-| `external_import` | 100 | 0 | 0 |
-| `import_thunk` | 7 | 0 | 0 |
-| `compiler_runtime` | 464 | 1 | 1 |
-| `platform_integration` | 57 | 10 | 0 |
-| `third_party_library` | 0 | 0 | 0 |
-| `game_logic` | 562 | 95 | 73 |
-| `unclassified` | 169 | 0 | 0 |
-| **Total** | **1359** | **106** | **74** |
+| Category | Functions | Implemented (any) | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `external_import` | 100 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `import_thunk` | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `compiler_runtime` | 464 | 1 | 1 | 0 | 0 | 0 | 1 |
+| `platform_integration` | 57 | 10 | 0 | 0 | 0 | 0 | 0 |
+| `third_party_library` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `game_logic` | 562 | 95 | 66 | 7 | 0 | 2 | 73 |
+| `unclassified` | 169 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **Total** | **1359** | **106** | **67** | **7** | **0** | **2** | **74** |
+
+## Fidelity evidence bands
+
+- `direct_bounded_or_runtime`: Specific bounded cases compared with traced or captured original values, or official differential scenarios that exercised the routine for a stated scope.
+- `indirect_only`: Original aggregate or indirect captures exercise the routine, but no direct per-output comparison exists.
+- `strong_equivalence`: Instructions, state initialization, call order and arithmetic establish whole-routine instruction/dataflow equivalence.
+- `known_divergence`: A known, bounded mismatch is recorded; the routine is not counted as verified in any band.
+- `verified_any`: Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.
+
+`Verified (any)` is the union of the direct, indirect-only and strong-equivalence bands. It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence; known divergences are excluded from all verification bands.
 
 ## Regions and sections
 
@@ -49,14 +59,14 @@ tags:
 
 ## Denominators and metrics
 
-| Scope | Functions | Investigated | Implemented (any) | Verified (any) |
-| --- | ---: | ---: | ---: | ---: |
-| `whole_executable` | 1359 | 156 (11.5%) | 106 (7.8%) | 74 (5.4%) |
-| `internal_functions` | 1259 | 156 (12.4%) | 106 (8.4%) | 74 (5.9%) |
-| `application_functions` | 619 | 155 (25.0%) | 105 (17.0%) | 73 (11.8%) |
-| `game_logic_functions` | 562 | 140 (24.9%) | 95 (16.9%) | 73 (13.0%) |
-| `mapped_functions` | 143 | 143 (100.0%) | 95 (66.4%) | 69 (48.3%) |
-| `race_path_functions` | 61 | 61 (100.0%) | 42 (68.9%) | 35 (57.4%) |
+| Scope | Functions | Investigated | Implemented (any) | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `whole_executable` | 1359 | 156 (11.5%) | 106 (7.8%) | 67 (4.9%) | 7 (0.5%) | 0 (0.0%) | 2 (0.1%) | 74 (5.4%) |
+| `internal_functions` | 1259 | 156 (12.4%) | 106 (8.4%) | 67 (5.3%) | 7 (0.6%) | 0 (0.0%) | 2 (0.2%) | 74 (5.9%) |
+| `application_functions` | 619 | 155 (25.0%) | 105 (17.0%) | 66 (10.7%) | 7 (1.1%) | 0 (0.0%) | 2 (0.3%) | 73 (11.8%) |
+| `game_logic_functions` | 562 | 140 (24.9%) | 95 (16.9%) | 66 (11.7%) | 7 (1.2%) | 0 (0.0%) | 2 (0.4%) | 73 (13.0%) |
+| `mapped_functions` | 143 | 143 (100.0%) | 95 (66.4%) | 64 (44.8%) | 5 (3.5%) | 0 (0.0%) | 2 (1.4%) | 69 (48.3%) |
+| `race_path_functions` | 61 | 61 (100.0%) | 42 (68.9%) | 32 (52.5%) | 3 (4.9%) | 0 (0.0%) | 2 (3.3%) | 35 (57.4%) |
 
 ## Reconciliation
 
@@ -71,6 +81,15 @@ tags:
 - Evidence-note addresses without a FUNCTION_MAP row: 6
 - Unique FUN_ addresses in evidence notes: 342 (332 exact, 5 contained, 5 in code gaps, 0 stale)
 - Duplicate addresses: 5
+- Conflicting status addresses: 3 (3 adjudicated, 0 unresolved)
+
+## Status conflict adjudications
+
+| Address | Curated statuses | Resolution | Effective status | Rationale |
+| --- | --- | --- | --- | --- |
+| `0x00407ce0` | ANALYZED, PARTIALLY_IMPLEMENTED | `different_scopes` | `PARTIALLY_IMPLEMENTED` | One routine with two curated scopes: the MCR-04 row documents the model/variant resource lookup (+0xb00/+0xb04) while the MCR-09 row documents the attribute and reset-field initialization. The native side maps the static attribute table and start state but not the DAT resource-ID lookup, so PARTIALLY_IMPLEMENTED is the conservative effective status. |
+| `0x00413320` | ANALYZED, IMPLEMENTED | `superseded` | `IMPLEMENTED` | The MCR-07 row read the slot walk as generic 12-descriptor collection; the later MCR-09/MCR-10 evidence identifies the same 0x13c-byte slots as the per-wheel smoke/dust pool. The native OriginalSmokePool::wheel_trail_puffs reproduces the newest-to-oldest walk, the lifetime<0 stop and the returned slots, and c3/c8 captures verify the ordered ribbon connectivity. The MCR-07 consumer FUN_00424c70 is a separate unreconstructed caller. |
+| `0x004142e0` | ANALYZED, PARTIALLY_IMPLEMENTED | `outdated_entry` | `PARTIALLY_IMPLEMENTED` | Both rows describe the same textured software scanline rasterizer. The MCR-07 row's ANALYZED/none status predates the MCR-05/06 native_scanline reconstruction and only records the static call path. The MCR-05/06 row is the accurate current scope: the address rule and A1 course-run mask are integrated, while per-face lighting, quad coverage and final pixels remain unverified. |
 
 ## Recognition gaps
 

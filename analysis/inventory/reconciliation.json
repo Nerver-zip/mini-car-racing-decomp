@@ -1,4 +1,108 @@
 {
+ "conflicting_statuses": [
+  {
+   "address": "0x00407ce0",
+   "adjudication": {
+    "adjudicated_status": "PARTIALLY_IMPLEMENTED",
+    "evidence": [
+     "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "docs/FUNCTION_MAP.md"
+    ],
+    "rationale": "One routine with two curated scopes: the MCR-04 row documents the model/variant resource lookup (+0xb00/+0xb04) while the MCR-09 row documents the attribute and reset-field initialization. The native side maps the static attribute table and start state but not the DAT resource-ID lookup, so PARTIALLY_IMPLEMENTED is the conservative effective status.",
+    "resolution": "different_scopes",
+    "unresolved": false
+   },
+   "effective_status": "PARTIALLY_IMPLEMENTED",
+   "resolved": true,
+   "rows": [
+    {
+     "fidelity": "NONE",
+     "row_index": 30,
+     "section": "Vehicle resources (MCR-04)",
+     "status": "ANALYZED"
+    },
+    {
+     "fidelity": "VERIFIED",
+     "row_index": 118,
+     "section": "Vehicle input and update (MCR-09)",
+     "status": "PARTIALLY_IMPLEMENTED"
+    }
+   ],
+   "statuses": [
+    "ANALYZED",
+    "PARTIALLY_IMPLEMENTED"
+   ]
+  },
+  {
+   "address": "0x00413320",
+   "adjudication": {
+    "adjudicated_status": "IMPLEMENTED",
+    "evidence": [
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+     "src/simulation/original_physics.cpp"
+    ],
+    "rationale": "The MCR-07 row read the slot walk as generic 12-descriptor collection; the later MCR-09/MCR-10 evidence identifies the same 0x13c-byte slots as the per-wheel smoke/dust pool. The native OriginalSmokePool::wheel_trail_puffs reproduces the newest-to-oldest walk, the lifetime<0 stop and the returned slots, and c3/c8 captures verify the ordered ribbon connectivity. The MCR-07 consumer FUN_00424c70 is a separate unreconstructed caller.",
+    "resolution": "superseded",
+    "unresolved": false
+   },
+   "effective_status": "IMPLEMENTED",
+   "resolved": true,
+   "rows": [
+    {
+     "fidelity": "NONE",
+     "row_index": 97,
+     "section": "MCR-07 scene submission and course-face consumers",
+     "status": "ANALYZED"
+    },
+    {
+     "fidelity": "VERIFIED",
+     "row_index": 125,
+     "section": "Vehicle input and update (MCR-09)",
+     "status": "IMPLEMENTED"
+    }
+   ],
+   "statuses": [
+    "ANALYZED",
+    "IMPLEMENTED"
+   ]
+  },
+  {
+   "address": "0x004142e0",
+   "adjudication": {
+    "adjudicated_status": "PARTIALLY_IMPLEMENTED",
+    "evidence": [
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "src/render/native_scanline.cpp",
+     "docs/FUNCTION_MAP.md"
+    ],
+    "rationale": "Both rows describe the same textured software scanline rasterizer. The MCR-07 row's ANALYZED/none status predates the MCR-05/06 native_scanline reconstruction and only records the static call path. The MCR-05/06 row is the accurate current scope: the address rule and A1 course-run mask are integrated, while per-face lighting, quad coverage and final pixels remain unverified.",
+    "resolution": "outdated_entry",
+    "unresolved": false
+   },
+   "effective_status": "PARTIALLY_IMPLEMENTED",
+   "resolved": true,
+   "rows": [
+    {
+     "fidelity": "NONE",
+     "row_index": 36,
+     "section": "Vehicle rendering (MCR-05/06)",
+     "status": "PARTIALLY_IMPLEMENTED"
+    },
+    {
+     "fidelity": "NONE",
+     "row_index": 98,
+     "section": "MCR-07 scene submission and course-face consumers",
+     "status": "ANALYZED"
+    }
+   ],
+   "statuses": [
+    "ANALYZED",
+    "PARTIALLY_IMPLEMENTED"
+   ]
+  }
+ ],
  "duplicate_addresses": [
   {
    "address": "0x00407ce0",
@@ -4217,7 +4321,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for all 16 palette-index dwords against the runtime helper capture in run `20261105T042318Z-2116696`.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The 4\u00d74 swizzle computation is ported and runtime-compared. Other helper defaults written by the constructor are not modeled.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
@@ -4247,7 +4353,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the first 256 decoded words of one course-0 runtime pattern in run `20261105T042318Z-2116696`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The portable decoder retains prefix words and is compared against one 512-byte original helper output prefix. It does not recreate original helper allocation or rendering side effects.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_tile_pattern.hpp",
@@ -4278,7 +4386,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` byte-for-byte for one captured input state in run `20261105T042318Z-2116696`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Exact generation currently requires the GNU x86 x87 path. The map compositor now supplies resource header word 2; other parameter values and host paths remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
@@ -4308,7 +4418,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the 768-byte output of one course-0 tile in run `20261105T042318Z-2116696`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Portable signed seed/residual addition consumes the generated 131,072-byte pattern lookup; prefix halfword destinations accumulate even on negative no-write entries (VA 0x406ea1). The corrected course-0 background matches 294,400/294,400 pixels at the captured camera. The map compositor supplies the course parameter from resource header word 2; other inputs remain explicit.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
@@ -4338,7 +4450,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` as part of the complete 131,072-byte pattern lookup for one captured helper-input state in run `20261105T042318Z-2116696`; constructor swizzle also matches all captured input dwords.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The compositor now supplies course header word 2 as the palette parameter. Other helper defaults, allocation and cache behavior are not modeled.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
@@ -4368,7 +4482,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the full-tile helper chain, 99 visible pixels from one top-left clipped tile, and the composed course-0 image at one camera state in run `20261105T042318Z-2116696`.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The portable compositor now supplies map patterns, course-header palette parameter and tile placement. It does not reproduce wrapper allocations, cache behavior, or all helper side effects; Other frame states remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_tile_pattern.hpp",
@@ -4400,7 +4516,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the full-tile helper chain, 99 visible pixels from one top-left clipped tile, and the composed course-0 image at one camera state in run `20261105T042318Z-2116696`.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The portable compositor now supplies map patterns, course-header palette parameter and tile placement. It does not reproduce wrapper allocations, cache behavior, or all helper side effects; Other frame states remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_tile_pattern.hpp",
@@ -4432,7 +4550,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for both complete lookup outputs using the constructor swizzle, captured course parameter, and RGB565 masks in run `20261105T042318Z-2116696`.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The compositor supplies the course parameter from the resource header for its render path. Helper allocations, cache/reuse behavior, dimensions, auxiliary metadata and DirectDraw acquisition are not reproduced.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
@@ -4462,7 +4582,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for its generated lookup outputs from one captured input state in run `20261105T042318Z-2116696`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Portable generators reproduce the captured pattern and pixel-format tables, not the wrapper's allocations, cache/reuse behavior, or other initialization side effects.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
@@ -4491,7 +4613,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` byte-for-byte for the 1,048,576-byte lookup using resolved RGB565 fields in run `20261105T042318Z-2116696`.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The portable generator does not reproduce dimension setup or auxiliary metadata.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
@@ -4520,7 +4644,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for all 256 RGB565 pixels of one course-0 tile in run `20261105T042318Z-2116696`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The compositor now places full and clipped tile results through the decoded map. The captured course-0 background now matches all 294,400 pixels; other tracks and camera states remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
@@ -4551,7 +4677,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for all 99 visible pixels of the top-left clipped course-0 tile in run `20261105T042318Z-2116696`.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The portable path composes the full tile and writes a half-open crop; it does not reproduce the original helper's row-table setup. Other clip edges, zero-area calls and broader target cases remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
@@ -4581,7 +4709,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for RGB565 shifts/widths `(11, 5, 0)/(5, 6, 5)` against the helper capture and for a non-contiguous-mask error.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The pure mask resolver is ported. It does not acquire masks from DirectDraw, and only the captured RGB565 format has runtime correlation.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/asphalt_duell_tile_renderer.hpp",
@@ -4611,7 +4741,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Called separately from `FUN_00420e80`; source ownership and semantic role remain unresolved.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Emits type-1 scene records from a separate input path.",
@@ -4639,7 +4771,9 @@
       "analysis/evidence/MCR-10-RUNTIME-COMPARISON.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED`",
      "implementation_status": "ANALYZED",
+     "limitations": "Exact divisor `120` verified across all 5,031 + 5,052 original runtime samples.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Initializes driver integration divisor `[ecx+0x8b8] = 120` (passed from `FUN_0041fc50` at VA `0x41fc6e`).",
@@ -4669,7 +4803,9 @@
       "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The meaning of the `+0xb04` float is unknown. The 28-byte record is not decoded. The initialization scope is documented by the MCR-09 row for the same address; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Per-driver model record. Reads the 28-byte static record for the model index through `FUN_0044edf0`, resolves the resource ID with `FUN_0044ee10` and stores it at driver record `+0xb00`. A per-model float from `FUN_0044ee80` goes to `+0xb04`.",
@@ -4687,7 +4823,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for static attribute mapping; `NONE` against full initialization",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Applies `FUN_0040d440` Quick Race engine/tire upgrade scaling (`1.17^2`, `0.85^2`). For row 0 the first-update gate calls `FUN_0040ab00`, clearing planar velocity before `FUN_00408590`; its conditional XYZ rewrite and setup-field alias effects remain unresolved. Native start contact-state assignments are not verified against original runtime. The model-record scope is documented by the MCR-04 row for the same address; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -4717,7 +4855,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded arithmetic; model values checked across 104 asset variants",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The helper reproduces header-derived recenter, signed coordinate translation, float32 bounds conversion, scaled midpoint, and half-extent. The native camera uses `+0x7dc` as its anchor scalar; only C2 has a runtime numeric cross-check.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -4749,7 +4889,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` visually against `c3_drift_lean` and `c8_offroad_dust` skid/wheel-trail captures after fixing the `0.000390625F -> 0.00390625F` (`1/256`) recenter scale (`0x45c61c`); asset tests check all 104 models",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Fixes the 4\u20137 px longitudinal wheel-anchor and skid-mark shift across models. Original terrain height remains center-sampled by `FUN_0040a0a0`. See `MCR-10-COURSE-CONTACT.md` and `MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -4777,7 +4919,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the type-3 push on the course-4 ramp jump (official `compare` MATCH with the `booster_push_ticks` channel exact over 1398 ticks) and courses 20/23 to 1e-5; `NONE` against original runtime initialization",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The `+0xa10 == 5` arming variant (counter 120/3, doubled amplitude) is not modelled; no A-G course in the battery has that theme (course 4 is theme 4). The push's z-component `+0xa50` is written but never read anywhere in `.text` (byte-scan; only `+0xa48/+0xa4c` readers at `0x4086c1/0x4086d7`). Fresh standard setup resets row 0 `+0x795/+0x90c/+0xb0a` to zero, and inspected `FUN_0040d440` also clears `+0xb0a`; activation therefore precedes row 0 first physics call. `+0xb64` at activation remains unobserved. See `MCR-10-COURSE-4-RAMP-JUMP.md`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -4814,7 +4958,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for neutral-steer yaw snap, course-4 ramp+booster jump (MATCH 1398 ticks), `c3_drift_lean` (MATCH 1134 ticks, aligned `pitch`/`roll` <= 5.2e-7 rad, Branch B `lat_accel` lean), `c8_offroad_dust` (MATCH 1737 ticks), `flash2_row0_left_turn` (100% grip), and course 27 / theme 9 volcanic off-road (MATCH 1184 ticks, peak raw pose 6.9e-6; `MCR-10-VOLCANIC-SURFACE.md`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Ports `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_00409ee0`. OPEN: the first full-grip turning tick on `c4_bounce_replay` (tick 823) carries a `-4.17e-4` speed residual (~6% of slope force), plus course-24 reverse-phase drift from tick 223 (`MCR-10-COURSE-4-BOUNCE.md`). The theme-9 effect's `+0xb0c/+0xb90/+0xa0c/+0x9ec` HUD/damage bookkeeping fields are not modeled.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -4846,7 +4992,9 @@
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for oriented ellipse projection, normal accumulation, sliding damping, and drift trigger against x86 instruction sequence",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Full multi-car collision and dynamic barrier mesh deformation are not modeled.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -4875,7 +5023,9 @@
       "analysis/evidence/MCR-10-COURSE-CONTACT.md"
      ],
      "fidelity_status": "INDIRECT",
+     "fidelity_text": "`INDIRECT` via the cached capture battery (ground snaps match the one-lap capture to 8e-7 over 3468 ticks)",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Replaces the prior inferred plane formula; the horizontal-edge and non-two-crossing average paths are ported from the x86.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -4903,7 +5053,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against original runtime initialization",
      "implementation_status": "ANALYZED",
+     "limitations": "Reset row 0 reaches this helper before its first `FUN_00408590` call on the inspected standard path. It rewrites XYZ only when its branch conditions hold; pre-update `+0xb64` and setup alias effects remain unknown.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`.",
@@ -4933,7 +5085,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for off-road cooldown trigger, kind-2 dust and kind-1 drift smoke visuals on `c8_offroad_dust` and `c3_drift_lean`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Theme-1/9 dust (kinds 4/5) unverified in live captures; skid-mark renderer still uses private LCG `0x343fd` instead of shared game RNG (`FUN_0040c280`/`FUN_0040c9f0` audio/particle paths remain open).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -4965,7 +5119,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` indirectly via `c3_drift_lean` and `c8_offroad_dust` ribbon orientation",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Computes planar unit vector for `FUN_00413060` perpendicular ribbon offset; normal vector `[+0x13]` unused when gouraud shading is inactive.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -4993,7 +5149,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` (`car_gt24` down 84%\u201392%, dark-body IoU 0.194 -> 0.740..0.985) and `c8_offroad_dust` (0 lean on flat off-road)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Visual roll and body-vs-shadow split reconstructed and verified; multi-participant / wheel-spoke phase sync with original frame tick remains open.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Publishes the vehicle body's visual pose, speed-scaled spin angle (`+0x790`), front-steer angle (`+0x778`), and additive visual body roll `clamp(lat_accel / -300.0f, -0.3f, 0.3f)` (`0x40b9d2..0x40bad9`, zeroed while spinning `+0x888`, added only to body roll `[+0x1c]` and not ground-shadow roll `[+0x26]`).",
@@ -5021,7 +5179,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against exact original post-seed state",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The C2 selector-3 seed call observed descriptor 1 for row 0 and resource 11. The trace stopped before the `FUN_0040c100`/model-correction result was dumped; tick-5 pose is later numeric corroboration, not an exact seed snapshot.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -5049,7 +5209,9 @@
       "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against original runtime",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Front probe extent verified unscaled (`|+0x80c|`) against the original tick-35 crossing; `+0x808 == -(+0x80c)` is derived from `FUN_00408110`, not runtime-observed.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp"
@@ -5077,7 +5239,9 @@
       "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against original runtime",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Native tests all segments instead of the spatial-grid candidates; per-lap statistics, best lap and sounds not reconstructed.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp"
@@ -5105,7 +5269,9 @@
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` via the course-4 ramp jump and course-10 bridge round trip (the target/split gate decides the airborne yaw snap: target 0 + smoothed 0 snaps \u2014 course-4 post-touchdown bounce steps \u2014 while an airborne span switch to nonzero steering latches a nonzero target and freezes the yaw \u2014 bridge tick 2748)",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "The steering target drives the snap gate (`0x408982`) and the visual steering angle (`0x408b16 -> +0x778`); the smoothed value drives the steering dynamics.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -5133,7 +5299,9 @@
       "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against original runtime",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Explosion visuals, sound `0x16c` and lives counter `+0xaf4` not reconstructed.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp"
@@ -5165,7 +5333,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded static correction math; no immediate runtime output",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The complete 221-instruction body adjusts X/Y once in the `0x40d4ef\u20130x40d500` loop. The selector-3 C2 trace captures slot 1 before the transform, and a later C2 sample numerically matches the corrected candidate; immediate post-function XYZ remains unavailable.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -5194,7 +5364,9 @@
       "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the theme-9 off-road `amount = 2` caller on course 27 (health trace matches 80\u219278\u219276\u219274 and later samples; `MCR-10-VOLCANIC-SURFACE.md`); `NONE` against original runtime for the collision/hazard callers",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The false-start caller and the theme-9 off-road caller are reconstructed; the `+0xb0c/+0xb90/+0xa0c/+0x9ec` bookkeeping fields are not modeled because they do not feed compared dynamics.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp",
@@ -5223,7 +5395,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "List ownership and the semantic identity of emitted records are unresolved.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Traverses 64 linked-list heads and emits type-0 and type-1 scene records.",
@@ -5249,7 +5423,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Writes `0x2c`-byte records to the type-0 array at scene offset `+0xa54`. The input's semantic role and relation to course scenery are unresolved.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Populates type-0 scene records from a separate object-manager input.",
@@ -5279,7 +5455,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against original runtime; bounded native barrier and C2 ramp cases are exercised",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Spatial grid + neighbor-edge barrier collision + triangle/heightfield ground contact ported; no controlled original contact comparison exists. Pairwise car-car `FUN_0040d9b0` & scene-object `FUN_0040c840` remain open.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/original_physics.hpp",
@@ -5308,7 +5486,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Writes to arrays at scene offsets `+0xa54`, `+0x1b84`, `+0x91a4`, and `+0xd024`; the record source and course-scene role are unresolved.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Routes records from a manager input into scene arrays according to subtype values 0, 1, 3, and 4.",
@@ -5338,7 +5518,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "INDIRECT",
+     "fidelity_text": "`INDIRECT` via the cached capture battery, the course-10 bridge round trip, the course-24 hop and the course-4 ramp+booster jump (ramp face selection through the crest lip, multilayer hysteresis across the flight, landing-face selection matched to 2.4e-5 in pos_z over the whole flight)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Computes face slope azimuth/magnitude from 3D vertices when disk fields are zero and falls back to bilinear heightfield. Per-sample original contact values were not captured directly; the original's `car+0xb64` face numbering is not the payload face index. See `MCR-10-COURSE-CONTACT.md`, `MCR-10-COURSE-4-RAMP-JUMP.md`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -5370,7 +5552,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "INDIRECT",
+     "fidelity_text": "`INDIRECT` via the cached capture battery and the course-4 ramp jump (post-landing hairpin graze matched, health 80 -> 70 both sides)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Layer-matched `neighbor < 0` edge clipping and bounce response ported; original/native impact position and velocity beyond the retained captures have not been compared.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -5400,7 +5584,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` (kind 1, lifetime 12) and `c8_offroad_dust` (kind 2, cooldown `life_pct`)",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Kinds 4/5 verified statically in `0x41306e..0x41309f` and `0x40b468..0x40b4c7`; theme-1/9 captures not yet run.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -5431,7 +5617,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` and `c8_offroad_dust` (called once per step in `step_original_vehicle` and post-death in `native_original_drive_loop.cpp`)",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Wheel trails initialize with flags `0` (`0x41ff2d`); the writer for rise-flag bit `0x10` remains unlocated.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -5459,7 +5647,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The captured slot-3 descriptor pointers match eight 24-byte records in the runtime table. The later smoke/dust evidence identifies the same `0x13c`-byte slots as per-wheel pool records; the status conflict with the MCR-09 row is adjudicated in `analysis/inventory/manual_review.json`. The role of the records and any transformed/source relationship to DAT payloads remain otherwise unknown.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Walks one `0x13c`-byte runtime-table slot's 12 descriptor records in a slot-relative order and returns the nonnegative descriptor count.",
@@ -5477,7 +5667,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` and `c8_offroad_dust`",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Reproduces exact newest-to-oldest ribbon vertex connectivity (previously `alive_puffs()` did not expose ordered strips). The older MCR-07 row describes the same slot walk as descriptor collection; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -5510,7 +5702,9 @@
       "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for fixed `(0.0f, +pi/4)` sun configuration on canonical A1 (`0x74a67a716043d250`) and 135 A1 face lighting records; the `2560*v118` sun scalars (`[+0x10c]=2560`, `[+0x110]=0`, `[+0x114]=2560`) are instruction-verified and the resulting airborne displacement matches the original course-4 jump frames",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Reproduces the observed constant `(0, +pi/4)` light/sun vector rather than recomputing arbitrary caller sun angles.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
@@ -5547,7 +5741,9 @@
       "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for all 15 captured `0x424278` start-pose dumps (`c00 m2`, `c03 m5`, `c11 m2`, `c15 m0..m7`, `c19 m2`, `c22 m6`, `c26 m3`, `c30 m0`: `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013px`), visually corroborated across 44 start-grid pairs, and frame-verified for airborne dynamic pitch poses on the dense course-4 jump (body centroid 0 px vs the original at every sampled airborne tick; the path consumes no height-above-ground state)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Airborne vertex-level dumps (not just frames) and live moving-camera transforms during motion remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
@@ -5582,7 +5778,9 @@
       "analysis/evidence/MCR-10-START-GRID-COMPARISON.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against full frames",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Reconstructed layer code selection `0x6` (ground layer 0) vs `0x4` (elevated layer > 0) and aligned projection bounds to 640-pixel screen coordinates (`bounds.x_origin + bounds.width / 2` matching `course.camera[0]`). Decodes native visibility map across all 35 Liga courses.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp"
@@ -5622,7 +5820,9 @@
       "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for canonical A1 shadow vertices `{18800368,233}..{20428414,241}`, bounds `{286,214,374,242}`, and 539-pixel mask (`0x74a67a716043d250`), finite bounds across 104 variants, start-grid visual alignment across 44 pairs (8 models, 35 courses, 7 start yaws), and airborne placement on the dense course-4 jump capture: the sun term reproduces the original's down-left shadow displacement (apex frame diff 5248 -> 55 px, tick 1040 frame-identical, 84.8% total reduction over 140 frames) with focused height-step pins",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Bounded residual: at mid-flight negative-pitch ticks (e.g. 1080/1090) the original's shadow quad is up to ~14 px taller than the native's (offset up to (19,10) px), apex and touchdown match; suspected shadow-mesh bounds difference under pitch, unverified. Static `(0, +pi/4)` sun configuration on a local flat ground plane; sloped-ground shadows and frame-locked moving-shadow edges remain open.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/native_projection.hpp",
@@ -5663,7 +5863,9 @@
       "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for canonical A1 mask (`0x74a67a716043d250`); visually aligned across 44 start-grid pairs; airborne placement frame-verified on the dense course-4 jump (the diff panels no longer show an isolated shadow blob; apex 5248 -> 55 px)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Submits `project_native_race_ground_shadow` polygons with layer code `0x7` (ground layer 0) vs `0x5` (elevated layer > 0) and viewport-clamped bounds. Sloped/moving-turn shadow edges and same-call target attribution remain open.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp",
@@ -5700,7 +5902,9 @@
       "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for mode-1 body/wheel rotation across 15 original `0x424278` captures (`compare_mcr10_body_captures.py`: `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013px`); canonical A1 `mode=0` ground-shadow quad/539-pixel mask (`0x74a67a716043d250`); and the airborne `2560*v118` sun translation against the original course-4 jump frames (body anchor 0 px at all sampled airborne ticks; focused height-step pins in the asset test)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Reproduces mode-2 picker, mode-1 race vehicle, and `mode=0` ground-shadow branches; flag-0 and alternate viewport modes remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/native_projection.hpp",
@@ -5731,7 +5935,9 @@
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Flat-color values depend on face levels that the viewer derives from an inferred light direction (see `FUN_00413e40`).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/vehicle_mesh.cpp",
@@ -5762,7 +5968,9 @@
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for a bounded stationary A1 face-light subset",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "A1 original renderer light fields and matrix reproduce 135 captured front-facing normal levels; the native projector agrees on 132 of 132 native-visible body records with valid captured levels. One original nondegenerate record corresponds to a repeated-index DAT face rejected by the native gate. Moving matrices, dynamic light fields, and full-frame parity remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
@@ -5791,7 +5999,9 @@
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The race path no longer uses per-pixel Z rejection. Original sort tie behavior, face setup, clipping and scanline pixel parity remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_renderer.cpp"
@@ -5821,7 +6031,9 @@
       "docs/MCR-06-HANDOFF.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against full original frames",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "A1 course-run mask and palette choice are integrated; per-face lighting, quad coverage and final pixels remain unverified. The address rule uses U/256 and V/64 texel units; exact native span rounding is unverified. The static MCR-07 row for the same address predates this native reconstruction; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/native_scanline.hpp",
@@ -5841,7 +6053,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Reached through queued type-0 model rendering. Material descriptors, additional output formats, and any course-face-table input remain unresolved. The native scanline reconstruction is documented by the MCR-05/06 row for the same address; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Textured software scanline rasterizer. Samples indexed texture and color-table data, then writes 16-bit output words into the per-view target.",
@@ -5869,7 +6083,9 @@
       "docs/MCR-06-HANDOFF.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the mode-1 horizontal branch only, in the single observed RGB565 display mode: 9,381 of 12,570 fully covered pixels exact and the rest within one RGB channel level across eight near-time race pairs. The 2\u00d72 picker branch is `NONE`.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Other display formats are unverified. The samples are not frame-locked.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/material_diagnostic.hpp"
@@ -5901,7 +6117,9 @@
       "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The arithmetic and width/shift packing follow the evidence. The shared packing helper also maps an all-zero result to the lowest bit of each channel; no evidence records that for the ramp, so the zero case is unverified. No runtime ramp table was compared, and the native table storage is not modelled.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/material_diagnostic.hpp",
@@ -5931,7 +6149,9 @@
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The viewer supplies centered offsets, not captured runtime values.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/native_projection.hpp"
@@ -5961,7 +6181,9 @@
       "docs/MCR-06-HANDOFF.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the 64 generated wheel vertices and their group markers, within one coordinate unit, in the started-race samples for rows 0\u20137. Cap UVs and the 52-face topology are `NONE`.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Live wheel angles, dynamic wheel animation and exact raster parity are open.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/vehicle_mesh.cpp",
@@ -5992,7 +6214,9 @@
       "docs/MCR-06-HANDOFF.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the 64 generated wheel vertices and their group markers, within one coordinate unit, in the started-race samples for rows 0\u20137. Cap UVs and the 52-face topology are `NONE`.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Live wheel angles, dynamic wheel animation and exact raster parity are open.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/vehicle_mesh.cpp",
@@ -6025,7 +6249,9 @@
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "A1 B1 in run `20261110T223240Z-89518` records `+0x284/+0x288=0` and `+0x2c4/+0x2c8=0.31f`; the latter fields are captured pivot translations, not angles. Dynamic original values and per-frame matrix parity remain unverified. The captured `+0x244` matrix is from one pose only.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
@@ -6058,7 +6284,9 @@
       "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for nonzero height against the original course-4 jump frames: the body path (`FUN_00416e60`/`FUN_00413700`, mode `'\\x01'`) consumes no height, so the airborne body keeps the pinned anchor (0 px error at every sampled airborne tick after removing the inferred `*119.0` anchor shift); the shadow consumes `+0x11c` only through `v118`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Airborne shadow quad edge fidelity at negative pitch is bounded, not exact (see `FUN_00417830`/`FUN_004138d0` row).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
@@ -6087,7 +6315,9 @@
       "analysis/evidence/MCR-08-RACE-SCENE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` for same-call behavioral match",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "A1 replay matches 539 footprint pixels against a separate original state; other formats, modes and inputs are not reconstructed.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp"
@@ -6119,7 +6349,9 @@
       "analysis/evidence/MCR-10-START-GRID-COMPARISON.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` across all 8 vehicle models (`model 0..7`, with `+0x2e0 = -89` for model 7 and `0` for rows 0\u20136) against 15 `0x424278` captures and canonical A1 shadow (`0x74a67a716043d250`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Uses `+0x2e0` supplied by the caller table (`0x41e3c6..0x41e3f7`); native code passes shifted wheel Y offsets to `wheel_group_coefficients_8_8` without mutating a persistent renderer struct.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
@@ -6161,7 +6393,9 @@
       "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for canonical A1 shadow vertices `{18800368,233}..{20428414,241}`, bounds `{286,214,374,242}`, and 539-pixel mask (`0x74a67a716043d250`), finite bounds across 104 variants, start-grid visual alignment across 44 pairs (8 models, 35 courses, 7 start yaws), and airborne placement on the dense course-4 jump capture: the sun term reproduces the original's down-left shadow displacement (apex frame diff 5248 -> 55 px, tick 1040 frame-identical, 84.8% total reduction over 140 frames) with focused height-step pins",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Bounded residual: at mid-flight negative-pitch ticks (e.g. 1080/1090) the original's shadow quad is up to ~14 px taller than the native's (offset up to (19,10) px), apex and touchdown match; suspected shadow-mesh bounds difference under pitch, unverified. Static `(0, +pi/4)` sun configuration on a local flat ground plane; sloped-ground shadows and frame-locked moving-shadow edges remain open.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/native_projection.hpp",
@@ -6196,7 +6430,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded start extent/camera-center math and all 104 asset inputs; one runtime `+0x80c` match",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Native start placement applies the model extent; the native camera uses the `+0x7dc`-derived center as its anchor. Original live post-correction pose and seed-time camera remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -6230,7 +6466,9 @@
       "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for source vertex XYZ in the started-race samples (rows 0\u20137, after row-specific translation) and for the indexed texture buffers of the picker samples (rows 0\u20137, variant 8)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The parser is structural, not a complete decoder. The picker allocation's source-XYZ prefix does not match DAT (lifecycle discrepancy, open). The 104-resource pipeline passes are not comparisons.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_mesh_payload.hpp",
@@ -6260,7 +6498,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The resolved `FUN_00450040` caller conditionally supplies selector 1. The authorized C2 route targeted Zeitfahren and later observed selector 3 at `FUN_0041ac40` entry, but the menu control ID/result was not instrumented; the direct caller's selector does not establish the active race mode.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Initializes selector state from a setup buffer. Copies its dword at `+0x14` to selector `+0x3034` at VA `0x418e40\u20130x418e43`; if setup byte `+0x18` is nonzero, forces selector `+0x3034` to 5 at `0x418f56`, then calls `FUN_00419000` at `0x418f95`.",
@@ -6288,7 +6528,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The mode-1/5/6 standard map is a separate route from selector 3. The authorized C2 route observed selector 3 and the subsequent `FUN_00422290` seed call with descriptor 1. Selector 3 is therefore the slot rule for the captured route; the direct menu event/result remains unrecorded.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Initializes the selector owner; it tests `+0x3034` at VA `0x41930a`. Value 2 selects the profile path, stores 1, and calls `FUN_0041c220`; otherwise it writes `[0..7]` to `+0x337c` at `0x419326\u20130x419337` before calling `FUN_00419580` at `0x419347`.",
@@ -6316,7 +6558,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Static code has a row-7 branch and row-8 boundary, but does not establish a visible selection or unlock condition. Its caller's pre-setup vtables resolve to UI/dialog handlers; no direct write to `+0x337c` or the copied descriptor is identified in those bodies. Direct helpers at `0x4196ff` (`FUN_0041bcc0`) and `0x4198c7` (`FUN_0041bfa0`) show no direct `+0x337c` store; `FUN_0041b4a0`, called by participant setup, writes participant-choice data but no start-map or descriptor field. The discovered `WM 0x465` path reaches WndProc RVA `0x26050`; inspected direct stores target `+0xc3b0`, `+0xc5cc`, `+0x11a4`, and `+0xcb38`, not `+0x337c` or `+0x335c`. A follow-up identifies the jump-table target at `0x426216` as `WM_DESTROY` (`uMsg=2`); `WM_CREATE` falls through to `DefWindowProcA` at `0x426570`. For the two pre-copy selector vtables, inspected `0x465`, `0x467`, and `0x469` branches route to paint/repaint, selector-pointer scanning, or UI redraw; no direct start-map/descriptor write was found. The inspected direct bodies of the three destroy helpers and selected custom callbacks contain no direct map/descriptor writes; indirect COM-release, child-control and global alias effects remain unresolved. Its direct `+0x2c/+0x90` `WM_PAINT` targets show no direct map/descriptor store. In the CourseSelect dialog path, control `0x451` dispatches to UI rendering code at `0x405970`; controls `0x57a`, `0x520`, and `0x521` fall through to `0x447590`, whose `+0xb4` target is UI helper `0x447a40`. The inspected `0x447a40` code range uses renderer state and contains no direct reference to `+0x337c` or `+0x335c`. The `+0xb0` event path through `0x4479f0` is traced to queue `+0x1274` and its DirectSound manager/buffer records; its computed calls are not selector-child callbacks. The `+0x3c` CourseSelect dispatch for `0x451` reaches `0x405970`; controls `0x520/0x521/0x57a` reach `0x447590`, whose `+0xb4` target `0x447a40` is a surface helper. The inspected bodies show no direct map/descriptor writes. This bounds those controls only; other control IDs and global alias effects remain unverified. Ghidra reports no procedure boundary for `0x405380/0x405970`. The later `+0x335c` display path is after setup and does not establish the copied C2 descriptor.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Updates the selector owner's row/slot fields; event values 1 and 5 advance the ten-slot index and can increment the row.",
@@ -6342,7 +6586,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The authorized C2 trace observed selector 3 at entry VA `0x41aec8`, then hit its seed branch at VA `0x4224bd` with descriptor 1 for resource 11. The requested Zeitfahren route reached selector 3; its direct UI event/result was not recorded.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Dispatches coordinator selector `+0x3034` through a jump table at VA `0x41b0cc`. Value 3 reaches `FUN_00422290`; modes 1, 5 and 6 reach `FUN_00421f10`; values 7, 8 and 9 reach `FUN_004229f0`.",
@@ -6366,7 +6612,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The authorized C2 trace observed selector 3 at entry VA `0x41aec8` and descriptor 1 at seed call VA `0x4224bd`, resource 11. The `[0..7]` sidecar is confined to modes 1/5/6; selectors 7\u20139 copy input descriptors. The requested Zeitfahren route reached selector 3, though its menu event/result was not instrumented.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Loads selected course data and dispatches selectors 1/5/6 to `FUN_00421f10`, selector 3 to `FUN_00422290`, and selectors 7/8/9 to `FUN_004229f0`. Modes 1/5/6 copy eight dwords from `+0x337c` to stack descriptors at VAs `0x41ad69\u20130x41ad7b` and `0x41ae21\u20130x41ae31`; selector 3 skips the later `+0x337c` remap.",
@@ -6392,7 +6640,9 @@
       "analysis/evidence/MCR-07-TRACK-INVENTORY.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The same number `0xbf` is a localized string-table key for `Season: Moon` / `Saison: Mond`; no evidence links resource 191 or row 7 to that label.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Requests DAT resources `0xbe`\u2013`0xc1` through the cache loader `FUN_00442d00`.",
@@ -6420,7 +6670,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The observed C2 selector-3 route skips this remap; its seed call directly used descriptor 1. Participant-to-driver mapping is separate from the driver-to-start-slot descriptor. Other modes that enter this remap remain unmeasured.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "After mode initialization (when selector is not 3), reads participant count `+0x304c/+0x3050`, clears coordinator `+0x335c`, conditionally builds `+0x4148c`, copies that map to `+0x335c`, then clears/remaps `+0x337c` (`0x41b44d\u20130x41b479`).",
@@ -6446,7 +6698,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Complete 2,068-byte body (640 instructions) has 15 direct calls to seven resolved targets and no indirect call instruction. It has no direct store to coordinator `+0x337c` or `+0x335c`; `+0x3000` is participant-output state, not the start-slot map. The RNG thunk at `0x41c120` resolves to `0x44ec20`.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Builds per-participant vehicle/configuration choices and updates participant records and the `+0x3000` selection-output count.",
@@ -6472,7 +6726,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The available saved profile file has zero in every map array, so persisted values would assign slot 0 to each row. The capture lacks the state selector and copied record values at race initialization; static state-2 behavior alone does not explain the C2 slot-1 fit.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Restores the eight coordinator start-slot indices from the selected profile record when the coordinator's state-2 branch runs. It obtains the record index from `+0x33a4`, copies the indexed record, and transfers its `+0x2c0..+0x2dc` dwords to `+0x337c`.",
@@ -6502,7 +6758,9 @@
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The bytes are passed through, not decoded here. The native allocation model is not reproduced.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Per-driver resource load. `FUN_0041dd00` copies each driver's resource ID (3,000-byte stride), selects the DAT extent and calls `FUN_00424f20`, which allocates the next parser slot, calls `FUN_00417ae0` and returns the slot index stored at driver `+0x7ec`.",
@@ -6520,7 +6778,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The early vcall at `0x41e0c3` resolves through coordinator subobject `+0x29278` to dialog/resource helper `FUN_0042cce0`; its nested slot `+0x24` targets `FUN_00427de0`. `FUN_004297d0` passes the pointer read at coordinator `+0x16c8` to `FUN_0042c870`/`ReadFile` as a destination when resource `0x99` is present. No direct tracked driver-field or slot-map store is identified, but that pointer's allocation and alias remain unresolved. The native viewer reads local DAT data directly and does not reproduce original allocation or initialization side effects.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Course-resource initialization path; calls `FUN_0044c6f0` at VA `0x41e689` with object `+0x44c0` and the selected resource buffer.",
@@ -6548,7 +6808,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The single-view branch uses rectangle `(0,0)..(639,459)`. Buffer-base provenance and allocation extent, split-view selection, and fully initialized race-start camera values are unresolved.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`.",
@@ -6576,7 +6838,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against original timing or physics; bounded native state/replay determinism is tested",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "`--drive` advances one `OriginalVehicleState` for input, reset, telemetry, replay checkpoints, scene and render updates. Native tests cover reset, collision, grip/skids and contact/landing, not original comparison. Legacy v2 remains behind `--legacy-drive`; its verified VehicleState differs from the state rendered by its callback. Original catch-up behavior, displayed-window pacing, same-run tick sequence, and differential gameplay parity remain open.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_original_drive_loop.cpp",
@@ -6605,7 +6869,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The captured C2 route, event inputs, and participant arrays are unknown; this event path does not establish the map used for the original start pose.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Handles selector events; event value `0x430` calls `FUN_004231b0` with parameter 0 at VA `0x41fb3f` and sets the event result to 2.",
@@ -6641,7 +6907,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against full original initialization",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The C2/resource-11 selector-3 call directly used descriptor 1 for driver row 0. Native mode-specific setup applies that slot to all course arrays and model resources. Native `ground_z=slot Z`, `contact=on-ground`, and `grip=1` are startup assumptions; original post-correction XYZ, first active pose, contact flags and seed-time camera were not captured. Full original/native parity remains unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -6674,7 +6942,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The seed-boundary trace stopped before this first-update breakpoint. Reset/activation stores, conditional XYZ rewrite through `+0xaf8/+0xb64`, and the `FUN_0040a0a0` contact update at `0x42032f` leave initial contact/movement state unresolved; tick-5 C2 is post-update.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Per-update driver coordinator; runs freeze check, AI, `FUN_00408470`/`FUN_00408590`, pairwise car collision `FUN_0040d9b0`, face/contact update `FUN_0040a0a0`, `FUN_004117c0` course collision, `FUN_0040b460` post-collision/skid marks, and checkpoints.",
@@ -6700,7 +6970,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The calls to `FUN_004106e0`, `FUN_00411e10`, and `FUN_0040fb10` populate other categories. Runtime slot 3 is directly matched to the captured queue head in run `20261106T153326Z-2975014`; the table is initialized with race entities and updated from per-entity processing. Exact object roles and sources remain unresolved.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Clears the five per-view scene-array counts, calls three object-record producers, and builds the type-2 array from active records in 80 runtime owner-table slots at stride `0x13c`.",
@@ -6726,7 +6998,9 @@
       "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the false-start trigger/damage on course 0 model row 2 only",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Original capture matches crossing tick 35 and health `-999920`; later stages and respawn unobserved. Lamp rendering (`FUN_00421170`), sounds and HUD events not reconstructed. Control zeroing exists only for `[+0x16d8]==2`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp"
@@ -6758,7 +7032,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for sampled C2 numeric transform/origin only",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "C2 tick-5 and tick-633 telemetry report origin `(5454,3444)`. Native slot1 candidate plus its heading-derived forward vector projects to the same origin in the integration regression. The `OriginalVehicleState.forward`/`+0x750` semantic match is inferred; screenshot timing is not frame-locked. Other tracks and camera motion remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_drive_scene.cpp",
@@ -6787,7 +7063,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Static point-to-face dataflow is established. One isolated resource-0 pre-race entry recorded `sample_count=0`; no live point or selected face was observed. The zero-count return is inferred from x86, not dynamically captured. Exact meaning of the face byte remains unknown; see `MCR-07-COURSE-WORLD.md`.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "For each sample point, calls `FUN_0044c640`, tests candidates against all three indexed triangle edges, then calls `FUN_00409ee0` and compares its float result with the point's third coordinate. Copies the selected face byte at `+0x0c` into the sample record at `+0x1a`.",
@@ -6823,7 +7101,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Fresh non-state-2 mode-1/5/6 setup writes `[0..7]` at VA `0x419326\u20130x419337`; `FUN_0041ac40` copies descriptors at `0x41ae21\u20130x41ae31`, and this function copies the sidecar at `0x421f8e` / `0x422016\u20130x422028`. The state-2 profile restore path and available persisted profile both map row 0 to slot 0; neither explains the C2 slot-1 numeric fit on this mode-1/5/6 path. The local stack copy is not captured. A new call-boundary trace establishes that `FUN_0041ac40`'s copied sidecar reaches this local array unchanged on its mode-1/5/6 path; if the fresh standard map `[0..7]` is what was copied, row `i` uses slot `i`. Earlier virtual/event callbacks in caller `FUN_00419580` precede the copy and their effects remain unresolved. Post-seed updates remain possible.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Consumer of mode 1, 5 and 6 bundles. Walks 108-byte records, uses loop ordinal `i` as driver row, and copies descriptor sidecar `param_1+0x370` into an eight-element local start-slot array before calling `FUN_0041fce0`.",
@@ -6849,7 +7129,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against full initialization",
      "implementation_status": "ANALYZED",
+     "limitations": "The C2/resource-11 trace hit VA `0x4224bd` and observed descriptor dword 1, count 1, map[0]=0 and flags[0]=1. The route targeted Zeitfahren, associating that mode with selector 3; the event ID/result was not sampled. The trace stopped before post-seed pose and first update.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selector-value-3 one-participant initializer. Sets participant/driver counts to 1, participant-to-driver entry 0 and flags dword 1; passes local descriptor 1 to `FUN_0041fce0` at VA `0x4224bd`.",
@@ -6875,7 +7157,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Only its participant-map and descriptor-building path is documented here; the full routine is not reconstructed. Descriptor values are input-dependent, and no evidence maps this route to Zeitfahren or the C2 capture.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selector-value-7/8/9 setup route. It checks per-row participant records at input `+0x08` with stride `0x6c`, copies descriptor dwords from input `+0x378` into a local array, then calls `FUN_0041fce0` at VA `0x422cb8`.",
@@ -6901,7 +7185,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "C2 runtime values for these inputs and the resulting map before the start descriptor copy are unavailable. The routine's presence does not establish the original player row or slot.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Rebuilds participant ordering at `+0x4148c` from active count `+0x40ffc`, arrays `+0x41018/+0x41038`, and flags at `+0x2af9c`; called with parameter 1 by `FUN_0041b1c0` and parameter 0 by `FUN_0041f960`.",
@@ -6929,7 +7215,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for captured C2 constructor matrix coefficients",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The native helper reproduces the eight captured float32 coefficients. The returned pointer reaches a conditional `ReadFile` destination when resource `0x99` is present; buffer bounds and overlap with driver/slot data are unverified. Later matrix updates, other viewports and image-level camera parity remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_drive_scene.cpp"
@@ -6959,7 +7247,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for C2 sampled biases",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "C2 numeric projection uses the captured offsets; runtime equality for other resources and start-time states remains unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp"
@@ -6987,7 +7277,9 @@
       "analysis/evidence/MCR-08-RACE-SCENE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The helper models finite inputs whose biased X/Y/depth conversions fit signed 32-bit range on IEEE binary64, round-to-nearest hosts. Same-frame run `20261110T214638Z-76879` captured the A1 source XYZ, view matrix/offsets, and output `(5463,2155,43945)`; active-call x87 precision remains unsampled. The separate B1/B2 body run `20261110T223240Z-89518` does not establish the queue point as the body origin, and no original/native scene output is compared.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/scene_state.hpp",
@@ -7019,7 +7311,9 @@
       "analysis/evidence/MCR-08-RACE-SCENE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Arrays at owner offsets `+0xa54`, `+0x1b84`, `+0x88e4`, `+0x91a4`, and `+0xd024`; their identification as course scenery is not established. The type-2 array is sourced from the runtime table described for `FUN_00420e80`. One A1 scene-boundary snapshot (run `20261107T202932Z-3354340`) found one type-0 renderer matching the selected vehicle and zero entries in types 1\u20134; this is one frame, not a scene census. Same-frame run `20261110T214638Z-76879` later captured type-0 source XYZ and the live view matrix/offsets. A separate B1/B2 run captured projected mesh output and renderer matrices; neither establishes that the queue source point is the body origin or links body and tile-camera state in one frame. See R8.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Projects five per-view object arrays (types 0\u20134) through `FUN_00423910`, then builds render-list heads with `FUN_00424610`.",
@@ -7051,7 +7345,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for terrain+skids -> shadow -> smoke/dust -> vehicle body ordering on `c3_drift_lean` and `c8_offroad_dust` captures (`0x424093` before `0x42410a` eliminates windshield/hood overdraw)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Only the player vehicle body, ground shadow, skid marks, visibility runs, and smoke/dust ribbon passes are reconstructed; full multi-car, obstacle, and bridge list dispatch (`+0x1ac0c`/`+0x1ac04` cases 1\u20134) remain incomplete. See MCR-07, MCR-08, and MCR-10 drift/wheel evidence.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_renderer.cpp",
@@ -7080,7 +7376,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Runs `20261106T075234Z-2854122` and `20261106T123741Z-2892438` captured four type-2/group-0 nodes in `+0x1ac08`. In run `20261106T153326Z-2975014`, the queue head's pointer and `renderer_field=3` matched runtime slot 3; its draw path changed one target word. This is a dynamic owner-table record, not a direct course-face pointer. Its exact visual subject and asset/material dependency remain unknown. The clean trace `20261106T081422Z-2860383` had a null `+0x1ac08` head.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Routes eligible type-2 records to list `+0x1ac08`, other eligible records to `+0x1ac0c`, and depth-sorts flagged records into `+0x1ac04`.",
@@ -7106,7 +7404,9 @@
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Subset and component-object construction (base-handle table, `FUN_004237c0` objects) is not reproduced. Group names and wheel binding are unresolved. The viewer reports the byte as metadata.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_mesh_payload.hpp",
@@ -7137,7 +7437,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded C2 numeric projection/origin",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "C2 telemetry and native helper produce raster origin `(5454,3444)` after truncation and viewport centering. Native use is implemented; no synchronized original/native image or motion comparison exists.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_drive_scene.cpp"
@@ -7167,7 +7469,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded C2 numeric projection/origin",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "C2 telemetry and native helper produce raster origin `(5454,3444)` after truncation and viewport centering. Native use is implemented; no synchronized original/native image or motion comparison exists.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_drive_scene.cpp"
@@ -7195,7 +7499,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The same-run node at slot 3 supplied eight selected descriptors to the projected-polygon path. Their material and visual meanings, and their resource dependency, remain unknown.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selects descriptor pointers from the race-owner table using the queued record's slot index, then stores the selected pointer count in the per-view render context.",
@@ -7225,7 +7531,9 @@
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The bytes are passed through, not decoded here. The native allocation model is not reproduced.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Per-driver resource load. `FUN_0041dd00` copies each driver's resource ID (3,000-byte stride), selects the DAT extent and calls `FUN_00424f20`, which allocates the next parser slot, calls `FUN_00417ae0` and returns the slot index stored at driver `+0x7ec`.",
@@ -7251,7 +7559,9 @@
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Supported by the instruction trace and regression tests only. The picker coefficient inputs are viewer-chosen.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/orbit_camera.hpp",
@@ -7280,7 +7590,9 @@
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Original device creation and cooperative-level behavior are not implemented.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Creates the DirectInput interface and initializes the system keyboard device, format and cooperative level.",
@@ -7306,7 +7618,9 @@
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Slot configuration, default key bindings and all device branches are not reconstructed.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Dispatches one configured control slot by device type; its keyboard path checks the DirectInput state byte.",
@@ -7332,7 +7646,9 @@
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Native input uses SDL key events and does not reproduce DirectInput state or focus behavior.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Reads the 0x100-byte keyboard state buffer consumed by configured keyboard slots.",
@@ -7362,7 +7678,9 @@
       "analysis/evidence/MCR-03-RECORD-LINEAGE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Only the table decode and bounds checks are reproduced. No file opening, seeking or Win32 I/O. Short-read and malformed-file behavior is unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/datfile_index.hpp",
@@ -7396,7 +7714,9 @@
       "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Pseudocode shows no index-range check in `FUN_0042c800`; not reproduced as a reader.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selects a resource by numeric ID (sets current length and position from the index) and performs bounded reads that reject reads past the active entry.",
@@ -7426,7 +7746,9 @@
       "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Pseudocode shows no index-range check in `FUN_0042c800`; not reproduced as a reader.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selects a resource by numeric ID (sets current length and position from the index) and performs bounded reads that reject reads past the active entry.",
@@ -7452,7 +7774,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Its analyzed body has no direct store through the mode pointer. The C2 runtime trace observed selector 3 at `FUN_0041ac40` entry, but did not capture the menu-event-to-selector edge or later pointer consumers/callback effects.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Prepares selector UI state from eight participant records and accepts pointers to the selector mode and option data; reads `*param_3` at VA `0x42e463` to choose mode-specific UI/resource handling, then passes the mode pointer to `FUN_0044d780`.",
@@ -7478,7 +7802,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for alpha LUT formula and UV corners",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Unit-tested against exact arithmetic and exercised in `c3`/`c8` comparisons.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
@@ -7507,7 +7833,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for kinds 1 and 2 on `c3_drift_lean` / `c8_offroad_dust`",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Kind 0/3/4/5 visual pixels remain uncaptured against live original themes 1 and 9.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp"
@@ -7535,7 +7863,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` indirectly on `c3`/`c8` wheel-trail placement",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Single-view viewport; split-screen camera offsets unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp"
@@ -7565,7 +7895,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for `c3_drift_lean` (kind 1 drift smoke) and `c8_offroad_dust` (kind 2 off-road dust) frame captures",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Per-wheel quads preserve order and visibility occlusion; z-sorting across unrelated scene sprites beyond a wheel's ribbon is unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
@@ -7596,7 +7928,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for RGB565 blend, occlusion bitmask, and pinned `0x46484c` table loading on `c3_drift_lean` and `c8_offroad_dust` captures",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Fixed-point span-edge stepping produces minor 1 px boundary/dithering residuals along ribbon edges; requires local pinned executable for `0x46484c` noise bytes (fallback table otherwise per D-04).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
@@ -7628,7 +7962,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` against `c3_drift_lean` and `c8_offroad_dust` frames",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Connected strips (`>= 2` puffs) match original trail shapes within sub-pixel rounding; head/tail fade pinned by unit test.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
@@ -7657,7 +7993,9 @@
       "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` by `vehicle-render-data` and `c3`/`c8` captures",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "Assumes RGB565 `(11,5,0)/(5,6,5)` pixel format matching `observed_wine_rgb565_pixel_format()`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
@@ -7690,7 +8028,9 @@
       "analysis/evidence/RESOURCE-CONSUMERS.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Track or vehicle meaning of IDs 218\u2013252 is not established (inference only).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Priority-A structured loader for IDs 198\u2013252: reads each archive entry into a staging area (bounded reads via `FUN_0042c870`). Applies `FUN_0043f710` to IDs 218\u2013225 and to one of two mutually exclusive ten-ID sets (233\u2013242 or 243\u2013252, chosen by a global flag), and `FUN_0043fd70` to IDs 228\u2013232.",
@@ -7720,7 +8060,9 @@
       "formats/DATFILE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The C++ decoder checks the layout and keeps the 16-bit value raw (`source_rgb565`). The `FUN_0043eb60` color conversion and the write-back are not reproduced. The meaning of the count byte and of the record's first byte is unknown.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_resource139.hpp",
@@ -7754,7 +8096,9 @@
       "analysis/evidence/RESOURCE-CONSUMERS.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Reading the entries as resource-relative offsets is inferred from the base addition and call sites. The original performs no bounds check.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Rebases a 16-bit-counted pointer table: adds the resource base to each 32-bit entry, writes table start and end pointers, and packs the two 16-bit header fields at `+8`.",
@@ -7782,7 +8126,9 @@
       "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The C++ decoder validates the chain and keeps slot words opaque; it never writes pointers and is deliberately stricter than the original. Pointer rebasing is not reproduced.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_record_chain.hpp",
@@ -7815,7 +8161,9 @@
       "formats/DATFILE.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The masks `f800/07e0/001f` from one Wine 640\u00d7480\u00d716 run are the input to this routine, not its extracted shifts. The viewer takes masks as supplied and does not query DirectDraw.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/material_diagnostic.hpp"
@@ -7847,7 +8195,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "One C2 tick-633 renderer origin/delta matches the documented projection path. Other courses, start frames, viewport modes and frame-locked visual comparisons remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Computes two per-index coordinate deltas at `+0x3b8/+0x3c8` by subtracting saved values at `+0x3d8/+0x3e8`, clamps them to helper bounds, and updates the saved coordinates.",
@@ -7873,7 +8223,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The queue receives its manager pointer from coordinator `+0xad3c`; `FUN_00442d00` and `FUN_004434f0` establish the create/duplicate buffer path. DirectSound method names are inferred from the pinned x86 interface calls and documented ABI; audio output is not compared. This closes the computed-call receiver question for this event path only.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Enqueues and compacts up to 100 fixed-size events, then processes channel records through a DirectSound manager and its active `IDirectSoundBuffer*` objects.",
@@ -7899,7 +8251,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The queue receives its manager pointer from coordinator `+0xad3c`; `FUN_00442d00` and `FUN_004434f0` establish the create/duplicate buffer path. DirectSound method names are inferred from the pinned x86 interface calls and documented ABI; audio output is not compared. This closes the computed-call receiver question for this event path only.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Enqueues and compacts up to 100 fixed-size events, then processes channel records through a DirectSound manager and its active `IDirectSoundBuffer*` objects.",
@@ -7925,7 +8279,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The queue receives its manager pointer from coordinator `+0xad3c`; `FUN_00442d00` and `FUN_004434f0` establish the create/duplicate buffer path. DirectSound method names are inferred from the pinned x86 interface calls and documented ABI; audio output is not compared. This closes the computed-call receiver question for this event path only.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Enqueues and compacts up to 100 fixed-size events, then processes channel records through a DirectSound manager and its active `IDirectSoundBuffer*` objects.",
@@ -7951,7 +8307,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The queue receives its manager pointer from coordinator `+0xad3c`; `FUN_00442d00` and `FUN_004434f0` establish the create/duplicate buffer path. DirectSound method names are inferred from the pinned x86 interface calls and documented ABI; audio output is not compared. This closes the computed-call receiver question for this event path only.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Enqueues and compacts up to 100 fixed-size events, then processes channel records through a DirectSound manager and its active `IDirectSoundBuffer*` objects.",
@@ -7979,7 +8337,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "This call occurs after the `FUN_0041ac40` setup call. `FUN_00444d30` reads the retained pointer to display selection labels, with no write-through in that body; the discovered WndProc path has no direct `+0x337c/+0x335c` store, but direct `+0x2c/+0x90` `WM_PAINT` targets show no direct map/descriptor store, while nested child callbacks remain unresolved. It is distinct from controller sampler `FUN_00447f50`.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Receives a pointer to coordinator `+0x335c` as its seventh stack argument from VA `0x419e47`, and stores it in a temporary helper object at `+0x16ec` (`0x4447a2\u20130x4447af`).",
@@ -8005,7 +8365,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "No write-through to the retained array was identified in this function body. This display consumer follows setup and does not explain a pre-copy slot value; the discovered WndProc path has no direct map/descriptor store, while direct `+0x2c/+0x90` `WM_PAINT` targets show no direct map/descriptor store, while nested child callbacks remain unresolved.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Reads the helper's retained `+0x16ec` pointer as a participant-order array and uses its non-`-1` entries to select names from the helper's record array for display (`0x444efa`, `0x444f35\u20130x4451dd`).",
@@ -8031,7 +8393,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "This wires configured participants to driver rows; it does not by itself identify which mode selects the participant map or establish a Zeitfahren route.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Initializes the controller-dispatch bundle with driver-array pointer `+0`, participant count `+4`, participant-to-driver map `+8`, and per-driver flags pointer `+0xc`. Caller `FUN_0041efe0` supplies coordinator `+0x234b8`, `+0x41000`, `+0x2b0bc`, and `+0x2af9c` at `0x41efaa\u20130x41efba`.",
@@ -8061,7 +8425,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` against live controller input",
      "implementation_status": "ANALYZED",
+     "limitations": "The selector-3 initializer sets count 1/map[0]=0/flags[0]=1, and the C2 seed-call state dump reports those values. Row 0 is therefore input-eligible. The route targeted Zeitfahren but the direct UI event/device selection was not captured; SDL controls are a native mapping.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Every six race ticks, loops participant entries, resolves `driver_index=map[i]`, skips when `flags[driver_index] & 2` is set, and otherwise sends normalized input to `FUN_0040d2b0` for driver record `base+3000*driver_index` (`0x44806c\u20130x4480c8`).",
@@ -8089,7 +8455,9 @@
       "analysis/evidence/RESOURCE-CONSUMERS.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The role of the loaded state is unknown; menu or setup assets are plausible but not shown. The vtable call at `0x448218` has an unused return value.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Priority-B state loader: reads fixed IDs 124 and 120\u2013123, then table-selected groups (158\u2013166, 167\u2013171, 175\u2013178, 172\u2013174, 179\u2013181, 182\u2013189). Applies `FUN_0043fd70` to 158\u2013178 and 180, and loads audio IDs 194\u2013195 through `FUN_00442d00`.",
@@ -8115,7 +8483,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for all 294,400 RGB565 pixels at each captured resource-0, resource-1 and resource-2 camera state, after correcting cumulative prefix destinations. Two selected map cells also match their captured pattern bytes. The native viewer navigates confirmed Liga A-G resources 0-34, uses observed cameras for 0-2 and a tile-coverage navigation start for 3-34, and reports map/pixel coverage. Movement traces confirmed original tile calls for G1 and resource 2, including clipped edge regions.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Other cameras, clipping states and resources remain unverified. At all 35 starting views, black pixels come from valid tiles; the 32 derived starts have complete tile references and no uncovered pixels. Original camera positions and background comparisons for resources 3-34 remain open. The complete 3D course and static scenery/material path are not implemented. Decoded addressing (2026-11-19, single call site `0x421718`): rows by round-toward-zero `map_y/16` clamped to `[0,511]`, columns by each row's populated `[first,last]` cell range from the loader tables `[course+0x810]` (base `[course+0x610]` pointer list), cells outside a row's populated range are skipped \u2014 no wrap at the blit layer, so any off-map repetition originates in the caller's camera math (`0x4216db..0x421718`) which is unverified. See `MCR-10-COURSE-4-BOUNCE.md`.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_course.hpp",
@@ -8151,7 +8521,9 @@
       "docs/MCR-06-HANDOFF.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for sampled race-start calls on the three tested courses: the pointer-contiguous captured rows replay exactly against the selected grids (DAT 2 with row 0 / Micro, 26 and 32 rows, and with row 3; DAT 0 and DAT 1 with row 3, 32 rows each). Later discontinuous pointers were excluded; not all predicted rows were captured.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "A1 body runs now replay all 122 captured triples; code 1 selects level 5 and mask-overlap suppresses writes in the sampled face paths. Other camera and mode behavior remains incomplete.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/native_visibility_runs.hpp",
@@ -8183,7 +8555,9 @@
       "analysis/evidence/MCR-10-COURSE-CONTACT.md"
      ],
      "fidelity_status": "INDIRECT",
+     "fidelity_text": "`INDIRECT` via the cached capture battery and the course-10 bridge round-trip",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "The native reads the DAT per-cell lists in the original order. Deviation: the original returns count 0 (skipping the mark cleanup) when the 401st unique face appears (`0x44c5c8..0x44c5d1`); the native keeps a capped 400-entry list. No course exercises >400 unique faces in a car-sized query so far.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -8211,7 +8585,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The viewer renders all decoded faces diagnostically and does not reproduce this query or its float-to-index conversion. Runtime candidate indices remain unobserved.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Spatial face-grid query: maps the first two coordinates to bounded cells, expands their 16-bit face indices through the 28-byte face table, and writes candidate pointers at object `+0x3858`.",
@@ -8245,7 +8621,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded map decoding and structural start-slot decoding; the C2 runtime array byte-matches DAT resource 11 and selector-3 seed descriptor 1 was captured",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The parser does not reproduce the native loader or complete initialization. The C2 slot descriptor is known; exact post-correction pose, contact state and camera remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_course.hpp",
@@ -8278,7 +8656,9 @@
       "analysis/evidence/MCR-10-COURSE-CONTACT.md"
      ],
      "fidelity_status": "INDIRECT",
+     "fidelity_text": "`INDIRECT` via 17 cached original captures (the multilayer bridge round-trip exercises off-mesh heightfield fallback; off-road and lap runs pass to 1e-5)",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "The native port reproduces the x86 pipeline including the axis interpolation order and float32 rounding; per-sample original height output was not captured directly, and the terrain draw path remains separate.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -8306,7 +8686,9 @@
       "analysis/evidence/MCR-10-COURSE-CONTACT.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Uses `+0x3834` (`0.5f`) and `+0x383c` (`0.2f`) scaling in `FUN_00408590` / `FUN_0040a0a0`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -8334,7 +8716,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Lookup construction is not reproduced; the fourth word's broader semantic meaning is unknown.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Builds a 64\u00d764 face lookup by querying `FUN_0044c640` at regular positions, testing candidates, and writing compact face/cell records. A negative fourth signed face word enables its three edge-side checks.",
@@ -8360,7 +8744,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "It retains but does not directly dereference the mode pointer in this body. The dispatcher selector is captured for the requested C2 route; direct UI-event linkage and later callback effects remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selector UI helper; stores its record-array and mode pointers in helper fields `+0x16c8/+0x16cc` at VAs `0x44d78b\u20130x44d791`, then loads resource `0x8f` through `FUN_004297d0`.",
@@ -8388,7 +8774,9 @@
       "analysis/evidence/MCR-07-TRACK-INVENTORY.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Static read confirms each ordinary row's five distinct triples repeat identically in slots 5\u20139. `FUN_0041ac40` calls this getter with owner fields `+0x3054/+0x3058` and computes `row*10+slot`; `FUN_00419580`'s event path cycles ten positions before advancing the row. UI/race evidence maps Liga A through Liga G stages 1\u20135 in order to candidate IDs 0\u20134, 5\u20139, 10\u201314, 15\u201319, 20\u201324, 25\u201329, and 30\u201334 using complete post-confirmation DAT entry reads. A direct lookup return in run `20261106T035826Z-2790066` observed row 6, slot 0 returning candidate ID 30 for Liga G stage 1; other live row/slot values remain unsampled. The other two dwords and duplicated slots' purpose remain unresolved; see the MCR-07 selector evidence.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selector-table getter. Reads 12-byte triples from the ordinary table at VA `0x46cbb8` for rows 0\u20137, or from VA `0x46cf78` for row `-1`; the first dword yields the candidate resource ID.",
@@ -8414,7 +8802,9 @@
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED`",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "All 8 records verified against binary bytes at file offset `0x6c8b0`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/vehicle_attributes.cpp",
@@ -8447,7 +8837,9 @@
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for variant 8 of the eight picker rows only (IDs 274, 287, 261, 300, 313, 352, 326, 339). Those IDs match the renderer buffers and the isolated picker DAT read trace in MCR-06. The variant argument is inferred from that trace, and the `-1` default path is not compared.",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "The original has no visible bounds check; the C++ rejects out-of-range inputs as an explicit policy.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_vehicle_resource_map.hpp",
@@ -8477,7 +8869,9 @@
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED`",
      "implementation_status": "IMPLEMENTED",
+     "limitations": "All 8 binary64 bit patterns and UI normalization formulas verified against x86 disassembly.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/vehicle_attributes.cpp",
@@ -8506,7 +8900,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "The ignored local prefix file's eight start-map arrays at record offset `+0x2c0` are all zero. This is on-disk state, not a runtime snapshot of the coordinator at the C2 start.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Initializes and persists the user profile buffer: reads and writes a `0x1a54`-byte `WindowsDirectory\\AsphaltDuell.ini` file with eight `0x2e4`-byte records beginning at buffer offset `0x330` and a version dword at `0x1a50`.",
@@ -8540,7 +8936,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
+     "limitations": "Static control flow maps the corresponding ID-2 child event, if delivered through `WM 0x466`, to result 2; if `FUN_00450260` receives it, the direct selector call is skipped. The C2 run later reached selector 3 under the requested Zeitfahren route, but did not record this event/result edge or prove this exact dialog path.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Resource-139 consumer: selects ID 139 (8,757 bytes), reads it, sets up a 640\u00d7480 DirectDraw surface, passes its channel masks to `FUN_0043e6f0` and calls parser `FUN_0043f2b0` with one record; its single-player branch also handles a dialog result and conditionally calls `FUN_00418da0`.",
@@ -8566,7 +8964,9 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for conversions exercised by the generated lookup in run `20261105T042318Z-2116696`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The portable cast matches truncation toward zero for in-range values; the standalone helper's full calling and exceptional-value behavior is not reproduced.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/asphalt_duell_tile_renderer.cpp"
@@ -9416,5 +9816,109 @@
  },
  "recognized_addresses": 143,
  "recognized_function_links": 143,
+ "status_adjudications": {
+  "fn_00407ce0": {
+   "address": "0x00407ce0",
+   "adjudication": {
+    "adjudicated_status": "PARTIALLY_IMPLEMENTED",
+    "evidence": [
+     "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "docs/FUNCTION_MAP.md"
+    ],
+    "rationale": "One routine with two curated scopes: the MCR-04 row documents the model/variant resource lookup (+0xb00/+0xb04) while the MCR-09 row documents the attribute and reset-field initialization. The native side maps the static attribute table and start state but not the DAT resource-ID lookup, so PARTIALLY_IMPLEMENTED is the conservative effective status.",
+    "resolution": "different_scopes",
+    "unresolved": false
+   },
+   "effective_status": "PARTIALLY_IMPLEMENTED",
+   "resolved": true,
+   "rows": [
+    {
+     "fidelity": "NONE",
+     "row_index": 30,
+     "section": "Vehicle resources (MCR-04)",
+     "status": "ANALYZED"
+    },
+    {
+     "fidelity": "VERIFIED",
+     "row_index": 118,
+     "section": "Vehicle input and update (MCR-09)",
+     "status": "PARTIALLY_IMPLEMENTED"
+    }
+   ],
+   "statuses": [
+    "ANALYZED",
+    "PARTIALLY_IMPLEMENTED"
+   ]
+  },
+  "fn_00413320": {
+   "address": "0x00413320",
+   "adjudication": {
+    "adjudicated_status": "IMPLEMENTED",
+    "evidence": [
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+     "src/simulation/original_physics.cpp"
+    ],
+    "rationale": "The MCR-07 row read the slot walk as generic 12-descriptor collection; the later MCR-09/MCR-10 evidence identifies the same 0x13c-byte slots as the per-wheel smoke/dust pool. The native OriginalSmokePool::wheel_trail_puffs reproduces the newest-to-oldest walk, the lifetime<0 stop and the returned slots, and c3/c8 captures verify the ordered ribbon connectivity. The MCR-07 consumer FUN_00424c70 is a separate unreconstructed caller.",
+    "resolution": "superseded",
+    "unresolved": false
+   },
+   "effective_status": "IMPLEMENTED",
+   "resolved": true,
+   "rows": [
+    {
+     "fidelity": "NONE",
+     "row_index": 97,
+     "section": "MCR-07 scene submission and course-face consumers",
+     "status": "ANALYZED"
+    },
+    {
+     "fidelity": "VERIFIED",
+     "row_index": 125,
+     "section": "Vehicle input and update (MCR-09)",
+     "status": "IMPLEMENTED"
+    }
+   ],
+   "statuses": [
+    "ANALYZED",
+    "IMPLEMENTED"
+   ]
+  },
+  "fn_004142e0": {
+   "address": "0x004142e0",
+   "adjudication": {
+    "adjudicated_status": "PARTIALLY_IMPLEMENTED",
+    "evidence": [
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "src/render/native_scanline.cpp",
+     "docs/FUNCTION_MAP.md"
+    ],
+    "rationale": "Both rows describe the same textured software scanline rasterizer. The MCR-07 row's ANALYZED/none status predates the MCR-05/06 native_scanline reconstruction and only records the static call path. The MCR-05/06 row is the accurate current scope: the address rule and A1 course-run mask are integrated, while per-face lighting, quad coverage and final pixels remain unverified.",
+    "resolution": "outdated_entry",
+    "unresolved": false
+   },
+   "effective_status": "PARTIALLY_IMPLEMENTED",
+   "resolved": true,
+   "rows": [
+    {
+     "fidelity": "NONE",
+     "row_index": 36,
+     "section": "Vehicle rendering (MCR-05/06)",
+     "status": "PARTIALLY_IMPLEMENTED"
+    },
+    {
+     "fidelity": "NONE",
+     "row_index": 98,
+     "section": "MCR-07 scene submission and course-face consumers",
+     "status": "ANALYZED"
+    }
+   ],
+   "statuses": [
+    "ANALYZED",
+    "PARTIALLY_IMPLEMENTED"
+   ]
+  }
+ },
  "unrecognized_addresses": []
 }

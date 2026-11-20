@@ -251,6 +251,12 @@ class FixtureInventory:
 | `FUN_00404040` (`0x4040`) | Address in a gap. | `ANALYZED` | none | `NONE` | Gap. | A |
 """
 
+    def function_map_with_conflict(self) -> str:
+        return self.function_map() + (
+            "| `FUN_00401000` (`0x1000`) | Duplicate row for the same routine. | "
+            "`ANALYZED` | none | `NONE` | Conflict fixture. | A |\n"
+        )
+
     def manual(self) -> dict:
         return {
             "schema_version": "1.0.0",
@@ -416,6 +422,16 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(
             coverage["metrics"]["whole_executable"]["verified_any"]["count"], 2
         )
+        bands = coverage["metrics"]["whole_executable"]["fidelity_bands"]
+        self.assertEqual(bands["direct_bounded_or_runtime"]["count"], 2)
+        self.assertEqual(bands["indirect_only"]["count"], 0)
+        self.assertEqual(bands["strong_equivalence"]["count"], 0)
+        self.assertEqual(bands["known_divergence"]["count"], 0)
+        self.assertEqual(bands["verified_any"]["count"], 2)
+        self.assertIn(
+            "not a claim of whole-routine",
+            coverage["metrics"]["whole_executable"]["verified_any"]["meaning"],
+        )
 
     def test_generated_outputs_are_deterministic(self):
         out_a, _ = self._build("det-a")
@@ -447,6 +463,245 @@ class AuditTests(unittest.TestCase):
         reconciliation["function_map_unique_addresses"] = 999
         errors = audit.validate(inv, classification, reconciliation, preservation)
         self.assertTrue(any("does not reconcile" in error for error in errors))
+
+
+class StatusAdjudicationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.inventory_dir = os.path.join(self.tmp, "inventory")
+        os.makedirs(self.inventory_dir)
+        self.fixture = FixtureInventory(self.inventory_dir)
+        self.map_path = os.path.join(self.tmp, "FUNCTION_MAP.md")
+        with open(self.map_path, "w", encoding="utf-8") as fh:
+            fh.write(self.fixture.function_map_with_conflict())
+        self.manual_path = os.path.join(self.tmp, "manual.json")
+        self.manual = self.fixture.manual()
+
+    def _write_manual(self):
+        with open(self.manual_path, "w", encoding="utf-8") as fh:
+            json.dump(self.manual, fh)
+
+    def test_conflict_without_adjudication_is_rejected(self):
+        self._write_manual()
+        with self.assertRaises(SystemExit) as raised:
+            audit.compute_audit(
+                self.inventory_dir, self.map_path, self.manual_path, []
+            )
+        message = str(raised.exception)
+        self.assertIn("0x00401000", message)
+        self.assertIn("no status adjudication", message)
+
+    def test_adjudication_prevents_optimistic_status_selection(self):
+        self.manual["status_adjudications"] = {
+            "0x00401000": {
+                "adjudicated_status": "ANALYZED",
+                "resolution": "different_scopes",
+                "unresolved": False,
+                "rationale": "The duplicate row covers only the parsed helper.",
+                "evidence": ["synthetic evidence"],
+            }
+        }
+        self._write_manual()
+        out = os.path.join(self.tmp, "out")
+        result = audit.build(
+            self.inventory_dir, self.map_path, self.manual_path, out, []
+        )
+        reconciliation = result["reconciliation"]
+        self.assertEqual(len(reconciliation["conflicting_statuses"]), 1)
+        conflict = reconciliation["conflicting_statuses"][0]
+        self.assertTrue(conflict["resolved"])
+        self.assertEqual(conflict["effective_status"], "ANALYZED")
+        entry = {
+            item["id"]: item for item in result["preservation"]["entries"]
+        }["fn_00401000"]
+        # The naive strongest-status rule would have chosen
+        # PARTIALLY_IMPLEMENTED; the adjudication must win.
+        self.assertEqual(entry["implementation"], "not_implemented")
+        self.assertTrue(
+            any(
+                "adjudicated" in divergence
+                for divergence in entry["known_divergences"]
+            )
+        )
+
+    def test_unresolved_conflict_uses_conservative_status(self):
+        self.manual["status_adjudications"] = {
+            "0x00401000": {
+                "adjudicated_status": "ANALYZED",
+                "resolution": "unresolved_conflict",
+                "unresolved": True,
+                "rationale": "Existing evidence cannot decide between the scopes.",
+                "evidence": ["synthetic evidence"],
+            }
+        }
+        self._write_manual()
+        result = audit.build(
+            self.inventory_dir,
+            self.map_path,
+            self.manual_path,
+            os.path.join(self.tmp, "out-unresolved"),
+            [],
+        )
+        entry = {
+            item["id"]: item for item in result["preservation"]["entries"]
+        }["fn_00401000"]
+        self.assertEqual(entry["implementation"], "not_implemented")
+        self.assertTrue(
+            any(
+                divergence.startswith("UNRESOLVED")
+                for divergence in entry["known_divergences"]
+            )
+        )
+
+    def test_unresolved_conflict_must_use_conservative_status(self):
+        self.manual["status_adjudications"] = {
+            "0x00401000": {
+                "adjudicated_status": "PARTIALLY_IMPLEMENTED",
+                "resolution": "unresolved_conflict",
+                "unresolved": True,
+                "rationale": "Existing evidence cannot decide between the scopes.",
+                "evidence": ["synthetic evidence"],
+            }
+        }
+        self._write_manual()
+        with self.assertRaises(SystemExit) as raised:
+            audit.compute_audit(
+                self.inventory_dir, self.map_path, self.manual_path, []
+            )
+        self.assertIn("must use the conservative status", str(raised.exception))
+
+    def test_adjudication_cannot_exceed_curated_rows(self):
+        self.manual["status_adjudications"] = {
+            "0x00401000": {
+                "adjudicated_status": "IMPLEMENTED",
+                "resolution": "different_scopes",
+                "unresolved": False,
+                "rationale": "Synthetic attempt to inflate the status.",
+                "evidence": ["synthetic evidence"],
+            }
+        }
+        self._write_manual()
+        with self.assertRaises(SystemExit) as raised:
+            audit.compute_audit(
+                self.inventory_dir, self.map_path, self.manual_path, []
+            )
+        self.assertIn("must not inflate", str(raised.exception))
+
+
+class GeneratedArtifactTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.inventory_dir = os.path.join(self.tmp, "inventory")
+        os.makedirs(self.inventory_dir)
+        self.fixture = FixtureInventory(self.inventory_dir)
+        self.map_path = os.path.join(self.tmp, "FUNCTION_MAP.md")
+        self.map_text = self.fixture.function_map()
+        with open(self.map_path, "w", encoding="utf-8") as fh:
+            fh.write(self.map_text)
+        self.manual_path = os.path.join(self.tmp, "manual.json")
+        with open(self.manual_path, "w", encoding="utf-8") as fh:
+            json.dump(self.fixture.manual(), fh)
+        self.out = os.path.join(self.tmp, "out")
+        audit.build(
+            self.inventory_dir, self.map_path, self.manual_path, self.out, []
+        )
+
+    def check(self):
+        _, errors = audit.check_generated(
+            self.inventory_dir, self.map_path, self.manual_path, self.out, []
+        )
+        return errors
+
+    def test_fresh_artifacts_pass(self):
+        self.assertEqual(self.check(), [])
+        for name in audit.GENERATED_ARTIFACTS:
+            self.assertTrue(os.path.exists(os.path.join(self.out, name)))
+
+    def test_changed_function_map_invalidates_artifacts(self):
+        with open(self.map_path, "w", encoding="utf-8") as fh:
+            fh.write(
+                self.map_text.replace(
+                    "| `FUN_00401020` (`0x1020`) | Contact probe. | `ANALYZED`",
+                    "| `FUN_00401020` (`0x1020`) | Contact probe. | "
+                    "`PARTIALLY_IMPLEMENTED`",
+                )
+            )
+        errors = self.check()
+        self.assertTrue(any("reconciliation.json" in error for error in errors))
+        self.assertTrue(any("stale generated artifact" in error for error in errors))
+        # Regeneration restores consistency.
+        audit.build(
+            self.inventory_dir, self.map_path, self.manual_path, self.out, []
+        )
+        self.assertEqual(self.check(), [])
+
+    def test_changed_manual_review_invalidates_artifacts(self):
+        manual = self.fixture.manual()
+        manual["classification_overrides"]["fn_00403000"] = {
+            "primary_category": "platform_integration",
+            "confidence": "high",
+            "subsystem_tags": ["windowing"],
+            "rationale": "regression-test override",
+        }
+        with open(self.manual_path, "w", encoding="utf-8") as fh:
+            json.dump(manual, fh)
+        errors = self.check()
+        self.assertTrue(any("classification.json" in error for error in errors))
+        audit.build(
+            self.inventory_dir, self.map_path, self.manual_path, self.out, []
+        )
+        self.assertEqual(self.check(), [])
+
+    def test_missing_and_hand_edited_markdown_are_reported(self):
+        classification = os.path.join(self.out, "classification.json")
+        with open(classification, "r", encoding="utf-8") as fh:
+            original = fh.read()
+        os.remove(classification)
+        self.assertTrue(
+            any("missing generated artifact" in error for error in self.check())
+        )
+        with open(classification, "w", encoding="utf-8") as fh:
+            fh.write(original)
+
+        summary = os.path.join(self.out, "COVERAGE-SUMMARY.md")
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write("\nhand edit\n")
+        errors = self.check()
+        self.assertTrue(
+            any("COVERAGE-SUMMARY.md" in error for error in errors)
+        )
+
+    def test_check_mode_does_not_modify_artifacts(self):
+        before = {}
+        for name in audit.GENERATED_ARTIFACTS:
+            path = os.path.join(self.out, name)
+            with open(path, "rb") as fh:
+                before[name] = (fh.read(), os.stat(path).st_mtime_ns)
+        self.assertEqual(self.check(), [])
+        for name in audit.GENERATED_ARTIFACTS:
+            path = os.path.join(self.out, name)
+            with open(path, "rb") as fh:
+                content = fh.read()
+            self.assertEqual(content, before[name][0])
+            self.assertEqual(os.stat(path).st_mtime_ns, before[name][1])
+
+    def test_check_is_independent_of_working_directory(self):
+        # Relative native-path existence must resolve against the repository,
+        # not the process CWD; otherwise CTest would see different artifacts.
+        old = os.getcwd()
+        try:
+            os.chdir(audit.REPO_ROOT)
+            audit.build(
+                self.inventory_dir,
+                self.map_path,
+                self.manual_path,
+                self.out,
+                [],
+            )
+            os.chdir(self.tmp)
+            self.assertEqual(self.check(), [])
+        finally:
+            os.chdir(old)
 
 
 if __name__ == "__main__":

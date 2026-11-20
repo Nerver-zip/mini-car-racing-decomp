@@ -945,7 +945,7 @@
    "id": "fn_00407ce0",
    "implementation": "partial",
    "known_divergences": [
-    "FUNCTION_MAP rows disagree on implementation status: ANALYZED, PARTIALLY_IMPLEMENTED"
+    "FUNCTION_MAP status conflict adjudicated as different_scopes -> PARTIALLY_IMPLEMENTED (Vehicle resources (MCR-04): ANALYZED; Vehicle input and update (MCR-09): PARTIALLY_IMPLEMENTED)"
    ],
    "mapped_in_function_map": true,
    "name": "FUN_00407ce0",
@@ -2154,7 +2154,7 @@
    "id": "fn_00413320",
    "implementation": "implemented",
    "known_divergences": [
-    "FUNCTION_MAP rows disagree on implementation status: ANALYZED, IMPLEMENTED"
+    "FUNCTION_MAP status conflict adjudicated as superseded -> IMPLEMENTED (MCR-07 scene submission and course-face consumers: ANALYZED; Vehicle input and update (MCR-09): IMPLEMENTED)"
    ],
    "mapped_in_function_map": true,
    "name": "FUN_00413320",
@@ -2383,7 +2383,7 @@
    "id": "fn_004142e0",
    "implementation": "partial",
    "known_divergences": [
-    "FUNCTION_MAP rows disagree on implementation status: ANALYZED, PARTIALLY_IMPLEMENTED"
+    "FUNCTION_MAP status conflict adjudicated as outdated_entry -> PARTIALLY_IMPLEMENTED (Vehicle rendering (MCR-05/06): PARTIALLY_IMPLEMENTED; MCR-07 scene submission and course-face consumers: ANALYZED)"
    ],
    "mapped_in_function_map": true,
    "name": "FUN_004142e0",
