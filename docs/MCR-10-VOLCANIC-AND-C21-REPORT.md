@@ -28,7 +28,7 @@ Raw captures remain under the ignored `analysis/raw/qa-harness/`.
 | Course-27 volcanic surface rule | **Verified** | The original does switch `surface_index` to 1 on the flagged volcanic face; the missing original rule was the theme-9 off-road periodic effect at `0x408883..0x40897c`. Course-27 official compare now MATCHes all 1,184 ticks with peak raw pose `6.9e-6`. |
 | Course-21 disappearing car | **Verified as original behavior** | The original frames show the same progressive body occlusion at the aligned ticks; native exact-tick frames match the original counts and MAE. No renderer change was justified. |
 | No regression in verified off-road behavior | **Verified** | Course-8/course-23 class-1 off-road captures still MATCH; the new effect is gated on `surface_index != 0 && theme == 9`. |
-| Official compares still MATCH | **Verified** | Course-27 and course-21 rechecks have no first divergence; all retained battery fixtures re-compared MATCH except the pre-existing `c4-bounce` tick-2803 residual, which is byte-identical to its pre-change report (listed below). |
+| Official compares still MATCH | **Verified** | Course-27 and course-21 rechecks have no first divergence; 27 of 28 re-compared battery fixtures MATCH, the exception being the pre-existing `c4-bounce` tick-2803 residual that is byte-identical to its pre-change report. The heavy 140-frame `c4-shadow-bounce-dense` capture was not rerun; the change is theme-9-gated and its theme-4 sibling captures MATCH. |
 | Evidence, tests, docs | **Verified** | Evidence notes, focused unit tests, `HANDOFF`/`FUNCTION_MAP` updates and this report. |
 | PR #13 remains Draft | **Verified** | `gh pr view 13` reports `isDraft: true`, `state: OPEN`, no merge performed. |
 
@@ -178,11 +178,14 @@ stay in the `1e-6..1e-5` band unless noted.
 | Theme 9 (new rule) | `c27-volcanic-ground` (1,184) — MATCH; `c30-lava-trap` (1,599, theme 9 but no flagged off-road window) — MATCH |
 | Course 21 | `c21-disappear-end` (4,134) and `c21-ice-slide` (1,974) — MATCH |
 
-The retained `c4-shadow-bounce-dense` 140-frame run is listed separately
-because its capture is slow; its result is recorded in the session log and
-the evidence note. `c4-bounce` and the two pre-green `false-start-*` captures
-are the known open/not-in-battery cases documented before this goal; neither
-was changed by this work.
+The retained `c4-shadow-bounce-dense` 140-frame capture was **not rerun**
+because its trimmed per-tick replay path is very slow. Its retained pre-change
+report (MATCH, 140 frames, mean MAE `0.1972`) remains the renderer reference,
+and the post-change `c4-shadow-bounce` (1,456 ticks) and `c4-ramp-jump`
+(1,398 ticks) runs MATCH; the only physics delta in this change is gated to
+course theme 9, while course 4 is theme 4. `c4-bounce` and the two pre-green
+`false-start-*` captures are the known open/not-in-battery cases documented
+before this goal; neither was changed by this work.
 
 Local suites at the final tree: `ctest --preset dev` 47/47,
 `ctest --preset core` 43/43, `python3 analysis/scripts/check_docs.py` passes,
