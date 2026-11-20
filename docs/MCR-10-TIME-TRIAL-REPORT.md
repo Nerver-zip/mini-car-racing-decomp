@@ -17,6 +17,12 @@ Detail and function/RVA evidence: [race lifecycle](../analysis/evidence/MCR-10-R
 [vehicle physics](../analysis/evidence/MCR-10-VEHICLE-PHYSICS.md). Raw captures live
 under the ignored `analysis/raw/qa-harness/`.
 
+> **Dated status table.** The table below records the 2026-11-18 goal
+> boundary. It is deliberately kept as history; several rows were superseded
+> by later work, listed under [Post-report updates](#post-report-updates-2026-11-1920).
+> For the current head, use [MCR-10-HISTORY.md](MCR-10-HISTORY.md) and
+> [HANDOFF.md](HANDOFF.md).
+
 ## Status by outcome
 
 Classification follows GOAL.md section 14. "Original comparison" means an
@@ -43,6 +49,26 @@ within tolerance unless noted).
 | Race timer / completion | **Partially verified** | Timer format `mm:ss:cc` from the original time table, lap/finish bookkeeping and finish control lock implemented; lap total observed as 1 in the original runtime (shim read); a planner-routed one-lap original capture confirms the finish (lap timer freeze), the 61-tick control lock and the post-finish braking term (150-tick speed series to 4 decimals). The planner-routed lap now matches the original over all 3468 ticks (position <= 8e-7, speed <= 3e-7, finish at the same tick) after fixing the yaw-snap constants, unwrapped-yaw truncation and the finish-lock control zeroing. |
 | HUD | **Partially implemented** | Layout fitted to measured bounding boxes of one original screenshot; placeholder font, no status bar. |
 | Reproducible differential QA | **Delivered** | New scenarios (`wall_hit`, `false_start_long`) and ad-hoc scenario files; stale cached replays regenerate when barrier parameters change. |
+
+## Post-report updates (2026-11-19/20)
+
+These results post-date the table above and supersede its status only for the
+named item. They are current at code head `18486d2` when re-checked; the
+2026-11-18 rows remain the dated report.
+
+| Item | Current status | Later evidence |
+| --- | --- | --- |
+| Multilayer/ramp, cases 4/5 | **Verified** | Course-4 ramp + booster jump, 1,398-tick official `compare` MATCH; full flight, landing and 510 post-touchdown ticks (`MCR-10-COURSE-4-RAMP-JUMP.md`). |
+| Layer handling, full round trip | **Verified** | Course-10 bridge, 6,450 ticks MATCH; current peak raw pose `7.1e-6` (the earlier `1.1e-4` is dated). |
+| Drifting wheel effects / light smoke | **Verified** (not merely partial) | `FUN_0040b460`/`FUN_00413060`/`FUN_00413220`, 12-slot ring, ribbon compositor and `FUN_00423c50` order; `c3` MAE `0.675 -> 0.245`, `c8` `0.773 -> 0.155` (`MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md`). |
+| Body drift lean and wheel anchors | **Verified** (bounded) | Signed `lat_accel` for `FUN_0040b9c0`; `0x45c61c = 1/256` recenter fix; wheel spokes and LCG fade remain bounded residuals. |
+| Airborne body/shadow render | **Verified placement / bounded edge** | `*119.0` body shift removed; `v118` sun rule; apex diff 5248 → 55 px; D-10 remains. |
+| Minimap | **Partially implemented; marker now drawn** | Fitted world-to-minimap marker implemented after the report; not pixel-compared. |
+| HUD | **Partially implemented; digits and `BZ:` decoded** | Resources 198–217 and 252 decoded (`formats/ASPHALT-DUELL-HUD-SPRITE.md`); `LAP`, colons, status bar and banners remain placeholders/undrawn. |
+| Explosion | **Approximation, renderer not located** | Frame-fitted 2D overlay; the earlier `FUN_0040c840`/`FUN_0040d380` candidates were wrong. |
+| Off-road themes | **Class 1 and theme-9 verified** | Courses 8/23 class 1; course-27 theme-9 volcanic rule (`MCR-10-VOLCANIC-SURFACE.md`); snow/water remain unmeasured. |
+| Course-4 bounce | **Partially verified (pre-death)** | `[0,2801]` matches; tick 2803 is deferred post-death/dead-car physics (`MCR-10-COURSE-4-BOUNCE.md`). |
+| Course-21 disappearance | **Original behavior** | Aligned frames; no renderer change (`MCR-10-C21-DISAPPEARANCE.md`). |
 
 ## Reproduce
 
@@ -73,6 +99,10 @@ python3 analysis/scripts/mcr_qa_harness.py compare \
 ```
 
 ## Limitations and unresolved questions
+
+These bullets are the **2026-11-18** limitations. Read them with the
+[post-report updates](#post-report-updates-2026-11-1920); for example the smoke
+and HUD statements below were superseded by later evidence.
 
 - Glue is verified on one record; the one-lap match was measured with a local per-tick script, not the official `compare` report.
 - The in-game name of the type-2 hazard (a red star patch, 20 damage) and of type 5, off-road class 2 are unverified and upgrade levels other than the Time Trial setting are formula-only (not reachable in the mode); the Time Trial lap total was observed as 1 on course 0 only.

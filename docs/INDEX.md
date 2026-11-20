@@ -40,6 +40,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
+| [MCR-10-HISTORY.md](MCR-10-HISTORY.md) | Reconstructed MCR-10 history from the merged MCR-09 baseline to code head `18486d2`: phase chronology, corrections, preserved visual evidence and current limits. |
 | [ROADMAP.md](ROADMAP.md) | Milestone status and exit gates (current). |
 | [COMPARISON.md](COMPARISON.md#mcr-09-drivable-a1-simulation) | Current A1 driving and scene comparison boundary; includes earlier vehicle and course baselines. |
 

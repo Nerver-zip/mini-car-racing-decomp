@@ -20,6 +20,10 @@ The previous baseline state is recorded below ("Interrupted goal status", dated
 2026-11-18, course-4 ramp + booster jump parity — GOAL old §7 cases 4/5
 **Verified**) and in the current section-14 table.
 
+The complete phase chronology, preserved screenshots and superseded-claim
+register are in [MCR-10-HISTORY.md](MCR-10-HISTORY.md). Historical results in
+this handoff are dated; current-state claims refer to code head `18486d2`; the later documentation commit does not change code.
+
 ## Canonical reference
 
 Asphalt Duell only, hash-pinned:
@@ -37,6 +41,12 @@ done in two stages: an earlier Gemini session (start grid, QA integration, count
 start/respawn, barrier damage) and a Claude `/goal` run ("continue from where gemini
 stopped") that ended at the 5-hour limit at 12:38 UTC. Last verified locally: dev 47/47,
 core 43/43 tests. Per-outcome detail: [Time Trial report](MCR-10-TIME-TRIAL-REPORT.md).
+
+This section is a **dated snapshot at `b66fafe`**. Several items it lists as
+open were closed after it was written (course-4 ramp/jump, drift smoke,
+airborne body/shadow, drift lean, volcanic off-road). Read the current-state
+sections below and [MCR-10-HISTORY.md](MCR-10-HISTORY.md) for the later status;
+do not quote this snapshot as current without checking the commit.
 
 **GOAL.md section 14 vs. state** (V = verified against original captures):
 
@@ -79,9 +89,9 @@ visible (the QA frames are pre-HUD) or REA tracing of the render path.
 4. Cross-course/model verification of the Time Trial session (lap total, courses/rows beyond those captured); glue on a second record.
 5. Visuals: explosion renderer, `LAP`/colon sprites, status bar, banner mapping (needs a HUD-visible original capture), minimap marker compare, and the bounded airborne shadow-edge residual at mid-flight negative pitch (D-10; original quad up to ~14 px taller, cause suspected in the separate shadow-mesh bounds path, unverified).
 6. Unmodelled mine/control-malfunction status (kinds 0-2; unreachable from course records, spawn sources untraced).
-7. Deliverables not yet produced: visual before/after comparisons, per-attribute runtime-consumer account, manual test commands for the owner, PR/draft state check.
+7. ~~Deliverables not yet produced: visual before/after comparisons, per-attribute runtime-consumer account, manual test commands for the owner, PR/draft state check.~~ **Superseded 2026-11-20:** the PR gallery now carries before/after triptychs and start-grid pairs, manual commands are in [MCR-10-HISTORY.md](MCR-10-HISTORY.md#validation-at-the-current-head) and the MCR-10 reports, and PR #13 is still Draft/OPEN.
 
-**Suggested next step.** Drop the unsatisfiable stop condition. Re-scope the goal to item 1
+**Suggested next step (at `b66fafe`).** Drop the unsatisfiable stop condition. Re-scope the goal to item 1
 (the stated hard blocker), then item 2, and treat the visual items as a separate
 approved-capture task.
 
@@ -451,42 +461,33 @@ approved-capture task.
 
 ## Next implementation milestone
 
-The MCR-09 follow-up is in Draft pending the owner's manual test on Arch Linux
-with the Intel Iris Xe. The Release geometry-coherence fixture checks straight
-acceleration, both turn directions, steering release, a sustained turn and
-reset. The renderer regression alternates poses with shadow both disabled and
-enabled. The canonical DAT test exercises the traced per-face normal gate and
-average-depth painter at nine stationary headings from 0° through 360°; it
-counts only wheel groups that own at least 40 logical pixels, and the 90° and
-270° samples require one substantial group per axle. A separate 1,086-tick
-native circle reaches 360.025° but leaves the A1 road. The old 20° three-group
-result came from treating raw DAT byte +31 as a runtime marker; the corrected
-marker restores the body, and the native sweep now has at most two substantial
-wheel regions. At end-on 45° and 225°, each group still owns a few pixels;
-the zoomed native crops show no complete tire discs, but no matched original
-end-on image is available. The owner-mask heuristic does not establish
-actual-game visibility. The original side capture follows a separate 40-second Up+Left
-input and has no matching heading or camera sample. The cropped comparison
-shows differences in body silhouette, scale, perspective, shading, shadow and
-detail. No fixed-position original 360° capture exists. The A1 visibility mask
-clips the wheels at one 80.08° off-road sample. A
-Release A/B comparison measured
-full-clear/direct-write means of 17.51/17.74 and 17.34/17.27 ms per frame in
-Xvfb's virtual X11 window
-at 640×460/1280×800, and 5.93/5.33 and 5.38/5.48 ms in Iris Xe offscreen
-OpenGL. The virtual-window run uses llvmpipe and a 60 Hz fallback; neither path
-measures the owner's physical display or keyboard response. Three bounded
-original-runtime attempts returned no live driver or camera values; keep
-movement coefficients explicitly inferred. The maximum-steer full-turn replay
-is a wheel-visibility diagnostic and leaves the A1 road, so curve following
-remains part of the owner's review. The owner should run the Release
-build for 60–120 seconds and visually review tire visibility, both turns,
-steering release, reverse, camera following, shadow attachment and reset before
-recommending merge. MCR-10 owns ground contact, barriers, collision, lap and
-race rules. MCR-08 remains complete for its static A1 scope; original per-face
-lighting, visibility and full-frame parity remain open. See
-[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11)
-and [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md).
+MCR-10 remains **Draft** (PR #13, `mcr-10a-dynamics-foundation`, head
+`18486d2`, plus a documentation-only commit) and is the active milestone. MCR-09 is merged as PR #12; its
+owner-review notes remain in [MCR-09 evidence](../analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md)
+and are not the current gate.
+
+Next work, in priority order:
+
+1. Close the remaining physics residuals: the course-24 reverse-phase drift
+   from tick 223 and the course-4 bounce post-death window from tick 2803
+   (dead-car physics), plus the off-map background repetition in that window.
+2. Extend collision coverage beyond barriers: obstacles, high speed and
+   height-aware cases.
+3. Reduce the visual approximations: explosion renderer, lamp sprite,
+   `LAP`/colon sprites, status bar, banner mapping, minimap marker pixel
+   compare, and the D-10 mid-flight shadow-edge residual.
+4. Extend cross-course/model captures: Time Trial lap total beyond course 0,
+   glue on a second record, second model/variant for the course-4 jump,
+   theme-1/9 dust kinds, and snow/water off-road tables.
+5. Keep the dated, cumulative record in [MCR-10-HISTORY.md](MCR-10-HISTORY.md)
+   and the PR description additive; do not replace earlier evidence with a
+   newer screenshot.
+
+The owner manual test remains: run the Release live-drive build for 60–120
+seconds and review tire visibility, both turns, steering release, reverse,
+camera following, shadow attachment and reset. The MCR-09 static A1 scope and
+its unresolved per-face lighting/full-frame parity remain historical; see
+[MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md#a1-course-visibility-and-ground-footprint-2026-11-11).
 
 ## Open questions
 
@@ -524,6 +525,18 @@ build/dev/mcr_race_viewer --drive --course 4 --model 2 --variant 8
 python3 analysis/scripts/mcr_qa_harness.py compare \
   --original-run analysis/raw/qa-harness/c4-ramp-jump/original \
   --out-dir analysis/raw/qa-harness/c4-ramp-jump/compare-recheck
+# current-head focused rechecks (no Wine re-run):
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --original-run analysis/raw/qa-harness/c3-drift-lean/original \
+  --out-dir analysis/raw/qa-harness/c3-drift-lean/compare-final
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --original-run analysis/raw/qa-harness/bridge-c10 \
+  --out-dir analysis/raw/qa-harness/bridge-c10/compare-final
+python3 analysis/scripts/mcr_qa_harness.py compare \
+  --original-run analysis/raw/qa-harness/c27-volcanic-ground/original \
+  --out-dir analysis/raw/qa-harness/c27-volcanic-ground/compare-final
+# full phase chronology and preserved screenshots:
+# docs/MCR-10-HISTORY.md
 build/dev/mcr_race_viewer --drive --record-original-trace /tmp/a1-original-drive.mcrtrace
 build/dev/mcr_race_viewer --drive --original-drive-replay /tmp/a1-original-drive.mcrtrace
 build/dev/mcr_race_viewer --drive --original-drive-live-replay /tmp/a1-original-drive.mcrtrace

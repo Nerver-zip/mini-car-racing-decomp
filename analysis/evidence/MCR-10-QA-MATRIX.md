@@ -1,6 +1,6 @@
 ---
 title: "MCR-10 Original Race Fidelity QA Matrix"
-summary: "Current independent status of start, camera, driving, contact, collision, shadow, skid, and active replay fidelity gates."
+summary: "Current 2026-11-20 gate summary for start, camera, driving, contact, collision, shadow, skid and active replay fidelity, followed by the dated 2026-11-14 review and its successive addenda as historical record."
 category: evidence
 status: current
 tags:
@@ -23,6 +23,37 @@ call with descriptor 1 for driver row 0. GDB stopped before the post-seed and
 first-update markers; the trace and its limits are documented in
 [start-grid QA](MCR-10-START-GRID-QA.md#authorized-c2-seed-boundary-runtime-trace-2026-11-16).
 Earlier display/process-discovery failures are historical attempts.
+
+## Current gate summary (2026-11-20, code head `18486d2`)
+
+This table reconciles the dated sections below with the later MCR-10 work. It
+is the current gate summary; the tables under "Gate results as of 2026-11-14"
+and the successive addenda are the historical review record. Full chronology:
+[MCR-10-HISTORY.md](../../docs/MCR-10-HISTORY.md).
+
+| Gate | Current status | Evidence and boundary |
+| --- | --- | --- |
+| Start slot, seed pose, extent, camera origin, seed contact | **PASS (bounded)** | 35/35 courses, rows 0–7; max position `4.95e-9`, yaw `4.75e-9`; image framing 97.3%–100% exact in the grid window (including HUD/car; not frame-locked). |
+| Body/wheel vertex projection | **PASS (bounded)** | `compare_mcr10_body_captures.py` 15/15; `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013 px`. |
+| General driving, steering, grip | **PARTIALLY VERIFIED; general parity UNVERIFIED** | Closed-loop scenarios MATCH; one seeded Up+Left window still has 22/22 grip disagreement and `0.2873 rad` heading RMSE. |
+| Barrier collision | **VERIFIED (bounded)** | Course-0 `wall_hit` capture MATCH; model-derived ellipse, damage, no extra wall drag. Course 24 exercises the boundary but its tick-283 graze is `3e-5` inside the ellipse (reverse-phase drift). Obstacles, high speed and height-aware cases remain unverified. |
+| Multilayer, ramp, jump, ground contact | **VERIFIED (bounded)** | Course-10 round trip 6,450 ticks; course-4 ramp + booster jump 1,398 ticks; course-24 hop 360 ticks. Per-wheel ground heights and other models unverified. |
+| Course-4 bounce | **PARTIALLY VERIFIED** | Pre-death `[0,2801]` MATCH; tick 2803 is deferred post-death/dead-car physics; off-map background math untraced. |
+| Dynamic shadows | **VERIFIED (bounded)** | Canonical A1 539-px mask; 8 models; 44 start-grid pairs; airborne `v118` rule and body anchor (apex diff 5248 → 55 px). D-10 mid-flight edge residual remains. |
+| Skids, smoke, dust | **VERIFIED (bounded); residuals** | c3 MAE `0.675 -> 0.245`, c8 `0.773 -> 0.155`; pass order and `1/256` anchors. Private-LCG fade phase, wheel spokes and theme-1/9 dust kinds remain. |
+| Countdown, false start, damage, respawn, finish | **VERIFIED (bounded)** | Course 0 row 2; all 35 courses reproduce false start; one-lap 3,468 ticks MATCH. Explosion/lamp visuals remain approximations. |
+| Hazards, boosters, off-road | **VERIFIED per record** | Oil, glue, type 2, type 5, green/red boosters, class-1 off-road, theme-9 volcanic. Snow/water themes and mines unmeasured. |
+| Minimap, timer, HUD | **PARTIALLY IMPLEMENTED** | Timer/lap/finish verified; minimap outline + fitted marker; digits 198–217 and `BZ:` 252 decoded; `LAP`, colons, status bar and banners remain placeholders/undrawn. |
+| Active `--drive` state and replay | **PASS (bounded native contract)** | Determinism, reset, collision, skid, contact and replay tests; not original-game parity. |
+| Explicit `--legacy-drive` | **FAIL (visual/replay state mismatch)** | Unchanged from the 2026-11-14 review. |
+
+Focused rechecks at `18486d2` (official `compare`, no Wine re-run):
+`c4-ramp-jump` 1,398 ticks MATCH (peak raw pos `7.4e-6`), `c3-drift-lean`
+1,134 MATCH (mean MAE `0.2458`), `bridge-c10` 6,450 MATCH (peak raw pose
+`7.1e-6`), `c27-volcanic-ground` 1,184 MATCH (peak raw pose `6.9e-6`), and
+`c8-offroad-dust` 1,737 MATCH. Known unchanged exceptions: `c4-bounce`
+diverges at tick 2803 (deferred post-death) and the pre-green `false-start-*`
+captures diverge after the destruction tick.
 
 ## Independent QA re-review (2026-11-14; pre-C2 capture)
 
@@ -77,7 +108,10 @@ viewer; keep output under ignored `analysis/raw/`:
 timeout 90s xvfb-run -a -s "-screen 0 1400x900x24 +extension GLX +render -noreset -nolisten tcp" env LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11 build/dev/mcr_race_viewer --drive --original-drive-replay analysis/evidence/MCR-10-PR-COUNTERSTEER.mcrtrace --size 640 460 --drive-diagnostics --drive-diagnostic-trace analysis/raw/mcr10-pr-evidence-20261114-current/countersteer-captured.csv --drive-capture-at 30 analysis/raw/mcr10-pr-evidence-20261114-current/countersteer-tick030.ppm --drive-capture-at 120 analysis/raw/mcr10-pr-evidence-20261114-current/countersteer-tick120.ppm --drive-capture-at 240 analysis/raw/mcr10-pr-evidence-20261114-current/countersteer-tick240.ppm --drive-capture-at 280 analysis/raw/mcr10-pr-evidence-20261114-current/countersteer-tick280.ppm
 ```
 
-## Current gate results
+## Gate results as of 2026-11-14 (historical)
+
+These are the gates as reviewed on 2026-11-14. Later addenda below and the
+current summary above supersede them; they are kept as the dated record.
 
 | Gate | Status | Evidence and boundary |
 | --- | --- | --- |
