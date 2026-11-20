@@ -411,8 +411,8 @@ int main(int argc, char** argv) {
                     if (want_type == 5 && c.st.spin_active && !c.st.spin_prev) {
                         // first overlapping tick: spin_dir was just chosen from ctrl_steer
                         if (want_steer.empty() ||
-                            (want_steer == "pos" && c.st.spin_dir > 0.0F && c.st.ctrl_steer > 0.0F) ||
-                            (want_steer == "neg" && c.st.spin_dir < 0.0F && c.st.ctrl_steer < 0.0F) ||
+                            (want_steer == "pos" && c.st.oil_spin_dir > 0.0F && c.st.ctrl_steer > 0.0F) ||
+                            (want_steer == "neg" && c.st.oil_spin_dir < 0.0F && c.st.ctrl_steer < 0.0F) ||
                             (want_steer == "zero" && c.st.ctrl_steer == 0.0F)) {
                             hit = true;
                         }

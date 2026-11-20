@@ -955,6 +955,57 @@ void test_offroad_themes_and_fatal_abyss() {
     assert(road_car.surface_index == 0 && offroad_car.surface_index == 1);
     assert(offroad_car.speed_2d < road_car.speed_2d * 0.85F);
 
+    // FUN_00408590 0x408883..0x40897c theme-9 off-road effect. The original
+    // still switches +0x7c8 (surface index) to 1 on the flagged volcanic face;
+    // the missing rule is this periodic velocity-derived kick/damage/hop.
+    // u = int32((+0x738 + +0x740) * 65536) & 0xff; for u = 0 the timer is
+    // (120 * 0x40) / 800 = 9 and one is consumed in the trigger tick, while
+    // the steering kick is (0 - 0x80) / 2000 = -0.064.
+    {
+        auto volcanic_car = canonical_a1_initial_state();
+        volcanic_car.pos_x = 0.0;
+        volcanic_car.pos_y = 0.0;
+        volcanic_car.max_health = volcanic_car.current_health = 80;
+        // First step selects the flagged face; the effect runs on the next tick.
+        assert(step_original_vehicle(volcanic_car, {0.0F, 0.0F, 0U}, params,
+                                     water_theme_world));
+        assert(volcanic_car.current_health == 80);
+        // vel_x + vel_y = 1.25 -> low byte of int32(1.25 * 65536) is zero.
+        volcanic_car.vel_x = 1.0;
+        volcanic_car.vel_y = 0.25;
+        volcanic_car.speed = std::hypot(1.0, 0.25);
+        const double pre_z = volcanic_car.pos_z;
+        assert(step_original_vehicle(volcanic_car, {0.0F, 0.0F, 0U}, params,
+                                     water_theme_world));
+        assert(volcanic_car.surface_index == 1);
+        assert(volcanic_car.current_health == 78);
+        assert(volcanic_car.oil_spin_timer == 8);
+        assert(std::abs(volcanic_car.oil_spin_dir - (-0.064F)) < 1.0e-7F);
+        assert(volcanic_car.vel_z > 0.0);
+        assert(volcanic_car.pos_z > pre_z);
+        assert(volcanic_car.ctrl_steer < 0.0F);
+    }
+    {
+        // Same off-road face and motion on theme 0 must not apply the volcanic
+        // damage/hop (the existing course-8/23 class-1 dust path stays silent).
+        auto theme0_car = canonical_a1_initial_state();
+        theme0_car.pos_x = 0.0;
+        theme0_car.pos_y = 0.0;
+        theme0_car.max_health = theme0_car.current_health = 80;
+        assert(step_original_vehicle(theme0_car, {0.0F, 0.0F, 0U}, params,
+                                     offroad_world));
+        theme0_car.vel_x = 1.0;
+        theme0_car.vel_y = 0.25;
+        theme0_car.speed = std::hypot(1.0, 0.25);
+        assert(step_original_vehicle(theme0_car, {0.0F, 0.0F, 0U}, params,
+                                     offroad_world));
+        assert(theme0_car.surface_index == 1);
+        assert(theme0_car.current_health == 80);
+        assert(theme0_car.oil_spin_timer == 0);
+        assert(theme0_car.oil_spin_dir == 0.0F);
+        assert(theme0_car.vel_z <= 0.0);
+    }
+
     // Barrier collision damage (FUN_00409650 0x409c21..0x409d24): a full-throttle
     // head-on run into a barrier edge costs 1..10 health; free driving costs none.
     {
@@ -1106,7 +1157,7 @@ void test_offroad_themes_and_fatal_abyss() {
             assert(step_original_vehicle(car, {-1.0F, 1.0F, 0U}, params, spin_world));
             spun = car.spin_active;
         }
-        assert(spun && car.spin_dir == -1.0F);
+        assert(spun && car.oil_spin_dir == -1.0F);
         assert(step_original_vehicle(car, {-1.0F, 1.0F, 0U}, params, spin_world));
         assert(car.ctrl_steer == -1.0F);
     }

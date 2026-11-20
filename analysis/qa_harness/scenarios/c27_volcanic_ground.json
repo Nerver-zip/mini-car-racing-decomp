@@ -1,0 +1,33 @@
+{
+ "name": "c27_volcanic_ground",
+ "description": "Course 27 volcanic ground; surface_index=1 window 630-965 isolated from type-2 records",
+ "max_sim_ticks": 1184,
+ "course": 27,
+ "model": 2,
+ "variant": 8,
+ "spans": [
+  {"start_tick": 0, "end_tick": 162, "keys": [], "mask_hex": "0x00"},
+  {"start_tick": 162, "end_tick": 422, "keys": ["up"], "mask_hex": "0x01"},
+  {"start_tick": 422, "end_tick": 424, "keys": ["up", "left"], "mask_hex": "0x05"},
+  {"start_tick": 424, "end_tick": 516, "keys": ["left"], "mask_hex": "0x04"},
+  {"start_tick": 516, "end_tick": 520, "keys": ["up", "left"], "mask_hex": "0x05"},
+  {"start_tick": 520, "end_tick": 526, "keys": ["up"], "mask_hex": "0x01"},
+  {"start_tick": 526, "end_tick": 554, "keys": ["up", "left"], "mask_hex": "0x05"},
+  {"start_tick": 554, "end_tick": 570, "keys": ["up"], "mask_hex": "0x01"},
+  {"start_tick": 570, "end_tick": 610, "keys": ["right"], "mask_hex": "0x08"},
+  {"start_tick": 610, "end_tick": 720, "keys": ["up", "right"], "mask_hex": "0x09"},
+  {"start_tick": 720, "end_tick": 772, "keys": ["up"], "mask_hex": "0x01"},
+  {"start_tick": 772, "end_tick": 802, "keys": ["up", "right"], "mask_hex": "0x09"},
+  {"start_tick": 802, "end_tick": 838, "keys": ["up"], "mask_hex": "0x01"},
+  {"start_tick": 838, "end_tick": 950, "keys": ["up", "right"], "mask_hex": "0x09"},
+  {"start_tick": 950, "end_tick": 958, "keys": ["up"], "mask_hex": "0x01"},
+  {"start_tick": 958, "end_tick": 992, "keys": ["up", "left"], "mask_hex": "0x05"},
+  {"start_tick": 992, "end_tick": 1030, "keys": ["up"], "mask_hex": "0x01"},
+  {"start_tick": 1030, "end_tick": 1038, "keys": [], "mask_hex": "0x00"},
+  {"start_tick": 1038, "end_tick": 1046, "keys": ["right"], "mask_hex": "0x08"},
+  {"start_tick": 1046, "end_tick": 1116, "keys": [], "mask_hex": "0x00"},
+  {"start_tick": 1116, "end_tick": 1124, "keys": ["down"], "mask_hex": "0x02"},
+  {"start_tick": 1124, "end_tick": 1184, "keys": [], "mask_hex": "0x00"}
+ ],
+ "capture_ticks": [0, 400, 427, 450, 500, 560, 583, 600, 620, 630, 640, 700, 800, 900, 950, 966, 970, 987, 1000, 1039, 1060, 1066, 1100, 1183]
+}

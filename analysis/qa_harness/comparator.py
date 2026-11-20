@@ -383,7 +383,11 @@ def compare_runs(
                 "rel_disp_dist": round(rel_dist, 6),
                 "speed_diff": round(spd_diff, 6),
                 "yaw_diff_rad": round(yaw_diff, 6),
+                # `orig_surface` is the original face layer `car+0x7b8`, not
+                # the surface profile selector `car+0x7c8`; keep both explicit.
                 "orig_surface": o.surface_layer,
+                "orig_surface_layer": o.surface_layer,
+                "orig_surface_index": o.surface_index,
                 "orig_on_ground": o.is_on_ground,
             }
             if native_schema == "original_vehicle_state":
@@ -399,8 +403,12 @@ def compare_runs(
                     "native_grip": n.grip,
                     "orig_health": o.current_health,
                     "native_health": n.health,
+                    # Original `current_layer` is `car+0xb60` (the face-id
+                    # copy); native `layer` is the selected face material.
+                    # `surface_index` is the comparable profile selector.
                     "orig_layer": o.current_layer,
                     "native_layer": n.layer,
+                    "native_surface_index": n.surface_index,
                 })
                 if original_semantics_version >= 2:
                     row.update({
@@ -514,7 +522,7 @@ def format_report_markdown(report: dict) -> str:
                 "",
                 "### Vertical channels (original_vehicle_state schema)",
                 "",
-                "| sim_tick | orig z | native z | pos_z_diff | orig vel_z | native vel_z | vel_z_diff | orig face | native face | orig layer | native layer | orig push | native push |",
+                "| sim_tick | orig z | native z | pos_z_diff | orig vel_z | native vel_z | vel_z_diff | orig face | native face | orig surface idx | native surface idx | orig push | native push |",
                 "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
             ])
             for row in report["sampled_ticks"]:
@@ -522,7 +530,7 @@ def format_report_markdown(report: dict) -> str:
                     f"| {row['sim_tick']} | {row['orig_pos'][2]:.4f} | {row['native_pos'][2]:.4f} "
                     f"| {row['pos_z_diff']:.6f} | {row['orig_vel_z']:.4f} | {row['native_vel_z']:.4f} "
                     f"| {row['vel_z_diff']:.6f} | {row['orig_face_idx']} | {row['native_face_id']} "
-                    f"| {row['orig_layer']} | {row['native_layer']} "
+                    f"| {row['orig_surface_index']} | {row['native_surface_index']} "
                     f"| {row['orig_push_ticks']} | {row['native_push_ticks']} |"
                 )
 

@@ -1170,8 +1170,8 @@ bool step_original_vehicle(
             static_cast<double>(state.ctrl_throttle) *
             (state.speed > 0.05 ? 0.1 / state.speed : 20.0));
         ctrl_throttle_eff = static_cast<double>(state.ctrl_throttle);
-        state.ctrl_steer = state.spin_dir;
-        ctrl_steer_eff = static_cast<double>(state.spin_dir);
+        state.ctrl_steer = state.oil_spin_dir;
+        ctrl_steer_eff = static_cast<double>(state.oil_spin_dir);
         if (state.contact_state == GroundContactState::airborne) {
             ctrl_throttle_eff = 0.0;
         }
@@ -1190,6 +1190,60 @@ bool step_original_vehicle(
         // landing ticks 198..203 and back to 1.000 at the 204 latch).
         state.ctrl_throttle = 0.0F;
         ctrl_throttle_eff = 0.0;
+    }
+
+    // 0x408883..0x40897c: theme-9 (volcanic) off-road periodic effect.
+    // This is the block the native was missing on course 27; the original does
+    // switch +0x7c8 to 1 on the flagged volcanic face (FUN_0040a0a0
+    // 0x40a64a..0x40a666; the fallback clears +0xa15 at 0x40a637), so the
+    // former "original keeps surface_layer = 0"
+    // reading was a misreading of the separate +0x7b8 layer field. The
+    // divergence comes from this effect, not from the surface index itself:
+    //   CMP [0x7c8],0 ; JZ skip
+    //   CMP [0xa10],9 ; JNZ skip          (course theme 9)
+    //   CMP [0x890],0 ; JG apply_only
+    //   CMP [0x7a5],0 ; JZ apply_only     (grounded)
+    //   FLD [0x738]; FADD [0x740]; FMUL [0x45c3b0] (65536.0); __ftol
+    //   u = eax & 0xff
+    //   [0x890] = (120 * (u + 0x40)) / 800
+    //   FUN_0040ef00(2, [0xaa4])          -> health -= 2
+    //   FUN_0040d190(((u + 0x100) * 0.88 / 800) * speed / 3)
+    //   [0x88c] = (signed)(u - 0x80) / 2000
+    // apply_only:
+    //   DEC [0x890]; [0x894] += [0x88c]
+    // The "random" byte is velocity-derived, not an RNG draw: on the retained
+    // course-27 capture u = int32((planar_vx + planar_vy) * 65536) & 0xff
+    // reproduces the observed 18/11/20-tick timers and +-0.032/0.054/0.0145
+    // steering kicks exactly. FUN_0040d190 stores
+    // `vel_z = dot(forward, planar_vel) * sin(pitch) + arg`, so the same block
+    // also produces the observed 0.0008 m lava hop at tick 629.
+    if (state.surface_index != 0 && world.course_theme() == 9U) {
+        if (state.oil_spin_timer < 1 && state.airborne_flag == 0U) {
+            const std::int32_t raw =
+                static_cast<std::int32_t>((state.vel_x + state.vel_y) * 65536.0);
+            const std::uint32_t u = static_cast<std::uint32_t>(raw) & 0xffU;
+            state.oil_spin_timer =
+                (kOriginalIntegrationDivisor * (static_cast<std::int32_t>(u) + 0x40)) /
+                800;
+            // FUN_0040ef00(2, +0xaa4): +0x908 (health) -= 2; +0xb0c = 40,
+            // +0xb90 = 2, +0xa0c = arg and the +0x9ec destruction latch are
+            // native-irrelevant bookkeeping/HUD fields.
+            state.current_health -= 2;
+            const float speed_f = static_cast<float>(state.speed);
+            const float lava_arg =
+                (static_cast<float>(static_cast<std::int32_t>(u) + 0x100) * 0.88F /
+                 800.0F) *
+                speed_f / 3.0F;
+            const float dot_f = static_cast<float>(
+                state.forward_y * state.vel_y + state.forward_x * state.vel_x);
+            const float pitch_sin = static_cast<float>(std::sin(state.pitch));
+            state.vel_z = static_cast<double>(dot_f * pitch_sin + lava_arg);
+            state.oil_spin_dir =
+                static_cast<float>(static_cast<std::int32_t>(u) - 0x80) / 2000.0F;
+        }
+        --state.oil_spin_timer;
+        state.ctrl_steer = state.ctrl_steer + state.oil_spin_dir;
+        ctrl_steer_eff = static_cast<double>(state.ctrl_steer);
     }
 
     // Self-centering 1/32 quadrant snap when steering is neutral (0x408982).
@@ -1837,13 +1891,13 @@ bool step_original_vehicle(
                 // parity of ftol(forward.x * 65536) when it is exactly zero.
                 if (!state.spin_prev) {
                     if (state.ctrl_steer < 0.0F) {
-                        state.spin_dir = -1.0F;
+                        state.oil_spin_dir = -1.0F;
                     } else if (state.ctrl_steer > 0.0F) {
-                        state.spin_dir = 1.0F;
+                        state.oil_spin_dir = 1.0F;
                     } else {
                         const auto trunc =
                             static_cast<std::int64_t>(state.forward_x * 65536.0);
-                        state.spin_dir = (trunc & 1) != 0 ? -1.0F : 1.0F;
+                        state.oil_spin_dir = (trunc & 1) != 0 ? -1.0F : 1.0F;
                     }
                 }
                 state.spin_active = true;

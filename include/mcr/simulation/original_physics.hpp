@@ -384,8 +384,17 @@ struct OriginalVehicleState {
     std::int32_t respawn_timer{};
     std::int32_t booster_timer{};
     float booster_accel{};
+    // `+0x888`: type-5 hazard spin flag (the QA shim labels it
+    // "oil_spin_active"; the semantics are the FUN_0040efd0 spin, not oil).
     std::uint8_t oil_spin_active{};
+    // `+0x88c`: the forced steering value shared by the type-5 spin block
+    // (0x408803..0x408866, +/-1) and the theme-9 off-road block
+    // (0x408947..0x408964, a small signed kick). Both writers store the same
+    // original field, so the native keeps one value.
     float oil_spin_dir{};
+    // `+0x890`: timer for the theme-9 off-road periodic effect
+    // (0x4088f2/0x40896a); the QA shim's "oil_spin_timer" label is the same
+    // original field.
     std::int32_t oil_spin_timer{};
 
     // Timers & transformed four-point contact/skid anchors (+0x8c4).
@@ -414,7 +423,6 @@ struct OriginalVehicleState {
     std::array<float, 3U> push_vec{};
     bool glue_prev{};
     bool spin_prev{};
-    float spin_dir{1.0F};
     double recovery_alpha{};
     std::array<std::array<double, 3U>, 4U> wheel_positions{};
     std::array<std::array<double, 3U>, 4U> prev_wheel_positions{};
