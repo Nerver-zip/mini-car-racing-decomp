@@ -140,9 +140,10 @@ approved-capture task.
   configure, build, CTest and headless `glxinfo` gates are unchanged. Checkout
   is a shell `git fetch` of the exact event ref: the first ready run
   (2026-11-20) failed at `actions/checkout` because the DinD job container's
-  read-only `/__e` mount had no Node 24 runtime. The replacement was tested
-  against `main` and the PR merge ref; the next run validates the remaining
-  stages. Draft PRs and external fork PRs skip the self-hosted job; the
+  read-only `/__e` mount had no Node 24 runtime; its replacement then needed a
+  Git `safe.directory` entry for the runner-owned mount. The shell checkout was
+  tested against `main` and the PR merge ref in a root container; the next run
+  validates the remaining stages. Draft PRs and external fork PRs skip the self-hosted job; the
   protected `mcr06-protected-assets.yml` workflow remains independent. See
   [CI.md](CI.md).
 

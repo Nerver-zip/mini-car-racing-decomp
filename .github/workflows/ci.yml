@@ -98,6 +98,9 @@ jobs:
           GIT_TERMINAL_PROMPT: "0"
         run: |
           cd "$GITHUB_WORKSPACE" || exit 1
+          # The container runs as root while the runner-owned workspace is
+          # mounted from the host; Git would otherwise reject it as dubious.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git init -q .
           git remote remove origin 2>/dev/null || true
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"

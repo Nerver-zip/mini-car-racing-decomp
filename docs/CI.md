@@ -109,7 +109,9 @@ read-only, but the runner's Node 24 runtime was not present at
 checkout fetches `+${GITHUB_REF}` (the pull-request merge ref or `main`),
 resets and cleans the workspace, checks out `FETCH_HEAD`, verifies that
 `HEAD == GITHUB_SHA`, and authenticates with an ephemeral
-`http.extraheader`. No JavaScript action remains in the workflow.
+`http.extraheader`. It also marks the runner-owned workspace as a Git safe
+directory, because the container runs as root while the workspace is mounted
+from the host. No JavaScript action remains in the workflow.
 
 Headless graphics remain software-rendered. The container has no host display
 socket, no GPU requirement and no Wine dependency. Tests registered by CMake
@@ -222,9 +224,10 @@ Static and focused checks performed on 2026-11-20:
   (1 hit / 1 miss across two builds), confirming the launcher wiring. This
   is a hello-world probe, not a project build.
 - The shell checkout was exercised against `refs/heads/main` and
-  `refs/pull/15/merge`: the fetched `HEAD` matched the expected commit, an
-  untracked file was removed on reuse, and `.git/config` contained only the
-  public repository URL.
+  `refs/pull/15/merge`, both on the host and in a root container with a
+  host-owned workspace: the fetched `HEAD` matched the expected commit, an
+  untracked file was removed on reuse, the safe-directory handling worked, and
+  `.git/config` contained only the public repository URL.
 - Configure-only checks for both `dev` and `core` succeeded in the pinned
   image with the ccache launcher, and the `dev` test registration included
   `native-renderer-smoke`, `native-renderer-ghosting` and
@@ -235,14 +238,19 @@ Static and focused checks performed on 2026-11-20:
 The first ready PR run (2026-11-20) failed before checkout: the DinD container
 received a read-only `/__e` mount without `/__e/node24/bin/node`, so
 `actions/checkout@v4` could not start. The shell checkout removed that
-JavaScript-action dependency; the next ready run is the integration check.
+JavaScript-action dependency. Its first run then exposed Git's
+dubious-ownership check on the runner-owned workspace, so the step now adds
+`safe.directory` before init. Both fixes were tested locally in a root
+container with a host-owned workspace; the next ready run is the integration
+check.
 
 Not performed, by owner instruction: a full `dev` or `core` build, CTest
 suites, graphical regression comparisons, asset validation, or Wine runs. The
-first ready run exercised setup, dependency installation and version recording,
-then failed at checkout; the shell-checkout replacement was tested locally. The
-next ready run is the integration check for configure, build, CTest and
-Xvfb/Mesa; a failed or skipped check is not evidence that the migration works.
+ready runs exercised setup, dependency installation and version recording, then
+failed at checkout first on the missing Node runtime and then on Git ownership;
+both fixes were tested locally. The next ready run is the integration check for
+configure, build, CTest and Xvfb/Mesa; a failed or skipped check is not evidence
+that the migration works.
 
 ## Untested assumptions and remaining validation
 
