@@ -652,6 +652,20 @@ class GeneratedArtifactTests(unittest.TestCase):
         )
         self.assertEqual(self.check(), [])
 
+    def test_any_manual_review_edit_invalidates_artifacts(self):
+        # Even a note-only edit changes the curated input digest, so the
+        # committed model cannot silently lag the reviewed file.
+        manual = self.fixture.manual()
+        manual["notes"] = "note-only edit"
+        with open(self.manual_path, "w", encoding="utf-8") as fh:
+            json.dump(manual, fh)
+        errors = self.check()
+        self.assertTrue(any("coverage.json" in error for error in errors))
+        audit.build(
+            self.inventory_dir, self.map_path, self.manual_path, self.out, []
+        )
+        self.assertEqual(self.check(), [])
+
     def test_missing_and_hand_edited_markdown_are_reported(self):
         classification = os.path.join(self.out, "classification.json")
         with open(classification, "r", encoding="utf-8") as fh:

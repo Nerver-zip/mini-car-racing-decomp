@@ -389,7 +389,9 @@ python3 analysis/scripts/mcr_preservation_audit.py --check
 `--check` validates the counts, address uniqueness, VA/RVA coherence, call-graph
 endpoints and reconciliation accounting **and verifies that every committed
 generated artifact is byte-identical to a fresh recomputation** from the
-inventory, `FUNCTION_MAP.md` and `manual_review.json`. It does not write
+inventory, `FUNCTION_MAP.md` and `manual_review.json`. The generated model
+records SHA-256 digests of those curated inputs, so even a note-only edit
+invalidates it until regeneration. It does not write
 anything; a missing, hand-edited or outdated artifact fails with the first
 difference and the regeneration command. The export wrapper runs the emitter
 twice and rejects non-deterministic output.

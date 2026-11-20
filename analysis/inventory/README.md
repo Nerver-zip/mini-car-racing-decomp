@@ -137,7 +137,10 @@ the "unresolved call edges" requirement without exporting decompiler output.
 `coverage.json` keeps `verified_any` for compatibility but defines it as the
 union of `direct_bounded_or_runtime`, `indirect_only` and
 `strong_equivalence`; `known_divergence` is excluded. Every band reports the
-same denominator as its scope.
+same denominator as its scope. Its `validation.deterministic_inputs` block
+records SHA-256 digests of the inventory exports plus `FUNCTION_MAP.md` and
+`manual_review.json`, so any curated edit invalidates the committed model until
+regeneration.
 
 ## `manual_review.json`
 

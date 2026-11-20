@@ -404,8 +404,10 @@ stage.
   adjudications; a conflict without one fails validation, and an adjudication
   cannot exceed the strongest curated row.
 - Every committed generated artifact is byte-identical to a fresh
-  recomputation from the inventory, FUNCTION_MAP and manual review; missing,
-  hand-edited or outdated artifacts fail `--check` with the first difference.
+  recomputation from the inventory, FUNCTION_MAP and manual review; the model
+  records SHA-256 digests of those curated inputs, so any edit invalidates it
+  until regeneration. Missing, hand-edited or outdated artifacts fail
+  `--check` with the first difference.
 - Representative evidence checks: 26 checks covering MCR-07 tile routines,
   MCR-08 renderer routines, MCR-09 input/update routines, MCR-10
   physics/lifecycle routines, imports, thunks, CRT samples, one unclassified

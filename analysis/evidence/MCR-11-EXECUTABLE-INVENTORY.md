@@ -69,7 +69,7 @@ overlay or the rules change:
 | `classification.json` | `3bd9f33f20a96f5639511ae45fb88cb155a9c9693085b19726ca76cbc383c9d7` |
 | `reconciliation.json` | `bad3c00da7bd6acacf27ab2e2ae5bdcd4f2453de3762a78a0a49e17bcf94bdec` |
 | `preservation.json` | `f5e65b59474139a9d323e12936f15a5fddfd92fa3563906faa86754a91ad2bb3` |
-| `coverage.json` | `80438ba9747c29d5c5a2e0c100b940567e72f07eb145e007e9a8cda67a51a5e2` |
+| `coverage.json` | `1289aa94ea1589af6a39bf57cc1fe46ba6735bd6affc7c031fc0250f91926fcc` |
 | `research_priority.json` | `a65b653a2caf8aff717af431b3dc06fa9299fd13b1c6afbe7420cfa72fa460c7` |
 | `COVERAGE-SUMMARY.md` | `d1be7315ab7566f64ff4df5f2d19795d3426d15ec1cee7f19ce4d0f94b1f71cb` |
 
@@ -102,12 +102,12 @@ Current result: **validation passed with zero errors** for the pinned snapshot.
 
 Additional checks:
 
-- The synthetic unit suite has 18 tests covering the map parser (including rows
+- The synthetic unit suite has 19 tests covering the map parser (including rows
   with embedded `|` in responsibility and limitations), classification
   totals, merged and gap addresses, manual precedence, denominators, fidelity
   bands, status adjudication (including rejection of an optimistic or
   unresolved conflict), deterministic output, stale-artifact detection for
-  changed FUNCTION_MAP/manual inputs, missing and hand-edited artifacts,
+  changed FUNCTION_MAP/manual inputs (including a note-only manual edit), missing and hand-edited artifacts,
   working-directory independence, and a deliberately broken reconciliation.
 - `python3 analysis/scripts/mcr_preservation_audit.py --check` exits 0 on the
   committed data and runs 26 representative checks (MCR-07/08/09/10 rows,

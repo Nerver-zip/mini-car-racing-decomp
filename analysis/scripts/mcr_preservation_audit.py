@@ -2469,14 +2469,20 @@ def compute_audit(
         "errors": errors,
         "representative_checks": representatives,
         "deterministic_inputs": {
-            name: sha256_file(os.path.join(inventory_dir, name))
-            for name in (
-                "functions.json",
-                "callgraph.json",
-                "imports.json",
-                "gaps.json",
-                "unresolved_indirect.json",
-            )
+            "inventory": {
+                name: sha256_file(os.path.join(inventory_dir, name))
+                for name in (
+                    "functions.json",
+                    "callgraph.json",
+                    "imports.json",
+                    "gaps.json",
+                    "unresolved_indirect.json",
+                )
+            },
+            "curated": {
+                "function_map": sha256_file(function_map_path),
+                "manual_review": sha256_file(manual_path),
+            },
         },
     }
     if errors:

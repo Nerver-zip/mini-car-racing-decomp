@@ -721,11 +721,17 @@
  },
  "validation": {
   "deterministic_inputs": {
-   "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",
-   "functions.json": "7bb1acadb3117f5bfe4093e8e1e604e4d0da0ebbc4c901c32399f2de1a09f58c",
-   "gaps.json": "e3a3fd203928d343b9f048024b6a2f5e8960754a987310ad8c11d65f8e89e394",
-   "imports.json": "c4b2b047cfff034942ab873bbbdac03919a5370ad54bec6b46afbd8a895902c9",
-   "unresolved_indirect.json": "3f4f01ef6bda68ca0e0a34042c6569fd8a136ddb50fcc2ca7dc418e5fbb77656"
+   "curated": {
+    "function_map": "41ddc3960b2ec256f9a49be49123d94c651bce60902de0bf06bc6856b253f285",
+    "manual_review": "fde82ff3edd28cf79fe508fd6d6df08b45d9fd3cf33e7de1624ed98ef1d16824"
+   },
+   "inventory": {
+    "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",
+    "functions.json": "7bb1acadb3117f5bfe4093e8e1e604e4d0da0ebbc4c901c32399f2de1a09f58c",
+    "gaps.json": "e3a3fd203928d343b9f048024b6a2f5e8960754a987310ad8c11d65f8e89e394",
+    "imports.json": "c4b2b047cfff034942ab873bbbdac03919a5370ad54bec6b46afbd8a895902c9",
+    "unresolved_indirect.json": "3f4f01ef6bda68ca0e0a34042c6569fd8a136ddb50fcc2ca7dc418e5fbb77656"
+   }
   },
   "errors": [],
   "passed": true,
