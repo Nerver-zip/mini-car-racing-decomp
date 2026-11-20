@@ -28,7 +28,7 @@
       "adjudicated_status": "PARTIALLY_IMPLEMENTED",
       "resolution": "outdated_entry",
       "unresolved": false,
-      "rationale": "Both rows describe the same textured software scanline rasterizer. The MCR-07 row's ANALYZED/none status predates the MCR-05/06 native_scanline reconstruction and only records the static call path. The MCR-05/06 row is the accurate current scope: the address rule and A1 course-run mask are integrated, while per-face lighting, quad coverage and final pixels remain unverified.",
+      "rationale": "Both rows describe the same textured software scanline rasterizer. The MCR-07 row records the static call path and its unresolved course-face consumer without crediting the existing MCR-05/06 native scanline implementation, so its ANALYZED/none status is outdated. The MCR-05/06 row is the accurate current implementation scope: the address rule and A1 course-run mask are integrated, while per-face lighting, quad coverage and final pixels remain unverified.",
       "evidence": [
         "analysis/evidence/MCR-07-COURSE-WORLD.md",
         "src/render/native_scanline.cpp",

@@ -67,11 +67,11 @@ overlay or the rules change:
 | File | SHA-256 |
 | --- | --- |
 | `classification.json` | `3bd9f33f20a96f5639511ae45fb88cb155a9c9693085b19726ca76cbc383c9d7` |
-| `reconciliation.json` | `c42a12832c032ee239e58bcd5f6b860945ad5c6655cd6ecb1b33719a67789d8b` |
+| `reconciliation.json` | `bad3c00da7bd6acacf27ab2e2ae5bdcd4f2453de3762a78a0a49e17bcf94bdec` |
 | `preservation.json` | `f5e65b59474139a9d323e12936f15a5fddfd92fa3563906faa86754a91ad2bb3` |
 | `coverage.json` | `80438ba9747c29d5c5a2e0c100b940567e72f07eb145e007e9a8cda67a51a5e2` |
 | `research_priority.json` | `a65b653a2caf8aff717af431b3dc06fa9299fd13b1c6afbe7420cfa72fa460c7` |
-| `COVERAGE-SUMMARY.md` | `37b9995534ba185340353685bb014e4d04e023f83833ee4c59b0a8c77f2f93e8` |
+| `COVERAGE-SUMMARY.md` | `d1be7315ab7566f64ff4df5f2d19795d3426d15ec1cee7f19ce4d0f94b1f71cb` |
 
 These hashes bind the committed JSON to this note. They are not a claim that
 future Ghidra or rule changes produce the same files; rerun the wrapper and

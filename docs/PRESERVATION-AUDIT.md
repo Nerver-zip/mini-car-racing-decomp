@@ -310,7 +310,7 @@ notes, so the historical descriptions are preserved.
 | --- | --- | --- | --- |
 | `0x00407ce0` | MCR-04 per-driver model record (`ANALYZED`); MCR-09 initialization/reset state (`PARTIALLY_IMPLEMENTED`) | Same routine, different scopes. The native side maps the static attribute table and start state but not the DAT resource-ID lookup, so the partial status is retained. | `PARTIALLY_IMPLEMENTED` |
 | `0x00413320` | MCR-07 generic 12-descriptor walk (`ANALYZED`); MCR-09/MCR-10 per-wheel smoke/dust pool (`IMPLEMENTED`) | Later evidence identifies the same `0x13c`-byte slots as the smoke/dust pool. The native newest-to-oldest walk is implemented and exercised on c3/c8; the MCR-07 consumer `FUN_00424c70` is a separate unreconstructed caller. | `IMPLEMENTED` |
-| `0x004142e0` | MCR-05/06 textured rasterizer (`PARTIALLY_IMPLEMENTED`); MCR-07 static scanline path (`ANALYZED`) | Same routine. The MCR-07 row predates the native scanline reconstruction; the MCR-05/06 scope is current. | `PARTIALLY_IMPLEMENTED` |
+| `0x004142e0` | MCR-05/06 textured rasterizer (`PARTIALLY_IMPLEMENTED`); MCR-07 static scanline path (`ANALYZED`) | Same routine. The MCR-07 row records the static call path without crediting the existing native scanline implementation; the MCR-05/06 implementation scope is current. | `PARTIALLY_IMPLEMENTED` |
 
 Validation enforces three rules: a conflict without an adjudication is an
 error; an adjudication cannot be stronger than every observed row; and an
