@@ -47,6 +47,11 @@ platform-integration routines**. Attribution confidence is not uniform:
   evidence. They are candidate callbacks, virtual methods, or entries that
   Ghidra did not discover. They remain in every whole-executable denominator.
 
+Attribution confidence within the 619 is **187 high** (149 game-logic + 38
+platform), **432 medium** (413 + 19), with the remaining **169 unclassified**
+and **571 import/compiler-runtime records not applicable** to application
+reconstruction.
+
 **What portion have we investigated, implemented, and genuinely verified?**
 
 No global 1:1 preservation is claimed. The defensible statements are:
