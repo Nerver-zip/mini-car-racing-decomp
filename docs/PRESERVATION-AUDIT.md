@@ -173,7 +173,7 @@ is not reconstructed; it is not a physics or rendering success claim.
 | Category | Functions | Understood | Implemented (any) | Verified (any) |
 | --- | ---: | ---: | ---: | ---: |
 | `game_logic` | 562 | 140 | 95 | 73 |
-| `platform_integration` | 57 | 10 | 10 | 0 |
+| `platform_integration` | 57 | 15 | 10 | 0 |
 | `compiler_runtime` | 464 | 1 | 1 | 1 |
 | `external_import` | 100 | 0 (N/A) | 0 (N/A) | 0 (N/A) |
 | `import_thunk` | 7 | 0 (N/A) | 0 (N/A) | 0 (N/A) |
