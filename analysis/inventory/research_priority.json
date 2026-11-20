@@ -1759,7 +1759,7 @@
    "body_size": 237,
    "entry_rva": "0x00016e60",
    "entry_va": "0x00416e60",
-   "fidelity": "verified_bounded",
+   "fidelity": "verified_indirect",
    "function_id": "fn_00416e60",
    "implementation": "partial",
    "incoming_code_refs": 3,
