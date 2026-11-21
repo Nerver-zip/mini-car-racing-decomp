@@ -373,7 +373,16 @@ block at `scene+0x408..+0x440`, and sets `object+0x2e4 = index`. The particle
 submission therefore reuses a registered scene billboard class rather than a
 per-particle resource.
 
-The strongest art lead is DAT resource 138: an `AR` bank of 13 16x16 textures.
+A runtime scene-object dump at tick 36 (`destruction-objdump`) resolves the
+particle selection: the ring slots carry types 5..13, and the active type-0
+records reference scene object table entries 7..13. Each of those entries has
+a 328x227 texture/atlas field, distinct sub-rect dimensions (53x52, 7x6,
+39x42, 18x16, 2x4, ...) and frame-data pointers, so the destroyed vehicle is a
+multi-sprite atlas effect, not the 16x16 DAT 138 frames alone. The object's
+atlas/texture pointer and the sub-rect-to-pixel mapping are still being
+resolved; the fitted overlay remains the default.
+
+The strongest particle-texture lead is DAT resource 138: an `AR` bank of 13 16x16 textures.
 The type-0 frames decode as raw RGB565 at payload+4; the bank contains a gray
 smoke puff, an orange/red flame (frame 7), a yellow glow (frame 8), sparkles and
 headlight/tail-light glows. The tick-36 particle dump read per-slot type values

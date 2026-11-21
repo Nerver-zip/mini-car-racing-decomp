@@ -83,3 +83,8 @@ encoding and any type-specific palette/RLE rules remain unverified.
   beige/gold and frame 8 is yellow, while the dominant fireball colors at
   ticks 52/64 are (214,138,16) and (231,178,66). The exact type -> frame
   mapping remains unproven.
+- A runtime scene-object dump (tick 36) shows the destruction billboards are
+  scene object table entries 7..13 with a 328x227 atlas field and sub-rects
+  such as 53x52 / 7x6 / 39x42 / 18x16 / 2x4. DAT 138 is therefore a particle
+  texture lead, not the complete fireball atlas; the atlas pointer and
+  sub-rect mapping remain open.
