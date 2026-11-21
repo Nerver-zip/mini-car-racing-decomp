@@ -338,9 +338,18 @@ The exact billboard art was not identified. The object table at
 `scene+0x1afd8`, initializes each through `FUN_00413450` with the transform
 block at `scene+0x408..+0x440`, and sets `object+0x2e4 = index`. The particle
 submission therefore reuses a registered scene billboard class rather than a
-per-particle resource. Resolving that class (and hence the fire/smoke texture)
-remains the next investigation. The particle mechanics above are recovered, but
-the visible fireball/smoke sprites still come from the frame-fitted 2D overlay
+per-particle resource.
+
+The strongest art lead is DAT resource 138: an `AR` bank of 13 16x16 textures.
+The type-0 frames decode as raw RGB565 at payload+4; the bank contains a gray
+smoke puff, an orange/red flame (frame 7), a yellow glow (frame 8), sparkles and
+headlight/tail-light glows. The tick-36 particle dump read per-slot type values
+5..8, which falls inside this 13-frame bank and is the current best candidate
+for the fire/smoke mapping. The type -> frame mapping, the billboard object
+class and the blend/scale rules remain unverified.
+
+The particle mechanics above are recovered, but the visible fireball/smoke
+sprites still come from the frame-fitted 2D overlay
 (`include/mcr/render/explosion_overlay.hpp`), recorded as deviation D-13.
 
 ## 11. Residuals and open items
