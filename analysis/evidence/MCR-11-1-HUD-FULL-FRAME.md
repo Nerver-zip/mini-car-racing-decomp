@@ -441,10 +441,13 @@ sprites still come from the frame-fitted 2D overlay
   `false-start-banner`: tick 420 (still destroyed) full MAE 1.193/background
   0.888; tick 480 full MAE 0.995/background 0.447; tick 510 full MAE
   20.97/background 21.55 (previously ~45-48/49-52 without the shadow
-  authority). The residual is a ~1-tick respawn/camera phase offset (shadow z
-  0.0967 vs original 0.083 at tick 510). The respawn pose is retained in
-  `TimeTrialDriverState` and the shadow physics step uses the trace input with
-  null skid/smoke pools so replay digest validation is untouched.
+  authority). The residual is a ~1-tick presentation phase (shadow z 0.0967 vs
+  original 0.083 at tick 510), not the lifecycle delay: a dedicated session
+  regression test measures exactly 119 ticks from green (stage 3) to respawn,
+  matching the false-start-banner telemetry (stage 3 at 359, health restored at
+  478). The respawn pose is retained in `TimeTrialDriverState` and the shadow
+  physics step uses the trace input with null skid/smoke pools so replay digest
+  validation is untouched.
 - The course-4 fatal-landing capture (`c4_bounce_full`) is not a valid scene
   comparison: the manual trace's native presentation raster diverges before
   destruction (large black region; full MAE 63..75, background 68..82). The

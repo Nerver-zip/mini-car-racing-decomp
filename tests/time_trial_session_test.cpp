@@ -137,6 +137,40 @@ void test_false_start_destroys_and_pins_respawn() {
     CHECK(std::abs(s.driver().respawn_yaw - car.yaw) < 1e-9);
 }
 
+void test_false_start_respawn_delay_from_green() {
+    // Original false-start-banner telemetry: green (stage 3) at sim tick 359
+    // and health restored at 478, i.e. 119 ticks from green to respawn.
+    TimeTrialSession s(make_config());
+    auto car = make_car(-0.5);
+    int total = 0;
+    for (; total < 49; ++total) tick(s, car);
+    car.pos_x = 0.5;
+    tick(s, car);  // crossing
+    ++total;
+    tick(s, car);  // destroyed pass
+    ++total;
+    for (int i = 0; i < 100; ++i) {
+        tick(s, car);
+        ++total;
+    }
+    int green_tick = -1;
+    while (s.countdown_stage() < kCountdownGreenStage) {
+        tick(s, car);
+        ++total;
+        if (s.countdown_stage() >= kCountdownGreenStage) green_tick = total;
+    }
+    CHECK(green_tick > 0);
+    int respawn_tick = -1;
+    int guard = 0;
+    while (!car.car_active && guard++ < 1000) {
+        tick(s, car);
+        ++total;
+        if (car.car_active) respawn_tick = total;
+    }
+    CHECK(car.car_active);
+    CHECK(respawn_tick - green_tick == 119);
+}
+
 void test_fatal_damage_uses_destroyed_lifecycle() {
     TimeTrialSession s(make_config());
     auto car = make_car(-5.0);
@@ -234,6 +268,7 @@ int main() {
     test_lamps_and_time_format();
     test_countdown_stage_schedule();
     test_false_start_destroys_and_pins_respawn();
+    test_false_start_respawn_delay_from_green();
     test_fatal_damage_uses_destroyed_lifecycle();
     test_green_start_stage();
     test_valid_start_after_green();
