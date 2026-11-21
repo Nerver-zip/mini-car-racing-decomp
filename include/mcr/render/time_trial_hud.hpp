@@ -23,18 +23,18 @@ namespace mcr::render {
 //  * lap number (big digits 198..207, 25x37) at (40, 1)
 //  * minimap mask (155x155 coverage, 1:1) at (0, 0)
 //  * vehicle marker diamond at the minimap world transform (top-left)
-//  * `BZ:` label (resource 252, 21x15) at (480, 20)
+//  * `BT:` label (resource 242, 21x15) at (480, 20)
 //  * best time digits (small digits 208..217, 13x19) from x = 500, y = 20
 //  * running time digits from x = 500, y = 40
 //  * timer colon = resource 223 (8x13); digit advance 13, colon advance 8
 //  * status strip covers rows 460..479; health slot at x 160..211,
 //    rows 461..468, fill 161..210 x 462..467 (bevelled 1 px).
 inline constexpr long kHudLapLabelX = 9;
-inline constexpr long kHudLapLabelY = 1;
+inline constexpr long kHudLapLabelY = 0;
 inline constexpr long kHudLapDigitX = 40;
-inline constexpr long kHudLapDigitY = 1;
+inline constexpr long kHudLapDigitY = 0;
 inline constexpr long kHudBestLabelX = 480;
-inline constexpr long kHudBestLabelY = 20;
+inline constexpr long kHudBestLabelY = 19;
 // False-start banner timing measured on the 6-tick capture
 // `false-start-banner` (destruction/crossing at tick 35): the "False Start!"
 // message (DAT 240) is off at tick 60, on from 66 through 114, off at 120, then
@@ -359,7 +359,7 @@ inline void hud_draw_timer(std::vector<std::uint16_t>& pixels, std::size_t width
 
 struct TimeTrialHudSprites {
     std::optional<formats::HudSprite> lap_label;      // DAT 218
-    std::optional<formats::HudSprite> best_label;     // DAT 252 (BZ:)
+    std::optional<formats::HudSprite> best_label;     // DAT 242 (BT:)
     std::optional<formats::HudSprite> colon;          // DAT 223
     std::optional<formats::HudSprite> false_start_banner;  // DAT 240 (English)
     std::array<std::optional<formats::HudSprite>, 10U> big_digits{};   // 198..207

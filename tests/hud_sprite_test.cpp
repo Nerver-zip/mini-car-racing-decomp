@@ -50,7 +50,10 @@ int main() {
             f.seekg(o); f.read(reinterpret_cast<char*>(v.data()), l);
             return v;
         };
-        const auto bz = decode_hud_sprite(entry(252));  // German `BZ:` banner
+        const auto bt = decode_hud_sprite(entry(242));  // English `BT:` banner
+        CHECK(bt.has_value());
+        if (bt) { CHECK(bt->width == 21U && bt->height == 15U); }
+        const auto bz = decode_hud_sprite(entry(252));  // German `BZ:` counterpart
         CHECK(bz.has_value());
         if (bz) { CHECK(bz->width == 21U && bz->height == 15U); }
         const auto lap = decode_hud_sprite(entry(218));  // `LAP` label

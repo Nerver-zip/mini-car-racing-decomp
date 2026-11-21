@@ -22,11 +22,13 @@ tags:
   weight `(8 - alpha) / 8` (the blend uses precomputed channel tables). The header is
   `{rows + 1, width, X, rows + 1 row offsets}`: the pixel height is `word0 - 1`, **not** `word1`.
   This was corrected in MCR-11.1 against the prepared runtime structs and the original full
-  frames: DAT 198 (big digit `0`) is 25 x 37, DAT 218 (`LAP`) is 31 x 17, DAT 252 (`BZ:`) is
-  21 x 15. The older reading (38 x 25 and 18 x 31) swapped the two words.
+  frames: DAT 198 (big digit `0`) is 25 x 37, DAT 218 (`LAP`) is 31 x 17, DAT 242 (`BT:`) is
+  21 x 15. The original full frame at tick 0 draws `BT:`, so the canonical build uses the
+  English 233..242 block; DAT 252 is the German `BZ:` counterpart. The older reading
+  (38 x 25 and 18 x 31) swapped the two words.
   Resources `198..207` are the big lap digits (20-29 x 36-38), `208..217` the small timer digits
-  (10-15 x 17-19), `218` the `LAP` label, `223` a timer colon (8 x 13), `252` the German `BZ:`
-  label.
+  (10-15 x 17-19), `218` the `LAP` label, `223` a timer colon (8 x 13), `242` the English `BT:`
+  label (drawn in the canonical frames) and `252` its German `BZ:` counterpart.
 - Not established: the meaning of word `X` (356 for the 38 x 25 digit `0`, 98 for the 18 x 10 digit
   `1`) and of the second offset table that follows the row data table.
 
@@ -38,7 +40,8 @@ Rendered with the same row coding, these are the race-event banners in English (
 `Gegner ueberrundet!`, `$$$ !`, `Panzerung erneuert!`, `Fehlstart!`, `PKT:`, `BZ:`). Their header is
 `{rows + 1, width, X, rows + 1 offsets}` (for example `BZ:` = `{16, 21, 220, ...}` -> 21 x 15). The
 order matches the language pairs; which gameplay event shows which banner (for example `Fehlstart!`
-on a false start) is **not** traced. The screenshot HUD label `BZ:` is resource 252 (the build is German).
+on a false start) is **not** traced. The canonical HUD full frames draw the English `BT:` (242),
+so the English block is active; the German `BZ:` (252) is not drawn.
 
 ## Layout of the digit sprites (little-endian u32 words)
 

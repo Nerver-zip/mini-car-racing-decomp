@@ -54,11 +54,11 @@ The 3D viewport is 640x460 (`FUN_0041ed10`: rect `(0,0)-(0x27f,0x1cb)`); rows
 
 | Element | Resource | Size | Position |
 | --- | --- | --- | --- |
-| `LAP` label | DAT 218 | 31 x 17 | (9, 1) |
-| lap number | DAT 198..207 (big digits) | 20-29 x 36-38 | (40, 1) |
+| `LAP` label | DAT 218 | 31 x 17 | (9, 0) |
+| lap number | DAT 198..207 (big digits) | 20-29 x 36-38 | (40, 0) |
 | minimap | course payload, 155 x 155 coverage | 1:1 | (0, 0) |
-| vehicle marker | six-shade yellow-green diamond | ~6 x 5 | fitted world transform |
-| `BZ:` label | DAT 252 | 21 x 15 | (480, 20) |
+| vehicle marker | seven-shade yellow-green diamond | 5 x 5 (21 px) | `(floor(x)+1, floor(y))` |
+| `BT:` label | DAT 242 (English block) | 21 x 15 | (480, 19) |
 | best time | DAT 208..217 (small digits) | 10-15 x 17-19 | x 500, y 20 |
 | running time | DAT 208..217 | as above | x 500, y 40 |
 | timer colon | DAT 223 | 8 x 13 | digit advance 13, colon 8 |
@@ -79,7 +79,9 @@ row offsets}`; the pixel height is `word0 - 1`. Evidence:
   header words as `{38, 25}` and the row table has 38 entries; the original
   frame shows a 25 x 37 glyph;
 - DAT 218 (`LAP`) is `{18, 31}` and appears as a 31 x 17 glyph;
-- DAT 252 (`BZ:`) is `{16, 21}` and appears as 21 x 15.
+- DAT 242 (`BT:`) is `{16, 21}` and appears as 21 x 15; DAT 252 (`BZ:`) is the
+  German counterpart with the same dimensions. The original frame at tick 0
+  draws `BT:`, so the English resource block is active.
 
 `formats::decode_hud_sprite` previously swapped these (38 x 25, 18 x 31).
 `tests/hud_sprite_test.cpp` now asserts the recovered dimensions.
@@ -230,14 +232,17 @@ frames, native tick = original tick + 1, 640x480):
 
 | tick | full MAE | HUD top-left MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 0 | 0.575 | 3.589 | 0.953 | 0.120 |
-| 120 | 0.608 | 3.589 | 0.953 | 0.161 |
-| 240 | 0.640 | 3.589 | 0.953 | 0.230 |
-| 359 | 0.609 | 3.589 | 0.953 | 0.225 |
-| 400 | 0.596 | 3.270 | 0.953 | 0.261 |
+| 0 | 0.461 | 2.634 | 0.953 | 0.120 |
+| 120 | 0.494 | 2.634 | 0.953 | 0.161 |
+| 240 | 0.526 | 2.634 | 0.953 | 0.230 |
+| 359 | 0.495 | 2.634 | 0.953 | 0.225 |
+| 400 | 0.495 | 2.580 | 0.953 | 0.261 |
 
-HUD sub-region MAE (same run): lap 8.09, minimap 6.79, times 3.93, health
-slot 1.249. These include the differing scene behind the transparent HUD;
+HUD sub-region MAE (same run): lap 1.14, minimap 6.79, times 2.92, health
+slot 1.249. The lap label/digit are anchored at y=0 and the English `BT:`
+label at y=19 (its first ink row is row 1); the earlier y=1/20 placement put
+them one pixel low. The `BT:` label also replaced the German `BZ:` (DAT 252)
+that the viewer had loaded. These include the differing scene behind the transparent HUD;
 the low background control shows the remaining glyph-edge rounding and strip
 dither dominate the residual factors.
 
@@ -255,17 +260,17 @@ full frames captured at 509..4109):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 509 | 0.800 | 5.704 | 0.953 | 0.256 |
-| 1079 | 0.779 | 5.388 | 0.953 | 0.237 |
-| 2099 | 0.697 | 4.840 | 0.960 | 0.196 |
-| 3059 | 0.647 | 4.532 | 0.959 | 0.183 |
-| 4109 | 0.699 | 4.731 | 0.959 | 0.254 |
+| 509 | 0.708 | 4.988 | 0.953 | 0.256 |
+| 1079 | 0.694 | 4.786 | 0.953 | 0.237 |
+| 2099 | 0.619 | 4.281 | 0.960 | 0.196 |
+| 3059 | 0.565 | 3.932 | 0.959 | 0.183 |
+| 4109 | 0.617 | 4.167 | 0.959 | 0.254 |
 
 The retained bridge replay starts at green (stage 3) and its running time
 counts from tick 0. Pass `--start-stage 3` to the comparison script so the HUD
 shadow session starts green: both frames then show the same running time
 (`00:25:50` at tick 3059); the best-time field is `00:00:00` in both. The HUD
-MAE 4.53..5.70 is the digit-edge residual, not a value mismatch. The background
+MAE 3.93..4.99 is the digit-edge residual, not a value mismatch. The background
 control stays at 0.18..0.26, so the camera and scene at the bridge underpasses
 are near-exact. The strict full-body arrow condition draws no chevron at these
 ticks, matching the original frames: for example at tick 3059/3060 the
@@ -277,10 +282,10 @@ native tick = original tick + 1):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 3300 | 0.587 | 2.939 | 0.953 | 0.165 |
-| 3400 | 0.590 | 3.199 | 0.953 | 0.149 |
-| 3440 | 0.593 | 3.199 | 0.953 | 0.147 |
-| 3465 | 0.594 | 3.199 | 0.953 | 0.147 |
+| 3300 | 0.500 | 2.370 | 0.953 | 0.165 |
+| 3400 | 0.511 | 2.626 | 0.953 | 0.149 |
+| 3440 | 0.509 | 2.583 | 0.953 | 0.147 |
+| 3465 | 0.510 | 2.583 | 0.953 | 0.147 |
 
 With `--start-stage 3` both frames show `LAP 1`, best `00:39:75` and the frozen
 running time `00:26:91`; the lap display is the clamped `laps_started + 1`
@@ -291,14 +296,14 @@ landing):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 700 | 0.547 | 3.450 | 0.953 | 0.085 |
-| 725 | 0.564 | 3.627 | 0.953 | 0.237 |
-| 745 | 1.142 | 3.784 | 0.953 | 1.485 |
-| 795 (apex) | 0.898 | 3.524 | 0.953 | 1.033 |
-| 850 | 0.688 | 3.420 | 0.953 | 0.291 |
-| 889 (landing) | 0.638 | 3.202 | 0.953 | 0.174 |
-| 950 | 0.512 | 3.037 | 0.953 | 0.119 |
-| 1100 | 0.492 | 2.962 | 0.960 | 0.089 |
+| 700 | 0.465 | 2.869 | 0.953 | 0.085 |
+| 725 | 0.475 | 2.882 | 0.953 | 0.237 |
+| 745 | 1.062 | 3.196 | 0.953 | 1.485 |
+| 795 (apex) | 0.822 | 3.004 | 0.953 | 1.033 |
+| 850 | 0.605 | 2.833 | 0.953 | 0.291 |
+| 889 (landing) | 0.549 | 2.603 | 0.953 | 0.174 |
+| 950 | 0.446 | 2.527 | 0.953 | 0.119 |
+| 1100 | 0.419 | 2.432 | 0.960 | 0.089 |
 
 The apex and landing frames match the original scene/camera (background
 1.033/0.174); the remaining apex residual is the airborne body/shadow pose
@@ -437,8 +442,8 @@ remain unverified.
 
 An experimental `MCR_DESTRUCTION_TEXTURES` path renders 14 DAT 138 billboards
 (frame 7 fire / frame 1 smoke) with the recovered spawn cone and integrator. It
-is not the default: on `destruction-dense` its full-frame MAE is 3.06..6.53
-(background/effect 7.85..18.59) versus 1.34..2.27 (2.50..5.39) for the fitted
+is not the default: on `destruction-dense` its full-frame MAE is 2.95..6.41
+(background/effect 7.85..18.59) versus 1.23..2.16 (2.50..5.39) for the fitted
 overlay. The triptych shows why: the 16x16 textures are drawn as hard-edged
 rotating quads with a fixed screen scale, while the original fireball is a
 soft, depth-scaled multi-billboard plume. The experiment remains a QA path until
@@ -480,15 +485,15 @@ sprites still come from the frame-fitted 2D overlay
   2D overlay remains a bounded approximation (D-13). The presentation pose is
   frozen from the session destruction state, so camera drift no longer
   confounds post-destruction comparisons up to the respawn; the dense
-  destruction frame set (ticks 40..119, full-frame MAE 1.33..2.26,
+  destruction frame set (ticks 40..119, full-frame MAE 1.23..2.16,
   background/effect region 2.50..5.39) measures the remaining art and timing
   residual.
 - Post-respawn replay: after a destruction the HUD shadow car becomes the
   presentation authority (the replay car keeps integrating past death). The
   shadow car respawns and falls from the 0.2 lift under the recovered physics.
-  `false-start-banner`: tick 420 (still destroyed) full MAE 0.774/background
-  0.775; tick 480 full MAE 0.627/background 0.334; tick 510 full MAE
-  20.61/background 21.51 (previously ~45-48/49-52 without the shadow
+  `false-start-banner`: tick 420 (still destroyed) full MAE 0.673/background
+  0.775; tick 480 full MAE 0.562/background 0.334; tick 510 full MAE
+  20.55/background 21.51 (previously ~45-48/49-52 without the shadow
   authority). The residual is a ~1-tick presentation phase (shadow z 0.0967 vs
   original 0.083 at tick 510), not the lifecycle delay: a dedicated session
   regression test measures exactly 119 ticks from green (stage 3) to respawn,

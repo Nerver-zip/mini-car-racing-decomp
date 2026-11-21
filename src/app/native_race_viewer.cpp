@@ -1122,7 +1122,7 @@ int run(const Options& options) {
         // Original HUD digit sprites (DAT resources 198..207 large, 208..217 small).
         std::array<std::optional<formats::HudSprite>, 10> hud_big_digits;
         std::array<std::optional<formats::HudSprite>, 10> hud_small_digits;
-        std::optional<formats::HudSprite> hud_bz_label;  // resource 252 (German `BZ:`)
+        std::optional<formats::HudSprite> hud_bt_label;  // resource 242 (English `BT:`)
         bool hud_sprites_tried = false;
         if (const char* forced = std::getenv("MCR_DEBUG_FORCE_LAMPS")) {
             hud_lamps = static_cast<std::uint8_t>(std::atoi(forced));  // QA aid only
@@ -1397,8 +1397,8 @@ int run(const Options& options) {
                             read_resource(dat_file, index, 218U, 4096U, "HUD label"));
                         hud_colon = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 223U, 4096U, "HUD colon"));
-                        hud_bz_label = formats::decode_hud_sprite(
-                            read_resource(dat_file, index, 252U, 4096U, "HUD label"));
+                        hud_bt_label = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 242U, 4096U, "HUD label"));
                         hud_false_start_banner = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 240U, 4096U, "HUD banner"));
                         try {
@@ -1409,7 +1409,7 @@ int run(const Options& options) {
                             particle_textures.reset();
                         }
                     } catch (const std::exception&) {
-                        hud_bz_label.reset();
+                        hud_bt_label.reset();
                         hud_lap_label.reset();
                         hud_colon.reset();
                         hud_big_digits = {};
@@ -1653,7 +1653,7 @@ int run(const Options& options) {
                               full_frame_pixels.begin());
                     render::TimeTrialHudSprites sprites;
                     sprites.lap_label = hud_lap_label;
-                    sprites.best_label = hud_bz_label;
+                    sprites.best_label = hud_bt_label;
                     sprites.false_start_banner = hud_false_start_banner;
                     sprites.colon = hud_colon;
                     sprites.big_digits = hud_big_digits;

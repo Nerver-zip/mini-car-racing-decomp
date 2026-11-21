@@ -256,7 +256,7 @@ and spawn-relative divergences, and renders triptychs. See
   after the destruction tick.
 - **Visual approximations.** Explosion, lamp sprite, `LAP`/colon sprites,
   status bar, banner mapping and minimap marker are frame-fitted or
-  placeholder. The HUD digits and `BZ:` label are decoded.
+  placeholder. The HUD digits and English `BT:` label are decoded.
 - **Full camera/frame parity.** No frame-locked full-image match exists; the
   start-grid agreement is whole-crop, including HUD and car.
 - **D-10**, shared-RNG skid fade phase, wheel-spoke spin phase, theme-1/9 dust
@@ -291,7 +291,7 @@ post-HUD unlock at `0x43d45e`) and compared against the native viewer at
 Observed and reconstructed:
 
 - HUD layout: `LAP` (DAT 218) at (9,1), lap digit (198..207) at (40,1),
-  `BZ:` (252) at (480,20), best/running timers at x 500/y 20 and 40, timer
+  `BT:` (242) at (480,19), best/running timers at x 500/y 20 and 40, timer
   colon DAT 223, minimap 1:1 at (0,0), status strip at y 460..479, health slot
   x 161..210/y 462..467.
 - HUD sprite header `{rows+1, width}` (the height is `word0 - 1`), correcting
@@ -339,20 +339,20 @@ Observed and reconstructed:
   and finish; heading-independent over yaw 0.78..3.03).
 
 Verification boundary: region metrics and triptychs are reproducible
-(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.575..0.640
+(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.461..0.526
 (background 0.12..0.29; the HUD sprite/minimap edge-blend fix moved it from
-0.90..0.99), dense destruction 1.327..2.261 (background/effect
-2.50..5.39), the course-10 bridge 0.647..0.800 (background 0.18..0.26), and the
-course-0 one-lap finish 0.587..0.594 (background 0.15..0.17; final HUD
+0.90..0.99), dense destruction 1.226..2.160 (background/effect
+2.50..5.39), the course-10 bridge 0.565..0.708 (background 0.18..0.26), and the
+course-0 one-lap finish 0.500..0.511 (background 0.15..0.17; final HUD
 `LAP 1`, best `00:39:75`, running `00:26:91`), and the course-4 ramp/booster
-jump 0.492..1.142 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start traces (bridge and
+jump 0.419..1.062 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start traces (bridge and
 finish) use `--start-stage 3` so the HUD shadow session skips the absent
 countdown phase. After destruction the HUD shadow car becomes the replay
 presentation authority; the false-start respawn matches at tick 480
-(full MAE 0.627) and retains a ~1-tick phase residual at tick 510
-(full 20.61, background 21.51). A textured DAT 138 QA experiment
-(`MCR_DESTRUCTION_TEXTURES`) measures worse (3.06..6.53 full,
-7.85..18.59 background/effect) than the fitted overlay (1.327..2.261 /
+(full MAE 0.562) and retains a ~1-tick phase residual at tick 510
+(full 20.55, background 21.51). A textured DAT 138 QA experiment
+(`MCR_DESTRUCTION_TEXTURES`) measures worse (2.95..6.41 full,
+7.85..18.59 background/effect) than the fitted overlay (1.226..2.160 /
 2.50..5.39), so the overlay remains the default.
 The status-strip dither phase (D-11), intermediate health colours (D-12), the
 destruction billboard art (D-13), minimap/marker edges and the arrow's

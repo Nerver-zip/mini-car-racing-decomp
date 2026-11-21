@@ -20,6 +20,17 @@ mcr::formats::HudSprite solid(std::uint32_t w, std::uint32_t h) {
 int main() {
     using namespace mcr::render;
 
+    // Measured HUD anchors. The original full frames place the LAP label and
+    // lap digit with their first sprite row at y=0, and the English `BT:`
+    // label (its first ink row is row 1) at y=19. The earlier y=1/20 constants
+    // put the glyphs one pixel low (lap-region MAE 8.09 -> 1.14).
+    CHECK(kHudLapLabelX == 9);
+    CHECK(kHudLapLabelY == 0);
+    CHECK(kHudLapDigitX == 40);
+    CHECK(kHudLapDigitY == 0);
+    CHECK(kHudBestLabelX == 480);
+    CHECK(kHudBestLabelY == 19);
+
     // Health-level quantisation measured on the original course-30 damage
     // frames: 80/80 -> 50 px (level 10), 60/80 -> 40 px (8), 40/80 -> 25 px (5),
     // 20/80 -> 10 px (2); round-half-to-even. The course-0 finish frame is
