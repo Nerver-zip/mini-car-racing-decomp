@@ -161,6 +161,9 @@ Retained scenario files used by the MCR-11.1 comparison battery:
   the car visibly present at those ticks, which is why the native arrow
   condition was tightened to full-body coverage.
 
+`MCR_DESTRUCTION_TEXTURES=1` selects the experimental DAT 138 textured
+destruction billboards; the fitted 2D overlay is the default because the
+textured path currently compares worse on the dense destruction frames.
 `MCR_DEBUG_SHADOW_STATE=1` prints the HUD shadow car pose/velocity after each
 replay step (useful for the post-destruction respawn presentation).
 `MCR_DEBUG_ARROW_DUMP=1` makes the native viewer print

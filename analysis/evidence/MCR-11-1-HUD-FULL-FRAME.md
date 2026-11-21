@@ -364,6 +364,16 @@ local-asset tests in `tests/texture_bank_test.cpp`) and specified in
 `formats/ASPHALT-DUELL-TEXTURE-BANK.md`. The type -> frame mapping, the
 billboard object class and the blend/scale rules remain unverified.
 
+An experimental `MCR_DESTRUCTION_TEXTURES` path renders 14 DAT 138 billboards
+(frame 7 fire / frame 1 smoke) with the recovered spawn cone and integrator. It
+is not the default: on `destruction-dense` its full-frame MAE is 3.45..6.99
+(background/effect 7.85..18.59) versus 1.72..2.74 (2.50..5.39) for the fitted
+overlay. The triptych shows why: the 16x16 textures are drawn as hard-edged
+rotating quads with a fixed screen scale, while the original fireball is a
+soft, depth-scaled multi-billboard plume. The experiment remains a QA path until
+the billboard scale/orientation/alpha and the type -> frame mapping are
+recovered.
+
 The particle mechanics above are recovered, but the visible fireball/smoke
 sprites still come from the frame-fitted 2D overlay
 (`include/mcr/render/explosion_overlay.hpp`), recorded as deviation D-13.

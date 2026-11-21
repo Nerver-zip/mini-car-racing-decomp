@@ -3,6 +3,7 @@
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_texture_bank.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/asphalt_duell_course_tile_map_renderer.hpp"
@@ -1092,6 +1093,19 @@ int run(const Options& options) {
         bool hud_display_destroyed{};
         simulation::OriginalVehicleState hud_frozen_state;
         simulation::OriginalVehicleState last_stepped_state;
+        // Experimental textured destruction billboards (DAT 138 AR bank);
+        // enabled with MCR_DESTRUCTION_TEXTURES for the dense-frame compare.
+        struct TextureParticle {
+            double x{}, y{}, z{};
+            double vx{}, vy{}, vz{};
+            double angle{}, spin{};
+            int age{};
+            bool active{};
+        };
+        std::optional<formats::TextureBank> particle_textures;
+        std::array<TextureParticle, 14U> texture_particles{};
+        bool texture_effect_active{};
+        std::uint32_t texture_rng{0x9e3779b9U};
         std::optional<formats::HudSprite> hud_false_start_banner;  // resource 240
         int hud_lap{1};
         int hud_time_centis{};
@@ -1387,6 +1401,13 @@ int run(const Options& options) {
                             read_resource(dat_file, index, 252U, 4096U, "HUD label"));
                         hud_false_start_banner = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 240U, 4096U, "HUD banner"));
+                        try {
+                            particle_textures = formats::decode_texture_bank(
+                                read_resource(dat_file, index, 138U, 16384U,
+                                              "particle textures"));
+                        } catch (const std::exception&) {
+                            particle_textures.reset();
+                        }
                     } catch (const std::exception&) {
                         hud_bz_label.reset();
                         hud_lap_label.reset();
@@ -1400,30 +1421,120 @@ int run(const Options& options) {
                         course.payload.minimap_rle_bytes());
                 }
                 if (hud_explosion_age >= 0) {
-                    // 2D fireball/debris overlay driven by the destroyed-car
-                    // age; the recovered particle mechanism is documented in
-                    // the MCR-11.1 destruction evidence. The camera and car
-                    // pose are frozen at the destruction state above.
+                    // Textured particle path (QA experiment, DAT 138 frames
+                    // 7/1) or the fitted 2D overlay. The camera and car pose
+                    // are frozen at the destruction state above.
                     const auto offsets = course_camera_offsets();
-                    const auto here = render::project_original_race_world_point(
-                        {static_cast<float>(active_state.pos_x),
-                         static_cast<float>(active_state.pos_y),
-                         static_cast<float>(active_state.pos_z)},
-                        original_camera_matrix, offsets);
-                    const auto ahead = render::project_original_race_world_point(
-                        {static_cast<float>(active_state.pos_x + active_state.forward_x),
-                         static_cast<float>(active_state.pos_y + active_state.forward_y),
-                         static_cast<float>(active_state.pos_z)},
-                        original_camera_matrix, offsets);
-                    if (here && ahead) {
-                        const double cx = static_cast<double>((*here)[0]) - course.camera[0];
-                        const double cy = static_cast<double>((*here)[1]) - course.camera[1] - 8.0;
-                        const double yaw_screen = std::atan2(
-                            static_cast<double>((*ahead)[1] - (*here)[1]),
-                            static_cast<double>((*ahead)[0] - (*here)[0]));
-                        render::draw_explosion(composited_raster_pixels,
-                                               course.raster.width, course.raster.height,
-                                               cx, cy, yaw_screen, hud_explosion_age);
+                    const bool use_textures =
+                        std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr &&
+                        particle_textures.has_value() && texture_effect_active;
+                    if (use_textures) {
+                        const auto& frames = particle_textures->frames;
+                        for (const auto& p : texture_particles) {
+                            if (!p.active) continue;
+                            const auto projected =
+                                render::project_original_race_world_point(
+                                    {static_cast<float>(p.x),
+                                     static_cast<float>(p.y),
+                                     static_cast<float>(p.z)},
+                                    original_camera_matrix, offsets);
+                            if (!projected) continue;
+                            const std::int64_t cx =
+                                static_cast<std::int64_t>(
+                                    static_cast<double>((*projected)[0]) -
+                                    course.camera[0]);
+                            const std::int64_t cy =
+                                static_cast<std::int64_t>(
+                                    static_cast<double>((*projected)[1]) -
+                                    course.camera[1]) - 8;
+                            const std::size_t frame_index =
+                                p.age < 45 ? 7U : 1U;
+                            if (frame_index >= frames.size()) continue;
+                            const auto& tex = frames[frame_index];
+                            if (tex.pixels.empty() || tex.width == 0U ||
+                                tex.height == 0U) {
+                                continue;
+                            }
+                            const double scale =
+                                p.age < 45 ? 6.0 + p.age * 0.04 : 8.0;
+                            const int half = std::max(
+                                1, static_cast<int>(8.0 * scale));
+                            const double alpha =
+                                p.age < 45
+                                    ? 0.9
+                                    : std::max(0.2, 0.8 -
+                                                         (p.age - 45) * 0.006);
+                            const double c = std::cos(p.angle);
+                            const double s = std::sin(p.angle);
+                            for (int dy = -half; dy <= half; ++dy) {
+                                for (int dx = -half; dx <= half; ++dx) {
+                                    const double rx = dx * c + dy * s;
+                                    const double ry = -dx * s + dy * c;
+                                    const int tx = static_cast<int>(
+                                        (rx / (2.0 * half) + 0.5) * tex.width);
+                                    const int ty = static_cast<int>(
+                                        (ry / (2.0 * half) + 0.5) * tex.height);
+                                    if (tx < 0 || ty < 0 ||
+                                        tx >= static_cast<int>(tex.width) ||
+                                        ty >= static_cast<int>(tex.height)) {
+                                        continue;
+                                    }
+                                    const std::uint16_t v =
+                                        tex.pixels[static_cast<std::size_t>(ty) *
+                                                       tex.width +
+                                                   static_cast<std::size_t>(tx)];
+                                    const unsigned r5 = (v >> 11) & 31U;
+                                    const unsigned g6 = (v >> 5) & 63U;
+                                    const unsigned b5 = v & 31U;
+                                    if (r5 + g6 + b5 < 4U) continue;
+                                    const std::int64_t px = cx + dx;
+                                    const std::int64_t py = cy + dy;
+                                    if (px < 0 || py < 0 ||
+                                        px >= static_cast<std::int64_t>(
+                                                  course.raster.width) ||
+                                        py >= static_cast<std::int64_t>(
+                                                  course.raster.height)) {
+                                        continue;
+                                    }
+                                    auto& dst = composited_raster_pixels[
+                                        static_cast<std::size_t>(py) *
+                                            course.raster.width +
+                                        static_cast<std::size_t>(px)];
+                                    const unsigned dr = (dst >> 11) & 31U;
+                                    const unsigned dg = (dst >> 5) & 63U;
+                                    const unsigned db = dst & 31U;
+                                    const unsigned nr = static_cast<unsigned>(
+                                        dr * (1.0 - alpha) + r5 * alpha);
+                                    const unsigned ng = static_cast<unsigned>(
+                                        dg * (1.0 - alpha) + g6 * alpha);
+                                    const unsigned nb = static_cast<unsigned>(
+                                        db * (1.0 - alpha) + b5 * alpha);
+                                    dst = static_cast<std::uint16_t>(
+                                        (nr << 11) | (ng << 5) | nb);
+                                }
+                            }
+                        }
+                    } else {
+                        const auto here = render::project_original_race_world_point(
+                            {static_cast<float>(active_state.pos_x),
+                             static_cast<float>(active_state.pos_y),
+                             static_cast<float>(active_state.pos_z)},
+                            original_camera_matrix, offsets);
+                        const auto ahead = render::project_original_race_world_point(
+                            {static_cast<float>(active_state.pos_x + active_state.forward_x),
+                             static_cast<float>(active_state.pos_y + active_state.forward_y),
+                             static_cast<float>(active_state.pos_z)},
+                            original_camera_matrix, offsets);
+                        if (here && ahead) {
+                            const double cx = static_cast<double>((*here)[0]) - course.camera[0];
+                            const double cy = static_cast<double>((*here)[1]) - course.camera[1] - 8.0;
+                            const double yaw_screen = std::atan2(
+                                static_cast<double>((*ahead)[1] - (*here)[1]),
+                                static_cast<double>((*ahead)[0] - (*here)[0]));
+                            render::draw_explosion(composited_raster_pixels,
+                                                   course.raster.width, course.raster.height,
+                                                   cx, cy, yaw_screen, hud_explosion_age);
+                        }
                     }
                 }
                 if (hud_lamps != 0U) {
@@ -2033,8 +2144,59 @@ int run(const Options& options) {
                         hud_frozen_state.vel_z = 0.0;
                         hud_display_destroyed = true;
                     }
+                    if (session.driver().explosion_age == 0 &&
+                        std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr &&
+                        particle_textures) {
+                        // Experimental textured burst: DAT 138 frames 7 (fire)
+                        // and 1 (smoke), using the recovered spawn cone and
+                        // the integrator from FUN_00410460/FUN_004103a0.
+                        constexpr double pi = 3.14159265358979323846;
+                        auto next = [&]() {
+                            texture_rng = texture_rng * 1664525U + 1013904223U;
+                            return texture_rng >> 8U;
+                        };
+                        for (auto& p : texture_particles) {
+                            const double a1 = static_cast<double>(next() & 0x7fffU) /
+                                              32768.0 * pi;
+                            const double a2 = static_cast<double>(next() & 0x7fffU) /
+                                                  32768.0 * (pi / 4.0) -
+                                              pi / 2.0;
+                            const double radius =
+                                0.55 + static_cast<double>(next() & 0x7fffU) /
+                                           32768.0 * 0.35;
+                            p.x = session.driver().destruction_x;
+                            p.y = session.driver().destruction_y;
+                            p.z = session.driver().destruction_z;
+                            p.vx = session.driver().destruction_planar_vx * 0.25 +
+                                   std::cos(a2) * std::cos(a1) * radius;
+                            p.vy = session.driver().destruction_planar_vy * 0.25 +
+                                   std::sin(a2) * radius;
+                            p.vz = session.driver().destruction_vz * 0.25 +
+                                   std::cos(a2) * std::sin(a1) * radius;
+                            p.angle = static_cast<double>(next() & 0x7ffU) /
+                                      2048.0 * 2.0 * pi;
+                            p.spin = (static_cast<double>(next() & 0x3ffU) /
+                                          1024.0 - 0.5) * 0.2;
+                            p.age = 0;
+                            p.active = true;
+                        }
+                        texture_effect_active = true;
+                    } else if (session.driver().explosion_age > 0 &&
+                               texture_effect_active) {
+                        for (auto& p : texture_particles) {
+                            if (!p.active) continue;
+                            p.vz -= 1.0 / 120.0;
+                            p.x += p.vx / 120.0;
+                            p.y += p.vy / 120.0;
+                            p.z += p.vz / 120.0;
+                            p.angle += p.spin;
+                            ++p.age;
+                            if (p.z <= -0.05) p.active = false;
+                        }
+                    }
                     if (session.driver().explosion_age < 0) {
                         hud_display_destroyed = false;
+                        texture_effect_active = false;
                     }
                     // Original display: laps_started == -1 before the start
                     // line shows `0`; after the crossing it shows `1`. The
