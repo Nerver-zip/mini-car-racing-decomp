@@ -183,6 +183,7 @@ void TimeTrialSession::on_destroyed(OriginalVehicleState& car) {
     car.ctrl_throttle = 0.0F;
     ++driver_.destroyed_count;
     driver_.explosion_age = 0;
+    driver_.has_respawn_pose = false;
     driver_.last_hud_event = kHudEventDestroyed;
     driver_.hud_event_ticks = kRespawnDelayTicks * 3 / 2;
 }
@@ -225,6 +226,13 @@ void TimeTrialSession::respawn(OriginalVehicleState& car) {
     car.ctrl_steer = 0.0F;
     car.ctrl_throttle = 0.0F;
     driver_.probes_valid = false;  // both probe slots are rewritten (0x40ae5d)
+    driver_.respawn_x = car.pos_x;
+    driver_.respawn_y = car.pos_y;
+    driver_.respawn_z = car.pos_z;
+    driver_.respawn_yaw = car.yaw;
+    driver_.respawn_forward_x = car.forward_x;
+    driver_.respawn_forward_y = car.forward_y;
+    driver_.has_respawn_pose = true;
     update_probes(car);
 }
 

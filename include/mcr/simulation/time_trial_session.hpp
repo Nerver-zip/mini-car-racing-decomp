@@ -146,6 +146,16 @@ struct TimeTrialDriverState {
     double destruction_planar_vx{};
     double destruction_planar_vy{};
     double destruction_vz{};
+    // Pose written by the post-green respawn (FUN_0040ab00), retained until
+    // the next destruction. The replay presentation can follow this pose when
+    // the deterministic trace integrates the car past death.
+    double respawn_x{};
+    double respawn_y{};
+    double respawn_z{};
+    double respawn_yaw{};
+    double respawn_forward_x{};
+    double respawn_forward_y{};
+    bool has_respawn_pose{};
     bool finish_lock{};                     // +0xad3
     bool probes_valid{};
     std::array<std::array<float, 2U>, 2U> probe_prev{};  // +0x710..+0x71c

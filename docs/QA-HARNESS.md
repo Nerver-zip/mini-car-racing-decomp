@@ -161,6 +161,8 @@ Retained scenario files used by the MCR-11.1 comparison battery:
   the car visibly present at those ticks, which is why the native arrow
   condition was tightened to full-body coverage.
 
+`MCR_DEBUG_SHADOW_STATE=1` prints the HUD shadow car pose/velocity after each
+replay step (useful for the post-destruction respawn presentation).
 `MCR_DEBUG_ARROW_DUMP=1` makes the native viewer print
 `arrow tick=<n> visible=<0|1> centre=<x>,<y> pos=<x>,<y>,<z>` while replaying;
 `MCR_DEBUG_HUD_FRAME_DUMP=<path>` writes the composited 640x480 frame, and

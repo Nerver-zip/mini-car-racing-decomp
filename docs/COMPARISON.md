@@ -335,7 +335,10 @@ Verification boundary: region metrics and triptychs are reproducible
 course-0 one-lap finish 0.91..0.94 (background 0.15..0.17; final HUD
 `LAP 1`, best `00:39:75`, running `00:26:91`). Green-start traces (bridge and
 finish) use `--start-stage 3` so the HUD shadow session skips the absent
-countdown phase.
+countdown phase. After destruction the HUD shadow car becomes the replay
+presentation authority; the false-start respawn matches at tick 480
+(full MAE 0.995) and retains a ~1-tick phase residual at tick 510
+(full 20.97, background 21.55).
 The status-strip dither phase (D-11), intermediate health colours (D-12), the
 destruction billboard art (D-13), minimap/marker edges and the arrow's
 positive-case geometry remain approximate. The original replay trace does not

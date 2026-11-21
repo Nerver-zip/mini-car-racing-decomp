@@ -129,6 +129,12 @@ void test_false_start_destroys_and_pins_respawn() {
     CHECK(car.car_active && car.current_health == 80);
     CHECK(std::abs(car.pos_y) < 1e-6 && std::abs(car.pos_x - (-0.15)) < 1e-6);
     CHECK(std::abs(car.pos_z - 0.2) < 1e-6 && car.speed == 0.0);
+    // The respawn pose is retained for the replay presentation authority.
+    CHECK(s.driver().has_respawn_pose);
+    CHECK(std::abs(s.driver().respawn_x - car.pos_x) < 1e-9);
+    CHECK(std::abs(s.driver().respawn_y - car.pos_y) < 1e-9);
+    CHECK(std::abs(s.driver().respawn_z - car.pos_z) < 1e-9);
+    CHECK(std::abs(s.driver().respawn_yaw - car.yaw) < 1e-9);
 }
 
 void test_fatal_damage_uses_destroyed_lifecycle() {
@@ -162,6 +168,9 @@ void test_fatal_damage_uses_destroyed_lifecycle() {
     while (!car.car_active && guard++ < 1000) tick(s, car);
     CHECK(car.car_active && car.current_health == 80);
     CHECK(s.driver().explosion_age == -1);
+    CHECK(s.driver().has_respawn_pose);
+    CHECK(std::abs(s.driver().respawn_x - car.pos_x) < 1e-9);
+    CHECK(std::abs(s.driver().respawn_z - car.pos_z) < 1e-9);
 }
 
 void test_green_start_stage() {

@@ -391,12 +391,16 @@ sprites still come from the frame-fitted 2D overlay
   destruction frame set (ticks 40..119, full-frame MAE 1.72..2.74,
   background/effect region 2.50..5.39) measures the remaining art and timing
   residual.
-- Post-respawn replay: `false-start-banner` tick 420 (still destroyed) matches
-  (full MAE 1.193, background 0.888), but ticks 480/510 diverge (full MAE
-  ~45-48, background ~49-52) because the deterministic replay path integrates
-  the car past death while the HUD shadow session respawns it. The next fix is
-  to feed the session's respawn pose into the presentation camera instead of
-  the replayed kinematic state.
+- Post-respawn replay: after a destruction the HUD shadow car becomes the
+  presentation authority (the replay car keeps integrating past death). The
+  shadow car respawns and falls from the 0.2 lift under the recovered physics.
+  `false-start-banner`: tick 420 (still destroyed) full MAE 1.193/background
+  0.888; tick 480 full MAE 0.995/background 0.447; tick 510 full MAE
+  20.97/background 21.55 (previously ~45-48/49-52 without the shadow
+  authority). The residual is a ~1-tick respawn/camera phase offset (shadow z
+  0.0967 vs original 0.083 at tick 510). The respawn pose is retained in
+  `TimeTrialDriverState` and the shadow physics step uses the trace input with
+  null skid/smoke pools so replay digest validation is untouched.
 - False-start banner: the 6-tick capture bounds the blink phase; the on/off
   transition between ticks 60 and 66 is not resolved to a single tick and the
   implemented onset is tick 61.
