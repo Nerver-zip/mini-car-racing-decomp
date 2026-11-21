@@ -35,6 +35,25 @@ inline constexpr long kHudLapDigitX = 40;
 inline constexpr long kHudLapDigitY = 1;
 inline constexpr long kHudBestLabelX = 480;
 inline constexpr long kHudBestLabelY = 20;
+// False-start banner timing measured on the 6-tick capture
+// `false-start-banner` (destruction/crossing at tick 35): the "False Start!"
+// message (DAT 240) is off at tick 60, on from 66 through 114, off at 120, then
+// blinks in 120-tick periods (on windows around 186..234, 306..354, 426..474)
+// until the post-green respawn at tick 478. The observed phase is 26 ticks
+// after the crossing with a 59-tick on window; the message persists even after
+// the destroyed pass overwrites the HUD event code with 7.
+inline constexpr std::int32_t kFalseStartBannerDelayTicks = 26;
+inline constexpr std::int32_t kFalseStartBannerOnTicks = 59;
+inline constexpr std::int32_t kFalseStartBannerPeriodTicks = 120;
+
+[[nodiscard]] constexpr bool false_start_banner_visible_for(
+    std::int32_t ticks_since_crossing) noexcept {
+    if (ticks_since_crossing < kFalseStartBannerDelayTicks) return false;
+    return (ticks_since_crossing - kFalseStartBannerDelayTicks) %
+               kFalseStartBannerPeriodTicks <
+           kFalseStartBannerOnTicks;
+}
+
 inline constexpr long kHudTimerX = 500;
 inline constexpr long kHudBestTimeY = 20;
 inline constexpr long kHudRunningTimeY = 40;
@@ -315,6 +334,7 @@ struct TimeTrialHudSprites {
     std::optional<formats::HudSprite> lap_label;      // DAT 218
     std::optional<formats::HudSprite> best_label;     // DAT 252 (BZ:)
     std::optional<formats::HudSprite> colon;          // DAT 223
+    std::optional<formats::HudSprite> false_start_banner;  // DAT 240 (English)
     std::array<std::optional<formats::HudSprite>, 10U> big_digits{};   // 198..207
     std::array<std::optional<formats::HudSprite>, 10U> small_digits{}; // 208..217
 };
@@ -328,6 +348,7 @@ struct TimeTrialHudState {
     double marker_x{};
     double marker_y{};
     bool marker_visible{};
+    bool false_start_banner_visible{};
 };
 
 inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
@@ -361,6 +382,12 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
                    state.best_centis, sprites.small_digits, sprites.colon);
     hud_draw_timer(pixels, width, height, kHudTimerX, kHudRunningTimeY,
                    state.time_centis, sprites.small_digits, sprites.colon);
+    if (state.false_start_banner_visible && sprites.false_start_banner) {
+        // Measured on the dense false-start capture: resource 240 at (256,40),
+        // pure red, visible from tick 64 to the end of the 180-tick HUD event.
+        hud_draw_sprite(pixels, width, height, 256, 40,
+                        *sprites.false_start_banner, 255, 0, 0);
+    }
     hud_draw_status_strip(pixels, width, height);
     hud_draw_status_health(pixels, width, height, state.health, state.max_health);
 }

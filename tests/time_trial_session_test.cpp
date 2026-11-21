@@ -110,6 +110,15 @@ void test_false_start_destroys_and_pins_respawn() {
     tick(s, car);                                        // destroyed pass
     CHECK(!car.car_active && s.driver().destroyed_count == 1);
     CHECK(car.respawn_timer == kRespawnDelayTicks);
+    // The destruction pose is retained for the presentation camera/effect
+    // (FUN_0040d380 clears the live car state before the effect is drawn).
+    CHECK(s.driver().false_start);
+    // The destroyed-pass tick already ran pre_step, so one tick has elapsed
+    // since the crossing (the banner is still in its 26-tick delay window).
+    CHECK(s.driver().false_start_ticks == 1);
+    CHECK(std::abs(s.driver().destruction_x - 0.5) < 1e-9);
+    CHECK(std::abs(s.driver().destruction_y - car.pos_y) < 1e-9);
+    CHECK(std::abs(s.driver().destruction_z - car.pos_z) < 1e-9);
     // Respawn timer stays pinned until green (stage <= 2).
     for (int i = 0; i < 100; ++i) tick(s, car);
     CHECK(!car.car_active && car.respawn_timer == kRespawnDelayTicks);

@@ -121,11 +121,26 @@ struct TimeTrialDriverState {
     std::int32_t last_hud_event{};          // FUN_0040eb50 argument
     std::int32_t hud_event_ticks{};         // 3 * 120 / 2 = 180 ticks
     std::int32_t explosion_age{-1};         // ticks since the destroyed pass, -1 = none
+    // False-start penalty display state: set at the start-line crossing while
+    // stage <= 2 and retained until the post-green respawn. The original HUD
+    // keeps blinking the "False Start!" message after the destroyed pass has
+    // overwritten last_hud_event with 7 (observed 0x41e.. message renderer and
+    // false_start_full frames).
+    bool false_start{};
+    std::int32_t false_start_ticks{};
     // Health/max health of the session's own car after the last post_step.
     // In deterministic replay the session advances a shadow copy of the car,
     // so the HUD must read these rather than the replayed physics state.
     std::int32_t hud_health{};
     std::int32_t hud_max_health{};
+    // Pose captured in on_destroyed for the destruction effect (FUN_0040d380
+    // clears the car state before the effect is drawn).
+    double destruction_x{};
+    double destruction_y{};
+    double destruction_z{};
+    double destruction_planar_vx{};
+    double destruction_planar_vy{};
+    double destruction_vz{};
     bool finish_lock{};                     // +0xad3
     bool probes_valid{};
     std::array<std::array<float, 2U>, 2U> probe_prev{};  // +0x710..+0x71c

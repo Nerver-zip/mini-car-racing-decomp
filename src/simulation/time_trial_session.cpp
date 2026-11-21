@@ -52,6 +52,7 @@ bool TimeTrialSession::begin_tick() noexcept {
 
 bool TimeTrialSession::pre_step(OriginalVehicleState& car) {
     if (driver_.hud_event_ticks > 0) --driver_.hud_event_ticks;
+    if (driver_.false_start) ++driver_.false_start_ticks;
     if (!car.car_active && car.respawn_timer > 0) {
         // 0x4084a7..0x4084d2: `+0x795 == 0 && +0x90c > 0`, decrement, and
         // FUN_0040ab00 when it reaches zero (`+0xb0a == 0` is assumed).
@@ -167,6 +168,12 @@ void TimeTrialSession::apply_damage(OriginalVehicleState& car,
 void TimeTrialSession::on_destroyed(OriginalVehicleState& car) {
     // FUN_0040d380: +0x795 = 0, +0x90c = +0x8b8, input-latch fields cleared,
     // FUN_0040eb50(7).
+    driver_.destruction_x = car.pos_x;
+    driver_.destruction_y = car.pos_y;
+    driver_.destruction_z = car.pos_z;
+    driver_.destruction_planar_vx = car.vel_x;
+    driver_.destruction_planar_vy = car.vel_y;
+    driver_.destruction_vz = car.vel_z;
     car.car_active = false;
     car.respawn_timer = kRespawnDelayTicks;
     car.ctrl_steer = 0.0F;
@@ -188,6 +195,8 @@ void TimeTrialSession::respawn(OriginalVehicleState& car) {
     car.roll = 0.0;
     car.car_active = true;
     driver_.explosion_age = -1;
+    driver_.false_start = false;
+    driver_.false_start_ticks = 0;
     if (driver_.last_segment >= 0) {
         const auto& s =
             config_.segments[static_cast<std::size_t>(driver_.last_segment)];
@@ -236,6 +245,10 @@ void TimeTrialSession::update_countdown(OriginalVehicleState& car) {
             apply_damage(car, kFalseStartDamage);
             driver_.last_hud_event = kHudEventFalseStart;
             driver_.hud_event_ticks = kRespawnDelayTicks * 3 / 2;
+            if (!driver_.false_start) {
+                driver_.false_start = true;
+                driver_.false_start_ticks = 0;
+            }
         }
         // 0x42110d: `+0x90c = ftol(+0x8b8)` for every flagged driver, which
         // pins the respawn countdown at 120 until green.

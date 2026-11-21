@@ -15,9 +15,15 @@ Last updated **2026-11-20**.
 
 **Milestone state:** MCR-10 is **merged** (PR #13). MCR-11 is delivered in
 **Draft PR #16** (`mcr-11-executable-inventory`); its executable inventory,
-reconciliation and preservation audit are the current foundation for choosing
-and scoping future reconstruction work. The outstanding fidelity items in the
-audit are *future investigations*, not unfinished requirements of PR #16.
+reconciliation and preservation audit are the foundation for choosing and
+scoping reconstruction work. **MCR-11.1** (faithful Time Trial presentation) is
+in progress on `mcr-11.1-time-trial-reconstruction` as **Draft PR #17**: the
+post-HUD 640x480 capture, HUD layout/sprites/minimap/timers/health bar, lamp
+stages, false-start `False Start!` banner, hidden-vehicle arrow, and the
+recovered destruction particle mechanism + presentation pose freeze are
+implemented and compared on full frames. The destructive billboard art and the
+course-10 arrow frame verification remain open; see the dated section below
+and [MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
 
 The dated sections below remain historical records. The MCR-10 work is closed;
 the 2026-11-18 "Interrupted goal status" and the MCR-11 inventory summary are
@@ -669,3 +675,25 @@ the optional trace is written when the drive window closes.
 traces and artifact hashes remain in the
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md) and
 [track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
+
+## 2026-11-20 MCR-11.1 current state (Draft PR #17)
+
+- Full 640x480 original capture: 17th fail-closed shim hook at `0x43d45e`
+  (`frames_full`), pre-HUD capture retained. Harness export and exact-tick
+  native replay are unchanged.
+- HUD: run-coded sprites 198..225/233..252, corrected `{rows+1,width}` header,
+  minimap slice decode and marker, timers/lap/best time, status strip and
+  quantised health bar, countdown lamp stages, false-start banner (DAT 240,
+  (256,40), red) with measured 120-tick blink phase, hidden-vehicle yellow
+  chevron from renderer visibility runs.
+- Destruction: `FUN_00410460` 14-particle burst, `FUN_004103a0` integration,
+  `FUN_004106a0` ground kill and `FUN_004106e0` type-0 scene-record submission
+  are recovered in the evidence note; the billboard object/art is unresolved,
+  so the frame-fitted 2D overlay remains (D-13). The presentation pose is
+  frozen from `TimeTrialSession` destruction state so the replay does not drag
+  the camera past death.
+- Validation: full-frame comparison script
+  `analysis/scripts/compare_mcr111_hud_frames.py`; valid-start course-0 full
+  MAE 0.96..1.10 (background control 0.12..0.37); dense destruction ticks
+  40..119 full MAE 1.72..2.74. Local `dev`/`core` suites, docs check and
+  preservation-audit check are run before delivery.

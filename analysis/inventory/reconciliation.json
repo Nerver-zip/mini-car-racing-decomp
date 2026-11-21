@@ -841,7 +841,8 @@
     "mentions": [
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md"
+     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -953,6 +954,7 @@
      "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
     ]
    },
@@ -1061,7 +1063,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1177,7 +1180,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1187,7 +1191,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1207,7 +1212,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1218,7 +1224,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-07-COURSE-WORLD.md"
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -4390,8 +4397,8 @@
    "role": "Largest code gap with a function-like prologue; candidate undiscovered function, unverified"
   }
  ],
- "function_map_rows": 145,
- "function_map_unique_addresses": 149,
+ "function_map_rows": 148,
+ "function_map_unique_addresses": 152,
  "generated_by": "mcr_preservation_audit.py",
  "linked_functions": [
   {
@@ -5307,7 +5314,7 @@
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Builds two probe points from local `(+0x80c,0,0)` and `(+0x808,0,0)` using the `FUN_00408230` matrix; keeps previous and current XY.",
-     "row_index": 144,
+     "row_index": 147,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5337,7 +5344,7 @@
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Swept probe-vs-checkpoint segment test; kind 2 sets `+0xad1`, advances laps `+0xac4`; kind 1 advances `+0xad4` in order; stores last segment `+0xaf8/+0xafc`.",
-     "row_index": 143,
+     "row_index": 146,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5383,20 +5390,22 @@
     {
      "address": "0x0040d380",
      "evidence_codes": [
-      "R10L"
+      "R10L",
+      "R111"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`NONE` against original runtime",
+     "fidelity_text": "`NONE` against original runtime for the visual; the destroyed-pass timing and the pos/velocity capture for the presentation freeze are instruction-verified",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Explosion visuals, sound `0x16c` and lives counter `+0xaf4` not reconstructed.",
+     "limitations": "The presentation camera/car freeze uses the captured pose; the explosion particle art, sound `0x16c` and lives counter `+0xaf4` are not reconstructed.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp"
      ],
-     "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, raises HUD event 7.",
+     "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`.",
      "row_index": 142,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -5497,6 +5506,90 @@
    ]
   },
   {
+   "entry_rva": "0x000103a0",
+   "entry_va": "0x004103a0",
+   "function_id": "fn_004103a0",
+   "name": "FUN_004103a0",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x004103a0",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
+     "implementation_status": "ANALYZED",
+     "limitations": "Called from the race tick; the ground-kill helper is `FUN_004106a0`.",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "Integrates the destruction-particle ring: `pos += vel/[mgr+0x1a94]`, `vel_z -= [mgr+0x1a90]*[mgr+0x1a8c]/[mgr+0x1a94]`, angles += angular velocity.",
+     "row_index": 144,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x00010460",
+   "entry_va": "0x00410460",
+   "function_id": "fn_00410460",
+   "name": "FUN_00410460",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x00410460",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` for the visual; spawn arithmetic instruction-verified",
+     "implementation_status": "ANALYZED",
+     "limitations": "Called at `0x420548` right after `FUN_0040d380`; the particle type is left at 0.",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "Destruction burst spawn: sets the per-driver emit flag, emits `[mgr+0x1a60+driver*4]` (14) particles into the 26-slot ring at `[mgr+0x1a40+driver*4]` (stride 56), with random cone velocity (`angle1 = rng*9.5877e-5`, `angle2 = rng*2.3969e-5 - pi/2`, radius `rng*1.068e-5 + 0.55`), `car velocity * 0.25 + direction`, random angular velocity divided by `[mgr+0x1a94]` (120), and the car layer `+0x7b8`.",
+     "row_index": 143,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x000106a0",
+   "entry_va": "0x004106a0",
+   "function_id": "fn_004106a0",
+   "name": "FUN_004106a0",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x004106a0",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "NONE",
+     "fidelity_text": "`NONE`",
+     "implementation_status": "ANALYZED",
+     "limitations": "The threshold is instruction-verified; the terrain query uses the collision heightfield.",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "Particle ground kill: queries the terrain height at the particle XY (`FUN_0044cf80`), subtracts `0.1f` (`0x45c3a8`, the same constant as `kRespawnSegmentMin`) and clears the particle when its z is below that height.",
+     "row_index": 145,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
    "entry_rva": "0x000106e0",
    "entry_va": "0x004106e0",
    "function_id": "fn_004106e0",
@@ -5507,18 +5600,18 @@
     {
      "address": "0x004106e0",
      "evidence_codes": [
-      "T"
+      "R111"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-07-COURSE-WORLD.md"
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
+     "fidelity_text": "`NONE` for the visual output; the spawn/update/submission dataflow is instruction-verified",
      "implementation_status": "ANALYZED",
-     "limitations": "Writes `0x2c`-byte records to the type-0 array at scene offset `+0xa54`. The input's semantic role and relation to course scenery are unresolved.",
+     "limitations": "Every spawned particle has type 0, so one object definition supplies the art. The object/art resource and the scene-record consumer remain unresolved; see the MCR-11.1 evidence note.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Populates type-0 scene records from a separate object-manager input.",
+     "responsibility": "Appends active destruction-particle billboards to the type-0 scene-record array: for each of the 14 active slots it writes a `0x2c`-byte record at `scene+0xa54` (position pointer, layer, active byte, billboard object pointer at `+0x14`, three angle words), selecting the object through `scene+0x1a9a4[particle.type]`.",
      "row_index": 95,
      "section": "MCR-07 scene submission and course-face consumers"
     }
@@ -8192,14 +8285,14 @@
       "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the static layout, timers, lap counter, minimap mask/position and status strip on course-0 full frames; `NONE` for banner/event text and the multi-player branches",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the static layout, timers, lap counter, minimap mask/position, status strip and the DAT 240 `False Start!` banner on course-0 full frames (banner IoU 0.902, pixel agreement 0.973); `NONE` for the multi-player branches and the remaining event resources",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Split-screen branches and the countdown banner/resource-227 path are not reconstructed; the status-strip dither phase and minimap edges are bounded residuals (D-11).",
+     "limitations": "Split-screen branches and the countdown-banner/resource-227 path are not reconstructed; the banner blink phase is bounded by a 6-tick capture; the status-strip dither phase and minimap edges are bounded residuals (D-11).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp"
      ],
-     "responsibility": "Race-HUD renderer for the 640x480 surface: locks the back buffer, draws the lap/best/running labels and timers, minimap and bottom status area, then unlocks.",
+     "responsibility": "Race-HUD renderer for the 640x480 surface: locks the back buffer, draws the lap/best/running labels and timers, minimap, false-start event banner, hidden-vehicle arrow and bottom status area, then unlocks.",
      "row_index": 88,
      "section": "Vehicle rendering (MCR-05/06)"
     }
@@ -10117,8 +10210,8 @@
   "tests/vehicle_render_data_test.cpp": true,
   "tests/vehicle_resource_map_test.cpp": true
  },
- "recognized_addresses": 149,
- "recognized_function_links": 149,
+ "recognized_addresses": 152,
+ "recognized_function_links": 152,
  "status_adjudications": {
   "fn_00407ce0": {
    "address": "0x00407ce0",

@@ -138,6 +138,30 @@ phase is not stored in the trace, so runs whose QA capture skipped the frozen
 countdown (the default non-`allow_false_start` path) are not valid for
 lamp/timer comparisons; use an `allow_false_start` scenario for those.
 
+### MCR-11.1 full-frame fixtures
+
+Retained scenario files used by the MCR-11.1 comparison battery:
+
+- `analysis/qa_harness/scenarios/hud_valid_start_full.json` and
+  `hud_countdown_full.json` - static HUD, timer/lap/health, lamp stages.
+- `false_start_full.json` / `false_start_banner_full.json` - false-start
+  damage, destruction and the `False Start!` banner blink. The 6-tick banner
+  run (`false-start-banner`) pins the on windows reported in
+  [the MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
+- `destruction_dense_full.json` / `destruction_dump.json` - destruction
+  flash/fireball/smoke frames and the particle-manager dump (the latter uses a
+  research-only shim dump; it is not part of the default capture path).
+- `bridge_c10_arrow_full.json` - course-10 round trip with full frames at the
+  native visibility-run occlusion windows. The retained original frames show
+  the car visibly present at those ticks, which is why the native arrow
+  condition was tightened to full-body coverage.
+
+`MCR_DEBUG_ARROW_DUMP=1` makes the native viewer print
+`arrow tick=<n> visible=<0|1> centre=<x>,<y> pos=<x>,<y>,<z>` while replaying;
+`MCR_DEBUG_HUD_FRAME_DUMP=<path>` writes the composited 640x480 frame, and
+`MCR_DEBUG_FORCE_HEALTH=<n>` overrides the displayed health for isolated bar
+comparisons. These are QA aids only.
+
 ## Alignment, steering sign, and branch behavior
 
 - `native_adapter.py` uses exact CLI flag regexes on `mcr_race_viewer --help` so

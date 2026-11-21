@@ -1412,6 +1412,7 @@
    "entry_va": "0x0040d380",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "src/simulation/time_trial_session.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -1802,30 +1803,34 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000103a0",
    "entry_va": "0x004103a0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Integrates the destruction-particle ring: `pos += vel/[mgr+0x1a94]`, `vel_z -= [mgr+0x1a90]*[mgr+0x1a8c]/[mgr+0x1a94]`, angles += angular velocity.",
    "id": "fn_004103a0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004103a0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00010460",
    "entry_va": "0x00410460",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Destruction burst spawn: sets the per-driver emit flag, emits `[mgr+0x1a60+driver*4]` (14) particles into the 26-slot ring at `[mgr+0x1a40+driver*4]` (stride 56), with random cone velocity (`angle1 = rng*9.5877e-5`, `angle2 = rng*2.3969e-5 - pi/2`, radius `rng*1.068e-5 + 0.55`), `car velocity * 0.25 + direction`, random angular velocity divided by `[mgr+0x1a94]` (120), and the car layer `+0x7b8`.",
    "id": "fn_00410460",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00410460",
    "primary_category": "game_logic"
   },
@@ -1844,16 +1849,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000106a0",
    "entry_va": "0x004106a0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Particle ground kill: queries the terrain height at the particle XY (`FUN_0044cf80`), subtracts `0.1f` (`0x45c3a8`, the same constant as `kRespawnSegmentMin`) and clears the particle when its z is below that height.",
    "id": "fn_004106a0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004106a0",
    "primary_category": "game_logic"
   },
@@ -1862,10 +1869,10 @@
    "entry_rva": "0x000106e0",
    "entry_va": "0x004106e0",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Populates type-0 scene records from a separate object-manager input.",
+   "fidelity_scope": "Appends active destruction-particle billboards to the type-0 scene-record array: for each of the 14 active slots it writes a `0x2c`-byte record at `scene+0xa54` (position pointer, layer, active byte, billboard object pointer at `+0x14`, three angle words), selecting the object through `scene+0x1a9a4[particle.type]`.",
    "id": "fn_004106e0",
    "implementation": "not_implemented",
    "known_divergences": [],
@@ -8667,7 +8674,7 @@
     "include/mcr/render/time_trial_hud.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Race-HUD renderer for the 640x480 surface: locks the back buffer, draws the lap/best/running labels and timers, minimap and bottom status area, then unlocks.",
+   "fidelity_scope": "Race-HUD renderer for the 640x480 surface: locks the back buffer, draws the lap/best/running labels and timers, minimap, false-start event banner, hidden-vehicle arrow and bottom status area, then unlocks.",
    "id": "fn_0043c390",
    "implementation": "partial",
    "known_divergences": [],

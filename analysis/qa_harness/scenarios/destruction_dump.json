@@ -1,0 +1,11 @@
+{
+ "name": "destruction_dump",
+ "description": "Short false-start run that dumps the destruction particle manager at the first destroyed frame.",
+ "max_sim_ticks": 40,
+ "course": 0,
+ "model": 2,
+ "variant": 8,
+ "allow_false_start": true,
+ "spans": [ {"start_tick": 0, "end_tick": 40, "keys": ["up"], "mask_hex": "0x01"} ],
+ "capture_ticks": [36, 38]
+}

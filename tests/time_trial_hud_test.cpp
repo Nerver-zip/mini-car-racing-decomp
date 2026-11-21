@@ -69,6 +69,39 @@ int main() {
     }
     CHECK(timer[40U * 640U + 594U] == 0U);
 
+    // False-start banner timing (false-start-banner 6-tick capture): off at
+    // tick 60 (25 ticks after the crossing), on at 66..114, off at 120, and
+    // on again in 120-tick periods until the respawn at 478.
+    CHECK(!false_start_banner_visible_for(0));
+    CHECK(!false_start_banner_visible_for(25));
+    CHECK(false_start_banner_visible_for(26));
+    CHECK(false_start_banner_visible_for(31));
+    CHECK(false_start_banner_visible_for(84));
+    CHECK(!false_start_banner_visible_for(85));   // tick 120
+    CHECK(false_start_banner_visible_for(151));   // tick 186
+    CHECK(!false_start_banner_visible_for(205));  // tick 240
+    CHECK(false_start_banner_visible_for(324));   // tick 359
+    CHECK(false_start_banner_visible_for(443));   // tick 478
+    CHECK(!false_start_banner_visible_for(445));  // tick 480 (respawn)
+
+    // False-start banner: DAT 240 at (256,40) in pure red only when visible.
+    {
+        std::vector<std::uint16_t> banner_frame(640U * 480U, 0U);
+        TimeTrialHudSprites sprites;
+        sprites.false_start_banner = solid(4U, 3U);
+        TimeTrialHudState state;
+        state.false_start_banner_visible = true;
+        draw_time_trial_hud(banner_frame, 640U, 480U, sprites, state, nullptr);
+        const auto red = hud_rgb565(255, 0, 0);
+        CHECK(banner_frame[40U * 640U + 256U] == red);
+        CHECK(banner_frame[41U * 640U + 259U] == red);
+        CHECK(banner_frame[43U * 640U + 256U] == 0U);  // below the 3-row sprite
+        std::fill(banner_frame.begin(), banner_frame.end(), 0U);
+        state.false_start_banner_visible = false;
+        draw_time_trial_hud(banner_frame, 640U, 480U, sprites, state, nullptr);
+        CHECK(banner_frame[40U * 640U + 256U] != red);
+    }
+
     // Hidden-vehicle arrow: yellow pixels around the anchor, none far away.
     std::vector<std::uint16_t> arrow(640U * 460U, 0U);
     hud_draw_hidden_vehicle_arrow(arrow, 640U, 460U, 300.0, 210.0, 0.0);

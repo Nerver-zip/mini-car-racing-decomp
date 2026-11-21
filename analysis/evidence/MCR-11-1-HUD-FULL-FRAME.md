@@ -215,7 +215,85 @@ The interior (161..210 x 462..467) matches:
 The destroyed false-start bar (health = -999920) is black and pixel-identical
 to the original.
 
-## 9. Residuals and open items
+## 9. False-start event banner
+
+The English race-event sprite block is DAT 233..242 (the German block is
+243..252; 240 is `False Start!`, 128 x 23, and 250 is the German counterpart).
+The original draws DAT 240 at (256, 40) in pure `#ff0000` over the scene; the
+non-zero coverage texels blend with the background, so the glyph edges are
+antialiased while the interior is exactly red.
+
+The banner is not tied to `last_hud_event`: `FUN_0040d380` overwrites that
+field with 7 on the destroyed pass, while the message keeps blinking until the
+post-green respawn. A targeted 6-tick full-frame capture
+(`analysis/raw/qa-harness/false-start-banner`, crossing at tick 35) measured:
+
+| tick | banner |
+| --- | --- |
+| 36..60 | off |
+| 66..114 | on |
+| 120..180 | off |
+| 186..234 | on |
+| 240..300 | off |
+| 306..354 | on |
+| 360..420 | off |
+| 426..474 | on |
+| 480..519 | off (health restored at 478) |
+
+The windows fit a 120-tick period with a 59-tick on window beginning 26 ticks
+after the crossing (`false_start_banner_visible_for` in
+`include/mcr/render/time_trial_hud.hpp`). The 1-tick onset between ticks 60 and
+64 (the dense capture has frames at 60 and 64 only) is bounded by the 6-tick
+phase; the implemented model places it at 61. Native/original agreement at
+tick 64 (destruction-dense): banner red-mask IoU 0.902, whole-region pixel
+agreement 0.973, bounding boxes (240,30)-(382,69) vs (240,30)-(383,69).
+
+`TimeTrialSession` now keeps `false_start` / `false_start_ticks` from the
+crossing (0x4210c3 branch) until the respawn (0x40ada4 path), because the
+destroyed handler does not clear the penalty state.
+
+## 10. Destruction mechanism and lifecycle
+
+Call path (canonical executable):
+
+- `0x420512`: when `FUN_0040c840` reports the health below zero,
+  `FUN_0040d380` runs the destroyed pass.
+- `FUN_0040d380` clears `+0x795`, sets the respawn timer `+0x90c` to `+0x8b8`
+  (120), clears the input latches, and calls `FUN_0040eb50(7)`.
+- `0x420548`: immediately afterwards `FUN_00410460` is called with the particle
+  manager at `coord+0x2c2b0`, the driver index and the car.
+- `FUN_00410460` emits `[mgr+0x1a60+driver*4] = 14` particles into the
+  per-driver 26-slot ring `[mgr+0x1a40+driver*4]`. Slot stride 56 bytes:
+  `+0x00` type (`u16`, left at 0 by the spawn), `+0x04/+0x08/+0x0c` position,
+  `+0x10/+0x14/+0x18` velocity, `+0x1c/+0x20/+0x24` angles,
+  `+0x28/+0x2c/+0x30` angular velocity, `+0x34` layer, `+0x35` active.
+- Spawn (0x4104ac..0x4105f8): `angle1 = rng * 9.5877e-5`,
+  `angle2 = rng * 2.3969e-5 - pi/2`, `radius = rng * 1.068e-5 + 0.55`,
+  velocity `= car velocity * 0.25 + direction`, angular velocity constants
+  divided by `[mgr+0x1a94]` (120), layer from `car+0x7b8`.
+- `FUN_004103a0` integrates (`pos += vel/[mgr+0x1a94]`,
+  `vel_z -= [mgr+0x1a90]*[mgr+0x1a8c]/[mgr+0x1a94]`, angles += angular
+  velocity); `FUN_004106a0` kills a particle below terrain height - 0.1.
+- `FUN_004106e0` appends each active particle to the type-0 scene-record array
+  at `renderer+0xa54` (44-byte records; position pointer at +0, layer at +0x0c,
+  active at +0x0e, billboard object pointer at +0x14, angle words at
+  +0x18/+0x1a/+0x1c). The billboard object is
+  `renderer+0x1a9a4[particle.type]`; every spawned particle has type 0, so one
+  object definition supplies the art for the whole burst.
+
+The native `TimeTrialSession` records the destruction pose (`destruction_x/y/z`
+and velocity) in `on_destroyed`; the viewer freezes the presentation car and
+camera at that pose while `explosion_age >= 0`, so the replayed physics car
+(which keeps integrating past death in the deterministic trace) does not drag
+the presentation camera away.
+
+The exact billboard art was not identified: the earlier dump read the wrong
+object-table base, so its "ids 0 / uninitialized" result is not evidence about
+the object definition. The particle mechanics above are recovered, but the
+visible fireball/smoke sprites still come from the frame-fitted 2D overlay
+(`include/mcr/render/explosion_overlay.hpp`), recorded as deviation D-13.
+
+## 11. Residuals and open items
 
 - Status-strip dither phase: mean channel error ~1 RGB565 unit, ~26% exact
   pixels (D-11).
@@ -223,9 +301,27 @@ to the original.
   the exact original ramp table is not located (D-12).
 - Minimap edge coverage and the marker geometry are fitted; the marker's
   heading dependence is not yet verified.
-- Hidden-vehicle arrow: the condition (body centre inside a hidden visibility
-  run) and the yellow chevron geometry are implemented; the shape is fitted to
-  the owner's course-10 bridge screenshot and is not yet frame-verified.
-- Destruction rendering: the existing 2D explosion overlay remains an
-  approximation; the replay path still integrates past death, so
-  post-destruction scene comparisons are not valid.
+- Hidden-vehicle arrow: the yellow chevron geometry is fitted to the owner's
+  course-10 bridge screenshot. The first condition (projected body centre
+  inside a hidden visibility run) produced false positives on the retained
+  course-10 round trip: the original full frames show the car plainly visible
+  at those ticks and no arrow. The condition is now conservative — every row of
+  the projected body span must lie inside a non-empty hidden run
+  (`(code & vehicle_vis_mask) == 0`) — and the 6,450-tick bridge replay produces
+  no arrow at all, matching the retained frames. No original capture with a
+  fully hidden car has been found yet, so the positive case is still only the
+  owner screenshot and the chevron is not frame-verified.
+- The arrow is drawn with the previous tick's occlusion state because the HUD
+  composition runs before the dynamic visibility rebuild; a one-frame latency
+  at 120 Hz is a bounded residual. The `MCR_DEBUG_ARROW_DUMP` QA aid prints
+  `arrow tick=... visible=... centre=... pos=...` during replay.
+- Destruction rendering: the particle spawn/update/submission mechanism is
+  recovered (section 10), but the billboard object/art is unresolved and the
+  2D overlay remains a bounded approximation (D-13). The presentation pose is
+  frozen from the session destruction state, so camera drift no longer
+  confounds post-destruction comparisons; the dense destruction frame set
+  (ticks 40..119, full-frame MAE 1.72..2.74, background/effect region
+  2.50..5.39) measures the remaining art and timing residual.
+- False-start banner: the 6-tick capture bounds the blink phase; the on/off
+  transition between ticks 60 and 66 is not resolved to a single tick and the
+  implemented onset is tick 61.

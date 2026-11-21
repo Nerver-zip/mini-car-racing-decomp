@@ -1081,6 +1081,11 @@ int run(const Options& options) {
         // Time Trial HUD (layout from an original race screenshot; placeholder font).
         bool hud_active{};
         int hud_explosion_age{-1};
+        bool hud_false_start_banner_visible{};
+        bool hud_display_destroyed{};
+        simulation::OriginalVehicleState hud_frozen_state;
+        simulation::OriginalVehicleState last_stepped_state;
+        std::optional<formats::HudSprite> hud_false_start_banner;  // resource 240
         int hud_lap{1};
         int hud_time_centis{};
         int hud_health{};
@@ -1315,9 +1320,14 @@ int run(const Options& options) {
             drift_smoke.clear();
         };
         const auto update_original_scene = [&] (
-            const simulation::OriginalVehicleState& active_state,
+            const simulation::OriginalVehicleState& stepped_state,
             const simulation::SkidMarkPool& active_skid_marks,
             const simulation::OriginalSmokePool& active_smoke_pool) {
+            // While the session reports the car destroyed, the original keeps
+            // the camera and visual car at the destruction pose; a replay that
+            // integrates past death must not move the presentation camera.
+            const auto& active_state =
+                hud_display_destroyed ? hud_frozen_state : stepped_state;
             ++scene_profile.scene_updates;
             synchronize_skid_generation(active_skid_marks);
             const auto next_camera = camera_origin_for_state(active_state);
@@ -1368,6 +1378,8 @@ int run(const Options& options) {
                             read_resource(dat_file, index, 223U, 4096U, "HUD colon"));
                         hud_bz_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 252U, 4096U, "HUD label"));
+                        hud_false_start_banner = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 240U, 4096U, "HUD banner"));
                     } catch (const std::exception&) {
                         hud_bz_label.reset();
                         hud_lap_label.reset();
@@ -1381,6 +1393,10 @@ int run(const Options& options) {
                         course.payload.minimap_rle_bytes());
                 }
                 if (hud_explosion_age >= 0) {
+                    // 2D fireball/debris overlay driven by the destroyed-car
+                    // age; the recovered particle mechanism is documented in
+                    // the MCR-11.1 destruction evidence. The camera and car
+                    // pose are frozen at the destruction state above.
                     const auto offsets = course_camera_offsets();
                     const auto here = render::project_original_race_world_point(
                         {static_cast<float>(active_state.pos_x),
@@ -1488,6 +1504,7 @@ int run(const Options& options) {
                     render::TimeTrialHudSprites sprites;
                     sprites.lap_label = hud_lap_label;
                     sprites.best_label = hud_bz_label;
+                    sprites.false_start_banner = hud_false_start_banner;
                     sprites.colon = hud_colon;
                     sprites.big_digits = hud_big_digits;
                     sprites.small_digits = hud_small_digits;
@@ -1511,6 +1528,8 @@ int run(const Options& options) {
                     hud_state.marker_x = marker.x;
                     hud_state.marker_y = marker.y;
                     hud_state.marker_visible = hud_minimap.has_value();
+                    hud_state.false_start_banner_visible =
+                        hud_false_start_banner_visible;
                     render::draw_time_trial_hud(full_frame_pixels, full_width,
                                                 full_height, sprites, hud_state,
                                                 hud_minimap ? &*hud_minimap : nullptr);
@@ -1676,18 +1695,48 @@ int run(const Options& options) {
                 // occluded by world geometry. The owner-supplied course-10
                 // bridge frame shows a yellow chevron at the vehicle position
                 // in exactly that situation.
-                hud_arrow_visible = false;
-                const int centre_x = bounds.x_origin + bounds.width / 4;
-                const int centre_y = bounds.y_origin + bounds.height / 2;
-                const int row = centre_y - bounds.y_origin;
-                if (row >= 0 && static_cast<std::size_t>(row) < visibility->rows.size()) {
-                    for (const auto& run : visibility->rows[static_cast<std::size_t>(row)]) {
-                        if (centre_x < run.left_x || centre_x > run.right_x) continue;
-                        if (run.code != 0U && (run.code & vehicle_vis_mask) == 0U) {
-                            hud_arrow_visible = true;
-                        }
+                // Hidden-vehicle direction indicator: the owner-supplied
+                // course-10 bridge frame shows the chevron only when the car
+                // is fully covered by world geometry. A centre-point test
+                // produced false positives on the bridge round trip (the car
+                // is plainly visible at those ticks in the original full
+                // frames), so require every row of the projected body span to
+                // be inside a non-empty hidden run.
+                const int body_x0 = bounds.x_origin;
+                const int body_x1 = bounds.x_origin + bounds.width / 2;
+                const int body_y0 = bounds.y_origin;
+                const int body_y1 = bounds.y_origin + bounds.height;
+                bool body_hidden =
+                    body_x1 > body_x0 && body_y1 > body_y0;
+                for (int y = body_y0; y < body_y1 && body_hidden; ++y) {
+                    const int row = y - bounds.y_origin;
+                    if (row < 0 || static_cast<std::size_t>(row) >=
+                                      visibility->rows.size()) {
+                        body_hidden = false;
                         break;
                     }
+                    bool row_hidden = false;
+                    for (const auto& run :
+                         visibility->rows[static_cast<std::size_t>(row)]) {
+                        if (run.left_x <= body_x0 && run.right_x >= body_x1) {
+                            row_hidden =
+                                run.code != 0U &&
+                                (run.code & vehicle_vis_mask) == 0U;
+                            break;
+                        }
+                    }
+                    if (!row_hidden) body_hidden = false;
+                }
+                hud_arrow_visible = body_hidden;
+                const int centre_x = bounds.x_origin + bounds.width / 4;
+                const int centre_y = bounds.y_origin + bounds.height / 2;
+                if (std::getenv("MCR_DEBUG_ARROW_DUMP") != nullptr) {
+                    std::cout << "arrow tick=" << active_state.tick
+                              << " visible=" << (hud_arrow_visible ? 1 : 0)
+                              << " centre=" << centre_x << ',' << centre_y
+                              << " pos=" << active_state.pos_x << ','
+                              << active_state.pos_y << ','
+                              << active_state.pos_z << '\n';
                 }
                 if (hud_arrow_visible) {
                     hud_arrow_x = static_cast<double>(centre_x);
@@ -1925,6 +1974,7 @@ int run(const Options& options) {
             original_callbacks.on_step =
                 [&](const simulation::OriginalVehicleState& state,
                     simulation::SkidMarkPool& marks) {
+                    last_stepped_state = state;
                     ingest_skid_emissions(state, marks, true);
                 };
             original_callbacks.on_session =
@@ -1932,6 +1982,32 @@ int run(const Options& options) {
                     hud_lamps = session.lamps();
                     hud_active = true;
                     hud_explosion_age = session.driver().explosion_age;
+                    // The false-start message is independent of
+                    // last_hud_event: FUN_0040d380 overwrites that with 7 on
+                    // the destroyed pass, while the banner keeps blinking
+                    // until the post-green respawn (measured windows in
+                    // time_trial_hud.hpp).
+                    hud_false_start_banner_visible =
+                        session.driver().false_start &&
+                        render::false_start_banner_visible_for(
+                            session.driver().false_start_ticks);
+                    if (session.driver().explosion_age == 0 &&
+                        !hud_display_destroyed) {
+                        hud_frozen_state = last_stepped_state;
+                        hud_frozen_state.pos_x = session.driver().destruction_x;
+                        hud_frozen_state.pos_y = session.driver().destruction_y;
+                        hud_frozen_state.pos_z = session.driver().destruction_z;
+                        hud_frozen_state.speed = 0.0;
+                        hud_frozen_state.speed_2d = 0.0F;
+                        hud_frozen_state.signed_speed = 0.0F;
+                        hud_frozen_state.vel_x = 0.0;
+                        hud_frozen_state.vel_y = 0.0;
+                        hud_frozen_state.vel_z = 0.0;
+                        hud_display_destroyed = true;
+                    }
+                    if (session.driver().explosion_age < 0) {
+                        hud_display_destroyed = false;
+                    }
                     // Original display: laps_started == -1 before the start
                     // line shows `0`; after the crossing it shows `1`. The
                     // renderer indexes the big-digit table with the raw value
