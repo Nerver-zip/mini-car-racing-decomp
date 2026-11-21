@@ -162,6 +162,8 @@ Retained scenario files used by the MCR-11.1 comparison battery:
   condition was tightened to full-body coverage.
 - `c4_ramp_jump_full.json` - course-4 ramp/booster jump with full frames at
   takeoff, apex and landing for the airborne HUD/scene comparison.
+- `c4_bounce_full.json` - course-4 ramp/deck-bounce run with full frames around
+  the tick-2801 fatal landing, for the non-false-start destruction lifecycle.
 
 `MCR_DESTRUCTION_TEXTURES=1` selects the experimental DAT 138 textured
 destruction billboards; the fitted 2D overlay is the default because the
