@@ -131,6 +131,39 @@ void test_false_start_destroys_and_pins_respawn() {
     CHECK(std::abs(car.pos_z - 0.2) < 1e-6 && car.speed == 0.0);
 }
 
+void test_fatal_damage_uses_destroyed_lifecycle() {
+    TimeTrialSession s(make_config());
+    auto car = make_car(-5.0);
+    // Move past green so the respawn countdown is not pinned.
+    while (s.countdown_stage() < kCountdownGreenStage) tick(s, car);
+    CHECK(car.car_active && car.current_health == 80);
+
+    // A fatal collision or off-map fall leaves health < 0; the generic
+    // post_step destroyed pass (0x420512) must use the same lifecycle as the
+    // false-start source rather than a special-case effect.
+    car.pos_x = -5.0;
+    car.pos_y = -2.0;
+    car.pos_z = 1.25;
+    car.vel_x = 0.75;
+    car.vel_y = -1.5;
+    car.vel_z = -0.5;
+    car.current_health = -1;
+    tick(s, car);
+    CHECK(!car.car_active && s.driver().destroyed_count == 1);
+    CHECK(s.driver().explosion_age == 0);
+    CHECK(s.driver().last_hud_event == kHudEventDestroyed);
+    CHECK(car.respawn_timer == kRespawnDelayTicks);
+    CHECK(std::abs(s.driver().destruction_x - (-5.0)) < 1e-9);
+    CHECK(std::abs(s.driver().destruction_y - (-2.0)) < 1e-9);
+    CHECK(std::abs(s.driver().destruction_z - 1.25) < 1e-9);
+    CHECK(!s.driver().false_start);
+
+    int guard = 0;
+    while (!car.car_active && guard++ < 1000) tick(s, car);
+    CHECK(car.car_active && car.current_health == 80);
+    CHECK(s.driver().explosion_age == -1);
+}
+
 void test_valid_start_after_green() {
     TimeTrialSession s(make_config());
     auto car = make_car(-0.5);
@@ -178,6 +211,7 @@ int main() {
     test_lamps_and_time_format();
     test_countdown_stage_schedule();
     test_false_start_destroys_and_pins_respawn();
+    test_fatal_damage_uses_destroyed_lifecycle();
     test_valid_start_after_green();
     if (g_failures != 0) return EXIT_FAILURE;
     std::cout << "time_trial_session_test passed\n";

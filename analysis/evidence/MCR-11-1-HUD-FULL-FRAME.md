@@ -287,6 +287,15 @@ camera at that pose while `explosion_age >= 0`, so the replayed physics car
 (which keeps integrating past death in the deterministic trace) does not drag
 the presentation camera away.
 
+The `0x420512` destroyed pass gates only on `+0x795 != 0` and `health < 0`, so
+the same session lifecycle covers the false-start source, fatal collision
+damage and the off-map fall health state. `tests/time_trial_session_test.cpp`
+now drives a fatal-damage (non-false-start) source through `post_step`, checks
+the captured destruction pose, HUD event 7, respawn timer and the post-green
+respawn. The MCR-10 physics tests already exercise the `FUN_0040a0a0` off-mesh
+fall and its `health = -1` outcome; the presentation path is therefore shared
+rather than duplicated.
+
 The exact billboard art was not identified: the earlier dump read the wrong
 object-table base, so its "ids 0 / uninitialized" result is not evidence about
 the object definition. The particle mechanics above are recovered, but the
