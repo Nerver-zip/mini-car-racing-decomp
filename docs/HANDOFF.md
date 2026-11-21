@@ -18,12 +18,16 @@ Last updated **2026-11-20**.
 reconciliation and preservation audit are the foundation for choosing and
 scoping reconstruction work. **MCR-11.1** (faithful Time Trial presentation) is
 in progress on `mcr-11.1-time-trial-reconstruction` as **Draft PR #17**: the
-post-HUD 640x480 capture, HUD layout/sprites/minimap/timers/health bar, lamp
-stages, false-start `False Start!` banner, hidden-vehicle arrow, and the
-recovered destruction particle mechanism + presentation pose freeze are
-implemented and compared on full frames. The destructive billboard art and the
-course-10 arrow frame verification remain open; see the dated section below
-and [MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
+post-HUD 640x480 capture, HUD layout/sprites/minimap/timers, a 20x80 status
+strip (MAE 1.208), a five-level health bar (including 70/80 = 45 px
+`#4aff18`), lamp stages with shaded discs, false-start `False Start!` banner,
+hidden-vehicle arrow, and the recovered destruction particle mechanism +
+presentation pose freeze are implemented and compared on full frames. The
+course-0 finish, course-10 bridge and course-4 jump comparisons are in the
+evidence note, and a session test pins the 119-tick green-to-respawn delay.
+The destructive billboard art and the course-10 arrow positive case remain
+open; see the dated section below and
+[MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
 
 The dated sections below remain historical records. The MCR-10 work is closed;
 the 2026-11-18 "Interrupted goal status" and the MCR-11 inventory summary are
