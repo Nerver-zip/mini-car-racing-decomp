@@ -413,8 +413,8 @@ remain unverified.
 
 An experimental `MCR_DESTRUCTION_TEXTURES` path renders 14 DAT 138 billboards
 (frame 7 fire / frame 1 smoke) with the recovered spawn cone and integrator. It
-is not the default: on `destruction-dense` its full-frame MAE is 3.45..6.99
-(background/effect 7.85..18.59) versus 1.72..2.74 (2.50..5.39) for the fitted
+is not the default: on `destruction-dense` its full-frame MAE is 3.06..6.53
+(background/effect 7.85..18.59) versus 1.34..2.27 (2.50..5.39) for the fitted
 overlay. The triptych shows why: the 16x16 textures are drawn as hard-edged
 rotating quads with a fixed screen scale, while the original fireball is a
 soft, depth-scaled multi-billboard plume. The experiment remains a QA path until

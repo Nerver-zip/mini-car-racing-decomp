@@ -346,8 +346,8 @@ countdown phase. After destruction the HUD shadow car becomes the replay
 presentation authority; the false-start respawn matches at tick 480
 (full MAE 0.650) and retains a ~1-tick phase residual at tick 510
 (full 20.63, background 21.53). A textured DAT 138 QA experiment
-(`MCR_DESTRUCTION_TEXTURES`) measures worse (3.45..6.99 full,
-7.85..18.59 background/effect) than the fitted overlay (1.72..2.74 /
+(`MCR_DESTRUCTION_TEXTURES`) measures worse (3.06..6.53 full,
+7.85..18.59 background/effect) than the fitted overlay (1.34..2.27 /
 2.50..5.39), so the overlay remains the default.
 The status-strip dither phase (D-11), intermediate health colours (D-12), the
 destruction billboard art (D-13), minimap/marker edges and the arrow's
