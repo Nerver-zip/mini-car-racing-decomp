@@ -106,7 +106,11 @@ at (66,84).
 - Lap number: the HUD indexes the big-digit table with `laps_started`
   (`0x43c48c..0x43c4df`) and the table base is `+0x230` while digit 0 lives at
   `+0x22c`; the displayed value is therefore `laps_started + 1` (0 before the
-  start line, 1 after the crossing).
+  start line, 1 after the crossing). The renderer clamps the raw value to the
+  session lap target minus one before indexing (`0x43c4a1..0x43c4bd`:
+  `cmp laps_started,+0xac8; jl; lea ecx,[eax-1]`), which is exactly the native
+  `clamp(laps_started + 1, 0, laps)`; a one-lap finish therefore keeps `LAP 1`.
+  The lap-c0 finish capture confirms this against the original frames.
 - Best time: `FUN_0043c2c0`/`FUN_0043bc50` read a profile table through
   `FUN_0044ed30`, index `(v / 10 + 0x20) * 5 + v % 10`, reject negative
   entries, and store `entry * 100 / 120` in `hud+0x368`. The profile
