@@ -357,8 +357,12 @@ The type-0 frames decode as raw RGB565 at payload+4; the bank contains a gray
 smoke puff, an orange/red flame (frame 7), a yellow glow (frame 8), sparkles and
 headlight/tail-light glows. The tick-36 particle dump read per-slot type values
 5..8, which falls inside this 13-frame bank and is the current best candidate
-for the fire/smoke mapping. The type -> frame mapping, the billboard object
-class and the blend/scale rules remain unverified.
+for the fire/smoke mapping. The bank layout is decoded by
+`formats::decode_texture_bank`
+(`include/mcr/formats/asphalt_duell_texture_bank.hpp`; synthetic and
+local-asset tests in `tests/texture_bank_test.cpp`) and specified in
+`formats/ASPHALT-DUELL-TEXTURE-BANK.md`. The type -> frame mapping, the
+billboard object class and the blend/scale rules remain unverified.
 
 The particle mechanics above are recovered, but the visible fireball/smoke
 sprites still come from the frame-fitted 2D overlay

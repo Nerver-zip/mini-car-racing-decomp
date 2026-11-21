@@ -236,6 +236,16 @@ if(MCR_BUILD_TESTS)
     add_test(NAME hud-sprite COMMAND mcr_hud_sprite_tests
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
+    add_executable(mcr_texture_bank_tests tests/texture_bank_test.cpp)
+    target_link_libraries(mcr_texture_bank_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_texture_bank_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_texture_bank_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME texture-bank COMMAND mcr_texture_bank_tests
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
     add_executable(mcr_time_trial_hud_tests tests/time_trial_hud_test.cpp)
     target_link_libraries(mcr_time_trial_hud_tests PRIVATE mcr_core)
     if(MSVC)
