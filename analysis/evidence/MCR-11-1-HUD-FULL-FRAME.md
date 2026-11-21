@@ -93,13 +93,17 @@ original outline is a ~6 px anti-aliased stroke. The mask is drawn 1:1 at
 (0, 0); its ink bounding box (36,55)-(118,99) matches the frame. The vehicle
 marker uses the existing fitted transform
 `course_minimap_position(x, y, minimap_scale)` (45 degree rotation, scale
-5.1667, origin 75.5,75.5) placed with its top-left at the transform result;
-the start of course 0 maps to (66.8, 84.0) and the observed marker ink starts
-at (66,84). The marker was also checked at the course-10 bridge position
-(tick 3059) and at the course-0 finish (tick 3465): the original/native marker
-position and ink match (minimap-region MAE 6.54 and 4.75, including the scene
-behind the transparent HUD). Heading-dependent marker rotation remains
-unverified.
+5.1667, origin 75.5,75.5) with the measured anchor `(floor(x) + 1,
+floor(y))`. The marker is an exact 21-pixel, 5x5 sprite extracted from the
+original frames and its ink is pixel-identical to the native blitter at the
+course-0 start and finish (same 21 shade codes and bbox). Sampling seven
+frames with yaw 0.78..3.03 shows the identical pattern, so the marker is
+heading-independent; the earlier apparent rotation was the fitted-transform
+anchor, not a rotating sprite. The shade ladder is
+`(222,223,24) (189,190,24) (156,158,16) (123,125,16) (90,93,8) (57,60,8)
+(24,28,0)`; the previous native pattern was one column too wide and rendered
+the darkest shade with the 0x39 default. Minimap-region MAE improved to 6.79
+(start) and 5.94 (finish), including the scene behind the transparent HUD.
 
 ## 5. Timers, laps and best time
 
@@ -211,13 +215,13 @@ frames, native tick = original tick + 1, 640x480):
 
 | tick | full MAE | HUD top-left MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 0 | 0.578 | 3.626 | 0.953 | 0.120 |
-| 120 | 0.625 | 3.626 | 0.953 | 0.177 |
-| 240 | 0.672 | 3.626 | 0.953 | 0.278 |
-| 359 | 0.620 | 3.626 | 0.953 | 0.251 |
-| 400 | 0.608 | 3.308 | 0.953 | 0.287 |
+| 0 | 0.575 | 3.589 | 0.953 | 0.120 |
+| 120 | 0.622 | 3.589 | 0.953 | 0.177 |
+| 240 | 0.668 | 3.589 | 0.953 | 0.278 |
+| 359 | 0.617 | 3.589 | 0.953 | 0.251 |
+| 400 | 0.604 | 3.270 | 0.953 | 0.287 |
 
-HUD sub-region MAE (same run): lap 8.09, minimap 6.89, times 3.93, health
+HUD sub-region MAE (same run): lap 8.09, minimap 6.79, times 3.93, health
 slot 1.249. These include the differing scene behind the transparent HUD;
 the low background control shows the remaining glyph-edge rounding and strip
 dither dominate the residual factors.
@@ -236,17 +240,17 @@ full frames captured at 509..4109):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 509 | 0.801 | 5.720 | 0.953 | 0.256 |
-| 1079 | 0.780 | 5.393 | 0.953 | 0.237 |
-| 2099 | 0.698 | 4.853 | 0.960 | 0.196 |
-| 3059 | 0.648 | 4.537 | 0.959 | 0.183 |
-| 4109 | 0.700 | 4.747 | 0.959 | 0.254 |
+| 509 | 0.800 | 5.704 | 0.953 | 0.256 |
+| 1079 | 0.779 | 5.388 | 0.953 | 0.237 |
+| 2099 | 0.697 | 4.840 | 0.960 | 0.196 |
+| 3059 | 0.647 | 4.532 | 0.959 | 0.183 |
+| 4109 | 0.699 | 4.731 | 0.959 | 0.254 |
 
 The retained bridge replay starts at green (stage 3) and its running time
 counts from tick 0. Pass `--start-stage 3` to the comparison script so the HUD
 shadow session starts green: both frames then show the same running time
 (`00:25:50` at tick 3059); the best-time field is `00:00:00` in both. The HUD
-MAE 4.54..5.72 is the digit-edge residual, not a value mismatch. The background
+MAE 4.53..5.70 is the digit-edge residual, not a value mismatch. The background
 control stays at 0.18..0.26, so the camera and scene at the bridge underpasses
 are near-exact. The strict full-body arrow condition draws no chevron at these
 ticks, matching the original frames: for example at tick 3059/3060 the
@@ -258,10 +262,10 @@ native tick = original tick + 1):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 3300 | 0.590 | 2.981 | 0.953 | 0.165 |
-| 3400 | 0.591 | 3.205 | 0.953 | 0.149 |
-| 3440 | 0.594 | 3.207 | 0.953 | 0.147 |
-| 3465 | 0.594 | 3.207 | 0.953 | 0.147 |
+| 3300 | 0.587 | 2.939 | 0.953 | 0.165 |
+| 3400 | 0.590 | 3.199 | 0.953 | 0.149 |
+| 3440 | 0.593 | 3.199 | 0.953 | 0.147 |
+| 3465 | 0.594 | 3.199 | 0.953 | 0.147 |
 
 With `--start-stage 3` both frames show `LAP 1`, best `00:39:75` and the frozen
 running time `00:26:91`; the lap display is the clamped `laps_started + 1`
@@ -272,14 +276,14 @@ landing):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 700 | 0.547 | 3.454 | 0.953 | 0.085 |
-| 725 | 0.564 | 3.629 | 0.953 | 0.237 |
-| 745 | 1.142 | 3.788 | 0.953 | 1.485 |
-| 795 (apex) | 0.899 | 3.531 | 0.953 | 1.033 |
-| 850 | 0.688 | 3.429 | 0.953 | 0.291 |
-| 889 (landing) | 0.639 | 3.212 | 0.953 | 0.174 |
+| 700 | 0.547 | 3.450 | 0.953 | 0.085 |
+| 725 | 0.564 | 3.627 | 0.953 | 0.237 |
+| 745 | 1.142 | 3.784 | 0.953 | 1.485 |
+| 795 (apex) | 0.898 | 3.524 | 0.953 | 1.033 |
+| 850 | 0.688 | 3.420 | 0.953 | 0.291 |
+| 889 (landing) | 0.638 | 3.202 | 0.953 | 0.174 |
 | 950 | 0.512 | 3.037 | 0.953 | 0.119 |
-| 1100 | 0.492 | 2.963 | 0.960 | 0.089 |
+| 1100 | 0.492 | 2.962 | 0.960 | 0.089 |
 
 The apex and landing frames match the original scene/camera (background
 1.033/0.174); the remaining apex residual is the airborne body/shadow pose
@@ -438,8 +442,9 @@ sprites still come from the frame-fitted 2D overlay
   bounded residuals (D-11).
 - Health-bar colour levels between the four sampled levels are interpolated;
   the exact original ramp table is not located (D-12).
-- Minimap edge coverage and the marker geometry are fitted; the marker's
-  heading dependence is not yet verified.
+- Minimap edge coverage is fitted; the marker sprite and heading
+  independence are verified, and only the transform anchor/edge blend remain
+  bounded residuals.
 - Hidden-vehicle arrow: the yellow chevron geometry is fitted to the owner's
   course-10 bridge screenshot. The first condition (projected body centre
   inside a hidden visibility run) produced false positives on the retained
@@ -466,8 +471,8 @@ sprites still come from the frame-fitted 2D overlay
 - Post-respawn replay: after a destruction the HUD shadow car becomes the
   presentation authority (the replay car keeps integrating past death). The
   shadow car respawns and falls from the 0.2 lift under the recovered physics.
-  `false-start-banner`: tick 420 (still destroyed) full MAE 0.783/background
-  0.801; tick 480 full MAE 0.639/background 0.360; tick 510 full MAE
+  `false-start-banner`: tick 420 (still destroyed) full MAE 0.782/background
+  0.801; tick 480 full MAE 0.636/background 0.360; tick 510 full MAE
   20.62/background 21.53 (previously ~45-48/49-52 without the shadow
   authority). The residual is a ~1-tick presentation phase (shadow z 0.0967 vs
   original 0.083 at tick 510), not the lifecycle delay: a dedicated session

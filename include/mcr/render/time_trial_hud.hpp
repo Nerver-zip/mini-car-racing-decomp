@@ -164,17 +164,21 @@ inline void hud_draw_minimap(std::vector<std::uint16_t>& pixels, std::size_t wid
     }
 }
 
-// Vehicle marker: the six-shade yellow-green diamond observed at the start
-// position of course 0 (top-left at the fitted minimap transform result).
+// Vehicle marker: the seven-shade yellow-green diamond measured on the
+// original frames. The measured anchor is (floor(x) + 1, floor(y)) from the
+// fitted minimap transform; the sprite is heading-independent (checked at
+// yaw 0.78..3.03).
 inline void hud_draw_minimap_marker(std::vector<std::uint16_t>& pixels,
                                     std::size_t width, std::size_t height,
                                     long x, long y) {
-    static constexpr std::array<std::array<std::uint8_t, 6U>, 5U> kRows{{
-        {0, 0, 0, 0xde, 0xbd, 0x9c},
-        {0, 0, 0xde, 0xde, 0xbd, 0x9c},
-        {0, 0xbd, 0xbd, 0xbd, 0x7b, 0x5a},
-        {0, 0x9c, 0x9c, 0x7b, 0x5a, 0x39},
-        {0x7b, 0x5a, 0x39, 0x18, 0, 0},
+    // Exact 21-pixel, 5x5 marker sprite extracted from the original frames
+    // (identical at the course-0 start and finish; yaw 0.78..3.03).
+    static constexpr std::array<std::array<std::uint8_t, 5U>, 5U> kRows{{
+        {0, 0xde, 0xbd, 0x9c, 0},
+        {0xde, 0xde, 0xbd, 0x9c, 0x7b},
+        {0xbd, 0xbd, 0xbd, 0x7b, 0x5a},
+        {0x9c, 0x9c, 0x7b, 0x5a, 0x18},
+        {0, 0x7b, 0x5a, 0x39, 0},
     }};
     for (std::size_t row = 0; row < kRows.size(); ++row) {
         for (std::size_t col = 0; col < kRows[row].size(); ++col) {
@@ -189,7 +193,8 @@ inline void hud_draw_minimap_marker(std::vector<std::uint16_t>& pixels,
             case 0x9c: color = hud_rgb565(156, 158, 16); break;
             case 0x7b: color = hud_rgb565(123, 125, 16); break;
             case 0x5a: color = hud_rgb565(90, 93, 8); break;
-            default: color = hud_rgb565(57, 60, 8); break;
+            case 0x39: color = hud_rgb565(57, 60, 8); break;
+            case 0x18: color = hud_rgb565(24, 28, 0); break;
             }
             hud_put(pixels, width, height, x + static_cast<long>(col),
                     y + static_cast<long>(row), color);
@@ -392,7 +397,7 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
         hud_draw_minimap(pixels, width, height, 0, 0, *minimap);
         if (state.marker_visible) {
             hud_draw_minimap_marker(pixels, width, height,
-                                    static_cast<long>(state.marker_x),
+                                    static_cast<long>(state.marker_x) + 1,
                                     static_cast<long>(state.marker_y));
         }
     }

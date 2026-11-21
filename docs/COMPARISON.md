@@ -331,23 +331,25 @@ Observed and reconstructed:
   produces no arrow on the 6,450-tick bridge replay, matching the original
   full frames (background MAE 0.18..0.26 and identical bright-yellow pixel
   sets at the sampled occlusion windows). The positive case (fully hidden car)
-  is still only the owner's screenshot.
+  is still only the owner's screenshot. The minimap vehicle marker is an exact
+  21-pixel sprite (identical original/native shade codes and bbox at the start
+  and finish; heading-independent over yaw 0.78..3.03).
 
 Verification boundary: region metrics and triptychs are reproducible
-(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.58..0.67
+(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.575..0.668
 (background 0.12..0.29; the HUD sprite/minimap edge-blend fix moved it from
-0.90..0.99), dense destruction 1.33..2.26 (background/effect
-2.50..5.39), the course-10 bridge 0.65..0.80 (background 0.18..0.26), and the
-course-0 one-lap finish 0.59..0.60 (background 0.15..0.17; final HUD
+0.90..0.99), dense destruction 1.327..2.261 (background/effect
+2.50..5.39), the course-10 bridge 0.647..0.800 (background 0.18..0.26), and the
+course-0 one-lap finish 0.587..0.594 (background 0.15..0.17; final HUD
 `LAP 1`, best `00:39:75`, running `00:26:91`), and the course-4 ramp/booster
-jump 0.49..1.14 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start traces (bridge and
+jump 0.492..1.142 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start traces (bridge and
 finish) use `--start-stage 3` so the HUD shadow session skips the absent
 countdown phase. After destruction the HUD shadow car becomes the replay
 presentation authority; the false-start respawn matches at tick 480
-(full MAE 0.639) and retains a ~1-tick phase residual at tick 510
+(full MAE 0.636) and retains a ~1-tick phase residual at tick 510
 (full 20.62, background 21.53). A textured DAT 138 QA experiment
 (`MCR_DESTRUCTION_TEXTURES`) measures worse (3.06..6.53 full,
-7.85..18.59 background/effect) than the fitted overlay (1.33..2.26 /
+7.85..18.59 background/effect) than the fitted overlay (1.327..2.261 /
 2.50..5.39), so the overlay remains the default.
 The status-strip dither phase (D-11), intermediate health colours (D-12), the
 destruction billboard art (D-13), minimap/marker edges and the arrow's

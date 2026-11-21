@@ -1667,6 +1667,12 @@ int run(const Options& options) {
                     hud_state.marker_x = marker.x;
                     hud_state.marker_y = marker.y;
                     hud_state.marker_visible = hud_minimap.has_value();
+                    if (std::getenv("MCR_DEBUG_MINIMAP_MARKER") != nullptr) {
+                        std::cout << "marker tick=" << active_state.tick
+                                  << " x=" << marker.x << " y=" << marker.y
+                                  << " pos=" << active_state.pos_x << ','
+                                  << active_state.pos_y << '\n';
+                    }
                     hud_state.false_start_banner_visible =
                         hud_false_start_banner_visible;
                     render::draw_time_trial_hud(full_frame_pixels, full_width,

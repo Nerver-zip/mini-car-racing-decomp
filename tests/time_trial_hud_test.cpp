@@ -135,6 +135,40 @@ int main() {
                                          (31U << 11) | (63U << 5) | 31U));
     }
 
+    // Minimap marker: the exact 21-pixel original sprite (identical at the
+    // course-0 start and finish, yaw 0.78..3.03). Shades:
+    // 0xde=(222,223,24), 0xbd=(189,190,24), 0x9c=(156,158,16),
+    // 0x7b=(123,125,16), 0x5a=(90,93,8), 0x39=(57,60,8), 0x18=(24,28,0).
+    {
+        const auto de = hud_rgb565(222, 223, 24);
+        const auto bd = hud_rgb565(189, 190, 24);
+        const auto n9 = hud_rgb565(156, 158, 16);
+        const auto n7 = hud_rgb565(123, 125, 16);
+        const auto n5 = hud_rgb565(90, 93, 8);
+        const auto n3 = hud_rgb565(57, 60, 8);
+        const auto n1 = hud_rgb565(24, 28, 0);
+        const std::array<std::array<std::uint16_t, 5U>, 5U> expect{{
+            {{0, de, bd, n9, 0}},
+            {{de, de, bd, n9, n7}},
+            {{bd, bd, bd, n7, n5}},
+            {{n9, n9, n7, n5, n1}},
+            {{0, n7, n5, n3, 0}},
+        }};
+        std::vector<std::uint16_t> marker(5U * 5U, 0U);
+        hud_draw_minimap_marker(marker, 5U, 5U, 0, 0);
+        bool match = true;
+        std::size_t painted = 0;
+        for (std::size_t y = 0; y < 5U; ++y) {
+            for (std::size_t x = 0; x < 5U; ++x) {
+                const auto got = marker[y * 5U + x];
+                if (got != expect[y][x]) match = false;
+                if (got != 0U) ++painted;
+            }
+        }
+        CHECK(match);
+        CHECK(painted == 21U);
+    }
+
     // False-start banner timing (false-start-banner 6-tick capture): off at
     // tick 60 (25 ticks after the crossing), on at 66..114, off at 120, and
     // on again in 120-tick periods until the respawn at 478.

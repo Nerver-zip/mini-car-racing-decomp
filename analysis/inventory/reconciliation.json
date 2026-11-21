@@ -8288,7 +8288,7 @@
       "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the static layout, timers, lap counter, minimap mask/position, status strip and the DAT 240 `False Start!` banner on course-0 full frames (banner IoU 0.902, pixel agreement 0.973); `NONE` for the multi-player branches and the remaining event resources",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the static layout, timers, lap counter, minimap mask/position (including the exact 21-pixel marker sprite and heading-independent placement), status strip and the DAT 240 `False Start!` banner on course-0 full frames (banner IoU 0.902, pixel agreement 0.973); `NONE` for the multi-player branches and the remaining event resources",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Split-screen branches and the countdown-banner/resource-227 path are not reconstructed; the banner blink phase is bounded by a 6-tick capture; the status-strip dither phase and minimap edges are bounded residuals (D-11).",
      "mapping": "one_to_one",
