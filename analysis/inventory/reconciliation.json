@@ -2476,7 +2476,8 @@
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
-     "analysis/evidence/MCR-08-RACE-SCENE.md"
+     "analysis/evidence/MCR-08-RACE-SCENE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -2525,7 +2526,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-07-COURSE-WORLD.md"
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -3659,7 +3661,8 @@
     "mentions": [
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -3669,7 +3672,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-07-COURSE-WORLD.md"
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {

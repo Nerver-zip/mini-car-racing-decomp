@@ -460,9 +460,18 @@ path is `FUN_00413df0`, which collects descriptors with `FUN_00413e40` and
 rasterizes them through `FUN_004142e0` / `FUN_004148e0`. Sampling the 8-bit
 maps through the shared 256x128 atlas row 0 (yellow/black) reproduces the car's
 livery, identifying object entries 7..13 as car-part/debris billboards rather
-than the fire/smoke. The fire/smoke mapping (DAT 138) and the debris quad
-placement remain open, so the fitted overlay is still the default. The dump is
-gated by the research-only `SCENE_DUMP=1` scenario field and writes
+than the fire/smoke. The scene record consumer is now recovered: `FUN_00423a20` prepares the five
+record lists and `FUN_00424610` sorts them. A type-0 record lives at
+`scene+0xa54` with stride 0x2c and carries the position pointer at `+0x00`,
+the sort key at `+0x08`, the frame byte at `+0x0c`, the type at `+0x0d`, the
+visible flag at `+0x0e`, the scene object at `+0x14`, screen xyz at
+`+0x18..+0x1c`, scale at `+0x20`, UVs at `+0x24/+0x26` and color at `+0x28`.
+The final draw backend is the 3D queue (`FUN_00441740`/`FUN_004418c0`), which
+is not yet decompiled; the textured QA path therefore still uses synthetic
+positions. Its DAT 138 phase mapping (frame 4 red flash -> 7 flame -> 3 dust
+-> 1 smoke) measures 2.29..5.12 full MAE versus 0.95..1.89 for the fitted
+overlay, so the fitted overlay remains the default. The dump is gated by the
+research-only `SCENE_DUMP=1` scenario field and writes
 `scene_objects_<tick>.txt`, `scene_frame_<tick>_<obj>_<slot>.bin` and
 `scene_atlas_<tick>.bin` under the ignored
 `analysis/raw/qa-harness/destruction-later-dump/qa-io`.
