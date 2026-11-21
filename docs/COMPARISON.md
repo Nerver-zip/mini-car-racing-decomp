@@ -310,7 +310,8 @@ Observed and reconstructed:
 - Countdown lamps: red at stage 1, red + yellow at stage 2, off at green;
   the lower green discs are static scenery. The lamps are radius-4 radial
   gradients fitted to the measured original centre/rim (stage-1 lamp-region
-  MAE 8.76, down from 12.41 with the flat 11x11 disc).
+  MAE 8.76, down from 12.41 with the flat 11x11 disc; stage-3 gantry 0.482
+  from 0.951, green row 1.131 from 2.438).
 - False-start banner: DAT 240 (`False Start!`, English block 233..242) at
   (256,40) in pure red, with a 120-tick blink measured from a 6-tick capture
   (off at tick 60, on 66..114, off 120, then 186..234 / 306..354 / 426..474

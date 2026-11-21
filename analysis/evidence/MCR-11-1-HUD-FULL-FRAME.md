@@ -177,8 +177,9 @@ stage-1 red profile (frame 120) is a bright centre (~(255,170,181)), r=2
 ~(255,152,155) and r=4 ~(212,42,43). The native now draws a radius-4 radial
 gradient from (255,175,185) to (210,40,40) (green: (210,255,210) to
 (60,200,60)). The stage-1 lamp-region MAE dropped from 12.41 (flat 11x11
-disc) to 8.758 (58.5% exact); the residual is the unmodelled rim/antialias
-mask.
+disc) to 8.758 (58.5% exact); the stage-3 green gradient reduces the
+gantry-region MAE from 0.951 (flat green) to 0.482 and the green-lamp row from
+2.438 to 1.131. The residual is the unmodelled rim/antialias mask.
 
 ## 8. Full-frame differential comparison
 
