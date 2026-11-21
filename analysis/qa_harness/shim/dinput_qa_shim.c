@@ -416,6 +416,8 @@ static uint8_t  g_last_driver_throt_i8 = 0U;
 static const uint8_t* g_race_coord = 0;
 static uint32_t g_step_rec_sim_tick = 0xFFFFFFFFU;
 static uint32_t g_dumped_hud = 0U;
+/* Research-only destruction scene/atlas dump (SCENE_DUMP=1 in config.txt). */
+static uint32_t g_scene_dump = 0U;
 static int      g_step_frozen = 0;
 static uint8_t  g_step_active_mask = 0U;
 
@@ -688,6 +690,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_pause_at_start = parse_u32(val, 0);
     } else if (c_streq(key, "ALLOW_FALSE_START")) {
         g_allow_false_start = parse_u32(val, 0);
+    } else if (c_streq(key, "SCENE_DUMP")) {
+        g_scene_dump = parse_u32(val, 0);
     } else if (c_streq(key, "CAPTURE")) {
         if (g_num_capture_ticks < MAX_CAPTURE_TICKS) {
             g_capture_ticks[g_num_capture_ticks++] = parse_u32(val, 0);
@@ -1451,6 +1455,114 @@ static void dump_hud_object(const uint8_t* coord, uint32_t sim_tick) {
     CloseHandle(hf);
 }
 
+/* Research-only scene/atlas dump for the destruction renderer (D-13).
+ * scene = coordinator + 0x843c; object count at scene+0x1abfc; the pointer
+ * table is at scene+0x1a9a4 and each object is 0x2e8 bytes (FUN_004237c0).
+ * The shared billboard atlas pointer is object+0x14c; frame-table pointers
+ * are +0x3c/+0x40/+0x4c/+0x50. Writes scene_objects_<tick>.txt and
+ * scene_atlas_<tick>.bin into the ignored qa-io directory. */
+static void dump_scene_objects(const uint8_t* coord, uint32_t sim_tick) {
+    const uint8_t* scene = coord + 0x843cU;
+    uint32_t count = rd_u32(scene, 0x1abfcU);
+    if (count > 0x32U) count = 0x32U;
+    char path[96];
+    char* pp = path;
+    pp = append_str(pp, QA_IO_DIR "\\scene_objects_");
+    pp = append_u32_pad6(pp, sim_tick);
+    pp = append_str(pp, ".txt");
+    *pp = '\0';
+    HANDLE hf = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (hf == INVALID_HANDLE_VALUE) return;
+    static char line[512];
+    char* q = line;
+    q = append_str(q, "tick=");
+    q = append_u32(q, sim_tick);
+    q = append_str(q, " scene=");
+    q = append_hex32(q, (uint32_t)(uintptr_t)scene);
+    q = append_str(q, " objects=");
+    q = append_u32(q, count);
+    *q++ = '\n';
+    DWORD written = 0;
+    WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+    uint32_t atlas = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t ptr = rd_u32(scene, 0x1a9a4U + i * 4U);
+        q = line;
+        q = append_str(q, "obj");
+        q = append_u32(q, i);
+        q = append_str(q, " ptr=");
+        q = append_hex32(q, ptr);
+        *q++ = '\n';
+        WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+        if (ptr < 0x00010000U || ptr >= 0x7fff0000U) continue;
+        const uint8_t* obj = (const uint8_t*)(uintptr_t)ptr;
+        for (uint32_t off = 0; off < 0x2e8U; off += 16U) {
+            q = line;
+            q = append_hex32(q, off);
+            q = append_str(q, ":");
+            for (uint32_t col = 0; col < 4U && off + col * 4U < 0x2e8U; ++col) {
+                q = append_str(q, " ");
+                q = append_hex32(q, rd_u32(obj, off + col * 4U));
+            }
+            *q++ = '\n';
+            WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+        }
+        static const uint32_t key_offs[5] = {0x3cU, 0x40U, 0x4cU, 0x50U, 0x14cU};
+        for (uint32_t k = 0; k < 5U; ++k) {
+            const uint32_t v = rd_u32(obj, key_offs[k]);
+            q = line;
+            q = append_str(q, "PTR +");
+            q = append_hex32(q, key_offs[k]);
+            q = append_str(q, " = ");
+            q = append_hex32(q, v);
+            *q++ = '\n';
+            WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+            if (key_offs[k] == 0x14cU && atlas == 0U &&
+                v >= 0x00010000U && v < 0x7fff0000U) {
+                atlas = v;
+            }
+        }
+        static const uint32_t frame_offs[4] = {0x3cU, 0x40U, 0x4cU, 0x50U};
+        for (uint32_t k = 0; k < 4U; ++k) {
+            const uint32_t v = rd_u32(obj, frame_offs[k]);
+            if (v < 0x00010000U || v >= 0x7fff0000U) continue;
+            char fpath[128];
+            char* fp = fpath;
+            fp = append_str(fp, QA_IO_DIR "\\scene_frame_");
+            fp = append_u32_pad6(fp, sim_tick);
+            fp = append_str(fp, "_");
+            fp = append_u32(fp, i);
+            fp = append_str(fp, "_");
+            fp = append_u32(fp, k);
+            fp = append_str(fp, ".bin");
+            *fp = '\0';
+            HANDLE ff = CreateFileA(fpath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (ff != INVALID_HANDLE_VALUE) {
+                DWORD fw = 0;
+                WriteFile(ff, (const void*)(uintptr_t)v, 0x4000U, &fw, 0);
+                CloseHandle(ff);
+            }
+        }
+    }
+    CloseHandle(hf);
+    if (atlas != 0U) {
+        pp = path;
+        pp = append_str(pp, QA_IO_DIR "\\scene_atlas_");
+        pp = append_u32_pad6(pp, sim_tick);
+        pp = append_str(pp, ".bin");
+        *pp = '\0';
+        HANDLE af = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (af != INVALID_HANDLE_VALUE) {
+            DWORD aw = 0;
+            WriteFile(af, (const void*)(uintptr_t)atlas, 0x10000U, &aw, 0);
+            CloseHandle(af);
+        }
+    }
+}
+
 /* Post-HUD unlock of the full back buffer (call at 0x43d45e inside
  * FUN_0043c390, after all HUD sprites are composed). Captures the complete
  * 640x480 presentation; the pre-HUD hook above keeps the 640x460 scene. */
@@ -1474,6 +1586,13 @@ static void __fastcall hook_hud_unlock(void* ddraw_mgr, uint32_t unused_edx, uin
         if (g_race_coord && g_dumped_hud == 0U) {
             g_dumped_hud = 1U;
             dump_hud_object(g_race_coord, g_pending_frame_sim_tick);
+        }
+        if (g_scene_dump && g_race_coord) {
+            static uint32_t last_scene_dump_tick = 0xFFFFFFFFU;
+            if (g_pending_frame_sim_tick != last_scene_dump_tick) {
+                last_scene_dump_tick = g_pending_frame_sim_tick;
+                dump_scene_objects(g_race_coord, g_pending_frame_sim_tick);
+            }
         }
     }
     fn_scene_unlock_t real_fn = (fn_scene_unlock_t)(uintptr_t)TARGET_HUD_UNLOCK;

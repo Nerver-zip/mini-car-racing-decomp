@@ -448,10 +448,20 @@ source-texture field, frame dimensions at `+0x44/+0x48` (53x52, 7x6, 39x42,
 18x16, 2x4, 4x7, 2x4), frame-data pointers at `+0x3c/+0x40/+0x4c/+0x50`, a
 next-object link at `+0x2a8`, and a shared atlas pointer `0x01e7a9f0` at
 `+0x14c`. The destroyed vehicle is therefore a linked multi-sprite atlas
-effect, not the 16x16 DAT 138 frames alone. The frame-data pointers resolve
-to pointer/offset tables rather than raw RGB565 rows, and the shared atlas
-object is zero at the tick-36 snapshot; the raw pixel/art decode remains open.
-The fitted overlay remains the default.
+effect, not the 16x16 DAT 138 frames alone.
+
+A later-tick research dump (`destruction-later-dump`, ticks 40/52/63) now
+captures the scene object table, the full 0x2e8-byte object records, the four
+frame-pointer targets, and the shared atlas. Unlike the tick-36 snapshot, the
+atlas is populated: 53,666 / 53,317 / 52,651 non-zero bytes of the 65,536-byte
+dump. The atlas decodes as a 256x128 RGB565 course/background panorama
+(sky/road/grass bands); the frame blocks contain 64x32 and 64x16 descriptor
+records and pointer tables, not direct RGB565 rows. The exact
+descriptor-to-atlas UV/mask decode remains open, so the fitted overlay is still
+the default. The dump is gated by the research-only `SCENE_DUMP=1` scenario
+field and writes `scene_objects_<tick>.txt`, `scene_frame_<tick>_<obj>_<slot>.bin`
+and `scene_atlas_<tick>.bin` under the ignored
+`analysis/raw/qa-harness/destruction-later-dump/qa-io`.
 
 The strongest particle-texture lead is DAT resource 138: an `AR` bank of 13 16x16 textures.
 The type-0 frames decode as raw RGB565 at payload+4; the bank contains a gray
@@ -503,15 +513,16 @@ sprites still come from the frame-fitted 2D overlay
   the projected body span must lie inside a non-empty hidden run
   (`(code & vehicle_vis_mask) == 0`) — and the 6,450-tick bridge replay produces
   no arrow at all, matching the retained frames (negative-case full-frame
-  background MAE 0.18..0.26; identical bright-yellow pixel sets). A dense original capture
-  (141 full frames, every tick 1070..1210 across a native occlusion window)
-  confirms the car remains visible under the bridge (e.g. ticks 1079 and 1120)
-  and no yellow chevron is drawn; the bright-yellow clusters in that window are
-  the car body. The bridge underpass does not reproduce the owner's occlusion
-  geometry, so the positive case is still unverified and the chevron is not
-  frame-verified. The dense run uses
-  `bridge_c10_arrow_full.json` with `capture_ticks = range(1070, 1211)`; the
-  frames live under the ignored `analysis/raw/qa-harness/bridge-c10-arrow-dense`.
+  background MAE 0.18..0.26; identical bright-yellow pixel sets). Two dense original
+  captures (141 full frames each, every tick 1070..1210 and 500..640 across
+  native occlusion windows) confirm the car remains visible under both bridges
+  (e.g. ticks 1079, 1120 and 550) and no yellow chevron is drawn; the
+  bright-yellow clusters in those windows are the car body. The bridge
+  underpasses do not reproduce the owner's occlusion geometry, so the positive
+  case is still unverified and the chevron is not frame-verified. The dense
+  runs use `bridge_c10_arrow_full.json` with `capture_ticks = range(1070, 1211)`
+  and `range(500, 641)`; the frames live under the ignored
+  `analysis/raw/qa-harness/bridge-c10-arrow-dense*` directories.
 - The arrow is drawn with the previous tick's occlusion state because the HUD
   composition runs before the dynamic visibility rebuild; a one-frame latency
   at 120 Hz is a bounded residual. The `MCR_DEBUG_ARROW_DUMP` QA aid prints

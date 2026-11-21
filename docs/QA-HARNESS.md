@@ -176,7 +176,11 @@ replay step (useful for the post-destruction respawn presentation).
 `MCR_DEBUG_MINIMAP_MASK=<path>` writes the decoded course minimap coverage as
 a PGM for coverage-masked anchor/blend tests, and
 `MCR_DEBUG_FORCE_HEALTH=<n>` overrides the displayed health for isolated bar
-comparisons. These are QA aids only.
+comparisons. A scenario with `"scene_dump": true` sets `SCENE_DUMP=1` in the
+shim config; the shim then writes the destruction scene-object table, object
+records, frame-pointer targets and shared atlas to the ignored `qa-io`
+directory at each captured tick (research-only, used for D-13). These are QA
+aids only.
 
 ## Alignment, steering sign, and branch behavior
 

@@ -39,6 +39,7 @@ class Scenario:
     model: int = 2
     variant: int = 8
     allow_false_start: bool = False
+    scene_dump: bool = False
 
 
 PRESETS: dict[str, Scenario] = {
@@ -140,6 +141,7 @@ def load_scenario_file(path: Path) -> Scenario:
         model=int(raw.get("model", 2)),
         variant=int(raw.get("variant", 8)),
         allow_false_start=bool(raw.get("allow_false_start", False)),
+        scene_dump=bool(raw.get("scene_dump", False)),
     )
 
 
@@ -192,6 +194,8 @@ def write_shim_config(
         lines.append(f"RENDER_STRIDE={effective_stride}")
         if scenario.allow_false_start:
             lines.append("ALLOW_FALSE_START=1")
+        if scenario.scene_dump:
+            lines.append("SCENE_DUMP=1")
         if scenario.capture_every > 0:
             lines.append(f"CAPTURE_EVERY={scenario.capture_every}")
         for t in scenario.capture_ticks:
