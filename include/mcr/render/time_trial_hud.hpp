@@ -59,6 +59,9 @@ inline constexpr long kHudBestTimeY = 20;
 inline constexpr long kHudRunningTimeY = 40;
 inline constexpr long kHudDigitAdvance = 13;
 inline constexpr long kHudColonAdvance = 8;
+// The 8x13 colon sprite is vertically centred in the 19-px digit row; the
+// original valid-start frames place it three pixels below the digit top.
+inline constexpr long kHudTimerColonYOffset = 3;
 inline constexpr std::size_t kHudStatusTop = 460;
 inline constexpr std::size_t kHudStatusRows = 20;
 
@@ -350,7 +353,8 @@ inline void hud_draw_timer(std::vector<std::uint16_t>& pixels, std::size_t width
         pen += kHudDigitAdvance;
         if (i == 1U || i == 3U) {
             if (colon) {
-                hud_draw_sprite(pixels, width, height, pen, y, *colon, 255, 255, 255);
+                hud_draw_sprite(pixels, width, height, pen,
+                                y + kHudTimerColonYOffset, *colon, 255, 255, 255);
             }
             pen += kHudColonAdvance;
         }

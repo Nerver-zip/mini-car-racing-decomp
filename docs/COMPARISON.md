@@ -339,20 +339,20 @@ Observed and reconstructed:
   and finish; heading-independent over yaw 0.78..3.03).
 
 Verification boundary: region metrics and triptychs are reproducible
-(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.265..0.330
+(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.177..0.242
 (background 0.12..0.29; the HUD sprite/minimap edge-blend fix moved it from
-0.90..0.99), dense destruction 1.035..1.969 (background/effect
-2.50..5.39), the course-10 bridge 0.263..0.332 (background 0.18..0.26), and the
-course-0 one-lap finish 0.324..0.328 (background 0.15..0.17; final HUD
+0.90..0.99), dense destruction 0.952..1.885 (background/effect
+2.50..5.39), the course-10 bridge 0.192..0.250 (background 0.18..0.26), and the
+course-0 one-lap finish 0.248..0.251 (background 0.15..0.17; final HUD
 `LAP 1`, best `00:39:75`, running `00:26:91`), and the course-4 ramp/booster
-jump 0.236..0.830 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start traces (bridge and
+jump 0.171..0.757 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start traces (bridge and
 finish) use `--start-stage 3` so the HUD shadow session skips the absent
 countdown phase. After destruction the HUD shadow car becomes the replay
 presentation authority; the false-start respawn matches at tick 480
-(full MAE 0.365) and retains a ~1-tick phase residual at tick 510
-(full 20.37, background 21.51). A textured DAT 138 QA experiment
-(`MCR_DESTRUCTION_TEXTURES`) measures worse (2.76..6.22 full,
-7.85..18.59 background/effect) than the fitted overlay (1.035..1.969 /
+(full MAE 0.292) and retains a ~1-tick phase residual at tick 510
+(full 20.30, background 21.51). A textured DAT 138 QA experiment
+(`MCR_DESTRUCTION_TEXTURES`) measures worse (2.68..6.14 full,
+7.85..18.59 background/effect) than the fitted overlay (0.952..1.885 /
 2.50..5.39), so the overlay remains the default.
 The status-strip dither phase (D-11), intermediate health colours (D-12), the
 destruction billboard art (D-13), minimap/marker edges and the arrow's

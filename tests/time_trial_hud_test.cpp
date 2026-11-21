@@ -94,12 +94,18 @@ int main() {
     for (auto& d : digits) d = solid(1U, 1U);
     const auto colon = solid(1U, 1U);
     hud_draw_timer(timer, 640U, 80U, kHudTimerX, 40, 123456, digits, colon);
-    // 01:23:45 -> leftmost digit at 500, then 513, colon at 526,
-    // digits at 534/547, colon at 560, digits at 568/581.
-    const std::array<long, 8U> expected{500, 513, 526, 534, 547, 560, 568, 581};
-    for (const long x : expected) {
+    // 01:23:45 -> digits at 500/513/534/547/568/581 and colons at 526/560.
+    // The 8x13 colon is centred in the 19-px digit row: the original frames
+    // place it three pixels below the digit top.
+    const std::array<long, 6U> digit_columns{500, 513, 534, 547, 568, 581};
+    for (const long x : digit_columns) {
         CHECK(timer[40U * 640U + static_cast<std::size_t>(x)] ==
               hud_rgb565(255, 255, 255));
+    }
+    for (const long x : {526L, 560L}) {
+        CHECK(timer[40U * 640U + static_cast<std::size_t>(x)] == 0U);
+        CHECK(timer[(40U + static_cast<std::size_t>(kHudTimerColonYOffset)) * 640U +
+                    static_cast<std::size_t>(x)] == hud_rgb565(255, 255, 255));
     }
     CHECK(timer[40U * 640U + 594U] == 0U);
 

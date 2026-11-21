@@ -97,7 +97,7 @@ original outline is a ~6 px anti-aliased stroke. The mask is drawn 1:1 at
 and the white-mask IoU is 0.972 at one row up versus 0.741 aligned. The
 previous (0,0) anchor put the whole outline one row low; correcting it drops
 the minimap-region MAE 6.787 -> 0.174, the top-left region 2.634 -> 0.283 and
-the valid-start full-frame MAE 0.461..0.526 -> 0.265..0.330. The mask's first
+the valid-start full-frame MAE 0.461..0.526 -> 0.177..0.242. The mask's first
 row is transparent, so the clipped row loses no ink. The vehicle
 marker uses the existing fitted transform
 `course_minimap_position(x, y, minimap_scale)` (45 degree rotation, scale
@@ -119,7 +119,11 @@ including the scene behind the transparent HUD.
 - Running time: `car+0xae8` (`total_ticks`) converted to centiseconds with
   `ticks * 100 / 120` (the original `0x421`-side counter is zeroed while the
   countdown stage is <= 2, `0x421117`). The HUD draws it with
-  `FUN_0043e270` (`0x43c547..0x43c596`).
+  `FUN_0043e270` (`0x43c547..0x43c596`). The timer colon (DAT 223, 8x13) is
+  vertically centred in the 19-px digit row: the original frames draw it three
+  pixels below the digit top. Correcting the colon offset drops the
+  times-region MAE 2.92 -> 0.37 while the digit pens are already exact
+  (per-digit MAE 0.07..0.13).
 - Lap number: the HUD indexes the big-digit table with `laps_started`
   (`0x43c48c..0x43c4df`) and the table base is `+0x230` while digit 0 lives at
   `+0x22c`; the displayed value is therefore `laps_started + 1` (0 before the
@@ -239,13 +243,13 @@ frames, native tick = original tick + 1, 640x480):
 
 | tick | full MAE | HUD top-left MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 0 | 0.265 | 0.283 | 0.953 | 0.120 |
-| 120 | 0.298 | 0.283 | 0.953 | 0.161 |
-| 240 | 0.330 | 0.283 | 0.953 | 0.230 |
-| 359 | 0.299 | 0.283 | 0.953 | 0.225 |
-| 400 | 0.307 | 0.322 | 0.953 | 0.261 |
+| 0 | 0.177 | 0.283 | 0.953 | 0.120 |
+| 120 | 0.210 | 0.283 | 0.953 | 0.161 |
+| 240 | 0.242 | 0.283 | 0.953 | 0.230 |
+| 359 | 0.211 | 0.283 | 0.953 | 0.225 |
+| 400 | 0.225 | 0.322 | 0.953 | 0.261 |
 
-HUD sub-region MAE (same run): lap 1.14, minimap 0.17, times 2.92, health
+HUD sub-region MAE (same run): lap 1.14, minimap 0.17, times 0.37, health
 slot 1.249. The lap label/digit are anchored at y=0 and the English `BT:`
 label at y=19 (its first ink row is row 1); the earlier y=1/20 placement put
 them one pixel low. The `BT:` label also replaced the German `BZ:` (DAT 252)
@@ -267,11 +271,11 @@ full frames captured at 509..4109):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 509 | 0.332 | 0.482 | 0.953 | 0.256 |
-| 1079 | 0.329 | 0.405 | 0.953 | 0.237 |
-| 2099 | 0.303 | 0.496 | 0.960 | 0.196 |
-| 3059 | 0.263 | 0.315 | 0.959 | 0.183 |
-| 4109 | 0.302 | 0.395 | 0.959 | 0.254 |
+| 509 | 0.250 | 0.482 | 0.953 | 0.256 |
+| 1079 | 0.244 | 0.405 | 0.953 | 0.237 |
+| 2099 | 0.227 | 0.496 | 0.960 | 0.196 |
+| 3059 | 0.192 | 0.315 | 0.959 | 0.183 |
+| 4109 | 0.220 | 0.395 | 0.959 | 0.254 |
 
 The retained bridge replay starts at green (stage 3) and its running time
 counts from tick 0. Pass `--start-stage 3` to the comparison script so the HUD
@@ -289,10 +293,10 @@ native tick = original tick + 1):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 3300 | 0.328 | 0.300 | 0.953 | 0.165 |
-| 3400 | 0.324 | 0.373 | 0.953 | 0.149 |
-| 3440 | 0.325 | 0.368 | 0.953 | 0.147 |
-| 3465 | 0.325 | 0.368 | 0.953 | 0.147 |
+| 3300 | 0.251 | 0.300 | 0.953 | 0.165 |
+| 3400 | 0.251 | 0.373 | 0.953 | 0.149 |
+| 3440 | 0.248 | 0.368 | 0.953 | 0.147 |
+| 3465 | 0.249 | 0.368 | 0.953 | 0.147 |
 
 With `--start-stage 3` both frames show `LAP 1`, best `00:39:75` and the frozen
 running time `00:26:91`; the lap display is the clamped `laps_started + 1`
@@ -303,14 +307,14 @@ landing):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 700 | 0.251 | 0.304 | 0.953 | 0.085 |
-| 725 | 0.264 | 0.352 | 0.953 | 0.237 |
-| 745 | 0.830 | 0.410 | 0.953 | 1.485 |
-| 795 (apex) | 0.598 | 0.318 | 0.953 | 1.033 |
-| 850 | 0.396 | 0.317 | 0.953 | 0.291 |
-| 889 (landing) | 0.355 | 0.275 | 0.953 | 0.174 |
-| 950 | 0.261 | 0.296 | 0.953 | 0.119 |
-| 1100 | 0.236 | 0.231 | 0.960 | 0.089 |
+| 700 | 0.186 | 0.304 | 0.953 | 0.085 |
+| 725 | 0.205 | 0.352 | 0.953 | 0.237 |
+| 745 | 0.757 | 0.410 | 0.953 | 1.485 |
+| 795 (apex) | 0.514 | 0.318 | 0.953 | 1.033 |
+| 850 | 0.314 | 0.317 | 0.953 | 0.291 |
+| 889 (landing) | 0.271 | 0.275 | 0.953 | 0.174 |
+| 950 | 0.195 | 0.296 | 0.953 | 0.119 |
+| 1100 | 0.171 | 0.231 | 0.960 | 0.089 |
 
 The apex and landing frames match the original scene/camera (background
 1.033/0.174); the remaining apex residual is the airborne body/shadow pose
@@ -449,8 +453,8 @@ remain unverified.
 
 An experimental `MCR_DESTRUCTION_TEXTURES` path renders 14 DAT 138 billboards
 (frame 7 fire / frame 1 smoke) with the recovered spawn cone and integrator. It
-is not the default: on `destruction-dense` its full-frame MAE is 2.76..6.22
-(background/effect 7.85..18.59) versus 1.04..1.97 (2.50..5.39) for the fitted
+is not the default: on `destruction-dense` its full-frame MAE is 2.68..6.14
+(background/effect 7.85..18.59) versus 0.95..1.89 (2.50..5.39) for the fitted
 overlay. The triptych shows why: the 16x16 textures are drawn as hard-edged
 rotating quads with a fixed screen scale, while the original fireball is a
 soft, depth-scaled multi-billboard plume. The experiment remains a QA path until
@@ -493,15 +497,15 @@ sprites still come from the frame-fitted 2D overlay
   2D overlay remains a bounded approximation (D-13). The presentation pose is
   frozen from the session destruction state, so camera drift no longer
   confounds post-destruction comparisons up to the respawn; the dense
-  destruction frame set (ticks 40..119, full-frame MAE 1.04..1.97,
+  destruction frame set (ticks 40..119, full-frame MAE 0.95..1.89,
   background/effect region 2.50..5.39) measures the remaining art and timing
   residual.
 - Post-respawn replay: after a destruction the HUD shadow car becomes the
   presentation authority (the replay car keeps integrating past death). The
   shadow car respawns and falls from the 0.2 lift under the recovered physics.
-  `false-start-banner`: tick 420 (still destroyed) full MAE 0.482/background
-  0.775; tick 480 full MAE 0.365/background 0.334; tick 510 full MAE
-  20.37/background 21.51 (previously ~45-48/49-52 without the shadow
+  `false-start-banner`: tick 420 (still destroyed) full MAE 0.399/background
+  0.775; tick 480 full MAE 0.292/background 0.334; tick 510 full MAE
+  20.30/background 21.51 (previously ~45-48/49-52 without the shadow
   authority). The residual is a ~1-tick presentation phase (shadow z 0.0967 vs
   original 0.083 at tick 510), not the lifecycle delay: a dedicated session
   regression test measures exactly 119 ticks from green (stage 3) to respawn,
