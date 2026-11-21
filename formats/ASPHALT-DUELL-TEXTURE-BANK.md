@@ -78,3 +78,8 @@ encoding and any type-specific palette/RLE rules remain unverified.
   not claim that every `AR` resource uses the same type semantics.
 - The rendered texture sheet is not committed; only the pinned local archive
   and derived metadata are used by the tests.
+- The color family is similar but not identical to the original destruction
+  fireball: DAT 138 frame 7 has a bright orange (255,153,90), frame 0 is
+  beige/gold and frame 8 is yellow, while the dominant fireball colors at
+  ticks 52/64 are (214,138,16) and (231,178,66). The exact type -> frame
+  mapping remains unproven.

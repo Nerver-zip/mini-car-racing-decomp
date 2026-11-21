@@ -361,8 +361,12 @@ for the fire/smoke mapping. The bank layout is decoded by
 `formats::decode_texture_bank`
 (`include/mcr/formats/asphalt_duell_texture_bank.hpp`; synthetic and
 local-asset tests in `tests/texture_bank_test.cpp`) and specified in
-`formats/ASPHALT-DUELL-TEXTURE-BANK.md`. The type -> frame mapping, the
-billboard object class and the blend/scale rules remain unverified.
+`formats/ASPHALT-DUELL-TEXTURE-BANK.md`. The color family is similar (frame 7
+has a bright orange (255,153,90); frame 0 is beige/gold; frame 8 is yellow),
+but the original fireball's dominant colors at ticks 52/64 (e.g.,
+(214,138,16) and (231,178,66)) are not the decoded frames' top colors, so the
+type -> frame mapping, the billboard object class and the blend/scale rules
+remain unverified.
 
 An experimental `MCR_DESTRUCTION_TEXTURES` path renders 14 DAT 138 billboards
 (frame 7 fire / frame 1 smoke) with the recovered spawn cone and integrator. It
