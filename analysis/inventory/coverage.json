@@ -585,7 +585,7 @@
   "function_map_rows": 148,
   "function_map_unique_addresses": 152,
   "linked_functions": 152,
-  "mentioned_only_addresses": 28,
+  "mentioned_only_addresses": 27,
   "merged_addresses": 0,
   "missing_addresses": 0,
   "multi_function_native_paths": 25,
@@ -638,10 +638,10 @@
    "verified": 2
   },
   "menus": {
-   "functions": 15,
-   "game_logic": 12,
-   "implemented": 0,
-   "verified": 0
+   "functions": 16,
+   "game_logic": 13,
+   "implemented": 1,
+   "verified": 1
   },
   "networking": {
    "functions": 9,
@@ -722,8 +722,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "d93537a724b7341182c847dc9e3fcaf290c7c7a048749df324f7ccce8101ee7a",
-    "manual_review": "94f36bfa50b0da1585a6e0d189b5ca4c589a8fcc4ada3b20b328d6ee866bb421"
+    "function_map": "1793e6b34a89d5f0883b8d402850ea12e1fe8d4f7f0ccb729c6a56a51f42a8cf",
+    "manual_review": "a1d3efe72adb2cc7e962749051d0bc84267b531e4a7994046519dec139547686"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",
@@ -740,7 +740,7 @@
    "passed": true,
    "reconciliation": {
     "evidence_only": 6,
-    "mentioned_only": 28
+    "mentioned_only": 27
    },
    "rows": [
     {

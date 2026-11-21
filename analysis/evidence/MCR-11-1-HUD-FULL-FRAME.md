@@ -139,10 +139,18 @@ including the scene behind the transparent HUD.
 - Best time: `FUN_0043c2c0`/`FUN_0043bc50` read a profile table through
   `FUN_0044ed30`, index `(v / 10 + 0x20) * 5 + v % 10`, reject negative
   entries, and store `entry * 100 / 120` in `hud+0x368`. The profile
-  `AsphaltDuell.ini` (0x1a54 bytes, footer 2 at 0x1a50) holds the tick table
-  at offset 0; course 0 maps to entry 4 -> index 164 -> 4770 ticks = 39.75 s.
-  The native viewer takes this value through `--best-time-centis`; no new
-  persistence mechanism was invented.
+  `AsphaltDuell.ini` (0x1a54 bytes, footer 2 at 0x1a50) holds its 200-entry
+  signed tick table at `+0x10`: `FUN_0044ed30` returns `DAT_0046f208`, i.e.
+  buffer base `DAT_0046f1f8 + 0x10`. Course `N` (0..34) maps to selector
+  `10*(N/5) + N%5` and tick index `160+N`; course 0/A1 therefore uses entry
+  160 -> 4770 ticks = 39.75 s. The retained `hud-valid-start` `hud_dump.txt`
+  confirms `hud+0x36c = 0` and `hud+0x368 = 0xF87 = 3975`; the earlier
+  "entry 4 / index 164" reading was the same bytes interpreted at offset 0
+  instead of +0x10. The native viewer takes this value through `--profile`
+  (or an explicit `--best-time-centis`); no new persistence mechanism was
+  invented. The native `--profile` path was verified end-to-end: a 640x480
+  frame rendered from the retained A1 replay with the local profile is
+  byte-identical to the same frame rendered with `--best-time-centis 3975`.
 - False start: the session applies 1,000,000 damage once the start-line flag
   is set while stage <= 2; the HUD running time stays 0 during the countdown
   and after the crossing until green (verified on `false_start_full`).

@@ -1969,7 +1969,8 @@
      "analysis/evidence/MCR-07-TRACK-INVENTORY.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -2363,7 +2364,8 @@
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -3371,7 +3373,8 @@
     "mentions": [
      "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
-     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -4145,7 +4148,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -4155,7 +4159,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -4166,7 +4171,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -4271,7 +4277,8 @@
     "mentions": [
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
-     "analysis/evidence/STARTUP-AND-PLATFORM.md"
+     "analysis/evidence/STARTUP-AND-PLATFORM.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -8267,12 +8274,12 @@
       "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for course 0 (profile entry 4770 ticks -> 00:39:75)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for A1 (profile entry 160 = 4770 ticks -> 00:39:75); the tick-index formula is verified statically for all 35 course IDs",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The course -> record-index table is only recovered for course 0 (index 4); other courses and profile writes are not reconstructed. No new persistence is written.",
+     "limitations": "The profile tick table starts at buffer `+0x10` (`DAT_0046f208`), not offset 0; course `N` maps to index `160+N`. The earlier entry-4/index-164 reading was the same bytes read at the wrong base. Profile writes and the eight record payloads are not reconstructed, and the remaining HUD initializer is not ported.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "HUD race-start/finish initializer: stores the course record index at `hud+0x36c`, resolves the profile best time through `FUN_0044ed30` and converts it with `ticks*100/120` into `hud+0x368`.",
+     "responsibility": "HUD race-start/finish initializer: stores the raw selector at `hud+0x36c`, resolves the profile tick entry with `(selector / 10 + 0x20) * 5 + selector % 10`, rejects negative entries and converts with `ticks*100/120` into `hud+0x368`.",
      "row_index": 92,
      "section": "Vehicle rendering (MCR-05/06)"
     }
@@ -9535,13 +9542,6 @@
    "address": "0x004434f0",
    "function_id": "fn_004434f0",
    "function_name": "FUN_004434f0",
-   "gap_start": null,
-   "mapping": "one_to_one"
-  },
-  {
-   "address": "0x0044ed30",
-   "function_id": "fn_0044ed30",
-   "function_name": "FUN_0044ed30",
    "gap_start": null,
    "mapping": "one_to_one"
   },

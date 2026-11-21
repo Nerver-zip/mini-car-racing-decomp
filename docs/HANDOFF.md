@@ -129,7 +129,8 @@ approved-capture task.
   (198 is 25x37, 218 is 31x17); the minimap slice uses the same run-coded
   alpha; the running time is `car+0xae8 * 100 / 120`, the lap display is
   `laps_started + 1`, and the best time comes from the profile table through
-  `--best-time-centis` (course 0 entry 4770 ticks -> 00:39:75). The health fill
+  `--profile` (course `N` uses tick index `160+N`; A1 entry 160 = 4770 ticks
+  -> 00:39:75). The health fill
   is `round-half-to-even(health*10/max)*5` px with the measured
   green/yellow/red ramp; the destroyed bar is black. Countdown lamps light red
   at stage 1 and red+yellow at stage 2, and are off at green; the lower green

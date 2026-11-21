@@ -8643,7 +8643,7 @@
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "HUD race-start/finish initializer: stores the course record index at `hud+0x36c`, resolves the profile best time through `FUN_0044ed30` and converts it with `ticks*100/120` into `hud+0x368`.",
+   "fidelity_scope": "HUD race-start/finish initializer: stores the raw selector at `hud+0x36c`, resolves the profile tick entry with `(selector / 10 + 0x20) * 5 + selector % 10`, rejects negative entries and converts with `ticks*100/120` into `hud+0x368`.",
    "id": "fn_0043bc50",
    "implementation": "partial",
    "known_divergences": [],

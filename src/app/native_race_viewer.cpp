@@ -3,6 +3,7 @@
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_profile.hpp"
 #include "mcr/formats/asphalt_duell_texture_bank.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
@@ -119,6 +120,8 @@ struct Options {
     std::size_t time_trial_laps{1};  // observed in the original Time Trial: [coord+0x41420] = 1
     std::size_t time_trial_start_stage{0};  // QA: retained green-start replays
     int best_time_centis{};  // --best-time-centis (profile record, see HUD evidence)
+    bool best_time_centis_set{};
+    std::optional<std::filesystem::path> profile_path;  // AsphaltDuell.ini
     bool legacy_drive_mode{};
     bool drive_diagnostics{};
     int width{1280};
@@ -249,8 +252,13 @@ void print_usage(std::ostream& out, const char* executable) {
         << "--legacy-drive explicitly selects the old VehicleState viewer path. Its v2 options are prefixed --legacy-.\n"
         << "--drive-diagnostics reports fixed-step, motion and render timings.\n"
         << "--drive-diagnostic-trace writes per-tick motion diagnostics to CSV.\n"
-        << "--drive-capture-at captures a replay/live pose once its tick is reached.\n";
+        << "--drive-capture-at captures a replay/live pose once its tick is reached.\n"
+        << "--profile <AsphaltDuell.ini> reads the persisted 200-entry best-time table;\n"
+        << "  course N uses tick index 160+N and ticks*100/120 centiseconds.\n";
 }
+
+[[nodiscard]] formats::AsphaltDuellProfile read_asphalt_duell_profile(
+    const std::filesystem::path& path);
 
 [[nodiscard]] Options parse_options(int argc, char** argv) {
     Options options;
@@ -283,6 +291,9 @@ void print_usage(std::ostream& out, const char* executable) {
             if (!parse_size(take("--best-time-centis"), centis) || centis > 9'999'999U)
                 throw std::runtime_error("--best-time-centis must be 0..9999999");
             options.best_time_centis = static_cast<int>(centis);
+            options.best_time_centis_set = true;
+        } else if (arg == "--profile") {
+            options.profile_path = std::filesystem::path(take("--profile"));
         } else if (arg == "--legacy-drive") {
             options.legacy_drive_mode = true;
         } else if (arg == "--record-original-trace") {
@@ -413,6 +424,13 @@ void print_usage(std::ostream& out, const char* executable) {
             throw std::runtime_error("--drive-capture-at requires a non-empty path");
         }
     }
+    if (options.profile_path && !options.best_time_centis_set) {
+        const auto profile = read_asphalt_duell_profile(*options.profile_path);
+        if (const auto best = formats::asphalt_duell_profile_best_centis(
+                profile, options.initial_course)) {
+            options.best_time_centis = *best;
+        }
+    }
     return options;
 }
 
@@ -462,6 +480,38 @@ void print_usage(std::ostream& out, const char* executable) {
         std::get<simulation::OriginalVehicleReplayParseError>(parsed);
     throw std::runtime_error("original replay rejected at line " +
         std::to_string(error.line) + ": " + error.message);
+}
+
+[[nodiscard]] formats::AsphaltDuellProfile read_asphalt_duell_profile(
+    const std::filesystem::path& path) {
+    constexpr std::uintmax_t maximum_profile_bytes = 64U * 1024U;
+    const auto size = std::filesystem::file_size(path);
+    if (size > maximum_profile_bytes) {
+        throw std::runtime_error("profile exceeds the 64 KiB input limit: " +
+                                 path.string());
+    }
+    std::ifstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("could not open profile: " + path.string());
+    std::vector<std::byte> bytes(static_cast<std::size_t>(size));
+    if (!bytes.empty()) {
+        file.read(reinterpret_cast<char*>(bytes.data()),
+                  static_cast<std::streamsize>(bytes.size()));
+    }
+    if (!file) throw std::runtime_error("could not read profile: " + path.string());
+
+    const auto parsed = formats::parse_asphalt_duell_profile(bytes);
+    if (const auto* profile =
+            std::get_if<formats::AsphaltDuellProfile>(&parsed)) {
+        return *profile;
+    }
+    const auto& error = std::get<formats::AsphaltDuellProfileError>(parsed);
+    if (error.code == formats::AsphaltDuellProfileErrorCode::too_small) {
+        throw std::runtime_error("profile is smaller than the 0x1a54-byte "
+                                 "AsphaltDuell.ini format: " + path.string());
+    }
+    throw std::runtime_error("unsupported profile version " +
+                             std::to_string(error.version) + " (expected 2): " +
+                             path.string());
 }
 
 [[nodiscard]] formats::DatfileIndex read_dat_index(

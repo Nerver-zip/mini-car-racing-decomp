@@ -12008,6 +12008,7 @@
    "region": "game_code",
    "subsystem_tags": [
     "hud",
+    "menus",
     "persistence",
     "race_lifecycle",
     "startup"
@@ -27785,7 +27786,7 @@
   "collision": 23,
   "hud": 19,
   "input": 11,
-  "menus": 15,
+  "menus": 16,
   "networking": 9,
   "particles": 17,
   "persistence": 24,

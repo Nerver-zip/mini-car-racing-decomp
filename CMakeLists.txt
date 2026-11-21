@@ -16,6 +16,7 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_mesh_payload.cpp
   src/formats/asphalt_duell_course.cpp
   src/formats/asphalt_duell_minimap.cpp
+  src/formats/asphalt_duell_profile.cpp
   src/formats/asphalt_duell_tile_pattern.cpp
   src/formats/asphalt_duell_vehicle_resource_map.cpp
   src/formats/datfile_catalog.cpp
@@ -301,6 +302,10 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_datfile_index_tests tests/datfile_index_test.cpp)
     target_link_libraries(mcr_datfile_index_tests PRIVATE mcr_core)
     add_test(NAME datfile-index COMMAND mcr_datfile_index_tests)
+
+    add_executable(mcr_profile_tests tests/asphalt_duell_profile_test.cpp)
+    target_link_libraries(mcr_profile_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-profile COMMAND mcr_profile_tests)
 
     add_executable(mcr_datfile_catalog_tests tests/datfile_catalog_test.cpp)
     target_link_libraries(mcr_datfile_catalog_tests PRIVATE mcr_core)

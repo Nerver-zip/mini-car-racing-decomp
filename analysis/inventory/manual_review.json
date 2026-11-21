@@ -838,17 +838,19 @@
    ],
    "native_entries": [
     "src/app/native_race_viewer.cpp",
-    "src/formats/datfile_index.cpp"
+    "src/formats/datfile_index.cpp",
+    "src/formats/asphalt_duell_profile.cpp"
    ],
    "call_order": "entry 0x45326e -> WinMain 0x44fdf0 -> setup 0x425a10 -> state loop 0x450040; archive index 0x42c5f0.",
    "evidence": [
     "analysis/evidence/STARTUP-AND-PLATFORM.md",
-    "analysis/evidence/DATFILE-READER.md"
+    "analysis/evidence/DATFILE-READER.md",
+    "formats/ASPHALT-DUELL-PROFILE.md"
    ],
    "verification": "partial",
    "unresolved": [
     "Full menu/state machine not reconstructed.",
-    "Profile persistence is only read structurally."
+    "Profile writes and the eight record payloads are not reconstructed; only the 200-entry tick table is decoded."
    ],
    "deviations": [
     "D-01",

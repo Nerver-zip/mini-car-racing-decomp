@@ -133,7 +133,8 @@ countdown that the trace does not contain, and the running-time field is 3.00 s
 behind even though the other HUD elements match.
 
 The script renders the native viewer at `--size 640 480` with
-`--drive --time-trial --best-time-centis` from the retained original replay
+`--drive --time-trial --best-time-centis` (or `--profile <AsphaltDuell.ini>`
+to read the persisted 200-entry tick table) from the retained original replay
 (exact-tick trimmed replays), then reports full-frame, HUD top-left, minimap,
 times, status-strip, health-slot and background-region metrics and writes
 original/native/4x-difference triptychs. The background region is the

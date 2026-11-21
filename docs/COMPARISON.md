@@ -302,7 +302,8 @@ Observed and reconstructed:
   unverified.
 - Running time from `car+0xae8` (`total_ticks`, zeroed while countdown
   stage <= 2) converted with `ticks*100/120`; lap display `laps_started + 1`;
-  best time from the profile table through `--best-time-centis`.
+  best time from the profile table through `--profile` (course `N` uses tick
+  index `160+N`; A1 entry 160 = 4770 ticks -> 00:39:75).
 - Health fill quantised to `round-half-to-even(health*10/max)*5` px with the
   measured green -> yellow -> red ramp; destroyed health is black. The
   70/80 = 45 px `#4aff18` sample (course-4 fatal-landing frame) pins an
