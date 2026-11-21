@@ -156,7 +156,10 @@ blocks; health-slot columns filled from adjacent strip pixels) and bilinear
 interpolation, then RGB565 conversion. The strip MAE on the valid-start frames
 is 0.953 (down from 1.208 with the 20 x 80 table and 2.824 with the 20 x 8
 table; 55.7% exact); the remaining per-pixel dither phase is a bounded
-residual (D-11).
+residual (D-11). A periodic residual model over 4x4 / 8x8 / 16x16 cells
+explains only 0.0 / 0.3 / 1.6% of the residual variance, so the dither is
+per-pixel rather than a compact ordered matrix; the block-mean fit is the
+practical approximation without embedding the captured per-pixel pattern.
 
 The health slot and fill were measured on the course-30 damage sequence
 (`lava_damage_full`, health 80 -> 60 -> 40 -> 20):
