@@ -22,10 +22,12 @@ int main() {
 
     // Health-level quantisation measured on the original course-30 damage
     // frames: 80/80 -> 50 px (level 10), 60/80 -> 40 px (8), 40/80 -> 25 px (5),
-    // 20/80 -> 10 px (2); round-half-to-even.
+    // 20/80 -> 10 px (2); round-half-to-even. The course-0 finish frame is
+    // 58/80 -> 35 px (7).
     CHECK(hud_health_level(80, 80) == 10);
     CHECK(hud_health_level(78, 80) == 10);
     CHECK(hud_health_level(60, 80) == 8);
+    CHECK(hud_health_level(58, 80) == 7);
     CHECK(hud_health_level(40, 80) == 5);
     CHECK(hud_health_level(20, 80) == 2);
     CHECK(hud_health_level(0, 80) == 0);
@@ -52,6 +54,16 @@ int main() {
     CHECK(frame[464U * 640U + 161U] == h70);
     CHECK(frame[464U * 640U + 205U] == h70);
     CHECK(frame[464U * 640U + 206U] == black);
+
+    // Health 58/80 -> level 7, 35 px, measured (214,255,16) on the course-0
+    // finish frame (original tick 3300 = sim tick 3300).
+    std::fill(frame.begin(), frame.end(), 0U);
+    hud_draw_status_strip(frame, 640U, 480U);
+    hud_draw_status_health(frame, 640U, 480U, 58, 80);
+    const auto h58 = hud_rgb565(214, 255, 16);
+    CHECK(frame[464U * 640U + 161U] == h58);
+    CHECK(frame[464U * 640U + 195U] == h58);
+    CHECK(frame[464U * 640U + 196U] == black);
 
     std::fill(frame.begin(), frame.end(), 0U);
     hud_draw_status_strip(frame, 640U, 480U);

@@ -130,11 +130,12 @@ unverified.
 
 The strip is a deterministic two-dimensional gradient (light top-left to dark
 bottom-right) with a fixed dither phase; it is pixel-identical across runs.
-`hud_draw_status_strip` reproduces it from a 20 x 80 block-mean table (8-px
+`hud_draw_status_strip` reproduces it from a 20 x 160 block-mean table (4-px
 blocks; health-slot columns filled from adjacent strip pixels) and bilinear
 interpolation, then RGB565 conversion. The strip MAE on the valid-start frames
-is 1.208 (down from 2.824 with the 20 x 8 table; 51.7% exact); the remaining
-per-pixel dither phase is a bounded residual (D-11).
+is 0.953 (down from 1.208 with the 20 x 80 table and 2.824 with the 20 x 8
+table; 55.7% exact); the remaining per-pixel dither phase is a bounded
+residual (D-11).
 
 The health slot and fill were measured on the course-30 damage sequence
 (`lava_damage_full`, health 80 -> 60 -> 40 -> 20):
@@ -145,12 +146,16 @@ The health slot and fill were measured on the course-30 damage sequence
 | 78/80 | 50 px | `#00ff00` |
 | 70/80 | 45 px | `#4aff18` (course-4 fatal-landing frame, tick 2780) |
 | 60/80 | 40 px | `#84ff18` |
+| 58/80 | 35 px | `(214,255,16)` (course-0 finish frame; sim tick 3300) |
 | 40/80 | 25 px | `#f7ff21` |
 | 20/80 | 10 px | `#ff4518` |
 | < 0 | 0 (black slot) | black |
 
 The widths equal `round-half-to-even(health * 10 / max_health) * 5`; the
-colour table interpolates the four sampled colours. The bevel is dark on the
+colour table is pinned at the sampled levels (10, 9, 8, 7, 5, 2) and
+interpolated between them. Full-frame capture ticks are the telemetry
+`sim_tick_index`, not `game_tick`; aligning the lava-damage frames this way
+reproduces 80 -> 50, 60 -> 40, 40 -> 25, 20 -> 10 exactly. The bevel is dark on the
 top/left (row 461, column 160) and light on the bottom/right (row 468, column
 211). The earlier fixed `health / max_health * 50` green formula was wrong in
 both width quantisation and colour.
@@ -206,14 +211,14 @@ frames, native tick = original tick + 1, 640x480):
 
 | tick | full MAE | HUD top-left MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 0 | 0.589 | 3.626 | 1.208 | 0.120 |
-| 120 | 0.636 | 3.626 | 1.208 | 0.177 |
-| 240 | 0.682 | 3.626 | 1.208 | 0.278 |
-| 359 | 0.631 | 3.626 | 1.208 | 0.251 |
-| 400 | 0.618 | 3.308 | 1.208 | 0.287 |
+| 0 | 0.578 | 3.626 | 0.953 | 0.120 |
+| 120 | 0.625 | 3.626 | 0.953 | 0.177 |
+| 240 | 0.672 | 3.626 | 0.953 | 0.278 |
+| 359 | 0.620 | 3.626 | 0.953 | 0.251 |
+| 400 | 0.608 | 3.308 | 0.953 | 0.287 |
 
 HUD sub-region MAE (same run): lap 8.09, minimap 6.89, times 3.93, health
-slot 1.472. These include the differing scene behind the transparent HUD;
+slot 1.249. These include the differing scene behind the transparent HUD;
 the low background control shows the remaining glyph-edge rounding and strip
 dither dominate the residual factors.
 
@@ -231,11 +236,11 @@ full frames captured at 509..4109):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 509 | 0.812 | 5.720 | 1.208 | 0.256 |
-| 1079 | 0.790 | 5.393 | 1.208 | 0.237 |
-| 2099 | 0.709 | 4.853 | 1.216 | 0.196 |
-| 3059 | 0.658 | 4.537 | 1.215 | 0.183 |
-| 4109 | 0.711 | 4.747 | 1.215 | 0.254 |
+| 509 | 0.801 | 5.720 | 0.953 | 0.256 |
+| 1079 | 0.780 | 5.393 | 0.953 | 0.237 |
+| 2099 | 0.698 | 4.853 | 0.960 | 0.196 |
+| 3059 | 0.648 | 4.537 | 0.959 | 0.183 |
+| 4109 | 0.700 | 4.747 | 0.959 | 0.254 |
 
 The retained bridge replay starts at green (stage 3) and its running time
 counts from tick 0. Pass `--start-stage 3` to the comparison script so the HUD
@@ -253,10 +258,10 @@ native tick = original tick + 1):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 3300 | 0.611 | 2.981 | 1.438 | 0.165 |
-| 3400 | 0.611 | 3.205 | 1.438 | 0.149 |
-| 3440 | 0.614 | 3.207 | 1.438 | 0.147 |
-| 3465 | 0.615 | 3.207 | 1.438 | 0.147 |
+| 3300 | 0.590 | 2.981 | 0.953 | 0.165 |
+| 3400 | 0.591 | 3.205 | 0.953 | 0.149 |
+| 3440 | 0.594 | 3.207 | 0.953 | 0.147 |
+| 3465 | 0.594 | 3.207 | 0.953 | 0.147 |
 
 With `--start-stage 3` both frames show `LAP 1`, best `00:39:75` and the frozen
 running time `00:26:91`; the lap display is the clamped `laps_started + 1`
@@ -267,14 +272,14 @@ landing):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 700 | 0.558 | 3.454 | 1.208 | 0.085 |
-| 725 | 0.575 | 3.629 | 1.208 | 0.237 |
-| 745 | 1.153 | 3.788 | 1.208 | 1.485 |
-| 795 (apex) | 0.910 | 3.531 | 1.208 | 1.033 |
-| 850 | 0.699 | 3.429 | 1.208 | 0.291 |
-| 889 (landing) | 0.650 | 3.212 | 1.208 | 0.174 |
-| 950 | 0.523 | 3.037 | 1.208 | 0.119 |
-| 1100 | 0.503 | 2.963 | 1.216 | 0.089 |
+| 700 | 0.547 | 3.454 | 0.953 | 0.085 |
+| 725 | 0.564 | 3.629 | 0.953 | 0.237 |
+| 745 | 1.142 | 3.788 | 0.953 | 1.485 |
+| 795 (apex) | 0.899 | 3.531 | 0.953 | 1.033 |
+| 850 | 0.688 | 3.429 | 0.953 | 0.291 |
+| 889 (landing) | 0.639 | 3.212 | 0.953 | 0.174 |
+| 950 | 0.512 | 3.037 | 0.953 | 0.119 |
+| 1100 | 0.492 | 2.963 | 0.960 | 0.089 |
 
 The apex and landing frames match the original scene/camera (background
 1.033/0.174); the remaining apex residual is the airborne body/shadow pose
@@ -427,9 +432,10 @@ sprites still come from the frame-fitted 2D overlay
 
 ## 11. Residuals and open items
 
-- Status-strip dither phase: the 20 x 80 block-mean fit gives strip MAE 1.208
-  (51.7% exact, was 2.824 with the 20 x 8 table); the remaining per-pixel
-  dither and health-slot interpolation are bounded residuals (D-11).
+- Status-strip dither phase: the 20 x 160 block-mean fit gives strip MAE 0.953
+  (55.7% exact, was 1.208 with the 20 x 80 table and 2.824 with the 20 x 8
+  table); the remaining per-pixel dither and health-slot interpolation are
+  bounded residuals (D-11).
 - Health-bar colour levels between the four sampled levels are interpolated;
   the exact original ramp table is not located (D-12).
 - Minimap edge coverage and the marker geometry are fitted; the marker's
@@ -454,15 +460,15 @@ sprites still come from the frame-fitted 2D overlay
   2D overlay remains a bounded approximation (D-13). The presentation pose is
   frozen from the session destruction state, so camera drift no longer
   confounds post-destruction comparisons up to the respawn; the dense
-  destruction frame set (ticks 40..119, full-frame MAE 1.34..2.27,
+  destruction frame set (ticks 40..119, full-frame MAE 1.33..2.26,
   background/effect region 2.50..5.39) measures the remaining art and timing
   residual.
 - Post-respawn replay: after a destruction the HUD shadow car becomes the
   presentation authority (the replay car keeps integrating past death). The
   shadow car respawns and falls from the 0.2 lift under the recovered physics.
-  `false-start-banner`: tick 420 (still destroyed) full MAE 0.794/background
-  0.801; tick 480 full MAE 0.650/background 0.360; tick 510 full MAE
-  20.63/background 21.53 (previously ~45-48/49-52 without the shadow
+  `false-start-banner`: tick 420 (still destroyed) full MAE 0.783/background
+  0.801; tick 480 full MAE 0.639/background 0.360; tick 510 full MAE
+  20.62/background 21.53 (previously ~45-48/49-52 without the shadow
   authority). The residual is a ~1-tick presentation phase (shadow z 0.0967 vs
   original 0.083 at tick 510), not the lifecycle delay: a dedicated session
   regression test measures exactly 119 ticks from green (stage 3) to respawn,

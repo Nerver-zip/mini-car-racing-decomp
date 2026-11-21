@@ -19,7 +19,7 @@ reconciliation and preservation audit are the foundation for choosing and
 scoping reconstruction work. **MCR-11.1** (faithful Time Trial presentation) is
 in progress on `mcr-11.1-time-trial-reconstruction` as **Draft PR #17**: the
 post-HUD 640x480 capture, HUD layout/sprites/minimap/timers, a 20x80 status
-strip (MAE 1.208), a five-level health bar (including 70/80 = 45 px
+strip (MAE 0.953), a five-level health bar (including 70/80 = 45 px
 `#4aff18`), lamp stages with shaded discs, false-start `False Start!` banner,
 hidden-vehicle arrow, and the recovered destruction particle mechanism +
 presentation pose freeze are implemented and compared on full frames. The
