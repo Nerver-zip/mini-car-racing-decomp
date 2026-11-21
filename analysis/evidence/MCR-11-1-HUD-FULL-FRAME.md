@@ -454,13 +454,17 @@ A later-tick research dump (`destruction-later-dump`, ticks 40/52/63) now
 captures the scene object table, the full 0x2e8-byte object records, the four
 frame-pointer targets, and the shared atlas. Unlike the tick-36 snapshot, the
 atlas is populated: 53,666 / 53,317 / 52,651 non-zero bytes of the 65,536-byte
-dump. The atlas decodes as a 256x128 RGB565 course/background panorama
-(sky/road/grass bands); the frame blocks contain 64x32 and 64x16 descriptor
-records and pointer tables, not direct RGB565 rows. The exact
-descriptor-to-atlas UV/mask decode remains open, so the fitted overlay is still
-the default. The dump is gated by the research-only `SCENE_DUMP=1` scenario
-field and writes `scene_objects_<tick>.txt`, `scene_frame_<tick>_<obj>_<slot>.bin`
-and `scene_atlas_<tick>.bin` under the ignored
+dump. The object `+0x3c` data is an 8-bit texture map whose dimensions are the
+`+0x44/+0x48` fields (53x52, 7x6, 39x42, 18x16, 2x4, 4x7, 2x4); the scene draw
+path is `FUN_00413df0`, which collects descriptors with `FUN_00413e40` and
+rasterizes them through `FUN_004142e0` / `FUN_004148e0`. Sampling the 8-bit
+maps through the shared 256x128 atlas row 0 (yellow/black) reproduces the car's
+livery, identifying object entries 7..13 as car-part/debris billboards rather
+than the fire/smoke. The fire/smoke mapping (DAT 138) and the debris quad
+placement remain open, so the fitted overlay is still the default. The dump is
+gated by the research-only `SCENE_DUMP=1` scenario field and writes
+`scene_objects_<tick>.txt`, `scene_frame_<tick>_<obj>_<slot>.bin` and
+`scene_atlas_<tick>.bin` under the ignored
 `analysis/raw/qa-harness/destruction-later-dump/qa-io`.
 
 The strongest particle-texture lead is DAT resource 138: an `AR` bank of 13 16x16 textures.

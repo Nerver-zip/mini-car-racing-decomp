@@ -1498,7 +1498,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-07-COURSE-WORLD.md"
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1511,7 +1512,8 @@
      "analysis/evidence/MCR-06-STAGE-MATRIX.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
-     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md"
+     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1535,6 +1537,7 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "formats/ASPHALT-DUELL-MESH-PAYLOAD.md",
      "formats/ASPHALT-DUELL-VISIBILITY-MAP.md"
     ]
@@ -1546,7 +1549,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
