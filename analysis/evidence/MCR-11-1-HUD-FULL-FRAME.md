@@ -167,11 +167,15 @@ display as:
   points (the lower row), on top of the static green scenery discs.
 
 `course.payload` provides four light columns, each with red/yellow/green
-points at different heights. The native overlay now draws red at the red
-points for stage 1, red at the red + yellow points for stage 2, and green at
-the green points for stage >= 3, using the HUD constructor palette
-(`0xff2020`, `0x60ff60`). The lamp discs are still flat circles; the original
-art shades and antialiases them.
+points at different heights. The native overlay draws red at the red points
+for stage 1, red at the red + yellow points for stage 2, and green at the
+green points for stage >= 3. The original lamps are 9x9 shaded discs: the
+stage-1 red profile (frame 120) is a bright centre (~(255,170,181)), r=2
+~(255,152,155) and r=4 ~(212,42,43). The native now draws a radius-4 radial
+gradient from (255,175,185) to (210,40,40) (green: (210,255,210) to
+(60,200,60)). The stage-1 lamp-region MAE dropped from 12.41 (flat 11x11
+disc) to 8.758 (58.5% exact); the residual is the unmodelled rim/antialias
+mask.
 
 ## 8. Full-frame differential comparison
 

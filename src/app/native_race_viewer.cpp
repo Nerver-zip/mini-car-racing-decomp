@@ -1431,17 +1431,34 @@ int run(const Options& options) {
                     // Sprite look is approximate; positions use the same world->raster
                     // projection as the skid marks.
                     const auto offsets = course_camera_offsets();
-                    const auto draw_disc = [&](const formats::AsphaltDuellCoursePoint& p,
-                                               std::uint16_t color) {
+                    const auto rgb565 = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+                        return static_cast<std::uint16_t>(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+                    };
+                    // Original lamps are 9x9 shaded discs: a bright centre
+                    // (red frame 120 centre ~ (255,170,181), r=2 ~ (255,152,155))
+                    // fading to a red rim (r=4 ~ (212,42,43)); the native
+                    // previously drew a flat 11x11 disc. Fit the measured
+                    // centre/rim stops and keep the same projected positions.
+                    const auto draw_lamp = [&](const formats::AsphaltDuellCoursePoint& p,
+                                               std::array<std::uint8_t, 3U> centre,
+                                               std::array<std::uint8_t, 3U> rim) {
                         const auto projected = render::project_original_race_world_point(
                             {p.x, p.y, p.z}, original_camera_matrix, offsets);
                         if (!projected) return;
                         const std::int64_t cx = static_cast<std::int64_t>((*projected)[0]) - course.camera[0];
                         const std::int64_t cy = static_cast<std::int64_t>((*projected)[1]) - course.camera[1];
-                        constexpr std::int64_t radius = 5;
+                        constexpr std::int64_t radius = 4;
                         for (std::int64_t y = -radius; y <= radius; ++y) {
                             for (std::int64_t x = -radius; x <= radius; ++x) {
-                                if (x * x + y * y > radius * radius) continue;
+                                const double d2 = static_cast<double>(x * x + y * y);
+                                if (d2 > static_cast<double>(radius * radius)) continue;
+                                const double t = std::min(1.0, std::sqrt(d2) /
+                                                        static_cast<double>(radius));
+                                const auto mix = [t](std::uint8_t a, std::uint8_t b) {
+                                    return static_cast<std::uint8_t>(
+                                        static_cast<double>(a) * (1.0 - t) +
+                                        static_cast<double>(b) * t);
+                                };
                                 const std::int64_t px = cx + x;
                                 const std::int64_t py = cy + y;
                                 if (px < 0 || py < 0 ||
@@ -1450,12 +1467,12 @@ int run(const Options& options) {
                                     continue;
                                 }
                                 composited_raster_pixels[static_cast<std::size_t>(py) *
-                                    course.raster.width + static_cast<std::size_t>(px)] = color;
+                                    course.raster.width + static_cast<std::size_t>(px)] =
+                                    rgb565(mix(centre[0], rim[0]),
+                                           mix(centre[1], rim[1]),
+                                           mix(centre[2], rim[2]));
                             }
                         }
-                    };
-                    const auto rgb565 = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) {
-                        return static_cast<std::uint16_t>(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
                     };
                     for (std::size_t g = 0; g < course.payload.gantry_light_count(); ++g) {
                         const auto set = course.payload.gantry_light_set(g);
@@ -1468,17 +1485,21 @@ int run(const Options& options) {
                         // row on this course, so the yellow bit is displayed
                         // as red. Colours are the HUD constructor palette
                         // (0xff2020 red, 0x60ff60 green).
+                        const std::array<std::uint8_t, 3U> red_centre{255, 175, 185};
+                        const std::array<std::uint8_t, 3U> red_rim{210, 40, 40};
+                        const std::array<std::uint8_t, 3U> green_centre{210, 255, 210};
+                        const std::array<std::uint8_t, 3U> green_rim{60, 200, 60};
                         if (hud_lamps & simulation::kLampRed) {
-                            draw_disc(set->red, rgb565(255, 32, 32));
+                            draw_lamp(set->red, red_centre, red_rim);
                         }
                         if (hud_lamps & simulation::kLampYellow) {
                             // The stage-2 row is drawn in the same red shade in
                             // the original frames; the yellow point sits one
                             // lamp row below the red point.
-                            draw_disc(set->yellow, rgb565(255, 32, 32));
+                            draw_lamp(set->yellow, red_centre, red_rim);
                         }
                         if (hud_lamps & simulation::kLampGreen) {
-                            draw_disc(set->green, rgb565(96, 255, 96));
+                            draw_lamp(set->green, green_centre, green_rim);
                         }
                     }
                 }
