@@ -2,6 +2,7 @@
 #include "mcr/app/native_drive_loop.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_destruction_mesh.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
 #include "mcr/formats/asphalt_duell_texture_bank.hpp"
@@ -664,6 +665,47 @@ void print_usage(std::ostream& out, const char* executable) {
     return *table;
 }
 
+using DestructionMeshArray = std::array<
+    formats::AsphaltDuellDestructionMesh,
+    formats::asphalt_duell_destruction_mesh_count>;
+
+[[nodiscard]] std::optional<DestructionMeshArray> load_destruction_meshes(
+    const Options& options) {
+    if (!std::filesystem::is_regular_file(options.executable_path)) {
+        if (options.executable_explicit)
+            throw std::runtime_error("pinned executable is missing: " +
+                                     options.executable_path.string());
+        std::cerr << "destruction_meshes=unavailable executable_missing\n";
+        return std::nullopt;
+    }
+    std::ifstream file(options.executable_path, std::ios::binary);
+    if (!file) {
+        throw std::runtime_error("could not open pinned executable for "
+                                 "destruction meshes: " +
+                                 options.executable_path.string());
+    }
+    std::vector<std::byte> bytes;
+    char byte = 0;
+    while (file.get(byte)) {
+        bytes.push_back(static_cast<std::byte>(byte));
+    }
+    if (bytes.empty()) {
+        throw std::runtime_error("pinned executable is empty: " +
+                                 options.executable_path.string());
+    }
+    const auto parsed =
+        formats::parse_asphalt_duell_destruction_meshes(bytes);
+    if (const auto* meshes = std::get_if<DestructionMeshArray>(&parsed)) {
+        return *meshes;
+    }
+    const auto& error =
+        std::get<formats::AsphaltDuellDestructionMeshError>(parsed);
+    throw std::runtime_error(
+        "could not decode pinned executable destruction mesh " +
+        std::to_string(error.mesh_index) + " (error " +
+        std::to_string(static_cast<int>(error.code)) + ")");
+}
+
 [[nodiscard]] std::array<float, 16U> captured_a1_main_matrix() {
     // Captured from the mode-1 renderer's +0x204 matrix for FUN_00413700
     // (RVA 0x13700), group zero, in pinned AsphaltDuell.exe SHA-256
@@ -921,6 +963,7 @@ int run(const Options& options) {
     const auto index = read_dat_index(options.dat_path, dat_file);
     const auto wheel_texture = load_wheel_texture(options);
     const auto smoke_noise_table = load_smoke_noise_table(options);
+    const auto destruction_meshes = load_destruction_meshes(options);
     auto course = load_course(dat_file, index, options.initial_course);
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
                                 options.initial_variant, wheel_texture);
@@ -1541,14 +1584,344 @@ int run(const Options& options) {
                     // 7/1) or the fitted 2D overlay. The camera and car pose
                     // are frozen at the destruction state above.
                     const auto offsets = course_camera_offsets();
+                    const bool use_meshes =
+                        std::getenv("MCR_DESTRUCTION_MESHES") != nullptr &&
+                        destruction_meshes.has_value() &&
+                        texture_effect_active;
                     const bool use_object =
                         std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr &&
-                        object_dump_ready && texture_effect_active;
+                        object_dump_ready && texture_effect_active &&
+                        !use_meshes;
                     const bool use_textures =
                         std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr &&
                         particle_textures.has_value() && texture_effect_active &&
-                        !use_object;
-                    if (use_object) {
+                        !use_object && !use_meshes;
+                    if (use_meshes) {
+                        // Type-0 destruction meshes: the five static debris
+                        // blocks decoded from the pinned executable. Each
+                        // particle is a flat-shaded triangle mesh; painter
+                        // sort the triangles far-to-near.
+                        static bool logged_mesh_path = false;
+                        if (!logged_mesh_path) {
+                            logged_mesh_path = true;
+                            std::cout << "destruction_mesh_path=active\n";
+                        }
+                        double mesh_scale = 0.002;
+                        if (const char* scale_env =
+                                std::getenv("MCR_DESTRUCTION_MESH_SCALE")) {
+                            mesh_scale = std::atof(scale_env);
+                        }
+                        double depth_sign = 1.0;
+                        if (const char* sign_env =
+                                std::getenv("MCR_DESTRUCTION_MESH_DEPTH_SIGN")) {
+                            depth_sign = std::atof(sign_env);
+                        }
+                        struct MeshScreenVertex {
+                            double x{};
+                            double y{};
+                            double depth{};
+                            std::array<double, 3U> world{};
+                            bool valid{};
+                        };
+                        struct MeshTriangle {
+                            std::array<double, 6U> screen{};
+                            double depth{};
+                            std::uint16_t color{};
+                        };
+                        const auto& meshes = *destruction_meshes;
+                        std::vector<MeshTriangle> triangles;
+                        triangles.reserve(texture_particles.size() * 64U);
+                        constexpr std::array<double, 3U> light{
+                            -0.35, -0.45, 0.82};
+                        const auto mesh_for_type =
+                            [&](int type)
+                            -> const formats::AsphaltDuellDestructionMesh* {
+                            switch (type) {
+                                case 5: return &meshes[0U];
+                                case 6: return &meshes[1U];
+                                case 7: return &meshes[2U];
+                                case 8: return &meshes[3U];
+                                case 9: return &meshes[4U];
+                                case 10: return &meshes[4U];
+                                case 11:
+                                case 12:
+                                case 13: return &meshes[3U];
+                                default: return nullptr;
+                            }
+                        };
+                        const auto pack_rgb565 = [](unsigned r, unsigned g,
+                                                    unsigned b) {
+                            return static_cast<std::uint16_t>(
+                                ((std::min(255U, r) >> 3U) << 11U) |
+                                ((std::min(255U, g) >> 2U) << 5U) |
+                                (std::min(255U, b) >> 3U));
+                        };
+                        for (const auto& p : texture_particles) {
+                            if (!p.active) continue;
+                            const auto* mesh = mesh_for_type(p.type);
+                            if (mesh == nullptr || mesh->vertices.empty()) {
+                                continue;
+                            }
+                            const double yaw = p.angle;
+                            const double pitch = p.spin * 8.0;
+                            const double roll = p.spin * 4.0;
+                            const double cy = std::cos(yaw);
+                            const double sy = std::sin(yaw);
+                            const double cp = std::cos(pitch);
+                            const double sp = std::sin(pitch);
+                            const double cr = std::cos(roll);
+                            const double sr = std::sin(roll);
+                            std::vector<MeshScreenVertex> projected(
+                                mesh->vertices.size());
+                            for (std::size_t i = 0;
+                                 i < mesh->vertices.size(); ++i) {
+                                const auto& v = mesh->vertices[i];
+                                const double lx =
+                                    static_cast<double>(v.x) * mesh_scale;
+                                const double ly =
+                                    static_cast<double>(v.y) * mesh_scale;
+                                const double lz =
+                                    static_cast<double>(v.z) * mesh_scale;
+                                const double x1 = lx * cy - ly * sy;
+                                const double y1 = lx * sy + ly * cy;
+                                const double z1 = lz;
+                                const double y2 = y1 * cp - z1 * sp;
+                                const double z2 = y1 * sp + z1 * cp;
+                                const double x3 = x1 * cr + z2 * sr;
+                                const double z3 = -x1 * sr + z2 * cr;
+                                const std::array<double, 3U> world{
+                                    p.x + x3, p.y + y2, p.z + z3};
+                                auto& out = projected[i];
+                                out.world = world;
+                                const auto screen =
+                                    render::project_original_race_world_point(
+                                        world, original_camera_matrix, offsets);
+                                if (!screen) continue;
+                                out.x = static_cast<double>((*screen)[0]) -
+                                        course.camera[0];
+                                out.y = static_cast<double>((*screen)[1]) -
+                                        course.camera[1];
+                                out.depth =
+                                    world[0] *
+                                        static_cast<double>(
+                                            original_camera_matrix[8U]) +
+                                    world[1] *
+                                        static_cast<double>(
+                                            original_camera_matrix[9U]) +
+                                    world[2] *
+                                        static_cast<double>(
+                                            original_camera_matrix[10U]) +
+                                    static_cast<double>(
+                                        original_camera_matrix[11U]);
+                                out.valid = true;
+                            }
+                            for (const auto& face : mesh->faces) {
+                                std::array<std::size_t, 4U> indices{};
+                                const std::size_t corners = face.corner_count;
+                                if (corners < 3U || corners > 4U) continue;
+                                bool valid = true;
+                                for (std::size_t k = 0; k < corners; ++k) {
+                                    indices[k] = face.vertex_indices[k];
+                                    if (indices[k] >= projected.size() ||
+                                        !projected[indices[k]].valid) {
+                                        valid = false;
+                                    }
+                                }
+                                if (!valid) continue;
+                                const auto& a = projected[indices[0U]].world;
+                                const auto& b = projected[indices[1U]].world;
+                                const auto& c = projected[indices[2U]].world;
+                                const std::array<double, 3U> e1{
+                                    b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+                                const std::array<double, 3U> e2{
+                                    c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+                                std::array<double, 3U> normal{
+                                    e1[1] * e2[2] - e1[2] * e2[1],
+                                    e1[2] * e2[0] - e1[0] * e2[2],
+                                    e1[0] * e2[1] - e1[1] * e2[0]};
+                                const double length = std::sqrt(
+                                    normal[0] * normal[0] +
+                                    normal[1] * normal[1] +
+                                    normal[2] * normal[2]);
+                                if (length <= 1e-9) continue;
+                                normal[0] /= length;
+                                normal[1] /= length;
+                                normal[2] /= length;
+                                const double diffuse = std::abs(
+                                    normal[0] * light[0] +
+                                    normal[1] * light[1] +
+                                    normal[2] * light[2]);
+                                const double shade = 0.55 + 0.45 * diffuse;
+                                const auto color = pack_rgb565(
+                                    static_cast<unsigned>(
+                                        face.red * shade),
+                                    static_cast<unsigned>(
+                                        face.green * shade),
+                                    static_cast<unsigned>(
+                                        face.blue * shade));
+                                double depth = 0.0;
+                                for (std::size_t k = 0; k < corners; ++k) {
+                                    depth += projected[indices[k]].depth;
+                                }
+                                depth /= static_cast<double>(corners);
+                                const auto add_triangle =
+                                    [&](std::size_t i0, std::size_t i1,
+                                        std::size_t i2) {
+                                    MeshTriangle tri;
+                                    tri.screen = {
+                                        projected[indices[i0]].x,
+                                        projected[indices[i0]].y,
+                                        projected[indices[i1]].x,
+                                        projected[indices[i1]].y,
+                                        projected[indices[i2]].x,
+                                        projected[indices[i2]].y};
+                                    tri.depth = depth;
+                                    tri.color = color;
+                                    triangles.push_back(tri);
+                                };
+                                add_triangle(0U, 1U, 2U);
+                                if (corners == 4U) {
+                                    add_triangle(0U, 2U, 3U);
+                                }
+                            }
+                        }
+                        std::sort(triangles.begin(), triangles.end(),
+                                  [depth_sign](const MeshTriangle& lhs,
+                                               const MeshTriangle& rhs) {
+                                      return depth_sign >= 0.0
+                                                 ? lhs.depth > rhs.depth
+                                                 : lhs.depth < rhs.depth;
+                                  });
+                        {
+                            static bool logged_triangles = false;
+                            if (!logged_triangles) {
+                                logged_triangles = true;
+                                std::cout << "destruction_mesh_triangles="
+                                          << triangles.size()
+                                          << " explosion_age="
+                                          << hud_explosion_age << '\n';
+                            }
+                        }
+                        const auto fill_triangle =
+                            [&](const MeshTriangle& tri) {
+                            const auto& s = tri.screen;
+                            const double min_x =
+                                std::min({s[0], s[2], s[4]});
+                            const double max_x =
+                                std::max({s[0], s[2], s[4]});
+                            const double min_y =
+                                std::min({s[1], s[3], s[5]});
+                            const double max_y =
+                                std::max({s[1], s[3], s[5]});
+                            const auto x0 = static_cast<int>(
+                                std::floor(min_x));
+                            const auto x1 = static_cast<int>(
+                                std::ceil(max_x));
+                            const auto y0 = static_cast<int>(
+                                std::floor(min_y));
+                            const auto y1 = static_cast<int>(
+                                std::ceil(max_y));
+                            if (x1 < 0 || y1 < 0 ||
+                                x0 >= static_cast<int>(
+                                          course.raster.width) ||
+                                y0 >= static_cast<int>(
+                                          course.raster.height)) {
+                                return;
+                            }
+                            const int xs = std::max(0, x0);
+                            const int xe = std::min(
+                                static_cast<int>(course.raster.width) - 1, x1);
+                            const int ys = std::max(0, y0);
+                            const int ye = std::min(
+                                static_cast<int>(course.raster.height) - 1, y1);
+                            for (int y = ys; y <= ye; ++y) {
+                                const double scan = y + 0.5;
+                                std::array<double, 3U> hits{};
+                                std::size_t hit_count = 0U;
+                                const auto edge =
+                                    [&](double ax, double ay, double bx,
+                                        double by) {
+                                    if ((ay <= scan && by > scan) ||
+                                        (by <= scan && ay > scan)) {
+                                        const double t =
+                                            (scan - ay) / (by - ay);
+                                        if (hit_count < hits.size()) {
+                                            hits[hit_count++] =
+                                                ax + t * (bx - ax);
+                                        }
+                                    }
+                                };
+                                edge(s[0], s[1], s[2], s[3]);
+                                edge(s[2], s[3], s[4], s[5]);
+                                edge(s[4], s[5], s[0], s[1]);
+                                if (hit_count < 2U) continue;
+                                std::sort(hits.begin(),
+                                          hits.begin() +
+                                              static_cast<std::ptrdiff_t>(
+                                                  hit_count));
+                                const int start = std::max(
+                                    xs, static_cast<int>(
+                                            std::ceil(hits[0] - 0.5)));
+                                const int end = std::min(
+                                    xe, static_cast<int>(
+                                            std::floor(hits[1] - 0.5)));
+                                for (int x = start; x <= end; ++x) {
+                                    composited_raster_pixels[
+                                        static_cast<std::size_t>(y) *
+                                            course.raster.width +
+                                        static_cast<std::size_t>(x)] =
+                                        tri.color;
+                                }
+                            }
+                        };
+                        for (const auto& tri : triangles) {
+                            fill_triangle(tri);
+                        }
+                        // The fitted fire/smoke layer is still required: the original
+                        // effect composites the flame sprite over the tumbling
+                        // debris meshes. Draw the debris first, then the fitted
+                        // flame so the fire remains in front.
+                        {
+                            const auto here =
+                                render::project_original_race_world_point(
+                                    {static_cast<float>(
+                                         active_state.pos_x),
+                                     static_cast<float>(
+                                         active_state.pos_y),
+                                     static_cast<float>(
+                                         active_state.pos_z)},
+                                    original_camera_matrix, offsets);
+                            const auto ahead =
+                                render::project_original_race_world_point(
+                                    {static_cast<float>(
+                                         active_state.pos_x +
+                                         active_state.forward_x),
+                                     static_cast<float>(
+                                         active_state.pos_y +
+                                         active_state.forward_y),
+                                     static_cast<float>(
+                                         active_state.pos_z)},
+                                    original_camera_matrix, offsets);
+                            if (here && ahead) {
+                                const double cx =
+                                    static_cast<double>((*here)[0]) -
+                                    course.camera[0];
+                                const double cy =
+                                    static_cast<double>((*here)[1]) -
+                                    course.camera[1] - 8.0;
+                                const double yaw_screen = std::atan2(
+                                    static_cast<double>((*ahead)[1] -
+                                                        (*here)[1]),
+                                    static_cast<double>((*ahead)[0] -
+                                                        (*here)[0]));
+                                render::draw_explosion(
+                                    composited_raster_pixels,
+                                    course.raster.width,
+                                    course.raster.height, cx, cy, yaw_screen,
+                                    hud_explosion_age);
+                            }
+                        }
+                    } else if (use_object) {
                         int atlas_row = 16;
                         if (const char* row_env =
                                 std::getenv("MCR_DESTRUCTION_OBJECT_ROW")) {
@@ -2391,9 +2764,11 @@ int run(const Options& options) {
                     }
                     if (session.driver().explosion_age == 0 &&
                         (std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr ||
-                         std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr) &&
+                         std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr ||
+                         std::getenv("MCR_DESTRUCTION_MESHES") != nullptr) &&
                         (particle_textures != std::nullopt ||
-                         object_dump_ready)) {
+                         object_dump_ready ||
+                         destruction_meshes.has_value())) {
                         // Experimental textured burst: DAT 138 frames 7 (fire)
                         // and 1 (smoke), using the recovered spawn cone and
                         // the integrator from FUN_00410460/FUN_004103a0.
@@ -2499,6 +2874,8 @@ int run(const Options& options) {
             drive_options.playback_replay = original_drive_playback;
             drive_options.playback_live_clock =
                 options.original_live_replay_path.has_value();
+            drive_options.playback_render_every_tick =
+                !options.drive_captures.empty();
             if (options.time_trial) {
                 drive_options.time_trial = simulation::make_time_trial_config(
                     course.payload,

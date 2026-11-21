@@ -2665,16 +2665,21 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00016a30",
    "entry_va": "0x00416a30",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/formats/asphalt_duell_destruction_mesh.hpp",
+    "src/app/native_race_viewer.cpp",
+    "src/formats/asphalt_duell_destruction_mesh.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Builds one of five static destruction-debris meshes through `FUN_00416b40` from the adjacent `.data` vertex/face blocks at VAs `0x461d18..0x463b5e`; object indices 5..9 have 42/47, 48/47, 52/53, 6/7 and 42/39 vertices/faces. Faces carry flat RGB at +0x18/+0x1a/+0x1c and a corner count at +0x1e.",
    "id": "fn_00416a30",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00416a30",
    "primary_category": "game_logic"
   },

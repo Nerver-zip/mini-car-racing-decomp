@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 574,
+  "high": 575,
   "low": 169,
-  "medium": 616
+  "medium": 615
  },
  "functions": [
   {
@@ -3551,21 +3551,25 @@
   {
    "body_size": 267,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00016a30",
    "entry_va": "0x00416a30",
    "id": "fn_00416a30",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00416a30",
    "outgoing_code_refs": 4,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00416a30",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "race_lifecycle",
+    "rendering",
+    "resources"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -27778,7 +27782,7 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 152,
+ "mapped_function_count": 153,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 24,
@@ -27791,9 +27795,9 @@
   "particles": 17,
   "persistence": 24,
   "physics": 28,
-  "race_lifecycle": 13,
-  "rendering": 68,
-  "resources": 32,
+  "race_lifecycle": 14,
+  "rendering": 69,
+  "resources": 33,
   "startup": 29,
   "timing": 6,
   "vehicle_data": 18,

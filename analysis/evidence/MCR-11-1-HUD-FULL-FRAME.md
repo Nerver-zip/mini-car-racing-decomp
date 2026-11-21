@@ -458,32 +458,38 @@ next-object link at `+0x2a8`, and a shared atlas pointer `0x01e7a9f0` at
 `+0x14c`. The destroyed vehicle is therefore a linked multi-sprite atlas
 effect, not the 16x16 DAT 138 frames alone.
 
-A later-tick research dump (`destruction-later-dump`, ticks 40/52/63) now
-captures the scene object table, the full 0x2e8-byte object records, the four
-frame-pointer targets, and the shared atlas. Unlike the tick-36 snapshot, the
-atlas is populated: 53,666 / 53,317 / 52,651 non-zero bytes of the 65,536-byte
-dump. The object `+0x3c` data is an 8-bit texture map whose dimensions are the
-`+0x44/+0x48` fields (53x52, 7x6, 39x42, 18x16, 2x4, 4x7, 2x4); the scene draw
-path is `FUN_00413df0`, which collects descriptors with `FUN_00413e40` and
-rasterizes them through `FUN_004142e0` / `FUN_004148e0`. Sampling the 8-bit
-maps through the shared 256x128 atlas row 0 (yellow/black) reproduces the car's
-livery, identifying object entries 7..13 as car-part/debris billboards rather
-than the fire/smoke. The record consumer is `FUN_00423c50`: it iterates the sorted lists and
-dispatches type-0 records through `FUN_00416e60` / `FUN_004137a0` using the
-object at `+0x14`, the frame byte at `+0x0c`, angles at `+0x1e/+0x1f`,
-position/scale at `+0x18/+0x1a/+0x1c` and flag at `+0x2a`. The object table
-entries 5..13 supply the 8-bit texture maps (47x42, 47x48, 53x52, 7x6, 39x42,
-18x16, 2x4, 4x7, 2x4) plus the shared 256x128 atlas; the maps are
-stipple/alpha patterns rather than direct RGB rows. `FUN_004137a0` uses the
-record frame byte only to select the shading mode (`+0x2a4 = 4/6`); the object
-map is the texture, and the draw is the `FUN_00413df0` descriptor/rasterizer
-path (`FUN_00413e40`/`FUN_004142e0`), so a faithful port requires that
-software billboard/mesh renderer rather than a simple 2D sprite blit. The original particle
-manager positions and the exact atlas/frame/UV color mapping are not yet
-ported, so the textured QA path still uses the DAT 138 phase-mapped synthetic
-particles (2.29..5.12 full MAE versus 0.95..1.89 for the fitted overlay) and
-the fitted overlay remains the default. The dump is gated by the
-research-only `SCENE_DUMP=1` scenario field and writes
+A later-tick research dump (`destruction-later-dump`, ticks 40/52/63) captures
+the scene object table, the full 0x2e8-byte object records, the four
+frame-pointer targets, and the shared atlas. Correcting the first reading:
+`+0x3c` is **not** an 8-bit texture map. It is a 52-byte face-record array;
+`+0x44` is the face count, `+0x48` the vertex count and `+0x40` the
+0x1c-byte vertex array. `FUN_00413e40` iterates `+0x44` records, transforms
+four vertex pointers, computes depth and shading, and dispatches textured or
+flat faces to `FUN_004142e0` / `FUN_004148e0`. The five static debris meshes
+are built by `FUN_00416a30` / `FUN_00416b40` from adjacent `.data` blocks:
+object 5 (42 vertices, 47 faces), object 6 (48/47), object 7 (52/53),
+object 8 (6/7) and object 9 (42/39). Object 10 is a separate 18-face,
+16-vertex low-poly fireball sphere (`+0x58 = 3`); objects 11..13 are small
+fragments. The shared 256x128 atlas remains a scene texture table, but it is
+not the source of these face records. The record consumer is
+`FUN_00423c50`: it iterates the sorted lists and dispatches type-0 records
+through `FUN_00416e60` / `FUN_004137a0` using the object at `+0x14`, the frame
+byte at `+0x0c`, angles at `+0x1e/+0x1f`, position/scale at
+`+0x18/+0x1a/+0x1c` and flag at `+0x2a`. `FUN_004137a0` uses the record frame
+byte only to select the shading mode (`+0x2a4 = 4/6`); the object face records
+are the geometry, so a faithful port requires the software mesh renderer
+rather than a 2D sprite blit.
+
+The five static meshes are decoded at runtime from the pinned executable by
+`mcr::formats::parse_asphalt_duell_destruction_meshes`; no extracted art is
+committed. The `MCR_DESTRUCTION_MESHES` QA path flat-shades those meshes and
+composites the fitted flame. It measures 1.39..2.96 full-frame MAE
+(background/effect 3.86..8.63) versus 0.95..1.89 (2.50..5.39) for the fitted
+overlay. The remaining dominant layer is the object-10 fireball: its 18-face
+sphere is decoded, but the original per-face fire gradient/palette path
+(`FUN_00401050` / `FUN_00401120`, object `+0x58 = 3`) is not ported, so the
+mesh path remains opt-in and the fitted overlay remains the default. The dump
+is gated by the research-only `SCENE_DUMP=1` scenario field and writes
 `scene_objects_<tick>.txt`, `scene_frame_<tick>_<obj>_<slot>.bin` and
 `scene_atlas_<tick>.bin` under the ignored
 `analysis/raw/qa-harness/destruction-later-dump/qa-io`.
@@ -516,29 +522,18 @@ soft, depth-scaled multi-billboard plume. The experiment remains a QA path until
 the billboard scale/orientation/alpha and the type -> frame mapping are
 recovered.
 
-An object-map QA path (`MCR_DESTRUCTION_OBJECT_DUMP`) now loads the dumped
-8-bit maps for object entries 5..13 and the shared 256x128 atlas and draws the
-recovered particle billboards (`MCR_DESTRUCTION_OBJECT_ROW`,
-`MCR_DESTRUCTION_OBJECT_SCALE`, `MCR_DESTRUCTION_OBJECT_ALPHA`,
-`MCR_DESTRUCTION_OBJECT_FIRE_ONLY`). The best measured setting is atlas row 8,
-scale 0.75, alpha 0.6: full-frame MAE 1.10..1.80 (background/effect
-2.94..5.11), versus 2.29..5.12 for the DAT 138 path and 0.95..1.89 for the
-fitted overlay. It is close at ticks 40..80 and slightly better than the
-fitted overlay at tick 100, confirming that the object maps/atlas and the
-recovered particle positions are the original art source. The fitted overlay
-remains the default because the object maps/atlas are locally captured
-runtime art: the model-2/variant-8 car mesh resource DAT 261 has 134
-vertices, 266 faces, 256 palette entries and seven 64x32/64x128 textures, and
-none of those texture dimensions or sample bytes match the object maps
-(53x52/47x42/47x48/39x42/18x16/...). The object maps are therefore
-runtime-generated part/effect maps, not direct DAT mesh textures, and the
-shared 256x128 atlas is likewise not a DAT mesh texture. A distributable
-default would need the runtime part-sprite generation port; the early
-soft-blend residual also remains.
+An earlier object-map QA path (`MCR_DESTRUCTION_OBJECT_DUMP`) treated the
+`+0x3c` arrays as 8-bit maps and sampled them through the atlas. Its
+1.10..1.80 MAE was an accidental silhouette/color fit: the arrays are face
+records and the atlas is a scene texture table, not the object art. That path
+remains only as a historical QA control and is superseded by the static-mesh
+decoder above. The DAT 261 texture comparison is likewise moot: the objects
+are meshes, not texture maps.
 
-The particle mechanics above are recovered, but the visible fireball/smoke
-sprites still come from the frame-fitted 2D overlay
-(`include/mcr/render/explosion_overlay.hpp`), recorded as deviation D-13.
+The particle mechanics above are recovered. The five static debris meshes are
+decoded from the pinned executable and drawn by the opt-in
+`MCR_DESTRUCTION_MESHES` path; the fireball remains the frame-fitted 2D
+overlay (`include/mcr/render/explosion_overlay.hpp`), recorded as D-13.
 
 ## 11. Residuals and open items
 

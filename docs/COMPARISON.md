@@ -354,10 +354,12 @@ presentation authority; the false-start respawn matches at tick 480
 (full 20.30, background 21.51). A textured DAT 138 QA experiment
 (`MCR_DESTRUCTION_TEXTURES`) with the DAT 138 phase mapping measures worse
 (2.29..5.12 full, 6.64..15.17 background/effect) than the fitted overlay (0.952..1.885 /
-2.50..5.39); the object-map QA path (dumped 8-bit maps 5..13 + atlas, row 8,
-scale 0.75, alpha 0.6) measures 1.10..1.80 (2.94..5.11) and is competitive
-with the fitted overlay. The fitted overlay remains the default because the
-object maps/atlas are locally captured art, not a distributable DAT mapping.
+2.50..5.39). The object-map reading was a misinterpretation: `+0x3c` is a
+52-byte face-record array, not an 8-bit map. The five static debris meshes are
+decoded at runtime from the pinned executable; the opt-in
+`MCR_DESTRUCTION_MESHES` path with the fitted flame measures 1.39..2.96
+(3.86..8.63), still worse than the fitted overlay because the object-10
+fireball shader is not ported. The fitted overlay remains the default.
 The status-strip dither phase (D-11), intermediate health colours (D-12), the
 destruction billboard art (D-13), minimap/marker edges and the arrow's
 positive-case geometry remain approximate. The original replay trace does not

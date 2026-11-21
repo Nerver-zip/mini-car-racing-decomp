@@ -350,8 +350,12 @@ int run_native_original_drive_loop(
                 step_count = static_cast<std::uint32_t>(
                     std::min<std::uint64_t>(remaining, step_count));
             } else {
-                step_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(
-                    remaining, simulation::FixedStepClock::maximum_steps_per_frame));
+                const auto cap = options.playback_render_every_tick
+                                     ? 1U
+                                     : simulation::FixedStepClock::
+                                           maximum_steps_per_frame;
+                step_count = static_cast<std::uint32_t>(
+                    std::min<std::uint64_t>(remaining, cap));
             }
         }
 

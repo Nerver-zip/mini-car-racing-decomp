@@ -169,14 +169,21 @@ Retained scenario files used by the MCR-11.1 comparison battery:
 `MCR_DESTRUCTION_TEXTURES=1` selects the experimental DAT 138 textured
 destruction billboards; the fitted 2D overlay is the default because the
 textured path currently compares worse on the dense destruction frames.
-`MCR_DESTRUCTION_OBJECT_DUMP=<dir>` selects the object-map QA path, loading
-`scene_frame_000040_<obj>_0.bin` maps 5..13 and `scene_atlas_000040.bin`;
-`MCR_DESTRUCTION_OBJECT_ROW` (best 8), `_SCALE` (best 0.75) and `_ALPHA`
-(best 0.6) select the atlas row, billboard scale and blend, and
-`MCR_DESTRUCTION_OBJECT_FIRE_ONLY=1` restricts the burst to entries 5/6. The
-object-map path measures 1.10..1.80 on the dense frames and is competitive
-with the fitted overlay, but it depends on locally captured runtime art and
-is not the default.
+`MCR_DESTRUCTION_OBJECT_DUMP=<dir>` selects the historical object-map QA path,
+loading `scene_frame_000040_<obj>_0.bin` arrays 5..13 and
+`scene_atlas_000040.bin`; that path treated the 52-byte face records as 8-bit
+maps, so it is superseded and retained only as a control.
+`MCR_DESTRUCTION_MESHES=1` selects the static-mesh QA path: the five debris
+meshes are decoded at runtime from the pinned executable
+(`parse_asphalt_duell_destruction_meshes`), flat-shaded at the recovered
+particle positions, and composited with the fitted flame.
+`MCR_DESTRUCTION_MESH_SCALE` (default 0.002) and
+`MCR_DESTRUCTION_MESH_DEPTH_SIGN` select the mesh scale and painter order. The
+mesh path measures 1.39..2.96 on the dense frames, still worse than the fitted
+overlay because the object-10 fireball shader is not ported.
+When `--drive-capture-at` targets are present, the replay loop now renders
+every tick so captures land on the requested tick instead of the next 30-tick
+render boundary.
 `MCR_DEBUG_SHADOW_STATE=1` prints the HUD shadow car pose/velocity after each
 replay step (useful for the post-destruction respawn presentation).
 `MCR_DEBUG_ARROW_DUMP=1` makes the native viewer print

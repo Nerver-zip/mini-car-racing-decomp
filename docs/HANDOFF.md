@@ -25,7 +25,7 @@ hidden-vehicle arrow, and the recovered destruction particle mechanism +
 presentation pose freeze are implemented and compared on full frames. The
 course-0 finish, course-10 bridge and course-4 jump comparisons are in the
 evidence note, and a session test pins the 119-tick green-to-respawn delay.
-The destructive billboard art and the course-10 arrow positive case remain
+The destruction fireball shader and the course-10 arrow positive case remain
 open; see the dated section below and
 [MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
 
@@ -693,8 +693,11 @@ traces and artifact hashes remain in the
   chevron from renderer visibility runs.
 - Destruction: `FUN_00410460` 14-particle burst, `FUN_004103a0` integration,
   `FUN_004106a0` ground kill and `FUN_004106e0` type-0 scene-record submission
-  are recovered in the evidence note; the billboard object/art is unresolved,
-  so the frame-fitted 2D overlay remains (D-13). The presentation pose is
+  are recovered. The type-0 objects are meshes: five static debris meshes are
+  decoded from the pinned executable (`FUN_00416a30`/`FUN_00416b40`), and
+  object 10 is an 18-face/16-vertex fireball sphere. The fireball
+  gradient/palette shader is not ported, so the frame-fitted 2D overlay
+  remains (D-13). The presentation pose is
   frozen from `TimeTrialSession` destruction state so the replay does not drag
   the camera past death.
 - Validation: full-frame comparison script
