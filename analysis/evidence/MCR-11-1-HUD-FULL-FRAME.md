@@ -95,7 +95,11 @@ marker uses the existing fitted transform
 `course_minimap_position(x, y, minimap_scale)` (45 degree rotation, scale
 5.1667, origin 75.5,75.5) placed with its top-left at the transform result;
 the start of course 0 maps to (66.8, 84.0) and the observed marker ink starts
-at (66,84).
+at (66,84). The marker was also checked at the course-10 bridge position
+(tick 3059) and at the course-0 finish (tick 3465): the original/native marker
+position and ink match (minimap-region MAE 6.54 and 4.75, including the scene
+behind the transparent HUD). Heading-dependent marker rotation remains
+unverified.
 
 ## 5. Timers, laps and best time
 

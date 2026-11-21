@@ -297,7 +297,9 @@ Observed and reconstructed:
 - HUD sprite header `{rows+1, width}` (the height is `word0 - 1`), correcting
   the earlier swapped decode.
 - Minimap run-coded alpha (same `(x, v)` coding as the HUD sprites), 1:1 draw
-  and the fitted marker transform.
+  and the fitted marker transform; the marker position matches at the start,
+  the course-10 bridge and the course-0 finish, while heading rotation remains
+  unverified.
 - Running time from `car+0xae8` (`total_ticks`, zeroed while countdown
   stage <= 2) converted with `ticks*100/120`; lap display `laps_started + 1`;
   best time from the profile table through `--best-time-centis`.
