@@ -296,10 +296,15 @@ respawn. The MCR-10 physics tests already exercise the `FUN_0040a0a0` off-mesh
 fall and its `health = -1` outcome; the presentation path is therefore shared
 rather than duplicated.
 
-The exact billboard art was not identified: the earlier dump read the wrong
-object-table base, so its "ids 0 / uninitialized" result is not evidence about
-the object definition. The particle mechanics above are recovered, but the
-visible fireball/smoke sprites still come from the frame-fitted 2D overlay
+The exact billboard art was not identified. The object table at
+`scene+0x1a9a4` is filled by the scene-object registration path at
+`0x42383d..0x4238fc`: it allocates `0x2e8`-byte objects from
+`scene+0x1afd8`, initializes each through `FUN_00413450` with the transform
+block at `scene+0x408..+0x440`, and sets `object+0x2e4 = index`. The particle
+submission therefore reuses a registered scene billboard class rather than a
+per-particle resource. Resolving that class (and hence the fire/smoke texture)
+remains the next investigation. The particle mechanics above are recovered, but
+the visible fireball/smoke sprites still come from the frame-fitted 2D overlay
 (`include/mcr/render/explosion_overlay.hpp`), recorded as deviation D-13.
 
 ## 11. Residuals and open items
