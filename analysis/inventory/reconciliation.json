@@ -723,6 +723,7 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
     ]
    },
@@ -1407,7 +1408,8 @@
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
-     "analysis/evidence/MCR-10-START-GRID-DATA.md"
+     "analysis/evidence/MCR-10-START-GRID-DATA.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -5608,7 +5610,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE` for the visual output; the spawn/update/submission dataflow is instruction-verified",
      "implementation_status": "ANALYZED",
-     "limitations": "Every spawned particle has type 0, so one object definition supplies the art. The object/art resource and the scene-record consumer remain unresolved; see the MCR-11.1 evidence note.",
+     "limitations": "DAT resource 138 is the strongest art lead (13 16x16 textures including gray smoke, an orange/red flame and a yellow glow; the dump's slot types 5..8 fall inside the bank). The exact type -> frame mapping, billboard class and blend/scale rules remain unresolved; see the MCR-11.1 evidence note.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Appends active destruction-particle billboards to the type-0 scene-record array: for each of the 14 active slots it writes a `0x2c`-byte record at `scene+0xa54` (position pointer, layer, active byte, billboard object pointer at `+0x14`, three angle words), selecting the object through `scene+0x1a9a4[particle.type]`.",
