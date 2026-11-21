@@ -194,10 +194,14 @@ display as:
   yellow points, also drawn in the red shade (eight red discs);
 - stage 3 (`frame_full_000359.png`): red rows off, green lamps at the green
   points (the lower row), on top of the static green scenery discs;
-- stage 4 (`false-start-banner` frame 480): the lamps remain in the stage-3
-  state; the gantry lamp-region MAE is 0.082 and the red/green pixel counts
-  are identical (1153 red / 2 green), so the post-green stage does not change
-  the lamp set. Stage 5 (tick 1200) was not captured.
+- stage 4 (stationary tick 1190): the green lamps remain on (181 green /
+  34 red px; native 208 / 33, background MAE 0.225), so stage 4 keeps the
+  stage-3 lamp set. The false-start frame 480 matches the native with
+  lamp-region MAE 0.082 despite the camera shift.
+- countdown end: the telemetry stage goes to `-1` at tick 1199 (there is no
+  stage 5); the lamps turn off. Original and native red/green counts are
+  identical (45 / 16) at ticks 1199 and 1200, with background MAE 0.120.
+  `lamps_for_stage(-1) == 0`, matching the original.
 
 `course.payload` provides four light columns, each with red/yellow/green
 points at different heights. The native overlay draws red at the red points
