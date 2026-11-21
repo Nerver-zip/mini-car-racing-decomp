@@ -84,7 +84,9 @@ encoding and any type-specific palette/RLE rules remain unverified.
   ticks 52/64 are (214,138,16) and (231,178,66). The exact type -> frame
   mapping remains unproven.
 - A runtime scene-object dump (tick 36) shows the destruction billboards are
-  scene object table entries 7..13 with a 328x227 atlas field and sub-rects
-  such as 53x52 / 7x6 / 39x42 / 18x16 / 2x4. DAT 138 is therefore a particle
-  texture lead, not the complete fireball atlas; the atlas pointer and
-  sub-rect mapping remain open.
+  scene object table entries 7..13, linked through `+0x2a8`; each has a
+  328x227 source-texture field, frame dimensions at `+0x44/+0x48` (53x52,
+  7x6, 39x42, 18x16, 2x4, 4x7, 2x4), frame-data pointers at
+  `+0x3c/+0x40/+0x4c/+0x50` and a shared atlas pointer `0x01e7a9f0` at
+  `+0x14c`. DAT 138 is therefore a particle-texture lead, not the complete
+  fireball atlas; the atlas bytes and sub-rect mapping remain open.

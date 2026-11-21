@@ -376,12 +376,14 @@ per-particle resource.
 
 A runtime scene-object dump at tick 36 (`destruction-objdump`) resolves the
 particle selection: the ring slots carry types 5..13, and the active type-0
-records reference scene object table entries 7..13. Each of those entries has
-a 328x227 texture/atlas field, distinct sub-rect dimensions (53x52, 7x6,
-39x42, 18x16, 2x4, ...) and frame-data pointers, so the destroyed vehicle is a
-multi-sprite atlas effect, not the 16x16 DAT 138 frames alone. The object's
-atlas/texture pointer and the sub-rect-to-pixel mapping are still being
-resolved; the fitted overlay remains the default.
+records reference scene object table entries 7..13. Each entry has a 328x227
+source-texture field, frame dimensions at `+0x44/+0x48` (53x52, 7x6, 39x42,
+18x16, 2x4, 4x7, 2x4), frame-data pointers at `+0x3c/+0x40/+0x4c/+0x50`, a
+next-object link at `+0x2a8`, and a shared atlas pointer `0x01e7a9f0` at
+`+0x14c`. The destroyed vehicle is therefore a linked multi-sprite atlas
+effect, not the 16x16 DAT 138 frames alone. The atlas/frame bytes and the
+sub-rect-to-pixel mapping are being decoded; the fitted overlay remains the
+default.
 
 The strongest particle-texture lead is DAT resource 138: an `AR` bank of 13 16x16 textures.
 The type-0 frames decode as raw RGB565 at payload+4; the bank contains a gray
