@@ -1460,23 +1460,34 @@ int run(const Options& options) {
                                 static_cast<std::int64_t>(
                                     static_cast<double>((*projected)[1]) -
                                     course.camera[1]) - 8;
-                            const std::size_t frame_index =
-                                p.age < 45 ? 7U : 1U;
+                            // DAT 138 phase mapping recovered from the
+                            // 13-frame bank: 4 = red flash, 7 = orange flame,
+                            // 3 = tan dust, 1 = gray smoke.
+                            std::size_t frame_index = 1U;
+                            double scale = 8.0;
+                            double alpha =
+                                std::max(0.2, 0.8 - (p.age - 50) * 0.006);
+                            if (p.age < 8) {
+                                frame_index = 4U;
+                                scale = 5.0 + p.age * 0.12;
+                                alpha = 0.95;
+                            } else if (p.age < 24) {
+                                frame_index = 7U;
+                                scale = 6.0 + (p.age - 8) * 0.06;
+                                alpha = 0.9;
+                            } else if (p.age < 50) {
+                                frame_index = 3U;
+                                scale = 7.0 + (p.age - 24) * 0.04;
+                                alpha = 0.82;
+                            }
                             if (frame_index >= frames.size()) continue;
                             const auto& tex = frames[frame_index];
                             if (tex.pixels.empty() || tex.width == 0U ||
                                 tex.height == 0U) {
                                 continue;
                             }
-                            const double scale =
-                                p.age < 45 ? 6.0 + p.age * 0.04 : 8.0;
                             const int half = std::max(
                                 1, static_cast<int>(8.0 * scale));
-                            const double alpha =
-                                p.age < 45
-                                    ? 0.9
-                                    : std::max(0.2, 0.8 -
-                                                         (p.age - 45) * 0.006);
                             const double c = std::cos(p.angle);
                             const double s = std::sin(p.angle);
                             for (int dy = -half; dy <= half; ++dy) {

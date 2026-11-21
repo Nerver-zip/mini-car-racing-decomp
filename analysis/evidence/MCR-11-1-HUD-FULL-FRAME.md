@@ -485,8 +485,10 @@ remain unverified.
 
 An experimental `MCR_DESTRUCTION_TEXTURES` path renders 14 DAT 138 billboards
 (frame 7 fire / frame 1 smoke) with the recovered spawn cone and integrator. It
-is not the default: on `destruction-dense` its full-frame MAE is 2.68..6.14
-(background/effect 7.85..18.59) versus 0.95..1.89 (2.50..5.39) for the fitted
+is not the default: on `destruction-dense` its full-frame MAE is 2.29..5.12
+(background/effect 6.64..15.17) with the DAT 138 phase mapping (frame 4 red
+flash -> 7 orange flame -> 3 tan dust -> 1 gray smoke), versus 0.95..1.89
+(2.50..5.39) for the fitted
 overlay. The triptych shows why: the 16x16 textures are drawn as hard-edged
 rotating quads with a fixed screen scale, while the original fireball is a
 soft, depth-scaled multi-billboard plume. The experiment remains a QA path until
@@ -517,15 +519,15 @@ sprites still come from the frame-fitted 2D overlay
   the projected body span must lie inside a non-empty hidden run
   (`(code & vehicle_vis_mask) == 0`) — and the 6,450-tick bridge replay produces
   no arrow at all, matching the retained frames (negative-case full-frame
-  background MAE 0.18..0.26; identical bright-yellow pixel sets). Two dense original
-  captures (141 full frames each, every tick 1070..1210 and 500..640 across
-  native occlusion windows) confirm the car remains visible under both bridges
-  (e.g. ticks 1079, 1120 and 550) and no yellow chevron is drawn; the
+  background MAE 0.18..0.26; identical bright-yellow pixel sets). Three dense original
+  captures (every tick 1070..1210, 500..640 and 3050..3110 across native
+  occlusion windows) confirm the car remains visible under the bridges (e.g.
+  ticks 1079, 1120, 550 and 3059) and no yellow chevron is drawn; the
   bright-yellow clusters in those windows are the car body. The bridge
   underpasses do not reproduce the owner's occlusion geometry, so the positive
   case is still unverified and the chevron is not frame-verified. The dense
-  runs use `bridge_c10_arrow_full.json` with `capture_ticks = range(1070, 1211)`
-  and `range(500, 641)`; the frames live under the ignored
+  runs use `bridge_c10_arrow_full.json` with `capture_ticks = range(...)` for
+  those windows; the frames live under the ignored
   `analysis/raw/qa-harness/bridge-c10-arrow-dense*` directories.
 - The arrow is drawn with the previous tick's occlusion state because the HUD
   composition runs before the dynamic visibility rebuild; a one-frame latency
