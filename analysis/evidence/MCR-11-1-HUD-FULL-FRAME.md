@@ -201,6 +201,24 @@ slot 3.06. These include the differing scene behind the transparent HUD;
 the low background control shows the HUD glyph edges and the strip dither
 dominate the residual factors.
 
+Course-10 bridge round trip (native visibility-run window ticks; original
+full frames captured at 509..4109):
+
+| tick | full MAE | HUD MAE | strip MAE | background MAE |
+| --- | --- | --- | --- | --- |
+| 509 | 1.218 | 6.477 | 2.824 | 0.256 |
+| 1079 | 1.166 | 6.121 | 2.824 | 0.237 |
+| 2099 | 1.081 | 5.489 | 2.993 | 0.196 |
+| 3059 | 1.036 | 5.154 | 2.830 | 0.183 |
+| 4109 | 1.119 | 5.394 | 2.830 | 0.254 |
+
+The HUD MAE is inflated by the course-10 best-time field, which is not
+recovered (`--best-time-centis 0`); the background control stays at 0.18..0.26,
+so the camera and scene at the bridge underpasses are near-exact. The strict
+full-body arrow condition draws no chevron at these ticks, matching the original
+frames: for example at tick 3059/3060 the bright-yellow pixel set is identical
+in both frames (69 pixels, bbox (314,216)-(347,226)).
+
 The health fill was isolated with `MCR_DEBUG_FORCE_HEALTH` on a native
 valid-start capture and compared with the original course-30 damage frames.
 The interior (161..210 x 462..467) matches:
@@ -322,9 +340,10 @@ the visible fireball/smoke sprites still come from the frame-fitted 2D overlay
   at those ticks and no arrow. The condition is now conservative — every row of
   the projected body span must lie inside a non-empty hidden run
   (`(code & vehicle_vis_mask) == 0`) — and the 6,450-tick bridge replay produces
-  no arrow at all, matching the retained frames. No original capture with a
-  fully hidden car has been found yet, so the positive case is still only the
-  owner screenshot and the chevron is not frame-verified.
+  no arrow at all, matching the retained frames (negative-case full-frame
+  background MAE 0.18..0.26; identical bright-yellow pixel sets). No original
+  capture with a fully hidden car has been found yet, so the positive case is
+  still only the owner screenshot and the chevron is not frame-verified.
 - The arrow is drawn with the previous tick's occlusion state because the HUD
   composition runs before the dynamic visibility rebuild; a one-frame latency
   at 120 Hz is a bounded residual. The `MCR_DEBUG_ARROW_DUMP` QA aid prints
