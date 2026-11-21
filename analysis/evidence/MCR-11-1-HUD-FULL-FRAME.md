@@ -130,9 +130,11 @@ unverified.
 
 The strip is a deterministic two-dimensional gradient (light top-left to dark
 bottom-right) with a fixed dither phase; it is pixel-identical across runs.
-`hud_draw_status_strip` reproduces it from 20 x 8 block means fitted from the
-original frames and bilinear interpolation, then RGB565 conversion. The
-dither phase is a bounded residual (D-11).
+`hud_draw_status_strip` reproduces it from a 20 x 80 block-mean table (8-px
+blocks; health-slot columns filled from adjacent strip pixels) and bilinear
+interpolation, then RGB565 conversion. The strip MAE on the valid-start frames
+is 1.208 (down from 2.824 with the 20 x 8 table; 51.7% exact); the remaining
+per-pixel dither phase is a bounded residual (D-11).
 
 The health slot and fill were measured on the course-30 damage sequence
 (`lava_damage_full`, health 80 -> 60 -> 40 -> 20):
@@ -202,16 +204,16 @@ frames, native tick = original tick + 1, 640x480):
 
 | tick | full MAE | HUD top-left MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 0 | 0.964 | 4.359 | 2.824 | 0.120 |
-| 120 | 1.031 | 4.359 | 2.824 | 0.202 |
-| 240 | 1.095 | 4.359 | 2.824 | 0.341 |
-| 359 | 1.034 | 4.359 | 2.824 | 0.338 |
-| 400 | 1.037 | 3.927 | 2.824 | 0.374 |
+| 0 | 0.897 | 4.359 | 1.208 | 0.120 |
+| 120 | 0.944 | 4.359 | 1.208 | 0.177 |
+| 240 | 0.990 | 4.359 | 1.208 | 0.278 |
+| 359 | 0.939 | 4.359 | 1.208 | 0.251 |
+| 400 | 0.942 | 3.927 | 1.208 | 0.287 |
 
 HUD sub-region MAE (same run): lap 9.87, minimap 8.26, times 11.13, health
-slot 3.06. These include the differing scene behind the transparent HUD;
-the low background control shows the HUD glyph edges and the strip dither
-dominate the residual factors.
+slot 1.472. These include the differing scene behind the transparent HUD;
+the low background control shows the HUD glyph edges and the remaining strip
+dither dominate the residual factors.
 
 Course-10 bridge round trip (native visibility-run window ticks; original
 full frames captured at 509..4109):

@@ -331,8 +331,8 @@ Observed and reconstructed:
   is still only the owner's screenshot.
 
 Verification boundary: region metrics and triptychs are reproducible
-(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.96..1.10
-(background 0.12..0.37), dense destruction 1.72..2.74 (background/effect
+(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.90..0.99
+(background 0.12..0.29), dense destruction 1.72..2.74 (background/effect
 2.50..5.39), the course-10 bridge 1.02..1.19 (background 0.18..0.26), and the
 course-0 one-lap finish 0.91..0.94 (background 0.15..0.17; final HUD
 `LAP 1`, best `00:39:75`, running `00:26:91`), and the course-4 ramp/booster
