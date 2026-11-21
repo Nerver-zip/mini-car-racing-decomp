@@ -329,7 +329,9 @@ Observed and reconstructed:
 Verification boundary: region metrics and triptychs are reproducible
 (`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.96..1.10
 (background 0.12..0.37), dense destruction 1.72..2.74 (background/effect
-2.50..5.39), and the course-10 bridge 1.04..1.22 (background 0.18..0.26).
+2.50..5.39), the course-10 bridge 1.04..1.22 (background 0.18..0.26), and the
+course-0 one-lap finish 0.90..0.91 (background 0.15..0.17; final HUD
+`LAP 1`, best `00:39:75`, running `00:26:91`).
 The status-strip dither phase (D-11), intermediate health colours (D-12), the
 destruction billboard art (D-13), minimap/marker edges and the arrow's
 positive-case geometry remain approximate. The original replay trace does not
