@@ -305,13 +305,36 @@ Observed and reconstructed:
   measured green -> yellow -> red ramp; destroyed health is black.
 - Countdown lamps: red at stage 1, red + yellow at stage 2, off at green;
   the lower green discs are static scenery.
+- False-start banner: DAT 240 (`False Start!`, English block 233..242) at
+  (256,40) in pure red, with a 120-tick blink measured from a 6-tick capture
+  (off at tick 60, on 66..114, off 120, then 186..234 / 306..354 / 426..474
+  until the post-green respawn at 478). Native/original red-mask IoU 0.902 and
+  97.3% pixel agreement at tick 64. The state is retained independently of
+  `last_hud_event` because `FUN_0040d380` overwrites that with 7.
+- Destruction lifecycle: `FUN_0040d380` -> `FUN_00410460` (14 particles,
+  26-slot ring, stride 56), `FUN_004103a0` integration, `FUN_004106a0`
+  terrain-0.1 kill, `FUN_004106e0` type-0 scene-record submission. The session
+  captures the destruction pose and the viewer freezes the presentation
+  car/camera while `explosion_age >= 0`; the generic health<0 pass is covered
+  for false start, fatal damage and off-map falls. The billboard object/art is
+  unresolved, so the frame-fitted 2D overlay remains (D-13).
+- Hidden-vehicle arrow: chevron drawn only when every row of the projected
+  body span lies in a non-empty hidden visibility run. The earlier centre-point
+  condition produced false positives on course 10; the strict condition
+  produces no arrow on the 6,450-tick bridge replay, matching the original
+  full frames (background MAE 0.18..0.26 and identical bright-yellow pixel
+  sets at the sampled occlusion windows). The positive case (fully hidden car)
+  is still only the owner's screenshot.
 
 Verification boundary: region metrics and triptychs are reproducible
-(`compare_mcr111_hud_frames.py`), but the status-strip dither phase (D-11),
-intermediate health colours (D-12), minimap/marker edges, the hidden-vehicle
-arrow shape and the destruction renderer remain approximate. The original
-replay trace does not carry the countdown phase, so lamp/timer comparisons
-require an `allow_false_start` capture that starts at tick 0.
+(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.96..1.10
+(background 0.12..0.37), dense destruction 1.72..2.74 (background/effect
+2.50..5.39), and the course-10 bridge 1.04..1.22 (background 0.18..0.26).
+The status-strip dither phase (D-11), intermediate health colours (D-12), the
+destruction billboard art (D-13), minimap/marker edges and the arrow's
+positive-case geometry remain approximate. The original replay trace does not
+carry the countdown phase, so lamp/timer comparisons require an
+`allow_false_start` capture that starts at tick 0.
 
 ## Current baseline: MCR-06 fidelity boundary
 
