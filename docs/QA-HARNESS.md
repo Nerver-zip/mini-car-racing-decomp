@@ -168,6 +168,14 @@ Retained scenario files used by the MCR-11.1 comparison battery:
 `MCR_DESTRUCTION_TEXTURES=1` selects the experimental DAT 138 textured
 destruction billboards; the fitted 2D overlay is the default because the
 textured path currently compares worse on the dense destruction frames.
+`MCR_DESTRUCTION_OBJECT_DUMP=<dir>` selects the object-map QA path, loading
+`scene_frame_000040_<obj>_0.bin` maps 5..13 and `scene_atlas_000040.bin`;
+`MCR_DESTRUCTION_OBJECT_ROW` (best 8), `_SCALE` (best 0.75) and `_ALPHA`
+(best 0.6) select the atlas row, billboard scale and blend, and
+`MCR_DESTRUCTION_OBJECT_FIRE_ONLY=1` restricts the burst to entries 5/6. The
+object-map path measures 1.10..1.80 on the dense frames and is competitive
+with the fitted overlay, but it depends on locally captured runtime art and
+is not the default.
 `MCR_DEBUG_SHADOW_STATE=1` prints the HUD shadow car pose/velocity after each
 replay step (useful for the post-destruction respawn presentation).
 `MCR_DEBUG_ARROW_DUMP=1` makes the native viewer print

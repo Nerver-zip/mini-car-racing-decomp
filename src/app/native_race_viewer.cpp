@@ -1100,10 +1100,20 @@ int run(const Options& options) {
             double vx{}, vy{}, vz{};
             double angle{}, spin{};
             int age{};
+            int type{5};
             bool active{};
+        };
+        struct ObjectTexture {
+            int width{};
+            int height{};
+            std::vector<std::uint8_t> pixels;
         };
         std::optional<formats::TextureBank> particle_textures;
         std::array<TextureParticle, 14U> texture_particles{};
+        std::array<ObjectTexture, 14U> object_textures;
+        std::vector<std::uint16_t> object_atlas;
+        bool object_dump_ready{};
+        bool object_dump_tried{};
         bool texture_effect_active{};
         std::uint32_t texture_rng{0x9e3779b9U};
         std::optional<formats::HudSprite> hud_false_start_banner;  // resource 240
@@ -1416,6 +1426,49 @@ int run(const Options& options) {
                         hud_small_digits = {};
                     }
                 }
+                if ((hud_active || hud_explosion_age >= 0) && !object_dump_tried) {
+                    object_dump_tried = true;
+                    if (const char* object_dir =
+                            std::getenv("MCR_DESTRUCTION_OBJECT_DUMP")) {
+                        static constexpr int dims[14][2] = {
+                            {318, 198}, {46, 33}, {46, 33}, {46, 33}, {46, 33},
+                            {47, 42}, {47, 48}, {53, 52}, {7, 6}, {39, 42},
+                            {18, 16}, {2, 4}, {4, 7}, {2, 4}};
+                        bool ok = true;
+                        for (int i = 5; i < 14 && ok; ++i) {
+                            std::ifstream in(
+                                std::filesystem::path(object_dir) /
+                                    ("scene_frame_000040_" + std::to_string(i) +
+                                     "_0.bin"),
+                                std::ios::binary);
+                            if (!in) { ok = false; break; }
+                            auto& tex = object_textures[static_cast<std::size_t>(i)];
+                            tex.width = dims[i][0];
+                            tex.height = dims[i][1];
+                            tex.pixels.resize(
+                                static_cast<std::size_t>(tex.width) * tex.height);
+                            in.read(reinterpret_cast<char*>(tex.pixels.data()),
+                                    static_cast<std::streamsize>(tex.pixels.size()));
+                            if (!in) ok = false;
+                        }
+                        if (ok) {
+                            std::ifstream in(
+                                std::filesystem::path(object_dir) /
+                                    "scene_atlas_000040.bin",
+                                std::ios::binary);
+                            object_atlas.resize(32768U);
+                            in.read(reinterpret_cast<char*>(object_atlas.data()),
+                                    static_cast<std::streamsize>(
+                                        object_atlas.size() * 2U));
+                            if (!in) ok = false;
+                        }
+                        object_dump_ready = ok;
+                        if (!ok) {
+                            object_textures = {};
+                            object_atlas.clear();
+                        }
+                    }
+                }
                 if (hud_active && !hud_minimap) {
                     hud_minimap = formats::decode_course_minimap_mask(
                         course.payload.minimap_rle_bytes());
@@ -1438,10 +1491,111 @@ int run(const Options& options) {
                     // 7/1) or the fitted 2D overlay. The camera and car pose
                     // are frozen at the destruction state above.
                     const auto offsets = course_camera_offsets();
+                    const bool use_object =
+                        std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr &&
+                        object_dump_ready && texture_effect_active;
                     const bool use_textures =
                         std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr &&
-                        particle_textures.has_value() && texture_effect_active;
-                    if (use_textures) {
+                        particle_textures.has_value() && texture_effect_active &&
+                        !use_object;
+                    if (use_object) {
+                        int atlas_row = 16;
+                        if (const char* row_env =
+                                std::getenv("MCR_DESTRUCTION_OBJECT_ROW")) {
+                            atlas_row = std::atoi(row_env);
+                        }
+                        atlas_row = std::clamp(atlas_row, 0, 127);
+                        double object_scale = 1.5;
+                        if (const char* scale_env =
+                                std::getenv("MCR_DESTRUCTION_OBJECT_SCALE")) {
+                            object_scale = std::atof(scale_env);
+                        }
+                        double object_alpha = 0.85;
+                        if (const char* alpha_env =
+                                std::getenv("MCR_DESTRUCTION_OBJECT_ALPHA")) {
+                            object_alpha = std::atof(alpha_env);
+                        }
+                        for (const auto& p : texture_particles) {
+                            if (!p.active || p.type < 5 || p.type > 13) continue;
+                            const auto& tex = object_textures[
+                                static_cast<std::size_t>(p.type)];
+                            if (tex.pixels.empty() || tex.width <= 0 ||
+                                tex.height <= 0) {
+                                continue;
+                            }
+                            const auto projected =
+                                render::project_original_race_world_point(
+                                    {static_cast<float>(p.x),
+                                     static_cast<float>(p.y),
+                                     static_cast<float>(p.z)},
+                                    original_camera_matrix, offsets);
+                            if (!projected) continue;
+                            const std::int64_t cx =
+                                static_cast<std::int64_t>(
+                                    static_cast<double>((*projected)[0]) -
+                                    course.camera[0]);
+                            const std::int64_t cy =
+                                static_cast<std::int64_t>(
+                                    static_cast<double>((*projected)[1]) -
+                                    course.camera[1]) - 8;
+                            const double half_w =
+                                std::max(1.0, tex.width * object_scale * 0.5);
+                            const double half_h =
+                                std::max(1.0, tex.height * object_scale * 0.5);
+                            const int iw = static_cast<int>(half_w);
+                            const int ih = static_cast<int>(half_h);
+                            const double c = std::cos(p.angle);
+                            const double s = std::sin(p.angle);
+                            for (int dy = -ih; dy <= ih; ++dy) {
+                                for (int dx = -iw; dx <= iw; ++dx) {
+                                    const double rx = dx * c + dy * s;
+                                    const double ry = -dx * s + dy * c;
+                                    const int tx = static_cast<int>(
+                                        (rx / (2.0 * half_w) + 0.5) * tex.width);
+                                    const int ty = static_cast<int>(
+                                        (ry / (2.0 * half_h) + 0.5) * tex.height);
+                                    if (tx < 0 || ty < 0 || tx >= tex.width ||
+                                        ty >= tex.height) {
+                                        continue;
+                                    }
+                                    const unsigned m = tex.pixels[
+                                        static_cast<std::size_t>(ty) * tex.width + tx];
+                                    if (m == 0U) continue;
+                                    const std::uint16_t color = object_atlas[
+                                        static_cast<std::size_t>(atlas_row) * 256U + m];
+                                    const unsigned sr = (color >> 11) & 31U;
+                                    const unsigned sg = (color >> 5) & 63U;
+                                    const unsigned sb = color & 31U;
+                                    if (sr + sg + sb < 4U) continue;
+                                    const std::int64_t px = cx + dx;
+                                    const std::int64_t py = cy + dy;
+                                    if (px < 0 || py < 0 ||
+                                        px >= static_cast<std::int64_t>(
+                                                  course.raster.width) ||
+                                        py >= static_cast<std::int64_t>(
+                                                  course.raster.height)) {
+                                        continue;
+                                    }
+                                    auto& dst = composited_raster_pixels[
+                                        static_cast<std::size_t>(py) *
+                                            course.raster.width +
+                                        static_cast<std::size_t>(px)];
+                                    const unsigned dr = (dst >> 11) & 31U;
+                                    const unsigned dg = (dst >> 5) & 63U;
+                                    const unsigned db = dst & 31U;
+                                    const double alpha = object_alpha;
+                                    const unsigned nr = static_cast<unsigned>(
+                                        dr * (1.0 - alpha) + sr * alpha);
+                                    const unsigned ng = static_cast<unsigned>(
+                                        dg * (1.0 - alpha) + sg * alpha);
+                                    const unsigned nb = static_cast<unsigned>(
+                                        db * (1.0 - alpha) + sb * alpha);
+                                    dst = static_cast<std::uint16_t>(
+                                        (nr << 11) | (ng << 5) | nb);
+                                }
+                            }
+                        }
+                    } else if (use_textures) {
                         const auto& frames = particle_textures->frames;
                         for (const auto& p : texture_particles) {
                             if (!p.active) continue;
@@ -2186,8 +2340,10 @@ int run(const Options& options) {
                         hud_display_destroyed = true;
                     }
                     if (session.driver().explosion_age == 0 &&
-                        std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr &&
-                        particle_textures) {
+                        (std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr ||
+                         std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr) &&
+                        (particle_textures != std::nullopt ||
+                         object_dump_ready)) {
                         // Experimental textured burst: DAT 138 frames 7 (fire)
                         // and 1 (smoke), using the recovered spawn cone and
                         // the integrator from FUN_00410460/FUN_004103a0.
@@ -2196,6 +2352,7 @@ int run(const Options& options) {
                             texture_rng = texture_rng * 1664525U + 1013904223U;
                             return texture_rng >> 8U;
                         };
+                        std::size_t particle_index = 0;
                         for (auto& p : texture_particles) {
                             const double a1 = static_cast<double>(next() & 0x7fffU) /
                                               32768.0 * pi;
@@ -2219,6 +2376,13 @@ int run(const Options& options) {
                             p.spin = (static_cast<double>(next() & 0x3ffU) /
                                           1024.0 - 0.5) * 0.2;
                             p.age = 0;
+                            const bool fire_only =
+                                std::getenv("MCR_DESTRUCTION_OBJECT_FIRE_ONLY") !=
+                                nullptr;
+                            p.type = static_cast<int>(
+                                fire_only ? 5 + particle_index % 2U
+                                          : 5 + particle_index % 9U);
+                            ++particle_index;
                             p.active = true;
                         }
                         texture_effect_active = true;

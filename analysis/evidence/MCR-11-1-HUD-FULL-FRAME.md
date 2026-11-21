@@ -508,6 +508,20 @@ soft, depth-scaled multi-billboard plume. The experiment remains a QA path until
 the billboard scale/orientation/alpha and the type -> frame mapping are
 recovered.
 
+An object-map QA path (`MCR_DESTRUCTION_OBJECT_DUMP`) now loads the dumped
+8-bit maps for object entries 5..13 and the shared 256x128 atlas and draws the
+recovered particle billboards (`MCR_DESTRUCTION_OBJECT_ROW`,
+`MCR_DESTRUCTION_OBJECT_SCALE`, `MCR_DESTRUCTION_OBJECT_ALPHA`,
+`MCR_DESTRUCTION_OBJECT_FIRE_ONLY`). The best measured setting is atlas row 8,
+scale 0.75, alpha 0.6: full-frame MAE 1.10..1.80 (background/effect
+2.94..5.11), versus 2.29..5.12 for the DAT 138 path and 0.95..1.89 for the
+fitted overlay. It is close at ticks 40..80 and slightly better than the
+fitted overlay at tick 100, confirming that the object maps/atlas and the
+recovered particle positions are the original art source. The fitted overlay
+remains the default because the object maps/atlas are locally captured
+runtime art (not a distributable DAT resource mapping) and the early
+soft-blend residual remains.
+
 The particle mechanics above are recovered, but the visible fireball/smoke
 sprites still come from the frame-fitted 2D overlay
 (`include/mcr/render/explosion_overlay.hpp`), recorded as deviation D-13.
