@@ -336,16 +336,16 @@ Observed and reconstructed:
 Verification boundary: region metrics and triptychs are reproducible
 (`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.63..0.72
 (background 0.12..0.29; the HUD edge-blend fix moved it from 0.90..0.99),
-dense destruction 1.72..2.74 (background/effect
-2.50..5.39), the course-10 bridge 1.02..1.19 (background 0.18..0.26), and the
-course-0 one-lap finish 0.91..0.94 (background 0.15..0.17; final HUD
+dense destruction 1.38..2.31 (background/effect
+2.50..5.39), the course-10 bridge 0.70..0.86 (background 0.18..0.26), and the
+course-0 one-lap finish 0.64..0.65 (background 0.15..0.17; final HUD
 `LAP 1`, best `00:39:75`, running `00:26:91`), and the course-4 ramp/booster
-jump 0.77..1.46 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start traces (bridge and
+jump 0.51..1.17 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start traces (bridge and
 finish) use `--start-stage 3` so the HUD shadow session skips the absent
 countdown phase. After destruction the HUD shadow car becomes the replay
 presentation authority; the false-start respawn matches at tick 480
-(full MAE 0.995) and retains a ~1-tick phase residual at tick 510
-(full 20.97, background 21.55). A textured DAT 138 QA experiment
+(full MAE 0.689) and retains a ~1-tick phase residual at tick 510
+(full 20.67, background 21.53). A textured DAT 138 QA experiment
 (`MCR_DESTRUCTION_TEXTURES`) measures worse (3.45..6.99 full,
 7.85..18.59 background/effect) than the fitted overlay (1.72..2.74 /
 2.50..5.39), so the overlay remains the default.

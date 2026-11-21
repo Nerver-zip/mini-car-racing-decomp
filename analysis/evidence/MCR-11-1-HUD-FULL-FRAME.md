@@ -229,17 +229,17 @@ full frames captured at 509..4109):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 509 | 1.188 | 6.477 | 2.824 | 0.256 |
-| 1079 | 1.164 | 6.121 | 2.824 | 0.237 |
-| 2099 | 1.052 | 5.489 | 2.993 | 0.196 |
-| 3059 | 1.016 | 5.154 | 2.830 | 0.183 |
-| 4109 | 1.085 | 5.394 | 2.830 | 0.254 |
+| 509 | 0.862 | 6.320 | 1.208 | 0.256 |
+| 1079 | 0.840 | 5.987 | 1.208 | 0.237 |
+| 2099 | 0.751 | 5.363 | 1.216 | 0.196 |
+| 3059 | 0.699 | 5.029 | 1.215 | 0.183 |
+| 4109 | 0.754 | 5.269 | 1.215 | 0.254 |
 
 The retained bridge replay starts at green (stage 3) and its running time
 counts from tick 0. Pass `--start-stage 3` to the comparison script so the HUD
 shadow session starts green: both frames then show the same running time
 (`00:25:50` at tick 3059); the best-time field is `00:00:00` in both. The HUD
-MAE 5.15..6.48 is the digit-edge residual, not a value mismatch. The background
+MAE 5.03..6.32 is the digit-edge residual, not a value mismatch. The background
 control stays at 0.18..0.26, so the camera and scene at the bridge underpasses
 are near-exact. The strict full-body arrow condition draws no chevron at these
 ticks, matching the original frames: for example at tick 3059/3060 the
@@ -251,10 +251,10 @@ native tick = original tick + 1):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 3300 | 0.938 | 3.450 | 3.054 | 0.165 |
-| 3400 | 0.914 | 3.758 | 3.054 | 0.149 |
-| 3440 | 0.915 | 3.755 | 3.054 | 0.147 |
-| 3465 | 0.916 | 3.755 | 3.054 | 0.147 |
+| 3300 | 0.641 | 3.344 | 1.438 | 0.165 |
+| 3400 | 0.648 | 3.651 | 1.438 | 0.149 |
+| 3440 | 0.649 | 3.631 | 1.438 | 0.147 |
+| 3465 | 0.650 | 3.631 | 1.438 | 0.147 |
 
 With `--start-stage 3` both frames show `LAP 1`, best `00:39:75` and the frozen
 running time `00:26:91`; the lap display is the clamped `laps_started + 1`
@@ -265,14 +265,14 @@ landing):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 700 | 0.859 | 3.700 | 2.824 | 0.085 |
-| 725 | 0.854 | 3.871 | 2.824 | 0.237 |
-| 745 | 1.459 | 4.076 | 2.824 | 1.485 |
-| 795 (apex) | 1.223 | 3.787 | 2.824 | 1.033 |
-| 850 | 0.999 | 3.701 | 2.824 | 0.291 |
-| 889 (landing) | 0.961 | 3.467 | 2.824 | 0.174 |
-| 950 | 0.785 | 3.269 | 2.824 | 0.119 |
-| 1100 | 0.766 | 3.162 | 2.993 | 0.089 |
+| 700 | 0.567 | 3.556 | 1.208 | 0.085 |
+| 725 | 0.581 | 3.707 | 1.208 | 0.237 |
+| 745 | 1.165 | 3.942 | 1.208 | 1.485 |
+| 795 (apex) | 0.921 | 3.668 | 1.208 | 1.033 |
+| 850 | 0.709 | 3.554 | 1.208 | 0.291 |
+| 889 (landing) | 0.660 | 3.333 | 1.208 | 0.174 |
+| 950 | 0.532 | 3.145 | 1.208 | 0.119 |
+| 1100 | 0.510 | 3.050 | 1.216 | 0.089 |
 
 The apex and landing frames match the original scene/camera (background
 1.033/0.174); the remaining apex residual is the airborne body/shadow pose
@@ -452,15 +452,15 @@ sprites still come from the frame-fitted 2D overlay
   2D overlay remains a bounded approximation (D-13). The presentation pose is
   frozen from the session destruction state, so camera drift no longer
   confounds post-destruction comparisons up to the respawn; the dense
-  destruction frame set (ticks 40..119, full-frame MAE 1.72..2.74,
+  destruction frame set (ticks 40..119, full-frame MAE 1.38..2.31,
   background/effect region 2.50..5.39) measures the remaining art and timing
   residual.
 - Post-respawn replay: after a destruction the HUD shadow car becomes the
   presentation authority (the replay car keeps integrating past death). The
   shadow car respawns and falls from the 0.2 lift under the recovered physics.
-  `false-start-banner`: tick 420 (still destroyed) full MAE 1.193/background
-  0.888; tick 480 full MAE 0.995/background 0.447; tick 510 full MAE
-  20.97/background 21.55 (previously ~45-48/49-52 without the shadow
+  `false-start-banner`: tick 420 (still destroyed) full MAE 0.835/background
+  0.801; tick 480 full MAE 0.689/background 0.360; tick 510 full MAE
+  20.67/background 21.53 (previously ~45-48/49-52 without the shadow
   authority). The residual is a ~1-tick presentation phase (shadow z 0.0967 vs
   original 0.083 at tick 510), not the lifecycle delay: a dedicated session
   regression test measures exactly 119 ticks from green (stage 3) to respawn,
