@@ -116,6 +116,7 @@ struct Options {
     bool drive_mode{};
     bool time_trial{};
     std::size_t time_trial_laps{1};  // observed in the original Time Trial: [coord+0x41420] = 1
+    std::size_t time_trial_start_stage{0};  // QA: retained green-start replays
     int best_time_centis{};  // --best-time-centis (profile record, see HUD evidence)
     bool legacy_drive_mode{};
     bool drive_diagnostics{};
@@ -220,7 +221,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << " [--legacy-drive] [--legacy-record-trace PATH.mcrtrace]"
         << " [--legacy-drive-replay PATH.mcrtrace]"
         << " [--legacy-drive-live-replay PATH.mcrtrace]\n"
-        << " [--time-trial] [--time-trial-laps N]"
+        << " [--time-trial] [--time-trial-laps N] [--time-trial-start-stage 0..3]"
         << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
         << " [--drive-capture-at TICK PATH.ppm]...\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
@@ -270,6 +271,12 @@ void print_usage(std::ostream& out, const char* executable) {
             if (!parse_size(take("--time-trial-laps"), laps) || laps == 0U || laps > 99U)
                 throw std::runtime_error("--time-trial-laps must be 1..99");
             options.time_trial_laps = laps;
+        } else if (arg == "--time-trial-start-stage") {
+            std::size_t stage{};
+            if (!parse_size(take("--time-trial-start-stage"), stage) || stage > 3U)
+                throw std::runtime_error(
+                    "--time-trial-start-stage must be 0..3");
+            options.time_trial_start_stage = stage;
         } else if (arg == "--best-time-centis") {
             std::size_t centis{};
             if (!parse_size(take("--best-time-centis"), centis) || centis > 9'999'999U)
@@ -2060,6 +2067,11 @@ int run(const Options& options) {
                     simulation::original_model_start_half_extent(vehicle.payload),
                     static_cast<std::int32_t>(options.time_trial_laps),
                     orig_params.max_health);
+                // Retained QA traces whose first record is already green do
+                // not carry the countdown phase; start the HUD shadow session
+                // at green so total_ticks/running time align with the trace.
+                drive_options.time_trial->start_stage =
+                    static_cast<std::int32_t>(options.time_trial_start_stage);
             }
             drive_result = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),

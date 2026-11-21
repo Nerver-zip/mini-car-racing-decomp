@@ -127,6 +127,11 @@ python3 analysis/scripts/compare_mcr111_hud_frames.py \
   --out-dir /tmp/opencode/hud-valid-compare --ticks 0,120,240,360
 ```
 
+Pass `--start-stage 3` for retained traces whose first record is already green
+(the bridge and lap-finish runs). Without it the HUD shadow session runs the
+countdown that the trace does not contain, and the running-time field is 3.00 s
+behind even though the other HUD elements match.
+
 The script renders the native viewer at `--size 640 480` with
 `--drive --time-trial --best-time-centis` from the retained original replay
 (exact-tick trimmed replays), then reports full-frame, HUD top-left, minimap,

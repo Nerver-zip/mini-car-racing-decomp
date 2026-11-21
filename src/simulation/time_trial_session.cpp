@@ -41,6 +41,9 @@ TimeTrialSession::TimeTrialSession(TimeTrialConfig config)
     // before it; stage 1/2/3 appear at records 119/239/359. The session
     // therefore starts at tick 1 so that native step k matches sim_tick k.
     timer_ = 1;
+    if (config_.start_stage > 0) {
+        stage_ = std::clamp(config_.start_stage, 0, kCountdownGreenStage);
+    }
 }
 
 bool TimeTrialSession::begin_tick() noexcept {

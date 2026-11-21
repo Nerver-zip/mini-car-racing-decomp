@@ -210,32 +210,36 @@ full frames captured at 509..4109):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 509 | 1.218 | 6.477 | 2.824 | 0.256 |
-| 1079 | 1.166 | 6.121 | 2.824 | 0.237 |
-| 2099 | 1.081 | 5.489 | 2.993 | 0.196 |
-| 3059 | 1.036 | 5.154 | 2.830 | 0.183 |
-| 4109 | 1.119 | 5.394 | 2.830 | 0.254 |
+| 509 | 1.188 | 6.477 | 2.824 | 0.256 |
+| 1079 | 1.164 | 6.121 | 2.824 | 0.237 |
+| 2099 | 1.052 | 5.489 | 2.993 | 0.196 |
+| 3059 | 1.016 | 5.154 | 2.830 | 0.183 |
+| 4109 | 1.085 | 5.394 | 2.830 | 0.254 |
 
-The HUD MAE is inflated by the course-10 best-time field, which is not
-recovered (`--best-time-centis 0`); the background control stays at 0.18..0.26,
-so the camera and scene at the bridge underpasses are near-exact. The strict
-full-body arrow condition draws no chevron at these ticks, matching the original
-frames: for example at tick 3059/3060 the bright-yellow pixel set is identical
-in both frames (69 pixels, bbox (314,216)-(347,226)).
+The retained bridge replay starts at green (stage 3) and its running time
+counts from tick 0. Pass `--start-stage 3` to the comparison script so the HUD
+shadow session starts green: both frames then show the same running time
+(`00:25:50` at tick 3059); the best-time field is `00:00:00` in both. The HUD
+MAE 5.15..6.48 is the digit-edge residual, not a value mismatch. The background
+control stays at 0.18..0.26, so the camera and scene at the bridge underpasses
+are near-exact. The strict full-body arrow condition draws no chevron at these
+ticks, matching the original frames: for example at tick 3059/3060 the
+bright-yellow pixel set is identical in both frames (69 pixels, bbox
+(314,216)-(347,226)).
 
 Lap-c0 finish run (course 0, one lap; lap completion at original tick 3228;
 native tick = original tick + 1):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 3300 | 0.909 | 3.450 | 3.054 | 0.165 |
-| 3400 | 0.897 | 3.758 | 3.054 | 0.149 |
-| 3440 | 0.902 | 3.755 | 3.054 | 0.147 |
-| 3465 | 0.902 | 3.755 | 3.054 | 0.147 |
+| 3300 | 0.938 | 3.450 | 3.054 | 0.165 |
+| 3400 | 0.914 | 3.758 | 3.054 | 0.149 |
+| 3440 | 0.915 | 3.755 | 3.054 | 0.147 |
+| 3465 | 0.916 | 3.755 | 3.054 | 0.147 |
 
-Both frames show `LAP 1`, best `00:39:75` and the frozen running time
-`00:26:91`; the lap display is the clamped `laps_started + 1` described in
-section 5. The native digit edges remain the main HUD residual.
+With `--start-stage 3` both frames show `LAP 1`, best `00:39:75` and the frozen
+running time `00:26:91`; the lap display is the clamped `laps_started + 1`
+described in section 5. The native digit edges remain the main HUD residual.
 
 The health fill was isolated with `MCR_DEBUG_FORCE_HEALTH` on a native
 valid-start capture and compared with the original course-30 damage frames.

@@ -164,6 +164,20 @@ void test_fatal_damage_uses_destroyed_lifecycle() {
     CHECK(s.driver().explosion_age == -1);
 }
 
+void test_green_start_stage() {
+    // Retained traces whose first record is stage 3 do not carry the
+    // countdown; the HUD shadow session must start green so total_ticks and
+    // the running timer align with the trace.
+    auto config = make_config();
+    config.start_stage = 3;
+    TimeTrialSession s(config);
+    auto car = make_car(-5.0);
+    CHECK(s.countdown_stage() == 3 && s.green());
+    tick(s, car);
+    CHECK(s.driver().total_ticks == 1);
+    CHECK(s.driver().lap_ticks == 1);
+}
+
 void test_valid_start_after_green() {
     TimeTrialSession s(make_config());
     auto car = make_car(-0.5);
@@ -212,6 +226,7 @@ int main() {
     test_countdown_stage_schedule();
     test_false_start_destroys_and_pins_respawn();
     test_fatal_damage_uses_destroyed_lifecycle();
+    test_green_start_stage();
     test_valid_start_after_green();
     if (g_failures != 0) return EXIT_FAILURE;
     std::cout << "time_trial_session_test passed\n";

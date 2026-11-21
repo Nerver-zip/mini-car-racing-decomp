@@ -100,6 +100,11 @@ struct TimeTrialConfig {
     // `[+0x16d8] == 2`. Time Trial setup selects mode 1, so this stays false.
     bool lock_controls_during_countdown{false};
     std::int32_t max_health{80};
+    // QA/replay aid: retained traces whose first record is already green
+    // (stage 3) do not carry the countdown phase. Starting the HUD shadow
+    // session at green keeps `total_ticks` and the timer aligned with those
+    // traces; normal gameplay leaves this at 0 and runs the full countdown.
+    std::int32_t start_stage{0};
 };
 
 [[nodiscard]] TimeTrialConfig make_time_trial_config(

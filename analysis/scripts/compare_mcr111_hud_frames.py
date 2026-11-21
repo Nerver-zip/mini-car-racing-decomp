@@ -73,6 +73,9 @@ def main() -> int:
     parser.add_argument("--model", type=int, default=2)
     parser.add_argument("--variant", type=int, default=8)
     parser.add_argument("--best-time-centis", type=int, default=3975)
+    parser.add_argument("--start-stage", type=int, default=0,
+                        help="Countdown stage of the original trace's first record "
+                             "(0 for allow_false_start runs, 3 for green-start traces)")
     parser.add_argument("--max-ticks", type=int, default=8)
     args = parser.parse_args()
 
@@ -110,6 +113,10 @@ def main() -> int:
         "--best-time-centis",
         str(args.best_time_centis),
     ]
+    if args.start_stage:
+        if args.start_stage < 0 or args.start_stage > 3:
+            raise SystemExit("--start-stage must be 0..3")
+        extra.extend(["--time-trial-start-stage", str(args.start_stage)])
     result = run_native_replay(
         replay,
         out_dir / "native",
