@@ -149,9 +149,16 @@ inline void hud_draw_minimap(std::vector<std::uint16_t>& pixels, std::size_t wid
             const unsigned dr = (dst >> 11) & 31U;
             const unsigned dg = (dst >> 5) & 63U;
             const unsigned db = dst & 31U;
-            const unsigned nr = (dr * (8U - cov) + 31U * cov) / 8U;
-            const unsigned ng = (dg * (8U - cov) + 63U * cov) / 8U;
-            const unsigned nb = (db * (8U - cov) + 31U * cov) / 8U;
+            // Same measured coverage blend as the HUD sprite blitter: 8 is a
+            // solid source fill; 1..7 use source weight (8 - coverage)/8.
+            const unsigned source_weight = cov == 8U ? 8U : (8U - cov);
+            const unsigned dest_weight = 8U - source_weight;
+            const unsigned nr =
+                (dr * dest_weight + 31U * source_weight) / 8U;
+            const unsigned ng =
+                (dg * dest_weight + 63U * source_weight) / 8U;
+            const unsigned nb =
+                (db * dest_weight + 31U * source_weight) / 8U;
             dst = static_cast<std::uint16_t>((nr << 11) | (ng << 5) | nb);
         }
     }

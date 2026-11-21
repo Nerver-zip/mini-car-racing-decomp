@@ -206,13 +206,13 @@ frames, native tick = original tick + 1, 640x480):
 
 | tick | full MAE | HUD top-left MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 0 | 0.630 | 4.114 | 1.208 | 0.120 |
-| 120 | 0.677 | 4.114 | 1.208 | 0.177 |
-| 240 | 0.723 | 4.114 | 1.208 | 0.278 |
-| 359 | 0.672 | 4.114 | 1.208 | 0.251 |
-| 400 | 0.658 | 3.780 | 1.208 | 0.287 |
+| 0 | 0.589 | 3.626 | 1.208 | 0.120 |
+| 120 | 0.636 | 3.626 | 1.208 | 0.177 |
+| 240 | 0.682 | 3.626 | 1.208 | 0.278 |
+| 359 | 0.631 | 3.626 | 1.208 | 0.251 |
+| 400 | 0.618 | 3.308 | 1.208 | 0.287 |
 
-HUD sub-region MAE (same run): lap 8.09, minimap 8.26, times 3.93, health
+HUD sub-region MAE (same run): lap 8.09, minimap 6.89, times 3.93, health
 slot 1.472. These include the differing scene behind the transparent HUD;
 the low background control shows the remaining glyph-edge rounding and strip
 dither dominate the residual factors.
@@ -222,24 +222,26 @@ pre-HUD background: coverage 8 is a solid fill, while coverage 1..7 use source
 weight `(8 - coverage)/8` (effective 0.80/0.71/0.59/0.45/0.33/0.23/0.10 for
 coverage 1..7). The earlier `coverage/8` formula made the antialiased edges
 too faint; correcting it dropped the full-frame MAE from 0.90..0.99 to
-0.63..0.72 and the times region from 11.13 to 3.93.
+0.63..0.72 and the times region from 11.13 to 3.93. The minimap mask uses the
+same run-coded coverage, so the same correction was applied there (minimap MAE
+8.26 -> 6.89, full valid-start 0.63..0.72 -> 0.59..0.68).
 
 Course-10 bridge round trip (native visibility-run window ticks; original
 full frames captured at 509..4109):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 509 | 0.862 | 6.320 | 1.208 | 0.256 |
-| 1079 | 0.840 | 5.987 | 1.208 | 0.237 |
-| 2099 | 0.751 | 5.363 | 1.216 | 0.196 |
-| 3059 | 0.699 | 5.029 | 1.215 | 0.183 |
-| 4109 | 0.754 | 5.269 | 1.215 | 0.254 |
+| 509 | 0.812 | 5.720 | 1.208 | 0.256 |
+| 1079 | 0.790 | 5.393 | 1.208 | 0.237 |
+| 2099 | 0.709 | 4.853 | 1.216 | 0.196 |
+| 3059 | 0.658 | 4.537 | 1.215 | 0.183 |
+| 4109 | 0.711 | 4.747 | 1.215 | 0.254 |
 
 The retained bridge replay starts at green (stage 3) and its running time
 counts from tick 0. Pass `--start-stage 3` to the comparison script so the HUD
 shadow session starts green: both frames then show the same running time
 (`00:25:50` at tick 3059); the best-time field is `00:00:00` in both. The HUD
-MAE 5.03..6.32 is the digit-edge residual, not a value mismatch. The background
+MAE 4.54..5.72 is the digit-edge residual, not a value mismatch. The background
 control stays at 0.18..0.26, so the camera and scene at the bridge underpasses
 are near-exact. The strict full-body arrow condition draws no chevron at these
 ticks, matching the original frames: for example at tick 3059/3060 the
@@ -251,10 +253,10 @@ native tick = original tick + 1):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 3300 | 0.641 | 3.344 | 1.438 | 0.165 |
-| 3400 | 0.648 | 3.651 | 1.438 | 0.149 |
-| 3440 | 0.649 | 3.631 | 1.438 | 0.147 |
-| 3465 | 0.650 | 3.631 | 1.438 | 0.147 |
+| 3300 | 0.611 | 2.981 | 1.438 | 0.165 |
+| 3400 | 0.611 | 3.205 | 1.438 | 0.149 |
+| 3440 | 0.614 | 3.207 | 1.438 | 0.147 |
+| 3465 | 0.615 | 3.207 | 1.438 | 0.147 |
 
 With `--start-stage 3` both frames show `LAP 1`, best `00:39:75` and the frozen
 running time `00:26:91`; the lap display is the clamped `laps_started + 1`
@@ -265,14 +267,14 @@ landing):
 
 | tick | full MAE | HUD MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 700 | 0.567 | 3.556 | 1.208 | 0.085 |
-| 725 | 0.581 | 3.707 | 1.208 | 0.237 |
-| 745 | 1.165 | 3.942 | 1.208 | 1.485 |
-| 795 (apex) | 0.921 | 3.668 | 1.208 | 1.033 |
-| 850 | 0.709 | 3.554 | 1.208 | 0.291 |
-| 889 (landing) | 0.660 | 3.333 | 1.208 | 0.174 |
-| 950 | 0.532 | 3.145 | 1.208 | 0.119 |
-| 1100 | 0.510 | 3.050 | 1.216 | 0.089 |
+| 700 | 0.558 | 3.454 | 1.208 | 0.085 |
+| 725 | 0.575 | 3.629 | 1.208 | 0.237 |
+| 745 | 1.153 | 3.788 | 1.208 | 1.485 |
+| 795 (apex) | 0.910 | 3.531 | 1.208 | 1.033 |
+| 850 | 0.699 | 3.429 | 1.208 | 0.291 |
+| 889 (landing) | 0.650 | 3.212 | 1.208 | 0.174 |
+| 950 | 0.523 | 3.037 | 1.208 | 0.119 |
+| 1100 | 0.503 | 2.963 | 1.216 | 0.089 |
 
 The apex and landing frames match the original scene/camera (background
 1.033/0.174); the remaining apex residual is the airborne body/shadow pose
@@ -452,15 +454,15 @@ sprites still come from the frame-fitted 2D overlay
   2D overlay remains a bounded approximation (D-13). The presentation pose is
   frozen from the session destruction state, so camera drift no longer
   confounds post-destruction comparisons up to the respawn; the dense
-  destruction frame set (ticks 40..119, full-frame MAE 1.38..2.31,
+  destruction frame set (ticks 40..119, full-frame MAE 1.34..2.27,
   background/effect region 2.50..5.39) measures the remaining art and timing
   residual.
 - Post-respawn replay: after a destruction the HUD shadow car becomes the
   presentation authority (the replay car keeps integrating past death). The
   shadow car respawns and falls from the 0.2 lift under the recovered physics.
-  `false-start-banner`: tick 420 (still destroyed) full MAE 0.835/background
-  0.801; tick 480 full MAE 0.689/background 0.360; tick 510 full MAE
-  20.67/background 21.53 (previously ~45-48/49-52 without the shadow
+  `false-start-banner`: tick 420 (still destroyed) full MAE 0.794/background
+  0.801; tick 480 full MAE 0.650/background 0.360; tick 510 full MAE
+  20.63/background 21.53 (previously ~45-48/49-52 without the shadow
   authority). The residual is a ~1-tick presentation phase (shadow z 0.0967 vs
   original 0.083 at tick 510), not the lifecycle delay: a dedicated session
   regression test measures exactly 119 ticks from green (stage 3) to respawn,
