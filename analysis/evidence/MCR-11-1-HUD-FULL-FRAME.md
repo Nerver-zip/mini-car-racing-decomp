@@ -123,7 +123,11 @@ including the scene behind the transparent HUD.
   vertically centred in the 19-px digit row: the original frames draw it three
   pixels below the digit top. Correcting the colon offset drops the
   times-region MAE 2.92 -> 0.37 while the digit pens are already exact
-  (per-digit MAE 0.07..0.13).
+  (per-digit MAE 0.07..0.13). The DAT 223 bottom dot is one row shorter than
+  the original at the best-time colon; the residual is bounded by the
+  times-region MAE above. A coverage-masked check of the lap glyphs gives
+  LAP-label MAE 0.06 and big-digit-0 MAE 0.05, so the remaining lap-region
+  MAE (1.14) is the scene behind the transparent HUD, not the glyphs.
 - Lap number: the HUD indexes the big-digit table with `laps_started`
   (`0x43c48c..0x43c4df`) and the table base is `+0x230` while digit 0 lives at
   `+0x22c`; the displayed value is therefore `laps_started + 1` (0 before the
@@ -189,7 +193,11 @@ display as:
 - stage 2 (`frame_full_000240.png`): the same red row plus a second row at the
   yellow points, also drawn in the red shade (eight red discs);
 - stage 3 (`frame_full_000359.png`): red rows off, green lamps at the green
-  points (the lower row), on top of the static green scenery discs.
+  points (the lower row), on top of the static green scenery discs;
+- stage 4 (`false-start-banner` frame 480): the lamps remain in the stage-3
+  state; the gantry lamp-region MAE is 0.082 and the red/green pixel counts
+  are identical (1153 red / 2 green), so the post-green stage does not change
+  the lamp set. Stage 5 (tick 1200) was not captured.
 
 `course.payload` provides four light columns, each with red/yellow/green
 points at different heights. The native overlay draws red at the red points
