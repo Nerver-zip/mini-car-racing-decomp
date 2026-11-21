@@ -223,6 +223,20 @@ full-body arrow condition draws no chevron at these ticks, matching the original
 frames: for example at tick 3059/3060 the bright-yellow pixel set is identical
 in both frames (69 pixels, bbox (314,216)-(347,226)).
 
+Lap-c0 finish run (course 0, one lap; lap completion at original tick 3228;
+native tick = original tick + 1):
+
+| tick | full MAE | HUD MAE | strip MAE | background MAE |
+| --- | --- | --- | --- | --- |
+| 3300 | 0.909 | 3.450 | 3.054 | 0.165 |
+| 3400 | 0.897 | 3.758 | 3.054 | 0.149 |
+| 3440 | 0.902 | 3.755 | 3.054 | 0.147 |
+| 3465 | 0.902 | 3.755 | 3.054 | 0.147 |
+
+Both frames show `LAP 1`, best `00:39:75` and the frozen running time
+`00:26:91`; the lap display is the clamped `laps_started + 1` described in
+section 5. The native digit edges remain the main HUD residual.
+
 The health fill was isolated with `MCR_DEBUG_FORCE_HEALTH` on a native
 valid-start capture and compared with the original course-30 damage frames.
 The interior (161..210 x 462..467) matches:
