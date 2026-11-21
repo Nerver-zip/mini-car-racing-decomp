@@ -7186,7 +7186,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the false-start trigger/damage on course 0 model row 2 only",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Original capture matches crossing tick 35 and health `-999920`; later stages and respawn unobserved. Lamp rendering (`FUN_00421170`), sounds and HUD events not reconstructed. Control zeroing exists only for `[+0x16d8]==2`.",
+     "limitations": "Original capture matches crossing tick 35 and health `-999920`; later stages and respawn verified on full frames. Lamp rendering (`FUN_00421170`) is reconstructed from the measured 11x11 red/green radial profiles; sounds and the remaining HUD events are not reconstructed. Control zeroing exists only for `[+0x16d8]==2`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp"

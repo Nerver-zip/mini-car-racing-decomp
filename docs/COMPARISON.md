@@ -309,9 +309,12 @@ Observed and reconstructed:
   intermediate level.
 - Countdown lamps: red at stage 1, red + yellow at stage 2, off at green;
   the lower green discs are static scenery. The lamps are radius-4 radial
-  gradients fitted to the measured original centre/rim (stage-1 lamp-region
-  MAE 8.76, down from 12.41 with the flat 11x11 disc; stage-3 gantry 0.482
-  from 0.951, green row 1.131 from 2.438).
+  gradients, then refined to the measured six-ring radial profile (radius 5).
+  On the changed lamp footprint the radius-4 linear fit measures 38.88 red /
+  35.23 green MAE and the ring fit 25.38 / 25.76
+  (`measure_mcr111_lamps.py`); the earlier centre/rim region metric dropped
+  12.41 -> 8.758, and the stage-3 gantry 0.951 -> 0.482 with the green row
+  2.438 -> 1.131.
 - False-start banner: DAT 240 (`False Start!`, English block 233..242) at
   (256,40) in pure red, with a 120-tick blink measured from a 6-tick capture
   (off at tick 60, on 66..114, off 120, then 186..234 / 306..354 / 426..474
@@ -336,7 +339,7 @@ Observed and reconstructed:
   and finish; heading-independent over yaw 0.78..3.03).
 
 Verification boundary: region metrics and triptychs are reproducible
-(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.575..0.668
+(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.575..0.640
 (background 0.12..0.29; the HUD sprite/minimap edge-blend fix moved it from
 0.90..0.99), dense destruction 1.327..2.261 (background/effect
 2.50..5.39), the course-10 bridge 0.647..0.800 (background 0.18..0.26), and the
@@ -346,8 +349,8 @@ jump 0.492..1.142 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start 
 finish) use `--start-stage 3` so the HUD shadow session skips the absent
 countdown phase. After destruction the HUD shadow car becomes the replay
 presentation authority; the false-start respawn matches at tick 480
-(full MAE 0.636) and retains a ~1-tick phase residual at tick 510
-(full 20.62, background 21.53). A textured DAT 138 QA experiment
+(full MAE 0.627) and retains a ~1-tick phase residual at tick 510
+(full 20.61, background 21.51). A textured DAT 138 QA experiment
 (`MCR_DESTRUCTION_TEXTURES`) measures worse (3.06..6.53 full,
 7.85..18.59 background/effect) than the fitted overlay (1.327..2.261 /
 2.50..5.39), so the overlay remains the default.

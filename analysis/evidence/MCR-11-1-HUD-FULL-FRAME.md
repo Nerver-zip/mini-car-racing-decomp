@@ -181,14 +181,29 @@ display as:
 `course.payload` provides four light columns, each with red/yellow/green
 points at different heights. The native overlay draws red at the red points
 for stage 1, red at the red + yellow points for stage 2, and green at the
-green points for stage >= 3. The original lamps are 9x9 shaded discs: the
-stage-1 red profile (frame 120) is a bright centre (~(255,170,181)), r=2
-~(255,152,155) and r=4 ~(212,42,43). The native now draws a radius-4 radial
-gradient from (255,175,185) to (210,40,40) (green: (210,255,210) to
-(60,200,60)). The stage-1 lamp-region MAE dropped from 12.41 (flat 11x11
-disc) to 8.758 (58.5% exact); the stage-3 green gradient reduces the
-gantry-region MAE from 0.951 (flat green) to 0.482 and the green-lamp row from
-2.438 to 1.131. The residual is the unmodelled rim/antialias mask.
+green points for stage >= 3. The original lamps are 11x11 shaded discs with a
+bright core, a saturated mid ring and a dark bezel. The measured radial means
+(four stage-1 red lamps in frame 120, four stage-3 green lamps in frame 359)
+are:
+
+| radius | red | green |
+| --- | --- | --- |
+| 0 | (255,170,181) | (202,235,198) |
+| 1 | (255,165,170) | (196,235,190) |
+| 2 | (255,149,152) | (178,235,170) |
+| 3 | (255,107,115) | (146,228,137) |
+| 4 | (199,38,38) | (102,187,81) |
+| 5 | (62,8,5) | (55,131,37) |
+
+The native draws a radius-5 disc from this table. On the changed lamp
+footprint (364 red / 349 green pixels) the previous radius-4 linear fit
+measures 38.88 red / 35.23 green MAE; the ring fit measures 25.26 / 25.76
+(`analysis/scripts/measure_mcr111_lamps.py`). The scene/background region at
+the lamp ticks also improves (tick 120: 0.177 -> 0.160; tick 240: 0.278 ->
+0.231; tick 359: 0.251 -> 0.225). The earlier 12.41 -> 8.758 / 0.482 / 1.131
+numbers used a different region definition; the footprint metric above is the
+reproducible one. The residual is the exact lamp sprite art and sub-pixel
+highlight placement, not the radial profile.
 
 ## 8. Full-frame differential comparison
 
@@ -216,10 +231,10 @@ frames, native tick = original tick + 1, 640x480):
 | tick | full MAE | HUD top-left MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
 | 0 | 0.575 | 3.589 | 0.953 | 0.120 |
-| 120 | 0.622 | 3.589 | 0.953 | 0.177 |
-| 240 | 0.668 | 3.589 | 0.953 | 0.278 |
-| 359 | 0.617 | 3.589 | 0.953 | 0.251 |
-| 400 | 0.604 | 3.270 | 0.953 | 0.287 |
+| 120 | 0.608 | 3.589 | 0.953 | 0.161 |
+| 240 | 0.640 | 3.589 | 0.953 | 0.230 |
+| 359 | 0.609 | 3.589 | 0.953 | 0.225 |
+| 400 | 0.596 | 3.270 | 0.953 | 0.261 |
 
 HUD sub-region MAE (same run): lap 8.09, minimap 6.79, times 3.93, health
 slot 1.249. These include the differing scene behind the transparent HUD;
@@ -471,9 +486,9 @@ sprites still come from the frame-fitted 2D overlay
 - Post-respawn replay: after a destruction the HUD shadow car becomes the
   presentation authority (the replay car keeps integrating past death). The
   shadow car respawns and falls from the 0.2 lift under the recovered physics.
-  `false-start-banner`: tick 420 (still destroyed) full MAE 0.782/background
-  0.801; tick 480 full MAE 0.636/background 0.360; tick 510 full MAE
-  20.62/background 21.53 (previously ~45-48/49-52 without the shadow
+  `false-start-banner`: tick 420 (still destroyed) full MAE 0.774/background
+  0.775; tick 480 full MAE 0.627/background 0.334; tick 510 full MAE
+  20.61/background 21.51 (previously ~45-48/49-52 without the shadow
   authority). The residual is a ~1-tick presentation phase (shadow z 0.0967 vs
   original 0.083 at tick 510), not the lifecycle delay: a dedicated session
   regression test measures exactly 119 ticks from green (stage 3) to respawn,

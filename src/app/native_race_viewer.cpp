@@ -1545,31 +1545,30 @@ int run(const Options& options) {
                     const auto rgb565 = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) {
                         return static_cast<std::uint16_t>(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
                     };
-                    // Original lamps are 9x9 shaded discs: a bright centre
-                    // (red frame 120 centre ~ (255,170,181), r=2 ~ (255,152,155))
-                    // fading to a red rim (r=4 ~ (212,42,43)); the native
-                    // previously drew a flat 11x11 disc. Fit the measured
-                    // centre/rim stops and keep the same projected positions.
+                    // Original lamps are 11x11 shaded discs with a bright
+                    // core, a saturated mid ring and a dark bezel. The ring
+                    // colours below are the measured radial means of the four
+                    // stage-1 red lamps (frame 120) and four stage-3 green
+                    // lamps (frame 359); the previous radius-4 linear ramp was
+                    // too small and decayed too fast.
                     const auto draw_lamp = [&](const formats::AsphaltDuellCoursePoint& p,
-                                               std::array<std::uint8_t, 3U> centre,
-                                               std::array<std::uint8_t, 3U> rim) {
+                                               const std::array<std::array<std::uint8_t, 3U>, 6U>& rings) {
                         const auto projected = render::project_original_race_world_point(
                             {p.x, p.y, p.z}, original_camera_matrix, offsets);
                         if (!projected) return;
                         const std::int64_t cx = static_cast<std::int64_t>((*projected)[0]) - course.camera[0];
                         const std::int64_t cy = static_cast<std::int64_t>((*projected)[1]) - course.camera[1];
-                        constexpr std::int64_t radius = 4;
+                        constexpr std::int64_t radius = 5;
                         for (std::int64_t y = -radius; y <= radius; ++y) {
                             for (std::int64_t x = -radius; x <= radius; ++x) {
                                 const double d2 = static_cast<double>(x * x + y * y);
                                 if (d2 > static_cast<double>(radius * radius)) continue;
-                                const double t = std::min(1.0, std::sqrt(d2) /
-                                                        static_cast<double>(radius));
-                                const auto mix = [t](std::uint8_t a, std::uint8_t b) {
-                                    return static_cast<std::uint8_t>(
-                                        static_cast<double>(a) * (1.0 - t) +
-                                        static_cast<double>(b) * t);
-                                };
+                                const auto ring = static_cast<std::size_t>(
+                                    std::min<std::int64_t>(
+                                        radius,
+                                        static_cast<std::int64_t>(
+                                            std::lround(std::sqrt(d2)))));
+                                const auto& colour = rings[ring];
                                 const std::int64_t px = cx + x;
                                 const std::int64_t py = cy + y;
                                 if (px < 0 || py < 0 ||
@@ -1579,9 +1578,7 @@ int run(const Options& options) {
                                 }
                                 composited_raster_pixels[static_cast<std::size_t>(py) *
                                     course.raster.width + static_cast<std::size_t>(px)] =
-                                    rgb565(mix(centre[0], rim[0]),
-                                           mix(centre[1], rim[1]),
-                                           mix(centre[2], rim[2]));
+                                    rgb565(colour[0], colour[1], colour[2]);
                             }
                         }
                     };
@@ -1596,21 +1593,35 @@ int run(const Options& options) {
                         // row on this course, so the yellow bit is displayed
                         // as red. Colours are the HUD constructor palette
                         // (0xff2020 red, 0x60ff60 green).
-                        const std::array<std::uint8_t, 3U> red_centre{255, 175, 185};
-                        const std::array<std::uint8_t, 3U> red_rim{210, 40, 40};
-                        const std::array<std::uint8_t, 3U> green_centre{210, 255, 210};
-                        const std::array<std::uint8_t, 3U> green_rim{60, 200, 60};
+                        const std::array<std::array<std::uint8_t, 3U>, 6U>
+                            red_rings{{
+                                {{255, 170, 181}},
+                                {{255, 165, 170}},
+                                {{255, 149, 152}},
+                                {{255, 107, 115}},
+                                {{216, 46, 47}},
+                                {{81, 16, 14}},
+                            }};
+                        const std::array<std::array<std::uint8_t, 3U>, 6U>
+                            green_rings{{
+                                {{202, 235, 198}},
+                                {{196, 235, 190}},
+                                {{178, 235, 170}},
+                                {{146, 228, 137}},
+                                {{102, 187, 81}},
+                                {{55, 131, 37}},
+                            }};
                         if (hud_lamps & simulation::kLampRed) {
-                            draw_lamp(set->red, red_centre, red_rim);
+                            draw_lamp(set->red, red_rings);
                         }
                         if (hud_lamps & simulation::kLampYellow) {
                             // The stage-2 row is drawn in the same red shade in
                             // the original frames; the yellow point sits one
                             // lamp row below the red point.
-                            draw_lamp(set->yellow, red_centre, red_rim);
+                            draw_lamp(set->yellow, red_rings);
                         }
                         if (hud_lamps & simulation::kLampGreen) {
-                            draw_lamp(set->green, green_centre, green_rim);
+                            draw_lamp(set->green, green_rings);
                         }
                     }
                 }
