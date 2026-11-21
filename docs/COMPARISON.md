@@ -304,7 +304,9 @@ Observed and reconstructed:
   stage <= 2) converted with `ticks*100/120`; lap display `laps_started + 1`;
   best time from the profile table through `--best-time-centis`.
 - Health fill quantised to `round-half-to-even(health*10/max)*5` px with the
-  measured green -> yellow -> red ramp; destroyed health is black.
+  measured green -> yellow -> red ramp; destroyed health is black. The
+  70/80 = 45 px `#4aff18` sample (course-4 fatal-landing frame) pins an
+  intermediate level.
 - Countdown lamps: red at stage 1, red + yellow at stage 2, off at green;
   the lower green discs are static scenery. The lamps are radius-4 radial
   gradients fitted to the measured original centre/rim (stage-1 lamp-region

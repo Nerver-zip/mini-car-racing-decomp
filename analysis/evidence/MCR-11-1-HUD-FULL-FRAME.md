@@ -143,6 +143,7 @@ The health slot and fill were measured on the course-30 damage sequence
 | --- | --- | --- |
 | 80/80 | 50 px | `#00ff00` |
 | 78/80 | 50 px | `#00ff00` |
+| 70/80 | 45 px | `#4aff18` (course-4 fatal-landing frame, tick 2780) |
 | 60/80 | 40 px | `#84ff18` |
 | 40/80 | 25 px | `#f7ff21` |
 | 20/80 | 10 px | `#ff4518` |
@@ -444,6 +445,13 @@ sprites still come from the frame-fitted 2D overlay
   0.0967 vs original 0.083 at tick 510). The respawn pose is retained in
   `TimeTrialDriverState` and the shadow physics step uses the trace input with
   null skid/smoke pools so replay digest validation is untouched.
+- The course-4 fatal-landing capture (`c4_bounce_full`) is not a valid scene
+  comparison: the manual trace's native presentation raster diverges before
+  destruction (large black region; full MAE 63..75, background 68..82). The
+  original telemetry independently confirms health 70 -> -1 at tick 2801, and
+  the generic session lifecycle test covers the source; the false-start
+  destruction remains the visual reference. The tick-2780 original frame
+  supplies the 70/80 health sample.
 - False-start banner: the 6-tick capture bounds the blink phase; the on/off
   transition between ticks 60 and 66 is not resolved to a single tick and the
   implemented onset is tick 61.

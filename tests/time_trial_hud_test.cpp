@@ -40,12 +40,23 @@ int main() {
     // The strip's top-left is lighter than the bottom-right (fitted 2D gradient).
     CHECK(frame[460U * 640U + 2U] > frame[478U * 640U + 600U]);
 
+    const auto black = hud_rgb565(0, 0, 0);
     // Health fill: level 8 -> 40 px of fill starting at x = 161, remainder black.
+    // Health 70/80 -> level 9, 45 px, measured #4aff18 on the course-4
+    // fatal-landing frame (tick 2780).
+    CHECK(hud_health_level(70, 80) == 9);
+    std::fill(frame.begin(), frame.end(), 0U);
+    hud_draw_status_strip(frame, 640U, 480U);
+    hud_draw_status_health(frame, 640U, 480U, 70, 80);
+    const auto h70 = hud_rgb565(74, 255, 24);
+    CHECK(frame[464U * 640U + 161U] == h70);
+    CHECK(frame[464U * 640U + 205U] == h70);
+    CHECK(frame[464U * 640U + 206U] == black);
+
     std::fill(frame.begin(), frame.end(), 0U);
     hud_draw_status_strip(frame, 640U, 480U);
     hud_draw_status_health(frame, 640U, 480U, 60, 80);
     const auto green = hud_rgb565(132, 255, 24);
-    const auto black = hud_rgb565(0, 0, 0);
     CHECK(frame[464U * 640U + 160U] == hud_rgb565(66, 61, 58));  // left bevel
     CHECK(frame[464U * 640U + 161U] == green);
     CHECK(frame[464U * 640U + 200U] == green);
