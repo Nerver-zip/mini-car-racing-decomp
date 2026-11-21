@@ -160,6 +160,8 @@ Retained scenario files used by the MCR-11.1 comparison battery:
   native visibility-run occlusion windows. The retained original frames show
   the car visibly present at those ticks, which is why the native arrow
   condition was tightened to full-body coverage.
+- `c4_ramp_jump_full.json` - course-4 ramp/booster jump with full frames at
+  takeoff, apex and landing for the airborne HUD/scene comparison.
 
 `MCR_DESTRUCTION_TEXTURES=1` selects the experimental DAT 138 textured
 destruction billboards; the fitted 2D overlay is the default because the
