@@ -466,7 +466,11 @@ object at `+0x14`, the frame byte at `+0x0c`, angles at `+0x1e/+0x1f`,
 position/scale at `+0x18/+0x1a/+0x1c` and flag at `+0x2a`. The object table
 entries 5..13 supply the 8-bit texture maps (47x42, 47x48, 53x52, 7x6, 39x42,
 18x16, 2x4, 4x7, 2x4) plus the shared 256x128 atlas; the maps are
-stipple/alpha patterns rather than direct RGB rows. The original particle
+stipple/alpha patterns rather than direct RGB rows. `FUN_004137a0` uses the
+record frame byte only to select the shading mode (`+0x2a4 = 4/6`); the object
+map is the texture, and the draw is the `FUN_00413df0` descriptor/rasterizer
+path (`FUN_00413e40`/`FUN_004142e0`), so a faithful port requires that
+software billboard/mesh renderer rather than a simple 2D sprite blit. The original particle
 manager positions and the exact atlas/frame/UV color mapping are not yet
 ported, so the textured QA path still uses the DAT 138 phase-mapped synthetic
 particles (2.29..5.12 full MAE versus 0.95..1.89 for the fitted overlay) and
