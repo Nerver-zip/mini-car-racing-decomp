@@ -6485,7 +6485,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for all five mesh counts, face indices, packed corner words and RGB values against the pinned executable; the native QA draw uses the correct static geometry",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Objects 10..13 (the 18-face/16-vertex fireball sphere and small fragments) are not decoded, and the object-10 fire gradient/palette path (`FUN_00401050`/`FUN_00401120`) is not ported, so the mesh QA path measures worse than the fitted overlay.",
+     "limitations": "Objects 10..13 (the 18-face/16-vertex fireball sphere and small fragments) are not decoded; object 10 appears twice in the type-0 record pool with record type 0, and its face array is runtime-prepared (`0xdeadbeef` packed words), so the draw-time fire gradient remains unported.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_destruction_mesh.hpp",
@@ -9405,20 +9405,6 @@
   }
  ],
  "mentioned_only_addresses": [
-  {
-   "address": "0x00401050",
-   "function_id": "fn_00401050",
-   "function_name": "FUN_00401050",
-   "gap_start": null,
-   "mapping": "one_to_one"
-  },
-  {
-   "address": "0x00401120",
-   "function_id": "fn_00401120",
-   "function_name": "FUN_00401120",
-   "gap_start": null,
-   "mapping": "one_to_one"
-  },
   {
    "address": "0x00401a80",
    "function_id": "fn_004017b0",

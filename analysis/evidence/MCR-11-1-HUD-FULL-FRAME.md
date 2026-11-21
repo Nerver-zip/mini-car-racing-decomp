@@ -483,16 +483,24 @@ rather than a 2D sprite blit.
 The five static meshes are decoded at runtime from the pinned executable by
 `mcr::formats::parse_asphalt_duell_destruction_meshes`; no extracted art is
 committed. The `MCR_DESTRUCTION_MESHES` QA path flat-shades those meshes and
-composites the fitted flame. It measures 1.39..2.96 full-frame MAE
-(background/effect 3.86..8.63) versus 0.95..1.89 (2.50..5.39) for the fitted
-overlay. The remaining dominant layer is the object-10 fireball: its 18-face
-sphere is decoded, but the original per-face fire gradient/palette path
-(`FUN_00401050` / `FUN_00401120`, object `+0x58 = 3`) is not ported, so the
-mesh path remains opt-in and the fitted overlay remains the default. The dump
-is gated by the research-only `SCENE_DUMP=1` scenario field and writes
-`scene_objects_<tick>.txt`, `scene_frame_<tick>_<obj>_<slot>.bin` and
-`scene_atlas_<tick>.bin` under the ignored
-`analysis/raw/qa-harness/destruction-later-dump/qa-io`.
+composites the fitted flame. With exact-tick captures it measures 1.39..2.94
+full-frame MAE (background/effect 3.87..8.55) versus 0.95..1.89 (2.50..5.39)
+for the fitted overlay. A type-0 record-pool dump at tick 52
+(`scene_records_000052.bin`, `scene+0xa54`, stride `0x2c`) shows the active
+records reference objects 7, 8, 9, 9, 10, 10, 11, 12 and 13; object 10 appears
+twice, confirming it is the fireball. Every one of those records has type byte
+`+0x0d = 0`, so object 10 follows the mesh path, not the type-1 sprite path
+(`FUN_00401050` / `FUN_00401120`). The object-10 face array is runtime-prepared:
+most packed corner words are `0xdeadbeef` and the face colors are placeholders,
+so the fire gradient is computed at draw time rather than stored in the static
+tables. An `MCR_DESTRUCTION_FIREBALL` experiment renders the recovered
+16-vertex sphere as a soft radial fire gradient; it measures 1.40..3.36, worse
+than the fitted overlay, so it remains an opt-in experiment and the exact
+object-10 shader is still unported. The dump is gated by the research-only
+`SCENE_DUMP=1` scenario field and writes
+`scene_objects_<tick>.txt`, `scene_records_<tick>.bin`,
+`scene_frame_<tick>_<obj>_<slot>.bin` and `scene_atlas_<tick>.bin` under the
+ignored `analysis/raw/qa-harness/destruction-later-dump/qa-io`.
 
 The strongest particle-texture lead is DAT resource 138: an `AR` bank of 13 16x16 textures.
 The type-0 frames decode as raw RGB565 at payload+4; the bank contains a gray

@@ -585,7 +585,7 @@
   "function_map_rows": 149,
   "function_map_unique_addresses": 153,
   "linked_functions": 153,
-  "mentioned_only_addresses": 30,
+  "mentioned_only_addresses": 28,
   "merged_addresses": 0,
   "missing_addresses": 0,
   "multi_function_native_paths": 25,
@@ -722,7 +722,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "893881ad6d8074ef4a022686df900da293109a855e0abac78e6616f1c0a6fc38",
+    "function_map": "c358e295cb04414a49c88acea0b049481fe9c2f6d7fb60429667bb82a77b2567",
     "manual_review": "a1d3efe72adb2cc7e962749051d0bc84267b531e4a7994046519dec139547686"
    },
    "inventory": {
@@ -740,7 +740,7 @@
    "passed": true,
    "reconciliation": {
     "evidence_only": 6,
-    "mentioned_only": 30
+    "mentioned_only": 28
    },
    "rows": [
     {

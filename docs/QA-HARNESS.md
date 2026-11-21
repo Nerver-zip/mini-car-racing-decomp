@@ -178,9 +178,13 @@ meshes are decoded at runtime from the pinned executable
 (`parse_asphalt_duell_destruction_meshes`), flat-shaded at the recovered
 particle positions, and composited with the fitted flame.
 `MCR_DESTRUCTION_MESH_SCALE` (default 0.002) and
-`MCR_DESTRUCTION_MESH_DEPTH_SIGN` select the mesh scale and painter order. The
-mesh path measures 1.39..2.96 on the dense frames, still worse than the fitted
-overlay because the object-10 fireball shader is not ported.
+`MCR_DESTRUCTION_MESH_DEPTH_SIGN` select the mesh scale and painter order.
+`MCR_DESTRUCTION_FIREBALL=1` adds the recovered object-10 16-vertex sphere as a
+soft radial fire gradient (`MCR_DESTRUCTION_FIREBALL_SCALE`,
+`MCR_DESTRUCTION_FIREBALL_LIFT`). The static-mesh path measures 1.39..2.94 on
+the dense frames; the sphere-gradient experiment measures 1.40..3.36, so both
+remain worse than the fitted overlay and the exact object-10 draw-time
+gradient is still unported.
 When `--drive-capture-at` targets are present, the replay loop now renders
 every tick so captures land on the requested tick instead of the next 30-tick
 render boundary.

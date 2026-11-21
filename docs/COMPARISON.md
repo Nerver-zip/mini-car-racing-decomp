@@ -357,9 +357,10 @@ presentation authority; the false-start respawn matches at tick 480
 2.50..5.39). The object-map reading was a misinterpretation: `+0x3c` is a
 52-byte face-record array, not an 8-bit map. The five static debris meshes are
 decoded at runtime from the pinned executable; the opt-in
-`MCR_DESTRUCTION_MESHES` path with the fitted flame measures 1.39..2.96
-(3.86..8.63), still worse than the fitted overlay because the object-10
-fireball shader is not ported. The fitted overlay remains the default.
+`MCR_DESTRUCTION_MESHES` path with the fitted flame measures 1.39..2.94
+(3.87..8.55), still worse than the fitted overlay because the object-10
+fireball gradient is computed at draw time and is not ported. The fitted
+overlay remains the default.
 The status-strip dither phase (D-11), intermediate health colours (D-12), the
 destruction billboard art (D-13), minimap/marker edges and the arrow's
 positive-case geometry remain approximate. The original replay trace does not

@@ -1547,6 +1547,24 @@ static void dump_scene_objects(const uint8_t* coord, uint32_t sim_tick) {
         }
     }
     CloseHandle(hf);
+    {
+        /* Type-0 record pool used by FUN_00423c50: scene+0xa54, stride 0x2c.
+         * Dump a generous 256-record window so the active fireball/debris
+         * records can be decoded without assuming the list count. */
+        char rpath[96];
+        char* rp = rpath;
+        rp = append_str(rp, QA_IO_DIR "\\scene_records_");
+        rp = append_u32_pad6(rp, sim_tick);
+        rp = append_str(rp, ".bin");
+        *rp = '\0';
+        HANDLE rf = CreateFileA(rpath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (rf != INVALID_HANDLE_VALUE) {
+            DWORD rw = 0;
+            WriteFile(rf, (const void*)(scene + 0xa54U), 256U * 0x2cU, &rw, 0);
+            CloseHandle(rf);
+        }
+    }
     if (atlas != 0U) {
         pp = path;
         pp = append_str(pp, QA_IO_DIR "\\scene_atlas_");

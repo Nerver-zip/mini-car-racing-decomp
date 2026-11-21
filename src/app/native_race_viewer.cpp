@@ -58,6 +58,20 @@ using namespace mcr;
 
 constexpr std::size_t raster_width = 640U;
 constexpr std::size_t raster_height = 460U;
+
+// Object 10's recovered 16-vertex low-poly fireball sphere (scene dump at
+// tick 52; object +0x40 vertex array, +0x48 = 16 vertices). The face array is
+// 18 records; the fireball is drawn through the type-0 mesh path and its
+// per-face gradient is applied at render time.
+constexpr std::array<std::array<std::int16_t, 3U>, 16U>
+    destruction_fireball_vertices{{
+        {{38, 77, 0}},   {{-38, 77, 0}},  {{38, 54, 54}},
+        {{-38, 54, 54}}, {{38, 0, 77}},   {{-38, 0, 77}},
+        {{38, -53, 54}}, {{-38, -53, 54}}, {{38, -76, 0}},
+        {{-38, -76, 0}}, {{38, -53, -55}}, {{-38, -53, -55}},
+        {{38, 0, -77}},  {{-38, 0, -77}}, {{38, 54, -55}},
+        {{-38, 54, -55}},
+    }};
 constexpr std::uint32_t canonical_course_resource = 0U;
 constexpr std::size_t canonical_vehicle_model = 2U;
 constexpr std::int32_t canonical_vehicle_variant = 8;
@@ -1642,7 +1656,7 @@ int run(const Options& options) {
                                 case 7: return &meshes[2U];
                                 case 8: return &meshes[3U];
                                 case 9: return &meshes[4U];
-                                case 10: return &meshes[4U];
+                                case 10: return nullptr;
                                 case 11:
                                 case 12:
                                 case 13: return &meshes[3U];
@@ -1920,6 +1934,106 @@ int run(const Options& options) {
                                     course.raster.height, cx, cy, yaw_screen,
                                     hud_explosion_age);
                             }
+                        }
+                        // Object 10: the 16-vertex fireball sphere. Use its
+                        // projected extent to size a soft fire gradient; the
+                        // exact per-face gradient is computed by the original
+                        // renderer from the record age/type.
+                        double fireball_scale = 0.0014;
+                        if (const char* fb_env =
+                                std::getenv("MCR_DESTRUCTION_FIREBALL_SCALE")) {
+                            fireball_scale = std::atof(fb_env);
+                        }
+                        double fireball_lift = 0.35;
+                        if (const char* lift_env =
+                                std::getenv("MCR_DESTRUCTION_FIREBALL_LIFT")) {
+                            fireball_lift = std::atof(lift_env);
+                        }
+                        const bool draw_fireball =
+                            std::getenv("MCR_DESTRUCTION_FIREBALL") != nullptr;
+                        for (const auto& p : texture_particles) {
+                            if (!draw_fireball || !p.active || p.type != 10) {
+                                continue;
+                            }
+                            const double yaw = p.angle;
+                            const double pitch = p.spin * 8.0;
+                            const double roll = p.spin * 4.0;
+                            const double cy = std::cos(yaw);
+                            const double sy = std::sin(yaw);
+                            const double cp = std::cos(pitch);
+                            const double sp = std::sin(pitch);
+                            const double cr = std::cos(roll);
+                            const double sr = std::sin(roll);
+                            const auto center_projected =
+                                render::project_original_race_world_point(
+                                    {static_cast<float>(p.x),
+                                     static_cast<float>(p.y),
+                                     static_cast<float>(p.z +
+                                                         fireball_lift)},
+                                    original_camera_matrix, offsets);
+                            if (!center_projected) continue;
+                            const double ccx =
+                                static_cast<double>((*center_projected)[0]) -
+                                course.camera[0];
+                            const double ccy =
+                                static_cast<double>((*center_projected)[1]) -
+                                course.camera[1] - 8.0;
+                            const double age_scale =
+                                0.55 + std::min(60, std::max(0, p.age)) /
+                                           60.0 * 0.65;
+                            double radius = 0.0;
+                            for (const auto& v : destruction_fireball_vertices) {
+                                const double lx =
+                                    static_cast<double>(v[0]) *
+                                    fireball_scale * age_scale;
+                                const double ly =
+                                    static_cast<double>(v[1]) *
+                                    fireball_scale * age_scale;
+                                const double lz =
+                                    static_cast<double>(v[2]) *
+                                    fireball_scale * age_scale;
+                                const double x1 = lx * cy - ly * sy;
+                                const double y1 = lx * sy + ly * cy;
+                                const double z1 = lz;
+                                const double y2 = y1 * cp - z1 * sp;
+                                const double z2 = y1 * sp + z1 * cp;
+                                const double x3 = x1 * cr + z2 * sr;
+                                const double z3 = -x1 * sr + z2 * cr;
+                                const auto vp =
+                                    render::project_original_race_world_point(
+                                        {p.x + x3, p.y + y2,
+                                         p.z + z3 + fireball_lift},
+                                        original_camera_matrix, offsets);
+                                if (!vp) continue;
+                                const double vx =
+                                    static_cast<double>((*vp)[0]) -
+                                    course.camera[0];
+                                const double vy =
+                                    static_cast<double>((*vp)[1]) -
+                                    course.camera[1] - 8.0;
+                                radius = std::max(
+                                    radius, std::hypot(vx - ccx, vy - ccy));
+                            }
+                            if (radius < 1.0) continue;
+                            const double core[3] = {255.0, 150.0, 20.0};
+                            const double edge[3] = {180.0, 30.0, 0.0};
+                            render::detail::blob(
+                                composited_raster_pixels, course.raster.width,
+                                course.raster.height, ccx, ccy, radius * 1.05,
+                                radius, yaw, 0.92, core, edge,
+                                static_cast<std::uint32_t>(p.type * 131U) +
+                                    static_cast<std::uint32_t>(p.age),
+                                0.35);
+                            const double inner_core[3] = {255.0, 245.0, 180.0};
+                            const double inner_edge[3] = {255.0, 140.0, 10.0};
+                            render::detail::blob(
+                                composited_raster_pixels, course.raster.width,
+                                course.raster.height, ccx, ccy - radius * 0.08,
+                                radius * 0.55, radius * 0.55, yaw * 1.3, 0.9,
+                                inner_core, inner_edge,
+                                static_cast<std::uint32_t>(p.type * 197U) +
+                                    static_cast<std::uint32_t>(p.age),
+                                0.4);
                         }
                     } else if (use_object) {
                         int atlas_row = 16;
