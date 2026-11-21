@@ -519,8 +519,14 @@ fitted overlay. It is close at ticks 40..80 and slightly better than the
 fitted overlay at tick 100, confirming that the object maps/atlas and the
 recovered particle positions are the original art source. The fitted overlay
 remains the default because the object maps/atlas are locally captured
-runtime art (not a distributable DAT resource mapping) and the early
-soft-blend residual remains.
+runtime art: the model-2/variant-8 car mesh resource DAT 261 has 134
+vertices, 266 faces, 256 palette entries and seven 64x32/64x128 textures, and
+none of those texture dimensions or sample bytes match the object maps
+(53x52/47x42/47x48/39x42/18x16/...). The object maps are therefore
+runtime-generated part/effect maps, not direct DAT mesh textures, and the
+shared 256x128 atlas is likewise not a DAT mesh texture. A distributable
+default would need the runtime part-sprite generation port; the early
+soft-blend residual also remains.
 
 The particle mechanics above are recovered, but the visible fireball/smoke
 sprites still come from the frame-fitted 2D overlay
