@@ -404,8 +404,9 @@ sprites still come from the frame-fitted 2D overlay
 
 ## 11. Residuals and open items
 
-- Status-strip dither phase: mean channel error ~1 RGB565 unit, ~26% exact
-  pixels (D-11).
+- Status-strip dither phase: the 20 x 80 block-mean fit gives strip MAE 1.208
+  (51.7% exact, was 2.824 with the 20 x 8 table); the remaining per-pixel
+  dither and health-slot interpolation are bounded residuals (D-11).
 - Health-bar colour levels between the four sampled levels are interpolated;
   the exact original ramp table is not located (D-12).
 - Minimap edge coverage and the marker geometry are fitted; the marker's
