@@ -394,7 +394,11 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
                         255, 255, 255);
     }
     if (minimap) {
-        hud_draw_minimap(pixels, width, height, 0, 0, *minimap);
+        // The original minimap mask is drawn with its first row one pixel
+        // above the frame origin (the mask's ink starts at row 55; the
+        // original outline at row 54). The top row is transparent, so the
+        // clipped row loses no ink.
+        hud_draw_minimap(pixels, width, height, 0, -1, *minimap);
         if (state.marker_visible) {
             hud_draw_minimap_marker(pixels, width, height,
                                     static_cast<long>(state.marker_x) + 1,

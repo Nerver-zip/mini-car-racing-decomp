@@ -1419,6 +1419,19 @@ int run(const Options& options) {
                 if (hud_active && !hud_minimap) {
                     hud_minimap = formats::decode_course_minimap_mask(
                         course.payload.minimap_rle_bytes());
+                    if (hud_minimap != std::nullopt) {
+                        if (const char* mask_path =
+                                std::getenv("MCR_DEBUG_MINIMAP_MASK")) {
+                            std::ofstream out(mask_path, std::ios::binary);
+                            if (out) {
+                                out << "P5\n" << hud_minimap->width << ' '
+                                    << hud_minimap->height << "\n255\n";
+                                for (const auto coverage : hud_minimap->pixels) {
+                                    out.put(static_cast<char>(coverage * 31U));
+                                }
+                            }
+                        }
+                    }
                 }
                 if (hud_explosion_age >= 0) {
                     // Textured particle path (QA experiment, DAT 138 frames
