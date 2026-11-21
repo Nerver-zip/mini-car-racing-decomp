@@ -88,5 +88,7 @@ encoding and any type-specific palette/RLE rules remain unverified.
   328x227 source-texture field, frame dimensions at `+0x44/+0x48` (53x52,
   7x6, 39x42, 18x16, 2x4, 4x7, 2x4), frame-data pointers at
   `+0x3c/+0x40/+0x4c/+0x50` and a shared atlas pointer `0x01e7a9f0` at
-  `+0x14c`. DAT 138 is therefore a particle-texture lead, not the complete
-  fireball atlas; the atlas bytes and sub-rect mapping remain open.
+  `+0x14c`. The frame pointers resolve to pointer/offset tables and the shared
+  atlas object is zero at the tick-36 snapshot, so DAT 138 remains a
+  particle-texture lead and the complete fireball atlas/sub-rect mapping stay
+  open.

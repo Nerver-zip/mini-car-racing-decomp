@@ -381,9 +381,10 @@ source-texture field, frame dimensions at `+0x44/+0x48` (53x52, 7x6, 39x42,
 18x16, 2x4, 4x7, 2x4), frame-data pointers at `+0x3c/+0x40/+0x4c/+0x50`, a
 next-object link at `+0x2a8`, and a shared atlas pointer `0x01e7a9f0` at
 `+0x14c`. The destroyed vehicle is therefore a linked multi-sprite atlas
-effect, not the 16x16 DAT 138 frames alone. The atlas/frame bytes and the
-sub-rect-to-pixel mapping are being decoded; the fitted overlay remains the
-default.
+effect, not the 16x16 DAT 138 frames alone. The frame-data pointers resolve
+to pointer/offset tables rather than raw RGB565 rows, and the shared atlas
+object is zero at the tick-36 snapshot; the raw pixel/art decode remains open.
+The fitted overlay remains the default.
 
 The strongest particle-texture lead is DAT resource 138: an `AR` bank of 13 16x16 textures.
 The type-0 frames decode as raw RGB565 at payload+4; the bank contains a gray
