@@ -496,9 +496,15 @@ sprites still come from the frame-fitted 2D overlay
   the projected body span must lie inside a non-empty hidden run
   (`(code & vehicle_vis_mask) == 0`) — and the 6,450-tick bridge replay produces
   no arrow at all, matching the retained frames (negative-case full-frame
-  background MAE 0.18..0.26; identical bright-yellow pixel sets). No original
-  capture with a fully hidden car has been found yet, so the positive case is
-  still only the owner screenshot and the chevron is not frame-verified.
+  background MAE 0.18..0.26; identical bright-yellow pixel sets). A dense original capture
+  (141 full frames, every tick 1070..1210 across a native occlusion window)
+  confirms the car remains visible under the bridge (e.g. ticks 1079 and 1120)
+  and no yellow chevron is drawn; the bright-yellow clusters in that window are
+  the car body. The bridge underpass does not reproduce the owner's occlusion
+  geometry, so the positive case is still unverified and the chevron is not
+  frame-verified. The dense run uses
+  `bridge_c10_arrow_full.json` with `capture_ticks = range(1070, 1211)`; the
+  frames live under the ignored `analysis/raw/qa-harness/bridge-c10-arrow-dense`.
 - The arrow is drawn with the previous tick's occlusion state because the HUD
   composition runs before the dynamic visibility rebuild; a one-frame latency
   at 120 Hz is a bounded residual. The `MCR_DEBUG_ARROW_DUMP` QA aid prints
