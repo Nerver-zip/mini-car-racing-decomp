@@ -249,6 +249,24 @@ With `--start-stage 3` both frames show `LAP 1`, best `00:39:75` and the frozen
 running time `00:26:91`; the lap display is the clamped `laps_started + 1`
 described in section 5. The native digit edges remain the main HUD residual.
 
+Course-4 ramp/booster jump (green-start; full frames at takeoff, apex and
+landing):
+
+| tick | full MAE | HUD MAE | strip MAE | background MAE |
+| --- | --- | --- | --- | --- |
+| 700 | 0.859 | 3.700 | 2.824 | 0.085 |
+| 725 | 0.854 | 3.871 | 2.824 | 0.237 |
+| 745 | 1.459 | 4.076 | 2.824 | 1.485 |
+| 795 (apex) | 1.223 | 3.787 | 2.824 | 1.033 |
+| 850 | 0.999 | 3.701 | 2.824 | 0.291 |
+| 889 (landing) | 0.961 | 3.467 | 2.824 | 0.174 |
+| 950 | 0.785 | 3.269 | 2.824 | 0.119 |
+| 1100 | 0.766 | 3.162 | 2.993 | 0.089 |
+
+The apex and landing frames match the original scene/camera (background
+1.033/0.174); the remaining apex residual is the airborne body/shadow pose
+(D-10), not the HUD.
+
 The health fill was isolated with `MCR_DEBUG_FORCE_HEALTH` on a native
 valid-start capture and compared with the original course-30 damage frames.
 The interior (161..210 x 462..467) matches:
