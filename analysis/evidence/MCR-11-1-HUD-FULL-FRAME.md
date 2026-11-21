@@ -387,9 +387,16 @@ sprites still come from the frame-fitted 2D overlay
   recovered (section 10), but the billboard object/art is unresolved and the
   2D overlay remains a bounded approximation (D-13). The presentation pose is
   frozen from the session destruction state, so camera drift no longer
-  confounds post-destruction comparisons; the dense destruction frame set
-  (ticks 40..119, full-frame MAE 1.72..2.74, background/effect region
-  2.50..5.39) measures the remaining art and timing residual.
+  confounds post-destruction comparisons up to the respawn; the dense
+  destruction frame set (ticks 40..119, full-frame MAE 1.72..2.74,
+  background/effect region 2.50..5.39) measures the remaining art and timing
+  residual.
+- Post-respawn replay: `false-start-banner` tick 420 (still destroyed) matches
+  (full MAE 1.193, background 0.888), but ticks 480/510 diverge (full MAE
+  ~45-48, background ~49-52) because the deterministic replay path integrates
+  the car past death while the HUD shadow session respawns it. The next fix is
+  to feed the session's respawn pose into the presentation camera instead of
+  the replayed kinematic state.
 - False-start banner: the 6-tick capture bounds the blink phase; the on/off
   transition between ticks 60 and 66 is not resolved to a single tick and the
   implemented onset is tick 61.
