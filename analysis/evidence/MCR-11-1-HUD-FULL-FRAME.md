@@ -417,11 +417,14 @@ the presentation camera away.
 The `0x420512` destroyed pass gates only on `+0x795 != 0` and `health < 0`, so
 the same session lifecycle covers the false-start source, fatal collision
 damage and the off-map fall health state. `tests/time_trial_session_test.cpp`
-now drives a fatal-damage (non-false-start) source through `post_step`, checks
-the captured destruction pose, HUD event 7, respawn timer and the post-green
-respawn. The MCR-10 physics tests already exercise the `FUN_0040a0a0` off-mesh
-fall and its `health = -1` outcome; the presentation path is therefore shared
-rather than duplicated.
+now drives both a fatal-damage (non-false-start) source and the actual
+`FUN_0040a0a0` off-mesh heightfield fall through the physics step into
+`post_step`: a minimal faced world keeps `empty_geometry()` false while the
+car sits off-mesh below the heightfield, so the physics produces
+`health = -1` / `face_id = -1`; the session then records the destruction pose,
+HUD event 7, respawn timer and the post-green respawn. The MCR-10 physics tests
+also exercise the abyss; the presentation path is therefore shared rather than
+duplicated.
 
 The exact billboard art was not identified. The object table at
 `scene+0x1a9a4` is filled by the scene-object registration path at

@@ -1,3 +1,4 @@
+#include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 
 #include <cmath>
@@ -207,6 +208,54 @@ void test_fatal_damage_uses_destroyed_lifecycle() {
     CHECK(std::abs(s.driver().respawn_z - car.pos_z) < 1e-9);
 }
 
+void test_offmap_fall_triggers_destroyed_lifecycle() {
+    // End-to-end off-map path: the face-less heightfield fallback in
+    // FUN_0040a0a0 (0x40a5c3..0x40a637) sets current_health = -1, and the
+    // generic session destroyed pass must consume that state exactly like a
+    // fatal collision or false start.
+    TimeTrialSession s(make_config());
+    auto car = make_car(-5.0);
+    while (s.countdown_stage() < kCountdownGreenStage) tick(s, car);
+    CHECK(car.car_active && car.current_health == 80);
+
+    const auto params = OriginalVehicleParameters::from_model_index(2U);
+    // A face is required so empty_geometry() is false; keep it far from the
+    // car so the car is off-mesh and only the heightfield fallback runs.
+    std::vector<mcr::formats::AsphaltDuellCoursePoint> verts{
+        {-18.0F, -18.0F, 0.0F},
+        {-16.0F, -18.0F, 0.0F},
+        {-16.0F, -16.0F, 0.0F},
+        {-18.0F, -16.0F, 0.0F},
+    };
+    std::vector<CourseTriangleFace> faces(2U);
+    faces[0].vertices = {0, 3, 2};
+    faces[0].neighbors = {0, 0, 1};
+    faces[0].face_id = 0;
+    faces[1].vertices = {0, 2, 1};
+    faces[1].neighbors = {0, 0, 0};
+    faces[1].face_id = 1;
+    std::vector<float> flat_height(16U, 0.0F);
+    const auto world = CourseCollisionWorld::from_triangles(
+        std::move(verts), std::move(faces), 20.0F, 0U,
+        std::move(flat_height), 4U);
+    car.pos_z = -1.0;
+    car.vel_z = 0.0;
+    CHECK(step_original_vehicle(car, {0.0F, 1.0F, 0U}, params, world));
+    CHECK(car.current_health == -1);
+    CHECK(car.face_id == -1);  // heightfield fallback, no supporting face
+
+    tick(s, car);
+    CHECK(!car.car_active && s.driver().destroyed_count == 1);
+    CHECK(s.driver().explosion_age == 0);
+    CHECK(s.driver().last_hud_event == kHudEventDestroyed);
+    CHECK(car.respawn_timer == kRespawnDelayTicks);
+    CHECK(!s.driver().false_start);
+
+    int guard = 0;
+    while (!car.car_active && guard++ < 1000) tick(s, car);
+    CHECK(car.car_active && car.current_health == 80);
+}
+
 void test_green_start_stage() {
     // Retained traces whose first record is stage 3 do not carry the
     // countdown; the HUD shadow session must start green so total_ticks and
@@ -270,6 +319,7 @@ int main() {
     test_false_start_destroys_and_pins_respawn();
     test_false_start_respawn_delay_from_green();
     test_fatal_damage_uses_destroyed_lifecycle();
+    test_offmap_fall_triggers_destroyed_lifecycle();
     test_green_start_stage();
     test_valid_start_after_green();
     if (g_failures != 0) return EXIT_FAILURE;
