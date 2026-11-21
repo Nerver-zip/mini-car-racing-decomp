@@ -109,9 +109,20 @@ inline void hud_draw_sprite(std::vector<std::uint16_t>& pixels, std::size_t widt
             const unsigned dr = (dst >> 11) & 31U;
             const unsigned dg = (dst >> 5) & 63U;
             const unsigned db = dst & 31U;
-            const unsigned nr = (dr * (8U - cov) + (r >> 3) * cov) / 8U;
-            const unsigned ng = (dg * (8U - cov) + (g >> 2) * cov) / 8U;
-            const unsigned nb = (db * (8U - cov) + (b >> 3) * cov) / 8U;
+            // Measured on the valid-start HUD digits: coverage 8 is a solid
+            // source fill, while coverage 1..7 blend with source weight
+            // (8 - coverage)/8 (the inverse of the earlier formula). Fitting
+            // the original timer pixels against the pre-HUD background gives
+            // effective weights 0.80/0.71/0.59/0.45/0.33/0.23/0.10 for
+            // coverage 1..7, matching that mapping.
+            const unsigned source_weight = cov == 8U ? 8U : (8U - cov);
+            const unsigned dest_weight = 8U - source_weight;
+            const unsigned nr =
+                (dr * dest_weight + (r >> 3) * source_weight) / 8U;
+            const unsigned ng =
+                (dg * dest_weight + (g >> 2) * source_weight) / 8U;
+            const unsigned nb =
+                (db * dest_weight + (b >> 3) * source_weight) / 8U;
             dst = static_cast<std::uint16_t>((nr << 11) | (ng << 5) | nb);
         }
     }

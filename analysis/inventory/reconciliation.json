@@ -8414,15 +8414,15 @@
       "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the HUD digits/labels (sprite dimensions and placements match original full frames)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the HUD digits/labels (sprite dimensions and placements match original full frames) and for the measured edge blend (valid-start times MAE 11.13 -> 3.93; full-frame 0.90..0.99 -> 0.63..0.72)",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "Blend rounding uses integer division; the original's precomputed channel tables may differ by one LSB at some coverage levels.",
+     "limitations": "Integer-division rounding and RGB565 quantization remain; the original's precomputed channel tables may differ by one LSB at some coverage levels.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_hud_sprite.hpp",
       "include/mcr/render/time_trial_hud.hpp"
      ],
-     "responsibility": "Run-coded HUD sprite blitter: per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage blend `(8-alpha)/8`.",
+     "responsibility": "Run-coded HUD sprite blitter: per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage `8-alpha`; coverage 8 is a solid source fill and coverage 1..7 use source weight `(8-coverage)/8`.",
      "row_index": 89,
      "section": "Vehicle rendering (MCR-05/06)"
     }

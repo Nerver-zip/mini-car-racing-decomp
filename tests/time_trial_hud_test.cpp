@@ -80,6 +80,28 @@ int main() {
     }
     CHECK(timer[40U * 640U + 594U] == 0U);
 
+    // Sprite blend weights fitted from the original timer pixels against the
+    // pre-HUD background: coverage 8 is solid; coverage 1..7 use source weight
+    // (8 - coverage)/8 (the inverse of the earlier formula).
+    {
+        auto draw_one = [](std::uint8_t cov) {
+            mcr::formats::HudSprite sprite;
+            sprite.width = 1;
+            sprite.height = 1;
+            sprite.coverage.assign(1U, cov);
+            std::vector<std::uint16_t> pixel(1U, 0U);
+            hud_draw_sprite(pixel, 1U, 1U, 0, 0, sprite, 255, 255, 255);
+            return pixel[0];
+        };
+        CHECK(draw_one(0U) == 0U);
+        CHECK(draw_one(1U) == static_cast<std::uint16_t>(
+                                  (27U << 11) | (55U << 5) | 27U));
+        CHECK(draw_one(7U) == static_cast<std::uint16_t>(
+                                  (3U << 11) | (7U << 5) | 3U));
+        CHECK(draw_one(8U) == static_cast<std::uint16_t>(
+                                  (31U << 11) | (63U << 5) | 31U));
+    }
+
     // False-start banner timing (false-start-banner 6-tick capture): off at
     // tick 60 (25 ticks after the crossing), on at 66..114, off at 120, and
     // on again in 120-tick periods until the respawn at 478.

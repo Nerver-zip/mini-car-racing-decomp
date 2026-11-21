@@ -206,16 +206,23 @@ frames, native tick = original tick + 1, 640x480):
 
 | tick | full MAE | HUD top-left MAE | strip MAE | background MAE |
 | --- | --- | --- | --- | --- |
-| 0 | 0.897 | 4.359 | 1.208 | 0.120 |
-| 120 | 0.944 | 4.359 | 1.208 | 0.177 |
-| 240 | 0.990 | 4.359 | 1.208 | 0.278 |
-| 359 | 0.939 | 4.359 | 1.208 | 0.251 |
-| 400 | 0.942 | 3.927 | 1.208 | 0.287 |
+| 0 | 0.630 | 4.114 | 1.208 | 0.120 |
+| 120 | 0.677 | 4.114 | 1.208 | 0.177 |
+| 240 | 0.723 | 4.114 | 1.208 | 0.278 |
+| 359 | 0.672 | 4.114 | 1.208 | 0.251 |
+| 400 | 0.658 | 3.780 | 1.208 | 0.287 |
 
-HUD sub-region MAE (same run): lap 9.87, minimap 8.26, times 11.13, health
+HUD sub-region MAE (same run): lap 8.09, minimap 8.26, times 3.93, health
 slot 1.472. These include the differing scene behind the transparent HUD;
-the low background control shows the HUD glyph edges and the remaining strip
+the low background control shows the remaining glyph-edge rounding and strip
 dither dominate the residual factors.
+
+The sprite-edge blend was fitted from the original timer pixels against the
+pre-HUD background: coverage 8 is a solid fill, while coverage 1..7 use source
+weight `(8 - coverage)/8` (effective 0.80/0.71/0.59/0.45/0.33/0.23/0.10 for
+coverage 1..7). The earlier `coverage/8` formula made the antialiased edges
+too faint; correcting it dropped the full-frame MAE from 0.90..0.99 to
+0.63..0.72 and the times region from 11.13 to 3.93.
 
 Course-10 bridge round trip (native visibility-run window ticks; original
 full frames captured at 509..4109):
