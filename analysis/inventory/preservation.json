@@ -43,30 +43,38 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00001120",
    "entry_va": "0x00401120",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "src/app/native_race_viewer.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Type-1 run-coded sprite blitter: 4-bit alpha (high nibble for even x), 8-bit palette index, RGB565 palette blend with coverage 1..7 and opaque coverage 8..15.",
    "id": "fn_00401120",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00401120",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00001410",
    "entry_va": "0x00401410",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp",
+    "src/app/native_race_viewer.cpp",
+    "src/formats/asphalt_duell_bm15_sprite_bank.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Decodes a `BM15` sprite bank: frame count, RGB555 palette converted to the active display format, 16-byte frame table, 8-bit color-index maps and packed 4-bit alpha maps.",
    "id": "fn_00401410",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00401410",
    "primary_category": "game_logic"
   },

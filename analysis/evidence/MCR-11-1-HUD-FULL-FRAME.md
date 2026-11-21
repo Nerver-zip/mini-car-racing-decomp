@@ -484,23 +484,30 @@ The five static meshes are decoded at runtime from the pinned executable by
 `mcr::formats::parse_asphalt_duell_destruction_meshes`; no extracted art is
 committed. The `MCR_DESTRUCTION_MESHES` QA path flat-shades those meshes and
 composites the fitted flame. With exact-tick captures it measures 1.39..2.94
-full-frame MAE (background/effect 3.87..8.55) versus 0.95..1.89 (2.50..5.39)
-for the fitted overlay. A type-0 record-pool dump at tick 52
-(`scene_records_000052.bin`, `scene+0xa54`, stride `0x2c`) shows the active
-records reference objects 7, 8, 9, 9, 10, 10, 11, 12 and 13; object 10 appears
-twice, confirming it is the fireball. Every one of those records has type byte
-`+0x0d = 0`, so object 10 follows the mesh path, not the type-1 sprite path
-(`FUN_00401050` / `FUN_00401120`). The object-10 face array is runtime-prepared:
-most packed corner words are `0xdeadbeef` and the face colors are placeholders,
-so the fire gradient is computed at draw time rather than stored in the static
-tables. An `MCR_DESTRUCTION_FIREBALL` experiment renders the recovered
-16-vertex sphere as a soft radial fire gradient; it measures 1.40..3.36, worse
-than the fitted overlay, so it remains an opt-in experiment and the exact
-object-10 shader is still unported. The dump is gated by the research-only
-`SCENE_DUMP=1` scenario field and writes
-`scene_objects_<tick>.txt`, `scene_records_<tick>.bin`,
-`scene_frame_<tick>_<obj>_<slot>.bin` and `scene_atlas_<tick>.bin` under the
-ignored `analysis/raw/qa-harness/destruction-later-dump/qa-io`.
+full-frame MAE (background/effect 3.87..8.55). The **real destruction
+fireball** is not object 10: it is a type-1 sprite record whose `+0x18` byte
+selects a frame from a 25-frame `BM15` sprite bank. The tick-52 record pool
+(`scene_records_000052.bin`, `scene+0xa54`, stride `0x2c`) contains one
+type-1 record with frame 4; at tick 99 it selects frame 16. `FUN_00401410`
+decodes the `BM15` bank; DAT resource 357 contains the fire bank at absolute
+offset `0x1281c60b` (25 frames, 256-entry RGB555 palette). The live frame 4
+(74x81) and frame 7 (96x96) color and alpha planes are **byte-identical** to
+the DAT bank (FNV-1a `0x3f9694e1` / `0x6ca2768d`), and the palette is the
+loader's RGB555→RGB565 conversion
+(`r5=(v>>10)&31`, `g6=(v>>4)&0x3e`, `b5=v&31`).
+
+The default destruction draw now selects frame `(age+1)/4` from that bank and
+draws the sprite with the original 4-bit alpha blend at the destruction
+position; the frame-fitted `draw_explosion` is only a fallback when DAT 357 is
+unavailable. Exact-tick dense-frame MAE is **0.737..1.040** (background/effect
+1.83..2.77), better than the fitted overlay's 0.952..1.885 (2.50..5.39) at
+every sampled tick. Frames 4 and 16 reproduce the single- and double-blob
+phases; the original's small yellow debris panels around the plume are still
+missing. The dump is gated by the research-only `SCENE_DUMP=1` scenario field
+and writes `scene_objects_<tick>.txt`, `scene_records_<tick>.bin`,
+`sprite_<tick>_<obj>_{color,alpha,pal0,pal1}.bin`,
+`fireball_faces_<tick>.bin` and `scene_atlas_<tick>.bin` under the ignored
+`analysis/raw/qa-harness/destruction-later-dump/qa-io`.
 
 The strongest particle-texture lead is DAT resource 138: an `AR` bank of 13 16x16 textures.
 The type-0 frames decode as raw RGB565 at payload+4; the bank contains a gray
@@ -540,8 +547,11 @@ are meshes, not texture maps.
 
 The particle mechanics above are recovered. The five static debris meshes are
 decoded from the pinned executable and drawn by the opt-in
-`MCR_DESTRUCTION_MESHES` path; the fireball remains the frame-fitted 2D
-overlay (`include/mcr/render/explosion_overlay.hpp`), recorded as D-13.
+`MCR_DESTRUCTION_MESHES` path. The fireball is the real 25-frame `BM15` sprite
+bank from DAT resource 357, drawn by default at frame `(age+1)/4`; the
+frame-fitted 2D overlay is only the missing-bank fallback. D-13 is resolved
+for the fireball art; the remaining destruction gap is the small yellow debris
+panels around the plume.
 
 ## 11. Residuals and open items
 
@@ -578,13 +588,14 @@ overlay (`include/mcr/render/explosion_overlay.hpp`), recorded as D-13.
   at 120 Hz is a bounded residual. The `MCR_DEBUG_ARROW_DUMP` QA aid prints
   `arrow tick=... visible=... centre=... pos=...` during replay.
 - Destruction rendering: the particle spawn/update/submission mechanism is
-  recovered (section 10), but the billboard object/art is unresolved and the
-  2D overlay remains a bounded approximation (D-13). The presentation pose is
+  recovered (section 10). The fireball uses the real `BM15` DAT 357 animation;
+  the fitted overlay is only a missing-bank fallback. The dense destruction
+  frame set (ticks 40..100) measures full-frame MAE 0.737..1.040
+  (background/effect 1.83..2.77), better than the former fitted overlay
+  (0.952..1.885 / 2.50..5.39). The small yellow debris panels around the plume
+  and the late smoke tail remain approximate. The presentation pose is
   frozen from the session destruction state, so camera drift no longer
-  confounds post-destruction comparisons up to the respawn; the dense
-  destruction frame set (ticks 40..119, full-frame MAE 0.95..1.89,
-  background/effect region 2.50..5.39) measures the remaining art and timing
-  residual.
+  confounds post-destruction comparisons up to the respawn.
 - Post-respawn replay: after a destruction the HUD shadow car becomes the
   presentation authority (the replay car keeps integrating past death). The
   shadow car respawns and falls from the 0.2 lift under the recovered physics.

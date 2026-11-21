@@ -327,8 +327,10 @@ Observed and reconstructed:
   terrain-0.1 kill, `FUN_004106e0` type-0 scene-record submission. The session
   captures the destruction pose and the viewer freezes the presentation
   car/camera while `explosion_age >= 0`; the generic health<0 pass is covered
-  for false start, fatal damage and off-map falls. The billboard object/art is
-  unresolved, so the frame-fitted 2D overlay remains (D-13).
+  for false start, fatal damage and off-map falls. The fireball is the real
+  25-frame `BM15` sprite bank in DAT resource 357, selected by the type-1
+  record's frame byte; the frame-fitted overlay is only the missing-bank
+  fallback.
 - Hidden-vehicle arrow: chevron drawn only when every row of the projected
   body span lies in a non-empty hidden visibility run. The earlier centre-point
   condition produced false positives on course 10; the strict condition
@@ -358,11 +360,14 @@ presentation authority; the false-start respawn matches at tick 480
 52-byte face-record array, not an 8-bit map. The five static debris meshes are
 decoded at runtime from the pinned executable; the opt-in
 `MCR_DESTRUCTION_MESHES` path with the fitted flame measures 1.39..2.94
-(3.87..8.55), still worse than the fitted overlay because the object-10
-fireball gradient is computed at draw time and is not ported. The fitted
-overlay remains the default.
-The status-strip dither phase (D-11), intermediate health colours (D-12), the
-destruction billboard art (D-13), minimap/marker edges and the arrow's
+(3.87..8.55). The default destruction path now uses the real 25-frame `BM15`
+fireball bank from DAT resource 357: exact-tick full-frame MAE 0.737..1.040
+(background/effect 1.83..2.77), better than the former fitted overlay
+(0.952..1.885 / 2.50..5.39) at every sampled tick. Frames 4 and 16 reproduce
+the single- and double-blob phases. The small yellow debris panels around the
+plume remain approximate.
+The status-strip dither phase (D-11), intermediate health colours (D-12),
+minimap/marker edges and the arrow's
 positive-case geometry remain approximate. The original replay trace does not
 carry the countdown phase, so lamp/timer comparisons require an
 `allow_false_start` capture that starts at tick 0.

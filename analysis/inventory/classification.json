@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 575,
+  "high": 577,
   "low": 169,
-  "medium": 615
+  "medium": 613
  },
  "functions": [
   {
@@ -78,41 +78,46 @@
   {
    "body_size": 738,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00001120",
    "entry_va": "0x00401120",
    "id": "fn_00401120",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00401120",
    "outgoing_code_refs": 23,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00401120",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "hud",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 716,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00001410",
    "entry_va": "0x00401410",
    "id": "fn_00401410",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00401410",
    "outgoing_code_refs": 10,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00401410",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "hud"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -27782,13 +27787,13 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 153,
+ "mapped_function_count": 155,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 24,
   "camera": 12,
   "collision": 23,
-  "hud": 19,
+  "hud": 21,
   "input": 11,
   "menus": 16,
   "networking": 9,
@@ -27796,7 +27801,7 @@
   "persistence": 24,
   "physics": 28,
   "race_lifecycle": 14,
-  "rendering": 69,
+  "rendering": 70,
   "resources": 33,
   "startup": 29,
   "timing": 6,

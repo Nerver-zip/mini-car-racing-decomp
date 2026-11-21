@@ -695,11 +695,14 @@ traces and artifact hashes remain in the
   `FUN_004106a0` ground kill and `FUN_004106e0` type-0 scene-record submission
   are recovered. The type-0 objects are meshes: five static debris meshes are
   decoded from the pinned executable (`FUN_00416a30`/`FUN_00416b40`), and
-  object 10 is an 18-face/16-vertex fireball sphere. The fireball
-  gradient/palette shader is not ported, so the frame-fitted 2D overlay
-  remains (D-13). The presentation pose is
-  frozen from `TimeTrialSession` destruction state so the replay does not drag
-  the camera past death.
+  object 10 is an 18-face/16-vertex dark debris sphere. The real fireball is a
+  type-1 sprite record selecting a frame from the 25-frame `BM15` bank in DAT
+  resource 357 (`FUN_00401410` decoder); it is now the default and measures
+  full-frame MAE 0.737..1.040 (background 1.83..2.77), better than the former
+  fitted overlay. The fitted overlay is only the missing-bank fallback. Small
+  yellow debris panels around the plume remain approximate. The presentation
+  pose is frozen from `TimeTrialSession` destruction state so the replay does
+  not drag the camera past death.
 - Validation: full-frame comparison script
   `analysis/scripts/compare_mcr111_hud_frames.py`; valid-start course-0 full
   MAE 0.96..1.10 (background control 0.12..0.37); dense destruction ticks

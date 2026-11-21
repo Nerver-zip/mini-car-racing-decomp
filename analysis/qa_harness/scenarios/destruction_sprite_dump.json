@@ -1,0 +1,12 @@
+{
+ "name": "destruction_sprite_dump",
+ "description": "False-start run with scene/sprite dumps at tick 100 to resolve the two late fire sprites.",
+ "max_sim_ticks": 100,
+ "course": 0,
+ "model": 2,
+ "variant": 8,
+ "allow_false_start": true,
+ "scene_dump": true,
+ "spans": [ {"start_tick": 0, "end_tick": 100, "keys": ["up"], "mask_hex": "0x01"} ],
+ "capture_ticks": [100]
+}

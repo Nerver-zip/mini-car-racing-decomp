@@ -2,6 +2,7 @@
 #include "mcr/app/native_drive_loop.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_bm15_sprite_bank.hpp"
 #include "mcr/formats/asphalt_duell_destruction_mesh.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
@@ -978,6 +979,19 @@ int run(const Options& options) {
     const auto wheel_texture = load_wheel_texture(options);
     const auto smoke_noise_table = load_smoke_noise_table(options);
     const auto destruction_meshes = load_destruction_meshes(options);
+    std::vector<std::byte> fire_sprite_bank_data;
+    std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
+    try {
+        fire_sprite_bank_data = read_resource(
+            dat_file, index, 357U, 8U * 1024U * 1024U, "BM15 fire sprite");
+        fire_sprite_bank =
+            formats::find_bm15_fire_bank(fire_sprite_bank_data);
+        if (!fire_sprite_bank) {
+            std::cerr << "fire_sprite_bank=unavailable bank_not_found\n";
+        }
+    } catch (const std::exception& error) {
+        std::cerr << "fire_sprite_bank=unavailable " << error.what() << '\n';
+    }
     auto course = load_course(dat_file, index, options.initial_course);
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
                                 options.initial_variant, wheel_texture);
@@ -1217,6 +1231,13 @@ int run(const Options& options) {
         };
         std::optional<formats::TextureBank> particle_textures;
         std::array<TextureParticle, 14U> texture_particles{};
+        struct FireballSpriteState {
+            double x{};
+            double y{};
+            double z{};
+            bool active{};
+        };
+        FireballSpriteState fireball_sprite;
         std::array<ObjectTexture, 14U> object_textures;
         std::vector<std::uint16_t> object_atlas;
         bool object_dump_ready{};
@@ -2240,7 +2261,7 @@ int run(const Options& options) {
                              static_cast<float>(active_state.pos_y + active_state.forward_y),
                              static_cast<float>(active_state.pos_z)},
                             original_camera_matrix, offsets);
-                        if (here && ahead) {
+                        if (!fire_sprite_bank && here && ahead) {
                             const double cx = static_cast<double>((*here)[0]) - course.camera[0];
                             const double cy = static_cast<double>((*here)[1]) - course.camera[1] - 8.0;
                             const double yaw_screen = std::atan2(
@@ -2249,6 +2270,99 @@ int run(const Options& options) {
                             render::draw_explosion(composited_raster_pixels,
                                                    course.raster.width, course.raster.height,
                                                    cx, cy, yaw_screen, hud_explosion_age);
+                        }
+                    }
+                    // Type-1 fireball sprite: the original record selects a
+                    // frame from the 25-frame BM15 bank in DAT resource 357.
+                    // Frame 4 (74x81) and frame 7 (96x96) were captured at
+                    // explosion ages 16 and 27; the frame advances with age.
+                    if (fire_sprite_bank && fireball_sprite.active &&
+                        hud_explosion_age >= 0) {
+                        const int frame_index = std::clamp(
+                            (hud_explosion_age + 1) / 4, 0,
+                            static_cast<int>(fire_sprite_bank->frames.size()) -
+                                1);
+                        const auto& frame =
+                            fire_sprite_bank->frames[static_cast<std::size_t>(
+                                frame_index)];
+                        const auto projected =
+                            render::project_original_race_world_point(
+                                {static_cast<float>(fireball_sprite.x),
+                                 static_cast<float>(fireball_sprite.y),
+                                 static_cast<float>(
+                                     fireball_sprite.z +
+                                     hud_explosion_age * 0.00015)},
+                                original_camera_matrix, offsets);
+                        if (projected) {
+                            const int left =
+                                static_cast<int>((*projected)[0]) -
+                                course.camera[0] + frame.x_offset;
+                            const int top =
+                                static_cast<int>((*projected)[1]) -
+                                course.camera[1] + frame.y_offset;
+                            const int width = frame.width;
+                            const int height = frame.height;
+                            const int raster_w =
+                                static_cast<int>(course.raster.width);
+                            const int raster_h =
+                                static_cast<int>(course.raster.height);
+                            for (int y = 0; y < height; ++y) {
+                                const int py = top + y;
+                                if (py < 0 || py >= raster_h) continue;
+                                for (int x = 0; x < width; ++x) {
+                                    const int px = left + x;
+                                    if (px < 0 || px >= raster_w) continue;
+                                    const auto alpha_byte =
+                                        std::to_integer<unsigned>(
+                                            frame.alpha_nibbles[
+                                                static_cast<std::size_t>(y) *
+                                                    (static_cast<std::size_t>(
+                                                         width) /
+                                                     2U) +
+                                                static_cast<std::size_t>(x) /
+                                                    2U]);
+                                    const unsigned alpha =
+                                        (x & 1) == 0 ? (alpha_byte >> 4U)
+                                                     : (alpha_byte & 0xfU);
+                                    if (alpha == 0U) continue;
+                                    const auto palette_index =
+                                        std::to_integer<std::size_t>(
+                                            frame.color_indices[
+                                                static_cast<std::size_t>(y) *
+                                                    static_cast<std::size_t>(
+                                                        width) +
+                                                static_cast<std::size_t>(x)]);
+                                    if (palette_index >=
+                                        fire_sprite_bank->palette.size()) {
+                                        continue;
+                                    }
+                                    const auto src =
+                                        fire_sprite_bank
+                                            ->palette[palette_index];
+                                    auto& dst =
+                                        composited_raster_pixels[
+                                            static_cast<std::size_t>(py) *
+                                                course.raster.width +
+                                            static_cast<std::size_t>(px)];
+                                    if (alpha >= 8U) {
+                                        dst = src;
+                                        continue;
+                                    }
+                                    const unsigned sr = (src >> 11) & 31U;
+                                    const unsigned sg = (src >> 5) & 63U;
+                                    const unsigned sb = src & 31U;
+                                    const unsigned dr = (dst >> 11) & 31U;
+                                    const unsigned dg = (dst >> 5) & 63U;
+                                    const unsigned db = dst & 31U;
+                                    const unsigned inv = 8U - alpha;
+                                    dst = static_cast<std::uint16_t>(
+                                        (((sr * alpha + dr * inv) >> 3U)
+                                         << 11U) |
+                                        (((sg * alpha + dg * inv) >> 3U)
+                                         << 5U) |
+                                        ((sb * alpha + db * inv) >> 3U));
+                                }
+                            }
                         }
                     }
                 }
@@ -2875,6 +2989,15 @@ int run(const Options& options) {
                         hud_frozen_state.vel_y = 0.0;
                         hud_frozen_state.vel_z = 0.0;
                         hud_display_destroyed = true;
+                    }
+                    if (session.driver().explosion_age == 0) {
+                        fireball_sprite.x = session.driver().destruction_x;
+                        fireball_sprite.y = session.driver().destruction_y;
+                        fireball_sprite.z = session.driver().destruction_z;
+                        fireball_sprite.active = true;
+                    }
+                    if (session.driver().explosion_age < 0) {
+                        fireball_sprite.active = false;
                     }
                     if (session.driver().explosion_age == 0 &&
                         (std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr ||

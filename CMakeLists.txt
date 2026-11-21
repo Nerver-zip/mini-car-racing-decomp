@@ -15,6 +15,7 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
   src/formats/asphalt_duell_course.cpp
+  src/formats/asphalt_duell_bm15_sprite_bank.cpp
   src/formats/asphalt_duell_destruction_mesh.cpp
   src/formats/asphalt_duell_minimap.cpp
   src/formats/asphalt_duell_profile.cpp
@@ -314,6 +315,10 @@ if(MCR_BUILD_TESTS)
     add_test(NAME asphalt-duell-destruction-mesh
       COMMAND mcr_destruction_mesh_tests)
 
+    add_executable(mcr_bm15_tests tests/asphalt_duell_bm15_test.cpp)
+    target_link_libraries(mcr_bm15_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-bm15 COMMAND mcr_bm15_tests)
+
     add_executable(mcr_datfile_catalog_tests tests/datfile_catalog_test.cpp)
     target_link_libraries(mcr_datfile_catalog_tests PRIVATE mcr_core)
     add_test(NAME datfile-catalog-analysis COMMAND mcr_datfile_catalog_tests)
@@ -548,10 +553,12 @@ if(MCR_BUILD_TESTS)
                 "$<TARGET_FILE:mcr_original_differential_tests>" "${MCR_DAT_ASSET}")
       add_test(NAME destruction-mesh-local-exe
         COMMAND "$<TARGET_FILE:mcr_destruction_mesh_tests>" "${MCR_EXE_ASSET}")
+      add_test(NAME bm15-fire-local-dat
+        COMMAND "$<TARGET_FILE:mcr_bm15_tests>" "${MCR_DAT_ASSET}")
       set_tests_properties(datfile-index-local-asset record-chain-local-asset
         mesh-payload-local-asset native-race-projection-local-capture
         course-candidate-local-asset original-differential-local-asset
-        destruction-mesh-local-exe
+        destruction-mesh-local-exe bm15-fire-local-dat
         PROPERTIES SKIP_RETURN_CODE 77)
 
       if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)

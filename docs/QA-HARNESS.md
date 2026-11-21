@@ -166,9 +166,16 @@ Retained scenario files used by the MCR-11.1 comparison battery:
 - `c4_bounce_full.json` - course-4 ramp/deck-bounce run with full frames around
   the tick-2801 fatal landing, for the non-false-start destruction lifecycle.
 
+The **default destruction fireball** is the real 25-frame `BM15` sprite bank in
+DAT resource 357, decoded at startup by
+`parse_bm15_sprite_bank`/`find_bm15_fire_bank`; the type-1 record's `+0x18`
+byte selects the frame, drawn with the original 4-bit alpha blend. It measures
+0.737..1.040 full-frame MAE (background/effect 1.83..2.77) on the dense
+frames, better than the former fitted overlay. The fitted overlay
+(`render::draw_explosion`) is only the missing-bank fallback.
 `MCR_DESTRUCTION_TEXTURES=1` selects the experimental DAT 138 textured
-destruction billboards; the fitted 2D overlay is the default because the
-textured path currently compares worse on the dense destruction frames.
+destruction billboards; the fitted 2D overlay is the fallback because that
+path compares worse on the dense destruction frames.
 `MCR_DESTRUCTION_OBJECT_DUMP=<dir>` selects the historical object-map QA path,
 loading `scene_frame_000040_<obj>_0.bin` arrays 5..13 and
 `scene_atlas_000040.bin`; that path treated the 52-byte face records as 8-bit
@@ -181,10 +188,8 @@ particle positions, and composited with the fitted flame.
 `MCR_DESTRUCTION_MESH_DEPTH_SIGN` select the mesh scale and painter order.
 `MCR_DESTRUCTION_FIREBALL=1` adds the recovered object-10 16-vertex sphere as a
 soft radial fire gradient (`MCR_DESTRUCTION_FIREBALL_SCALE`,
-`MCR_DESTRUCTION_FIREBALL_LIFT`). The static-mesh path measures 1.39..2.94 on
-the dense frames; the sphere-gradient experiment measures 1.40..3.36, so both
-remain worse than the fitted overlay and the exact object-10 draw-time
-gradient is still unported.
+`MCR_DESTRUCTION_FIREBALL_LIFT`); it measures 1.40..3.36 and remains a
+diagnostic experiment.
 When `--drive-capture-at` targets are present, the replay loop now renders
 every tick so captures land on the requested tick instead of the next 30-tick
 render boundary.
@@ -199,7 +204,7 @@ a PGM for coverage-masked anchor/blend tests, and
 comparisons. A scenario with `"scene_dump": true` sets `SCENE_DUMP=1` in the
 shim config; the shim then writes the destruction scene-object table, object
 records, frame-pointer targets and shared atlas to the ignored `qa-io`
-directory at each captured tick (research-only, used for D-13). These are QA
+directory at each captured tick (research-only, used for the destruction evidence). These are QA
 aids only.
 
 ## Alignment, steering sign, and branch behavior
