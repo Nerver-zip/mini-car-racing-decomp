@@ -172,7 +172,9 @@ textured path currently compares worse on the dense destruction frames.
 replay step (useful for the post-destruction respawn presentation).
 `MCR_DEBUG_ARROW_DUMP=1` makes the native viewer print
 `arrow tick=<n> visible=<0|1> centre=<x>,<y> pos=<x>,<y>,<z>` while replaying;
-`MCR_DEBUG_HUD_FRAME_DUMP=<path>` writes the composited 640x480 frame, and
+`MCR_DEBUG_HUD_FRAME_DUMP=<path>` writes the composited 640x480 frame,
+`MCR_DEBUG_MINIMAP_MASK=<path>` writes the decoded course minimap coverage as
+a PGM for coverage-masked anchor/blend tests, and
 `MCR_DEBUG_FORCE_HEALTH=<n>` overrides the displayed health for isolated bar
 comparisons. These are QA aids only.
 
