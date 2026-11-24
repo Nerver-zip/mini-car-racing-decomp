@@ -496,14 +496,66 @@ the DAT bank (FNV-1a `0x3f9694e1` / `0x6ca2768d`), and the palette is the
 loader's RGB555→RGB565 conversion
 (`r5=(v>>10)&31`, `g6=(v>>4)&0x3e`, `b5=v&31`).
 
-The default destruction draw now selects frame `(age+1)/4` from that bank and
-draws the sprite with the original 4-bit alpha blend at the destruction
-position; the frame-fitted `draw_explosion` is only a fallback when DAT 357 is
-unavailable. Exact-tick dense-frame MAE is **0.737..1.040** (background/effect
-1.83..2.77), better than the fitted overlay's 0.952..1.885 (2.50..5.39) at
-every sampled tick. Frames 4 and 16 reproduce the single- and double-blob
-phases; the original's small yellow debris panels around the plume are still
-missing. The dump is gated by the research-only `SCENE_DUMP=1` scenario field
+The scene-object snapshots also capture the input to the debris transform.
+`FUN_00416e60` (RVA `0x16e60`) composes record angles with the object's
+`+0x184` base matrix through `FUN_00425560` (call sites `0x416eea` and
+`0x416f1d`; the matrix-composition evidence is detailed in
+[MCR-06 vehicle appearance](MCR-06-VEHICLE-APPEARANCE.md#picker-body-transform-used-for-review-renders)).
+Across 125 `scene_objects` snapshots from ticks 137..369, objects 7, 8/9 and
+10..13 retain three distinct `+0x184` bases; the `+0x1c4` orientation base is
+shared. In the pinned course-0 capture, object 7's base at `+0x184` composed
+with record angles `(-15426, 824, 191)` reproduces its captured `+0x204`
+3x3 matrix at tick 146 within `1e-4`. The native diagnostic now selects the
+captured base for objects 7..9 rather than reusing object 10's matrix. This is
+transform evidence for that captured A1 scene, not evidence that the debris
+geometry or its final shading matches across courses or models.
+
+The component-fragment flat colors are now tied to the runtime face records.
+For the pinned `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_00424a70` (RVA `0x24a70`) copies vehicle component groups into objects
+11..13 and calls the recenter path. Although the source faces in DAT resource
+261 contain `(128,0,128)` at `+0x28..+0x2a`, all eight corresponding runtime
+face records across the 125 scene dumps at ticks 137..369 contain `(25,51,6)`.
+The REA references are `ev_05e9731516b71c4c2396e6e3a3189fb8cee392253f0632fafc62f0ed7d33fbb6`
+for `FUN_00424a70`, `ev_9e46dd0567e1abbadaa7613923b40bba23304f2d36368a6fc3d537adad9f3147`
+for `FUN_00413e40`, and `ev_48f5fbab0c8670471f49d36cafbaf7ea170bcb085d92fa2ef4a9aa5684477eb7`
+for `FUN_00413df0`, all against the pinned executable hash above. Runtime values
+come from `analysis/raw/qa-harness/owner-repro/destruction-scene-dump-dense/qa-io/scene_frame_<tick>_<object>_0.bin`.
+`FUN_00413e40` (RVA `0x13e40`) consumes those channels and the per-face light
+level at `+0x2d`, then writes the flat word at `+0x24`; `FUN_00413df0` (RVA
+`0x13df0`) sends zero prepared words to the textured path. At original tick
+224, object 11's level-31 flat word is `0xc625` and object 13's level-28 word
+is `0xad85`, matching `(25*level>>5, 51*level>>5, 6*level>>5)` packed as
+RGB565. The native renderer now supplies the RGB888-expanded channels
+`(200,204,48)` to its existing conversion helper, and
+`tests/destruction_effect_test.cpp` pins both packed results. Object 12's
+captured zero flat words select the textured branch; its general texture and
+lighting behavior remains unresolved.
+
+The object-13 one-unit Y residual came from recenter order, not motion or
+projection. The canonical A1 loader preparation records translation `(0,138,0)`;
+`FUN_00424a70` (RVA `0x24a70`) copies the component vertices before
+`FUN_004179d0` (RVA `0x179d0`) performs signed `(min+max)/2` recentering. The
+source group-3 Y extrema are `-149..126`. In all 125 vertex-array dumps
+(`scene_frame_<tick>_13_1.bin`, pointer `+0x40`, stride `0x1c`), object 13 has
+the same local vertices and Y bounds `-137..138`. Applying the loader's `+138`
+translation before the signed divide yields those exact bounds; recentering the
+raw negative odd sum first gives the wrong `-138..137`. The helper
+`destruction_recenter_coordinate_after_input_translation` preserves this
+ordering, and focused tests cover the odd-negative case plus unchanged object
+11/12 bounds. This follows the captured loader translation from
+`FUN_004176d0` (RVA `0x176d0`) and the runtime object records; it is scoped to
+the canonical A1 component path.
+
+At the earlier fireball-only stage, the default destruction draw selected
+frame `(age+1)/4` from that bank and drew the sprite with the original 4-bit
+alpha blend at the destruction position; the frame-fitted `draw_explosion` was
+only a fallback when DAT 357 was unavailable. That stage measured exact-tick
+dense-frame MAE **0.737..1.040** (background/effect 1.83..2.77), better than
+the fitted overlay's 0.952..1.885 (2.50..5.39) at every sampled tick. Frames 4
+and 16 reproduced the single- and double-blob phases; its original small yellow
+debris panels were not yet drawn. The dump is gated by the research-only `SCENE_DUMP=1` scenario field
 and writes `scene_objects_<tick>.txt`, `scene_records_<tick>.bin`,
 `sprite_<tick>_<obj>_{color,alpha,pal0,pal1}.bin`,
 `fireball_faces_<tick>.bin` and `scene_atlas_<tick>.bin` under the ignored
@@ -546,12 +598,51 @@ decoder above. The DAT 261 texture comparison is likewise moot: the objects
 are meshes, not texture maps.
 
 The particle mechanics above are recovered. The five static debris meshes are
-decoded from the pinned executable and drawn by the opt-in
-`MCR_DESTRUCTION_MESHES` path. The fireball is the real 25-frame `BM15` sprite
-bank from DAT resource 357, drawn by default at frame `(age+1)/4`; the
-frame-fitted 2D overlay is only the missing-bank fallback. D-13 is resolved
-for the fireball art; the remaining destruction gap is the small yellow debris
-panels around the plume.
+decoded from the pinned executable. The canonical A1 debris renderer draws
+objects 7..13 by default for course 0/model 2/variant 8; the fireball remains
+the real 25-frame `BM15` sprite bank from DAT resource 357, drawn at frame
+`(age+1)/4`, with the fitted 2D overlay as the missing-bank fallback. Flat
+colors for the captured component-fragment faces now match the runtime face
+records; textured faces, general lighting/blending behavior and small edge
+differences remain open.
+
+The canonical x86 palette path was rechecked in
+`FUN_004153d0` (RVA `0x153d0`; executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`). At VA
+`0x41544b..0x41545f`, the loop extracts and scales source bytes from low to
+high; at `0x415468..0x4154a7`, the high/middle/low results are shifted into the
+red/green/blue DirectDraw masks. `make_material` now retains source palette
+words instead of swapping red and blue. The captured component palette word
+at index 2 is `0x00763c36`. In the tick-236 debris strip ROI
+`x=357..389,y=191..207`, original and corrected native means are both
+`[104.0,100.1,79.9]`; the old swapped result was `[99.9,100.1,84.0]`.
+
+The current 125-frame comparison is
+`analysis/raw/qa-harness/owner-repro/destruction-currentdev-rawpalette-exact125-2026-11-23/hud_compare.json`.
+It uses original ticks 137..369 and native ticks +1; the same-frame pre-palette
+baseline is
+`analysis/raw/qa-harness/owner-repro/destruction-currentdev-default-exact125-2026-11-23/hud_compare.json`.
+The palette correction changes mean MAE from `0.3332` to `0.3307` full-frame,
+`0.1935` to `0.1680` in the effect ROI, `0.1245` to `0.1135` in the fireball
+ROI, `0.3150` to `0.2814` above the plume and `0.1704` to `0.0792` to its
+right. At tick 146 the fireball ROI changes only from `0.2986` to `0.2984` and
+the frame is visually unchanged. Full-frame error includes the native-only
+false-start banner and is not a debris acceptance metric. Residual effect error
+is concentrated around ticks 231..238, peaking at `0.4835` in the effect ROI
+and `1.2793` in the debris-above ROI at tick 231; textured-face lighting and
+several raster edges still differ. This is a bounded A1 match, not pixel
+identity. The earlier 59-frame result below predates the replay-shadow velocity
+correction and is not the current particle-placement comparison.
+
+The replay integration fix is in `src/app/native_original_drive_loop.cpp`: the
+non-authoritative HUD shadow now receives replayed `vel_x/vel_y/vel_z` with the
+position and orientation before the destruction event. This matters because
+`FUN_00410460` (pinned `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, RVA
+`0x10460`; caller `0x420548`) seeds burst particles with one quarter of the
+car's velocity. The 125-frame comparison is the original-drive replay of the
+owner destruction scenario; its exact JSON report and native stdout are the
+reproducible runtime artifacts.
 
 ## 11. Residuals and open items
 
@@ -565,37 +656,90 @@ panels around the plume.
   verified (minimap-region MAE 0.174, white-mask IoU 0.972); the marker sprite
   is exact and heading-independent. Only sub-pixel scene/edge rounding
   remains.
-- Hidden-vehicle arrow: the yellow chevron geometry is fitted to the owner's
-  course-10 bridge screenshot. The first condition (projected body centre
-  inside a hidden visibility run) produced false positives on the retained
-  course-10 round trip: the original full frames show the car plainly visible
-  at those ticks and no arrow. The condition is now conservative — every row of
-  the projected body span must lie inside a non-empty hidden run
-  (`(code & vehicle_vis_mask) == 0`) — and the 6,450-tick bridge replay produces
-  no arrow at all, matching the retained frames (negative-case full-frame
-  background MAE 0.18..0.26; identical bright-yellow pixel sets). Three dense original
-  captures (every tick 1070..1210, 500..640 and 3050..3110 across native
-  occlusion windows) confirm the car remains visible under the bridges (e.g.
-  ticks 1079, 1120, 550 and 3059) and no yellow chevron is drawn; the
-  bright-yellow clusters in those windows are the car body. The bridge
-  underpasses do not reproduce the owner's occlusion geometry, so the positive
-  case is still unverified and the chevron is not frame-verified. The dense
-  runs use `bridge_c10_arrow_full.json` with `capture_ticks = range(...)` for
-  those windows; the frames live under the ignored
-  `analysis/raw/qa-harness/bridge-c10-arrow-dense*` directories.
-- The arrow is drawn with the previous tick's occlusion state because the HUD
-  composition runs before the dynamic visibility rebuild; a one-frame latency
-  at 120 Hz is a bounded residual. The `MCR_DEBUG_ARROW_DUMP` QA aid prints
-  `arrow tick=... visible=... centre=... pos=...` during replay.
+- Hidden-vehicle arrow, updated from original polygon captures:
+  `AsphaltDuell.exe` SHA-256 is
+  `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+  In the curated call graph, `FUN_004215c0` (RVA `0x215c0`) calls the marker
+  routine `FUN_00438970` (RVA `0x38970`) at VA `0x004218b3`; that routine calls
+  polygon fill `FUN_00438b40` (RVA `0x38b40`) at VA `0x00438994`. These are
+  references in the pinned build, not inferred from a different executable.
+- The original scene dump
+  `analysis/raw/qa-harness/owner-repro/arrow-geometry-original-c0-reference/qa-io/scene_objects_001595.txt`
+  records two polygons at alpha 183. Relative to projected-body anchor
+  `(312,220)`, the quad is
+  `[(31.3325,15),(23.5537,17),(-1.3335,9),(6.4453,6)]` and the triangle is
+  `[(-9.1122,12),(-21.5536,-1),(14.2241,4)]`. The RGB565 tint is `0xffe3`.
+  The local original frame is
+  `analysis/raw/qa-harness/owner-repro/arrow-geometry-original-c0-reference/frames_full/frame_full_001595.png`.
+- The original is active in course-10 transition snapshots at ticks
+  570/580/590 and 3100..3120; tick 600 is a fade with `view=0`, alpha 31.
+  The middle course-10 window 1070..1210 remains a negative control. The
+  triangle-tip direction agrees with native projected heading within 0.01..
+  0.02 radians at both active windows, so the visible problem was not a
+  180-degree heading reversal. The prior screenshot-derived color mask carried
+  transparent road gaps into rotated poses.
+- Static x86 now establishes the visibility handoff and fade. In
+  `FUN_00423c50` (RVA `0x23c50`), VA `0x423c6e` clears `scene+0xded8`; at
+  `0x42433e..0x424349` it skips marker activation when the vehicle object byte
+  `+0x2d0` is nonzero. For a clear body-span flag, it calls `FUN_004388e0` at
+  `0x424363` with the projected extent; success sets `scene+0xded8` at
+  `0x424370`. The helper calls `FUN_00438f70`, which checks the projected
+  bounds against the viewport. In `FUN_004215c0` (RVA `0x215c0`), VA
+  `0x421885..0x421899` copies that scene flag to each participant's
+  `+0x41480` view gate. At `0x4218a1..0x4218b3`, the marker is drawn only when
+  its `+0x41460` alpha is positive. `FUN_004201b0` (RVA `0x201b0`) updates
+  alpha at `0x420b1d..0x420b4a`: +4 capped at 255 while the prior view gate is
+  set, otherwise -8 down to the negative sentinel. Native zero-span plus
+  in-viewport-anchor checks match the sampled windows; its generic edge test is
+  still an approximation of the original projected-extent predicate.
+- Native drawing now fills the measured quad and triangle and holds the last
+  pose during the observed alpha fade. A six-pose fit uses an effective
+  screen-space pivot `(0,-7)`; the internal 3D pivot has not been recovered.
+  The polygon scanline helper produces 344 source pixels at the reference pose;
+  the original bright-yellow threshold mask has 324 pixels (mask IoU 0.942),
+  so the exact fill edge rule and color blend remain a residual.
+- Current release course-0 full-frame comparison
+  `analysis/raw/qa-harness/owner-repro/arrow-c0-dense-current-release-exact-2026-11-23/hud_compare.json`
+  samples 98 frames, with native ticks one later. The hidden-arrow ROI mean,
+  median and maximum MAE are `0.9856/1.0162/1.8229` (maximum at original tick
+  1719). At original ticks 1589, 1595, 1619 and 1721, bright-yellow mask IoU is
+  about `0.817..0.818`; the polygon and masks point the same way, so the arrow
+  is not inverted. A separate 44-frame one-tick transition comparison covers
+  original ticks 1577..1595 and 1721..1745; original/native view and alpha
+  agree 44/44. At tick 1721 the view gate is clear and alpha is 239; alpha
+  reaches 7 at tick 1750 and is nonpositive at tick 1751, where no draw call is
+  made.
+- The current release course-10 wide comparison
+  `analysis/raw/qa-harness/owner-repro/arrow-c10-wide-current-release-stage3-debug-2026-11-23/hud_compare.json`
+  has nine full-frame samples at 570/580/590/600 and 3100/3105/3110/3115/3120;
+  arrow-ROI mean MAE is `0.7128`, peak `1.5672` at tick 590. The native debug
+  state follows the original +1 tick alignment through the first onset/fade
+  and the second positive window. The 23-frame C10 original/native state sample
+  agrees on view and alpha 23/23. The current C10 middle-negative comparison
+  has eight frames, mean arrow-ROI MAE `0.4641`; its native debug state stays
+  `view_flag=0` across 141 exact replay ticks 1071..1211. These captures retain
+  the negative control while covering both positive windows.
+- The six-pose course-10 fit uses an effective screen-space pivot `(0,-7)`; the
+  internal 3D pivot and generic viewport-edge behavior are not recovered. The
+  scanline helper produces 344 source pixels at the course-0 reference pose
+  versus 324 bright-yellow pixels in the original mask (IoU `0.942`), so fill
+  and blend edges remain bounded residuals. `MCR_DEBUG_ARROW_DUMP` remains a
+  diagnostic aid only.
 - Destruction rendering: the particle spawn/update/submission mechanism is
-  recovered (section 10). The fireball uses the real `BM15` DAT 357 animation;
-  the fitted overlay is only a missing-bank fallback. The dense destruction
-  frame set (ticks 40..100) measures full-frame MAE 0.737..1.040
-  (background/effect 1.83..2.77), better than the former fitted overlay
-  (0.952..1.885 / 2.50..5.39). The small yellow debris panels around the plume
-  and the late smoke tail remain approximate. The presentation pose is
-  frozen from the session destruction state, so camera drift no longer
-  confounds post-destruction comparisons up to the respawn.
+  recovered (section 10). The default uses the real `BM15` DAT 357 animation
+  and the A1 debris renderer; the fitted overlay is only a missing-bank
+  fallback. The prior 59-tick comparison predates the replay-shadow velocity
+  correction. The current matched 125-frame baseline and palette-corrected run
+  are documented in section 10: effect ROI MAE improves from `0.1935` to
+  `0.1680`, debris-above from `0.3150` to `0.2814`, and debris-right from
+  `0.1704` to `0.0792`. The peak remaining effect ROI MAE is `0.4835` at tick
+  231, where the debris-above ROI peaks at `1.2793`; textured-face lighting and
+  edges still differ. The full-frame mean also includes a native-only
+  false-start banner during part of the capture and is not an acceptance metric
+  for the debris fix. The sample spans ticks 137..369 and includes the late
+  burst; the presentation pose is frozen from the session destruction state,
+  so camera drift no longer confounds post-destruction comparisons up to
+  respawn.
 - Post-respawn replay: after a destruction the HUD shadow car becomes the
   presentation authority (the replay car keeps integrating past death). The
   shadow car respawns and falls from the 0.2 lift under the recovered physics.

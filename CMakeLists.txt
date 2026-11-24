@@ -258,6 +258,17 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME time-trial-hud COMMAND mcr_time_trial_hud_tests)
 
+    add_executable(mcr_destruction_effect_tests
+      tests/destruction_effect_test.cpp)
+    target_link_libraries(mcr_destruction_effect_tests
+      PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_destruction_effect_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_destruction_effect_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME destruction-effect COMMAND mcr_destruction_effect_tests)
+
     add_executable(mcr_time_trial_session_tests
       tests/time_trial_session_test.cpp)
     target_link_libraries(mcr_time_trial_session_tests

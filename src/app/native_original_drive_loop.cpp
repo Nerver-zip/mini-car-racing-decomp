@@ -427,6 +427,12 @@ int run_native_original_drive_loop(
                         hud_shadow_state.pos_x = state.pos_x;
                         hud_shadow_state.pos_y = state.pos_y;
                         hud_shadow_state.pos_z = state.pos_z;
+                        // Keep the shadow session's impact velocity current:
+                        // its destroyed pass captures these fields to seed the
+                        // deterministic presentation particle burst.
+                        hud_shadow_state.vel_x = state.vel_x;
+                        hud_shadow_state.vel_y = state.vel_y;
+                        hud_shadow_state.vel_z = state.vel_z;
                         hud_shadow_state.forward_x = state.forward_x;
                         hud_shadow_state.forward_y = state.forward_y;
                         hud_shadow_state.forward_z = state.forward_z;

@@ -103,11 +103,141 @@ parse_asphalt_duell_destruction_meshes(
             face.blue =
                 std::to_integer<std::uint8_t>(executable[offset + 0x1cU]);
             face.corner_count = corner_count;
+            face.texture_selector =
+                std::to_integer<std::uint8_t>(executable[offset + 0x20U]);
             mesh.faces[i] = face;
         }
     }
 
     return meshes;
+}
+
+AsphaltDuellDestructionTextureParseResult
+parse_asphalt_duell_destruction_texture(
+    std::span<const std::byte> executable) noexcept {
+    constexpr auto image_base = asphalt_duell_destruction_image_base;
+    const auto descriptor_offset =
+        asphalt_duell_destruction_texture_descriptor_va - image_base;
+    const auto palette_offset =
+        asphalt_duell_destruction_palette_va - image_base;
+    const auto samples_offset =
+        asphalt_duell_destruction_texture_samples_va - image_base;
+    constexpr auto sample_count =
+        static_cast<std::size_t>(asphalt_duell_destruction_texture_width) *
+        asphalt_duell_destruction_texture_height;
+
+    if (!fits(executable, descriptor_offset, 16U) ||
+        !fits(executable, palette_offset,
+              asphalt_duell_destruction_palette_count * 4U) ||
+        !fits(executable, samples_offset, sample_count)) {
+        return AsphaltDuellDestructionMeshError{
+            AsphaltDuellDestructionMeshErrorCode::
+                destruction_texture_region_too_small,
+            asphalt_duell_destruction_mesh_count, 0U};
+    }
+
+    const auto width_exponent = read_u32_le(executable, descriptor_offset);
+    const auto height_exponent =
+        read_u32_le(executable, descriptor_offset + 4U);
+    const auto opaque_word = read_u32_le(executable, descriptor_offset + 8U);
+    const auto palette_count = read_u32_le(executable, descriptor_offset + 12U);
+    if (width_exponent != 6U || height_exponent != 5U ||
+        opaque_word != asphalt_duell_destruction_texture_opaque_word ||
+        palette_count != asphalt_duell_destruction_palette_count) {
+        return AsphaltDuellDestructionMeshError{
+            AsphaltDuellDestructionMeshErrorCode::
+                invalid_destruction_texture_descriptor,
+            asphalt_duell_destruction_mesh_count, 0U};
+    }
+
+    AsphaltDuellDestructionTexture texture;
+    texture.width = asphalt_duell_destruction_texture_width;
+    texture.height = asphalt_duell_destruction_texture_height;
+    texture.opaque_word = opaque_word;
+    texture.palette_words.reserve(asphalt_duell_destruction_palette_count);
+    for (std::size_t i = 0U; i < asphalt_duell_destruction_palette_count;
+         ++i) {
+        texture.palette_words.push_back(read_u32_le(executable,
+                                                    palette_offset + i * 4U));
+    }
+    texture.sample_bytes.reserve(sample_count);
+    for (std::size_t i = 0U; i < sample_count; ++i) {
+        const auto sample =
+            std::to_integer<std::uint8_t>(executable[samples_offset + i]);
+        if (sample >= palette_count) {
+            return AsphaltDuellDestructionMeshError{
+                AsphaltDuellDestructionMeshErrorCode::
+                    destruction_texture_palette_index_out_of_range,
+                asphalt_duell_destruction_mesh_count, i};
+        }
+        texture.sample_bytes.push_back(sample);
+    }
+    return texture;
+}
+
+AsphaltDuellDestructionTextureParseResult
+parse_asphalt_duell_destruction_sphere_texture(
+    std::span<const std::byte> executable) noexcept {
+    constexpr auto image_base = asphalt_duell_destruction_image_base;
+    const auto descriptor_offset =
+        asphalt_duell_destruction_sphere_texture_descriptor_va - image_base;
+    const auto palette_offset =
+        asphalt_duell_destruction_sphere_palette_va - image_base;
+    const auto samples_offset =
+        asphalt_duell_destruction_sphere_texture_samples_va - image_base;
+    constexpr auto sample_count = static_cast<std::size_t>(
+        asphalt_duell_destruction_sphere_texture_width) *
+        asphalt_duell_destruction_sphere_texture_height;
+
+    if (!fits(executable, descriptor_offset, 16U) ||
+        !fits(executable, palette_offset,
+              asphalt_duell_destruction_sphere_palette_count * 4U) ||
+        !fits(executable, samples_offset, sample_count)) {
+        return AsphaltDuellDestructionMeshError{
+            AsphaltDuellDestructionMeshErrorCode::
+                destruction_texture_region_too_small,
+            asphalt_duell_destruction_mesh_count, 0U};
+    }
+
+    const auto width_exponent = read_u32_le(executable, descriptor_offset);
+    const auto height_exponent =
+        read_u32_le(executable, descriptor_offset + 4U);
+    const auto opaque_word = read_u32_le(executable, descriptor_offset + 8U);
+    const auto palette_count =
+        read_u32_le(executable, descriptor_offset + 12U);
+    if (width_exponent != 6U || height_exponent != 4U ||
+        opaque_word != asphalt_duell_destruction_sphere_texture_opaque_word ||
+        palette_count != asphalt_duell_destruction_sphere_palette_count) {
+        return AsphaltDuellDestructionMeshError{
+            AsphaltDuellDestructionMeshErrorCode::
+                invalid_destruction_texture_descriptor,
+            asphalt_duell_destruction_mesh_count, 0U};
+    }
+
+    AsphaltDuellDestructionTexture texture;
+    texture.width = asphalt_duell_destruction_sphere_texture_width;
+    texture.height = asphalt_duell_destruction_sphere_texture_height;
+    texture.opaque_word = opaque_word;
+    texture.palette_words.reserve(
+        asphalt_duell_destruction_sphere_palette_count);
+    for (std::size_t i = 0U;
+         i < asphalt_duell_destruction_sphere_palette_count; ++i) {
+        texture.palette_words.push_back(
+            read_u32_le(executable, palette_offset + i * 4U));
+    }
+    texture.sample_bytes.reserve(sample_count);
+    for (std::size_t i = 0U; i < sample_count; ++i) {
+        const auto sample = std::to_integer<std::uint8_t>(
+            executable[samples_offset + i]);
+        if (sample >= palette_count) {
+            return AsphaltDuellDestructionMeshError{
+                AsphaltDuellDestructionMeshErrorCode::
+                    destruction_texture_palette_index_out_of_range,
+                asphalt_duell_destruction_mesh_count, i};
+        }
+        texture.sample_bytes.push_back(sample);
+    }
+    return texture;
 }
 
 } // namespace mcr::formats

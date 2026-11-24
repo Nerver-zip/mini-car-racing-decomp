@@ -35,6 +35,14 @@ REGIONS = {
     "status_strip": (0, 460, 640, 480),
     "status_health": (150, 455, 220, 480),
     "background": (170, 110, 470, 440),
+    # Goal-specific presentation ROIs are intentionally broad enough to cover
+    # the full moving wreckage and the arrow's fitted anchor over the sampled
+    # transitions. They are reported alongside full-frame and HUD regions.
+    "destruction_effect": (245, 145, 405, 305),
+    "destruction_fireball": (275, 180, 375, 275),
+    "destruction_debris_above": (270, 145, 405, 205),
+    "destruction_debris_right": (340, 170, 405, 280),
+    "hidden_vehicle_arrow": (270, 195, 390, 250),
 }
 
 
@@ -69,6 +77,8 @@ def main() -> int:
     parser.add_argument("--original-run", required=True, type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
     parser.add_argument("--ticks", default="")
+    parser.add_argument("--viewer-path", type=Path,
+                        help="Native viewer executable (defaults to the dev preset)")
     parser.add_argument("--course", type=int, default=0)
     parser.add_argument("--model", type=int, default=2)
     parser.add_argument("--variant", type=int, default=8)
@@ -77,6 +87,8 @@ def main() -> int:
                         help="Countdown stage of the original trace's first record "
                              "(0 for allow_false_start runs, 3 for green-start traces)")
     parser.add_argument("--max-ticks", type=int, default=8)
+    parser.add_argument("--no-triptychs", action="store_true",
+                        help="Compute frame metrics without writing 3x-size triptychs")
     args = parser.parse_args()
 
     run_dir = args.original_run.resolve()
@@ -124,13 +136,15 @@ def main() -> int:
         model=args.model,
         variant=args.variant,
         capture_ticks=native_ticks,
+        viewer_path=args.viewer_path,
         viewer_size=(640, 480),
         extra_viewer_args=extra,
     )
 
     frames = []
     triptych_dir = out_dir / "triptychs"
-    triptych_dir.mkdir(exist_ok=True)
+    if not args.no_triptychs:
+        triptych_dir.mkdir(exist_ok=True)
     for original_tick in ticks:
         original_ppm = frames_dir / f"frame_full_{original_tick:06d}.ppm"
         if not original_ppm.is_file():
@@ -149,8 +163,9 @@ def main() -> int:
             name: _region_metrics(original, native, box)
             for name, box in REGIONS.items()
         }
-        _write_triptych(original, native,
-                        triptych_dir / f"triptych_{original_tick:06d}.png")
+        if not args.no_triptychs:
+            _write_triptych(original, native,
+                            triptych_dir / f"triptych_{original_tick:06d}.png")
         frames.append({
             "original_tick": original_tick,
             "native_tick": original_tick + 1,
@@ -169,6 +184,8 @@ def main() -> int:
         "course": args.course,
         "model": args.model,
         "variant": args.variant,
+        "viewer_path": str(args.viewer_path.resolve())
+            if args.viewer_path is not None else None,
         "best_time_centis": args.best_time_centis,
         "native_mode": result.mode,
         "frames": frames,

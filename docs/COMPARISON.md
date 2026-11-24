@@ -330,22 +330,41 @@ Observed and reconstructed:
   for false start, fatal damage and off-map falls. The fireball is the real
   25-frame `BM15` sprite bank in DAT resource 357, selected by the type-1
   record's frame byte; the frame-fitted overlay is only the missing-bank
-  fallback.
-- Hidden-vehicle arrow: chevron drawn only when every row of the projected
-  body span lies in a non-empty hidden visibility run. The earlier centre-point
-  condition produced false positives on course 10; the strict condition
-  produces no arrow on the 6,450-tick bridge replay, matching the original
-  full frames (background MAE 0.18..0.26 and identical bright-yellow pixel
-  sets at the sampled occlusion windows). The positive case (fully hidden car)
-  is still only the owner's screenshot. The minimap vehicle marker is an exact
-  21-pixel sprite (identical original/native shade codes and bbox at the start
-  and finish; heading-independent over yaw 0.78..3.03).
+  fallback. A dense 125-tick A1 comparison at original ticks 137..369
+  (native ticks +1) now includes default wreckage. Corrected component
+  flat-face inputs match runtime face records and reduce mean effect-ROI MAE
+  from `0.5508` to `0.1935`, debris-above from `1.2540` to `0.3150`, and
+  debris-right from `1.3670` to `0.1704`. Object 13's captured local vertices
+  also match after the loader translation is applied before signed recentering.
+  This is a bounded visual match; small late textured-face and edge differences
+  remain around ticks 231..238.
+- Hidden-vehicle arrow: original scene dumps show a quad and triangle drawn at
+  course-0 tick 1595 and in course-10 transition windows 570..592 and
+  3100..3120; the course-10 middle window 1070..1210 remains negative. The
+  marker tip follows the projected heading; the current arrow is not inverted.
+  Native drawing fills the measured polygons and holds the last pose while
+  alpha fades. A fresh course-0 comparison covers 57 full frames at ticks
+  1499..1831 (native tick +1): arrow-region mean MAE is 1.1158 and the original
+  and native `view` flags agree at all 57 samples; yellow-mask IoU is
+  0.817..0.818 at four active poses. Across four course-10 transition frames
+  (570, 580, 590, 600, native tick +1), the 120x55 arrow-region MAE is 0.997
+  versus 1.004 with the old mask. A separate one-tick 44-frame course-0
+  transition comparison (1577..1595 and 1721..1745) has arrow ROI mean MAE
+  `1.2031`, with original/native `view` and alpha matching 44/44. A 23-frame
+  course-10 state sample spanning 500..640, 1070..1210 and 3050..3110 matches
+  `view` and alpha 23/23. These samples do not establish full-window parity;
+  the exact original visibility condition, internal pivot and fill edge rule
+  remain open. The minimap vehicle marker is an exact 21-pixel sprite
+  (identical original/native shade codes and bbox at the start and finish;
+  heading-independent over yaw 0.78..3.03).
 
 Verification boundary: region metrics and triptychs are reproducible
 (`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.177..0.242
 (background 0.12..0.29; the HUD sprite/minimap edge-blend fix moved it from
-0.90..0.99), dense destruction 0.952..1.885 (background/effect
-2.50..5.39), the course-10 bridge 0.192..0.250 (background 0.18..0.26), and the
+0.90..0.99), current dense destruction mean full/effect MAE is `0.3332/0.1935`
+(debris-above/right `0.3150/0.1704` on the same 125 ticks; full-frame values
+include the out-of-scope native-only false-start banner), the course-10 bridge
+0.192..0.250 (background 0.18..0.26), and the
 course-0 one-lap finish 0.248..0.251 (background 0.15..0.17; final HUD
 `LAP 1`, best `00:39:75`, running `00:26:91`), and the course-4 ramp/booster
 jump 0.171..0.757 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start traces (bridge and
@@ -364,11 +383,16 @@ decoded at runtime from the pinned executable; the opt-in
 fireball bank from DAT resource 357: exact-tick full-frame MAE 0.737..1.040
 (background/effect 1.83..2.77), better than the former fitted overlay
 (0.952..1.885 / 2.50..5.39) at every sampled tick. Frames 4 and 16 reproduce
-the single- and double-blob phases. The small yellow debris panels around the
-plume remain approximate.
+the single- and double-blob phases. The corrected per-object debris matrices
+reproduce the captured object-7 transform output at tick 146. The earlier
+59-frame all-object comparison (full/effect MAE 0.9543/7.0285 versus
+0.8226/5.5198 for fireball-only) predates the replay-shadow velocity handoff
+and is superseded for particle placement. In the matched 125-frame run,
+flat-face color correction reduces the effect/debris ROIs as described above;
+small late fragment faces and edges still differ.
 The status-strip dither phase (D-11), intermediate health colours (D-12),
-minimap/marker edges and the arrow's
-positive-case geometry remain approximate. The original replay trace does not
+minimap/marker edges, arrow fill/edge blending, the exact arrow visibility gate
+and internal pivot remain approximate. The original replay trace does not
 carry the countdown phase, so lamp/timer comparisons require an
 `allow_false_start` capture that starts at tick 0.
 

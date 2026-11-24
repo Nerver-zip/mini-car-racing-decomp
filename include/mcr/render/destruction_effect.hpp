@@ -1,0 +1,425 @@
+#pragma once
+
+#include <array>
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <numbers>
+#include <optional>
+#include <span>
+
+namespace mcr::render {
+
+// FUN_004176d0 applies the loaded body's integer translation before
+// FUN_004179d0 recenters a component mesh with signed IDIV semantics. Preserve
+// that order: translating after recenter can move odd, negative bounds by one
+// unit (the A1 group-3 fragment spans raw Y -149..126 with translation +138).
+[[nodiscard]] inline std::int32_t
+destruction_recenter_coordinate_after_input_translation(
+    std::int32_t coordinate, std::int32_t minimum, std::int32_t maximum,
+    std::int32_t pre_center_translation) noexcept {
+    const auto translated_minimum =
+        static_cast<std::int64_t>(minimum) + pre_center_translation;
+    const auto translated_maximum =
+        static_cast<std::int64_t>(maximum) + pre_center_translation;
+    const auto center = (translated_minimum + translated_maximum) / 2;
+    return static_cast<std::int32_t>(
+        static_cast<std::int64_t>(coordinate) + pre_center_translation -
+        center);
+}
+
+// FUN_00413e40 stores each face depth as the signed integer average of the
+// projected vertex depths. Triangles use IDIV by 3 (truncate toward zero);
+// quads add (sum >> 31) & 3 before SAR 2 to produce the corresponding
+// truncate-toward-zero average. The additions wrap as x86 32-bit arithmetic.
+[[nodiscard]] inline std::int32_t destruction_face_depth_average(
+    const std::array<std::int32_t, 4U>& depths,
+    std::uint8_t corner_count) noexcept {
+    if (corner_count != 3U && corner_count != 4U) return 0;
+    std::uint32_t sum_bits = 0U;
+    for (std::size_t corner = 0U; corner < corner_count; ++corner) {
+        sum_bits += std::bit_cast<std::uint32_t>(depths[corner]);
+    }
+    const auto sum = std::bit_cast<std::int32_t>(sum_bits);
+    if (corner_count == 3U) return sum / 3;
+
+    const auto bias = sum < 0 ? 3U : 0U;
+    const auto biased = std::bit_cast<std::int32_t>(sum_bits + bias);
+    auto shifted_bits = std::bit_cast<std::uint32_t>(biased) >> 2U;
+    if (biased < 0) shifted_bits |= 0xc0000000U;
+    return std::bit_cast<std::int32_t>(shifted_bits);
+}
+
+// FUN_004155b0 at RVA 0x155b0 forms an x87 cross product from signed source
+// coordinates, stores the three components as binary32, normalizes them,
+// scales by the executable's 128.0f at VA 0x45c610, adds 0.5f at 0x45c1c0,
+// then calls FUN_00451f30 (RVA 0x51f30), whose FISTP conversion truncates
+// toward zero. This reproduces the runtime normals dumped from objects 7..13
+// at tick 170 of the pinned A1 destruction capture.
+[[nodiscard]] inline std::array<std::int8_t, 3U>
+destruction_mesh_face_normal(std::array<std::int32_t, 3U> a,
+                             std::array<std::int32_t, 3U> b,
+                             std::array<std::int32_t, 3U> c) noexcept {
+    const std::array<std::int64_t, 3U> first{
+        static_cast<std::int64_t>(b[0U]) - a[0U],
+        static_cast<std::int64_t>(b[1U]) - a[1U],
+        static_cast<std::int64_t>(b[2U]) - a[2U]};
+    const std::array<std::int64_t, 3U> second{
+        static_cast<std::int64_t>(c[0U]) - a[0U],
+        static_cast<std::int64_t>(c[1U]) - a[1U],
+        static_cast<std::int64_t>(c[2U]) - a[2U]};
+    const std::array<float, 3U> cross{
+        static_cast<float>(first[1U] * second[2U] -
+                           first[2U] * second[1U]),
+        static_cast<float>(first[2U] * second[0U] -
+                           first[0U] * second[2U]),
+        static_cast<float>(first[0U] * second[1U] -
+                           first[1U] * second[0U])};
+    const double length = std::sqrt(
+        static_cast<double>(cross[0U]) * cross[0U] +
+        static_cast<double>(cross[1U]) * cross[1U] +
+        static_cast<double>(cross[2U]) * cross[2U]);
+    if (!std::isfinite(length) || length == 0.0) {
+        return {-127, -127, -127};
+    }
+
+    std::array<std::int8_t, 3U> result{};
+    for (std::size_t axis = 0U; axis < result.size(); ++axis) {
+        const double scaled = static_cast<double>(cross[axis]) / length *
+                                  128.0 +
+                              0.5;
+        const auto truncated = static_cast<std::int32_t>(std::trunc(scaled));
+        result[axis] = static_cast<std::int8_t>(
+            std::clamp(truncated, -127, 127));
+    }
+    return result;
+}
+
+// One source slot from FUN_00410460's 14-entry burst. Values are stored as
+// floats because the original particle manager keeps them as IEEE-754 singles.
+struct DestructionParticle {
+    float x{};
+    float y{};
+    float z{};
+    float vx{};
+    float vy{};
+    float vz{};
+    float angle_x{};
+    float angle_y{};
+    float angle_z{};
+    float omega_x{};
+    float omega_y{};
+    float omega_z{};
+    std::uint16_t object_index{};
+    bool active{};
+    std::uint8_t layer{};
+};
+
+struct DestructionSpawnState {
+    float x{};
+    float y{};
+    float z{};
+    float vx{};
+    float vy{};
+    float vz{};
+    std::uint8_t layer{};
+};
+
+// The type-1 destruction sprite advances one BM15 frame every four manager
+// ticks. The original record stops when that frame index reaches the bank's
+// frame count; holding the last frame leaves a false fireball through respawn.
+[[nodiscard]] inline std::optional<std::size_t>
+destruction_fireball_frame_index(int explosion_age,
+                                 std::size_t frame_count) noexcept {
+    if (explosion_age < 0 || frame_count == 0U) return std::nullopt;
+    const auto frame_index =
+        (static_cast<std::int64_t>(explosion_age) + 1) / 4;
+    if (static_cast<std::uint64_t>(frame_index) >= frame_count) {
+        return std::nullopt;
+    }
+    return static_cast<std::size_t>(frame_index);
+}
+
+// In the canonical A1 run, original type-1 sprite dumps at ticks 144..242
+// resolve all 99 sampled BM15 frames to screen anchor (319,230). The native
+// fireball projection resolves to (328,227), so apply this measured correction
+// only to that captured scene.
+[[nodiscard]] constexpr std::array<int, 2U>
+canonical_a1_fireball_screen_anchor(int projected_x,
+                                    int projected_y) noexcept {
+    return {projected_x - 9, projected_y + 3};
+}
+
+// The original scene dumps report already-quantized RGB565 face components
+// (25,51,6) for vehicle fragment objects 11..13 across 125 A1 samples. Expand
+// them to RGB888 for expand_native_face_color(), which performs that
+// quantization itself. At levels 31 and 28 the pinned renderer stores flat
+// colors 0xc625 and 0xad85, matching the runtime face records.
+inline constexpr std::array<std::uint8_t, 3U>
+    canonical_a1_component_flat_rgb888{{25U << 3U, 51U << 2U, 6U << 3U}};
+
+// Observed order for the canonical A1 / model-row-2 / variant-8 mesh table.
+// The 14-slot ring is pretyped by FUN_004102a0/FUN_00424a70; nine slots are
+// active for the captured seed-0 destruction. The table is tied to the runtime
+// scene dump at original tick 146 rather than generalized to other vehicles.
+inline constexpr std::array<std::uint16_t, 9U>
+    canonical_destruction_object_order{{7U, 8U, 9U, 9U, 10U, 10U, 11U, 12U,
+                                        13U}};
+
+// FUN_00413e40 checks the separate object +0x4c per-face flag array only after
+// the transformed normal dot is negative. A set high-nibble bit reverses that
+// dot and marks the face for the flat-color path. In the dense A1 runtime
+// dumps, objects 7..10 have zero flags while copied car fragments 11..13 carry
+// 0xf0 for every face. This byte is not the texture selector at runtime face
+// +0x2c.
+[[nodiscard]] constexpr bool destruction_face_two_sided(
+    std::uint8_t face_flags) noexcept {
+    return (face_flags & 0xf0U) != 0U;
+}
+
+[[nodiscard]] constexpr bool destruction_face_backface_exception(
+    std::int64_t oriented_normal_dot, std::uint8_t face_flags) noexcept {
+    return oriented_normal_dot < 0 &&
+           destruction_face_two_sided(face_flags);
+}
+
+// At 0x414008..0x41401a, FUN_00413e40 takes the flat-color path when the
+// signed face texture selector is negative or the flagged-backface marker is
+// set. A decoded selector below 0x80 is signed-nonnegative.
+[[nodiscard]] constexpr bool destruction_face_uses_texture(
+    std::uint8_t texture_selector,
+    bool flagged_backface) noexcept {
+    return texture_selector < 0x80U && !flagged_backface;
+}
+
+// FUN_004137a0 selects 0x6 when a type-0 record's layer byte is zero and 0x4
+// for nonzero layers before FUN_004142e0 tests the visibility span code.
+[[nodiscard]] constexpr std::uint16_t destruction_visibility_mask(
+    std::uint8_t layer) noexcept {
+    return layer == 0U ? 0x0006U : 0x0004U;
+}
+
+// FUN_004148e0 selects one of the two precomputed flat colors with run bit 0.
+// FUN_004142e0 uses the same bit to choose its fixed level-10 shadow table.
+[[nodiscard]] constexpr bool destruction_visibility_run_shadowed(
+    std::uint16_t run_code) noexcept {
+    return (run_code & 0x0001U) != 0U;
+}
+
+[[nodiscard]] constexpr std::uint8_t destruction_texture_face_level(
+    std::uint8_t lit_level, std::uint16_t run_code) noexcept {
+    return destruction_visibility_run_shadowed(run_code) ? 10U : lit_level;
+}
+
+[[nodiscard]] inline std::uint16_t next_destruction_random(
+    std::uint32_t& state) noexcept {
+    state = state * 0x000343fdU + 0x00269ec3U;
+    return static_cast<std::uint16_t>((state >> 16U) & 0x7fffU);
+}
+
+// FUN_00410460 at 0x41048e..0x4105ef. The active gate is one RNG draw per
+// slot, with the last three slots forced active if fewer than three remain.
+// An active slot consumes six further draws for direction and spin. Its
+// angular rates are already divided by the observed 120 Hz manager rate.
+inline std::size_t spawn_canonical_destruction_burst(
+    std::array<DestructionParticle, 14U>& particles,
+    std::uint32_t& random_state,
+    DestructionSpawnState spawn) noexcept {
+    constexpr float angle_x_scale = 0.00019175343913957477F;
+    constexpr float angle_y_scale = 0.000023969179892446846F;
+    constexpr float radius_scale = 0.000010681477760954294F;
+    constexpr float radius_bias = 0.55F;
+    constexpr float omega_x_scale = 0.0004793835978489369F;
+    constexpr float omega_y_scale = 0.00014381507935468107F;
+    constexpr float omega_z_scale = 0.00009587671956978738F;
+    constexpr float omega_x_bias = 1.5F;
+    constexpr float other_omega_bias = 0.1F;
+    constexpr float updates_per_second = 120.0F;
+    constexpr float pi_over_two = 1.57079637050628662109375F;
+
+    particles = {};
+    std::size_t active_count = 0U;
+    for (std::size_t slot = 0U; slot < particles.size(); ++slot) {
+        const auto gate = next_destruction_random(random_state);
+        const auto remaining = particles.size() - slot;
+        if (gate <= 0x3fffU && remaining >= 3U) continue;
+        const float angle_x =
+            static_cast<float>(next_destruction_random(random_state)) *
+            angle_x_scale;
+        const float angle_y = pi_over_two -
+            static_cast<float>(next_destruction_random(random_state)) *
+            angle_y_scale;
+        const float radius =
+            static_cast<float>(next_destruction_random(random_state)) *
+                radius_scale +
+            radius_bias;
+        const float sin_y = std::sin(angle_y);
+        const float cos_y = std::cos(angle_y);
+        const float sin_x = std::sin(angle_x);
+        const float cos_x = std::cos(angle_x);
+
+        const float vx = spawn.vx * 0.25F + cos_y * cos_x * radius;
+        const float vy = spawn.vy * 0.25F + cos_y * sin_x * radius;
+        const float vz = spawn.vz * 0.25F + sin_y * radius;
+        const float omega_x =
+            (static_cast<float>(next_destruction_random(random_state)) *
+                 omega_x_scale +
+             omega_x_bias) /
+            updates_per_second;
+        const float omega_y =
+            (static_cast<float>(next_destruction_random(random_state)) *
+                 omega_y_scale +
+             other_omega_bias) /
+            updates_per_second;
+        const float omega_z =
+            (static_cast<float>(next_destruction_random(random_state)) *
+                 omega_z_scale +
+             other_omega_bias) /
+            updates_per_second;
+        if (active_count < canonical_destruction_object_order.size()) {
+            auto& particle = particles[slot];
+            particle.x = spawn.x;
+            particle.y = spawn.y;
+            particle.z = spawn.z;
+            particle.vx = vx;
+            particle.vy = vy;
+            particle.vz = vz;
+            particle.omega_x = omega_x;
+            particle.omega_y = omega_y;
+            particle.omega_z = omega_z;
+            particle.object_index =
+                canonical_destruction_object_order[active_count];
+            particle.active = true;
+            particle.layer = spawn.layer;
+        }
+        ++active_count;
+    }
+    return active_count;
+}
+
+// FUN_004103a0 calls FUN_00410620 for each active slot. At 0x410642..0x410645
+// the original updates vertical velocity before applying it to Z; X/Y use
+// their unchanged velocities. The manager rate at +0x1a94 is 120 and the
+// observed gravity-field product is 1.5. FUN_004106a0 retires a particle
+// after it falls more than 0.1 below the local ground height.
+inline void advance_destruction_particle(
+    DestructionParticle& particle, float ground_z) noexcept {
+    if (!particle.active) return;
+    constexpr float updates_per_second = 120.0F;
+    constexpr float gravity = 1.5F;
+    particle.vz -= gravity / updates_per_second;
+    particle.x += particle.vx / updates_per_second;
+    particle.y += particle.vy / updates_per_second;
+    particle.z += particle.vz / updates_per_second;
+    particle.angle_x += particle.omega_x;
+    particle.angle_y += particle.omega_y;
+    particle.angle_z += particle.omega_z;
+    if (particle.z < ground_z - 0.1F) particle.active = false;
+}
+
+[[nodiscard]] inline std::array<std::int16_t, 3U>
+destruction_record_angles(const DestructionParticle& particle) noexcept {
+    // FUN_004106e0 multiplies the x87 value by the binary32 constant at
+    // 0x45c5e4 (10430.3623046875f), not by an ideal 65536/(2*pi). Both
+    // operands below are promoted from their original float values before
+    // arithmetic, matching the writer's x87 extended-precision intermediates.
+    constexpr double units_per_radian = 10430.3623046875;
+    constexpr float pi_over_two = 1.57079637050628662109375F;
+    const auto to_short = [=](double angle) {
+        // FUN_00416e60 consumes the record's signed angle words directly;
+        // the writer truncates the float-to-integer conversion toward zero.
+        const auto quantized = static_cast<std::int32_t>(
+            angle * units_per_radian);
+        return static_cast<std::int16_t>(static_cast<std::uint16_t>(quantized));
+    };
+    return {to_short(static_cast<double>(particle.angle_x) -
+                      static_cast<double>(pi_over_two)),
+            to_short(static_cast<double>(particle.angle_y)),
+            to_short(static_cast<double>(particle.angle_z))};
+}
+
+// FUN_00416e60 (RVA 0x16e60) composes each particle rotation with the
+// registered object's +0x184 base matrix. In the pinned A1 destruction
+// capture (AsphaltDuell.exe SHA-256
+// 75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af),
+// objects 7, 8 and 9 have distinct fixed matrices; objects 10..13 share the
+// captured A1 reference matrix. These values were stable across all 125
+// scene_objects snapshots from ticks 137..369. The caller supplies the
+// object-10..13 matrix so the helper stays scoped to that captured view.
+[[nodiscard]] inline std::array<float, 16U>
+destruction_object_base_view_matrix(
+    std::span<const float, 16U> object_10_base_matrix,
+    std::uint16_t object_index) noexcept {
+    constexpr std::array<std::uint32_t, 16U> object_7_bits{{
+        0x41eef20eU, 0x41eef20eU, 0x00000000U, 0x00000000U,
+        0xc0931a80U, 0x40931a80U, 0x418ee4b7U, 0x00000000U,
+        0x4160890cU, 0xc160890cU, 0x40e726a2U, 0x00000000U,
+        0x00000000U, 0x00000000U, 0x00000000U, 0x3f800000U,
+    }};
+    constexpr std::array<std::uint32_t, 16U> object_8_9_bits{{
+        0x42471f0cU, 0x42471f0cU, 0x00000000U, 0x00000000U,
+        0xc0f52c2cU, 0x40f52c2cU, 0x41ee27dcU, 0x00000000U,
+        0x41bb1cdfU, 0xc1bb1cdfU, 0x4140a031U, 0x00000000U,
+        0x00000000U, 0x00000000U, 0x00000000U, 0x3f800000U,
+    }};
+    const auto from_bits = [](const auto& bits) {
+        std::array<float, 16U> matrix{};
+        for (std::size_t index = 0U; index < matrix.size(); ++index) {
+            matrix[index] = std::bit_cast<float>(bits[index]);
+        }
+        return matrix;
+    };
+    if (object_index == 7U) return from_bits(object_7_bits);
+    if (object_index == 8U || object_index == 9U) {
+        return from_bits(object_8_9_bits);
+    }
+    std::array<float, 16U> matrix{};
+    std::copy(object_10_base_matrix.begin(), object_10_base_matrix.end(),
+              matrix.begin());
+    return matrix;
+}
+
+// FUN_00416e60: Rz(x) * Rx(y) * Ry(z), then the object's base view matrix.
+// This is the transform used by the object software renderer; source mesh
+// coordinates are projected with row dot products / 256.
+[[nodiscard]] inline std::array<double, 16U>
+destruction_mesh_instance_matrix(std::span<const float, 16U> main_matrix,
+                                 double object_scale,
+                                 std::array<std::int16_t, 3U> angles) noexcept {
+    const auto radians = [](std::int16_t angle) {
+        return static_cast<double>(angle) *
+               (2.0 * std::numbers::pi / 65536.0);
+    };
+    const double x = radians(angles[0U]);
+    const double y = radians(angles[1U]);
+    const double z = radians(angles[2U]);
+    const double cx = std::cos(x), sx = std::sin(x);
+    const double cy = std::cos(y), sy = std::sin(y);
+    const double cz = std::cos(z), sz = std::sin(z);
+
+    // Explicit row-major Rz(x) * Rx(y) * Ry(z), matching the recovered axis
+    // call order in FUN_00416e60 and the captured object-7 matrix at tick 146.
+    const std::array<double, 9U> rotation{{
+        cx * cz - sx * sy * sz, -sx * cy, cx * sz + sx * sy * cz,
+        sx * cz + cx * sy * sz, cx * cy, sx * sz - cx * sy * cz,
+        -cy * sz, sy, cy * cz,
+    }};
+    std::array<double, 16U> result{};
+    for (std::size_t row = 0U; row < 3U; ++row) {
+        for (std::size_t column = 0U; column < 3U; ++column) {
+            double value = 0.0;
+            for (std::size_t inner = 0U; inner < 3U; ++inner) {
+                value += static_cast<double>(main_matrix[row * 4U + inner]) *
+                         rotation[inner * 3U + column];
+            }
+            result[row * 4U + column] = object_scale * value;
+        }
+        result[row * 4U + 3U] = main_matrix[row * 4U + 3U];
+    }
+    result[15U] = 1.0;
+    return result;
+}
+
+} // namespace mcr::render

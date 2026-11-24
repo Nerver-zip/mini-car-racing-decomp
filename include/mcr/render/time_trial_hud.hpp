@@ -8,7 +8,11 @@
 #include <cstddef>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <optional>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
 #include <vector>
 
 namespace mcr::render {
@@ -431,49 +435,205 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
 
 namespace mcr::render {
 
-// Hidden-vehicle direction indicator (owner-supplied course-10 bridge frame):
-// a yellow chevron drawn at the projected vehicle position when the body is
-// occluded by world geometry, pointing along the projected heading. The
-// chevron geometry below is fitted to that screenshot (about 30 x 14 px); the
-// occlusion condition itself is evidence-backed (see the visibility runs).
-inline void hud_draw_hidden_vehicle_arrow(std::vector<std::uint16_t>& pixels,
-                                          std::size_t width, std::size_t height,
-                                          double cx, double cy, double angle) {
-    // Chevron in local space: tip at (-14, 0), tail corners at (10, +/-7).
-    static constexpr int kPoints = 5;
-    const double local_x[kPoints] = {-14.0, 10.0, 4.0, 10.0, -14.0};
-    const double local_y[kPoints] = {0.0, -8.0, 0.0, 8.0, 0.0};
-    std::array<std::array<double, 2U>, kPoints> pts{};
+// The hidden-vehicle marker is drawn after the vehicle body pass. These two
+// local polygons are measured from the original scene dump at course-0 tick
+// 1595 and stored in that frame's projected heading.
+inline constexpr double hidden_vehicle_arrow_reference_heading = -2.81232344;
+
+// A six-pose course-10 screen-space fit gives this effective correction from
+// the native projected-body anchor. It is not a recovered internal 3D pivot;
+// applying it leaves the course-0 reference pose unchanged.
+inline constexpr double hidden_vehicle_arrow_pivot_x = 0.0;
+inline constexpr double hidden_vehicle_arrow_pivot_y = -7.0;
+
+struct HiddenVehicleArrowPoint {
+    double x{};
+    double y{};
+};
+
+// Local vertices reconstructed from the canonical course-0 scene dump at
+// tick 1595. Coordinates are relative to the native projected-body anchor
+// (312,220); x retains the original 16.16 fraction and y is integer screen
+// space. The original submits one four-point quad and one three-point tip.
+inline constexpr std::array<HiddenVehicleArrowPoint, 4U>
+    kHiddenVehicleArrowBody{{
+        {31.33251953125, 15.0},
+        {23.553741455078125, 17.0},
+        {-1.333465576171875, 9.0},
+        {6.4453125, 6.0},
+    }};
+inline constexpr std::array<HiddenVehicleArrowPoint, 3U>
+    kHiddenVehicleArrowTip{{
+        {-9.11224365234375, 12.0},
+        {-21.553619384765625, -1.0},
+        {14.224090576171875, 4.0},
+    }};
+
+[[nodiscard]] inline std::array<double, 2U>
+hidden_vehicle_arrow_rotation_offset(double projected_heading) noexcept {
+    const double angle = projected_heading -
+                         hidden_vehicle_arrow_reference_heading;
     const double c = std::cos(angle);
     const double s = std::sin(angle);
-    for (int i = 0; i < kPoints; ++i) {
-        pts[static_cast<std::size_t>(i)] = {
-            cx + local_x[i] * c - local_y[i] * s,
-            cy + local_x[i] * s + local_y[i] * c};
+    return {
+        (c - 1.0) * hidden_vehicle_arrow_pivot_x -
+            s * hidden_vehicle_arrow_pivot_y,
+        s * hidden_vehicle_arrow_pivot_x +
+            (c - 1.0) * hidden_vehicle_arrow_pivot_y,
+    };
+}
+
+[[nodiscard]] inline std::array<double, 2U>
+hidden_vehicle_arrow_transform_point(double center_x, double center_y,
+                                     double projected_heading,
+                                     double local_x, double local_y) noexcept {
+    const double angle = projected_heading -
+                         hidden_vehicle_arrow_reference_heading;
+    const double c = std::cos(angle);
+    const double s = std::sin(angle);
+    const auto offset =
+        hidden_vehicle_arrow_rotation_offset(projected_heading);
+    return {center_x + offset[0] + local_x * c - local_y * s,
+            center_y + offset[1] + local_x * s + local_y * c};
+}
+
+[[nodiscard]] constexpr bool hidden_vehicle_arrow_should_draw(
+    std::size_t visible_vehicle_spans,
+    bool indicator_bounds_visible,
+    bool vehicle_destroyed = false) noexcept {
+    return !vehicle_destroyed && visible_vehicle_spans == 0U &&
+           indicator_bounds_visible;
+}
+
+// FUN_004201b0 advances the original compositor opacity once per simulation
+// update using the previous render's scene-view flag. The signed sentinel is
+// retained because the hidden branch stops decrementing below -1.
+[[nodiscard]] constexpr int hidden_vehicle_arrow_next_alpha(
+    int alpha, bool previous_view_flag) noexcept {
+    if (previous_view_flag) return std::min(alpha + 4, 255);
+    return alpha > -1 ? alpha - 8 : alpha;
+}
+
+struct HiddenVehicleArrowPose {
+    double center_x{};
+    double center_y{};
+    double heading{};
+    bool valid{};
+};
+
+inline void hidden_vehicle_arrow_update_pose_cache(
+    HiddenVehicleArrowPose& cached_pose, double center_x, double center_y,
+    double heading, bool view_flag, int alpha) noexcept {
+    if (view_flag) {
+        cached_pose = {center_x, center_y, heading, true};
+    } else if (alpha <= 0) {
+        cached_pose.valid = false;
     }
-    const std::uint16_t yellow = hud_rgb565(255, 232, 0);
-    // Rasterise the two chevron arms as thick line segments.
-    const auto draw_segment = [&](std::array<double, 2U> a, std::array<double, 2U> b,
-                                  int half_width) {
-        const double dx = b[0] - a[0];
-        const double dy = b[1] - a[1];
-        const double len = std::max(1.0, std::sqrt(dx * dx + dy * dy));
-        const double nx = -dy / len;
-        const double ny = dx / len;
-        for (int o = -half_width; o <= half_width; ++o) {
-            const double ox = nx * static_cast<double>(o);
-            const double oy = ny * static_cast<double>(o);
-            const double steps = len * 2.0;
-            for (int i = 0; i <= static_cast<int>(steps); ++i) {
-                const double t = static_cast<double>(i) / steps;
-                hud_put(pixels, width, height,
-                        static_cast<long>(a[0] + dx * t + ox + 0.5),
-                        static_cast<long>(a[1] + dy * t + oy + 0.5), yellow);
+}
+
+inline constexpr std::uint16_t kHiddenVehicleArrowSourceColor = 0xffe3U;
+
+[[nodiscard]] constexpr bool hidden_vehicle_arrow_anchor_visible(
+    int x, int y, int viewport_width, int viewport_height) noexcept {
+    return x >= 0 && y >= 0 && x < viewport_width && y < viewport_height;
+}
+
+inline void hud_draw_hidden_vehicle_arrow(std::vector<std::uint16_t>& pixels,
+                                          std::size_t width, std::size_t height,
+                                          double cx, double cy,
+                                          double projected_heading) {
+    // FUN_004215c0 calls FUN_00438970 at VA 0x004218b3; that routine calls
+    // FUN_00438b40 (RVA 0x38b40) at VA 0x00438994. In the pinned build,
+    // FUN_00438b40 computes edge dx/dy with signed IDIV at 0x00438bdd,
+    // takes signed 16.16 x integers with SAR at 0x00438e20/0x00438e26, and
+    // fills [x_min, x_max) on rows [y_min, y_max). Reproduce that half-open
+    // span rule; inclusive right edges add one pixel to each scanline.
+    const auto draw_polygon = [&](const auto& local_points) {
+        using Points = std::remove_cvref_t<decltype(local_points)>;
+        struct Edge {
+            std::int32_t first_y{};
+            std::int32_t last_y{};
+            std::int32_t first_x_16{};
+            std::int32_t step_x_16{};
+        };
+        std::array<std::int32_t, std::tuple_size_v<Points>> point_x_16{};
+        std::array<std::int32_t, std::tuple_size_v<Points>> point_y{};
+        std::array<Edge, std::tuple_size_v<Points>> edges{};
+        std::size_t edge_count = 0U;
+        std::int32_t minimum_y = std::numeric_limits<std::int32_t>::max();
+        std::int32_t maximum_y = std::numeric_limits<std::int32_t>::min();
+        for (std::size_t i = 0U; i < local_points.size(); ++i) {
+            const auto transformed = hidden_vehicle_arrow_transform_point(
+                cx, cy, projected_heading, local_points[i].x,
+                local_points[i].y);
+            const auto x_fixed = [&](double value) {
+                return static_cast<std::int32_t>(
+                    std::trunc(value * 65536.0));
+            };
+            const auto y_integer = [](double value) {
+                return static_cast<std::int32_t>(std::trunc(value));
+            };
+            point_x_16[i] = x_fixed(transformed[0]);
+            point_y[i] = y_integer(transformed[1]);
+        }
+        for (std::size_t i = 0U; i < local_points.size(); ++i) {
+            const auto next = (i + 1U) % local_points.size();
+            const auto first_x = point_x_16[i];
+            const auto first_y = point_y[i];
+            const auto next_x = point_x_16[next];
+            const auto next_y = point_y[next];
+            if (first_y == next_y) continue;
+
+            const bool ascending = first_y < next_y;
+            const auto edge_first_y = ascending ? first_y : next_y;
+            const auto edge_last_y = ascending ? next_y : first_y;
+            const auto edge_first_x = ascending ? first_x : next_x;
+            const auto edge_last_x = ascending ? next_x : first_x;
+            const auto delta_y = edge_last_y - edge_first_y;
+            const auto delta_x = edge_last_x - edge_first_x;
+            edges[edge_count++] = {
+                edge_first_y, edge_last_y, edge_first_x,
+                delta_x / delta_y};
+            minimum_y = std::min(minimum_y, edge_first_y);
+            maximum_y = std::max(maximum_y, edge_last_y);
+        }
+
+        const auto fixed_to_floor = [](std::int32_t value) {
+            const std::int64_t wide = value;
+            if (wide >= 0) return wide / 65536;
+            return -((-wide + 65535) / 65536);
+        };
+        for (std::int32_t y = std::max<std::int32_t>(minimum_y, 0);
+             y < maximum_y && static_cast<std::size_t>(y) < height; ++y) {
+            std::array<std::int32_t, std::tuple_size_v<Points>> intersections{};
+            std::size_t intersection_count = 0U;
+            for (std::size_t edge_index = 0U; edge_index < edge_count;
+                 ++edge_index) {
+                const auto& edge = edges[edge_index];
+                if (y < edge.first_y || y >= edge.last_y) continue;
+                intersections[intersection_count++] =
+                    edge.first_x_16 + edge.step_x_16 *
+                        (y - edge.first_y);
+            }
+            if (intersection_count < 2U) continue;
+            std::sort(intersections.begin(),
+                      intersections.begin() +
+                          static_cast<std::ptrdiff_t>(intersection_count));
+            for (std::size_t i = 0U; i + 1U < intersection_count; i += 2U) {
+                const auto first_x = std::max<std::int64_t>(
+                    0, fixed_to_floor(intersections[i]));
+                const auto last_x = std::min<std::int64_t>(
+                    static_cast<std::int64_t>(width),
+                    fixed_to_floor(intersections[i + 1U]));
+                for (std::int64_t x = first_x; x < last_x; ++x) {
+                    hud_put(pixels, width, height, x, y,
+                            kHiddenVehicleArrowSourceColor);
+                }
             }
         }
     };
-    draw_segment(pts[0], pts[1], 2);
-    draw_segment(pts[0], pts[3], 2);
+    draw_polygon(kHiddenVehicleArrowBody);
+    draw_polygon(kHiddenVehicleArrowTip);
 }
 
 } // namespace mcr::render

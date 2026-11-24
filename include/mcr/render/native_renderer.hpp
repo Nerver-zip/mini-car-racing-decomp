@@ -83,6 +83,15 @@ public:
     void replace_background_rgb565(std::size_t width, std::size_t height,
                                    std::span<const std::uint16_t> pixels);
     void clear_background();
+    // Draw a transparent RGB565 image after the race geometry in the fitted
+    // background viewport. A zero pixel is transparent.
+    void draw_screen_overlay_rgb565(std::size_t width, std::size_t height,
+                                    std::span<const std::uint16_t> pixels);
+    // Blend a transparent RGB565 image using the original compositor's
+    // 0..256 alpha convention (its channel result is weighted by alpha / 256).
+    void draw_screen_overlay_rgb565_alpha(
+        std::size_t width, std::size_t height,
+        std::span<const std::uint16_t> pixels, std::uint16_t alpha_0_to_256);
     // Install a mode-1 projection produced from the current mesh's source
     // vertices. Apply viewport offsets/clipping before installing it.
     void replace_race_projection(const NativePickerProjection& projection,
@@ -111,6 +120,11 @@ public:
     [[nodiscard]] NativeRenderProfile render_profile();
     [[nodiscard]] std::vector<std::uint8_t> read_rgba(int& width, int& height);
     [[nodiscard]] std::size_t read_geometry_coverage_pixels(int width, int height);
+    // Number of horizontally non-empty scanline spans that survive the race
+    // visibility mask. This follows the original body's +0x2d0 visibility
+    // latch more closely than counting shaded pixel centers.
+    [[nodiscard]] std::size_t read_visible_geometry_span_count(int width,
+                                                                 int height);
     [[nodiscard]] bool native_viewport_clipping_succeeded() const noexcept;
 
 private:

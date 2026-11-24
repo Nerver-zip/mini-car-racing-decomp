@@ -16,11 +16,26 @@ namespace {
 using mcr::formats::AsphaltDuellDestructionMesh;
 using mcr::formats::AsphaltDuellDestructionMeshError;
 using mcr::formats::AsphaltDuellDestructionMeshErrorCode;
+using mcr::formats::asphalt_duell_destruction_palette_count;
 using mcr::formats::asphalt_duell_destruction_face_record_size;
 using mcr::formats::asphalt_duell_destruction_image_base;
 using mcr::formats::asphalt_duell_destruction_mesh_count;
 using mcr::formats::asphalt_duell_destruction_mesh_records;
+using mcr::formats::asphalt_duell_destruction_texture_descriptor_va;
+using mcr::formats::asphalt_duell_destruction_texture_height;
+using mcr::formats::asphalt_duell_destruction_texture_opaque_word;
+using mcr::formats::asphalt_duell_destruction_texture_samples_va;
+using mcr::formats::asphalt_duell_destruction_texture_width;
+using mcr::formats::asphalt_duell_destruction_sphere_palette_count;
+using mcr::formats::asphalt_duell_destruction_sphere_palette_va;
+using mcr::formats::asphalt_duell_destruction_sphere_texture_descriptor_va;
+using mcr::formats::asphalt_duell_destruction_sphere_texture_height;
+using mcr::formats::asphalt_duell_destruction_sphere_texture_opaque_word;
+using mcr::formats::asphalt_duell_destruction_sphere_texture_samples_va;
+using mcr::formats::asphalt_duell_destruction_sphere_texture_width;
 using mcr::formats::asphalt_duell_destruction_vertex_record_size;
+using mcr::formats::parse_asphalt_duell_destruction_texture;
+using mcr::formats::parse_asphalt_duell_destruction_sphere_texture;
 using mcr::formats::parse_asphalt_duell_destruction_meshes;
 
 constexpr int skip_code = 77;
@@ -53,7 +68,72 @@ std::size_t required_size() {
                       record.face_count *
                           asphalt_duell_destruction_face_record_size);
     }
+    size = std::max(
+        size, static_cast<std::size_t>(
+                  asphalt_duell_destruction_texture_samples_va -
+                  asphalt_duell_destruction_image_base) +
+                  static_cast<std::size_t>(
+                      asphalt_duell_destruction_texture_width) *
+                      asphalt_duell_destruction_texture_height);
     return size;
+}
+
+std::size_t offset_for_va(std::uint32_t va) {
+    return static_cast<std::size_t>(va - asphalt_duell_destruction_image_base);
+}
+
+void write_synthetic_destruction_texture(std::vector<std::byte>& bytes) {
+    const auto descriptor = offset_for_va(
+        asphalt_duell_destruction_texture_descriptor_va);
+    write_u32(bytes, descriptor, 6U);
+    write_u32(bytes, descriptor + 4U, 5U);
+    write_u32(bytes, descriptor + 8U,
+              asphalt_duell_destruction_texture_opaque_word);
+    write_u32(bytes, descriptor + 12U,
+              static_cast<std::uint32_t>(asphalt_duell_destruction_palette_count));
+    const auto palette = offset_for_va(
+        mcr::formats::asphalt_duell_destruction_palette_va);
+    for (std::size_t i = 0U; i < asphalt_duell_destruction_palette_count; ++i) {
+        write_u32(bytes, palette + i * 4U,
+                  0x00010203U + static_cast<std::uint32_t>(i));
+    }
+    const auto samples = offset_for_va(
+        asphalt_duell_destruction_texture_samples_va);
+    for (std::size_t i = 0U;
+         i < static_cast<std::size_t>(asphalt_duell_destruction_texture_width) *
+                 asphalt_duell_destruction_texture_height;
+         ++i) {
+        bytes[samples + i] = static_cast<std::byte>(i % asphalt_duell_destruction_palette_count);
+    }
+}
+
+void write_synthetic_sphere_texture(std::vector<std::byte>& bytes) {
+    const auto descriptor = offset_for_va(
+        asphalt_duell_destruction_sphere_texture_descriptor_va);
+    write_u32(bytes, descriptor, 6U);
+    write_u32(bytes, descriptor + 4U, 4U);
+    write_u32(bytes, descriptor + 8U,
+              asphalt_duell_destruction_sphere_texture_opaque_word);
+    write_u32(bytes, descriptor + 12U,
+              static_cast<std::uint32_t>(
+                  asphalt_duell_destruction_sphere_palette_count));
+    const auto palette = offset_for_va(
+        asphalt_duell_destruction_sphere_palette_va);
+    for (std::size_t i = 0U;
+         i < asphalt_duell_destruction_sphere_palette_count; ++i) {
+        write_u32(bytes, palette + i * 4U,
+                  0x00010203U + static_cast<std::uint32_t>(i));
+    }
+    const auto samples = offset_for_va(
+        asphalt_duell_destruction_sphere_texture_samples_va);
+    for (std::size_t i = 0U;
+         i < static_cast<std::size_t>(
+                 asphalt_duell_destruction_sphere_texture_width) *
+                 asphalt_duell_destruction_sphere_texture_height;
+         ++i) {
+        bytes[samples + i] = static_cast<std::byte>(
+            i % asphalt_duell_destruction_sphere_palette_count);
+    }
 }
 
 std::vector<std::byte> make_synthetic_executable() {
@@ -92,8 +172,12 @@ std::vector<std::byte> make_synthetic_executable() {
             bytes[offset + 0x1aU] = static_cast<std::byte>(20U + mesh);
             bytes[offset + 0x1cU] = static_cast<std::byte>(30U + mesh);
             bytes[offset + 0x1eU] = static_cast<std::byte>(corner_count);
+            bytes[offset + 0x20U] =
+                (i % 2U == 0U) ? std::byte{0U} : std::byte{0xffU};
         }
     }
+    write_synthetic_destruction_texture(bytes);
+    write_synthetic_sphere_texture(bytes);
     return bytes;
 }
 
@@ -119,6 +203,25 @@ bool validate_real_executable(const char* path) {
         std::get_if<std::array<AsphaltDuellDestructionMesh,
                                asphalt_duell_destruction_mesh_count>>(&parsed);
     if (meshes == nullptr) return false;
+    const auto parsed_texture = parse_asphalt_duell_destruction_texture(bytes);
+    const auto* texture = std::get_if<mcr::formats::AsphaltDuellDestructionTexture>(
+        &parsed_texture);
+    if (texture == nullptr) return false;
+    const auto parsed_sphere_texture =
+        parse_asphalt_duell_destruction_sphere_texture(bytes);
+    const auto* sphere_texture =
+        std::get_if<mcr::formats::AsphaltDuellDestructionTexture>(
+            &parsed_sphere_texture);
+    if (sphere_texture == nullptr ||
+        sphere_texture->width != asphalt_duell_destruction_sphere_texture_width ||
+        sphere_texture->height != asphalt_duell_destruction_sphere_texture_height ||
+        sphere_texture->opaque_word !=
+            asphalt_duell_destruction_sphere_texture_opaque_word ||
+        sphere_texture->palette_words.size() !=
+            asphalt_duell_destruction_sphere_palette_count ||
+        sphere_texture->sample_bytes.size() != 1024U) {
+        return false;
+    }
     bool ok = true;
     const auto check = [&](bool condition, const char* name) {
         if (!condition) {
@@ -144,6 +247,8 @@ bool validate_real_executable(const char* path) {
               object7.faces[0U].blue == 100U &&
               object7.faces[0U].corner_count == 4U,
           "object7 face0 color");
+    check(object7.faces[0U].texture_selector == 0U,
+          "object7 face0 texture selector");
     const auto& object8 = (*meshes)[3U];
     check(object8.vertices.size() == 6U && object8.faces.size() == 7U,
           "object8 counts");
@@ -153,6 +258,25 @@ bool validate_real_executable(const char* path) {
     check(object9.vertices.size() == 42U && object9.faces.size() == 39U,
           "object9 counts");
     check(object9.faces[0U].red == 80U, "object9 face0 red");
+    const auto object9_textured = std::count_if(
+        object9.faces.begin(), object9.faces.end(),
+        [](const auto& face) { return face.texture_selector == 0U; });
+    const auto object9_flat = std::count_if(
+        object9.faces.begin(), object9.faces.end(),
+        [](const auto& face) { return face.texture_selector == 0xffU; });
+    check(object9_textured == 30U && object9_flat == 9U,
+          "object9 texture selector distribution");
+    check(texture->width == 64U && texture->height == 32U &&
+              texture->opaque_word == 0x1fffU &&
+              texture->palette_words.size() == 16U &&
+              texture->sample_bytes.size() == 2048U,
+          "static destruction texture dimensions");
+    check(texture->palette_words.size() > 2U &&
+              texture->palette_words[2U] == 0x00763c36U,
+          "static destruction palette retains the pinned source word");
+    check(texture->palette_words.front() != 0U &&
+              texture->sample_bytes.front() < 16U,
+          "static destruction texture data");
     const auto& object5 = (*meshes)[0U];
     check(object5.vertices.size() == 42U && object5.faces.size() == 47U,
           "object5 counts");
@@ -199,6 +323,8 @@ int main(int argc, char** argv) {
         ok &= value.faces[0U].blue == 30U + mesh;
         ok &= value.faces[0U].corner_count == 4U;
         ok &= value.faces[1U].corner_count == 3U;
+        ok &= value.faces[0U].texture_selector == 0U;
+        ok &= value.faces[1U].texture_selector == 0xffU;
         ok &= value.faces[0U].packed_corner_words[1U] ==
               0x10000000U * static_cast<std::uint32_t>(mesh + 1U) + 0x200U;
     }
@@ -231,6 +357,115 @@ int main(int argc, char** argv) {
     ok &= has_error(parse_asphalt_duell_destruction_meshes(bad_corner),
                     AsphaltDuellDestructionMeshErrorCode::invalid_corner_count,
                     1U);
+
+    const auto parsed_texture = parse_asphalt_duell_destruction_texture(bytes);
+    const auto* texture =
+        std::get_if<mcr::formats::AsphaltDuellDestructionTexture>(
+            &parsed_texture);
+    ok &= texture != nullptr;
+    if (texture != nullptr) {
+        ok &= texture->width == asphalt_duell_destruction_texture_width;
+        ok &= texture->height == asphalt_duell_destruction_texture_height;
+        ok &= texture->opaque_word == asphalt_duell_destruction_texture_opaque_word;
+        ok &= texture->palette_words.size() == asphalt_duell_destruction_palette_count;
+        ok &= texture->sample_bytes.size() == 2048U;
+        ok &= texture->palette_words[0U] == 0x00010203U;
+        ok &= texture->sample_bytes[17U] == 1U;
+    }
+
+    auto bad_texture_descriptor = bytes;
+    write_u32(bad_texture_descriptor,
+              offset_for_va(asphalt_duell_destruction_texture_descriptor_va),
+              7U);
+    const auto invalid_descriptor =
+        parse_asphalt_duell_destruction_texture(bad_texture_descriptor);
+    ok &= std::get_if<AsphaltDuellDestructionMeshError>(&invalid_descriptor) !=
+              nullptr &&
+          std::get<AsphaltDuellDestructionMeshError>(invalid_descriptor).code ==
+              AsphaltDuellDestructionMeshErrorCode::
+                  invalid_destruction_texture_descriptor;
+
+    auto bad_texture_sample = bytes;
+    bad_texture_sample[offset_for_va(asphalt_duell_destruction_texture_samples_va)] =
+        std::byte{16U};
+    const auto invalid_sample =
+        parse_asphalt_duell_destruction_texture(bad_texture_sample);
+    ok &= std::get_if<AsphaltDuellDestructionMeshError>(&invalid_sample) !=
+              nullptr &&
+          std::get<AsphaltDuellDestructionMeshError>(invalid_sample).code ==
+              AsphaltDuellDestructionMeshErrorCode::
+                  destruction_texture_palette_index_out_of_range;
+
+    auto short_texture = bytes;
+    short_texture.resize(
+        offset_for_va(asphalt_duell_destruction_texture_samples_va) + 2047U);
+    const auto truncated_texture =
+        parse_asphalt_duell_destruction_texture(short_texture);
+    ok &= std::get_if<AsphaltDuellDestructionMeshError>(&truncated_texture) !=
+              nullptr &&
+          std::get<AsphaltDuellDestructionMeshError>(truncated_texture).code ==
+              AsphaltDuellDestructionMeshErrorCode::
+                  destruction_texture_region_too_small;
+
+    const auto parsed_sphere_texture =
+        parse_asphalt_duell_destruction_sphere_texture(bytes);
+    const auto* sphere_texture =
+        std::get_if<mcr::formats::AsphaltDuellDestructionTexture>(
+            &parsed_sphere_texture);
+    ok &= sphere_texture != nullptr;
+    if (sphere_texture != nullptr) {
+        ok &= sphere_texture->width ==
+              asphalt_duell_destruction_sphere_texture_width;
+        ok &= sphere_texture->height ==
+              asphalt_duell_destruction_sphere_texture_height;
+        ok &= sphere_texture->opaque_word ==
+              asphalt_duell_destruction_sphere_texture_opaque_word;
+        ok &= sphere_texture->palette_words.size() ==
+              asphalt_duell_destruction_sphere_palette_count;
+        ok &= sphere_texture->sample_bytes.size() == 1024U;
+        ok &= sphere_texture->palette_words[0U] == 0x00010203U;
+        ok &= sphere_texture->sample_bytes[17U] == 1U;
+    }
+
+    auto bad_sphere_descriptor = bytes;
+    write_u32(bad_sphere_descriptor,
+              offset_for_va(
+                  asphalt_duell_destruction_sphere_texture_descriptor_va),
+              7U);
+    const auto invalid_sphere_descriptor =
+        parse_asphalt_duell_destruction_sphere_texture(
+            bad_sphere_descriptor);
+    ok &= std::get_if<AsphaltDuellDestructionMeshError>(
+              &invalid_sphere_descriptor) != nullptr &&
+          std::get<AsphaltDuellDestructionMeshError>(
+              invalid_sphere_descriptor).code ==
+              AsphaltDuellDestructionMeshErrorCode::
+                  invalid_destruction_texture_descriptor;
+
+    auto bad_sphere_sample = bytes;
+    bad_sphere_sample[offset_for_va(
+        asphalt_duell_destruction_sphere_texture_samples_va)] = std::byte{16U};
+    const auto invalid_sphere_sample =
+        parse_asphalt_duell_destruction_sphere_texture(bad_sphere_sample);
+    ok &= std::get_if<AsphaltDuellDestructionMeshError>(
+              &invalid_sphere_sample) != nullptr &&
+          std::get<AsphaltDuellDestructionMeshError>(invalid_sphere_sample)
+                  .code == AsphaltDuellDestructionMeshErrorCode::
+                               destruction_texture_palette_index_out_of_range;
+
+    auto short_sphere_texture = bytes;
+    short_sphere_texture.resize(
+        offset_for_va(asphalt_duell_destruction_sphere_texture_samples_va) +
+        1023U);
+    const auto truncated_sphere_texture =
+        parse_asphalt_duell_destruction_sphere_texture(
+            short_sphere_texture);
+    ok &= std::get_if<AsphaltDuellDestructionMeshError>(
+              &truncated_sphere_texture) != nullptr &&
+          std::get<AsphaltDuellDestructionMeshError>(
+              truncated_sphere_texture).code ==
+              AsphaltDuellDestructionMeshErrorCode::
+                  destruction_texture_region_too_small;
 
     return ok ? 0 : 1;
 }

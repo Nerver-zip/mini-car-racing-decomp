@@ -3276,10 +3276,7 @@
    "primary_category": "game_logic",
    "qualified_name": "FUN_004153d0",
    "region": "game_code",
-   "subsystem_tags": [
-    "audio",
-    "rendering"
-   ],
+   "subsystem_tags": [],
    "unresolved_indirect_sites": 0
   },
   {
@@ -3628,7 +3625,7 @@
    "entry_va": "0x00416e60",
    "id": "fn_00416e60",
    "incoming_code_refs": 3,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00416e60",
    "outgoing_code_refs": 6,
    "primary_category": "game_logic",
@@ -4702,12 +4699,7 @@
    "primary_category": "game_logic",
    "qualified_name": "FUN_004201b0",
    "region": "game_code",
-   "subsystem_tags": [
-    "collision",
-    "particles",
-    "race_lifecycle",
-    "rendering"
-   ],
+   "subsystem_tags": [],
    "unresolved_indirect_sites": 0
   },
   {
@@ -4895,7 +4887,7 @@
    "qualified_name": "FUN_004215c0",
    "region": "game_code",
    "subsystem_tags": [
-    "camera",
+    "hud",
     "rendering"
    ],
    "unresolved_indirect_sites": 0
@@ -5344,9 +5336,6 @@
    "qualified_name": "FUN_00423c50",
    "region": "game_code",
    "subsystem_tags": [
-    "collision",
-    "particles",
-    "rendering",
     "vehicle_data"
    ],
    "unresolved_indirect_sites": 1
@@ -5469,7 +5458,9 @@
    "qualified_name": "FUN_00424a70",
    "region": "game_code",
    "subsystem_tags": [
-    "rendering"
+    "race_lifecycle",
+    "resources",
+    "vehicle_data"
    ],
    "unresolved_indirect_sites": 0
   },
@@ -27787,25 +27778,25 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 155,
+ "mapped_function_count": 156,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
-  "audio": 24,
-  "camera": 12,
-  "collision": 23,
-  "hud": 21,
+  "audio": 23,
+  "camera": 11,
+  "collision": 21,
+  "hud": 22,
   "input": 11,
   "menus": 16,
   "networking": 9,
-  "particles": 17,
+  "particles": 15,
   "persistence": 24,
   "physics": 28,
   "race_lifecycle": 14,
-  "rendering": 70,
-  "resources": 33,
+  "rendering": 66,
+  "resources": 34,
   "startup": 29,
   "timing": 6,
-  "vehicle_data": 18,
+  "vehicle_data": 19,
   "windowing": 23
  },
  "unclassified_count": 169,

@@ -219,13 +219,101 @@ int main() {
         CHECK(banner_frame[40U * 640U + 256U] != red);
     }
 
-    // Hidden-vehicle arrow: yellow pixels around the anchor, none far away.
+    // FUN_004142e0 sets object+0x2d0 for any positive body span that survives
+    // the visibility mask; a single visible span suppresses the arrow.
+    CHECK(hidden_vehicle_arrow_should_draw(0U, true));
+    CHECK(!hidden_vehicle_arrow_should_draw(1U, true));
+    CHECK(!hidden_vehicle_arrow_should_draw(0U, false));
+    CHECK(!hidden_vehicle_arrow_should_draw(0U, true, true));
+    CHECK(!hidden_vehicle_arrow_should_draw(1U, true, true));
+    const auto arrow_reference_offset = hidden_vehicle_arrow_rotation_offset(
+        hidden_vehicle_arrow_reference_heading);
+    CHECK(std::abs(arrow_reference_offset[0]) < 1e-9);
+    CHECK(std::abs(arrow_reference_offset[1]) < 1e-9);
+    const auto arrow_bridge_offset =
+        hidden_vehicle_arrow_rotation_offset(-0.320264671);
+    CHECK(std::abs(arrow_bridge_offset[0] - 4.24) < 0.05);
+    CHECK(std::abs(arrow_bridge_offset[1] - 12.57) < 0.05);
+    const auto arrow_late_offset =
+        hidden_vehicle_arrow_rotation_offset(-2.72552815);
+    CHECK(std::abs(arrow_late_offset[0] - 0.61) < 0.05);
+    CHECK(std::abs(arrow_late_offset[1] - 0.03) < 0.05);
+    CHECK(hidden_vehicle_arrow_next_alpha(-1, true) == 3);
+    CHECK(hidden_vehicle_arrow_next_alpha(3, true) == 7);
+    CHECK(hidden_vehicle_arrow_next_alpha(251, true) == 255);
+    CHECK(hidden_vehicle_arrow_next_alpha(255, false) == 247);
+    CHECK(hidden_vehicle_arrow_next_alpha(3, false) == -5);
+    CHECK(hidden_vehicle_arrow_next_alpha(-5, false) == -5);
+    CHECK(hidden_vehicle_arrow_next_alpha(-5, true) == -1);
+    HiddenVehicleArrowPose cached_arrow_pose{};
+    hidden_vehicle_arrow_update_pose_cache(
+        cached_arrow_pose, 328.0, 220.0, -0.369333658, true, 87);
+    CHECK(cached_arrow_pose.valid);
+    hidden_vehicle_arrow_update_pose_cache(
+        cached_arrow_pose, 326.0, 219.0, -0.466160167, false, 31);
+    CHECK(cached_arrow_pose.valid);
+    CHECK(cached_arrow_pose.center_x == 328.0);
+    CHECK(cached_arrow_pose.center_y == 220.0);
+    CHECK(std::abs(cached_arrow_pose.heading + 0.369333658) < 1e-9);
+    hidden_vehicle_arrow_update_pose_cache(
+        cached_arrow_pose, 326.0, 219.0, -0.546788841, false, -1);
+    CHECK(!cached_arrow_pose.valid);
+    CHECK(hidden_vehicle_arrow_anchor_visible(0, 0, 640, 460));
+    CHECK(!hidden_vehicle_arrow_anchor_visible(-1, 0, 640, 460));
+    CHECK(!hidden_vehicle_arrow_anchor_visible(640, 0, 640, 460));
+
+    // Measured original marker polygons at their reference projected heading.
     std::vector<std::uint16_t> arrow(640U * 460U, 0U);
-    hud_draw_hidden_vehicle_arrow(arrow, 640U, 460U, 300.0, 210.0, 0.0);
-    // Chevron tip at local (-14, 0); the centre is the open notch.
-    CHECK(arrow[210U * 640U + 286U] == hud_rgb565(255, 232, 0));
-    CHECK(arrow[202U * 640U + 310U] == hud_rgb565(255, 232, 0));
+    hud_draw_hidden_vehicle_arrow(
+        arrow, 640U, 460U, 312.0, 220.0,
+        hidden_vehicle_arrow_reference_heading);
+    std::size_t arrow_pixels = 0U;
+    std::size_t arrow_min_x = 640U;
+    std::size_t arrow_min_y = 460U;
+    std::size_t arrow_max_x = 0U;
+    std::size_t arrow_max_y = 0U;
+    for (std::size_t y = 0U; y < 460U; ++y) {
+        for (std::size_t x = 0U; x < 640U; ++x) {
+            if (arrow[y * 640U + x] == 0U) continue;
+            ++arrow_pixels;
+            CHECK(arrow[y * 640U + x] == kHiddenVehicleArrowSourceColor);
+            arrow_min_x = std::min(arrow_min_x, x);
+            arrow_min_y = std::min(arrow_min_y, y);
+            arrow_max_x = std::max(arrow_max_x, x);
+            arrow_max_y = std::max(arrow_max_y, y);
+        }
+    }
+    CHECK(arrow_pixels == 324U);
+    CHECK(kHiddenVehicleArrowSourceColor == 0xffe3U);
+    CHECK(arrow_min_x == 291U && arrow_max_x == 342U);
+    CHECK(arrow_min_y == 220U && arrow_max_y == 236U);
+    CHECK(arrow[220U * 640U + 291U] == kHiddenVehicleArrowSourceColor);
+    CHECK(arrow[230U * 640U + 320U] == kHiddenVehicleArrowSourceColor);
     CHECK(arrow[210U * 640U + 20U] == 0U);
+
+    // The captured triangle tip stays aligned with the projected vehicle
+    // heading in the course-10 transition pose. A 180-degree sign error would
+    // make this dot product negative.
+    const HiddenVehicleArrowPoint triangle_center{
+        (kHiddenVehicleArrowTip[0].x + kHiddenVehicleArrowTip[1].x +
+         kHiddenVehicleArrowTip[2].x) /
+            3.0,
+        (kHiddenVehicleArrowTip[0].y + kHiddenVehicleArrowTip[1].y +
+         kHiddenVehicleArrowTip[2].y) /
+            3.0,
+    };
+    constexpr double bridge_heading = -0.320264671;
+    const auto bridge_tip = hidden_vehicle_arrow_transform_point(
+        328.0, 220.0, bridge_heading, kHiddenVehicleArrowTip[1].x,
+        kHiddenVehicleArrowTip[1].y);
+    const auto bridge_triangle_center = hidden_vehicle_arrow_transform_point(
+        328.0, 220.0, bridge_heading, triangle_center.x,
+        triangle_center.y);
+    const double arrow_dx = bridge_tip[0] - bridge_triangle_center[0];
+    const double arrow_dy = bridge_tip[1] - bridge_triangle_center[1];
+    CHECK(arrow_dx * std::cos(bridge_heading) +
+              arrow_dy * std::sin(bridge_heading) >
+          0.0);
 
     if (failures) return EXIT_FAILURE;
     std::cout << "time_trial_hud_test passed\n";

@@ -438,7 +438,23 @@
   },
   "fn_00416e60": {
    "implementation": "partial",
-   "scope": "Posed body transform is approximated by project_native_race_vehicle_pose; live moving-camera transforms remain unverified."
+   "scope": "Posed body transform is approximated by project_native_race_vehicle_pose; the canonical A1 destruction mesh transform is reconstructed for the captured course-0/model-2/variant-8 view. Other moving-camera transforms remain unverified."
+  },
+  "fn_00410460": {
+   "implementation": "partial",
+   "scope": "The seed-zero A1 burst spawn arithmetic is implemented and compared; other seeds and general particle object/type assignments remain unverified."
+  },
+  "fn_004103a0": {
+   "implementation": "partial",
+   "scope": "Captured destruction-particle integration and retirement are implemented for the A1 presentation; other manager rates and driver states remain unverified."
+  },
+  "fn_004106a0": {
+   "implementation": "partial",
+   "scope": "Ground retirement uses the recovered threshold for the captured A1 destruction scene; dynamic terrain sampling in other scenes is unverified."
+  },
+  "fn_004106e0": {
+   "implementation": "partial",
+   "scope": "A default A1 debris renderer covers the captured course-0/model-2/variant-8 scene; final material shading, color and cross-scene behavior remain unverified."
   }
  },
  "fidelity_overrides": {
@@ -535,6 +551,46 @@
    "scope": "c3/c8 lit/shadow RGB565 component parity.",
    "evidence": [
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+   ]
+  },
+  "fn_004153d0": {
+   "fidelity": "verified_bounded",
+   "scope": "Captured RGB565 palette channel order is verified: source high/middle/low bytes become red/green/blue, and preserving source word 0x00763c36 removes the tick-236 red/blue swap in the 125-frame A1 sample. The full 32-level ramp is not modelled.",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "docs/COMPARISON.md"
+   ]
+  },
+  "fn_004201b0": {
+   "fidelity": "verified_bounded",
+   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. The broader driver coordinator remains unported.",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "docs/COMPARISON.md"
+   ]
+  },
+  "fn_004215c0": {
+   "fidelity": "verified_bounded",
+   "scope": "The captured arrow gate is copied to the participant view flag and the marker is submitted only when alpha is positive; sampled course-0/course-10 windows match. The internal pivot is fitted in screen space and general viewport-edge behavior is unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "docs/COMPARISON.md"
+   ]
+  },
+  "fn_00423c50": {
+   "fidelity": "verified_bounded",
+   "scope": "The original hidden-arrow gate clears each view and sets it when the vehicle span flag is clear and FUN_004388e0 accepts the projected bounds. Native output matches captured positive/negative windows; viewport-edge equivalence remains unverified because native tests the anchor.",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "docs/COMPARISON.md"
+   ]
+  },
+  "fn_0043c390": {
+   "fidelity": "verified_bounded",
+   "scope": "Time Trial HUD layout and selected hidden-arrow captures are compared. Arrow rendering is composited by FUN_004215c0; this routine's bounded claim is the HUD layout and current measured presentation captures. Internal pivot and general viewport-edge behavior remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "docs/COMPARISON.md"
    ]
   },
   "fn_0040ef00": {
@@ -659,10 +715,39 @@
    ]
   },
   "fn_00416e60": {
-   "fidelity": "verified_indirect",
-   "scope": "Body-frame parity on the course-4 airborne capture indirectly exercises the posed transform; no isolated transform output was compared.",
+   "fidelity": "verified_bounded",
+   "scope": "The captured object-7 +0x204 matrix at original tick 146 is reproduced from its observed +0x184 base and record angles within 1e-4; captured bases for objects 7, 8/9 and 10..13 remain stable across 125 course-0 scene snapshots. The default 125-frame A1 debris render improves the measured ROIs, but final shading and other scene setups remain unverified.",
    "evidence": [
-    "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
+    "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ]
+  },
+  "fn_00410460": {
+   "fidelity": "verified_bounded",
+   "scope": "Seed-zero A1 destruction burst: RNG end state matches the original and all nine active particle velocities match the dense original dump to binary32 precision; other seeds and courses unmeasured.",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ]
+  },
+  "fn_004103a0": {
+   "fidelity": "verified_bounded",
+   "scope": "Dense A1 particle dump comparison: positions and angles match within recorded float precision; maximum vertical-velocity error is 1.86e-9.",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ]
+  },
+  "fn_004106a0": {
+   "fidelity": "verified_bounded",
+   "scope": "The captured A1 ground-retirement threshold and resulting particle retirement are compared with the original dumps; other terrain queries are unmeasured.",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ]
+  },
+  "fn_004106e0": {
+   "fidelity": "runtime_observational",
+   "scope": "125 dense A1 frames at original ticks 137..369, native ticks +1: mean full/effect/debris-above/debris-right MAE 0.9032/6.8237/8.2853/8.9597 with debris versus 0.9561/7.3267/9.4653/9.8239 fireball-only. Color, shading and edge differences remain.",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
    ]
   },
   "fn_0044bd80": {
@@ -904,15 +989,19 @@
     "fn_0040ab00"
    ],
    "native_entries": [
-    "src/simulation/time_trial_session.cpp"
+    "src/simulation/time_trial_session.cpp",
+    "src/app/native_original_drive_loop.cpp",
+    "src/app/native_race_viewer.cpp",
+    "include/mcr/render/destruction_effect.hpp"
    ],
    "call_order": "FUN_00420fb0 stages {120,240,360,480,1200} -> green at 360; false-start damage FUN_0040ef00 -> FUN_0040d380 destruction; FUN_0040ab00 activation/respawn.",
    "evidence": [
-    "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+    "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
    ],
    "verification": "verified_bounded",
    "unresolved": [
-    "Explosion renderer, lamp sprite, sounds and lives counter are not reconstructed.",
+    "The explosion renderer is partially reconstructed for canonical A1 debris, but its face shading/color and cross-scene behavior remain unverified; lamp sprite, sounds and lives counter are not reconstructed.",
     "Other race modes and lap totals beyond course 0 unverified."
    ],
    "deviations": []

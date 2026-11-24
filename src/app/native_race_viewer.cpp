@@ -12,8 +12,10 @@
 #include "mcr/render/asphalt_duell_course_tile_map_renderer.hpp"
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/destruction_effect.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_renderer.hpp"
+#include "mcr/render/native_scanline.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
@@ -60,12 +62,10 @@ using namespace mcr;
 constexpr std::size_t raster_width = 640U;
 constexpr std::size_t raster_height = 460U;
 
-// Object 10's recovered 16-vertex low-poly fireball sphere (scene dump at
-// tick 52; object +0x40 vertex array, +0x48 = 16 vertices). The face array is
-// 18 records; the fireball is drawn through the type-0 mesh path and its
-// per-face gradient is applied at render time.
+// Object 10's generated low-poly sphere vertices, observed in the original
+// scene dump. Its type-0 mesh is distinct from the BM15 fireball sprite.
 constexpr std::array<std::array<std::int16_t, 3U>, 16U>
-    destruction_fireball_vertices{{
+    destruction_sphere_vertices{{
         {{38, 77, 0}},   {{-38, 77, 0}},  {{38, 54, 54}},
         {{-38, 54, 54}}, {{38, 0, 77}},   {{-38, 0, 77}},
         {{38, -53, 54}}, {{-38, -53, 54}}, {{38, -76, 0}},
@@ -684,13 +684,19 @@ using DestructionMeshArray = std::array<
     formats::AsphaltDuellDestructionMesh,
     formats::asphalt_duell_destruction_mesh_count>;
 
-[[nodiscard]] std::optional<DestructionMeshArray> load_destruction_meshes(
+struct DestructionAssets {
+    DestructionMeshArray meshes;
+    render::DiagnosticMaterial static_material;
+    render::DiagnosticMaterial sphere_material;
+};
+
+[[nodiscard]] std::optional<DestructionAssets> load_destruction_assets(
     const Options& options) {
     if (!std::filesystem::is_regular_file(options.executable_path)) {
         if (options.executable_explicit)
             throw std::runtime_error("pinned executable is missing: " +
                                      options.executable_path.string());
-        std::cerr << "destruction_meshes=unavailable executable_missing\n";
+        std::cerr << "destruction_assets=unavailable executable_missing\n";
         return std::nullopt;
     }
     std::ifstream file(options.executable_path, std::ios::binary);
@@ -708,10 +714,58 @@ using DestructionMeshArray = std::array<
         throw std::runtime_error("pinned executable is empty: " +
                                  options.executable_path.string());
     }
-    const auto parsed =
+    auto parsed =
         formats::parse_asphalt_duell_destruction_meshes(bytes);
-    if (const auto* meshes = std::get_if<DestructionMeshArray>(&parsed)) {
-        return *meshes;
+    auto parsed_texture =
+        formats::parse_asphalt_duell_destruction_texture(bytes);
+    auto parsed_sphere_texture =
+        formats::parse_asphalt_duell_destruction_sphere_texture(bytes);
+    if (auto* meshes = std::get_if<DestructionMeshArray>(&parsed)) {
+        auto* texture = std::get_if<formats::AsphaltDuellDestructionTexture>(
+            &parsed_texture);
+        if (texture == nullptr) {
+            const auto& error = std::get<
+                formats::AsphaltDuellDestructionMeshError>(parsed_texture);
+            throw std::runtime_error(
+                "could not decode pinned executable destruction texture "
+                "(error " + std::to_string(static_cast<int>(error.code)) +
+                ")");
+        }
+        auto* sphere_texture =
+            std::get_if<formats::AsphaltDuellDestructionTexture>(
+                &parsed_sphere_texture);
+        if (sphere_texture == nullptr) {
+            const auto& error = std::get<
+                formats::AsphaltDuellDestructionMeshError>(
+                    parsed_sphere_texture);
+            throw std::runtime_error(
+                "could not decode pinned executable procedural sphere "
+                "texture (error " +
+                std::to_string(static_cast<int>(error.code)) + ")");
+        }
+        DestructionAssets assets;
+        assets.meshes = std::move(*meshes);
+        const auto make_material = [](formats::AsphaltDuellDestructionTexture&
+                                          source) {
+            render::DiagnosticMaterial material;
+            render::DiagnosticTexture diagnostic_texture;
+            diagnostic_texture.width = source.width;
+            diagnostic_texture.height = source.height;
+            diagnostic_texture.opaque_word = source.opaque_word;
+            diagnostic_texture.palette_base = 0U;
+            diagnostic_texture.palette_count = static_cast<std::uint32_t>(
+                source.palette_words.size());
+            diagnostic_texture.sample_bytes = std::move(source.sample_bytes);
+            // FUN_004153d0 scales bytes low-to-high, then packs high/middle/
+            // low into the red/green/blue masks. The native ramp helper uses
+            // that same numeric 0x00RRGGBB order, so retain source words.
+            material.raw_palette_words = std::move(source.palette_words);
+            material.textures.push_back(std::move(diagnostic_texture));
+            return material;
+        };
+        assets.static_material = make_material(*texture);
+        assets.sphere_material = make_material(*sphere_texture);
+        return assets;
     }
     const auto& error =
         std::get<formats::AsphaltDuellDestructionMeshError>(parsed);
@@ -732,6 +786,710 @@ using DestructionMeshArray = std::array<
         matrix[index] = std::bit_cast<float>(captured_a1_main_matrix_bits[index]);
     }
     return matrix;
+}
+
+struct DestructionRenderVertex {
+    std::array<double, 3U> position{};
+};
+
+struct DestructionRenderFace {
+    std::array<std::size_t, 4U> vertex_indices{};
+    std::array<std::uint8_t, 3U> color{};
+    std::uint8_t corner_count{};
+    std::uint8_t backface_flags{};
+    std::array<std::uint32_t, 4U> packed_corner_words{};
+    std::uint8_t texture_selector{0x80U};
+};
+
+struct DestructionRenderMesh {
+    std::uint16_t object_index{};
+    std::vector<DestructionRenderVertex> vertices;
+    std::vector<DestructionRenderFace> faces;
+};
+
+using CanonicalDestructionGeometry = std::array<DestructionRenderMesh, 7U>;
+
+void recenter_destruction_mesh(
+    DestructionRenderMesh& mesh,
+    std::array<std::int32_t, 3U> pre_center_translation = {}) noexcept {
+    if (mesh.vertices.empty()) return;
+    std::array<std::int32_t, 3U> minimum{};
+    std::array<std::int32_t, 3U> maximum{};
+    for (std::size_t axis = 0U; axis < minimum.size(); ++axis) {
+        const auto coordinate = static_cast<std::int32_t>(
+            mesh.vertices.front().position[axis]);
+        minimum[axis] = coordinate;
+        maximum[axis] = coordinate;
+    }
+    for (const auto& vertex : mesh.vertices) {
+        for (std::size_t axis = 0U; axis < minimum.size(); ++axis) {
+            const auto coordinate =
+                static_cast<std::int32_t>(vertex.position[axis]);
+            minimum[axis] = std::min(minimum[axis], coordinate);
+            maximum[axis] = std::max(maximum[axis], coordinate);
+        }
+    }
+    for (auto& vertex : mesh.vertices) {
+        for (std::size_t axis = 0U; axis < minimum.size(); ++axis) {
+            const auto coordinate = static_cast<std::int32_t>(
+                vertex.position[axis]);
+            vertex.position[axis] = static_cast<double>(
+                render::destruction_recenter_coordinate_after_input_translation(
+                    coordinate, minimum[axis], maximum[axis],
+                    pre_center_translation[axis]));
+        }
+    }
+}
+
+[[nodiscard]] std::optional<CanonicalDestructionGeometry>
+build_canonical_destruction_geometry(
+    const DestructionMeshArray& executable_meshes,
+    const LoadedVehicle& vehicle) {
+    if (vehicle.model != canonical_vehicle_model ||
+        vehicle.variant != canonical_vehicle_variant ||
+        !vehicle.prepared_race_body_source) {
+        return std::nullopt;
+    }
+
+    const auto& body_translation = vehicle.prepared_race_body_source
+                                       ->prepared_vertices.translation;
+    const std::array<std::int32_t, 3U> component_pre_center_translation{{
+        body_translation.x, body_translation.y, body_translation.z}};
+
+    CanonicalDestructionGeometry geometry{};
+    for (std::size_t object_index = 7U; object_index <= 9U;
+         ++object_index) {
+        auto& output = geometry[object_index - 7U];
+        output.object_index = static_cast<std::uint16_t>(object_index);
+        const auto& input = executable_meshes[object_index - 5U];
+        output.vertices.reserve(input.vertices.size());
+        for (const auto& vertex : input.vertices) {
+            output.vertices.push_back({{
+                {static_cast<double>(vertex.x),
+                 static_cast<double>(vertex.y),
+                 static_cast<double>(vertex.z)}}});
+        }
+        output.faces.reserve(input.faces.size());
+        for (const auto& face : input.faces) {
+            DestructionRenderFace render_face;
+            render_face.vertex_indices = {
+                static_cast<std::size_t>(face.vertex_indices[0U]),
+                static_cast<std::size_t>(face.vertex_indices[1U]),
+                static_cast<std::size_t>(face.vertex_indices[2U]),
+                static_cast<std::size_t>(face.vertex_indices[3U])};
+            render_face.color = {face.red, face.green, face.blue};
+            render_face.corner_count = face.corner_count;
+            render_face.packed_corner_words = face.packed_corner_words;
+            render_face.texture_selector = face.texture_selector;
+            // FUN_00416b40 copies source +0x20 to the signed runtime texture
+            // selector at face +0x2c. Backface flags live in the separate
+            // object +0x4c array.
+            output.faces.push_back(render_face);
+        }
+        // FUN_00424900 calls FUN_004179d0(object, 1.0f) after construction.
+        recenter_destruction_mesh(output);
+    }
+
+    // FUN_00424900 creates object 10 procedurally with a 16-vertex, 18-face
+    // low-poly sphere. FUN_00415ec0 generates the face topology and selectors:
+    // sixteen flat zero-color shell faces (selector 0xff) and two textured
+    // end caps (selector 0) using the separate 64x16 data texture.
+    {
+        auto& sphere = geometry[3U];
+        sphere.object_index = 10U;
+        sphere.vertices.reserve(destruction_sphere_vertices.size());
+        for (const auto& vertex : destruction_sphere_vertices) {
+            sphere.vertices.push_back({{
+                {static_cast<double>(vertex[0U]),
+                 static_cast<double>(vertex[1U]),
+                 static_cast<double>(vertex[2U])}}});
+        }
+        sphere.faces.reserve(18U);
+        const auto add_face = [&](std::array<std::size_t, 4U> indices,
+                                  std::uint8_t corners,
+                                  std::uint8_t texture_selector,
+                                  std::array<std::uint32_t, 4U> packed_uv = {}) {
+            DestructionRenderFace face;
+            face.vertex_indices = indices;
+            face.corner_count = corners;
+            face.packed_corner_words = packed_uv;
+            face.texture_selector = texture_selector;
+            sphere.faces.push_back(face);
+        };
+        for (std::size_t side = 0U; side < 8U; ++side) {
+            const auto next = (side + 1U) % 8U;
+            add_face({2U * side, 2U * side + 1U, 2U * next + 1U,
+                      2U * next},
+                     4U, 0xffU);
+        }
+        for (std::size_t cap = 0U; cap < 4U; ++cap) {
+            const auto first = 4U * cap;
+            add_face({first, (first + 2U) % 16U, (first + 4U) % 16U, 0U},
+                     3U, 0xffU);
+        }
+        for (std::size_t cap = 0U; cap < 4U; ++cap) {
+            const auto first = 1U + 4U * cap;
+            const auto second = (first + 4U) % 16U;
+            const auto third = (first + 2U) % 16U;
+            add_face({first, second, third, 0U}, 3U, 0xffU);
+        }
+        constexpr auto u_max = static_cast<std::uint16_t>(
+            formats::asphalt_duell_destruction_sphere_texture_width << 8U);
+        constexpr auto v_max = static_cast<std::uint16_t>(
+            formats::asphalt_duell_destruction_sphere_texture_height << 6U);
+        const auto packed_uv = [](std::uint16_t u, std::uint16_t v) {
+            return static_cast<std::uint32_t>(u) |
+                   (static_cast<std::uint32_t>(v) << 16U);
+        };
+        const std::array<std::uint32_t, 4U> cap_uv{{
+            packed_uv(0U, 0U), packed_uv(u_max, 0U),
+            packed_uv(u_max, v_max), packed_uv(0U, v_max)}};
+        // FUN_00415ec0 writes the opposite V orientation for the second cap
+        // (captured object-10 face 17 at scene ticks 146, 170, 200 and 236).
+        const std::array<std::uint32_t, 4U> reverse_cap_uv{{
+            packed_uv(0U, 0U), packed_uv(0U, v_max),
+            packed_uv(u_max, v_max), packed_uv(u_max, 0U)}};
+        add_face({0U, 4U, 8U, 12U}, 4U, 0U, cap_uv);
+        add_face({1U, 13U, 9U, 5U}, 4U, 0U, reverse_cap_uv);
+        recenter_destruction_mesh(sphere);
+    }
+
+    // FUN_00424a70 copies body component groups 1..3 into objects 11..13 for
+    // the canonical DAT 261 A1 car. The matching scene dump has 4/2, 7/4 and
+    // 4/2 vertex/face counts. Keep this mapping scoped to that loaded model.
+    constexpr std::array<std::size_t, 3U> expected_vertices{{4U, 7U, 4U}};
+    constexpr std::array<std::size_t, 3U> expected_faces{{2U, 4U, 2U}};
+    for (std::size_t group = 1U; group <= 3U; ++group) {
+        auto& output = geometry[10U + group - 7U];
+        output.object_index = static_cast<std::uint16_t>(10U + group);
+        std::vector<std::size_t> vertex_remap(
+            vehicle.mesh.source_vertices.size(),
+            std::numeric_limits<std::size_t>::max());
+        for (const auto& input_face : vehicle.mesh.faces) {
+            if (input_face.component_group_id != group) continue;
+            if (input_face.corner_count < 3U || input_face.corner_count > 4U) {
+                return std::nullopt;
+            }
+            DestructionRenderFace face;
+            face.corner_count = input_face.corner_count;
+            // The isolated scene-frame dumps show runtime object+0x4c flags
+            // of 0xf0 for every face in objects 11..13 (all captured ticks
+            // 137..369). FUN_00413e40 consults these flags for back-facing
+            // faces; a flagged backface passes the visibility gate and takes
+            // the flat-color branch, independently of the texture selector.
+            face.backface_flags = 0xf0U;
+            // FUN_00417ae0's DAT color bytes (128,0,128) are not the runtime
+            // flat-color inputs for these fragment objects. Across 125 A1
+            // scene dumps, +0x28..+0x2a resolve to RGB565 channel values
+            // (25,51,6), whose captured flat words match FUN_00413e40.
+            face.color = render::canonical_a1_component_flat_rgb888;
+            face.packed_corner_words = input_face.packed_corner_words;
+            face.texture_selector = input_face.texture_selector;
+            for (std::size_t corner = 0U; corner < face.corner_count;
+                 ++corner) {
+                const auto source_index =
+                    static_cast<std::size_t>(input_face.vertex_indices[corner]);
+                if (source_index >= vehicle.mesh.source_vertices.size()) {
+                    return std::nullopt;
+                }
+                auto& mapped = vertex_remap[source_index];
+                if (mapped == std::numeric_limits<std::size_t>::max()) {
+                    // FUN_00424a70 copies vertices after the mode-1 loader's
+                    // FUN_004176d0 translation, then FUN_004179d0 recenters
+                    // each fragment. Preserve that order: signed division of
+                    // odd negative bounds makes group 3 differ by one unit if
+                    // the shared translation is omitted before recentering.
+                    const auto& source =
+                        vehicle.mesh.source_vertices[source_index];
+                    mapped = output.vertices.size();
+                    output.vertices.push_back({{
+                        {static_cast<double>(source.x),
+                         static_cast<double>(source.y),
+                         static_cast<double>(source.z)}}});
+                }
+                face.vertex_indices[corner] = mapped;
+            }
+            output.faces.push_back(face);
+        }
+        const auto group_index = group - 1U;
+        if (output.vertices.size() != expected_vertices[group_index] ||
+            output.faces.size() != expected_faces[group_index]) {
+            return std::nullopt;
+        }
+        // FUN_00424a70 clones the loaded body group, then calls
+        // FUN_004179d0(object, 1.0f), which recenters that group's vertices.
+        recenter_destruction_mesh(output,
+                                  component_pre_center_translation);
+    }
+    return geometry;
+}
+
+[[nodiscard]] std::size_t draw_canonical_destruction_debris(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const CanonicalDestructionGeometry& geometry,
+    const render::DiagnosticMaterial& material,
+    const render::DiagnosticMaterial& static_material,
+    const render::DiagnosticMaterial& sphere_material,
+    const render::NativeVisibilityGrid* visibility_grid,
+    std::uint16_t object_mask,
+    std::span<const render::DestructionParticle, 14U> particles,
+    std::span<const float, 16U> main_matrix,
+    std::span<const float, 16U> face_orientation_matrix,
+    std::array<std::int32_t, 3U> light,
+    std::span<const float, 16U> projection_matrix,
+    std::array<float, 2U> course_offsets,
+    std::array<std::int32_t, 2U> raster_camera) {
+    struct ScreenVertex {
+        double x{};
+        double y{};
+        std::int32_t depth{};
+    };
+    struct PreparedFace {
+        std::array<render::NativeProjectedVertex, 4U> vertices{};
+        std::uint8_t corner_count{};
+        std::size_t record_order{};
+        std::size_t face_order{};
+        double record_depth{};
+        std::int32_t depth{};
+        int light_level{};
+        std::uint16_t flat_color{};
+        std::uint16_t shadow_flat_color{};
+        std::int16_t texture_layer{-1};
+        std::int32_t visibility_index{-1};
+        std::uint16_t visibility_mask{};
+        std::uint8_t material_kind{};
+    };
+    struct PreparedVisibility {
+        render::NativeVisibilityRuns runs;
+        std::int32_t top{};
+    };
+    std::vector<PreparedFace> faces;
+    faces.reserve(96U);
+    std::vector<PreparedVisibility> visibility_sets;
+    visibility_sets.reserve(particles.size());
+    const auto pixel_format = render::observed_wine_rgb565_pixel_format();
+    const auto make_scanline_palette = [&](const render::DiagnosticMaterial& source) {
+        return source.raw_palette_words.empty()
+                   ? std::vector<std::uint8_t>{}
+                   : render::expand_native_intensity_ramp(
+                         source.raw_palette_words, pixel_format);
+    };
+    const auto vehicle_scanline_palette = make_scanline_palette(material);
+    const auto static_scanline_palette =
+        make_scanline_palette(static_material);
+    const auto sphere_scanline_palette =
+        make_scanline_palette(sphere_material);
+
+    for (std::size_t particle_order = 0U;
+         particle_order < particles.size(); ++particle_order) {
+        const auto& particle = particles[particle_order];
+        if (!particle.active || particle.object_index < 7U ||
+            particle.object_index > 13U ||
+            (object_mask & (std::uint16_t{1U} << particle.object_index)) == 0U) {
+            continue;
+        }
+        const auto& mesh = geometry[particle.object_index - 7U];
+        if (mesh.vertices.empty() || mesh.faces.empty()) continue;
+        const auto origin = render::project_original_race_world_point(
+            {particle.x, particle.y, particle.z}, projection_matrix,
+            course_offsets);
+        if (!origin) continue;
+        // FUN_00416e60 composes the record angles with this object's own
+        // +0x184 base matrix. The dense original scene dumps show distinct
+        // fixed bases for objects 7..9; objects 10..13 use the shared A1
+        // reference matrix. The captured +0x1c4 orientation base is common to
+        // all seven objects.
+        const auto object_main_matrix =
+            render::destruction_object_base_view_matrix(
+                main_matrix, particle.object_index);
+        auto matrix = render::destruction_mesh_instance_matrix(
+            object_main_matrix, 1.0,
+            render::destruction_record_angles(particle));
+        std::array<std::int32_t, 12U> projection_8_8{};
+        for (std::size_t row = 0U; row < 3U; ++row) {
+            for (std::size_t column = 0U; column < 4U; ++column) {
+                projection_8_8[row * 4U + column] =
+                    render::native_projection_coefficient_to_8_8(
+                        static_cast<float>(matrix[row * 4U + column]));
+            }
+        }
+        // FUN_00413700 passes the per-vertex-group flag to FUN_00413a60.
+        // Destruction vertices use group 0, so FUN_00416470 copies this
+        // composed +0x204 matrix directly; the row-0 scale branch is skipped.
+        const auto orientation = render::destruction_mesh_instance_matrix(
+            face_orientation_matrix, 1.0,
+            render::destruction_record_angles(particle));
+        std::array<std::int32_t, 12U> orientation_8_8{};
+        for (std::size_t row = 0U; row < 3U; ++row) {
+            for (std::size_t column = 0U; column < 4U; ++column) {
+                orientation_8_8[row * 4U + column] =
+                    render::native_projection_coefficient_to_8_8(
+                        static_cast<float>(
+                            orientation[row * 4U + column]));
+            }
+        }
+        std::vector<ScreenVertex> projected(mesh.vertices.size());
+        const double origin_x =
+            static_cast<double>((*origin)[0U] - raster_camera[0U]);
+        const double origin_y =
+            static_cast<double>((*origin)[1U] - raster_camera[1U]);
+        for (std::size_t vertex_index = 0U;
+             vertex_index < mesh.vertices.size(); ++vertex_index) {
+            const auto& vertex = mesh.vertices[vertex_index].position;
+            const auto x = static_cast<std::int32_t>(vertex[0U]);
+            const auto y = static_cast<std::int32_t>(vertex[1U]);
+            const auto z = static_cast<std::int32_t>(vertex[2U]);
+            const auto transform_row = [&](std::size_t row) {
+                const auto base = row * 4U;
+                std::uint32_t transformed =
+                    static_cast<std::uint32_t>(projection_8_8[base]) *
+                    static_cast<std::uint32_t>(x);
+                transformed +=
+                    static_cast<std::uint32_t>(projection_8_8[base + 1U]) *
+                    static_cast<std::uint32_t>(y);
+                transformed +=
+                    static_cast<std::uint32_t>(projection_8_8[base + 2U]) *
+                    static_cast<std::uint32_t>(z);
+                transformed += static_cast<std::uint32_t>(
+                    std::bit_cast<std::int32_t>(
+                        static_cast<std::uint32_t>(
+                            projection_8_8[base + 3U]) << 8U));
+                return std::bit_cast<std::int32_t>(transformed);
+            };
+            auto& out = projected[vertex_index];
+            // FUN_00413700 selects mode 1 for this race path. FUN_004156c0
+            // bounds the horizontal supersample grid at 2x, and
+            // FUN_004137a0/FUN_00414d00 resolve each horizontal pair to one
+            // output pixel. The final screen-space X displacement is half
+            // the projected 16.16 value; vertical displacement is unchanged.
+            out.x = origin_x +
+                    static_cast<double>(transform_row(0U)) / 131072.0;
+            out.y = origin_y -
+                    static_cast<double>(transform_row(1U)) / 65536.0;
+            out.depth = transform_row(2U);
+        }
+        std::optional<render::NativeVisibilityRuns> particle_visibility;
+        std::int32_t particle_visibility_top{};
+        if (visibility_grid != nullptr) {
+            double minimum_x = std::numeric_limits<double>::infinity();
+            double minimum_y = std::numeric_limits<double>::infinity();
+            double maximum_x = -std::numeric_limits<double>::infinity();
+            double maximum_y = -std::numeric_limits<double>::infinity();
+            for (const auto& vertex : projected) {
+                minimum_x = std::min(minimum_x, vertex.x);
+                minimum_y = std::min(minimum_y, vertex.y);
+                maximum_x = std::max(maximum_x, vertex.x);
+                maximum_y = std::max(maximum_y, vertex.y);
+            }
+            const auto bounded_coordinate = [](double value) {
+                return static_cast<std::int32_t>(std::clamp(
+                    value, static_cast<double>(std::numeric_limits<std::int16_t>::min()),
+                    static_cast<double>(std::numeric_limits<std::int16_t>::max())));
+            };
+            const render::NativeVisibilityBounds bounds{
+                bounded_coordinate(std::floor(minimum_x) - 1.0),
+                bounded_coordinate(std::floor(minimum_y) - 1.0),
+                bounded_coordinate(std::ceil(maximum_x) + 1.0),
+                bounded_coordinate(std::ceil(maximum_y) + 1.0),
+            };
+            const auto visibility = render::build_native_visibility_runs(
+                *visibility_grid, bounds, raster_camera[0U], raster_camera[1U]);
+            if (const auto* runs =
+                    std::get_if<render::NativeVisibilityRuns>(&visibility)) {
+                particle_visibility = *runs;
+                particle_visibility_top = bounds.top;
+            } else {
+                continue;
+            }
+        }
+        std::int32_t visibility_index = -1;
+        if (particle_visibility) {
+            visibility_index = static_cast<std::int32_t>(
+                visibility_sets.size());
+            visibility_sets.push_back(
+                {std::move(*particle_visibility), particle_visibility_top});
+        }
+
+        for (std::size_t face_order = 0U; face_order < mesh.faces.size();
+             ++face_order) {
+            const auto& face = mesh.faces[face_order];
+            if (face.corner_count < 3U || face.corner_count > 4U) continue;
+            bool valid = true;
+            for (std::size_t corner = 0U; corner < face.corner_count;
+                 ++corner) {
+                if (face.vertex_indices[corner] >= projected.size()) {
+                    valid = false;
+                    break;
+                }
+            }
+            if (!valid) continue;
+            const auto& a = mesh.vertices[face.vertex_indices[0U]].position;
+            const auto& b = mesh.vertices[face.vertex_indices[1U]].position;
+            const auto& c = mesh.vertices[face.vertex_indices[2U]].position;
+            const auto normal = render::destruction_mesh_face_normal(
+                {static_cast<std::int32_t>(a[0U]),
+                 static_cast<std::int32_t>(a[1U]),
+                 static_cast<std::int32_t>(a[2U])},
+                {static_cast<std::int32_t>(b[0U]),
+                 static_cast<std::int32_t>(b[1U]),
+                 static_cast<std::int32_t>(b[2U])},
+                {static_cast<std::int32_t>(c[0U]),
+                 static_cast<std::int32_t>(c[1U]),
+                 static_cast<std::int32_t>(c[2U])});
+            const std::int64_t facing =
+                static_cast<std::int64_t>(normal[0U]) *
+                    orientation_8_8[8U] +
+                static_cast<std::int64_t>(normal[1U]) *
+                    orientation_8_8[9U] +
+                static_cast<std::int64_t>(normal[2U]) *
+                    orientation_8_8[10U];
+            const bool two_sided = render::destruction_face_two_sided(
+                face.backface_flags);
+            const bool flagged_backface =
+                render::destruction_face_backface_exception(
+                    facing, face.backface_flags);
+            if (facing < 0 && !two_sided) continue;
+            const auto level = render::native_face_light_level(
+                normal, orientation_8_8, light,
+                two_sided);
+            const auto lit_rgb = render::expand_native_face_color(
+                pixel_format, face.color, static_cast<std::uint32_t>(level));
+            const auto lit_color = render::pack_native_rgb_to_16(
+                pixel_format, lit_rgb);
+            PreparedFace prepared;
+            prepared.corner_count = face.corner_count;
+            prepared.record_order = particle_order;
+            prepared.face_order = face_order;
+            // FUN_00423910 builds the queue key from the vertical camera row,
+            // scales it, rounds with +0.5/FUN_00451f30, then negates it.
+            // FUN_00424610 sorts queue keys ascending, so records draw in
+            // descending projected vertical depth.
+            prepared.record_depth =
+                static_cast<double>(particle.x) * projection_matrix[4U] +
+                static_cast<double>(particle.y) * projection_matrix[5U] +
+                static_cast<double>(particle.z) * projection_matrix[6U] +
+                projection_matrix[7U];
+            prepared.light_level = static_cast<int>(level);
+            prepared.flat_color = lit_color;
+            prepared.shadow_flat_color = render::pack_native_rgb_to_16(
+                pixel_format, render::expand_native_face_color(
+                                  pixel_format, face.color, 5U));
+            prepared.visibility_index = visibility_index;
+            prepared.visibility_mask =
+                render::destruction_visibility_mask(particle.layer);
+            prepared.material_kind = particle.object_index <= 9U
+                                         ? 1U
+                                         : (particle.object_index == 10U ? 2U
+                                                                         : 0U);
+            if (render::destruction_face_uses_texture(
+                    face.texture_selector, flagged_backface)) {
+                prepared.texture_layer = face.texture_selector;
+            }
+            bool projectable = true;
+            std::array<std::int32_t, 4U> vertex_depths{};
+            for (std::size_t corner = 0U; corner < face.corner_count;
+                 ++corner) {
+                const auto& source = projected[face.vertex_indices[corner]];
+                // The pinned mode-1 path stores projected geometry in the
+                // horizontal 2x sample buffer before FUN_00414d00 resolves
+                // each pair to the DirectDraw target.
+                const double fixed_x = std::trunc(source.x * 2.0 * 65536.0);
+                const double integer_y = std::trunc(source.y);
+                if (!std::isfinite(fixed_x) ||
+                    fixed_x < std::numeric_limits<std::int32_t>::min() ||
+                    fixed_x > std::numeric_limits<std::int32_t>::max() ||
+                    integer_y < std::numeric_limits<std::int16_t>::min() ||
+                    integer_y > std::numeric_limits<std::int16_t>::max()) {
+                    projectable = false;
+                    break;
+                }
+                const auto packed_uv = face.packed_corner_words[corner];
+                prepared.vertices[corner] = {
+                    static_cast<std::int32_t>(fixed_x),
+                    static_cast<std::int16_t>(integer_y),
+                    std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(
+                        packed_uv & 0xffffU)),
+                    std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(
+                        packed_uv >> 16U)),
+                };
+                vertex_depths[corner] = source.depth;
+            }
+            if (!projectable) continue;
+            prepared.depth = render::destruction_face_depth_average(
+                vertex_depths, face.corner_count);
+            faces.push_back(prepared);
+        }
+    }
+
+    // FUN_00424610 orders type-0 records by their projected vertical key
+    // before FUN_00423c50 draws them. FUN_00414140 separately orders each
+    // object's faces by average camera depth. Preserve those two levels
+    // instead of globally interleaving faces from different particle objects.
+    std::stable_sort(faces.begin(), faces.end(),
+                     [](const PreparedFace& lhs, const PreparedFace& rhs) {
+                         if (lhs.record_depth != rhs.record_depth) {
+                             return lhs.record_depth > rhs.record_depth;
+                         }
+                         if (lhs.record_order != rhs.record_order) {
+                             return lhs.record_order < rhs.record_order;
+                         }
+                         if (lhs.depth != rhs.depth) {
+                             return lhs.depth < rhs.depth;
+                         }
+                         // FUN_00414140's strict less-than merge chooses the
+                         // right run on ties, reversing equal-depth face
+                         // submission order.
+                         return lhs.face_order > rhs.face_order;
+                     });
+
+    if (width == 0U || height == 0U ||
+        width > std::numeric_limits<std::size_t>::max() / 2U ||
+        width * 2U > std::numeric_limits<std::size_t>::max() / height) {
+        return 0U;
+    }
+    const auto render_width = width * 2U;
+    const auto sample_count = render_width * height;
+    std::vector<std::uint16_t> sample_pixels(sample_count, 0U);
+    std::vector<std::uint8_t> sample_covered(sample_count, 0U);
+    std::vector<std::uint32_t> packed_pairs(width * height, 0U);
+    std::size_t drawn = 0U;
+    auto active_record = std::numeric_limits<std::size_t>::max();
+    const auto resolve_record = [&] {
+        if (active_record == std::numeric_limits<std::size_t>::max()) return;
+        for (std::size_t y = 0U; y < height; ++y) {
+            for (std::size_t x = 0U; x < width; ++x) {
+                const auto first_index = y * render_width + x * 2U;
+                const auto second_index = first_index + 1U;
+                const auto first = sample_covered[first_index] != 0U
+                    ? sample_pixels[first_index] : std::uint16_t{0U};
+                const auto second = sample_covered[second_index] != 0U
+                    ? sample_pixels[second_index] : std::uint16_t{0U};
+                packed_pairs[y * width + x] =
+                    static_cast<std::uint32_t>(first) |
+                    (static_cast<std::uint32_t>(second) << 16U);
+                if (first != 0U || second != 0U) ++drawn;
+            }
+        }
+        if (!render::resolve_native_2x1_rgb16(
+                packed_pairs, width, height, pixels, width, 0U, 0U,
+                pixel_format)) {
+            throw std::runtime_error(
+                "canonical destruction mode-1 sample resolve rejected its buffers");
+        }
+        std::fill(sample_covered.begin(), sample_covered.end(), 0U);
+        active_record = std::numeric_limits<std::size_t>::max();
+    };
+    for (const auto& face : faces) {
+        if (active_record != face.record_order) {
+            resolve_record();
+            active_record = face.record_order;
+        }
+        const auto raster = render::rasterize_native_projected_polygon(
+            std::span<const render::NativeProjectedVertex>(
+                face.vertices.data(), face.corner_count),
+            static_cast<std::int32_t>(render_width),
+            static_cast<std::int32_t>(height));
+        const auto* spans =
+            std::get_if<std::vector<render::NativeScanlineSpan>>(&raster);
+        if (spans == nullptr) continue;
+        const render::DiagnosticMaterial* face_material = &material;
+        const std::vector<std::uint8_t>* scanline_palette =
+            &vehicle_scanline_palette;
+        if (face.material_kind == 1U) {
+            face_material = &static_material;
+            scanline_palette = &static_scanline_palette;
+        } else if (face.material_kind == 2U) {
+            face_material = &sphere_material;
+            scanline_palette = &sphere_scanline_palette;
+        }
+        const std::size_t palette_width =
+            face_material->raw_palette_words.size();
+        const render::DiagnosticTexture* texture = nullptr;
+        if (face.texture_layer >= 0) {
+            const auto texture_index =
+                static_cast<std::size_t>(face.texture_layer);
+            if (texture_index >= face_material->textures.size()) continue;
+            texture = &face_material->textures[texture_index];
+        }
+        for (const auto& span : *spans) {
+            if (span.y < 0 || span.y >= static_cast<std::int32_t>(height)) {
+                continue;
+            }
+            auto packed_uv = span.packed_uv;
+            for (std::int32_t x = span.left_x; x < span.right_x; ++x) {
+                if (x >= 0 && x < static_cast<std::int32_t>(render_width)) {
+                    std::uint16_t run_code = 0U;
+                    if (face.visibility_index >= 0) {
+                        const auto& visibility = visibility_sets[
+                            static_cast<std::size_t>(face.visibility_index)];
+                        const auto code =
+                            render::native_visibility_mode1_code(
+                                visibility.runs, visibility.top, x,
+                                span.y);
+                        if (!code ||
+                            (*code & face.visibility_mask) != 0U) {
+                            packed_uv += span.packed_uv_step;
+                            continue;
+                        }
+                        // The run's low bit selects shadow shading separately
+                        // from the face visibility mask.
+                        run_code = *code;
+                    }
+                    const bool shadowed =
+                        render::destruction_visibility_run_shadowed(
+                            run_code);
+                    auto color = shadowed ? face.shadow_flat_color
+                                          : face.flat_color;
+                    if (texture != nullptr) {
+                        if (texture->sample_bytes.empty() ||
+                            face_material->raw_palette_words.empty() ||
+                            palette_width == 0U) {
+                            packed_uv += span.packed_uv_step;
+                            continue;
+                        }
+                        const auto sample_index =
+                            render::native_scanline_sample_index(
+                                packed_uv, texture->opaque_word,
+                                texture->sample_bytes.size());
+                        if (!sample_index) {
+                            packed_uv += span.packed_uv_step;
+                            continue;
+                        }
+                        const auto palette_index =
+                            static_cast<std::size_t>(texture->palette_base) +
+                            texture->sample_bytes[*sample_index];
+                        const auto level = static_cast<std::size_t>(
+                            render::destruction_texture_face_level(
+                                static_cast<std::uint8_t>(std::clamp(
+                                    face.light_level, 0, 31)),
+                                run_code));
+                        const auto palette_offset =
+                            (level * palette_width + palette_index) * 3U;
+                        if (palette_index >=
+                                face_material->raw_palette_words.size() ||
+                            palette_offset + 2U >= scanline_palette->size()) {
+                            packed_uv += span.packed_uv_step;
+                            continue;
+                        }
+                        const std::array<std::uint8_t, 3U> rgb{
+                            (*scanline_palette)[palette_offset],
+                            (*scanline_palette)[palette_offset + 1U],
+                            (*scanline_palette)[palette_offset + 2U]};
+                        color = render::pack_native_rgb_to_16(
+                            pixel_format, rgb);
+                    }
+                    const auto sample_index =
+                        static_cast<std::size_t>(span.y) * render_width +
+                        static_cast<std::size_t>(x);
+                    sample_pixels[sample_index] = color;
+                    sample_covered[sample_index] = 1U;
+                }
+                packed_uv += span.packed_uv_step;
+            }
+        }
+    }
+    resolve_record();
+    return drawn;
 }
 
 [[nodiscard]] std::array<float, 16U> captured_a1_face_orientation_matrix() {
@@ -978,7 +1736,7 @@ int run(const Options& options) {
     const auto index = read_dat_index(options.dat_path, dat_file);
     const auto wheel_texture = load_wheel_texture(options);
     const auto smoke_noise_table = load_smoke_noise_table(options);
-    const auto destruction_meshes = load_destruction_meshes(options);
+    const auto destruction_assets = load_destruction_assets(options);
     std::vector<std::byte> fire_sprite_bank_data;
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
     try {
@@ -995,6 +1753,31 @@ int run(const Options& options) {
     auto course = load_course(dat_file, index, options.initial_course);
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
                                 options.initial_variant, wheel_texture);
+    std::optional<CanonicalDestructionGeometry> destruction_geometry;
+    if (destruction_assets && vehicle.model == canonical_vehicle_model &&
+        vehicle.variant == canonical_vehicle_variant) {
+        destruction_geometry = build_canonical_destruction_geometry(
+            destruction_assets->meshes, vehicle);
+        if (!destruction_geometry) {
+            throw std::runtime_error(
+                "canonical A1 destruction component groups differ from the "
+                "captured object-11..13 vertex/face counts");
+        }
+        std::cout << "destruction_geometry=canonical-a1 "
+                     "static_objects=7,8,9 generated_object=10 "
+                     "vehicle_groups=1,2,3";
+        for (std::size_t group = 1U; group <= 3U; ++group) {
+            const auto& mesh = (*destruction_geometry)[10U + group - 7U];
+            std::size_t textured_faces = 0U;
+            for (const auto& face : mesh.faces) {
+                textured_faces += face.texture_selector < 0x80U ? 1U : 0U;
+            }
+            std::cout << " object=" << mesh.object_index
+                      << " faces=" << mesh.faces.size()
+                      << " textured=" << textured_faces;
+        }
+        std::cout << '\n';
+    }
     auto scene = render::SceneState::canonical_a1();
     if (!scene.select_course(options.initial_course) ||
         !scene.select_vehicle_model(options.initial_model) ||
@@ -1070,6 +1853,10 @@ int run(const Options& options) {
                                  scene.vehicle.variant(), wheel_texture);
         renderer.replace_scene(next.mesh, next.material);
         vehicle = std::move(next);
+        destruction_geometry = destruction_assets
+            ? build_canonical_destruction_geometry(destruction_assets->meshes,
+                                                   vehicle)
+            : std::nullopt;
         refresh_race_projection();
     };
     const auto replace_course = [&](std::size_t resource_id) {
@@ -1251,11 +2038,22 @@ int run(const Options& options) {
         int hud_max_health{80};
         std::optional<formats::HudSprite> hud_lap_label;  // resource 218
         std::optional<formats::HudSprite> hud_colon;      // resource 223
-        // Hidden-vehicle direction indicator state (course-10 bridge frame).
+        // Hidden-vehicle scene marker state, prepared with the current race
+        // projection and completed after the body raster pass.
+        bool hud_arrow_position_valid{};
         bool hud_arrow_visible{};
+        bool hud_arrow_previous_view_flag{};
+        int hud_arrow_alpha{-1};
         double hud_arrow_x{};
         double hud_arrow_y{};
         double hud_arrow_angle{};
+        render::HiddenVehicleArrowPose hud_arrow_cached_pose{};
+        std::array<render::DestructionParticle, 14U>
+            canonical_destruction_particles{};
+        std::uint32_t canonical_destruction_rng{};
+        int canonical_destruction_integrated_age{-1};
+        float canonical_destruction_ground_z{};
+        bool canonical_destruction_active{};
         std::optional<formats::CourseMinimapMask> hud_minimap;
         // Original HUD digit sprites (DAT resources 198..207 large, 208..217 small).
         std::array<std::optional<formats::HudSprite>, 10> hud_big_digits;
@@ -1477,11 +2275,18 @@ int run(const Options& options) {
             orig_state = make_course_initial_state();
             skid_marks.clear();
             drift_smoke.clear();
+            hud_arrow_previous_view_flag = false;
+            hud_arrow_alpha = -1;
+            hud_arrow_cached_pose = {};
         };
         const auto update_original_scene = [&] (
             const simulation::OriginalVehicleState& stepped_state,
             const simulation::SkidMarkPool& active_skid_marks,
             const simulation::OriginalSmokePool& active_smoke_pool) {
+            hud_arrow_alpha = render::hidden_vehicle_arrow_next_alpha(
+                hud_arrow_alpha, hud_arrow_previous_view_flag);
+            hud_arrow_position_valid = false;
+            hud_arrow_visible = false;
             // While the session reports the car destroyed, the original keeps
             // the camera and visual car at the destruction pose; a replay that
             // integrates past death must not move the presentation camera.
@@ -1615,13 +2420,75 @@ int run(const Options& options) {
                     }
                 }
                 if (hud_explosion_age >= 0) {
+                    const bool experimental_debris_path =
+                        std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr ||
+                        std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr ||
+                        std::getenv("MCR_DESTRUCTION_MESHES") != nullptr;
+                    if (!experimental_debris_path &&
+                        canonical_destruction_active && destruction_geometry &&
+                        destruction_assets.has_value() &&
+                        course.resource_id == canonical_course_resource &&
+                        vehicle.model == canonical_vehicle_model &&
+                        vehicle.variant == canonical_vehicle_variant) {
+                        const auto destruction_main_matrix =
+                            captured_a1_main_matrix();
+                        const auto destruction_face_orientation =
+                            captured_a1_face_orientation_matrix();
+                        const auto destruction_visibility_grid =
+                            course.visibility
+                                ? std::optional<render::NativeVisibilityGrid>{
+                                      course.visibility->grid()}
+                                : std::nullopt;
+                        std::uint16_t destruction_object_mask = 0x3f80U;
+                        if (const char* object_mask =
+                                std::getenv("MCR_DESTRUCTION_OBJECT_MASK")) {
+                            char* parsed_end = nullptr;
+                            const auto parsed = std::strtoul(
+                                object_mask, &parsed_end, 0);
+                            if (parsed_end != object_mask &&
+                                *parsed_end == '\0' && parsed <= 0xffffU) {
+                                destruction_object_mask =
+                                    static_cast<std::uint16_t>(parsed);
+                            }
+                        }
+                        const auto triangle_pixels =
+                            draw_canonical_destruction_debris(
+                                composited_raster_pixels,
+                                course.raster.width, course.raster.height,
+                                *destruction_geometry,
+                                vehicle.material,
+                                destruction_assets->static_material,
+                                destruction_assets->sphere_material,
+                                destruction_visibility_grid
+                                    ? &*destruction_visibility_grid : nullptr,
+                                destruction_object_mask,
+                                canonical_destruction_particles,
+                                destruction_main_matrix,
+                                destruction_face_orientation,
+                                captured_a1_light,
+                                original_camera_matrix,
+                                course_camera_offsets(), course.camera);
+                        static bool logged_canonical_debris = false;
+                        if (!logged_canonical_debris) {
+                            logged_canonical_debris = true;
+                            std::size_t active_objects = 0U;
+                            for (const auto& particle :
+                                 canonical_destruction_particles) {
+                                if (particle.active) ++active_objects;
+                            }
+                            std::cout << "destruction_debris=canonical-a1 "
+                                      << "active_objects=" << active_objects
+                                      << " raster_pixels=" << triangle_pixels
+                                      << " object10=runtime-generated-sphere\n";
+                        }
+                    }
                     // Textured particle path (QA experiment, DAT 138 frames
                     // 7/1) or the fitted 2D overlay. The camera and car pose
                     // are frozen at the destruction state above.
                     const auto offsets = course_camera_offsets();
                     const bool use_meshes =
                         std::getenv("MCR_DESTRUCTION_MESHES") != nullptr &&
-                        destruction_meshes.has_value() &&
+                        destruction_assets.has_value() &&
                         texture_effect_active;
                     const bool use_object =
                         std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr &&
@@ -1663,7 +2530,7 @@ int run(const Options& options) {
                             double depth{};
                             std::uint16_t color{};
                         };
-                        const auto& meshes = *destruction_meshes;
+                        const auto& meshes = destruction_assets->meshes;
                         std::vector<MeshTriangle> triangles;
                         triangles.reserve(texture_particles.size() * 64U);
                         constexpr std::array<double, 3U> light{
@@ -2003,7 +2870,7 @@ int run(const Options& options) {
                                 0.55 + std::min(60, std::max(0, p.age)) /
                                            60.0 * 0.65;
                             double radius = 0.0;
-                            for (const auto& v : destruction_fireball_vertices) {
+                            for (const auto& v : destruction_sphere_vertices) {
                                 const double lx =
                                     static_cast<double>(v[0]) *
                                     fireball_scale * age_scale;
@@ -2276,32 +3143,57 @@ int run(const Options& options) {
                     // frame from the 25-frame BM15 bank in DAT resource 357.
                     // Frame 4 (74x81) and frame 7 (96x96) were captured at
                     // explosion ages 16 and 27; the frame advances with age.
+                    const auto fireball_frame_index = fire_sprite_bank
+                        ? render::destruction_fireball_frame_index(
+                              hud_explosion_age,
+                              fire_sprite_bank->frames.size())
+                        : std::nullopt;
                     if (fire_sprite_bank && fireball_sprite.active &&
-                        hud_explosion_age >= 0) {
-                        const int frame_index = std::clamp(
-                            (hud_explosion_age + 1) / 4, 0,
-                            static_cast<int>(fire_sprite_bank->frames.size()) -
-                                1);
+                        fireball_frame_index) {
                         const auto& frame =
-                            fire_sprite_bank->frames[static_cast<std::size_t>(
-                                frame_index)];
+                            fire_sprite_bank->frames[*fireball_frame_index];
+                        const float fireball_projection_lift =
+                            canonical_destruction_active
+                                ? 0.0F
+                                : static_cast<float>(hud_explosion_age) *
+                                      0.00015F;
                         const auto projected =
                             render::project_original_race_world_point(
                                 {static_cast<float>(fireball_sprite.x),
                                  static_cast<float>(fireball_sprite.y),
                                  static_cast<float>(
                                      fireball_sprite.z +
-                                     hud_explosion_age * 0.00015)},
+                                     fireball_projection_lift)},
                                 original_camera_matrix, offsets);
                         if (projected) {
-                            const int left =
+                            const int projected_x =
                                 static_cast<int>((*projected)[0]) -
-                                course.camera[0] + frame.x_offset;
-                            const int top =
+                                course.camera[0];
+                            const int projected_y =
                                 static_cast<int>((*projected)[1]) -
-                                course.camera[1] + frame.y_offset;
+                                course.camera[1];
+                            const auto sprite_anchor =
+                                canonical_destruction_active
+                                    ? render::canonical_a1_fireball_screen_anchor(
+                                          projected_x, projected_y)
+                                    : std::array<int, 2U>{projected_x,
+                                                          projected_y};
+                            const int left = sprite_anchor[0] + frame.x_offset;
+                            const int top = sprite_anchor[1] + frame.y_offset;
                             const int width = frame.width;
                             const int height = frame.height;
+                            if (std::getenv("MCR_DEBUG_FIREBALL_DUMP") !=
+                                nullptr) {
+                                std::cout << "fireball age=" << hud_explosion_age
+                                          << " frame=" << *fireball_frame_index
+                                          << " projected=" << projected_x
+                                          << ',' << projected_y
+                                          << " anchor=" << sprite_anchor[0]
+                                          << ',' << sprite_anchor[1]
+                                          << " top_left=" << left << ',' << top
+                                          << " size=" << width << 'x' << height
+                                          << '\n';
+                            }
                             const int raster_w =
                                 static_cast<int>(course.raster.width);
                             const int raster_h =
@@ -2453,12 +3345,6 @@ int run(const Options& options) {
                             draw_lamp(set->green, green_rings);
                         }
                     }
-                }
-                if (hud_arrow_visible) {
-                    render::hud_draw_hidden_vehicle_arrow(
-                        composited_raster_pixels, course.raster.width,
-                        course.raster.height, hud_arrow_x, hud_arrow_y,
-                        hud_arrow_angle);
                 }
                 // Full 640x480 presentation: the original renders the race
                 // scene into the top 640x460 viewport and the HUD (including
@@ -2657,6 +3543,27 @@ int run(const Options& options) {
             renderer.clear_race_visibility();
             if (course.visibility) {
                 const auto& bounds = active_race_projection->bounds;
+                const int centre_x = bounds.x_origin + bounds.width / 4;
+                const int centre_y = bounds.y_origin + bounds.height / 2;
+                hud_arrow_x = static_cast<double>(centre_x);
+                hud_arrow_y = static_cast<double>(centre_y);
+                hud_arrow_angle = 0.0;
+                const auto offsets = course_camera_offsets();
+                const auto here = render::project_original_race_world_point(
+                    {static_cast<float>(active_state.pos_x),
+                     static_cast<float>(active_state.pos_y),
+                     static_cast<float>(active_state.pos_z)},
+                    original_camera_matrix, offsets);
+                const auto ahead = render::project_original_race_world_point(
+                    {static_cast<float>(active_state.pos_x + active_state.forward_x),
+                     static_cast<float>(active_state.pos_y + active_state.forward_y),
+                     static_cast<float>(active_state.pos_z)},
+                    original_camera_matrix, offsets);
+                if (here && ahead) {
+                    hud_arrow_angle = std::atan2(
+                        static_cast<double>((*ahead)[1] - (*here)[1]),
+                        static_cast<double>((*ahead)[0] - (*here)[0]));
+                }
                 auto visibility_result = render::build_native_visibility_runs(
                     course.visibility->grid(),
                     {bounds.x_origin, bounds.y_origin,
@@ -2675,74 +3582,12 @@ int run(const Options& options) {
                     (active_state.surface_material == 0) ? 0x6U : 0x4U;
                 renderer.replace_race_visibility(
                     *visibility, bounds.y_origin, vehicle_vis_mask);
-                // Hidden-vehicle direction indicator: if the projected body
-                // centre falls in a hidden visibility run, the car is
-                // occluded by world geometry. The owner-supplied course-10
-                // bridge frame shows a yellow chevron at the vehicle position
-                // in exactly that situation.
-                // Hidden-vehicle direction indicator: the owner-supplied
-                // course-10 bridge frame shows the chevron only when the car
-                // is fully covered by world geometry. A centre-point test
-                // produced false positives on the bridge round trip (the car
-                // is plainly visible at those ticks in the original full
-                // frames), so require every row of the projected body span to
-                // be inside a non-empty hidden run.
-                const int body_x0 = bounds.x_origin;
-                const int body_x1 = bounds.x_origin + bounds.width / 2;
-                const int body_y0 = bounds.y_origin;
-                const int body_y1 = bounds.y_origin + bounds.height;
-                bool body_hidden =
-                    body_x1 > body_x0 && body_y1 > body_y0;
-                for (int y = body_y0; y < body_y1 && body_hidden; ++y) {
-                    const int row = y - bounds.y_origin;
-                    if (row < 0 || static_cast<std::size_t>(row) >=
-                                      visibility->rows.size()) {
-                        body_hidden = false;
-                        break;
-                    }
-                    bool row_hidden = false;
-                    for (const auto& run :
-                         visibility->rows[static_cast<std::size_t>(row)]) {
-                        if (run.left_x <= body_x0 && run.right_x >= body_x1) {
-                            row_hidden =
-                                run.code != 0U &&
-                                (run.code & vehicle_vis_mask) == 0U;
-                            break;
-                        }
-                    }
-                    if (!row_hidden) body_hidden = false;
-                }
-                hud_arrow_visible = body_hidden;
-                const int centre_x = bounds.x_origin + bounds.width / 4;
-                const int centre_y = bounds.y_origin + bounds.height / 2;
-                if (std::getenv("MCR_DEBUG_ARROW_DUMP") != nullptr) {
-                    std::cout << "arrow tick=" << active_state.tick
-                              << " visible=" << (hud_arrow_visible ? 1 : 0)
-                              << " centre=" << centre_x << ',' << centre_y
-                              << " pos=" << active_state.pos_x << ','
-                              << active_state.pos_y << ','
-                              << active_state.pos_z << '\n';
-                }
-                if (hud_arrow_visible) {
-                    hud_arrow_x = static_cast<double>(centre_x);
-                    hud_arrow_y = static_cast<double>(centre_y);
-                    const auto offsets = course_camera_offsets();
-                    const auto here = render::project_original_race_world_point(
-                        {static_cast<float>(active_state.pos_x),
-                         static_cast<float>(active_state.pos_y),
-                         static_cast<float>(active_state.pos_z)},
-                        original_camera_matrix, offsets);
-                    const auto ahead = render::project_original_race_world_point(
-                        {static_cast<float>(active_state.pos_x + active_state.forward_x),
-                         static_cast<float>(active_state.pos_y + active_state.forward_y),
-                         static_cast<float>(active_state.pos_z)},
-                        original_camera_matrix, offsets);
-                    if (here && ahead) {
-                        hud_arrow_angle = std::atan2(
-                            static_cast<double>((*ahead)[1] - (*here)[1]),
-                            static_cast<double>((*ahead)[0] - (*here)[0]));
-                    }
-                }
+                // FUN_00423c50 reads the body's per-object span flag after the
+                // body pass. Prepare the marker here; render_frame evaluates
+                // the native equivalent after visibility-masked body spans
+                // have been rasterized.
+                hud_arrow_position_valid = hud_active &&
+                    frame.race_projection_preview;
             }
             scene_profile.visibility_nanoseconds +=
                 elapsed_nanoseconds(visibility_start);
@@ -2916,6 +3761,76 @@ int run(const Options& options) {
         };
         const auto render_frame = [&](std::uint64_t rendered_tick) {
             renderer.draw(camera, frame);
+            if (hud_arrow_position_valid && active_race_projection) {
+                const auto vehicle_pixels =
+                    renderer.read_geometry_coverage_pixels(
+                        static_cast<int>(course.raster.width),
+                        static_cast<int>(course.raster.height));
+                const auto vehicle_spans =
+                    renderer.read_visible_geometry_span_count(
+                        static_cast<int>(course.raster.width),
+                        static_cast<int>(course.raster.height));
+                const auto anchor_x = static_cast<int>(std::lround(hud_arrow_x));
+                const auto anchor_y = static_cast<int>(std::lround(hud_arrow_y));
+                const bool anchor_visible =
+                    render::hidden_vehicle_arrow_anchor_visible(
+                        anchor_x, anchor_y,
+                        static_cast<int>(course.raster.width),
+                        static_cast<int>(course.raster.height));
+                const bool view_flag =
+                    render::hidden_vehicle_arrow_should_draw(
+                        vehicle_spans, anchor_visible,
+                        hud_explosion_age >= 0);
+                hud_arrow_previous_view_flag = view_flag;
+                render::hidden_vehicle_arrow_update_pose_cache(
+                    hud_arrow_cached_pose, hud_arrow_x, hud_arrow_y,
+                    hud_arrow_angle, view_flag, hud_arrow_alpha);
+                const double draw_x = hud_arrow_cached_pose.valid
+                    ? hud_arrow_cached_pose.center_x : hud_arrow_x;
+                const double draw_y = hud_arrow_cached_pose.valid
+                    ? hud_arrow_cached_pose.center_y : hud_arrow_y;
+                const double draw_heading = hud_arrow_cached_pose.valid
+                    ? hud_arrow_cached_pose.heading : hud_arrow_angle;
+                const int draw_anchor_x =
+                    static_cast<int>(std::lround(draw_x));
+                const int draw_anchor_y =
+                    static_cast<int>(std::lround(draw_y));
+                const bool draw_anchor_visible =
+                    render::hidden_vehicle_arrow_anchor_visible(
+                        draw_anchor_x, draw_anchor_y,
+                        static_cast<int>(course.raster.width),
+                        static_cast<int>(course.raster.height));
+                hud_arrow_visible =
+                    hud_arrow_alpha > 0 && draw_anchor_visible;
+                if (hud_arrow_visible) {
+                    const std::size_t overlay_width = course.raster.width;
+                    const std::size_t overlay_height =
+                        hud_active && course.raster.width == 640U
+                            ? 480U : course.raster.height;
+                    std::vector<std::uint16_t> overlay(
+                        overlay_width * overlay_height, 0U);
+                    render::hud_draw_hidden_vehicle_arrow(
+                        overlay, overlay_width, overlay_height,
+                        draw_x, draw_y, draw_heading);
+                    renderer.draw_screen_overlay_rgb565_alpha(
+                        overlay_width, overlay_height, overlay,
+                        static_cast<std::uint16_t>(hud_arrow_alpha));
+                }
+                if (std::getenv("MCR_DEBUG_ARROW_DUMP") != nullptr) {
+                    std::cout << "arrow tick=" << rendered_tick
+                              << " visible=" << (hud_arrow_visible ? 1 : 0)
+                              << " view_flag=" << (view_flag ? 1 : 0)
+                              << " alpha=" << hud_arrow_alpha
+                              << " vehicle_pixels=" << vehicle_pixels
+                              << " vehicle_spans=" << vehicle_spans
+                              << " anchor=" << draw_anchor_x << ','
+                              << draw_anchor_y
+                              << " anchor_visible="
+                              << (draw_anchor_visible ? 1 : 0)
+                              << " angle=" << draw_heading
+                              << '\n';
+                }
+            }
             for (auto& capture : drive_captures) {
                 if (capture.captured || rendered_tick < capture.tick) {
                     continue;
@@ -2999,13 +3914,66 @@ int run(const Options& options) {
                     if (session.driver().explosion_age < 0) {
                         fireball_sprite.active = false;
                     }
+                    const bool canonical_a1_destruction =
+                        course.resource_id == canonical_course_resource &&
+                        vehicle.model == canonical_vehicle_model &&
+                        vehicle.variant == canonical_vehicle_variant;
+                    if (session.driver().explosion_age == 0 &&
+                        canonical_a1_destruction &&
+                        !canonical_destruction_active) {
+                        canonical_destruction_rng = 0U;
+                        const auto spawned =
+                            render::spawn_canonical_destruction_burst(
+                                canonical_destruction_particles,
+                                canonical_destruction_rng,
+                                {static_cast<float>(
+                                     session.driver().destruction_x),
+                                 static_cast<float>(
+                                     session.driver().destruction_y),
+                                 static_cast<float>(
+                                     session.driver().destruction_z),
+                                 static_cast<float>(session.driver()
+                                                       .destruction_planar_vx),
+                                 static_cast<float>(session.driver()
+                                                       .destruction_planar_vy),
+                                 static_cast<float>(session.driver()
+                                                       .destruction_vz),
+                                 0U});
+                        canonical_destruction_ground_z =
+                            static_cast<float>(last_stepped_state.ground_z);
+                        canonical_destruction_integrated_age = 0;
+                        canonical_destruction_active = true;
+                        std::cout << "destruction_burst=canonical-a1 "
+                                  << "active=" << spawned
+                                  << " rng_state=0x" << std::hex
+                                  << canonical_destruction_rng << std::dec
+                                  << " seed=0\n";
+                    } else if (session.driver().explosion_age > 0 &&
+                               canonical_destruction_active) {
+                        while (canonical_destruction_integrated_age <
+                               session.driver().explosion_age) {
+                            for (auto& particle :
+                                 canonical_destruction_particles) {
+                                render::advance_destruction_particle(
+                                    particle,
+                                    canonical_destruction_ground_z);
+                            }
+                            ++canonical_destruction_integrated_age;
+                        }
+                    }
+                    if (session.driver().explosion_age < 0 &&
+                        canonical_destruction_active) {
+                        canonical_destruction_particles = {};
+                        canonical_destruction_integrated_age = -1;
+                        canonical_destruction_active = false;
+                    }
                     if (session.driver().explosion_age == 0 &&
                         (std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr ||
                          std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr ||
                          std::getenv("MCR_DESTRUCTION_MESHES") != nullptr) &&
                         (particle_textures != std::nullopt ||
                          object_dump_ready ||
-                         destruction_meshes.has_value())) {
+                         destruction_assets.has_value())) {
                         // Experimental textured burst: DAT 138 frames 7 (fire)
                         // and 1 (smoke), using the recovered spawn cone and
                         // the integrator from FUN_00410460/FUN_004103a0.
@@ -3091,6 +4059,23 @@ int run(const Options& options) {
             original_callbacks.render =
                 [&](const simulation::OriginalVehicleState& state,
                     const simulation::SkidMarkPool&) {
+                    // In an original capture with a large RENDER_STRIDE, only
+                    // requested capture ticks call FUN_004215c0; its per-player
+                    // view flag therefore stays latched between those draws.
+                    // Match that cadence for focused differential captures so
+                    // the recovered FUN_004201b0 alpha transition is compared
+                    // at the same render points. Ordinary viewer runs render
+                    // every frame and do not use this QA-only gate.
+                    if (std::getenv("MCR_QA_RENDER_ONLY_CAPTURE_TICKS") !=
+                            nullptr &&
+                        !drive_captures.empty() &&
+                        std::none_of(
+                            drive_captures.begin(), drive_captures.end(),
+                            [&](const DriveCaptureRequest& capture) {
+                                return capture.tick == state.tick;
+                            })) {
+                        return;
+                    }
                     render_frame(state.tick);
                 };
             original_callbacks.on_key_down =

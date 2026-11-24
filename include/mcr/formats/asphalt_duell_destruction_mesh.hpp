@@ -19,12 +19,41 @@ namespace mcr::formats {
 //   +0x00  4 x int16 vertex indices
 //   +0x08  4 x uint32 packed corner words
 //   +0x18  red, +0x1a green, +0x1c blue (one byte each, odd bytes unused)
-//   +0x1e  corner count (3 or 4)
+//   +0x1e  corner count (3 or 4), +0x20 texture selector (0xff is flat)
 // Vertices are 3 x int16 source units.
 inline constexpr std::uint32_t asphalt_duell_destruction_image_base = 0x400000U;
 inline constexpr std::size_t asphalt_duell_destruction_face_record_size = 34U;
 inline constexpr std::size_t asphalt_duell_destruction_vertex_record_size = 6U;
 inline constexpr std::size_t asphalt_duell_destruction_mesh_count = 5U;
+inline constexpr std::uint32_t asphalt_duell_destruction_texture_descriptor_va =
+    0x004614c8U;
+inline constexpr std::uint32_t asphalt_duell_destruction_palette_va =
+    0x004614d8U;
+inline constexpr std::uint32_t asphalt_duell_destruction_texture_samples_va =
+    0x00461518U;
+inline constexpr std::uint32_t asphalt_duell_destruction_texture_width = 64U;
+inline constexpr std::uint32_t asphalt_duell_destruction_texture_height = 32U;
+inline constexpr std::uint32_t asphalt_duell_destruction_texture_opaque_word =
+    0x1fffU;
+inline constexpr std::size_t asphalt_duell_destruction_palette_count = 16U;
+
+// FUN_00416930's generated object-10 end-cap material. Unlike the five
+// adjacent debris meshes, this 64x16 indexed texture and palette are separate
+// initialized data in the pinned executable.
+inline constexpr std::uint32_t
+    asphalt_duell_destruction_sphere_texture_descriptor_va = 0x00461078U;
+inline constexpr std::uint32_t
+    asphalt_duell_destruction_sphere_palette_va = 0x00461088U;
+inline constexpr std::uint32_t
+    asphalt_duell_destruction_sphere_texture_samples_va = 0x004610c8U;
+inline constexpr std::uint32_t
+    asphalt_duell_destruction_sphere_texture_width = 64U;
+inline constexpr std::uint32_t
+    asphalt_duell_destruction_sphere_texture_height = 16U;
+inline constexpr std::uint32_t
+    asphalt_duell_destruction_sphere_texture_opaque_word = 0x0fffU;
+inline constexpr std::size_t
+    asphalt_duell_destruction_sphere_palette_count = 16U;
 
 struct AsphaltDuellDestructionMeshRecord {
     std::size_t object_index{};
@@ -60,6 +89,19 @@ struct AsphaltDuellDestructionMeshFace {
     std::uint8_t green{};
     std::uint8_t blue{};
     std::uint8_t corner_count{};
+    std::uint8_t texture_selector{0xffU};
+};
+
+// The pinned executable owns the indexed material used by static destruction
+// meshes. The bytes are decoded on demand and are never stored in the repo.
+// Palette entries retain their source 32-bit words verbatim. FUN_004153d0
+// maps each word's high/middle/low bytes to red/green/blue.
+struct AsphaltDuellDestructionTexture {
+    std::uint32_t width{};
+    std::uint32_t height{};
+    std::uint32_t opaque_word{};
+    std::vector<std::uint32_t> palette_words;
+    std::vector<std::uint8_t> sample_bytes;
 };
 
 struct AsphaltDuellDestructionMesh {
@@ -72,6 +114,9 @@ enum class AsphaltDuellDestructionMeshErrorCode {
     executable_too_small,
     face_index_out_of_range,
     invalid_corner_count,
+    destruction_texture_region_too_small,
+    invalid_destruction_texture_descriptor,
+    destruction_texture_palette_index_out_of_range,
 };
 
 struct AsphaltDuellDestructionMeshError {
@@ -90,6 +135,22 @@ using AsphaltDuellDestructionMeshParseResult = std::variant<
 // required extent is max(vertex_data_va, face_data_va+face_count*34)-base.
 [[nodiscard]] AsphaltDuellDestructionMeshParseResult
 parse_asphalt_duell_destruction_meshes(
+    std::span<const std::byte> executable) noexcept;
+
+using AsphaltDuellDestructionTextureParseResult = std::variant<
+    AsphaltDuellDestructionTexture, AsphaltDuellDestructionMeshError>;
+
+// Reads the executable-owned 64x32 indexed texture at VA 0x461518 and its
+// 16-entry descriptor palette at 0x4614d8. The descriptor at 0x4614c8 is
+// checked against the hash-pinned build's observed dimensions and mask.
+[[nodiscard]] AsphaltDuellDestructionTextureParseResult
+parse_asphalt_duell_destruction_texture(
+    std::span<const std::byte> executable) noexcept;
+
+// Reads the procedural object-10 indexed material initialized by
+// FUN_00416930/FUN_00416620 from the separate pinned executable data block.
+[[nodiscard]] AsphaltDuellDestructionTextureParseResult
+parse_asphalt_duell_destruction_sphere_texture(
     std::span<const std::byte> executable) noexcept;
 
 } // namespace mcr::formats

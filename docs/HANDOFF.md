@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-20**.
+Last updated **2026-11-23**.
 
 **Milestone state:** MCR-10 is **merged** (PR #13). MCR-11 is delivered in
 **Draft PR #16** (`mcr-11-executable-inventory`); its executable inventory,
@@ -21,13 +21,29 @@ in progress on `mcr-11.1-time-trial-reconstruction` as **Draft PR #17**: the
 post-HUD 640x480 capture, HUD layout/sprites/minimap/timers, a 20x80 status
 strip (MAE 0.953), a five-level health bar (including 70/80 = 45 px
 `#4aff18`), lamp stages with shaded discs, false-start `False Start!` banner,
-hidden-vehicle arrow, and the recovered destruction particle mechanism +
-presentation pose freeze are implemented and compared on full frames. The
-course-0 finish, course-10 bridge and course-4 jump comparisons are in the
-evidence note, and a session test pins the 119-tick green-to-respawn delay.
-The destruction fireball shader and the course-10 arrow positive case remain
-open; see the dated section below and
-[MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
+and destruction particle capture/integration are implemented and compared on
+full frames. The default destruction renderer draws recovered A1 debris
+geometry with the `BM15` fireball. The component-fragment flat color and
+indexed palette channel order now match captured runtime colors. On a matched
+125-frame sample, palette preservation lowered mean MAE from
+`0.3332/0.1935/0.1245/0.3150/0.1704` to
+`0.3307/0.1680/0.1135/0.2814/0.0792` for full/effect/fireball/debris-above/
+debris-right regions. Object 13's one-unit local Y correction matches all 125
+captured vertex arrays. Textured-face shading and edge differences remain; the
+full-frame metric also includes the native-only false-start banner.
+
+The hidden-vehicle arrow direction is correct. The original visibility gate
+and fade branches are now traced in x86 and compared with a dense 98-frame
+course-0 capture, 44 one-tick course-0 transition states, nine wide course-10
+frames, eight middle-negative frames and a 23-state course-10 sample. The
+captured flags and alpha values agree. In course 0, the gate clears at tick
+1721, the arrow fades through tick 1750, and drawing stops at tick 1751. Native
+uses an in-viewport anchor in place of the original projected-extent test, so
+general viewport-edge behavior and the internal 3D pivot remain unresolved.
+The course-0 finish, bridge, and course-4 jump comparisons are in the evidence
+note, and a session test pins the 119-tick green-to-respawn delay. Full `dev`
+and `core` validation has passed before refreshing Draft PR #17.
+See [MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
 
 The dated sections below remain historical records. The MCR-10 work is closed;
 the 2026-11-18 "Interrupted goal status" and the MCR-11 inventory summary are
@@ -140,7 +156,9 @@ approved-capture task.
   2.82 and the alignment-control background 0.12-0.45; the health interior is
   pixel-exact at 40/80 and at destruction. Remaining gaps: status-strip dither
   phase (D-11), intermediate health colours (D-12), minimap/marker edges, the
-  hidden-vehicle arrow shape (condition implemented), the destruction renderer,
+  hidden-vehicle arrow fill (the 57-frame sample confirms its direction; exact
+  visibility branch and full-window geometry comparison remain open), the
+  destruction debris renderer,
   and multi-player HUD branches. See
   [MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
 
@@ -681,7 +699,7 @@ traces and artifact hashes remain in the
 [course-world evidence](../analysis/evidence/MCR-07-COURSE-WORLD.md) and
 [track inventory](../analysis/evidence/MCR-07-TRACK-INVENTORY.md).
 
-## 2026-11-20 MCR-11.1 current state (Draft PR #17)
+## 2026-11-23 MCR-11.1 current state (Draft PR #17)
 
 - Full 640x480 original capture: 17th fail-closed shim hook at `0x43d45e`
   (`frames_full`), pre-HUD capture retained. Harness export and exact-tick
@@ -695,16 +713,40 @@ traces and artifact hashes remain in the
   `FUN_004106a0` ground kill and `FUN_004106e0` type-0 scene-record submission
   are recovered. The type-0 objects are meshes: five static debris meshes are
   decoded from the pinned executable (`FUN_00416a30`/`FUN_00416b40`), and
-  object 10 is an 18-face/16-vertex dark debris sphere. The real fireball is a
-  type-1 sprite record selecting a frame from the 25-frame `BM15` bank in DAT
-  resource 357 (`FUN_00401410` decoder); it is now the default and measures
-  full-frame MAE 0.737..1.040 (background 1.83..2.77), better than the former
-  fitted overlay. The fitted overlay is only the missing-bank fallback. Small
-  yellow debris panels around the plume remain approximate. The presentation
-  pose is frozen from `TimeTrialSession` destruction state so the replay does
-  not drag the camera past death.
-- Validation: full-frame comparison script
-  `analysis/scripts/compare_mcr111_hud_frames.py`; valid-start course-0 full
-  MAE 0.96..1.10 (background control 0.12..0.37); dense destruction ticks
-  40..119 full MAE 1.72..2.74. Local `dev`/`core` suites, docs check and
-  preservation-audit check are run before delivery.
+  object 10 is an 18-face/16-vertex dark debris sphere; objects 11..13 use
+  captured A1 vehicle component groups. The real fireball is a type-1 sprite
+  record selecting a frame from the 25-frame `BM15` bank in DAT resource 357
+  (`FUN_00401410` decoder); the fitted overlay is only a missing-bank fallback.
+  Original scene-object `+0x184` matrices for objects 7..13 were sampled across
+  125 snapshots; object 7's `+0x204` transform at tick 146 is reproduced
+  within `1e-4`. The default A1 debris path is pixel-identical to the
+  all-object diagnostic on 125 dense frames. The post-palette mean
+  full/effect/fireball/debris-above/debris-right MAE is
+  `0.3307/0.1680/0.1135/0.2814/0.0792`, down from
+  `0.3332/0.1935/0.1245/0.3150/0.1704` before palette correction. The
+  remaining effect residual peaks at tick 231; textured-face shading and edge
+  differences remain. The full-frame metric includes the native-only false-start
+  banner. The presentation pose is frozen from `TimeTrialSession` destruction
+  state, and the replay shadow now receives velocity before the burst.
+- Hidden-vehicle arrow: `FUN_00423c50` projected-extent gate,
+  `FUN_004215c0` per-frame propagation, the positive-alpha draw branch, and
+  `FUN_004201b0` alpha update are traced to x86 instructions. The dense
+  98-frame course-0 comparison has arrow ROI mean MAE `0.9856`; 44 one-tick
+  transition states match original/native `view` and alpha, including gate
+  clear at tick 1721, alpha 7 at 1750 and no draw at 1751. Course 10 includes
+  nine wider captures (mean arrow ROI MAE `0.7128`), eight middle-negative
+  frames and a 23-state sample; the negative gate remains clear for 141 exact
+  native ticks. The view gate clears at 1721 while the original arrow continues
+  its fade. Native anchor visibility is a bounded approximation of original
+  projected-extent testing at viewport edges; the internal 3D pivot and
+  full-window pixel parity remain unresolved.
+- Validation: `cmake --preset dev && cmake --build --preset dev && ctest
+  --preset dev --output-on-failure` passed 56/57 tests; one capture test skipped
+  because its local MCR-08 vertex capture is absent. The corresponding `core`
+  configure/build/CTest passed 52/53 with that same skip. Python discovery
+  passed 160 tests with two skips. `check_docs.py`, the preservation audit check,
+  and `git diff --check` passed. The exact 125-frame full-frame comparison
+  script `analysis/scripts/compare_mcr111_hud_frames.py` covers destruction at
+  original ticks 137..369 and native ticks +1. The refreshed arrow comparison
+  covers 98 course-0 frames at native ticks +1, plus the course-10 samples
+  above.
