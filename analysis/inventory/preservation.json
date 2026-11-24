@@ -43,30 +43,38 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00001120",
    "entry_va": "0x00401120",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "src/app/native_race_viewer.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Type-1 run-coded sprite blitter: 4-bit alpha (high nibble for even x), 8-bit palette index, RGB565 palette blend with coverage 1..7 and opaque coverage 8..15.",
    "id": "fn_00401120",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00401120",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00001410",
    "entry_va": "0x00401410",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp",
+    "src/app/native_race_viewer.cpp",
+    "src/formats/asphalt_duell_bm15_sprite_bank.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Decodes a `BM15` sprite bank: frame count, RGB555 palette converted to the active display format, 16-byte frame table, 8-bit color-index maps and packed 4-bit alpha maps.",
    "id": "fn_00401410",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00401410",
    "primary_category": "game_logic"
   },
@@ -1412,6 +1420,8 @@
    "entry_va": "0x0040d380",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "src/app/native_original_drive_loop.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -1802,30 +1812,38 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000103a0",
    "entry_va": "0x004103a0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/render/destruction_effect.hpp",
+    "tests/destruction_effect_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Dense A1 particle dump comparison: positions and angles match within recorded float precision; maximum vertical-velocity error is 1.86e-9.",
    "id": "fn_004103a0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004103a0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00010460",
    "entry_va": "0x00410460",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/render/destruction_effect.hpp",
+    "tests/destruction_effect_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Seed-zero A1 destruction burst: RNG end state matches the original and all nine active particle velocities match the dense original dump to binary32 precision; other seeds and courses unmeasured.",
    "id": "fn_00410460",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00410460",
    "primary_category": "game_logic"
   },
@@ -1844,16 +1862,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000106a0",
    "entry_va": "0x004106a0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/render/destruction_effect.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "The captured A1 ground-retirement threshold and resulting particle retirement are compared with the original dumps; other terrain queries are unmeasured.",
    "id": "fn_004106a0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004106a0",
    "primary_category": "game_logic"
   },
@@ -1862,12 +1883,15 @@
    "entry_rva": "0x000106e0",
    "entry_va": "0x004106e0",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/render/destruction_effect.hpp",
+    "src/app/native_original_drive_loop.cpp",
+    "src/app/native_race_viewer.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Populates type-0 scene records from a separate object-manager input.",
+   "fidelity": "runtime_observational",
+   "fidelity_scope": "125 dense A1 frames at original ticks 137..369, native ticks +1: mean full/effect/debris-above/debris-right MAE 0.9032/6.8237/8.2853/8.9597 with debris versus 0.9561/7.3267/9.4653/9.8239 fireball-only. Color, shading and edge differences remain.",
    "id": "fn_004106e0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_004106e0",
@@ -2318,10 +2342,12 @@
    "entry_va": "0x00413df0",
    "evidence": [
     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+    "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "src/render/native_renderer.cpp",
     "src/render/vehicle_mesh.cpp"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Visible-face dispatch. A zero prepared color word takes the textured path (`FUN_004142e0`); a nonzero word takes the flat-color path (`FUN_004148e0`).",
    "id": "fn_00413df0",
    "implementation": "partial",
@@ -2337,6 +2363,8 @@
    "evidence": [
     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "src/app/native_race_viewer.cpp",
     "src/render/native_projection.cpp",
     "src/render/native_renderer.cpp"
    ],
@@ -2442,13 +2470,17 @@
    "evidence": [
     "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md",
     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "docs/COMPARISON.md",
     "docs/MCR-06-HANDOFF.md",
     "include/mcr/render/material_diagnostic.hpp",
+    "src/app/native_race_viewer.cpp",
     "src/render/material_diagnostic.cpp",
+    "tests/asphalt_duell_destruction_mesh_test.cpp",
     "tests/vehicle_render_data_test.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Builds the 32-level palette ramp: each source channel byte is multiplied by `level + 5`, divided by 36, reduced to its DirectDraw width and shifted into its mask.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Captured RGB565 palette channel order is verified: source high/middle/low bytes become red/green/blue, and preserving source word 0x00763c36 removes the tick-236 red/blue swap in the 125-frame A1 sample. The full 32-level ramp is not modelled.",
    "id": "fn_004153d0",
    "implementation": "partial",
    "known_divergences": [],
@@ -2658,16 +2690,21 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00016a30",
    "entry_va": "0x00416a30",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/formats/asphalt_duell_destruction_mesh.hpp",
+    "src/app/native_race_viewer.cpp",
+    "src/formats/asphalt_duell_destruction_mesh.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Builds one of five static destruction-debris meshes through `FUN_00416b40` from the adjacent `.data` vertex/face blocks at VAs `0x461d18..0x463b5e`; object indices 5..9 have 42/47, 48/47, 52/53, 6/7 and 42/39 vertices/faces. Faces carry flat RGB at +0x18/+0x1a/+0x1c and a corner count at +0x1e.",
    "id": "fn_00416a30",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00416a30",
    "primary_category": "game_logic"
   },
@@ -2704,14 +2741,18 @@
    "entry_rva": "0x00016e60",
    "entry_va": "0x00416e60",
    "evidence": [
-    "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
+    "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/render/destruction_effect.hpp",
+    "src/app/native_race_viewer.cpp",
+    "tests/destruction_effect_test.cpp"
    ],
-   "fidelity": "verified_indirect",
-   "fidelity_scope": "Body-frame parity on the course-4 airborne capture indirectly exercises the posed transform; no isolated transform output was compared.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "The captured object-7 +0x204 matrix at original tick 146 is reproduced from its observed +0x184 base and record angles within 1e-4; captured bases for objects 7, 8/9 and 10..13 remain stable across 125 course-0 scene snapshots. The default 125-frame A1 debris render improves the measured ROIs, but final shading and other scene setups remain unverified.",
    "id": "fn_00416e60",
    "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00416e60",
    "primary_category": "game_logic"
   },
@@ -3500,12 +3541,16 @@
    "evidence": [
     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+    "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "docs/COMPARISON.md",
+    "include/mcr/render/time_trial_hud.hpp",
+    "tests/time_trial_hud_test.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Per-update driver coordinator; runs freeze check, AI, `FUN_00408470`/`FUN_00408590`, pairwise car collision `FUN_0040d9b0`, face/contact update `FUN_0040a0a0`, `FUN_004117c0` course collision, `FUN_0040b460` post-collision/skid marks, and checkpoints.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. The broader driver coordinator remains unported.",
    "id": "fn_004201b0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_004201b0",
@@ -3636,11 +3681,14 @@
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "docs/COMPARISON.md",
+    "include/mcr/render/time_trial_hud.hpp",
     "src/app/native_race_viewer.cpp",
     "src/render/native_drive_scene.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Per-frame scene path. For each mapped participant, computes float32 camera scratch from driver position, vector and scale; projects through the view matrix, centers by the active viewport, and publishes raster origin/delta through `FUN_00441740` before background and scene rendering.",
+   "fidelity_scope": "The captured arrow gate is copied to the participant view flag and the marker is submitted only when alpha is positive; sampled course-0/course-10 windows match. The internal pivot is fitted in screen space and general viewport-edge behavior is unverified.",
    "id": "fn_004215c0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3968,11 +4016,14 @@
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-08-RACE-SCENE.md",
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "docs/COMPARISON.md",
     "src/app/native_race_viewer.cpp",
-    "src/render/native_renderer.cpp"
+    "src/render/native_renderer.cpp",
+    "src/render/native_visibility_runs.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Per-view generic scene submission. Dispatches queued lists in pass order: terrain + skids (`0x423cbb`), ground shadows (`0x423dbc`), smoke/dust ribbons (`0x424093..0x42410a`, `+0x1ac08`), vehicle bodies (`0x42410a..0x4244de`, `+0x1ac04` case 0), and bridges/overpasses. Main-view target writes connect to the DirectDraw lock output at `+0x104/+0x108`.",
+   "fidelity_scope": "The original hidden-arrow gate clears each view and sets it when the vehicle span flag is clear and FUN_004388e0 accepts the projected bounds. Native output matches captured positive/negative windows; viewport-edge equivalence remains unverified because native tests the anchor.",
    "id": "fn_00423c50",
    "implementation": "partial",
    "known_divergences": [],
@@ -4058,11 +4109,12 @@
    "entry_va": "0x00424a70",
    "evidence": [
     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "include/mcr/formats/asphalt_duell_mesh_payload.hpp",
-    "include/mcr/render/vehicle_mesh.hpp"
+    "src/app/native_race_viewer.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Reads the per-face component-group byte (object `+0x4c`) for groups 1\u20139 and builds component subsets.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Copies vehicle component groups 1..3 into destruction objects 11..13, then recenters each mesh through `FUN_004179d0`.",
    "id": "fn_00424a70",
    "implementation": "partial",
    "known_divergences": [],
@@ -8614,28 +8666,33 @@
    "evidence": [
     "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
     "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/RESOURCE-CONSUMERS.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Priority-A structured loader for IDs 198\u2013252: reads each archive entry into a staging area (bounded reads via `FUN_0042c870`). Applies `FUN_0043f710` to IDs 218\u2013225 and to one of two mutually exclusive ten-ID sets (233\u2013242 or 243\u2013252, chosen by a global flag), and `FUN_0043fd70` to IDs 228\u2013232.",
    "id": "fn_0043ab10",
-   "implementation": "not_implemented",
-   "known_divergences": [],
+   "implementation": "partial",
+   "known_divergences": [
+    "FUNCTION_MAP status conflict adjudicated as superseded -> PARTIALLY_IMPLEMENTED (Archive and resources (MCR-01 to MCR-03): ANALYZED; Vehicle rendering (MCR-05/06): PARTIALLY_IMPLEMENTED)"
+   ],
    "mapped_in_function_map": true,
    "name": "FUN_0043ab10",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003bc50",
    "entry_va": "0x0043bc50",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "HUD race-start/finish initializer: stores the raw selector at `hud+0x36c`, resolves the profile tick entry with `(selector / 10 + 0x20) * 5 + selector % 10`, rejects negative entries and converts with `ticks*100/120` into `hud+0x368`.",
    "id": "fn_0043bc50",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043bc50",
    "primary_category": "game_logic"
   },
@@ -8654,16 +8711,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003c390",
    "entry_va": "0x0043c390",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "docs/COMPARISON.md",
+    "include/mcr/render/time_trial_hud.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Time Trial HUD layout and selected hidden-arrow captures are compared. Arrow rendering is composited by FUN_004215c0; this routine's bounded claim is the HUD layout and current measured presentation captures. Internal pivot and general viewport-edge behavior remain unverified.",
    "id": "fn_0043c390",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043c390",
    "primary_category": "game_logic"
   },
@@ -8724,16 +8785,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003e270",
    "entry_va": "0x0043e270",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Draws a `mm:ss:cc` time from a centisecond value using the small digit table and DAT 223 colon (digit advance 13, colon advance 8).",
    "id": "fn_0043e270",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043e270",
    "primary_category": "game_logic"
   },
@@ -8987,16 +9050,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003f760",
    "entry_va": "0x0043f760",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "include/mcr/formats/asphalt_duell_hud_sprite.hpp",
+    "include/mcr/render/time_trial_hud.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Run-coded HUD sprite blitter: per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage `8-alpha`; coverage 8 is a solid source fill and coverage 1..7 use source weight `(8-coverage)/8`.",
    "id": "fn_0043f760",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043f760",
    "primary_category": "game_logic"
   },
@@ -9404,16 +9471,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00041470",
    "entry_va": "0x00441470",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Surface lock (full back buffer with dimensions from the DirectDraw manager) and unlock; the HUD pass brackets its drawing with them.",
    "id": "fn_00441470",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00441470",
    "primary_category": "game_logic"
   },
@@ -9474,16 +9543,18 @@
    "primary_category": "platform_integration"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00041680",
    "entry_va": "0x00441680",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Surface lock (full back buffer with dimensions from the DirectDraw manager) and unlock; the HUD pass brackets its drawing with them.",
    "id": "fn_00441680",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00441680",
    "primary_category": "game_logic"
   },

@@ -256,7 +256,7 @@ and spawn-relative divergences, and renders triptychs. See
   after the destruction tick.
 - **Visual approximations.** Explosion, lamp sprite, `LAP`/colon sprites,
   status bar, banner mapping and minimap marker are frame-fitted or
-  placeholder. The HUD digits and `BZ:` label are decoded.
+  placeholder. The HUD digits and English `BT:` label are decoded.
 - **Full camera/frame parity.** No frame-locked full-image match exists; the
   start-grid agreement is whole-crop, including HUD and car.
 - **D-10**, shared-RNG skid fade phase, wheel-spoke spin phase, theme-1/9 dust
@@ -280,6 +280,121 @@ Whole-executable, application-function and curated race-path denominators are
 reported independently. See
 [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) and
 [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md).
+
+## MCR-11.1 Time Trial presentation boundary
+
+The full 640x480 presentation is now captured from the original executable (the
+post-HUD unlock at `0x43d45e`) and compared against the native viewer at
+`--size 640 480`. See
+[MCR-11.1 full-frame evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
+
+Observed and reconstructed:
+
+- HUD layout: `LAP` (DAT 218) at (9,1), lap digit (198..207) at (40,1),
+  `BT:` (242) at (480,19), best/running timers at x 500/y 20 and 40, timer
+  colon DAT 223, minimap 1:1 at (0,0), status strip at y 460..479, health slot
+  x 161..210/y 462..467.
+- HUD sprite header `{rows+1, width}` (the height is `word0 - 1`), correcting
+  the earlier swapped decode.
+- Minimap run-coded alpha (same `(x, v)` coding as the HUD sprites), 1:1 draw
+  and the fitted marker transform; the marker position matches at the start,
+  the course-10 bridge and the course-0 finish, while heading rotation remains
+  unverified.
+- Running time from `car+0xae8` (`total_ticks`, zeroed while countdown
+  stage <= 2) converted with `ticks*100/120`; lap display `laps_started + 1`;
+  best time from the profile table through `--profile` (course `N` uses tick
+  index `160+N`; A1 entry 160 = 4770 ticks -> 00:39:75).
+- Health fill quantised to `round-half-to-even(health*10/max)*5` px with the
+  measured green -> yellow -> red ramp; destroyed health is black. The
+  70/80 = 45 px `#4aff18` sample (course-4 fatal-landing frame) pins an
+  intermediate level.
+- Countdown lamps: red at stage 1, red + yellow at stage 2, off at green;
+  the lower green discs are static scenery. The lamps are radius-4 radial
+  gradients, then refined to the measured six-ring radial profile (radius 5).
+  On the changed lamp footprint the radius-4 linear fit measures 38.88 red /
+  35.23 green MAE and the ring fit 25.38 / 25.76
+  (`measure_mcr111_lamps.py`); the earlier centre/rim region metric dropped
+  12.41 -> 8.758, and the stage-3 gantry 0.951 -> 0.482 with the green row
+  2.438 -> 1.131.
+- False-start banner: DAT 240 (`False Start!`, English block 233..242) at
+  (256,40) in pure red, with a 120-tick blink measured from a 6-tick capture
+  (off at tick 60, on 66..114, off 120, then 186..234 / 306..354 / 426..474
+  until the post-green respawn at 478). Native/original red-mask IoU 0.902 and
+  97.3% pixel agreement at tick 64. The state is retained independently of
+  `last_hud_event` because `FUN_0040d380` overwrites that with 7.
+- Destruction lifecycle: `FUN_0040d380` -> `FUN_00410460` (14 particles,
+  26-slot ring, stride 56), `FUN_004103a0` integration, `FUN_004106a0`
+  terrain-0.1 kill, `FUN_004106e0` type-0 scene-record submission. The session
+  captures the destruction pose and the viewer freezes the presentation
+  car/camera while `explosion_age >= 0`; the generic health<0 pass is covered
+  for false start, fatal damage and off-map falls. The fireball is the real
+  25-frame `BM15` sprite bank in DAT resource 357, selected by the type-1
+  record's frame byte; the frame-fitted overlay is only the missing-bank
+  fallback. A dense 125-tick A1 comparison at original ticks 137..369
+  (native ticks +1) now includes default wreckage. Corrected component
+  flat-face inputs match runtime face records and reduce mean effect-ROI MAE
+  from `0.5508` to `0.1935`, debris-above from `1.2540` to `0.3150`, and
+  debris-right from `1.3670` to `0.1704`. Object 13's captured local vertices
+  also match after the loader translation is applied before signed recentering.
+  This is a bounded visual match; small late textured-face and edge differences
+  remain around ticks 231..238.
+- Hidden-vehicle arrow: original scene dumps show a quad and triangle drawn at
+  course-0 tick 1595 and in course-10 transition windows 570..592 and
+  3100..3120; the course-10 middle window 1070..1210 remains negative. The
+  marker tip follows the projected heading; the current arrow is not inverted.
+  Native drawing fills the measured polygons and holds the last pose while
+  alpha fades. A fresh course-0 comparison covers 57 full frames at ticks
+  1499..1831 (native tick +1): arrow-region mean MAE is 1.1158 and the original
+  and native `view` flags agree at all 57 samples; yellow-mask IoU is
+  0.817..0.818 at four active poses. Across four course-10 transition frames
+  (570, 580, 590, 600, native tick +1), the 120x55 arrow-region MAE is 0.997
+  versus 1.004 with the old mask. A separate one-tick 44-frame course-0
+  transition comparison (1577..1595 and 1721..1745) has arrow ROI mean MAE
+  `1.2031`, with original/native `view` and alpha matching 44/44. A 23-frame
+  course-10 state sample spanning 500..640, 1070..1210 and 3050..3110 matches
+  `view` and alpha 23/23. These samples do not establish full-window parity;
+  the exact original visibility condition, internal pivot and fill edge rule
+  remain open. The minimap vehicle marker is an exact 21-pixel sprite
+  (identical original/native shade codes and bbox at the start and finish;
+  heading-independent over yaw 0.78..3.03).
+
+Verification boundary: region metrics and triptychs are reproducible
+(`compare_mcr111_hud_frames.py`); valid-start full MAE is 0.177..0.242
+(background 0.12..0.29; the HUD sprite/minimap edge-blend fix moved it from
+0.90..0.99), current dense destruction mean full/effect MAE is `0.3332/0.1935`
+(debris-above/right `0.3150/0.1704` on the same 125 ticks; full-frame values
+include the out-of-scope native-only false-start banner), the course-10 bridge
+0.192..0.250 (background 0.18..0.26), and the
+course-0 one-lap finish 0.248..0.251 (background 0.15..0.17; final HUD
+`LAP 1`, best `00:39:75`, running `00:26:91`), and the course-4 ramp/booster
+jump 0.171..0.757 (background 0.09..1.49; apex 1.03, landing 0.17). Green-start traces (bridge and
+finish) use `--start-stage 3` so the HUD shadow session skips the absent
+countdown phase. After destruction the HUD shadow car becomes the replay
+presentation authority; the false-start respawn matches at tick 480
+(full MAE 0.292) and retains a ~1-tick phase residual at tick 510
+(full 20.30, background 21.51). A textured DAT 138 QA experiment
+(`MCR_DESTRUCTION_TEXTURES`) with the DAT 138 phase mapping measures worse
+(2.29..5.12 full, 6.64..15.17 background/effect) than the fitted overlay (0.952..1.885 /
+2.50..5.39). The object-map reading was a misinterpretation: `+0x3c` is a
+52-byte face-record array, not an 8-bit map. The five static debris meshes are
+decoded at runtime from the pinned executable; the opt-in
+`MCR_DESTRUCTION_MESHES` path with the fitted flame measures 1.39..2.94
+(3.87..8.55). The default destruction path now uses the real 25-frame `BM15`
+fireball bank from DAT resource 357: exact-tick full-frame MAE 0.737..1.040
+(background/effect 1.83..2.77), better than the former fitted overlay
+(0.952..1.885 / 2.50..5.39) at every sampled tick. Frames 4 and 16 reproduce
+the single- and double-blob phases. The corrected per-object debris matrices
+reproduce the captured object-7 transform output at tick 146. The earlier
+59-frame all-object comparison (full/effect MAE 0.9543/7.0285 versus
+0.8226/5.5198 for fireball-only) predates the replay-shadow velocity handoff
+and is superseded for particle placement. In the matched 125-frame run,
+flat-face color correction reduces the effect/debris ROIs as described above;
+small late fragment faces and edges still differ.
+The status-strip dither phase (D-11), intermediate health colours (D-12),
+minimap/marker edges, arrow fill/edge blending, the exact arrow visibility gate
+and internal pivot remain approximate. The original replay trace does not
+carry the countdown phase, so lamp/timer comparisons require an
+`allow_false_start` capture that starts at tick 0.
 
 ## Current baseline: MCR-06 fidelity boundary
 

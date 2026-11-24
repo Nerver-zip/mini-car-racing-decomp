@@ -110,6 +110,103 @@ python3 analysis/scripts/mcr_qa_harness.py play stop \
   --session-dir analysis/raw/qa-harness/play
 ```
 
+## Post-HUD full-frame capture
+
+The shim also captures the complete 640x480 presentation after `FUN_0043c390`
+draws the race HUD. The fail-closed hook `hud_unlk` sits at the HUD unlock call
+`0x43d45e` and writes `frames_full/frame_full_NNNNNN.ppm` before the unlock;
+the pre-HUD 640x460 frames remain unchanged for renderer comparisons.
+`capture-original` exports the full frames to `<out>/frames_full/*.png` and
+lists them in `manifest.json` (`frames_full_png`, `frames_full_dir`).
+
+Compare the native Time Trial full frame against those captures with:
+
+```sh
+python3 analysis/scripts/compare_mcr111_hud_frames.py \
+  --original-run analysis/raw/qa-harness/hud-valid-start \
+  --out-dir /tmp/opencode/hud-valid-compare --ticks 0,120,240,360
+```
+
+Pass `--start-stage 3` for retained traces whose first record is already green
+(the bridge and lap-finish runs). Without it the HUD shadow session runs the
+countdown that the trace does not contain, and the running-time field is 3.00 s
+behind even though the other HUD elements match.
+
+The script renders the native viewer at `--size 640 480` with
+`--drive --time-trial --best-time-centis` (or `--profile <AsphaltDuell.ini>`
+to read the persisted 200-entry tick table) from the retained original replay
+(exact-tick trimmed replays), then reports full-frame, HUD top-left, minimap,
+times, status-strip, health-slot and background-region metrics and writes
+original/native/4x-difference triptychs. The background region is the
+alignment control; a valid-start replay keeps it near-exact so HUD residuals
+are not confused with camera differences. The original replay's countdown
+phase is not stored in the trace, so runs whose QA capture skipped the frozen
+countdown (the default non-`allow_false_start` path) are not valid for
+lamp/timer comparisons; use an `allow_false_start` scenario for those.
+
+### MCR-11.1 full-frame fixtures
+
+Retained scenario files used by the MCR-11.1 comparison battery:
+
+- `analysis/qa_harness/scenarios/hud_valid_start_full.json` and
+  `hud_countdown_full.json` - static HUD, timer/lap/health, lamp stages.
+- `false_start_full.json` / `false_start_banner_full.json` - false-start
+  damage, destruction and the `False Start!` banner blink. The 6-tick banner
+  run (`false-start-banner`) pins the on windows reported in
+  [the MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
+- `destruction_dense_full.json` / `destruction_dump.json` - destruction
+  flash/fireball/smoke frames and the particle-manager dump (the latter uses a
+  research-only shim dump; it is not part of the default capture path).
+- `bridge_c10_arrow_full.json` - course-10 round trip with full frames at the
+  native visibility-run occlusion windows. The retained original frames show
+  the car visibly present at those ticks, which is why the native arrow
+  condition was tightened to full-body coverage.
+- `c4_ramp_jump_full.json` - course-4 ramp/booster jump with full frames at
+  takeoff, apex and landing for the airborne HUD/scene comparison.
+- `c4_bounce_full.json` - course-4 ramp/deck-bounce run with full frames around
+  the tick-2801 fatal landing, for the non-false-start destruction lifecycle.
+
+The **default destruction fireball** is the real 25-frame `BM15` sprite bank in
+DAT resource 357, decoded at startup by
+`parse_bm15_sprite_bank`/`find_bm15_fire_bank`; the type-1 record's `+0x18`
+byte selects the frame, drawn with the original 4-bit alpha blend. It measures
+0.737..1.040 full-frame MAE (background/effect 1.83..2.77) on the dense
+frames, better than the former fitted overlay. The fitted overlay
+(`render::draw_explosion`) is only the missing-bank fallback.
+`MCR_DESTRUCTION_TEXTURES=1` selects the experimental DAT 138 textured
+destruction billboards; the fitted 2D overlay is the fallback because that
+path compares worse on the dense destruction frames.
+`MCR_DESTRUCTION_OBJECT_DUMP=<dir>` selects the historical object-map QA path,
+loading `scene_frame_000040_<obj>_0.bin` arrays 5..13 and
+`scene_atlas_000040.bin`; that path treated the 52-byte face records as 8-bit
+maps, so it is superseded and retained only as a control.
+`MCR_DESTRUCTION_MESHES=1` selects the static-mesh QA path: the five debris
+meshes are decoded at runtime from the pinned executable
+(`parse_asphalt_duell_destruction_meshes`), flat-shaded at the recovered
+particle positions, and composited with the fitted flame.
+`MCR_DESTRUCTION_MESH_SCALE` (default 0.002) and
+`MCR_DESTRUCTION_MESH_DEPTH_SIGN` select the mesh scale and painter order.
+`MCR_DESTRUCTION_FIREBALL=1` adds the recovered object-10 16-vertex sphere as a
+soft radial fire gradient (`MCR_DESTRUCTION_FIREBALL_SCALE`,
+`MCR_DESTRUCTION_FIREBALL_LIFT`); it measures 1.40..3.36 and remains a
+diagnostic experiment.
+When `--drive-capture-at` targets are present, the replay loop now renders
+every tick so captures land on the requested tick instead of the next 30-tick
+render boundary.
+`MCR_DEBUG_SHADOW_STATE=1` prints the HUD shadow car pose/velocity after each
+replay step (useful for the post-destruction respawn presentation).
+`MCR_DEBUG_ARROW_DUMP=1` makes the native viewer print
+`arrow tick=<n> visible=<0|1> centre=<x>,<y> pos=<x>,<y>,<z>` while replaying;
+`MCR_DEBUG_HUD_FRAME_DUMP=<path>` writes the composited 640x480 frame,
+`MCR_DEBUG_MINIMAP_MASK=<path>` writes the decoded course minimap coverage as
+a PGM for coverage-masked anchor/blend tests, and
+`MCR_DEBUG_FORCE_HEALTH=<n>` overrides the displayed health for isolated bar
+comparisons. A scenario with `"scene_dump": true` sets `SCENE_DUMP=1` in the
+shim config; the shim then writes the destruction scene-object table, object
+records, frame-pointer targets and shared atlas to the ignored `qa-io`
+directory at each captured tick (research-only, used for the destruction evidence). These are QA
+aids only.
+
 ## Alignment, steering sign, and branch behavior
 
 - `native_adapter.py` uses exact CLI flag regexes on `mcr_race_viewer --help` so

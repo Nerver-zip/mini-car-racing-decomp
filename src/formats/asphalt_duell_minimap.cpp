@@ -48,9 +48,14 @@ std::optional<CourseMinimapMask> decode_course_minimap_mask(
         (void)previous;
         for (std::size_t i = begin; i + 1U < end; i += 2U) {
             const auto x = std::to_integer<std::uint8_t>(slice[i]);
-            const auto m = std::to_integer<std::uint8_t>(slice[i + 1U]);
-            if (x < width && m != 0U) {
-                mask.pixels[static_cast<std::size_t>(row) * width + x] = m;
+            const auto v = std::to_integer<std::uint8_t>(slice[i + 1U]);
+            const std::uint32_t alpha = v >> 5U;
+            const std::uint32_t run = (v & 0x1fU) + 1U;
+            for (std::uint32_t t = 0; t < run; ++t) {
+                if (x + t < width) {
+                    mask.pixels[static_cast<std::size_t>(row) * width + x + t] =
+                        static_cast<std::uint8_t>(8U - alpha);
+                }
             }
         }
     }

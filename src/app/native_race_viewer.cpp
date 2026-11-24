@@ -2,14 +2,20 @@
 #include "mcr/app/native_drive_loop.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_bm15_sprite_bank.hpp"
+#include "mcr/formats/asphalt_duell_destruction_mesh.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_profile.hpp"
+#include "mcr/formats/asphalt_duell_texture_bank.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/asphalt_duell_course_tile_map_renderer.hpp"
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/destruction_effect.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_renderer.hpp"
+#include "mcr/render/native_scanline.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
@@ -32,7 +38,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include "mcr/render/explosion_overlay.hpp"
-#include "mcr/render/hud_overlay.hpp"
+#include "mcr/render/time_trial_hud.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -55,6 +61,18 @@ using namespace mcr;
 
 constexpr std::size_t raster_width = 640U;
 constexpr std::size_t raster_height = 460U;
+
+// Object 10's generated low-poly sphere vertices, observed in the original
+// scene dump. Its type-0 mesh is distinct from the BM15 fireball sprite.
+constexpr std::array<std::array<std::int16_t, 3U>, 16U>
+    destruction_sphere_vertices{{
+        {{38, 77, 0}},   {{-38, 77, 0}},  {{38, 54, 54}},
+        {{-38, 54, 54}}, {{38, 0, 77}},   {{-38, 0, 77}},
+        {{38, -53, 54}}, {{-38, -53, 54}}, {{38, -76, 0}},
+        {{-38, -76, 0}}, {{38, -53, -55}}, {{-38, -53, -55}},
+        {{38, 0, -77}},  {{-38, 0, -77}}, {{38, 54, -55}},
+        {{-38, 54, -55}},
+    }};
 constexpr std::uint32_t canonical_course_resource = 0U;
 constexpr std::size_t canonical_vehicle_model = 2U;
 constexpr std::int32_t canonical_vehicle_variant = 8;
@@ -116,6 +134,10 @@ struct Options {
     bool drive_mode{};
     bool time_trial{};
     std::size_t time_trial_laps{1};  // observed in the original Time Trial: [coord+0x41420] = 1
+    std::size_t time_trial_start_stage{0};  // QA: retained green-start replays
+    int best_time_centis{};  // --best-time-centis (profile record, see HUD evidence)
+    bool best_time_centis_set{};
+    std::optional<std::filesystem::path> profile_path;  // AsphaltDuell.ini
     bool legacy_drive_mode{};
     bool drive_diagnostics{};
     int width{1280};
@@ -219,7 +241,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << " [--legacy-drive] [--legacy-record-trace PATH.mcrtrace]"
         << " [--legacy-drive-replay PATH.mcrtrace]"
         << " [--legacy-drive-live-replay PATH.mcrtrace]\n"
-        << " [--time-trial] [--time-trial-laps N]"
+        << " [--time-trial] [--time-trial-laps N] [--time-trial-start-stage 0..3]"
         << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
         << " [--drive-capture-at TICK PATH.ppm]...\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
@@ -246,8 +268,13 @@ void print_usage(std::ostream& out, const char* executable) {
         << "--legacy-drive explicitly selects the old VehicleState viewer path. Its v2 options are prefixed --legacy-.\n"
         << "--drive-diagnostics reports fixed-step, motion and render timings.\n"
         << "--drive-diagnostic-trace writes per-tick motion diagnostics to CSV.\n"
-        << "--drive-capture-at captures a replay/live pose once its tick is reached.\n";
+        << "--drive-capture-at captures a replay/live pose once its tick is reached.\n"
+        << "--profile <AsphaltDuell.ini> reads the persisted 200-entry best-time table;\n"
+        << "  course N uses tick index 160+N and ticks*100/120 centiseconds.\n";
 }
+
+[[nodiscard]] formats::AsphaltDuellProfile read_asphalt_duell_profile(
+    const std::filesystem::path& path);
 
 [[nodiscard]] Options parse_options(int argc, char** argv) {
     Options options;
@@ -269,6 +296,20 @@ void print_usage(std::ostream& out, const char* executable) {
             if (!parse_size(take("--time-trial-laps"), laps) || laps == 0U || laps > 99U)
                 throw std::runtime_error("--time-trial-laps must be 1..99");
             options.time_trial_laps = laps;
+        } else if (arg == "--time-trial-start-stage") {
+            std::size_t stage{};
+            if (!parse_size(take("--time-trial-start-stage"), stage) || stage > 3U)
+                throw std::runtime_error(
+                    "--time-trial-start-stage must be 0..3");
+            options.time_trial_start_stage = stage;
+        } else if (arg == "--best-time-centis") {
+            std::size_t centis{};
+            if (!parse_size(take("--best-time-centis"), centis) || centis > 9'999'999U)
+                throw std::runtime_error("--best-time-centis must be 0..9999999");
+            options.best_time_centis = static_cast<int>(centis);
+            options.best_time_centis_set = true;
+        } else if (arg == "--profile") {
+            options.profile_path = std::filesystem::path(take("--profile"));
         } else if (arg == "--legacy-drive") {
             options.legacy_drive_mode = true;
         } else if (arg == "--record-original-trace") {
@@ -349,10 +390,8 @@ void print_usage(std::ostream& out, const char* executable) {
     if (options.drive_mode && options.legacy_drive_mode) {
         throw std::runtime_error("--drive and --legacy-drive are mutually exclusive");
     }
-    if (options.time_trial &&
-        (!options.drive_mode || original_trace)) {
-        throw std::runtime_error(
-            "--time-trial requires --drive and cannot be combined with replay options");
+    if (options.time_trial && !options.drive_mode) {
+        throw std::runtime_error("--time-trial requires --drive");
     }
     if (original_trace && !options.drive_mode) {
         throw std::runtime_error("original trace options require --drive");
@@ -399,6 +438,13 @@ void print_usage(std::ostream& out, const char* executable) {
     for (const auto& capture : options.drive_captures) {
         if (capture.path.empty()) {
             throw std::runtime_error("--drive-capture-at requires a non-empty path");
+        }
+    }
+    if (options.profile_path && !options.best_time_centis_set) {
+        const auto profile = read_asphalt_duell_profile(*options.profile_path);
+        if (const auto best = formats::asphalt_duell_profile_best_centis(
+                profile, options.initial_course)) {
+            options.best_time_centis = *best;
         }
     }
     return options;
@@ -450,6 +496,38 @@ void print_usage(std::ostream& out, const char* executable) {
         std::get<simulation::OriginalVehicleReplayParseError>(parsed);
     throw std::runtime_error("original replay rejected at line " +
         std::to_string(error.line) + ": " + error.message);
+}
+
+[[nodiscard]] formats::AsphaltDuellProfile read_asphalt_duell_profile(
+    const std::filesystem::path& path) {
+    constexpr std::uintmax_t maximum_profile_bytes = 64U * 1024U;
+    const auto size = std::filesystem::file_size(path);
+    if (size > maximum_profile_bytes) {
+        throw std::runtime_error("profile exceeds the 64 KiB input limit: " +
+                                 path.string());
+    }
+    std::ifstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("could not open profile: " + path.string());
+    std::vector<std::byte> bytes(static_cast<std::size_t>(size));
+    if (!bytes.empty()) {
+        file.read(reinterpret_cast<char*>(bytes.data()),
+                  static_cast<std::streamsize>(bytes.size()));
+    }
+    if (!file) throw std::runtime_error("could not read profile: " + path.string());
+
+    const auto parsed = formats::parse_asphalt_duell_profile(bytes);
+    if (const auto* profile =
+            std::get_if<formats::AsphaltDuellProfile>(&parsed)) {
+        return *profile;
+    }
+    const auto& error = std::get<formats::AsphaltDuellProfileError>(parsed);
+    if (error.code == formats::AsphaltDuellProfileErrorCode::too_small) {
+        throw std::runtime_error("profile is smaller than the 0x1a54-byte "
+                                 "AsphaltDuell.ini format: " + path.string());
+    }
+    throw std::runtime_error("unsupported profile version " +
+                             std::to_string(error.version) + " (expected 2): " +
+                             path.string());
 }
 
 [[nodiscard]] formats::DatfileIndex read_dat_index(
@@ -602,6 +680,101 @@ void print_usage(std::ostream& out, const char* executable) {
     return *table;
 }
 
+using DestructionMeshArray = std::array<
+    formats::AsphaltDuellDestructionMesh,
+    formats::asphalt_duell_destruction_mesh_count>;
+
+struct DestructionAssets {
+    DestructionMeshArray meshes;
+    render::DiagnosticMaterial static_material;
+    render::DiagnosticMaterial sphere_material;
+};
+
+[[nodiscard]] std::optional<DestructionAssets> load_destruction_assets(
+    const Options& options) {
+    if (!std::filesystem::is_regular_file(options.executable_path)) {
+        if (options.executable_explicit)
+            throw std::runtime_error("pinned executable is missing: " +
+                                     options.executable_path.string());
+        std::cerr << "destruction_assets=unavailable executable_missing\n";
+        return std::nullopt;
+    }
+    std::ifstream file(options.executable_path, std::ios::binary);
+    if (!file) {
+        throw std::runtime_error("could not open pinned executable for "
+                                 "destruction meshes: " +
+                                 options.executable_path.string());
+    }
+    std::vector<std::byte> bytes;
+    char byte = 0;
+    while (file.get(byte)) {
+        bytes.push_back(static_cast<std::byte>(byte));
+    }
+    if (bytes.empty()) {
+        throw std::runtime_error("pinned executable is empty: " +
+                                 options.executable_path.string());
+    }
+    auto parsed =
+        formats::parse_asphalt_duell_destruction_meshes(bytes);
+    auto parsed_texture =
+        formats::parse_asphalt_duell_destruction_texture(bytes);
+    auto parsed_sphere_texture =
+        formats::parse_asphalt_duell_destruction_sphere_texture(bytes);
+    if (auto* meshes = std::get_if<DestructionMeshArray>(&parsed)) {
+        auto* texture = std::get_if<formats::AsphaltDuellDestructionTexture>(
+            &parsed_texture);
+        if (texture == nullptr) {
+            const auto& error = std::get<
+                formats::AsphaltDuellDestructionMeshError>(parsed_texture);
+            throw std::runtime_error(
+                "could not decode pinned executable destruction texture "
+                "(error " + std::to_string(static_cast<int>(error.code)) +
+                ")");
+        }
+        auto* sphere_texture =
+            std::get_if<formats::AsphaltDuellDestructionTexture>(
+                &parsed_sphere_texture);
+        if (sphere_texture == nullptr) {
+            const auto& error = std::get<
+                formats::AsphaltDuellDestructionMeshError>(
+                    parsed_sphere_texture);
+            throw std::runtime_error(
+                "could not decode pinned executable procedural sphere "
+                "texture (error " +
+                std::to_string(static_cast<int>(error.code)) + ")");
+        }
+        DestructionAssets assets;
+        assets.meshes = std::move(*meshes);
+        const auto make_material = [](formats::AsphaltDuellDestructionTexture&
+                                          source) {
+            render::DiagnosticMaterial material;
+            render::DiagnosticTexture diagnostic_texture;
+            diagnostic_texture.width = source.width;
+            diagnostic_texture.height = source.height;
+            diagnostic_texture.opaque_word = source.opaque_word;
+            diagnostic_texture.palette_base = 0U;
+            diagnostic_texture.palette_count = static_cast<std::uint32_t>(
+                source.palette_words.size());
+            diagnostic_texture.sample_bytes = std::move(source.sample_bytes);
+            // FUN_004153d0 scales bytes low-to-high, then packs high/middle/
+            // low into the red/green/blue masks. The native ramp helper uses
+            // that same numeric 0x00RRGGBB order, so retain source words.
+            material.raw_palette_words = std::move(source.palette_words);
+            material.textures.push_back(std::move(diagnostic_texture));
+            return material;
+        };
+        assets.static_material = make_material(*texture);
+        assets.sphere_material = make_material(*sphere_texture);
+        return assets;
+    }
+    const auto& error =
+        std::get<formats::AsphaltDuellDestructionMeshError>(parsed);
+    throw std::runtime_error(
+        "could not decode pinned executable destruction mesh " +
+        std::to_string(error.mesh_index) + " (error " +
+        std::to_string(static_cast<int>(error.code)) + ")");
+}
+
 [[nodiscard]] std::array<float, 16U> captured_a1_main_matrix() {
     // Captured from the mode-1 renderer's +0x204 matrix for FUN_00413700
     // (RVA 0x13700), group zero, in pinned AsphaltDuell.exe SHA-256
@@ -613,6 +786,710 @@ void print_usage(std::ostream& out, const char* executable) {
         matrix[index] = std::bit_cast<float>(captured_a1_main_matrix_bits[index]);
     }
     return matrix;
+}
+
+struct DestructionRenderVertex {
+    std::array<double, 3U> position{};
+};
+
+struct DestructionRenderFace {
+    std::array<std::size_t, 4U> vertex_indices{};
+    std::array<std::uint8_t, 3U> color{};
+    std::uint8_t corner_count{};
+    std::uint8_t backface_flags{};
+    std::array<std::uint32_t, 4U> packed_corner_words{};
+    std::uint8_t texture_selector{0x80U};
+};
+
+struct DestructionRenderMesh {
+    std::uint16_t object_index{};
+    std::vector<DestructionRenderVertex> vertices;
+    std::vector<DestructionRenderFace> faces;
+};
+
+using CanonicalDestructionGeometry = std::array<DestructionRenderMesh, 7U>;
+
+void recenter_destruction_mesh(
+    DestructionRenderMesh& mesh,
+    std::array<std::int32_t, 3U> pre_center_translation = {}) noexcept {
+    if (mesh.vertices.empty()) return;
+    std::array<std::int32_t, 3U> minimum{};
+    std::array<std::int32_t, 3U> maximum{};
+    for (std::size_t axis = 0U; axis < minimum.size(); ++axis) {
+        const auto coordinate = static_cast<std::int32_t>(
+            mesh.vertices.front().position[axis]);
+        minimum[axis] = coordinate;
+        maximum[axis] = coordinate;
+    }
+    for (const auto& vertex : mesh.vertices) {
+        for (std::size_t axis = 0U; axis < minimum.size(); ++axis) {
+            const auto coordinate =
+                static_cast<std::int32_t>(vertex.position[axis]);
+            minimum[axis] = std::min(minimum[axis], coordinate);
+            maximum[axis] = std::max(maximum[axis], coordinate);
+        }
+    }
+    for (auto& vertex : mesh.vertices) {
+        for (std::size_t axis = 0U; axis < minimum.size(); ++axis) {
+            const auto coordinate = static_cast<std::int32_t>(
+                vertex.position[axis]);
+            vertex.position[axis] = static_cast<double>(
+                render::destruction_recenter_coordinate_after_input_translation(
+                    coordinate, minimum[axis], maximum[axis],
+                    pre_center_translation[axis]));
+        }
+    }
+}
+
+[[nodiscard]] std::optional<CanonicalDestructionGeometry>
+build_canonical_destruction_geometry(
+    const DestructionMeshArray& executable_meshes,
+    const LoadedVehicle& vehicle) {
+    if (vehicle.model != canonical_vehicle_model ||
+        vehicle.variant != canonical_vehicle_variant ||
+        !vehicle.prepared_race_body_source) {
+        return std::nullopt;
+    }
+
+    const auto& body_translation = vehicle.prepared_race_body_source
+                                       ->prepared_vertices.translation;
+    const std::array<std::int32_t, 3U> component_pre_center_translation{{
+        body_translation.x, body_translation.y, body_translation.z}};
+
+    CanonicalDestructionGeometry geometry{};
+    for (std::size_t object_index = 7U; object_index <= 9U;
+         ++object_index) {
+        auto& output = geometry[object_index - 7U];
+        output.object_index = static_cast<std::uint16_t>(object_index);
+        const auto& input = executable_meshes[object_index - 5U];
+        output.vertices.reserve(input.vertices.size());
+        for (const auto& vertex : input.vertices) {
+            output.vertices.push_back({{
+                {static_cast<double>(vertex.x),
+                 static_cast<double>(vertex.y),
+                 static_cast<double>(vertex.z)}}});
+        }
+        output.faces.reserve(input.faces.size());
+        for (const auto& face : input.faces) {
+            DestructionRenderFace render_face;
+            render_face.vertex_indices = {
+                static_cast<std::size_t>(face.vertex_indices[0U]),
+                static_cast<std::size_t>(face.vertex_indices[1U]),
+                static_cast<std::size_t>(face.vertex_indices[2U]),
+                static_cast<std::size_t>(face.vertex_indices[3U])};
+            render_face.color = {face.red, face.green, face.blue};
+            render_face.corner_count = face.corner_count;
+            render_face.packed_corner_words = face.packed_corner_words;
+            render_face.texture_selector = face.texture_selector;
+            // FUN_00416b40 copies source +0x20 to the signed runtime texture
+            // selector at face +0x2c. Backface flags live in the separate
+            // object +0x4c array.
+            output.faces.push_back(render_face);
+        }
+        // FUN_00424900 calls FUN_004179d0(object, 1.0f) after construction.
+        recenter_destruction_mesh(output);
+    }
+
+    // FUN_00424900 creates object 10 procedurally with a 16-vertex, 18-face
+    // low-poly sphere. FUN_00415ec0 generates the face topology and selectors:
+    // sixteen flat zero-color shell faces (selector 0xff) and two textured
+    // end caps (selector 0) using the separate 64x16 data texture.
+    {
+        auto& sphere = geometry[3U];
+        sphere.object_index = 10U;
+        sphere.vertices.reserve(destruction_sphere_vertices.size());
+        for (const auto& vertex : destruction_sphere_vertices) {
+            sphere.vertices.push_back({{
+                {static_cast<double>(vertex[0U]),
+                 static_cast<double>(vertex[1U]),
+                 static_cast<double>(vertex[2U])}}});
+        }
+        sphere.faces.reserve(18U);
+        const auto add_face = [&](std::array<std::size_t, 4U> indices,
+                                  std::uint8_t corners,
+                                  std::uint8_t texture_selector,
+                                  std::array<std::uint32_t, 4U> packed_uv = {}) {
+            DestructionRenderFace face;
+            face.vertex_indices = indices;
+            face.corner_count = corners;
+            face.packed_corner_words = packed_uv;
+            face.texture_selector = texture_selector;
+            sphere.faces.push_back(face);
+        };
+        for (std::size_t side = 0U; side < 8U; ++side) {
+            const auto next = (side + 1U) % 8U;
+            add_face({2U * side, 2U * side + 1U, 2U * next + 1U,
+                      2U * next},
+                     4U, 0xffU);
+        }
+        for (std::size_t cap = 0U; cap < 4U; ++cap) {
+            const auto first = 4U * cap;
+            add_face({first, (first + 2U) % 16U, (first + 4U) % 16U, 0U},
+                     3U, 0xffU);
+        }
+        for (std::size_t cap = 0U; cap < 4U; ++cap) {
+            const auto first = 1U + 4U * cap;
+            const auto second = (first + 4U) % 16U;
+            const auto third = (first + 2U) % 16U;
+            add_face({first, second, third, 0U}, 3U, 0xffU);
+        }
+        constexpr auto u_max = static_cast<std::uint16_t>(
+            formats::asphalt_duell_destruction_sphere_texture_width << 8U);
+        constexpr auto v_max = static_cast<std::uint16_t>(
+            formats::asphalt_duell_destruction_sphere_texture_height << 6U);
+        const auto packed_uv = [](std::uint16_t u, std::uint16_t v) {
+            return static_cast<std::uint32_t>(u) |
+                   (static_cast<std::uint32_t>(v) << 16U);
+        };
+        const std::array<std::uint32_t, 4U> cap_uv{{
+            packed_uv(0U, 0U), packed_uv(u_max, 0U),
+            packed_uv(u_max, v_max), packed_uv(0U, v_max)}};
+        // FUN_00415ec0 writes the opposite V orientation for the second cap
+        // (captured object-10 face 17 at scene ticks 146, 170, 200 and 236).
+        const std::array<std::uint32_t, 4U> reverse_cap_uv{{
+            packed_uv(0U, 0U), packed_uv(0U, v_max),
+            packed_uv(u_max, v_max), packed_uv(u_max, 0U)}};
+        add_face({0U, 4U, 8U, 12U}, 4U, 0U, cap_uv);
+        add_face({1U, 13U, 9U, 5U}, 4U, 0U, reverse_cap_uv);
+        recenter_destruction_mesh(sphere);
+    }
+
+    // FUN_00424a70 copies body component groups 1..3 into objects 11..13 for
+    // the canonical DAT 261 A1 car. The matching scene dump has 4/2, 7/4 and
+    // 4/2 vertex/face counts. Keep this mapping scoped to that loaded model.
+    constexpr std::array<std::size_t, 3U> expected_vertices{{4U, 7U, 4U}};
+    constexpr std::array<std::size_t, 3U> expected_faces{{2U, 4U, 2U}};
+    for (std::size_t group = 1U; group <= 3U; ++group) {
+        auto& output = geometry[10U + group - 7U];
+        output.object_index = static_cast<std::uint16_t>(10U + group);
+        std::vector<std::size_t> vertex_remap(
+            vehicle.mesh.source_vertices.size(),
+            std::numeric_limits<std::size_t>::max());
+        for (const auto& input_face : vehicle.mesh.faces) {
+            if (input_face.component_group_id != group) continue;
+            if (input_face.corner_count < 3U || input_face.corner_count > 4U) {
+                return std::nullopt;
+            }
+            DestructionRenderFace face;
+            face.corner_count = input_face.corner_count;
+            // The isolated scene-frame dumps show runtime object+0x4c flags
+            // of 0xf0 for every face in objects 11..13 (all captured ticks
+            // 137..369). FUN_00413e40 consults these flags for back-facing
+            // faces; a flagged backface passes the visibility gate and takes
+            // the flat-color branch, independently of the texture selector.
+            face.backface_flags = 0xf0U;
+            // FUN_00417ae0's DAT color bytes (128,0,128) are not the runtime
+            // flat-color inputs for these fragment objects. Across 125 A1
+            // scene dumps, +0x28..+0x2a resolve to RGB565 channel values
+            // (25,51,6), whose captured flat words match FUN_00413e40.
+            face.color = render::canonical_a1_component_flat_rgb888;
+            face.packed_corner_words = input_face.packed_corner_words;
+            face.texture_selector = input_face.texture_selector;
+            for (std::size_t corner = 0U; corner < face.corner_count;
+                 ++corner) {
+                const auto source_index =
+                    static_cast<std::size_t>(input_face.vertex_indices[corner]);
+                if (source_index >= vehicle.mesh.source_vertices.size()) {
+                    return std::nullopt;
+                }
+                auto& mapped = vertex_remap[source_index];
+                if (mapped == std::numeric_limits<std::size_t>::max()) {
+                    // FUN_00424a70 copies vertices after the mode-1 loader's
+                    // FUN_004176d0 translation, then FUN_004179d0 recenters
+                    // each fragment. Preserve that order: signed division of
+                    // odd negative bounds makes group 3 differ by one unit if
+                    // the shared translation is omitted before recentering.
+                    const auto& source =
+                        vehicle.mesh.source_vertices[source_index];
+                    mapped = output.vertices.size();
+                    output.vertices.push_back({{
+                        {static_cast<double>(source.x),
+                         static_cast<double>(source.y),
+                         static_cast<double>(source.z)}}});
+                }
+                face.vertex_indices[corner] = mapped;
+            }
+            output.faces.push_back(face);
+        }
+        const auto group_index = group - 1U;
+        if (output.vertices.size() != expected_vertices[group_index] ||
+            output.faces.size() != expected_faces[group_index]) {
+            return std::nullopt;
+        }
+        // FUN_00424a70 clones the loaded body group, then calls
+        // FUN_004179d0(object, 1.0f), which recenters that group's vertices.
+        recenter_destruction_mesh(output,
+                                  component_pre_center_translation);
+    }
+    return geometry;
+}
+
+[[nodiscard]] std::size_t draw_canonical_destruction_debris(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const CanonicalDestructionGeometry& geometry,
+    const render::DiagnosticMaterial& material,
+    const render::DiagnosticMaterial& static_material,
+    const render::DiagnosticMaterial& sphere_material,
+    const render::NativeVisibilityGrid* visibility_grid,
+    std::uint16_t object_mask,
+    std::span<const render::DestructionParticle, 14U> particles,
+    std::span<const float, 16U> main_matrix,
+    std::span<const float, 16U> face_orientation_matrix,
+    std::array<std::int32_t, 3U> light,
+    std::span<const float, 16U> projection_matrix,
+    std::array<float, 2U> course_offsets,
+    std::array<std::int32_t, 2U> raster_camera) {
+    struct ScreenVertex {
+        double x{};
+        double y{};
+        std::int32_t depth{};
+    };
+    struct PreparedFace {
+        std::array<render::NativeProjectedVertex, 4U> vertices{};
+        std::uint8_t corner_count{};
+        std::size_t record_order{};
+        std::size_t face_order{};
+        double record_depth{};
+        std::int32_t depth{};
+        int light_level{};
+        std::uint16_t flat_color{};
+        std::uint16_t shadow_flat_color{};
+        std::int16_t texture_layer{-1};
+        std::int32_t visibility_index{-1};
+        std::uint16_t visibility_mask{};
+        std::uint8_t material_kind{};
+    };
+    struct PreparedVisibility {
+        render::NativeVisibilityRuns runs;
+        std::int32_t top{};
+    };
+    std::vector<PreparedFace> faces;
+    faces.reserve(96U);
+    std::vector<PreparedVisibility> visibility_sets;
+    visibility_sets.reserve(particles.size());
+    const auto pixel_format = render::observed_wine_rgb565_pixel_format();
+    const auto make_scanline_palette = [&](const render::DiagnosticMaterial& source) {
+        return source.raw_palette_words.empty()
+                   ? std::vector<std::uint8_t>{}
+                   : render::expand_native_intensity_ramp(
+                         source.raw_palette_words, pixel_format);
+    };
+    const auto vehicle_scanline_palette = make_scanline_palette(material);
+    const auto static_scanline_palette =
+        make_scanline_palette(static_material);
+    const auto sphere_scanline_palette =
+        make_scanline_palette(sphere_material);
+
+    for (std::size_t particle_order = 0U;
+         particle_order < particles.size(); ++particle_order) {
+        const auto& particle = particles[particle_order];
+        if (!particle.active || particle.object_index < 7U ||
+            particle.object_index > 13U ||
+            (object_mask & (std::uint16_t{1U} << particle.object_index)) == 0U) {
+            continue;
+        }
+        const auto& mesh = geometry[particle.object_index - 7U];
+        if (mesh.vertices.empty() || mesh.faces.empty()) continue;
+        const auto origin = render::project_original_race_world_point(
+            {particle.x, particle.y, particle.z}, projection_matrix,
+            course_offsets);
+        if (!origin) continue;
+        // FUN_00416e60 composes the record angles with this object's own
+        // +0x184 base matrix. The dense original scene dumps show distinct
+        // fixed bases for objects 7..9; objects 10..13 use the shared A1
+        // reference matrix. The captured +0x1c4 orientation base is common to
+        // all seven objects.
+        const auto object_main_matrix =
+            render::destruction_object_base_view_matrix(
+                main_matrix, particle.object_index);
+        auto matrix = render::destruction_mesh_instance_matrix(
+            object_main_matrix, 1.0,
+            render::destruction_record_angles(particle));
+        std::array<std::int32_t, 12U> projection_8_8{};
+        for (std::size_t row = 0U; row < 3U; ++row) {
+            for (std::size_t column = 0U; column < 4U; ++column) {
+                projection_8_8[row * 4U + column] =
+                    render::native_projection_coefficient_to_8_8(
+                        static_cast<float>(matrix[row * 4U + column]));
+            }
+        }
+        // FUN_00413700 passes the per-vertex-group flag to FUN_00413a60.
+        // Destruction vertices use group 0, so FUN_00416470 copies this
+        // composed +0x204 matrix directly; the row-0 scale branch is skipped.
+        const auto orientation = render::destruction_mesh_instance_matrix(
+            face_orientation_matrix, 1.0,
+            render::destruction_record_angles(particle));
+        std::array<std::int32_t, 12U> orientation_8_8{};
+        for (std::size_t row = 0U; row < 3U; ++row) {
+            for (std::size_t column = 0U; column < 4U; ++column) {
+                orientation_8_8[row * 4U + column] =
+                    render::native_projection_coefficient_to_8_8(
+                        static_cast<float>(
+                            orientation[row * 4U + column]));
+            }
+        }
+        std::vector<ScreenVertex> projected(mesh.vertices.size());
+        const double origin_x =
+            static_cast<double>((*origin)[0U] - raster_camera[0U]);
+        const double origin_y =
+            static_cast<double>((*origin)[1U] - raster_camera[1U]);
+        for (std::size_t vertex_index = 0U;
+             vertex_index < mesh.vertices.size(); ++vertex_index) {
+            const auto& vertex = mesh.vertices[vertex_index].position;
+            const auto x = static_cast<std::int32_t>(vertex[0U]);
+            const auto y = static_cast<std::int32_t>(vertex[1U]);
+            const auto z = static_cast<std::int32_t>(vertex[2U]);
+            const auto transform_row = [&](std::size_t row) {
+                const auto base = row * 4U;
+                std::uint32_t transformed =
+                    static_cast<std::uint32_t>(projection_8_8[base]) *
+                    static_cast<std::uint32_t>(x);
+                transformed +=
+                    static_cast<std::uint32_t>(projection_8_8[base + 1U]) *
+                    static_cast<std::uint32_t>(y);
+                transformed +=
+                    static_cast<std::uint32_t>(projection_8_8[base + 2U]) *
+                    static_cast<std::uint32_t>(z);
+                transformed += static_cast<std::uint32_t>(
+                    std::bit_cast<std::int32_t>(
+                        static_cast<std::uint32_t>(
+                            projection_8_8[base + 3U]) << 8U));
+                return std::bit_cast<std::int32_t>(transformed);
+            };
+            auto& out = projected[vertex_index];
+            // FUN_00413700 selects mode 1 for this race path. FUN_004156c0
+            // bounds the horizontal supersample grid at 2x, and
+            // FUN_004137a0/FUN_00414d00 resolve each horizontal pair to one
+            // output pixel. The final screen-space X displacement is half
+            // the projected 16.16 value; vertical displacement is unchanged.
+            out.x = origin_x +
+                    static_cast<double>(transform_row(0U)) / 131072.0;
+            out.y = origin_y -
+                    static_cast<double>(transform_row(1U)) / 65536.0;
+            out.depth = transform_row(2U);
+        }
+        std::optional<render::NativeVisibilityRuns> particle_visibility;
+        std::int32_t particle_visibility_top{};
+        if (visibility_grid != nullptr) {
+            double minimum_x = std::numeric_limits<double>::infinity();
+            double minimum_y = std::numeric_limits<double>::infinity();
+            double maximum_x = -std::numeric_limits<double>::infinity();
+            double maximum_y = -std::numeric_limits<double>::infinity();
+            for (const auto& vertex : projected) {
+                minimum_x = std::min(minimum_x, vertex.x);
+                minimum_y = std::min(minimum_y, vertex.y);
+                maximum_x = std::max(maximum_x, vertex.x);
+                maximum_y = std::max(maximum_y, vertex.y);
+            }
+            const auto bounded_coordinate = [](double value) {
+                return static_cast<std::int32_t>(std::clamp(
+                    value, static_cast<double>(std::numeric_limits<std::int16_t>::min()),
+                    static_cast<double>(std::numeric_limits<std::int16_t>::max())));
+            };
+            const render::NativeVisibilityBounds bounds{
+                bounded_coordinate(std::floor(minimum_x) - 1.0),
+                bounded_coordinate(std::floor(minimum_y) - 1.0),
+                bounded_coordinate(std::ceil(maximum_x) + 1.0),
+                bounded_coordinate(std::ceil(maximum_y) + 1.0),
+            };
+            const auto visibility = render::build_native_visibility_runs(
+                *visibility_grid, bounds, raster_camera[0U], raster_camera[1U]);
+            if (const auto* runs =
+                    std::get_if<render::NativeVisibilityRuns>(&visibility)) {
+                particle_visibility = *runs;
+                particle_visibility_top = bounds.top;
+            } else {
+                continue;
+            }
+        }
+        std::int32_t visibility_index = -1;
+        if (particle_visibility) {
+            visibility_index = static_cast<std::int32_t>(
+                visibility_sets.size());
+            visibility_sets.push_back(
+                {std::move(*particle_visibility), particle_visibility_top});
+        }
+
+        for (std::size_t face_order = 0U; face_order < mesh.faces.size();
+             ++face_order) {
+            const auto& face = mesh.faces[face_order];
+            if (face.corner_count < 3U || face.corner_count > 4U) continue;
+            bool valid = true;
+            for (std::size_t corner = 0U; corner < face.corner_count;
+                 ++corner) {
+                if (face.vertex_indices[corner] >= projected.size()) {
+                    valid = false;
+                    break;
+                }
+            }
+            if (!valid) continue;
+            const auto& a = mesh.vertices[face.vertex_indices[0U]].position;
+            const auto& b = mesh.vertices[face.vertex_indices[1U]].position;
+            const auto& c = mesh.vertices[face.vertex_indices[2U]].position;
+            const auto normal = render::destruction_mesh_face_normal(
+                {static_cast<std::int32_t>(a[0U]),
+                 static_cast<std::int32_t>(a[1U]),
+                 static_cast<std::int32_t>(a[2U])},
+                {static_cast<std::int32_t>(b[0U]),
+                 static_cast<std::int32_t>(b[1U]),
+                 static_cast<std::int32_t>(b[2U])},
+                {static_cast<std::int32_t>(c[0U]),
+                 static_cast<std::int32_t>(c[1U]),
+                 static_cast<std::int32_t>(c[2U])});
+            const std::int64_t facing =
+                static_cast<std::int64_t>(normal[0U]) *
+                    orientation_8_8[8U] +
+                static_cast<std::int64_t>(normal[1U]) *
+                    orientation_8_8[9U] +
+                static_cast<std::int64_t>(normal[2U]) *
+                    orientation_8_8[10U];
+            const bool two_sided = render::destruction_face_two_sided(
+                face.backface_flags);
+            const bool flagged_backface =
+                render::destruction_face_backface_exception(
+                    facing, face.backface_flags);
+            if (facing < 0 && !two_sided) continue;
+            const auto level = render::native_face_light_level(
+                normal, orientation_8_8, light,
+                two_sided);
+            const auto lit_rgb = render::expand_native_face_color(
+                pixel_format, face.color, static_cast<std::uint32_t>(level));
+            const auto lit_color = render::pack_native_rgb_to_16(
+                pixel_format, lit_rgb);
+            PreparedFace prepared;
+            prepared.corner_count = face.corner_count;
+            prepared.record_order = particle_order;
+            prepared.face_order = face_order;
+            // FUN_00423910 builds the queue key from the vertical camera row,
+            // scales it, rounds with +0.5/FUN_00451f30, then negates it.
+            // FUN_00424610 sorts queue keys ascending, so records draw in
+            // descending projected vertical depth.
+            prepared.record_depth =
+                static_cast<double>(particle.x) * projection_matrix[4U] +
+                static_cast<double>(particle.y) * projection_matrix[5U] +
+                static_cast<double>(particle.z) * projection_matrix[6U] +
+                projection_matrix[7U];
+            prepared.light_level = static_cast<int>(level);
+            prepared.flat_color = lit_color;
+            prepared.shadow_flat_color = render::pack_native_rgb_to_16(
+                pixel_format, render::expand_native_face_color(
+                                  pixel_format, face.color, 5U));
+            prepared.visibility_index = visibility_index;
+            prepared.visibility_mask =
+                render::destruction_visibility_mask(particle.layer);
+            prepared.material_kind = particle.object_index <= 9U
+                                         ? 1U
+                                         : (particle.object_index == 10U ? 2U
+                                                                         : 0U);
+            if (render::destruction_face_uses_texture(
+                    face.texture_selector, flagged_backface)) {
+                prepared.texture_layer = face.texture_selector;
+            }
+            bool projectable = true;
+            std::array<std::int32_t, 4U> vertex_depths{};
+            for (std::size_t corner = 0U; corner < face.corner_count;
+                 ++corner) {
+                const auto& source = projected[face.vertex_indices[corner]];
+                // The pinned mode-1 path stores projected geometry in the
+                // horizontal 2x sample buffer before FUN_00414d00 resolves
+                // each pair to the DirectDraw target.
+                const double fixed_x = std::trunc(source.x * 2.0 * 65536.0);
+                const double integer_y = std::trunc(source.y);
+                if (!std::isfinite(fixed_x) ||
+                    fixed_x < std::numeric_limits<std::int32_t>::min() ||
+                    fixed_x > std::numeric_limits<std::int32_t>::max() ||
+                    integer_y < std::numeric_limits<std::int16_t>::min() ||
+                    integer_y > std::numeric_limits<std::int16_t>::max()) {
+                    projectable = false;
+                    break;
+                }
+                const auto packed_uv = face.packed_corner_words[corner];
+                prepared.vertices[corner] = {
+                    static_cast<std::int32_t>(fixed_x),
+                    static_cast<std::int16_t>(integer_y),
+                    std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(
+                        packed_uv & 0xffffU)),
+                    std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(
+                        packed_uv >> 16U)),
+                };
+                vertex_depths[corner] = source.depth;
+            }
+            if (!projectable) continue;
+            prepared.depth = render::destruction_face_depth_average(
+                vertex_depths, face.corner_count);
+            faces.push_back(prepared);
+        }
+    }
+
+    // FUN_00424610 orders type-0 records by their projected vertical key
+    // before FUN_00423c50 draws them. FUN_00414140 separately orders each
+    // object's faces by average camera depth. Preserve those two levels
+    // instead of globally interleaving faces from different particle objects.
+    std::stable_sort(faces.begin(), faces.end(),
+                     [](const PreparedFace& lhs, const PreparedFace& rhs) {
+                         if (lhs.record_depth != rhs.record_depth) {
+                             return lhs.record_depth > rhs.record_depth;
+                         }
+                         if (lhs.record_order != rhs.record_order) {
+                             return lhs.record_order < rhs.record_order;
+                         }
+                         if (lhs.depth != rhs.depth) {
+                             return lhs.depth < rhs.depth;
+                         }
+                         // FUN_00414140's strict less-than merge chooses the
+                         // right run on ties, reversing equal-depth face
+                         // submission order.
+                         return lhs.face_order > rhs.face_order;
+                     });
+
+    if (width == 0U || height == 0U ||
+        width > std::numeric_limits<std::size_t>::max() / 2U ||
+        width * 2U > std::numeric_limits<std::size_t>::max() / height) {
+        return 0U;
+    }
+    const auto render_width = width * 2U;
+    const auto sample_count = render_width * height;
+    std::vector<std::uint16_t> sample_pixels(sample_count, 0U);
+    std::vector<std::uint8_t> sample_covered(sample_count, 0U);
+    std::vector<std::uint32_t> packed_pairs(width * height, 0U);
+    std::size_t drawn = 0U;
+    auto active_record = std::numeric_limits<std::size_t>::max();
+    const auto resolve_record = [&] {
+        if (active_record == std::numeric_limits<std::size_t>::max()) return;
+        for (std::size_t y = 0U; y < height; ++y) {
+            for (std::size_t x = 0U; x < width; ++x) {
+                const auto first_index = y * render_width + x * 2U;
+                const auto second_index = first_index + 1U;
+                const auto first = sample_covered[first_index] != 0U
+                    ? sample_pixels[first_index] : std::uint16_t{0U};
+                const auto second = sample_covered[second_index] != 0U
+                    ? sample_pixels[second_index] : std::uint16_t{0U};
+                packed_pairs[y * width + x] =
+                    static_cast<std::uint32_t>(first) |
+                    (static_cast<std::uint32_t>(second) << 16U);
+                if (first != 0U || second != 0U) ++drawn;
+            }
+        }
+        if (!render::resolve_native_2x1_rgb16(
+                packed_pairs, width, height, pixels, width, 0U, 0U,
+                pixel_format)) {
+            throw std::runtime_error(
+                "canonical destruction mode-1 sample resolve rejected its buffers");
+        }
+        std::fill(sample_covered.begin(), sample_covered.end(), 0U);
+        active_record = std::numeric_limits<std::size_t>::max();
+    };
+    for (const auto& face : faces) {
+        if (active_record != face.record_order) {
+            resolve_record();
+            active_record = face.record_order;
+        }
+        const auto raster = render::rasterize_native_projected_polygon(
+            std::span<const render::NativeProjectedVertex>(
+                face.vertices.data(), face.corner_count),
+            static_cast<std::int32_t>(render_width),
+            static_cast<std::int32_t>(height));
+        const auto* spans =
+            std::get_if<std::vector<render::NativeScanlineSpan>>(&raster);
+        if (spans == nullptr) continue;
+        const render::DiagnosticMaterial* face_material = &material;
+        const std::vector<std::uint8_t>* scanline_palette =
+            &vehicle_scanline_palette;
+        if (face.material_kind == 1U) {
+            face_material = &static_material;
+            scanline_palette = &static_scanline_palette;
+        } else if (face.material_kind == 2U) {
+            face_material = &sphere_material;
+            scanline_palette = &sphere_scanline_palette;
+        }
+        const std::size_t palette_width =
+            face_material->raw_palette_words.size();
+        const render::DiagnosticTexture* texture = nullptr;
+        if (face.texture_layer >= 0) {
+            const auto texture_index =
+                static_cast<std::size_t>(face.texture_layer);
+            if (texture_index >= face_material->textures.size()) continue;
+            texture = &face_material->textures[texture_index];
+        }
+        for (const auto& span : *spans) {
+            if (span.y < 0 || span.y >= static_cast<std::int32_t>(height)) {
+                continue;
+            }
+            auto packed_uv = span.packed_uv;
+            for (std::int32_t x = span.left_x; x < span.right_x; ++x) {
+                if (x >= 0 && x < static_cast<std::int32_t>(render_width)) {
+                    std::uint16_t run_code = 0U;
+                    if (face.visibility_index >= 0) {
+                        const auto& visibility = visibility_sets[
+                            static_cast<std::size_t>(face.visibility_index)];
+                        const auto code =
+                            render::native_visibility_mode1_code(
+                                visibility.runs, visibility.top, x,
+                                span.y);
+                        if (!code ||
+                            (*code & face.visibility_mask) != 0U) {
+                            packed_uv += span.packed_uv_step;
+                            continue;
+                        }
+                        // The run's low bit selects shadow shading separately
+                        // from the face visibility mask.
+                        run_code = *code;
+                    }
+                    const bool shadowed =
+                        render::destruction_visibility_run_shadowed(
+                            run_code);
+                    auto color = shadowed ? face.shadow_flat_color
+                                          : face.flat_color;
+                    if (texture != nullptr) {
+                        if (texture->sample_bytes.empty() ||
+                            face_material->raw_palette_words.empty() ||
+                            palette_width == 0U) {
+                            packed_uv += span.packed_uv_step;
+                            continue;
+                        }
+                        const auto sample_index =
+                            render::native_scanline_sample_index(
+                                packed_uv, texture->opaque_word,
+                                texture->sample_bytes.size());
+                        if (!sample_index) {
+                            packed_uv += span.packed_uv_step;
+                            continue;
+                        }
+                        const auto palette_index =
+                            static_cast<std::size_t>(texture->palette_base) +
+                            texture->sample_bytes[*sample_index];
+                        const auto level = static_cast<std::size_t>(
+                            render::destruction_texture_face_level(
+                                static_cast<std::uint8_t>(std::clamp(
+                                    face.light_level, 0, 31)),
+                                run_code));
+                        const auto palette_offset =
+                            (level * palette_width + palette_index) * 3U;
+                        if (palette_index >=
+                                face_material->raw_palette_words.size() ||
+                            palette_offset + 2U >= scanline_palette->size()) {
+                            packed_uv += span.packed_uv_step;
+                            continue;
+                        }
+                        const std::array<std::uint8_t, 3U> rgb{
+                            (*scanline_palette)[palette_offset],
+                            (*scanline_palette)[palette_offset + 1U],
+                            (*scanline_palette)[palette_offset + 2U]};
+                        color = render::pack_native_rgb_to_16(
+                            pixel_format, rgb);
+                    }
+                    const auto sample_index =
+                        static_cast<std::size_t>(span.y) * render_width +
+                        static_cast<std::size_t>(x);
+                    sample_pixels[sample_index] = color;
+                    sample_covered[sample_index] = 1U;
+                }
+                packed_uv += span.packed_uv_step;
+            }
+        }
+    }
+    resolve_record();
+    return drawn;
 }
 
 [[nodiscard]] std::array<float, 16U> captured_a1_face_orientation_matrix() {
@@ -859,9 +1736,48 @@ int run(const Options& options) {
     const auto index = read_dat_index(options.dat_path, dat_file);
     const auto wheel_texture = load_wheel_texture(options);
     const auto smoke_noise_table = load_smoke_noise_table(options);
+    const auto destruction_assets = load_destruction_assets(options);
+    std::vector<std::byte> fire_sprite_bank_data;
+    std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
+    try {
+        fire_sprite_bank_data = read_resource(
+            dat_file, index, 357U, 8U * 1024U * 1024U, "BM15 fire sprite");
+        fire_sprite_bank =
+            formats::find_bm15_fire_bank(fire_sprite_bank_data);
+        if (!fire_sprite_bank) {
+            std::cerr << "fire_sprite_bank=unavailable bank_not_found\n";
+        }
+    } catch (const std::exception& error) {
+        std::cerr << "fire_sprite_bank=unavailable " << error.what() << '\n';
+    }
     auto course = load_course(dat_file, index, options.initial_course);
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
                                 options.initial_variant, wheel_texture);
+    std::optional<CanonicalDestructionGeometry> destruction_geometry;
+    if (destruction_assets && vehicle.model == canonical_vehicle_model &&
+        vehicle.variant == canonical_vehicle_variant) {
+        destruction_geometry = build_canonical_destruction_geometry(
+            destruction_assets->meshes, vehicle);
+        if (!destruction_geometry) {
+            throw std::runtime_error(
+                "canonical A1 destruction component groups differ from the "
+                "captured object-11..13 vertex/face counts");
+        }
+        std::cout << "destruction_geometry=canonical-a1 "
+                     "static_objects=7,8,9 generated_object=10 "
+                     "vehicle_groups=1,2,3";
+        for (std::size_t group = 1U; group <= 3U; ++group) {
+            const auto& mesh = (*destruction_geometry)[10U + group - 7U];
+            std::size_t textured_faces = 0U;
+            for (const auto& face : mesh.faces) {
+                textured_faces += face.texture_selector < 0x80U ? 1U : 0U;
+            }
+            std::cout << " object=" << mesh.object_index
+                      << " faces=" << mesh.faces.size()
+                      << " textured=" << textured_faces;
+        }
+        std::cout << '\n';
+    }
     auto scene = render::SceneState::canonical_a1();
     if (!scene.select_course(options.initial_course) ||
         !scene.select_vehicle_model(options.initial_model) ||
@@ -937,6 +1853,10 @@ int run(const Options& options) {
                                  scene.vehicle.variant(), wheel_texture);
         renderer.replace_scene(next.mesh, next.material);
         vehicle = std::move(next);
+        destruction_geometry = destruction_assets
+            ? build_canonical_destruction_geometry(destruction_assets->meshes,
+                                                   vehicle)
+            : std::nullopt;
         refresh_race_projection();
     };
     const auto replace_course = [&](std::size_t resource_id) {
@@ -1065,6 +1985,7 @@ int run(const Options& options) {
                   << " vector_source=OriginalVehicleState.forward-inferred"
                   << " framing_parity=unverified\n";
         std::vector<std::uint16_t> composited_raster_pixels;
+        std::vector<std::uint16_t> full_frame_pixels;
         render::NativeSkidRasterPool native_skid_raster_pool;
         // FUN_00407ce0 clears the four per-wheel phase bytes before race updates.
         std::array<std::uint8_t, 4U> skid_pattern_states{};
@@ -1076,13 +1997,68 @@ int run(const Options& options) {
         // Time Trial HUD (layout from an original race screenshot; placeholder font).
         bool hud_active{};
         int hud_explosion_age{-1};
+        bool hud_false_start_banner_visible{};
+        bool hud_display_destroyed{};
+        simulation::OriginalVehicleState hud_frozen_state;
+        simulation::OriginalVehicleState last_stepped_state;
+        // Experimental textured destruction billboards (DAT 138 AR bank);
+        // enabled with MCR_DESTRUCTION_TEXTURES for the dense-frame compare.
+        struct TextureParticle {
+            double x{}, y{}, z{};
+            double vx{}, vy{}, vz{};
+            double angle{}, spin{};
+            int age{};
+            int type{5};
+            bool active{};
+        };
+        struct ObjectTexture {
+            int width{};
+            int height{};
+            std::vector<std::uint8_t> pixels;
+        };
+        std::optional<formats::TextureBank> particle_textures;
+        std::array<TextureParticle, 14U> texture_particles{};
+        struct FireballSpriteState {
+            double x{};
+            double y{};
+            double z{};
+            bool active{};
+        };
+        FireballSpriteState fireball_sprite;
+        std::array<ObjectTexture, 14U> object_textures;
+        std::vector<std::uint16_t> object_atlas;
+        bool object_dump_ready{};
+        bool object_dump_tried{};
+        bool texture_effect_active{};
+        std::uint32_t texture_rng{0x9e3779b9U};
+        std::optional<formats::HudSprite> hud_false_start_banner;  // resource 240
         int hud_lap{1};
-        std::int32_t hud_time_ticks{};
+        int hud_time_centis{};
+        int hud_health{};
+        int hud_max_health{80};
+        std::optional<formats::HudSprite> hud_lap_label;  // resource 218
+        std::optional<formats::HudSprite> hud_colon;      // resource 223
+        // Hidden-vehicle scene marker state, prepared with the current race
+        // projection and completed after the body raster pass.
+        bool hud_arrow_position_valid{};
+        bool hud_arrow_visible{};
+        bool hud_arrow_previous_view_flag{};
+        int hud_arrow_alpha{-1};
+        double hud_arrow_x{};
+        double hud_arrow_y{};
+        double hud_arrow_angle{};
+        render::HiddenVehicleArrowPose hud_arrow_cached_pose{};
+        std::array<render::DestructionParticle, 14U>
+            canonical_destruction_particles{};
+        std::uint32_t canonical_destruction_rng{};
+        int canonical_destruction_integrated_age{-1};
+        float canonical_destruction_ground_z{};
+        bool canonical_destruction_active{};
         std::optional<formats::CourseMinimapMask> hud_minimap;
         // Original HUD digit sprites (DAT resources 198..207 large, 208..217 small).
         std::array<std::optional<formats::HudSprite>, 10> hud_big_digits;
         std::array<std::optional<formats::HudSprite>, 10> hud_small_digits;
-        std::optional<formats::HudSprite> hud_bz_label;  // resource 252 (German `BZ:`)
+        std::optional<formats::HudSprite> hud_bt_label;  // resource 242 (English `BT:`)
         bool hud_sprites_tried = false;
         if (const char* forced = std::getenv("MCR_DEBUG_FORCE_LAMPS")) {
             hud_lamps = static_cast<std::uint8_t>(std::atoi(forced));  // QA aid only
@@ -1299,11 +2275,23 @@ int run(const Options& options) {
             orig_state = make_course_initial_state();
             skid_marks.clear();
             drift_smoke.clear();
+            hud_arrow_previous_view_flag = false;
+            hud_arrow_alpha = -1;
+            hud_arrow_cached_pose = {};
         };
         const auto update_original_scene = [&] (
-            const simulation::OriginalVehicleState& active_state,
+            const simulation::OriginalVehicleState& stepped_state,
             const simulation::SkidMarkPool& active_skid_marks,
             const simulation::OriginalSmokePool& active_smoke_pool) {
+            hud_arrow_alpha = render::hidden_vehicle_arrow_next_alpha(
+                hud_arrow_alpha, hud_arrow_previous_view_flag);
+            hud_arrow_position_valid = false;
+            hud_arrow_visible = false;
+            // While the session reports the car destroyed, the original keeps
+            // the camera and visual car at the destruction pose; a replay that
+            // integrates past death must not move the presentation camera.
+            const auto& active_state =
+                hud_display_destroyed ? hud_frozen_state : stepped_state;
             ++scene_profile.scene_updates;
             synchronize_skid_generation(active_skid_marks);
             const auto next_camera = camera_origin_for_state(active_state);
@@ -1338,114 +2326,936 @@ int run(const Options& options) {
                     throw std::runtime_error(
                         "skid raster records could not be composited into the course image");
                 }
-                if (hud_active) {
-                    if (!hud_sprites_tried) {
-                        hud_sprites_tried = true;
+                // HUD sprites and minimap decode once per race.
+                if (hud_active && !hud_sprites_tried) {
+                    hud_sprites_tried = true;
+                    try {
+                        for (std::size_t d = 0; d < 10U; ++d) {
+                            hud_big_digits[d] = formats::decode_hud_sprite(read_resource(
+                                dat_file, index, 198U + d, 4096U, "HUD digit"));
+                            hud_small_digits[d] = formats::decode_hud_sprite(read_resource(
+                                dat_file, index, 208U + d, 4096U, "HUD digit"));
+                        }
+                        hud_lap_label = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 218U, 4096U, "HUD label"));
+                        hud_colon = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 223U, 4096U, "HUD colon"));
+                        hud_bt_label = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 242U, 4096U, "HUD label"));
+                        hud_false_start_banner = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 240U, 4096U, "HUD banner"));
                         try {
-                            for (std::size_t d = 0; d < 10U; ++d) {
-                                hud_big_digits[d] = formats::decode_hud_sprite(read_resource(
-                                    dat_file, index, 198U + d, 4096U, "HUD digit"));
-                                hud_small_digits[d] = formats::decode_hud_sprite(read_resource(
-                                    dat_file, index, 208U + d, 4096U, "HUD digit"));
-                            }
-                            hud_bz_label = formats::decode_hud_sprite(
-                                read_resource(dat_file, index, 252U, 4096U, "HUD label"));
+                            particle_textures = formats::decode_texture_bank(
+                                read_resource(dat_file, index, 138U, 16384U,
+                                              "particle textures"));
                         } catch (const std::exception&) {
-                            hud_bz_label.reset();
-                            hud_big_digits = {};
-                            hud_small_digits = {};
+                            particle_textures.reset();
+                        }
+                    } catch (const std::exception&) {
+                        hud_bt_label.reset();
+                        hud_lap_label.reset();
+                        hud_colon.reset();
+                        hud_big_digits = {};
+                        hud_small_digits = {};
+                    }
+                }
+                if ((hud_active || hud_explosion_age >= 0) && !object_dump_tried) {
+                    object_dump_tried = true;
+                    if (const char* object_dir =
+                            std::getenv("MCR_DESTRUCTION_OBJECT_DUMP")) {
+                        static constexpr int dims[14][2] = {
+                            {318, 198}, {46, 33}, {46, 33}, {46, 33}, {46, 33},
+                            {47, 42}, {47, 48}, {53, 52}, {7, 6}, {39, 42},
+                            {18, 16}, {2, 4}, {4, 7}, {2, 4}};
+                        bool ok = true;
+                        for (int i = 5; i < 14 && ok; ++i) {
+                            std::ifstream in(
+                                std::filesystem::path(object_dir) /
+                                    ("scene_frame_000040_" + std::to_string(i) +
+                                     "_0.bin"),
+                                std::ios::binary);
+                            if (!in) { ok = false; break; }
+                            auto& tex = object_textures[static_cast<std::size_t>(i)];
+                            tex.width = dims[i][0];
+                            tex.height = dims[i][1];
+                            tex.pixels.resize(
+                                static_cast<std::size_t>(tex.width) * tex.height);
+                            in.read(reinterpret_cast<char*>(tex.pixels.data()),
+                                    static_cast<std::streamsize>(tex.pixels.size()));
+                            if (!in) ok = false;
+                        }
+                        if (ok) {
+                            std::ifstream in(
+                                std::filesystem::path(object_dir) /
+                                    "scene_atlas_000040.bin",
+                                std::ios::binary);
+                            object_atlas.resize(32768U);
+                            in.read(reinterpret_cast<char*>(object_atlas.data()),
+                                    static_cast<std::streamsize>(
+                                        object_atlas.size() * 2U));
+                            if (!in) ok = false;
+                        }
+                        object_dump_ready = ok;
+                        if (!ok) {
+                            object_textures = {};
+                            object_atlas.clear();
                         }
                     }
-                    if (!hud_minimap) {
-                        hud_minimap = formats::decode_course_minimap_mask(
-                            course.payload.minimap_rle_bytes());
-                    }
-                    const auto white = render::hud_rgb565(255, 255, 255);
-                    const std::size_t rw = course.raster.width;
-                    const std::size_t rh = course.raster.height;
-                    // Layout fitted to the bounding boxes measured in an original
-                    // 640x460 race screenshot: "LAP" 10,2 .. ~36,16, the lap number
-                    // 40,1 .. 58,34, minimap canvas from 15,15 (108 px wide, content
-                    // to y = 137), best time 483..592 (y 20..), running time 501..597.
-                    // Draws `text`; digits use the original sprites when they decoded, the rest
-                    // (letters, colons) stays on the 5x7 placeholder glyphs.
-                    const auto draw_hud_string = [&](long px, long py, double pitch, double sx,
-                                                     double sy, std::string_view text,
-                                                     const auto& digits) {
-                        double pen = static_cast<double>(px);
-                        for (const char ch : text) {
-                            if (ch >= '0' && ch <= '9' && digits[static_cast<std::size_t>(ch - '0')]) {
-                                render::hud_draw_sprite(composited_raster_pixels, rw, rh,
-                                                        static_cast<long>(pen), py,
-                                                        *digits[static_cast<std::size_t>(ch - '0')],
-                                                        255, 255, 255);
-                            } else {
-                                const char one[2] = {ch, '\0'};
-                                render::hud_draw_text(composited_raster_pixels, rw, rh,
-                                                      static_cast<long>(pen), py, sx, sy, pitch,
-                                                      one, white);
+                }
+                if (hud_active && !hud_minimap) {
+                    hud_minimap = formats::decode_course_minimap_mask(
+                        course.payload.minimap_rle_bytes());
+                    if (hud_minimap != std::nullopt) {
+                        if (const char* mask_path =
+                                std::getenv("MCR_DEBUG_MINIMAP_MASK")) {
+                            std::ofstream out(mask_path, std::ios::binary);
+                            if (out) {
+                                out << "P5\n" << hud_minimap->width << ' '
+                                    << hud_minimap->height << "\n255\n";
+                                for (const auto coverage : hud_minimap->pixels) {
+                                    out.put(static_cast<char>(coverage * 31U));
+                                }
                             }
-                            pen += pitch;
                         }
-                    };
-                    char lap_digit[8];
-                    std::snprintf(lap_digit, sizeof lap_digit, "%d", hud_lap);
-                    render::hud_draw_text(composited_raster_pixels, rw, rh, 10, 3, 1.4, 2.0,
-                                          8.5, "LAP", white);
-                    draw_hud_string(40, 1, 19.0, 3.6, 4.7, lap_digit, hud_big_digits);
-                    if (hud_minimap) {
-                        const double msx = 108.0 / hud_minimap->width;
-                        const double msy = 122.0 / hud_minimap->height;
-                        render::hud_draw_minimap(composited_raster_pixels, rw, rh, 15, 15,
-                                                 msx, msy, *hud_minimap, white);
-                        const auto marker = formats::course_minimap_position(
-                            active_state.pos_x, active_state.pos_y,
-                            course.payload.minimap_world_scale());
-                        render::hud_draw_disc(composited_raster_pixels, rw, rh,
-                                              15 + marker.x * msx, 15 + marker.y * msy, 3.0,
-                                              render::hud_rgb565(200, 225, 20));
                     }
-                    render::hud_draw_status_bar(
-                        composited_raster_pixels, rw, rh,
-                        active_state.max_health > 0
-                            ? static_cast<double>(std::max(0, active_state.current_health)) /
-                                  static_cast<double>(active_state.max_health)
-                            : 1.0);
-                    const auto time_text = simulation::format_original_race_time(hud_time_ticks);
-                    const auto best_text = simulation::format_original_race_time(0);
-                    char best_line[24];
-                    std::snprintf(best_line, sizeof best_line, "BZ:%s", best_text.data());
-                    if (hud_bz_label) {
-                        render::hud_draw_sprite(composited_raster_pixels, rw, rh, 483, 21,
-                                                *hud_bz_label, 255, 255, 255);
-                        draw_hud_string(483 + static_cast<long>(hud_bz_label->width) + 2, 20, 10.0,
-                                        1.9, 2.0, best_text.data(), hud_small_digits);
-                    } else {
-                        draw_hud_string(483, 20, 10.0, 1.9, 2.0, best_line, hud_small_digits);
-                    }
-                    draw_hud_string(501, 38, 12.0, 2.2, 2.9, time_text.data(), hud_small_digits);
                 }
                 if (hud_explosion_age >= 0) {
+                    const bool experimental_debris_path =
+                        std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr ||
+                        std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr ||
+                        std::getenv("MCR_DESTRUCTION_MESHES") != nullptr;
+                    if (!experimental_debris_path &&
+                        canonical_destruction_active && destruction_geometry &&
+                        destruction_assets.has_value() &&
+                        course.resource_id == canonical_course_resource &&
+                        vehicle.model == canonical_vehicle_model &&
+                        vehicle.variant == canonical_vehicle_variant) {
+                        const auto destruction_main_matrix =
+                            captured_a1_main_matrix();
+                        const auto destruction_face_orientation =
+                            captured_a1_face_orientation_matrix();
+                        const auto destruction_visibility_grid =
+                            course.visibility
+                                ? std::optional<render::NativeVisibilityGrid>{
+                                      course.visibility->grid()}
+                                : std::nullopt;
+                        std::uint16_t destruction_object_mask = 0x3f80U;
+                        if (const char* object_mask =
+                                std::getenv("MCR_DESTRUCTION_OBJECT_MASK")) {
+                            char* parsed_end = nullptr;
+                            const auto parsed = std::strtoul(
+                                object_mask, &parsed_end, 0);
+                            if (parsed_end != object_mask &&
+                                *parsed_end == '\0' && parsed <= 0xffffU) {
+                                destruction_object_mask =
+                                    static_cast<std::uint16_t>(parsed);
+                            }
+                        }
+                        const auto triangle_pixels =
+                            draw_canonical_destruction_debris(
+                                composited_raster_pixels,
+                                course.raster.width, course.raster.height,
+                                *destruction_geometry,
+                                vehicle.material,
+                                destruction_assets->static_material,
+                                destruction_assets->sphere_material,
+                                destruction_visibility_grid
+                                    ? &*destruction_visibility_grid : nullptr,
+                                destruction_object_mask,
+                                canonical_destruction_particles,
+                                destruction_main_matrix,
+                                destruction_face_orientation,
+                                captured_a1_light,
+                                original_camera_matrix,
+                                course_camera_offsets(), course.camera);
+                        static bool logged_canonical_debris = false;
+                        if (!logged_canonical_debris) {
+                            logged_canonical_debris = true;
+                            std::size_t active_objects = 0U;
+                            for (const auto& particle :
+                                 canonical_destruction_particles) {
+                                if (particle.active) ++active_objects;
+                            }
+                            std::cout << "destruction_debris=canonical-a1 "
+                                      << "active_objects=" << active_objects
+                                      << " raster_pixels=" << triangle_pixels
+                                      << " object10=runtime-generated-sphere\n";
+                        }
+                    }
+                    // Textured particle path (QA experiment, DAT 138 frames
+                    // 7/1) or the fitted 2D overlay. The camera and car pose
+                    // are frozen at the destruction state above.
                     const auto offsets = course_camera_offsets();
-                    const auto here = render::project_original_race_world_point(
-                        {static_cast<float>(active_state.pos_x),
-                         static_cast<float>(active_state.pos_y),
-                         static_cast<float>(active_state.pos_z)},
-                        original_camera_matrix, offsets);
-                    const auto ahead = render::project_original_race_world_point(
-                        {static_cast<float>(active_state.pos_x + active_state.forward_x),
-                         static_cast<float>(active_state.pos_y + active_state.forward_y),
-                         static_cast<float>(active_state.pos_z)},
-                        original_camera_matrix, offsets);
-                    if (here && ahead) {
-                        const double cx = static_cast<double>((*here)[0]) - course.camera[0];
-                        const double cy = static_cast<double>((*here)[1]) - course.camera[1] - 8.0;
-                        const double yaw_screen = std::atan2(
-                            static_cast<double>((*ahead)[1] - (*here)[1]),
-                            static_cast<double>((*ahead)[0] - (*here)[0]));
-                        render::draw_explosion(composited_raster_pixels,
-                                               course.raster.width, course.raster.height,
-                                               cx, cy, yaw_screen, hud_explosion_age);
+                    const bool use_meshes =
+                        std::getenv("MCR_DESTRUCTION_MESHES") != nullptr &&
+                        destruction_assets.has_value() &&
+                        texture_effect_active;
+                    const bool use_object =
+                        std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr &&
+                        object_dump_ready && texture_effect_active &&
+                        !use_meshes;
+                    const bool use_textures =
+                        std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr &&
+                        particle_textures.has_value() && texture_effect_active &&
+                        !use_object && !use_meshes;
+                    if (use_meshes) {
+                        // Type-0 destruction meshes: the five static debris
+                        // blocks decoded from the pinned executable. Each
+                        // particle is a flat-shaded triangle mesh; painter
+                        // sort the triangles far-to-near.
+                        static bool logged_mesh_path = false;
+                        if (!logged_mesh_path) {
+                            logged_mesh_path = true;
+                            std::cout << "destruction_mesh_path=active\n";
+                        }
+                        double mesh_scale = 0.002;
+                        if (const char* scale_env =
+                                std::getenv("MCR_DESTRUCTION_MESH_SCALE")) {
+                            mesh_scale = std::atof(scale_env);
+                        }
+                        double depth_sign = 1.0;
+                        if (const char* sign_env =
+                                std::getenv("MCR_DESTRUCTION_MESH_DEPTH_SIGN")) {
+                            depth_sign = std::atof(sign_env);
+                        }
+                        struct MeshScreenVertex {
+                            double x{};
+                            double y{};
+                            double depth{};
+                            std::array<double, 3U> world{};
+                            bool valid{};
+                        };
+                        struct MeshTriangle {
+                            std::array<double, 6U> screen{};
+                            double depth{};
+                            std::uint16_t color{};
+                        };
+                        const auto& meshes = destruction_assets->meshes;
+                        std::vector<MeshTriangle> triangles;
+                        triangles.reserve(texture_particles.size() * 64U);
+                        constexpr std::array<double, 3U> light{
+                            -0.35, -0.45, 0.82};
+                        const auto mesh_for_type =
+                            [&](int type)
+                            -> const formats::AsphaltDuellDestructionMesh* {
+                            switch (type) {
+                                case 5: return &meshes[0U];
+                                case 6: return &meshes[1U];
+                                case 7: return &meshes[2U];
+                                case 8: return &meshes[3U];
+                                case 9: return &meshes[4U];
+                                case 10: return nullptr;
+                                case 11:
+                                case 12:
+                                case 13: return &meshes[3U];
+                                default: return nullptr;
+                            }
+                        };
+                        const auto pack_rgb565 = [](unsigned r, unsigned g,
+                                                    unsigned b) {
+                            return static_cast<std::uint16_t>(
+                                ((std::min(255U, r) >> 3U) << 11U) |
+                                ((std::min(255U, g) >> 2U) << 5U) |
+                                (std::min(255U, b) >> 3U));
+                        };
+                        for (const auto& p : texture_particles) {
+                            if (!p.active) continue;
+                            const auto* mesh = mesh_for_type(p.type);
+                            if (mesh == nullptr || mesh->vertices.empty()) {
+                                continue;
+                            }
+                            const double yaw = p.angle;
+                            const double pitch = p.spin * 8.0;
+                            const double roll = p.spin * 4.0;
+                            const double cy = std::cos(yaw);
+                            const double sy = std::sin(yaw);
+                            const double cp = std::cos(pitch);
+                            const double sp = std::sin(pitch);
+                            const double cr = std::cos(roll);
+                            const double sr = std::sin(roll);
+                            std::vector<MeshScreenVertex> projected(
+                                mesh->vertices.size());
+                            for (std::size_t i = 0;
+                                 i < mesh->vertices.size(); ++i) {
+                                const auto& v = mesh->vertices[i];
+                                const double lx =
+                                    static_cast<double>(v.x) * mesh_scale;
+                                const double ly =
+                                    static_cast<double>(v.y) * mesh_scale;
+                                const double lz =
+                                    static_cast<double>(v.z) * mesh_scale;
+                                const double x1 = lx * cy - ly * sy;
+                                const double y1 = lx * sy + ly * cy;
+                                const double z1 = lz;
+                                const double y2 = y1 * cp - z1 * sp;
+                                const double z2 = y1 * sp + z1 * cp;
+                                const double x3 = x1 * cr + z2 * sr;
+                                const double z3 = -x1 * sr + z2 * cr;
+                                const std::array<double, 3U> world{
+                                    p.x + x3, p.y + y2, p.z + z3};
+                                auto& out = projected[i];
+                                out.world = world;
+                                const auto screen =
+                                    render::project_original_race_world_point(
+                                        world, original_camera_matrix, offsets);
+                                if (!screen) continue;
+                                out.x = static_cast<double>((*screen)[0]) -
+                                        course.camera[0];
+                                out.y = static_cast<double>((*screen)[1]) -
+                                        course.camera[1];
+                                out.depth =
+                                    world[0] *
+                                        static_cast<double>(
+                                            original_camera_matrix[8U]) +
+                                    world[1] *
+                                        static_cast<double>(
+                                            original_camera_matrix[9U]) +
+                                    world[2] *
+                                        static_cast<double>(
+                                            original_camera_matrix[10U]) +
+                                    static_cast<double>(
+                                        original_camera_matrix[11U]);
+                                out.valid = true;
+                            }
+                            for (const auto& face : mesh->faces) {
+                                std::array<std::size_t, 4U> indices{};
+                                const std::size_t corners = face.corner_count;
+                                if (corners < 3U || corners > 4U) continue;
+                                bool valid = true;
+                                for (std::size_t k = 0; k < corners; ++k) {
+                                    indices[k] = face.vertex_indices[k];
+                                    if (indices[k] >= projected.size() ||
+                                        !projected[indices[k]].valid) {
+                                        valid = false;
+                                    }
+                                }
+                                if (!valid) continue;
+                                const auto& a = projected[indices[0U]].world;
+                                const auto& b = projected[indices[1U]].world;
+                                const auto& c = projected[indices[2U]].world;
+                                const std::array<double, 3U> e1{
+                                    b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+                                const std::array<double, 3U> e2{
+                                    c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+                                std::array<double, 3U> normal{
+                                    e1[1] * e2[2] - e1[2] * e2[1],
+                                    e1[2] * e2[0] - e1[0] * e2[2],
+                                    e1[0] * e2[1] - e1[1] * e2[0]};
+                                const double length = std::sqrt(
+                                    normal[0] * normal[0] +
+                                    normal[1] * normal[1] +
+                                    normal[2] * normal[2]);
+                                if (length <= 1e-9) continue;
+                                normal[0] /= length;
+                                normal[1] /= length;
+                                normal[2] /= length;
+                                const double diffuse = std::abs(
+                                    normal[0] * light[0] +
+                                    normal[1] * light[1] +
+                                    normal[2] * light[2]);
+                                const double shade = 0.55 + 0.45 * diffuse;
+                                const auto color = pack_rgb565(
+                                    static_cast<unsigned>(
+                                        face.red * shade),
+                                    static_cast<unsigned>(
+                                        face.green * shade),
+                                    static_cast<unsigned>(
+                                        face.blue * shade));
+                                double depth = 0.0;
+                                for (std::size_t k = 0; k < corners; ++k) {
+                                    depth += projected[indices[k]].depth;
+                                }
+                                depth /= static_cast<double>(corners);
+                                const auto add_triangle =
+                                    [&](std::size_t i0, std::size_t i1,
+                                        std::size_t i2) {
+                                    MeshTriangle tri;
+                                    tri.screen = {
+                                        projected[indices[i0]].x,
+                                        projected[indices[i0]].y,
+                                        projected[indices[i1]].x,
+                                        projected[indices[i1]].y,
+                                        projected[indices[i2]].x,
+                                        projected[indices[i2]].y};
+                                    tri.depth = depth;
+                                    tri.color = color;
+                                    triangles.push_back(tri);
+                                };
+                                add_triangle(0U, 1U, 2U);
+                                if (corners == 4U) {
+                                    add_triangle(0U, 2U, 3U);
+                                }
+                            }
+                        }
+                        std::sort(triangles.begin(), triangles.end(),
+                                  [depth_sign](const MeshTriangle& lhs,
+                                               const MeshTriangle& rhs) {
+                                      return depth_sign >= 0.0
+                                                 ? lhs.depth > rhs.depth
+                                                 : lhs.depth < rhs.depth;
+                                  });
+                        {
+                            static bool logged_triangles = false;
+                            if (!logged_triangles) {
+                                logged_triangles = true;
+                                std::cout << "destruction_mesh_triangles="
+                                          << triangles.size()
+                                          << " explosion_age="
+                                          << hud_explosion_age << '\n';
+                            }
+                        }
+                        const auto fill_triangle =
+                            [&](const MeshTriangle& tri) {
+                            const auto& s = tri.screen;
+                            const double min_x =
+                                std::min({s[0], s[2], s[4]});
+                            const double max_x =
+                                std::max({s[0], s[2], s[4]});
+                            const double min_y =
+                                std::min({s[1], s[3], s[5]});
+                            const double max_y =
+                                std::max({s[1], s[3], s[5]});
+                            const auto x0 = static_cast<int>(
+                                std::floor(min_x));
+                            const auto x1 = static_cast<int>(
+                                std::ceil(max_x));
+                            const auto y0 = static_cast<int>(
+                                std::floor(min_y));
+                            const auto y1 = static_cast<int>(
+                                std::ceil(max_y));
+                            if (x1 < 0 || y1 < 0 ||
+                                x0 >= static_cast<int>(
+                                          course.raster.width) ||
+                                y0 >= static_cast<int>(
+                                          course.raster.height)) {
+                                return;
+                            }
+                            const int xs = std::max(0, x0);
+                            const int xe = std::min(
+                                static_cast<int>(course.raster.width) - 1, x1);
+                            const int ys = std::max(0, y0);
+                            const int ye = std::min(
+                                static_cast<int>(course.raster.height) - 1, y1);
+                            for (int y = ys; y <= ye; ++y) {
+                                const double scan = y + 0.5;
+                                std::array<double, 3U> hits{};
+                                std::size_t hit_count = 0U;
+                                const auto edge =
+                                    [&](double ax, double ay, double bx,
+                                        double by) {
+                                    if ((ay <= scan && by > scan) ||
+                                        (by <= scan && ay > scan)) {
+                                        const double t =
+                                            (scan - ay) / (by - ay);
+                                        if (hit_count < hits.size()) {
+                                            hits[hit_count++] =
+                                                ax + t * (bx - ax);
+                                        }
+                                    }
+                                };
+                                edge(s[0], s[1], s[2], s[3]);
+                                edge(s[2], s[3], s[4], s[5]);
+                                edge(s[4], s[5], s[0], s[1]);
+                                if (hit_count < 2U) continue;
+                                std::sort(hits.begin(),
+                                          hits.begin() +
+                                              static_cast<std::ptrdiff_t>(
+                                                  hit_count));
+                                const int start = std::max(
+                                    xs, static_cast<int>(
+                                            std::ceil(hits[0] - 0.5)));
+                                const int end = std::min(
+                                    xe, static_cast<int>(
+                                            std::floor(hits[1] - 0.5)));
+                                for (int x = start; x <= end; ++x) {
+                                    composited_raster_pixels[
+                                        static_cast<std::size_t>(y) *
+                                            course.raster.width +
+                                        static_cast<std::size_t>(x)] =
+                                        tri.color;
+                                }
+                            }
+                        };
+                        for (const auto& tri : triangles) {
+                            fill_triangle(tri);
+                        }
+                        // The fitted fire/smoke layer is still required: the original
+                        // effect composites the flame sprite over the tumbling
+                        // debris meshes. Draw the debris first, then the fitted
+                        // flame so the fire remains in front.
+                        {
+                            const auto here =
+                                render::project_original_race_world_point(
+                                    {static_cast<float>(
+                                         active_state.pos_x),
+                                     static_cast<float>(
+                                         active_state.pos_y),
+                                     static_cast<float>(
+                                         active_state.pos_z)},
+                                    original_camera_matrix, offsets);
+                            const auto ahead =
+                                render::project_original_race_world_point(
+                                    {static_cast<float>(
+                                         active_state.pos_x +
+                                         active_state.forward_x),
+                                     static_cast<float>(
+                                         active_state.pos_y +
+                                         active_state.forward_y),
+                                     static_cast<float>(
+                                         active_state.pos_z)},
+                                    original_camera_matrix, offsets);
+                            if (here && ahead) {
+                                const double cx =
+                                    static_cast<double>((*here)[0]) -
+                                    course.camera[0];
+                                const double cy =
+                                    static_cast<double>((*here)[1]) -
+                                    course.camera[1] - 8.0;
+                                const double yaw_screen = std::atan2(
+                                    static_cast<double>((*ahead)[1] -
+                                                        (*here)[1]),
+                                    static_cast<double>((*ahead)[0] -
+                                                        (*here)[0]));
+                                render::draw_explosion(
+                                    composited_raster_pixels,
+                                    course.raster.width,
+                                    course.raster.height, cx, cy, yaw_screen,
+                                    hud_explosion_age);
+                            }
+                        }
+                        // Object 10: the 16-vertex fireball sphere. Use its
+                        // projected extent to size a soft fire gradient; the
+                        // exact per-face gradient is computed by the original
+                        // renderer from the record age/type.
+                        double fireball_scale = 0.0014;
+                        if (const char* fb_env =
+                                std::getenv("MCR_DESTRUCTION_FIREBALL_SCALE")) {
+                            fireball_scale = std::atof(fb_env);
+                        }
+                        double fireball_lift = 0.35;
+                        if (const char* lift_env =
+                                std::getenv("MCR_DESTRUCTION_FIREBALL_LIFT")) {
+                            fireball_lift = std::atof(lift_env);
+                        }
+                        const bool draw_fireball =
+                            std::getenv("MCR_DESTRUCTION_FIREBALL") != nullptr;
+                        for (const auto& p : texture_particles) {
+                            if (!draw_fireball || !p.active || p.type != 10) {
+                                continue;
+                            }
+                            const double yaw = p.angle;
+                            const double pitch = p.spin * 8.0;
+                            const double roll = p.spin * 4.0;
+                            const double cy = std::cos(yaw);
+                            const double sy = std::sin(yaw);
+                            const double cp = std::cos(pitch);
+                            const double sp = std::sin(pitch);
+                            const double cr = std::cos(roll);
+                            const double sr = std::sin(roll);
+                            const auto center_projected =
+                                render::project_original_race_world_point(
+                                    {static_cast<float>(p.x),
+                                     static_cast<float>(p.y),
+                                     static_cast<float>(p.z +
+                                                         fireball_lift)},
+                                    original_camera_matrix, offsets);
+                            if (!center_projected) continue;
+                            const double ccx =
+                                static_cast<double>((*center_projected)[0]) -
+                                course.camera[0];
+                            const double ccy =
+                                static_cast<double>((*center_projected)[1]) -
+                                course.camera[1] - 8.0;
+                            const double age_scale =
+                                0.55 + std::min(60, std::max(0, p.age)) /
+                                           60.0 * 0.65;
+                            double radius = 0.0;
+                            for (const auto& v : destruction_sphere_vertices) {
+                                const double lx =
+                                    static_cast<double>(v[0]) *
+                                    fireball_scale * age_scale;
+                                const double ly =
+                                    static_cast<double>(v[1]) *
+                                    fireball_scale * age_scale;
+                                const double lz =
+                                    static_cast<double>(v[2]) *
+                                    fireball_scale * age_scale;
+                                const double x1 = lx * cy - ly * sy;
+                                const double y1 = lx * sy + ly * cy;
+                                const double z1 = lz;
+                                const double y2 = y1 * cp - z1 * sp;
+                                const double z2 = y1 * sp + z1 * cp;
+                                const double x3 = x1 * cr + z2 * sr;
+                                const double z3 = -x1 * sr + z2 * cr;
+                                const auto vp =
+                                    render::project_original_race_world_point(
+                                        {p.x + x3, p.y + y2,
+                                         p.z + z3 + fireball_lift},
+                                        original_camera_matrix, offsets);
+                                if (!vp) continue;
+                                const double vx =
+                                    static_cast<double>((*vp)[0]) -
+                                    course.camera[0];
+                                const double vy =
+                                    static_cast<double>((*vp)[1]) -
+                                    course.camera[1] - 8.0;
+                                radius = std::max(
+                                    radius, std::hypot(vx - ccx, vy - ccy));
+                            }
+                            if (radius < 1.0) continue;
+                            const double core[3] = {255.0, 150.0, 20.0};
+                            const double edge[3] = {180.0, 30.0, 0.0};
+                            render::detail::blob(
+                                composited_raster_pixels, course.raster.width,
+                                course.raster.height, ccx, ccy, radius * 1.05,
+                                radius, yaw, 0.92, core, edge,
+                                static_cast<std::uint32_t>(p.type * 131U) +
+                                    static_cast<std::uint32_t>(p.age),
+                                0.35);
+                            const double inner_core[3] = {255.0, 245.0, 180.0};
+                            const double inner_edge[3] = {255.0, 140.0, 10.0};
+                            render::detail::blob(
+                                composited_raster_pixels, course.raster.width,
+                                course.raster.height, ccx, ccy - radius * 0.08,
+                                radius * 0.55, radius * 0.55, yaw * 1.3, 0.9,
+                                inner_core, inner_edge,
+                                static_cast<std::uint32_t>(p.type * 197U) +
+                                    static_cast<std::uint32_t>(p.age),
+                                0.4);
+                        }
+                    } else if (use_object) {
+                        int atlas_row = 16;
+                        if (const char* row_env =
+                                std::getenv("MCR_DESTRUCTION_OBJECT_ROW")) {
+                            atlas_row = std::atoi(row_env);
+                        }
+                        atlas_row = std::clamp(atlas_row, 0, 127);
+                        double object_scale = 1.5;
+                        if (const char* scale_env =
+                                std::getenv("MCR_DESTRUCTION_OBJECT_SCALE")) {
+                            object_scale = std::atof(scale_env);
+                        }
+                        double object_alpha = 0.85;
+                        if (const char* alpha_env =
+                                std::getenv("MCR_DESTRUCTION_OBJECT_ALPHA")) {
+                            object_alpha = std::atof(alpha_env);
+                        }
+                        for (const auto& p : texture_particles) {
+                            if (!p.active || p.type < 5 || p.type > 13) continue;
+                            const auto& tex = object_textures[
+                                static_cast<std::size_t>(p.type)];
+                            if (tex.pixels.empty() || tex.width <= 0 ||
+                                tex.height <= 0) {
+                                continue;
+                            }
+                            const auto projected =
+                                render::project_original_race_world_point(
+                                    {static_cast<float>(p.x),
+                                     static_cast<float>(p.y),
+                                     static_cast<float>(p.z)},
+                                    original_camera_matrix, offsets);
+                            if (!projected) continue;
+                            const std::int64_t cx =
+                                static_cast<std::int64_t>(
+                                    static_cast<double>((*projected)[0]) -
+                                    course.camera[0]);
+                            const std::int64_t cy =
+                                static_cast<std::int64_t>(
+                                    static_cast<double>((*projected)[1]) -
+                                    course.camera[1]) - 8;
+                            const double half_w =
+                                std::max(1.0, tex.width * object_scale * 0.5);
+                            const double half_h =
+                                std::max(1.0, tex.height * object_scale * 0.5);
+                            const int iw = static_cast<int>(half_w);
+                            const int ih = static_cast<int>(half_h);
+                            const double c = std::cos(p.angle);
+                            const double s = std::sin(p.angle);
+                            for (int dy = -ih; dy <= ih; ++dy) {
+                                for (int dx = -iw; dx <= iw; ++dx) {
+                                    const double rx = dx * c + dy * s;
+                                    const double ry = -dx * s + dy * c;
+                                    const int tx = static_cast<int>(
+                                        (rx / (2.0 * half_w) + 0.5) * tex.width);
+                                    const int ty = static_cast<int>(
+                                        (ry / (2.0 * half_h) + 0.5) * tex.height);
+                                    if (tx < 0 || ty < 0 || tx >= tex.width ||
+                                        ty >= tex.height) {
+                                        continue;
+                                    }
+                                    const unsigned m = tex.pixels[
+                                        static_cast<std::size_t>(ty) * tex.width + tx];
+                                    if (m == 0U) continue;
+                                    const std::uint16_t color = object_atlas[
+                                        static_cast<std::size_t>(atlas_row) * 256U + m];
+                                    const unsigned sr = (color >> 11) & 31U;
+                                    const unsigned sg = (color >> 5) & 63U;
+                                    const unsigned sb = color & 31U;
+                                    if (sr + sg + sb < 4U) continue;
+                                    const std::int64_t px = cx + dx;
+                                    const std::int64_t py = cy + dy;
+                                    if (px < 0 || py < 0 ||
+                                        px >= static_cast<std::int64_t>(
+                                                  course.raster.width) ||
+                                        py >= static_cast<std::int64_t>(
+                                                  course.raster.height)) {
+                                        continue;
+                                    }
+                                    auto& dst = composited_raster_pixels[
+                                        static_cast<std::size_t>(py) *
+                                            course.raster.width +
+                                        static_cast<std::size_t>(px)];
+                                    const unsigned dr = (dst >> 11) & 31U;
+                                    const unsigned dg = (dst >> 5) & 63U;
+                                    const unsigned db = dst & 31U;
+                                    const double alpha = object_alpha;
+                                    const unsigned nr = static_cast<unsigned>(
+                                        dr * (1.0 - alpha) + sr * alpha);
+                                    const unsigned ng = static_cast<unsigned>(
+                                        dg * (1.0 - alpha) + sg * alpha);
+                                    const unsigned nb = static_cast<unsigned>(
+                                        db * (1.0 - alpha) + sb * alpha);
+                                    dst = static_cast<std::uint16_t>(
+                                        (nr << 11) | (ng << 5) | nb);
+                                }
+                            }
+                        }
+                    } else if (use_textures) {
+                        const auto& frames = particle_textures->frames;
+                        for (const auto& p : texture_particles) {
+                            if (!p.active) continue;
+                            const auto projected =
+                                render::project_original_race_world_point(
+                                    {static_cast<float>(p.x),
+                                     static_cast<float>(p.y),
+                                     static_cast<float>(p.z)},
+                                    original_camera_matrix, offsets);
+                            if (!projected) continue;
+                            const std::int64_t cx =
+                                static_cast<std::int64_t>(
+                                    static_cast<double>((*projected)[0]) -
+                                    course.camera[0]);
+                            const std::int64_t cy =
+                                static_cast<std::int64_t>(
+                                    static_cast<double>((*projected)[1]) -
+                                    course.camera[1]) - 8;
+                            // DAT 138 phase mapping recovered from the
+                            // 13-frame bank: 4 = red flash, 7 = orange flame,
+                            // 3 = tan dust, 1 = gray smoke.
+                            std::size_t frame_index = 1U;
+                            double scale = 8.0;
+                            double alpha =
+                                std::max(0.2, 0.8 - (p.age - 50) * 0.006);
+                            if (p.age < 8) {
+                                frame_index = 4U;
+                                scale = 5.0 + p.age * 0.12;
+                                alpha = 0.95;
+                            } else if (p.age < 24) {
+                                frame_index = 7U;
+                                scale = 6.0 + (p.age - 8) * 0.06;
+                                alpha = 0.9;
+                            } else if (p.age < 50) {
+                                frame_index = 3U;
+                                scale = 7.0 + (p.age - 24) * 0.04;
+                                alpha = 0.82;
+                            }
+                            if (frame_index >= frames.size()) continue;
+                            const auto& tex = frames[frame_index];
+                            if (tex.pixels.empty() || tex.width == 0U ||
+                                tex.height == 0U) {
+                                continue;
+                            }
+                            const int half = std::max(
+                                1, static_cast<int>(8.0 * scale));
+                            const double c = std::cos(p.angle);
+                            const double s = std::sin(p.angle);
+                            for (int dy = -half; dy <= half; ++dy) {
+                                for (int dx = -half; dx <= half; ++dx) {
+                                    const double rx = dx * c + dy * s;
+                                    const double ry = -dx * s + dy * c;
+                                    const int tx = static_cast<int>(
+                                        (rx / (2.0 * half) + 0.5) * tex.width);
+                                    const int ty = static_cast<int>(
+                                        (ry / (2.0 * half) + 0.5) * tex.height);
+                                    if (tx < 0 || ty < 0 ||
+                                        tx >= static_cast<int>(tex.width) ||
+                                        ty >= static_cast<int>(tex.height)) {
+                                        continue;
+                                    }
+                                    const std::uint16_t v =
+                                        tex.pixels[static_cast<std::size_t>(ty) *
+                                                       tex.width +
+                                                   static_cast<std::size_t>(tx)];
+                                    const unsigned r5 = (v >> 11) & 31U;
+                                    const unsigned g6 = (v >> 5) & 63U;
+                                    const unsigned b5 = v & 31U;
+                                    if (r5 + g6 + b5 < 4U) continue;
+                                    const std::int64_t px = cx + dx;
+                                    const std::int64_t py = cy + dy;
+                                    if (px < 0 || py < 0 ||
+                                        px >= static_cast<std::int64_t>(
+                                                  course.raster.width) ||
+                                        py >= static_cast<std::int64_t>(
+                                                  course.raster.height)) {
+                                        continue;
+                                    }
+                                    auto& dst = composited_raster_pixels[
+                                        static_cast<std::size_t>(py) *
+                                            course.raster.width +
+                                        static_cast<std::size_t>(px)];
+                                    const unsigned dr = (dst >> 11) & 31U;
+                                    const unsigned dg = (dst >> 5) & 63U;
+                                    const unsigned db = dst & 31U;
+                                    const unsigned nr = static_cast<unsigned>(
+                                        dr * (1.0 - alpha) + r5 * alpha);
+                                    const unsigned ng = static_cast<unsigned>(
+                                        dg * (1.0 - alpha) + g6 * alpha);
+                                    const unsigned nb = static_cast<unsigned>(
+                                        db * (1.0 - alpha) + b5 * alpha);
+                                    dst = static_cast<std::uint16_t>(
+                                        (nr << 11) | (ng << 5) | nb);
+                                }
+                            }
+                        }
+                    } else {
+                        const auto here = render::project_original_race_world_point(
+                            {static_cast<float>(active_state.pos_x),
+                             static_cast<float>(active_state.pos_y),
+                             static_cast<float>(active_state.pos_z)},
+                            original_camera_matrix, offsets);
+                        const auto ahead = render::project_original_race_world_point(
+                            {static_cast<float>(active_state.pos_x + active_state.forward_x),
+                             static_cast<float>(active_state.pos_y + active_state.forward_y),
+                             static_cast<float>(active_state.pos_z)},
+                            original_camera_matrix, offsets);
+                        if (!fire_sprite_bank && here && ahead) {
+                            const double cx = static_cast<double>((*here)[0]) - course.camera[0];
+                            const double cy = static_cast<double>((*here)[1]) - course.camera[1] - 8.0;
+                            const double yaw_screen = std::atan2(
+                                static_cast<double>((*ahead)[1] - (*here)[1]),
+                                static_cast<double>((*ahead)[0] - (*here)[0]));
+                            render::draw_explosion(composited_raster_pixels,
+                                                   course.raster.width, course.raster.height,
+                                                   cx, cy, yaw_screen, hud_explosion_age);
+                        }
+                    }
+                    // Type-1 fireball sprite: the original record selects a
+                    // frame from the 25-frame BM15 bank in DAT resource 357.
+                    // Frame 4 (74x81) and frame 7 (96x96) were captured at
+                    // explosion ages 16 and 27; the frame advances with age.
+                    const auto fireball_frame_index = fire_sprite_bank
+                        ? render::destruction_fireball_frame_index(
+                              hud_explosion_age,
+                              fire_sprite_bank->frames.size())
+                        : std::nullopt;
+                    if (fire_sprite_bank && fireball_sprite.active &&
+                        fireball_frame_index) {
+                        const auto& frame =
+                            fire_sprite_bank->frames[*fireball_frame_index];
+                        const float fireball_projection_lift =
+                            canonical_destruction_active
+                                ? 0.0F
+                                : static_cast<float>(hud_explosion_age) *
+                                      0.00015F;
+                        const auto projected =
+                            render::project_original_race_world_point(
+                                {static_cast<float>(fireball_sprite.x),
+                                 static_cast<float>(fireball_sprite.y),
+                                 static_cast<float>(
+                                     fireball_sprite.z +
+                                     fireball_projection_lift)},
+                                original_camera_matrix, offsets);
+                        if (projected) {
+                            const int projected_x =
+                                static_cast<int>((*projected)[0]) -
+                                course.camera[0];
+                            const int projected_y =
+                                static_cast<int>((*projected)[1]) -
+                                course.camera[1];
+                            const auto sprite_anchor =
+                                canonical_destruction_active
+                                    ? render::canonical_a1_fireball_screen_anchor(
+                                          projected_x, projected_y)
+                                    : std::array<int, 2U>{projected_x,
+                                                          projected_y};
+                            const int left = sprite_anchor[0] + frame.x_offset;
+                            const int top = sprite_anchor[1] + frame.y_offset;
+                            const int width = frame.width;
+                            const int height = frame.height;
+                            if (std::getenv("MCR_DEBUG_FIREBALL_DUMP") !=
+                                nullptr) {
+                                std::cout << "fireball age=" << hud_explosion_age
+                                          << " frame=" << *fireball_frame_index
+                                          << " projected=" << projected_x
+                                          << ',' << projected_y
+                                          << " anchor=" << sprite_anchor[0]
+                                          << ',' << sprite_anchor[1]
+                                          << " top_left=" << left << ',' << top
+                                          << " size=" << width << 'x' << height
+                                          << '\n';
+                            }
+                            const int raster_w =
+                                static_cast<int>(course.raster.width);
+                            const int raster_h =
+                                static_cast<int>(course.raster.height);
+                            for (int y = 0; y < height; ++y) {
+                                const int py = top + y;
+                                if (py < 0 || py >= raster_h) continue;
+                                for (int x = 0; x < width; ++x) {
+                                    const int px = left + x;
+                                    if (px < 0 || px >= raster_w) continue;
+                                    const auto alpha_byte =
+                                        std::to_integer<unsigned>(
+                                            frame.alpha_nibbles[
+                                                static_cast<std::size_t>(y) *
+                                                    (static_cast<std::size_t>(
+                                                         width) /
+                                                     2U) +
+                                                static_cast<std::size_t>(x) /
+                                                    2U]);
+                                    const unsigned alpha =
+                                        (x & 1) == 0 ? (alpha_byte >> 4U)
+                                                     : (alpha_byte & 0xfU);
+                                    if (alpha == 0U) continue;
+                                    const auto palette_index =
+                                        std::to_integer<std::size_t>(
+                                            frame.color_indices[
+                                                static_cast<std::size_t>(y) *
+                                                    static_cast<std::size_t>(
+                                                        width) +
+                                                static_cast<std::size_t>(x)]);
+                                    if (palette_index >=
+                                        fire_sprite_bank->palette.size()) {
+                                        continue;
+                                    }
+                                    const auto src =
+                                        fire_sprite_bank
+                                            ->palette[palette_index];
+                                    auto& dst =
+                                        composited_raster_pixels[
+                                            static_cast<std::size_t>(py) *
+                                                course.raster.width +
+                                            static_cast<std::size_t>(px)];
+                                    if (alpha >= 8U) {
+                                        dst = src;
+                                        continue;
+                                    }
+                                    const unsigned sr = (src >> 11) & 31U;
+                                    const unsigned sg = (src >> 5) & 63U;
+                                    const unsigned sb = src & 31U;
+                                    const unsigned dr = (dst >> 11) & 31U;
+                                    const unsigned dg = (dst >> 5) & 63U;
+                                    const unsigned db = dst & 31U;
+                                    const unsigned inv = 8U - alpha;
+                                    dst = static_cast<std::uint16_t>(
+                                        (((sr * alpha + dr * inv) >> 3U)
+                                         << 11U) |
+                                        (((sg * alpha + dg * inv) >> 3U)
+                                         << 5U) |
+                                        ((sb * alpha + db * inv) >> 3U));
+                                }
+                            }
+                        }
                     }
                 }
                 if (hud_lamps != 0U) {
@@ -1453,8 +3263,17 @@ int run(const Options& options) {
                     // Sprite look is approximate; positions use the same world->raster
                     // projection as the skid marks.
                     const auto offsets = course_camera_offsets();
-                    const auto draw_disc = [&](const formats::AsphaltDuellCoursePoint& p,
-                                               std::uint16_t color) {
+                    const auto rgb565 = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+                        return static_cast<std::uint16_t>(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+                    };
+                    // Original lamps are 11x11 shaded discs with a bright
+                    // core, a saturated mid ring and a dark bezel. The ring
+                    // colours below are the measured radial means of the four
+                    // stage-1 red lamps (frame 120) and four stage-3 green
+                    // lamps (frame 359); the previous radius-4 linear ramp was
+                    // too small and decayed too fast.
+                    const auto draw_lamp = [&](const formats::AsphaltDuellCoursePoint& p,
+                                               const std::array<std::array<std::uint8_t, 3U>, 6U>& rings) {
                         const auto projected = render::project_original_race_world_point(
                             {p.x, p.y, p.z}, original_camera_matrix, offsets);
                         if (!projected) return;
@@ -1463,7 +3282,14 @@ int run(const Options& options) {
                         constexpr std::int64_t radius = 5;
                         for (std::int64_t y = -radius; y <= radius; ++y) {
                             for (std::int64_t x = -radius; x <= radius; ++x) {
-                                if (x * x + y * y > radius * radius) continue;
+                                const double d2 = static_cast<double>(x * x + y * y);
+                                if (d2 > static_cast<double>(radius * radius)) continue;
+                                const auto ring = static_cast<std::size_t>(
+                                    std::min<std::int64_t>(
+                                        radius,
+                                        static_cast<std::int64_t>(
+                                            std::lround(std::sqrt(d2)))));
+                                const auto& colour = rings[ring];
                                 const std::int64_t px = cx + x;
                                 const std::int64_t py = cy + y;
                                 if (px < 0 || py < 0 ||
@@ -1472,25 +3298,135 @@ int run(const Options& options) {
                                     continue;
                                 }
                                 composited_raster_pixels[static_cast<std::size_t>(py) *
-                                    course.raster.width + static_cast<std::size_t>(px)] = color;
+                                    course.raster.width + static_cast<std::size_t>(px)] =
+                                    rgb565(colour[0], colour[1], colour[2]);
                             }
                         }
-                    };
-                    const auto rgb565 = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) {
-                        return static_cast<std::uint16_t>(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
                     };
                     for (std::size_t g = 0; g < course.payload.gantry_light_count(); ++g) {
                         const auto set = course.payload.gantry_light_set(g);
                         if (!set) continue;
-                        if (hud_lamps & simulation::kLampRed) draw_disc(set->red, rgb565(255, 40, 30));
-                        if (hud_lamps & simulation::kLampYellow) draw_disc(set->yellow, rgb565(255, 220, 40));
-                        if (hud_lamps & simulation::kLampGreen) draw_disc(set->green, rgb565(60, 255, 80));
+                        // Original countdown lamps (owner screenshots plus
+                        // the valid-start full frames): stages 1 and 2 light
+                        // the four red lamps only; stage 3 switches the red
+                        // lamps off and lights the green lamps at the lower
+                        // points. The frames show no separately visible yellow
+                        // row on this course, so the yellow bit is displayed
+                        // as red. Colours are the HUD constructor palette
+                        // (0xff2020 red, 0x60ff60 green).
+                        const std::array<std::array<std::uint8_t, 3U>, 6U>
+                            red_rings{{
+                                {{255, 170, 181}},
+                                {{255, 165, 170}},
+                                {{255, 149, 152}},
+                                {{255, 107, 115}},
+                                {{216, 46, 47}},
+                                {{81, 16, 14}},
+                            }};
+                        const std::array<std::array<std::uint8_t, 3U>, 6U>
+                            green_rings{{
+                                {{202, 235, 198}},
+                                {{196, 235, 190}},
+                                {{178, 235, 170}},
+                                {{146, 228, 137}},
+                                {{102, 187, 81}},
+                                {{55, 131, 37}},
+                            }};
+                        if (hud_lamps & simulation::kLampRed) {
+                            draw_lamp(set->red, red_rings);
+                        }
+                        if (hud_lamps & simulation::kLampYellow) {
+                            // The stage-2 row is drawn in the same red shade in
+                            // the original frames; the yellow point sits one
+                            // lamp row below the red point.
+                            draw_lamp(set->yellow, red_rings);
+                        }
+                        if (hud_lamps & simulation::kLampGreen) {
+                            draw_lamp(set->green, green_rings);
+                        }
                     }
+                }
+                // Full 640x480 presentation: the original renders the race
+                // scene into the top 640x460 viewport and the HUD (including
+                // the 20-px bottom status strip) into the 640x480 surface.
+                std::size_t upload_width = course.raster.width;
+                std::size_t upload_height = course.raster.height;
+                const std::vector<std::uint16_t>* upload_pixels =
+                    &composited_raster_pixels;
+                if (hud_active && course.raster.width == 640U) {
+                    if (std::getenv("MCR_DEBUG_HUD_FRAME") != nullptr) {
+                        std::cout << "hud_frame raster=" << course.raster.width << 'x'
+                                  << course.raster.height << " composited="
+                                  << composited_raster_pixels.size() << "\n";
+                    }
+                    constexpr std::size_t full_width = 640U;
+                    constexpr std::size_t full_height = 480U;
+                    full_frame_pixels.assign(full_width * full_height, 0U);
+                    std::copy(composited_raster_pixels.begin(),
+                              composited_raster_pixels.begin() +
+                                  static_cast<std::ptrdiff_t>(full_width * 460U),
+                              full_frame_pixels.begin());
+                    render::TimeTrialHudSprites sprites;
+                    sprites.lap_label = hud_lap_label;
+                    sprites.best_label = hud_bt_label;
+                    sprites.false_start_banner = hud_false_start_banner;
+                    sprites.colon = hud_colon;
+                    sprites.big_digits = hud_big_digits;
+                    sprites.small_digits = hud_small_digits;
+                    render::TimeTrialHudState hud_state;
+                    hud_state.lap = hud_lap;
+                    hud_state.time_centis = hud_time_centis;
+                    hud_state.best_centis = options.best_time_centis;
+                    // The session's shadow car owns destruction/respawn; the
+                    // replayed state owns damage already present when the
+                    // replay starts. The lower value is the displayed health.
+                    hud_state.health = std::min(
+                        hud_health, static_cast<int>(active_state.current_health));
+                    hud_state.max_health = hud_max_health;
+                    if (const char* forced_health =
+                            std::getenv("MCR_DEBUG_FORCE_HEALTH")) {
+                        hud_state.health = std::atoi(forced_health);  // QA aid only
+                    }
+                    const auto marker = formats::course_minimap_position(
+                        active_state.pos_x, active_state.pos_y,
+                        course.payload.minimap_world_scale());
+                    hud_state.marker_x = marker.x;
+                    hud_state.marker_y = marker.y;
+                    hud_state.marker_visible = hud_minimap.has_value();
+                    if (std::getenv("MCR_DEBUG_MINIMAP_MARKER") != nullptr) {
+                        std::cout << "marker tick=" << active_state.tick
+                                  << " x=" << marker.x << " y=" << marker.y
+                                  << " pos=" << active_state.pos_x << ','
+                                  << active_state.pos_y << '\n';
+                    }
+                    hud_state.false_start_banner_visible =
+                        hud_false_start_banner_visible;
+                    render::draw_time_trial_hud(full_frame_pixels, full_width,
+                                                full_height, sprites, hud_state,
+                                                hud_minimap ? &*hud_minimap : nullptr);
+                    if (std::getenv("MCR_DEBUG_HUD_FRAME_DUMP") != nullptr) {
+                        {
+                            std::vector<std::uint8_t> rgba(full_width * full_height * 4U);
+                            for (std::size_t i = 0; i < full_frame_pixels.size(); ++i) {
+                                const auto v = full_frame_pixels[i];
+                                rgba[i * 4U + 0U] = static_cast<std::uint8_t>(((v >> 11) & 31U) << 3);
+                                rgba[i * 4U + 1U] = static_cast<std::uint8_t>(((v >> 5) & 63U) << 2);
+                                rgba[i * 4U + 2U] = static_cast<std::uint8_t>((v & 31U) << 3);
+                                rgba[i * 4U + 3U] = 255U;
+                            }
+                            write_ppm(std::filesystem::path(
+                                std::getenv("MCR_DEBUG_HUD_FRAME_DUMP")),
+                                static_cast<int>(full_width),
+                                static_cast<int>(full_height), rgba);
+                        }
+                    }
+                    upload_width = full_width;
+                    upload_height = full_height;
+                    upload_pixels = &full_frame_pixels;
                 }
                 const auto background_upload_start = std::chrono::steady_clock::now();
                 renderer.replace_background_rgb565(
-                    course.raster.width, course.raster.height,
-                    composited_raster_pixels);
+                    upload_width, upload_height, *upload_pixels);
                 scene_profile.background_upload_nanoseconds +=
                     elapsed_nanoseconds(background_upload_start);
                 ++scene_profile.raster_updates;
@@ -1607,6 +3543,27 @@ int run(const Options& options) {
             renderer.clear_race_visibility();
             if (course.visibility) {
                 const auto& bounds = active_race_projection->bounds;
+                const int centre_x = bounds.x_origin + bounds.width / 4;
+                const int centre_y = bounds.y_origin + bounds.height / 2;
+                hud_arrow_x = static_cast<double>(centre_x);
+                hud_arrow_y = static_cast<double>(centre_y);
+                hud_arrow_angle = 0.0;
+                const auto offsets = course_camera_offsets();
+                const auto here = render::project_original_race_world_point(
+                    {static_cast<float>(active_state.pos_x),
+                     static_cast<float>(active_state.pos_y),
+                     static_cast<float>(active_state.pos_z)},
+                    original_camera_matrix, offsets);
+                const auto ahead = render::project_original_race_world_point(
+                    {static_cast<float>(active_state.pos_x + active_state.forward_x),
+                     static_cast<float>(active_state.pos_y + active_state.forward_y),
+                     static_cast<float>(active_state.pos_z)},
+                    original_camera_matrix, offsets);
+                if (here && ahead) {
+                    hud_arrow_angle = std::atan2(
+                        static_cast<double>((*ahead)[1] - (*here)[1]),
+                        static_cast<double>((*ahead)[0] - (*here)[0]));
+                }
                 auto visibility_result = render::build_native_visibility_runs(
                     course.visibility->grid(),
                     {bounds.x_origin, bounds.y_origin,
@@ -1625,6 +3582,12 @@ int run(const Options& options) {
                     (active_state.surface_material == 0) ? 0x6U : 0x4U;
                 renderer.replace_race_visibility(
                     *visibility, bounds.y_origin, vehicle_vis_mask);
+                // FUN_00423c50 reads the body's per-object span flag after the
+                // body pass. Prepare the marker here; render_frame evaluates
+                // the native equivalent after visibility-masked body spans
+                // have been rasterized.
+                hud_arrow_position_valid = hud_active &&
+                    frame.race_projection_preview;
             }
             scene_profile.visibility_nanoseconds +=
                 elapsed_nanoseconds(visibility_start);
@@ -1798,6 +3761,76 @@ int run(const Options& options) {
         };
         const auto render_frame = [&](std::uint64_t rendered_tick) {
             renderer.draw(camera, frame);
+            if (hud_arrow_position_valid && active_race_projection) {
+                const auto vehicle_pixels =
+                    renderer.read_geometry_coverage_pixels(
+                        static_cast<int>(course.raster.width),
+                        static_cast<int>(course.raster.height));
+                const auto vehicle_spans =
+                    renderer.read_visible_geometry_span_count(
+                        static_cast<int>(course.raster.width),
+                        static_cast<int>(course.raster.height));
+                const auto anchor_x = static_cast<int>(std::lround(hud_arrow_x));
+                const auto anchor_y = static_cast<int>(std::lround(hud_arrow_y));
+                const bool anchor_visible =
+                    render::hidden_vehicle_arrow_anchor_visible(
+                        anchor_x, anchor_y,
+                        static_cast<int>(course.raster.width),
+                        static_cast<int>(course.raster.height));
+                const bool view_flag =
+                    render::hidden_vehicle_arrow_should_draw(
+                        vehicle_spans, anchor_visible,
+                        hud_explosion_age >= 0);
+                hud_arrow_previous_view_flag = view_flag;
+                render::hidden_vehicle_arrow_update_pose_cache(
+                    hud_arrow_cached_pose, hud_arrow_x, hud_arrow_y,
+                    hud_arrow_angle, view_flag, hud_arrow_alpha);
+                const double draw_x = hud_arrow_cached_pose.valid
+                    ? hud_arrow_cached_pose.center_x : hud_arrow_x;
+                const double draw_y = hud_arrow_cached_pose.valid
+                    ? hud_arrow_cached_pose.center_y : hud_arrow_y;
+                const double draw_heading = hud_arrow_cached_pose.valid
+                    ? hud_arrow_cached_pose.heading : hud_arrow_angle;
+                const int draw_anchor_x =
+                    static_cast<int>(std::lround(draw_x));
+                const int draw_anchor_y =
+                    static_cast<int>(std::lround(draw_y));
+                const bool draw_anchor_visible =
+                    render::hidden_vehicle_arrow_anchor_visible(
+                        draw_anchor_x, draw_anchor_y,
+                        static_cast<int>(course.raster.width),
+                        static_cast<int>(course.raster.height));
+                hud_arrow_visible =
+                    hud_arrow_alpha > 0 && draw_anchor_visible;
+                if (hud_arrow_visible) {
+                    const std::size_t overlay_width = course.raster.width;
+                    const std::size_t overlay_height =
+                        hud_active && course.raster.width == 640U
+                            ? 480U : course.raster.height;
+                    std::vector<std::uint16_t> overlay(
+                        overlay_width * overlay_height, 0U);
+                    render::hud_draw_hidden_vehicle_arrow(
+                        overlay, overlay_width, overlay_height,
+                        draw_x, draw_y, draw_heading);
+                    renderer.draw_screen_overlay_rgb565_alpha(
+                        overlay_width, overlay_height, overlay,
+                        static_cast<std::uint16_t>(hud_arrow_alpha));
+                }
+                if (std::getenv("MCR_DEBUG_ARROW_DUMP") != nullptr) {
+                    std::cout << "arrow tick=" << rendered_tick
+                              << " visible=" << (hud_arrow_visible ? 1 : 0)
+                              << " view_flag=" << (view_flag ? 1 : 0)
+                              << " alpha=" << hud_arrow_alpha
+                              << " vehicle_pixels=" << vehicle_pixels
+                              << " vehicle_spans=" << vehicle_spans
+                              << " anchor=" << draw_anchor_x << ','
+                              << draw_anchor_y
+                              << " anchor_visible="
+                              << (draw_anchor_visible ? 1 : 0)
+                              << " angle=" << draw_heading
+                              << '\n';
+                }
+            }
             for (auto& capture : drive_captures) {
                 if (capture.captured || rendered_tick < capture.tick) {
                     continue;
@@ -1841,6 +3874,7 @@ int run(const Options& options) {
             original_callbacks.on_step =
                 [&](const simulation::OriginalVehicleState& state,
                     simulation::SkidMarkPool& marks) {
+                    last_stepped_state = state;
                     ingest_skid_emissions(state, marks, true);
                 };
             original_callbacks.on_session =
@@ -1848,9 +3882,173 @@ int run(const Options& options) {
                     hud_lamps = session.lamps();
                     hud_active = true;
                     hud_explosion_age = session.driver().explosion_age;
-                    hud_lap = std::clamp(session.driver().laps_started + 1, 1,
-                                         std::max(1, session.config().laps));
-                    hud_time_ticks = session.driver().lap_ticks;
+                    // The false-start message is independent of
+                    // last_hud_event: FUN_0040d380 overwrites that with 7 on
+                    // the destroyed pass, while the banner keeps blinking
+                    // until the post-green respawn (measured windows in
+                    // time_trial_hud.hpp).
+                    hud_false_start_banner_visible =
+                        session.driver().false_start &&
+                        render::false_start_banner_visible_for(
+                            session.driver().false_start_ticks);
+                    if (session.driver().explosion_age == 0 &&
+                        !hud_display_destroyed) {
+                        hud_frozen_state = last_stepped_state;
+                        hud_frozen_state.pos_x = session.driver().destruction_x;
+                        hud_frozen_state.pos_y = session.driver().destruction_y;
+                        hud_frozen_state.pos_z = session.driver().destruction_z;
+                        hud_frozen_state.speed = 0.0;
+                        hud_frozen_state.speed_2d = 0.0F;
+                        hud_frozen_state.signed_speed = 0.0F;
+                        hud_frozen_state.vel_x = 0.0;
+                        hud_frozen_state.vel_y = 0.0;
+                        hud_frozen_state.vel_z = 0.0;
+                        hud_display_destroyed = true;
+                    }
+                    if (session.driver().explosion_age == 0) {
+                        fireball_sprite.x = session.driver().destruction_x;
+                        fireball_sprite.y = session.driver().destruction_y;
+                        fireball_sprite.z = session.driver().destruction_z;
+                        fireball_sprite.active = true;
+                    }
+                    if (session.driver().explosion_age < 0) {
+                        fireball_sprite.active = false;
+                    }
+                    const bool canonical_a1_destruction =
+                        course.resource_id == canonical_course_resource &&
+                        vehicle.model == canonical_vehicle_model &&
+                        vehicle.variant == canonical_vehicle_variant;
+                    if (session.driver().explosion_age == 0 &&
+                        canonical_a1_destruction &&
+                        !canonical_destruction_active) {
+                        canonical_destruction_rng = 0U;
+                        const auto spawned =
+                            render::spawn_canonical_destruction_burst(
+                                canonical_destruction_particles,
+                                canonical_destruction_rng,
+                                {static_cast<float>(
+                                     session.driver().destruction_x),
+                                 static_cast<float>(
+                                     session.driver().destruction_y),
+                                 static_cast<float>(
+                                     session.driver().destruction_z),
+                                 static_cast<float>(session.driver()
+                                                       .destruction_planar_vx),
+                                 static_cast<float>(session.driver()
+                                                       .destruction_planar_vy),
+                                 static_cast<float>(session.driver()
+                                                       .destruction_vz),
+                                 0U});
+                        canonical_destruction_ground_z =
+                            static_cast<float>(last_stepped_state.ground_z);
+                        canonical_destruction_integrated_age = 0;
+                        canonical_destruction_active = true;
+                        std::cout << "destruction_burst=canonical-a1 "
+                                  << "active=" << spawned
+                                  << " rng_state=0x" << std::hex
+                                  << canonical_destruction_rng << std::dec
+                                  << " seed=0\n";
+                    } else if (session.driver().explosion_age > 0 &&
+                               canonical_destruction_active) {
+                        while (canonical_destruction_integrated_age <
+                               session.driver().explosion_age) {
+                            for (auto& particle :
+                                 canonical_destruction_particles) {
+                                render::advance_destruction_particle(
+                                    particle,
+                                    canonical_destruction_ground_z);
+                            }
+                            ++canonical_destruction_integrated_age;
+                        }
+                    }
+                    if (session.driver().explosion_age < 0 &&
+                        canonical_destruction_active) {
+                        canonical_destruction_particles = {};
+                        canonical_destruction_integrated_age = -1;
+                        canonical_destruction_active = false;
+                    }
+                    if (session.driver().explosion_age == 0 &&
+                        (std::getenv("MCR_DESTRUCTION_TEXTURES") != nullptr ||
+                         std::getenv("MCR_DESTRUCTION_OBJECT_DUMP") != nullptr ||
+                         std::getenv("MCR_DESTRUCTION_MESHES") != nullptr) &&
+                        (particle_textures != std::nullopt ||
+                         object_dump_ready ||
+                         destruction_assets.has_value())) {
+                        // Experimental textured burst: DAT 138 frames 7 (fire)
+                        // and 1 (smoke), using the recovered spawn cone and
+                        // the integrator from FUN_00410460/FUN_004103a0.
+                        constexpr double pi = 3.14159265358979323846;
+                        auto next = [&]() {
+                            texture_rng = texture_rng * 1664525U + 1013904223U;
+                            return texture_rng >> 8U;
+                        };
+                        std::size_t particle_index = 0;
+                        for (auto& p : texture_particles) {
+                            const double a1 = static_cast<double>(next() & 0x7fffU) /
+                                              32768.0 * pi;
+                            const double a2 = static_cast<double>(next() & 0x7fffU) /
+                                                  32768.0 * (pi / 4.0) -
+                                              pi / 2.0;
+                            const double radius =
+                                0.55 + static_cast<double>(next() & 0x7fffU) /
+                                           32768.0 * 0.35;
+                            p.x = session.driver().destruction_x;
+                            p.y = session.driver().destruction_y;
+                            p.z = session.driver().destruction_z;
+                            p.vx = session.driver().destruction_planar_vx * 0.25 +
+                                   std::cos(a2) * std::cos(a1) * radius;
+                            p.vy = session.driver().destruction_planar_vy * 0.25 +
+                                   std::sin(a2) * radius;
+                            p.vz = session.driver().destruction_vz * 0.25 +
+                                   std::cos(a2) * std::sin(a1) * radius;
+                            p.angle = static_cast<double>(next() & 0x7ffU) /
+                                      2048.0 * 2.0 * pi;
+                            p.spin = (static_cast<double>(next() & 0x3ffU) /
+                                          1024.0 - 0.5) * 0.2;
+                            p.age = 0;
+                            const bool fire_only =
+                                std::getenv("MCR_DESTRUCTION_OBJECT_FIRE_ONLY") !=
+                                nullptr;
+                            p.type = static_cast<int>(
+                                fire_only ? 5 + particle_index % 2U
+                                          : 5 + particle_index % 9U);
+                            ++particle_index;
+                            p.active = true;
+                        }
+                        texture_effect_active = true;
+                    } else if (session.driver().explosion_age > 0 &&
+                               texture_effect_active) {
+                        for (auto& p : texture_particles) {
+                            if (!p.active) continue;
+                            p.vz -= 1.0 / 120.0;
+                            p.x += p.vx / 120.0;
+                            p.y += p.vy / 120.0;
+                            p.z += p.vz / 120.0;
+                            p.angle += p.spin;
+                            ++p.age;
+                            if (p.z <= -0.05) p.active = false;
+                        }
+                    }
+                    if (session.driver().explosion_age < 0) {
+                        hud_display_destroyed = false;
+                        texture_effect_active = false;
+                    }
+                    // Original display: laps_started == -1 before the start
+                    // line shows `0`; after the crossing it shows `1`. The
+                    // renderer indexes the big-digit table with the raw value
+                    // (base + 0x22c), so the displayed lap is laps_started + 1.
+                    hud_lap = std::clamp(session.driver().laps_started + 1, 0,
+                                         std::max(0, session.config().laps));
+                    // The original current-time field is the driver's race
+                    // tick counter +0xae8 (zeroed while stage <= 2), converted
+                    // with ticks * 100 / 120.
+                    hud_time_centis =
+                        static_cast<int>(session.driver().total_ticks) * 100 / 120;
+                    // The session advances the authoritative HUD car; in
+                    // replay mode this is a shadow copy that still applies the
+                    // false-start damage and respawn.
+                    hud_health = session.driver().hud_health;
+                    hud_max_health = session.driver().hud_max_health;
                 };
             original_callbacks.update_scene =
                 [&](const simulation::OriginalVehicleState& state,
@@ -1861,6 +4059,23 @@ int run(const Options& options) {
             original_callbacks.render =
                 [&](const simulation::OriginalVehicleState& state,
                     const simulation::SkidMarkPool&) {
+                    // In an original capture with a large RENDER_STRIDE, only
+                    // requested capture ticks call FUN_004215c0; its per-player
+                    // view flag therefore stays latched between those draws.
+                    // Match that cadence for focused differential captures so
+                    // the recovered FUN_004201b0 alpha transition is compared
+                    // at the same render points. Ordinary viewer runs render
+                    // every frame and do not use this QA-only gate.
+                    if (std::getenv("MCR_QA_RENDER_ONLY_CAPTURE_TICKS") !=
+                            nullptr &&
+                        !drive_captures.empty() &&
+                        std::none_of(
+                            drive_captures.begin(), drive_captures.end(),
+                            [&](const DriveCaptureRequest& capture) {
+                                return capture.tick == state.tick;
+                            })) {
+                        return;
+                    }
                     render_frame(state.tick);
                 };
             original_callbacks.on_key_down =
@@ -1881,12 +4096,19 @@ int run(const Options& options) {
             drive_options.playback_replay = original_drive_playback;
             drive_options.playback_live_clock =
                 options.original_live_replay_path.has_value();
+            drive_options.playback_render_every_tick =
+                !options.drive_captures.empty();
             if (options.time_trial) {
                 drive_options.time_trial = simulation::make_time_trial_config(
                     course.payload,
                     simulation::original_model_start_half_extent(vehicle.payload),
                     static_cast<std::int32_t>(options.time_trial_laps),
                     orig_params.max_health);
+                // Retained QA traces whose first record is already green do
+                // not carry the countdown phase; start the HUD shadow session
+                // at green so total_ticks/running time align with the trace.
+                drive_options.time_trial->start_stage =
+                    static_cast<std::int32_t>(options.time_trial_start_stage);
             }
             drive_result = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),

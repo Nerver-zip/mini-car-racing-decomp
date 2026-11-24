@@ -17,8 +17,13 @@ namespace mcr::render {
 //               four black tire discs and a dark body box flying out;
 //   age 100..150 dark red smoke clusters; yellow panel quads tumble and land;
 //   age 150..    thin yellow fragments and tires rest on the road until respawn.
-// This is a 2D sprite approximation driven by the tick age. The original uses 3D
-// particles (FUN_0040c840 / FUN_0040d380); their code is not reconstructed.
+// This is a 2D sprite approximation driven by the tick age. The original
+// destroyed pass FUN_0040d380 (called from 0x420512) spawns a 26-slot particle
+// ring through FUN_00410460; FUN_004103a0 integrates it (pos += vel/120,
+// vel_z -= 1/120, ground kill in FUN_004106a0) and FUN_004106e0 submits the
+// sprites. The fire/banner art remains a fitted approximation (the exact fire
+// sprite resource was not located); see analysis/evidence/
+// MCR-11-1-HUD-FULL-FRAME.md. FUN_0040c840 only reports health < 0.
 
 namespace detail {
 

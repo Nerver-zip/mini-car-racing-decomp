@@ -12,15 +12,15 @@ namespace mcr::formats {
 //
 // Observed layout (course 0: 1,667 bytes; course 5: 2,567 bytes): `u32 width`,
 // `u32 height` (155 x 155), `height` little-endian u32 row offsets (from the start
-// of the slice), then per-row byte pairs `(x, mask)`; a row's data ends at the
-// next row's offset (empty rows share one offset). Rendering one pixel per
-// pair draws a clean track-outline figure; the exact meaning of the mask bits
-// (anti-aliasing / sub-pixel coverage) is UNVERIFIED, so the decoder keeps the
-// raw mask.
+// of the slice), then per-row byte pairs `(x, v)` with the same run coding as
+// the HUD sprites: `v = alpha << 5 | (run - 1)`, coverage `8 - alpha`, and the
+// run starts at pixel `x`. The original full frames show a ~6 px thick
+// anti-aliased outline; interpreting `v` as a raw mask paints a 1 px skeleton
+// (the earlier decoder's result), so the run coding is verified by the frames.
 struct CourseMinimapMask {
     std::uint32_t width{};
     std::uint32_t height{};
-    // width * height bytes: 0 = empty, otherwise the raw mask byte of the pair.
+    // width * height bytes: coverage 0..8 per pixel (8 = solid).
     std::vector<std::uint8_t> pixels;
 };
 

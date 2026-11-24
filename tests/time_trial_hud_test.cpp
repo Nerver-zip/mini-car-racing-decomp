@@ -1,0 +1,320 @@
+#include "mcr/render/time_trial_hud.hpp"
+
+#include <cstdlib>
+#include <iostream>
+#include <vector>
+
+namespace {
+int failures = 0;
+#define CHECK(c) do { if (!(c)) { std::cerr << __FILE__ << ':' << __LINE__ << " CHECK failed: " #c "\n"; ++failures; } } while (false)
+
+mcr::formats::HudSprite solid(std::uint32_t w, std::uint32_t h) {
+    mcr::formats::HudSprite s;
+    s.width = w;
+    s.height = h;
+    s.coverage.assign(static_cast<std::size_t>(w) * h, 8U);
+    return s;
+}
+}
+
+int main() {
+    using namespace mcr::render;
+
+    // Measured HUD anchors. The original full frames place the LAP label and
+    // lap digit with their first sprite row at y=0, and the English `BT:`
+    // label (its first ink row is row 1) at y=19. The earlier y=1/20 constants
+    // put the glyphs one pixel low (lap-region MAE 8.09 -> 1.14).
+    CHECK(kHudLapLabelX == 9);
+    CHECK(kHudLapLabelY == 0);
+    CHECK(kHudLapDigitX == 40);
+    CHECK(kHudLapDigitY == 0);
+    CHECK(kHudBestLabelX == 480);
+    CHECK(kHudBestLabelY == 19);
+
+    // Health-level quantisation measured on the original course-30 damage
+    // frames: 80/80 -> 50 px (level 10), 60/80 -> 40 px (8), 40/80 -> 25 px (5),
+    // 20/80 -> 10 px (2); round-half-to-even. The course-0 finish frame is
+    // 58/80 -> 35 px (7).
+    CHECK(hud_health_level(80, 80) == 10);
+    CHECK(hud_health_level(78, 80) == 10);
+    CHECK(hud_health_level(60, 80) == 8);
+    CHECK(hud_health_level(58, 80) == 7);
+    CHECK(hud_health_level(40, 80) == 5);
+    CHECK(hud_health_level(20, 80) == 2);
+    CHECK(hud_health_level(0, 80) == 0);
+    CHECK(hud_health_level(-999920, 80) == 0);
+
+    // Full 640x480 frame: strip rows are written at y = 460..479 only.
+    std::vector<std::uint16_t> frame(640U * 480U, 0U);
+    hud_draw_status_strip(frame, 640U, 480U);
+    CHECK(frame[459U * 640U + 10U] == 0U);
+    CHECK(frame[460U * 640U + 10U] != 0U);
+    CHECK(frame[479U * 640U + 10U] != 0U);
+    // The strip's top-left is lighter than the bottom-right (fitted 2D gradient).
+    CHECK(frame[460U * 640U + 2U] > frame[478U * 640U + 600U]);
+
+    const auto black = hud_rgb565(0, 0, 0);
+    // Health fill: level 8 -> 40 px of fill starting at x = 161, remainder black.
+    // Health 70/80 -> level 9, 45 px, measured #4aff18 on the course-4
+    // fatal-landing frame (tick 2780).
+    CHECK(hud_health_level(70, 80) == 9);
+    std::fill(frame.begin(), frame.end(), 0U);
+    hud_draw_status_strip(frame, 640U, 480U);
+    hud_draw_status_health(frame, 640U, 480U, 70, 80);
+    const auto h70 = hud_rgb565(74, 255, 24);
+    CHECK(frame[464U * 640U + 161U] == h70);
+    CHECK(frame[464U * 640U + 205U] == h70);
+    CHECK(frame[464U * 640U + 206U] == black);
+
+    // Health 58/80 -> level 7, 35 px, measured (214,255,16) on the course-0
+    // finish frame (original tick 3300 = sim tick 3300).
+    std::fill(frame.begin(), frame.end(), 0U);
+    hud_draw_status_strip(frame, 640U, 480U);
+    hud_draw_status_health(frame, 640U, 480U, 58, 80);
+    const auto h58 = hud_rgb565(214, 255, 16);
+    CHECK(frame[464U * 640U + 161U] == h58);
+    CHECK(frame[464U * 640U + 195U] == h58);
+    CHECK(frame[464U * 640U + 196U] == black);
+
+    std::fill(frame.begin(), frame.end(), 0U);
+    hud_draw_status_strip(frame, 640U, 480U);
+    hud_draw_status_health(frame, 640U, 480U, 60, 80);
+    const auto green = hud_rgb565(132, 255, 24);
+    CHECK(frame[464U * 640U + 160U] == hud_rgb565(66, 61, 58));  // left bevel
+    CHECK(frame[464U * 640U + 161U] == green);
+    CHECK(frame[464U * 640U + 200U] == green);
+    CHECK(frame[464U * 640U + 201U] == black);
+    CHECK(frame[464U * 640U + 210U] == black);
+    CHECK(frame[461U * 640U + 170U] == hud_rgb565(66, 61, 58));  // top bevel
+    CHECK(frame[468U * 640U + 170U] == hud_rgb565(156, 158, 156));  // bottom bevel
+
+    // Timer layout: 6 digits of 13 px and 2 colons of 8 px, starting at x = 500.
+    std::vector<std::uint16_t> timer(640U * 80U, 0U);
+    std::array<std::optional<mcr::formats::HudSprite>, 10U> digits;
+    for (auto& d : digits) d = solid(1U, 1U);
+    const auto colon = solid(1U, 1U);
+    hud_draw_timer(timer, 640U, 80U, kHudTimerX, 40, 123456, digits, colon);
+    // 01:23:45 -> digits at 500/513/534/547/568/581 and colons at 526/560.
+    // The 8x13 colon is centred in the 19-px digit row: the original frames
+    // place it three pixels below the digit top.
+    const std::array<long, 6U> digit_columns{500, 513, 534, 547, 568, 581};
+    for (const long x : digit_columns) {
+        CHECK(timer[40U * 640U + static_cast<std::size_t>(x)] ==
+              hud_rgb565(255, 255, 255));
+    }
+    for (const long x : {526L, 560L}) {
+        CHECK(timer[40U * 640U + static_cast<std::size_t>(x)] == 0U);
+        CHECK(timer[(40U + static_cast<std::size_t>(kHudTimerColonYOffset)) * 640U +
+                    static_cast<std::size_t>(x)] == hud_rgb565(255, 255, 255));
+    }
+    CHECK(timer[40U * 640U + 594U] == 0U);
+
+    // Sprite blend weights fitted from the original timer pixels against the
+    // pre-HUD background: coverage 8 is solid; coverage 1..7 use source weight
+    // (8 - coverage)/8 (the inverse of the earlier formula).
+    {
+        auto draw_one = [](std::uint8_t cov) {
+            mcr::formats::HudSprite sprite;
+            sprite.width = 1;
+            sprite.height = 1;
+            sprite.coverage.assign(1U, cov);
+            std::vector<std::uint16_t> pixel(1U, 0U);
+            hud_draw_sprite(pixel, 1U, 1U, 0, 0, sprite, 255, 255, 255);
+            return pixel[0];
+        };
+        CHECK(draw_one(0U) == 0U);
+        CHECK(draw_one(1U) == static_cast<std::uint16_t>(
+                                  (27U << 11) | (55U << 5) | 27U));
+        CHECK(draw_one(7U) == static_cast<std::uint16_t>(
+                                  (3U << 11) | (7U << 5) | 3U));
+        CHECK(draw_one(8U) == static_cast<std::uint16_t>(
+                                  (31U << 11) | (63U << 5) | 31U));
+    }
+
+    // The minimap mask uses the same measured coverage blend (coverage 8
+    // solid; 1..7 source weight (8 - coverage)/8).
+    {
+        auto draw_minimap_one = [](std::uint8_t cov) {
+            mcr::formats::CourseMinimapMask mask;
+            mask.width = 1;
+            mask.height = 1;
+            mask.pixels.assign(1U, cov);
+            std::vector<std::uint16_t> pixel(1U, 0U);
+            hud_draw_minimap(pixel, 1U, 1U, 0, 0, mask);
+            return pixel[0];
+        };
+        CHECK(draw_minimap_one(0U) == 0U);
+        CHECK(draw_minimap_one(1U) == static_cast<std::uint16_t>(
+                                         (27U << 11) | (55U << 5) | 27U));
+        CHECK(draw_minimap_one(7U) == static_cast<std::uint16_t>(
+                                         (3U << 11) | (7U << 5) | 3U));
+        CHECK(draw_minimap_one(8U) == static_cast<std::uint16_t>(
+                                         (31U << 11) | (63U << 5) | 31U));
+    }
+
+    // Minimap marker: the exact 21-pixel original sprite (identical at the
+    // course-0 start and finish, yaw 0.78..3.03). Shades:
+    // 0xde=(222,223,24), 0xbd=(189,190,24), 0x9c=(156,158,16),
+    // 0x7b=(123,125,16), 0x5a=(90,93,8), 0x39=(57,60,8), 0x18=(24,28,0).
+    {
+        const auto de = hud_rgb565(222, 223, 24);
+        const auto bd = hud_rgb565(189, 190, 24);
+        const auto n9 = hud_rgb565(156, 158, 16);
+        const auto n7 = hud_rgb565(123, 125, 16);
+        const auto n5 = hud_rgb565(90, 93, 8);
+        const auto n3 = hud_rgb565(57, 60, 8);
+        const auto n1 = hud_rgb565(24, 28, 0);
+        const std::array<std::array<std::uint16_t, 5U>, 5U> expect{{
+            {{0, de, bd, n9, 0}},
+            {{de, de, bd, n9, n7}},
+            {{bd, bd, bd, n7, n5}},
+            {{n9, n9, n7, n5, n1}},
+            {{0, n7, n5, n3, 0}},
+        }};
+        std::vector<std::uint16_t> marker(5U * 5U, 0U);
+        hud_draw_minimap_marker(marker, 5U, 5U, 0, 0);
+        bool match = true;
+        std::size_t painted = 0;
+        for (std::size_t y = 0; y < 5U; ++y) {
+            for (std::size_t x = 0; x < 5U; ++x) {
+                const auto got = marker[y * 5U + x];
+                if (got != expect[y][x]) match = false;
+                if (got != 0U) ++painted;
+            }
+        }
+        CHECK(match);
+        CHECK(painted == 21U);
+    }
+
+    // False-start banner timing (false-start-banner 6-tick capture): off at
+    // tick 60 (25 ticks after the crossing), on at 66..114, off at 120, and
+    // on again in 120-tick periods until the respawn at 478.
+    CHECK(!false_start_banner_visible_for(0));
+    CHECK(!false_start_banner_visible_for(25));
+    CHECK(false_start_banner_visible_for(26));
+    CHECK(false_start_banner_visible_for(31));
+    CHECK(false_start_banner_visible_for(84));
+    CHECK(!false_start_banner_visible_for(85));   // tick 120
+    CHECK(false_start_banner_visible_for(151));   // tick 186
+    CHECK(!false_start_banner_visible_for(205));  // tick 240
+    CHECK(false_start_banner_visible_for(324));   // tick 359
+    CHECK(false_start_banner_visible_for(443));   // tick 478
+    CHECK(!false_start_banner_visible_for(445));  // tick 480 (respawn)
+
+    // False-start banner: DAT 240 at (256,40) in pure red only when visible.
+    {
+        std::vector<std::uint16_t> banner_frame(640U * 480U, 0U);
+        TimeTrialHudSprites sprites;
+        sprites.false_start_banner = solid(4U, 3U);
+        TimeTrialHudState state;
+        state.false_start_banner_visible = true;
+        draw_time_trial_hud(banner_frame, 640U, 480U, sprites, state, nullptr);
+        const auto red = hud_rgb565(255, 0, 0);
+        CHECK(banner_frame[40U * 640U + 256U] == red);
+        CHECK(banner_frame[41U * 640U + 259U] == red);
+        CHECK(banner_frame[43U * 640U + 256U] == 0U);  // below the 3-row sprite
+        std::fill(banner_frame.begin(), banner_frame.end(), 0U);
+        state.false_start_banner_visible = false;
+        draw_time_trial_hud(banner_frame, 640U, 480U, sprites, state, nullptr);
+        CHECK(banner_frame[40U * 640U + 256U] != red);
+    }
+
+    // FUN_004142e0 sets object+0x2d0 for any positive body span that survives
+    // the visibility mask; a single visible span suppresses the arrow.
+    CHECK(hidden_vehicle_arrow_should_draw(0U, true));
+    CHECK(!hidden_vehicle_arrow_should_draw(1U, true));
+    CHECK(!hidden_vehicle_arrow_should_draw(0U, false));
+    CHECK(!hidden_vehicle_arrow_should_draw(0U, true, true));
+    CHECK(!hidden_vehicle_arrow_should_draw(1U, true, true));
+    const auto arrow_reference_offset = hidden_vehicle_arrow_rotation_offset(
+        hidden_vehicle_arrow_reference_heading);
+    CHECK(std::abs(arrow_reference_offset[0]) < 1e-9);
+    CHECK(std::abs(arrow_reference_offset[1]) < 1e-9);
+    const auto arrow_bridge_offset =
+        hidden_vehicle_arrow_rotation_offset(-0.320264671);
+    CHECK(std::abs(arrow_bridge_offset[0] - 4.24) < 0.05);
+    CHECK(std::abs(arrow_bridge_offset[1] - 12.57) < 0.05);
+    const auto arrow_late_offset =
+        hidden_vehicle_arrow_rotation_offset(-2.72552815);
+    CHECK(std::abs(arrow_late_offset[0] - 0.61) < 0.05);
+    CHECK(std::abs(arrow_late_offset[1] - 0.03) < 0.05);
+    CHECK(hidden_vehicle_arrow_next_alpha(-1, true) == 3);
+    CHECK(hidden_vehicle_arrow_next_alpha(3, true) == 7);
+    CHECK(hidden_vehicle_arrow_next_alpha(251, true) == 255);
+    CHECK(hidden_vehicle_arrow_next_alpha(255, false) == 247);
+    CHECK(hidden_vehicle_arrow_next_alpha(3, false) == -5);
+    CHECK(hidden_vehicle_arrow_next_alpha(-5, false) == -5);
+    CHECK(hidden_vehicle_arrow_next_alpha(-5, true) == -1);
+    HiddenVehicleArrowPose cached_arrow_pose{};
+    hidden_vehicle_arrow_update_pose_cache(
+        cached_arrow_pose, 328.0, 220.0, -0.369333658, true, 87);
+    CHECK(cached_arrow_pose.valid);
+    hidden_vehicle_arrow_update_pose_cache(
+        cached_arrow_pose, 326.0, 219.0, -0.466160167, false, 31);
+    CHECK(cached_arrow_pose.valid);
+    CHECK(cached_arrow_pose.center_x == 328.0);
+    CHECK(cached_arrow_pose.center_y == 220.0);
+    CHECK(std::abs(cached_arrow_pose.heading + 0.369333658) < 1e-9);
+    hidden_vehicle_arrow_update_pose_cache(
+        cached_arrow_pose, 326.0, 219.0, -0.546788841, false, -1);
+    CHECK(!cached_arrow_pose.valid);
+    CHECK(hidden_vehicle_arrow_anchor_visible(0, 0, 640, 460));
+    CHECK(!hidden_vehicle_arrow_anchor_visible(-1, 0, 640, 460));
+    CHECK(!hidden_vehicle_arrow_anchor_visible(640, 0, 640, 460));
+
+    // Measured original marker polygons at their reference projected heading.
+    std::vector<std::uint16_t> arrow(640U * 460U, 0U);
+    hud_draw_hidden_vehicle_arrow(
+        arrow, 640U, 460U, 312.0, 220.0,
+        hidden_vehicle_arrow_reference_heading);
+    std::size_t arrow_pixels = 0U;
+    std::size_t arrow_min_x = 640U;
+    std::size_t arrow_min_y = 460U;
+    std::size_t arrow_max_x = 0U;
+    std::size_t arrow_max_y = 0U;
+    for (std::size_t y = 0U; y < 460U; ++y) {
+        for (std::size_t x = 0U; x < 640U; ++x) {
+            if (arrow[y * 640U + x] == 0U) continue;
+            ++arrow_pixels;
+            CHECK(arrow[y * 640U + x] == kHiddenVehicleArrowSourceColor);
+            arrow_min_x = std::min(arrow_min_x, x);
+            arrow_min_y = std::min(arrow_min_y, y);
+            arrow_max_x = std::max(arrow_max_x, x);
+            arrow_max_y = std::max(arrow_max_y, y);
+        }
+    }
+    CHECK(arrow_pixels == 324U);
+    CHECK(kHiddenVehicleArrowSourceColor == 0xffe3U);
+    CHECK(arrow_min_x == 291U && arrow_max_x == 342U);
+    CHECK(arrow_min_y == 220U && arrow_max_y == 236U);
+    CHECK(arrow[220U * 640U + 291U] == kHiddenVehicleArrowSourceColor);
+    CHECK(arrow[230U * 640U + 320U] == kHiddenVehicleArrowSourceColor);
+    CHECK(arrow[210U * 640U + 20U] == 0U);
+
+    // The captured triangle tip stays aligned with the projected vehicle
+    // heading in the course-10 transition pose. A 180-degree sign error would
+    // make this dot product negative.
+    const HiddenVehicleArrowPoint triangle_center{
+        (kHiddenVehicleArrowTip[0].x + kHiddenVehicleArrowTip[1].x +
+         kHiddenVehicleArrowTip[2].x) /
+            3.0,
+        (kHiddenVehicleArrowTip[0].y + kHiddenVehicleArrowTip[1].y +
+         kHiddenVehicleArrowTip[2].y) /
+            3.0,
+    };
+    constexpr double bridge_heading = -0.320264671;
+    const auto bridge_tip = hidden_vehicle_arrow_transform_point(
+        328.0, 220.0, bridge_heading, kHiddenVehicleArrowTip[1].x,
+        kHiddenVehicleArrowTip[1].y);
+    const auto bridge_triangle_center = hidden_vehicle_arrow_transform_point(
+        328.0, 220.0, bridge_heading, triangle_center.x,
+        triangle_center.y);
+    const double arrow_dx = bridge_tip[0] - bridge_triangle_center[0];
+    const double arrow_dy = bridge_tip[1] - bridge_triangle_center[1];
+    CHECK(arrow_dx * std::cos(bridge_heading) +
+              arrow_dy * std::sin(bridge_heading) >
+          0.0);
+
+    if (failures) return EXIT_FAILURE;
+    std::cout << "time_trial_hud_test passed\n";
+}

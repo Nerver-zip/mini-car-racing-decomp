@@ -1,0 +1,165 @@
+#include "mcr/formats/asphalt_duell_bm15_sprite_bank.hpp"
+#include "mcr/formats/datfile_index.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace {
+
+using mcr::formats::Bm15SpriteBank;
+using mcr::formats::Bm15SpriteBankError;
+using mcr::formats::Bm15SpriteBankErrorCode;
+using mcr::formats::find_bm15_fire_bank;
+using mcr::formats::parse_bm15_sprite_bank;
+using mcr::formats::parse_datfile_index;
+
+constexpr int skip_code = 77;
+
+void write_u16(std::vector<std::byte>& bytes, std::size_t offset,
+               std::uint16_t value) {
+    bytes[offset] = static_cast<std::byte>(value & 0xffU);
+    bytes[offset + 1] = static_cast<std::byte>((value >> 8U) & 0xffU);
+}
+
+void write_u32(std::vector<std::byte>& bytes, std::size_t offset,
+               std::uint32_t value) {
+    for (std::size_t i = 0; i < 4; ++i) {
+        bytes[offset + i] =
+            static_cast<std::byte>((value >> (8U * i)) & 0xffU);
+    }
+}
+
+std::uint32_t fnv1a(std::span<const std::byte> bytes) {
+    std::uint32_t hash = 2166136261U;
+    for (const auto byte : bytes) {
+        hash ^= std::to_integer<std::uint32_t>(byte);
+        hash *= 16777619U;
+    }
+    return hash;
+}
+
+std::vector<std::byte> make_synthetic_bank() {
+    std::vector<std::byte> bytes(16U + 4U + 8U + 4U + 2U + 8U + 1U + 1U);
+    write_u32(bytes, 0U, 0x35314d42U);
+    write_u16(bytes, 4U, 2U);
+    write_u16(bytes, 0x0eU, 2U);
+    write_u16(bytes, 0x10U, 0x0000U);
+    write_u16(bytes, 0x12U, 0x6700U);
+    std::size_t offset = 0x14U;
+    write_u16(bytes, offset, 2U);
+    write_u16(bytes, offset + 2U, 2U);
+    write_u16(bytes, offset + 4U, 0xffffU);
+    write_u16(bytes, offset + 6U, 0xfffeU);
+    offset += 8U;
+    bytes[offset + 0U] = std::byte{0};
+    bytes[offset + 1U] = std::byte{1};
+    bytes[offset + 2U] = std::byte{1};
+    bytes[offset + 3U] = std::byte{0};
+    offset += 4U;
+    bytes[offset + 0U] = std::byte{0x80};
+    bytes[offset + 1U] = std::byte{0x00};
+    offset += 2U;
+    write_u16(bytes, offset, 1U);
+    write_u16(bytes, offset + 2U, 1U);
+    write_u16(bytes, offset + 4U, 0U);
+    write_u16(bytes, offset + 6U, 0U);
+    offset += 8U;
+    bytes[offset] = std::byte{1};
+    offset += 1U;
+    bytes[offset] = std::byte{0xf0};
+    return bytes;
+}
+
+bool validate_real_dat(const char* path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return false;
+    std::array<std::byte, 3400U> index_bytes{};
+    file.read(reinterpret_cast<char*>(index_bytes.data()),
+              static_cast<std::streamsize>(index_bytes.size()));
+    const auto file_size = std::filesystem::file_size(path);
+    const auto index = parse_datfile_index(index_bytes, file_size);
+    const auto* parsed_index = std::get_if<mcr::formats::DatfileIndex>(&index);
+    if (parsed_index == nullptr) return false;
+    const auto extent = parsed_index->entry(357U);
+    if (!extent) return false;
+    std::vector<std::byte> resource(extent->length);
+    file.clear();
+    file.seekg(static_cast<std::streamoff>(extent->offset), std::ios::beg);
+    file.read(reinterpret_cast<char*>(resource.data()),
+              static_cast<std::streamsize>(resource.size()));
+    if (file.gcount() != static_cast<std::streamsize>(resource.size())) {
+        return false;
+    }
+    const auto bank = find_bm15_fire_bank(resource);
+    if (!bank) {
+        std::fprintf(stderr, "bm15: fire bank not found (resource %zu bytes)\n",
+                     resource.size());
+        return false;
+    }
+    std::fprintf(stderr,
+                 "bm15: fc=%u frames=%zu pal1=%04x f4=%ux%u f7=%ux%u "
+                 "color=%08x alpha=%08x\n",
+                 bank->frame_count, bank->frames.size(), bank->palette[1U],
+                 bank->frames[4U].width, bank->frames[4U].height,
+                 bank->frames[7U].width, bank->frames[7U].height,
+                 fnv1a(bank->frames[4U].color_indices),
+                 fnv1a(bank->frames[4U].alpha_nibbles));
+    bool ok = bank->frame_count == 25U && bank->frames.size() == 25U;
+    ok &= bank->palette.size() == 256U && bank->palette[1U] == 0x8c00U;
+    ok &= bank->frames[4U].width == 74U && bank->frames[4U].height == 81U;
+    ok &= bank->frames[7U].width == 96U && bank->frames[7U].height == 96U;
+    ok &= fnv1a(bank->frames[4U].color_indices) == 0x3f9694e1U;
+    ok &= fnv1a(bank->frames[4U].alpha_nibbles) == 0x6ca2768dU;
+    return ok;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc > 1) {
+        if (!std::filesystem::exists(argv[1])) return skip_code;
+        if (!validate_real_dat(argv[1])) return 1;
+    }
+
+    bool ok = true;
+    const auto bytes = make_synthetic_bank();
+    const auto parsed = parse_bm15_sprite_bank(bytes);
+    const auto* bank = std::get_if<Bm15SpriteBank>(&parsed);
+    ok &= bank != nullptr;
+    if (bank == nullptr) return 1;
+    ok &= bank->frame_count == 2U && bank->frames.size() == 2U;
+    ok &= bank->palette.size() == 2U;
+    ok &= bank->palette[0U] == 0x0000U;
+    ok &= bank->palette[1U] == 0xce00U;
+    ok &= bank->frames[0U].width == 2U && bank->frames[0U].height == 2U;
+    ok &= bank->frames[0U].x_offset == -1 && bank->frames[0U].y_offset == -2;
+    ok &= bank->frames[0U].color_indices.size() == 4U;
+    ok &= bank->frames[0U].alpha_nibbles.size() == 2U;
+    ok &= std::to_integer<int>(bank->frames[0U].alpha_nibbles[0U]) == 0x80;
+    ok &= bank->frames[1U].color_indices.size() == 1U;
+    ok &= bank->frames[1U].alpha_nibbles.size() == 1U;
+
+    auto bad_magic = bytes;
+    bad_magic[0] = std::byte{'X'};
+    const auto bad = parse_bm15_sprite_bank(bad_magic);
+    const auto* bad_error = std::get_if<Bm15SpriteBankError>(&bad);
+    ok &= bad_error != nullptr &&
+          bad_error->code == Bm15SpriteBankErrorCode::bad_magic;
+
+    auto truncated = bytes;
+    truncated.resize(truncated.size() - 1U);
+    const auto short_result = parse_bm15_sprite_bank(truncated);
+    const auto* short_error =
+        std::get_if<Bm15SpriteBankError>(&short_result);
+    ok &= short_error != nullptr &&
+          short_error->code == Bm15SpriteBankErrorCode::invalid_frame;
+
+    return ok ? 0 : 1;
+}

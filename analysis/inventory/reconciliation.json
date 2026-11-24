@@ -24,7 +24,7 @@
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 118,
+     "row_index": 128,
      "section": "Vehicle input and update (MCR-09)",
      "status": "PARTIALLY_IMPLEMENTED"
     }
@@ -52,13 +52,13 @@
    "rows": [
     {
      "fidelity": "NONE",
-     "row_index": 97,
+     "row_index": 107,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 125,
+     "row_index": 135,
      "section": "Vehicle input and update (MCR-09)",
      "status": "IMPLEMENTED"
     }
@@ -86,15 +86,49 @@
    "rows": [
     {
      "fidelity": "NONE",
-     "row_index": 36,
+     "row_index": 40,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "PARTIALLY_IMPLEMENTED"
     },
     {
      "fidelity": "NONE",
-     "row_index": 98,
+     "row_index": 108,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
+    }
+   ],
+   "statuses": [
+    "ANALYZED",
+    "PARTIALLY_IMPLEMENTED"
+   ]
+  },
+  {
+   "address": "0x0043ab10",
+   "adjudication": {
+    "adjudicated_status": "PARTIALLY_IMPLEMENTED",
+    "evidence": [
+     "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "docs/FUNCTION_MAP.md"
+    ],
+    "rationale": "The MCR-02 row identified the loader's ID selection and pointer fixups; the MCR-11.1 evidence identifies the same routine as the HUD asset constructor and implements the consumed digit/label tables in the native viewer. The staging-buffer layout, the unused banner tables and the multi-player HUD fields remain unreconstructed, so PARTIALLY_IMPLEMENTED is the conservative effective status.",
+    "resolution": "superseded",
+    "unresolved": false
+   },
+   "effective_status": "PARTIALLY_IMPLEMENTED",
+   "resolved": true,
+   "rows": [
+    {
+     "fidelity": "NONE",
+     "row_index": 19,
+     "section": "Archive and resources (MCR-01 to MCR-03)",
+     "status": "ANALYZED"
+    },
+    {
+     "fidelity": "NONE",
+     "row_index": 95,
+     "section": "Vehicle rendering (MCR-05/06)",
+     "status": "PARTIALLY_IMPLEMENTED"
     }
    ],
    "statuses": [
@@ -115,7 +149,7 @@
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 118,
+     "row_index": 128,
      "section": "Vehicle input and update (MCR-09)",
      "status": "PARTIALLY_IMPLEMENTED"
     }
@@ -127,13 +161,13 @@
    "occurrences": [
     {
      "fidelity": "NONE",
-     "row_index": 97,
+     "row_index": 107,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 125,
+     "row_index": 135,
      "section": "Vehicle input and update (MCR-09)",
      "status": "IMPLEMENTED"
     }
@@ -145,13 +179,13 @@
    "occurrences": [
     {
      "fidelity": "NONE",
-     "row_index": 36,
+     "row_index": 40,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "PARTIALLY_IMPLEMENTED"
     },
     {
      "fidelity": "NONE",
-     "row_index": 98,
+     "row_index": 108,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
     }
@@ -187,12 +221,30 @@
     },
     {
      "fidelity": "NONE",
-     "row_index": 60,
+     "row_index": 64,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "ANALYZED"
     }
    ],
    "status_consistent": true
+  },
+  {
+   "address": "0x0043ab10",
+   "occurrences": [
+    {
+     "fidelity": "NONE",
+     "row_index": 19,
+     "section": "Archive and resources (MCR-01 to MCR-03)",
+     "status": "ANALYZED"
+    },
+    {
+     "fidelity": "NONE",
+     "row_index": 95,
+     "section": "Vehicle rendering (MCR-05/06)",
+     "status": "PARTIALLY_IMPLEMENTED"
+    }
+   ],
+   "status_consistent": false
   }
  ],
  "evidence_documents": {
@@ -215,6 +267,7 @@
   "R10Q": "analysis/evidence/MCR-10-START-GRID-QA.md",
   "R10R": "analysis/evidence/MCR-10-RUNTIME-COMPARISON.md",
   "R10S": "analysis/evidence/MCR-10-START-GRID-COMPARISON.md",
+  "R111": "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
   "R139": "analysis/evidence/RESOURCE-139.md",
   "R8": "analysis/evidence/MCR-08-RACE-SCENE.md",
   "R9": "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
@@ -250,6 +303,16 @@
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    ]
+   },
+   {
+    "address": "0x00401410",
+    "function_id": "fn_00401410",
+    "function_name": "FUN_00401410",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -670,6 +733,7 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
     ]
    },
@@ -788,7 +852,8 @@
     "mentions": [
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md"
+     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -900,6 +965,7 @@
      "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
     ]
    },
@@ -1008,7 +1074,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1124,7 +1191,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1134,7 +1202,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1154,7 +1223,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1165,7 +1235,9 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-07-COURSE-WORLD.md"
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "formats/ASPHALT-DUELL-TEXTURE-BANK.md"
     ]
    },
    {
@@ -1347,7 +1419,8 @@
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
-     "analysis/evidence/MCR-10-START-GRID-DATA.md"
+     "analysis/evidence/MCR-10-START-GRID-DATA.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1378,7 +1451,8 @@
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
-     "analysis/evidence/MCR-10-C21-DISAPPEARANCE.md"
+     "analysis/evidence/MCR-10-C21-DISAPPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1435,7 +1509,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-07-COURSE-WORLD.md"
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1448,7 +1523,8 @@
      "analysis/evidence/MCR-06-STAGE-MATRIX.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
-     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md"
+     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1472,6 +1548,7 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "formats/ASPHALT-DUELL-MESH-PAYLOAD.md",
      "formats/ASPHALT-DUELL-VISIBILITY-MAP.md"
     ]
@@ -1483,7 +1560,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1516,6 +1594,7 @@
     "mentions": [
      "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "formats/ASPHALT-DUELL-MESH-PAYLOAD.md"
     ]
    },
@@ -1665,7 +1744,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1676,7 +1756,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md",
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1697,7 +1778,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md"
+     "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1756,6 +1838,7 @@
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
     ]
    },
@@ -1796,6 +1879,16 @@
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "formats/ASPHALT-DUELL-MESH-PAYLOAD.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
+    ]
+   },
+   {
+    "address": "0x004179d0",
+    "function_id": "fn_004179d0",
+    "function_name": "FUN_004179d0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -1900,7 +1993,8 @@
      "analysis/evidence/MCR-07-TRACK-INVENTORY.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -2086,7 +2180,8 @@
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
      "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -2172,6 +2267,7 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
     ]
    },
@@ -2205,6 +2301,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/QA-DIFFERENTIAL-HARNESS.md"
     ]
@@ -2217,7 +2314,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -2234,7 +2332,8 @@
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -2291,7 +2390,8 @@
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -2424,6 +2524,7 @@
      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
     ]
    },
@@ -2475,7 +2576,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -2596,7 +2698,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -3115,6 +3218,46 @@
     ]
    },
    {
+    "address": "0x004388e0",
+    "function_id": "fn_004388e0",
+    "function_name": "FUN_004388e0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    ]
+   },
+   {
+    "address": "0x00438970",
+    "function_id": "fn_00438970",
+    "function_name": "FUN_00438970",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    ]
+   },
+   {
+    "address": "0x00438b40",
+    "function_id": "fn_00438b40",
+    "function_name": "FUN_00438b40",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    ]
+   },
+   {
+    "address": "0x00438f70",
+    "function_id": "fn_00438f70",
+    "function_name": "FUN_00438f70",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    ]
+   },
+   {
     "address": "0x004391f0",
     "function_id": "fn_004391f0",
     "function_name": "FUN_004391f0",
@@ -3297,7 +3440,19 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
-     "analysis/evidence/MCR-03-RECORD-LINEAGE.md"
+     "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
+    ]
+   },
+   {
+    "address": "0x0043c2c0",
+    "function_id": "fn_0043c2b0",
+    "function_name": "FUN_0043c2b0",
+    "gap_start": null,
+    "mapping": "contained_in_recognized_function",
+    "mentions": [
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -3307,7 +3462,18 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    ]
+   },
+   {
+    "address": "0x0043e270",
+    "function_id": "fn_0043e270",
+    "function_name": "FUN_0043e270",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -3509,7 +3675,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -3532,7 +3699,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
    {
@@ -4048,7 +4216,19 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
+    ]
+   },
+   {
+    "address": "0x0044ed30",
+    "function_id": "fn_0044ed30",
+    "function_name": "FUN_0044ed30",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -4059,7 +4239,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -4164,7 +4345,8 @@
     "mentions": [
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
-     "analysis/evidence/STARTUP-AND-PLATFORM.md"
+     "analysis/evidence/STARTUP-AND-PLATFORM.md",
+     "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
    {
@@ -4227,11 +4409,11 @@
    }
   ],
   "mapping_counts": {
-   "contained_in_recognized_function": 5,
-   "one_to_one": 332,
+   "contained_in_recognized_function": 6,
+   "one_to_one": 340,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 342
+  "unique_addresses": 351
  },
  "evidence_only_addresses": [
   {
@@ -4300,10 +4482,72 @@
    "role": "Largest code gap with a function-like prologue; candidate undiscovered function, unverified"
   }
  ],
- "function_map_rows": 139,
- "function_map_unique_addresses": 143,
+ "function_map_rows": 152,
+ "function_map_unique_addresses": 156,
  "generated_by": "mcr_preservation_audit.py",
  "linked_functions": [
+  {
+   "entry_rva": "0x00001120",
+   "entry_va": "0x00401120",
+   "function_id": "fn_00401120",
+   "name": "FUN_00401120",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x00401120",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the destruction fireball frames 4/7/16 on the dense frames (full-frame MAE 0.737..1.040)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "The type-1 record's world position/frame integration is simplified to frame `(age+1)/4` at the destruction position; other type-1 sprites are not drawn.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "src/app/native_race_viewer.cpp"
+     ],
+     "responsibility": "Type-1 run-coded sprite blitter: 4-bit alpha (high nibble for even x), 8-bit palette index, RGB565 palette blend with coverage 1..7 and opaque coverage 8..15.",
+     "row_index": 39,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x00001410",
+   "entry_va": "0x00401410",
+   "function_id": "fn_00401410",
+   "name": "FUN_00401410",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x00401410",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the 25-frame DAT 357 fire bank: frames 4 (74x81) and 7 (96x96) color/alpha planes are byte-identical to the live sprite (FNV-1a `0x3f9694e1` / `0x6ca2768d`), and the palette conversion matches the captured RGB565 palette",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Only the fire bank identity is selected; other BM15 banks and the general type-1 sprite position/frame integration are not reconstructed.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp",
+      "src/formats/asphalt_duell_bm15_sprite_bank.cpp",
+      "src/app/native_race_viewer.cpp"
+     ],
+     "responsibility": "Decodes a `BM15` sprite bank: frame count, RGB555 palette converted to the active display format, 16-byte frame table, 8-bit color-index maps and packed 4-bit alpha maps.",
+     "row_index": 38,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
   {
    "entry_rva": "0x00006990",
    "entry_va": "0x00406990",
@@ -4331,7 +4575,7 @@
       "tests/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Initializes the default tile-helper palette swizzle and several helper defaults; called by `FUN_0041d9a0` for owner `+0x44c0` helper `+0x27dc`.",
-     "row_index": 77,
+     "row_index": 81,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4364,7 +4608,7 @@
       "tests/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Decodes a pattern prefix and 24 groups: signed 10-bit seed, 4-bit run count, then signed residual values selected by a 2-bit prefix.",
-     "row_index": 78,
+     "row_index": 82,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4396,7 +4640,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Generates the 128 KiB pattern lookup with x87 trigonometric calculations and 256-row loops.",
-     "row_index": 82,
+     "row_index": 86,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4428,7 +4672,7 @@
       "tests/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Expands decoded groups through lookup tables into an intermediate working-color buffer and applies optional pattern remapping.",
-     "row_index": 79,
+     "row_index": 83,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4460,7 +4704,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Builds a 16-entry palette remap from helper data and the course parameter before pattern-table generation.",
-     "row_index": 81,
+     "row_index": 85,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4494,7 +4738,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Full and clipped tile wrappers. Both decode a pattern and prepare working colors before invoking their respective tile draw helpers.",
-     "row_index": 75,
+     "row_index": 79,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4528,7 +4772,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Full and clipped tile wrappers. Both decode a pattern and prepare working colors before invoking their respective tile draw helpers.",
-     "row_index": 75,
+     "row_index": 79,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4560,7 +4804,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Initializes tile helper storage, sets the pattern group count to 24, and builds/reuses lookup state.",
-     "row_index": 76,
+     "row_index": 80,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4591,7 +4835,7 @@
       "src/render/asphalt_duell_tile_renderer.cpp"
      ],
      "responsibility": "Lookup initialization wrapper called by the course loader with the short field at object `+0x37f8` (captured value 64).",
-     "row_index": 83,
+     "row_index": 87,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4622,7 +4866,7 @@
       "src/render/asphalt_duell_tile_renderer.cpp"
      ],
      "responsibility": "Fills the 1 MiB pixel-format lookup and initializes dimensions and auxiliary metadata.",
-     "row_index": 84,
+     "row_index": 88,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4655,7 +4899,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Draws a full course tile into the RGB565 target using helper buffers and lookup state.",
-     "row_index": 80,
+     "row_index": 84,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4687,7 +4931,7 @@
       "tests/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Draws a clipped course tile through the helper and lookup state. Tests row and column bounds, then writes selected RGB565 pixels.",
-     "row_index": 87,
+     "row_index": 91,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4719,7 +4963,7 @@
       "tests/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Resolves each channel mask to its first set-bit position and contiguous bit width; rejects masks with separated set-bit runs.",
-     "row_index": 85,
+     "row_index": 89,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -4747,7 +4991,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Emits type-1 scene records from a separate input path.",
-     "row_index": 92,
+     "row_index": 102,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -4777,7 +5021,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Initializes driver integration divisor `[ecx+0x8b8] = 120` (passed from `FUN_0041fc50` at VA `0x41fc6e`).",
-     "row_index": 115,
+     "row_index": 125,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -4831,7 +5075,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Initializes model attributes and reset state, including `+0x795` from the driver-row index, `+0x90c/+0xaf8/+0xb0a=0`, and planar velocity `+0x738=1.0/+0x740=0.0`; also initializes axle offsets and grip flags.",
-     "row_index": 118,
+     "row_index": 128,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -4897,7 +5141,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Builds four local vehicle anchors from `[+0x7cc..+0x7dc]` (`FUN_00417950` uses `.rdata 0x45c61c = 0.00390625f = 1/256` recenter scale), applies X(roll), Y(-pitch), Z(yaw), `0.7` scale, and driver XYZ translation; `FUN_004083f0` queries course faces and `FUN_0040b460` emits skids/smoke/dust at them.",
-     "row_index": 132,
+     "row_index": 142,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -4927,7 +5171,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Per-driver activation gate called from `FUN_004201b0`; for zero `+0x795`, counts down `+0x90c`, then calls `FUN_0040ab00` when `+0xb0a` permits activation. A nonzero `+0x795` proceeds to `FUN_00408590` and `FUN_00408230`, then the type-3/4 booster loop (`0x408539..0x408576`): `FUN_0040cf60` hit test (radius 0.1f, mode -1/+1 from the record type) and `FUN_0040e480` with the record direction at `+0xc`; the push counter `+0xa54` and vector `+0xa48..+0xa50` follow.",
-     "row_index": 111,
+     "row_index": 121,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -4968,7 +5212,7 @@
       "tests/original_differential_test.cpp"
      ],
      "responsibility": "Updates driver movement state: cubic drag + rolling resistance, speed-blended steering, `+0x8b4` grip/slide branching (1 = grip, 0 = slide; Branch B `0x4092ef..0x4092f9` writes signed `lat_accel = signed_slip / 4.0` while keeping unsigned `+0xa00`), bicycle yaw (`field_7d0 - field_7cc` wheelbase), neutral-steer 1/32-turn snap (`0x408982..0x408a50`), wheel spin `+0x790`, and `+0x8b8=120` integration. Theme-9 off-road block `0x408883..0x40897c`: while `+0x7c8 != 0` and theme `+0xa10 == 9`, a velocity-derived byte `u = int32((+0x738 + +0x740) * 65536) & 0xff` arms timer `+0x890 = 120*(u+0x40)/800`, applies `FUN_0040ef00(2)` (-2 health) and `FUN_0040d190` (lava vertical velocity), and every tick adds `+0x88c = (u-0x80)/2000` to smoothed steering `+0x894`.",
-     "row_index": 131,
+     "row_index": 141,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5001,7 +5245,7 @@
       "tests/original_physics_test.cpp"
      ],
      "responsibility": "Barrier collision response: transforms vehicle coordinates into an oriented bounding ellipse (1.5 longitudinal stretch), projects candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`, `+0x8b0 = 1`).",
-     "row_index": 133,
+     "row_index": 143,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5031,7 +5275,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Ground-triangle height at a query point: for each directed edge whose closed Y range spans the query Y, interpolates the crossing X/Z with the a-to-b parameter in both winding branches, then with two crossings lerps Z at the query X; other crossing counts average the Z samples (0x40a05e..0x40a0a3).",
-     "row_index": 120,
+     "row_index": 130,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5059,7 +5303,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`.",
-     "row_index": 105,
+     "row_index": 115,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -5095,7 +5339,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Post-collision driver finalization when grounded (`+0x7a5 != 0`): on off-road contact (`+0xa15 & 1`), arms the 72-tick (`120 * 3 / 5`, `ebp = 72`) dust cooldown (`+0xa08`) and resets `+0xb30`; while `+0xa08 > 0`, emits 4 off-road dust puffs of kind `{2,4,2,2,2,2,2,2,2,5}` via `+0xa10` and `FUN_00413060` with `life_pct = (cooldown * 100) / 72` and skips drift smoke/skid marks. Otherwise on slide (`+0x8b4 == 0`), emits kind-1 drift smoke (`+0xa00 > 30`) and seeds/extends 4-wheel skid marks (`+0xa00 > 50`, `!spin`).",
-     "row_index": 119,
+     "row_index": 129,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5127,7 +5371,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Computes the unit planar velocity direction (`+0x738/+0x740` over the planar hypot) and a perpendicular vector from the full velocity triple for the drift-smoke puff orientation.",
-     "row_index": 121,
+     "row_index": 131,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5155,7 +5399,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Publishes the vehicle body's visual pose, speed-scaled spin angle (`+0x790`), front-steer angle (`+0x778`), and additive visual body roll `clamp(lat_accel / -300.0f, -0.3f, 0.3f)` (`0x40b9d2..0x40bad9`, zeroed while spinning `+0x888`, added only to body roll `[+0x1c]` and not ground-shadow roll `[+0x26]`).",
-     "row_index": 122,
+     "row_index": 132,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5217,7 +5461,7 @@
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Builds two probe points from local `(+0x80c,0,0)` and `(+0x808,0,0)` using the `FUN_00408230` matrix; keeps previous and current XY.",
-     "row_index": 138,
+     "row_index": 151,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5247,7 +5491,7 @@
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Swept probe-vs-checkpoint segment test; kind 2 sets `+0xad1`, advances laps `+0xac4`; kind 1 advances `+0xad4` in order; stores last segment `+0xaf8/+0xafc`.",
-     "row_index": 137,
+     "row_index": 150,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5277,7 +5521,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Latch called every six race ticks from `FUN_00447f50`: stores the steering TARGET `+0x8a8` and throttle target `+0xb78` unconditionally (`0x40d2c2/0x40d2c8`, before the `+0x7a5` airborne test), then \u2014 only when not airborne \u2014 writes the smoothed steering `+0x894` directly or blends it via recovery alpha `+0x880` while the recovery timer `+0x878 > 0`; the throttle `+0x898/+0x89c/+0xb84` follows the same recovery split.",
-     "row_index": 114,
+     "row_index": 124,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5293,21 +5537,24 @@
     {
      "address": "0x0040d380",
      "evidence_codes": [
-      "R10L"
+      "R10L",
+      "R111"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE` against original runtime",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the captured destroyed-pass timing and the A1 replay pose/velocity supplied to the particle burst; the corresponding default render is a bounded partial visual match (see `FUN_004106e0`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Explosion visuals, sound `0x16c` and lives counter `+0xaf4` not reconstructed.",
+     "limitations": "The camera/car freeze uses the captured pose and velocity; remaining textured debris/material shading, sound `0x16c` and lives counter `+0xaf4` remain unresolved.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/time_trial_session.cpp"
+      "src/simulation/time_trial_session.cpp",
+      "src/app/native_original_drive_loop.cpp"
      ],
-     "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, raises HUD event 7.",
-     "row_index": 136,
+     "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`.",
+     "row_index": 146,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5373,7 +5620,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Applies damage: `+0x908 -= amount`, records cause `+0xa0c`, calls `FUN_0040c840` (health < 0). Hit-sound branch for 15 < amount < 1000 is skipped.",
-     "row_index": 135,
+     "row_index": 145,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5401,8 +5648,100 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Traverses 64 linked-list heads and emits type-0 and type-1 scene records.",
-     "row_index": 91,
+     "row_index": 101,
      "section": "MCR-07 scene submission and course-face consumers"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x000103a0",
+   "entry_va": "0x004103a0",
+   "function_id": "fn_004103a0",
+   "name": "FUN_004103a0",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x004103a0",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` on the dense A1 particle dump: positions and angles match within recorded float precision and max vertical-velocity error is `1.86e-9`",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Native advancement is applied to the captured destruction presentation and ground threshold; other manager rates and driver states are unverified.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/render/destruction_effect.hpp",
+      "tests/destruction_effect_test.cpp"
+     ],
+     "responsibility": "Integrates the destruction-particle ring: `pos += vel/[mgr+0x1a94]`, `vel_z -= [mgr+0x1a90]*[mgr+0x1a8c]/[mgr+0x1a94]`, angles += angular velocity.",
+     "row_index": 148,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x00010460",
+   "entry_va": "0x00410460",
+   "function_id": "fn_00410460",
+   "name": "FUN_00410460",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x00410460",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the captured seed-zero A1 burst: RNG end state matches the original, and all nine active particle velocities match the dense original dump to binary32 precision",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The native helper covers the captured 14-slot burst shape; other seeds, courses and particle object/type assignments are unverified.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/render/destruction_effect.hpp",
+      "tests/destruction_effect_test.cpp"
+     ],
+     "responsibility": "Destruction burst spawn: sets the per-driver emit flag, emits `[mgr+0x1a60+driver*4]` (14) particles into the 26-slot ring at `[mgr+0x1a40+driver*4]` (stride 56), with random cone velocity (`angle1 = rng*9.5877e-5`, `angle2 = rng*2.3969e-5 - pi/2`, radius `rng*1.068e-5 + 0.55`), `car velocity * 0.25 + direction`, random angular velocity divided by `[mgr+0x1a94]` (120), and the car layer `+0x7b8`.",
+     "row_index": 147,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x000106a0",
+   "entry_va": "0x004106a0",
+   "function_id": "fn_004106a0",
+   "name": "FUN_004106a0",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x004106a0",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the captured A1 threshold and particle retirement behavior; dense trajectory samples are consistent with the original dumps",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Native ground height is fixed from the captured destruction scene; other terrain queries are not reconstructed.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/render/destruction_effect.hpp"
+     ],
+     "responsibility": "Particle ground kill: queries the terrain height at the particle XY (`FUN_0044cf80`), subtracts `0.1f` (`0x45c3a8`, the same constant as `kRespawnSegmentMin`) and clears the particle when its z is below that height.",
+     "row_index": 149,
+     "section": "Vehicle input and update (MCR-09)"
     }
    ]
   },
@@ -5417,19 +5756,23 @@
     {
      "address": "0x004106e0",
      "evidence_codes": [
-      "T"
+      "R111"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-07-COURSE-WORLD.md"
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
-     "implementation_status": "ANALYZED",
-     "limitations": "Writes `0x2c`-byte records to the type-0 array at scene offset `+0xa54`. The input's semantic role and relation to course scenery are unresolved.",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for a bounded A1 visual sample: 125 original full frames at ticks 137..369, native ticks +1; after flat-color and ordered-recenter corrections the mean full/effect/debris-above/debris-right MAE is `0.3332/0.1935/0.3150/0.1704`, versus `0.3630/0.5508/1.2540/1.3670` before flat-color correction. The output is not pixel-identical.",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Rendering is scoped to course 0/model 2/variant 8. Textured fragment colors/shading and several raster edges remain different; other object setups are unverified. The full-frame metric includes a native-only false-start banner, which is out of scope. The fireball is a separate type-1 BM15 sprite.",
      "mapping": "one_to_one",
-     "native_paths": [],
-     "responsibility": "Populates type-0 scene records from a separate object-manager input.",
-     "row_index": 89,
+     "native_paths": [
+      "include/mcr/render/destruction_effect.hpp",
+      "src/app/native_race_viewer.cpp",
+      "src/app/native_original_drive_loop.cpp"
+     ],
+     "responsibility": "Appends active destruction-particle objects to the type-0 scene-record array: for each of the 14 active slots it writes a `0x2c`-byte record at `scene+0xa54` (position pointer, layer, active byte, object pointer at `+0x14`, three angle words), selecting the object through `scene+0x1a9a4[particle.type]`.",
+     "row_index": 99,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -5464,7 +5807,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Collects course-face candidates with `FUN_0044c4c0` and passes them with the vertex table to vehicle collision and ground-contact helpers.",
-     "row_index": 106,
+     "row_index": 116,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -5492,7 +5835,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Routes records from a manager input into scene arrays according to subtype values 0, 1, 3, and 4.",
-     "row_index": 90,
+     "row_index": 100,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -5526,7 +5869,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Tests candidate triangle edges for ground contact, selects height, and updates per-contact state. Falls back to `FUN_0044cf80` height sampling when no face qualifies.",
-     "row_index": 107,
+     "row_index": 117,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -5560,7 +5903,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Tests movement against indexed face edges and updates contact position/velocity.",
-     "row_index": 108,
+     "row_index": 118,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -5593,7 +5936,7 @@
       "tests/original_physics_test.cpp"
      ],
      "responsibility": "Drift/dust pool writer (`0x412f50` init sets `+0x62d4 = 2`): one `0x13c`-byte sub-object per wheel; advances ring cursor modulo 12 only when shared gate `+0x62d4 == 0` (every 3rd tick), storing XYZ, lifetime `(scale * 24) / 100` (with `kind_pct` or default `{100,50,70,50,70,70}`), layer, direction bytes, monotonic sequence, and kind.",
-     "row_index": 123,
+     "row_index": 133,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5625,7 +5968,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Per-tick pool aging (`0x420618`, before `FUN_0040b460` at `0x420653`): the shared gate cycles `2 -> 1 -> 0`; each active wheel sub-object decrements all 12 slot lifetimes, rises flagged slots by `0.3 / +0x62c8` (`bit 0x10`), and computes alive average position.",
-     "row_index": 124,
+     "row_index": 134,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5653,7 +5996,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Walks one `0x13c`-byte runtime-table slot's 12 descriptor records in a slot-relative order and returns the nonnegative descriptor count.",
-     "row_index": 97,
+     "row_index": 107,
      "section": "MCR-07 scene submission and course-face consumers"
     },
     {
@@ -5676,7 +6019,7 @@
       "tests/original_physics_test.cpp"
      ],
      "responsibility": "Collects up to 12 alive slot pointers per active wheel sub-object, walking newest-to-oldest (backward from `ring_cursor`) and stopping at the first expired (`lifetime < 0`) slot.",
-     "row_index": 125,
+     "row_index": 135,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -5711,7 +6054,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Configures renderer directional light `(10498, 10498, 0)` and ground-shadow sun-ray offsets from the scene light record via `FUN_0041ed10` -> `FUN_004234f0` -> `FUN_004237c0`: quantizes `Rot_axis1(-pi/4)` (`FUN_004255d0`, `trunc(elem*256+0.5)`), then stores `[+0x10c] = (round(m00+m03)<<8 / round(m20+m23))*10 = 2560`, `[+0x110] = (round(m10+m13)<<8 / same)*10 = 0` and `[+0x114] = 0xa00 = 2560` (`0x413679..0x4136b1`).",
-     "row_index": 43,
+     "row_index": 47,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -5750,7 +6093,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Transforms and clips the renderer's mesh through `FUN_00413a60` (`mode=1`) and `FUN_004156c0`, pinning the prepared model origin `(0, 0)` at viewport center `(320, 230)` and returning visibility.",
-     "row_index": 45,
+     "row_index": 49,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -5786,7 +6129,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Submits projected vertices and face records to the visible-face path (`FUN_00413df0`). Evaluates layer code mask `surface_material == 0 ? 0x6 : 0x4` for vehicle visibility.",
-     "row_index": 46,
+     "row_index": 50,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -5833,7 +6176,7 @@
       "tests/native_race_projection_asset_test.cpp"
      ],
      "responsibility": "Scans `[esi+0x48]` body + ring-local wheel XY min/max bounds with `z_corner = trunc(+0x2bc * 256 + 0.5)` (`FUN_00417830`, also feeding start bounds `FUN_00417950`); computes `v118 = trunc((-voff*0.1f - height_above_ground)*2560 + 0.5)` (`0x4138e9..0x413914`), calls `FUN_00413a60(..., 4, 0, 0)`, translates quad/bounds by `(screen_x, screen_y)`, and culls off-viewport shadows (`FUN_004138d0`).",
-     "row_index": 54,
+     "row_index": 58,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -5872,7 +6215,7 @@
       "src/render/native_visibility_runs.cpp"
      ],
      "responsibility": "Sets the group mask and submits the projected ground-shadow quad to the ground compositor. Evaluates shadow layer mask `surface_material == 0 ? 0x7 : 0x5`.",
-     "row_index": 56,
+     "row_index": 60,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -5913,7 +6256,7 @@
       "tests/native_race_projection_asset_test.cpp"
      ],
      "responsibility": "Fixed-point projection of source vertices (`mode=0/1/2`). When `[edi+0x174] != 0`, scales matrix row 0 by `0.5f` before signed 8.8 quantization; in `mode=0` adds the sun displacement `x' += [edi+0x10c]*v118`, `y' += [edi+0x110]*v118`, `y' += [edi+0x114]*v118` (`0x413c8b..0x413cb0`); normalizes 16.16 X / signed 16-bit Y bounds. The body path (`FUN_00413700`) passes `'\\x01'` and receives no sun term.",
-     "row_index": 44,
+     "row_index": 48,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -5929,22 +6272,26 @@
     {
      "address": "0x00413df0",
      "evidence_codes": [
-      "A"
+      "A",
+      "R9",
+      "R111"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the captured A1 component-fragment branch selection",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Flat-color values depend on face levels that the viewer derives from an inferred light direction (see `FUN_00413e40`).",
+     "limitations": "Runtime objects 11/13 take the flat branch with packed face words matching captured records; object 12's zero words take the textured branch. General texture/palette and draw coverage remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/vehicle_mesh.cpp",
       "src/render/native_renderer.cpp"
      ],
      "responsibility": "Visible-face dispatch. A zero prepared color word takes the textured path (`FUN_004142e0`); a nonzero word takes the flat-color path (`FUN_004148e0`).",
-     "row_index": 37,
+     "row_index": 41,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -5961,23 +6308,26 @@
      "address": "0x00413e40",
      "evidence_codes": [
       "A",
-      "R9"
+      "R9",
+      "R111"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md"
+      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for a bounded stationary A1 face-light subset",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for stationary A1 face-light samples and captured component-fragment flat-color inputs/outputs",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "A1 original renderer light fields and matrix reproduce 135 captured front-facing normal levels; the native projector agrees on 132 of 132 native-visible body records with valid captured levels. One original nondegenerate record corresponds to a repeated-index DAT face rejected by the native gate. Moving matrices, dynamic light fields, and full-frame parity remain unverified.",
+     "limitations": "A1 original renderer light fields and matrix reproduce 135 captured front-facing normal levels; the native projector agrees on 132 of 132 native-visible body records with valid captured levels. For destruction component objects 11..13, 125 scene dumps show channels `(25,51,6)`; tick-224 runtime words `0xc625` and `0xad85` match the native RGB565 preparation at levels 31 and 28. Textured faces, arbitrary moving light/matrix states and full-frame parity remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
-      "src/render/native_renderer.cpp"
+      "src/render/native_renderer.cpp",
+      "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Per-face preparation before dispatch. Reads a signed group marker, selects its matrix, applies the signed normal dot and arithmetic shift, applies the high-nibble face exception, rejects backfaces, then prepares shading and color.",
-     "row_index": 38,
+     "row_index": 42,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6007,7 +6357,7 @@
       "src/render/native_renderer.cpp"
      ],
      "responsibility": "Sorts prepared visible faces by integer average projected depth for painter-style scanline rendering.",
-     "row_index": 39,
+     "row_index": 43,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6041,7 +6391,7 @@
       "src/render/vehicle_mesh.cpp"
      ],
      "responsibility": "Textured edge/span walker with packed U/V stepping and a per-texel indexed address expression.",
-     "row_index": 36,
+     "row_index": 40,
      "section": "Vehicle rendering (MCR-05/06)"
     },
     {
@@ -6059,7 +6409,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Textured software scanline rasterizer. Samples indexed texture and color-table data, then writes 16-bit output words into the per-view target.",
-     "row_index": 98,
+     "row_index": 108,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -6091,7 +6441,7 @@
       "include/mcr/render/material_diagnostic.hpp"
      ],
      "responsibility": "Resolve of the picker and mode-1 sample buffers: the 2\u00d72 averaging resolve for the picker and the one-axis packed-pair branch for mode 1 (object field `+0x174`).",
-     "row_index": 41,
+     "row_index": 45,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6109,25 +6459,29 @@
      "evidence_codes": [
       "H",
       "A",
-      "M5"
+      "M5",
+      "R111"
      ],
      "evidence_docs": [
       "docs/MCR-06-HANDOFF.md",
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-      "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md"
+      "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md",
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for high/middle/low to RGB channel order in the captured RGB565 path; retaining palette word `0x00763c36` removes the tick-236 red/blue swap in the 125-frame A1 comparison",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The arithmetic and width/shift packing follow the evidence. The shared packing helper also maps an all-zero result to the lowest bit of each channel; no evidence records that for the ramp, so the zero case is unverified. No runtime ramp table was compared, and the native table storage is not modelled.",
+     "limitations": "The full 32-level runtime ramp table and native table storage are not modelled. The shared packing helper's all-zero result maps to each channel's lowest bit; that case remains unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/material_diagnostic.hpp",
       "src/render/material_diagnostic.cpp",
-      "tests/vehicle_render_data_test.cpp"
+      "tests/vehicle_render_data_test.cpp",
+      "src/app/native_race_viewer.cpp",
+      "tests/asphalt_duell_destruction_mesh_test.cpp"
      ],
-     "responsibility": "Builds the 32-level palette ramp: each source channel byte is multiplied by `level + 5`, divided by 36, reduced to its DirectDraw width and shifted into its mask.",
-     "row_index": 40,
+     "responsibility": "Builds the 32-level palette ramp: scales source bytes by `(level+5)/36`, then packs source high/middle/low bytes into red/green/blue masks.",
+     "row_index": 44,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6157,7 +6511,7 @@
       "include/mcr/render/native_projection.hpp"
      ],
      "responsibility": "Mode-2 viewport placement and clipping.",
-     "row_index": 47,
+     "row_index": 51,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6190,7 +6544,7 @@
       "src/render/pinned_wheel_texture.cpp"
      ],
      "responsibility": "Mode-1 wheel generation (64 vertices, 52 faces) and cap UV writing over the 64\u00d716 descriptor.",
-     "row_index": 50,
+     "row_index": 54,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6223,7 +6577,7 @@
       "src/render/pinned_wheel_texture.cpp"
      ],
      "responsibility": "Mode-1 wheel generation (64 vertices, 52 faces) and cap UV writing over the 64\u00d716 descriptor.",
-     "row_index": 50,
+     "row_index": 54,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6258,7 +6612,71 @@
       "src/render/vehicle_mesh.cpp"
      ],
      "responsibility": "Builds per-face/per-part matrices. Positive groups translate to/from the selected Z pivot (`+0x2c4/+0x2c8`), spin around X by the negative `+0x288` value, reflect odd groups across X, steer groups below 3 around Z by `+0x284`, apply static placement and compose the base orientation.",
-     "row_index": 48,
+     "row_index": 52,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x00016a30",
+   "entry_va": "0x00416a30",
+   "function_id": "fn_00416a30",
+   "name": "FUN_00416a30",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x00416a30",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for all five mesh counts, face indices, packed corner words and RGB values against the pinned executable; the dense A1 output comparison is recorded under `FUN_004106e0`",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "This routine builds only static objects 5..9. The canonical A1 draw reconstructs object 10 as a procedural 18-face/16-vertex sphere and objects 11..13 from loaded vehicle component groups; exact shading and other course/model setups remain unverified. The fireball is a separate type-1 BM15 sprite.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/formats/asphalt_duell_destruction_mesh.hpp",
+      "src/formats/asphalt_duell_destruction_mesh.cpp",
+      "src/app/native_race_viewer.cpp"
+     ],
+     "responsibility": "Builds one of five static destruction-debris meshes through `FUN_00416b40` from the adjacent `.data` vertex/face blocks at VAs `0x461d18..0x463b5e`; object indices 5..9 have 42/47, 48/47, 52/53, 6/7 and 42/39 vertices/faces. Faces carry flat RGB at +0x18/+0x1a/+0x1c and a corner count at +0x1e.",
+     "row_index": 36,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x00016e60",
+   "entry_va": "0x00416e60",
+   "function_id": "fn_00416e60",
+   "name": "FUN_00416e60",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x00416e60",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the captured object-7 `+0x204` 3x3 coefficients at original tick 146 (within `1e-4`); distinct `+0x184` bases for objects 7, 8/9 and 10..13 were stable across 125 captured scene-object snapshots",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The fixed bases are scoped to the captured A1 course-0/model-2/variant-8 scene. Captured component flat-color words now match; the 125-frame renderer still has small textured-face, shading and raster-edge residuals. Other scene setups are unverified.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/render/destruction_effect.hpp",
+      "src/app/native_race_viewer.cpp",
+      "tests/destruction_effect_test.cpp"
+     ],
+     "responsibility": "Composes the record's three signed rotation angles with the registered object's `+0x184` view matrix into `+0x204` through `FUN_00425560` (calls at `0x416eea`/`0x416f1d`).",
+     "row_index": 37,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6293,7 +6711,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Stores vehicle height above ground into renderer `+0x11c` (`0x416f99`) and configures the posed shadow transform (the same angle chain as the body's `FUN_00416e60`) before shadow projection (`0x423e49`, `0x423fc0`).",
-     "row_index": 53,
+     "row_index": 57,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6323,7 +6741,7 @@
       "src/render/native_visibility_runs.cpp"
      ],
      "responsibility": "Rasterizes the projected quad with row masks and RGB565 channel-halving.",
-     "row_index": 57,
+     "row_index": 61,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6359,7 +6777,7 @@
       "tests/native_race_projection_asset_test.cpp"
      ],
      "responsibility": "Re-centers body vertices around three-way header Y center and `-(min(body, wheel_rings=0) - ref)` in Z (`+0x2e0`), shifts wheel Y offsets (`+0x2b4/+0x2b8`), and updates wheel/shadow vertical offset `[esi+0x2bc] = header[4] - z_center * (1/256)`.",
-     "row_index": 52,
+     "row_index": 56,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6406,7 +6824,7 @@
       "tests/native_race_projection_asset_test.cpp"
      ],
      "responsibility": "Scans `[esi+0x48]` body + ring-local wheel XY min/max bounds with `z_corner = trunc(+0x2bc * 256 + 0.5)` (`FUN_00417830`, also feeding start bounds `FUN_00417950`); computes `v118 = trunc((-voff*0.1f - height_above_ground)*2560 + 0.5)` (`0x4138e9..0x413914`), calls `FUN_00413a60(..., 4, 0, 0)`, translates quad/bounds by `(screen_x, screen_y)`, and culls off-viewport shadows (`FUN_004138d0`).",
-     "row_index": 54,
+     "row_index": 58,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6438,7 +6856,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Converts post-recenter signed model XY bounds to four float32 values using `FILD` and scale `0.000390625f`; called during per-driver start setup at VA `0x41fd57`.",
-     "row_index": 55,
+     "row_index": 59,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6784,7 +7202,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Course-resource initialization path; calls `FUN_0044c6f0` at VA `0x41e689` with object `+0x44c0` and the selected resource buffer.",
-     "row_index": 60,
+     "row_index": 64,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6814,7 +7232,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`.",
-     "row_index": 69,
+     "row_index": 73,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6847,7 +7265,7 @@
       "src/simulation/original_vehicle_replay.cpp"
      ],
      "responsibility": "Active race loop; computes the target update count as elapsed milliseconds \u00d7 120 / 1000, calls `FUN_004201b0`, and renders through `FUN_004215c0` when the clock allows.",
-     "row_index": 109,
+     "row_index": 119,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6934,21 +7352,26 @@
      "evidence_codes": [
       "R9",
       "R10P",
-      "R10Q"
+      "R10Q",
+      "R111"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
-      "analysis/evidence/MCR-10-START-GRID-QA.md"
+      "analysis/evidence/MCR-10-START-GRID-QA.md",
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
-     "implementation_status": "ANALYZED",
-     "limitations": "The seed-boundary trace stopped before this first-update breakpoint. Reset/activation stores, conditional XYZ rewrite through `+0xaf8/+0xb64`, and the `FUN_0040a0a0` contact update at `0x42032f` leave initial contact/movement state unresolved; tick-5 C2 is post-update.",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha update against x86 branches and the captured course-0/C10 alpha sequence",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here; initial contact/movement remains unresolved.",
      "mapping": "one_to_one",
-     "native_paths": [],
-     "responsibility": "Per-update driver coordinator; runs freeze check, AI, `FUN_00408470`/`FUN_00408590`, pairwise car collision `FUN_0040d9b0`, face/contact update `FUN_0040a0a0`, `FUN_004117c0` course collision, `FUN_0040b460` post-collision/skid marks, and checkpoints.",
-     "row_index": 110,
+     "native_paths": [
+      "include/mcr/render/time_trial_hud.hpp",
+      "tests/time_trial_hud_test.cpp"
+     ],
+     "responsibility": "Per-update driver coordinator; also advances hidden-arrow alpha at `0x420b1d..0x420b4a` by +4 to 255 while the prior view flag is set and -8 toward the negative sentinel when it is clear.",
+     "row_index": 120,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6976,7 +7399,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Clears the five per-view scene-array counts, calls three object-record producers, and builds the type-2 array from active records in 80 runtime owner-table slots at stride `0x13c`.",
-     "row_index": 88,
+     "row_index": 98,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7000,13 +7423,13 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the false-start trigger/damage on course 0 model row 2 only",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Original capture matches crossing tick 35 and health `-999920`; later stages and respawn unobserved. Lamp rendering (`FUN_00421170`), sounds and HUD events not reconstructed. Control zeroing exists only for `[+0x16d8]==2`.",
+     "limitations": "Original capture matches crossing tick 35 and health `-999920`; later stages and respawn verified on full frames. Lamp rendering (`FUN_00421170`) is reconstructed from the measured 11x11 red/green radial profiles; sounds and the remaining HUD events are not reconstructed. Control zeroing exists only for `[+0x16d8]==2`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Race countdown: stage thresholds {120,240,360,480,1200}; stage 3 is green; while stage <= 2 a driver with the start-line flag `+0xad1` that is alive takes 1,000,000 damage via `FUN_0040ef00`, its respawn timer is pinned to 120, and lap/total tick counters are zeroed.",
-     "row_index": 134,
+     "row_index": 144,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7024,24 +7447,27 @@
      "evidence_codes": [
       "T",
       "R10K",
-      "R10Q"
+      "R10Q",
+      "R111"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-07-COURSE-WORLD.md",
       "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
-      "analysis/evidence/MCR-10-START-GRID-QA.md"
+      "analysis/evidence/MCR-10-START-GRID-QA.md",
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for sampled C2 numeric transform/origin only",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for sampled C2 numeric transform/origin and the arrow gate/alpha on 44 one-tick course-0 transitions plus 23 course-10 state samples; current 98-frame course-0 arrow ROI mean MAE is `0.9856`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "C2 tick-5 and tick-633 telemetry report origin `(5454,3444)`. Native slot1 candidate plus its heading-derived forward vector projects to the same origin in the integration regression. The `OriginalVehicleState.forward`/`+0x750` semantic match is inferred; screenshot timing is not frame-locked. Other tracks and camera motion remain unverified.",
+     "limitations": "The internal 3D pivot remains a fitted screen-space correction; native anchor visibility approximates the original projected-extent test at viewport edges. Other tracks, participants and continuous camera motion are unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_drive_scene.cpp",
-      "src/app/native_race_viewer.cpp"
+      "src/app/native_race_viewer.cpp",
+      "include/mcr/render/time_trial_hud.hpp"
      ],
-     "responsibility": "Per-frame scene path. For each mapped participant, computes float32 camera scratch from driver position, vector and scale; projects through the view matrix, centers by the active viewport, and publishes raster origin/delta through `FUN_00441740` before background and scene rendering.",
-     "row_index": 68,
+     "responsibility": "Per-frame scene path: projects each participant and publishes raster origin/delta; reads the scene arrow gate at `0x421885`, writes the per-slot view flag, then calls `FUN_00438970` only for positive `+0x41460` alpha (`0x4218a1..0x4218b3`) before the HUD pass.",
+     "row_index": 72,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -7069,7 +7495,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "For each sample point, calls `FUN_0044c640`, tests candidates against all three indexed triangle edges, then calls `FUN_00409ee0` and compares its float result with the point's third coordinate. Copies the selected face byte at `+0x0c` into the sample record at `+0x1a`.",
-     "row_index": 67,
+     "row_index": 71,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -7223,7 +7649,7 @@
       "src/render/native_drive_scene.cpp"
      ],
      "responsibility": "Copies the view configuration, initializes the view matrix with rotations `-pi/4`, `-70\u00b0`, and uniform scale `281.6f`, and returns `align_up(B+0x2e000,4)` for buffer base `B`.",
-     "row_index": 70,
+     "row_index": 74,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -7255,7 +7681,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Reads course object floats `+0x3808/+0x380c` and stores them as view projection biases `+0x1ac90/+0x1ac94`.",
-     "row_index": 71,
+     "row_index": 75,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -7287,7 +7713,7 @@
       "tests/scene_state_test.cpp"
      ],
      "responsibility": "Bounded affine projection of queue source XYZ through the per-view screen-X and vertical/depth rows; adds `0.5`, converts through `FUN_00451f30`, clamps screen X/Y to `[-32767,32767]`, and stores signed 16-bit X/Y plus signed 32-bit depth.",
-     "row_index": 93,
+     "row_index": 103,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7317,7 +7743,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Projects five per-view object arrays (types 0\u20134) through `FUN_00423910`, then builds render-list heads with `FUN_00424610`.",
-     "row_index": 94,
+     "row_index": 104,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7336,25 +7762,28 @@
       "A",
       "T",
       "R8",
-      "R10DW"
+      "R10DW",
+      "R111"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
       "analysis/evidence/MCR-07-COURSE-WORLD.md",
       "analysis/evidence/MCR-08-RACE-SCENE.md",
-      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for terrain+skids -> shadow -> smoke/dust -> vehicle body ordering on `c3_drift_lean` and `c8_offroad_dust` captures (`0x424093` before `0x42410a` eliminates windshield/hood overdraw)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for terrain+skids -> shadow -> smoke/dust -> vehicle ordering and for the captured arrow positive/negative windows and transition states",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Only the player vehicle body, ground shadow, skid marks, visibility runs, and smoke/dust ribbon passes are reconstructed; full multi-car, obstacle, and bridge list dispatch (`+0x1ac0c`/`+0x1ac04` cases 1\u20134) remain incomplete. See MCR-07, MCR-08, and MCR-10 drift/wheel evidence.",
+     "limitations": "Native uses zero visible spans and an in-viewport arrow anchor; the original uses the projected object's bounds. General viewport-edge equivalence, multi-car/obstacle/bridge list dispatch and other scenes remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_renderer.cpp",
+      "src/render/native_visibility_runs.cpp",
       "src/app/native_race_viewer.cpp"
      ],
-     "responsibility": "Per-view generic scene submission. Dispatches queued lists in pass order: terrain + skids (`0x423cbb`), ground shadows (`0x423dbc`), smoke/dust ribbons (`0x424093..0x42410a`, `+0x1ac08`), vehicle bodies (`0x42410a..0x4244de`, `+0x1ac04` case 0), and bridges/overpasses. Main-view target writes connect to the DirectDraw lock output at `+0x104/+0x108`.",
-     "row_index": 58,
+     "responsibility": "Per-view generic scene submission and hidden-vehicle gate producer. Dispatches scene lists in order, clears `scene+0xded8` (`0x423c6e`), and sets it only when the vehicle `+0x2d0` span flag is clear and `FUN_004388e0` accepts its projected extent (`0x42433e..0x424370`).",
+     "row_index": 62,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -7382,7 +7811,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Routes eligible type-2 records to list `+0x1ac08`, other eligible records to `+0x1ac0c`, and depth-sorts flagged records into `+0x1ac04`.",
-     "row_index": 95,
+     "row_index": 105,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7398,22 +7827,24 @@
     {
      "address": "0x00424a70",
      "evidence_codes": [
-      "A"
+      "A",
+      "R111"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for canonical A1 object counts, vertices, faces and runtime flat-color words across 125 scene dumps; applying the captured `(0,138,0)` loader translation before signed recenter reproduces object-13 local vertices",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Subset and component-object construction (base-handle table, `FUN_004237c0` objects) is not reproduced. Group names and wheel binding are unresolved. The viewer reports the byte as metadata.",
+     "limitations": "Reconstruction is scoped to course 0/model 2/variant 8. Other component groups, scene object initialization and materials on textured faces are unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_mesh_payload.hpp",
-      "include/mcr/render/vehicle_mesh.hpp"
+      "src/app/native_race_viewer.cpp"
      ],
-     "responsibility": "Reads the per-face component-group byte (object `+0x4c`) for groups 1\u20139 and builds component subsets.",
-     "row_index": 59,
+     "responsibility": "Copies vehicle component groups 1..3 into destruction objects 11..13, then recenters each mesh through `FUN_004179d0`.",
+     "row_index": 63,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -7445,7 +7876,7 @@
       "src/render/native_drive_scene.cpp"
      ],
      "responsibility": "Project the three-component float32 driver camera scratch through the view matrix/bias, add the observed rounding term, then convert by `FUN_00451f30`.",
-     "row_index": 72,
+     "row_index": 76,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -7477,7 +7908,7 @@
       "src/render/native_drive_scene.cpp"
      ],
      "responsibility": "Project the three-component float32 driver camera scratch through the view matrix/bias, add the observed rounding term, then convert by `FUN_00451f30`.",
-     "row_index": 72,
+     "row_index": 76,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -7505,7 +7936,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selects descriptor pointers from the race-owner table using the queued record's slot index, then stores the selected pointer count in the per-view render context.",
-     "row_index": 96,
+     "row_index": 106,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7568,7 +7999,7 @@
       "src/render/orbit_camera.cpp"
      ],
      "responsibility": "Converts float matrix coefficients to signed 8.8 (\u00d7256, +0.5, truncate toward zero via `FUN_00451f30`).",
-     "row_index": 49,
+     "row_index": 53,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -7596,7 +8027,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Creates the DirectInput interface and initializes the system keyboard device, format and cooperative level.",
-     "row_index": 128,
+     "row_index": 138,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7624,7 +8055,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Dispatches one configured control slot by device type; its keyboard path checks the DirectInput state byte.",
-     "row_index": 130,
+     "row_index": 140,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7652,7 +8083,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Reads the 0x100-byte keyboard state buffer consumed by configured keyboard slots.",
-     "row_index": 129,
+     "row_index": 139,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7811,7 +8242,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Initializes 11 strip quad slot bindings with UV corners `(1,5),(1,252),(31,252),(31,5)` and constructs the 256\u00d732 `[+0x7f8]` radial alpha LUT (`clamp((0x84 -|col*8 - 128|) << 2, 0, 255) * row >> 8`).",
-     "row_index": 101,
+     "row_index": 111,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7841,7 +8272,7 @@
       "src/render/native_visibility_runs.cpp"
      ],
      "responsibility": "Initializes smoke/dust kind scales `{0.06, 0.03, 0.048, 0.012, 0.048, 0.048}` and 24-bit colors (`0xFFFFFF`, `0xC0C0FF`, `0xC8AA60`, `0xFFFFFF`, `0xB0C0FF`, `0x000000`), calling `FUN_0043aa10` for all 6 kinds.",
-     "row_index": 102,
+     "row_index": 112,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7871,7 +8302,7 @@
       "src/render/native_visibility_runs.cpp"
      ],
      "responsibility": "Transforms up to 24 ribbon vertices by the view matrix and integer camera/course offsets into `16.16` fixed-point screen coordinates and records strip screen bounds.",
-     "row_index": 103,
+     "row_index": 113,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7904,7 +8335,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Iterates up to 11 projected smoke/dust ribbon quads (`[+0x7f0]`), expands course visibility runs via `FUN_0044c0c0` with layer mask `layer == 0 ? 0x6 : 0x4`, and invokes `FUN_0043a090` for each quad.",
-     "row_index": 99,
+     "row_index": 109,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7938,7 +8369,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Smoke/dust ribbon RGB565 scanline rasterizer (`FUN_00423c50` `+0x1ac08`); steps edge `(x, u, v)` (`u` across `1..31`, `v` along `5..252`), looks up the 256\u00d732 `.data` noise table at `VA 0x46484c` (`[seq_row*32 + u]`) and `[0x7f8]` alpha LUT (`[alpha_row*32 + u]`), computes `mix = (noise * alpha) >> 7`, selects lit or 1/3-shadowed RGB565 color from bit-0 of the span code, and stores blended 16-bit words into `[+0x2800]`.",
-     "row_index": 100,
+     "row_index": 110,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7971,7 +8402,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Builds up to 11 quad strips per active wheel trail: half-width `(24 - lifetime)/24 * scale[kind]` offset by `(-dir_y_i8/127, +dir_x_i8/127)`, vertex alpha `(lifetime * 255) / 24` with head/tail tapered to 0 (`0x43a9e3`), and noise row `(seq << 8) / 20`.",
-     "row_index": 126,
+     "row_index": 136,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8002,7 +8433,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Precomputes lit RGB565 mask components and `rgb / 3` shadowed RGB565 mask components per smoke/dust kind into renderer `[+0x28c0..]`.",
-     "row_index": 104,
+     "row_index": 114,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8013,7 +8444,7 @@
    "function_id": "fn_0043ab10",
    "name": "FUN_0043ab10",
    "primary_category": "game_logic",
-   "row_count": 1,
+   "row_count": 2,
    "rows": [
     {
      "address": "0x0043ab10",
@@ -8036,6 +8467,110 @@
      "responsibility": "Priority-A structured loader for IDs 198\u2013252: reads each archive entry into a staging area (bounded reads via `FUN_0042c870`). Applies `FUN_0043f710` to IDs 218\u2013225 and to one of two mutually exclusive ten-ID sets (233\u2013242 or 243\u2013252, chosen by a global flag), and `FUN_0043fd70` to IDs 228\u2013232.",
      "row_index": 19,
      "section": "Archive and resources (MCR-01 to MCR-03)"
+    },
+    {
+     "address": "0x0043ab10",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "NONE",
+     "fidelity_text": "`NONE` (only the consumed tables are reconstructed)",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The constructor's packed-buffer layout, `0x43f710` pointer fixups and unused HUD object fields are not reproduced; the native loads each resource independently.",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "HUD asset constructor: loads DAT 198..225/252 into the HUD object tables (`+0x22c` big digits, `+0x254` small digits, labels) and fixes up the run-coded row tables.",
+     "row_index": 95,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x0003bc50",
+   "entry_va": "0x0043bc50",
+   "function_id": "fn_0043bc50",
+   "name": "FUN_0043bc50",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0043bc50",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for A1 (profile entry 160 = 4770 ticks -> 00:39:75); the tick-index formula is verified statically for all 35 course IDs",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The profile tick table starts at buffer `+0x10` (`DAT_0046f208`), not offset 0; course `N` maps to index `160+N`. The earlier entry-4/index-164 reading was the same bytes read at the wrong base. Profile writes and the eight record payloads are not reconstructed, and the remaining HUD initializer is not ported.",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "HUD race-start/finish initializer: stores the raw selector at `hud+0x36c`, resolves the profile tick entry with `(selector / 10 + 0x20) * 5 + selector % 10`, rejects negative entries and converts with `ticks*100/120` into `hud+0x368`.",
+     "row_index": 96,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x0003c390",
+   "entry_va": "0x0043c390",
+   "function_id": "fn_0043c390",
+   "name": "FUN_0043c390",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0043c390",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for static layout, timers, lap counter, minimap mask/position (including the exact 21-pixel marker sprite and heading-independent placement), status strip and DAT 240 `False Start!` banner on course-0 full frames (banner IoU 0.902, pixel agreement 0.973); `NONE` for multi-player branches and remaining event resources",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Split-screen branches and countdown-banner/resource-227 path are not reconstructed; the banner blink phase is bounded by a 6-tick capture; status-strip dither and minimap edges are bounded residuals (D-11).",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/render/time_trial_hud.hpp"
+     ],
+     "responsibility": "Race-HUD renderer for the 640x480 surface: locks the back buffer, draws the lap/best/running labels and timers, minimap, false-start event banner and bottom status area, then unlocks. The hidden-vehicle marker is composited by `FUN_004215c0` at `0x4218b3` before this HUD pass.",
+     "row_index": 92,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x0003e270",
+   "entry_va": "0x0043e270",
+   "function_id": "fn_0043e270",
+   "name": "FUN_0043e270",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0043e270",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for course-0 positions/format on full frames",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Only the single-player x/y origin is reconstructed; the multi-player origins come from the unreconstructed branch arguments.",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "Draws a `mm:ss:cc` time from a centisecond value using the small digit table and DAT 223 colon (digit advance 13, colon advance 8).",
+     "row_index": 94,
+     "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
   },
@@ -8108,6 +8643,37 @@
    ]
   },
   {
+   "entry_rva": "0x0003f760",
+   "entry_va": "0x0043f760",
+   "function_id": "fn_0043f760",
+   "name": "FUN_0043f760",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0043f760",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the HUD digits/labels (sprite dimensions and placements match original full frames) and for the measured edge blend (valid-start times MAE 11.13 -> 3.93; full-frame 0.90..0.99 -> 0.63..0.72)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Integer-division rounding and RGB565 quantization remain; the original's precomputed channel tables may differ by one LSB at some coverage levels.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/formats/asphalt_duell_hud_sprite.hpp",
+      "include/mcr/render/time_trial_hud.hpp"
+     ],
+     "responsibility": "Run-coded HUD sprite blitter: per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage `8-alpha`; coverage 8 is a solid source fill and coverage 1..7 use source weight `(8-coverage)/8`.",
+     "row_index": 93,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
+  {
    "entry_rva": "0x0003fd70",
    "entry_va": "0x0043fd70",
    "function_id": "fn_0043fd70",
@@ -8169,7 +8735,63 @@
       "include/mcr/render/material_diagnostic.hpp"
      ],
      "responsibility": "Extracts the DirectDraw RGB mask shifts and widths at runtime.",
-     "row_index": 42,
+     "row_index": 46,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x00041470",
+   "entry_va": "0x00441470",
+   "function_id": "fn_00441470",
+   "name": "FUN_00441470",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x00441470",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` (the captured buffer matches the original full presentation)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Capture only; no native DirectDraw lock path.",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "Surface lock (full back buffer with dimensions from the DirectDraw manager) and unlock; the HUD pass brackets its drawing with them.",
+     "row_index": 97,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x00041680",
+   "entry_va": "0x00441680",
+   "function_id": "fn_00441680",
+   "name": "FUN_00441680",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x00441680",
+     "evidence_codes": [
+      "R111"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` (the captured buffer matches the original full presentation)",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Capture only; no native DirectDraw lock path.",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "Surface lock (full back buffer with dimensions from the DirectDraw manager) and unlock; the HUD pass brackets its drawing with them.",
+     "row_index": 97,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8201,7 +8823,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Computes two per-index coordinate deltas at `+0x3b8/+0x3c8` by subtracting saved values at `+0x3d8/+0x3e8`, clamps them to helper bounds, and updates the saved coordinates.",
-     "row_index": 73,
+     "row_index": 77,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8399,7 +9021,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Initializes the controller-dispatch bundle with driver-array pointer `+0`, participant count `+4`, participant-to-driver map `+8`, and per-driver flags pointer `+0xc`. Caller `FUN_0041efe0` supplies coordinator `+0x234b8`, `+0x41000`, `+0x2b0bc`, and `+0x2af9c` at `0x41efaa\u20130x41efba`.",
-     "row_index": 112,
+     "row_index": 122,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8431,7 +9053,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Every six race ticks, loops participant entries, resolves `driver_index=map[i]`, skips when `flags[driver_index] & 2` is set, and otherwise sends normalized input to `FUN_0040d2b0` for driver record `base+3000*driver_index` (`0x44806c\u20130x4480c8`).",
-     "row_index": 113,
+     "row_index": 123,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8495,7 +9117,7 @@
       "tests/course_tile_map_renderer_test.cpp"
      ],
      "responsibility": "Resolves visible course map rows/cells and draws full or clipped tile patterns through `FUN_00406f10` and `FUN_00406f50`.",
-     "row_index": 74,
+     "row_index": 78,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8531,7 +9153,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Expands the course visibility grid into row runs.",
-     "row_index": 51,
+     "row_index": 55,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8563,7 +9185,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Collects face candidates for a bounded grid rectangle (row-major, Y outer / X inner, cell = dim * y + x at 0x44c56c..0x44c5fb), deduplicates through a transient byte at face `+0x10`, writes candidate pointers at object `+0x3858`, and returns the count. Called from `FUN_004201b0` before `FUN_0040a0a0` and `FUN_00409650`, from the four transformed anchor XY bounds (`FUN_004083f0`).",
-     "row_index": 66,
+     "row_index": 70,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8591,7 +9213,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Spatial face-grid query: maps the first two coordinates to bounded cells, expands their 16-bit face indices through the 28-byte face table, and writes candidate pointers at object `+0x3858`.",
-     "row_index": 64,
+     "row_index": 68,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8632,7 +9254,7 @@
       "tests/course_payload_asset_test.cpp"
      ],
      "responsibility": "Loads course data and constructs the map, height, geometry, and face tables. Publishes the geometry base at course `+0x381c` and base+`0xc0` at `+0x3820`, exposing eight XYZ/yaw start records.",
-     "row_index": 62,
+     "row_index": 66,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8664,7 +9286,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Heightfield bilinear sample: callers round world X/Y to float32 (`FUN_0040a0a0` 0x40a5c3..0x40a5ea), map `(coord + c) * dim / (2c)` with one float32 rounding, convert through the chop-rounding `FUN_00451f30`, clamp each axis to `[0, dim-1)` returning 0.0 outside, take float32 bilinear remainders, and interpolate the row axis first (0x44d00c..0x44d056) then the column axis.",
-     "row_index": 63,
+     "row_index": 67,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8694,7 +9316,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Copies 6 `float` surface parameters into `[course+0x3830..+0x3844]` when called from `FUN_0044c6f0`.",
-     "row_index": 127,
+     "row_index": 137,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8722,7 +9344,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Builds a 64\u00d764 face lookup by querying `FUN_0044c640` at regular positions, testing candidates, and writing compact face/cell records. A negative fourth signed face word enables its three edge-side checks.",
-     "row_index": 65,
+     "row_index": 69,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8780,7 +9402,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selector-table getter. Reads 12-byte triples from the ordinary table at VA `0x46cbb8` for rows 0\u20137, or from VA `0x46cf78` for row `-1`; the first dword yields the candidate resource ID.",
-     "row_index": 61,
+     "row_index": 65,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8811,7 +9433,7 @@
       "tests/vehicle_attributes_test.cpp"
      ],
      "responsibility": "Indexes the 8-entry \u00d7 28-byte static vehicle attribute table at VA `0x0046c8b0`.",
-     "row_index": 116,
+     "row_index": 126,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8878,7 +9500,7 @@
       "tests/vehicle_attributes_test.cpp"
      ],
      "responsibility": "Returns one of 8 IEEE binary64 UI metric constants used for Traction and Acceleration bars in `FUN_00401a80`/`FUN_004029ae`.",
-     "row_index": 117,
+     "row_index": 127,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8972,7 +9594,7 @@
       "src/render/asphalt_duell_tile_renderer.cpp"
      ],
      "responsibility": "Converts an x87 value to signed 64-bit integer with `FISTP` under temporary round-toward-zero control, then restores the saved control word.",
-     "row_index": 86,
+     "row_index": 90,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9057,9 +9679,16 @@
    "mapping": "one_to_one"
   },
   {
-   "address": "0x00416e60",
-   "function_id": "fn_00416e60",
-   "function_name": "FUN_00416e60",
+   "address": "0x00416b40",
+   "function_id": "fn_00416b40",
+   "function_name": "FUN_00416b40",
+   "gap_start": null,
+   "mapping": "one_to_one"
+  },
+  {
+   "address": "0x004179d0",
+   "function_id": "fn_004179d0",
+   "function_name": "FUN_004179d0",
    "gap_start": null,
    "mapping": "one_to_one"
   },
@@ -9106,6 +9735,13 @@
    "mapping": "one_to_one"
   },
   {
+   "address": "0x00425560",
+   "function_id": "fn_00425560",
+   "function_name": "FUN_00425560",
+   "gap_start": null,
+   "mapping": "one_to_one"
+  },
+  {
    "address": "0x00427de0",
    "function_id": "fn_00427de0",
    "function_name": "FUN_00427de0",
@@ -9123,6 +9759,20 @@
    "address": "0x0042cce0",
    "function_id": "fn_0042cce0",
    "function_name": "FUN_0042cce0",
+   "gap_start": null,
+   "mapping": "one_to_one"
+  },
+  {
+   "address": "0x004388e0",
+   "function_id": "fn_004388e0",
+   "function_name": "FUN_004388e0",
+   "gap_start": null,
+   "mapping": "one_to_one"
+  },
+  {
+   "address": "0x00438970",
+   "function_id": "fn_00438970",
+   "function_name": "FUN_00438970",
    "gap_start": null,
    "mapping": "one_to_one"
   },
@@ -9199,6 +9849,13 @@
    "fn_00407610",
    "fn_00407770"
   ],
+  "include/mcr/render/destruction_effect.hpp": [
+   "fn_004103a0",
+   "fn_00410460",
+   "fn_004106a0",
+   "fn_004106e0",
+   "fn_00416e60"
+  ],
   "include/mcr/render/material_diagnostic.hpp": [
    "fn_00414d00",
    "fn_004153d0",
@@ -9210,19 +9867,38 @@
    "fn_004156c0",
    "fn_00417830"
   ],
+  "include/mcr/render/time_trial_hud.hpp": [
+   "fn_004201b0",
+   "fn_004215c0",
+   "fn_0043c390",
+   "fn_0043f760"
+  ],
+  "src/app/native_original_drive_loop.cpp": [
+   "fn_0040d380",
+   "fn_004106e0",
+   "fn_0041efe0"
+  ],
   "src/app/native_race_viewer.cpp": [
+   "fn_00401120",
+   "fn_00401410",
    "fn_0040b460",
+   "fn_004106e0",
    "fn_00413450",
    "fn_00413700",
    "fn_004137a0",
    "fn_004138d0",
    "fn_00413a10",
+   "fn_00413e40",
+   "fn_004153d0",
+   "fn_00416a30",
+   "fn_00416e60",
    "fn_00416f50",
    "fn_00417830",
    "fn_0041fce0",
    "fn_004215c0",
    "fn_00423590",
-   "fn_00423c50"
+   "fn_00423c50",
+   "fn_00424a70"
   ],
   "src/formats/asphalt_duell_tile_pattern.cpp": [
    "fn_00406b20",
@@ -9280,6 +9956,7 @@
    "fn_0040b460",
    "fn_00413a10",
    "fn_00417050",
+   "fn_00423c50",
    "fn_004399a0",
    "fn_00439b20",
    "fn_00439d10",
@@ -9349,6 +10026,11 @@
    "fn_00407610",
    "fn_00407770"
   ],
+  "tests/destruction_effect_test.cpp": [
+   "fn_004103a0",
+   "fn_00410460",
+   "fn_00416e60"
+  ],
   "tests/native_race_projection_asset_test.cpp": [
    "fn_004138d0",
    "fn_00413a60",
@@ -9380,9 +10062,18 @@
   ]
  },
  "native_implementation_groups": {
+  "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp": [
+   "fn_00401410"
+  ],
   "include/mcr/formats/asphalt_duell_course.hpp": [
    "fn_0044bd80",
    "fn_0044c6f0"
+  ],
+  "include/mcr/formats/asphalt_duell_destruction_mesh.hpp": [
+   "fn_00416a30"
+  ],
+  "include/mcr/formats/asphalt_duell_hud_sprite.hpp": [
+   "fn_0043f760"
   ],
   "include/mcr/formats/asphalt_duell_mesh_payload.hpp": [
    "fn_00417ae0",
@@ -9422,6 +10113,13 @@
    "fn_00407610",
    "fn_00407770"
   ],
+  "include/mcr/render/destruction_effect.hpp": [
+   "fn_004103a0",
+   "fn_00410460",
+   "fn_004106a0",
+   "fn_004106e0",
+   "fn_00416e60"
+  ],
   "include/mcr/render/material_diagnostic.hpp": [
    "fn_00414d00",
    "fn_004153d0",
@@ -9445,34 +10143,53 @@
   "include/mcr/render/scene_state.hpp": [
    "fn_00423910"
   ],
-  "include/mcr/render/vehicle_mesh.hpp": [
-   "fn_00424a70"
+  "include/mcr/render/time_trial_hud.hpp": [
+   "fn_004201b0",
+   "fn_004215c0",
+   "fn_0043c390",
+   "fn_0043f760"
   ],
   "include/mcr/simulation/original_physics.hpp": [
    "fn_004117c0"
   ],
   "src/app/native_original_drive_loop.cpp": [
+   "fn_0040d380",
+   "fn_004106e0",
    "fn_0041efe0"
   ],
   "src/app/native_race_viewer.cpp": [
+   "fn_00401120",
+   "fn_00401410",
    "fn_0040b460",
+   "fn_004106e0",
    "fn_00413450",
    "fn_00413700",
    "fn_004137a0",
    "fn_004138d0",
    "fn_00413a10",
+   "fn_00413e40",
+   "fn_004153d0",
+   "fn_00416a30",
+   "fn_00416e60",
    "fn_00416f50",
    "fn_00417830",
    "fn_0041fce0",
    "fn_004215c0",
    "fn_00423590",
-   "fn_00423c50"
+   "fn_00423c50",
+   "fn_00424a70"
   ],
   "src/app/native_track_viewer.cpp": [
    "fn_0044bd80"
   ],
+  "src/formats/asphalt_duell_bm15_sprite_bank.cpp": [
+   "fn_00401410"
+  ],
   "src/formats/asphalt_duell_course.cpp": [
    "fn_0044c6f0"
+  ],
+  "src/formats/asphalt_duell_destruction_mesh.cpp": [
+   "fn_00416a30"
   ],
   "src/formats/asphalt_duell_mesh_payload.cpp": [
    "fn_00417ae0"
@@ -9551,6 +10268,7 @@
    "fn_0040b460",
    "fn_00413a10",
    "fn_00417050",
+   "fn_00423c50",
    "fn_004399a0",
    "fn_00439b20",
    "fn_00439d10",
@@ -9621,6 +10339,9 @@
    "fn_0044edf0",
    "fn_0044fc20"
   ],
+  "tests/asphalt_duell_destruction_mesh_test.cpp": [
+   "fn_004153d0"
+  ],
   "tests/course_payload_asset_test.cpp": [
    "fn_0044c6f0"
   ],
@@ -9643,6 +10364,11 @@
   ],
   "tests/datfile_index_test.cpp": [
    "fn_0042c5f0"
+  ],
+  "tests/destruction_effect_test.cpp": [
+   "fn_004103a0",
+   "fn_00410460",
+   "fn_00416e60"
   ],
   "tests/native_race_projection_asset_test.cpp": [
    "fn_004138d0",
@@ -9671,6 +10397,9 @@
   "tests/scene_state_test.cpp": [
    "fn_00423910"
   ],
+  "tests/time_trial_hud_test.cpp": [
+   "fn_004201b0"
+  ],
   "tests/vehicle_attributes_test.cpp": [
    "fn_0044edf0",
    "fn_0044fc20"
@@ -9693,7 +10422,10 @@
   ]
  },
  "native_path_references": {
+  "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp": 1,
   "include/mcr/formats/asphalt_duell_course.hpp": 2,
+  "include/mcr/formats/asphalt_duell_destruction_mesh.hpp": 1,
+  "include/mcr/formats/asphalt_duell_hud_sprite.hpp": 1,
   "include/mcr/formats/asphalt_duell_mesh_payload.hpp": 2,
   "include/mcr/formats/asphalt_duell_record_chain.hpp": 1,
   "include/mcr/formats/asphalt_duell_resource139.hpp": 1,
@@ -9702,18 +10434,21 @@
   "include/mcr/formats/datfile_index.hpp": 1,
   "include/mcr/render/asphalt_duell_course_tile_map_renderer.hpp": 1,
   "include/mcr/render/asphalt_duell_tile_renderer.hpp": 11,
+  "include/mcr/render/destruction_effect.hpp": 5,
   "include/mcr/render/material_diagnostic.hpp": 3,
   "include/mcr/render/native_projection.hpp": 3,
   "include/mcr/render/native_scanline.hpp": 1,
   "include/mcr/render/native_visibility_runs.hpp": 1,
   "include/mcr/render/orbit_camera.hpp": 1,
   "include/mcr/render/scene_state.hpp": 1,
-  "include/mcr/render/vehicle_mesh.hpp": 1,
+  "include/mcr/render/time_trial_hud.hpp": 4,
   "include/mcr/simulation/original_physics.hpp": 1,
-  "src/app/native_original_drive_loop.cpp": 1,
-  "src/app/native_race_viewer.cpp": 11,
+  "src/app/native_original_drive_loop.cpp": 3,
+  "src/app/native_race_viewer.cpp": 19,
   "src/app/native_track_viewer.cpp": 1,
+  "src/formats/asphalt_duell_bm15_sprite_bank.cpp": 1,
   "src/formats/asphalt_duell_course.cpp": 1,
+  "src/formats/asphalt_duell_destruction_mesh.cpp": 1,
   "src/formats/asphalt_duell_mesh_payload.cpp": 1,
   "src/formats/asphalt_duell_record_chain.cpp": 1,
   "src/formats/asphalt_duell_resource139.cpp": 1,
@@ -9727,7 +10462,7 @@
   "src/render/native_projection.cpp": 8,
   "src/render/native_renderer.cpp": 4,
   "src/render/native_scanline.cpp": 1,
-  "src/render/native_visibility_runs.cpp": 11,
+  "src/render/native_visibility_runs.cpp": 12,
   "src/render/orbit_camera.cpp": 1,
   "src/render/pinned_wheel_texture.cpp": 2,
   "src/render/scene_state.cpp": 1,
@@ -9736,12 +10471,14 @@
   "src/simulation/original_vehicle_replay.cpp": 1,
   "src/simulation/time_trial_session.cpp": 5,
   "src/simulation/vehicle_attributes.cpp": 2,
+  "tests/asphalt_duell_destruction_mesh_test.cpp": 1,
   "tests/course_payload_asset_test.cpp": 1,
   "tests/course_payload_test.cpp": 1,
   "tests/course_tile_map_renderer_test.cpp": 1,
   "tests/course_tile_pattern_test.cpp": 1,
   "tests/course_tile_renderer_test.cpp": 6,
   "tests/datfile_index_test.cpp": 1,
+  "tests/destruction_effect_test.cpp": 3,
   "tests/native_race_projection_asset_test.cpp": 3,
   "tests/original_differential_test.cpp": 1,
   "tests/original_physics_test.cpp": 4,
@@ -9749,12 +10486,16 @@
   "tests/record_chain_test.cpp": 1,
   "tests/resource139_test.cpp": 1,
   "tests/scene_state_test.cpp": 1,
+  "tests/time_trial_hud_test.cpp": 1,
   "tests/vehicle_attributes_test.cpp": 2,
   "tests/vehicle_render_data_test.cpp": 10,
   "tests/vehicle_resource_map_test.cpp": 1
  },
  "native_paths_present": {
+  "include/mcr/formats/asphalt_duell_bm15_sprite_bank.hpp": true,
   "include/mcr/formats/asphalt_duell_course.hpp": true,
+  "include/mcr/formats/asphalt_duell_destruction_mesh.hpp": true,
+  "include/mcr/formats/asphalt_duell_hud_sprite.hpp": true,
   "include/mcr/formats/asphalt_duell_mesh_payload.hpp": true,
   "include/mcr/formats/asphalt_duell_record_chain.hpp": true,
   "include/mcr/formats/asphalt_duell_resource139.hpp": true,
@@ -9763,18 +10504,21 @@
   "include/mcr/formats/datfile_index.hpp": true,
   "include/mcr/render/asphalt_duell_course_tile_map_renderer.hpp": true,
   "include/mcr/render/asphalt_duell_tile_renderer.hpp": true,
+  "include/mcr/render/destruction_effect.hpp": true,
   "include/mcr/render/material_diagnostic.hpp": true,
   "include/mcr/render/native_projection.hpp": true,
   "include/mcr/render/native_scanline.hpp": true,
   "include/mcr/render/native_visibility_runs.hpp": true,
   "include/mcr/render/orbit_camera.hpp": true,
   "include/mcr/render/scene_state.hpp": true,
-  "include/mcr/render/vehicle_mesh.hpp": true,
+  "include/mcr/render/time_trial_hud.hpp": true,
   "include/mcr/simulation/original_physics.hpp": true,
   "src/app/native_original_drive_loop.cpp": true,
   "src/app/native_race_viewer.cpp": true,
   "src/app/native_track_viewer.cpp": true,
+  "src/formats/asphalt_duell_bm15_sprite_bank.cpp": true,
   "src/formats/asphalt_duell_course.cpp": true,
+  "src/formats/asphalt_duell_destruction_mesh.cpp": true,
   "src/formats/asphalt_duell_mesh_payload.cpp": true,
   "src/formats/asphalt_duell_record_chain.cpp": true,
   "src/formats/asphalt_duell_resource139.cpp": true,
@@ -9797,12 +10541,14 @@
   "src/simulation/original_vehicle_replay.cpp": true,
   "src/simulation/time_trial_session.cpp": true,
   "src/simulation/vehicle_attributes.cpp": true,
+  "tests/asphalt_duell_destruction_mesh_test.cpp": true,
   "tests/course_payload_asset_test.cpp": true,
   "tests/course_payload_test.cpp": true,
   "tests/course_tile_map_renderer_test.cpp": true,
   "tests/course_tile_pattern_test.cpp": true,
   "tests/course_tile_renderer_test.cpp": true,
   "tests/datfile_index_test.cpp": true,
+  "tests/destruction_effect_test.cpp": true,
   "tests/native_race_projection_asset_test.cpp": true,
   "tests/original_differential_test.cpp": true,
   "tests/original_physics_test.cpp": true,
@@ -9810,12 +10556,13 @@
   "tests/record_chain_test.cpp": true,
   "tests/resource139_test.cpp": true,
   "tests/scene_state_test.cpp": true,
+  "tests/time_trial_hud_test.cpp": true,
   "tests/vehicle_attributes_test.cpp": true,
   "tests/vehicle_render_data_test.cpp": true,
   "tests/vehicle_resource_map_test.cpp": true
  },
- "recognized_addresses": 143,
- "recognized_function_links": 143,
+ "recognized_addresses": 156,
+ "recognized_function_links": 156,
  "status_adjudications": {
   "fn_00407ce0": {
    "address": "0x00407ce0",
@@ -9841,7 +10588,7 @@
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 118,
+     "row_index": 128,
      "section": "Vehicle input and update (MCR-09)",
      "status": "PARTIALLY_IMPLEMENTED"
     }
@@ -9869,13 +10616,13 @@
    "rows": [
     {
      "fidelity": "NONE",
-     "row_index": 97,
+     "row_index": 107,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 125,
+     "row_index": 135,
      "section": "Vehicle input and update (MCR-09)",
      "status": "IMPLEMENTED"
     }
@@ -9903,15 +10650,49 @@
    "rows": [
     {
      "fidelity": "NONE",
-     "row_index": 36,
+     "row_index": 40,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "PARTIALLY_IMPLEMENTED"
     },
     {
      "fidelity": "NONE",
-     "row_index": 98,
+     "row_index": 108,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
+    }
+   ],
+   "statuses": [
+    "ANALYZED",
+    "PARTIALLY_IMPLEMENTED"
+   ]
+  },
+  "fn_0043ab10": {
+   "address": "0x0043ab10",
+   "adjudication": {
+    "adjudicated_status": "PARTIALLY_IMPLEMENTED",
+    "evidence": [
+     "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "docs/FUNCTION_MAP.md"
+    ],
+    "rationale": "The MCR-02 row identified the loader's ID selection and pointer fixups; the MCR-11.1 evidence identifies the same routine as the HUD asset constructor and implements the consumed digit/label tables in the native viewer. The staging-buffer layout, the unused banner tables and the multi-player HUD fields remain unreconstructed, so PARTIALLY_IMPLEMENTED is the conservative effective status.",
+    "resolution": "superseded",
+    "unresolved": false
+   },
+   "effective_status": "PARTIALLY_IMPLEMENTED",
+   "resolved": true,
+   "rows": [
+    {
+     "fidelity": "NONE",
+     "row_index": 19,
+     "section": "Archive and resources (MCR-01 to MCR-03)",
+     "status": "ANALYZED"
+    },
+    {
+     "fidelity": "NONE",
+     "row_index": 95,
+     "section": "Vehicle rendering (MCR-05/06)",
+     "status": "PARTIALLY_IMPLEMENTED"
     }
    ],
    "statuses": [

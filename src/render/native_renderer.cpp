@@ -320,9 +320,16 @@ struct NativeRenderer::Impl {
     GLuint scanline_frame_texture{};
     int scanline_frame_texture_width{};
     int scanline_frame_texture_height{};
+    GLuint screen_overlay_texture{};
+    std::size_t screen_overlay_width{};
+    std::size_t screen_overlay_height{};
     GLuint background_texture{};
     std::size_t background_width{};
     std::size_t background_height{};
+    int last_viewport_x{};
+    int last_viewport_y{};
+    int last_viewport_width{};
+    int last_viewport_height{};
     std::vector<std::uint16_t> background_pixels;
     std::optional<NativePickerProjection> race_projection;
     std::optional<NativeVisibilityRuns> race_visibility;
@@ -348,6 +355,7 @@ struct NativeRenderer::Impl {
     bool last_draw_was_scanline{};
     bool scanline_native_viewport_clipping_succeeded{};
     std::size_t scanline_geometry_pixels{};
+    std::size_t scanline_visible_geometry_spans{};
     // Reuse the CPU scanline working set across viewer frames. The race scene
     // is usually static, and resizing these vectors only reallocates when the
     // selected raster/viewport changes.
@@ -461,6 +469,7 @@ struct NativeRenderer::Impl {
         if (texture_vbo != 0U) glDeleteBuffers(1, &texture_vbo);
         if (texture_vao != 0U) glDeleteVertexArrays(1, &texture_vao);
         if (scanline_frame_texture != 0U) glDeleteTextures(1, &scanline_frame_texture);
+        if (screen_overlay_texture != 0U) glDeleteTextures(1, &screen_overlay_texture);
         if (background_texture != 0U) glDeleteTextures(1, &background_texture);
         if (scanline_frame_program != 0U) glDeleteProgram(scanline_frame_program);
         if (texture_program != 0U) glDeleteProgram(texture_program);
@@ -1133,6 +1142,7 @@ struct NativeRenderer::Impl {
                 "race smoke/dust ribbons could not be composited into the frame");
         }
         scanline_geometry_pixels = 0U;
+        scanline_visible_geometry_spans = 0U;
 
         std::vector<std::size_t> face_order;
         face_order.reserve(scene->scanline_faces.size());
@@ -1323,8 +1333,17 @@ struct NativeRenderer::Impl {
             };
 
             for (const auto& span : spans) {
+                bool span_visible = !race_projection_enabled || !race_visibility;
                 for (auto x = static_cast<std::int32_t>(span.left_x);
                      x < span.right_x; ++x) {
+                    std::uint16_t run_code = 0;
+                    if (race_projection_enabled && race_visibility) {
+                        const auto code = native_visibility_mode1_code(
+                            *race_visibility, race_visibility_top, x, span.y);
+                        if (!code || (*code & race_visibility_mask) != 0U) continue;
+                        run_code = *code;
+                        span_visible = true;
+                    }
                     const auto sample_x = static_cast<double>(x) + 0.5;
                     const auto sample_y = static_cast<double>(span.y) + 0.5;
                     auto interpolated_depth = triangle_depth(
@@ -1342,13 +1361,6 @@ struct NativeRenderer::Impl {
                         continue;
                     }
 
-                    std::uint16_t run_code = 0;
-                    if (race_projection_enabled && race_visibility) {
-                        const auto code = native_visibility_mode1_code(
-                            *race_visibility, race_visibility_top, x, span.y);
-                        if (!code || (*code & race_visibility_mask) != 0U) continue;
-                        run_code = *code;
-                    }
                     std::array<std::uint8_t, 3> color = (run_code & 1U) != 0U
                         ? face.shadow_flat_rgb : lit_flat;
                     if (face.texture_layer >= 0) {
@@ -1383,6 +1395,7 @@ struct NativeRenderer::Impl {
                     supersample_pixels[pixel] =
                         pack_native_rgb_to_16(pixel_format, color);
                 }
+                if (span_visible) ++scanline_visible_geometry_spans;
             }
         }
 
@@ -1658,6 +1671,125 @@ void NativeRenderer::clear_background() {
     impl_->background_pixels.clear();
 }
 
+void NativeRenderer::draw_screen_overlay_rgb565(
+    std::size_t width, std::size_t height,
+    std::span<const std::uint16_t> pixels) {
+    draw_screen_overlay_rgb565_alpha(width, height, pixels, 256U);
+}
+
+void NativeRenderer::draw_screen_overlay_rgb565_alpha(
+    std::size_t width, std::size_t height,
+    std::span<const std::uint16_t> pixels, std::uint16_t alpha_0_to_256) {
+    if (alpha_0_to_256 > 256U) {
+        throw std::invalid_argument("RGB565 screen overlay alpha exceeds 256");
+    }
+    if (width == 0U || height == 0U ||
+        width > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) ||
+        height > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) ||
+        width > std::numeric_limits<std::size_t>::max() / height ||
+        width * height > std::numeric_limits<std::size_t>::max() / 4U ||
+        pixels.size() != width * height) {
+        throw std::invalid_argument(
+            "RGB565 screen overlay dimensions do not match its pixels");
+    }
+    if (impl_->background_texture != 0U &&
+        (width != impl_->background_width || height != impl_->background_height)) {
+        throw std::invalid_argument(
+            "RGB565 screen overlay must match the race background dimensions");
+    }
+    if (impl_->last_viewport_width <= 0 || impl_->last_viewport_height <= 0) {
+        throw std::runtime_error("screen overlay requires a rendered viewport");
+    }
+    impl_->make_current();
+    GLint maximum_texture_size = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum_texture_size);
+    if (maximum_texture_size <= 0 ||
+        width > static_cast<std::size_t>(maximum_texture_size) ||
+        height > static_cast<std::size_t>(maximum_texture_size)) {
+        throw std::invalid_argument(
+            "RGB565 screen overlay exceeds the OpenGL texture limit");
+    }
+    std::vector<std::uint8_t> rgba(width * height * 4U, 0U);
+    const auto alpha_8 = static_cast<std::uint8_t>(
+        (static_cast<unsigned>(alpha_0_to_256) * 255U + 128U) / 256U);
+    for (std::size_t i = 0U; i < pixels.size(); ++i) {
+        const auto pixel = pixels[i];
+        if (pixel == 0U) continue;
+        const auto red = static_cast<std::uint8_t>((pixel >> 11U) & 0x1fU);
+        const auto green = static_cast<std::uint8_t>((pixel >> 5U) & 0x3fU);
+        const auto blue = static_cast<std::uint8_t>(pixel & 0x1fU);
+        rgba[i * 4U] = static_cast<std::uint8_t>((red << 3U) | (red >> 2U));
+        rgba[i * 4U + 1U] = static_cast<std::uint8_t>(
+            (green << 2U) | (green >> 4U));
+        rgba[i * 4U + 2U] = static_cast<std::uint8_t>((blue << 3U) | (blue >> 2U));
+        rgba[i * 4U + 3U] = alpha_8;
+    }
+
+    const bool allocate_texture = impl_->screen_overlay_texture == 0U;
+    GLuint target_texture = impl_->screen_overlay_texture;
+    if (allocate_texture) {
+        glGenTextures(1, &target_texture);
+        if (target_texture == 0U) {
+            throw std::runtime_error("OpenGL screen overlay texture allocation failed");
+        }
+    }
+    glBindTexture(GL_TEXTURE_2D, target_texture);
+    if (allocate_texture) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (!allocate_texture && impl_->screen_overlay_width == width &&
+        impl_->screen_overlay_height == height) {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+            static_cast<GLsizei>(width), static_cast<GLsizei>(height),
+            GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    } else {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
+            static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+            GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        impl_->screen_overlay_width = width;
+        impl_->screen_overlay_height = height;
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+
+    glViewport(impl_->last_viewport_x, impl_->last_viewport_y,
+               impl_->last_viewport_width, impl_->last_viewport_height);
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(impl_->scanline_frame_program);
+    glUniform1i(glGetUniformLocation(impl_->scanline_frame_program, "uFrame"), 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, target_texture);
+    glBindVertexArray(impl_->texture_vao);
+    constexpr std::array<TextureVertex, 4U> quad{{
+        {{-1.0F, -1.0F}, {0.0F, 1.0F}},
+        {{ 1.0F, -1.0F}, {1.0F, 1.0F}},
+        {{ 1.0F,  1.0F}, {1.0F, 0.0F}},
+        {{-1.0F,  1.0F}, {0.0F, 0.0F}},
+    }};
+    glBindBuffer(GL_ARRAY_BUFFER, impl_->texture_vbo);
+    glBufferSubData(GL_ARRAY_BUFFER, 0,
+        static_cast<GLsizeiptr>(quad.size() * sizeof(TextureVertex)), quad.data());
+    impl_->draw_elements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+    glBindVertexArray(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glUseProgram(0);
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (allocate_texture) impl_->screen_overlay_texture = target_texture;
+    if (const auto error = glGetError(); error != GL_NO_ERROR) {
+        throw std::runtime_error("OpenGL screen overlay draw failed with error " +
+                                 std::to_string(error));
+    }
+}
+
 void NativeRenderer::replace_race_projection(
     const NativePickerProjection& projection,
     bool viewport_clipping_succeeded) {
@@ -1757,6 +1889,10 @@ void NativeRenderer::draw(const OrbitCamera& camera,
             viewport_y = (height - viewport_height) / 2;
         }
     }
+    impl_->last_viewport_x = viewport_x;
+    impl_->last_viewport_y = viewport_y;
+    impl_->last_viewport_width = viewport_width;
+    impl_->last_viewport_height = viewport_height;
     glViewport(0, 0, width, height);
     glClearColor(0.055F, 0.070F, 0.090F, 1.0F);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -1910,6 +2046,14 @@ std::size_t NativeRenderer::read_geometry_coverage_pixels(int width, int height)
     if (glGetError() != GL_NO_ERROR) throw std::runtime_error("OpenGL depth read failed");
     return static_cast<std::size_t>(std::count_if(depth.begin(), depth.end(),
         [](float value) { return value < 0.99999F; }));
+}
+
+std::size_t NativeRenderer::read_visible_geometry_span_count(int width, int height) {
+    impl_->make_current();
+    if (impl_->last_draw_was_scanline) {
+        return impl_->scanline_visible_geometry_spans;
+    }
+    return read_geometry_coverage_pixels(width, height) == 0U ? 0U : 1U;
 }
 
 bool NativeRenderer::native_viewport_clipping_succeeded() const noexcept {

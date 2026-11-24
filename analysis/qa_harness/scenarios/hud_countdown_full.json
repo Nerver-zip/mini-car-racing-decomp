@@ -1,0 +1,10 @@
+{
+ "name": "hud_countdown_full",
+ "description": "Idle start through all countdown stages and green with full post-HUD frames (countdown lamps, HUD timer, status bar).",
+ "max_sim_ticks": 480,
+ "course": 0,
+ "model": 2,
+ "variant": 8,
+ "spans": [],
+ "capture_ticks": [0, 119, 120, 239, 240, 359, 360, 400, 479]
+}

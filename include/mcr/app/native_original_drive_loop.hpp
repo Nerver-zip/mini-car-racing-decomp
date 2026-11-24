@@ -44,6 +44,9 @@ struct NativeOriginalDriveLoopOptions {
     bool collect_diagnostics{};
     std::optional<simulation::OriginalVehicleReplay> playback_replay;
     bool playback_live_clock{};
+    // QA: render every replay tick so tick-targeted captures are exact instead
+    // of landing on the next 30-tick render boundary.
+    bool playback_render_every_tick{};
     // Opt-in Time Trial race lifecycle (countdown, false-start destruction,
     // checkpoint respawn). Cannot be combined with replay recording/playback:
     // the v1 replay validator does not model the session.

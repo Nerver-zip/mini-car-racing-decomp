@@ -41,6 +41,11 @@ The [selector-backed visibility payload specification](ASPHALT-DUELL-VISIBILITY-
 documents the visibility-grid subset consumed by the pinned executable, its
 row-run encoding and its evidence limits.
 
+The [AR texture-bank specification](ASPHALT-DUELL-TEXTURE-BANK.md) documents
+the sequential `AR` banks and their type-0 RGB565 frames. DAT 138 is the current
+lead for the destruction particle textures, while the bank semantics and the
+type-1 encoding remain unverified.
+
 The [course-world payload specification](ASPHALT-DUELL-COURSE-WORLD.md)
 documents the height-field and indexed-triangle prefix loaded from the three
 runtime-correlated course resources plus the partially recovered visible

@@ -43,7 +43,9 @@ inline constexpr std::int32_t kHudEventFalseStart = 8;   // FUN_0040eb50(8)
 
 // Starting-light lamps shown on each gantry (FUN_00421170 0x421170..0x421236,
 // returns for stage < 1): stage 1 red; stage 2 red + yellow; stage >= 3 green
-// only (red and yellow are skipped once stage > 2).
+// only (red and yellow are skipped once stage > 2). The original full frames
+// show stages 1 and 2 as red lamps only and stage 3 as green lamps; the
+// viewer's overlay therefore draws the yellow bit as red (MCR-11.1).
 inline constexpr std::uint8_t kLampRed = 1U;
 inline constexpr std::uint8_t kLampYellow = 2U;
 inline constexpr std::uint8_t kLampGreen = 4U;
@@ -98,6 +100,11 @@ struct TimeTrialConfig {
     // `[+0x16d8] == 2`. Time Trial setup selects mode 1, so this stays false.
     bool lock_controls_during_countdown{false};
     std::int32_t max_health{80};
+    // QA/replay aid: retained traces whose first record is already green
+    // (stage 3) do not carry the countdown phase. Starting the HUD shadow
+    // session at green keeps `total_ticks` and the timer aligned with those
+    // traces; normal gameplay leaves this at 0 and runs the full countdown.
+    std::int32_t start_stage{0};
 };
 
 [[nodiscard]] TimeTrialConfig make_time_trial_config(
@@ -119,6 +126,36 @@ struct TimeTrialDriverState {
     std::int32_t last_hud_event{};          // FUN_0040eb50 argument
     std::int32_t hud_event_ticks{};         // 3 * 120 / 2 = 180 ticks
     std::int32_t explosion_age{-1};         // ticks since the destroyed pass, -1 = none
+    // False-start penalty display state: set at the start-line crossing while
+    // stage <= 2 and retained until the post-green respawn. The original HUD
+    // keeps blinking the "False Start!" message after the destroyed pass has
+    // overwritten last_hud_event with 7 (observed 0x41e.. message renderer and
+    // false_start_full frames).
+    bool false_start{};
+    std::int32_t false_start_ticks{};
+    // Health/max health of the session's own car after the last post_step.
+    // In deterministic replay the session advances a shadow copy of the car,
+    // so the HUD must read these rather than the replayed physics state.
+    std::int32_t hud_health{};
+    std::int32_t hud_max_health{};
+    // Pose captured in on_destroyed for the destruction effect (FUN_0040d380
+    // clears the car state before the effect is drawn).
+    double destruction_x{};
+    double destruction_y{};
+    double destruction_z{};
+    double destruction_planar_vx{};
+    double destruction_planar_vy{};
+    double destruction_vz{};
+    // Pose written by the post-green respawn (FUN_0040ab00), retained until
+    // the next destruction. The replay presentation can follow this pose when
+    // the deterministic trace integrates the car past death.
+    double respawn_x{};
+    double respawn_y{};
+    double respawn_z{};
+    double respawn_yaw{};
+    double respawn_forward_x{};
+    double respawn_forward_y{};
+    bool has_respawn_pose{};
     bool finish_lock{};                     // +0xad3
     bool probes_valid{};
     std::array<std::array<float, 2U>, 2U> probe_prev{};  // +0x710..+0x71c

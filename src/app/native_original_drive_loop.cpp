@@ -126,10 +126,9 @@ int run_native_original_drive_loop(
         throw std::invalid_argument(
             "original drive loop requires a window and scene/render callbacks");
     }
-    if (options.time_trial &&
-        (options.record_trace_path || options.playback_replay)) {
+    if (options.time_trial && options.record_trace_path) {
         throw std::invalid_argument(
-            "the Time Trial session cannot be combined with replay record/playback");
+            "the Time Trial session cannot be combined with replay recording");
     }
     if (options.record_trace_path && options.playback_replay) {
         throw std::invalid_argument("recording and playing an original replay cannot be combined");
@@ -139,6 +138,9 @@ int run_native_original_drive_loop(
     }
 
     simulation::OriginalVehicleState state = context.initial_state;
+    simulation::OriginalVehicleState hud_shadow_state = context.initial_state;
+    bool hud_shadow_initialized = false;
+    bool hud_shadow_authoritative = false;
     simulation::SkidMarkPool skidmarks;
     simulation::OriginalSmokePool smoke_pool;
     std::optional<simulation::TimeTrialSession> session;
@@ -348,8 +350,12 @@ int run_native_original_drive_loop(
                 step_count = static_cast<std::uint32_t>(
                     std::min<std::uint64_t>(remaining, step_count));
             } else {
-                step_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(
-                    remaining, simulation::FixedStepClock::maximum_steps_per_frame));
+                const auto cap = options.playback_render_every_tick
+                                     ? 1U
+                                     : simulation::FixedStepClock::
+                                           maximum_steps_per_frame;
+                step_count = static_cast<std::uint32_t>(
+                    std::min<std::uint64_t>(remaining, cap));
             }
         }
 
@@ -373,7 +379,13 @@ int run_native_original_drive_loop(
                 applied_input = input;
             }
             bool run_physics = true;
-            if (session) {
+            if (session && options.playback_replay) {
+                // HUD-only session during deterministic playback: mirror the
+                // coordinator tick order (0x4201bc begin, physics, then the
+                // destroyed/probe/countdown passes) on a copy of the replayed
+                // car, without mutating the replayed physics state.
+                (void)session->begin_tick();
+            } else if (session) {
                 if (session->begin_tick()) input = {};
                 run_physics = session->pre_step(state);
                 if (session->controls_locked()) input = {};
@@ -400,7 +412,69 @@ int run_native_original_drive_loop(
                 ++state.tick;
             }
             if (session) {
-                session->post_step(state);
+                if (options.playback_replay) {
+                    // Keep the session-managed fields (health, active flag,
+                    // respawn timer) across ticks while following the
+                    // replayed kinematic state. Once the shadow session has
+                    // handled a destruction, the deterministic replay car is
+                    // integrating past death; the shadow car becomes the
+                    // presentation authority so it can respawn and fall from
+                    // the original respawn lift.
+                    if (!hud_shadow_initialized) {
+                        hud_shadow_state = state;
+                        hud_shadow_initialized = true;
+                    } else if (!hud_shadow_authoritative) {
+                        hud_shadow_state.pos_x = state.pos_x;
+                        hud_shadow_state.pos_y = state.pos_y;
+                        hud_shadow_state.pos_z = state.pos_z;
+                        // Keep the shadow session's impact velocity current:
+                        // its destroyed pass captures these fields to seed the
+                        // deterministic presentation particle burst.
+                        hud_shadow_state.vel_x = state.vel_x;
+                        hud_shadow_state.vel_y = state.vel_y;
+                        hud_shadow_state.vel_z = state.vel_z;
+                        hud_shadow_state.forward_x = state.forward_x;
+                        hud_shadow_state.forward_y = state.forward_y;
+                        hud_shadow_state.forward_z = state.forward_z;
+                        hud_shadow_state.yaw = state.yaw;
+                        hud_shadow_state.pitch = state.pitch;
+                        hud_shadow_state.roll = state.roll;
+                    }
+                    hud_shadow_state.tick = state.tick;
+                    (void)session->pre_step(hud_shadow_state);
+                    if (hud_shadow_authoritative &&
+                        hud_shadow_state.car_active) {
+                        // Step the respawned car with the trace input; the
+                        // pools are intentionally null so the replay digest
+                        // validation remains untouched.
+                        if (!simulation::step_original_vehicle(
+                                hud_shadow_state, input, context.parameters,
+                                context.collision_world, nullptr, nullptr,
+                                true)) {
+                            throw std::runtime_error(
+                                "respawned HUD shadow physics rejected a fixed step");
+                        }
+                    }
+                    session->post_step(hud_shadow_state);
+                    hud_shadow_authoritative =
+                        session->driver().destroyed_count > 0;
+                    if (std::getenv("MCR_DEBUG_SHADOW_STATE") != nullptr) {
+                        std::cout << "shadow tick=" << hud_shadow_state.tick
+                                  << " active=" << (hud_shadow_state.car_active ? 1 : 0)
+                                  << " pos=" << hud_shadow_state.pos_x << ','
+                                  << hud_shadow_state.pos_y << ','
+                                  << hud_shadow_state.pos_z
+                                  << " vel=" << hud_shadow_state.vel_x << ','
+                                  << hud_shadow_state.vel_y << ','
+                                  << hud_shadow_state.vel_z
+                                  << " yaw=" << hud_shadow_state.yaw
+                                  << " pitch=" << hud_shadow_state.pitch
+                                  << " roll=" << hud_shadow_state.roll
+                                  << '\n';
+                    }
+                } else {
+                    session->post_step(state);
+                }
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
             skidmarks.step_lifetimes(1);
@@ -412,8 +486,10 @@ int run_native_original_drive_loop(
             }
             reset_at_current_tick();
             check_playback_checkpoint();
+            const auto& presentation_state =
+                hud_shadow_authoritative ? hud_shadow_state : state;
             if (callbacks.on_step) {
-                callbacks.on_step(state, skidmarks);
+                callbacks.on_step(presentation_state, skidmarks);
             } else {
                 (void)skidmarks.take_emitted_segments();
             }
@@ -421,7 +497,9 @@ int run_native_original_drive_loop(
         }
 
         if (scene_changed) {
-            callbacks.update_scene(state, skidmarks, smoke_pool);
+            const auto& presentation_state =
+                hud_shadow_authoritative ? hud_shadow_state : state;
+            callbacks.update_scene(presentation_state, skidmarks, smoke_pool);
             ++scene_updates;
             scene_changed = false;
         }
@@ -448,7 +526,8 @@ int run_native_original_drive_loop(
             }
             (void)SDL_SetWindowTitle(window, title.str().c_str());
         }
-        callbacks.render(state, skidmarks);
+        callbacks.render(hud_shadow_authoritative ? hud_shadow_state : state,
+                         skidmarks);
         ++rendered_frames;
         int swap_interval{};
         if (!SDL_GL_GetSwapInterval(&swap_interval) || swap_interval == 0) {

@@ -149,10 +149,25 @@ typedef char* LPSTR;
 #define TARGET_MSG_PUMP      0x00426870U
 #define TARGET_GET_CLOCK_MS  0x00426D30U
 #define TARGET_SCENE_UNLOCK  0x00441680U
+#define TARGET_HUD_UNLOCK    0x00441680U
 #define TARGET_INPUT_POLL    0x00447F50U
 /* x87 cos/sin/st helper entries called from FUN_00408590. */
 #define TARGET_TRIG_COS      0x00452800U
 #define TARGET_TRIG_SQRT     0x004528B0U
+/* FUN_00413e40: prepares projected face records from transformed vertices. */
+#define TARGET_FACE_PREP     0x00413E40U
+/* FUN_00414140: sorts the prepared visible faces after FUN_00413e40. */
+#define TARGET_FACE_SORT     0x00414140U
+/* FUN_004148e0: flat-color face rasterizer called from FUN_00413df0. */
+#define TARGET_FLAT_FACE     0x004148E0U
+/* FUN_00401120: type-1 run-coded sprite blitter. */
+#define TARGET_SPRITE_BLIT   0x00401120U
+#ifndef FILE_APPEND_DATA
+#define FILE_APPEND_DATA     0x0004U
+#endif
+#ifndef OPEN_ALWAYS
+#define OPEN_ALWAYS          4U
+#endif
 
 typedef struct MSG_MIN {
     HWND hwnd;
@@ -171,6 +186,7 @@ __declspec(dllimport) HANDLE __stdcall CreateFileA(
     LPCSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode, LPVOID lpSecurityAttributes,
     DWORD dwCreationDisposition, DWORD dwFlagsAndAttributes, HANDLE hTemplateFile);
 __declspec(dllimport) BOOL __stdcall DeleteFileA(LPCSTR lpFileName);
+__declspec(dllimport) DWORD __stdcall GetEnvironmentVariableA(LPCSTR lpName, LPSTR lpBuffer, DWORD nSize);
 __declspec(dllimport) BOOL __stdcall DisableThreadLibraryCalls(HINSTANCE hLibModule);
 __declspec(dllimport) void __stdcall ExitProcess(DWORD uExitCode);
 __declspec(dllimport) BOOL __stdcall FlushFileBuffers(HANDLE hFile);
@@ -355,6 +371,8 @@ static char* append_i32(char* p, int32_t v) {
 /* IO paths inside isolated Wine drive_c/qa-io. */
 #define QA_IO_DIR          "C:\\qa-io"
 #define QA_FRAMES_DIR      "C:\\qa-io\\frames"
+/* Post-HUD frames (full 640x480 back buffer after FUN_0043c390). */
+#define QA_FRAMES_FULL_DIR "C:\\qa-io\\frames_full"
 #define QA_CONFIG_PATH     "C:\\qa-io\\config.txt"
 #define QA_LOG_PATH        "C:\\qa-io\\shim.log"
 #define QA_TELEM_PATH      "C:\\qa-io\\telemetry.bin"
@@ -411,6 +429,9 @@ static uint8_t  g_last_driver_steer_i8 = 0U;
 static uint8_t  g_last_driver_throt_i8 = 0U;
 static const uint8_t* g_race_coord = 0;
 static uint32_t g_step_rec_sim_tick = 0xFFFFFFFFU;
+static uint32_t g_dumped_hud = 0U;
+/* Research-only destruction scene/atlas dump (SCENE_DUMP=1 in config.txt). */
+static uint32_t g_scene_dump = 0U;
 static int      g_step_frozen = 0;
 static uint8_t  g_step_active_mask = 0U;
 
@@ -419,12 +440,13 @@ static uint32_t g_interactive_mask = 0U;
 static uint32_t g_interactive_stop_sim_tick = 0xFFFFFFFFU;
 static uint32_t g_last_cmd_seq = 0U;
 
-/* Scratch buffer for atomic text/PPM IO (~900 KB for 640x460 RGB24). */
-static uint8_t g_ppm_buf[64U + 640U * 460U * 3U];
+/* Scratch buffer for atomic text/PPM IO (~900 KB for 640x480 RGB24). */
+static uint8_t g_ppm_buf[64U + 640U * 480U * 3U];
 
 static void ensure_dirs(void) {
     CreateDirectoryA(QA_IO_DIR, 0);
     CreateDirectoryA(QA_FRAMES_DIR, 0);
+    CreateDirectoryA(QA_FRAMES_FULL_DIR, 0);
 }
 
 static void write_log_line(const char* msg) {
@@ -682,6 +704,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_pause_at_start = parse_u32(val, 0);
     } else if (c_streq(key, "ALLOW_FALSE_START")) {
         g_allow_false_start = parse_u32(val, 0);
+    } else if (c_streq(key, "SCENE_DUMP")) {
+        g_scene_dump = parse_u32(val, 0);
     } else if (c_streq(key, "CAPTURE")) {
         if (g_num_capture_ticks < MAX_CAPTURE_TICKS) {
             g_capture_ticks[g_num_capture_ticks++] = parse_u32(val, 0);
@@ -800,6 +824,340 @@ static uint32_t __cdecl hook_clk_virtual(void);
 static uint32_t __cdecl hook_msg_pump(void);
 static void __fastcall hook_input_poll(void* driver_mgr);
 static void __fastcall hook_scene_unlock(void* ddraw_mgr, uint32_t unused_edx, uint16_t** pp_pixels);
+static void __fastcall hook_hud_unlock(void* ddraw_mgr, uint32_t unused_edx, uint16_t** pp_pixels);
+static void __fastcall hook_face_sort(void* object, uint32_t unused_edx, int count);
+static int __fastcall hook_face_prepare(void* object, uint32_t unused_edx);
+
+/* Research-only: dump the prepared object-10 face descriptors after
+ * FUN_00413e40 and before FUN_00414140 sorts them. The flat rasterizer reads
+ * the prepared colors at face +0x24/+0x26, so this captures the runtime fire
+ * gradient inputs instead of the placeholder static face data. */
+static void dump_fireball_faces(const void* object, int count) {
+    if (count <= 0 || count > 0x100) return;
+    const uint32_t tick = g_pending_frame_sim_tick;
+    static uint32_t last_tick = 0xFFFFFFFFU;
+    if (tick == last_tick) return;
+    last_tick = tick;
+    const uint8_t* obj = (const uint8_t*)object;
+    const uint32_t faces = rd_u32(obj, 0x3cU);
+    char path[96];
+    char* pp = path;
+    pp = append_str(pp, QA_IO_DIR "\\fireball_faces_");
+    pp = append_u32_pad6(pp, tick);
+    pp = append_str(pp, ".bin");
+    *pp = '\0';
+    if (faces >= 0x00010000U && faces < 0x7fff0000U) {
+        HANDLE bf = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (bf != INVALID_HANDLE_VALUE) {
+            DWORD bw = 0;
+            WriteFile(bf, (const void*)(uintptr_t)faces,
+                      (DWORD)(count * 0x34), &bw, 0);
+            CloseHandle(bf);
+        }
+    }
+    pp = path;
+    pp = append_str(pp, QA_IO_DIR "\\fireball_faces_");
+    pp = append_u32_pad6(pp, tick);
+    pp = append_str(pp, ".txt");
+    *pp = '\0';
+    HANDLE tf = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (tf == INVALID_HANDLE_VALUE) return;
+    static char line[512];
+    char* q = line;
+    q = append_str(q, "tick=");
+    q = append_u32(q, tick);
+    q = append_str(q, " count=");
+    q = append_u32(q, (uint32_t)count);
+    q = append_str(q, " faces=");
+    q = append_hex32(q, faces);
+    q = append_str(q, " shade=");
+    q = append_hex32(q, rd_u32(obj, 0x2a4U));
+    q = append_str(q, " flag2a6=");
+    q = append_hex32(q, rd_u32(obj, 0x2a6U));
+    *q++ = '\n';
+    DWORD written = 0;
+    WriteFile(tf, line, (DWORD)(q - line), &written, 0);
+    for (int i = 0; i < count; ++i) {
+        const uint8_t* face = (const uint8_t*)(uintptr_t)faces + i * 0x34;
+        q = line;
+        q = append_str(q, "face ");
+        q = append_u32(q, (uint32_t)i);
+        q = append_str(q, " w24=");
+        q = append_hex32(q, rd_u32(face, 0x24U));
+        q = append_str(q, " w28=");
+        q = append_hex32(q, rd_u32(face, 0x28U));
+        q = append_str(q, " w2c=");
+        q = append_hex32(q, rd_u32(face, 0x2cU));
+        q = append_str(q, " w30=");
+        q = append_hex32(q, rd_u32(face, 0x30U));
+        *q++ = '\n';
+        WriteFile(tf, line, (DWORD)(q - line), &written, 0);
+    }
+    CloseHandle(tf);
+}
+
+/* Research-only post-FUN_00413e40 snapshot. At this call site the original
+ * has transformed object vertices and prepared face depth/light/UV fields,
+ * but FUN_00414140 has not yet reordered the visible-face pointer list. The
+ * selected scene objects are the seven debris meshes (7..13). Binary output
+ * stays in the ignored QA_IO_DIR and has a nine-dword header followed by the
+ * 0x1c-byte vertex array, 0x34-byte face array and per-face flag bytes. */
+static void dump_destruction_geometry_call(const void* object,
+                                          uint32_t object_index,
+                                          uint32_t prepared_count) {
+    static uint32_t last_tick = 0xFFFFFFFFU;
+    static uint32_t call_index = 0U;
+    const uint32_t tick = g_pending_frame_sim_tick;
+    if (tick != last_tick) {
+        last_tick = tick;
+        call_index = 0U;
+    }
+    if (!object || tick == 0xFFFFFFFFU || object_index < 7U ||
+        object_index > 13U) return;
+
+    const uint8_t* obj = (const uint8_t*)object;
+    const uint32_t faces = rd_u32(obj, 0x3cU);
+    const uint32_t face_count = rd_u32(obj, 0x44U);
+    const uint32_t vertices = rd_u32(obj, 0x40U);
+    const uint32_t vertex_count = rd_u32(obj, 0x48U);
+    const uint32_t flags = rd_u32(obj, 0x4cU);
+    if (face_count > 256U || vertex_count > 512U ||
+        (face_count != 0U &&
+         (faces < 0x00010000U || faces >= 0x7fff0000U ||
+          flags < 0x00010000U || flags >= 0x7fff0000U)) ||
+        (vertex_count != 0U &&
+         (vertices < 0x00010000U || vertices >= 0x7fff0000U))) {
+        return;
+    }
+
+    const uint32_t ordinal = call_index++;
+    uint32_t header[9];
+    header[0] = 0x3147444dU; /* "MDG1" */
+    header[1] = tick;
+    header[2] = object_index;
+    header[3] = ordinal;
+    header[4] = face_count;
+    header[5] = vertex_count;
+    header[6] = prepared_count;
+    header[7] = 0x34U;
+    header[8] = 0x1cU;
+
+    char path[256];
+    char* pp = path;
+    pp = append_str(pp, QA_IO_DIR "\\destruction_geometry_");
+    pp = append_u32_pad6(pp, tick);
+    pp = append_str(pp, "_");
+    pp = append_u32(pp, object_index);
+    pp = append_str(pp, "_");
+    pp = append_u32(pp, ordinal);
+    pp = append_str(pp, ".bin");
+    *pp = '\0';
+    HANDLE bf = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (bf == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    WriteFile(bf, header, (DWORD)sizeof(header), &written, 0);
+    if (vertex_count != 0U) {
+        WriteFile(bf, (const void*)(uintptr_t)vertices, vertex_count * 0x1cU,
+                  &written, 0);
+    }
+    if (face_count != 0U) {
+        WriteFile(bf, (const void*)(uintptr_t)faces, face_count * 0x34U,
+                  &written, 0);
+        WriteFile(bf, (const void*)(uintptr_t)flags, face_count, &written, 0);
+    }
+    CloseHandle(bf);
+}
+
+static int __fastcall hook_face_prepare(void* object, uint32_t unused_edx) {
+    typedef int (__fastcall *face_prepare_fn)(void*, uint32_t);
+    const int prepared_count =
+        ((face_prepare_fn)(uintptr_t)TARGET_FACE_PREP)(object, unused_edx);
+    if (g_scene_dump && g_race_coord && object &&
+        g_pending_frame_sim_tick != 0xFFFFFFFFU) {
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        uint32_t count = rd_u32(scene, 0x1abfcU);
+        if (count > 0x32U) count = 0x32U;
+        for (uint32_t i = 7U; i <= 13U && i < count; ++i) {
+            if (rd_u32(scene, 0x1a9a4U + i * 4U) ==
+                (uint32_t)(uintptr_t)object) {
+                dump_destruction_geometry_call(
+                    object, i, prepared_count < 0 ? 0U : (uint32_t)prepared_count);
+                break;
+            }
+        }
+    }
+    return prepared_count;
+}
+
+static void __fastcall hook_face_sort(void* object, uint32_t unused_edx, int count) {
+    if (g_scene_dump && g_race_coord && object) {
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        const uint32_t obj10 = rd_u32(scene, 0x1a9a4U + 10U * 4U);
+        if ((uint32_t)(uintptr_t)object == obj10) {
+            dump_fireball_faces(object, count);
+        }
+    }
+    typedef void (__fastcall *face_sort_fn)(void*, uint32_t, int);
+    ((face_sort_fn)(uintptr_t)TARGET_FACE_SORT)(object, unused_edx, count);
+}
+
+static void __fastcall hook_flat_face(void* object, uint32_t unused_edx, void* face) {
+    if (g_scene_dump && g_race_coord && object && face) {
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        const uint32_t obj10 = rd_u32(scene, 0x1a9a4U + 10U * 4U);
+        if ((uint32_t)(uintptr_t)object == obj10) {
+            const uint32_t tick = g_pending_frame_sim_tick;
+            char path[96];
+            char* pp = path;
+            pp = append_str(pp, QA_IO_DIR "\\fireball_flat_");
+            pp = append_u32_pad6(pp, tick);
+            pp = append_str(pp, ".txt");
+            *pp = '\0';
+            HANDLE hf = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ,
+                                    0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (hf != INVALID_HANDLE_VALUE) {
+                static char line[256];
+                char* q = line;
+                q = append_str(q, "face=");
+                q = append_hex32(q, (uint32_t)(uintptr_t)face);
+                q = append_str(q, " w24=");
+                q = append_hex32(q, rd_u32(face, 0x24U));
+                q = append_str(q, " w28=");
+                q = append_hex32(q, rd_u32(face, 0x28U));
+                q = append_str(q, " w2c=");
+                q = append_hex32(q, rd_u32(face, 0x2cU));
+                q = append_str(q, " w30=");
+                q = append_hex32(q, rd_u32(face, 0x30U));
+                q = append_str(q, "\n");
+                DWORD written = 0;
+                WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+                CloseHandle(hf);
+            }
+        }
+    }
+    typedef void (__fastcall *flat_face_fn)(void*, uint32_t, void*);
+    ((flat_face_fn)(uintptr_t)TARGET_FLAT_FACE)(object, unused_edx, face);
+}
+
+static void dump_sprite_region(uint32_t tick, uint32_t obj_addr,
+                               const char* suffix, uint32_t addr,
+                               uint32_t size) {
+    if (addr < 0x00010000U || addr >= 0x7fff0000U) return;
+    char fpath[128];
+    char* fp = fpath;
+    fp = append_str(fp, QA_IO_DIR "\\sprite_");
+    fp = append_u32_pad6(fp, tick);
+    fp = append_str(fp, "_");
+    fp = append_u32(fp, obj_addr);
+    fp = append_str(fp, "_");
+    fp = append_str(fp, suffix);
+    fp = append_str(fp, ".bin");
+    *fp = '\0';
+    HANDLE bf = CreateFileA(fpath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (bf == INVALID_HANDLE_VALUE) return;
+    DWORD bw = 0;
+    WriteFile(bf, (const void*)(uintptr_t)addr, size, &bw, 0);
+    CloseHandle(bf);
+}
+
+static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
+                                        int* buffer, uint32_t* counts,
+                                        int flag) {
+    (void)unused_edx;
+    (void)buffer;
+    (void)counts;
+    (void)flag;
+    if (g_scene_dump && object) {
+        const uint32_t tick = g_pending_frame_sim_tick;
+        const uint32_t obj_addr = (uint32_t)(uintptr_t)object;
+        static uint32_t last_tick = 0xFFFFFFFFU;
+        static uint32_t last_obj = 0U;
+        if (tick != last_tick || obj_addr != last_obj) {
+            last_tick = tick;
+            last_obj = obj_addr;
+            const uint32_t frame = rd_u8(object, 0x68U);
+            const uint32_t desc = rd_u32(object, 0x3cU) + frame * 0x10U;
+            const uint8_t* descp = (const uint8_t*)(uintptr_t)desc;
+            const uint32_t w = rd_u32(descp, 0U) & 0xffffU;
+            const uint32_t h = rd_u32(descp, 2U) & 0xffffU;
+            const uint32_t xoff = rd_u32(descp, 4U) & 0xffffU;
+            const uint32_t yoff = rd_u32(descp, 6U) & 0xffffU;
+            const uint32_t color_ptr = rd_u32(descp, 8U);
+            const uint32_t alpha_ptr = rd_u32(descp, 0x0cU);
+            const uint32_t pal0 = rd_u32(object, 0x7cU);
+            const uint32_t pal1 = rd_u32(object, 0x80U);
+            char path[128];
+            char* pp = path;
+            pp = append_str(pp, QA_IO_DIR "\\sprite_");
+            pp = append_u32_pad6(pp, tick);
+            pp = append_str(pp, "_");
+            pp = append_u32(pp, obj_addr);
+            pp = append_str(pp, ".txt");
+            *pp = '\0';
+            HANDLE tf = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (tf != INVALID_HANDLE_VALUE) {
+                static char line[512];
+                char* q = line;
+                q = append_str(q, "tick=");
+                q = append_u32(q, tick);
+                q = append_str(q, " obj=");
+                q = append_hex32(q, obj_addr);
+                q = append_str(q, " frame=");
+                q = append_u32(q, frame);
+                q = append_str(q, " w=");
+                q = append_u32(q, w);
+                q = append_str(q, " h=");
+                q = append_u32(q, h);
+                q = append_str(q, " xoff=");
+                q = append_u32(q, xoff);
+                q = append_str(q, " yoff=");
+                q = append_u32(q, yoff);
+                q = append_str(q, " color=");
+                q = append_hex32(q, color_ptr);
+                q = append_str(q, " alpha=");
+                q = append_hex32(q, alpha_ptr);
+                q = append_str(q, " pal0=");
+                q = append_hex32(q, pal0);
+                q = append_str(q, " pal1=");
+                q = append_hex32(q, pal1);
+                q = append_str(q, " pos=");
+                q = append_u32(q, rd_u32(object, 0x50U));
+                q = append_str(q, ",");
+                q = append_u32(q, rd_u32(object, 0x54U));
+                q = append_str(q, " clip=");
+                q = append_u32(q, rd_u32(object, 0x58U));
+                q = append_str(q, ",");
+                q = append_u32(q, rd_u32(object, 0x5cU));
+                q = append_str(q, ",");
+                q = append_u32(q, rd_u32(object, 0x60U));
+                q = append_str(q, ",");
+                q = append_u32(q, rd_u32(object, 0x64U));
+                q = append_str(q, " mask=");
+                q = append_hex32(q, rd_u32(object, 0x78U));
+                q = append_str(q, "\n");
+                DWORD written = 0;
+                WriteFile(tf, line, (DWORD)(q - line), &written, 0);
+                CloseHandle(tf);
+            }
+            if (w > 0U && h > 0U && w <= 256U && h <= 256U) {
+                dump_sprite_region(tick, obj_addr, "pal0", pal0, 0x200U);
+                dump_sprite_region(tick, obj_addr, "pal1", pal1, 0x200U);
+                dump_sprite_region(tick, obj_addr, "color", color_ptr, w * h);
+                dump_sprite_region(tick, obj_addr, "alpha", alpha_ptr,
+                                   (w * h + 1U) / 2U);
+            }
+        }
+    }
+    typedef void (__fastcall *sprite_blit_fn)(void*, uint32_t, int*, uint32_t*,
+                                              int);
+    ((sprite_blit_fn)(uintptr_t)TARGET_SPRITE_BLIT)(object, unused_edx, buffer,
+                                                    counts, flag);
+}
 
 typedef struct HookSite {
     const char* name;
@@ -824,6 +1182,12 @@ static const HookSite g_hook_sites[] = {
     { "loop_rend",  0x0041F24FU, TARGET_LOOP_RENDER,  (void*)hook_loop_render },
     { "clk_fps",    0x0041F331U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
     { "scn_unlk",   0x004218C8U, TARGET_SCENE_UNLOCK, (void*)hook_scene_unlock },
+    { "hud_unlk",   0x0043D45EU, TARGET_HUD_UNLOCK,   (void*)hook_hud_unlock },
+    { "mesh_face",  0x00413DFCU, TARGET_FACE_PREP,   (void*)hook_face_prepare },
+    { "face_sort",  0x00413E06U, TARGET_FACE_SORT,    (void*)hook_face_sort },
+    { "flat_face",  0x00413E2BU, TARGET_FLAT_FACE,    (void*)hook_flat_face },
+    { "sprite_blit0", 0x00423F66U, TARGET_SPRITE_BLIT, (void*)hook_sprite_blit },
+    { "sprite_blit1", 0x004241ABU, TARGET_SPRITE_BLIT, (void*)hook_sprite_blit },
     /* MCR-10 c4-bounce sf capture: the minimal all-proven trampoline at
      * the lateral-block cos call. */
     { "lat_cos",    0x00408E43U, TARGET_TRIG_COS,      (void*)hook_lat_cos_minimal },
@@ -878,7 +1242,7 @@ static int install_hooks_fail_closed(void) {
     }
 
     g_hooks_installed = 1;
-    write_log_line("INFO installed 16 verified QA hooks on canonical AsphaltDuell.exe");
+    write_log_line("INFO installed 22 verified QA hooks on canonical AsphaltDuell.exe");
     return 1;
 }
 
@@ -1029,6 +1393,56 @@ static void write_rgb565_ppm(uint32_t sim_tick, const uint16_t* pixels, uint32_t
 
     const char* hdr = "P6\n640 460\n255\n";
     unsigned int hlen = c_strlen(hdr);
+    memcpy(g_ppm_buf, hdr, hlen);
+    uint8_t* dst = g_ppm_buf + hlen;
+
+    for (uint32_t y = 0; y < height; ++y) {
+        const uint16_t* row = pixels + y * stride_words;
+        for (uint32_t x = 0; x < width; ++x) {
+            uint16_t p = row[x];
+            uint32_t r5 = (p >> 11) & 0x1FU;
+            uint32_t g6 = (p >> 5) & 0x3FU;
+            uint32_t b5 = p & 0x1FU;
+            *dst++ = (uint8_t)((r5 << 3) | (r5 >> 2));
+            *dst++ = (uint8_t)((g6 << 2) | (g6 >> 4));
+            *dst++ = (uint8_t)((b5 << 3) | (b5 >> 2));
+        }
+    }
+
+    HANDLE hf = CreateFileA(
+        path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (hf != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(hf, g_ppm_buf, (DWORD)(hlen + width * height * 3U), &written, 0);
+        FlushFileBuffers(hf);
+        CloseHandle(hf);
+    }
+}
+
+/* Post-HUD capture: the full back buffer after FUN_0043c390 has drawn the
+ * race HUD. Dimensions come from the DirectDraw manager (+0x358 width,
+ * +0x35c height) so the writer follows the live presentation mode. */
+static void write_rgb565_ppm_full(
+    uint32_t sim_tick, const uint16_t* pixels, uint32_t stride_words,
+    uint32_t width, uint32_t height) {
+    if (!pixels || width == 0U || width > 1024U || height == 0U || height > 768U) return;
+    if (stride_words < width || stride_words > 4096U) return;
+
+    char path[128];
+    char* fp = append_str(path, QA_FRAMES_FULL_DIR "\\frame_full_");
+    fp = append_u32_pad6(fp, sim_tick);
+    fp = append_str(fp, ".ppm");
+    *fp = '\0';
+
+    char hdr[48];
+    char* hp = append_str(hdr, "P6\n");
+    hp = append_u32(hp, width);
+    *hp++ = ' ';
+    hp = append_u32(hp, height);
+    hp = append_str(hp, "\n255\n");
+    *hp = '\0';
+    const unsigned int hlen = (unsigned int)(hp - hdr);
     memcpy(g_ppm_buf, hdr, hlen);
     uint8_t* dst = g_ppm_buf + hlen;
 
@@ -1290,6 +1704,481 @@ static void __fastcall hook_scene_unlock(void* ddraw_mgr, uint32_t unused_edx, u
         write_rgb565_ppm(g_pending_frame_sim_tick, *pp_pixels, stride_words);
     }
     fn_scene_unlock_t real_fn = (fn_scene_unlock_t)(uintptr_t)TARGET_SCENE_UNLOCK;
+    real_fn(ddraw_mgr, pp_pixels);
+}
+
+
+/* Diagnostic dump of the coordinator HUD object (coord+0x4107c) and the
+ * player-0 car fields read by the HUD renderer. Written only when
+ * MCR_QA_DUMP_HUD=1; the path is the ignored qa-io directory. */
+static void dump_hud_object(const uint8_t* coord, uint32_t sim_tick) {
+    HANDLE hf = CreateFileA(
+        QA_IO_DIR "\\hud_dump.txt", GENERIC_WRITE, FILE_SHARE_READ, 0,
+        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (hf == INVALID_HANDLE_VALUE) return;
+    static char line[8192];
+    static const uint32_t car_offsets[] = {
+        0x8b8U, 0x9ccU, 0x904U, 0x908U, 0xac4U, 0xac8U, 0xadcU, 0xae8U,
+        0xaf8U, 0xb60U, 0xb64U, 0x730U, 0x908U, 0x90cU, 0x910U, 0x91cU,
+        0x928U, 0x934U, 0x940U, 0x94cU};
+    char* p = line;
+    p = append_str(p, "tick=");
+    p = append_u32(p, sim_tick);
+    p = append_str(p, " coord=");
+    p = append_hex32(p, (uint32_t)(uintptr_t)coord);
+    p = append_str(p, "\nHUD");
+    p = append_str(p, "\n");
+    {
+        DWORD written = 0;
+        WriteFile(hf, line, (DWORD)(p - line), &written, 0);
+    }
+    const uint8_t* hud = coord + 0x4107cU;
+    for (uint32_t row = 0; row < 0x40U; ++row) {
+        char* q = line;
+        q = append_hex32(q, 0x4107cU + row * 16U);
+        q = append_str(q, ":");
+        for (uint32_t col = 0; col < 4U; ++col) {
+            *q++ = ' ';
+            q = append_hex32(q, rd_u32(hud, row * 16U + col * 4U));
+        }
+        *q++ = '\n';
+        DWORD written = 0;
+        WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+    }
+    {
+        char* q = line;
+        q = append_str(q, "CAR0 field dump (coord+0x234b8)\n");
+        DWORD written = 0;
+        WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+    }
+    {
+        /* Full dumps of the two 640x20 / 320x20 HUD resources as loaded. */
+        static const uint32_t res_offsets[2] = {0x2e8U, 0x2ecU};
+        static const char* const res_names[2] = {
+            QA_IO_DIR "\\hud_res_2e8.bin", QA_IO_DIR "\\hud_res_2ec.bin"};
+        for (uint32_t i = 0; i < 2U; ++i) {
+            const uint32_t ptr = rd_u32(hud, res_offsets[i]);
+            if (ptr >= 0x00010000U && ptr < 0x7fff0000U) {
+                HANDLE rf = CreateFileA(res_names[i], GENERIC_WRITE,
+                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+                if (rf != INVALID_HANDLE_VALUE) {
+                    DWORD written = 0;
+                    WriteFile(rf, (const void*)(uintptr_t)ptr, 8192U, &written, 0);
+                    CloseHandle(rf);
+                }
+            }
+        }
+    }
+    {
+        static const uint32_t ptr_offsets[] = {
+            0x22cU, 0x230U, 0x234U, 0x254U, 0x27cU, 0x280U, 0x29cU,
+            0x2a0U, 0x2a4U, 0x2acU, 0x2b0U, 0x2b4U, 0x2c0U, 0x2e8U, 0x2ecU};
+        for (uint32_t i = 0; i < sizeof(ptr_offsets) / sizeof(ptr_offsets[0]); ++i) {
+            const uint32_t ptr = rd_u32(hud, ptr_offsets[i]);
+            char* q = line;
+            q = append_str(q, "PTR +");
+            q = append_hex32(q, ptr_offsets[i]);
+            q = append_str(q, " = ");
+            q = append_hex32(q, ptr);
+            q = append_str(q, " :");
+            if (ptr >= 0x00010000U && ptr < 0x7fff0000U) {
+                const uint8_t* obj = (const uint8_t*)(uintptr_t)ptr;
+                for (uint32_t k = 0; k < 6U; ++k) {
+                    *q++ = ' ';
+                    q = append_hex32(q, rd_u32(obj, k * 4U));
+                }
+            }
+            *q++ = '\n';
+            DWORD written = 0;
+            WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+        }
+    }
+    const uint8_t* car = coord + 0x234b8U;
+    for (uint32_t i = 0; i < sizeof(car_offsets) / sizeof(car_offsets[0]); ++i) {
+        char* q = line;
+        q = append_str(q, "+");
+        q = append_hex32(q, car_offsets[i]);
+        q = append_str(q, " = ");
+        q = append_hex32(q, rd_u32(car, car_offsets[i]));
+        *q++ = '\n';
+        DWORD written = 0;
+        WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+    }
+    CloseHandle(hf);
+}
+
+/* Research-only scene/atlas dump for the destruction renderer (D-13).
+ * scene = coordinator + 0x843c; object count at scene+0x1abfc; the pointer
+ * table is at scene+0x1a9a4 and each object is 0x2e8 bytes (FUN_004237c0).
+ * The shared billboard atlas pointer is object+0x14c; frame-table pointers
+ * are +0x3c/+0x40/+0x4c/+0x50. Writes scene_objects_<tick>.txt and
+ * scene_atlas_<tick>.bin into the ignored qa-io directory. */
+static void dump_scene_objects(const uint8_t* coord, uint32_t sim_tick) {
+    const uint8_t* scene = coord + 0x843cU;
+    uint32_t count = rd_u32(scene, 0x1abfcU);
+    if (count > 0x32U) count = 0x32U;
+    uint32_t record_count = rd_u32(scene, 0xdedcU);
+    if (record_count > 256U) record_count = 256U;
+    char path[96];
+    char* pp = path;
+    pp = append_str(pp, QA_IO_DIR "\\scene_objects_");
+    pp = append_u32_pad6(pp, sim_tick);
+    pp = append_str(pp, ".txt");
+    *pp = '\0';
+    HANDLE hf = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (hf == INVALID_HANDLE_VALUE) return;
+    static char line[512];
+    char* q = line;
+    q = append_str(q, "tick=");
+    q = append_u32(q, sim_tick);
+    q = append_str(q, " scene=");
+    q = append_hex32(q, (uint32_t)(uintptr_t)scene);
+    q = append_str(q, " objects=");
+    q = append_u32(q, count);
+    q = append_str(q, " records=");
+    q = append_u32(q, record_count);
+    q = append_str(q, " rng_state=");
+    q = append_hex32(q, rd_u32((const uint8_t*)(uintptr_t)0x00470c4cU, 0U));
+    {
+        const uint32_t player_object = rd_u32(scene, 0x1a9a4U);
+        q = append_str(q, " marker=");
+        q = append_u32(q, rd_u32(scene, 0xded8U) & 0xffU);
+        q = append_str(q, " selected=");
+        q = append_u32(q, rd_u32(coord, 0x16314U) & 0xffU);
+        q = append_str(q, " view=");
+        q = append_u32(q, rd_u32(coord, 0x41480U) & 0xffU);
+        q = append_str(q, " view_blend_alpha=");
+        q = append_u32(q, rd_u32(coord, 0x41460U));
+        q = append_str(q, " player_span_flag=");
+        q = append_u32(q, player_object >= 0x00010000U &&
+                                player_object < 0x7fff0000U
+                            ? rd_u32((const uint8_t*)(uintptr_t)player_object,
+                                     0x2d0U) & 0xffU
+                            : 0xffffffffU);
+    }
+    *q++ = '\n';
+    DWORD written = 0;
+    WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+    {
+        /* FUN_004215c0 composites the hidden-vehicle marker through
+         * coord+0x15f78. FUN_00438970 walks polygon records at +0x18c and
+         * FUN_00438b40 reads each vertex's 16.16 x at +0x0c and screen y at
+         * +0x18. Keep this compact trace beside the full object dump so the
+         * original marker orientation can be compared without inferring it
+         * from a single blended frame. */
+        const uint8_t* marker = coord + 0x15f78U;
+        uint32_t polygon_count = rd_u32(marker, 0x254U);
+        if (polygon_count > 16U) polygon_count = 16U;
+        q = line;
+        q = append_str(q, "marker_polygons=");
+        q = append_u32(q, polygon_count);
+        q = append_str(q, " alpha=");
+        q = append_u32(q, rd_u32(marker, 0x380U));
+        q = append_str(q, " colors=");
+        q = append_hex32(q, rd_u32(marker, 0x1cU));
+        q = append_str(q, ",");
+        q = append_hex32(q, rd_u32(marker, 0x20U));
+        q = append_str(q, ",");
+        q = append_hex32(q, rd_u32(marker, 0x24U));
+        *q++ = '\n';
+        WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+        for (uint32_t poly = 0; poly < polygon_count; ++poly) {
+            const uint8_t* record = marker + 0x18cU + poly * 20U;
+            int32_t point_count = (int32_t)rd_i8(record, 16U);
+            if (point_count < 0) point_count = 0;
+            if (point_count > 4) point_count = 4;
+            q = line;
+            q = append_str(q, "marker_poly=");
+            q = append_u32(q, poly);
+            q = append_str(q, " points=");
+            q = append_i32(q, point_count);
+            *q++ = '\n';
+            WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+            for (int32_t point = 0; point < point_count; ++point) {
+                const uint32_t vertex_ptr = rd_u32(record, (uint32_t)point * 4U);
+                if (vertex_ptr < 0x00010000U || vertex_ptr >= 0x7fff0000U) {
+                    continue;
+                }
+                const uint8_t* vertex = (const uint8_t*)(uintptr_t)vertex_ptr;
+                int16_t screen_y;
+                memcpy(&screen_y, vertex + 0x18U, sizeof(screen_y));
+                const int32_t x_16_16 = rd_i32(vertex, 0x0cU);
+                q = line;
+                q = append_str(q, "marker_vertex=");
+                q = append_u32(q, poly);
+                q = append_str(q, ",");
+                q = append_i32(q, point);
+                q = append_str(q, " ptr=");
+                q = append_hex32(q, vertex_ptr);
+                q = append_str(q, " x16=");
+                q = append_i32(q, x_16_16);
+                q = append_str(q, " x=");
+                q = append_i32(q, x_16_16 >> 16);
+                q = append_str(q, " y=");
+                q = append_i32(q, screen_y);
+                *q++ = '\n';
+                WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+            }
+        }
+    }
+    uint32_t atlas = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t ptr = rd_u32(scene, 0x1a9a4U + i * 4U);
+        q = line;
+        q = append_str(q, "obj");
+        q = append_u32(q, i);
+        q = append_str(q, " ptr=");
+        q = append_hex32(q, ptr);
+        *q++ = '\n';
+        WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+        if (ptr < 0x00010000U || ptr >= 0x7fff0000U) continue;
+        const uint8_t* obj = (const uint8_t*)(uintptr_t)ptr;
+        for (uint32_t off = 0; off < 0x2e8U; off += 16U) {
+            q = line;
+            q = append_hex32(q, off);
+            q = append_str(q, ":");
+            for (uint32_t col = 0; col < 4U && off + col * 4U < 0x2e8U; ++col) {
+                q = append_str(q, " ");
+                q = append_hex32(q, rd_u32(obj, off + col * 4U));
+            }
+            *q++ = '\n';
+            WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+        }
+        static const uint32_t key_offs[5] = {0x3cU, 0x40U, 0x4cU, 0x50U, 0x14cU};
+        for (uint32_t k = 0; k < 5U; ++k) {
+            const uint32_t v = rd_u32(obj, key_offs[k]);
+            q = line;
+            q = append_str(q, "PTR +");
+            q = append_hex32(q, key_offs[k]);
+            q = append_str(q, " = ");
+            q = append_hex32(q, v);
+            *q++ = '\n';
+            WriteFile(hf, line, (DWORD)(q - line), &written, 0);
+            if (key_offs[k] == 0x14cU && atlas == 0U &&
+                v >= 0x00010000U && v < 0x7fff0000U) {
+                atlas = v;
+            }
+        }
+        static const uint32_t frame_offs[4] = {0x3cU, 0x40U, 0x4cU, 0x50U};
+        for (uint32_t k = 0; k < 4U; ++k) {
+            const uint32_t v = rd_u32(obj, frame_offs[k]);
+            if (v < 0x00010000U || v >= 0x7fff0000U) continue;
+            char fpath[128];
+            char* fp = fpath;
+            fp = append_str(fp, QA_IO_DIR "\\scene_frame_");
+            fp = append_u32_pad6(fp, sim_tick);
+            fp = append_str(fp, "_");
+            fp = append_u32(fp, i);
+            fp = append_str(fp, "_");
+            fp = append_u32(fp, k);
+            fp = append_str(fp, ".bin");
+            *fp = '\0';
+            HANDLE ff = CreateFileA(fpath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (ff != INVALID_HANDLE_VALUE) {
+                DWORD fw = 0;
+                WriteFile(ff, (const void*)(uintptr_t)v, 0x4000U, &fw, 0);
+                CloseHandle(ff);
+            }
+        }
+    }
+    CloseHandle(hf);
+    {
+        /* FUN_004215c0 passes coord+0x15f78 to FUN_00438970. The compositor
+         * at that address consumes coord+0x41460 as an 8-bit blend amount.
+         * Dump the coordinator-relative object, not scene+0x15f78. */
+        char arrow_path[96];
+        char* ap = arrow_path;
+        ap = append_str(ap, QA_IO_DIR "\\coord_span_blend_object_");
+        ap = append_u32_pad6(ap, sim_tick);
+        ap = append_str(ap, ".bin");
+        *ap = '\0';
+        HANDLE arrow_file = CreateFileA(
+            arrow_path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS,
+            FILE_ATTRIBUTE_NORMAL, 0);
+        if (arrow_file != INVALID_HANDLE_VALUE) {
+            DWORD arrow_written = 0;
+            WriteFile(arrow_file, coord + 0x15f78U, 0x400U,
+                      &arrow_written, 0);
+            CloseHandle(arrow_file);
+        }
+    }
+    {
+        /* Type-0 record pool used by FUN_00423c50: scene+0xa54, stride 0x2c.
+         * Dump a generous 256-record window so the active fireball/debris
+         * records can be decoded without assuming the list count. */
+        char rpath[96];
+        char* rp = rpath;
+        rp = append_str(rp, QA_IO_DIR "\\scene_records_");
+        rp = append_u32_pad6(rp, sim_tick);
+        rp = append_str(rp, ".bin");
+        *rp = '\0';
+        HANDLE rf = CreateFileA(rpath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (rf != INVALID_HANDLE_VALUE) {
+            DWORD rw = 0;
+            WriteFile(rf, (const void*)(scene + 0xa54U), 256U * 0x2cU, &rw, 0);
+            CloseHandle(rf);
+        }
+
+        /* Save the 56-byte particle slots beside the scene records. The record
+         * pointer names particle+4, so copy from ptr-4 to include the slot's
+         * type word as well as position, velocity, angles and angular velocity.
+         * Each sparse entry is {record index, record pointer, particle[56]}. */
+        {
+            static uint8_t particle_states[256U * 64U];
+            const uint8_t* records = scene + 0xa54U;
+            uint32_t i;
+            memset(particle_states, 0, sizeof(particle_states));
+            /* scene+0xdedc is the type-0 submission count produced by
+             * FUN_004106e0. Do not interpret stale records beyond that count
+             * as pointers: a few unused slots can retain arbitrary bytes. */
+            for (i = 0; i < record_count; ++i) {
+                const uint8_t* rec = records + i * 0x2cU;
+                const uint32_t ptr = rd_u32(rec, 0U);
+                uint8_t* dst = particle_states + i * 64U;
+                if (!ptr || !rd_u8(rec, 0x0eU) ||
+                    ptr < 0x00010004U || ptr >= 0x7fff0000U) {
+                    continue;
+                }
+                dst[0] = (uint8_t)i;
+                dst[1] = (uint8_t)(i >> 8U);
+                dst[2] = (uint8_t)(i >> 16U);
+                dst[3] = (uint8_t)(i >> 24U);
+                dst[4] = (uint8_t)ptr;
+                dst[5] = (uint8_t)(ptr >> 8U);
+                dst[6] = (uint8_t)(ptr >> 16U);
+                dst[7] = (uint8_t)(ptr >> 24U);
+                memcpy(dst + 8U, (const void*)(uintptr_t)(ptr - 4U), 56U);
+            }
+            pp = path;
+            pp = append_str(pp, QA_IO_DIR "\\scene_particles_");
+            pp = append_u32_pad6(pp, sim_tick);
+            pp = append_str(pp, ".bin");
+            *pp = '\0';
+            HANDLE pf = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (pf != INVALID_HANDLE_VALUE) {
+                DWORD pw = 0;
+                WriteFile(pf, particle_states, sizeof(particle_states), &pw, 0);
+                CloseHandle(pf);
+            }
+        }
+    }
+    if (atlas != 0U) {
+        pp = path;
+        pp = append_str(pp, QA_IO_DIR "\\scene_atlas_");
+        pp = append_u32_pad6(pp, sim_tick);
+        pp = append_str(pp, ".bin");
+        *pp = '\0';
+        HANDLE af = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (af != INVALID_HANDLE_VALUE) {
+            DWORD aw = 0;
+            WriteFile(af, (const void*)(uintptr_t)atlas, 0x10000U, &aw, 0);
+            CloseHandle(af);
+        }
+    }
+    {
+        static const uint32_t list_offsets[3] = {0x1ac04U, 0x1ac08U,
+                                                 0x1ac0cU};
+        char* np = path;
+        np = append_str(np, QA_IO_DIR "\\scene_nodes_");
+        np = append_u32_pad6(np, sim_tick);
+        np = append_str(np, ".txt");
+        *np = '\0';
+        HANDLE nf = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (nf != INVALID_HANDLE_VALUE) {
+            DWORD nw = 0;
+            uint32_t list_index;
+            for (list_index = 0; list_index < 3U; ++list_index) {
+                uint32_t node = rd_u32(scene, list_offsets[list_index]);
+                uint32_t node_index = 0;
+                while (node >= 0x00010000U && node < 0x7fff0000U &&
+                       node_index < 256U) {
+                    const uint8_t* rec = (const uint8_t*)(uintptr_t)node;
+                    const uint32_t next = rd_u32(rec, 0x10U);
+                    const uint32_t object = rd_u32(rec, 0x14U);
+                    uint32_t object_index = 0xffffffffU;
+                    uint32_t oi;
+                    for (oi = 0; oi < count; ++oi) {
+                        if (rd_u32(scene, 0x1a9a4U + oi * 4U) == object) {
+                            object_index = oi;
+                            break;
+                        }
+                    }
+                    q = line;
+                    q = append_str(q, "list=");
+                    q = append_u32(q, list_index);
+                    q = append_str(q, " index=");
+                    q = append_u32(q, node_index);
+                    q = append_str(q, " node=");
+                    q = append_hex32(q, node);
+                    q = append_str(q, " next=");
+                    q = append_hex32(q, next);
+                    q = append_str(q, " type=");
+                    q = append_u32(q, rd_u8(rec, 0x0dU));
+                    q = append_str(q, " frame=");
+                    q = append_u32(q, rd_u8(rec, 0x0cU));
+                    q = append_str(q, " object=");
+                    q = append_hex32(q, object);
+                    q = append_str(q, " object_index=");
+                    q = append_u32(q, object_index);
+                    q = append_str(q, " xy=");
+                    q = append_hex32(q, rd_u32(rec, 0x04U));
+                    q = append_str(q, " angles=");
+                    q = append_hex32(q, rd_u32(rec, 0x18U));
+                    q = append_str(q, " angle_bytes=");
+                    q = append_hex32(q, rd_u32(rec, 0x1eU));
+                    q = append_str(q, " flags=");
+                    q = append_hex32(q, rd_u32(rec, 0x28U));
+                    *q++ = '\n';
+                    WriteFile(nf, line, (DWORD)(q - line), &nw, 0);
+                    if (next == node) break;
+                    node = next;
+                    ++node_index;
+                }
+            }
+            CloseHandle(nf);
+        }
+    }
+}
+
+/* Post-HUD unlock of the full back buffer (call at 0x43d45e inside
+ * FUN_0043c390, after all HUD sprites are composed). Captures the complete
+ * 640x480 presentation; the pre-HUD hook above keeps the 640x460 scene. */
+static void __fastcall hook_hud_unlock(void* ddraw_mgr, uint32_t unused_edx, uint16_t** pp_pixels) {
+    (void)unused_edx;
+    if (g_pending_frame_sim_tick != 0xFFFFFFFFU && pp_pixels && *pp_pixels) {
+        static int logged_first_full_frame = 0;
+        const uint8_t* mgr = (const uint8_t*)ddraw_mgr;
+        const uint32_t width = rd_u32(mgr, 0x358U);
+        const uint32_t height = rd_u32(mgr, 0x35CU);
+        /* FUN_0043c390's lock out-params are {pixels, lock-flag}; the DDraw
+         * surface descriptor reports a 1280-byte pitch for the 640-px 16-bit
+         * back buffer (wine ddraw trace), i.e. stride_words == width. */
+        write_rgb565_ppm_full(g_pending_frame_sim_tick, *pp_pixels, width,
+                              width, height);
+        if (!logged_first_full_frame) {
+            logged_first_full_frame = 1;
+            write_log_line("INFO post-HUD 640x480 frame capture active");
+        }
+        /* Optional HUD-object dump for reverse engineering (ignored path). */
+        if (g_race_coord && g_dumped_hud == 0U) {
+            g_dumped_hud = 1U;
+            dump_hud_object(g_race_coord, g_pending_frame_sim_tick);
+        }
+        if (g_scene_dump && g_race_coord) {
+            static uint32_t last_scene_dump_tick = 0xFFFFFFFFU;
+            if (g_pending_frame_sim_tick != last_scene_dump_tick) {
+                last_scene_dump_tick = g_pending_frame_sim_tick;
+                dump_scene_objects(g_race_coord, g_pending_frame_sim_tick);
+            }
+        }
+    }
+    fn_scene_unlock_t real_fn = (fn_scene_unlock_t)(uintptr_t)TARGET_HUD_UNLOCK;
     real_fn(ddraw_mgr, pp_pixels);
 }
 

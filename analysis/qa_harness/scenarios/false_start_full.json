@@ -1,0 +1,13 @@
+{
+ "name": "false_start_full",
+ "description": "Throttle through the start line before green, then release: full post-HUD frames across false start, destruction, explosion and post-green respawn.",
+ "max_sim_ticks": 520,
+ "course": 0,
+ "model": 2,
+ "variant": 8,
+ "allow_false_start": true,
+ "spans": [
+  {"start_tick": 0, "end_tick": 120, "keys": ["up"], "mask_hex": "0x01"}
+ ],
+ "capture_ticks": [30, 34, 35, 36, 40, 60, 119, 240, 359, 400, 478, 500, 519]
+}

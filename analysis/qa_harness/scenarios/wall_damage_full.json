@@ -1,0 +1,13 @@
+{
+ "name": "wall_damage_full",
+ "description": "Launch then steer into the course-0 barrier with full post-HUD frames to measure the health bar fill across several damage levels.",
+ "max_sim_ticks": 480,
+ "course": 0,
+ "model": 2,
+ "variant": 8,
+ "spans": [
+  {"start_tick": 0, "end_tick": 60, "keys": ["up"], "mask_hex": "0x01"},
+  {"start_tick": 60, "end_tick": 480, "keys": ["up", "left"], "mask_hex": "0x05"}
+ ],
+ "capture_ticks": [60, 90, 100, 110, 120, 130, 140, 150, 160, 180, 200, 240, 300, 359, 400, 479]
+}

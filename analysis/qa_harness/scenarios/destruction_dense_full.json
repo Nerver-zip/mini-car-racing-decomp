@@ -1,0 +1,13 @@
+{
+ "name": "destruction_dense_full",
+ "description": "False-start destruction with full post-HUD frames every 1-2 ticks from the crossing through the fireball decay, for the original destruction renderer.",
+ "max_sim_ticks": 140,
+ "course": 0,
+ "model": 2,
+ "variant": 8,
+ "allow_false_start": true,
+ "spans": [
+  {"start_tick": 0, "end_tick": 120, "keys": ["up"], "mask_hex": "0x01"}
+ ],
+ "capture_ticks": [34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 64, 68, 72, 76, 80, 90, 100, 110, 119, 130, 139]
+}

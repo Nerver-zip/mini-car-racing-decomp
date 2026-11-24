@@ -1,0 +1,12 @@
+{
+ "name": "destruction_records_dump",
+ "description": "Short false-start run that dumps the scene object table and the type-0 record pool at ticks 52/64.",
+ "max_sim_ticks": 64,
+ "course": 0,
+ "model": 2,
+ "variant": 8,
+ "allow_false_start": true,
+ "scene_dump": true,
+ "spans": [ {"start_tick": 0, "end_tick": 64, "keys": ["up"], "mask_hex": "0x01"} ],
+ "capture_ticks": [52, 64]
+}

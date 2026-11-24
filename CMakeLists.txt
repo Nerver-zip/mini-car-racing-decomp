@@ -15,7 +15,10 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
   src/formats/asphalt_duell_course.cpp
+  src/formats/asphalt_duell_bm15_sprite_bank.cpp
+  src/formats/asphalt_duell_destruction_mesh.cpp
   src/formats/asphalt_duell_minimap.cpp
+  src/formats/asphalt_duell_profile.cpp
   src/formats/asphalt_duell_tile_pattern.cpp
   src/formats/asphalt_duell_vehicle_resource_map.cpp
   src/formats/datfile_catalog.cpp
@@ -236,6 +239,36 @@ if(MCR_BUILD_TESTS)
     add_test(NAME hud-sprite COMMAND mcr_hud_sprite_tests
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
+    add_executable(mcr_texture_bank_tests tests/texture_bank_test.cpp)
+    target_link_libraries(mcr_texture_bank_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_texture_bank_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_texture_bank_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME texture-bank COMMAND mcr_texture_bank_tests
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+    add_executable(mcr_time_trial_hud_tests tests/time_trial_hud_test.cpp)
+    target_link_libraries(mcr_time_trial_hud_tests PRIVATE mcr_core)
+    if(MSVC)
+      target_compile_options(mcr_time_trial_hud_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_time_trial_hud_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME time-trial-hud COMMAND mcr_time_trial_hud_tests)
+
+    add_executable(mcr_destruction_effect_tests
+      tests/destruction_effect_test.cpp)
+    target_link_libraries(mcr_destruction_effect_tests
+      PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_destruction_effect_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_destruction_effect_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME destruction-effect COMMAND mcr_destruction_effect_tests)
+
     add_executable(mcr_time_trial_session_tests
       tests/time_trial_session_test.cpp)
     target_link_libraries(mcr_time_trial_session_tests
@@ -282,6 +315,20 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_datfile_index_tests tests/datfile_index_test.cpp)
     target_link_libraries(mcr_datfile_index_tests PRIVATE mcr_core)
     add_test(NAME datfile-index COMMAND mcr_datfile_index_tests)
+
+    add_executable(mcr_profile_tests tests/asphalt_duell_profile_test.cpp)
+    target_link_libraries(mcr_profile_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-profile COMMAND mcr_profile_tests)
+
+    add_executable(mcr_destruction_mesh_tests
+      tests/asphalt_duell_destruction_mesh_test.cpp)
+    target_link_libraries(mcr_destruction_mesh_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-destruction-mesh
+      COMMAND mcr_destruction_mesh_tests)
+
+    add_executable(mcr_bm15_tests tests/asphalt_duell_bm15_test.cpp)
+    target_link_libraries(mcr_bm15_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-bm15 COMMAND mcr_bm15_tests)
 
     add_executable(mcr_datfile_catalog_tests tests/datfile_catalog_test.cpp)
     target_link_libraries(mcr_datfile_catalog_tests PRIVATE mcr_core)
@@ -515,9 +562,14 @@ if(MCR_BUILD_TESTS)
       add_test(NAME original-differential-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_original_differential_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME destruction-mesh-local-exe
+        COMMAND "$<TARGET_FILE:mcr_destruction_mesh_tests>" "${MCR_EXE_ASSET}")
+      add_test(NAME bm15-fire-local-dat
+        COMMAND "$<TARGET_FILE:mcr_bm15_tests>" "${MCR_DAT_ASSET}")
       set_tests_properties(datfile-index-local-asset record-chain-local-asset
         mesh-payload-local-asset native-race-projection-local-capture
         course-candidate-local-asset original-differential-local-asset
+        destruction-mesh-local-exe bm15-fire-local-dat
         PROPERTIES SKIP_RETURN_CODE 77)
 
       if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)

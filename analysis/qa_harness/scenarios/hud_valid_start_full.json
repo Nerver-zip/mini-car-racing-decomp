@@ -1,0 +1,14 @@
+{
+ "name": "hud_valid_start_full",
+ "description": "Valid Time Trial start with full post-HUD frames: idle through the countdown, throttle from tick 360 (green), captures at every stage, green, launch and the first lap second.",
+ "max_sim_ticks": 720,
+ "course": 0,
+ "model": 2,
+ "variant": 8,
+ "allow_false_start": true,
+ "spans": [
+  {"start_tick": 0, "end_tick": 360, "keys": [], "mask_hex": "0x00"},
+  {"start_tick": 360, "end_tick": 720, "keys": ["up"], "mask_hex": "0x01"}
+ ],
+ "capture_ticks": [0, 60, 120, 180, 240, 300, 359, 400, 479, 600, 719]
+}
