@@ -174,6 +174,9 @@ replay also completed 520 ticks, but its pre-trim output reached full-scale
 peaks and clipped. A provisional shared mixer gain of 0.02 was added; it puts
 the same bounded native mix near the original's measured peak range: the trimmed run peaked at -33.6 dBFS, with maximum 100 ms RMS -38.1 dBFS. This is a
 master trim estimate, not the recovered DirectSound per-channel volume curve.
+Following owner feedback that interactive playback was too quiet, the default
+was raised fivefold to 0.10; that new level has not been measured against the
+original mix and can clip in other combinations of sounds.
 Native and Wine run at different wall-clock speeds, and the audio recorder is
 not frame-locked to sim ticks, so no waveform-alignment or spectral-equivalence
 claim is made. The exact event/tick comparisons above remain the timing

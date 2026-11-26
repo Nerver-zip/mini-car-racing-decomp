@@ -1812,11 +1812,9 @@ int run(const Options& options) {
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
     constexpr std::array<std::size_t, 10U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U};
-    // The isolated original destruction mix peaks around -35 dBFS, while the
-    // first native pass clipped at full scale. This shared trim brings the
-    // bounded native mix into that measured range; it is not the recovered
-    // DirectSound per-channel volume curve.
-    constexpr float provisional_mix_gain = 0.02F;
+    // Provisional listening level: the earlier 0.02 trim was too quiet in
+    // interactive use. This is not the recovered DirectSound volume curve.
+    constexpr float provisional_mix_gain = 0.10F;
     std::array<std::optional<audio::AudioClip>, 10U> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
