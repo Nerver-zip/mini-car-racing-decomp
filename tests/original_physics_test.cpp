@@ -458,6 +458,15 @@ void test_airborne_landing_on_flat_plane() {
     state.contact_state = GroundContactState::airborne;
     state.airborne_flag = 1U;
 
+    // RVA 0x92d7 computes slip before the grounded-only friction gate at
+    // 0x934a. Airborne updates retain a measured lateral slip for audio.
+    auto airborne_slip = state;
+    airborne_slip.vel_x = 1.0;
+    airborne_slip.grip_state = 0U;
+    assert(step_original_vehicle(airborne_slip, {0.0F, 0.0F, 0U}, params, world));
+    assert(airborne_slip.contact_state == GroundContactState::airborne);
+    assert(airborne_slip.slip_ratio > 0.0F);
+
     bool stayed_airborne_initially = false;
     bool landed = false;
     for (int i = 0; i < 240; ++i) {

@@ -1255,7 +1255,7 @@
     "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Course-3 model-7 engine and skid queue activity, frequency and volume match 1134 original snapshots; other loop channels and audible mixing are not verified.",
+   "fidelity_scope": "Course-3 model-7 and course-4 model-2 engine and skid queue activity, frequency and volume match 1134 and 1398 original snapshots respectively; other loop channels and audible mixing remain unverified.",
    "id": "fn_0040c280",
    "implementation": "partial",
    "known_divergences": [],

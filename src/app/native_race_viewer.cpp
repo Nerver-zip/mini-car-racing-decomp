@@ -1860,7 +1860,7 @@ int run(const Options& options) {
     std::ofstream loop_log;
     if (const char* path = std::getenv("MCR_AUDIO_LOOP_LOG"); path && *path) {
         loop_log.open(path);
-        if (loop_log) loop_log << "tick,engine_active,engine_hz,engine_volume,skid_active,skid_volume\n";
+        if (loop_log) loop_log << "tick,engine_active,engine_hz,engine_volume,skid_active,skid_volume,slip,grounded\n";
         else std::cerr << "could not open audio loop log\n";
     }
     const auto update_audio_loops = [&](const simulation::OriginalVehicleState& state,
@@ -1875,7 +1875,8 @@ int run(const Options& options) {
         if (loop_log) loop_log << (state.tick ? state.tick - 1U : 0U) << ','
             << output.engine_active << ',' << output.engine_frequency << ','
             << static_cast<unsigned>(output.engine_volume) << ',' << output.skid_active << ','
-            << static_cast<unsigned>(output.skid_volume) << '\n';
+            << static_cast<unsigned>(output.skid_volume) << ',' << state.slip_ratio << ','
+            << (state.contact_state != simulation::GroundContactState::airborne) << '\n';
         if (!sound_backend || !sound_backend->available()) return;
         const std::array<bool, 2U> active{output.engine_active, output.skid_active};
         const std::array<float, 2U> gain{

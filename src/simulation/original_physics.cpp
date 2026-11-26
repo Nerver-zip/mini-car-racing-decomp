@@ -1159,6 +1159,7 @@ bool step_original_vehicle(
     state.speed_negative = false;
 
     double lat_threshold = 0.0;
+    const bool recovering_before_step = state.recovery_timer > 0;
     if (state.recovery_timer > 0) {
         --state.recovery_timer;
         state.grip_state = 0U;
@@ -1464,11 +1465,17 @@ bool step_original_vehicle(
         state.vel_x += dv_drive * state.forward_x;
         state.vel_y += dv_drive * state.forward_y;
 
-        if (state.contact_state != GroundContactState::airborne) {
+        {
             const double lat_nx = -state.forward_y;
             const double lat_ny = state.forward_x;
             const double v_lat = lat_nx * state.vel_x + lat_ny * state.vel_y;
-            const double max_lat_dv = (lat_threshold / 5.0) * kInvDiv;
+            // 0x4092bd reads +0x860, written at 0x4087f8/0x408819/
+            // 0x408871. In the ordinary airborne case that field still
+            // uses surface traction, unlike the native grip approximation.
+            const double slip_threshold = (recovering_before_step || state.spin_active)
+                ? lat_threshold
+                : params.max_lat_accel * static_cast<double>(surface.traction_factor);
+            const double max_lat_dv = (slip_threshold / 5.0) * kInvDiv;
             // FUN_00408590 0x4092d7..0x4092f9: +0xa00 (slip_ratio) is fabs(ratio)
             // while +0xb88 (lat_accel) keeps the signed ratio divided by 4.0.
             const double signed_slip =
@@ -1476,17 +1483,20 @@ bool step_original_vehicle(
             state.slip_ratio = static_cast<float>(std::abs(signed_slip));
             state.lat_accel = static_cast<float>(signed_slip / 4.0);
 
-            if (std::abs(v_lat) < max_lat_dv) {
-                state.grip_state = 1U;
+            if (state.contact_state != GroundContactState::airborne) {
+                // Preserve the established native friction response while
+                // its surface-scaled threshold is independently investigated.
+                const double friction_limit = (lat_threshold / 5.0) * kInvDiv;
+                if (std::abs(v_lat) < friction_limit) {
+                    state.grip_state = 1U;
+                }
+                double dv_friction = std::min(std::abs(v_lat), friction_limit);
+                if (v_lat > 0.0) {
+                    dv_friction = -dv_friction;
+                }
+                state.vel_x += dv_friction * lat_nx;
+                state.vel_y += dv_friction * lat_ny;
             }
-            double dv_friction = std::min(std::abs(v_lat), max_lat_dv);
-            if (v_lat > 0.0) {
-                dv_friction = -dv_friction;
-            }
-            state.vel_x += dv_friction * lat_nx;
-            state.vel_y += dv_friction * lat_ny;
-        } else {
-            state.slip_ratio = 0.0F;
         }
 
         state.pos_x += (state.vel_x * dt_scale) * kInvDiv;

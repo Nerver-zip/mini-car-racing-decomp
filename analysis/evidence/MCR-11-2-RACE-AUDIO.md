@@ -83,7 +83,7 @@ does not establish gain, pan, playback duration or mixed-output fidelity.
 | Glue | `0x40fda1..0x40fdd0`, descriptor 7; course-23 tick 378 | `0x19d` observed enqueue | 413 by the static event-to-resource path | One-shot | **Verified event timing** on the captured route; native playback parameters are approximate. |
 | Oil | `0x40fd60..0x40fd9c`, descriptor 6; course-23 tick 155 | `0x19b` observed enqueue | 411 by the static event-to-resource path | One-shot | **Verified event timing** on one captured route; native playback parameters are approximate. |
 | Spin | `0x4100ba..0x4100f5`, descriptor 12 | `0x19b` static | 411 by the static event-to-resource path | One-shot | **Inferred mapping** from the descriptor and handler; no spin event trace yet. |
-| Booster | `FUN_0040e480` (`0x40e480..0x40e542`) contains no enqueue call; other callers not exhausted | Unresolved | Unresolved | Unresolved | **Unimplemented**; no sound is guessed. |
+| Booster | `FUN_0040e480` (`0x40e480..0x40e542`); course-4 `audio_c4_booster` trace | No separate enqueue observed during push ticks 704–852 | Engine loop 370 | Persistent engine loop | **Bounded queue evidence:** engine parameters match for 1,398 ticks; a separate booster one-shot is not established. |
 | Countdown/green | `FUN_00420fb0`; course-0 ticks 119/239/359 | `0x168` / `0x169` observed enqueue | 360 / 361 by the static event-to-resource path | One-shot | **Verified event timing** against original/native logs, including the destruction route. |
 | Finish / new record | `FUN_00421320` compares profile best ticks against total race ticks; one-lap queue trace | `0x1a6` (422) observed for a new record; `0x16b` (363) static on the other branch | 422 and 363 by the static event-to-resource path | One-shot requests | **Partially implemented**; the first captured request matches tick 3230; subsequent timing differs because the native RNG stream is private. |
 | Respawn | Course-0 destruction/respawn queue trace | No separate ID observed in this route | Unresolved | Unresolved | **Unimplemented**; the one route does not establish that other respawn cases are silent. |
@@ -267,3 +267,24 @@ MCR_AUDIO=0 MCR_AUDIO_EVENT_LOG=/tmp/mcr-audio-oil.csv \
   --original-drive-replay analysis/raw/qa-harness/audio-c23-oil/original_replay.mcrtrace \
   --size 640 460
 ```
+
+### Course-4 booster trace
+
+The tracked `audio_c4_booster` scenario completed 1,398 simulation ticks.
+The telemetry reports the push counter active from tick 704 through 852.
+The 42 direct enqueue sites recorded no separate one-shot during that span;
+the only post-countdown requests were barrier event 368 at ticks 979 and 1210,
+which native reproduces exactly. This does not exclude indirect calls or
+audible effects outside the traced queue. The existing engine loop controls
+match all 1,398 captured tick snapshots, including the booster span. Initially
+skid activity differed on five landing ticks because native cleared slip
+during flight. The original stores slip at `0x4092d7..0x4092e9` before
+the grounded-only friction gate at `0x40934a..0x409350`. The denominator
+uses `+0x860`, set by `0x4087f8`, `0x408819` or `0x408871` according to
+recovery, spin and surface traction. Reconstructing the airborne slip and
+its denominator yields matching skid active state across all 1,398 ticks;
+all 672 jointly active skid volume and frequency samples match. The native
+friction response retains its prior surface/airborne threshold and is not
+claimed equivalent by this audio comparison. Reports are retained under ignored
+`analysis/raw/qa-harness/audio-c4-booster-native/`. This is queue-state
+evidence, not proof of audible equivalence.
