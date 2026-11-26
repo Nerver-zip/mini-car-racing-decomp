@@ -1197,7 +1197,7 @@
    ],
    "verification": "partial",
    "unresolved": [
-    "Event 422 is scheduled with a private RNG and diverges after the first captured request; booster and respawn mappings remain unresolved.",
+    "Event 422 is scheduled with a private RNG and diverges after the first captured request; no separate booster or respawn request was observed in the bounded captures, and other routes remain unverified.",
     "Original positional mixing, voice priority and sample-aligned audio parity remain unverified."
    ],
    "deviations": [

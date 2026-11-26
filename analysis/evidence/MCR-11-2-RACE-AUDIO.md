@@ -86,7 +86,7 @@ does not establish gain, pan, playback duration or mixed-output fidelity.
 | Booster | `FUN_0040e480` (`0x40e480..0x40e542`); course-4 `audio_c4_booster` trace | No separate enqueue observed during push ticks 704–852 | Engine loop 370 | Persistent engine loop | **Bounded queue evidence:** engine parameters match for 1,398 ticks; a separate booster one-shot is not established. |
 | Countdown/green | `FUN_00420fb0`; course-0 ticks 119/239/359 | `0x168` / `0x169` observed enqueue | 360 / 361 by the static event-to-resource path | One-shot | **Verified event timing** against original/native logs, including the destruction route. |
 | Finish / new record | `FUN_00421320` compares profile best ticks against total race ticks; one-lap queue trace | `0x1a6` (422) observed for a new record; `0x16b` (363) static on the other branch | 422 and 363 by the static event-to-resource path | One-shot requests | **Partially implemented**; the first captured request matches tick 3230; subsequent timing differs because the native RNG stream is private. |
-| Respawn | Course-0 destruction/respawn queue trace | No separate ID observed in this route | Unresolved | Unresolved | **Unimplemented**; the one route does not establish that other respawn cases are silent. |
+| Respawn | Course-0 destruction/respawn queue trace; `FUN_0040ab00` | No separate enqueue observed at tick 478 | Unresolved | Unresolved | **Bounded observation:** native queues no respawn one-shot on this route; other paths remain unverified. |
 
 ### One-lap coordinator event
 
@@ -288,3 +288,15 @@ friction response retains its prior surface/airborne threshold and is not
 claimed equivalent by this audio comparison. Reports are retained under ignored
 `analysis/raw/qa-harness/audio-c4-booster-native/`. This is queue-state
 evidence, not proof of audible equivalence.
+
+### Respawn audio boundary
+
+In the 520-tick `audio_c0_destruction` run, telemetry shows the destroyed
+driver becoming active again at tick 478, with health restored to 80. The
+42 direct enqueue hooks record no request at that tick or afterwards through
+tick 519; the prior requests are destruction at 36, countdown at 119 and
+239, and green at 359. Native records the same four requests. Static inspection
+of `FUN_0040ab00` (RVA `0xab00`, body `0x40ab00..0x40aee4`) finds no direct
+call to `FUN_00443e10`; its other calls have not been exhaustively proven
+silent. This bounds the absence of a separate enqueue on this scenario, not
+all respawn modes or audible device behavior.
