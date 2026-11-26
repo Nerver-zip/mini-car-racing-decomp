@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/audio/sound_event.hpp"
+
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
@@ -351,6 +353,7 @@ struct OriginalVehicleState {
                                  // 0x408982 and drives visual_steer at
                                  // 0x408b16)
     float ctrl_throttle{};
+    float ctrl_throttle_target{}; // +0xb78, latched before smoothing
     float lat_accel{};
     float slip_ratio{};
     float signed_speed{};
@@ -429,6 +432,17 @@ struct OriginalVehicleState {
 
     // Telemetry / diagnostics
     bool barrier_collided_this_tick{};
+    bool barrier_sound_this_tick{};
+    std::int32_t barrier_sound_cooldown{}; // +0xab8, decremented before collision
+    std::array<audio::SoundId, 8U> hazard_sounds_this_tick{};
+    std::size_t hazard_sound_count{};
+    // Visual-only collision output, separate from the verified response.
+    bool collision_spark_this_tick{};
+    std::array<float, 3U> collision_spark_position{};
+    std::int32_t collision_spark_cooldown{};
+    // Approximation: the original uses its shared process RNG, which is not
+    // yet synchronized across all native subsystems.
+    std::uint32_t collision_spark_rng{1U};
     std::uint64_t tick{};
 };
 

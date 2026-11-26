@@ -2,10 +2,12 @@
 
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/audio/sound_event.hpp"
 
 #include <array>
 #include <cstdint>
 #include <vector>
+#include <span>
 
 namespace mcr::simulation {
 
@@ -189,6 +191,9 @@ public:
     [[nodiscard]] std::uint8_t lamps() const noexcept { return lamps_for_stage(stage_); }
     [[nodiscard]] bool go_signal() const noexcept { return go_signal_; }  // +0x2b244
     [[nodiscard]] const TimeTrialDriverState& driver() const noexcept { return driver_; }
+    [[nodiscard]] std::span<const audio::SoundEvent> sound_events() const noexcept {
+        return {sound_events_.data(), sound_event_count_};
+    }
     // `+0xad3` (0x4084e1..0x408521): once the final lap has been started and
     // the lap tick counter exceeds +0x8b8/2 (60), FUN_00408470 zeroes the
     // driver's control values every tick; the car then coasts under physics.
@@ -206,6 +211,7 @@ private:
     void apply_damage(OriginalVehicleState& car, std::int32_t amount);
     void on_destroyed(OriginalVehicleState& car);
     void respawn(OriginalVehicleState& car);
+    void emit_sound(audio::SoundId id) noexcept;
 
     TimeTrialConfig config_;
     TimeTrialDriverState driver_{};
@@ -213,6 +219,8 @@ private:
     std::int32_t stage_{};
     bool lamp_flag_{};
     bool go_signal_{};
+    std::array<audio::SoundEvent, 4U> sound_events_{};
+    std::size_t sound_event_count_{};
 };
 
 } // namespace mcr::simulation

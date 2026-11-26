@@ -1,0 +1,18 @@
+#pragma once
+#include <cstdint>
+
+namespace mcr::audio {
+// IDs are the observed DAT resource keys in the original event queue.
+enum class SoundId : std::uint16_t {
+    countdown = 360,
+    green = 361,
+    destruction = 364,
+    barrier = 368,
+    oil = 411,
+    glue = 413,
+};
+struct SoundEvent {
+    SoundId id{};
+    std::uint64_t tick{};
+};
+} // namespace mcr::audio

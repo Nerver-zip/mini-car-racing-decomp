@@ -1,0 +1,62 @@
+{
+  "name": "audio_c0_crash",
+  "description": "Course-0 countdown and barrier impact with opt-in original audio queue tracing.",
+  "max_sim_ticks": 1034,
+  "course": 0,
+  "model": 2,
+  "variant": 8,
+  "allow_false_start": true,
+  "render_stride": 60,
+  "scene_dump": false,
+  "spans": [
+    {
+      "start_tick": 362,
+      "end_tick": 746,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    },
+    {
+      "start_tick": 746,
+      "end_tick": 778,
+      "keys": [
+        "up",
+        "right"
+      ],
+      "mask_hex": "0x09"
+    },
+    {
+      "start_tick": 778,
+      "end_tick": 836,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    },
+    {
+      "start_tick": 850,
+      "end_tick": 872,
+      "keys": [
+        "right"
+      ],
+      "mask_hex": "0x08"
+    },
+    {
+      "start_tick": 910,
+      "end_tick": 930,
+      "keys": [
+        "down"
+      ],
+      "mask_hex": "0x02"
+    }
+  ],
+  "capture_ticks": [
+    0,
+    360,
+    795,
+    867,
+    1033
+  ],
+  "audio_trace": true
+}

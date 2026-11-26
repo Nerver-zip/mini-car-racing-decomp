@@ -125,4 +125,28 @@ std::optional<Bm15SpriteBank> find_bm15_fire_bank(
     return std::nullopt;
 }
 
+std::optional<Bm15SpriteBank> find_bm15_spark_bank(
+    std::span<const std::byte> resource) noexcept {
+    for (std::size_t offset = 0; offset + 4U <= resource.size(); ++offset) {
+        if (std::to_integer<std::uint8_t>(resource[offset]) != 'B' ||
+            std::to_integer<std::uint8_t>(resource[offset + 1U]) != 'M' ||
+            std::to_integer<std::uint8_t>(resource[offset + 2U]) != '1' ||
+            std::to_integer<std::uint8_t>(resource[offset + 3U]) != '5') {
+            continue;
+        }
+        auto parsed = parse_bm15_sprite_bank(resource.subspan(offset));
+        if (const auto* bank = std::get_if<Bm15SpriteBank>(&parsed)) {
+            if (bank->frame_count == 10U && bank->frames.size() == 10U &&
+                bank->frames[0].width == 12U && bank->frames[0].height == 9U &&
+                bank->frames[0].x_offset == -5 && bank->frames[0].y_offset == -4 &&
+                bank->frames[1].width == 14U && bank->frames[1].height == 13U &&
+                bank->frames[1].x_offset == -6 && bank->frames[1].y_offset == -9 &&
+                bank->frames[9].width == 26U && bank->frames[9].height == 28U) {
+                return std::move(*bank);
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace mcr::formats

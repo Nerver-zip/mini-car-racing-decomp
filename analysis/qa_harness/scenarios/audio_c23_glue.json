@@ -1,0 +1,143 @@
+{
+  "name": "audio_c23_glue",
+  "description": "Retained course-23 hazard route with audio queue tracing.",
+  "max_sim_ticks": 624,
+  "course": 23,
+  "model": 2,
+  "variant": 8,
+  "allow_false_start": false,
+  "capture_ticks": [
+    0
+  ],
+  "spans": [
+    {
+      "start_tick": 0,
+      "end_tick": 24,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    },
+    {
+      "start_tick": 24,
+      "end_tick": 48,
+      "keys": [
+        "up",
+        "left"
+      ],
+      "mask_hex": "0x05"
+    },
+    {
+      "start_tick": 48,
+      "end_tick": 66,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    },
+    {
+      "start_tick": 66,
+      "end_tick": 72,
+      "keys": [
+        "up",
+        "left"
+      ],
+      "mask_hex": "0x05"
+    },
+    {
+      "start_tick": 72,
+      "end_tick": 84,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    },
+    {
+      "start_tick": 84,
+      "end_tick": 90,
+      "keys": [
+        "up",
+        "left"
+      ],
+      "mask_hex": "0x05"
+    },
+    {
+      "start_tick": 90,
+      "end_tick": 216,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    },
+    {
+      "start_tick": 216,
+      "end_tick": 228,
+      "keys": [
+        "up",
+        "left"
+      ],
+      "mask_hex": "0x05"
+    },
+    {
+      "start_tick": 228,
+      "end_tick": 270,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    },
+    {
+      "start_tick": 270,
+      "end_tick": 276,
+      "keys": [
+        "up",
+        "right"
+      ],
+      "mask_hex": "0x09"
+    },
+    {
+      "start_tick": 276,
+      "end_tick": 336,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    },
+    {
+      "start_tick": 336,
+      "end_tick": 342,
+      "keys": [
+        "up",
+        "right"
+      ],
+      "mask_hex": "0x09"
+    },
+    {
+      "start_tick": 342,
+      "end_tick": 378,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    },
+    {
+      "start_tick": 378,
+      "end_tick": 384,
+      "keys": [
+        "up",
+        "left"
+      ],
+      "mask_hex": "0x05"
+    },
+    {
+      "start_tick": 384,
+      "end_tick": 624,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    }
+  ],
+  "audio_trace": true,
+  "render_stride": 60
+}

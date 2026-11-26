@@ -438,6 +438,7 @@ def _run_viewer_cmd(
             cmd.extend(["--drive-capture-at", str(tick), str(cap_path)])
 
     env = dict(os.environ)
+    env.setdefault("MCR_AUDIO", "0")
     env.setdefault("SDL_VIDEODRIVER", "offscreen")
     env.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
     res = subprocess.run(

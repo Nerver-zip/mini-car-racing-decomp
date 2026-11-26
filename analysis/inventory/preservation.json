@@ -1231,30 +1231,35 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000c150",
    "entry_va": "0x0040c150",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-10-START-GRID-QA.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Initializes persistent vehicle audio records; updates engine, skid and other loops from driver state.",
    "id": "fn_0040c150",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040c150",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000c280",
    "entry_va": "0x0040c280",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Course-3 model-7 engine and skid queue activity, frequency and volume match 1134 original snapshots; other loop channels and audible mixing are not verified.",
    "id": "fn_0040c280",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040c280",
    "primary_category": "game_logic"
   },
@@ -1421,11 +1426,12 @@
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
     "src/app/native_original_drive_loop.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Post-green respawn matches a 420-tick window of the 720-tick course-0 capture; explosion renderer and sounds remain open.",
+   "fidelity_scope": "Post-green respawn matches a 420-tick course-0 window; destruction sound request matches tick 36 in the false-start capture. Explosion rendering and audio playback fidelity remain open.",
    "id": "fn_0040d380",
    "implementation": "partial",
    "known_divergences": [],
@@ -1581,16 +1587,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000eb50",
    "entry_va": "0x0040eb50",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-10-START-GRID-QA.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Updates per-driver counters and timers; switch state -1 with parameter 2 queues sound key `0x1a6` at `0x40ebed`.",
    "id": "fn_0040eb50",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040eb50",
    "primary_category": "game_logic"
   },
@@ -3646,16 +3654,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00021320",
    "entry_va": "0x00421320",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-10-START-GRID-QA.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`).",
    "id": "fn_00421320",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00421320",
    "primary_category": "game_logic"
   },

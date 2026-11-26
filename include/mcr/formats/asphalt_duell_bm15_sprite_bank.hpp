@@ -67,4 +67,8 @@ using Bm15SpriteBankParseResult =
 [[nodiscard]] std::optional<Bm15SpriteBank> find_bm15_fire_bank(
     std::span<const std::byte> resource) noexcept;
 
+// The ten-frame collision animation observed in resource 357 at tick 795.
+[[nodiscard]] std::optional<Bm15SpriteBank> find_bm15_spark_bank(
+    std::span<const std::byte> resource) noexcept;
+
 } // namespace mcr::formats

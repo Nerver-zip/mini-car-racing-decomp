@@ -83,6 +83,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [formats/README.md](../formats/README.md) | Format overview. |
 | [formats/DATFILE.md](../formats/DATFILE.md) | `datfile.dat` index specification. |
+| [formats/ASPHALT-DUELL-AUDIO.md](../formats/ASPHALT-DUELL-AUDIO.md) | DirectSound PCM formats and native decoder boundary. |
 | [formats/RESOURCE139.md](../formats/RESOURCE139.md) | Resource 139 structure. |
 | [formats/ASPHALT-DUELL-HUD-SPRITE.md](../formats/ASPHALT-DUELL-HUD-SPRITE.md) | Race-HUD digit/word sprites (DAT resources 198..225). |
 | [formats/ASPHALT-DUELL-SYSTEM-FONT.md](../formats/ASPHALT-DUELL-SYSTEM-FONT.md) | System bitmap font resources (GDATA CGSYSTEMFONT6/8). |
@@ -147,6 +148,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md) | Drift inclination (aligned `pitch`/`roll`, `FUN_0040b9c0` body lean, Branch B signed `lat_accel`), `0x45c61c` wheel-anchor/skid recenter fix, `FUN_0040b460` 72-tick off-road dust, and `FUN_0043a7d0`/`FUN_0043a090`/`0x46484c` smoke/dust ribbon compositor. |
 | [analysis/evidence/MCR-10-C21-DISAPPEARANCE.md](../analysis/evidence/MCR-10-C21-DISAPPEARANCE.md) | Course-21 rear-view partial-car disappearance: aligned yellow-mask counts and bounding boxes proving the original does the same, official compare MATCH numbers, the surface/layer trigger at original tick 3244, and the batch-end versus trimmed exact-tick capture artifact. |
 | [analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md) | Post-HUD 640x480 capture hook, recovered Time Trial HUD layout/dataflow, corrected HUD sprite and minimap decoding, status strip/health bar, countdown lamp stages, hidden-vehicle arrow and the full-frame comparison script. |
+| [analysis/evidence/MCR-11-2-COLLISION-SPARK.md](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md) | Course-0 spark investigation and collision audio lead. |
+| [analysis/evidence/MCR-11-2-RACE-AUDIO.md](../analysis/evidence/MCR-11-2-RACE-AUDIO.md) | Race-audio tracing, format evidence and mapping status. |
 | [analysis/evidence/MCR-10-VOLCANIC-SURFACE.md](../analysis/evidence/MCR-10-VOLCANIC-SURFACE.md) | Theme-9 volcanic off-road rule recovered from `FUN_00408590` `0x408883..0x40897c` (`FUN_0040d190` lava hop, `FUN_0040ef00` health damage, velocity-derived timer/kick), the correction of the `surface_layer`/`surface_index` premise, and the course-27 compare match. |
 | [docs/MCR-10-VOLCANIC-AND-C21-REPORT.md](MCR-10-VOLCANIC-AND-C21-REPORT.md) | Status report for the volcanic/course-21 goal: per-item Verified/Blocked classification, commands, measured peaks, limitations and next step. |
 | [analysis/evidence/MCR-10-START-GRID-COMPARISON.md](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md) | Automated original-vs-native start-grid pixel comparison across all 35 courses, 8 models, and 7 start directions (44 retained in-race pairs). |

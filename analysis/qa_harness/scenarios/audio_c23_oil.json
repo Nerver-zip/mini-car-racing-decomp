@@ -1,0 +1,33 @@
+{
+  "name": "audio_c23_oil",
+  "description": "Retained course-23 hazard route with audio queue tracing.",
+  "max_sim_ticks": 240,
+  "course": 23,
+  "model": 2,
+  "variant": 8,
+  "allow_false_start": false,
+  "capture_ticks": [
+    0
+  ],
+  "spans": [
+    {
+      "start_tick": 0,
+      "end_tick": 240,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    },
+    {
+      "start_tick": 54,
+      "end_tick": 76,
+      "keys": [
+        "up",
+        "left"
+      ],
+      "mask_hex": "0x05"
+    }
+  ],
+  "audio_trace": true,
+  "render_stride": 60
+}

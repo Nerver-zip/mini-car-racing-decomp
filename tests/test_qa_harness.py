@@ -311,6 +311,12 @@ class QaHarnessTest(unittest.TestCase):
             self.assertIn("MODE=batch", text)
             self.assertIn("MAX_SIM_TICKS=360", text)
             self.assertIn("KEY=120:240:0x05", text)
+            self.assertNotIn("AUDIO_TRACE=1", text)
+
+            audio_fixture = pathlib.Path(__file__).resolve().parents[1] / "analysis/qa_harness/scenarios/audio_c0_crash.json"
+            audio_scenario = resolve_scenario(str(audio_fixture))
+            write_shim_config(cfg, audio_scenario, mode="batch")
+            self.assertIn("AUDIO_TRACE=1", cfg.read_text(encoding="utf-8"))
 
         trace = scenario_to_mcrtrace(sc)
         self.assertIn("STEP,0.0083333333333333332,360", trace)

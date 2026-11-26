@@ -47,6 +47,7 @@ TimeTrialSession::TimeTrialSession(TimeTrialConfig config)
 }
 
 bool TimeTrialSession::begin_tick() noexcept {
+    sound_event_count_ = 0;
     ++timer_;  // 0x4201bc: [+0x41074]++
     // 0x4201c9..0x4201e1: zero-control loop only for [+0x16d8] == 2.
     return config_.lock_controls_during_countdown && stage_ >= 0 &&
@@ -182,6 +183,7 @@ void TimeTrialSession::on_destroyed(OriginalVehicleState& car) {
     car.ctrl_steer = 0.0F;
     car.ctrl_throttle = 0.0F;
     ++driver_.destroyed_count;
+    emit_sound(audio::SoundId::destruction);
     driver_.explosion_age = 0;
     driver_.has_respawn_pose = false;
     driver_.last_hud_event = kHudEventDestroyed;
@@ -244,9 +246,9 @@ void TimeTrialSession::update_countdown(OriginalVehicleState& car) {
            timer_ > kCountdownStageThresholds[static_cast<std::size_t>(stage_)]) {
         const std::int32_t old_stage = stage_++;
         switch (old_stage) {
-        case 0: lamp_flag_ = true; break;
-        case 1: lamp_flag_ = false; break;
-        case 2: lamp_flag_ = false; go_signal_ = true; break;  // sound 0x169
+        case 0: lamp_flag_ = true; emit_sound(audio::SoundId::countdown); break;
+        case 1: lamp_flag_ = false; emit_sound(audio::SoundId::countdown); break;
+        case 2: lamp_flag_ = false; go_signal_ = true; emit_sound(audio::SoundId::green); break;
         default: break;
         }
     }
@@ -270,6 +272,12 @@ void TimeTrialSession::update_countdown(OriginalVehicleState& car) {
         driver_.lap_ticks = 0;    // +0xadc
     }
     if (stage_ == 5) stage_ = -1;  // 0x421154
+}
+
+void TimeTrialSession::emit_sound(audio::SoundId id) noexcept {
+    if (sound_event_count_ < sound_events_.size()) {
+        sound_events_[sound_event_count_++] = {id, timer_ > 1 ? static_cast<std::uint64_t>(timer_ - 2) : 0U};
+    }
 }
 
 } // namespace mcr::simulation

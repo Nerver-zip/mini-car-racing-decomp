@@ -51,10 +51,41 @@ TRACE_MCR09_DYNAMICS="${MCR09_DYNAMICS_TRACE:-0}"
 [[ "$TRACE_MCR09_DYNAMICS" == 0 || "$TRACE_MCR09_DYNAMICS" == 1 ]] || fail 'MCR09_DYNAMICS_TRACE must be 0 or 1'
 INPUT_MCR09_SEQUENCE="${MCR09_INPUT_SEQUENCE:-0}"
 [[ "$INPUT_MCR09_SEQUENCE" == 0 || "$INPUT_MCR09_SEQUENCE" == 1 ]] || fail 'MCR09_INPUT_SEQUENCE must be 0 or 1'
+AUDIO_RUNTIME_DIR="${MCR03_AUDIO_RUNTIME_DIR:-}"
+WINE_DEBUG_CHANNELS="${MCR03_WINEDEBUG:--all}"
+[[ "$WINE_DEBUG_CHANNELS" =~ ^[-+][A-Za-z0-9_,+-]+$ ]] || fail 'MCR03_WINEDEBUG must be a comma-separated Wine debug channel list'
 
 for command_name in bwrap env findmnt flock python3 rg sha256sum strace timeout wine wineboot wineserver winepath; do
   command -v "$command_name" >/dev/null 2>&1 || fail "required command not found: $command_name"
 done
+
+if [[ -n "$AUDIO_RUNTIME_DIR" ]]; then
+  AUDIO_RUNTIME_DIR="$(readlink -m -- "$AUDIO_RUNTIME_DIR")"
+  case "$AUDIO_RUNTIME_DIR" in
+    "$REPO_ROOT"/analysis/raw/qa-harness/*) ;;
+    *) fail 'MCR03_AUDIO_RUNTIME_DIR must be under ignored analysis/raw/qa-harness' ;;
+  esac
+  [[ -d "$AUDIO_RUNTIME_DIR" && -S "$AUDIO_RUNTIME_DIR/pipewire-0" && \
+     -S "$AUDIO_RUNTIME_DIR/pulse/native" && \
+     -f "$AUDIO_RUNTIME_DIR/.mcr-private-null-sink" ]] || \
+    fail 'MCR03_AUDIO_RUNTIME_DIR is not a marked private PipeWire runtime'
+  [[ "$(stat -c '%u' -- "$AUDIO_RUNTIME_DIR")" == "$(id -u)" && \
+     "$(stat -c '%a' -- "$AUDIO_RUNTIME_DIR")" == 700 ]] || \
+    fail 'private audio runtime must be owned by the current user with mode 700'
+  command -v pactl >/dev/null 2>&1 || fail 'pactl is required to verify the private null sink'
+  private_pulse="unix:$AUDIO_RUNTIME_DIR/pulse/native"
+  private_default_sink="$(PULSE_SERVER="$private_pulse" pactl get-default-sink 2>/dev/null)" || \
+    fail 'could not query the private PulseAudio-compatible server'
+  [[ "$private_default_sink" == mcr_null ]] || \
+    fail 'private audio server default sink must be mcr_null'
+  if PULSE_SERVER="$private_pulse" pactl list short sinks | \
+      awk -F '\t' '$2 != "mcr_null" && $2 != "auto_null" { found=1 } END { exit !found }'; then
+    fail 'private audio server exposes a sink other than its null sinks'
+  fi
+  PULSE_SERVER="$private_pulse" pactl list short sources | \
+    awk -F '\t' '$2 == "mcr_null.monitor" { found=1 } END { exit !found }' || \
+    fail 'private audio server has no mcr_null.monitor capture source'
+fi
 
 DISPLAY_MODE=headless
 SMOKE_ONLY=0
@@ -563,6 +594,14 @@ ln -sfn "$CD_VIEW" "$WINE_PREFIX/dosdevices/y:"
 
 QA_BWRAP_ARGS=()
 QA_ENV_ARGS=()
+AUDIO_BWRAP_ARGS=()
+AUDIO_ENV_ARGS=()
+if [[ -n "$AUDIO_RUNTIME_DIR" ]]; then
+  mkdir -p "$RUN_DIR/tmp/audio-runtime"
+  AUDIO_BWRAP_ARGS=(--bind "$AUDIO_RUNTIME_DIR" /tmp/audio-runtime)
+  AUDIO_ENV_ARGS=(--setenv PIPEWIRE_RUNTIME_DIR /tmp/audio-runtime
+                  --setenv PULSE_SERVER unix:/tmp/audio-runtime/pulse/native)
+fi
 
 run_isolated() {
   bwrap \
@@ -578,11 +617,12 @@ run_isolated() {
     --bind "$RUN_DIR" "$RUN_DIR" \
     "${QA_BWRAP_ARGS[@]}" \
     "${X11_BIND_ARGS[@]}" \
+    "${AUDIO_BWRAP_ARGS[@]}" \
     --ro-bind "$CD_ROOT" "$CD_VIEW" \
     --chdir "$CD_VIEW" \
     --setenv WINEPREFIX "$WINE_PREFIX" \
     --setenv MCR03_RUN_DIR "$RUN_DIR" \
-    --setenv WINEDEBUG -all \
+    --setenv WINEDEBUG "$WINE_DEBUG_CHANNELS" \
     --setenv HOME "$RUN_DIR/home" \
     --setenv XDG_DATA_HOME "$RUN_DIR/xdg-data" \
     --setenv XDG_CONFIG_HOME "$RUN_DIR/xdg-config" \
@@ -598,6 +638,7 @@ run_isolated() {
     --setenv MCR09_DYNAMICS_TRACE "$TRACE_MCR09_DYNAMICS" \
     --setenv MCR09_INPUT_SEQUENCE "$INPUT_MCR09_SEQUENCE" \
     "${QA_ENV_ARGS[@]}" \
+    "${AUDIO_ENV_ARGS[@]}" \
     "$@"
 }
 

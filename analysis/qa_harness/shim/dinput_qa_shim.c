@@ -162,6 +162,7 @@ typedef char* LPSTR;
 #define TARGET_FLAT_FACE     0x004148E0U
 /* FUN_00401120: type-1 run-coded sprite blitter. */
 #define TARGET_SPRITE_BLIT   0x00401120U
+#define TARGET_AUDIO_ENQUEUE 0x00443E10U
 #ifndef FILE_APPEND_DATA
 #define FILE_APPEND_DATA     0x0004U
 #endif
@@ -432,6 +433,7 @@ static uint32_t g_step_rec_sim_tick = 0xFFFFFFFFU;
 static uint32_t g_dumped_hud = 0U;
 /* Research-only destruction scene/atlas dump (SCENE_DUMP=1 in config.txt). */
 static uint32_t g_scene_dump = 0U;
+static uint32_t g_audio_trace = 0U;
 static int      g_step_frozen = 0;
 static uint8_t  g_step_active_mask = 0U;
 
@@ -706,6 +708,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_allow_false_start = parse_u32(val, 0);
     } else if (c_streq(key, "SCENE_DUMP")) {
         g_scene_dump = parse_u32(val, 0);
+    } else if (c_streq(key, "AUDIO_TRACE")) {
+        g_audio_trace = parse_u32(val, 0);
     } else if (c_streq(key, "CAPTURE")) {
         if (g_num_capture_ticks < MAX_CAPTURE_TICKS) {
             g_capture_ticks[g_num_capture_ticks++] = parse_u32(val, 0);
@@ -1159,6 +1163,43 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                                                     counts, flag);
 }
 
+/* Log queue requests, not sound output: the manager may be disabled or later
+ * reject/steal the voice. Coordinates are logged as their raw float bits. */
+static int32_t __fastcall hook_audio_enqueue(void* queue, uint32_t unused_edx,
+                                            int32_t sound_id, uint32_t x_bits,
+                                            uint32_t y_bits) {
+    typedef int32_t (__fastcall *enqueue_fn)(void*, uint32_t, int32_t,
+                                             uint32_t, uint32_t);
+    const uint32_t caller = (uint32_t)(uintptr_t)__builtin_return_address(0) - 5U;
+    const int32_t result = ((enqueue_fn)(uintptr_t)TARGET_AUDIO_ENQUEUE)(
+        queue, unused_edx, sound_id, x_bits, y_bits);
+    if (g_audio_trace && g_in_race) {
+        char line[192];
+        char* p = append_str(line, "tick=");
+        p = append_u32(p, g_sim_ticks);
+        p = append_str(p, " call=");
+        p = append_hex32(p, caller);
+        p = append_str(p, " id=");
+        p = append_i32(p, sound_id);
+        p = append_str(p, " result=");
+        p = append_i32(p, result);
+        p = append_str(p, " x=");
+        p = append_hex32(p, x_bits);
+        p = append_str(p, " y=");
+        p = append_hex32(p, y_bits);
+        *p++ = '\n';
+        HANDLE f = CreateFileA(QA_IO_DIR "\\audio_events.txt", FILE_APPEND_DATA,
+                               FILE_SHARE_READ, 0, OPEN_ALWAYS,
+                               FILE_ATTRIBUTE_NORMAL, 0);
+        if (f != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(f, line, (DWORD)(p - line), &written, 0);
+            CloseHandle(f);
+        }
+    }
+    return result;
+}
+
 typedef struct HookSite {
     const char* name;
     uint32_t    call_va;
@@ -1167,6 +1208,48 @@ typedef struct HookSite {
 } HookSite;
 
 static const HookSite g_hook_sites[] = {
+    { "audio_409da7", 0x00409DA7U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40b12e", 0x0040B12EU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40b21d", 0x0040B21DU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40b2d5", 0x0040B2D5U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40b43a", 0x0040B43AU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40cca2", 0x0040CCA2U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40cd58", 0x0040CD58U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40d3d5", 0x0040D3D5U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40e43e", 0x0040E43EU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40e651", 0x0040E651U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40ebed", 0x0040EBEDU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40ef4c", 0x0040EF4CU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40f8f0", 0x0040F8F0U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40fedc", 0x0040FEDCU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_40ff7f", 0x0040FF7FU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_4100f5", 0x004100F5U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_4101ef", 0x004101EFU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_4117ab", 0x004117ABU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_4126d4", 0x004126D4U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_412960", 0x00412960U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_41d646", 0x0041D646U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_41d863", 0x0041D863U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_420905", 0x00420905U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_42097e", 0x0042097EU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_420ce6", 0x00420CE6U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_420d66", 0x00420D66U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_420dec", 0x00420DECU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_420e19", 0x00420E19U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_421032", 0x00421032U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_4210a9", 0x004210A9U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_4213c1", 0x004213C1U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_423047", 0x00423047U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_436e3f", 0x00436E3FU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_4473f5", 0x004473F5U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_447a0a", 0x00447A0AU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_449755", 0x00449755U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_44b2f1", 0x0044B2F1U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_44b4a0", 0x0044B4A0U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_44b599", 0x0044B599U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_44b6c9", 0x0044B6C9U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_44b7ca", 0x0044B7CAU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "audio_44b8d6", 0x0044B8D6U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "init_step",  0x0041F103U, TARGET_LOOP_STEP,    (void*)hook_init_step },
     { "clk_init0",  0x0041F121U, TARGET_GET_CLOCK_MS, (void*)hook_clk_init },
     { "clk_init1",  0x0041F134U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
@@ -1200,6 +1283,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 1: fail-closed verification of every 5-byte call rel32 signature. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+        if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace) continue;
         const uint8_t* insn = (const uint8_t*)(uintptr_t)s->call_va;
         if (insn[0] != 0xE8U) {
             char msg[128];
@@ -1229,6 +1313,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 2: atomic per-site rel32 redirect. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+        if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace) continue;
         uint8_t* insn = (uint8_t*)(uintptr_t)s->call_va;
         DWORD old_prot = 0;
         if (!VirtualProtect((LPVOID)insn, 5U, PAGE_EXECUTE_READWRITE, &old_prot)) {
@@ -1242,7 +1327,7 @@ static int install_hooks_fail_closed(void) {
     }
 
     g_hooks_installed = 1;
-    write_log_line("INFO installed 22 verified QA hooks on canonical AsphaltDuell.exe");
+    write_log_line("INFO installed verified QA hooks on canonical AsphaltDuell.exe");
     return 1;
 }
 
@@ -1634,6 +1719,44 @@ static char __fastcall hook_loop_step(void* coord) {
     fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
     char ok = real_fn(coord);
 
+    /* Snapshot the five persistent driver audio handles after the race step.
+     * These are queue state/parameters, not proof of DirectSound playback. */
+    if (g_audio_trace && g_in_race && coord) {
+        const uint8_t* car = cptr + OFF_COORD_CAR0;
+        const uint32_t queue_address = rd_u32(car, 0xa6cU);
+        if (queue_address >= 0x10000U && queue_address < 0x7fff0000U) {
+            const uint8_t* queue = (const uint8_t*)(uintptr_t)queue_address;
+            uint32_t count = rd_u32(queue, 0x3cU);
+            if (count > 100U) count = 100U;
+            HANDLE f = CreateFileA(QA_IO_DIR "\\audio_loops.txt", FILE_APPEND_DATA,
+                                   FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) {
+                for (uint32_t slot = 0; slot < 5U; ++slot) {
+                    const uint32_t handle = rd_u32(car, 0xa70U + slot * 4U);
+                    for (uint32_t i = 0; i < count; ++i) {
+                        const uint8_t* record = queue + 0x40U + i * 0x28U;
+                        if (rd_u32(record, 0) != handle) continue;
+                        char line[192];
+                        char* p = append_str(line, "tick=");
+                        p = append_u32(p, g_sim_ticks);
+                        p = append_str(p, " slot="); p = append_u32(p, slot);
+                        p = append_str(p, " id="); p = append_u32(p, rd_u32(record, 4U));
+                        p = append_str(p, " flags="); p = append_hex32(p, rd_u32(record, 8U));
+                        p = append_str(p, " gain="); p = append_u32(p, rd_u8(record, 0x10U));
+                        p = append_str(p, " pan="); p = append_i32(p, rd_i32(record, 0x14U));
+                        p = append_str(p, " hz="); p = append_u32(p, rd_u32(record, 0x18U));
+                        p = append_str(p, " loop="); p = append_u32(p, rd_u8(record, 0x1cU));
+                        *p++ = '\n';
+                        DWORD written = 0;
+                        WriteFile(f, line, (DWORD)(p - line), &written, 0);
+                        break;
+                    }
+                }
+                CloseHandle(f);
+            }
+        }
+    }
+
     uint32_t rec_sim_tick = 0xFFFFFFFFU;
     g_pending_frame_sim_tick = 0xFFFFFFFFU;
     g_captured_this_step = 0U;
@@ -1828,6 +1951,24 @@ static void dump_scene_objects(const uint8_t* coord, uint32_t sim_tick) {
     HANDLE hf = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (hf == INVALID_HANDLE_VALUE) return;
+    /* Temporary animated billboard manager, including its slot count and the
+     * coordinator's effect lookup tables. Research-only, never media output. */
+    {
+        char tpath[96];
+        char* tp = tpath;
+        DWORD tw = 0;
+        tp = append_str(tp, QA_IO_DIR "\\scene_effects_");
+        tp = append_u32_pad6(tp, sim_tick);
+        tp = append_str(tp, ".bin");
+        *tp = '\0';
+        HANDLE tf = CreateFileA(tpath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (tf != INVALID_HANDLE_VALUE) {
+            WriteFile(tf, coord + 0x3a334U, 0x13d8U, &tw, 0);
+            WriteFile(tf, coord + 0x23100U, 0x300U, &tw, 0);
+            CloseHandle(tf);
+        }
+    }
     static char line[512];
     char* q = line;
     q = append_str(q, "tick=");

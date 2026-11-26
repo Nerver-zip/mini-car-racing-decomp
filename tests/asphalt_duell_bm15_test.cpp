@@ -77,6 +77,29 @@ std::vector<std::byte> make_synthetic_bank() {
     return bytes;
 }
 
+std::vector<std::byte> make_synthetic_spark_bank() {
+    constexpr std::array<std::array<std::uint16_t, 2>, 10> sizes{{
+        {{12, 9}}, {{14, 13}}, {{20, 18}}, {{26, 23}}, {{32, 27}},
+        {{36, 31}}, {{38, 33}}, {{40, 35}}, {{40, 36}}, {{26, 28}},
+    }};
+    std::vector<std::byte> bytes(16U + 2U);
+    write_u32(bytes, 0U, 0x35314d42U);
+    write_u16(bytes, 4U, 10U);
+    write_u16(bytes, 0x0eU, 1U);
+    for (std::size_t i = 0; i < sizes.size(); ++i) {
+        const auto offset = bytes.size();
+        const auto pixels = static_cast<std::size_t>(sizes[i][0]) * sizes[i][1];
+        bytes.resize(offset + 8U + pixels + (pixels + 1U) / 2U);
+        write_u16(bytes, offset, sizes[i][0]);
+        write_u16(bytes, offset + 2U, sizes[i][1]);
+        if (i == 0U || i == 1U) {
+            write_u16(bytes, offset + 4U, i == 0U ? 0xfffbU : 0xfffaU);
+            write_u16(bytes, offset + 6U, i == 0U ? 0xfffcU : 0xfff7U);
+        }
+    }
+    return bytes;
+}
+
 bool validate_real_dat(const char* path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) return false;
@@ -117,6 +140,10 @@ bool validate_real_dat(const char* path) {
     ok &= bank->frames[7U].width == 96U && bank->frames[7U].height == 96U;
     ok &= fnv1a(bank->frames[4U].color_indices) == 0x3f9694e1U;
     ok &= fnv1a(bank->frames[4U].alpha_nibbles) == 0x6ca2768dU;
+    const auto spark = mcr::formats::find_bm15_spark_bank(resource);
+    ok &= spark && spark->frames.size() == 10U &&
+          spark->frames[0].width == 12U && spark->frames[0].height == 9U &&
+          spark->frames[1].x_offset == -6 && spark->frames[1].y_offset == -9;
     return ok;
 }
 
@@ -130,6 +157,10 @@ int main(int argc, char** argv) {
 
     bool ok = true;
     const auto bytes = make_synthetic_bank();
+    ok &= !mcr::formats::find_bm15_spark_bank(bytes);
+    const auto synthetic_spark = make_synthetic_spark_bank();
+    const auto found_spark = mcr::formats::find_bm15_spark_bank(synthetic_spark);
+    ok &= found_spark && found_spark->frames.size() == 10U;
     const auto parsed = parse_bm15_sprite_bank(bytes);
     const auto* bank = std::get_if<Bm15SpriteBank>(&parsed);
     ok &= bank != nullptr;
