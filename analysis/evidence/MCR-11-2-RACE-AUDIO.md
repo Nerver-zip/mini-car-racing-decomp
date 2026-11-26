@@ -41,7 +41,8 @@ not yet captured.
 An opt-in `audio_trace` scenario setting patches the 42 direct call sites of
 `FUN_00443e10` only after verifying their pinned call targets. The wrapper
 calls the original routine and logs simulation tick, call site, event ID,
-returned handle and coordinate bits under ignored `qa-io/audio_events.txt`.
+returned handle, coordinate bits and RNG state at enqueue under ignored
+`qa-io/audio_events.txt`.
 This traces enqueue requests, not buffer creation, playback or a DAT mapping;
 there is no claim that queued events were audible. The headless runner uses
 its isolated display and private `/dev`; no host audio sink is used.
@@ -84,7 +85,7 @@ does not establish gain, pan, playback duration or mixed-output fidelity.
 | Spin | `0x4100ba..0x4100f5`, descriptor 12 | `0x19b` static | 411 by the static event-to-resource path | One-shot | **Inferred mapping** from the descriptor and handler; no spin event trace yet. |
 | Booster | `FUN_0040e480` (`0x40e480..0x40e542`) contains no enqueue call; other callers not exhausted | Unresolved | Unresolved | Unresolved | **Unimplemented**; no sound is guessed. |
 | Countdown/green | `FUN_00420fb0`; course-0 ticks 119/239/359 | `0x168` / `0x169` observed enqueue | 360 / 361 by the static event-to-resource path | One-shot | **Verified event timing** against original/native logs, including the destruction route. |
-| Finish / new record | `FUN_00421320` compares profile best ticks against total race ticks; one-lap queue trace | `0x1a6` (422) observed for a new record; `0x16b` (363) static on the other branch | 422 and 363 by the static event-to-resource path | One-shot requests | **Unimplemented**; four new-record requests are observed, while profile and shared RNG integration remain open. |
+| Finish / new record | `FUN_00421320` compares profile best ticks against total race ticks; one-lap queue trace | `0x1a6` (422) observed for a new record; `0x16b` (363) static on the other branch | 422 and 363 by the static event-to-resource path | One-shot requests | **Partially implemented**; the first captured request matches tick 3230; subsequent timing differs because the native RNG stream is private. |
 | Respawn | Course-0 destruction/respawn queue trace | No separate ID observed in this route | Unresolved | Unresolved | **Unimplemented**; the one route does not establish that other respawn cases are silent. |
 
 ### One-lap coordinator event
@@ -130,10 +131,21 @@ transition takes nine RNG advances from the preceding tick state; the final
 state yields 168, but the per-tick snapshots alone do not identify which call
 used each draw. The observed gaps 71, 41 and 65 ticks are consistent with the
 original signed integer interval calculation applied to 24886, 168 and
-19706, respectively, including the strict greater-than tick gate. Attribution
-of the second draw remains inferred until call order is captured. The profile input and shared RNG schedule
-therefore remain to be integrated and compared before implementing this
-sequence as a faithful record celebration.
+19706, respectively, including the strict greater-than tick gate. A fresh isolated `audio_c0_lap_finish` run captured the RNG at enqueue:
+`0xe136f521`, `0x00a8d61e`, `0xccfa3c7d`, `0xc6c01d4c` at ticks
+3230, 3301, 3342, 3407 respectively. These yield 24886, 168, 19706 and
+18112, confirming the second draw at the enqueue boundary. The nine
+advances within tick 3301 still do not identify the other consumers. Emulating
+the signed multiply and shifts at `0x420d11..0x420d4e` for all 32,768
+possible return values gives the exact deadline offset
+`40 + ((random * 120 / 32767) / 3)`, with integer division. The gate uses
+`deadline < current_tick`, so the next request is one tick later than that
+offset. The viewer now passes explicit profile ticks into the session and schedules
+the finish requests. If no profile is supplied it assumes no record, which is
+not evidence of the original saved state. Its private RNG produces event 422
+at ticks 3230, 3271, 3321, 3387 and 3430 on the retained one-lap replay; the
+original emits at 3230, 3301, 3342 and 3407. The first tick matches, but the
+subsequent divergence is expected until the shared RNG schedule is recovered.
 
 Static processing does confirm that `FUN_00443170` passes channel values to
 the DirectSound buffer's `SetVolume`, `SetPan` and `SetFrequency` slots at

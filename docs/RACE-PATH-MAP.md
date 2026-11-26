@@ -246,8 +246,8 @@ needed; the QA harness frames are pre-HUD.
 `IDirectSoundBuffer` objects; `0x442d00` selects resources. The native viewer
 loads the mapped countdown, green, barrier, destruction, glue and oil sounds
 and engine/skid loops through SDL3. Bounded original queue traces match their
-native events or loop controls; event 422, other mappings and original playback
-parameters remain open. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md)
+native events or loop controls; event 422 uses a private RNG and diverges after the first captured request;
+other mappings and original playback parameters remain open. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md)
 and D-14.
 
 ## Verification evidence index

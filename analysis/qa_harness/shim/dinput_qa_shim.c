@@ -1171,6 +1171,7 @@ static int32_t __fastcall hook_audio_enqueue(void* queue, uint32_t unused_edx,
     typedef int32_t (__fastcall *enqueue_fn)(void*, uint32_t, int32_t,
                                              uint32_t, uint32_t);
     const uint32_t caller = (uint32_t)(uintptr_t)__builtin_return_address(0) - 5U;
+    const uint32_t rng_at_call = *(const uint32_t*)(uintptr_t)VA_GLOBAL_RNG_PTR;
     const int32_t result = ((enqueue_fn)(uintptr_t)TARGET_AUDIO_ENQUEUE)(
         queue, unused_edx, sound_id, x_bits, y_bits);
     if (g_audio_trace && g_in_race) {
@@ -1187,6 +1188,8 @@ static int32_t __fastcall hook_audio_enqueue(void* queue, uint32_t unused_edx,
         p = append_hex32(p, x_bits);
         p = append_str(p, " y=");
         p = append_hex32(p, y_bits);
+        p = append_str(p, " rng=");
+        p = append_hex32(p, rng_at_call);
         *p++ = '\n';
         HANDLE f = CreateFileA(QA_IO_DIR "\\audio_events.txt", FILE_APPEND_DATA,
                                FILE_SHARE_READ, 0, OPEN_ALWAYS,

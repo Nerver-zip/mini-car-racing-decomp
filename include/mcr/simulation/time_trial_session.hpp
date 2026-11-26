@@ -3,11 +3,13 @@
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/audio/sound_event.hpp"
+#include "mcr/audio/race_audio_controls.hpp"
 
 #include <array>
 #include <cstdint>
 #include <vector>
 #include <span>
+#include <optional>
 
 namespace mcr::simulation {
 
@@ -102,6 +104,9 @@ struct TimeTrialConfig {
     // `[+0x16d8] == 2`. Time Trial setup selects mode 1, so this stays false.
     bool lock_controls_during_countdown{false};
     std::int32_t max_health{80};
+    // Original profile tick value, distinct from the rounded HUD centiseconds.
+    // Missing means the viewer was not supplied a profile.
+    std::optional<std::int32_t> best_record_ticks;
     // QA/replay aid: retained traces whose first record is already green
     // (stage 3) do not carry the countdown phase. Starting the HUD shadow
     // session at green keeps `total_ticks` and the timer aligned with those
@@ -221,6 +226,9 @@ private:
     bool go_signal_{};
     std::array<audio::SoundEvent, 4U> sound_events_{};
     std::size_t sound_event_count_{};
+    audio::RecordSoundSchedule record_sound_;
+    std::uint32_t record_sound_rng_{}; // private approximation of shared original RNG
+    bool finish_sound_started_{};
 };
 
 } // namespace mcr::simulation

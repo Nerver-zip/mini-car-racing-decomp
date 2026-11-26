@@ -3660,10 +3660,10 @@
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`).",
    "id": "fn_00421320",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00421320",

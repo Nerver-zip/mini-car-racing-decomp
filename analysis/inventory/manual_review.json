@@ -1197,7 +1197,7 @@
    ],
    "verification": "partial",
    "unresolved": [
-    "Original event 422 in the one-lap trace is not implemented; booster and respawn mappings remain unresolved.",
+    "Event 422 is scheduled with a private RNG and diverges after the first captured request; booster and respawn mappings remain unresolved.",
     "Original positional mixing, voice priority and sample-aligned audio parity remain unverified."
    ],
    "deviations": [

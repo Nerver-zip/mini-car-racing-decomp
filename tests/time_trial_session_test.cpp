@@ -315,13 +315,30 @@ void test_finish_locks_controls() {
     car2.pos_x = 0.5;  tick(t, car2);  // start crossing
     car2.pos_x = 2.5;  tick(t, car2);  // checkpoint 1 -> progress 1
     CHECK(t.driver().checkpoint_progress == 1);
-    car2.pos_x = -0.5; tick(t, car2);
-    car2.pos_x = 0.5;  tick(t, car2);  // finish line with progress == required
+    car2.pos_x = -0.5; tick(t, car2); // finish on return crossing
     CHECK(t.finished());
-    for (int i = 0; i < 59; ++i) tick(t, car2);
+    CHECK(t.sound_events().empty());
+    car2.pos_x = 0.5; tick(t, car2);
+    CHECK(t.sound_events().empty());
+    tick(t, car2);
+    CHECK(t.sound_events().size() == 1U);
+    if (!t.sound_events().empty())
+        CHECK(t.sound_events()[0].id == mcr::audio::SoundId::record_celebration);
+    for (int i = 0; i < 57; ++i) tick(t, car2);
     CHECK(!t.controls_locked());
     for (int i = 0; i < 3; ++i) tick(t, car2);
     CHECK(t.controls_locked());
+    c2.best_record_ticks = 0;
+    TimeTrialSession slower(c2);
+    auto car3 = make_car(-0.5);
+    for (int i = 0; i < 360; ++i) tick(slower, car3);
+    car3.pos_x = 0.5; tick(slower, car3);
+    car3.pos_x = 2.5; tick(slower, car3);
+    car3.pos_x = -0.5; tick(slower, car3);
+    CHECK(slower.finished());
+    CHECK(slower.sound_events().size() == 1U);
+    if (!slower.sound_events().empty())
+        CHECK(slower.sound_events()[0].id == mcr::audio::SoundId::finish);
 }
 
 } // namespace

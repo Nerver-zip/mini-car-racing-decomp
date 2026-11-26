@@ -9,6 +9,26 @@
 
 int main() {
     using namespace mcr::audio;
+    RecordSoundSchedule finish;
+    assert(!finish.finish(4770, 3230, 3229));
+    assert(!finish.due(3229) && finish.due(3230));
+    assert(finish.consume(3230, 24886));
+    assert(!finish.due(3300) && finish.due(3301));
+    assert(finish.consume(3301, 168));
+    assert(!finish.due(3341) && finish.due(3342));
+    assert(finish.consume(3342, 19706));
+    assert(!finish.due(3406) && finish.due(3407));
+    assert(finish.consume(3407, 18112));
+    assert(finish.finish(3000, 3230, 4000));
+    assert(!finish.due(5000));
+    assert(!finish.finish(-1, 3230, 4000));
+    assert(!finish.consume(4000, 0) && finish.due(4001));
+    for (int i = 0; i < 10; ++i) {
+        const int tick = 4001 + i * 41;
+        assert(finish.due(tick));
+        assert(finish.consume(tick, 0));
+    }
+    assert(!finish.due(5000));
     const std::array raw{std::byte{0}, std::byte{128}, std::byte{255}};
     const auto clip = decode_original_pcm_u8(raw);
     assert(clip.sample_rate == 22050 && clip.channels == 1);

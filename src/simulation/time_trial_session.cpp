@@ -82,6 +82,19 @@ void TimeTrialSession::post_step(OriginalVehicleState& car) {
     if (driver_.laps_started < config_.laps) ++driver_.total_ticks;
     if (car.car_active) test_checkpoint_crossings();
     update_countdown(car);        // FUN_00420fb0 (0x420b97)
+    if (!finish_sound_started_ && finished()) {
+        finish_sound_started_ = true;
+        if (record_sound_.finish(config_.best_record_ticks.value_or(-1),
+                                 driver_.total_ticks, timer_ + 1))
+            emit_sound(audio::SoundId::finish);
+    } else if (record_sound_.due(timer_)) {
+        // The original uses a shared RNG. Until its complete call order is
+        // reconstructed, a private stream preserves deterministic playback.
+        record_sound_rng_ = record_sound_rng_ * 214013U + 2531011U;
+        const auto draw = static_cast<std::uint16_t>((record_sound_rng_ >> 16U) & 0x7fffU);
+        if (record_sound_.consume(timer_, draw))
+            emit_sound(audio::SoundId::record_celebration);
+    }
     driver_.hud_health = car.current_health;
     driver_.hud_max_health = car.max_health;
 }

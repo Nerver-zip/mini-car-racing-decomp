@@ -6,10 +6,12 @@ namespace mcr::audio {
 enum class SoundId : std::uint16_t {
     countdown = 360,
     green = 361,
+    finish = 363,
     destruction = 364,
     barrier = 368,
     oil = 411,
     glue = 413,
+    record_celebration = 422,
 };
 struct SoundEvent {
     SoundId id{};

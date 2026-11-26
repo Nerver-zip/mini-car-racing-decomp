@@ -142,6 +142,7 @@ struct Options {
     std::size_t time_trial_start_stage{0};  // QA: retained green-start replays
     int best_time_centis{};  // --best-time-centis (profile record, see HUD evidence)
     bool best_time_centis_set{};
+    std::optional<std::int32_t> best_record_ticks;
     std::optional<std::filesystem::path> profile_path;  // AsphaltDuell.ini
     bool legacy_drive_mode{};
     bool drive_diagnostics{};
@@ -447,11 +448,15 @@ void print_usage(std::ostream& out, const char* executable) {
             throw std::runtime_error("--drive-capture-at requires a non-empty path");
         }
     }
-    if (options.profile_path && !options.best_time_centis_set) {
+    if (options.profile_path) {
         const auto profile = read_asphalt_duell_profile(*options.profile_path);
-        if (const auto best = formats::asphalt_duell_profile_best_centis(
-                profile, options.initial_course)) {
-            options.best_time_centis = *best;
+        options.best_record_ticks = formats::asphalt_duell_profile_course_tick(
+            profile, options.initial_course);
+        if (!options.best_time_centis_set) {
+            if (const auto best = formats::asphalt_duell_profile_best_centis(
+                    profile, options.initial_course)) {
+                options.best_time_centis = *best;
+            }
         }
     }
     return options;
@@ -1806,13 +1811,13 @@ int run(const Options& options) {
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 8U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U};
+    constexpr std::array<std::size_t, 10U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U};
     // The isolated original destruction mix peaks around -35 dBFS, while the
     // first native pass clipped at full scale. This shared trim brings the
     // bounded native mix into that measured range; it is not the recovered
     // DirectSound per-channel volume curve.
     constexpr float provisional_mix_gain = 0.02F;
-    std::array<std::optional<audio::AudioClip>, 8U> sound_clips;
+    std::array<std::optional<audio::AudioClip>, 10U> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
     const bool audio_enabled = options.drive_mode && !options.no_audio &&
@@ -4273,6 +4278,7 @@ int run(const Options& options) {
                 // at green so total_ticks/running time align with the trace.
                 drive_options.time_trial->start_stage =
                     static_cast<std::int32_t>(options.time_trial_start_stage);
+                drive_options.time_trial->best_record_ticks = options.best_record_ticks;
             }
             drive_result = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),

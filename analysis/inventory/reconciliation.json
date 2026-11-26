@@ -7616,10 +7616,10 @@
      "evidence_docs": [
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
-     "implementation_status": "ANALYZED",
-     "limitations": "The compared fields are profile best ticks and driver total ticks; the captured new-record route observes four subsequent 422 requests. Shared RNG state and native integration remain unresolved. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md).",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the first new-record request in one captured route",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Profile ticks drive the comparison when supplied; a missing profile is treated as no record. Subsequent event timing diverges because the native RNG is private. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`).",
