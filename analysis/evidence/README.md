@@ -46,6 +46,10 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
 - [Frontend investigation](FRONTEND-INVESTIGATION.md): English reference
   observations, native frontend route smoke, profile effects, audio leads, and
   outstanding criteria.
+- [Frontend Time Trial finish](FRONTEND-TIME-TRIAL-FINISH.md): post-finish
+  run-out, race-again box, records and dialog composition.
+- [Frontend audio](FRONTEND-AUDIO.md): background-music question, pause and
+  finish box sounds, static call sites and private null-sink captures.
 - [Frontend intro decoder](FRONTEND-INTRO-DECODER.md): static original MSD0
   call/dataflow evidence, bounded native video/audio playback, full-entry
   decode validation, and unresolved original/native pixel parity.

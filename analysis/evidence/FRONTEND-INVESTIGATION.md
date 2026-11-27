@@ -1641,3 +1641,41 @@ each launch. Use disposable profile state for further observations.
 ## Implementation and tests
 
 None yet. No fidelity claim follows from the sampled reference images.
+
+## Template composition of the English frontend
+
+All frontend screens are now composed in software from the pinned executable's
+RT_DIALOG rectangles, English caption table and DAT art; the rules and the
+per-template status are in
+[the dialog specification](../../formats/ASPHALT-DUELL-DIALOGS.md). No Wine run
+was made; originals are the cached captures listed in
+`analysis/qa_harness/frontend_references.json`.
+
+Static evidence on SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`:
+
+- Car selector setup stores icon order bytes `4,0,3,2,8,6,5,1,7` at
+  `+0x1888` (VA `0x401b5e` onwards) and loads DAT 230/231/232. The paint path
+  from VA `0x4027a0` calls `FUN_0044f380(model, category, id)` and darkens
+  unavailable cells.
+- `FUN_00440080` draws the gauges; `FUN_0044f730` and `FUN_0044f770` return
+  front mounts and prices.
+- VA `0x41c513` selects the game-menu line: mode value 1 formats `Rank`
+  (`%d/%d. race`), otherwise `Needed`. That mode 1 is Easy is inferred from the
+  capture route.
+
+Reproduce:
+
+```bash
+python3 analysis/scripts/dump_frontend_dialogs.py <AsphaltDuell.exe> --strings
+for n in menus multiplayer single-player championship-second-car time-trial; do
+  xvfb-run -a -s "-screen 0 640x480x24" python3 \
+    analysis/scripts/mcr-frontend-scenario.py \
+    analysis/qa_harness/scenarios/frontend-parity-$n.json
+done
+python3 analysis/scripts/mcr_frontend_parity.py
+```
+
+Remaining differences are the game pointer, uncontrolled preview animation
+phases, the rotating 3D car, the setup car-texture choice of one run, and
+race-viewer state in the two Time Trial race frames.

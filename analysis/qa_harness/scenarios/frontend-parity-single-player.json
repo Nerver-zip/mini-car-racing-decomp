@@ -3,6 +3,9 @@
   "reference_language": "english",
   "initial_profile": "native default Player",
   "startup": "skip intro with Escape",
+  "expected_final_state": "unsupported_mode_notice",
+  "expected_sound_events": "not yet asserted",
+  "cleanup": "terminate native process and private Xvfb session",
   "steps": [
     {
       "action": "key",
@@ -86,21 +89,28 @@
     {
       "action": "click",
       "x": 320,
-      "y": 248,
+      "y": 190,
       "expect": "championship_options",
       "capture": "championship_options_easy"
     },
     {
       "action": "click",
       "x": 320,
-      "y": 316,
+      "y": 250,
       "expect": "championship_options",
       "capture": "championship_options_hard"
     },
     {
       "action": "click",
-      "x": 118,
-      "y": 419,
+      "x": 320,
+      "y": 220,
+      "expect": "championship_options",
+      "capture": "nav_championship_options_6"
+    },
+    {
+      "action": "click",
+      "x": 390,
+      "y": 300,
       "expect": "exit_confirmation",
       "capture": "exit_over_championship_options",
       "note": "native control position differs from the original input (original Cancel under dialog)"
@@ -114,15 +124,8 @@
     },
     {
       "action": "click",
-      "x": 320,
-      "y": 282,
-      "expect": "championship_options",
-      "capture": "nav_championship_options_6"
-    },
-    {
-      "action": "click",
-      "x": 522,
-      "y": 419,
+      "x": 245,
+      "y": 300,
       "expect": "vehicle_selector",
       "capture": "championship_vehicle_micro",
       "expect_vehicle": 0,
@@ -146,20 +149,6 @@
     },
     {
       "action": "click",
-      "x": 560,
-      "y": 432,
-      "expect": "exit_confirmation",
-      "capture": "exit_over_vehicle_selector"
-    },
-    {
-      "action": "click",
-      "x": 397,
-      "y": 299,
-      "expect": "vehicle_selector",
-      "capture": "nav_vehicle_selector_8"
-    },
-    {
-      "action": "click",
       "x": 466,
       "y": 373,
       "expect": "vehicle_selector",
@@ -173,6 +162,20 @@
       "expect": "vehicle_selector",
       "capture": "nav_vehicle_selector_10",
       "expect_vehicle": 0
+    },
+    {
+      "action": "click",
+      "x": 560,
+      "y": 432,
+      "expect": "exit_confirmation",
+      "capture": "exit_over_vehicle_selector"
+    },
+    {
+      "action": "click",
+      "x": 397,
+      "y": 299,
+      "expect": "vehicle_selector",
+      "capture": "nav_vehicle_selector_8"
     },
     {
       "action": "click",
@@ -267,8 +270,8 @@
     },
     {
       "action": "click",
-      "x": 80,
-      "y": 393,
+      "x": 445,
+      "y": 409,
       "expect": "championship_menu",
       "capture": "nav_championship_menu_16",
       "note": "native control position differs from the original input (original Cancel 454,408)"
@@ -294,8 +297,5 @@
       "expect": "unsupported_mode_notice",
       "capture": "unsupported_notice"
     }
-  ],
-  "expected_final_state": "unsupported_mode_notice",
-  "expected_sound_events": "not yet asserted",
-  "cleanup": "terminate native process and private Xvfb session"
+  ]
 }

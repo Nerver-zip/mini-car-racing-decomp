@@ -95,6 +95,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [formats/ASPHALT-DUELL-COURSE-WORLD.md](../formats/ASPHALT-DUELL-COURSE-WORLD.md) | Course map row/cell index, height/triangle prefix and partial visible tile-pattern bitstream. |
 | [formats/ASPHALT-DUELL-TEXTURE-BANK.md](../formats/ASPHALT-DUELL-TEXTURE-BANK.md) | Sequential `AR` texture banks (DAT 138/230) and type-0 RGB565 frames. |
 | [formats/ASPHALT-DUELL-FRONTEND-IMAGE.md](../formats/ASPHALT-DUELL-FRONTEND-IMAGE.md) | Inferred palette/run decoder for DAT frontend image resources 140-144 and 153. |
+| [formats/ASPHALT-DUELL-DIALOGS.md](../formats/ASPHALT-DUELL-DIALOGS.md) | Frontend RT_DIALOG templates, caption table, drawing rules and native screen status. |
 | [formats/ASPHALT-DUELL-COURSE-PREVIEW.md](../formats/ASPHALT-DUELL-COURSE-PREVIEW.md) | Course selector overlay sprite records, landscape mapping and RGB565 blend. |
 | [formats/ASPHALT-DUELL-PROFILE.md](../formats/ASPHALT-DUELL-PROFILE.md) | `AsphaltDuell.ini` profile buffer, 200-entry best-time tick table, course-to-index mapping and centisecond conversion. |
 
@@ -109,6 +110,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/RESOURCE-CONSUMERS.md](../analysis/evidence/RESOURCE-CONSUMERS.md) | Prioritized archive consumers. |
 | [analysis/evidence/STARTUP-AND-PLATFORM.md](../analysis/evidence/STARTUP-AND-PLATFORM.md) | Startup, platform and graphics boundaries. |
 | [analysis/evidence/FRONTEND-INVESTIGATION.md](../analysis/evidence/FRONTEND-INVESTIGATION.md) | English frontend reference, native route smoke, audio leads and outstanding coverage. |
+| [analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md) | Post-finish run-out, race-again box, record update and pixel-verified widget composition. |
+| [analysis/evidence/FRONTEND-AUDIO.md](../analysis/evidence/FRONTEND-AUDIO.md) | No menu or race music found; pause and finish box silence; looping-sound call sites and null-sink captures. |
 | [analysis/evidence/FRONTEND-INTRO-DECODER.md](../analysis/evidence/FRONTEND-INTRO-DECODER.md) | Original MSD0 decoder evidence, bounded native video/audio implementation, full-entry validation, and unresolved parity. |
 | [FRONTEND-STATE-GRAPH.md](FRONTEND-STATE-GRAPH.md) | Working UML state and transition map, including unexplored frontend branches. |
 | [formats/ASPHALT-DUELL-MSD.md](../formats/ASPHALT-DUELL-MSD.md) | MSD0 framing, native English intro decoder/player, and original/native fidelity limits. |

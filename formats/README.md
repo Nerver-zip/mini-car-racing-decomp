@@ -68,3 +68,6 @@ and audiovisual parity remain open.
 
 The [course preview sprites](ASPHALT-DUELL-COURSE-PREVIEW.md) document the
 selector overlay records and RGB565 blend.
+
+The [frontend dialog templates](ASPHALT-DUELL-DIALOGS.md) document the
+RT_DIALOG layout, caption table and control drawing rules of the frontend.

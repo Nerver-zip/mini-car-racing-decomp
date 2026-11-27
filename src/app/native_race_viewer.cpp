@@ -4456,7 +4456,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             if (options.frontend_session) {
                 original_callbacks.on_pause = [&]() {
                     render_frame(original_rendered_tick, false);
-                    // Template 0x8F: initial focus on the default "Ok".
+                    // Template 0x8F: initial focus on the default "Ok". Race
+                    // audio is silent while the box is open; the finish box,
+                    // unlike this one, leaves it playing.
+                    if (sound_backend) sound_backend->suspend();
                     const auto choice = run_race_dialog(
                         renderer, render::pause_box_buttons, 2,
                         capture_race_canvas(renderer),
@@ -4465,6 +4468,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                                 canvas, frontend_widgets->art(),
                                 *frontend_pause_font, focused);
                         });
+                    if (sound_backend) sound_backend->resume();
                     if (!choice) return app::NativeDrivePauseChoice::window_closed;
                     if (*choice == 0) return app::NativeDrivePauseChoice::restart;
                     if (*choice == 1) return app::NativeDrivePauseChoice::cancel_race;
@@ -4510,6 +4514,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 };
             }
             app::NativeOriginalDriveLoopOptions drive_options;
+            if (frontend_record != nullptr)
+                drive_options.drive_scancodes = frontend_record->drive_scancodes;
             drive_options.record_trace_path =
                 options.original_record_trace_path;
             drive_options.collect_diagnostics = options.drive_diagnostics ||

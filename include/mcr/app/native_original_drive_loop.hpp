@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 
@@ -84,6 +85,9 @@ struct NativeOriginalDriveLoopOptions {
     // checkpoint respawn). Cannot be combined with replay recording/playback:
     // the v1 replay validator does not model the session.
     std::optional<simulation::TimeTrialConfig> time_trial;
+    // SDL scancodes for up, down, left and right. All zero keeps the
+    // standalone arrows/WASD mapping.
+    std::array<std::uint16_t, 4U> drive_scancodes{};
 };
 
 // Maps held drive controls to OriginalVehicleInput using Asphalt Duell's

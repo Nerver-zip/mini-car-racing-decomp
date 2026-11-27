@@ -19,24 +19,24 @@
     },
     {
       "action": "click",
-      "x": 522,
-      "y": 419,
+      "x": 80,
+      "y": 400,
       "expect": "split_screen",
       "capture": "split_screen",
       "note": "native control position differs from the original input (original Ok 80,398)"
     },
     {
       "action": "click",
-      "x": 320,
-      "y": 248,
+      "x": 100,
+      "y": 411,
       "expect": "split_screen",
       "capture": "nav_split_screen_1",
       "note": "native requires clicking the Championship row the original shows preselected"
     },
     {
       "action": "click",
-      "x": 522,
-      "y": 419,
+      "x": 444,
+      "y": 449,
       "expect": "championship_options",
       "capture": "multiplayer_championship_options",
       "note": "native control position differs from the original input (original Ok 440,448)"

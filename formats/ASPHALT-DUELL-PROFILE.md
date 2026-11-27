@@ -1,6 +1,6 @@
 ---
 title: "Asphalt Duell profile file and best-time table"
-summary: "Layout of the 0x1a54-byte AsphaltDuell.ini profile buffer, the 200-entry signed tick table at +0x10, the course-to-tick-index mapping, and the centisecond conversion used by the Time Trial HUD."
+summary: "Layout of the 0x1a54-byte AsphaltDuell.ini profile buffer: options header, record holders and best times, driver records and bindings, and the record update rule."
 category: specification
 status: current
 tags:
@@ -32,10 +32,37 @@ ignored local prefix profile
 
 | Offset | Size | Contents |
 | --- | --- | --- |
-| `0x0000` | `0x10` | Four header dwords. The local file holds `1, 2, 589825, 16777215`; their meanings are **unverified**. |
-| `0x0010` | `0x320` | 200 signed 32-bit tick entries (the best-time table). |
-| `0x0330` | `0x1720` | Eight `0x2e4`-byte profile records. |
+| `0x0000` | `4` | Anti-aliasing radio group `0..2` (Options dialog `0xdb`, `0x436b60`/`0x436c20`); default `1`. |
+| `0x0004` | `4` | Alpha-shadow checkbox: checked when the value is not `1`; default `1`. |
+| `0x0008` | `1` | Default `1`; meaning **unverified**. |
+| `0x0009` | `1` | Language byte, overwritten from the `/s:` launch argument (`0x44ff96..0x44ffc4`). |
+| `0x000a` | `1` | Sound volume `0..100` (`0x436cc6`); default `100`. |
+| `0x000b` | `4` | Four signed driver slots, `-1` for none. The first is the single-player pilot (**observed** in captures and written at `0x4429a7`); the use of the other three is **inferred**. |
+| `0x000f` | `1` | **Unverified**. |
+| `0x0010` | `0x280` | Forty 16-byte record-holder names, one per course ID (only 35 courses exist). |
+| `0x0290` | `0xa0` | Forty signed tick entries; course `N` is entry `160 + N` of the 200-dword table at `0x10`. Default `-1`. |
+| `0x0330` | `0x1720` | Eight `0x2e4`-byte driver records. |
 | `0x1a50` | `4` | Version dword, required to be `2`. |
+
+## Driver records
+
+| Record offset | Contents |
+| --- | --- |
+| `0x00` | NUL-terminated name, `0x11` bytes. An empty name marks the end of the list. |
+| `0x11` | Nine 12-byte bindings `{4, DirectInput scan code, 1}`. A new record holds right, up, left, down, left Ctrl, left Shift, Caps Lock, Space, left Alt (`0xcd c8 cb d0 1d 2a 3a 39 38`). The constant `4` is **inferred** to select the keyboard. |
+| `0x7d` | `0xff` in a new record (`0x44030d`); `8` after a captured Time Trial setup. Meaning **unverified**. |
+| `0x7e` | Remainder zero in every captured record; **unverified**. |
+
+Adding a driver takes the first empty record (`FUN_004402b0`) and the file is
+rewritten when the record is saved (`0x440350`). Deleting zeroes the record and
+moves later records down (`0x440200`, `0x440230`).
+
+## Record update
+
+At `0x422530..0x422689` the finished time replaces the course entry when it is
+smaller than the entry, or the entry is zero or negative. The holder field is
+zeroed and receives sixteen bytes of the driver name. The two outcomes select
+strings `0x7f` and `0x81`.
 
 The in-memory base is `DAT_0046f1f8` (`FUN_0044ed20`). The table getter
 `FUN_0044ed30` returns `DAT_0046f208`, i.e. base `+0x10`; the record getter
@@ -125,12 +152,19 @@ verified for courses 0, 4, 5 and 34; each profile-derived 640x480 frame is
 byte-identical to the frame rendered with the expected explicit centisecond
 value (1000, 1400, 1500 and 4400).
 
+`mcr::formats::AsphaltDuellSaveFile` is the read-modify-write view used for
+persistence. It rebuilds the default buffer of `FUN_0044fdf0`, edits the fields
+above and preserves every other byte. For each captured one-driver profile,
+default records plus one added driver of the same name reproduce the whole
+driver area (`0x330..0x1a53`) exactly, except byte `0x7d` where the capture had
+completed a Time Trial setup.
+
 ## Limitations
 
-- The four header dwords are retained but their meanings are unverified.
-- Profile writes and the eight record payloads are not reconstructed; the
-  native path only reads the tick table. The observed original write delta
-  above does not establish the full record layout or update rules.
-- Only the local profile's A1 entry (`160 = 4770`) exists as asset evidence;
-  the course-to-index formula is derived from the pinned instructions and the
-  selector table, not from 35 populated save records.
+- Header bytes `+0x8` and `+0xf` and record bytes from `0x7d` are preserved but
+  not interpreted.
+- The mapping from the five non-direction bindings to named controls has not
+  been verified against the original's control dispatch.
+- Name length limits enforced by the original name editor are unverified.
+- Only one populated course entry (A1) exists as captured asset evidence; the
+  course-to-entry formula is derived from the pinned instructions.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -15,6 +16,9 @@ inline constexpr int native_race_frontend_finished = 12;
 struct FrontendRaceRecord {
     std::optional<std::int32_t> best_ticks;
     bool improved{};
+    // The pilot's up, down, left and right SDL scancodes; zeros keep the
+    // standalone arrows/WASD mapping.
+    std::array<std::uint16_t, 4U> drive_scancodes{};
 };
 
 // Run the reconstructed race viewer in-process. Options use the same spelling

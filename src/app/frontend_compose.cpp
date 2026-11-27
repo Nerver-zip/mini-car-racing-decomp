@@ -1,24 +1,313 @@
 #include "mcr/app/frontend_compose.hpp"
 
+#include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
+#include "mcr/simulation/vehicle_attributes.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace mcr::app {
 namespace {
 
 // Static control rectangles are the RT_DIALOG rectangles of the pinned
-// executable (see formats/ASPHALT-DUELL-DIALOGS.md).
-void compose_course_selector(render::FrontendCanvas& canvas,
+// executable (see formats/ASPHALT-DUELL-DIALOGS.md); captions are the English
+// column of its string table. Placement rules were fitted to original English
+// captures.
+using Canvas = render::FrontendCanvas;
+using Rect = render::FrontendRect;
+using S = FrontendScreen;
+
+constexpr std::uint16_t white = 0xffffU;
+constexpr std::uint16_t black = 0x0000U;
+
+[[nodiscard]] std::string_view driver_name(
+    const FrontendNavigationState& state) noexcept {
+    if (state.selected_driver_slot < state.driver_names.size() &&
+        !state.driver_names[state.selected_driver_slot].empty())
+        return state.driver_names[state.selected_driver_slot];
+    return "Player";
+}
+
+[[nodiscard]] std::string league_name(const FrontendNavigationState& state) {
+    return std::string("League ") +
+           static_cast<char>('A' + state.selected_course / 5U);
+}
+
+[[nodiscard]] const formats::SystemFont& small(
+    const FrontendComposeAssets& assets) noexcept {
+    return assets.small_font != nullptr ? *assets.small_font : *assets.font;
+}
+
+// A caption on a darkened plate (static controls with SS_NOTIFY).
+void plate_label(Canvas& canvas, const formats::SystemFont& font,
+                 std::string_view text, Rect area) {
+    const int width = Canvas::text_width(font, text);
+    // A plate under an over-long caption follows the text instead of the
+    // control (observed on the About screen).
+    if (width > area.width) {
+        const int left = area.x - (1 + width - area.width) / 2 - 4;
+        canvas.plate({left, area.y, width + 5, area.height});
+    } else {
+        canvas.plate(area);
+    }
+    canvas.label(font, text, area);
+}
+
+void check_indicator(Canvas& canvas, const FrontendComposeAssets& assets, int x,
+                     int y, bool selected) {
+    if (assets.checkbox.size() < 288U) return;
+    for (int row = 0; row < 12; ++row)
+        for (int column = 0; column < 12; ++column)
+            canvas.put(x + column, y + row,
+                       render::frontend_checkbox_tint_rgb565(
+                           assets.checkbox[static_cast<std::size_t>(
+                               (selected ? 144 : 0) + row * 12 + column)],
+                           selected));
+}
+
+// Text on 57x31 and tab art moves one pixel down-right while focused.
+void pushed_label(Canvas& canvas, const formats::SystemFont& font,
+                  std::string_view text, Rect area, bool focused) {
+    if (focused) {
+        ++area.x;
+        ++area.y;
+    }
+    canvas.label(font, text, area, white, focused ? 1 : 2);
+}
+
+void draw_widget(Canvas& canvas, const FrontendComposeAssets& assets,
+                 const FrontendWidget& widget) {
+    const auto& font = *assets.font;
+    const auto& rect = widget.rect;
+    const Rect face{rect.x, rect.y, rect.width,
+                    render::frontend_button_art_height};
+    switch (widget.kind) {
+    case FrontendWidgetKind::button:
+    case FrontendWidgetKind::radio:
+        canvas.button(assets.widgets, font, widget.label, rect.x, rect.y,
+                      rect.width, widget.focused);
+        if (!widget.enabled) canvas.plate(face);
+        if (widget.kind == FrontendWidgetKind::radio)
+            check_indicator(canvas, assets, rect.x + 6, rect.y + 6,
+                            widget.selected);
+        break;
+    case FrontendWidgetKind::arrow:
+        canvas.blit(assets.special, frontend_arrow_art_width,
+                    frontend_arrow_art_height, rect.x, rect.y);
+        // Arrow captions are centred over a width of 58.
+        pushed_label(canvas, font, widget.label,
+                     {rect.x, rect.y, frontend_arrow_art_width + 1,
+                      frontend_arrow_art_height},
+                     widget.focused);
+        break;
+    case FrontendWidgetKind::special:
+    case FrontendWidgetKind::special_small:
+        canvas.blit(widget.selected ? assets.special_selected : assets.special,
+                    frontend_arrow_art_width, frontend_arrow_art_height,
+                    rect.x, rect.y);
+        pushed_label(canvas,
+                     widget.kind == FrontendWidgetKind::special ? font
+                                                                : small(assets),
+                     widget.label,
+                     {rect.x, rect.y, frontend_arrow_art_width,
+                      frontend_arrow_art_height},
+                     widget.focused);
+        break;
+    case FrontendWidgetKind::tab:
+        canvas.blit(widget.selected ? assets.tab_selected : assets.tab, 112,
+                    23, rect.x, rect.y);
+        pushed_label(canvas, font, widget.label, {rect.x, rect.y, 111, 20},
+                     widget.focused);
+        break;
+    case FrontendWidgetKind::slider:
+    case FrontendWidgetKind::hidden:
+        break;
+    }
+}
+
+// Black field with the DAT 115 frame; used by the name edit and combo boxes.
+void text_field(Canvas& canvas, const FrontendComposeAssets& assets,
+                std::string_view value, Rect area) {
+    canvas.strip(assets.text_field, area);
+    canvas.text(*assets.font, value, area.x + 24, area.y + 4, white);
+}
+
+// Driver list box (templates 0x69 and 0xD4).
+void driver_list(Canvas& canvas, const FrontendComposeAssets& assets,
+                 const FrontendNavigationState& state, Rect area,
+                 int selected) {
+    canvas.fill({area.x + 1, area.y + 1, area.width - 2, area.height - 2},
+                black);
+    canvas.frame(assets.widgets, area);
+    constexpr int row_height = 16;
+    constexpr std::uint16_t highlight = 0xa000U;
+    constexpr std::uint16_t separator = 0x4208U;
+    const int top = area.y + 5;
+    if (selected >= 0 && selected < 8)
+        canvas.fill({area.x + 5, top + row_height * selected, area.width - 10,
+                     row_height},
+                    highlight);
+    for (int i = 0; i < 8; ++i) {
+        const auto& name = state.driver_names[static_cast<std::size_t>(i)];
+        const int y = top + row_height * i;
+        canvas.fill({area.x + 5, y + row_height, area.width - 10, 1},
+                    separator);
+        canvas.text(*assets.font,
+                    name.empty() ? std::string_view("<Empty>")
+                                 : std::string_view(name),
+                    area.x + 12, y, white);
+    }
+}
+
+void compose_about(Canvas& canvas, const FrontendComposeAssets& assets) {
+    const auto& font = *assets.font;
+    // Template 0xDE.
+    constexpr Rect panel{80, 169, 478, 297};
+    canvas.tint(panel);
+    canvas.frame(assets.widgets, panel);
+    plate_label(canvas, font, "Programming", {214, 189, 213, 16});
+    canvas.label(font, "Oliver Groth, Christian Muth, Martin Schlott",
+                 {214, 208, 213, 16});
+    plate_label(canvas, font, "Renderings", {214, 236, 213, 16});
+    canvas.label(font, "Oliver Groth", {214, 254, 213, 16});
+    plate_label(canvas, font, "Graphics", {214, 283, 213, 16});
+    canvas.label(font, "Andreas Hartmann", {214, 303, 213, 16});
+    plate_label(canvas, font, "Music", {214, 333, 213, 16});
+    canvas.label(font, "Rainer Nickel", {214, 354, 213, 16});
+    plate_label(canvas, font,
+                "Beta Tester: Alexander Hutsch, Arthur Kanz, Andreas Hartmann",
+                {97, 387, 446, 16});
+    // CP1252 'a umlaut', as stored in the executable.
+    plate_label(canvas, font, "Stefan Holl\xe4nder, Henri Schmidhuber",
+                {97, 407, 446, 16});
+}
+
+void compose_options(Canvas& canvas, const FrontendComposeAssets& assets,
+                     const FrontendNavigationState& state,
+                     std::span<const FrontendWidget> widgets) {
+    const auto& font = *assets.font;
+    // Template 0xDB.
+    canvas.label(font, "Car Graphics", {7, 85, 170, 25});
+    canvas.label(font, "Sound-Volume", {7, 278, 170, 25});
+    for (const auto& widget : widgets) {
+        if (widget.kind != FrontendWidgetKind::slider) continue;
+        const auto& rect = widget.rect;
+        canvas.strip(assets.slider_track, rect);
+        const int thumb =
+            rect.x + 23 +
+            (rect.width - 48) * static_cast<int>(state.pending_sound_volume) /
+                255;
+        canvas.blit(assets.slider_thumb, 9, 25, thumb, rect.y);
+        if (widget.focused && assets.checkbox.size() >= 144U)
+            canvas.blit(assets.checkbox.first(144U), 12, 12, rect.x + 6,
+                        rect.y + 6);
+    }
+}
+
+void compose_controls(Canvas& canvas, const FrontendComposeAssets& assets,
+                      const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    // Template 0xCF: title and one key name under each binding button.
+    plate_label(canvas, font,
+                "Configuration for " + std::string(driver_name(state)),
+                {0, 91, 314, 25});
+    constexpr std::array<Rect, 9U> fields{{{130, 150, 115, 25},
+                                           {20, 205, 115, 25},
+                                           {230, 205, 115, 25},
+                                           {130, 260, 115, 25},
+                                           {30, 325, 115, 25},
+                                           {235, 325, 115, 25},
+                                           {402, 148, 128, 25},
+                                           {402, 210, 128, 25},
+                                           {402, 270, 128, 25}}};
+    for (std::size_t i = 0U; i < fields.size(); ++i) {
+        const auto code = state.driver_bindings[i];
+        std::string key;
+        switch (code) {
+        case 0x52U: key = "UP"; break;
+        case 0x50U: key = "LEFT"; break;
+        case 0x4fU: key = "RIGHT"; break;
+        case 0x51U: key = "DOWN"; break;
+        case 0x2cU: key = "SPACE"; break;
+        case 0xe2U: key = "LALT"; break;
+        case 0xe0U: key = "LCTRL"; break;
+        case 0xe1U: key = "LSHIFT"; break;
+        case 0x39U: key = "CAPS"; break;
+        default: key = "SCANCODE " + std::to_string(code); break;
+        }
+        canvas.label(font, key, fields[i]);
+    }
+}
+
+void compose_multiplayer(Canvas& canvas, const FrontendComposeAssets& assets,
+                         const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    // Template 0x67.
+    canvas.label(font, "Local Players:", {7, 86, 147, 18});
+    canvas.label(font, "Network Connection:", {7, 275, 151, 18});
+    const std::array<std::pair<int, std::string_view>, 5U> boxes{{
+        {114, driver_name(state)},
+        {156, "<No Player>"},
+        {198, "<No Player>"},
+        {240, "<No Player>"},
+        {300, "No network"}}};
+    for (const auto& [y, value] : boxes) {
+        text_field(canvas, assets, value, {7, y, 149, 25});
+        if (assets.combo_arrow.size() >= 196U)
+            canvas.blit_keyed(assets.combo_arrow.first(196U), 14, 14, 12,
+                              y + 5);
+    }
+}
+
+void compose_split_screen(Canvas& canvas, const FrontendComposeAssets& assets,
+                          const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    // Template 0x73. Unused player thumbnails are black.
+    canvas.label(font, "Multiplayer Splitscreen", {357, 12, 275, 24});
+    canvas.label(font, driver_name(state), {64, 92, 96, 18});
+    canvas.blit(assets.car_texture, 62, 44, 256, 77);
+    for (const Rect slot : {Rect{190, 112, 61, 45}, Rect{256, 146, 61, 45},
+                            Rect{190, 181, 61, 45}})
+        canvas.fill(slot, black);
+}
+
+void compose_setup(Canvas& canvas, const FrontendComposeAssets& assets,
+                   const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    // Template 0x8C.
+    canvas.label(font, "Single Player", {400, 13, 210, 24});
+    canvas.label(font, driver_name(state), {40, 148, 140, 20});
+    canvas.label(font, "League", {31, 207, 136, 18});
+    canvas.label(font, "Credits", {31, 231, 136, 18});
+    canvas.blit(assets.car_texture, 62, 44, 205, 137);
+    // Red FONT6 hint over the thumbnail; position read from the capture.
+    constexpr std::uint16_t hint_red = 0xf882U;
+    canvas.text(small(assets), "Click here!", 211, 154, black);
+    canvas.text(small(assets), "Click here!", 210, 153, hint_red);
+}
+
+void compose_championship_options(Canvas& canvas,
+                                  const FrontendComposeAssets& assets) {
+    const auto& font = *assets.font;
+    // Template 0x89.
+    constexpr Rect panel{166, 75, 308, 250};
+    canvas.tint(panel);
+    canvas.frame(assets.widgets, panel);
+    constexpr Rect title{170, 99, 299, 35};
+    canvas.fill({title.x, title.y, title.width + 1, title.height + 1}, black);
+    canvas.centered_text(font, "Championship Options", title, white);
+    canvas.label(font, "Difficulty", {224, 150, 192, 19});
+}
+
+void compose_course_selector(Canvas& canvas,
                              const FrontendComposeAssets& assets,
                              const FrontendNavigationState& state) {
     const auto& font = *assets.font;
     // Template 0x7A.
     canvas.label(font, "Select a course", {380, 23, 253, 24});
-    const std::string league =
-        std::string("League ") +
-        static_cast<char>('A' + state.selected_course / 5U);
-    canvas.label(font, league, {427, 64, 118, 18});
+    canvas.label(font, league_name(state), {427, 64, 118, 18});
     canvas.label(font, "Best Driver:", {37, 118, 96, 17});
     canvas.label(font, "Best Time:", {37, 143, 96, 17});
     const auto record = state.course_record_ticks.at(state.selected_course);
@@ -28,15 +317,268 @@ void compose_course_selector(render::FrontendCanvas& canvas,
                      {170, 118, 96, 17});
         const auto time = simulation::format_original_race_time(record);
         canvas.label(font, time.data(), {170, 143, 96, 17});
+    } else {
+        canvas.label(font, "---", {170, 118, 96, 17});
+        canvas.label(font, "--:--:--", {170, 143, 96, 17});
     }
     canvas.blit(assets.course_preview, 256, 128, 354, 87);
 }
 
-}  // namespace
-
-bool frontend_screen_is_composed(FrontendScreen screen) noexcept {
-    return screen == FrontendScreen::course_selector;
+// FUN_00440080: filled width is value / maximum of the control; the colour
+// runs red-yellow-green over (value - minimum) / (maximum - minimum). The
+// remainder of the control is black.
+void gauge(Canvas& canvas, Rect area, float minimum, float maximum,
+           float value) {
+    const double normalized =
+        (static_cast<double>(value) - minimum) /
+        (static_cast<double>(maximum) - minimum);
+    const double doubled = std::clamp(normalized + normalized, 0.0, 2.0);
+    const int segment = std::min(static_cast<int>(doubled), 1);
+    const auto weight = static_cast<unsigned>((doubled - segment) * 255.0);
+    constexpr std::array<std::uint32_t, 3U> stops{0xff0000U, 0xffff00U,
+                                                  0x00ff00U};
+    const auto from = stops[static_cast<std::size_t>(segment)];
+    const auto to = stops[static_cast<std::size_t>(segment) + 1U];
+    const auto mix = [&](unsigned shift) {
+        return (((to >> shift) & 255U) * weight +
+                ((from >> shift) & 255U) * (255U - weight)) >>
+               8U;
+    };
+    const auto color = static_cast<std::uint16_t>(
+        ((mix(16U) >> 3U) << 11U) | ((mix(8U) >> 2U) << 5U) | (mix(0U) >> 3U));
+    const int filled = std::clamp(
+        static_cast<int>(static_cast<double>(value) / maximum * area.width +
+                         0.5),
+        0, area.width);
+    canvas.fill(area, black);
+    canvas.fill({area.x, area.y, filled, area.height}, color);
 }
+
+void vehicle_gauges(Canvas& canvas, std::size_t model) {
+    std::array<float, 8U> speed{}, traction{}, acceleration{};
+    float armor = 0.0F;
+    for (std::size_t i = 0U; i < speed.size(); ++i) {
+        const auto row = simulation::original_vehicle_attributes(i);
+        const auto stats = simulation::original_vehicle_attributes(model);
+        if (!row || !stats) return;
+        // Captions in the original: "Speed" is the FUN_0044fc20 metric,
+        // "Traction" the FUN_00402aa6 score, "Acceleration" table word 0.
+        speed[i] = static_cast<float>(row->ui_speed_metric);
+        traction[i] = static_cast<float>(
+            static_cast<double>(row->raw_acceleration) /
+            std::pow(row->ui_speed_metric * 0.5, 1.1));
+        acceleration[i] = row->drive_power_or_speed;
+        armor = static_cast<float>(stats->armor_units);
+    }
+    const auto draw = [&](int y, const std::array<float, 8U>& values) {
+        const auto [low, high] =
+            std::minmax_element(values.begin(), values.end());
+        gauge(canvas, {140, y, 84, 10}, *low, *high, values[model]);
+    };
+    gauge(canvas, {140, 332, 84, 10}, 3.0F, 5.0F, armor);
+    draw(356, speed);
+    draw(380, traction);
+    draw(404, acceleration);
+}
+
+void equipment_icons(Canvas& canvas, const FrontendComposeAssets& assets,
+                     std::size_t model) {
+    const auto& table = frontend_vehicle_equipment[model];
+    for (std::size_t i = 0U; i < assets.equipment_icons.size(); ++i) {
+        // Row 0: nine weapons in display order. Row 1: five defense items,
+        // then four special items.
+        const int row = i < 9U ? 0 : 1;
+        const int column = static_cast<int>(i % 9U);
+        std::size_t frame = i;
+        char available = '0';
+        if (row == 0) {
+            frame = frontend_weapon_order[i];
+            available = table[0U][frontend_weapon_order[i]];
+        } else if (i < 14U) {
+            available = table[1U][i - 9U];
+        } else {
+            available = table[2U][i - 14U];
+        }
+        const int x = 246 + 16 * column;
+        const int y = 304 + 16 * row;
+        canvas.blit(assets.equipment_icons[frame], 16, 16, x, y);
+        if (available != '1') canvas.darken({x, y, 16, 16}, 3U, 3U, 3U);
+    }
+}
+
+void compose_vehicle_selector(Canvas& canvas,
+                              const FrontendComposeAssets& assets,
+                              const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    const std::size_t model =
+        std::min<std::size_t>(state.selected_vehicle, 7U);
+    // Template 0x78.
+    canvas.label(font, "Choose your car", {312, 27, 320, 22});
+    canvas.label(font, driver_name(state), {466, 52, 158, 27});
+    const bool championship =
+        state.screen == S::championship_car_selector ||
+        (state.vehicle_purchase_return == S::championship_menu &&
+         !state.multiplayer_championship);
+    if (championship) {
+        const std::array<std::pair<std::string_view, std::int32_t>, 3U> rows{{
+            {"Old car", state.championship_old_car_value},
+            {"Money", state.championship_credits},
+            {"Total money", state.championship_total_money}}};
+        constexpr std::array<int, 3U> label_y{120, 144, 166};
+        constexpr std::array<int, 3U> value_y{120, 144, 168};
+        for (std::size_t i = 0U; i < rows.size(); ++i) {
+            canvas.label(font, rows[i].first, {418, label_y[i], 90, 20});
+            canvas.label(font, std::to_string(rows[i].second),
+                         {516, value_y[i], 78, 19});
+        }
+    }
+    // The first plate is centred over 90 pixels, not the template's 96.
+    canvas.label(small(assets), "Front weapon", {38, 304, 90, 20});
+    canvas.label(small(assets), "Armor", {38, 327, 96, 20});
+    canvas.label(small(assets), "Speed", {38, 351, 96, 20});
+    canvas.label(small(assets), "Traction", {38, 375, 96, 20});
+    canvas.label(small(assets), "Acceleration", {38, 399, 96, 20});
+    canvas.label(font, std::to_string(frontend_vehicle_front_mounts[model]),
+                 {170, 306, 26, 16});
+    vehicle_gauges(canvas, model);
+    equipment_icons(canvas, assets, model);
+    canvas.label(font,
+                 championship
+                     ? std::to_string(frontend_vehicle_prices[model])
+                     : std::string("---"),
+                 {450, 333, 96, 20});
+    constexpr std::array<std::string_view, 8U> descriptions{
+        "Micro, small and slow car, but excellent acceleration!",
+        "Small car, fast, but bad wheels.",
+        "Streetcruiser, bad acceleration, bad wheels, but fast...",
+        "Pickup, for the offroad fan.",
+        "Van. If you want more weapons...",
+        "Multi. All you wanna do!",
+        "Meloreas. The future is now.",
+        "Stallion. A little bit to fast..."};
+    plate_label(canvas, font, descriptions[model], {7, 450, 626, 17});
+
+    const int width = assets.vehicle_preview_width;
+    const int height = assets.vehicle_preview_height;
+    if (width <= 0 || height <= 0 ||
+        assets.vehicle_preview.size() <
+            static_cast<std::size_t>(width) *
+                static_cast<std::size_t>(height) * 4U)
+        return;
+    // Clipped to template control 0x51F (412,238,171,93).
+    for (int y = 0; y < std::min(height, 93); ++y)
+        for (int x = 1; x < std::min(width, 172); ++x) {
+            const auto i = static_cast<std::size_t>(y * width + x) * 4U;
+            if (assets.vehicle_preview[i + 3U] < 128U) continue;
+            canvas.put(411 + x, 238 + y,
+                       static_cast<std::uint16_t>(
+                           ((assets.vehicle_preview[i] >> 3U) << 11U) |
+                           ((assets.vehicle_preview[i + 1U] >> 2U) << 5U) |
+                           (assets.vehicle_preview[i + 2U] >> 3U)));
+        }
+}
+
+void compose_championship_menu(Canvas& canvas,
+                               const FrontendComposeAssets& assets,
+                               const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    // Template 0xC3.
+    canvas.label(font, "Gamemenu", {378, 23, 192, 19});
+    canvas.label(font, driver_name(state), {467, 47, 160, 28});
+    // Easy shows the rank line; otherwise the points needed (FUN code at
+    // 0x41c513). Race progress is not modelled, so this is the first race.
+    const bool easy =
+        state.championship_difficulty == ChampionshipDifficulty::easy;
+    const std::array<std::pair<std::string_view, std::string>, 4U> rows{{
+        {"Credits", std::to_string(state.championship_credits) + " $"},
+        {"Points", "0"},
+        {easy ? "Rank" : "Needed", easy ? "1/1. race" : "1800"},
+        {"League", league_name(state)}}};
+    constexpr std::array<int, 4U> row_y{107, 131, 154, 179};
+    for (std::size_t i = 0U; i < rows.size(); ++i) {
+        canvas.label(font, rows[i].first, {67, row_y[i], 96, 18});
+        canvas.label(font, rows[i].second, {168, row_y[i], 96, 18});
+    }
+    canvas.blit(assets.course_preview, 256, 128, 332, 93);
+}
+
+void garage_item(Canvas& canvas, const FrontendComposeAssets& assets,
+                 std::uint16_t bank, int x, int y) {
+    const auto index =
+        static_cast<std::size_t>(bank - frontend_first_garage_bank);
+    if (index < assets.garage_items.size())
+        canvas.blit(assets.garage_items[index], 64, 48, x, y);
+}
+
+void garage_slot(Canvas& canvas, const FrontendComposeAssets& assets, int x,
+                 int y, std::uint16_t bank, std::size_t level) {
+    canvas.blit(assets.garage_slot, 68, 52, x - 2, y - 2);
+    canvas.fill({x, y, 64, 48}, black);
+    if (bank != 0U) garage_item(canvas, assets, bank, x, y);
+    canvas.blit(assets.garage_levels[level], 65, 7, x, y + 50);
+}
+
+void compose_garage(Canvas& canvas, const FrontendComposeAssets& assets,
+                    const FrontendNavigationState& state,
+                    std::span<const FrontendWidget> widgets) {
+    const auto& font = *assets.font;
+    const std::size_t model =
+        std::min<std::size_t>(state.selected_vehicle, 7U);
+    // Template 0x74. The player name is centred without shadow or bias.
+    const auto name = driver_name(state);
+    canvas.text(font, name,
+                8 + (136 - Canvas::text_width(font, name)) / 2, 12, white);
+    canvas.label(font, std::to_string(state.championship_credits) + " $",
+                 {21, 40, 109, 22});
+
+    for (const auto& [x, y] : {std::pair{152, 82}, std::pair{428, 82},
+                               std::pair{152, 263}, std::pair{428, 263}})
+        garage_slot(canvas, assets, x, y, frontend_tire_bank, 0U);
+    garage_slot(canvas, assets, 298, 73, frontend_armor_bank, 0U);
+    garage_slot(canvas, assets, 171, 169, frontend_motor_bank, 0U);
+    const std::size_t mounts = frontend_vehicle_front_mounts[model];
+    constexpr std::array<int, 3U> mount_y{106, 169, 234};
+    for (std::size_t i = 0U; i < mounts && i < mount_y.size(); ++i) {
+        const bool laser = i == 0U && state.garage_laser_installed;
+        garage_slot(canvas, assets, 81, mount_y[i],
+                    laser ? frontend_weapon_banks[0U] : std::uint16_t{0U},
+                    laser ? 1U : 0U);
+    }
+    // Rear and extra mounts as shown for the captured car; the special
+    // mount (template 0x466) was never visible and is not drawn.
+    garage_slot(canvas, assets, 498, 170, 0U, 0U);
+    garage_slot(canvas, assets, 334, 273, 0U, 0U);
+
+    const auto category = static_cast<std::size_t>(state.garage_category);
+    const std::size_t count = category == 0U ? 9U : category == 1U ? 5U : 4U;
+    for (std::size_t i = 0U; i < 9U; ++i) {
+        const int x = 22 + 66 * static_cast<int>(i);
+        canvas.fill({x, 378, 64, 48}, black);
+        if (i >= count) continue;
+        const std::uint16_t bank =
+            category == 0U   ? frontend_weapon_banks[i]
+            : category == 1U ? frontend_defense_banks[i]
+                             : frontend_special_banks[i];
+        const std::size_t id = category == 0U ? frontend_weapon_order[i] : i;
+        garage_item(canvas, assets, bank, x, 378);
+        if (frontend_vehicle_equipment[model][category][id] != '1')
+            canvas.darken({x, 378, 64, 48}, 1U, 2U, 2U);
+    }
+
+    // Only the two captured descriptions are shown.
+    std::string_view description;
+    for (const auto& widget : widgets) {
+        if (!widget.focused) continue;
+        if (widget.label == "Laser")
+            description = "Laser, cheap weapon with big hit zone! (750 Credits)";
+        else if (widget.label == "Tire")
+            description = "Upgrade tires! (2500 Credits)";
+    }
+    if (!description.empty())
+        canvas.label(small(assets), description, {15, 448, 538, 19});
+}
+
+}  // namespace
 
 void compose_frontend_screen(render::FrontendCanvas& canvas,
                              const FrontendComposeAssets& assets,
@@ -45,24 +587,129 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
     canvas.blit(assets.scene, render::frontend_width, render::frontend_height,
                 0, 0);
     if (assets.font == nullptr) return;
-    if (state.screen == FrontendScreen::course_selector) {
+    const auto& font = *assets.font;
+    switch (state.screen) {
+    case S::main_menu:
+        canvas.window(assets.window, 185);
+        break;
+    case S::about:
+        compose_about(canvas, assets);
+        break;
+    case S::drivers:
+        canvas.window(assets.window, 181);
+        canvas.label(font, "Drivers:", {7, 89, 158, 19});
+        driver_list(canvas, assets, state, {7, 110, 158, 187},
+                    state.selected_driver_slot);
+        break;
+    case S::driver_picker:
+        canvas.window(assets.window, 203);
+        canvas.label(font, "Choose driver:", {7, 97, 166, 19});
+        driver_list(canvas, assets, state, {7, 123, 158, 173},
+                    state.selected_driver_slot);
+        break;
+    case S::driver_name_editor:
+    case S::first_run_name_editor:
+        canvas.window(assets.window, 185);
+        canvas.label(font, "Driver's name:", {7, 96, 150, 25});
+        text_field(canvas, assets, state.edited_driver_name + "|",
+                   {7, 126, 150, 25});
+        break;
+    case S::driver_configuration:
+    case S::first_run_driver_configuration:
+        canvas.window(assets.window, 551);
+        compose_controls(canvas, assets, state);
+        break;
+    case S::options:
+    case S::championship_options_menu:
+        canvas.window(assets.window, 205);
+        compose_options(canvas, assets, state, widgets);
+        break;
+    case S::multiplayer_entry:
+        canvas.window(assets.window, 187);
+        compose_multiplayer(canvas, assets, state);
+        break;
+    case S::split_screen:
+        compose_split_screen(canvas, assets, state);
+        break;
+    case S::single_player_setup:
+        compose_setup(canvas, assets, state);
+        break;
+    case S::championship_options:
+        compose_championship_options(canvas, assets);
+        break;
+    case S::course_selector:
         compose_course_selector(canvas, assets, state);
+        break;
+    case S::vehicle_selector:
+    case S::championship_car_selector:
+        compose_vehicle_selector(canvas, assets, state);
+        break;
+    case S::championship_menu:
+        compose_championship_menu(canvas, assets, state);
+        break;
+    case S::championship_garage:
+        compose_garage(canvas, assets, state, widgets);
+        break;
+    case S::race_results:  // Template 0x7C; table not reconstructed.
+        canvas.label(font, "Race results", {174, 62, 291, 24});
+        break;
+    case S::overall_rating:  // Template 0x87; table not reconstructed.
+        canvas.label(font, "Overall Rating", {174, 52, 291, 23});
+        break;
+    case S::championship_pause: {  // Template 0x65.
+        canvas.tint(render::pause_box);
+        canvas.frame(assets.widgets, render::pause_box);
+        canvas.plate(render::pause_box_title);
+        canvas.label(font, "Pause", render::pause_box_title);
+        break;
     }
-    for (const auto& widget : widgets) {
-        if (widget.kind == FrontendWidgetKind::arrow) {
-            canvas.blit(assets.arrow, frontend_arrow_art_width,
-                        frontend_arrow_art_height, widget.rect.x,
-                        widget.rect.y);
-            // The label is centred over a 58-pixel width.
-            canvas.label(*assets.font, widget.label,
-                         {widget.rect.x, widget.rect.y,
-                          frontend_arrow_art_width + 1,
-                          frontend_arrow_art_height});
-        } else {
-            canvas.button(assets.widgets, *assets.font, widget.label,
-                          widget.rect.x, widget.rect.y, widget.rect.width,
-                          widget.focused);
-        }
+    default:
+        break;
+    }
+    for (const auto& widget : widgets) draw_widget(canvas, assets, widget);
+}
+
+void compose_frontend_modal(render::FrontendCanvas& canvas,
+                            const FrontendComposeAssets& assets,
+                            const FrontendNavigationState& state,
+                            std::string_view focused_label) {
+    if (assets.font == nullptr) return;
+    const auto& font = *assets.font;
+    const int yes_no_focus = focused_label == "Yes"  ? 0
+                             : focused_label == "No" ? 1
+                                                     : -1;
+    const bool ok_focused = focused_label == "Ok";
+    switch (state.screen) {
+    case S::exit_confirmation:
+        render::draw_yes_no_box(canvas, assets.widgets, font,
+                                "Really exit game?", yes_no_focus);
+        break;
+    case S::driver_delete_confirmation:
+        render::draw_yes_no_box(canvas, assets.widgets, font,
+                                "Really delete driver?", yes_no_focus);
+        break;
+    case S::first_run_driver_prompt:
+        render::draw_message_box(canvas, assets.widgets, font,
+                                 "Please create your first driver!",
+                                 ok_focused);
+        break;
+    case S::championship_garage:
+        render::draw_message_box(canvas, assets.widgets, font,
+                                 "Not enough money!", ok_focused);
+        break;
+    case S::time_trial_pause:
+        render::draw_pause_box(canvas, assets.widgets, font,
+                               focused_label == "Start again"   ? 0
+                               : focused_label == "Cancel race" ? 1
+                               : ok_focused                     ? 2
+                                                                : -1);
+        break;
+    case S::unsupported_mode_notice:  // Native-only boundary notice.
+        render::draw_message_box(canvas, assets.widgets, font,
+                                 "Championship game backend unavailable", ok_focused);
+        break;
+    default:
+        break;
     }
 }
 

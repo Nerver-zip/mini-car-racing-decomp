@@ -10,8 +10,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(mcr_core STATIC
-  src/app/frontend_compose.cpp
   src/app/frontend_navigation.cpp
+  src/app/frontend_profile.cpp
   src/audio/audio_clip.cpp
   src/audio/audio_mixer.cpp
   src/audio/race_audio_controls.cpp
@@ -48,6 +48,10 @@ target_include_directories(mcr_vehicle_simulation
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(mcr_vehicle_simulation PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
+
+# Portable software composition of the frontend screens (no SDL or files).
+add_library(mcr_frontend_compose STATIC src/app/frontend_compose.cpp)
+target_link_libraries(mcr_frontend_compose PUBLIC mcr_vehicle_simulation)
 
 add_library(mcr_vehicle_render_data STATIC
   src/render/catalog_selection.cpp
@@ -160,7 +164,8 @@ add_executable(mini-car-racing src/app/main.cpp)
 target_link_libraries(mini-car-racing PRIVATE mcr_core)
 if(MCR_BUILD_VIEWER)
   target_sources(mini-car-racing PRIVATE src/app/native_frontend.cpp src/app/native_vehicle_preview.cpp)
-  target_link_libraries(mini-car-racing PRIVATE mcr_native_race_app SDL3::SDL3)
+  target_link_libraries(mini-car-racing
+    PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)
   target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
 else()
   target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=0)
@@ -353,6 +358,10 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_frontend_skin_tests PRIVATE mcr_core)
     add_test(NAME frontend-skin COMMAND mcr_frontend_skin_tests)
 
+    add_executable(mcr_frontend_compose_tests tests/frontend_compose_test.cpp)
+    target_link_libraries(mcr_frontend_compose_tests PRIVATE mcr_frontend_compose)
+    add_test(NAME frontend-compose COMMAND mcr_frontend_compose_tests)
+
     add_executable(mcr_datfile_index_tests tests/datfile_index_test.cpp)
     target_link_libraries(mcr_datfile_index_tests PRIVATE mcr_core)
     add_test(NAME datfile-index COMMAND mcr_datfile_index_tests)
@@ -374,6 +383,9 @@ if(MCR_BUILD_TESTS)
       tests/asphalt_duell_frontend_image_asset_test.cpp)
     target_link_libraries(mcr_frontend_image_asset_tests PRIVATE mcr_core)
 
+    add_executable(mcr_frontend_profile_tests tests/frontend_profile_test.cpp)
+    target_link_libraries(mcr_frontend_profile_tests PRIVATE mcr_core)
+    add_test(NAME frontend-profile COMMAND mcr_frontend_profile_tests)
     add_executable(mcr_profile_tests tests/asphalt_duell_profile_test.cpp)
     target_link_libraries(mcr_profile_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-profile COMMAND mcr_profile_tests)

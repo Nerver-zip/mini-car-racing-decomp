@@ -1,0 +1,175 @@
+#include "mcr/app/frontend_profile.hpp"
+
+#include <algorithm>
+#include <array>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+namespace mcr::app {
+namespace {
+
+// {SDL scancode, DirectInput scan code}
+constexpr std::array<std::pair<std::uint16_t, std::uint8_t>, 100U> key_codes{{
+    {4, 30},    {5, 48},    {6, 46},    {7, 32},    {8, 18},    {9, 33},
+    {10, 34},   {11, 35},   {12, 23},   {13, 36},   {14, 37},   {15, 38},
+    {16, 50},   {17, 49},   {18, 24},   {19, 25},   {20, 16},   {21, 19},
+    {22, 31},   {23, 20},   {24, 22},   {25, 47},   {26, 17},   {27, 45},
+    {28, 21},   {29, 44},   {30, 2},    {31, 3},    {32, 4},    {33, 5},
+    {34, 6},    {35, 7},    {36, 8},    {37, 9},    {38, 10},   {39, 11},
+    {40, 28},   {41, 1},    {42, 14},   {43, 15},   {44, 57},   {45, 12},
+    {46, 13},   {47, 26},   {48, 27},   {49, 43},   {51, 39},   {52, 40},
+    {53, 41},   {54, 51},   {55, 52},   {56, 53},   {57, 58},   {58, 59},
+    {59, 60},   {60, 61},   {61, 62},   {62, 63},   {63, 64},   {64, 65},
+    {65, 66},   {66, 67},   {67, 68},   {68, 87},   {69, 88},   {71, 70},
+    {73, 0xd2}, {74, 0xc7}, {75, 0xc9}, {76, 0xd3}, {77, 0xcf}, {78, 0xd1},
+    {79, 0xcd}, {80, 0xcb}, {81, 0xd0}, {82, 0xc8}, {83, 69},   {84, 0xb5},
+    {85, 55},   {86, 74},   {87, 78},   {88, 0x9c}, {89, 79},   {90, 80},
+    {91, 81},   {92, 75},   {93, 76},   {94, 77},   {95, 71},   {96, 72},
+    {97, 73},   {98, 82},   {99, 83},   {224, 29},  {225, 42},  {226, 56},
+    {228, 0x9d}, {229, 54}, {230, 0xb8}, {100, 86}}};
+
+// File binding index for each frontend binding index (up, left, right, down,
+// Space, left Alt, left Ctrl, left Shift, Caps Lock).
+constexpr std::array<std::size_t, 9U> file_binding_index{1U, 2U, 0U, 3U, 7U,
+                                                         8U, 4U, 5U, 6U};
+
+[[nodiscard]] std::size_t state_driver_count(
+    const FrontendNavigationState& state) noexcept {
+    std::size_t count = 0U;
+    while (count < state.driver_names.size() &&
+           !state.driver_names[count].empty())
+        ++count;
+    return count;
+}
+
+// 0..100 in the file, 0..255 in the frontend slider.
+[[nodiscard]] std::uint8_t state_volume(std::uint8_t file) noexcept {
+    return static_cast<std::uint8_t>((std::min<unsigned>(file, 100U) * 255U +
+                                      50U) / 100U);
+}
+[[nodiscard]] std::uint8_t file_volume(std::uint8_t state) noexcept {
+    return static_cast<std::uint8_t>((unsigned{state} * 100U + 127U) / 255U);
+}
+
+}  // namespace
+
+std::optional<std::uint32_t> directinput_from_sdl_scancode(
+    std::uint16_t scancode) noexcept {
+    for (const auto& [sdl, dik] : key_codes)
+        if (sdl == scancode) return dik;
+    return std::nullopt;
+}
+
+std::optional<std::uint16_t> sdl_scancode_from_directinput(
+    std::uint32_t code) noexcept {
+    for (const auto& [sdl, dik] : key_codes)
+        if (dik == code) return sdl;
+    return std::nullopt;
+}
+
+void load_frontend_profile(const formats::AsphaltDuellSaveFile& file,
+                           FrontendNavigationState& state) {
+    for (std::size_t slot = 0U; slot < state.driver_names.size(); ++slot) {
+        state.driver_names[slot] = file.driver_name(slot);
+        auto& keys = state.driver_binding_sets[slot];
+        keys = default_driver_bindings;
+        if (const auto codes = file.bindings(slot)) {
+            for (std::size_t i = 0U; i < keys.size(); ++i)
+                if (const auto key = sdl_scancode_from_directinput(
+                        (*codes)[file_binding_index[i]]))
+                    keys[i] = *key;
+        }
+    }
+    state.selected_driver_slot =
+        static_cast<std::uint8_t>(file.selected_driver().value_or(0U));
+    state.driver_bindings =
+        state.driver_binding_sets[state.selected_driver_slot];
+    state.sound_volume = state.pending_sound_volume =
+        state_volume(file.volume());
+    state.car_graphics_quality = state.pending_car_graphics_quality =
+        static_cast<CarGraphicsQuality>(
+            std::min<std::uint32_t>(file.antialiasing(), 2U));
+    state.realistic_car_shadow = state.pending_realistic_car_shadow =
+        file.alpha_shadows();
+    for (std::size_t course = 0U; course < state.course_record_ticks.size();
+         ++course) {
+        const auto ticks = file.course_ticks(course);
+        state.course_record_ticks[course] = ticks > 0 ? ticks : 0;
+        state.course_record_drivers[course] =
+            ticks > 0 ? file.course_holder(course) : std::string{};
+    }
+}
+
+void store_frontend_profile(const FrontendNavigationState& state,
+                            formats::AsphaltDuellSaveFile& file) {
+    const auto count = state_driver_count(state);
+    for (std::size_t slot = 0U; slot < formats::asphalt_duell_profile_record_count;
+         ++slot) {
+        while (slot < file.driver_count() &&
+               (slot >= count ||
+                file.driver_name(slot) !=
+                    state.driver_names[slot].substr(
+                        0U, formats::asphalt_duell_profile_name_capacity - 1U)))
+            file.delete_driver(slot);
+        if (slot >= count) continue;
+        if (slot >= file.driver_count() &&
+            !file.add_driver(state.driver_names[slot]))
+            continue;
+        auto codes = *file.bindings(slot);
+        auto updated = codes;
+        for (std::size_t i = 0U; i < file_binding_index.size(); ++i)
+            if (const auto code = directinput_from_sdl_scancode(
+                    state.driver_binding_sets[slot][i]))
+                updated[file_binding_index[i]] = *code;
+        if (updated != codes) file.set_bindings(slot, updated);
+    }
+    file.select_driver(count == 0U ? std::nullopt
+                                   : std::optional<std::size_t>{
+                                         state.selected_driver_slot});
+    if (state_volume(file.volume()) != state.sound_volume)
+        file.set_volume(file_volume(state.sound_volume));
+    file.set_antialiasing(
+        static_cast<std::uint32_t>(state.car_graphics_quality));
+    file.set_alpha_shadows(state.realistic_car_shadow);
+    for (std::size_t course = 0U; course < state.course_record_ticks.size();
+         ++course) {
+        if (state.course_record_ticks[course] > 0)
+            static_cast<void>(file.record_course_time(
+                course, state.course_record_ticks[course],
+                state.course_record_drivers[course]));
+    }
+}
+
+std::optional<formats::AsphaltDuellSaveFile> read_frontend_profile(
+    const std::filesystem::path& path) {
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream) return std::nullopt;
+    const std::vector<char> content{std::istreambuf_iterator<char>(stream),
+                                    std::istreambuf_iterator<char>()};
+    return formats::AsphaltDuellSaveFile::load(
+        std::as_bytes(std::span{content}));
+}
+
+bool write_frontend_profile(const std::filesystem::path& path,
+                            const formats::AsphaltDuellSaveFile& file) {
+    std::error_code error;
+    if (path.has_parent_path())
+        std::filesystem::create_directories(path.parent_path(), error);
+    auto temporary = path;
+    temporary += ".tmp";
+    {
+        std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
+        stream.write(reinterpret_cast<const char*>(file.bytes().data()),
+                     static_cast<std::streamsize>(file.bytes().size()));
+        stream.close();
+        if (!stream) return false;
+    }
+    std::filesystem::rename(temporary, path, error);
+    return !error;
+}
+
+}  // namespace mcr::app

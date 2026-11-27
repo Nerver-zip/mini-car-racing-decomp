@@ -44,8 +44,9 @@ car selection, options, Results and Overall Rating states. Unknown controls
 remain unresolved in the
 [UML route map](FRONTEND-STATE-GRAPH.md). The active
 [frontend gap register](FRONTEND-GAPS.md) tracks behavior, visual, audio and
-verification work. Several backgrounds match English captures, and the six
-sampled idle Main buttons match RGB565. Complete composition, the 3D car
+verification work. Reachable screens are composed from the executable's dialog
+templates ([specification](../formats/ASPHALT-DUELL-DIALOGS.md)) and differ from
+cached captures only in pointer, animation and listed unmodelled state. The 3D car
 picker preview's variant, animation and pixel fidelity, profile persistence
 and full-screen pixel parity remain open. The picker now uses the existing
 native scanline renderer and traced camera instead of an empty preview; its

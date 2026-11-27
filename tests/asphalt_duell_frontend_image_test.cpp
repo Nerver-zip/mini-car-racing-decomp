@@ -49,7 +49,7 @@ std::vector<std::byte> fixture(std::array<std::uint16_t, 3U> tokens) {
 int main() {
     using namespace mcr::formats;
 
-    const auto bytes = fixture({2U, 5U, 0U});
+    const auto bytes = fixture({4U, 9U, 0U});
     const auto decoded = decode_asphalt_duell_frontend_image(bytes);
     CHECK(std::holds_alternative<FrontendImage>(decoded));
     if (const auto* image = std::get_if<FrontendImage>(&decoded)) {
@@ -70,7 +70,7 @@ int main() {
     CHECK(std::get<FrontendImageError>(decode_asphalt_duell_frontend_image(bad)) ==
           FrontendImageError::invalid_palette_size);
     bad = bytes;
-    bad[28] = std::byte{0x07U};
+    bad[28] = std::byte{0x05U};
     bad[29] = std::byte{0xffU};  // Run exceeds the six-pixel canvas.
     CHECK(std::get<FrontendImageError>(decode_asphalt_duell_frontend_image(bad)) ==
           FrontendImageError::run_exceeds_image);

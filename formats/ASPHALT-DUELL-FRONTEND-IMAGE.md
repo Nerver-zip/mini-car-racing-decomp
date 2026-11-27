@@ -24,8 +24,8 @@ The observed resource headers are type `1`, dimensions `(640, 480)` for IDs
 header word equal to the resource byte size. A zero u32 follows. The data
 then contains a 16-bit palette count at offset 20 and that many little-endian
 16-bit values starting at offset 22, followed by little-endian
-16-bit tokens. For the six checked resources, choosing
-`index_bits = ceil(log2(palette_count))`, the token's low `index_bits` as the
+16-bit tokens. Choosing
+`index_bits = max(1, bit_width(palette_count))`, the token's low `index_bits` as the
 palette index, and its remaining high bits plus one as a run length yields
 only in-range palette indices and these pixel counts:
 
@@ -47,6 +47,12 @@ captured frame. On the English Main capture in run
 y=0..479 has mean absolute error 0.514 per channel; 99.915% of pixels differ
 by at most one level in each channel. This includes the captured pointer.
 The remainder and display conversion have not been reconciled.
+
+The width equals `ceil(log2(palette_count))` unless the count is a power of
+two, where it is one bit wider. This was corrected using `AR` bank frames with
+palette counts 2, 128 and 512 (DAT 170, 172, 176, 177, 228): only the wider
+index fills exactly `width * height` pixels, and the decoded garage art matches
+the original captures. The six 640x480/126x79 results above are unaffected.
 
 ## Native parser behavior
 

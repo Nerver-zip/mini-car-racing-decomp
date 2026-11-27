@@ -44,6 +44,12 @@ void SdlAudioBackend::clear() noexcept {
     SDL_UnlockAudioStream(stream_);
     SDL_ClearAudioStream(stream_);
 }
+void SdlAudioBackend::suspend() noexcept {
+    if (stream_) SDL_PauseAudioStreamDevice(stream_);
+}
+void SdlAudioBackend::resume() noexcept {
+    if (stream_) SDL_ResumeAudioStreamDevice(stream_);
+}
 void SDLCALL SdlAudioBackend::callback(void* userdata, SDL_AudioStream* stream,
                                        int additional, int /*total*/) {
     auto& self = *static_cast<SdlAudioBackend*>(userdata);

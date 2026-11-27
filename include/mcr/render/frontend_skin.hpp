@@ -28,22 +28,38 @@ namespace mcr::render {
 }
 
 // Frame renderer instruction block 0x446d61..0x4470dc samples DAT 114,
-// a 200x20 image with four 5-pixel strips. Interior is not drawn.
+// a 200x20 image with four 5-pixel strips. Interior is not drawn. The strip
+// position is i / (extent - 10) * length evaluated in double precision and
+// truncated, which repeats a few samples (pixel-matched on a 308x250 panel).
 [[nodiscard]] constexpr int frontend_list_frame_source_index(
     int x, int y, int width, int height) noexcept {
     if (width <= 10 || height <= 10 || x < 0 || y < 0 ||
         x >= width || y >= height) return -1;
+    const auto scaled = [](int i, int extent, double length) {
+        return static_cast<int>(static_cast<double>(i) /
+                                static_cast<double>(extent) * length);
+    };
     if (y < 5 || y >= height - 5) {
         const int source_y = y < 5 ? y : y - (height - 5) + 5;
         const int source_x = x < 5 ? x : (x >= width - 5 ? x - (width - 5) + 195 :
-            5 + (x - 5) * 190 / (width - 10));
+            5 + scaled(x - 5, width - 10, 190.0));
         return source_y * 200 + source_x;
     }
     if (x < 5 || x >= width - 5) {
         const int source_y = x < 5 ? x + 10 : x - (width - 5) + 15;
-        return source_y * 200 + (y - 5) * 200 / (height - 10);
+        return source_y * 200 + scaled(y - 5, height - 10, 200.0);
     }
     return -1;
+}
+
+// FUN_0043f9a0 darkening modes: each channel is shifted right.
+[[nodiscard]] constexpr std::uint16_t frontend_darken_rgb565(
+    std::uint16_t color, unsigned red_shift, unsigned green_shift,
+    unsigned blue_shift) noexcept {
+    const unsigned red = ((color >> 11U) & 31U) >> red_shift;
+    const unsigned green = ((color >> 5U) & 63U) >> green_shift;
+    const unsigned blue = (color & 31U) >> blue_shift;
+    return static_cast<std::uint16_t>((red << 11U) | (green << 5U) | blue);
 }
 
 // The option checkbox path at 0x4466e8 selects a DAT 118 image and

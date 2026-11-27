@@ -1,5 +1,7 @@
 #include "mcr/formats/asphalt_duell_profile.hpp"
 
+#include <algorithm>
+
 namespace mcr::formats {
 namespace {
 
@@ -17,7 +19,237 @@ namespace {
     return static_cast<std::int32_t>(read_u32_le(bytes, offset));
 }
 
+void write_u32_le(std::span<std::byte> bytes, std::size_t offset,
+                  std::uint32_t value) noexcept {
+    for (std::size_t i = 0U; i < 4U; ++i)
+        bytes[offset + i] =
+            static_cast<std::byte>((value >> (8U * i)) & 0xffU);
+}
+
+constexpr std::size_t volume_offset = 0x0aU;
+constexpr std::size_t pilot_offset = 0x0bU;
+constexpr std::size_t binding_offset = 0x11U;
+constexpr std::size_t binding_stride = 12U;
+constexpr std::size_t record_choice_offset = 0x7dU;
+
+[[nodiscard]] constexpr std::size_t record_start(std::size_t slot) noexcept {
+    return asphalt_duell_profile_record_offset +
+           slot * asphalt_duell_profile_record_size;
+}
+
+[[nodiscard]] constexpr std::size_t holder_start(std::size_t course) noexcept {
+    return asphalt_duell_profile_tick_table_offset +
+           course * asphalt_duell_profile_holder_size;
+}
+
+[[nodiscard]] std::size_t tick_start(std::size_t course) noexcept {
+    const auto index = asphalt_duell_profile_tick_index(
+        asphalt_duell_profile_course_selector(course));
+    return asphalt_duell_profile_tick_table_offset +
+           static_cast<std::size_t>(index) * 4U;
+}
+
+[[nodiscard]] std::string read_name(std::span<const std::byte> field) {
+    std::string name;
+    for (const auto byte : field) {
+        if (byte == std::byte{0}) break;
+        name.push_back(static_cast<char>(byte));
+    }
+    return name;
+}
+
+// Copies at most size-1 characters and zero-fills the rest of the field.
+void write_name(std::span<std::byte> field, std::string_view name) noexcept {
+    std::fill(field.begin(), field.end(), std::byte{0});
+    const auto count = std::min(name.size(), field.size() - 1U);
+    for (std::size_t i = 0U; i < count; ++i)
+        field[i] = static_cast<std::byte>(name[i]);
+}
+
 } // namespace
+
+AsphaltDuellSaveFile AsphaltDuellSaveFile::defaults(
+    std::uint8_t language) noexcept {
+    AsphaltDuellSaveFile file;
+    std::span<std::byte> bytes{file.bytes_};
+    write_u32_le(bytes, 0U, 1U);
+    write_u32_le(bytes, 4U, 1U);
+    bytes[8U] = std::byte{1};
+    bytes[9U] = std::byte{language};
+    bytes[volume_offset] = std::byte{100};
+    for (std::size_t i = 0U; i < 4U; ++i)
+        bytes[pilot_offset + i] = std::byte{0xff};
+    // FUN_004507c0: 160 zeroed holder dwords followed by forty -1 ticks.
+    for (std::size_t i = 160U; i < asphalt_duell_profile_tick_count; ++i)
+        write_u32_le(bytes, asphalt_duell_profile_tick_table_offset + i * 4U,
+                     0xffffffffU);
+    for (std::size_t slot = 0U; slot < asphalt_duell_profile_record_count;
+         ++slot)
+        bytes[record_start(slot) + record_choice_offset] = std::byte{0xff};
+    write_u32_le(bytes, asphalt_duell_profile_version_offset,
+                 asphalt_duell_profile_version);
+    return file;
+}
+
+std::optional<AsphaltDuellSaveFile> AsphaltDuellSaveFile::load(
+    std::span<const std::byte> bytes) noexcept {
+    if (bytes.size() != asphalt_duell_profile_size ||
+        read_u32_le(bytes, asphalt_duell_profile_version_offset) !=
+            asphalt_duell_profile_version)
+        return std::nullopt;
+    AsphaltDuellSaveFile file;
+    std::copy(bytes.begin(), bytes.end(), file.bytes_.begin());
+    return file;
+}
+
+std::uint32_t AsphaltDuellSaveFile::antialiasing() const noexcept {
+    return read_u32_le(bytes_, 0U);
+}
+
+void AsphaltDuellSaveFile::set_antialiasing(std::uint32_t level) noexcept {
+    write_u32_le(bytes_, 0U, std::min(level, 2U));
+}
+
+bool AsphaltDuellSaveFile::alpha_shadows() const noexcept {
+    return read_u32_le(bytes_, 4U) != 1U;
+}
+
+void AsphaltDuellSaveFile::set_alpha_shadows(bool enabled) noexcept {
+    write_u32_le(bytes_, 4U, enabled ? 2U : 1U);
+}
+
+std::uint8_t AsphaltDuellSaveFile::volume() const noexcept {
+    return std::to_integer<std::uint8_t>(bytes_[volume_offset]);
+}
+
+void AsphaltDuellSaveFile::set_volume(std::uint8_t volume) noexcept {
+    bytes_[volume_offset] =
+        static_cast<std::byte>(std::min<std::uint8_t>(volume, 100U));
+}
+
+std::optional<std::size_t>
+AsphaltDuellSaveFile::selected_driver() const noexcept {
+    const auto slot = std::to_integer<std::size_t>(bytes_[pilot_offset]);
+    if (slot >= driver_count()) return std::nullopt;
+    return slot;
+}
+
+void AsphaltDuellSaveFile::select_driver(
+    std::optional<std::size_t> slot) noexcept {
+    bytes_[pilot_offset] = slot && *slot < driver_count()
+                               ? static_cast<std::byte>(*slot)
+                               : std::byte{0xff};
+}
+
+std::size_t AsphaltDuellSaveFile::driver_count() const noexcept {
+    std::size_t count = 0U;
+    while (count < asphalt_duell_profile_record_count &&
+           bytes_[record_start(count)] != std::byte{0})
+        ++count;
+    return count;
+}
+
+std::string AsphaltDuellSaveFile::driver_name(std::size_t slot) const {
+    if (slot >= driver_count()) return {};
+    return read_name(std::span<const std::byte>{bytes_}.subspan(
+        record_start(slot), asphalt_duell_profile_name_capacity));
+}
+
+std::optional<std::size_t> AsphaltDuellSaveFile::add_driver(
+    std::string_view name) noexcept {
+    const auto slot = driver_count();
+    if (slot >= asphalt_duell_profile_record_count || name.empty() ||
+        name.front() == '\0')
+        return std::nullopt;
+    const auto record = std::span<std::byte>{bytes_}.subspan(
+        record_start(slot), asphalt_duell_profile_record_size);
+    std::fill(record.begin(), record.end(), std::byte{0});
+    write_name(record.first(asphalt_duell_profile_name_capacity), name);
+    record[record_choice_offset] = std::byte{0xff};
+    set_bindings(slot, asphalt_duell_default_bindings);
+    return slot;
+}
+
+bool AsphaltDuellSaveFile::rename_driver(std::size_t slot,
+                                         std::string_view name) noexcept {
+    if (slot >= driver_count() || name.empty() || name.front() == '\0')
+        return false;
+    write_name(std::span<std::byte>{bytes_}.subspan(
+                   record_start(slot), asphalt_duell_profile_name_capacity),
+               name);
+    return true;
+}
+
+bool AsphaltDuellSaveFile::delete_driver(std::size_t slot) noexcept {
+    const auto count = driver_count();
+    if (slot >= count) return false;
+    const auto selected = selected_driver();
+    const auto begin = bytes_.begin();
+    const auto at = [begin](std::size_t offset) {
+        return begin + static_cast<std::ptrdiff_t>(offset);
+    };
+    std::copy(at(record_start(slot + 1U)), at(record_start(count)),
+              at(record_start(slot)));
+    const auto last = record_start(count - 1U);
+    std::fill(at(last), at(last + asphalt_duell_profile_record_size),
+              std::byte{0});
+    bytes_[last + record_choice_offset] = std::byte{0xff};
+    if (selected) {
+        if (*selected == slot)
+            select_driver(std::nullopt);
+        else if (*selected > slot)
+            select_driver(*selected - 1U);
+    }
+    return true;
+}
+
+std::optional<AsphaltDuellBindings> AsphaltDuellSaveFile::bindings(
+    std::size_t slot) const noexcept {
+    if (slot >= driver_count()) return std::nullopt;
+    AsphaltDuellBindings codes{};
+    for (std::size_t i = 0U; i < codes.size(); ++i)
+        codes[i] = read_u32_le(bytes_, record_start(slot) + binding_offset +
+                                           i * binding_stride + 4U);
+    return codes;
+}
+
+bool AsphaltDuellSaveFile::set_bindings(
+    std::size_t slot, const AsphaltDuellBindings& codes) noexcept {
+    if (slot >= driver_count()) return false;
+    for (std::size_t i = 0U; i < codes.size(); ++i) {
+        const auto entry =
+            record_start(slot) + binding_offset + i * binding_stride;
+        // Each captured entry is {4 (keyboard device), code, 1}.
+        write_u32_le(bytes_, entry, 4U);
+        write_u32_le(bytes_, entry + 4U, codes[i]);
+        write_u32_le(bytes_, entry + 8U, 1U);
+    }
+    return true;
+}
+
+std::int32_t AsphaltDuellSaveFile::course_ticks(
+    std::size_t course) const noexcept {
+    if (course >= asphalt_duell_profile_course_count) return -1;
+    return read_i32_le(bytes_, tick_start(course));
+}
+
+std::string AsphaltDuellSaveFile::course_holder(std::size_t course) const {
+    if (course >= asphalt_duell_profile_course_count) return {};
+    return read_name(std::span<const std::byte>{bytes_}.subspan(
+        holder_start(course), asphalt_duell_profile_holder_size));
+}
+
+bool AsphaltDuellSaveFile::record_course_time(
+    std::size_t course, std::int32_t ticks, std::string_view driver) noexcept {
+    if (course >= asphalt_duell_profile_course_count) return false;
+    const auto previous = course_ticks(course);
+    if (ticks >= previous && previous > 0) return false;
+    write_u32_le(bytes_, tick_start(course), static_cast<std::uint32_t>(ticks));
+    write_name(std::span<std::byte>{bytes_}.subspan(
+                   holder_start(course), asphalt_duell_profile_holder_size),
+               driver);
+    return true;
+}
 
 std::optional<std::int32_t> AsphaltDuellProfile::tick(
     std::size_t index) const noexcept {

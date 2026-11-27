@@ -3786,12 +3786,13 @@
    "entry_rva": "0x00022290",
    "entry_va": "0x00422290",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "src/app/native_race_viewer.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Selector-value-3 one-participant initializer. Sets participant/driver counts to 1, participant-to-driver entry 0 and flags dword 1; passes local descriptor 1 to `FUN_0041fce0` at VA `0x4224bd`.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Selector-value-3 one-participant initializer. Sets participant/driver counts to 1, participant-to-driver entry 0 and flags dword 1; passes local descriptor 1 to `FUN_0041fce0` at VA `0x4224bd`. After the race loop (`0x42250e..0x4226eb`) it compares total ticks with the course record, shows dialog `0xD1` with `Best time!`/`Too slow!`, and returns zero on `No` or restarts.",
    "id": "fn_00422290",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00422290",
@@ -8993,8 +8994,7 @@
    "entry_rva": "0x0003ef30",
    "entry_va": "0x0043ef30",
    "evidence": [
-    "analysis/evidence/FRONTEND-INVESTIGATION.md",
-    "src/app/native_frontend.cpp"
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Sums glyph width and spacing to measure a string.",
@@ -9025,7 +9025,7 @@
    "entry_va": "0x0043f080",
    "evidence": [
     "analysis/evidence/FRONTEND-INVESTIGATION.md",
-    "src/app/native_frontend.cpp"
+    "src/app/frontend_compose.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Draws glyph coverage into the RGB565 buffer with per-mask interpolation divided by 15.",
@@ -9112,7 +9112,8 @@
    "entry_rva": "0x0003f9a0",
    "entry_va": "0x0043f9a0",
    "evidence": [
-    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "src/app/frontend_compose.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Applies mode-selected RGB565 channel shifts to a rectangle.",
@@ -9203,18 +9204,22 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00040080",
    "entry_va": "0x00440080",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "src/app/frontend_compose.cpp",
+    "tests/frontend_compose_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Draws a car-selector gauge: width `value/max*w+0.5`, colour red-yellow-green over `(value-min)/(max-min)`.",
    "id": "fn_00440080",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00440080",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -9231,46 +9236,46 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00040200",
    "entry_va": "0x00440200",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Add a driver to the first empty record with default DirectInput bindings, delete a record and move later ones down, and write the profile when a record is saved.",
    "id": "fn_00440200",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00440200",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00040230",
    "entry_va": "0x00440230",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Add a driver to the first empty record with default DirectInput bindings, delete a record and move later ones down, and write the profile when a record is saved.",
    "id": "fn_00440230",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00440230",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000402b0",
    "entry_va": "0x004402b0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Add a driver to the first empty record with default DirectInput bindings, delete a record and move later ones down, and write the profile when a record is saved.",
    "id": "fn_004402b0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004402b0",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -10558,7 +10563,7 @@
    "entry_va": "0x004458a0",
    "evidence": [
     "analysis/evidence/FRONTEND-INVESTIGATION.md",
-    "src/app/native_frontend.cpp"
+    "src/app/frontend_compose.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Draws ordinary frontend buttons from a 112x23 RGB565 skin with five fixed columns per edge and a sampled middle.",
@@ -10672,7 +10677,8 @@
    "entry_rva": "0x00047870",
    "entry_va": "0x00447870",
    "evidence": [
-    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "src/app/frontend_compose.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Draws the top, bottom and right strips of the frontend window from DAT 110.",
@@ -11688,44 +11694,50 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f380",
    "entry_va": "0x0044f380",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Returns whether a model can mount an equipment item from an 8x3x9 byte table built on the stack.",
    "id": "fn_0044f380",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f380",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f730",
    "entry_va": "0x0044f730",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Return front weapon mount count and vehicle price per model.",
    "id": "fn_0044f730",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f730",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f770",
    "entry_va": "0x0044f770",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Return front weapon mount count and vehicle price per model.",
    "id": "fn_0044f770",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f770",
    "primary_category": "game_logic"
   },
@@ -11849,13 +11861,11 @@
    "binary_understanding": "analyzed",
    "entry_rva": "0x0004fdf0",
    "entry_va": "0x0044fdf0",
-   "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
-   ],
+   "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "Initializes and persists the user profile buffer: reads and writes a `0x1a54`-byte `WindowsDirectory\\AsphaltDuell.ini` file with eight `0x2e4`-byte records beginning at buffer offset `0x330` and a version dword at `0x1a50`.",
+   "fidelity_scope": "Initializes and persists the user profile buffer: a `0x1a54`-byte `WindowsDirectory\\AsphaltDuell.ini` with an options header, forty 16-byte record holders and tick entries from `0x10`, eight `0x2e4`-byte driver records at `0x330` and version `2` at `0x1a50`; rebuilds defaults when unreadable.",
    "id": "fn_0044fdf0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0044fdf0",

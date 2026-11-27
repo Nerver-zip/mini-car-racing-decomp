@@ -41,8 +41,15 @@
     },
     {
       "action": "click",
-      "x": 522,
-      "y": 419,
+      "x": 320,
+      "y": 190,
+      "expect": "championship_options",
+      "capture": "nav_state_matching_1"
+    },
+    {
+      "action": "click",
+      "x": 245,
+      "y": 300,
       "expect": "vehicle_selector",
       "capture": "nav_vehicle_selector_5",
       "note": "native control position differs from the original input"
@@ -71,8 +78,8 @@
     },
     {
       "action": "click",
-      "x": 118,
-      "y": 419,
+      "x": 560,
+      "y": 432,
       "expect": "championship_menu",
       "capture": "nav_championship_menu_7",
       "note": "native control position differs from the original input (original Cancel 560,432)"

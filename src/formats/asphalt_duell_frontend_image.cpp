@@ -58,7 +58,7 @@ FrontendImageResult decode_asphalt_duell_frontend_image(
     }
 
     const unsigned index_bits = static_cast<unsigned>(
-        std::max(1, std::bit_width(palette_count - 1U)));
+        std::max(1, std::bit_width(palette_count)));
     const std::uint32_t index_mask = (1U << index_bits) - 1U;
     const std::size_t image_pixels = static_cast<std::size_t>(width) * height;
     FrontendImage image;

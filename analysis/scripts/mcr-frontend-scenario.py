@@ -99,8 +99,12 @@ def main():
                 "fixed_preview_phase": env.get("MCR_FRONTEND_PREVIEW_PHASE")}
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     with (out / "process.log").open("wb") as log:
+        # A scenario may name a profile file inside its output directory to
+        # exercise persistence; otherwise nothing is read or written.
+        profile = (["--profile", str(out / scenario["profile"])]
+                   if "profile" in scenario else ["--no-profile"])
         process = subprocess.Popen([str(args.exe), "--dat", str(args.dat),
-                                    "--font8", str(args.font8)],
+                                    "--font8", str(args.font8), *profile],
                                    cwd=ROOT, env=env, stdout=log, stderr=log)
         try:
             smoke.wait_for_capture_after(out, 0, timeout_seconds=15)

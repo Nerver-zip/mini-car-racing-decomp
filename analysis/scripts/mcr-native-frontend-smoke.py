@@ -113,7 +113,7 @@ def main() -> int:
     with tempfile.TemporaryFile() as log:
         started_ns = time.time_ns()
         process = subprocess.Popen(
-            [str(executable), "--frontend", "--dat", str(dat_path),
+            [str(executable), "--frontend", "--no-profile", "--dat", str(dat_path),
              "--font8", str(font_path)],
             cwd=REPOSITORY,
             env=environment,

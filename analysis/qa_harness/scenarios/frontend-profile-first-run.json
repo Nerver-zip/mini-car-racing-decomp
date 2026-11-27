@@ -1,0 +1,16 @@
+{
+  "name": "frontend-profile-first-run",
+  "reference_language": "english",
+  "initial_profile": "missing profile file; written inside the run directory",
+  "profile": "AsphaltDuell.ini",
+  "startup": "skip intro with Escape",
+  "expected_final_state": "main_menu",
+  "expected_sound_events": "not yet asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "first_run_driver_prompt", "capture": "first_run_prompt"},
+    {"action": "click", "x": 320, "y": 292, "expect": "first_run_name_editor", "capture": "first_run_name"},
+    {"action": "click", "x": 80, "y": 420, "expect": "first_run_driver_configuration", "capture": "first_run_configuration"},
+    {"action": "click", "x": 80, "y": 409, "expect": "main_menu", "capture": "main_menu"}
+  ]
+}

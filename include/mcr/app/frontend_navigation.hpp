@@ -193,6 +193,18 @@ enum class FrontendEffect : std::uint8_t {
     open_garage,
 };
 
+// Frontend binding order: up, left, right, down, Space, left Alt, left Ctrl,
+// left Shift, Caps Lock (SDL scancodes).
+inline constexpr std::array<std::uint16_t, 9U> default_driver_bindings{
+    0x52U, 0x50U, 0x4fU, 0x51U, 0x2cU, 0xe2U, 0xe0U, 0xe1U, 0x39U};
+
+[[nodiscard]] constexpr std::array<std::array<std::uint16_t, 9U>, 8U>
+default_driver_binding_sets() noexcept {
+    std::array<std::array<std::uint16_t, 9U>, 8U> sets{};
+    for (auto& set : sets) set = default_driver_bindings;
+    return sets;
+}
+
 struct FrontendNavigationState {
     // The current milestone begins after the intro at the observed Main menu.
     FrontendScreen screen{FrontendScreen::main_menu};
@@ -223,8 +235,11 @@ struct FrontendNavigationState {
     std::uint8_t pending_sound_volume{255U};
     std::array<std::string, 8U> driver_names{{"Player"}};
     std::string edited_driver_name{"Player"};
-    std::array<std::uint16_t, 9U> driver_bindings{{
-        0x52U, 0x50U, 0x4fU, 0x51U, 0x2cU, 0xe2U, 0xe0U, 0xe1U, 0x39U}};
+    // Working copy edited by the configuration screens; confirmed copies live
+    // per driver slot.
+    std::array<std::uint16_t, 9U> driver_bindings{default_driver_bindings};
+    std::array<std::array<std::uint16_t, 9U>, 8U> driver_binding_sets{
+        default_driver_binding_sets()};
     std::uint8_t binding_capture_index{0xffU};
     bool pending_new_driver{};
     std::uint8_t deleted_driver_slot{};

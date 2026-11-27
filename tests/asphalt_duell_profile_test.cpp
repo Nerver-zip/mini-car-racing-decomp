@@ -8,6 +8,7 @@
 namespace {
 
 using mcr::formats::AsphaltDuellProfile;
+using mcr::formats::AsphaltDuellSaveFile;
 using mcr::formats::AsphaltDuellProfileError;
 using mcr::formats::AsphaltDuellProfileErrorCode;
 using mcr::formats::AsphaltDuellProfileParseResult;
@@ -46,10 +47,52 @@ std::vector<std::byte> make_profile() {
 
 bool check(bool condition) { return condition; }
 
+bool save_file_checks() {
+    bool ok = true;
+    auto file = AsphaltDuellSaveFile::defaults(0U);
+    ok &= check(file.driver_count() == 0U && file.volume() == 100U);
+    ok &= check(!file.selected_driver() && !file.alpha_shadows());
+    ok &= check(file.antialiasing() == 1U && file.course_ticks(0U) == -1);
+    ok &= check(file.course_holder(0U).empty());
+
+    ok &= check(file.add_driver("A") == 0U && file.add_driver("B") == 1U);
+    ok &= check(file.add_driver("C") == 2U && !file.add_driver(""));
+    ok &= check(file.bindings(1U) ==
+                mcr::formats::asphalt_duell_default_bindings);
+    ok &= check(file.bytes()[0x330U + 0x11U] == std::byte{4});
+    ok &= check(file.bytes()[0x330U + 0x15U] == std::byte{0xcd});
+    ok &= check(file.bytes()[0x330U + 0x7dU] == std::byte{0xff});
+
+    file.select_driver(2U);
+    ok &= check(file.delete_driver(0U) && file.driver_count() == 2U);
+    ok &= check(file.driver_name(0U) == "B" && file.driver_name(1U) == "C");
+    ok &= check(file.selected_driver() == 1U);
+    ok &= check(file.delete_driver(1U) && !file.selected_driver());
+
+    ok &= check(file.record_course_time(34U, 500, "B"));
+    ok &= check(!file.record_course_time(34U, 500, "C"));
+    ok &= check(!file.record_course_time(34U, 501, "C"));
+    ok &= check(file.record_course_time(34U, 499, "C"));
+    ok &= check(file.course_ticks(34U) == 499 && file.course_holder(34U) == "C");
+    // A zero or negative entry never blocks a new record.
+    ok &= check(file.record_course_time(0U, 0, "B"));
+    ok &= check(file.record_course_time(0U, 900, "C"));
+    for (int i = 0; i < 10; ++i) static_cast<void>(file.add_driver("X"));
+    ok &= check(file.driver_count() == 8U);
+
+    const auto loaded = AsphaltDuellSaveFile::load(file.bytes());
+    ok &= check(loaded && loaded->bytes() == file.bytes());
+    auto wrong = file.bytes();
+    wrong[0x1a50U] = std::byte{3};
+    ok &= check(!AsphaltDuellSaveFile::load(wrong));
+    return ok;
+}
+
 } // namespace
 
 int main() {
     bool ok = true;
+    ok &= save_file_checks();
 
     ok &= check(asphalt_duell_profile_tick_index(0) == 160);
     ok &= check(asphalt_duell_profile_tick_index(4) == 164);

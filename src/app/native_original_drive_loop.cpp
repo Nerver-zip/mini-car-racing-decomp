@@ -38,6 +38,22 @@ enum Key : std::size_t { w, up, s, down, a, left, d, right, key_count };
     return changed;
 }
 
+// With configured scancodes (up, down, left, right) only those keys drive.
+[[nodiscard]] bool set_bound_key(
+    std::array<bool, key_count>& keys,
+    const std::array<std::uint16_t, 4U>& bound, SDL_Scancode code,
+    bool value) noexcept {
+    constexpr std::array<Key, 4U> slots{up, down, left, right};
+    for (std::size_t i = 0U; i < bound.size(); ++i) {
+        if (bound[i] != static_cast<std::uint16_t>(code)) continue;
+        const auto index = static_cast<std::size_t>(slots[i]);
+        const bool changed = keys[index] != value;
+        keys[index] = value;
+        return changed;
+    }
+    return false;
+}
+
 [[nodiscard]] simulation::OriginalVehicleInput make_input(
     const std::array<bool, key_count>& keys) noexcept {
     return map_drive_keys_to_original_input(
@@ -325,6 +341,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                      "A/Left steer left; D/Right steer right; R reset; Esc exit\n";
     }
 
+    const bool bound_keys =
+        options.drive_scancodes != std::array<std::uint16_t, 4U>{};
+    const auto drive_key = [&](const SDL_KeyboardEvent& key, bool pressed) {
+        return bound_keys ? set_bound_key(keys, options.drive_scancodes,
+                                          key.scancode, pressed)
+                          : set_key(keys, key.key, pressed);
+    };
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
@@ -365,7 +388,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                            !event.key.repeat) {
                     reset_active_session();
                 } else if (!options.playback_replay && !event.key.repeat &&
-                           !set_key(keys, event.key.key, true) &&
+                           !drive_key(event.key, true) &&
                            callbacks.on_key_down) {
                     auto next_context = callbacks.on_key_down(
                         event.key.key, context_changes_allowed);
@@ -393,7 +416,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 break;
             case SDL_EVENT_KEY_UP:
-                (void)set_key(keys, event.key.key, false);
+                (void)drive_key(event.key, false);
                 break;
             case SDL_EVENT_WINDOW_RESTORED:
             case SDL_EVENT_WINDOW_SHOWN:

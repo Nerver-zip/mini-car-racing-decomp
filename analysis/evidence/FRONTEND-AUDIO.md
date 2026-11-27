@@ -1,0 +1,157 @@
+---
+title: "Frontend, pause and finish-box audio"
+summary: "Static and private-null-sink evidence on background music and dialog sounds in menus, race, pause and finish boxes."
+category: evidence
+status: current
+tags:
+  - frontend
+  - audio
+  - evidence
+---
+
+# Frontend, pause and finish-box audio
+
+Reference executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, DAT
+SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`,
+English (`/s:0`). Addresses are virtual addresses (image base `0x400000`).
+
+## Conclusion
+
+No background music was found in the menus, the race, the pause box or after
+returning from a race. Soundtracks belong to the video player (intro, DAT 358;
+a second video, DAT 359, whose audio was not run). The credits line `Music:
+Rainer Nickel` is therefore **inferred** to refer to video soundtracks.
+
+## Static (observed in the instructions)
+
+- The only audio import is `DSOUND.dll`. There is no `WINMM` import and no
+  `winmm`, MCI or media-file-name string, so no MCI, CD-audio or MIDI path was
+  found. `LoadLibraryA` is imported; a dynamically assembled library name was
+  not ruled out.
+- `FUN_00443e10` (42 direct calls) stores loop byte 0 (`0x443e76`): every
+  queued request is one-shot.
+- `FUN_00443d40` stores a caller-supplied loop byte. Its six direct calls all
+  pass 1 and are race code: vehicle loops `0x40c17a`, `0x40c1b4`, `0x40c1ee`,
+  `0x40c228`, `0x40c262` (ids 380, 365, 370, 415, 417) and `0x41171e` (course
+  object, variable id).
+- The other looping `Play` is `0x443bbe` (flag 1), a streaming buffer driven by
+  the video player (`FUN_0044e580` region). It is called with DAT 358
+  (`0x4502cd`, `0x45047f`) and DAT 359 (`0x41a18b`, `0x41a1cc`). Channel `Play`
+  calls at `0x4432af`, `0x443383`, `0x44347a`, `0x44380a` take the loop flag of
+  the channel's record.
+- Other frontend one-shots: 193 button activation (`0x4473f5`), 192 focus
+  (`0x447a0a`), 194 after the Options volume slider (control 1071,
+  `0x436e3f`), 194/195 in other widgets (`0x449755`, `0x44b2f1`..`0x44b8d6`),
+  and 196/197 (about 7.4 and 7.7 s, non-looping) from the open method of two
+  dialog classes (`0x41d646`, `0x41d863`) built in `FUN_004199e0`. The screens
+  using 194..197 were not exercised here; 196/197 as end-of-championship
+  stingers is **inferred**.
+
+### Pause and finish boxes
+
+- The pause box is built on the coordinator dialog at `+0x16e4` (templates 143
+  or 101, `0x41fa9f`..`0x41fae8`). Its vtable is `0x45c288` (`0x41d9da`).
+- The finish box (template 209, `0x4226a9`) uses the same vtable
+  (`0x42269a`).
+- In that vtable, slot `+0x1c` is `jmp 0x4298a0` (`0x403060`) instead of the
+  sounding activation `0x447390`, and slot `+0xb0` returns true without doing
+  anything (`0x403080`) instead of the focus sound `0x4479f0`. So these boxes
+  request no focus or activation sound, and no queue call was found on their
+  open path.
+- Before the pause box, `0x41f970` calls `FUN_004436b0`, which stops every
+  playing channel and marks it; `FUN_00443720` is called on the exits
+  (`0x41fb36`, `0x41fb62`, `0x41fb82`, `0x41fbcc`).
+- No equivalent stop was found before the finish box.
+
+## Runtime (observed)
+
+Private PipeWire null sink (no `/dev/snd`, no host sound server or system bus),
+22,050 Hz stereo monitor capture, Xvfb runner, QA shim with
+`FRONTEND_AUDIO_TRACE=1` and `AUDIO_TRACE=1`. "Silent" means every 100 ms
+window is below -70 dBFS; the long intervals below are exact digital zero.
+
+| Run | Context | Observation |
+| --- | --- | --- |
+| `20261127T155447Z-1229314` | intro, then idle main menu | Intro audio runs until a click skips it (ID 193). After that click's sound, the main menu is silent for about 65 s to the end of the capture, including one click on empty background. |
+| `20261126T191649Z-372316` (earlier `english.raw`) | Options, then main menu | Silent for 22 s on Options and 47 s on the main menu after `Cancel`. |
+| `20261127T154951Z-1225336` | driver picker, setup, vehicle and course selectors | Silent between the 192/193 blips; gaps up to about 11 s. |
+| same | race, then Escape | Countdown 360/361 queued and race audio present. Output drops to zero when `Pause` opens. |
+| same | pause box: pointer over `Cancel race`, then `Ok`; click `Cancel race` | No queue request and no sound. |
+| same | course selector after `Cancel race` | Silent for about 60 s; no music, no resumed race loop. |
+| `20261127T155835Z-1232676` | lap finish, box left open | `Best time! Race again?` visible. A steady signal at about -18.5 dBFS continues for about 24 s with the box open, until the process is stopped. New-record requests 422 stop at tick 3407. |
+
+In run `20261127T155835Z-1232676` the scheduled `No` click landed before the box
+opened and is not evidence about it. Run `20261127T185223Z-1242085` stayed in
+the intro video and is discarded.
+
+The steady finish-box signal is **inferred** to be a race loop (engine) left
+playing; it was not attributed to a DAT resource.
+| Run | Context | Observation |
+| --- | --- | --- |
+| `20261127T185737Z-1247001` | finish box open, then click `No` | Same steady signal (about -18.5 dBFS, about 14 s) while the box is open. Clicking `No` queued nothing and played no activation sound; output drops to exact zero and the course selector is silent to the end. |
+
+In the pause box only `Cancel race` was clicked, and in the finish box only
+`No`. Silence of `Start again`, `Ok` and `Yes` rests on the shared vtable.
+
+## Commands
+
+The runner was the unmodified `analysis/scripts/run-mcr03-wine.sh`. A private
+runtime was started with `bwrap --unshare-net --dev /dev --tmpfs /run/user`
+running `pipewire`, `pipewire-pulse` and `wireplumber`, then `pactl
+load-module module-null-sink sink_name=mcr_null`, marked with
+`.mcr-private-null-sink` and mode 700. Its path must stay short enough for the
+Unix socket limit. Helper scripts, configs, recordings and traces are local and
+ignored under `analysis/raw/qa-harness/fm/` (`start-private-audio.sh`,
+`run.sh NAME CONFIG TIMEOUT`, `energy.py NAME`). With `$B` as that directory:
+
+```sh
+# parec --device=mcr_null.monitor --raw --rate=22050 --format=s16le --channels=2 > $B/NAME.raw
+export MCR03_AUDIO_RUNTIME_DIR=$B/runtime MCR03_GAME_LANGUAGE=english \
+  MCR03_CAPTURE_SCREEN=1
+# Idle main menu (MCR03_TIMEOUT_SECONDS=190, CAPTURE_DELAY=186)
+bash analysis/scripts/run-mcr03-wine.sh --qa-shim-config $B/config-interactive.txt \
+  --qa-io-dir $B/io-idle --click-after 125 80 239 --click-after 155 80 392 /mnt/asphalt
+# Menu, race, pause, cancel (TIMEOUT=200, CAPTURE_DELAY=196)
+bash analysis/scripts/run-mcr03-wine.sh --qa-shim-config $B/config-interactive.txt \
+  --qa-io-dir $B/io-menu --skip-trailer-after 25 \
+  --click-after 56 82 110 --click-after 60 82 110 --click-after 66 82 398 \
+  --click-after 72 530 410 --click-after 78 443 449 --click-after 86 530 373 \
+  --click-after 89 530 373 --click-after 95 438 432 --click-after 102 443 449 \
+  --win32-key-hold-after 118 Escape 200 --move-after 124 320 226 \
+  --move-after 128 320 261 --move-after 132 320 295 --click-after 140 320 261 /mnt/asphalt
+# Finish box (TIMEOUT=262, CAPTURE_DELAY=258; run
+# 20261127T155835Z-1232676 used one click at 225 instead); config is the
+# lap_c0_finish_full batch inputs plus the two trace keys
+bash analysis/scripts/run-mcr03-wine.sh --qa-shim-config $B/config-finish.txt \
+  --qa-io-dir $B/io-finish --click-after 76 82 110 --click-after 80 82 110 \
+  --click-after 86 82 398 --click-after 94 530 410 --click-after 100 443 449 \
+  --click-after 110 530 373 --click-after 113 530 373 --click-after 120 438 432 \
+  --click-after 129 443 449 --click-after 238 402 298 \
+  --click-after 240 402 298 /mnt/asphalt
+```
+
+`config-interactive.txt` holds `MODE=interactive`, `PAUSE_AT_START=0`,
+`EXIT_ON_DONE=0` and the two trace keys. The trailer-skip key had no visible
+effect under the shim; the intro was ended by a click. The disposable profile
+was restored afterwards.
+
+## Native counterpart
+
+The native frontend has no menu music. `SdlAudioBackend::suspend`/`resume`
+freeze all race voices while the native pause box is open; the finish box leaves
+them running. The boxes request no sounds. This was matched from the findings
+above; audible native output was not recorded for comparison. The Options slider
+sound (ID 194) is not yet reproduced.
+
+## Not established
+
+- Behaviour on a real DirectSound device, gain and mixing parity.
+- Audio of DAT 359 and of the 196/197 screens; multiplayer, championship and
+  garage screens; the multiplayer pause template 101.
+- Runtime clicks on `Start again`, `Ok` and `Yes`.
+- Which resource sounds behind the finish box, and whether it would stop by
+  itself in a longer wait.
+- The race mix was not separated into sources; the absence of in-race music
+  rests on the static looping-call-site inventory (the variable course-object id
+  at `0x41171e` was not enumerated) and silence once channels are stopped.

@@ -129,24 +129,93 @@ public:
     }
 
     // Centring observed on the original "Yes no Box": two pixels left of the
-    // arithmetic centre, truncating division.
+    // arithmetic centre, truncating division. Text wider than its control
+    // lands two pixels further left again, with the division rounding down
+    // (observed on the two over-long About lines).
     void centered_text(const formats::SystemFont& font, std::string_view value,
                        FrontendRect area, std::uint16_t color) noexcept {
-        text(font, value,
-             area.x + (area.width - text_width(font, value)) / 2 - 2,
+        const int spare = area.width - text_width(font, value);
+        const int x = spare < 0 ? area.x - (1 - spare) / 2 - 4
+                                : area.x + spare / 2 - 2;
+        text(font, value, x,
              area.y + (area.height - static_cast<int>(font.line_height)) / 2,
              color);
     }
 
-    // Text rule shared by every control: centred (see centered_text) with a
-    // black copy offset by +2,+2 underneath.
+    // Text rule shared by controls: centred (see centered_text) with a black
+    // copy underneath, offset by `shadow` pixels in both directions.
     void label(const formats::SystemFont& font, std::string_view value,
-               FrontendRect area, std::uint16_t color = 0xffffU) noexcept {
-        FrontendRect shadow = area;
-        shadow.x += 2;
-        shadow.y += 2;
-        centered_text(font, value, shadow, 0x0000U);
+               FrontendRect area, std::uint16_t color = 0xffffU,
+               int shadow = 2) noexcept {
+        centered_text(font, value,
+                      {area.x + shadow, area.y + shadow, area.width,
+                       area.height},
+                      0x0000U);
         centered_text(font, value, area, color);
+    }
+
+    void darken(FrontendRect area, unsigned red_shift, unsigned green_shift,
+                unsigned blue_shift) noexcept {
+        for (int y = area.y; y < area.y + area.height; ++y)
+            for (int x = area.x; x < area.x + area.width; ++x)
+                if (inside(x, y))
+                    pixels_[offset(x, y)] = frontend_darken_rgb565(
+                        pixels_[offset(x, y)], red_shift, green_shift,
+                        blue_shift);
+    }
+
+    // Quarter-brightness plate behind captions and disabled controls.
+    void plate(FrontendRect area) noexcept { darken(area, 2U, 2U, 2U); }
+
+    // As blit, skipping black source pixels.
+    void blit_keyed(std::span<const std::uint16_t> source, int width,
+                    int height, int x, int y) noexcept {
+        if (width <= 0 || height <= 0 ||
+            source.size() < static_cast<std::size_t>(width) *
+                                static_cast<std::size_t>(height))
+            return;
+        for (int row = 0; row < height; ++row)
+            for (int column = 0; column < width; ++column) {
+                const auto color =
+                    source[static_cast<std::size_t>(row * width + column)];
+                if (color != 0U) put(x + column, y + row, color);
+            }
+    }
+
+    // Left-anchored sliding window of DAT 110 (604x42): tinted interior,
+    // 14-pixel top, bottom and right borders between y=72 and y=447.
+    void window(std::span<const std::uint16_t> art, int width) noexcept {
+        constexpr int art_width = 604;
+        if (art.size() < static_cast<std::size_t>(art_width) * 42U ||
+            width < 14 || width > art_width)
+            return;
+        tint({0, 86, width - 14, 347});
+        for (int y = 0; y < 361; ++y)
+            for (int x = 0; x < 14; ++x)
+                put(width - 14 + x, 86 + y,
+                    art[static_cast<std::size_t>((28 + x) * art_width +
+                                                 y * 424 / 347)]);
+        // Rows are read as one linear run, so the last column of each row
+        // comes from the start of the following art row, as in the original.
+        for (int row = 0; row < 14; ++row)
+            for (int x = 0; x < width; ++x) {
+                const int source = row * art_width + art_width + 1 - width + x;
+                put(x, 72 + row, art[static_cast<std::size_t>(source)]);
+                put(x, 433 + row,
+                    art[static_cast<std::size_t>(source + 14 * art_width)]);
+            }
+    }
+
+    // 189x25 slider track / text field artwork stretched to `area.width`.
+    void strip(std::span<const std::uint16_t> art, FrontendRect area) noexcept {
+        if (art.size() < 189U * 25U) return;
+        for (int column = 0; column < area.width; ++column) {
+            const int source_x = frontend_slider_source_x(column, area.width);
+            if (source_x < 0) continue;
+            for (int row = 0; row < 25; ++row)
+                put(area.x + column, area.y + row,
+                    art[static_cast<std::size_t>(row * 189 + source_x)]);
+        }
     }
 
     // Opaque RGB565 copy of a width*height image.
@@ -216,6 +285,26 @@ inline void draw_yes_no_box(FrontendCanvas& canvas,
                   yes_no_box_no.width, focused == 1);
 }
 
+// Dialog template 0xD2 ("Error", 452x204), centred on the screen: one message
+// and an Ok button.
+inline constexpr FrontendRect message_box{94, 138, 452, 204};
+inline constexpr FrontendRect message_box_text{104, 176, 430, 59};
+inline constexpr FrontendRect message_box_ok{261, 282, 118, 23};
+
+inline void draw_message_box(FrontendCanvas& canvas,
+                             const FrontendWidgetArt& art,
+                             const formats::SystemFont& font,
+                             std::string_view message, bool focused) noexcept {
+    canvas.tint(message_box);
+    canvas.frame(art, message_box);
+    canvas.fill({message_box_text.x, message_box_text.y,
+                 message_box_text.width + 1, message_box_text.height + 1},
+                0x0000U);
+    canvas.centered_text(font, message, message_box_text, 0xffffU);
+    canvas.button(art, font, "Ok", message_box_ok.x, message_box_ok.y,
+                  message_box_ok.width, focused);
+}
+
 // Dialog template 0x8F (253x152): the race Pause box with "Start again",
 // "Cancel race" and "Ok". Template 0x65 is its two-button variant.
 inline constexpr FrontendRect pause_box{193, 164, 253, 152};
@@ -230,6 +319,7 @@ inline void draw_pause_box(FrontendCanvas& canvas, const FrontendWidgetArt& art,
                                                       "Cancel race", "Ok"};
     canvas.tint(pause_box);
     canvas.frame(art, pause_box);
+    canvas.plate(pause_box_title);
     canvas.label(font, "Pause", pause_box_title);
     for (std::size_t i = 0U; i < labels.size(); ++i) {
         const auto& button = pause_box_buttons[i];
