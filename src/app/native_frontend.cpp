@@ -1,4 +1,5 @@
 #include "mcr/app/native_frontend.hpp"
+#include "mcr/render/frontend_pointer.hpp"
 #include "mcr/app/frontend_profile.hpp"
 
 #include "mcr/app/frontend_compose.hpp"
@@ -1058,6 +1059,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         scenes[i] = load_frontend_scene(dat_path, scene_resource_ids[i]);
     }
     const FrontendArt art(dat_path);
+    const auto pointer_art = render::decode_frontend_pointer(load_dat_resource(
+        dat_path, render::frontend_pointer_resource_id, 64U * 1024U));
+    if (!pointer_art) throw std::runtime_error("DAT pointer sprite is invalid");
     // FUN_0044ed90 and FUN_0044edc0 read the pinned 7x5 course table at
     // VA 0x46cbb8: DAT 52..86 contain overlays and 103..108 landscapes.
     constexpr std::array<std::size_t, 35U> course_background_ids{{
@@ -1293,6 +1297,37 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 slide_pending = true;
             }
         };
+        // The game hides the system pointer and draws its own on top of every
+        // screen. Captures leave it out unless a QA frame is fixed.
+        (void)SDL_HideCursor();
+        std::optional<std::pair<int, int>> mouse;
+        std::optional<unsigned> fixed_pointer_frame;
+        if (const char* value = std::getenv("MCR_FRONTEND_POINTER_FRAME"))
+            fixed_pointer_frame =
+                static_cast<unsigned>(std::strtoul(value, nullptr, 10));
+        const auto pointer_frame = [&] {
+            return fixed_pointer_frame.value_or(static_cast<unsigned>(
+                SDL_GetTicks() / render::frontend_pointer_frame_ms));
+        };
+        const auto present_with_pointer =
+            [&](const std::optional<std::filesystem::path>& capture) {
+                const bool in_capture = fixed_pointer_frame.has_value();
+                if (capture && !in_capture)
+                    present_canvas(renderer, canvas_texture.get(), canvas,
+                                   capture);
+                if (!mouse) {
+                    if (!capture || in_capture)
+                        present_canvas(renderer, canvas_texture.get(), canvas,
+                                       capture);
+                    return;
+                }
+                render::FrontendCanvas topped = canvas;
+                render::draw_frontend_pointer(topped, *pointer_art,
+                                              mouse->first, mouse->second,
+                                              pointer_frame());
+                present_canvas(renderer, canvas_texture.get(), topped,
+                               in_capture ? capture : std::nullopt);
+            };
         auto draw = [&] {
             const std::pair view{state.screen,
                                  state.screen ==
@@ -1421,7 +1456,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     }
                 }
             }
-            present_canvas(renderer, canvas_texture.get(), canvas, capture_path);
+            present_with_pointer(capture_path);
             if (const char* log_path = std::getenv("MCR_FRONTEND_STATE_LOG");
                 log_path != nullptr && *log_path != '\0') {
                 std::ofstream log(log_path, std::ios::app);
@@ -1476,11 +1511,29 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 shown == FrontendScreen::championship_car_selector ||
                 shown == FrontendScreen::course_selector ||
                 shown == FrontendScreen::championship_menu;
-            if (!SDL_WaitEventTimeout(&event, showing_preview ? 50 : 250)) {
+            if (!SDL_WaitEventTimeout(&event, showing_preview || mouse
+                                                  ? 50
+                                                  : 250)) {
                 if (showing_preview) draw();
+                else if (mouse) present_with_pointer(std::nullopt);
                 continue;
             }
             bool redraw = false;
+            bool pointer_moved = false;
+            if (event.type == SDL_EVENT_MOUSE_MOTION ||
+                event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                SDL_Event logical = event;
+                (void)SDL_ConvertEventToRenderCoordinates(renderer, &logical);
+                mouse = logical.type == SDL_EVENT_MOUSE_MOTION
+                            ? std::pair{static_cast<int>(logical.motion.x),
+                                        static_cast<int>(logical.motion.y)}
+                            : std::pair{static_cast<int>(logical.button.x),
+                                        static_cast<int>(logical.button.y)};
+                pointer_moved = true;
+            } else if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) {
+                mouse.reset();
+                pointer_moved = true;
+            }
             if (event.type == SDL_EVENT_QUIT) {
                 window_open = false;
                 running = false;
@@ -1631,6 +1684,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 volume_dragging = false;
             }
             if (redraw) draw();
+            else if (pointer_moved) present_with_pointer(std::nullopt);
             if (launch_race || quit_process) {
                 window_open = false;
             }

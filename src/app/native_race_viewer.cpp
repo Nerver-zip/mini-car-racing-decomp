@@ -3,6 +3,7 @@
 #include "mcr/app/native_drive_loop.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/audio/audio_clip.hpp"
+#include "mcr/render/frontend_pointer.hpp"
 #include "mcr/audio/race_audio_controls.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
@@ -591,6 +592,7 @@ constexpr std::size_t frontend_canvas_width = 640U;
 constexpr std::size_t frontend_canvas_height = 480U;
 
 struct FrontendWidgetPixels {
+    render::FrontendPointer pointer;
     std::vector<std::uint16_t> button;
     std::vector<std::uint16_t> button_focused;
     std::vector<std::uint16_t> list_frame;
@@ -610,7 +612,12 @@ struct FrontendWidgetPixels {
         }
         return render::frontend_rgb24_to_rgb565(bytes);
     };
-    return {load(111U, render::frontend_button_art_pixels),
+    auto pointer = render::decode_frontend_pointer(
+        read_resource(file, index, render::frontend_pointer_resource_id,
+                      64U * 1024U, "frontend pointer"));
+    if (!pointer) throw std::runtime_error("DAT pointer sprite is invalid");
+    return {std::move(*pointer),
+            load(111U, render::frontend_button_art_pixels),
             load(113U, render::frontend_button_art_pixels),
             load(114U, render::frontend_list_frame_pixels)};
 }
@@ -672,10 +679,18 @@ void present_race_canvas(render::NativeRenderer& renderer,
 [[nodiscard]] std::optional<int> run_race_dialog(
     render::NativeRenderer& renderer, std::span<const render::FrontendRect> buttons,
     int focused, const render::FrontendCanvas& background,
-    const std::function<void(render::FrontendCanvas&, int)>& draw) {
+    const std::function<void(render::FrontendCanvas&, int)>& draw,
+    const render::FrontendPointer& pointer) {
+    (void)SDL_HideCursor();
+    std::optional<std::pair<int, int>> mouse;
     const auto present = [&] {
         render::FrontendCanvas canvas = background;
         draw(canvas, focused);
+        if (mouse)
+            render::draw_frontend_pointer(
+                canvas, pointer, mouse->first, mouse->second,
+                static_cast<unsigned>(SDL_GetTicks() /
+                                      render::frontend_pointer_frame_ms));
         present_race_canvas(renderer, canvas);
     };
     const auto hit_test = [&](float x, float y) -> int {
@@ -692,6 +707,7 @@ void present_race_canvas(render::NativeRenderer& renderer,
                            scale * render::frontend_height) * 0.5F;
         const int logical_x = static_cast<int>((x - left) / scale);
         const int logical_y = static_cast<int>((y - top) / scale);
+        mouse = std::pair{logical_x, logical_y};
         for (std::size_t i = 0U; i < buttons.size(); ++i) {
             if (buttons[i].contains(logical_x, logical_y))
                 return static_cast<int>(i);
@@ -704,7 +720,11 @@ void present_race_canvas(render::NativeRenderer& renderer,
     present();
     while (true) {
         SDL_Event event;
-        if (!SDL_WaitEventTimeout(&event, 250)) continue;
+        if (!SDL_WaitEventTimeout(&event, static_cast<Sint32>(
+                                  render::frontend_pointer_frame_ms))) {
+            if (mouse) present();
+            continue;
+        }
         if (event.type == SDL_EVENT_QUIT) return std::nullopt;
         if (event.type == SDL_EVENT_WINDOW_EXPOSED ||
             event.type == SDL_EVENT_WINDOW_RESIZED) {
@@ -724,10 +744,8 @@ void present_race_canvas(render::NativeRenderer& renderer,
             }
         } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
             const int hit = hit_test(event.motion.x, event.motion.y);
-            if (hit >= 0 && hit != focused) {
-                focused = hit;
-                present();
-            }
+            if (hit >= 0) focused = hit;
+            present();
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                    event.button.button == SDL_BUTTON_LEFT) {
             const int hit = hit_test(event.button.x, event.button.y);
@@ -4454,6 +4472,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     return make_original_context();
                 };
             if (options.frontend_session) {
+                // The system pointer is never shown by the original.
+                (void)SDL_HideCursor();
                 original_callbacks.on_pause = [&]() {
                     render_frame(original_rendered_tick, false);
                     // Template 0x8F: initial focus on the default "Ok". Race
@@ -4467,7 +4487,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                             render::draw_pause_box(
                                 canvas, frontend_widgets->art(),
                                 *frontend_pause_font, focused);
-                        });
+                        }, frontend_widgets->pointer);
                     if (sound_backend) sound_backend->resume();
                     if (!choice) return app::NativeDrivePauseChoice::window_closed;
                     if (*choice == 0) return app::NativeDrivePauseChoice::restart;
@@ -4503,7 +4523,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                                 beaten ? "Best time! Race again?"
                                        : "Too slow! Race again?",
                                 focused);
-                        });
+                        }, frontend_widgets->pointer);
                     app::NativeDriveFinishResult result;
                     result.best_record_ticks = record_ticks;
                     result.choice = !choice

@@ -1,6 +1,7 @@
 // Headless regressions for the composed frontend: placement and widget rules
 // recovered from the pinned executable and its English captures. Uses no game
 // data; the font has empty glyphs with fixed advances.
+#include "mcr/render/frontend_pointer.hpp"
 #include "mcr/app/frontend_compose.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 
@@ -21,6 +22,26 @@ int failures = 0;
 
 int main() {
     using namespace mcr;
+
+    // Pointer sprite: one frame, 2x1, an opaque pixel then a 4/7 blend.
+    {
+        std::vector<std::byte> blob;
+        const auto word = [&](std::uint32_t value) {
+            for (int i = 0; i < 4; ++i)
+                blob.push_back(static_cast<std::byte>(value >> (8 * i)));
+        };
+        for (const std::uint32_t value : {1U, 2U, 1U, 0U, 0U, 10U, 0U})
+            word(value);
+        for (const int value : {2, 0xe0, 0x00, 0xf8, 0x81, 0x1f, 0x00})
+            blob.push_back(static_cast<std::byte>(value));
+        const auto pointer = render::decode_frontend_pointer(blob);
+        CHECK(pointer && pointer->frames.size() == 1U);
+        render::FrontendCanvas canvas;
+        render::draw_frontend_pointer(canvas, *pointer, 5, 5, 3U);
+        CHECK(canvas.at(5, 5) == 0xf800U && canvas.at(6, 5) == (31U * 4U / 7U));
+        blob.pop_back();
+        CHECK(!render::decode_frontend_pointer(blob));
+    }
 
     // Panel slide-in: nothing at step 0, half the strip and half-offset
     // controls at step 5, the finished controls at step 10.

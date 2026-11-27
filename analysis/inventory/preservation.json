@@ -5212,16 +5212,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00029380",
    "entry_va": "0x00429380",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Draw the animated pointer sprite at the mouse position with 3-bit alpha; register the sprite set from DAT 139; frames advance on the 50 ms timer message `0x469`.",
    "id": "fn_00429380",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00429380",
    "primary_category": "game_logic"
   },
@@ -9049,7 +9049,7 @@
     "tests/resource139_test.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Parses resource 139: six header words, 16 groups of 32 rows, a byte count per row and 3-byte records. Converts the 16-bit value at record offset `+1` through `FUN_0043eb60` and writes it back.",
+   "fidelity_scope": "Draw the animated pointer sprite at the mouse position with 3-bit alpha; register the sprite set from DAT 139; frames advance on the 50 ms timer message `0x469`.",
    "id": "fn_0043f2b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -9058,16 +9058,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003f3a0",
    "entry_va": "0x0043f3a0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Draw the animated pointer sprite at the mouse position with 3-bit alpha; register the sprite set from DAT 139; frames advance on the 50 ms timer message `0x469`.",
    "id": "fn_0043f3a0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043f3a0",
    "primary_category": "game_logic"
   },

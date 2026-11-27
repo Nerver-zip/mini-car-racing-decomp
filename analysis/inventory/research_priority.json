@@ -980,6 +980,23 @@
    "score": 7
   },
   {
+   "binary_understanding": "analyzed",
+   "body_size": 228,
+   "entry_rva": "0x00029380",
+   "entry_va": "0x00429380",
+   "fidelity": "not_compared",
+   "function_id": "fn_00429380",
+   "implementation": "partial",
+   "incoming_code_refs": 5,
+   "name": "FUN_00429380",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
    "binary_understanding": "uninvestigated",
    "body_size": 703,
    "entry_rva": "0x00047590",
@@ -1653,6 +1670,23 @@
   },
   {
    "binary_understanding": "analyzed",
+   "body_size": 874,
+   "entry_rva": "0x0003f3a0",
+   "entry_va": "0x0043f3a0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0043f3a0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_0043f3a0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "large body (>=500 bytes)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
    "body_size": 228,
    "entry_rva": "0x00043840",
    "entry_va": "0x00443840",
@@ -1763,40 +1797,6 @@
    "implementation": "not_implemented",
    "incoming_code_refs": 33,
    "name": "FUN_0044ed20",
-   "primary_category": "game_logic",
-   "reasons": [
-    "uninvestigated function with live callers",
-    "adjacent to a verified routine"
-   ],
-   "score": 5
-  },
-  {
-   "binary_understanding": "analyzed",
-   "body_size": 80,
-   "entry_rva": "0x0003f710",
-   "entry_va": "0x0043f710",
-   "fidelity": "not_compared",
-   "function_id": "fn_0043f710",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 32,
-   "name": "FUN_0043f710",
-   "primary_category": "game_logic",
-   "reasons": [
-    "FUNCTION_MAP row is analyzed but not implemented",
-    "adjacent to a verified routine"
-   ],
-   "score": 5
-  },
-  {
-   "binary_understanding": "uninvestigated",
-   "body_size": 55,
-   "entry_rva": "0x000250e0",
-   "entry_va": "0x004250e0",
-   "fidelity": "not_compared",
-   "function_id": "fn_004250e0",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 29,
-   "name": "FUN_004250e0",
    "primary_category": "game_logic",
    "reasons": [
     "uninvestigated function with live callers",

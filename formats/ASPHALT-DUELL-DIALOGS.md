@@ -96,10 +96,18 @@ implemented.
 | `0xDB` | 640x480 | Options | `options`, `championship_options_menu` | matched |
 | `0xDE` | 640x480 | About | `about` | matched |
 
+## Pointer
+
+DAT 139 is the animated pointer: header `u32` frames (16), width (32), height
+(32), hotspot (0,0) and one uninterpreted value (10), a frame offset table, then
+per row a pixel count and `{u8 alpha<<5 | x advance, u16 RGB565}` entries;
+blending is `(source*a + destination*(7-a)) / 7` (`FUN_0043f3a0`). `FUN_00429380`
+draws it at the mouse position and a 50 ms window timer advances the frame.
+Five English captures match one frame each with no differing pixel at the click
+position.
+
 ## Not established
 
-- The game pointer: it differs from DAT 124 and appears animated; no
-  transparency key or hotspot is recovered, so native draws none.
 - Garage slot visibility for the `SPECIAL` control and for cars other than the
   Micro; which blueprint DAT belongs to models 1..7 is inferred from order.
 - Item descriptions other than the captured laser and tyre lines are in the
