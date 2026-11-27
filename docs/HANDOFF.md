@@ -46,12 +46,13 @@ remain unresolved in the
 [frontend gap register](FRONTEND-GAPS.md) tracks behavior, visual, audio and
 verification work. Reachable screens are composed from the executable's dialog
 templates ([specification](../formats/ASPHALT-DUELL-DIALOGS.md)) and differ from
-cached captures only in pointer, animation and listed unmodelled state. The 3D car
-picker preview's variant, animation and pixel fidelity, profile persistence
-and full-screen pixel parity remain open. The picker now uses the existing
-native scanline renderer and traced camera instead of an empty preview; its
-variant-8 selection and 50 ms animation step are candidates, not a verified
-match.
+cached captures only in pointer, animation and listed unmodelled state. Drivers,
+bindings, options and Time Trial records persist in the original
+[profile layout](../formats/ASPHALT-DUELL-PROFILE.md); the Time Trial pause and
+finish boxes return to the course selector. The car picker draws the captured
+geometry and livery; its lighting, placement, variant choice and rotation timing
+are unverified. Next: the gap register's open rows (pointer, intro parity,
+course preview timing, status bar, uncaptured network and mode screens).
 
 An isolated native UI smoke skips the intro with Escape, then drives Main →
 Player → Time Trial → Micro → course → race, sends Escape, cancels to the
@@ -77,14 +78,12 @@ has no menu music. The native intro decodes and plays the 183 paired 22,050 Hz s
 PCM chunks; keyboard or mouse-button input skips to Main. Private-Xvfb smoke
 covers intro key-skip and the two-session Time Trial return path. A separate
 no-input run reaches Main after the complete intro. SDL's dummy device does
-not establish audible output or gain/timing parity; menu music is not
-implemented.
+not establish audible output or gain/timing parity.
 
-Latest required local validation passed: `dev` 66/66 scheduled tests in
-138.51 seconds and `core` 60/60 scheduled tests in 112.01 seconds. Both runs
-skipped only `native-race-projection-local-capture` because that private
-fixture is absent. `python3 analysis/scripts/check_docs.py` and
-`python3 analysis/scripts/mcr_preservation_audit.py --check` also pass.
+Latest required local validation passed: `dev` 69 tests and `core` 63, each
+skipping only `native-race-projection-local-capture` because that private
+fixture is absent; 173 Python tests (2 skipped), the documentation check and the
+preservation audit check also pass.
 
 The English original intro was captured, and static analysis traces its
 length-prefixed frames through `FUN_00405db0` and `FUN_00406000` to the
