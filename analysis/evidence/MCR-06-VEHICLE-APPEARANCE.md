@@ -5088,3 +5088,13 @@ pixels differ from the Flip capture. This gives a successful transfer result
 and direct Wine backbuffer metadata, but the exact root-pixel source remains
 unproven. The [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-sample-successful-bltfast-return-and-the-wine-backbuffer-trace)
 records hashes, runtime and static boundaries, and reproduction commands.
+
+## Picker depth sense correction (frontend milestone)
+
+**Observed:** the mode-1 projected Z grows toward the viewer in the picker path
+as in the race path. The native software scanline preview inverted its depth
+only for the race, so the frontend picker showed each car's underside. Applying
+the same sense to both paths gives previews of Micro (model 0, angle 288) and
+Straßenkreuzer (model 2, angle 108) whose silhouettes differ from the English
+captures by at most two pixels in size, without mirroring. Placement and face
+lighting still differ (**unverified** cause).

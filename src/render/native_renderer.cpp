@@ -1240,9 +1240,7 @@ struct NativeRenderer::Impl {
                         (native_z - native_min_z) / z_range;
                     // The mode-1 projected Z grows toward the viewer, while
                     // the local depth buffer treats smaller values as nearer.
-                    screen_depth = race_projection_enabled
-                        ? 0.9 - normalized_depth * 0.8
-                        : 0.1 + normalized_depth * 0.8;
+                    screen_depth = 0.9 - normalized_depth * 0.8;
                 } else {
                     const auto& p = face.positions[corner];
                     const double clip_x = static_cast<double>(mvp[0]) * p[0] +
