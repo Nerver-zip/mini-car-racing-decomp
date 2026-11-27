@@ -68,8 +68,40 @@
     },
     {
       "action": "click",
-      "x": 484,
-      "y": 271,
+      "x": 582,
+      "y": 239,
+      "expect": "course_selector",
+      "capture": "league_5",
+      "expect_course": 5
+    },
+    {
+      "action": "click",
+      "x": 582,
+      "y": 239,
+      "expect": "course_selector",
+      "capture": "league_10",
+      "expect_course": 10
+    },
+    {
+      "action": "click",
+      "x": 582,
+      "y": 239,
+      "expect": "course_selector",
+      "capture": "league_15",
+      "expect_course": 15
+    },
+    {
+      "action": "click",
+      "x": 582,
+      "y": 239,
+      "expect": "course_selector",
+      "capture": "league_20",
+      "expect_course": 20
+    },
+    {
+      "action": "click",
+      "x": 582,
+      "y": 239,
       "expect": "course_selector",
       "capture": "nav_course_selector_5",
       "expect_course": 25

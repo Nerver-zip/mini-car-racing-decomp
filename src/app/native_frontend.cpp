@@ -30,6 +30,7 @@
 #include <filesystem>
 #include <fstream>
 #include <cstdlib>
+#include <ctime>
 #include <iostream>
 #include <iterator>
 #include <memory>
@@ -1119,6 +1120,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     }
 
     FrontendNavigationState state;
+    state.course_random_state =
+        static_cast<std::uint32_t>(std::time(nullptr));
     formats::AsphaltDuellSaveFile save =
         formats::AsphaltDuellSaveFile::defaults(0U);
     std::optional<formats::AsphaltDuellSaveFile::Bytes> saved_bytes;
@@ -1223,6 +1226,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         }
         auto preview_epoch = std::chrono::steady_clock::now();
         auto preview_course = state.selected_course;
+        auto preview_restarts = state.course_preview_restarts;
         const char* capture_env = std::getenv("MCR_FRONTEND_CAPTURE");
         bool capture_requested = capture_env != nullptr && *capture_env != '\0';
         const char* capture_sequence_env =
@@ -1369,8 +1373,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             if ((visible.screen == FrontendScreen::course_selector ||
                  visible.screen == FrontendScreen::championship_menu) &&
                 visible.selected_course < course_sprites.size()) {
-                if (preview_course != visible.selected_course) {
+                if (preview_course != visible.selected_course ||
+                    preview_restarts != visible.course_preview_restarts) {
                     preview_course = visible.selected_course;
+                    preview_restarts = visible.course_preview_restarts;
                     preview_epoch = std::chrono::steady_clock::now();
                 }
                 const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(

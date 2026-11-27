@@ -433,18 +433,32 @@ FrontendTransitionResult apply_frontend_action(
                     (league < last_league ? league + 1U : last_league) *
                     frontend_courses_per_league);
             }
-            if (next == current) {
+            // The league buttons restart the preview even when clamped.
+            const bool league_button =
+                action == FrontendAction::course_previous_league ||
+                action == FrontendAction::course_next_league;
+            if (next == current && !league_button) {
                 return result_for(from, state, FrontendTransitionStatus::ignored);
             }
             state.selected_course = next;
+            ++state.course_preview_restarts;
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::course_random) {
-            // One pinned English capture shows Random resolving to League F.
-            // The stage/resource within that league is not known; the native
-            // fallback selects its first slot and keeps that limitation visible.
-            state.selected_course = 25U;
+            // Stage first, then league, as in the original; a repeat of the
+            // current course is possible (see FRONTEND-PREVIEW-TIMING.md).
+            const auto draw = [&state] {
+                state.course_random_state =
+                    state.course_random_state * 214013U + 2531011U;
+                return (state.course_random_state >> 16U) & 0x7fffU;
+            };
+            const auto stage = draw() % frontend_courses_per_league;
+            const auto league = draw() % (frontend_course_count /
+                                          frontend_courses_per_league);
+            state.selected_course = static_cast<std::uint8_t>(
+                league * frontend_courses_per_league + stage);
+            ++state.course_preview_restarts;
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }

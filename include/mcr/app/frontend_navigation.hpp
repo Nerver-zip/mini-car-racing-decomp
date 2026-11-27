@@ -227,6 +227,11 @@ struct FrontendNavigationState {
     bool garage_funds_dialog_open{};
     bool first_run_configuration{};
     std::uint8_t selected_course{};
+    // Random draws use the C runtime generator; the platform seeds it. The
+    // original's seed and sequence are unverified.
+    std::uint32_t course_random_state{1U};
+    // Incremented whenever the original restarts the course preview.
+    std::uint32_t course_preview_restarts{};
     CarGraphicsQuality car_graphics_quality{CarGraphicsQuality::good};
     CarGraphicsQuality pending_car_graphics_quality{CarGraphicsQuality::good};
     bool realistic_car_shadow{};

@@ -50,9 +50,7 @@ cached captures only in pointer, animation and listed unmodelled state. Drivers,
 bindings, options and Time Trial records persist in the original
 [profile layout](../formats/ASPHALT-DUELL-PROFILE.md); the Time Trial pause and
 finish boxes return to the course selector. The car picker draws the captured
-geometry and livery; its lighting, placement, variant choice and rotation timing
-are unverified. The animated pointer (DAT 139) is drawn. Next: the gap register's open rows (intro parity,
-course preview timing, status bar, uncaptured network and mode screens).
+geometry and livery; its lighting, placement and variant choice are unverified. The animated pointer (DAT 139) is drawn. Next: the gap register's open rows (intro parity, uncaptured network and mode screens).
 
 An isolated native UI smoke skips the intro with Escape, then drives Main →
 Player → Time Trial → Micro → course → race, sends Escape, cancels to the

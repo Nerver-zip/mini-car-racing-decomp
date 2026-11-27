@@ -384,10 +384,19 @@ void test_course_selector_controls_and_resource_bounds() {
         state, FrontendAction::course_previous_league);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
     CHECK(state.selected_course == 0U);
+    // C runtime generator from seed 1: 41, 18467 -> stage 1, league 1.
+    state.course_random_state = 1U;
+    const auto restarts = state.course_preview_restarts;
     transition = mcr::app::apply_frontend_action(
         state, FrontendAction::course_random);
     CHECK(transition.status == FrontendTransitionStatus::selection_updated);
-    CHECK(state.selected_course == 25U);
+    CHECK(state.selected_course == 1U + 5U * (18467U % 7U));
+    CHECK(state.course_preview_restarts == restarts + 1U);
+    state.selected_course = 0U;
+    transition = mcr::app::apply_frontend_action(
+        state, FrontendAction::course_previous_league);
+    CHECK(transition.status == FrontendTransitionStatus::selection_updated);
+    CHECK(state.course_preview_restarts == restarts + 2U);
 }
 
 void test_options_preview_cancel_and_commit() {
