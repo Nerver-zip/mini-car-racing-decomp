@@ -1044,18 +1044,10 @@ struct NativeRenderer::Impl {
             if (const auto* projection =
                     std::get_if<NativePickerProjection>(&result)) {
                 native_projection = *projection;
-                // The catalog preview centers each native projected bound in
-                // its own logical viewport. These are viewer placement inputs;
-                // FUN_004156c0 then applies the observed mode-2 offsets and
-                // clipping without rescaling the projected vehicle.
-                const auto target_left =
-                    (viewport_width - native_projection->bounds.width / 2) / 2;
-                const auto target_top =
-                    (viewport_height - native_projection->bounds.height / 2) / 2;
-                const auto offset_x =
-                    target_left - native_projection->bounds.x_origin / 2;
-                const auto offset_y =
-                    target_top - native_projection->bounds.y_origin / 2;
+                // The picker draw routine (0x402303..0x402330) passes half the
+                // control size to FUN_00413700 as the model origin.
+                const auto offset_x = viewport_width / 2;
+                const auto offset_y = viewport_height / 2;
                 scanline_native_viewport_clipping_succeeded =
                     apply_native_picker_viewport_mode2(
                     *native_projection, viewport_width, viewport_height,

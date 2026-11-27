@@ -17,8 +17,8 @@ public:
     NativeVehiclePreview(const NativeVehiclePreview&) = delete;
     NativeVehiclePreview& operator=(const NativeVehiclePreview&) = delete;
     [[nodiscard]] std::vector<std::uint8_t> frame(std::size_t model, double degrees);
-    static constexpr int width = 174;
-    static constexpr int height = 96;
+    static constexpr int width = 171;
+    static constexpr int height = 93;
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

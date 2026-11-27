@@ -5098,3 +5098,27 @@ the same sense to both paths gives previews of Micro (model 0, angle 288) and
 Straßenkreuzer (model 2, angle 108) whose silhouettes differ from the English
 captures by at most two pixels in size, without mirroring. Placement and face
 lighting still differ (**unverified** cause).
+
+## Picker placement and vehicle re-centring (frontend milestone)
+
+**Observed (static, canonical EXE `75df2508…8af`):**
+
+- The picker draws into template control `0x51F` (412,238,171,93), 10 pixels
+  lower (`0x4022b2..0x4022df`), and passes half the control size to
+  `FUN_00413700` as the model origin (`0x402303..0x402330`).
+- The picker setup loads each car with a per-row Z reference, zero except -89
+  for row 7 (`0x401cf8..0x401d1e`, `0x401da1..0x401db5`), then calls
+  `0x417690` with a zero flag (`0x401dba..0x401dc5`). `FUN_004176d0` therefore
+  re-centres the car as in a race, without the extra one-third Y correction.
+  The minimum-Z loop runs before that flag is read.
+- The paint variant passed to the resource lookup comes from the player record
+  (`+0x10`, record stride `0x6c`, `0x401d44..0x401d5f`).
+
+**Observed (comparison):** with both applied, an exhaustive angle and offset
+sweep places Micro and Streetcruiser at offset (0,0) against the original
+captures. Before, Micro was 3 pixels off vertically and Streetcruiser
+(2,-3). This closes the earlier picker vertex prefix discrepancy's likely
+cause (inferred; the live buffers were not compared again).
+
+**Unverified:** the six other rows, lighting, and which player field selects the
+variant for a second local player. Native keeps variant 8.

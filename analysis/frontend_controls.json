@@ -1,0 +1,294 @@
+{
+ "executable_sha256": "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af",
+ "evidence": {
+   "graph": "docs/FRONTEND-STATE-GRAPH.md",
+   "inv": "analysis/evidence/FRONTEND-INVESTIGATION.md",
+   "multi": "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+   "preview": "analysis/evidence/FRONTEND-PREVIEW-TIMING.md",
+   "finish": "analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md",
+   "audio": "analysis/evidence/FRONTEND-AUDIO.md",
+   "spec": "formats/ASPHALT-DUELL-DIALOGS.md",
+   "gaps": "docs/FRONTEND-GAPS.md",
+   "controls": "src/app/native_frontend.cpp",
+   "nav": "src/app/frontend_navigation.cpp"
+ },
+ "templates": [
+  {"id": "0x65", "title": "Two-button race pause", "controls": [
+   {"id": "0x430", "kind": "button", "label": "Cancel race", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "controls"}, "note": "template assignment is inferred; native screen is unreachable"},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "graph"}, "native": {"status": "partial", "evidence": "nav"}, "note": "native Ok is unresolved"}
+  ]},
+  {"id": "0x67", "title": "Multiplayer entry", "controls": [
+   {"id": "0x42B", "kind": "combo", "label": "Local player 1", "original": {"status": "unobserved", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x42C", "kind": "combo", "label": "Local player 2", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x42D", "kind": "combo", "label": "Local player 3", "original": {"status": "unobserved", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x42E", "kind": "combo", "label": "Local player 4", "original": {"status": "unobserved", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x434", "kind": "combo", "label": "Network Connection", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}, "note": "drawn natively but not a control"},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "partial", "evidence": "nav"}, "note": "one local player and No network only"}
+  ]},
+  {"id": "0x69", "title": "Drivers", "controls": [
+   {"id": "0x433", "kind": "list", "label": "Driver list", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "multi-driver states are not compared (FE-09)"},
+   {"id": "0x411", "kind": "button", "label": "New Driver", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x5", "kind": "button", "label": "Controls", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x6", "kind": "button", "label": "Delete", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x1", "kind": "button", "label": "Done!", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]},
+  {"id": "0x6B", "title": "TCP/IP address", "controls": [
+   {"id": "0x431", "kind": "edit", "label": "Address", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+  ]},
+  {"id": "0x6D", "title": "Modem", "controls": [
+   {"id": "0x431", "kind": "edit", "label": "Phone number", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x432", "kind": "combo", "label": "Modem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+  ]},
+  {"id": "0x71", "title": "Serial port", "controls": [
+   {"id": "0x432", "kind": "combo", "label": "COM port", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+  ]},
+  {"id": "0x73", "title": "Split screen", "controls": [
+   {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x43A", "kind": "button", "label": "Player 2 emblem", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x43B", "kind": "button", "label": "Player 3 emblem", "original": {"status": "unobserved", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x43C", "kind": "button", "label": "Player 4 emblem", "original": {"status": "unobserved", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x436", "kind": "check", "label": "Championship", "original": {"status": "unobserved", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "default selection; the original radio was not clicked"},
+   {"id": "0x437", "kind": "check", "label": "Versus-Mode", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x438", "kind": "check", "label": "Fun-Modes", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]},
+  {"id": "0x74", "title": "Car upgrade / garage", "controls": [
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x441", "kind": "check", "label": "Buy", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "only the Laser purchase is modelled"},
+   {"id": "0x443", "kind": "check", "label": "Sell", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "only the Laser sale is modelled"},
+   {"id": "0x44F", "kind": "button", "label": "Swap 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x450", "kind": "button", "label": "Swap 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x452", "kind": "button", "label": "Front slot 1", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "selectable only to sell an installed Laser"},
+   {"id": "0x453", "kind": "button", "label": "Front slot 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x454", "kind": "button", "label": "Front slot 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x458", "kind": "button", "label": "Back slot", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x45A", "kind": "button", "label": "Motor slot", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x45B", "kind": "button", "label": "Armor slot", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x45D", "kind": "button", "label": "Tire slot 1", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "only the not-enough-money outcome"},
+   {"id": "0x45E", "kind": "button", "label": "Tire slot 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x45F", "kind": "button", "label": "Tire slot 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x460", "kind": "button", "label": "Tire slot 4", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x466", "kind": "button", "label": "Special slot", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x468", "kind": "button", "label": "Extra slot", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x44B", "kind": "check", "label": "Weapons tab", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x44C", "kind": "check", "label": "Defense tab", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x44E", "kind": "check", "label": "Special tab", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x46A", "kind": "button", "label": "Item list cell 1", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "only the Weapons Laser"},
+   {"id": "0x46B", "kind": "button", "label": "Item list cell 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x46C", "kind": "button", "label": "Item list cell 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x46D", "kind": "button", "label": "Item list cell 4", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x46E", "kind": "button", "label": "Item list cell 5", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x46F", "kind": "button", "label": "Item list cell 6", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x470", "kind": "button", "label": "Item list cell 7", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x471", "kind": "button", "label": "Item list cell 8", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x472", "kind": "button", "label": "Item list cell 9", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+  ]},
+  {"id": "0x78", "title": "Car purchase / selector", "controls": [
+   {"id": "0x444", "kind": "button", "label": "<", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "unresolved natively in some contexts"},
+   {"id": "0x445", "kind": "button", "label": ">", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "unresolved natively in some contexts"},
+   {"id": "0x55E", "kind": "button", "label": "Buy car", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "only some cars can be bought"},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "unresolved natively in some contexts"}
+  ]},
+  {"id": "0x79", "title": "Fun-mode options", "controls": [
+   {"id": "0x436", "kind": "check", "label": "Deathmatch", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x437", "kind": "check", "label": "Capture the Flag!", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x438", "kind": "check", "label": "Keep the Flag!", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x446", "kind": "check", "label": "Score", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x447", "kind": "check", "label": "Minutes", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x539", "kind": "slider", "label": "Limit", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x538", "kind": "slider", "label": "Money", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "chat input not shown in local play"}
+  ]},
+  {"id": "0x7A", "title": "Course select", "controls": [
+   {"id": "0x456", "kind": "button", "label": "<<", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x457", "kind": "button", "label": "<", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x459", "kind": "button", "label": ">", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x455", "kind": "button", "label": ">>", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "chat input not shown in local play"},
+   {"id": "0x58D", "kind": "button", "label": "Random", "original": {"status": "observed", "evidence": "preview"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "original RNG seed unverified"}
+  ]},
+  {"id": "0x7C", "title": "Race results", "controls": [
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "native screen is unreachable"}
+  ]},
+  {"id": "0x7E", "title": "Versus options", "controls": [
+   {"id": "0x4DE", "kind": "check", "label": "Easy", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x4DF", "kind": "check", "label": "Medium", "original": {"status": "unobserved", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "default selection; not clicked"},
+   {"id": "0x4E0", "kind": "check", "label": "Hard", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x536", "kind": "slider", "label": "Laps", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x537", "kind": "slider", "label": "Computer", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x538", "kind": "slider", "label": "Money", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "chat input not shown in local play"}
+  ]},
+  {"id": "0x80", "title": "Network sessions", "controls": [
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E2", "kind": "button", "label": "Join", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E4", "kind": "button", "label": "Create", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E5", "kind": "list", "label": "Session list", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+  ]},
+  {"id": "0x82", "title": "Network lobby", "controls": [
+   {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x43A", "kind": "button", "label": "Player 2 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x43B", "kind": "button", "label": "Player 3 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x43C", "kind": "button", "label": "Player 4 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x43D", "kind": "button", "label": "Player 5 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x43E", "kind": "button", "label": "Player 6 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x43F", "kind": "button", "label": "Player 7 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x440", "kind": "button", "label": "Player 8 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E7", "kind": "button", "label": "Kick player 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E8", "kind": "button", "label": "Kick player 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E9", "kind": "button", "label": "Kick player 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EA", "kind": "button", "label": "Kick player 4", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EB", "kind": "button", "label": "Kick player 5", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EC", "kind": "button", "label": "Kick player 6", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4ED", "kind": "button", "label": "Kick player 7", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EE", "kind": "button", "label": "Kick player 8", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x436", "kind": "check", "label": "Game type 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x437", "kind": "check", "label": "Game type 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x438", "kind": "check", "label": "Game type 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x576", "kind": "button", "label": "Ready", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}}
+  ]},
+  {"id": "0x85", "title": "In-race network panel", "controls": [
+   {"id": "0x1", "kind": "button", "label": "Continue", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x51E", "kind": "button", "label": "Leave Game", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x4E7", "kind": "button", "label": "Kick player 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E8", "kind": "button", "label": "Kick player 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E9", "kind": "button", "label": "Kick player 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EA", "kind": "button", "label": "Kick player 4", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EB", "kind": "button", "label": "Kick player 5", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EC", "kind": "button", "label": "Kick player 6", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4ED", "kind": "button", "label": "Kick player 7", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EE", "kind": "button", "label": "Kick player 8", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x506", "kind": "button", "label": "Surrender 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x509", "kind": "button", "label": "Surrender 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x50C", "kind": "button", "label": "Surrender 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x50F", "kind": "button", "label": "Surrender 4", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x512", "kind": "button", "label": "Surrender 5", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x515", "kind": "button", "label": "Surrender 6", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x518", "kind": "button", "label": "Surrender 7", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x51B", "kind": "button", "label": "Surrender 8", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x576", "kind": "button", "label": "Continue (second)", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+  ]},
+  {"id": "0x87", "title": "Overall rating", "controls": [
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "native screen is unreachable"}
+  ]},
+  {"id": "0x89", "title": "Championship options", "controls": [
+   {"id": "0x4DE", "kind": "check", "label": "Easy", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x4DF", "kind": "check", "label": "Medium", "original": {"status": "unobserved", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "default selection; not clicked"},
+   {"id": "0x4E0", "kind": "check", "label": "Hard", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "chat input not shown in local play"},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "unresolved from the multiplayer context"}
+  ]},
+  {"id": "0x8A", "title": "Network status panel", "controls": [
+   {"id": "0x51E", "kind": "button", "label": "Leave Game", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E7", "kind": "button", "label": "Kick player 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E8", "kind": "button", "label": "Kick player 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E9", "kind": "button", "label": "Kick player 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EA", "kind": "button", "label": "Kick player 4", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EB", "kind": "button", "label": "Kick player 5", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EC", "kind": "button", "label": "Kick player 6", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4ED", "kind": "button", "label": "Kick player 7", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4EE", "kind": "button", "label": "Kick player 8", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}}
+  ]},
+  {"id": "0x8C", "title": "Single-player setup", "controls": [
+   {"id": "0x439", "kind": "button", "label": "Player emblem", "original": {"status": "unobserved", "evidence": "inv"}, "native": {"status": "absent", "evidence": "controls"}, "note": "image change seen, but click and hover were not separated"},
+   {"id": "0x436", "kind": "check", "label": "New Championship", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x437", "kind": "check", "label": "Load Championship", "original": {"status": "unobserved", "evidence": "graph"}, "native": {"status": "partial", "evidence": "controls"}, "note": "shown disabled; loading is not modelled"},
+   {"id": "0x438", "kind": "check", "label": "Time Trial", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]},
+  {"id": "0x8F", "title": "Race pause", "controls": [
+   {"id": "0x435", "kind": "button", "label": "Start again", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x430", "kind": "button", "label": "Cancel race", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]},
+  {"id": "0x91", "title": "Not qualified", "controls": [
+   {"id": "0x1", "kind": "button", "label": "Acknowledge", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+  ]},
+  {"id": "0x93", "title": "New league", "controls": [
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+  ]},
+  {"id": "0xC3", "title": "Championship game menu", "controls": [
+   {"id": "0x1", "kind": "button", "label": "Start", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stops at the unsupported-mode notice"},
+   {"id": "0x3E8", "kind": "button", "label": "Upgrade", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "garage is partial; unresolved in local modes"},
+   {"id": "0x3E9", "kind": "button", "label": "Select car", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "unresolved in local modes and past the selector"},
+   {"id": "0x3EA", "kind": "button", "label": "Options", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x3EB", "kind": "button", "label": "Controls", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "unresolved in local modes"},
+   {"id": "0x2", "kind": "button", "label": "Quit", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "chat input not shown in local play"}
+  ]},
+  {"id": "0xC9", "title": "Main menu", "controls": [
+   {"id": "0x406", "kind": "button", "label": "Single Player", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x407", "kind": "button", "label": "Multiplayer", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x7", "kind": "button", "label": "Drivers", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x3EA", "kind": "button", "label": "Options", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x3", "kind": "button", "label": "About", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x2", "kind": "button", "label": "Quit", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]},
+  {"id": "0xCB", "title": "Empty template", "controls": []},
+  {"id": "0xCF", "title": "Controls", "controls": [
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x4", "kind": "button", "label": "Default", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "unresolved in the first-run flow"},
+   {"id": "0xA", "kind": "button", "label": "Brake binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
+   {"id": "0xB", "kind": "button", "label": "Left binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
+   {"id": "0x9", "kind": "button", "label": "Throttle binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
+   {"id": "0xC", "kind": "button", "label": "Right binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
+   {"id": "0x452", "kind": "button", "label": "Front Weapon 1 binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
+   {"id": "0x453", "kind": "button", "label": "Front Weapon 2 binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
+   {"id": "0x454", "kind": "button", "label": "Front Weapon 3 binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
+   {"id": "0x468", "kind": "button", "label": "Extra binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
+   {"id": "0x8", "kind": "button", "label": "Rear Weapon binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"}
+  ]},
+  {"id": "0xD1", "title": "Yes/No box", "controls": [
+   {"id": "0x58F", "kind": "button", "label": "Yes", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "partial", "evidence": "nav"}, "note": "split-screen destination is inferred"},
+   {"id": "0x590", "kind": "button", "label": "No", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]},
+  {"id": "0xD2", "title": "Message box", "controls": [
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]},
+  {"id": "0xD4", "title": "Driver picker", "controls": [
+   {"id": "0x433", "kind": "list", "label": "Driver list", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "multi-driver states are not compared (FE-09)"},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x1", "kind": "button", "label": "Go for it", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]},
+  {"id": "0xD6", "title": "Driver name", "controls": [
+   {"id": "0x40B", "kind": "edit", "label": "Name", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "controls"}, "note": "Backspace and length limit not established in the original"},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}},
+   {"id": "0x1", "kind": "button", "label": "Done!", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]},
+  {"id": "0xDB", "title": "Options", "controls": [
+   {"id": "0x511", "kind": "check", "label": "Normal", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stored and persisted; no rendering consumer"},
+   {"id": "0x514", "kind": "check", "label": "Good", "original": {"status": "unobserved", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "default selection; not clicked. stored and persisted; no rendering consumer"},
+   {"id": "0x517", "kind": "check", "label": "Excellent", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stored and persisted; no rendering consumer"},
+   {"id": "0x51A", "kind": "check", "label": "Realistic car shadow", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stored and persisted; no rendering consumer"},
+   {"id": "0x442", "kind": "check", "label": "Hidden check box", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "template style is hidden and disabled"},
+   {"id": "0x42F", "kind": "slider", "label": "Sound-Volume", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "controls"}, "note": "applied to frontend and intro; not passed to the race"},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x1", "kind": "button", "label": "Done!", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]},
+  {"id": "0xDE", "title": "About", "controls": [
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}}
+  ]}
+ ]
+}

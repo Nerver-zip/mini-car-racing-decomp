@@ -7673,9 +7673,10 @@
      "native_paths": [
       "src/render/native_projection.cpp",
       "tests/vehicle_render_data_test.cpp",
-      "tests/native_race_projection_asset_test.cpp"
+      "tests/native_race_projection_asset_test.cpp",
+      "src/app/native_vehicle_preview.cpp"
      ],
-     "responsibility": "Re-centers body vertices around three-way header Y center and `-(min(body, wheel_rings=0) - ref)` in Z (`+0x2e0`), shifts wheel Y offsets (`+0x2b4/+0x2b8`), and updates wheel/shadow vertical offset `[esi+0x2bc] = header[4] - z_center * (1/256)`.",
+     "responsibility": "Re-centers body vertices around three-way header Y center and `-(min(body, wheel_rings=0) - ref)` in Z (`+0x2e0`), shifts wheel Y offsets (`+0x2b4/+0x2b8`), and updates wheel/shadow vertical offset `[esi+0x2bc] = header[4] - z_center * (1/256)`. The picker calls it with a zero flag (no extra Y correction); the minimum includes ring records either way.",
      "row_index": 86,
      "section": "Vehicle rendering (MCR-05/06)"
     }
@@ -11830,6 +11831,9 @@
   "src/app/native_track_viewer.cpp": [
    "fn_0044bd80"
   ],
+  "src/app/native_vehicle_preview.cpp": [
+   "fn_004176d0"
+  ],
   "src/formats/asphalt_duell_bm15_sprite_bank.cpp": [
    "fn_00401410"
   ],
@@ -12099,6 +12103,7 @@
   "src/app/native_original_drive_loop.cpp": 3,
   "src/app/native_race_viewer.cpp": 20,
   "src/app/native_track_viewer.cpp": 1,
+  "src/app/native_vehicle_preview.cpp": 1,
   "src/formats/asphalt_duell_bm15_sprite_bank.cpp": 1,
   "src/formats/asphalt_duell_course.cpp": 1,
   "src/formats/asphalt_duell_destruction_mesh.cpp": 1,
@@ -12172,6 +12177,7 @@
   "src/app/native_original_drive_loop.cpp": true,
   "src/app/native_race_viewer.cpp": true,
   "src/app/native_track_viewer.cpp": true,
+  "src/app/native_vehicle_preview.cpp": true,
   "src/formats/asphalt_duell_bm15_sprite_bank.cpp": true,
   "src/formats/asphalt_duell_course.cpp": true,
   "src/formats/asphalt_duell_destruction_mesh.cpp": true,

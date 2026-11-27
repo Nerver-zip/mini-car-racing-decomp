@@ -3,6 +3,7 @@
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/render/material_diagnostic.hpp"
+#include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_renderer.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
@@ -76,6 +77,23 @@ struct NativeVehiclePreview::Impl {
         }
         if (wheel_texture && !render::append_pinned_wheel_texture(*material, *wheel_texture)) {
             throw std::runtime_error("could not attach vehicle preview wheel texture");
+        }
+        // The picker loader re-centres the car like the race loader, without
+        // the race's extra Y correction. Its per-row Z reference table
+        // (0x401cf8..0x401d1e) is zero except -89 for the last row.
+        const auto prepared_result = render::prepare_native_race_body_source_vertices(
+            *view, model == 7U ? -89 : 0, false);
+        const auto* prepared =
+            std::get_if<render::NativeRaceBodyPreparedVertices>(&prepared_result);
+        if (prepared == nullptr) {
+            throw std::runtime_error("could not centre vehicle preview");
+        }
+        mesh->source_vertices = prepared->vertices;
+        if (mesh->native_wheels) {
+            for (auto& vertex : mesh->native_wheels->vertices) {
+                vertex.position[1] += prepared->translation.y;
+                vertex.position[2] += prepared->translation.z;
+            }
         }
         renderer.replace_scene(*mesh, *material);
         camera.fit(mesh->display_minimum, mesh->display_maximum);

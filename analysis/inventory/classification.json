@@ -3776,6 +3776,7 @@
    "qualified_name": "FUN_004176d0",
    "region": "game_code",
    "subsystem_tags": [
+    "persistence",
     "physics",
     "rendering"
    ],
@@ -27920,7 +27921,7 @@
   "menus": 30,
   "networking": 9,
   "particles": 16,
-  "persistence": 28,
+  "persistence": 29,
   "physics": 28,
   "race_lifecycle": 14,
   "rendering": 90,

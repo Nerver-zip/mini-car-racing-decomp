@@ -101,7 +101,8 @@ native_projection_matrix_coefficients_8_8(
 // Applies the mode-1 coordinate adjustment performed by FUN_004176d0 before
 // projection. Header words 2 and 3 are the two binary32 values assigned to
 // renderer +0x2b4/+0x2b8. The standard resource-manager path passes a nonzero
-// third argument, enabling the extra signed one-third centering correction.
+// third argument, enabling the extra signed one-third centering correction;
+// the vehicle picker passes zero (0x417690 call from 0x401dc5).
 // z_alignment_reference is the caller-supplied value stored at +0x2e0; the
 // native routine subtracts (minimum source Z - this reference) from each Z.
 // The payload is borrowed and the returned vertex table is an owned copy.

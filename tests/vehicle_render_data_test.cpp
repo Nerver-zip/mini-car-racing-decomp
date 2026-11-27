@@ -488,7 +488,9 @@ int main() {
             mcr::render::NativeRaceBodyPreparedVertices>(
                 &race_vertices_without_third_correction)) {
         ok &= check(prepared->translation.y == -91 &&
-                        prepared->translation.z == -1,
+                        // The flag is read after the minimum loop
+                        // (0x4176e2..0x41778b), so the ring floor still applies.
+                        prepared->translation.z == 30,
                     "mode-1 race preparation exposes the alternate two-value center and supplied Z alignment");
     } else {
         ok &= check(false,

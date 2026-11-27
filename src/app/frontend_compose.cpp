@@ -523,12 +523,17 @@ void compose_vehicle_selector(Canvas& canvas,
             static_cast<std::size_t>(width) *
                 static_cast<std::size_t>(height) * 4U)
         return;
-    // Clipped to template control 0x51F (412,238,171,93).
+    // Template control 0x51F (412,238,171,93); the original draws it 10
+    // pixels lower (0x4022b2..0x4022df).
     for (int y = 0; y < std::min(height, 93); ++y)
-        for (int x = 1; x < std::min(width, 172); ++x) {
+        for (int x = 0; x < std::min(width, 171); ++x) {
             const auto i = static_cast<std::size_t>(y * width + x) * 4U;
             if (assets.vehicle_preview[i + 3U] < 128U) continue;
-            canvas.put(411 + x, 238 + y,
+            // The original writes only rasterized pixels, so the cleared
+            // black background must not cover the price plate below.
+            if ((assets.vehicle_preview[i] | assets.vehicle_preview[i + 1U] |
+                 assets.vehicle_preview[i + 2U]) == 0U) continue;
+            canvas.put(412 + x, 248 + y,
                        static_cast<std::uint16_t>(
                            ((assets.vehicle_preview[i] >> 3U) << 11U) |
                            ((assets.vehicle_preview[i + 1U] >> 2U) << 5U) |

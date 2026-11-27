@@ -481,7 +481,7 @@ NativeRaceBodyPreparationResult prepare_native_race_body_source_vertices(
             y_center, wrap_sub(first_offset, second_offset) / 3);
     }
 
-    if (three_way_y_center_correction) {
+    {
         // FUN_004176d0 (VA 0x4176d0) takes the minimum Z over every vertex
         // record (+0x48 count), body and generated wheel rings together, but
         // subtracts the result only from the body vertices (+0x298 count). The

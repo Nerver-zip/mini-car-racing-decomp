@@ -589,7 +589,7 @@
   "merged_addresses": 0,
   "missing_addresses": 0,
   "multi_function_native_paths": 29,
-  "native_implementation_paths": 71,
+  "native_implementation_paths": 72,
   "resolved_status_conflicts": 4,
   "unrecognized_addresses": 0,
   "unresolved_status_conflicts": 0
@@ -656,10 +656,10 @@
    "verified": 16
   },
   "persistence": {
-   "functions": 28,
-   "game_logic": 27,
-   "implemented": 19,
-   "verified": 15
+   "functions": 29,
+   "game_logic": 28,
+   "implemented": 20,
+   "verified": 16
   },
   "physics": {
    "functions": 28,
@@ -722,7 +722,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "d07844c5113e2a4e39fda2f6aed8107dc09b56198c334f72c16f8b723f9fda2a",
+    "function_map": "0e9ddb058793ca2b09ab0b9e6c0dd97e48d80a01712bd39c3eb76a768de6add0",
     "manual_review": "cfc08b6ff288e89a5cd0b909e3145e2a6f8aa85be3ae3606c5d14672b141896b"
    },
    "inventory": {
