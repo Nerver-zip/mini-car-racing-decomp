@@ -1196,6 +1196,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         // Control under the last pointer movement; it keeps the focus when the
         // pointer leaves, so returning to it is silent.
         int hovered = -1;
+        // Set with the slide sound; the next draw animates the panel in.
+        bool slide_pending = false;
         std::optional<std::pair<FrontendScreen, bool>> last_view;
         bool text_input_active = false;
         bool volume_dragging = false;
@@ -1288,6 +1290,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                                              control.action),
                                          transition.from, transition.to)) {
                 play_sound(slide_sound);
+                slide_pending = true;
             }
         };
         auto draw = [&] {
@@ -1403,6 +1406,21 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                                 controls[static_cast<std::size_t>(focused)].label)
                           : std::string_view{});
             }
+            if (slide_pending) {
+                slide_pending = false;
+                if (const int width = frontend_panel_width(state.screen)) {
+                    render::FrontendCanvas frame;
+                    for (int step = 0; step <= 10; ++step) {
+                        compose_frontend_slide_frame(frame, canvas,
+                                                     assets.scene, width, step);
+                        present_canvas(renderer, canvas_texture.get(), frame,
+                                       std::nullopt);
+                        // Inferred 60 Hz pacing; the original flips once per
+                        // step and its rate has not been measured.
+                        SDL_Delay(16);
+                    }
+                }
+            }
             present_canvas(renderer, canvas_texture.get(), canvas, capture_path);
             if (const char* log_path = std::getenv("MCR_FRONTEND_STATE_LOG");
                 log_path != nullptr && *log_path != '\0') {
@@ -1429,7 +1447,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 state.sound_volume, intro_capture, intro_capture_sequence,
                 capture_sequence_index);
             intro_pending = false;
-            if (result != IntroPlaybackResult::quit) play_sound(slide_sound);
+            if (result != IntroPlaybackResult::quit) {
+                play_sound(slide_sound);
+                slide_pending = true;
+            }
             if (result == IntroPlaybackResult::quit) {
                 window_open = false;
                 running = false;

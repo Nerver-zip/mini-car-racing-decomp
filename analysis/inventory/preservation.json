@@ -5254,18 +5254,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000296c0",
    "entry_va": "0x004296c0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Appearance of a left-hand panel: queues sound 193, then eleven steps that darken a growing strip and draw the panel span list shifted in from the left.",
    "id": "fn_004296c0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004296c0",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -10617,18 +10617,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00047390",
    "entry_va": "0x00447390",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Appearance of a left-hand panel: queues sound 193, then eleven steps that darken a growing strip and draw the panel span list shifted in from the left.",
    "id": "fn_00447390",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00447390",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",

@@ -22,6 +22,27 @@ int failures = 0;
 int main() {
     using namespace mcr;
 
+    // Panel slide-in: nothing at step 0, half the strip and half-offset
+    // controls at step 5, the finished controls at step 10.
+    {
+        const std::vector<std::uint16_t> back(640U * 480U, 0xffffU);
+        render::FrontendCanvas done;
+        done.blit(back, 640, 480, 0, 0);
+        done.tint({0, 86, 186, 347});
+        done.put(150, 200, 0x1111U);
+        render::FrontendCanvas frame;
+        app::compose_frontend_slide_frame(frame, done, back, 200, 0);
+        CHECK(frame.at(0, 200) == 0xffffU && frame.at(150, 200) == 0xffffU);
+        app::compose_frontend_slide_frame(frame, done, back, 200, 5);
+        CHECK(frame.at(50, 200) == 0x1111U);
+        CHECK(frame.at(99, 200) == render::frontend_panel_tint_rgb565(0xffffU));
+        CHECK(frame.at(100, 200) == 0xffffU);
+        app::compose_frontend_slide_frame(frame, done, back, 200, 10);
+        CHECK(frame.at(150, 200) == 0x1111U);
+        CHECK(app::frontend_panel_width(app::FrontendScreen::main_menu) == 185);
+        CHECK(app::frontend_panel_width(app::FrontendScreen::about) == 0);
+    }
+
     // The 308x250 panel repeats sample 114 where 138 / 240 * 200 rounds down.
     CHECK(render::frontend_list_frame_source_index(0, 143, 308, 250) ==
           10 * 200 + 114);

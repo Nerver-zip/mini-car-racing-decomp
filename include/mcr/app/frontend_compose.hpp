@@ -83,6 +83,18 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
                              const FrontendNavigationState& state,
                              std::span<const FrontendWidget> widgets);
 
+// Width of the left-hand DAT 110 window of a screen, zero when it has none.
+[[nodiscard]] int frontend_panel_width(FrontendScreen screen) noexcept;
+
+// Frame `step` (0..10) of the panel slide-in (original RVA 0x47390): the panel
+// strip darkens from the left while its border and controls move in. `final` is
+// the finished screen and `scene` its background. The original also wraps
+// controls that are still off screen onto the previous row; not reproduced.
+void compose_frontend_slide_frame(render::FrontendCanvas& frame,
+                                  const render::FrontendCanvas& final,
+                                  std::span<const std::uint16_t> scene,
+                                  int width, int step) noexcept;
+
 // The yes/no, first-driver and garage message boxes. `focused_label` is the
 // caption of the focused box button, or empty.
 void compose_frontend_modal(render::FrontendCanvas& canvas,

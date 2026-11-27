@@ -580,6 +580,47 @@ void compose_garage(Canvas& canvas, const FrontendComposeAssets& assets,
 
 }  // namespace
 
+int frontend_panel_width(FrontendScreen screen) noexcept {
+    switch (screen) {
+    case S::main_menu:
+    case S::driver_name_editor:
+    case S::first_run_name_editor: return 185;
+    case S::drivers: return 181;
+    case S::driver_picker: return 203;
+    case S::driver_configuration:
+    case S::first_run_driver_configuration: return 551;
+    case S::options:
+    case S::championship_options_menu: return 205;
+    case S::multiplayer_entry: return 187;
+    default: return 0;
+    }
+}
+
+void compose_frontend_slide_frame(render::FrontendCanvas& frame,
+                                  const render::FrontendCanvas& final,
+                                  std::span<const std::uint16_t> scene,
+                                  int width, int step) noexcept {
+    constexpr int w = render::frontend_width;
+    constexpr int h = render::frontend_height;
+    if (width < 14 || width > w ||
+        scene.size() < static_cast<std::size_t>(w) * h)
+        return;
+    // Position is trunc(step * 0.1f * width) over eleven frames.
+    const int position =
+        static_cast<int>(static_cast<double>(std::clamp(step, 0, 10)) *
+                         static_cast<double>(0.1F) * width);
+    frame.blit(scene, w, h, 0, 0);
+    frame.tint({0, 75, position, 368});
+    render::FrontendCanvas background;
+    background.blit(scene, w, h, 0, 0);
+    background.tint({0, 86, width - 14, 347});
+    const int offset = position - width;
+    for (int y = 0; y < h; ++y)
+        for (int x = std::max(0, -offset); x < width; ++x)
+            if (final.at(x, y) != background.at(x, y))
+                frame.put(x + offset, y, final.at(x, y));
+}
+
 void compose_frontend_screen(render::FrontendCanvas& canvas,
                              const FrontendComposeAssets& assets,
                              const FrontendNavigationState& state,
@@ -590,42 +631,42 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
     const auto& font = *assets.font;
     switch (state.screen) {
     case S::main_menu:
-        canvas.window(assets.window, 185);
+        canvas.window(assets.window, frontend_panel_width(state.screen));
         break;
     case S::about:
         compose_about(canvas, assets);
         break;
     case S::drivers:
-        canvas.window(assets.window, 181);
+        canvas.window(assets.window, frontend_panel_width(state.screen));
         canvas.label(font, "Drivers:", {7, 89, 158, 19});
         driver_list(canvas, assets, state, {7, 110, 158, 187},
                     state.selected_driver_slot);
         break;
     case S::driver_picker:
-        canvas.window(assets.window, 203);
+        canvas.window(assets.window, frontend_panel_width(state.screen));
         canvas.label(font, "Choose driver:", {7, 97, 166, 19});
         driver_list(canvas, assets, state, {7, 123, 158, 173},
                     state.selected_driver_slot);
         break;
     case S::driver_name_editor:
     case S::first_run_name_editor:
-        canvas.window(assets.window, 185);
+        canvas.window(assets.window, frontend_panel_width(state.screen));
         canvas.label(font, "Driver's name:", {7, 96, 150, 25});
         text_field(canvas, assets, state.edited_driver_name + "|",
                    {7, 126, 150, 25});
         break;
     case S::driver_configuration:
     case S::first_run_driver_configuration:
-        canvas.window(assets.window, 551);
+        canvas.window(assets.window, frontend_panel_width(state.screen));
         compose_controls(canvas, assets, state);
         break;
     case S::options:
     case S::championship_options_menu:
-        canvas.window(assets.window, 205);
+        canvas.window(assets.window, frontend_panel_width(state.screen));
         compose_options(canvas, assets, state, widgets);
         break;
     case S::multiplayer_entry:
-        canvas.window(assets.window, 187);
+        canvas.window(assets.window, frontend_panel_width(state.screen));
         compose_multiplayer(canvas, assets, state);
         break;
     case S::split_screen:

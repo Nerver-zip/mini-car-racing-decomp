@@ -1158,6 +1158,40 @@
   },
   {
    "binary_understanding": "analyzed",
+   "body_size": 270,
+   "entry_rva": "0x000296c0",
+   "entry_va": "0x004296c0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004296c0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_004296c0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 358,
+   "entry_rva": "0x00047390",
+   "entry_va": "0x00447390",
+   "fidelity": "not_compared",
+   "function_id": "fn_00447390",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00447390",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
    "body_size": 380,
    "entry_rva": "0x00047870",
    "entry_va": "0x00447870",
@@ -1763,40 +1797,6 @@
    "implementation": "not_implemented",
    "incoming_code_refs": 29,
    "name": "FUN_004250e0",
-   "primary_category": "game_logic",
-   "reasons": [
-    "uninvestigated function with live callers",
-    "adjacent to a verified routine"
-   ],
-   "score": 5
-  },
-  {
-   "binary_understanding": "uninvestigated",
-   "body_size": 139,
-   "entry_rva": "0x00047500",
-   "entry_va": "0x00447500",
-   "fidelity": "not_compared",
-   "function_id": "fn_00447500",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 29,
-   "name": "FUN_00447500",
-   "primary_category": "game_logic",
-   "reasons": [
-    "uninvestigated function with live callers",
-    "adjacent to a verified routine"
-   ],
-   "score": 5
-  },
-  {
-   "binary_understanding": "uninvestigated",
-   "body_size": 56,
-   "entry_rva": "0x00041e90",
-   "entry_va": "0x00441e90",
-   "fidelity": "not_compared",
-   "function_id": "fn_00441e90",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 24,
-   "name": "FUN_00441e90",
    "primary_category": "game_logic",
    "reasons": [
     "uninvestigated function with live callers",
