@@ -10,6 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(mcr_core STATIC
+  src/app/frontend_compose.cpp
   src/app/frontend_navigation.cpp
   src/audio/audio_clip.cpp
   src/audio/audio_mixer.cpp

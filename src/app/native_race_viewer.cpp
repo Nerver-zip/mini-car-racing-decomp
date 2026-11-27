@@ -44,6 +44,7 @@
 #include <cstdlib>
 #include "mcr/render/explosion_overlay.hpp"
 #include "mcr/render/time_trial_hud.hpp"
+#include "mcr/render/frontend_canvas.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -589,119 +590,150 @@ void print_usage(std::ostream& out, const char* executable) {
 constexpr std::size_t frontend_canvas_width = 640U;
 constexpr std::size_t frontend_canvas_height = 480U;
 
-struct FrontendRgbaCanvas {
-    std::vector<std::uint8_t> pixels = std::vector<std::uint8_t>(
-        frontend_canvas_width * frontend_canvas_height * 4U, 0U);
+struct FrontendWidgetPixels {
+    std::vector<std::uint16_t> button;
+    std::vector<std::uint16_t> button_focused;
+    std::vector<std::uint16_t> list_frame;
 
-    void fill_rect(int x, int y, int width, int height,
-                   std::array<std::uint8_t, 4U> color) {
-        const int left = std::clamp(x, 0, static_cast<int>(frontend_canvas_width));
-        const int top = std::clamp(y, 0, static_cast<int>(frontend_canvas_height));
-        const int right = std::clamp(x + width, left,
-                                     static_cast<int>(frontend_canvas_width));
-        const int bottom = std::clamp(y + height, top,
-                                      static_cast<int>(frontend_canvas_height));
-        for (int py = top; py < bottom; ++py) {
-            for (int px = left; px < right; ++px) {
-                const auto index =
-                    (static_cast<std::size_t>(py) * frontend_canvas_width +
-                     static_cast<std::size_t>(px)) * 4U;
-                std::copy(color.begin(), color.end(), pixels.begin() +
-                          static_cast<std::ptrdiff_t>(index));
-            }
-        }
-    }
-
-    void draw_text(const formats::SystemFont& font, std::string_view text,
-                   int x, int y, std::array<std::uint8_t, 3U> color) {
-        int pen_x = x;
-        for (const unsigned char character : text) {
-            const auto& glyph = font.glyphs[character];
-            for (std::uint32_t gy = 0U; gy < glyph.height; ++gy) {
-                for (std::uint32_t gx = 0U; gx < glyph.width; ++gx) {
-                    const auto coverage = font.coverage(character, gx, gy);
-                    if (coverage == 0U) continue;
-                    const int px = pen_x + static_cast<int>(gx);
-                    const int py = y + static_cast<int>(glyph.y_offset + gy);
-                    if (px < 0 || py < 0 ||
-                        px >= static_cast<int>(frontend_canvas_width) ||
-                        py >= static_cast<int>(frontend_canvas_height)) {
-                        continue;
-                    }
-                    const auto index =
-                        (static_cast<std::size_t>(py) * frontend_canvas_width +
-                         static_cast<std::size_t>(px)) * 4U;
-                    std::copy(color.begin(), color.end(), pixels.begin() +
-                              static_cast<std::ptrdiff_t>(index));
-                    pixels[index + 3U] = static_cast<std::uint8_t>(
-                        (static_cast<unsigned>(coverage) * 255U + 7U) / 15U);
-                }
-            }
-            pen_x += static_cast<int>(glyph.width + glyph.spacing);
-        }
+    [[nodiscard]] render::FrontendWidgetArt art() const noexcept {
+        return {button, button_focused, list_frame};
     }
 };
 
-[[nodiscard]] std::vector<std::uint8_t> render_time_trial_pause_overlay(
-    const formats::SystemFont& font, int focused) {
-    FrontendRgbaCanvas canvas;
-    const auto fill = [&](int x, int y, int width, int height,
-                          std::array<std::uint8_t, 4U> color) {
-        canvas.fill_rect(x, y, width, height, color);
+[[nodiscard]] FrontendWidgetPixels load_frontend_widgets(
+    std::ifstream& file, const formats::DatfileIndex& index) {
+    const auto load = [&](std::size_t id, std::size_t pixels) {
+        const auto bytes = read_resource(file, index, id, 64U * 1024U,
+                                         "frontend widget");
+        if (bytes.size() != pixels * 3U) {
+            throw std::runtime_error("frontend widget art has unexpected size");
+        }
+        return render::frontend_rgb24_to_rgb565(bytes);
     };
-    fill(206, 198, 228, 132, {12U, 8U, 28U, 217U});
-    fill(209, 201, 222, 2, {196U, 196U, 196U, 255U});
-    fill(209, 201, 2, 126, {75U, 75U, 88U, 255U});
-    fill(432, 201, 2, 126, {31U, 31U, 38U, 255U});
-    fill(209, 327, 225, 2, {31U, 31U, 38U, 255U});
-    constexpr std::array<std::string_view, 3U> labels{
-        "Start again", "Cancel race", "Ok"};
-    constexpr std::array<int, 3U> button_y{216, 248, 282};
-    for (std::size_t i = 0U; i < labels.size(); ++i) {
-        const bool selected = static_cast<int>(i) == focused;
-        const int y = button_y[i];
-        const auto top = selected
-            ? std::array<std::uint8_t, 3U>{198U, 198U, 198U}
-            : std::array<std::uint8_t, 3U>{151U, 151U, 151U};
-        const auto bottom = selected
-            ? std::array<std::uint8_t, 3U>{95U, 95U, 110U}
-            : std::array<std::uint8_t, 3U>{47U, 47U, 58U};
-        fill(245, y - 1, 150, 27, {7U, 7U, 11U, 235U});
-        for (int row = 0; row < 25; ++row) {
-            const float blend = static_cast<float>(row) / 24.0F;
-            const auto mix = [blend](std::uint8_t a, std::uint8_t b) {
-                return static_cast<std::uint8_t>(
-                    static_cast<float>(a) * (1.0F - blend) +
-                    static_cast<float>(b) * blend);
-            };
-            fill(246, y + row, 148, 1,
-                 {mix(top[0], bottom[0]), mix(top[1], bottom[1]),
-                  mix(top[2], bottom[2]), 255U});
+    return {load(111U, render::frontend_button_art_pixels),
+            load(113U, render::frontend_button_art_pixels),
+            load(114U, render::frontend_list_frame_pixels)};
+}
+
+// Copy the current race back buffer into a 640x480 RGB565 canvas, sampling the
+// letterboxed viewport when the window was resized.
+[[nodiscard]] render::FrontendCanvas capture_race_canvas(
+    render::NativeRenderer& renderer) {
+    int width = 0;
+    int height = 0;
+    const auto rgba = renderer.read_rgba(width, height);
+    const float scale = std::min(
+        static_cast<float>(width) / render::frontend_width,
+        static_cast<float>(height) / render::frontend_height);
+    const float left = (static_cast<float>(width) -
+                        scale * render::frontend_width) * 0.5F;
+    const float top = (static_cast<float>(height) -
+                       scale * render::frontend_height) * 0.5F;
+    render::FrontendCanvas canvas;
+    for (int y = 0; y < render::frontend_height; ++y) {
+        const int source_y = std::clamp(static_cast<int>(
+            top + (static_cast<float>(y) + 0.5F) * scale), 0, height - 1);
+        for (int x = 0; x < render::frontend_width; ++x) {
+            const int source_x = std::clamp(static_cast<int>(
+                left + (static_cast<float>(x) + 0.5F) * scale), 0, width - 1);
+            const auto at = (static_cast<std::size_t>(source_y) *
+                             static_cast<std::size_t>(width) +
+                             static_cast<std::size_t>(source_x)) * 4U;
+            canvas.put(x, y, static_cast<std::uint16_t>(
+                ((rgba[at] >> 3U) << 11U) | ((rgba[at + 1U] >> 2U) << 5U) |
+                (rgba[at + 2U] >> 3U)));
         }
-        fill(245, y - 1, 150, 1, {193U, 193U, 193U, 255U});
-        fill(245, y + 25, 150, 1, {193U, 193U, 193U, 255U});
-        fill(245, y, 1, 25, {193U, 193U, 193U, 255U});
-        fill(394, y, 1, 25, {193U, 193U, 193U, 255U});
-        int width = 0;
-        for (const unsigned char c : labels[i]) {
-            width += static_cast<int>(font.glyphs[c].width + font.glyphs[c].spacing);
+    }
+    return canvas;
+}
+
+// Opaque upload: the RGB565 overlay path treats black as transparent.
+void present_race_canvas(render::NativeRenderer& renderer,
+                         const render::FrontendCanvas& canvas) {
+    std::vector<std::uint8_t> rgba;
+    rgba.reserve(canvas.pixels().size() * 4U);
+    for (const auto pixel : canvas.pixels()) {
+        const unsigned red = (pixel >> 11U) & 31U;
+        const unsigned green = (pixel >> 5U) & 63U;
+        const unsigned blue = pixel & 31U;
+        rgba.push_back(static_cast<std::uint8_t>((red << 3U) | (red >> 2U)));
+        rgba.push_back(static_cast<std::uint8_t>((green << 2U) | (green >> 4U)));
+        rgba.push_back(static_cast<std::uint8_t>((blue << 3U) | (blue >> 2U)));
+        rgba.push_back(255U);
+    }
+    renderer.draw_screen_overlay_rgba(frontend_canvas_width,
+                                      frontend_canvas_height, rgba);
+    renderer.present();
+}
+
+// Run a modal dialog over the frozen race frame. `focused` starts on the
+// original's initial button, follows the pointer and arrow keys, and is
+// returned on activation. Returns nullopt when the window is closed.
+[[nodiscard]] std::optional<int> run_race_dialog(
+    render::NativeRenderer& renderer, std::span<const render::FrontendRect> buttons,
+    int focused, const render::FrontendCanvas& background,
+    const std::function<void(render::FrontendCanvas&, int)>& draw) {
+    const auto present = [&] {
+        render::FrontendCanvas canvas = background;
+        draw(canvas, focused);
+        present_race_canvas(renderer, canvas);
+    };
+    const auto hit_test = [&](float x, float y) -> int {
+        int window_width = 0;
+        int window_height = 0;
+        SDL_GetWindowSize(renderer.window(), &window_width, &window_height);
+        if (window_width <= 0 || window_height <= 0) return -1;
+        const float scale = std::min(
+            static_cast<float>(window_width) / render::frontend_width,
+            static_cast<float>(window_height) / render::frontend_height);
+        const float left = (static_cast<float>(window_width) -
+                            scale * render::frontend_width) * 0.5F;
+        const float top = (static_cast<float>(window_height) -
+                           scale * render::frontend_height) * 0.5F;
+        const int logical_x = static_cast<int>((x - left) / scale);
+        const int logical_y = static_cast<int>((y - top) / scale);
+        for (std::size_t i = 0U; i < buttons.size(); ++i) {
+            if (buttons[i].contains(logical_x, logical_y))
+                return static_cast<int>(i);
         }
-        const int text_x = 320 - width / 2;
-        const int text_y = y + (25 - static_cast<int>(font.line_height)) / 2;
-        canvas.draw_text(font, labels[i], text_x + 1, text_y + 1,
-                         {0U, 0U, 0U});
-        canvas.draw_text(font, labels[i], text_x, text_y,
-                         {255U, 255U, 255U});
+        return -1;
+    };
+    const int count = static_cast<int>(buttons.size());
+    // Input pressed before the dialog opened must not activate a button.
+    SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_MOUSE_WHEEL);
+    present();
+    while (true) {
+        SDL_Event event;
+        if (!SDL_WaitEventTimeout(&event, 250)) continue;
+        if (event.type == SDL_EVENT_QUIT) return std::nullopt;
+        if (event.type == SDL_EVENT_WINDOW_EXPOSED ||
+            event.type == SDL_EVENT_WINDOW_RESIZED) {
+            present();
+        } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+            const auto key = event.key.key;
+            if (key == SDLK_UP || key == SDLK_LEFT) {
+                focused = (focused + count - 1) % count;
+                present();
+            } else if (key == SDLK_DOWN || key == SDLK_RIGHT ||
+                       key == SDLK_TAB) {
+                focused = (focused + 1) % count;
+                present();
+            } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER ||
+                       key == SDLK_SPACE) {
+                return focused;
+            }
+        } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+            const int hit = hit_test(event.motion.x, event.motion.y);
+            if (hit >= 0 && hit != focused) {
+                focused = hit;
+                present();
+            }
+        } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                   event.button.button == SDL_BUTTON_LEFT) {
+            const int hit = hit_test(event.button.x, event.button.y);
+            if (hit >= 0) return hit;
+        }
     }
-    const auto title = std::string_view("Pause");
-    int title_width = 0;
-    for (const unsigned char c : title) {
-        title_width += static_cast<int>(font.glyphs[c].width + font.glyphs[c].spacing);
-    }
-    canvas.draw_text(font, title, (static_cast<int>(frontend_canvas_width) -
-                                  title_width) / 2,
-                     202, {255U, 255U, 255U});
-    return std::move(canvas.pixels);
 }
 
 [[nodiscard]] render::AsphaltDuellPixelFormatFields pixel_format_fields() {
@@ -1858,7 +1890,7 @@ void report_state(
     }
 }
 
-int run(const Options& options) {
+int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
     std::optional<simulation::VehicleReplay> legacy_drive_playback;
     const auto legacy_replay_path = options.legacy_live_replay_path
         ? options.legacy_live_replay_path : options.legacy_replay_path;
@@ -1874,6 +1906,15 @@ int run(const Options& options) {
     std::ifstream dat_file;
     const auto index = read_dat_index(options.dat_path, dat_file);
     std::optional<formats::SystemFont> frontend_pause_font;
+    std::optional<FrontendWidgetPixels> frontend_widgets;
+    // Course record; a frontend session owns it across races.
+    std::optional<std::int32_t> record_ticks = options.best_record_ticks;
+    int record_centis = options.best_time_centis;
+    if (frontend_record != nullptr && frontend_record->best_ticks) {
+        record_ticks = frontend_record->best_ticks;
+        record_centis = static_cast<int>(
+            static_cast<std::int64_t>(*record_ticks) * 100 / 120);
+    }
     if (options.frontend_session) {
         if (!options.drive_mode || !options.time_trial ||
             original_drive_playback || options.legacy_drive_mode) {
@@ -1899,6 +1940,7 @@ int run(const Options& options) {
         if (!frontend_pause_font) {
             throw std::runtime_error("frontend font failed native format validation");
         }
+        frontend_widgets = load_frontend_widgets(dat_file, index);
     }
     const auto wheel_texture = load_wheel_texture(options);
     const auto smoke_noise_table = load_smoke_noise_table(options);
@@ -3684,7 +3726,7 @@ int run(const Options& options) {
                     render::TimeTrialHudState hud_state;
                     hud_state.lap = hud_lap;
                     hud_state.time_centis = hud_time_centis;
-                    hud_state.best_centis = options.best_time_centis;
+                    hud_state.best_centis = record_centis;
                     // The session's shadow car owns destruction/respawn; the
                     // replayed state owns damage already present when the
                     // replay starts. The lower value is the displayed health.
@@ -4067,7 +4109,8 @@ int run(const Options& options) {
                                       legacy_drive_playback;
             return handle_context_key(key, !trace_active);
         };
-        const auto render_frame = [&](std::uint64_t rendered_tick) {
+        const auto render_frame = [&](std::uint64_t rendered_tick,
+                                      bool present_frame = true) {
             renderer.draw(camera, frame);
             if (hud_arrow_position_valid && active_race_projection) {
                 const auto vehicle_pixels =
@@ -4153,7 +4196,7 @@ int run(const Options& options) {
                           << " actual_tick=" << rendered_tick
                           << " path=" << capture.path.string() << '\n';
             }
-            renderer.present();
+            if (present_frame) renderer.present();
         };
         legacy_callbacks.render = [&] {
             render_frame(current_legacy_drive_state.tick);
@@ -4378,9 +4421,11 @@ int run(const Options& options) {
                     const simulation::OriginalSmokePool& smoke_pool) {
                     update_original_scene(state, marks, smoke_pool);
                 };
+            std::uint64_t original_rendered_tick = 0U;
             original_callbacks.render =
                 [&](const simulation::OriginalVehicleState& state,
                     const simulation::SkidMarkPool&) {
+                    original_rendered_tick = state.tick;
                     // In an original capture with a large RENDER_STRIDE, only
                     // requested capture ticks call FUN_004215c0; its per-player
                     // view flag therefore stays latched between those draws.
@@ -4410,97 +4455,58 @@ int run(const Options& options) {
                 };
             if (options.frontend_session) {
                 original_callbacks.on_pause = [&]() {
-                    constexpr std::array<int, 3U> button_top{216, 248, 282};
-                    int focused = 0;
-                    const auto draw_pause = [&] {
-                        const auto pixels = render_time_trial_pause_overlay(
-                            *frontend_pause_font, focused);
-                        renderer.draw_screen_overlay_rgba(
-                            frontend_canvas_width, frontend_canvas_height, pixels);
-                        renderer.present();
-                    };
-                    const auto pointer_position = [&](float x, float y) {
-                        int window_width = 0;
-                        int window_height = 0;
-                        SDL_GetWindowSize(renderer.window(), &window_width,
-                                          &window_height);
-                        if (window_width <= 0 || window_height <= 0) {
-                            return std::pair{-1, -1};
-                        }
-                        const float scale = std::min(
-                            static_cast<float>(window_width) /
-                                static_cast<float>(frontend_canvas_width),
-                            static_cast<float>(window_height) /
-                                static_cast<float>(frontend_canvas_height));
-                        const float left = (static_cast<float>(window_width) -
-                            scale * static_cast<float>(frontend_canvas_width)) * 0.5F;
-                        const float top = (static_cast<float>(window_height) -
-                            scale * static_cast<float>(frontend_canvas_height)) * 0.5F;
-                        return std::pair{
-                            static_cast<int>((x - left) / scale),
-                            static_cast<int>((y - top) / scale)};
-                    };
-                    const auto hit_test = [&](int x, int y) -> int {
-                        for (std::size_t i = 0U; i < button_top.size(); ++i) {
-                            if (x >= 245 && x < 395 && y >= button_top[i] - 1 &&
-                                y < button_top[i] + 26) {
-                                return static_cast<int>(i);
-                            }
-                        }
-                        return -1;
-                    };
-                    draw_pause();
-                    while (true) {
-                        SDL_Event pause_event;
-                        if (!SDL_WaitEventTimeout(&pause_event, 250)) continue;
-                        if (pause_event.type == SDL_EVENT_QUIT) {
-                            return app::NativeDrivePauseChoice::window_closed;
-                        }
-                        if (pause_event.type == SDL_EVENT_WINDOW_EXPOSED ||
-                            pause_event.type == SDL_EVENT_WINDOW_RESIZED) {
-                            draw_pause();
-                        } else if (pause_event.type == SDL_EVENT_KEY_DOWN &&
-                                   !pause_event.key.repeat) {
-                            if (pause_event.key.key == SDLK_UP ||
-                                pause_event.key.key == SDLK_DOWN) {
-                                focused = (focused +
-                                    (pause_event.key.key == SDLK_UP ? 2 : 1)) % 3;
-                                draw_pause();
-                            } else if (pause_event.key.key == SDLK_RETURN ||
-                                       pause_event.key.key == SDLK_KP_ENTER ||
-                                       pause_event.key.key == SDLK_SPACE) {
-                                if (focused == 0) {
-                                    return app::NativeDrivePauseChoice::restart;
-                                }
-                                if (focused == 1) {
-                                    return app::NativeDrivePauseChoice::cancel_race;
-                                }
-                                return app::NativeDrivePauseChoice::resume;
-                            }
-                        } else if (pause_event.type == SDL_EVENT_MOUSE_MOTION) {
-                            const auto [x, y] = pointer_position(
-                                pause_event.motion.x, pause_event.motion.y);
-                            const int hit = hit_test(x, y);
-                            if (hit >= 0 && hit != focused) {
-                                focused = hit;
-                                draw_pause();
-                            }
-                        } else if (pause_event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                                   pause_event.button.button == SDL_BUTTON_LEFT) {
-                            const auto [x, y] = pointer_position(
-                                pause_event.button.x, pause_event.button.y);
-                            const int hit = hit_test(x, y);
-                            if (hit >= 0) {
-                                if (hit == 0) {
-                                    return app::NativeDrivePauseChoice::restart;
-                                }
-                                if (hit == 1) {
-                                    return app::NativeDrivePauseChoice::cancel_race;
-                                }
-                                return app::NativeDrivePauseChoice::resume;
-                            }
+                    render_frame(original_rendered_tick, false);
+                    // Template 0x8F: initial focus on the default "Ok".
+                    const auto choice = run_race_dialog(
+                        renderer, render::pause_box_buttons, 2,
+                        capture_race_canvas(renderer),
+                        [&](render::FrontendCanvas& canvas, int focused) {
+                            render::draw_pause_box(
+                                canvas, frontend_widgets->art(),
+                                *frontend_pause_font, focused);
+                        });
+                    if (!choice) return app::NativeDrivePauseChoice::window_closed;
+                    if (*choice == 0) return app::NativeDrivePauseChoice::restart;
+                    if (*choice == 1) return app::NativeDrivePauseChoice::cancel_race;
+                    return app::NativeDrivePauseChoice::resume;
+                };
+                original_callbacks.on_finish = [&](std::int32_t total_ticks) {
+                    // Compose under the dialog first: the original's HUD still
+                    // shows the previous record there.
+                    render_frame(original_rendered_tick, false);
+                    const auto frozen = capture_race_canvas(renderer);
+                    const auto previous = record_ticks.value_or(0);
+                    const bool beaten = simulation::time_trial_record_beaten(
+                        previous, total_ticks);
+                    if (beaten) {
+                        record_ticks = total_ticks;
+                        record_centis = static_cast<int>(
+                            static_cast<std::int64_t>(total_ticks) * 100 / 120);
+                        if (frontend_record != nullptr) {
+                            frontend_record->best_ticks = total_ticks;
+                            frontend_record->improved = true;
                         }
                     }
+                    const std::array buttons{render::yes_no_box_yes,
+                                             render::yes_no_box_no};
+                    // The original opens this box with "No" focused.
+                    const auto choice = run_race_dialog(
+                        renderer, buttons, 1, frozen,
+                        [&](render::FrontendCanvas& canvas, int focused) {
+                            render::draw_yes_no_box(
+                                canvas, frontend_widgets->art(),
+                                *frontend_pause_font,
+                                beaten ? "Best time! Race again?"
+                                       : "Too slow! Race again?",
+                                focused);
+                        });
+                    app::NativeDriveFinishResult result;
+                    result.best_record_ticks = record_ticks;
+                    result.choice = !choice
+                        ? app::NativeDriveFinishChoice::window_closed
+                        : (*choice == 0 ? app::NativeDriveFinishChoice::race_again
+                                        : app::NativeDriveFinishChoice::leave);
+                    return result;
                 };
             }
             app::NativeOriginalDriveLoopOptions drive_options;
@@ -4526,16 +4532,19 @@ int run(const Options& options) {
                 // at green so total_ticks/running time align with the trace.
                 drive_options.time_trial->start_stage =
                     static_cast<std::int32_t>(options.time_trial_start_stage);
-                drive_options.time_trial->best_record_ticks = options.best_record_ticks;
+                drive_options.time_trial->best_record_ticks = record_ticks;
             }
             const auto drive_exit = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),
                 std::move(original_callbacks), std::move(drive_options));
             if (options.frontend_session) {
-                drive_result = drive_exit ==
-                        app::NativeOriginalDriveLoopExit::race_cancelled
-                    ? app::native_race_frontend_cancelled
-                    : app::native_race_frontend_window_closed;
+                using Exit = app::NativeOriginalDriveLoopExit;
+                drive_result =
+                    drive_exit == Exit::race_cancelled
+                        ? app::native_race_frontend_cancelled
+                    : drive_exit == Exit::race_finished
+                        ? app::native_race_frontend_finished
+                        : app::native_race_frontend_window_closed;
             }
         } else {
             app::NativeLegacyDriveLoopOptions drive_options;
@@ -4755,9 +4764,10 @@ int run(const Options& options) {
 
 } // namespace
 
-int mcr::app::run_native_race_viewer(int argc, char** argv) {
+int mcr::app::run_native_race_viewer(int argc, char** argv,
+                                     FrontendRaceRecord* record) {
     try {
-        return run(parse_options(argc, argv));
+        return run(parse_options(argc, argv), record);
     } catch (const std::exception& error) {
         std::cerr << "mcr_race_viewer: " << error.what() << '\n';
         return 1;

@@ -1,0 +1,1954 @@
+{
+ "schema": 1,
+ "reference_language": "english",
+ "executable_sha256": "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af",
+ "dat_sha256": "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4",
+ "calibration": "Originals are 1024x768 Xvfb root captures with the 640x480 Wine desktop at the origin. Crop [0,0,640,480]: every listed capture is entirely black right of x=640 and below y=480; the main-menu non-black bounding box is exactly (0,0,640,480) and DAT-derived button rectangles match unshifted. Original frames include the game pointer. Regions are [x,y,width,height], chosen by eye from the originals.",
+ "entries": [
+  {
+   "id": "main_menu",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T191049Z-358870/picker-50s.ppm.png",
+    "sha256": "d8266f4542e5e13ef49c7e1b1554c57fa66769878333817d568e8a6e03e58a2b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "main"
+   },
+   "regions": {
+    "background": [
+     190,
+     200,
+     450,
+     280
+    ],
+    "title": [
+     215,
+     10,
+     425,
+     200
+    ],
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   }
+  },
+  {
+   "id": "about",
+   "screen": "about",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T192029Z-378731/picker-55s.ppm",
+    "sha256": "da2cba62c7df0f66036a13cd0d963af86fa273bf8b66aea131f20e482ebc19a0",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "about"
+   },
+   "regions": {
+    "background": [
+     0,
+     300,
+     70,
+     180
+    ],
+    "title": [
+     0,
+     0,
+     640,
+     108
+    ],
+    "dialog": [
+     80,
+     112,
+     480,
+     290
+    ]
+   }
+  },
+  {
+   "id": "options",
+   "screen": "options",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T014436Z-789785/picker-50s.ppm",
+    "sha256": "06188df4f8248c83423a58f1f4f7a9c64b7b20375747a05a35317e1ac142becf",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "options"
+   },
+   "regions": {
+    "background": [
+     210,
+     0,
+     430,
+     480
+    ],
+    "buttons": [
+     7,
+     80,
+     172,
+     170
+    ],
+    "slider": [
+     7,
+     290,
+     172,
+     45
+    ],
+    "dialog_buttons": [
+     7,
+     340,
+     172,
+     70
+    ]
+   }
+  },
+  {
+   "id": "options_low_volume",
+   "screen": "options",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T014436Z-789785/picker-66s.ppm",
+    "sha256": "6598c49c91fa3b1299345047dced25699fbc087ae5c0d2c5e135f5c9d3053677",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "options_low_volume"
+   },
+   "regions": {
+    "background": [
+     210,
+     0,
+     430,
+     480
+    ],
+    "buttons": [
+     7,
+     80,
+     172,
+     170
+    ],
+    "slider": [
+     7,
+     290,
+     172,
+     45
+    ],
+    "dialog_buttons": [
+     7,
+     340,
+     172,
+     70
+    ]
+   },
+   "notes": "original has earlier Normal/Excellent/shadow clicks; native changes volume only"
+  },
+  {
+   "id": "drivers",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T204235Z-518204/picker-55s.png",
+    "sha256": "a22a946d936773effc6866e5e71ed9c8bfc10a76307f8a5ca191d2f6692280c8",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "drivers"
+   },
+   "regions": {
+    "background": [
+     210,
+     0,
+     430,
+     480
+    ],
+    "title": [
+     0,
+     72,
+     181,
+     36
+    ],
+    "list": [
+     7,
+     108,
+     160,
+     140
+    ],
+    "buttons": [
+     0,
+     300,
+     181,
+     135
+    ]
+   }
+  },
+  {
+   "id": "driver_name_editor",
+   "screen": "driver_name_editor",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T203255Z-512428/picker-65s.ppm",
+    "sha256": "07c1373df4e8b96ebcb08310589a2cd8c83adb50a98c14103d2f3be34e4538d7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "name_editor"
+   },
+   "regions": {
+    "background": [
+     210,
+     0,
+     430,
+     480
+    ],
+    "dialog": [
+     0,
+     72,
+     185,
+     390
+    ]
+   }
+  },
+  {
+   "id": "driver_configuration",
+   "screen": "driver_configuration",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T203549Z-514283/picker-80s.ppm",
+    "sha256": "62800e82a8902d6321272b6d468b36781fd0b9b0071d0ea98d27d2e05910bba6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "driver_configuration"
+   },
+   "regions": {
+    "background": [
+     0,
+     0,
+     640,
+     60
+    ],
+    "dialog": [
+     8,
+     64,
+     605,
+     380
+    ]
+   },
+   "notes": "original reached from New Driver; native from Controls (title text 'for Player' in both originals)"
+  },
+  {
+   "id": "driver_delete_confirmation",
+   "screen": "driver_delete_confirmation",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T210439Z-532246/picker-92s.ppm",
+    "sha256": "a4cc9f726038b2756e80ad0d2ccfaff70f0d1198896081000a54c8f3cb153bc0",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "delete_confirmation"
+   },
+   "regions": {
+    "background": [
+     380,
+     0,
+     260,
+     130
+    ],
+    "list": [
+     0,
+     72,
+     135,
+     200
+    ],
+    "dialog": [
+     136,
+     136,
+     370,
+     206
+    ]
+   }
+  },
+  {
+   "id": "first_run_driver_prompt",
+   "screen": "first_run_driver_prompt",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T211052Z-537456/picker-72s.ppm",
+    "sha256": "603f99a07383cded8e4fe4e1d76f9007e4ca3e3b40c085e11eadf1681db36128",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "first_run_prompt"
+   },
+   "regions": {
+    "background": [
+     380,
+     0,
+     260,
+     130
+    ],
+    "list": [
+     0,
+     72,
+     135,
+     200
+    ],
+    "dialog": [
+     136,
+     136,
+     370,
+     206
+    ]
+   }
+  },
+  {
+   "id": "first_run_name_editor",
+   "screen": "first_run_name_editor",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T211052Z-537456/picker-82s.ppm",
+    "sha256": "191c5636c5bdc8bd47f7de5d7065aff316974542a60d1e533a6142e2b51f329e",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "first_run_name"
+   },
+   "regions": {
+    "background": [
+     210,
+     0,
+     430,
+     480
+    ],
+    "dialog": [
+     0,
+     72,
+     185,
+     390
+    ]
+   }
+  },
+  {
+   "id": "first_run_driver_configuration",
+   "screen": "first_run_driver_configuration",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T211425Z-539335/picker-90s.ppm",
+    "sha256": "896290964afd5d95241db10adba53d14c263290b01f2e2c683dce35cbcd02852",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-menus",
+    "capture": "first_run_configuration"
+   },
+   "regions": {
+    "background": [
+     0,
+     0,
+     640,
+     60
+    ],
+    "dialog": [
+     8,
+     64,
+     605,
+     380
+    ]
+   }
+  },
+  {
+   "id": "driver_picker",
+   "screen": "driver_picker",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T191248Z-364924/picker-55s.ppm",
+    "sha256": "59ab4c0c4f330ec5fa7d8a0da3ebc5f6be26a050a9f49b29d0f12b31b9169ad6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "driver_picker"
+   },
+   "regions": {
+    "background": [
+     210,
+     0,
+     430,
+     480
+    ],
+    "title": [
+     0,
+     72,
+     203,
+     40
+    ],
+    "list": [
+     7,
+     120,
+     170,
+     140
+    ],
+    "buttons": [
+     0,
+     335,
+     203,
+     80
+    ]
+   }
+  },
+  {
+   "id": "driver_picker_empty_row",
+   "screen": "driver_picker",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T015250Z-795747/picker-66s.ppm",
+    "sha256": "52fd6d13e05248d62f234cc8757bdd522b806dc77517af7b0f0cd05a3fcf3294",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "driver_picker_empty_row"
+   },
+   "regions": {
+    "background": [
+     210,
+     0,
+     430,
+     480
+    ],
+    "title": [
+     0,
+     72,
+     203,
+     40
+    ],
+    "list": [
+     7,
+     120,
+     170,
+     140
+    ],
+    "buttons": [
+     0,
+     335,
+     203,
+     80
+    ]
+   }
+  },
+  {
+   "id": "setup_new_championship",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T015625Z-798247/picker-68s.ppm",
+    "sha256": "3edbe4b0e04a69cba406dcb918b53276fa2afa848ccb148d029fedbfe84e53d3",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "setup_new_championship"
+   },
+   "regions": {
+    "background": [
+     0,
+     60,
+     640,
+     320
+    ],
+    "title": [
+     370,
+     0,
+     270,
+     60
+    ],
+    "profile": [
+     130,
+     130,
+     380,
+     75
+    ],
+    "buttons": [
+     0,
+     390,
+     640,
+     90
+    ]
+   }
+  },
+  {
+   "id": "setup_time_trial",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T191248Z-364924/picker-78s.ppm",
+    "sha256": "d6139c6bd83a9abc9726ef91fae7ff37645b8b1d7008c4813f9896f0b8786058",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "setup_time_trial"
+   },
+   "regions": {
+    "background": [
+     0,
+     60,
+     640,
+     320
+    ],
+    "title": [
+     370,
+     0,
+     270,
+     60
+    ],
+    "profile": [
+     130,
+     130,
+     380,
+     75
+    ],
+    "buttons": [
+     0,
+     390,
+     640,
+     90
+    ]
+   }
+  },
+  {
+   "id": "exit_over_setup",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T020653Z-805591/picker-72s.ppm",
+    "sha256": "653f54ea57c67ed5e016641530dc11f0af21d7231bd14d4a45ac0d5f7051cf04",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "exit_over_setup"
+   },
+   "regions": {
+    "dialog": [
+     136,
+     136,
+     370,
+     206
+    ]
+   }
+  },
+  {
+   "id": "championship_options_medium",
+   "screen": "championship_options",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T015625Z-798247/picker-76s.ppm",
+    "sha256": "b41d04009b331c46b7ee624bb8d00dd247a7d64f0dac29d0d978c9a609cbc73b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "championship_options_medium"
+   },
+   "regions": {
+    "background": [
+     0,
+     330,
+     640,
+     150
+    ],
+    "dialog": [
+     168,
+     78,
+     304,
+     244
+    ]
+   }
+  },
+  {
+   "id": "championship_options_easy",
+   "screen": "championship_options",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T021508Z-811904/picker-74s.ppm",
+    "sha256": "d2137b5de66469540f6b31491c3b36540732c40e58a62581dd06a4de67badfae",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "championship_options_easy"
+   },
+   "regions": {
+    "background": [
+     0,
+     330,
+     640,
+     150
+    ],
+    "dialog": [
+     168,
+     78,
+     304,
+     244
+    ]
+   }
+  },
+  {
+   "id": "championship_options_hard",
+   "screen": "championship_options",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T021508Z-811904/picker-78s.ppm",
+    "sha256": "004fbb4e3c7ad5087a1c456f4f89a36e5813e4d3a5827c88474deadb53d43c6a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "championship_options_hard"
+   },
+   "regions": {
+    "background": [
+     0,
+     330,
+     640,
+     150
+    ],
+    "dialog": [
+     168,
+     78,
+     304,
+     244
+    ]
+   }
+  },
+  {
+   "id": "exit_over_championship_options",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T015949Z-800420/picker-82s.ppm",
+    "sha256": "60092819523dfe56366cc11aac1610e38f3ae01fcf01c4a2f2260ce5155b947a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "exit_over_championship_options"
+   },
+   "regions": {
+    "dialog": [
+     136,
+     136,
+     370,
+     206
+    ]
+   }
+  },
+  {
+   "id": "championship_vehicle_micro",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T021508Z-811904/picker-90s.ppm",
+    "sha256": "28fb9d44245f8e76bcddf3c2e2e9dfa3d9bd66c0543bbfca91cd2ba57b348f0f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "championship_vehicle_micro"
+   },
+   "regions": {
+    "background": [
+     0,
+     60,
+     380,
+     230
+    ],
+    "title": [
+     290,
+     0,
+     350,
+     90
+    ],
+    "money": [
+     400,
+     105,
+     240,
+     85
+    ],
+    "preview": [
+     408,
+     232,
+     180,
+     108
+    ],
+    "stats": [
+     0,
+     300,
+     390,
+     85
+    ],
+    "buttons": [
+     380,
+     355,
+     250,
+     95
+    ],
+    "description": [
+     0,
+     450,
+     640,
+     30
+    ]
+   },
+   "phase": "animated preview: native angle is time based and uncontrolled; original phase unknown"
+  },
+  {
+   "id": "championship_vehicle_streetcruiser",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T022644Z-818831/picker-120s.ppm",
+    "sha256": "68d849d8c4d9762542856257ebb62f3697b59d6982a08aac3cab1ba44501185d",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "championship_vehicle_streetcruiser"
+   },
+   "regions": {
+    "background": [
+     0,
+     60,
+     380,
+     230
+    ],
+    "title": [
+     290,
+     0,
+     350,
+     90
+    ],
+    "money": [
+     400,
+     105,
+     240,
+     85
+    ],
+    "preview": [
+     408,
+     232,
+     180,
+     108
+    ],
+    "stats": [
+     0,
+     300,
+     390,
+     85
+    ],
+    "buttons": [
+     380,
+     355,
+     250,
+     95
+    ],
+    "description": [
+     0,
+     450,
+     640,
+     30
+    ]
+   },
+   "phase": "animated preview: native angle is time based and uncontrolled; original phase unknown"
+  },
+  {
+   "id": "exit_over_vehicle_selector",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T023107Z-822112/picker-118s.ppm",
+    "sha256": "e95aa04fb73047352327450a72bf58a6f47e31d3c17ff0c4484de51357ba1043",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "exit_over_vehicle_selector"
+   },
+   "regions": {
+    "dialog": [
+     136,
+     136,
+     370,
+     206
+    ]
+   },
+   "phase": "animated preview: native angle is time based and uncontrolled; original phase unknown"
+  },
+  {
+   "id": "game_menu_1700",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T193406Z-404032/picker-102s.ppm",
+    "sha256": "88706197b7103e753e137a5a2433aa332a57663378c9b393061b00bf4cdb9e12",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "game_menu_1700"
+   },
+   "regions": {
+    "background": [
+     0,
+     230,
+     640,
+     190
+    ],
+    "title": [
+     370,
+     18,
+     270,
+     80
+    ],
+    "stats": [
+     0,
+     100,
+     270,
+     95
+    ],
+    "preview": [
+     322,
+     88,
+     270,
+     138
+    ],
+    "buttons": [
+     0,
+     430,
+     640,
+     28
+    ]
+   },
+   "phase": "course preview animation not controllable here"
+  },
+  {
+   "id": "garage_weapons",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T200357Z-466141/picker-115s.ppm",
+    "sha256": "3fd804714531b5718947dfdc48c0e8594f745ba7cf223e6e1e534b3f19a033eb",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "garage_weapons"
+   },
+   "regions": {
+    "player": [
+     5,
+     0,
+     110,
+     55
+    ],
+    "slots": [
+     60,
+     60,
+     520,
+     265
+    ],
+    "tabs": [
+     290,
+     342,
+     345,
+     32
+    ],
+    "items": [
+     5,
+     374,
+     630,
+     55
+    ],
+    "status": [
+     0,
+     438,
+     640,
+     38
+    ]
+   }
+  },
+  {
+   "id": "garage_defense",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T200728Z-471716/picker-128s.ppm",
+    "sha256": "8b725f426a9d49e239878b5424f91811d0c2393006dfe318ddccc757dc905e6e",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "garage_defense"
+   },
+   "regions": {
+    "player": [
+     5,
+     0,
+     110,
+     55
+    ],
+    "slots": [
+     60,
+     60,
+     520,
+     265
+    ],
+    "tabs": [
+     290,
+     342,
+     345,
+     32
+    ],
+    "items": [
+     5,
+     374,
+     630,
+     55
+    ],
+    "status": [
+     0,
+     438,
+     640,
+     38
+    ]
+   }
+  },
+  {
+   "id": "garage_special",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T200728Z-471716/picker-135s.ppm",
+    "sha256": "9603ccd7fc8ce9417020bd87810020293f45889f4b411f23818f16a12bb205b0",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "garage_special"
+   },
+   "regions": {
+    "player": [
+     5,
+     0,
+     110,
+     55
+    ],
+    "slots": [
+     60,
+     60,
+     520,
+     265
+    ],
+    "tabs": [
+     290,
+     342,
+     345,
+     32
+    ],
+    "items": [
+     5,
+     374,
+     630,
+     55
+    ],
+    "status": [
+     0,
+     438,
+     640,
+     38
+    ]
+   }
+  },
+  {
+   "id": "garage_no_money",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T201242Z-484327/picker-120s.ppm",
+    "sha256": "a126e9c1bd2515fd4102c2b86d58421714f3f06e84e145c8f103b88bc6fa9d73",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "garage_no_money"
+   },
+   "regions": {
+    "player": [
+     5,
+     0,
+     110,
+     55
+    ],
+    "slots": [
+     60,
+     60,
+     520,
+     265
+    ],
+    "tabs": [
+     290,
+     342,
+     345,
+     32
+    ],
+    "items": [
+     5,
+     374,
+     630,
+     55
+    ],
+    "status": [
+     0,
+     438,
+     640,
+     38
+    ],
+    "dialog": [
+     96,
+     132,
+     448,
+     160
+    ]
+   }
+  },
+  {
+   "id": "garage_laser",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T202056Z-504527/picker-140s.ppm",
+    "sha256": "61c12609ffa759acee8607062540d7b038eed5a8c641c32f774b66475e218dec",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "garage_laser"
+   },
+   "regions": {
+    "player": [
+     5,
+     0,
+     110,
+     55
+    ],
+    "slots": [
+     60,
+     60,
+     520,
+     265
+    ],
+    "tabs": [
+     290,
+     342,
+     345,
+     32
+    ],
+    "items": [
+     5,
+     374,
+     630,
+     55
+    ],
+    "status": [
+     0,
+     438,
+     640,
+     38
+    ]
+   }
+  },
+  {
+   "id": "game_options",
+   "screen": "championship_options_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T030831Z-842630/picker-110s.ppm",
+    "sha256": "bb3680d2ef4d24a468f3b91ee85980e69de1cc48837c10c8083ee94f60f8a102",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-championship-second-car",
+    "capture": "game_options"
+   },
+   "regions": {
+    "background": [
+     210,
+     0,
+     430,
+     480
+    ],
+    "buttons": [
+     7,
+     80,
+     172,
+     170
+    ],
+    "slider": [
+     7,
+     290,
+     172,
+     45
+    ],
+    "dialog_buttons": [
+     7,
+     340,
+     172,
+     70
+    ]
+   }
+  },
+  {
+   "id": "game_controls",
+   "screen": "driver_configuration",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T032448Z-850597/picker-114s.ppm",
+    "sha256": "953f2ee446ea3816bfd2289c1ef780761ec7157cc55c2f489b1af06b2d5eac5f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-single-player",
+    "capture": "game_controls"
+   },
+   "regions": {
+    "background": [
+     0,
+     0,
+     640,
+     60
+    ],
+    "dialog": [
+     8,
+     64,
+     605,
+     380
+    ]
+   }
+  },
+  {
+   "id": "exit_over_game_menu",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T031225Z-844612/picker-140s.ppm",
+    "sha256": "d85df3c2cf516413febae94c1e5dacdfa8304ca5ab6596b4aab596e866e5aaa1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-championship-second-car",
+    "capture": "exit_over_game_menu"
+   },
+   "regions": {
+    "dialog": [
+     136,
+     136,
+     370,
+     206
+    ]
+   }
+  },
+  {
+   "id": "game_menu_1500",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T030831Z-842630/picker-101s.ppm",
+    "sha256": "e510df1f7c55d330ff4022e4973732b41efe8ce0c831c85daaa390e2449c6e4b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-championship-second-car",
+    "capture": "game_menu_1500"
+   },
+   "regions": {
+    "background": [
+     0,
+     230,
+     640,
+     190
+    ],
+    "title": [
+     370,
+     18,
+     270,
+     80
+    ],
+    "stats": [
+     0,
+     100,
+     270,
+     95
+    ],
+    "preview": [
+     322,
+     88,
+     270,
+     138
+    ],
+    "buttons": [
+     0,
+     430,
+     640,
+     28
+    ]
+   },
+   "phase": "course preview animation not controllable here"
+  },
+  {
+   "id": "game_car_selector",
+   "screen": "championship_car_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T032448Z-850597/picker-140s.ppm",
+    "sha256": "471bcd5ab65f45004fb89389f825148e2520539cec1cf68479f2a3275b4bd425",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-championship-second-car",
+    "capture": "game_car_selector"
+   },
+   "regions": {
+    "background": [
+     0,
+     60,
+     380,
+     230
+    ],
+    "title": [
+     290,
+     0,
+     350,
+     90
+    ],
+    "money": [
+     400,
+     105,
+     240,
+     85
+    ],
+    "preview": [
+     408,
+     232,
+     180,
+     108
+    ],
+    "stats": [
+     0,
+     300,
+     390,
+     85
+    ],
+    "buttons": [
+     380,
+     355,
+     250,
+     95
+    ],
+    "description": [
+     0,
+     450,
+     640,
+     30
+    ]
+   },
+   "phase": "animated preview: native angle is time based and uncontrolled; original phase unknown"
+  },
+  {
+   "id": "vehicle_micro",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T143952Z-1162144/picker-106s.ppm",
+    "sha256": "64556ac01533a3735b4cc4db20b9cba996306eeb922e1e06c8b7c81d4fab5ae2",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-time-trial",
+    "capture": "vehicle_micro"
+   },
+   "regions": {
+    "background": [
+     0,
+     60,
+     380,
+     230
+    ],
+    "title": [
+     290,
+     0,
+     350,
+     90
+    ],
+    "money": [
+     400,
+     105,
+     240,
+     85
+    ],
+    "preview": [
+     408,
+     232,
+     180,
+     108
+    ],
+    "stats": [
+     0,
+     300,
+     390,
+     85
+    ],
+    "buttons": [
+     380,
+     355,
+     250,
+     95
+    ],
+    "description": [
+     0,
+     450,
+     640,
+     30
+    ]
+   },
+   "phase": "animated preview: native angle is time based and uncontrolled; original phase unknown"
+  },
+  {
+   "id": "vehicle_streetcruiser",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T143952Z-1162144/picker-119s.ppm",
+    "sha256": "e2d3ce00c2d75b615e6a8f6d0d589bdd79bf3176b11b29c69d75b412d17ff433",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-time-trial",
+    "capture": "vehicle_streetcruiser"
+   },
+   "regions": {
+    "background": [
+     0,
+     60,
+     380,
+     230
+    ],
+    "title": [
+     290,
+     0,
+     350,
+     90
+    ],
+    "money": [
+     400,
+     105,
+     240,
+     85
+    ],
+    "preview": [
+     408,
+     232,
+     180,
+     108
+    ],
+    "stats": [
+     0,
+     300,
+     390,
+     85
+    ],
+    "buttons": [
+     380,
+     355,
+     250,
+     95
+    ],
+    "description": [
+     0,
+     450,
+     640,
+     30
+    ]
+   },
+   "phase": "animated preview: native angle is time based and uncontrolled; original phase unknown"
+  },
+  {
+   "id": "course_league_a",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T143952Z-1162144/picker-128s.ppm",
+    "sha256": "2af31cc1c09376fc1857917f535f70bf16b36104c7d22c1b01e1f716d609b791",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-time-trial",
+    "capture": "course_league_a"
+   },
+   "regions": {
+    "background": [
+     0,
+     130,
+     340,
+     300
+    ],
+    "title": [
+     290,
+     0,
+     350,
+     60
+    ],
+    "records": [
+     10,
+     105,
+     260,
+     90
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "buttons": [
+     350,
+     220,
+     265,
+     65
+    ],
+    "dialog_buttons": [
+     380,
+     430,
+     250,
+     35
+    ]
+   },
+   "phase": "native course phase fixed at 52 (fitted to this original frame)"
+  },
+  {
+   "id": "exit_over_course",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T040938Z-871809/picker-162s.ppm",
+    "sha256": "b60fb6009630b1cefa6c1bea20a7e0dab1c7ff1c5078f9cd315da459944385f3",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-time-trial",
+    "capture": "exit_over_course"
+   },
+   "regions": {
+    "dialog": [
+     136,
+     136,
+     370,
+     206
+    ]
+   },
+   "phase": "native course phase fixed at 52 (fitted to this original frame)",
+   "notes": "both over League F via Random; native stage within the league is a fallback"
+  },
+  {
+   "id": "time_trial_race",
+   "screen": "time_trial_race",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T025748Z-837150/picker-110s.ppm",
+    "sha256": "429c9a15ac131eee4740884c3661ef20835daf12af85567f0d20341c1ed93e8a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-time-trial",
+    "capture": "race_start"
+   },
+   "regions": {
+    "hud": [
+     0,
+     0,
+     640,
+     110
+    ],
+    "scene": [
+     0,
+     110,
+     640,
+     350
+    ],
+    "status_bar": [
+     0,
+     460,
+     640,
+     20
+    ]
+   },
+   "phase": "race clock, camera and countdown phases uncontrolled",
+   "notes": "Xvfb screen grab; gameplay frame"
+  },
+  {
+   "id": "time_trial_pause",
+   "screen": "time_trial_pause",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T025748Z-837150/picker-128s.ppm",
+    "sha256": "415aa67628c432f6425a0d8b6bb89fba954abf5d562256a70ad22dfcca4b6fec",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-time-trial",
+    "capture": "race_pause"
+   },
+   "regions": {
+    "hud": [
+     0,
+     0,
+     640,
+     110
+    ],
+    "scene": [
+     0,
+     110,
+     640,
+     350
+    ],
+    "status_bar": [
+     0,
+     460,
+     640,
+     20
+    ],
+    "dialog": [
+     194,
+     116,
+     252,
+     198
+    ]
+   },
+   "phase": "race clock and car position uncontrolled",
+   "notes": "Xvfb screen grab"
+  },
+  {
+   "id": "multiplayer_entry",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T192235Z-384864/picker-80s.ppm",
+    "sha256": "cf55d0712adc185afeea6f34ddfba953869104effee58a49c5f5085cbe32e97d",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multiplayer",
+    "capture": "multiplayer"
+   },
+   "regions": {
+    "background": [
+     210,
+     0,
+     430,
+     480
+    ],
+    "dialog": [
+     0,
+     60,
+     200,
+     420
+    ]
+   }
+  },
+  {
+   "id": "split_screen",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T192510Z-391287/picker-67s.ppm",
+    "sha256": "7ce4c87ed7c7dbab497d9b50cfb79f10765c1ce3a7bb1e8a0652f6e31fd4e362",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multiplayer",
+    "capture": "split_screen"
+   },
+   "regions": {
+    "background": [
+     0,
+     60,
+     640,
+     320
+    ],
+    "title": [
+     370,
+     0,
+     270,
+     60
+    ],
+    "profile": [
+     130,
+     130,
+     380,
+     75
+    ],
+    "buttons": [
+     0,
+     390,
+     640,
+     90
+    ]
+   }
+  },
+  {
+   "id": "multiplayer_championship_options",
+   "screen": "championship_options",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T192748Z-395600/picker-80s.ppm",
+    "sha256": "0d56319bc3c8da070f3d52fc72de5abab57a04772c64e608ca8b6c59d136536a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multiplayer",
+    "capture": "multiplayer_championship_options"
+   },
+   "regions": {
+    "background": [
+     0,
+     330,
+     640,
+     150
+    ],
+    "dialog": [
+     168,
+     78,
+     304,
+     244
+    ]
+   }
+  },
+  {
+   "id": "championship_race",
+   "screen": "championship_race",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T193744Z-413429/picker-120s.ppm",
+    "sha256": "348cad7521bdba2d901d0122ec85fd2c242b5c9d2198ad014b302cdc44f7bb20",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": null,
+   "regions": {
+    "hud": [
+     0,
+     0,
+     640,
+     110
+    ],
+    "scene": [
+     0,
+     110,
+     640,
+     350
+    ],
+    "status_bar": [
+     0,
+     460,
+     640,
+     20
+    ]
+   },
+   "unreachable_reason": "no native transition enters this screen (Start leads to unsupported_mode_notice)"
+  },
+  {
+   "id": "championship_pause",
+   "screen": "championship_pause",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261127T024939Z-832760/picker-128s.ppm",
+    "sha256": "e18e4af1ee7bbaf5b504bb135703a37c1e4c3b583d21b47116b07fa8182061de",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": null,
+   "regions": {
+    "hud": [
+     0,
+     0,
+     640,
+     110
+    ],
+    "scene": [
+     0,
+     110,
+     640,
+     350
+    ],
+    "status_bar": [
+     0,
+     460,
+     640,
+     20
+    ],
+    "dialog": [
+     194,
+     116,
+     252,
+     198
+    ]
+   },
+   "unreachable_reason": "no native transition enters this screen (Start leads to unsupported_mode_notice)"
+  },
+  {
+   "id": "race_results",
+   "screen": "race_results",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T195014Z-444596/picker-140s.ppm",
+    "sha256": "253514c51fb84a06ebe83ded9f3b065544f176f3a518eeb0566f1bcc16dce1f3",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": null,
+   "regions": {
+    "dialog": [
+     20,
+     30,
+     600,
+     440
+    ]
+   },
+   "unreachable_reason": "no native transition enters this screen (Start leads to unsupported_mode_notice)"
+  },
+  {
+   "id": "overall_rating",
+   "screen": "overall_rating",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T195429Z-451873/picker-150s.ppm",
+    "sha256": "b6d54f2bc61517c7e46a7cd61e006ee967ab258c113122d9f8a1f531bdc340b8",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": null,
+   "regions": {
+    "dialog": [
+     20,
+     30,
+     600,
+     440
+    ]
+   },
+   "unreachable_reason": "no native transition enters this screen (Start leads to unsupported_mode_notice)"
+  }
+ ]
+}

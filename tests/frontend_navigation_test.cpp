@@ -519,6 +519,16 @@ int main() {
     test_unverified_default_and_disabled_route_are_not_guessed();
     test_course_selector_controls_and_resource_bounds();
     test_driver_selection_and_first_run_recovery();
+    {
+        FrontendNavigationState state;
+        state.screen = FrontendScreen::time_trial_race;
+        state.selected_course = 7U;
+        const auto left = apply_frontend_action(
+            state, FrontendAction::finish_time_trial);
+        CHECK(left.status == FrontendTransitionStatus::transitioned);
+        CHECK(state.screen == FrontendScreen::course_selector);
+        CHECK(state.selected_course == 7U);
+    }
     test_options_preview_cancel_and_commit();
     test_driver_create_bind_and_first_run_recovery();
     test_vehicle_selection_bounds_and_default_mapping();

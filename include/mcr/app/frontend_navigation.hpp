@@ -170,6 +170,8 @@ enum class FrontendAction : std::uint8_t {
     pause_start_again,
     pause_cancel_race,
     pause_quit,
+    // "No" on the post-race "Race again?" box.
+    finish_time_trial,
 };
 
 enum class FrontendTransitionStatus : std::uint8_t {
@@ -226,6 +228,9 @@ struct FrontendNavigationState {
     std::uint8_t binding_capture_index{0xffU};
     bool pending_new_driver{};
     std::uint8_t deleted_driver_slot{};
+    // Per-course Time Trial records; ticks <= 0 means no record yet.
+    std::array<std::int32_t, 35U> course_record_ticks{};
+    std::array<std::string, 35U> course_record_drivers{};
 };
 
 struct FrontendTransitionResult {

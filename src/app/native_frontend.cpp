@@ -1,5 +1,6 @@
 #include "mcr/app/native_frontend.hpp"
 
+#include "mcr/app/frontend_compose.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/native_race_viewer.hpp"
 #include "mcr/app/native_vehicle_preview.hpp"
@@ -10,6 +11,7 @@
 #include "mcr/formats/asphalt_duell_system_font.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
+#include "mcr/simulation/time_trial_session.hpp"
 #include "mcr/render/frontend_course_preview.hpp"
 #include "mcr/render/frontend_skin.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
@@ -1119,6 +1121,17 @@ void draw_screen(SDL_Renderer* renderer,
              SDL_Color{3, 3, 6, 205});
         fill(renderer, {147.0F, 142.0F, 137.0F, 21.0F},
              SDL_Color{3, 3, 6, 205});
+        const auto record = state.course_record_ticks.at(state.selected_course);
+        if (record > 0) {
+            const auto centered = [&](std::string_view value, int y) {
+                draw_text(renderer, font, value,
+                          147 + (137 - text_width(font, value)) / 2, y,
+                          SDL_Color{255, 255, 255, 255});
+            };
+            centered(state.course_record_drivers.at(state.selected_course), 119);
+            const auto time = simulation::format_original_race_time(record);
+            centered(time.data(), 144);
+        }
         fill(renderer, {352.0F, 85.0F, 260.0F, 132.0F},
              SDL_Color{0, 0, 0, 255});
         const SDL_FRect landscape{354.0F, 87.0F, 256.0F, 128.0F};
@@ -1274,6 +1287,25 @@ void draw_screen(SDL_Renderer* renderer,
             (void)SDL_RenderTexture(renderer, slider_artwork[checkbox_selected ? 4U : 3U],
                                     nullptr, &indicator);
         }
+    }
+    if (capture) capture_rendered_frame(renderer, *capture);
+    if (!SDL_RenderPresent(renderer)) {
+        throw std::runtime_error("could not present native frontend: " +
+                                 std::string(SDL_GetError()));
+    }
+}
+
+void present_canvas(SDL_Renderer* renderer, SDL_Texture* texture,
+                    const render::FrontendCanvas& canvas,
+                    const std::optional<std::filesystem::path>& capture) {
+    if (!SDL_UpdateTexture(texture, nullptr, canvas.pixels().data(),
+                           logical_width *
+                               static_cast<int>(sizeof(std::uint16_t))) ||
+        !SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) ||
+        !SDL_RenderClear(renderer) ||
+        !SDL_RenderTexture(renderer, texture, nullptr, nullptr)) {
+        throw std::runtime_error("could not draw composed frontend screen: " +
+                                 std::string(SDL_GetError()));
     }
     if (capture) capture_rendered_frame(renderer, *capture);
     if (!SDL_RenderPresent(renderer)) {
@@ -1456,7 +1488,8 @@ enum class IntroPlaybackResult { completed, skipped, quit };
 
 [[nodiscard]] int run_race(const std::filesystem::path& dat_path,
                            const std::filesystem::path& system_font8_path,
-                           std::size_t course, std::size_t vehicle) {
+                           std::size_t course, std::size_t vehicle,
+                           FrontendRaceRecord& record) {
     std::vector<std::string> arguments{
         "mini-car-racing", "--dat", dat_path.string(), "--font8",
         system_font8_path.string(), "--drive", "--time-trial",
@@ -1466,7 +1499,8 @@ enum class IntroPlaybackResult { completed, skipped, quit };
     std::vector<char*> argv;
     argv.reserve(arguments.size());
     for (auto& argument : arguments) argv.push_back(argument.data());
-    return run_native_race_viewer(static_cast<int>(argv.size()), argv.data());
+    return run_native_race_viewer(static_cast<int>(argv.size()), argv.data(),
+                                  &record);
 }
 
 }  // namespace
@@ -1799,6 +1833,20 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         bool volume_dragging = false;
         std::unique_ptr<NativeVehiclePreview> vehicle_preview;
         SDL_Texture* vehicle_preview_texture = nullptr;
+        // Screens composed in software from template widgets.
+        render::FrontendCanvas canvas;
+        std::vector<std::uint16_t> course_preview_pixels;
+        std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>
+            canvas_texture(SDL_CreateTexture(
+                               renderer, SDL_PIXELFORMAT_RGB565,
+                               SDL_TEXTUREACCESS_STREAMING, logical_width,
+                               logical_height),
+                           SDL_DestroyTexture);
+        if (!canvas_texture ||
+            !SDL_SetTextureScaleMode(canvas_texture.get(),
+                                     SDL_SCALEMODE_NEAREST)) {
+            throw std::runtime_error("could not create frontend canvas texture");
+        }
         auto preview_epoch = std::chrono::steady_clock::now();
         auto preview_course = state.selected_course;
         const char* capture_env = std::getenv("MCR_FRONTEND_CAPTURE");
@@ -1857,6 +1905,16 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         auto draw = [&] {
             if (state.screen != last_drawn_screen) {
                 focused = -1;
+                // Template default buttons start focused (art 113).
+                if (state.screen == FrontendScreen::course_selector) {
+                    const auto initial = controls_for(state);
+                    for (std::size_t i = 0; i < initial.size(); ++i) {
+                        if (initial[i].action ==
+                            FrontendAction::confirm_selected_course) {
+                            focused = static_cast<int>(i);
+                        }
+                    }
+                }
                 last_drawn_screen = state.screen;
                 preview_epoch = std::chrono::steady_clock::now();
             }
@@ -1905,9 +1963,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 auto pixels = course_backgrounds[course_background_ids[state.selected_course] - 103U].rgb565;
                 render::overlay_frontend_course_sprite(pixels, course_sprites[state.selected_course],
                                                       phase, reverse);
-                if (!SDL_UpdateTexture(course_background_texture, nullptr, pixels.data(), 256 * 2)) {
-                    throw std::runtime_error("could not update course preview texture");
-                }
+                course_preview_pixels.assign(pixels.begin(), pixels.end());
             }
             const bool needs_text = state.screen == FrontendScreen::driver_name_editor ||
                                     state.screen == FrontendScreen::first_run_name_editor;
@@ -1930,12 +1986,41 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             } else if (capture_requested) {
                 capture_path = capture_env;
             }
-            draw_screen(renderer, textures, tinted_textures, button_textures, special_button_texture, course_background_texture,
-                        slider_textures, window_texture,
-                        window_side_texture, driver_frame_textures,
-                        showing_vehicle ? vehicle_preview_texture : nullptr,
-                        *decoded_font, state, focused,
-                        capture_path);
+            if (frontend_screen_is_composed(state.screen)) {
+                std::vector<FrontendWidget> widgets;
+                for (std::size_t i = 0; i < controls.size(); ++i) {
+                    const auto& control = controls[i];
+                    const bool arrow = control.label == "<" ||
+                        control.label == ">" || control.label == "<<" ||
+                        control.label == ">>";
+                    widgets.push_back(
+                        {control.label,
+                         {static_cast<int>(control.bounds.x),
+                          static_cast<int>(control.bounds.y),
+                          static_cast<int>(control.bounds.w),
+                          static_cast<int>(control.bounds.h)},
+                         arrow ? FrontendWidgetKind::arrow
+                               : FrontendWidgetKind::button,
+                         static_cast<int>(i) == focused});
+                }
+                FrontendComposeAssets assets;
+                assets.scene = scenes[scene_index_for_screen(state)].rgb565;
+                assets.widgets = {button_pixels[0], button_pixels[1],
+                                  list_frame_source};
+                assets.arrow = special_image->rgb565;
+                assets.course_preview = course_preview_pixels;
+                assets.font = &*decoded_font;
+                compose_frontend_screen(canvas, assets, state, widgets);
+                present_canvas(renderer, canvas_texture.get(), canvas,
+                               capture_path);
+            } else {
+                draw_screen(renderer, textures, tinted_textures, button_textures, special_button_texture, course_background_texture,
+                            slider_textures, window_texture,
+                            window_side_texture, driver_frame_textures,
+                            showing_vehicle ? vehicle_preview_texture : nullptr,
+                            *decoded_font, state, focused,
+                            capture_path);
+            }
             if (const char* log_path = std::getenv("MCR_FRONTEND_STATE_LOG");
                 log_path != nullptr && *log_path != '\0') {
                 std::ofstream log(log_path, std::ios::app);
@@ -2134,6 +2219,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         for (auto* texture : driver_frame_textures) SDL_DestroyTexture(texture);
         SDL_DestroyTexture(vehicle_preview_texture);
         vehicle_preview.reset();
+        canvas_texture.reset();
         if (text_input_active) (void)SDL_StopTextInput(window);
         SDL_DestroyRenderer(renderer);
         SDL_DestroyWindow(window);
@@ -2142,15 +2228,28 @@ int run_native_frontend(const std::filesystem::path& dat_path,
 
         if (quit_process || !running) break;
         if (launch_race) {
+            const std::size_t course = state.selected_course;
+            FrontendRaceRecord record;
+            if (state.course_record_ticks.at(course) > 0) {
+                record.best_ticks = state.course_record_ticks.at(course);
+            }
             const int race_exit = run_race(dat_path, system_font8_path,
-                                           state.selected_course,
-                                           state.selected_vehicle);
+                                           course, state.selected_vehicle,
+                                           record);
+            if (record.improved && record.best_ticks) {
+                state.course_record_ticks.at(course) = *record.best_ticks;
+                state.course_record_drivers.at(course) =
+                    state.driver_names.at(state.selected_driver_slot);
+            }
+            state.screen = FrontendScreen::time_trial_race;
             if (race_exit == native_race_frontend_cancelled) {
-                state.screen = FrontendScreen::time_trial_race;
                 (void)apply_frontend_action(
                     state, FrontendAction::escape_from_time_trial);
                 (void)apply_frontend_action(
                     state, FrontendAction::pause_cancel_race);
+            } else if (race_exit == native_race_frontend_finished) {
+                (void)apply_frontend_action(
+                    state, FrontendAction::finish_time_trial);
             } else {
                 running = false;
             }

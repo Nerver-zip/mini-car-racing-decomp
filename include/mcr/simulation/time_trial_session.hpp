@@ -39,6 +39,18 @@ inline constexpr std::array<std::int32_t, 5U> kCountdownStageThresholds{
 inline constexpr std::int32_t kCountdownGreenStage = 3;
 inline constexpr std::int32_t kFalseStartDamage = 1'000'000;
 inline constexpr std::int32_t kRespawnDelayTicks = 120;  // +0x8b8
+// `[coord+0x41014]` is loaded with 0xf0 (0x41f06b) when `[coord+0x16d8] != 1`
+// and decremented once per simulated tick after the finish (0x42151f); the race
+// routine leaves its loop when it reaches zero. The Original Time Trial capture
+// simulated exactly 240 ticks from the first finished tick.
+inline constexpr std::int32_t kPostFinishTicks = 240;
+
+// Record comparison at 0x422556..0x4225a4: the time replaces the course record
+// when it is smaller, or when no positive record exists.
+[[nodiscard]] constexpr bool time_trial_record_beaten(
+    std::int32_t record_ticks, std::int32_t total_ticks) noexcept {
+    return total_ticks < record_ticks || record_ticks <= 0;
+}
 inline constexpr float kRespawnSegmentMin = 0.1F;        // 0x45c3a8
 inline constexpr float kRespawnSegmentMax = 0.9F;        // 0x45c498
 inline constexpr float kRespawnLift = 0.2F;              // 0x45c4d0 (double of 0.2f)
@@ -206,6 +218,11 @@ public:
     [[nodiscard]] bool finished() const noexcept {
         return config_.laps > 0 && driver_.laps_started >= config_.laps;
     }
+    // True once the post-finish run-out has elapsed and the original shows its
+    // "Race again?" dialog.
+    [[nodiscard]] bool post_finish_elapsed() const noexcept {
+        return post_finish_ticks_ >= kPostFinishTicks;
+    }
     [[nodiscard]] const TimeTrialConfig& config() const noexcept { return config_; }
 
 private:
@@ -229,6 +246,7 @@ private:
     audio::RecordSoundSchedule record_sound_;
     std::uint32_t record_sound_rng_{}; // private approximation of shared original RNG
     bool finish_sound_started_{};
+    std::int32_t post_finish_ticks_{};
 };
 
 } // namespace mcr::simulation

@@ -838,6 +838,11 @@ FrontendTransitionResult apply_frontend_action(
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
+        if (action == FrontendAction::finish_time_trial) {
+            state.screen = FrontendScreen::course_selector;
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
+        }
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::time_trial_pause:

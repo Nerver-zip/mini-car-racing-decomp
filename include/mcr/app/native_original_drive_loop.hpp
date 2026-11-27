@@ -21,6 +21,19 @@ enum class NativeDrivePauseChoice {
 enum class NativeOriginalDriveLoopExit {
     window_closed,
     race_cancelled,
+    race_finished,
+};
+
+enum class NativeDriveFinishChoice {
+    race_again,
+    leave,
+    window_closed,
+};
+
+struct NativeDriveFinishResult {
+    NativeDriveFinishChoice choice{NativeDriveFinishChoice::leave};
+    // Course record that applies to the next attempt.
+    std::optional<std::int32_t> best_record_ticks;
 };
 
 struct OriginalVehicleDriveContext {
@@ -51,6 +64,9 @@ struct NativeOriginalDriveLoopCallbacks {
     // frontend pause controls and returns only after Resume, Restart or
     // Cancel race has been selected.
     std::function<NativeDrivePauseChoice()> on_pause;
+    // Interactive Time Trial runs: called once the post-finish run-out has
+    // elapsed, after the final frame was rendered. Owns the finish dialog.
+    std::function<NativeDriveFinishResult(std::int32_t total_ticks)> on_finish;
     std::function<std::optional<OriginalVehicleDriveContext>(
         SDL_Keycode, bool context_changes_allowed)> on_key_down;
 };

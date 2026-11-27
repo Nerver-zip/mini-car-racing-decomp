@@ -7,11 +7,15 @@ namespace mcr::render {
 
 // Pinned-binary ordinary button path: FUN_004458a0 at 0x445981..0x445afe.
 // Returns the source X in the 112-pixel skin, or -1 outside supported bounds.
+// The middle is computed on the x87 stack at 53-bit precision as
+// i / (width - 10) * 102.0 (0x445a83..0x445a91, constant -102.0f at 0x45d8d8)
+// and truncated, so a few columns repeat even at the native 112-pixel width.
 [[nodiscard]] constexpr int frontend_button_source_x(int x, int width) noexcept {
     if (width < 10 || x < 0 || x >= width) return -1;
     if (x < 5) return x;
     if (x >= width - 5) return 112 - (width - x);
-    return 5 + (x - 5) * 102 / (width - 10);
+    return 5 + static_cast<int>(static_cast<double>(x - 5) /
+                                static_cast<double>(width - 10) * 102.0);
 }
 
 // FUN_00445fa0 at 0x445fdc..0x446113: 24 fixed pixels on each

@@ -12,6 +12,13 @@ int main() {
     using mcr::render::frontend_list_frame_source_index;
     using mcr::render::frontend_glyph_blend_rgb565;
     using mcr::render::frontend_slider_source_x;
+    // Double-precision truncation skips i=31 and i=62 at width 112.
+    if (frontend_button_source_x(36, 112) != 35 ||
+        frontend_button_source_x(37, 112) != 37 ||
+        frontend_button_source_x(67, 112) != 66) {
+        std::cerr << "button stretch precision mismatch\n";
+        return EXIT_FAILURE;
+    }
     using mcr::render::frontend_panel_tint_rgb565;
     const std::array<std::byte, 10> sprite_bytes{std::byte{1}, std::byte{0},
         std::byte{1}, std::byte{0}, std::byte{1}, std::byte{0},

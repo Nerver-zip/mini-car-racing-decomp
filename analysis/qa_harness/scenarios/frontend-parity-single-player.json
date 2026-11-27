@@ -1,0 +1,301 @@
+{
+  "name": "frontend-parity-single-player",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "driver_picker"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 153,
+      "expect": "driver_picker",
+      "capture": "driver_picker_empty_row"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 136,
+      "expect": "driver_picker",
+      "capture": "nav_driver_picker_1"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "single_player_setup",
+      "capture": "nav_single_player_setup_2"
+    },
+    {
+      "action": "click",
+      "x": 100,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "setup_new_championship",
+      "expect_single_player_choice": 1
+    },
+    {
+      "action": "click",
+      "x": 550,
+      "y": 448,
+      "expect": "exit_confirmation",
+      "capture": "exit_over_setup"
+    },
+    {
+      "action": "click",
+      "x": 397,
+      "y": 299,
+      "expect": "single_player_setup",
+      "capture": "nav_single_player_setup_3"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "setup_time_trial",
+      "expect_single_player_choice": 2
+    },
+    {
+      "action": "click",
+      "x": 100,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "nav_single_player_setup_4",
+      "expect_single_player_choice": 1
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 448,
+      "expect": "championship_options",
+      "capture": "championship_options_medium"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 248,
+      "expect": "championship_options",
+      "capture": "championship_options_easy"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 316,
+      "expect": "championship_options",
+      "capture": "championship_options_hard"
+    },
+    {
+      "action": "click",
+      "x": 118,
+      "y": 419,
+      "expect": "exit_confirmation",
+      "capture": "exit_over_championship_options",
+      "note": "native control position differs from the original input (original Cancel under dialog)"
+    },
+    {
+      "action": "click",
+      "x": 397,
+      "y": 299,
+      "expect": "championship_options",
+      "capture": "nav_championship_options_5"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 282,
+      "expect": "championship_options",
+      "capture": "nav_championship_options_6"
+    },
+    {
+      "action": "click",
+      "x": 522,
+      "y": 419,
+      "expect": "vehicle_selector",
+      "capture": "championship_vehicle_micro",
+      "expect_vehicle": 0,
+      "note": "native control position differs from the original input (original Ok 245,296)"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "capture": "nav_vehicle_selector_7",
+      "expect_vehicle": 1
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "capture": "championship_vehicle_streetcruiser",
+      "expect_vehicle": 2
+    },
+    {
+      "action": "click",
+      "x": 560,
+      "y": 432,
+      "expect": "exit_confirmation",
+      "capture": "exit_over_vehicle_selector"
+    },
+    {
+      "action": "click",
+      "x": 397,
+      "y": 299,
+      "expect": "vehicle_selector",
+      "capture": "nav_vehicle_selector_8"
+    },
+    {
+      "action": "click",
+      "x": 466,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "capture": "nav_vehicle_selector_9",
+      "expect_vehicle": 1
+    },
+    {
+      "action": "click",
+      "x": 466,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "capture": "nav_vehicle_selector_10",
+      "expect_vehicle": 0
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 431,
+      "expect": "championship_menu",
+      "capture": "game_menu_1700"
+    },
+    {
+      "action": "click",
+      "x": 170,
+      "y": 441,
+      "expect": "championship_garage",
+      "capture": "garage_weapons"
+    },
+    {
+      "action": "click",
+      "x": 463,
+      "y": 358,
+      "expect": "championship_garage",
+      "capture": "garage_defense"
+    },
+    {
+      "action": "click",
+      "x": 570,
+      "y": 358,
+      "expect": "championship_garage",
+      "capture": "garage_special"
+    },
+    {
+      "action": "click",
+      "x": 340,
+      "y": 358,
+      "expect": "championship_garage",
+      "capture": "nav_championship_garage_11"
+    },
+    {
+      "action": "click",
+      "x": 184,
+      "y": 104,
+      "expect": "championship_garage",
+      "capture": "garage_no_money"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 294,
+      "expect": "championship_garage",
+      "capture": "nav_championship_garage_12"
+    },
+    {
+      "action": "click",
+      "x": 40,
+      "y": 342,
+      "expect": "championship_garage",
+      "capture": "nav_championship_garage_13"
+    },
+    {
+      "action": "click",
+      "x": 43,
+      "y": 395,
+      "expect": "championship_garage",
+      "capture": "garage_laser"
+    },
+    {
+      "action": "click",
+      "x": 596,
+      "y": 456,
+      "expect": "championship_menu",
+      "capture": "nav_championship_menu_14"
+    },
+    {
+      "action": "click",
+      "x": 390,
+      "y": 441,
+      "expect": "championship_options_menu",
+      "capture": "game_options"
+    },
+    {
+      "action": "click",
+      "x": 90,
+      "y": 358,
+      "expect": "championship_menu",
+      "capture": "nav_championship_menu_15"
+    },
+    {
+      "action": "click",
+      "x": 500,
+      "y": 441,
+      "expect": "driver_configuration",
+      "capture": "game_controls"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 393,
+      "expect": "championship_menu",
+      "capture": "nav_championship_menu_16",
+      "note": "native control position differs from the original input (original Cancel 454,408)"
+    },
+    {
+      "action": "click",
+      "x": 605,
+      "y": 441,
+      "expect": "exit_confirmation",
+      "capture": "exit_over_game_menu"
+    },
+    {
+      "action": "click",
+      "x": 397,
+      "y": 299,
+      "expect": "championship_menu",
+      "capture": "nav_championship_menu_17"
+    },
+    {
+      "action": "click",
+      "x": 55,
+      "y": 441,
+      "expect": "unsupported_mode_notice",
+      "capture": "unsupported_notice"
+    }
+  ],
+  "expected_final_state": "unsupported_mode_notice",
+  "expected_sound_events": "not yet asserted",
+  "cleanup": "terminate native process and private Xvfb session"
+}

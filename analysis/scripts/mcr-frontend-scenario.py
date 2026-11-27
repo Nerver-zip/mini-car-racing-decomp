@@ -48,6 +48,21 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def settled_capture(directory, settle_seconds):
+    """Newest complete frame after trailing hover and click redraws finish."""
+    time.sleep(settle_seconds)
+    frames = [(path.stat(), path) for path in directory.glob("frontend-*.bmp")]
+    full = max(stat.st_size for stat, _ in frames)
+    return max((item for item in frames if item[0].st_size == full),
+               key=lambda item: item[0].st_mtime_ns)[1]
+
+
+def screen_grab(path, env):
+    """Copy the private Xvfb frame; the race window has no capture hook."""
+    from PIL import ImageGrab
+    ImageGrab.grab(bbox=(0, 0, 640, 480), xdisplay=env["DISPLAY"]).convert("RGB").save(path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", type=Path)
@@ -57,9 +72,25 @@ def main():
     args = parser.parse_args()
     scenario = json.loads(args.scenario.read_text())
     env = smoke.private_display_environment()
+    for name, value in scenario.get("env", {}).items():
+        if name not in ("MCR_FRONTEND_PREVIEW_PHASE", "MCR_QA_INPUT_SCRIPT"):
+            raise RuntimeError("unsupported scenario environment: " + name)
+        env[name] = value
+    spans_source = scenario.get("input_spans_from")
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     out = ROOT / "analysis/raw/qa-harness/frontend-scenarios" / scenario["name"] / stamp
     out.mkdir(parents=True)
+    if spans_source:
+        # Reuse a QA race scenario's tick-indexed inputs in the live session.
+        spans = json.loads((ROOT / spans_source).read_text())["spans"]
+        script = out / "input-script.txt"
+        # The QA harness counts sim ticks from green, after the 360-tick
+        # countdown that the live session also simulates.
+        offset = 360
+        script.write_text("".join(
+            f"{span['start_tick'] + offset} {span['end_tick'] + offset} "
+            f"{int(span['mask_hex'], 16)}\n" for span in spans))
+        env["MCR_QA_INPUT_SCRIPT"] = str(script)
     env["MCR_FRONTEND_CAPTURE_SEQUENCE"] = str(out)
     env["MCR_FRONTEND_STATE_LOG"] = str(out / "states.txt")
     metadata = {"scenario": scenario, "native_executable_sha256": sha256(args.exe),
@@ -85,14 +116,28 @@ def main():
                     elif step["action"] == "click":
                         smoke.send_input(smoke.CLICK_HELPER, str(step["x"]), str(step["y"]),
                                          environment=env)
-                    else:
+                    elif step["action"] != "wait":
                         raise RuntimeError("unsupported scenario action: " + step["action"])
-                    count = wait_state(out / "states.txt", step, count, process)
-                    capture = smoke.wait_for_capture_after(out, before)
-                    shutil.copyfile(capture, out / (step["capture"] + ".bmp"))
+                    time.sleep(step.get("sleep", 0))
+                    if step.get("screen_capture"):
+                        # Race frames have no state log; the screen is not
+                        # machine verified and must be checked visually.
+                        if process.poll() is not None:
+                            raise RuntimeError("native frontend exited in the race")
+                        screen_grab(out / (step["capture"] + ".bmp"), env)
+                        source = "xvfb-screen"
+                    elif step["action"] == "wait":
+                        raise RuntimeError("wait steps require screen_capture")
+                    else:
+                        count = wait_state(out / "states.txt", step, count, process)
+                        smoke.wait_for_capture_after(out, before)
+                        capture = settled_capture(out, 0.4)
+                        shutil.copyfile(capture, out / (step["capture"] + ".bmp"))
+                        count = len((out / "states.txt").read_text().splitlines())
+                        source = capture.name
                     action_log.write(json.dumps({"event": "checkpoint", "wall_ns": time.time_ns(),
                                                  "state": step["expect"],
-                                                 "capture": capture.name}) + "\n")
+                                                 "capture": source}) + "\n")
                     action_log.flush()
             if scenario["steps"][-1]["expect"] != scenario["expected_final_state"]:
                 raise RuntimeError("final checkpoint disagrees with scenario final state")

@@ -1,0 +1,105 @@
+{
+  "name": "frontend-parity-championship-second-car",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "nav_driver_picker_1"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "single_player_setup",
+      "capture": "nav_single_player_setup_2"
+    },
+    {
+      "action": "click",
+      "x": 100,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "nav_single_player_setup_3",
+      "expect_single_player_choice": 1
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 448,
+      "expect": "championship_options",
+      "capture": "nav_championship_options_4"
+    },
+    {
+      "action": "click",
+      "x": 522,
+      "y": 419,
+      "expect": "vehicle_selector",
+      "capture": "nav_vehicle_selector_5",
+      "note": "native control position differs from the original input"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "capture": "nav_vehicle_selector_6",
+      "expect_vehicle": 1
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 431,
+      "expect": "championship_menu",
+      "capture": "game_menu_1500"
+    },
+    {
+      "action": "click",
+      "x": 270,
+      "y": 441,
+      "expect": "championship_car_selector",
+      "capture": "game_car_selector"
+    },
+    {
+      "action": "click",
+      "x": 118,
+      "y": 419,
+      "expect": "championship_menu",
+      "capture": "nav_championship_menu_7",
+      "note": "native control position differs from the original input (original Cancel 560,432)"
+    },
+    {
+      "action": "click",
+      "x": 390,
+      "y": 441,
+      "expect": "championship_options_menu",
+      "capture": "game_options"
+    },
+    {
+      "action": "click",
+      "x": 90,
+      "y": 358,
+      "expect": "championship_menu",
+      "capture": "nav_championship_menu_8"
+    },
+    {
+      "action": "click",
+      "x": 605,
+      "y": 441,
+      "expect": "exit_confirmation",
+      "capture": "exit_over_game_menu"
+    }
+  ],
+  "expected_final_state": "exit_confirmation",
+  "expected_sound_events": "not yet asserted",
+  "cleanup": "terminate native process and private Xvfb session"
+}
