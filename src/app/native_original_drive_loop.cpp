@@ -117,7 +117,7 @@ simulation::OriginalVehicleInput map_drive_keys_to_original_input(
     };
 }
 
-int run_native_original_drive_loop(
+NativeOriginalDriveLoopExit run_native_original_drive_loop(
     SDL_Window* window,
     OriginalVehicleDriveContext context,
     NativeOriginalDriveLoopCallbacks callbacks,
@@ -206,6 +206,7 @@ int run_native_original_drive_loop(
     const auto start_time = previous_frame;
     bool running = true;
     bool scene_changed = true;
+    auto drive_exit = NativeOriginalDriveLoopExit::window_closed;
     const bool context_changes_allowed =
         !options.record_trace_path && !options.playback_replay &&
         !options.diagnostic_trace_path;
@@ -241,6 +242,34 @@ int run_native_original_drive_loop(
             ++checkpoint_index;
         }
     };
+    const auto reset_active_session = [&] {
+        const auto session_tick = state.tick;
+        state = context.initial_state;
+        state.tick = session_tick;
+        hud_shadow_state = context.initial_state;
+        hud_shadow_state.tick = session_tick;
+        hud_shadow_initialized = false;
+        hud_shadow_authoritative = false;
+        skidmarks.clear();
+        smoke_pool.clear();
+        replay_input = {};
+        keys.fill(false);
+        applied_input = {};
+        if (callbacks.on_reset) callbacks.on_reset();
+        if (session) session.emplace(*options.time_trial);
+        if (options.record_trace_path &&
+            (recording.reset_events.empty() ||
+             recording.reset_events.back().tick != session_tick)) {
+            recording.reset_events.push_back({session_tick});
+        }
+        if (!recording.checkpoints.empty() &&
+            recording.checkpoints.back().tick == session_tick) {
+            recording.checkpoints.back() = make_checkpoint(state, skidmarks);
+        }
+        clock.reset();
+        previous_frame = std::chrono::steady_clock::now();
+        scene_changed = true;
+    };
 
     reset_at_current_tick();
     check_playback_checkpoint();
@@ -269,30 +298,33 @@ int run_native_original_drive_loop(
                 break;
             case SDL_EVENT_KEY_DOWN:
                 if (event.key.key == SDLK_ESCAPE) {
-                    running = false;
+                    if (!callbacks.on_pause) {
+                        running = false;
+                    } else {
+                        const auto choice = callbacks.on_pause();
+                        switch (choice) {
+                        case NativeDrivePauseChoice::resume:
+                            keys.fill(false);
+                            applied_input = {};
+                            clock.reset();
+                            previous_frame = std::chrono::steady_clock::now();
+                            scene_changed = true;
+                            break;
+                        case NativeDrivePauseChoice::restart:
+                            reset_active_session();
+                            break;
+                        case NativeDrivePauseChoice::cancel_race:
+                            drive_exit = NativeOriginalDriveLoopExit::race_cancelled;
+                            running = false;
+                            break;
+                        case NativeDrivePauseChoice::window_closed:
+                            running = false;
+                            break;
+                        }
+                    }
                 } else if (!options.playback_replay && event.key.key == SDLK_R &&
                            !event.key.repeat) {
-                    const auto session_tick = state.tick;
-                    state = context.initial_state;
-                    state.tick = session_tick;
-                    skidmarks.clear();
-                    smoke_pool.clear();
-                    keys.fill(false);
-                    applied_input = {};
-                    if (callbacks.on_reset) callbacks.on_reset();
-                    if (session) session.emplace(*options.time_trial);
-                    if (options.record_trace_path &&
-                        (recording.reset_events.empty() ||
-                         recording.reset_events.back().tick != session_tick)) {
-                        recording.reset_events.push_back({session_tick});
-                    }
-                    if (!recording.checkpoints.empty() &&
-                        recording.checkpoints.back().tick == session_tick) {
-                        recording.checkpoints.back() = make_checkpoint(state, skidmarks);
-                    }
-                    clock.reset();
-                    previous_frame = std::chrono::steady_clock::now();
-                    scene_changed = true;
+                    reset_active_session();
                 } else if (!options.playback_replay && !event.key.repeat &&
                            !set_key(keys, event.key.key, true) &&
                            callbacks.on_key_down) {
@@ -584,7 +616,8 @@ int run_native_original_drive_loop(
                   << " final_tick=" << state.tick
                   << " skid_segments=" << skidmarks.segments().size() << '\n';
     }
-    return 0;
+    if (callbacks.on_reset) callbacks.on_reset();
+    return drive_exit;
 }
 
 } // namespace mcr::app

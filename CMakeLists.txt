@@ -10,6 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(mcr_core STATIC
+  src/app/frontend_navigation.cpp
   src/audio/audio_clip.cpp
   src/audio/audio_mixer.cpp
   src/audio/race_audio_controls.cpp
@@ -18,9 +19,12 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
   src/formats/asphalt_duell_course.cpp
+  src/formats/asphalt_duell_frontend_image.cpp
   src/formats/asphalt_duell_bm15_sprite_bank.cpp
   src/formats/asphalt_duell_destruction_mesh.cpp
   src/formats/asphalt_duell_minimap.cpp
+  src/formats/asphalt_duell_msd.cpp
+  src/formats/asphalt_duell_msd_decoder.cpp
   src/formats/asphalt_duell_profile.cpp
   src/formats/asphalt_duell_tile_pattern.cpp
   src/formats/asphalt_duell_vehicle_resource_map.cpp
@@ -81,13 +85,17 @@ if(MCR_BUILD_VIEWER)
   add_executable(mcr_vehicle_viewer src/app/native_vehicle_viewer.cpp)
   target_link_libraries(mcr_vehicle_viewer PRIVATE mcr_native_renderer)
 
-  add_executable(mcr_race_viewer
+  add_library(mcr_native_race_app STATIC
     src/app/native_race_viewer.cpp
     src/platform/sdl_audio_backend.cpp
     src/app/native_drive_loop.cpp
     src/app/native_original_drive_loop.cpp)
-  target_link_libraries(mcr_race_viewer
-    PRIVATE mcr_native_renderer mcr_vehicle_simulation)
+  target_link_libraries(mcr_native_race_app
+    PUBLIC mcr_native_renderer mcr_vehicle_simulation)
+  target_compile_features(mcr_native_race_app PUBLIC cxx_std_20)
+
+  add_executable(mcr_race_viewer src/app/native_race_viewer_entry.cpp)
+  target_link_libraries(mcr_race_viewer PRIVATE mcr_native_race_app)
 
   if(MCR_BUILD_TESTS)
     add_executable(mcr_sdl_audio_backend_tests tests/sdl_audio_backend_test.cpp
@@ -128,12 +136,14 @@ if(MCR_BUILD_VIEWER)
     target_compile_options(mcr_vehicle_viewer PRIVATE /W4)
     target_compile_options(mcr_race_viewer PRIVATE /W4)
     target_compile_options(mcr_track_viewer PRIVATE /W4)
+    target_compile_options(mcr_native_race_app PRIVATE /W4)
   else()
     target_compile_options(mcr_native_renderer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_native_track_renderer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_vehicle_viewer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_race_viewer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_track_viewer PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(mcr_native_race_app PRIVATE -Wall -Wextra -Wpedantic)
   endif()
 endif()
 
@@ -147,6 +157,13 @@ endif()
 
 add_executable(mini-car-racing src/app/main.cpp)
 target_link_libraries(mini-car-racing PRIVATE mcr_core)
+if(MCR_BUILD_VIEWER)
+  target_sources(mini-car-racing PRIVATE src/app/native_frontend.cpp src/app/native_vehicle_preview.cpp)
+  target_link_libraries(mini-car-racing PRIVATE mcr_native_race_app SDL3::SDL3)
+  target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
+else()
+  target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=0)
+endif()
 
 add_executable(mcr_hazard_planner tools/hazard_planner.cpp)
 target_link_libraries(mcr_hazard_planner PRIVATE mcr_vehicle_simulation)
@@ -326,9 +343,35 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_core_tests PRIVATE mcr_core)
     add_test(NAME core-version COMMAND mcr_core_tests)
 
+    add_executable(mcr_frontend_navigation_tests
+      tests/frontend_navigation_test.cpp)
+    target_link_libraries(mcr_frontend_navigation_tests PRIVATE mcr_core)
+    add_test(NAME frontend-navigation COMMAND mcr_frontend_navigation_tests)
+
+    add_executable(mcr_frontend_skin_tests tests/frontend_skin_test.cpp)
+    target_link_libraries(mcr_frontend_skin_tests PRIVATE mcr_core)
+    add_test(NAME frontend-skin COMMAND mcr_frontend_skin_tests)
+
     add_executable(mcr_datfile_index_tests tests/datfile_index_test.cpp)
     target_link_libraries(mcr_datfile_index_tests PRIVATE mcr_core)
     add_test(NAME datfile-index COMMAND mcr_datfile_index_tests)
+
+    add_executable(mcr_msd_tests tests/asphalt_duell_msd_test.cpp)
+    target_link_libraries(mcr_msd_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-msd COMMAND mcr_msd_tests)
+
+    add_executable(mcr_msd_decoder_tests tests/asphalt_duell_msd_decoder_test.cpp)
+    target_link_libraries(mcr_msd_decoder_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-msd-decoder COMMAND mcr_msd_decoder_tests)
+
+    add_executable(mcr_frontend_image_tests
+      tests/asphalt_duell_frontend_image_test.cpp)
+    target_link_libraries(mcr_frontend_image_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-frontend-image COMMAND mcr_frontend_image_tests)
+
+    add_executable(mcr_frontend_image_asset_tests
+      tests/asphalt_duell_frontend_image_asset_test.cpp)
+    target_link_libraries(mcr_frontend_image_asset_tests PRIVATE mcr_core)
 
     add_executable(mcr_profile_tests tests/asphalt_duell_profile_test.cpp)
     target_link_libraries(mcr_profile_tests PRIVATE mcr_core)
@@ -534,6 +577,9 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_datfile_asset_tests tests/datfile_asset_test.cpp)
     target_link_libraries(mcr_datfile_asset_tests PRIVATE mcr_core)
 
+    add_executable(mcr_msd_asset_tests tests/asphalt_duell_msd_asset_test.cpp)
+    target_link_libraries(mcr_msd_asset_tests PRIVATE mcr_core)
+
     add_executable(mcr_record_chain_asset_tests tests/record_chain_asset_test.cpp)
     target_link_libraries(mcr_record_chain_asset_tests PRIVATE mcr_core)
 
@@ -559,6 +605,12 @@ if(MCR_BUILD_TESTS)
       add_test(NAME datfile-index-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_datfile_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME msd-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_msd_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME frontend-image-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_frontend_image_asset_tests>" "${MCR_DAT_ASSET}")
       add_test(NAME record-chain-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_record_chain_asset_tests>" "${MCR_DAT_ASSET}")
@@ -584,7 +636,8 @@ if(MCR_BUILD_TESTS)
         COMMAND "$<TARGET_FILE:mcr_destruction_mesh_tests>" "${MCR_EXE_ASSET}")
       add_test(NAME bm15-fire-local-dat
         COMMAND "$<TARGET_FILE:mcr_bm15_tests>" "${MCR_DAT_ASSET}")
-      set_tests_properties(datfile-index-local-asset record-chain-local-asset
+      set_tests_properties(datfile-index-local-asset msd-local-asset frontend-image-local-asset
+        record-chain-local-asset
         mesh-payload-local-asset native-race-projection-local-capture
         course-candidate-local-asset original-differential-local-asset
         destruction-mesh-local-exe bm15-fire-local-dat

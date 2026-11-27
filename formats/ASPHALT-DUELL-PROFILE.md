@@ -79,6 +79,30 @@ Entry `4770` therefore renders as `3975` centiseconds (`00:39:75`). A negative
 entry means "no record"; `0` is a valid zero-length record in the original
 check.
 
+## Observed frontend write delta
+
+In English run `20261126T213413Z-549041`, the disposable profile was copied
+from `analysis/raw/frontend-profiles/player-after-configuration.ini`
+(SHA-256 `b2b23e0e5b11316a9d55a5898b064d873144a6f7981799dd5b0a336b943ce49d`).
+Opening `New Driver`, accepting the default name `Player`, and choosing
+configuration `Cancel` returned to Drivers with a second Player row selected.
+The resulting profile SHA-256 was
+`ff2e5548d684652a3674c0885b7fc637c0f704d8c6f833fc0ec63bf5bb4cf795`.
+Compared with the fixture, the first byte difference is header offset `0x09`;
+the new record begins at `0x614` (`0x330 + 0x2e4`) and contains ASCII
+`Player` at its first six bytes. Further bytes change through `0x68d` and
+include default-control data, but their field layout and semantics have not
+been recovered. This observation identifies a write path and a record
+location; it is not a decoder for the record.
+
+Follow-up English run `20261126T214230Z-553655` typed `X`, accepted
+`Configuration for PlayerX`, and observed a selected `PlayerX` row in Drivers.
+The resulting profile (SHA-256
+`c6380cb1acc882881d8e836f0b9d95d79b569a4443e82cd8c3fe955a4a65825b`)
+contains ASCII `PlayerX` at the same record offset `0x614`. The name therefore
+occupies that record's beginning for at least this seven-byte example; the
+record's remaining layout and name-length limits are unresolved.
+
 ## Native implementation
 
 - `mcr::formats::parse_asphalt_duell_profile` validates the `0x1a54` size and
@@ -105,7 +129,8 @@ value (1000, 1400, 1500 and 4400).
 
 - The four header dwords are retained but their meanings are unverified.
 - Profile writes and the eight record payloads are not reconstructed; the
-  native path only reads the tick table.
+  native path only reads the tick table. The observed original write delta
+  above does not establish the full record layout or update rules.
 - Only the local profile's A1 entry (`160 = 4770`) exists as asset evidence;
   the course-to-index formula is derived from the pinned instructions and the
   selector table, not from 35 populated save records.

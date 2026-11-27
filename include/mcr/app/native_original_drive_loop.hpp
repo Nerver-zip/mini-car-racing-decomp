@@ -11,6 +11,18 @@
 
 namespace mcr::app {
 
+enum class NativeDrivePauseChoice {
+    resume,
+    restart,
+    cancel_race,
+    window_closed,
+};
+
+enum class NativeOriginalDriveLoopExit {
+    window_closed,
+    race_cancelled,
+};
+
 struct OriginalVehicleDriveContext {
     simulation::OriginalVehicleReplayIdentity identity{};
     simulation::OriginalVehicleState initial_state{};
@@ -35,6 +47,10 @@ struct NativeOriginalDriveLoopCallbacks {
     // every completed step so renderers can mirror lamp/HUD state.
     std::function<void(const simulation::TimeTrialSession&)> on_session;
     std::function<void()> on_reset;
+    // Interactive Time Trial runs pause in place. The callback owns the
+    // frontend pause controls and returns only after Resume, Restart or
+    // Cancel race has been selected.
+    std::function<NativeDrivePauseChoice()> on_pause;
     std::function<std::optional<OriginalVehicleDriveContext>(
         SDL_Keycode, bool context_changes_allowed)> on_key_down;
 };
@@ -64,7 +80,7 @@ struct NativeOriginalDriveLoopOptions {
 
 // Owns the single active OriginalVehicleState used for simulation, replay,
 // checkpoints, telemetry and rendered tick capture.
-[[nodiscard]] int run_native_original_drive_loop(
+[[nodiscard]] NativeOriginalDriveLoopExit run_native_original_drive_loop(
     SDL_Window* window,
     OriginalVehicleDriveContext context,
     NativeOriginalDriveLoopCallbacks callbacks,

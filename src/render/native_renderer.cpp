@@ -478,7 +478,9 @@ struct NativeRenderer::Impl {
         context = nullptr;
         if (window != nullptr) SDL_DestroyWindow(window);
         window = nullptr;
-        SDL_Quit();
+        // Balance this renderer's video initialization without shutting down
+        // other SDL windows and audio owned by an embedding application.
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
 
     void make_current() const {
@@ -1786,6 +1788,100 @@ void NativeRenderer::draw_screen_overlay_rgb565_alpha(
     if (allocate_texture) impl_->screen_overlay_texture = target_texture;
     if (const auto error = glGetError(); error != GL_NO_ERROR) {
         throw std::runtime_error("OpenGL screen overlay draw failed with error " +
+                                 std::to_string(error));
+    }
+}
+
+void NativeRenderer::draw_screen_overlay_rgba(
+    std::size_t width, std::size_t height,
+    std::span<const std::uint8_t> rgba) {
+    if (width == 0U || height == 0U ||
+        width > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) ||
+        height > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()) ||
+        width > std::numeric_limits<std::size_t>::max() / height ||
+        width * height > std::numeric_limits<std::size_t>::max() / 4U ||
+        rgba.size() != width * height * 4U) {
+        throw std::invalid_argument(
+            "RGBA screen overlay dimensions do not match its pixels");
+    }
+    if (impl_->background_texture != 0U &&
+        (width != impl_->background_width || height != impl_->background_height)) {
+        throw std::invalid_argument(
+            "RGBA screen overlay must match the race background dimensions");
+    }
+    if (impl_->last_viewport_width <= 0 || impl_->last_viewport_height <= 0) {
+        throw std::runtime_error("screen overlay requires a rendered viewport");
+    }
+    impl_->make_current();
+    GLint maximum_texture_size = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum_texture_size);
+    if (maximum_texture_size <= 0 ||
+        width > static_cast<std::size_t>(maximum_texture_size) ||
+        height > static_cast<std::size_t>(maximum_texture_size)) {
+        throw std::invalid_argument(
+            "RGBA screen overlay exceeds the OpenGL texture limit");
+    }
+
+    const bool allocate_texture = impl_->screen_overlay_texture == 0U;
+    GLuint target_texture = impl_->screen_overlay_texture;
+    if (allocate_texture) {
+        glGenTextures(1, &target_texture);
+        if (target_texture == 0U) {
+            throw std::runtime_error("OpenGL screen overlay texture allocation failed");
+        }
+    }
+    glBindTexture(GL_TEXTURE_2D, target_texture);
+    if (allocate_texture) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (!allocate_texture && impl_->screen_overlay_width == width &&
+        impl_->screen_overlay_height == height) {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+            static_cast<GLsizei>(width), static_cast<GLsizei>(height),
+            GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    } else {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
+            static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+            GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        impl_->screen_overlay_width = width;
+        impl_->screen_overlay_height = height;
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+
+    glViewport(impl_->last_viewport_x, impl_->last_viewport_y,
+               impl_->last_viewport_width, impl_->last_viewport_height);
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(impl_->scanline_frame_program);
+    glUniform1i(glGetUniformLocation(impl_->scanline_frame_program, "uFrame"), 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, target_texture);
+    glBindVertexArray(impl_->texture_vao);
+    constexpr std::array<TextureVertex, 4U> quad{{
+        {{-1.0F, -1.0F}, {0.0F, 1.0F}},
+        {{ 1.0F, -1.0F}, {1.0F, 1.0F}},
+        {{ 1.0F,  1.0F}, {1.0F, 0.0F}},
+        {{-1.0F,  1.0F}, {0.0F, 0.0F}},
+    }};
+    glBindBuffer(GL_ARRAY_BUFFER, impl_->texture_vbo);
+    glBufferSubData(GL_ARRAY_BUFFER, 0,
+        static_cast<GLsizeiptr>(quad.size() * sizeof(TextureVertex)), quad.data());
+    impl_->draw_elements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+    glBindVertexArray(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glUseProgram(0);
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    if (allocate_texture) impl_->screen_overlay_texture = target_texture;
+    if (const auto error = glGetError(); error != GL_NO_ERROR) {
+        throw std::runtime_error("OpenGL RGBA screen overlay draw failed with error " +
                                  std::to_string(error));
     }
 }

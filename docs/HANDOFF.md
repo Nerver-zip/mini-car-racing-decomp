@@ -31,7 +31,85 @@ Original audible playback,
 mixing and broader event timing remain under investigation. See
 [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md).
 
-Last updated **2026-11-25**.
+**M2 frontend reconstruction is in progress.** English is the selected
+reference. The pinned `StartUp.exe` language combo was set to English in
+isolated Wine; its `Start` action launched `AsphaltDuell.exe` with `/s:0`. The
+native `mini-car-racing` entrypoint now plays pinned English intro entry 358,
+then opens the English 640×480 frontend using the local DAT and system font.
+Its decoder covers all 3,650 frames and its player decodes the paired PCM. The
+route model and renderer cover
+the observed Main, profile/driver, Options, About, Multiplayer entry, Single
+Player, Time Trial setup, course selector, pause, Championship menu, garage,
+car selection, options, Results and Overall Rating states. Unknown controls
+remain unresolved in the
+[UML route map](FRONTEND-STATE-GRAPH.md). The active
+[frontend gap register](FRONTEND-GAPS.md) tracks behavior, visual, audio and
+verification work. Several backgrounds match English captures, and the six
+sampled idle Main buttons match RGB565. Complete composition, the 3D car
+picker preview's variant, animation and pixel fidelity, profile persistence
+and full-screen pixel parity remain open. The picker now uses the existing
+native scanline renderer and traced camera instead of an empty preview; its
+variant-8 selection and 50 ms animation step are candidates, not a verified
+match.
+
+An isolated native UI smoke skips the intro with Escape, then drives Main →
+Player → Time Trial → Micro → course → race, sends Escape, cancels to the
+course selector, advances one course and starts a second race. Both sessions
+and the return to the frontend stay in one process; the integrated race window
+uses the same 640×480 canvas.
+Reproduce with:
+
+```sh
+xvfb-run -a python3 analysis/scripts/mcr-native-frontend-smoke.py
+xvfb-run -a python3 analysis/scripts/mcr-native-frontend-smoke.py --natural-intro-only
+```
+
+The run writes screenshots only under ignored
+`analysis/raw/qa-harness/frontend-native/`. Focused route tests also cover
+state transitions. This verifies the mapped native entry, pause, cancel and
+re-entry path, not Time Trial physics or presentation fidelity.
+
+The native frontend decodes and plays the observed menu focus and activate
+effects from DAT resources 192 and 193 through the SDL audio backend. English
+original-output traces correlate those IDs with pointer motion and button
+presses. The native intro decodes and plays the 183 paired 22,050 Hz stereo
+PCM chunks; keyboard or mouse-button input skips to Main. Private-Xvfb smoke
+covers intro key-skip and the two-session Time Trial return path. A separate
+no-input run reaches Main after the complete intro. SDL's dummy device does
+not establish audible output or gain/timing parity; menu music is not
+implemented.
+
+Latest required local validation passed: `dev` 66/66 scheduled tests in
+138.51 seconds and `core` 60/60 scheduled tests in 112.01 seconds. Both runs
+skipped only `native-race-projection-local-capture` because that private
+fixture is absent. `python3 analysis/scripts/check_docs.py` and
+`python3 analysis/scripts/mcr_preservation_audit.py --check` also pass.
+
+The English original intro was captured, and static analysis traces its
+length-prefixed frames through `FUN_00405db0` and `FUN_00406000` to the
+DirectDraw display path. The native bounded decoder, PCM playback, input skip,
+and natural transition to Main are implemented and documented with synthetic,
+full-entry and Xvfb checks. Exact transform rounding, original pixel masks,
+pixel parity and original audiovisual timing remain open; see the
+[intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
+
+Separate English captures cover Main/About, single-player setup, Multiplayer
+Championship entry, Championship cancellation/results/overall-rating return,
+and all three garage tabs. Follow-up captures map Options Cancel/Done and the
+Single Player New Championship purchase flow: buying the 10000-credit car
+opens `Gamemenü` with 1500 credits; car-selector Cancel opens `Really exit
+game?` (No returns to the selector; Yes returns to Main). From the game menu,
+Start reaches a League A race, and the original Championship Pause, Results
+and Overall Rating return to `Gamemenü` in the same process. The native
+Championship Start control still leads to an explicit unsupported-mode notice.
+The sampled Time Trial Pause has `Cancel race`, not a separate `Quit` control;
+the objective-required Pause `Quit` wording remains unresolved. Game-menu
+`Options` Done/Cancel both return to `Gamemenü`; `Quit` opens a confirmation;
+Controls opens `Configuration for Player`; Select car opens `Choose your car`.
+An English original capture records the first completed Time Trial lap at
+simulation tick 3228 but ends before the post-race panel or return route.
+
+Last updated **2026-11-27**.
 
 **Milestone state:** MCR-10 is **merged** (PR #13). MCR-11 is delivered in
 **Draft PR #16** (`mcr-11-executable-inventory`); its executable inventory,

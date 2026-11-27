@@ -1,4 +1,5 @@
 #include "mcr/app/course_viewer_navigation.hpp"
+#include "mcr/app/native_race_viewer.hpp"
 #include "mcr/app/native_drive_loop.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/audio/audio_clip.hpp"
@@ -9,6 +10,7 @@
 #include "mcr/formats/asphalt_duell_destruction_mesh.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
+#include "mcr/formats/asphalt_duell_system_font.hpp"
 #include "mcr/formats/asphalt_duell_texture_bank.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
@@ -121,7 +123,10 @@ struct DriveCaptureRequest {
 struct Options {
     std::filesystem::path dat_path{"extracted/asphalt-duell/datfile.dat"};
     std::filesystem::path executable_path{"original/asphalt-duell/AsphaltDuell.exe"};
+    std::filesystem::path system_font8_path{
+        "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin"};
     bool executable_explicit{};
+    bool frontend_session{};
     std::size_t initial_course{canonical_course_resource};
     std::size_t initial_model{canonical_vehicle_model};
     std::int32_t initial_variant{canonical_vehicle_variant};
@@ -293,6 +298,10 @@ void print_usage(std::ostream& out, const char* executable) {
         if (arg == "--help" || arg == "-h") {
             print_usage(std::cout, argv[0]);
             std::exit(0);
+        } else if (arg == "--frontend-session") {
+            options.frontend_session = true;
+        } else if (arg == "--font8") {
+            options.system_font8_path = take("--font8");
         } else if (arg == "--drive") {
             options.drive_mode = true;
         } else if (arg == "--no-audio") {
@@ -575,6 +584,124 @@ void print_usage(std::ostream& out, const char* executable) {
     if (file.gcount() != static_cast<std::streamsize>(bytes.size()))
         throw std::runtime_error(std::string("could not read indexed ") + type + " resource");
     return bytes;
+}
+
+constexpr std::size_t frontend_canvas_width = 640U;
+constexpr std::size_t frontend_canvas_height = 480U;
+
+struct FrontendRgbaCanvas {
+    std::vector<std::uint8_t> pixels = std::vector<std::uint8_t>(
+        frontend_canvas_width * frontend_canvas_height * 4U, 0U);
+
+    void fill_rect(int x, int y, int width, int height,
+                   std::array<std::uint8_t, 4U> color) {
+        const int left = std::clamp(x, 0, static_cast<int>(frontend_canvas_width));
+        const int top = std::clamp(y, 0, static_cast<int>(frontend_canvas_height));
+        const int right = std::clamp(x + width, left,
+                                     static_cast<int>(frontend_canvas_width));
+        const int bottom = std::clamp(y + height, top,
+                                      static_cast<int>(frontend_canvas_height));
+        for (int py = top; py < bottom; ++py) {
+            for (int px = left; px < right; ++px) {
+                const auto index =
+                    (static_cast<std::size_t>(py) * frontend_canvas_width +
+                     static_cast<std::size_t>(px)) * 4U;
+                std::copy(color.begin(), color.end(), pixels.begin() +
+                          static_cast<std::ptrdiff_t>(index));
+            }
+        }
+    }
+
+    void draw_text(const formats::SystemFont& font, std::string_view text,
+                   int x, int y, std::array<std::uint8_t, 3U> color) {
+        int pen_x = x;
+        for (const unsigned char character : text) {
+            const auto& glyph = font.glyphs[character];
+            for (std::uint32_t gy = 0U; gy < glyph.height; ++gy) {
+                for (std::uint32_t gx = 0U; gx < glyph.width; ++gx) {
+                    const auto coverage = font.coverage(character, gx, gy);
+                    if (coverage == 0U) continue;
+                    const int px = pen_x + static_cast<int>(gx);
+                    const int py = y + static_cast<int>(glyph.y_offset + gy);
+                    if (px < 0 || py < 0 ||
+                        px >= static_cast<int>(frontend_canvas_width) ||
+                        py >= static_cast<int>(frontend_canvas_height)) {
+                        continue;
+                    }
+                    const auto index =
+                        (static_cast<std::size_t>(py) * frontend_canvas_width +
+                         static_cast<std::size_t>(px)) * 4U;
+                    std::copy(color.begin(), color.end(), pixels.begin() +
+                              static_cast<std::ptrdiff_t>(index));
+                    pixels[index + 3U] = static_cast<std::uint8_t>(
+                        (static_cast<unsigned>(coverage) * 255U + 7U) / 15U);
+                }
+            }
+            pen_x += static_cast<int>(glyph.width + glyph.spacing);
+        }
+    }
+};
+
+[[nodiscard]] std::vector<std::uint8_t> render_time_trial_pause_overlay(
+    const formats::SystemFont& font, int focused) {
+    FrontendRgbaCanvas canvas;
+    const auto fill = [&](int x, int y, int width, int height,
+                          std::array<std::uint8_t, 4U> color) {
+        canvas.fill_rect(x, y, width, height, color);
+    };
+    fill(206, 198, 228, 132, {12U, 8U, 28U, 217U});
+    fill(209, 201, 222, 2, {196U, 196U, 196U, 255U});
+    fill(209, 201, 2, 126, {75U, 75U, 88U, 255U});
+    fill(432, 201, 2, 126, {31U, 31U, 38U, 255U});
+    fill(209, 327, 225, 2, {31U, 31U, 38U, 255U});
+    constexpr std::array<std::string_view, 3U> labels{
+        "Start again", "Cancel race", "Ok"};
+    constexpr std::array<int, 3U> button_y{216, 248, 282};
+    for (std::size_t i = 0U; i < labels.size(); ++i) {
+        const bool selected = static_cast<int>(i) == focused;
+        const int y = button_y[i];
+        const auto top = selected
+            ? std::array<std::uint8_t, 3U>{198U, 198U, 198U}
+            : std::array<std::uint8_t, 3U>{151U, 151U, 151U};
+        const auto bottom = selected
+            ? std::array<std::uint8_t, 3U>{95U, 95U, 110U}
+            : std::array<std::uint8_t, 3U>{47U, 47U, 58U};
+        fill(245, y - 1, 150, 27, {7U, 7U, 11U, 235U});
+        for (int row = 0; row < 25; ++row) {
+            const float blend = static_cast<float>(row) / 24.0F;
+            const auto mix = [blend](std::uint8_t a, std::uint8_t b) {
+                return static_cast<std::uint8_t>(
+                    static_cast<float>(a) * (1.0F - blend) +
+                    static_cast<float>(b) * blend);
+            };
+            fill(246, y + row, 148, 1,
+                 {mix(top[0], bottom[0]), mix(top[1], bottom[1]),
+                  mix(top[2], bottom[2]), 255U});
+        }
+        fill(245, y - 1, 150, 1, {193U, 193U, 193U, 255U});
+        fill(245, y + 25, 150, 1, {193U, 193U, 193U, 255U});
+        fill(245, y, 1, 25, {193U, 193U, 193U, 255U});
+        fill(394, y, 1, 25, {193U, 193U, 193U, 255U});
+        int width = 0;
+        for (const unsigned char c : labels[i]) {
+            width += static_cast<int>(font.glyphs[c].width + font.glyphs[c].spacing);
+        }
+        const int text_x = 320 - width / 2;
+        const int text_y = y + (25 - static_cast<int>(font.line_height)) / 2;
+        canvas.draw_text(font, labels[i], text_x + 1, text_y + 1,
+                         {0U, 0U, 0U});
+        canvas.draw_text(font, labels[i], text_x, text_y,
+                         {255U, 255U, 255U});
+    }
+    const auto title = std::string_view("Pause");
+    int title_width = 0;
+    for (const unsigned char c : title) {
+        title_width += static_cast<int>(font.glyphs[c].width + font.glyphs[c].spacing);
+    }
+    canvas.draw_text(font, title, (static_cast<int>(frontend_canvas_width) -
+                                  title_width) / 2,
+                     202, {255U, 255U, 255U});
+    return std::move(canvas.pixels);
 }
 
 [[nodiscard]] render::AsphaltDuellPixelFormatFields pixel_format_fields() {
@@ -1746,6 +1873,33 @@ int run(const Options& options) {
     }
     std::ifstream dat_file;
     const auto index = read_dat_index(options.dat_path, dat_file);
+    std::optional<formats::SystemFont> frontend_pause_font;
+    if (options.frontend_session) {
+        if (!options.drive_mode || !options.time_trial ||
+            original_drive_playback || options.legacy_drive_mode) {
+            throw std::invalid_argument(
+                "--frontend-session requires an interactive Time Trial drive");
+        }
+        std::ifstream font_file(options.system_font8_path,
+                                std::ios::binary | std::ios::ate);
+        if (!font_file) {
+            throw std::runtime_error("could not open frontend font: " +
+                                     options.system_font8_path.string());
+        }
+        const auto font_size = font_file.tellg();
+        if (font_size < 0 || font_size > 64 * 1024) {
+            throw std::runtime_error("frontend font exceeds the bounded read size");
+        }
+        std::vector<std::byte> font_bytes(static_cast<std::size_t>(font_size));
+        font_file.seekg(0);
+        font_file.read(reinterpret_cast<char*>(font_bytes.data()),
+                       static_cast<std::streamsize>(font_bytes.size()));
+        if (!font_file) throw std::runtime_error("could not read frontend font");
+        frontend_pause_font = formats::decode_system_font(font_bytes);
+        if (!frontend_pause_font) {
+            throw std::runtime_error("frontend font failed native format validation");
+        }
+    }
     const auto wheel_texture = load_wheel_texture(options);
     const auto smoke_noise_table = load_smoke_noise_table(options);
     const auto destruction_assets = load_destruction_assets(options);
@@ -4254,6 +4408,101 @@ int run(const Options& options) {
                     }
                     return make_original_context();
                 };
+            if (options.frontend_session) {
+                original_callbacks.on_pause = [&]() {
+                    constexpr std::array<int, 3U> button_top{216, 248, 282};
+                    int focused = 0;
+                    const auto draw_pause = [&] {
+                        const auto pixels = render_time_trial_pause_overlay(
+                            *frontend_pause_font, focused);
+                        renderer.draw_screen_overlay_rgba(
+                            frontend_canvas_width, frontend_canvas_height, pixels);
+                        renderer.present();
+                    };
+                    const auto pointer_position = [&](float x, float y) {
+                        int window_width = 0;
+                        int window_height = 0;
+                        SDL_GetWindowSize(renderer.window(), &window_width,
+                                          &window_height);
+                        if (window_width <= 0 || window_height <= 0) {
+                            return std::pair{-1, -1};
+                        }
+                        const float scale = std::min(
+                            static_cast<float>(window_width) /
+                                static_cast<float>(frontend_canvas_width),
+                            static_cast<float>(window_height) /
+                                static_cast<float>(frontend_canvas_height));
+                        const float left = (static_cast<float>(window_width) -
+                            scale * static_cast<float>(frontend_canvas_width)) * 0.5F;
+                        const float top = (static_cast<float>(window_height) -
+                            scale * static_cast<float>(frontend_canvas_height)) * 0.5F;
+                        return std::pair{
+                            static_cast<int>((x - left) / scale),
+                            static_cast<int>((y - top) / scale)};
+                    };
+                    const auto hit_test = [&](int x, int y) -> int {
+                        for (std::size_t i = 0U; i < button_top.size(); ++i) {
+                            if (x >= 245 && x < 395 && y >= button_top[i] - 1 &&
+                                y < button_top[i] + 26) {
+                                return static_cast<int>(i);
+                            }
+                        }
+                        return -1;
+                    };
+                    draw_pause();
+                    while (true) {
+                        SDL_Event pause_event;
+                        if (!SDL_WaitEventTimeout(&pause_event, 250)) continue;
+                        if (pause_event.type == SDL_EVENT_QUIT) {
+                            return app::NativeDrivePauseChoice::window_closed;
+                        }
+                        if (pause_event.type == SDL_EVENT_WINDOW_EXPOSED ||
+                            pause_event.type == SDL_EVENT_WINDOW_RESIZED) {
+                            draw_pause();
+                        } else if (pause_event.type == SDL_EVENT_KEY_DOWN &&
+                                   !pause_event.key.repeat) {
+                            if (pause_event.key.key == SDLK_UP ||
+                                pause_event.key.key == SDLK_DOWN) {
+                                focused = (focused +
+                                    (pause_event.key.key == SDLK_UP ? 2 : 1)) % 3;
+                                draw_pause();
+                            } else if (pause_event.key.key == SDLK_RETURN ||
+                                       pause_event.key.key == SDLK_KP_ENTER ||
+                                       pause_event.key.key == SDLK_SPACE) {
+                                if (focused == 0) {
+                                    return app::NativeDrivePauseChoice::restart;
+                                }
+                                if (focused == 1) {
+                                    return app::NativeDrivePauseChoice::cancel_race;
+                                }
+                                return app::NativeDrivePauseChoice::resume;
+                            }
+                        } else if (pause_event.type == SDL_EVENT_MOUSE_MOTION) {
+                            const auto [x, y] = pointer_position(
+                                pause_event.motion.x, pause_event.motion.y);
+                            const int hit = hit_test(x, y);
+                            if (hit >= 0 && hit != focused) {
+                                focused = hit;
+                                draw_pause();
+                            }
+                        } else if (pause_event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                                   pause_event.button.button == SDL_BUTTON_LEFT) {
+                            const auto [x, y] = pointer_position(
+                                pause_event.button.x, pause_event.button.y);
+                            const int hit = hit_test(x, y);
+                            if (hit >= 0) {
+                                if (hit == 0) {
+                                    return app::NativeDrivePauseChoice::restart;
+                                }
+                                if (hit == 1) {
+                                    return app::NativeDrivePauseChoice::cancel_race;
+                                }
+                                return app::NativeDrivePauseChoice::resume;
+                            }
+                        }
+                    }
+                };
+            }
             app::NativeOriginalDriveLoopOptions drive_options;
             drive_options.record_trace_path =
                 options.original_record_trace_path;
@@ -4279,9 +4528,15 @@ int run(const Options& options) {
                     static_cast<std::int32_t>(options.time_trial_start_stage);
                 drive_options.time_trial->best_record_ticks = options.best_record_ticks;
             }
-            drive_result = app::run_native_original_drive_loop(
+            const auto drive_exit = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),
                 std::move(original_callbacks), std::move(drive_options));
+            if (options.frontend_session) {
+                drive_result = drive_exit ==
+                        app::NativeOriginalDriveLoopExit::race_cancelled
+                    ? app::native_race_frontend_cancelled
+                    : app::native_race_frontend_window_closed;
+            }
         } else {
             app::NativeLegacyDriveLoopOptions drive_options;
             drive_options.record_trace_path =
@@ -4500,7 +4755,7 @@ int run(const Options& options) {
 
 } // namespace
 
-int main(int argc, char** argv) {
+int mcr::app::run_native_race_viewer(int argc, char** argv) {
     try {
         return run(parse_options(argc, argv));
     } catch (const std::exception& error) {

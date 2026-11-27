@@ -1,4 +1,4 @@
-/* Send one bounded arrow-key scan-code hold through Wine's Win32 SendInput API. */
+/* Send one bounded scan-code hold through Wine's Win32 SendInput API. */
 #include <windows.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -46,6 +46,60 @@ static int send_arrow(WORD virtual_key, int key_up)
     if (key_up)
         input.ki.dwFlags |= KEYEVENTF_KEYUP;
     return SendInput(1, &input, sizeof(input)) == 1 ? 0 : 1;
+}
+
+static int resolve_key(const char *name, WORD *virtual_key, int *extended)
+{
+    *extended = 0;
+    if (strcmp(name, "Up") == 0) {
+        *virtual_key = VK_UP;
+        *extended = 1;
+        return 1;
+    }
+    if (strcmp(name, "Down") == 0) {
+        *virtual_key = VK_DOWN;
+        *extended = 1;
+        return 1;
+    }
+    if (strcmp(name, "Left") == 0) {
+        *virtual_key = VK_LEFT;
+        *extended = 1;
+        return 1;
+    }
+    if (strcmp(name, "Right") == 0) {
+        *virtual_key = VK_RIGHT;
+        *extended = 1;
+        return 1;
+    }
+    if (strcmp(name, "Escape") == 0) {
+        *virtual_key = VK_ESCAPE;
+        return 1;
+    }
+    if (strcmp(name, "Space") == 0) {
+        *virtual_key = VK_SPACE;
+        return 1;
+    }
+    if (strcmp(name, "Backspace") == 0) {
+        *virtual_key = VK_BACK;
+        return 1;
+    }
+    if (strcmp(name, "Enter") == 0) {
+        *virtual_key = VK_RETURN;
+        return 1;
+    }
+    if (strcmp(name, "Tab") == 0) {
+        *virtual_key = VK_TAB;
+        return 1;
+    }
+    if (name[0] != '\0' && name[1] == '\0') {
+        unsigned char key = (unsigned char)name[0];
+        if ((key >= 'a' && key <= 'z') || (key >= 'A' && key <= 'Z') ||
+            (key >= '0' && key <= '9')) {
+            *virtual_key = (WORD)key;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static void append_phase_log(char *buffer, size_t capacity, size_t *used,
@@ -114,15 +168,17 @@ static int run_drive_sequence(void)
 
 int main(int argc, char **argv)
 {
-    if (argc != 3 || strcmp(argv[1], "Up") != 0) {
-        write_result("usage: mcr03-win32-sendinput.exe Up MILLISECONDS\n");
+    WORD virtual_key = 0;
+    int extended = 0;
+    if (argc != 3 || !resolve_key(argv[1], &virtual_key, &extended)) {
+        write_result("usage: mcr03-win32-sendinput.exe KEY MILLISECONDS\n");
         return 2;
     }
 
     char *end = NULL;
     unsigned long hold_ms = strtoul(argv[2], &end, 10);
     if (end == argv[2] || *end != '\0' || hold_ms == 0 || hold_ms > 10000) {
-        write_result("invalid bounded Up hold duration: %s\n", argv[2]);
+        write_result("invalid bounded hold duration: %s\n", argv[2]);
         return 2;
     }
 
@@ -157,8 +213,8 @@ int main(int argc, char **argv)
     memset(&input, 0, sizeof(input));
     input.type = INPUT_KEYBOARD;
     input.ki.wVk = 0;
-    input.ki.wScan = (WORD)MapVirtualKeyA(VK_UP, MAPVK_VK_TO_VSC);
-    input.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY;
+    input.ki.wScan = (WORD)MapVirtualKeyA(virtual_key, MAPVK_VK_TO_VSC);
+    input.ki.dwFlags = KEYEVENTF_SCANCODE | (extended ? KEYEVENTF_EXTENDEDKEY : 0);
     SetLastError(0);
     UINT key_down_count = SendInput(1, &input, sizeof(input));
     DWORD key_down_error = GetLastError();
@@ -174,19 +230,19 @@ int main(int argc, char **argv)
     }
 
     Sleep((DWORD)hold_ms);
-    input.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
+    input.ki.dwFlags = KEYEVENTF_SCANCODE | (extended ? KEYEVENTF_EXTENDEDKEY : 0) | KEYEVENTF_KEYUP;
     SetLastError(0);
     UINT key_up_count = SendInput(1, &input, sizeof(input));
     DWORD key_up_error = GetLastError();
     write_result(
-        "SendInput Up scan-code=0x%02x extended=1 hold requested=%lu ms key-down=%u key-up=%u "
+        "SendInput %s scan-code=0x%02x extended=%d hold requested=%lu ms key-down=%u key-up=%u "
         "key-up-error=%lu foreground=%p class=%s title=%s\n",
-        input.ki.wScan, hold_ms, key_down_count, key_up_count,
+        argv[1], input.ki.wScan, extended, hold_ms, key_down_count, key_up_count,
         (unsigned long)key_up_error, foreground,
         window_class, window_title);
-    printf("SendInput Up scan-code=0x%02x extended=1 hold requested=%lu ms key-down=%u key-up=%u "
+    printf("SendInput %s scan-code=0x%02x extended=%d hold requested=%lu ms key-down=%u key-up=%u "
            "key-up-error=%lu foreground=%p class=%s title=%s\n",
-           input.ki.wScan, hold_ms, key_down_count, key_up_count,
+           argv[1], input.ki.wScan, extended, hold_ms, key_down_count, key_up_count,
            (unsigned long)key_up_error, foreground,
            window_class, window_title);
     fflush(stdout);

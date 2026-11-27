@@ -1,0 +1,27 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <vector>
+
+namespace mcr::app {
+
+// Platform adapter around the existing picker-camera renderer. The rendering
+// remains a documented approximation until compared at a matching angle.
+class NativeVehiclePreview {
+public:
+    explicit NativeVehiclePreview(const std::filesystem::path& dat_path);
+    ~NativeVehiclePreview();
+    NativeVehiclePreview(const NativeVehiclePreview&) = delete;
+    NativeVehiclePreview& operator=(const NativeVehiclePreview&) = delete;
+    [[nodiscard]] std::vector<std::uint8_t> frame(std::size_t model, double degrees);
+    static constexpr int width = 174;
+    static constexpr int height = 96;
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace mcr::app

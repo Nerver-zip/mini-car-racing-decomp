@@ -193,6 +193,7 @@ __declspec(dllimport) void __stdcall ExitProcess(DWORD uExitCode);
 __declspec(dllimport) BOOL __stdcall FlushFileBuffers(HANDLE hFile);
 __declspec(dllimport) DWORD __stdcall GetFileAttributesA(LPCSTR lpFileName);
 __declspec(dllimport) DWORD __stdcall GetTickCount(void);
+__declspec(dllimport) void __stdcall GetSystemTimeAsFileTime(void* file_time);
 __declspec(dllimport) BOOL __stdcall MoveFileExA(LPCSTR lpExistingFileName, LPCSTR lpNewFileName, DWORD dwFlags);
 __declspec(dllimport) BOOL __stdcall ReadFile(HANDLE hFile, LPVOID lpBuffer, DWORD nNumberOfBytesToRead, DWORD* lpNumberOfBytesRead, LPVOID lpOverlapped);
 __declspec(dllimport) void __stdcall Sleep(DWORD dwMilliseconds);
@@ -434,6 +435,7 @@ static uint32_t g_dumped_hud = 0U;
 /* Research-only destruction scene/atlas dump (SCENE_DUMP=1 in config.txt). */
 static uint32_t g_scene_dump = 0U;
 static uint32_t g_audio_trace = 0U;
+static uint32_t g_frontend_audio_trace = 0U;
 static int      g_step_frozen = 0;
 static uint8_t  g_step_active_mask = 0U;
 
@@ -710,6 +712,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_scene_dump = parse_u32(val, 0);
     } else if (c_streq(key, "AUDIO_TRACE")) {
         g_audio_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FRONTEND_AUDIO_TRACE")) {
+        g_frontend_audio_trace = parse_u32(val, 0);
     } else if (c_streq(key, "CAPTURE")) {
         if (g_num_capture_ticks < MAX_CAPTURE_TICKS) {
             g_capture_ticks[g_num_capture_ticks++] = parse_u32(val, 0);
@@ -1174,6 +1178,36 @@ static int32_t __fastcall hook_audio_enqueue(void* queue, uint32_t unused_edx,
     const uint32_t rng_at_call = *(const uint32_t*)(uintptr_t)VA_GLOBAL_RNG_PTR;
     const int32_t result = ((enqueue_fn)(uintptr_t)TARGET_AUDIO_ENQUEUE)(
         queue, unused_edx, sound_id, x_bits, y_bits);
+    if (g_frontend_audio_trace && !g_in_race) {
+        char line[192];
+        uint32_t file_time[2];
+        GetSystemTimeAsFileTime(file_time);
+        char* p = append_str(line, "ms=");
+        p = append_u32(p, GetTickCount());
+        p = append_str(p, " filetime_hi=");
+        p = append_hex32(p, file_time[1]);
+        p = append_str(p, " filetime_lo=");
+        p = append_hex32(p, file_time[0]);
+        p = append_str(p, " call=");
+        p = append_hex32(p, caller);
+        p = append_str(p, " id=");
+        p = append_i32(p, sound_id);
+        p = append_str(p, " result=");
+        p = append_i32(p, result);
+        p = append_str(p, " x=");
+        p = append_hex32(p, x_bits);
+        p = append_str(p, " y=");
+        p = append_hex32(p, y_bits);
+        *p++ = '\n';
+        HANDLE f = CreateFileA(QA_IO_DIR "\\frontend_audio_events.txt", FILE_APPEND_DATA,
+                               FILE_SHARE_READ, 0, OPEN_ALWAYS,
+                               FILE_ATTRIBUTE_NORMAL, 0);
+        if (f != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(f, line, (DWORD)(p - line), &written, 0);
+            CloseHandle(f);
+        }
+    }
     if (g_audio_trace && g_in_race) {
         char line[192];
         char* p = append_str(line, "tick=");
@@ -1286,7 +1320,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 1: fail-closed verification of every 5-byte call rel32 signature. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
-        if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace) continue;
+        if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         const uint8_t* insn = (const uint8_t*)(uintptr_t)s->call_va;
         if (insn[0] != 0xE8U) {
             char msg[128];
@@ -1316,7 +1350,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 2: atomic per-site rel32 redirect. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
-        if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace) continue;
+        if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         uint8_t* insn = (uint8_t*)(uintptr_t)s->call_va;
         DWORD old_prot = 0;
         if (!VirtualProtect((LPVOID)insn, 5U, PAGE_EXECUTE_READWRITE, &old_prot)) {

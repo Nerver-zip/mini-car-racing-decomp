@@ -28,11 +28,11 @@ tags:
 | `external_import` | 100 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `import_thunk` | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `compiler_runtime` | 464 | 1 | 1 | 0 | 0 | 0 | 1 |
-| `platform_integration` | 57 | 10 | 0 | 0 | 0 | 0 | 0 |
+| `platform_integration` | 64 | 17 | 3 | 0 | 0 | 0 | 3 |
 | `third_party_library` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `game_logic` | 562 | 113 | 87 | 6 | 0 | 2 | 93 |
-| `unclassified` | 169 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **1359** | **124** | **88** | **6** | **0** | **2** | **94** |
+| `game_logic` | 562 | 132 | 87 | 6 | 0 | 2 | 93 |
+| `unclassified` | 162 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **Total** | **1359** | **150** | **91** | **6** | **0** | **2** | **97** |
 
 ## Fidelity evidence bands
 
@@ -51,35 +51,35 @@ tags:
 
 ## Dimension totals (whole executable)
 
-**binary_understanding**: `uninvestigated` 617, `identified` 1, `analyzed` 171, `unresolved` 0, `not_applicable` 570
+**binary_understanding**: `uninvestigated` 591, `identified` 1, `analyzed` 197, `unresolved` 0, `not_applicable` 570
 
-**implementation**: `not_implemented` 665, `partial` 89, `implemented` 25, `replaced` 10, `outside_scope` 0, `not_applicable` 570
+**implementation**: `not_implemented` 639, `partial` 115, `implemented` 25, `replaced` 10, `outside_scope` 0, `not_applicable` 570
 
-**fidelity**: `not_compared` 693, `verified_bounded` 74, `verified_indirect` 6, `strong_equivalence` 0, `runtime_observational` 14, `known_divergence` 2, `not_applicable` 570
+**fidelity**: `not_compared` 690, `verified_bounded` 77, `verified_indirect` 6, `strong_equivalence` 0, `runtime_observational` 14, `known_divergence` 2, `not_applicable` 570
 
 ## Denominators and metrics
 
 | Scope | Functions | Investigated | Implemented (any) | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `whole_executable` | 1359 | 172 (12.7%) | 124 (9.1%) | 88 (6.5%) | 6 (0.4%) | 0 (0.0%) | 2 (0.1%) | 94 (6.9%) |
-| `internal_functions` | 1259 | 172 (13.7%) | 124 (9.8%) | 88 (7.0%) | 6 (0.5%) | 0 (0.0%) | 2 (0.2%) | 94 (7.5%) |
-| `application_functions` | 619 | 171 (27.6%) | 123 (19.9%) | 87 (14.1%) | 6 (1.0%) | 0 (0.0%) | 2 (0.3%) | 93 (15.0%) |
-| `game_logic_functions` | 562 | 156 (27.8%) | 113 (20.1%) | 87 (15.5%) | 6 (1.1%) | 0 (0.0%) | 2 (0.4%) | 93 (16.5%) |
-| `mapped_functions` | 160 | 160 (100.0%) | 114 (71.2%) | 85 (53.1%) | 5 (3.1%) | 0 (0.0%) | 2 (1.2%) | 90 (56.2%) |
+| `whole_executable` | 1359 | 198 (14.6%) | 150 (11.0%) | 91 (6.7%) | 6 (0.4%) | 0 (0.0%) | 2 (0.1%) | 97 (7.1%) |
+| `internal_functions` | 1259 | 198 (15.7%) | 150 (11.9%) | 91 (7.2%) | 6 (0.5%) | 0 (0.0%) | 2 (0.2%) | 97 (7.7%) |
+| `application_functions` | 626 | 197 (31.5%) | 149 (23.8%) | 90 (14.4%) | 6 (1.0%) | 0 (0.0%) | 2 (0.3%) | 96 (15.3%) |
+| `game_logic_functions` | 562 | 175 (31.1%) | 132 (23.5%) | 87 (15.5%) | 6 (1.1%) | 0 (0.0%) | 2 (0.4%) | 93 (16.5%) |
+| `mapped_functions` | 186 | 186 (100.0%) | 140 (75.3%) | 88 (47.3%) | 5 (2.7%) | 0 (0.0%) | 2 (1.1%) | 93 (50.0%) |
 | `race_path_functions` | 61 | 61 (100.0%) | 43 (70.5%) | 33 (54.1%) | 3 (4.9%) | 0 (0.0%) | 2 (3.3%) | 36 (59.0%) |
 
 ## Reconciliation
 
-- FUNCTION_MAP rows: 155
-- Unique addresses in the map: 160
-- Linked recognized functions: 160
-- Native implementation paths: 68 (28 shared by multiple original functions)
+- FUNCTION_MAP rows: 179
+- Unique addresses in the map: 186
+- Linked recognized functions: 186
+- Native implementation paths: 69 (29 shared by multiple original functions)
 - Addresses contained in a larger recognized function: 0
 - Addresses outside any recognized function: 0
 - Missing addresses: 0
 - Addresses mentioned only in FUNCTION_MAP prose: 30
 - Evidence-note addresses without a FUNCTION_MAP row: 6
-- Unique FUN_ addresses in evidence notes: 357 (346 exact, 6 contained, 5 in code gaps, 0 stale)
+- Unique FUN_ addresses in evidence notes: 382 (371 exact, 6 contained, 5 in code gaps, 0 stale)
 - Duplicate addresses: 6
 - Conflicting status addresses: 4 (4 adjudicated, 0 unresolved)
 

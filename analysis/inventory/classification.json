@@ -4,15 +4,15 @@
   "external_import": 100,
   "game_logic": 562,
   "import_thunk": 7,
-  "platform_integration": 57,
+  "platform_integration": 64,
   "third_party_library": 0,
-  "unclassified": 169
+  "unclassified": 162
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 580,
-  "low": 169,
-  "medium": 610
+  "high": 606,
+  "low": 162,
+  "medium": 591
  },
  "functions": [
   {
@@ -283,21 +283,25 @@
   {
    "body_size": 619,
    "classification_basis": [
-    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
+    "Loads the shared frontend skin DAT entries 111-115; instruction evidence in FRONTEND-INVESTIGATION.md."
    ],
-   "classification_confidence": "low",
-   "classification_rule": "R-GAME-UNREACHED",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x00002df0",
    "entry_va": "0x00402df0",
    "id": "fn_00402df0",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00402df0",
    "outgoing_code_refs": 41,
-   "primary_category": "unclassified",
+   "primary_category": "platform_integration",
    "qualified_name": "FUN_00402df0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus",
+    "rendering",
+    "resources"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -523,21 +527,23 @@
   {
    "body_size": 1033,
    "classification_basis": [
-    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
+    "Course selector input callback including stage reset on league navigation; instructions and limitations recorded in FRONTEND-INVESTIGATION.md."
    ],
-   "classification_confidence": "low",
-   "classification_rule": "R-GAME-UNREACHED",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x00004f70",
    "entry_va": "0x00404f70",
    "id": "fn_00404f70",
    "incoming_code_refs": 0,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00404f70",
    "outgoing_code_refs": 72,
-   "primary_category": "unclassified",
+   "primary_category": "game_logic",
    "qualified_name": "FUN_00404f70",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus"
+   ],
    "unresolved_indirect_sites": 2
   },
   {
@@ -643,201 +649,241 @@
   {
    "body_size": 202,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Pinned intro frame path decodes bit-packed coefficient fields into an intermediate buffer (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x00005db0",
    "entry_va": "0x00405db0",
    "id": "fn_00405db0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00405db0",
    "outgoing_code_refs": 7,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00405db0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 380,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Pinned intro decoder helper fills a cosine-based lookup table used by frame reconstruction; exact transform semantics remain open (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x00005e80",
    "entry_va": "0x00405e80",
    "id": "fn_00405e80",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00405e80",
    "outgoing_code_refs": 13,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00405e80",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 321,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Pinned intro frame path uses coefficient/table reconstruction and tail commands for the output buffer (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x00006000",
    "entry_va": "0x00406000",
    "id": "fn_00406000",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00406000",
    "outgoing_code_refs": 8,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00406000",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 54,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Pinned intro decoder helper writes the frame-dependent short lookup entries consumed by reconstruction (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x00006150",
    "entry_va": "0x00406150",
    "id": "fn_00406150",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00406150",
    "outgoing_code_refs": 2,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00406150",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 24,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Pinned intro frame consumer calls the coefficient unpacker and raster reconstruction helper (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x00006190",
    "entry_va": "0x00406190",
    "id": "fn_00406190",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00406190",
    "outgoing_code_refs": 2,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00406190",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 33,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Pinned intro output helper stores a destination pointer and offset before calling the conversion routine (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x000061b0",
    "entry_va": "0x004061b0",
    "id": "fn_004061b0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004061b0",
    "outgoing_code_refs": 1,
    "primary_category": "game_logic",
    "qualified_name": "FUN_004061b0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 251,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Pinned intro decoder initialization lays out buffers and calls table/mask setup helpers; header semantics and ownership remain open (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x000061e0",
    "entry_va": "0x004061e0",
    "id": "fn_004061e0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004061e0",
    "outgoing_code_refs": 12,
    "primary_category": "game_logic",
    "qualified_name": "FUN_004061e0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 614,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Pinned intro decoder builds an output lookup from dimensions and mask-derived fields; pixel semantics remain unverified (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x000062e0",
    "entry_va": "0x004062e0",
    "id": "fn_004062e0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004062e0",
    "outgoing_code_refs": 15,
    "primary_category": "game_logic",
    "qualified_name": "FUN_004062e0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 895,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Pinned intro output routine uses internal byte data and a conversion lookup to write 16- or 32-bit destination values; pixel semantics remain open (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x00006550",
    "entry_va": "0x00406550",
    "id": "fn_00406550",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00406550",
    "outgoing_code_refs": 16,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00406550",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 180,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Pinned intro decoder stores fields derived from three output masks for 16- or 32-bit setup (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x000068d0",
    "entry_va": "0x004068d0",
    "id": "fn_004068d0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004068d0",
    "outgoing_code_refs": 13,
    "primary_category": "game_logic",
    "qualified_name": "FUN_004068d0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -12401,21 +12447,24 @@
   {
    "body_size": 62,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Measures a string by summing glyph widths and spacing; instruction evidence in FRONTEND-INVESTIGATION.md."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x0003ef30",
    "entry_va": "0x0043ef30",
    "id": "fn_0043ef30",
    "incoming_code_refs": 6,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043ef30",
    "outgoing_code_refs": 2,
-   "primary_category": "game_logic",
+   "primary_category": "platform_integration",
    "qualified_name": "FUN_0043ef30",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -12441,21 +12490,24 @@
   {
    "body_size": 553,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Draws antialiased font glyphs with RGB565 mask blending; instruction evidence in FRONTEND-INVESTIGATION.md."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x0003f080",
    "entry_va": "0x0043f080",
    "id": "fn_0043f080",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043f080",
    "outgoing_code_refs": 14,
-   "primary_category": "game_logic",
+   "primary_category": "platform_integration",
    "qualified_name": "FUN_0043f080",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -12549,21 +12601,24 @@
   {
    "body_size": 943,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Applies RGB565 channel-shift rectangle modes; modes 0 and 3 used for option checkboxes, with instruction and capture evidence in FRONTEND-INVESTIGATION.md."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x0003f9a0",
    "entry_va": "0x0043f9a0",
    "id": "fn_0043f9a0",
    "incoming_code_refs": 15,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043f9a0",
    "outgoing_code_refs": 26,
-   "primary_category": "game_logic",
+   "primary_category": "platform_integration",
    "qualified_name": "FUN_0043f9a0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 1
   },
   {
@@ -12631,21 +12686,24 @@
   {
    "body_size": 455,
    "classification_basis": [
-    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
+    "Draws animated course preview sprite with packed RGB565 interpolation; pinned instructions and phase-matched capture are documented in FRONTEND-INVESTIGATION.md."
    ],
-   "classification_confidence": "low",
-   "classification_rule": "R-GAME-UNREACHED",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x0003fe50",
    "entry_va": "0x0043fe50",
    "id": "fn_0043fe50",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043fe50",
    "outgoing_code_refs": 5,
-   "primary_category": "unclassified",
+   "primary_category": "platform_integration",
    "qualified_name": "FUN_0043fe50",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -14009,21 +14067,24 @@
   {
    "body_size": 228,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00043840",
    "entry_va": "0x00443840",
    "id": "fn_00443840",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00443840",
    "outgoing_code_refs": 5,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00443840",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "audio",
+    "startup"
+   ],
    "unresolved_indirect_sites": 2
   },
   {
@@ -14049,41 +14110,45 @@
   {
    "body_size": 243,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x000439d0",
    "entry_va": "0x004439d0",
    "id": "fn_004439d0",
    "incoming_code_refs": 3,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004439d0",
    "outgoing_code_refs": 6,
    "primary_category": "game_logic",
    "qualified_name": "FUN_004439d0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "audio"
+   ],
    "unresolved_indirect_sites": 3
   },
   {
    "body_size": 82,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00043ad0",
    "entry_va": "0x00443ad0",
    "id": "fn_00443ad0",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00443ad0",
    "outgoing_code_refs": 3,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00443ad0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "audio"
+   ],
    "unresolved_indirect_sites": 1
   },
   {
@@ -14593,21 +14658,24 @@
   {
    "body_size": 1082,
    "classification_basis": [
-    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
+    "Draws frontend button skins using fixed edges and sampled middle; instruction evidence in FRONTEND-INVESTIGATION.md."
    ],
-   "classification_confidence": "low",
-   "classification_rule": "R-GAME-UNREACHED",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x000458a0",
    "entry_va": "0x004458a0",
    "id": "fn_004458a0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004458a0",
    "outgoing_code_refs": 34,
-   "primary_category": "unclassified",
+   "primary_category": "platform_integration",
    "qualified_name": "FUN_004458a0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -14753,21 +14821,24 @@
   {
    "body_size": 380,
    "classification_basis": [
-    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
+    "Draws frontend window frame strips from the DAT 110 skin; instruction evidence in FRONTEND-INVESTIGATION.md."
    ],
-   "classification_confidence": "low",
-   "classification_rule": "R-GAME-UNREACHED",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x00047870",
    "entry_va": "0x00447870",
    "id": "fn_00447870",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00447870",
    "outgoing_code_refs": 14,
-   "primary_category": "unclassified",
+   "primary_category": "platform_integration",
    "qualified_name": "FUN_00447870",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -15583,61 +15654,71 @@
   {
    "body_size": 765,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0004e580",
    "entry_va": "0x0044e580",
    "id": "fn_0044e580",
    "incoming_code_refs": 4,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044e580",
    "outgoing_code_refs": 40,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0044e580",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 123,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0004e880",
    "entry_va": "0x0044e880",
    "id": "fn_0044e880",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044e880",
    "outgoing_code_refs": 3,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0044e880",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "audio",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 659,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "Frame scheduler in the pinned intro path calls the frame decoder and DirectDraw display consumer (FRONTEND-INTRO-DECODER.md)."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x0004e900",
    "entry_va": "0x0044e900",
    "id": "fn_0044e900",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044e900",
    "outgoing_code_refs": 37,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0044e900",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -15806,41 +15887,47 @@
   {
    "body_size": 45,
    "classification_basis": [
-    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
+    "Indexes the selector table's landscape resource ID; instruction evidence is in ASPHALT-DUELL-COURSE-PREVIEW.md."
    ],
-   "classification_confidence": "low",
-   "classification_rule": "R-GAME-UNREACHED",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x0004ed90",
    "entry_va": "0x0044ed90",
    "id": "fn_0044ed90",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044ed90",
    "outgoing_code_refs": 1,
-   "primary_category": "unclassified",
+   "primary_category": "game_logic",
    "qualified_name": "FUN_0044ed90",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus",
+    "resources"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 44,
    "classification_basis": [
-    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
+    "Indexes the selector table's animated overlay resource ID; instruction evidence is in ASPHALT-DUELL-COURSE-PREVIEW.md."
    ],
-   "classification_confidence": "low",
-   "classification_rule": "R-GAME-UNREACHED",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x0004edc0",
    "entry_va": "0x0044edc0",
    "id": "fn_0044edc0",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044edc0",
    "outgoing_code_refs": 1,
-   "primary_category": "unclassified",
+   "primary_category": "game_logic",
    "qualified_name": "FUN_0044edc0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "menus",
+    "resources"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -27787,28 +27874,28 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 160,
+ "mapped_function_count": 186,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
-  "audio": 25,
+  "audio": 29,
   "camera": 11,
   "collision": 21,
   "hud": 23,
   "input": 11,
-  "menus": 16,
+  "menus": 26,
   "networking": 9,
   "particles": 16,
   "persistence": 25,
   "physics": 28,
   "race_lifecycle": 14,
-  "rendering": 66,
-  "resources": 34,
-  "startup": 30,
+  "rendering": 84,
+  "resources": 49,
+  "startup": 44,
   "timing": 6,
   "vehicle_data": 20,
   "windowing": 23
  },
- "unclassified_count": 169,
+ "unclassified_count": 162,
  "unclassified_sample": [
   {
    "body_size": 531,
@@ -27871,26 +27958,6 @@
    "unresolved_indirect_sites": 0
   },
   {
-   "body_size": 619,
-   "classification_basis": [
-    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
-   ],
-   "classification_confidence": "low",
-   "classification_rule": "R-GAME-UNREACHED",
-   "entry_rva": "0x00002df0",
-   "entry_va": "0x00402df0",
-   "id": "fn_00402df0",
-   "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
-   "name": "FUN_00402df0",
-   "outgoing_code_refs": 41,
-   "primary_category": "unclassified",
-   "qualified_name": "FUN_00402df0",
-   "region": "game_code",
-   "subsystem_tags": [],
-   "unresolved_indirect_sites": 0
-  },
-  {
    "body_size": 12,
    "classification_basis": [
     "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
@@ -27909,26 +27976,6 @@
    "region": "game_code",
    "subsystem_tags": [],
    "unresolved_indirect_sites": 0
-  },
-  {
-   "body_size": 1033,
-   "classification_basis": [
-    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
-   ],
-   "classification_confidence": "low",
-   "classification_rule": "R-GAME-UNREACHED",
-   "entry_rva": "0x00004f70",
-   "entry_va": "0x00404f70",
-   "id": "fn_00404f70",
-   "incoming_code_refs": 0,
-   "mapped_in_function_map": false,
-   "name": "FUN_00404f70",
-   "outgoing_code_refs": 72,
-   "primary_category": "unclassified",
-   "qualified_name": "FUN_00404f70",
-   "region": "game_code",
-   "subsystem_tags": [],
-   "unresolved_indirect_sites": 2
   },
   {
    "body_size": 129,
@@ -28808,6 +28855,50 @@
    "qualified_name": "FUN_0042b9b0",
    "region": "game_code",
    "subsystem_tags": [],
+   "unresolved_indirect_sites": 0
+  },
+  {
+   "body_size": 209,
+   "classification_basis": [
+    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
+   ],
+   "classification_confidence": "low",
+   "classification_rule": "R-GAME-UNREACHED",
+   "entry_rva": "0x0002ba60",
+   "entry_va": "0x0042ba60",
+   "id": "fn_0042ba60",
+   "incoming_code_refs": 2,
+   "mapped_in_function_map": false,
+   "name": "FUN_0042ba60",
+   "outgoing_code_refs": 14,
+   "primary_category": "unclassified",
+   "qualified_name": "FUN_0042ba60",
+   "region": "game_code",
+   "subsystem_tags": [
+    "timing"
+   ],
+   "unresolved_indirect_sites": 0
+  },
+  {
+   "body_size": 148,
+   "classification_basis": [
+    "game code region but not reachable from WinMain by direct call edges (candidate callback, virtual method, or undiscovered entry)"
+   ],
+   "classification_confidence": "low",
+   "classification_rule": "R-GAME-UNREACHED",
+   "entry_rva": "0x0002bb40",
+   "entry_va": "0x0042bb40",
+   "id": "fn_0042bb40",
+   "incoming_code_refs": 1,
+   "mapped_in_function_map": false,
+   "name": "FUN_0042bb40",
+   "outgoing_code_refs": 11,
+   "primary_category": "unclassified",
+   "qualified_name": "FUN_0042bb40",
+   "region": "game_code",
+   "subsystem_tags": [
+    "timing"
+   ],
    "unresolved_indirect_sites": 0
   }
  ]

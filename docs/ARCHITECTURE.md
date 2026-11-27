@@ -1,6 +1,6 @@
 ---
 title: "Architecture Assessment"
-summary: "Current architecture reference through the MCR-09 native A1 driving slice: code layout, simulation/rendering boundaries, evidence-bound constraints, open questions and proposed components."
+summary: "Current architecture reference through the MCR-11.2 race-audio integration and M2 frontend investigation: code layout, simulation/rendering boundaries, evidence-bound constraints and open questions."
 category: architecture
 status: current
 tags:
@@ -12,18 +12,23 @@ tags:
 # Architecture assessment
 
 > **Current milestone state:** see [HANDOFF.md](HANDOFF.md). This document
-> describes the code and evidence through the MCR-09 native A1 driving slice.
-> Its captured zero-angle projection remains verified for one state, while
-> movement formulas, dynamic pose parity and complete frame parity remain
-> unverified.
+> describes the code and evidence through the MCR-11.2 race-audio integration
+> and current M2 frontend investigation. Narrow subsystem comparisons are
+> recorded in their evidence notes; they do not establish complete frame or
+> whole-game parity.
 
 This is the high-level architecture reference. It separates what the repository
 builds today (`src/`, `include/mcr/` and the CMake targets) from proposed
 components, and it links to the evidence rather than repeating it. The
-repository contains portable DAT and content readers, portable vehicle and
-course render data, and native SDL3/OpenGL vehicle, course and provisional
-race-scene viewers. It does not implement gameplay, vehicle physics, audio,
-game timing or a game frame loop.
+repository contains portable DAT/content readers, vehicle and course render
+data, inferred vehicle simulation, a partial Time Trial session, PCM/audio
+mixing services, and native SDL3/OpenGL vehicle, course and provisional race
+viewers. `mcr_core` now also has a partial, SDL-free frontend navigation model
+for the observed English Time Trial path. `mini-car-racing` remains a CLI
+scaffold; the canonical intro,
+complete frontend, full application loop, and frontend audio are not yet
+implemented. Race behavior and audio are partial and have the evidence limits
+documented below.
 
 ## Canonical reference
 
@@ -40,25 +45,32 @@ may be inferred from Asphalt Duell findings. See
 
 ```text
 Application (src/app; present)
-    +-- mini-car-racing        CLI: --version and a scaffold message only
+    +-- mini-car-racing        SDL3 English intro/frontend and native Time Trial route
     +-- mcr_vehicle_viewer     SDL3/OpenGL vehicle viewer (MCR_BUILD_VIEWER=ON)
     +-- mcr_track_viewer       SDL3/OpenGL course viewer (MCR_BUILD_VIEWER=ON)
-    +-- mcr_race_viewer        diagnostic race scene and inferred A1 drive mode
+    +-- mcr_race_viewer        diagnostic scene and provisional Time Trial drive/audio
     +-- mcr_vehicle_replay     deterministic text-trace replay CLI
     +-- analysis tools         mcr_datfile_catalog, mcr_vehicle_mesh_inspect
+
+Portable frontend navigation (partial; mcr_core, no SDL/filesystem)
+    +-- English mapped Main, driver, options, multiplayer, Time Trial and Championship menu routes
+    +-- Pause resume/retry/cancel effects; unknown branches and Championship race remain open
 
 Portable simulation (present; mcr_vehicle_simulation, no SDL/OpenGL/filesystem)
     +-- VehicleState, fixed-step clock, inferred movement parameters
     +-- Tick-indexed input transitions and optional state checkpoints
+    +-- TimeTrialSession: partial countdown, checkpoint, damage and finish rules
 
-Game rules (not implemented)
-    +-- Collision, suspension, lap/race rules (unknown)
+Game rules (partial)
+    +-- TimeTrialSession: countdown, false start, checkpoints, damage, respawn and finish
+    +-- Full collision/suspension behavior and broad game-rule parity remain open
     +-- Content model: vehicle model IDs mapped; course prefix decoded for 0–2
 
 Content readers (present; mcr_core, no SDL or OpenGL)
     +-- DAT index reader and bounded catalog
     +-- Resource-139 and variable-step record-chain views
     +-- Vehicle model/variant lookup and bounded mode-payload view
+    +-- Bounded MSD0 framing and native 320x168 intro frame decoder
 
 Render data (present; mcr_vehicle_render_data, no SDL or OpenGL)
     +-- Vehicle mesh/material helpers, course height/triangle mesh, cameras
@@ -69,17 +81,20 @@ Native renderers (present; mcr_native_renderer, mcr_native_track_renderer)
     +-- mcr_native_renderer can draw an RGB565 background raster behind a vehicle
 
 Platform services (partial)
-    +-- Audio and original-compatible timing/game-state services are absent
-    +-- SDL key-event loop is currently owned by mcr_race_viewer
+    +-- Portable PCM clip decoders and mixer; SDL3 backend used by race and frontend
+    +-- SDL event/pacing loop and race-session integration are app-owned
+    +-- Intro PCM and menu focus/activate sounds play; menu music and original audio parity remain open
 ```
 
 The portable archive-index parser, resource-139 structural decoder,
 variable-step record-chain view, vehicle model/variant lookup, mode-resource
-payload view and partial course-world payload view are the current content
-readers. Vehicle and course geometry preparation are separate graphics-free
-render-data modules. The course parser handles the height-field/triangle
-prefix only; it preserves unknown fields and does not decode the full course
-object or claim original draw parity.
+payload view, partial course-world payload view, bounded MSD0 record parser
+and intro frame decoder are the current content readers. Vehicle and course geometry
+preparation are separate graphics-free render-data modules. The course parser
+handles the height-field/triangle prefix only. The MSD0 decoder covers every
+frame in pinned English entry 358, but its RGB565 output and SDL audio schedule
+have not been proven pixel- or sample-identical to the original. Neither
+reader claims complete resource semantics or original audiovisual parity.
 
 ## Implementation boundaries
 
@@ -88,12 +103,13 @@ Present in the repository (checked against `CMakeLists.txt`, `src/` and
 
 | Area | Source locations | CMake target | Notes |
 | --- | --- | --- | --- |
-| Core | `include/mcr/core/version.hpp`, `src/core/version.cpp` | `mcr_core` | Version and bounded format readers. |
+| Core | `include/mcr/core/`, `include/mcr/app/frontend_navigation.hpp`, `src/core/`, `src/app/frontend_navigation.cpp` | `mcr_core` | Version and bounded format readers plus a partial SDL-free frontend navigation model. |
 | Simulation | `include/mcr/simulation/`, `src/simulation/` | `mcr_vehicle_simulation` | Graphics-free inferred vehicle model, fixed-step clock, replay runner and text codec. |
 | Format readers | `include/mcr/formats/`, `src/formats/` | `mcr_core` | Platform-independent parsers; specifications are in `formats/` |
 | Render data | `include/mcr/render/` and `src/render/`, excluding native renderer files | `mcr_vehicle_render_data` | No SDL or OpenGL. Includes camera math, vehicle helpers, course mesh preparation, and provisional scene state/queue projection. One reader opens the hash-checked executable for the wheel texture. |
 | Native renderers | `native_renderer.*`, `native_track_renderer.*` | `mcr_native_renderer`, `mcr_native_track_renderer` | SDL 3.2 or newer and OpenGL; built only when `MCR_BUILD_VIEWER=ON` (default; `core` disables it). |
-| Applications | `src/app/` | `mini-car-racing`, `mcr_vehicle_viewer`, `mcr_track_viewer`, `mcr_race_viewer`, `mcr_vehicle_replay` | `mcr_vehicle_replay` needs no game assets or SDL; viewers own local file I/O and SDL events. |
+| Audio | `include/mcr/audio/`, `src/audio/`, `include/mcr/platform/sdl_audio_backend.hpp`, `src/platform/sdl_audio_backend.cpp` | `mcr_core`, `mcr_native_race_app`, `mini-car-racing` | Portable clip decoding/mixing plus SDL3 race/frontend audio; intro PCM and menu focus/activate effects play. Menu music and original output parity remain open. |
+| Applications | `src/app/` | `mini-car-racing`, `mcr_vehicle_viewer`, `mcr_track_viewer`, `mcr_race_viewer`, `mcr_vehicle_replay` | `mini-car-racing` owns the English frontend and same-process Time Trial handoff; `mcr_vehicle_replay` needs no game assets or SDL. |
 | Tools | `tools/`, `include/mcr/tools/` | `mcr_datfile_catalog`, `mcr_vehicle_mesh_inspect`, `mcr_vehicle_mesh_obj_export` (library) | Local-asset inspection and OBJ export |
 | Tests | `tests/`, `analysis/scripts/` | CTest presets `dev` and `core` | Asset-dependent tests skip with code 77 when local files are absent |
 
@@ -101,8 +117,10 @@ Still proposed or incomplete:
 
 1. Replace the current inferred vehicle parameters with original-supported
    movement behavior after same-run driver-state and control traces exist.
-2. A `src/platform/` adapter layer for audio and original-compatible services.
-   SDL3 input and timing for the viewer currently live in `src/app/`.
+2. Complete the audio service boundary and recover verified DirectSound
+   volume, event timing and output parity. The SDL3 backend now serves race and
+   frontend audio; menu music, original gain and exact playback timing remain
+   open. SDL3 input and presentation pacing remain app-owned.
 3. A `src/content/` normalized content model with legacy-resource loading and
    mod resolution (see the [roadmap](ROADMAP.md), M4).
 
@@ -340,44 +358,60 @@ Details, RVAs and run references are in the linked evidence.
   pixels, is unresolved. The viewer does not apply the row masks (`NOT_APPLIED`)
   ([visibility map](../formats/ASPHALT-DUELL-VISIBILITY-MAP.md)).
 - **Audio.** Original DirectSound setup (`FUN_00442b50`) and an
-  archive-to-buffer path (`FUN_00442d00`, `FUN_00442e50`) are observed. No
-  native audio exists, and the sound resources' semantics and playback timing
-  are unmapped.
+  archive-to-buffer path (`FUN_00442d00`, `FUN_00442e50`) are observed.
+  Portable PCM decoding/mixing and an SDL3 backend now deliver a mapped subset
+  of race sounds plus intro PCM and menu focus/activate effects. The gain is
+  provisional, broader event/output timing needs comparison, and menu music is
+  not integrated; see [race-audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md)
+  and [frontend evidence](../analysis/evidence/FRONTEND-INVESTIGATION.md).
 - **Frame loop and timing.** `FUN_0041efe0` is the active race loop and requests
   a 120 Hz update target. Native `FixedStepClock` uses that target with an
   eight-step per-frame bound and discards excess whole steps after stalls; that
   drop policy is a responsiveness choice, not observed game behavior.
-- **Frame-matched comparison.** No frame-matched original-versus-viewer
-  comparison exists; every row is `NOT_COMPARED`.
+- **Frame-matched comparison.** Bounded frame-matched comparisons exist for
+  documented MCR-10/MCR-11 subsystems, including the MCR-11.1 HUD and MCR-11.2
+  spark. They do not establish whole-frame or whole-game parity; see
+  [comparison status](COMPARISON.md).
 - **Vehicle simulation.** The native A1 model supports acceleration, coasting,
   braking/reverse and steering, but its coefficients and coordinate conversion
   are inferred. Driver state units, braking/steering formulas, collisions and
   track boundaries remain unresolved.
-- **Scope.** No game audio adapter, mod API, collision system or race rules are
-  implemented. The drive mode is a playable research slice, not a full port.
+- **Scope.** The native entrypoint has an English intro/menu lifecycle and a
+  mapped frontend with same-process Time Trial integration. Profile
+  persistence, Championship race simulation, a multiplayer backend, full
+  collision/race rules and original audiovisual parity remain open. The drive
+  mode remains a playable research slice, not a full port.
 
 ## Next design gate
 
-The MCR-09 native driving slice is in place. The remaining design gates are
-fidelity calibration and gameplay systems, in dependency order:
+The MCR-09 native driving slice and the partial MCR-11.2 race-audio integration
+are in place. The active M2 goal adds the original intro/frontend and connects
+it to the Time Trial lifecycle. Its current state and unresolved edges are
+tracked in the [frontend UML map](FRONTEND-STATE-GRAPH.md). The remaining design
+gates are:
 
-1. **Calibrate vehicle behavior.** Capture controlled same-run driver state,
+1. **Complete the frontend goal.** Recover each reachable route, control,
+   profile gate and sound event from the pinned original, then implement and
+   compare the intro/frontend and same-process race entry/exit. Keep the
+   English language selected through the pinned launcher and observed order.
+2. **Calibrate vehicle behavior.** Capture controlled same-run driver state,
    camera and input samples for coasting, braking/reverse and steering. Replace
    inferred constants only when the traces support the conversion and formula.
-2. **Complete the DirectDraw frame path.** Attribute the observed
+3. **Complete the DirectDraw frame path.** Attribute the observed
    DirectDraw/root pixel to its exact presentation source. Map the clipping,
    palette and lock behavior beyond the traced vehicle and picker submissions,
    characterize other display formats, and continue searching for constructed
    or indirect Direct3D interfaces ([MCR-06 remaining work](MCR-06-HANDOFF.md#remaining-work-for-a-later-milestone), item 4).
-3. **Frame-matched viewer comparison.** Capture the A1 tile camera, type-0
+4. **Frame-matched viewer comparison.** Capture the A1 tile camera, type-0
    source, view matrix and projected output in one frame before judging vehicle
    placement or projection. Then compare viewer output with frame-matched
    original pixels, including lighting and quad coverage. Resolve course
    row-mask and flag semantics, picker vertex-buffer lifecycle and live
    wheel-angle sampling ([MCR-06 remaining work](MCR-06-HANDOFF.md#remaining-work-for-a-later-milestone),
    items 1–3 and 5; [MCR-08 evidence](../analysis/evidence/MCR-08-RACE-SCENE.md)).
-4. **MCR-10 gameplay systems.** Recover course boundaries and collision before
-   adding ground contact, barriers, laps, timers, opponents or campaign rules.
+5. **Broader gameplay systems.** Extend beyond the partial vehicle, barrier,
+   checkpoint and finish rules already present; recover remaining course and
+   collision behavior before adding opponents or campaign/multiplayer rules.
 
 ## Fidelity policy
 

@@ -1,0 +1,18 @@
+{
+  "name": "frontend-main-panels",
+  "reference_language": "english",
+  "initial_profile": "native default Player; original existing Player fixture",
+  "startup": "skip intro with Escape",
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "main"},
+    {"action": "click", "x": 80, "y": 240, "expect": "options", "capture": "options"},
+    {"action": "click", "x": 80, "y": 358, "expect": "main_menu", "capture": "options_cancel"},
+    {"action": "click", "x": 80, "y": 198, "expect": "drivers", "capture": "drivers"},
+    {"action": "click", "x": 80, "y": 414, "expect": "main_menu", "capture": "drivers_done"},
+    {"action": "click", "x": 80, "y": 110, "expect": "driver_picker", "capture": "driver_picker"},
+    {"action": "click", "x": 80, "y": 352, "expect": "main_menu", "capture": "picker_cancel"}
+  ],
+  "expected_sound_events": "not yet asserted",
+  "expected_final_state": "main_menu",
+  "cleanup": "terminate native process and private Xvfb session"
+}

@@ -40,6 +40,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
+| [FRONTEND-GAPS.md](FRONTEND-GAPS.md) | Active frontend behavior, audiovisual parity, and differential QA remediation queue. |
 | [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) | Complete inventory of Ghidra-recognized functions, classification, call-graph metadata, recognition gaps and FUNCTION_MAP reconciliation. |
 | [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) | Independent binary-understanding, implementation and fidelity metrics with denominators, divergences and the prioritized MCR-11 shortlist. |
 | [RACE-PATH-MAP.md](RACE-PATH-MAP.md) | End-to-end single-player race path: original routines, native entry points, call order, evidence, open branches and deviations. |
@@ -93,6 +94,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [formats/ASPHALT-DUELL-VISIBILITY-MAP.md](../formats/ASPHALT-DUELL-VISIBILITY-MAP.md) | Selector-backed visibility payload. |
 | [formats/ASPHALT-DUELL-COURSE-WORLD.md](../formats/ASPHALT-DUELL-COURSE-WORLD.md) | Course map row/cell index, height/triangle prefix and partial visible tile-pattern bitstream. |
 | [formats/ASPHALT-DUELL-TEXTURE-BANK.md](../formats/ASPHALT-DUELL-TEXTURE-BANK.md) | Sequential `AR` texture banks (DAT 138/230) and type-0 RGB565 frames. |
+| [formats/ASPHALT-DUELL-FRONTEND-IMAGE.md](../formats/ASPHALT-DUELL-FRONTEND-IMAGE.md) | Inferred palette/run decoder for DAT frontend image resources 140-144 and 153. |
+| [formats/ASPHALT-DUELL-COURSE-PREVIEW.md](../formats/ASPHALT-DUELL-COURSE-PREVIEW.md) | Course selector overlay sprite records, landscape mapping and RGB565 blend. |
 | [formats/ASPHALT-DUELL-PROFILE.md](../formats/ASPHALT-DUELL-PROFILE.md) | `AsphaltDuell.ini` profile buffer, 200-entry best-time tick table, course-to-index mapping and centisecond conversion. |
 
 ## Function and subsystem maps
@@ -105,6 +108,10 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [DEVIATIONS.md](DEVIATIONS.md) | Intentional differences from the original. |
 | [analysis/evidence/RESOURCE-CONSUMERS.md](../analysis/evidence/RESOURCE-CONSUMERS.md) | Prioritized archive consumers. |
 | [analysis/evidence/STARTUP-AND-PLATFORM.md](../analysis/evidence/STARTUP-AND-PLATFORM.md) | Startup, platform and graphics boundaries. |
+| [analysis/evidence/FRONTEND-INVESTIGATION.md](../analysis/evidence/FRONTEND-INVESTIGATION.md) | English frontend reference, native route smoke, audio leads and outstanding coverage. |
+| [analysis/evidence/FRONTEND-INTRO-DECODER.md](../analysis/evidence/FRONTEND-INTRO-DECODER.md) | Original MSD0 decoder evidence, bounded native video/audio implementation, full-entry validation, and unresolved parity. |
+| [FRONTEND-STATE-GRAPH.md](FRONTEND-STATE-GRAPH.md) | Working UML state and transition map, including unexplored frontend branches. |
+| [formats/ASPHALT-DUELL-MSD.md](../formats/ASPHALT-DUELL-MSD.md) | MSD0 framing, native English intro decoder/player, and original/native fidelity limits. |
 
 ## Verification and fidelity
 

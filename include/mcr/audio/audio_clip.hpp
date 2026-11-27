@@ -20,6 +20,12 @@ struct AudioClip {
 // auto-detected or stripped by the original raw buffer loader.
 [[nodiscard]] AudioClip decode_original_pcm_u8(std::span<const std::byte> data);
 
+// Decode interleaved signed 16-bit little-endian PCM, rejecting incomplete
+// frames. The caller must establish the rate and channels from its source.
+[[nodiscard]] std::optional<AudioClip> decode_pcm_s16le(
+    std::span<const std::byte> data, std::uint32_t sample_rate,
+    std::uint16_t channels);
+
 // Bounded PCM RIFF/WAVE reader for explicit WAVE payloads (8 or 16 bit,
 // mono or stereo); rejects malformed or unsupported formats.
 [[nodiscard]] std::optional<AudioClip> decode_pcm_wave(

@@ -29,10 +29,16 @@ tags:
 | Offset | Size | Meaning |
 | --- | --- | --- |
 | `0x00` | 5 x u32 | header `{20, line_a, line_b, line_c, 4}`; `20` is the table offset, `4` the format tag. Font 6: `14, 12, 11`; font 8: `18, 16, 14` |
-| `0x14` | 256 x 20 bytes | glyph records `{width, x_offset, height, y_offset, data_offset + 5120}` indexed by byte value; empty glyphs (for example space) have `height = 0` and keep a width |
+| `0x14` | 256 x 20 bytes | glyph records `{width, spacing, height, y_offset, data_offset + 5120}` indexed by byte value; empty glyphs (for example space) have `height = 0` and keep a width |
 | `0x1414` | rest | pixel data: `width * height` 4-bit coverage values per glyph, row-major, high nibble first; a glyph starts at byte `data_offset - 5120` |
 
 Digits are 8 x 8 pixels in font 6 (`y_offset` 2) and 10 x 10 in font 8 (`y_offset` 3).
+The original string-width routine at RVA `0x3ef30` sums each record's width
+and spacing (`0x43ef52..0x43ef61`); the text loop at `0x43f040..0x43f067`
+advances by the same sum. The bitmap draw at `0x43f104` starts at the supplied
+pen position without adding spacing to the glyph's X coordinate. This corrects
+the earlier inferred `x_offset` interpretation. The RGB565 text blend at
+`0x43f181..0x43f23e` is not yet reproduced by the SDL path.
 
 ## Implementation
 

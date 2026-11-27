@@ -92,6 +92,10 @@ public:
     void draw_screen_overlay_rgb565_alpha(
         std::size_t width, std::size_t height,
         std::span<const std::uint16_t> pixels, std::uint16_t alpha_0_to_256);
+    // Draw a premultiplied-independent RGBA overlay at the fitted background
+    // viewport. A zero alpha pixel leaves the race frame unchanged.
+    void draw_screen_overlay_rgba(std::size_t width, std::size_t height,
+                                  std::span<const std::uint8_t> rgba);
     // Install a mode-1 projection produced from the current mesh's source
     // vertices. Apply viewport offsets/clipping before installing it.
     void replace_race_projection(const NativePickerProjection& projection,

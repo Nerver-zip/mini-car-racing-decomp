@@ -1,0 +1,249 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string>
+
+namespace mcr::app {
+
+// Portable English post-intro navigation. This model contains no SDL,
+// renderer, audio, or filesystem dependencies; platform behavior is supplied
+// by the native frontend adapter.
+enum class FrontendScreen : std::uint8_t {
+    main_menu,
+    drivers,
+    options,
+    about,
+    multiplayer_entry,
+    split_screen,
+    driver_picker,
+    single_player_setup,
+    championship_options,
+    vehicle_selector,
+    course_selector,
+    exit_confirmation,
+    driver_name_editor,
+    driver_configuration,
+    driver_delete_confirmation,
+    first_run_driver_prompt,
+    first_run_name_editor,
+    first_run_driver_configuration,
+    championship_menu,
+    championship_garage,
+    championship_car_selector,
+    championship_options_menu,
+    championship_race,
+    championship_pause,
+    race_results,
+    overall_rating,
+    unsupported_mode_notice,
+    time_trial_race,
+    time_trial_pause,
+};
+
+enum class SinglePlayerChoice : std::uint8_t {
+    unknown,
+    new_championship,
+    time_trial,
+};
+
+enum class ChampionshipDifficulty : std::uint8_t {
+    unknown,
+    easy,
+    medium,
+    hard,
+};
+
+enum class CarGraphicsQuality : std::uint8_t {
+    normal,
+    good,
+    excellent,
+};
+
+enum class GarageCategory : std::uint8_t {
+    weapons,
+    defense,
+    special,
+};
+
+enum class GarageTransactionMode : std::uint8_t {
+    browse,
+    buy,
+    sell,
+};
+
+enum class FrontendAction : std::uint8_t {
+    open_drivers,
+    open_options,
+    open_about,
+    open_multiplayer,
+    close_panel,
+    quit_main_menu,
+    confirm_multiplayer_entry,
+    select_championship_mode,
+    confirm_split_screen,
+    open_single_player,
+    confirm_selected_driver,
+    select_existing_driver,
+    select_empty_driver_1,
+    select_empty_driver_2,
+    select_empty_driver_3,
+    select_empty_driver_4,
+    select_empty_driver_5,
+    select_empty_driver_6,
+    select_empty_driver_7,
+    cancel_driver_picker,
+    select_new_championship,
+    select_time_trial,
+    select_disabled_load_championship,
+    confirm_single_player_setup,
+    cancel_single_player_setup,
+    select_championship_easy,
+    select_championship_medium,
+    select_championship_hard,
+    confirm_championship_options,
+    cancel_championship_options,
+    buy_selected_vehicle,
+    cancel_vehicle_selector,
+    vehicle_previous,
+    vehicle_next,
+    course_previous_stage,
+    course_next_stage,
+    course_previous_league,
+    course_next_league,
+    course_random,
+    confirm_selected_course,
+    cancel_course_selector,
+    confirm_prompt_no,
+    confirm_prompt_yes,
+    start_championship,
+    open_championship_garage,
+    open_championship_car_selector,
+    open_championship_options,
+    open_driver_configuration,
+    garage_weapons,
+    garage_defense,
+    garage_special,
+    garage_begin_buy,
+    garage_begin_sell,
+    garage_select_tire,
+    garage_select_laser,
+    garage_select_installed_laser,
+    garage_dismiss_funds_dialog,
+    quit_championship,
+    confirm_unsupported_boundary,
+    close_garage,
+    close_championship_car_selector,
+    close_championship_options,
+    championship_race_escape,
+    championship_pause_cancel_race,
+    championship_results_ok,
+    overall_rating_ok,
+    open_new_driver,
+    open_driver_delete_confirmation,
+    save_driver_name,
+    cancel_driver_name,
+    confirm_driver_delete_no,
+    confirm_driver_delete_yes,
+    confirm_driver_configuration,
+    cancel_driver_configuration,
+    confirm_first_run_driver_prompt,
+    complete_first_run_name,
+    confirm_first_run_driver_configuration,
+    options_normal,
+    options_good,
+    options_excellent,
+    options_toggle_shadow,
+    options_volume_lower,
+    options_volume_raise,
+    options_volume_set,
+    options_cancel,
+    options_done,
+    championship_options_cancel,
+    championship_options_done,
+    restore_driver_defaults,
+    capture_driver_binding,
+    start_driver_delete,
+    unresolved_control,
+    escape_from_time_trial,
+    pause_resume,
+    pause_start_again,
+    pause_cancel_race,
+    pause_quit,
+};
+
+enum class FrontendTransitionStatus : std::uint8_t {
+    transitioned,
+    selection_updated,
+    ignored,
+    unresolved,
+    not_modelled,
+};
+
+enum class FrontendEffect : std::uint8_t {
+    none,
+    quit_application,
+    launch_time_trial,
+    resume_time_trial,
+    restart_time_trial,
+    abandon_time_trial,
+    launch_unsupported_championship,
+    open_garage,
+};
+
+struct FrontendNavigationState {
+    // The current milestone begins after the intro at the observed Main menu.
+    FrontendScreen screen{FrontendScreen::main_menu};
+    // The original Single Player default selection has not been established.
+    SinglePlayerChoice single_player_choice{SinglePlayerChoice::unknown};
+    // Used only while Really exit game? is open.
+    FrontendScreen confirmation_return{FrontendScreen::main_menu};
+    FrontendScreen vehicle_purchase_return{FrontendScreen::course_selector};
+    FrontendScreen configuration_return{FrontendScreen::drivers};
+    std::uint8_t selected_driver_slot{};
+    std::uint8_t selected_vehicle{};
+    ChampionshipDifficulty championship_difficulty{ChampionshipDifficulty::unknown};
+    bool multiplayer_championship{};
+    std::int32_t championship_credits{11500};
+    std::int32_t championship_old_car_value{};
+    std::int32_t championship_total_money{11500};
+    GarageCategory garage_category{GarageCategory::weapons};
+    GarageTransactionMode garage_transaction_mode{GarageTransactionMode::browse};
+    bool garage_laser_installed{};
+    bool garage_funds_dialog_open{};
+    bool first_run_configuration{};
+    std::uint8_t selected_course{};
+    CarGraphicsQuality car_graphics_quality{CarGraphicsQuality::good};
+    CarGraphicsQuality pending_car_graphics_quality{CarGraphicsQuality::good};
+    bool realistic_car_shadow{};
+    bool pending_realistic_car_shadow{};
+    std::uint8_t sound_volume{255U};
+    std::uint8_t pending_sound_volume{255U};
+    std::array<std::string, 8U> driver_names{{"Player"}};
+    std::string edited_driver_name{"Player"};
+    std::array<std::uint16_t, 9U> driver_bindings{{
+        0x52U, 0x50U, 0x4fU, 0x51U, 0x2cU, 0xe2U, 0xe0U, 0xe1U, 0x39U}};
+    std::uint8_t binding_capture_index{0xffU};
+    bool pending_new_driver{};
+    std::uint8_t deleted_driver_slot{};
+};
+
+struct FrontendTransitionResult {
+    FrontendTransitionStatus status{FrontendTransitionStatus::not_modelled};
+    FrontendScreen from{FrontendScreen::main_menu};
+    FrontendScreen to{FrontendScreen::main_menu};
+    FrontendEffect effect{FrontendEffect::none};
+};
+
+// Apply an observed action to the portable frontend state. `unresolved` is for
+// a control whose original destination is not known (including the
+// objective's separate Pause Quit action).
+[[nodiscard]] FrontendTransitionResult apply_frontend_action(
+    FrontendNavigationState& state, FrontendAction action);
+
+// Set a preview volume while the English Options slider is being dragged.
+// Values are normalized to the UI's 0..255 internal range.
+[[nodiscard]] FrontendTransitionResult set_frontend_sound_volume(
+    FrontendNavigationState& state, std::uint8_t volume) noexcept;
+
+}  // namespace mcr::app

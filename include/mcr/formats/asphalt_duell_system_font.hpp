@@ -13,7 +13,7 @@ namespace mcr::formats {
 // `CGSYSTEMFONT8`), see formats/ASPHALT-DUELL-SYSTEM-FONT.md. 4-bit antialiased glyphs.
 struct SystemFontGlyph {
     std::uint32_t width{};
-    std::uint32_t x_offset{};
+    std::uint32_t spacing{};  // added after the bitmap width when advancing
     std::uint32_t height{};
     std::uint32_t y_offset{};
     std::uint32_t data_offset{};  // into `SystemFont::pixels` (in pixels, nibble units)
@@ -34,7 +34,7 @@ struct SystemFont {
 };
 
 // Header: 5 little-endian u32 {20 (table offset), 14, 12, 11, 4 (format tag)}, then 256 glyph
-// records of 5 u32 {width, x_offset, height, y_offset, data_offset+5120}, then packed nibbles
+// records of 5 u32 {width, spacing, height, y_offset, data_offset+5120}, then packed nibbles
 // (high nibble first) of width*height pixels per glyph. Returns nullopt on any inconsistency.
 [[nodiscard]] inline std::optional<SystemFont> decode_system_font(std::span<const std::byte> blob) {
     auto u32 = [&](std::size_t off) -> std::uint32_t {

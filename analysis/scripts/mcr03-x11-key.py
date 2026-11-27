@@ -73,13 +73,12 @@ def main() -> int:
     else:
         raise SystemExit("usage: mcr03-x11-key.py KEY [X Y] [--hold-ms MILLISECONDS]")
     if sendinput_helper and (
-        not wait_for_green_start_seconds
-        or not hold_ms
+        not hold_ms
         or not os.path.isfile(sendinput_helper)
         or not os.access(sendinput_helper, os.X_OK)
     ):
         raise SystemExit(
-            "--sendinput-helper requires a gated hold and an executable Wine helper"
+            "--sendinput-helper requires a bounded hold and an executable Wine helper"
         )
     if not re.fullmatch(r":[0-9]+", os.environ.get("DISPLAY", "")):
         raise SystemExit("expected a private numbered X11 display")
@@ -138,10 +137,12 @@ def main() -> int:
         height = x11.XDisplayHeight(display, screen)
         if x < 0 or y < 0 or x >= width or y >= height:
             raise SystemExit(f"focus coordinate is outside the {width}x{height} display")
-        keysym = x11.XStringToKeysym(key_name.encode("ascii"))
-        keycode = x11.XKeysymToKeycode(display, keysym) if keysym else 0
-        if not keycode:
-            raise SystemExit(f"unknown or unavailable X11 key: {key_name}")
+        keycode = 0
+        if not sendinput_helper:
+            keysym = x11.XStringToKeysym(key_name.encode("ascii"))
+            keycode = x11.XKeysymToKeycode(display, keysym) if keysym else 0
+            if not keycode:
+                raise SystemExit(f"unknown or unavailable X11 key: {key_name}")
         if not xtst.XTestFakeMotionEvent(display, screen, x, y, 0):
             raise SystemExit("XTEST rejected pointer motion")
         x11.XSync(display, 0)

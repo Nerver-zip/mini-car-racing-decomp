@@ -1,6 +1,6 @@
 ---
 title: "Evidence Directory Guide"
-summary: "Explains how evidence notes are written from TEMPLATE.md and lists the MCR-01 to MCR-07 evidence records. Global navigation lives in docs/INDEX.md."
+summary: "Explains how evidence notes are written from TEMPLATE.md and indexes MCR-01 to MCR-07 and current frontend evidence. Global navigation lives in docs/INDEX.md."
 category: directory-guide
 status: current
 tags:
@@ -40,6 +40,15 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
   visible tile-raster trace and decoder boundary, and the
   [selector candidate inventory](MCR-07-TRACK-INVENTORY.md)
 - [Archive reader baseline](DATFILE-READER.md)
+
+## Current frontend evidence
+
+- [Frontend investigation](FRONTEND-INVESTIGATION.md): English reference
+  observations, native frontend route smoke, profile effects, audio leads, and
+  outstanding criteria.
+- [Frontend intro decoder](FRONTEND-INTRO-DECODER.md): static original MSD0
+  call/dataflow evidence, bounded native video/audio playback, full-entry
+  decode validation, and unresolved original/native pixel parity.
 
 Current project state and the MCR-06 milestone record are in
 [HANDOFF.md](../../docs/HANDOFF.md) and

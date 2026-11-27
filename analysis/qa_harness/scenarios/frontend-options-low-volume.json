@@ -1,0 +1,31 @@
+{
+  "name": "frontend-options-low-volume",
+  "reference_language": "english",
+  "initial_profile": "native default Player; original Player fixture",
+  "startup": "skip intro with Escape",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 240,
+      "expect": "options",
+      "capture": "options"
+    },
+    {
+      "action": "click",
+      "x": 20,
+      "y": 315,
+      "expect": "options",
+      "capture": "low_volume"
+    }
+  ],
+  "expected_final_state": "options",
+  "expected_sound_events": "not yet asserted",
+  "cleanup": "terminate native process and private Xvfb session"
+}

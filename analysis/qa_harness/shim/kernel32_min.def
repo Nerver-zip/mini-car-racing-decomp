@@ -9,6 +9,7 @@ ExitProcess@4
 FlushFileBuffers@4
 GetFileAttributesA@4
 GetTickCount@0
+GetSystemTimeAsFileTime@4
 MoveFileExA@12
 ReadFile@20
 Sleep@4
