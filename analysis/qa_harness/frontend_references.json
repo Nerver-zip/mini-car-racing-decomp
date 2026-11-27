@@ -1949,6 +1949,70 @@
     ]
    },
    "unreachable_reason": "no native transition enters this screen (Start leads to unsupported_mode_notice)"
+  },
+  {
+   "id": "versus_options",
+   "screen": "versus_options",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-explore/versus-options-default.png",
+    "sha256": "df3146e150747f99d97cdf79f73e51e74d61e69301e679398b7e531737157bf7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-versus-fun",
+    "capture": "versus_options"
+   },
+   "regions": {
+    "background": [
+     0,
+     330,
+     640,
+     150
+    ],
+    "dialog": [
+     88,
+     5,
+     465,
+     325
+    ]
+   }
+  },
+  {
+   "id": "fun_options",
+   "screen": "fun_options",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-explore/fun-options-default.png",
+    "sha256": "4e1c52da51b7e77bd47df2d695c1550fa114f302aa482a4ed63775fe7a4687b4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-versus-fun",
+    "capture": "fun_options"
+   },
+   "regions": {
+    "background": [
+     0,
+     330,
+     640,
+     150
+    ],
+    "dialog": [
+     53,
+     4,
+     535,
+     325
+    ]
+   }
   }
  ]
 }

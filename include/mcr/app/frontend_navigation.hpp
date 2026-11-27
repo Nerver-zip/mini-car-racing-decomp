@@ -39,6 +39,8 @@ enum class FrontendScreen : std::uint8_t {
     unsupported_mode_notice,
     time_trial_race,
     time_trial_pause,
+    versus_options,
+    fun_options,
 };
 
 enum class SinglePlayerChoice : std::uint8_t {
@@ -52,6 +54,28 @@ enum class ChampionshipDifficulty : std::uint8_t {
     easy,
     medium,
     hard,
+};
+
+// Split screen game type; the English capture preselects Championship.
+enum class SplitScreenMode : std::uint8_t {
+    championship,
+    versus,
+    fun,
+};
+
+enum class FunGameType : std::uint8_t {
+    deathmatch,
+    capture_the_flag,
+    keep_the_flag,
+};
+
+// The sliders of the Versus (0x7E) and Fun-mode (0x79) options templates.
+enum class FrontendSlider : std::uint8_t {
+    versus_laps,
+    versus_computer,
+    versus_money,
+    fun_limit,
+    fun_money,
 };
 
 enum class CarGraphicsQuality : std::uint8_t {
@@ -172,6 +196,16 @@ enum class FrontendAction : std::uint8_t {
     pause_quit,
     // "No" on the post-race "Race again?" box.
     finish_time_trial,
+    select_versus_mode,
+    select_fun_mode,
+    select_fun_deathmatch,
+    select_fun_capture_flag,
+    select_fun_keep_flag,
+    select_fun_score_limit,
+    select_fun_time_limit,
+    confirm_mode_options,
+    // Pointer input on a Versus/Fun slider; see set_frontend_option_slider.
+    option_slider,
 };
 
 enum class FrontendTransitionStatus : std::uint8_t {
@@ -218,6 +252,19 @@ struct FrontendNavigationState {
     std::uint8_t selected_vehicle{};
     ChampionshipDifficulty championship_difficulty{ChampionshipDifficulty::unknown};
     bool multiplayer_championship{};
+    SplitScreenMode split_screen_mode{SplitScreenMode::championship};
+    // The car selector and game menu were entered from Versus or Fun options.
+    bool local_mode_session{};
+    ChampionshipDifficulty versus_difficulty{ChampionshipDifficulty::medium};
+    std::uint8_t versus_laps{4U};
+    // The slider maximum is 8 minus the local players; only one is modelled.
+    std::uint8_t versus_computer{7U};
+    // Money sliders keep the slider value; see frontend_mode_money.
+    std::uint8_t versus_money_step{};
+    FunGameType fun_game{FunGameType::deathmatch};
+    bool fun_time_limit{};
+    std::uint8_t fun_limit{10U};
+    std::uint8_t fun_money_step{};
     std::int32_t championship_credits{11500};
     std::int32_t championship_old_car_value{};
     std::int32_t championship_total_money{11500};
@@ -275,6 +322,18 @@ struct FrontendTransitionResult {
 // objective's separate Pause Quit action).
 [[nodiscard]] FrontendTransitionResult apply_frontend_action(
     FrontendNavigationState& state, FrontendAction action);
+
+// Starting money for a money slider value (RVA 0x4dc9f and 0x1858f).
+[[nodiscard]] std::int32_t frontend_mode_money(std::uint8_t step) noexcept;
+// Handle offset in pixels for the current value (RVA 0x461e0).
+[[nodiscard]] int frontend_option_slider_position(
+    const FrontendNavigationState& state, FrontendSlider slider,
+    int width) noexcept;
+// Pointer press or drag at `relative_x` pixels from the control's left edge
+// (RVA 0x462d0 position clamp, 0x46260 value truncation).
+[[nodiscard]] FrontendTransitionResult set_frontend_option_slider(
+    FrontendNavigationState& state, FrontendSlider slider, int relative_x,
+    int width) noexcept;
 
 // Set a preview volume while the English Options slider is being dragged.
 // Values are normalized to the UI's 0..255 internal range.

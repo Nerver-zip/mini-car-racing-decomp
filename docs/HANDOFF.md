@@ -50,7 +50,13 @@ cached captures only in pointer, animation and listed unmodelled state. Drivers,
 bindings, options and Time Trial records persist in the original
 [profile layout](../formats/ASPHALT-DUELL-PROFILE.md); the Time Trial pause and
 finish boxes return to the course selector. The car picker draws the captured
-geometry and livery; its lighting, placement and variant choice are unverified. The animated pointer (DAT 139) is drawn. Next: the gap register's open rows (intro parity, uncaptured network and mode screens).
+geometry and livery; its lighting, placement and variant choice are unverified. The animated pointer (DAT 139) is drawn. Versus and
+Fun-mode options and their routes to the car selector and game menu are
+implemented for one local player; Start there shows the unsupported notice
+([routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md)). Network dialogs
+are blocked by the Wine DirectPlay environment; changing it needs owner
+approval. Next: the gap register's open rows (intro parity, car preview
+lighting and colour, qualification and new-league screens).
 
 An isolated native UI smoke skips the intro with Escape, then drives Main →
 Player → Time Trial → Micro → course → race, sends Escape, cancels to the

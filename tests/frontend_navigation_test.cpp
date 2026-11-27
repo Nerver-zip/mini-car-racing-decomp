@@ -545,7 +545,80 @@ void test_menu_sound_rules() {
     }
 }
 
+void test_versus_and_fun_routes() {
+    using A = FrontendAction;
+    using S = FrontendScreen;
+    using mcr::app::FrontendSlider;
+    for (const bool versus : {true, false}) {
+        FrontendNavigationState state;
+        const auto act = [&state](A action) {
+            return mcr::app::apply_frontend_action(state, action);
+        };
+        const auto options = versus ? S::versus_options : S::fun_options;
+        (void)act(A::open_multiplayer);
+        (void)act(A::confirm_multiplayer_entry);
+        (void)act(versus ? A::select_versus_mode : A::select_fun_mode);
+        CHECK(act(A::close_panel).to == S::exit_confirmation);
+        CHECK(act(A::confirm_prompt_no).to == S::split_screen);
+        CHECK(act(A::confirm_split_screen).to == options);
+        (void)act(versus ? A::select_championship_hard
+                         : A::select_fun_keep_flag);
+        const auto money = versus ? FrontendSlider::versus_money
+                                  : FrontendSlider::fun_money;
+        (void)mcr::app::set_frontend_option_slider(state, money, 147, 148);
+        CHECK(act(A::close_panel).to == S::exit_confirmation);
+        CHECK(act(A::confirm_prompt_no).to == options);
+        CHECK(versus ? state.versus_money_step == 100U
+                     : state.fun_money_step == 100U);
+        (void)act(A::close_panel);
+        CHECK(act(A::confirm_prompt_yes).to == S::main_menu);
+
+        (void)act(A::open_multiplayer);
+        (void)act(A::confirm_multiplayer_entry);
+        (void)act(versus ? A::select_versus_mode : A::select_fun_mode);
+        (void)act(A::confirm_split_screen);
+        CHECK(act(A::confirm_mode_options).to == S::vehicle_selector);
+        CHECK(state.championship_credits == 10000);
+        CHECK(act(A::vehicle_next).status ==
+              FrontendTransitionStatus::unresolved);
+        CHECK(act(A::cancel_vehicle_selector).status ==
+              FrontendTransitionStatus::unresolved);
+        CHECK(act(A::buy_selected_vehicle).to == S::championship_menu);
+        CHECK(state.championship_credits == 200);
+        CHECK(act(A::open_championship_garage).status ==
+              FrontendTransitionStatus::unresolved);
+        (void)act(A::quit_championship);
+        CHECK(act(A::confirm_prompt_no).to == S::championship_menu);
+        const auto start = act(A::start_championship);
+        CHECK(start.to == S::unsupported_mode_notice);
+        CHECK(start.effect != FrontendEffect::launch_time_trial);
+    }
+
+    // Original click points relative to the 148-pixel sliders.
+    FrontendNavigationState state;
+    state.screen = S::versus_options;
+    const auto set = [&state](FrontendSlider slider, int x) {
+        (void)mcr::app::set_frontend_option_slider(state, slider, x, 148);
+    };
+    CHECK(mcr::app::frontend_option_slider_position(
+              state, FrontendSlider::versus_laps, 148) == 42);
+    set(FrontendSlider::versus_laps, 386 - 362);
+    CHECK(state.versus_laps == 1U);
+    set(FrontendSlider::versus_laps, 486 - 362);
+    CHECK(state.versus_laps == 8U);
+    set(FrontendSlider::versus_computer, 386 - 362);
+    CHECK(state.versus_computer == 0U);
+    set(FrontendSlider::versus_money, 486 - 362);
+    CHECK(mcr::app::frontend_mode_money(state.versus_money_step) == 162000);
+    state.screen = S::fun_options;
+    set(FrontendSlider::fun_limit, 555 - 429);
+    CHECK(state.fun_limit == 100U);
+    set(FrontendSlider::fun_money, 555 - 429);
+    CHECK(mcr::app::frontend_mode_money(state.fun_money_step) == 160000);
+}
+
 int main() {
+    test_versus_and_fun_routes();
     test_main_menu_routes();
     test_observed_single_player_time_trial_entry();
     test_course_cancel_dialog_destinations();

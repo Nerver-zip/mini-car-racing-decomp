@@ -30,7 +30,98 @@ FrontendTransitionResult result_for(
     return {status, from, state.screen, effect};
 }
 
+// Slider maxima set by the original dialog procedures.
+int option_slider_maximum(FrontendSlider slider) noexcept {
+    switch (slider) {
+    case FrontendSlider::versus_laps:
+    case FrontendSlider::versus_computer: return 7;
+    case FrontendSlider::fun_limit: return 99;
+    case FrontendSlider::versus_money:
+    case FrontendSlider::fun_money: return 100;
+    }
+    return 0;
+}
+
+// Versus and Fun options share Ok (to the car selector) and Cancel.
+FrontendTransitionResult apply_mode_options_exit(
+    FrontendNavigationState& state, FrontendAction action) noexcept {
+    const auto from = state.screen;
+    if (action == FrontendAction::confirm_mode_options) {
+        const auto money = frontend_mode_money(
+            from == FrontendScreen::versus_options ? state.versus_money_step
+                                                   : state.fun_money_step);
+        state.local_mode_session = true;
+        state.multiplayer_championship = false;
+        state.vehicle_purchase_return = FrontendScreen::championship_menu;
+        state.selected_vehicle = 0U;
+        state.championship_credits = money;
+        state.championship_old_car_value = 0;
+        state.championship_total_money = money;
+        state.screen = FrontendScreen::vehicle_selector;
+        return result_for(from, state, FrontendTransitionStatus::transitioned);
+    }
+    if (action == FrontendAction::close_panel) {
+        state.confirmation_return = from;
+        state.screen = FrontendScreen::exit_confirmation;
+        return result_for(from, state, FrontendTransitionStatus::transitioned);
+    }
+    return result_for(from, state, FrontendTransitionStatus::not_modelled);
+}
+
 }  // namespace
+
+std::int32_t frontend_mode_money(std::uint8_t step) noexcept {
+    const std::int32_t value = step;
+    return 10000 + (value > 50 ? 2000 * value - 50000 : 1000 * value);
+}
+
+int frontend_option_slider_position(const FrontendNavigationState& state,
+                                    FrontendSlider slider,
+                                    int width) noexcept {
+    int value = 0;
+    switch (slider) {
+    case FrontendSlider::versus_laps: value = state.versus_laps - 1; break;
+    case FrontendSlider::versus_computer: value = state.versus_computer; break;
+    case FrontendSlider::versus_money: value = state.versus_money_step; break;
+    case FrontendSlider::fun_limit: value = state.fun_limit - 1; break;
+    case FrontendSlider::fun_money: value = state.fun_money_step; break;
+    }
+    return (width - 48) * value / option_slider_maximum(slider);
+}
+
+FrontendTransitionResult set_frontend_option_slider(
+    FrontendNavigationState& state, FrontendSlider slider, int relative_x,
+    int width) noexcept {
+    const auto from = state.screen;
+    const bool versus = slider == FrontendSlider::versus_laps ||
+                        slider == FrontendSlider::versus_computer ||
+                        slider == FrontendSlider::versus_money;
+    const int travel = width - 48;
+    if (travel <= 0 || from != (versus ? FrontendScreen::versus_options
+                                       : FrontendScreen::fun_options)) {
+        return result_for(from, state, FrontendTransitionStatus::not_modelled);
+    }
+    // The upper test is one pixel loose, so the handle can reach travel + 1.
+    const int position = relative_x < 23              ? 0
+                         : relative_x > width - 24    ? travel
+                                                      : relative_x - 23;
+    // x87 divide, multiply, truncate.
+    const auto value = static_cast<std::uint8_t>(
+        static_cast<long double>(position) / travel *
+        option_slider_maximum(slider));
+    switch (slider) {
+    case FrontendSlider::versus_laps:
+        state.versus_laps = static_cast<std::uint8_t>(value + 1U);
+        break;
+    case FrontendSlider::versus_computer: state.versus_computer = value; break;
+    case FrontendSlider::versus_money: state.versus_money_step = value; break;
+    case FrontendSlider::fun_limit:
+        state.fun_limit = static_cast<std::uint8_t>(value + 1U);
+        break;
+    case FrontendSlider::fun_money: state.fun_money_step = value; break;
+    }
+    return result_for(from, state, FrontendTransitionStatus::selection_updated);
+}
 
 FrontendTransitionResult apply_frontend_action(
     FrontendNavigationState& state, FrontendAction action) {
@@ -186,6 +277,7 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::multiplayer_entry:
         if (action == FrontendAction::confirm_multiplayer_entry) {
+            state.split_screen_mode = SplitScreenMode::championship;
             state.screen = FrontendScreen::split_screen;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -198,25 +290,83 @@ FrontendTransitionResult apply_frontend_action(
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::split_screen:
-        if (action == FrontendAction::select_championship_mode) {
-            state.multiplayer_championship = true;
+        if (action == FrontendAction::select_championship_mode ||
+            action == FrontendAction::select_versus_mode ||
+            action == FrontendAction::select_fun_mode) {
+            state.split_screen_mode =
+                action == FrontendAction::select_championship_mode
+                    ? SplitScreenMode::championship
+                : action == FrontendAction::select_versus_mode
+                    ? SplitScreenMode::versus
+                    : SplitScreenMode::fun;
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::confirm_split_screen) {
-            if (state.multiplayer_championship) {
+            // Opening an options dialog resets the values its original
+            // procedure writes (RVA 0x4d800, 0x180e0). The Fun limit and its
+            // kind are only read there, so they are kept (inferred).
+            if (state.split_screen_mode == SplitScreenMode::versus) {
+                state.versus_difficulty = ChampionshipDifficulty::medium;
+                state.versus_laps = 4U;
+                state.versus_computer = 7U;
+                state.versus_money_step = 0U;
+                state.screen = FrontendScreen::versus_options;
+            } else if (state.split_screen_mode == SplitScreenMode::fun) {
+                state.fun_game = FunGameType::deathmatch;
+                state.fun_money_step = 0U;
+                state.screen = FrontendScreen::fun_options;
+            } else {
+                state.multiplayer_championship = true;
                 state.screen = FrontendScreen::championship_options;
-                return result_for(from, state,
-                                  FrontendTransitionStatus::transitioned);
             }
-            return result_for(from, state, FrontendTransitionStatus::unresolved);
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
         }
         if (action == FrontendAction::close_panel) {
-            state.screen = FrontendScreen::multiplayer_entry;
+            state.confirmation_return = FrontendScreen::split_screen;
+            state.screen = FrontendScreen::exit_confirmation;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
+
+    case FrontendScreen::versus_options:
+        if (action == FrontendAction::select_championship_easy ||
+            action == FrontendAction::select_championship_medium ||
+            action == FrontendAction::select_championship_hard) {
+            state.versus_difficulty =
+                action == FrontendAction::select_championship_easy
+                    ? ChampionshipDifficulty::easy
+                : action == FrontendAction::select_championship_medium
+                    ? ChampionshipDifficulty::medium
+                    : ChampionshipDifficulty::hard;
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
+        return apply_mode_options_exit(state, action);
+
+    case FrontendScreen::fun_options:
+        if (action == FrontendAction::select_fun_deathmatch ||
+            action == FrontendAction::select_fun_capture_flag ||
+            action == FrontendAction::select_fun_keep_flag) {
+            state.fun_game =
+                action == FrontendAction::select_fun_deathmatch
+                    ? FunGameType::deathmatch
+                : action == FrontendAction::select_fun_capture_flag
+                    ? FunGameType::capture_the_flag
+                    : FunGameType::keep_the_flag;
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
+        if (action == FrontendAction::select_fun_score_limit ||
+            action == FrontendAction::select_fun_time_limit) {
+            state.fun_time_limit =
+                action == FrontendAction::select_fun_time_limit;
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
+        return apply_mode_options_exit(state, action);
 
     case FrontendScreen::driver_picker:
         if (action == FrontendAction::select_existing_driver) {
@@ -265,6 +415,7 @@ FrontendTransitionResult apply_frontend_action(
         if (action == FrontendAction::confirm_single_player_setup) {
             if (state.single_player_choice == SinglePlayerChoice::time_trial) {
                 state.vehicle_purchase_return = FrontendScreen::course_selector;
+                state.local_mode_session = false;
                 state.screen = FrontendScreen::vehicle_selector;
                 return result_for(from, state,
                                   FrontendTransitionStatus::transitioned);
@@ -307,6 +458,7 @@ FrontendTransitionResult apply_frontend_action(
         }
         if (action == FrontendAction::confirm_championship_options) {
             state.vehicle_purchase_return = FrontendScreen::championship_menu;
+            state.local_mode_session = false;
             state.championship_credits = 11500;
             state.championship_old_car_value = 0;
             state.championship_total_money = 11500;
@@ -335,7 +487,7 @@ FrontendTransitionResult apply_frontend_action(
             action == FrontendAction::vehicle_next) {
             if ((state.vehicle_purchase_return != FrontendScreen::championship_menu &&
                  state.vehicle_purchase_return != FrontendScreen::course_selector) ||
-                state.multiplayer_championship) {
+                state.multiplayer_championship || state.local_mode_session) {
                 return result_for(from, state,
                                   FrontendTransitionStatus::unresolved);
             }
@@ -351,7 +503,16 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::buy_selected_vehicle) {
-            if (state.vehicle_purchase_return == FrontendScreen::championship_menu) {
+            if (state.local_mode_session) {
+                // Only the Micro purchase (9800, 200 left) was observed.
+                if (state.selected_vehicle != 0U ||
+                    state.championship_credits < 9800) {
+                    return result_for(from, state,
+                                      FrontendTransitionStatus::unresolved);
+                }
+                state.championship_credits -= 9800;
+            } else if (state.vehicle_purchase_return ==
+                       FrontendScreen::championship_menu) {
                 if (state.multiplayer_championship) {
                     if (state.selected_vehicle != 0U) {
                         return result_for(from, state,
@@ -391,7 +552,7 @@ FrontendTransitionResult apply_frontend_action(
         }
         if (action == FrontendAction::cancel_vehicle_selector) {
             if ((state.vehicle_purchase_return == FrontendScreen::championship_menu &&
-                 !state.multiplayer_championship) ||
+                 !state.multiplayer_championship && !state.local_mode_session) ||
                 state.vehicle_purchase_return == FrontendScreen::course_selector) {
                 state.confirmation_return = FrontendScreen::vehicle_selector;
                 state.screen = FrontendScreen::exit_confirmation;
@@ -495,6 +656,14 @@ FrontendTransitionResult apply_frontend_action(
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::championship_menu:
+        // Local-mode Upgrade, Select car and Controls were not explored.
+        if (state.local_mode_session &&
+            (action == FrontendAction::open_championship_garage ||
+             action == FrontendAction::open_championship_car_selector ||
+             action == FrontendAction::open_driver_configuration)) {
+            return result_for(from, state,
+                              FrontendTransitionStatus::unresolved);
+        }
         if (action == FrontendAction::start_championship) {
             state.screen = FrontendScreen::unsupported_mode_notice;
             return result_for(from, state,

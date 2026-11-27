@@ -48,6 +48,9 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
   outstanding criteria.
 - [Frontend Time Trial finish](FRONTEND-TIME-TRIAL-FINISH.md): post-finish
   run-out, race-again box, records and dialog composition.
+- [Frontend multiplayer routes](FRONTEND-MULTIPLAYER-ROUTES.md): multiplayer
+  entry, split screen, Versus and Fun-mode options, and unreached network
+  dialogs.
 - [Frontend audio](FRONTEND-AUDIO.md): background-music question, pause and
   finish box sounds, static call sites and private null-sink captures.
 - [Frontend preview timing](FRONTEND-PREVIEW-TIMING.md): vehicle rotation,

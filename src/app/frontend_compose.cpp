@@ -301,6 +301,63 @@ void compose_championship_options(Canvas& canvas,
     canvas.label(font, "Difficulty", {224, 150, 192, 19});
 }
 
+// Black value box of the Versus and Fun-mode options (no caption shadow).
+void value_box(Canvas& canvas, const formats::SystemFont& font,
+               std::string_view value, Rect area) {
+    canvas.fill({area.x, area.y, area.width + 1, area.height + 1}, black);
+    canvas.centered_text(font, value, area, white);
+}
+
+// Templates 0x7E and 0x79. Their chat controls are not shown locally.
+void compose_mode_options(Canvas& canvas, const FrontendComposeAssets& assets,
+                          const FrontendNavigationState& state,
+                          std::span<const FrontendWidget> widgets) {
+    const auto& font = *assets.font;
+    const bool versus = state.screen == S::versus_options;
+    const Rect panel = versus ? Rect{88, 5, 465, 325} : Rect{53, 4, 535, 325};
+    canvas.tint(panel);
+    canvas.frame(assets.widgets, panel);
+    if (versus) {
+        value_box(canvas, font, "Versus Options", {186, 19, 268, 24});
+        canvas.label(font, "Difficulty", {224, 52, 192, 19});
+        canvas.label(font, "Laps", {131, 191, 99, 20});
+        canvas.label(font, "Computer", {131, 224, 99, 20});
+        canvas.label(font, "Money", {131, 257, 99, 20});
+        value_box(canvas, font, std::to_string(state.versus_laps),
+                  {242, 191, 99, 20});
+        value_box(canvas, font, std::to_string(state.versus_computer),
+                  {242, 224, 99, 20});
+        value_box(canvas, font,
+                  std::to_string(frontend_mode_money(state.versus_money_step)),
+                  {242, 257, 99, 20});
+    } else {
+        value_box(canvas, font, "Funmode", {181, 13, 276, 23});
+        canvas.label(font, "Options", {181, 44, 276, 29});
+        canvas.label(font, "Limit", {68, 201, 68, 17});
+        value_box(canvas, font, std::to_string(state.fun_limit),
+                  {263, 202, 80, 19});
+        value_box(canvas, font, state.fun_time_limit ? "Minutes" : "Points",
+                  {345, 202, 80, 19});
+        canvas.label(font, "Money", {167, 249, 80, 19});
+        value_box(canvas, font,
+                  std::to_string(frontend_mode_money(state.fun_money_step)),
+                  {270, 249, 80, 19});
+    }
+    for (const auto& widget : widgets) {
+        if (!widget.option_slider) continue;
+        const auto& rect = widget.rect;
+        canvas.strip(assets.slider_track, rect);
+        canvas.blit(assets.slider_thumb, 9, 25,
+                    rect.x + 23 +
+                        frontend_option_slider_position(
+                            state, *widget.option_slider, rect.width),
+                    rect.y);
+        if (widget.focused && assets.checkbox.size() >= 144U)
+            canvas.blit(assets.checkbox.first(144U), 12, 12, rect.x + 6,
+                        rect.y + 6);
+    }
+}
+
 void compose_course_selector(Canvas& canvas,
                              const FrontendComposeAssets& assets,
                              const FrontendNavigationState& state) {
@@ -417,6 +474,7 @@ void compose_vehicle_selector(Canvas& canvas,
     canvas.label(font, driver_name(state), {466, 52, 158, 27});
     const bool championship =
         state.screen == S::championship_car_selector ||
+        state.local_mode_session ||
         (state.vehicle_purchase_return == S::championship_menu &&
          !state.multiplayer_championship);
     if (championship) {
@@ -495,11 +553,15 @@ void compose_championship_menu(Canvas& canvas,
         {easy ? "Rank" : "Needed", easy ? "1/1. race" : "1800"},
         {"League", league_name(state)}}};
     constexpr std::array<int, 4U> row_y{107, 131, 154, 179};
-    for (std::size_t i = 0U; i < rows.size(); ++i) {
+    // After Versus or Fun only Credits is filled (observed); the "?" picture
+    // shown there is part of the background art.
+    const std::size_t shown = state.local_mode_session ? 1U : rows.size();
+    for (std::size_t i = 0U; i < shown; ++i) {
         canvas.label(font, rows[i].first, {67, row_y[i], 96, 18});
         canvas.label(font, rows[i].second, {168, row_y[i], 96, 18});
     }
-    canvas.blit(assets.course_preview, 256, 128, 332, 93);
+    if (!state.local_mode_session)
+        canvas.blit(assets.course_preview, 256, 128, 332, 93);
 }
 
 void garage_item(Canvas& canvas, const FrontendComposeAssets& assets,
@@ -678,6 +740,10 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
     case S::championship_options:
         compose_championship_options(canvas, assets);
         break;
+    case S::versus_options:
+    case S::fun_options:
+        compose_mode_options(canvas, assets, state, widgets);
+        break;
     case S::course_selector:
         compose_course_selector(canvas, assets, state);
         break;
@@ -747,7 +813,7 @@ void compose_frontend_modal(render::FrontendCanvas& canvas,
         break;
     case S::unsupported_mode_notice:  // Native-only boundary notice.
         render::draw_message_box(canvas, assets.widgets, font,
-                                 "Championship game backend unavailable", ok_focused);
+                                 "Game backend unavailable for this mode", ok_focused);
         break;
     default:
         break;

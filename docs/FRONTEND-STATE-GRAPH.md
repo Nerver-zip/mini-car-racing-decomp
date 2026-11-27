@@ -64,6 +64,13 @@ stateDiagram-v2
     SinglePlayerChampionshipCarSelector --> ChampionshipMenu: Buy selected car
 
     MultiplayerEntry --> SplitScreen: Ok with default local players and no network
+    SplitScreen --> VersusOptions: Versus-Mode, then Ok
+    SplitScreen --> FunModeOptions: Fun-Modes, then Ok
+    VersusOptions --> LocalModeCarSelector: Ok
+    FunModeOptions --> LocalModeCarSelector: Ok
+    VersusOptions --> MainMenu: Cancel, then Yes
+    FunModeOptions --> MainMenu: Cancel, then Yes
+    LocalModeCarSelector --> LocalModeGameMenu: Buy car
     SplitScreen --> MultiplayerChampionshipOptions: Championship, then Ok
     MultiplayerChampionshipOptions --> MultiplayerCarSelector: Medium, then Ok
     MultiplayerCarSelector --> ChampionshipMenu: Buy initial Micro
@@ -460,16 +467,40 @@ return destination, and retained-selection state remain open.
 ```mermaid
 stateDiagram-v2
     [*] --> MultiplayerEntry: from MainMenu / Multiplayer
-    MultiplayerEntry --> MultiplayerEntry: change any of four Local Players selectors
-    MultiplayerEntry --> NetworkChoiceUnknown: change Network Connection
-    MultiplayerEntry --> SplitScreen: Ok, Player plus three No Player and No network (English route observed)
-    MultiplayerEntry --> MultiplayerCancelUnknown: Cancel
+    MultiplayerEntry --> MultiplayerEntry: second Local Players selector, or Network Connection TCP/IP (English observed)
+    MultiplayerEntry --> OtherPlayerSelectorsUnknown: selectors 1, 3 and 4
+    MultiplayerEntry --> MultiplayerEntry: Ok with TCP/IP, no visible change (Wine DirectPlay)
+    MultiplayerEntry --> NetworkDialogsUnknown: TCP/IP address and sessions (static lead only)
+    MultiplayerEntry --> SplitScreen: Ok, No network (English observed, one or two local players)
+    MultiplayerEntry --> MainMenu: Cancel (observed after TCP/IP Ok)
 
-    SplitScreen --> SplitScreen: select Championship, Versus-Mode, or Fun-Modes
+    SplitScreen --> SplitScreen: Versus-Mode, Fun-Modes, or an occupied emblem (English observed)
     SplitScreen --> ChampionshipOptions: Ok, Championship selected (English route observed)
-    SplitScreen --> VersusModeUnknown: Ok, Versus-Mode selected
-    SplitScreen --> FunModesUnknown: Ok, Fun-Modes selected
-    SplitScreen --> MultiplayerEntryCancelUnknown: Cancel
+    SplitScreen --> VersusOptions: Ok, Versus-Mode selected (English observed)
+    SplitScreen --> FunModeOptions: Ok, Fun-Modes selected (English observed)
+    SplitScreen --> SplitScreenExitPrompt: Cancel (English observed)
+    SplitScreenExitPrompt --> SplitScreen: No (English observed)
+    SplitScreenExitPrompt --> SplitScreenExitYesUnknown: Yes
+
+    VersusOptions --> VersusOptions: Easy, Hard, Laps, Computer, Money (English observed)
+    VersusOptions --> OptionsExitPrompt: Cancel (English observed)
+    FunModeOptions --> FunModeOptions: game type, Score/Minutes, limit, Money (English observed)
+    FunModeOptions --> OptionsExitPrompt: Cancel (English observed)
+    OptionsExitPrompt --> VersusOptions: No, from Versus (English observed)
+    OptionsExitPrompt --> FunModeOptions: No, from Fun-Modes (English observed)
+    OptionsExitPrompt --> MainMenu: Yes (English observed from both)
+    VersusOptions --> LocalModeCarSelector: Ok (English observed)
+    FunModeOptions --> LocalModeCarSelector: Ok (English observed)
+    LocalModeCarSelector --> LocalModeCarSelectorOtherUnknown: arrows or Cancel
+    LocalModeCarSelector --> LocalModeGameMenu: Buy car (English observed)
+    LocalModeGameMenu --> LocalModeCarSelector: Start, first of two players, opens player 2 selector (Versus observed)
+    LocalModeGameMenu --> LocalModeRaceUnknown: Start, only or last player
+    LocalModeGameMenu --> LocalModeGameOptions: Options (English observed)
+    LocalModeGameMenu --> LocalModeExitPrompt: Quit (English observed)
+    LocalModeExitPrompt --> LocalModeGameMenu: No (English observed)
+    LocalModeExitPrompt --> LocalModeExitYesUnknown: Yes
+    LocalModeGameMenu --> LocalModeMenuOtherUnknown: Upgrade, Select car, Controls
+    LocalModeGameOptions --> LocalModeGameOptionsUnknown: any control
 
     ChampionshipOptions --> MultiplayerVehicleSelector: Ok, Medium selected (English route observed in Multiplayer path)
     ChampionshipOptions --> EasyChampionshipUnknown: Ok, Easy selected in Multiplayer context
@@ -519,6 +550,22 @@ stateDiagram-v2
     OverallRating --> ChampionshipMenu: Ok; same-process return after canceled Championship race (English route observed)
 ```
 
+Versus, Fun-Mode, network-selection and two-player routes, their edge table
+and the unreached network dialogs are recorded in
+[multiplayer routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md).
+
+Native notes: `versus_options` and `fun_options` follow the edges above, and
+both exit boxes (split screen and options) lead to Main on Yes; for split screen
+that destination is a native choice, not an observation. Only one local player
+is modelled, so there is no second-player selector or second car turn, and
+Computer defaults to 7. The network combo is drawn but is not a control, so the
+TCP/IP no-op is not reproduced. In the car selector after these screens only
+Buy of the Micro works; arrows and Cancel stay unresolved. In the game menu
+Options and Quit work, Upgrade, Select car and Controls stay unresolved, and
+Start shows the existing unsupported notice (its text still says
+"Championship"). No Versus or Fun race exists. Keyboard slider input is not
+implemented, and the sliders add no release sound.
+
 The sampled Multiplayer panel has four local-player selectors, `Network
 Connection` set to `No network`, `Cancel`, and `Ok`. Its default `Ok` opens
 `Multiplayer Splitscreen`, where `Championship` is selected alongside
@@ -553,8 +600,8 @@ opens `Configuration for Player`; its Cancel returns to `Gamemenü`. `Select
 car` opens `Choose your car` with Old car 0, 1500 money, and the 10000 car
 selected; its Buy car control is disabled, and Cancel returns to `Gamemenü`.
 The chooser's arrow and purchase routes, Controls `Ok` and binding edits,
-game-menu option effects, other Championship difficulties, and the Versus/Fun
-modes remain unresolved. The Championship result and rating panels were
+game-menu option effects, other Championship difficulties, and Versus/Fun
+races remain unresolved. The Championship result and rating panels were
 observed after cancellation; normal Championship completion was not.
 
 ## Route coverage rules

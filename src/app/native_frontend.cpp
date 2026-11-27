@@ -61,6 +61,7 @@ struct UiControl {
     std::optional<FrontendAction> selection_action;
     std::optional<std::size_t> binding_index;
     FrontendWidgetKind kind{FrontendWidgetKind::button};
+    std::optional<FrontendSlider> slider{};
 };
 
 [[nodiscard]] std::string_view screen_name(FrontendScreen screen) noexcept {
@@ -80,7 +81,8 @@ struct UiControl {
     MCR_FRONTEND_SCREEN(championship_race); MCR_FRONTEND_SCREEN(championship_pause);
     MCR_FRONTEND_SCREEN(race_results); MCR_FRONTEND_SCREEN(overall_rating);
     MCR_FRONTEND_SCREEN(unsupported_mode_notice); MCR_FRONTEND_SCREEN(time_trial_race);
-    MCR_FRONTEND_SCREEN(time_trial_pause);
+    MCR_FRONTEND_SCREEN(time_trial_pause); MCR_FRONTEND_SCREEN(versus_options);
+    MCR_FRONTEND_SCREEN(fun_options);
 #undef MCR_FRONTEND_SCREEN
     }
     return "unknown";
@@ -371,10 +373,47 @@ load_main_menu_image(const std::filesystem::path& path) {
     } else if (state.screen == S::split_screen) {
         add("Championship", 7, 400, 199, 24, A::unresolved_control, K::radio,
             true, A::select_championship_mode);
-        add("Versus-Mode", 220, 400, 199, 24, A::unresolved_control, K::radio);
-        add("Fun-Modes", 435, 400, 199, 24, A::unresolved_control, K::radio);
+        add("Versus-Mode", 220, 400, 199, 24, A::unresolved_control, K::radio,
+            true, A::select_versus_mode);
+        add("Fun-Modes", 435, 400, 199, 24, A::unresolved_control, K::radio,
+            true, A::select_fun_mode);
         add("Ok", 388, 437, 112, 24, A::confirm_split_screen);
         add("Cancel", 512, 437, 112, 24, A::close_panel);
+    } else if (state.screen == S::versus_options ||
+               state.screen == S::fun_options) {
+        // Templates 0x7E and 0x79.
+        const auto radio = [&](const char* label, int x, int y, int width,
+                               int height, A selection) {
+            add(label, x, y, width, height, A::unresolved_control, K::radio,
+                true, selection);
+        };
+        const auto slider = [&](int x, int y, FrontendSlider id) {
+            add("", x, y, 148, 20, A::option_slider, K::slider);
+            controls.back().slider = id;
+        };
+        const bool versus = state.screen == S::versus_options;
+        if (versus) {
+            radio("Easy", 258, 89, 124, 22, A::select_championship_easy);
+            radio("Medium", 258, 118, 124, 22, A::select_championship_medium);
+            radio("Hard", 258, 150, 124, 22, A::select_championship_hard);
+            slider(362, 191, FrontendSlider::versus_laps);
+            slider(362, 224, FrontendSlider::versus_computer);
+            slider(362, 257, FrontendSlider::versus_money);
+        } else {
+            radio("Deathmatch", 200, 86, 240, 23, A::select_fun_deathmatch);
+            radio("Capture the Flag!", 200, 116, 240, 23,
+                  A::select_fun_capture_flag);
+            radio("Keep the Flag!", 200, 146, 240, 23,
+                  A::select_fun_keep_flag);
+            radio("Score", 141, 183, 117, 22, A::select_fun_score_limit);
+            radio("Minutes", 141, 214, 117, 22, A::select_fun_time_limit);
+            slider(429, 202, FrontendSlider::fun_limit);
+            slider(429, 249, FrontendSlider::fun_money);
+        }
+        add("Ok", versus ? 184 : 183, versus ? 289 : 287, 125, 31,
+            A::confirm_mode_options);
+        add("Cancel", versus ? 332 : 331, versus ? 289 : 287, 125, 31,
+            A::close_panel);
     } else if (state.screen == S::driver_name_editor) {
         add("Cancel", 7, 367, 150, 25, A::cancel_driver_name);
         add("Done!", 7, 401, 150, 25, A::save_driver_name);
@@ -459,6 +498,8 @@ load_main_menu_image(const std::filesystem::path& path) {
         break;
     case S::multiplayer_entry: wanted = A::confirm_multiplayer_entry; break;
     case S::split_screen: wanted = A::confirm_split_screen; break;
+    case S::versus_options:
+    case S::fun_options: wanted = A::confirm_mode_options; break;
     case S::single_player_setup:
         wanted = A::confirm_single_player_setup;
         break;
@@ -559,6 +600,8 @@ load_main_menu_image(const std::filesystem::path& path) {
     case FrontendScreen::options:
     case FrontendScreen::championship_options_menu:
     case FrontendScreen::championship_options:
+    case FrontendScreen::versus_options:
+    case FrontendScreen::fun_options:
         return 3U;
     case FrontendScreen::multiplayer_entry: return 4U;
     case FrontendScreen::single_player_setup: return 5U;
@@ -628,7 +671,30 @@ load_main_menu_image(const std::filesystem::path& path) {
                 action == FrontendAction::select_championship_hard);
     }
     if (state.screen == FrontendScreen::split_screen) {
-        return action == FrontendAction::select_championship_mode;
+        return action == (state.split_screen_mode == SplitScreenMode::versus
+                              ? FrontendAction::select_versus_mode
+                          : state.split_screen_mode == SplitScreenMode::fun
+                              ? FrontendAction::select_fun_mode
+                              : FrontendAction::select_championship_mode);
+    }
+    if (state.screen == FrontendScreen::versus_options) {
+        return (state.versus_difficulty == ChampionshipDifficulty::easy &&
+                action == FrontendAction::select_championship_easy) ||
+               (state.versus_difficulty == ChampionshipDifficulty::medium &&
+                action == FrontendAction::select_championship_medium) ||
+               (state.versus_difficulty == ChampionshipDifficulty::hard &&
+                action == FrontendAction::select_championship_hard);
+    }
+    if (state.screen == FrontendScreen::fun_options) {
+        return (state.fun_game == FunGameType::deathmatch &&
+                action == FrontendAction::select_fun_deathmatch) ||
+               (state.fun_game == FunGameType::capture_the_flag &&
+                action == FrontendAction::select_fun_capture_flag) ||
+               (state.fun_game == FunGameType::keep_the_flag &&
+                action == FrontendAction::select_fun_keep_flag) ||
+               action == (state.fun_time_limit
+                              ? FrontendAction::select_fun_time_limit
+                              : FrontendAction::select_fun_score_limit);
     }
     if (state.screen == FrontendScreen::championship_garage) {
         // Buy is shown pressed unless the Sell mode is active.
@@ -808,7 +874,8 @@ struct FrontendArt {
                            control.kind,
                            static_cast<int>(i) == focused,
                            control.enabled,
-                           control_is_selected(state, control)});
+                           control_is_selected(state, control),
+                           control.slider});
     }
     return widgets;
 }
@@ -1208,6 +1275,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         std::optional<std::pair<FrontendScreen, bool>> last_view;
         bool text_input_active = false;
         bool volume_dragging = false;
+        // Versus/Fun slider held by the pointer.
+        std::optional<UiControl> dragged_slider;
         std::unique_ptr<NativeVehiclePreview> vehicle_preview;
         std::vector<std::uint8_t> vehicle_pixels;
         // Screens are composed in software from template widgets.
@@ -1254,6 +1323,15 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         const auto activate_control = [&](const UiControl& control,
                                           std::optional<float> pointer_x) {
             if (!control.enabled) return;
+            if (control.slider) {
+                if (pointer_x) {
+                    (void)set_frontend_option_slider(
+                        state, *control.slider,
+                        static_cast<int>(*pointer_x - control.bounds.x),
+                        static_cast<int>(control.bounds.w));
+                }
+                return;
+            }
             if (control.action == FrontendAction::options_volume_set) {
                 if (pointer_x) {
                     const float relative = std::clamp(
@@ -1615,6 +1693,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
                 (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
                 const auto controls = controls_for(state);
+                if (dragged_slider) {
+                    activate_control(*dragged_slider, event.motion.x);
+                    redraw = true;
+                }
                 if (volume_dragging) {
                     const auto slider = std::find_if(
                         controls.begin(), controls.end(), [](const UiControl& control) {
@@ -1680,6 +1762,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     if (control.action == FrontendAction::options_volume_set) {
                         volume_dragging = true;
                     }
+                    if (control.slider) dragged_slider = control;
                     activate_control(control, event.button.x);
                     redraw = true;
                     break;
@@ -1688,6 +1771,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                        event.button.button == SDL_BUTTON_LEFT) {
                 if (volume_dragging) play_sound(volume_sound);
                 volume_dragging = false;
+                dragged_slider.reset();
             }
             if (redraw) draw();
             else if (pointer_moved) present_with_pointer(std::nullopt);

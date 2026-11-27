@@ -1,0 +1,212 @@
+{
+  "name": "frontend-parity-versus-fun",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 154,
+      "expect": "multiplayer_entry",
+      "capture": "multiplayer"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 400,
+      "expect": "split_screen",
+      "capture": "split"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 412,
+      "expect": "split_screen",
+      "capture": "split_versus"
+    },
+    {
+      "action": "click",
+      "x": 444,
+      "y": 449,
+      "expect": "versus_options",
+      "capture": "versus_options"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 100,
+      "expect": "versus_options",
+      "capture": "versus_easy"
+    },
+    {
+      "action": "click",
+      "x": 486,
+      "y": 201,
+      "expect": "versus_options",
+      "capture": "versus_laps_high"
+    },
+    {
+      "action": "click",
+      "x": 386,
+      "y": 234,
+      "expect": "versus_options",
+      "capture": "versus_computer_low"
+    },
+    {
+      "action": "click",
+      "x": 486,
+      "y": 267,
+      "expect": "versus_options",
+      "capture": "versus_money_high"
+    },
+    {
+      "action": "click",
+      "x": 394,
+      "y": 300,
+      "expect": "exit_confirmation",
+      "capture": "versus_exit"
+    },
+    {
+      "action": "click",
+      "x": 404,
+      "y": 300,
+      "expect": "versus_options",
+      "capture": "versus_kept"
+    },
+    {
+      "action": "click",
+      "x": 231,
+      "y": 300,
+      "expect": "vehicle_selector",
+      "capture": "versus_car"
+    },
+    {
+      "action": "click",
+      "x": 439,
+      "y": 432,
+      "expect": "championship_menu",
+      "capture": "versus_gamemenu"
+    },
+    {
+      "action": "click",
+      "x": 55,
+      "y": 440,
+      "expect": "unsupported_mode_notice",
+      "capture": "versus_unsupported"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 293,
+      "expect": "championship_menu",
+      "capture": "versus_after_notice"
+    },
+    {
+      "action": "click",
+      "x": 604,
+      "y": 444,
+      "expect": "exit_confirmation",
+      "capture": "gamemenu_exit"
+    },
+    {
+      "action": "click",
+      "x": 404,
+      "y": 300,
+      "expect": "championship_menu",
+      "capture": "gamemenu_kept"
+    },
+    {
+      "action": "click",
+      "x": 604,
+      "y": 444,
+      "expect": "exit_confirmation",
+      "capture": "gamemenu_exit_again"
+    },
+    {
+      "action": "click",
+      "x": 231,
+      "y": 300,
+      "expect": "main_menu",
+      "capture": "main_again"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 154,
+      "expect": "multiplayer_entry",
+      "capture": "multiplayer_fun"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 400,
+      "expect": "split_screen",
+      "capture": "split_again"
+    },
+    {
+      "action": "click",
+      "x": 531,
+      "y": 412,
+      "expect": "split_screen",
+      "capture": "split_fun"
+    },
+    {
+      "action": "click",
+      "x": 444,
+      "y": 449,
+      "expect": "fun_options",
+      "capture": "fun_options"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 157,
+      "expect": "fun_options",
+      "capture": "fun_keep"
+    },
+    {
+      "action": "click",
+      "x": 199,
+      "y": 225,
+      "expect": "fun_options",
+      "capture": "fun_minutes"
+    },
+    {
+      "action": "click",
+      "x": 555,
+      "y": 212,
+      "expect": "fun_options",
+      "capture": "fun_limit_high"
+    },
+    {
+      "action": "click",
+      "x": 555,
+      "y": 259,
+      "expect": "fun_options",
+      "capture": "fun_money_high"
+    },
+    {
+      "action": "click",
+      "x": 393,
+      "y": 302,
+      "expect": "exit_confirmation",
+      "capture": "fun_exit"
+    },
+    {
+      "action": "click",
+      "x": 231,
+      "y": 300,
+      "expect": "main_menu",
+      "capture": "main_from_fun"
+    }
+  ],
+  "expected_final_state": "main_menu",
+  "cleanup": "terminate native process and private Xvfb session"
+}

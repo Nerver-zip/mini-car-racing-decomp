@@ -46,7 +46,7 @@ all rules are observations unless a routine is named).
 | 57x31 button | DAT 120 (pressed 121). Focused: caption +1,+1 with a 1-pixel shadow. |
 | Garage tab | DAT 122 (selected 123), unstretched; focused as above. |
 | Text field / combo | DAT 115, text at (+24,+4) without shadow; combo arrow DAT 119 keyed on black at (+5,+5). |
-| Slider | DAT 116 track, DAT 117 handle at `x + 23 + (w - 48) * v / 255`. |
+| Slider | DAT 116 track (25 rows even in a 20-pixel control), DAT 117 handle at `x + 23 + offset`; offset is `(w - 48) * v / max` (max 255 for volume). |
 | Driver list | Frame, 16-pixel rows from `top + 5`, highlight `0xA000`, separators `0x4208`, text at `x + 12`. |
 | Equipment icons | 16x16 `AR` frames DAT 230/231/232; weapon order bytes `4,0,3,2,8,6,5,1,7`; unavailable cells shifted `>> 3`. |
 | Car gauges | `FUN_00440080` (`0x40080`): filled width `value / max * w + 0.5`; red-yellow-green by `(value - min) / (max - min)`. |
@@ -71,10 +71,10 @@ implemented.
 | `0x73` | 640x480 | Split screen | `split_screen` | matched (default state) |
 | `0x74` | 640x480 | Car upgrade / garage | `championship_garage` | partial (Micro only; upgrades, swap, hover animation) |
 | `0x78` | 640x480 | Car purchase / selector | `vehicle_selector`, `championship_car_selector` | matched except the 3D preview |
-| `0x79` | 640x480 | Fun-mode options | none | none |
+| `0x79` | 640x480 | Fun-mode options | `fun_options` | matched (chat controls hidden locally) |
 | `0x7A` | 640x480 | Course select | `course_selector` | matched |
 | `0x7C` | 640x480 | Race results | `race_results` | partial (title and Ok; unreachable) |
-| `0x7E` | 640x480 | Versus options | none | none |
+| `0x7E` | 640x480 | Versus options | `versus_options` | matched (one local player; chat controls hidden locally) |
 | `0x80` | 640x480 | Network sessions | none | none |
 | `0x82` | 640x480 | Network lobby | none | none |
 | `0x85` | 472x382 | In-race network panel | none | none |

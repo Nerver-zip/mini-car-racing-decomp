@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -74,6 +75,8 @@ struct FrontendWidget {
     bool focused{};
     bool enabled{true};
     bool selected{};
+    // Set for the Versus/Fun sliders; the Options volume slider has none.
+    std::optional<FrontendSlider> option_slider{};
 };
 
 // Composes a non-modal screen. Modal states are composed by composing the
