@@ -1006,6 +1006,8 @@ enum class IntroPlaybackResult { completed, skipped, quit };
 
 [[nodiscard]] FrontendAction escape_action(FrontendScreen screen) noexcept {
     switch (screen) {
+    // Escape on the main menu ends the game without a box (observed).
+    case FrontendScreen::main_menu: return FrontendAction::quit_main_menu;
     case FrontendScreen::driver_picker: return FrontendAction::cancel_driver_picker;
     case FrontendScreen::single_player_setup:
         return FrontendAction::cancel_single_player_setup;
@@ -1100,8 +1102,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     }
     // English-reference hooks identify raw PCM resources 192 (focus) and 193
     // (activate). Keep decoded clips alive for every voice using them.
-    const auto hover_sound = load_frontend_sound(dat_path, 192U);
-    const auto activate_sound = load_frontend_sound(dat_path, 193U);
+    const auto focus_sound = load_frontend_sound(dat_path, 192U);
+    const auto slide_sound = load_frontend_sound(dat_path, 193U);
+    const auto volume_sound = load_frontend_sound(dat_path, 194U);
     const auto intro_media = load_dat_resource(dat_path, 358U,
                                                128U * 1024U * 1024U);
     const auto parsed_intro = formats::parse_msd_container(intro_media);
@@ -1190,6 +1193,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         bool quit_process = false;
         int focused = -1;
         int underlying_focus = -1;
+        // Control under the last pointer movement; it keeps the focus when the
+        // pointer leaves, so returning to it is silent.
+        int hovered = -1;
         std::optional<std::pair<FrontendScreen, bool>> last_view;
         bool text_input_active = false;
         bool volume_dragging = false;
@@ -1218,6 +1224,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         const bool capture_sequence = capture_sequence_env != nullptr &&
                                       *capture_sequence_env != '\0';
         const auto play_sound = [&](const audio::AudioClip& clip) {
+            // QA: one resource ID per request.
+            if (const char* log = std::getenv("MCR_FRONTEND_SOUND_LOG")) {
+                const int id = &clip == &focus_sound   ? 192
+                               : &clip == &slide_sound ? 193
+                                                       : 194;
+                std::ofstream(log, std::ios::app) << id << '\n';
+            }
             if (audio_backend && audio_backend->available()) {
                 (void)audio_backend->play(
                     clip, audio::AudioMixer::Parameters{
@@ -1270,10 +1283,11 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     }
                 }
             }
-            if (transition.status == FrontendTransitionStatus::selection_updated ||
-                (transition.status == FrontendTransitionStatus::transitioned &&
-                 !is_frontend_cancel_action(control.action))) {
-                play_sound(activate_sound);
+            if (transition.status == FrontendTransitionStatus::transitioned &&
+                frontend_panel_slides_in(control.selection_action.value_or(
+                                             control.action),
+                                         transition.from, transition.to)) {
+                play_sound(slide_sound);
             }
         };
         auto draw = [&] {
@@ -1293,6 +1307,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     preview_epoch = std::chrono::steady_clock::now();
                 }
                 last_view = view;
+                hovered = -1;
                 persist();
             }
             const auto visible = is_modal(state) ? underlying_state(state)
@@ -1414,6 +1429,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 state.sound_volume, intro_capture, intro_capture_sequence,
                 capture_sequence_index);
             intro_pending = false;
+            if (result != IntroPlaybackResult::quit) play_sound(slide_sound);
             if (result == IntroPlaybackResult::quit) {
                 window_open = false;
                 running = false;
@@ -1466,11 +1482,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 redraw = true;
             } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
                 const auto controls = controls_for(state);
+                // Every key press sounds, whether or not focus moves.
+                if (!frontend_screen_is_silent(state.screen))
+                    play_sound(focus_sound);
                 if (state.binding_capture_index < state.driver_bindings.size()) {
                     state.driver_bindings[state.binding_capture_index] =
                         static_cast<std::uint16_t>(event.key.scancode);
                     state.binding_capture_index = 0xffU;
-                    play_sound(activate_sound);
                     redraw = true;
                 } else if ((state.screen == FrontendScreen::driver_name_editor ||
                             state.screen == FrontendScreen::first_run_name_editor) &&
@@ -1486,11 +1504,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     redraw = true;
                 } else if (event.key.key == SDLK_UP && !controls.empty()) {
                     focused = next_enabled_control(controls, focused, -1);
-                    if (focused >= 0) play_sound(hover_sound);
                     redraw = true;
                 } else if (event.key.key == SDLK_DOWN && !controls.empty()) {
                     focused = next_enabled_control(controls, focused, 1);
-                    if (focused >= 0) play_sound(hover_sound);
                     redraw = true;
                 } else if ((event.key.key == SDLK_LEFT ||
                             event.key.key == SDLK_RIGHT) &&
@@ -1502,7 +1518,6 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         state, event.key.key == SDLK_LEFT
                                    ? FrontendAction::options_volume_lower
                                    : FrontendAction::options_volume_raise);
-                    play_sound(hover_sound);
                     redraw = true;
                 } else if ((event.key.key == SDLK_RETURN ||
                             event.key.key == SDLK_KP_ENTER ||
@@ -1544,12 +1559,27 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         event.motion.y >= control.bounds.y + control.bounds.h) {
                         continue;
                     }
-                    if (focused != static_cast<int>(i) &&
-                        !is_list_row(state, control)) {
-                        focused = static_cast<int>(i);
-                        play_sound(hover_sound);
-                        redraw = true;
+                    if (focused != static_cast<int>(i)) {
+                        // A list counts as one control: moving between its
+                        // rows is silent, and rows do not take the focus.
+                        const bool row = is_list_row(state, control);
+                        const bool from_row =
+                            hovered >= 0 &&
+                            static_cast<std::size_t>(hovered) <
+                                controls.size() &&
+                            is_list_row(
+                                state,
+                                controls[static_cast<std::size_t>(hovered)]);
+                        if (!frontend_screen_is_silent(state.screen) &&
+                            hovered != static_cast<int>(i) &&
+                            !(row && from_row))
+                            play_sound(focus_sound);
+                        if (!row) {
+                            focused = static_cast<int>(i);
+                            redraw = true;
+                        }
                     }
+                    hovered = static_cast<int>(i);
                     break;
                 }
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
@@ -1576,6 +1606,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 }
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
                        event.button.button == SDL_BUTTON_LEFT) {
+                if (volume_dragging) play_sound(volume_sound);
                 volume_dragging = false;
             }
             if (redraw) draw();

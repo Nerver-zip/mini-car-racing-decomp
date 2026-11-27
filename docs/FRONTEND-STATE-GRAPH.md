@@ -123,7 +123,7 @@ stateDiagram-v2
     NativeRaceWindow2 --> NativePause2: Escape
     NativePause2 --> NativeFrontend: Cancel race; frontend resumes in same PID
     note right of NativeEnglishIntro
-        Video is DAT 358; menu focus and activation use DAT 192 and 193.
+        Video is DAT 358; menu focus uses DAT 192; panel slide-in uses DAT 193.
         Native intro canvas: 320x168 centered in a 640x480 window.
     end note
 ```
@@ -139,10 +139,10 @@ second launch with local assets, after exercising the intro key-skip route.
 Use `--natural-intro-only` to wait for the entire video/audio stream and verify
 that it reaches Main without input. The MSD asset test decodes all 3,650 entry-
 358 frames. These checks do not establish original/native pixel, timing, or
-audible parity. The native frontend plays DAT resource 192 on the observed
-pointer-focus path and resource 193 on the observed activation path; original
-English queue evidence and current limitations are in the
-[investigation note](../analysis/evidence/FRONTEND-INVESTIGATION.md).
+audible parity. The native frontend plays DAT 192 on focus changes and key
+presses, 193 when a left-hand panel opens and 194 after the volume slider;
+original queue evidence and limitations are in the
+[audio note](../analysis/evidence/FRONTEND-AUDIO.md).
 
 ## Route index
 

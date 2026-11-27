@@ -255,6 +255,16 @@ struct FrontendTransitionResult {
     FrontendEffect effect{FrontendEffect::none};
 };
 
+// Menu sounds, observed from the original's queue requests
+// (analysis/evidence/FRONTEND-AUDIO.md). ID 193 is the slide-in of a left-hand
+// panel, not a button click: it plays when a panel opens, never when one closes
+// and reveals its parent.
+[[nodiscard]] bool frontend_panel_slides_in(FrontendAction action,
+                                            FrontendScreen from,
+                                            FrontendScreen to) noexcept;
+// The Yes/No boxes request no sounds at all.
+[[nodiscard]] bool frontend_screen_is_silent(FrontendScreen screen) noexcept;
+
 // Apply an observed action to the portable frontend state. `unresolved` is for
 // a control whose original destination is not known (including the
 // objective's separate Pause Quit action).

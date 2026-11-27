@@ -93,6 +93,7 @@ def main():
         env["MCR_QA_INPUT_SCRIPT"] = str(script)
     env["MCR_FRONTEND_CAPTURE_SEQUENCE"] = str(out)
     env["MCR_FRONTEND_STATE_LOG"] = str(out / "states.txt")
+    env["MCR_FRONTEND_SOUND_LOG"] = str(out / "sounds.txt")
     metadata = {"scenario": scenario, "native_executable_sha256": sha256(args.exe),
                 "dat_sha256": sha256(args.dat), "font8_sha256": sha256(args.font8),
                 "capture_size": [640, 480], "backend": "isolated Xvfb",
@@ -145,6 +146,12 @@ def main():
                     action_log.flush()
             if scenario["steps"][-1]["expect"] != scenario["expected_final_state"]:
                 raise RuntimeError("final checkpoint disagrees with scenario final state")
+            if "expected_sounds" in scenario:
+                log = out / "sounds.txt"
+                heard = ([int(line) for line in log.read_text().split()]
+                         if log.exists() else [])
+                if heard != scenario["expected_sounds"]:
+                    raise RuntimeError(f"menu sound requests differ: {heard}")
             print("PASS:", scenario["name"], "captures:", out)
         finally:
             if process.poll() is None:

@@ -510,6 +510,32 @@ void test_driver_selection_and_first_run_recovery() {
 
 }  // namespace
 
+void test_menu_sound_rules() {
+    using mcr::app::FrontendAction;
+    using mcr::app::FrontendScreen;
+    using mcr::app::frontend_panel_slides_in;
+    const auto slides = [](FrontendAction action, FrontendScreen from,
+                           FrontendScreen to) {
+        return frontend_panel_slides_in(action, from, to);
+    };
+    if (!slides(FrontendAction::open_drivers, FrontendScreen::main_menu,
+                FrontendScreen::drivers) ||
+        !slides(FrontendAction::save_driver_name,
+                FrontendScreen::driver_name_editor,
+                FrontendScreen::driver_configuration) ||
+        // Closing a panel and appearing screens outside the list are silent.
+        slides(FrontendAction::close_panel, FrontendScreen::drivers,
+               FrontendScreen::main_menu) ||
+        slides(FrontendAction::open_about, FrontendScreen::main_menu,
+               FrontendScreen::about) ||
+        !mcr::app::frontend_screen_is_silent(
+            FrontendScreen::exit_confirmation) ||
+        mcr::app::frontend_screen_is_silent(FrontendScreen::main_menu)) {
+        ++g_failures;
+        std::cerr << "menu sound rules\n";
+    }
+}
+
 int main() {
     test_main_menu_routes();
     test_observed_single_player_time_trial_entry();
@@ -537,6 +563,7 @@ int main() {
     test_game_menu_car_selector_keeps_unobserved_controls_explicit();
     test_time_trial_vehicle_selector_only_confirms_observed_micro();
     test_new_championship_selector_tracks_observed_purchase_summary();
+    test_menu_sound_rules();
     if (g_failures != 0) {
         std::cerr << g_failures << " frontend navigation checks failed\n";
         return EXIT_FAILURE;

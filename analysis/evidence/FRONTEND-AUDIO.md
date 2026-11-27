@@ -40,7 +40,8 @@ Rainer Nickel` is therefore **inferred** to refer to video soundtracks.
   (`0x4502cd`, `0x45047f`) and DAT 359 (`0x41a18b`, `0x41a1cc`). Channel `Play`
   calls at `0x4432af`, `0x443383`, `0x44347a`, `0x44380a` take the loop flag of
   the channel's record.
-- Other frontend one-shots: 193 button activation (`0x4473f5`), 192 focus
+- Other frontend one-shots: 193 when a left-panel dialog appears (`0x4473f5`;
+  not a button-activation sound, see "Per-interaction menu sounds"), 192 focus
   (`0x447a0a`), 194 after the Options volume slider (control 1071,
   `0x436e3f`), 194/195 in other widgets (`0x449755`, `0x44b2f1`..`0x44b8d6`),
   and 196/197 (about 7.4 and 7.7 s, non-looping) from the open method of two
@@ -55,9 +56,9 @@ Rainer Nickel` is therefore **inferred** to refer to video soundtracks.
 - The finish box (template 209, `0x4226a9`) uses the same vtable
   (`0x42269a`).
 - In that vtable, slot `+0x1c` is `jmp 0x4298a0` (`0x403060`) instead of the
-  sounding activation `0x447390`, and slot `+0xb0` returns true without doing
+  sounding appearance routine `0x447390`, and slot `+0xb0` returns true without doing
   anything (`0x403080`) instead of the focus sound `0x4479f0`. So these boxes
-  request no focus or activation sound, and no queue call was found on their
+  request no focus or appearance sound, and no queue call was found on their
   open path.
 - Before the pause box, `0x41f970` calls `FUN_004436b0`, which stops every
   playing channel and marks it; `FUN_00443720` is called on the exits
@@ -73,7 +74,7 @@ window is below -70 dBFS; the long intervals below are exact digital zero.
 
 | Run | Context | Observation |
 | --- | --- | --- |
-| `20261127T155447Z-1229314` | intro, then idle main menu | Intro audio runs until a click skips it (ID 193). After that click's sound, the main menu is silent for about 65 s to the end of the capture, including one click on empty background. |
+| `20261127T155447Z-1229314` | intro, then idle main menu | Intro audio runs until a click skips it; ID 193 follows as the main menu appears. After that sound, the main menu is silent for about 65 s to the end of the capture, including one click on empty background. |
 | `20261126T191649Z-372316` (earlier `english.raw`) | Options, then main menu | Silent for 22 s on Options and 47 s on the main menu after `Cancel`. |
 | `20261127T154951Z-1225336` | driver picker, setup, vehicle and course selectors | Silent between the 192/193 blips; gaps up to about 11 s. |
 | same | race, then Escape | Countdown 360/361 queued and race audio present. Output drops to zero when `Pause` opens. |
@@ -93,6 +94,116 @@ playing; it was not attributed to a DAT resource.
 
 In the pause box only `Cancel race` was clicked, and in the finish box only
 `No`. Silence of `Start again`, `Ok` and `Yes` rests on the shared vtable.
+
+## Per-interaction menu sounds
+
+### Rule
+
+- **193** is the slide-in sound of a left-panel dialog. It is queued once when
+  such a dialog appears, never by a button as such. Templates: `0xC9` main
+  menu, `0xD4` driver picker, `0x69` Drivers, `0xDB` Options, `0x67`
+  multiplayer entry, `0xD6` driver name, `0xCF` Controls (observed); `0x6B`
+  TCP/IP and `0x80` sessions (static, unverified at run time).
+- It also plays when such a dialog opens as a child of another (name editor,
+  Controls). Closing it (Cancel, OK/Done, Escape) is silent, and so is the
+  parent that becomes visible again. Opening the same child again plays it again.
+- All other observed screens appear silently: About `0xDE`, setup `0x8C`,
+  vehicle `0x78`, course `0x7A`, Yes/No `0xD1`.
+- **192** is queued when pointer motion reaches an enabled, non-static control
+  other than the dialog's current focus. List and slider are single controls.
+  Leaving a control keeps the focus, so returning to it is silent; so is moving
+  onto a default-focused button (picker `Ok`).
+- **192** is also queued on key-down (Up, Down, Left, Right, Tab, Space, Enter,
+  Escape and a letter were observed), whether or not the focus moves. Enter then
+  activates on key-up, so opening a panel with it gives 192 followed by 193.
+  Static: this needs a focused control (`0x427356`..`0x427393`).
+- Mouse clicks queue nothing of their own. The Options volume slider queues
+  **194**. Yes/No boxes are silent for hover and click.
+
+### Static basis
+
+`0x447390` (slot `+0x1c`) is called at the start of the dialog run routine
+(`0x427171`) and by `0x427220` (`0x42724d`), so it is an appearance routine,
+not a close routine. It queues 193 only if field `+0x16ac` is nonzero.
+`0x4294b0` sets that field; its nine callers are the initializers that load
+templates `0xCF`, `0xC9`, `0x67`, `0xDB`, `0xD6`, `0x69`, `0x80`, `0xD4` and
+`0x6B` (the template id is pushed to slot `+0x24` just before the call).
+
+### Table
+
+"Static" rows were not exercised. Where a click moved the pointer onto a new
+control, its 192 preceded the click and is counted as motion, not as the click.
+
+| Screen (template) | Interaction | IDs queued | Basis |
+| --- | --- | --- | --- |
+| Intro video | click to skip (main menu appears) | 193 | observed |
+| Main `0xC9` | click Single Player / Multiplayer / Drivers / Options | 193 (child appears) | observed |
+| Main `0xC9` | click About; click Quit (game exits, no box) | none | observed |
+| Main `0xC9` | pointer onto a button / within / off / back | 192 / none / none / none | observed |
+| Main `0xC9` | Up, Down, Left, Right, Tab, letter, Escape (Escape exits) | 192 | observed |
+| Main `0xC9` | Enter on Single Player or Options | 192, then 193 | observed |
+| Main `0xC9` | Enter on About | 192 | observed |
+| About `0xDE` | open; `Ok` click | none | observed |
+| About `0xDE` | Escape (screen stayed) | 192 | observed |
+| Picker `0xD4` | row click; `Cancel` click; `Ok` ("Go for it") click | none | observed |
+| Picker `0xD4` | pointer onto list or `Cancel`; onto default `Ok` | 192; none | observed |
+| Picker `0xD4` | Up, Down; Escape (back to main) | 192 | observed |
+| Setup `0x8C` | game-type radio, `Ok`, `Cancel` clicks | none | observed |
+| Setup `0x8C` | pointer onto enabled control; disabled Load Championship | 192; none | observed |
+| Setup `0x8C` | player skin button | not exercised | unverified |
+| Vehicle `0x78` | `<`, `>`, Buy, Cancel clicks | none | observed |
+| Vehicle `0x78` | pointer onto `<`, `>`, Buy | 192 (once per change of focus) | observed |
+| Course `0x7A` | `<<`, `<`, `>`, `>>`, `Cancel` clicks | none | observed |
+| Course `0x7A` | `Ok` (race start) | none | observed (run `20261127T154951Z-1225336`) |
+| Options `0xDB` | open (also second time) | 193 | observed |
+| Options `0xDB` | radio, checkbox, `Cancel`, `Done` clicks | none | observed |
+| Options `0xDB` | slider click | 194 | observed |
+| Options `0xDB` | pointer onto radio / checkbox / slider / button; within slider; static text | 192; none; none | observed |
+| Options `0xDB` | Down, Space; Escape (back to main) | 192 | observed |
+| Multiplayer `0x67` | open; `Cancel` click | 193; none | observed |
+| Drivers `0x69` | open; row click; `Done` click | 193; none; none | observed |
+| Drivers `0x69` | pointer onto list; another row; off and back | 192; none; none | observed |
+| Drivers `0x69` | New Driver; Controls | 193 (child appears) | observed |
+| Drivers `0x69` | Delete (box appears) | none | observed |
+| Name `0xD6` | `Cancel` click | none | observed |
+| Name `0xD6` | letter key | 192 | observed |
+| Name `0xD6` | `Done` for a new driver (Controls appears) | 193 | observed |
+| Controls `0xCF` | `Default`, `Ok`, `Cancel` clicks | none | observed |
+| Controls `0xCF` | pointer onto `Default` | 192 | observed |
+| Delete box `0xD1` | pointer onto Yes / No; click Yes / No | none | observed |
+| Exit box `0xD1` (`Really exit game?`) | appears from setup, vehicle or course `Cancel`; pointer onto No; click No | none | observed |
+| Exit box `0xD1` | click Yes | none | static, unverified |
+| `0xD1` boxes | keys | none | static (`0x403080`), unverified |
+| TCP/IP `0x6B`, sessions `0x80` | open | 193 | static |
+| Garage `0x74` widgets | buy/sell actions (`0x449755`, `0x44b2f1`..`0x44b8d6`) | 194 / 195 | static, unverified |
+
+No Quit Game box was seen on the main menu: `Quit` and Escape ended the process
+directly. The only exit confirmation seen came from the single-player screens.
+
+Not covered: message box `0xD2`, first-run driver flow, championship screens,
+modem and serial templates, and any re-appearance of a panel after a finished
+championship or network session. Audible output was not re-checked here; only
+queue requests were traced.
+
+### Runs
+
+Same runner, shim (`config-interactive.txt`) and private null sink as below,
+English, profile restored from `profile-before.ini` before and after each run.
+Inputs were at least 4 s apart, with a screenshot after each; event `filetime`
+was matched to the logged input wall clock. The driver scripts are local and
+ignored under
+`analysis/raw/qa-harness/fm/menu-sounds/` (`python3 runs.py snd1`, `show.py`,
+`sheet.py`; paths inside assume the scripts' own directory for schedules).
+
+| Run id (`20261127T...`) | Coverage |
+| --- | --- |
+| `193454Z-1274507` | main menu children and returns, Options widgets, About, Quit |
+| `193812Z-1277496` | picker, setup, vehicle and course selectors, exit box |
+| `194134Z-1280795` | main menu hover and keys |
+| `194548Z-1283878` | Drivers, name editor, Controls, delete box |
+| `194857Z-1286338`, `195743Z-1292725` | exit boxes, multiplayer entry |
+| `200048Z-1294963` | Enter, keys in picker, Options and About |
+| `200324Z-1297060` | pointer over list, slider and static text |
 
 ## Commands
 
@@ -138,11 +249,15 @@ was restored afterwards.
 
 ## Native counterpart
 
-The native frontend has no menu music. `SdlAudioBackend::suspend`/`resume`
-freeze all race voices while the native pause box is open; the finish box leaves
-them running. The boxes request no sounds. This was matched from the findings
-above; audible native output was not recorded for comparison. The Options slider
-sound (ID 194) is not yet reproduced.
+The native frontend has no menu music. It follows the per-interaction rules
+above through `frontend_panel_slides_in` and `frontend_screen_is_silent`: ID 193
+when a panel opens, ID 192 on a pointer move to another control and on key
+presses, ID 194 on releasing the volume slider, nothing on Yes/No boxes or on
+closing a panel. `SdlAudioBackend::suspend`/`resume` freeze race voices while
+the native pause box is open; the finish box leaves them running. The
+`frontend-menu-sounds` scenario checks the request sequence. Audible output was
+not recorded for comparison, and the panel slide-in animation that accompanies
+ID 193 is not yet reproduced.
 
 ## Not established
 

@@ -1,0 +1,17 @@
+{
+  "name": "frontend-menu-sounds",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "expected_final_state": "main_menu",
+  "expected_sound_events": "slide on the menu; focus then slide for Drivers; nothing on the already focused Done; focus on About; one focus per key",
+  "expected_sounds": [193, 192, 193, 192, 192],
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "main"},
+    {"action": "click", "x": 80, "y": 197, "expect": "drivers", "capture": "drivers"},
+    {"action": "click", "x": 80, "y": 414, "expect": "main_menu", "capture": "closed"},
+    {"action": "click", "x": 80, "y": 283, "expect": "about", "capture": "about"},
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "about_closed"}
+  ]
+}

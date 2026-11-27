@@ -70,10 +70,10 @@ The run writes screenshots only under ignored
 state transitions. This verifies the mapped native entry, pause, cancel and
 re-entry path, not Time Trial physics or presentation fidelity.
 
-The native frontend decodes and plays the observed menu focus and activate
-effects from DAT resources 192 and 193 through the SDL audio backend. English
-original-output traces correlate those IDs with pointer motion and button
-presses. The native intro decodes and plays the 183 paired 22,050 Hz stereo
+The native frontend plays DAT resources 192 (focus and key press), 193 (slide-in
+of a left-hand panel; not a button click) and 194 (volume slider) following the
+[per-interaction trace](../analysis/evidence/FRONTEND-AUDIO.md). The original
+has no menu music. The native intro decodes and plays the 183 paired 22,050 Hz stereo
 PCM chunks; keyboard or mouse-button input skips to Main. Private-Xvfb smoke
 covers intro key-skip and the two-session Time Trial return path. A separate
 no-input run reaches Main after the complete intro. SDL's dummy device does

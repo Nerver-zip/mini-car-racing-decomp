@@ -908,6 +908,43 @@ FrontendTransitionResult apply_frontend_action(
     return result_for(from, state, FrontendTransitionStatus::not_modelled);
 }
 
+bool frontend_panel_slides_in(FrontendAction action, FrontendScreen from,
+                              FrontendScreen to) noexcept {
+    if (from == to) return false;
+    switch (action) {
+    case FrontendAction::open_single_player:
+    case FrontendAction::open_multiplayer:
+    case FrontendAction::open_drivers:
+    case FrontendAction::open_options:
+    case FrontendAction::open_new_driver:
+    case FrontendAction::open_driver_configuration:
+    case FrontendAction::save_driver_name:
+    case FrontendAction::confirm_first_run_driver_prompt:
+    case FrontendAction::complete_first_run_name:
+        break;
+    default:
+        return false;
+    }
+    switch (to) {
+    case FrontendScreen::driver_picker:
+    case FrontendScreen::multiplayer_entry:
+    case FrontendScreen::drivers:
+    case FrontendScreen::options:
+    case FrontendScreen::driver_name_editor:
+    case FrontendScreen::driver_configuration:
+    case FrontendScreen::first_run_name_editor:
+    case FrontendScreen::first_run_driver_configuration:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool frontend_screen_is_silent(FrontendScreen screen) noexcept {
+    return screen == FrontendScreen::exit_confirmation ||
+           screen == FrontendScreen::driver_delete_confirmation;
+}
+
 FrontendTransitionResult set_frontend_sound_volume(
     FrontendNavigationState& state, std::uint8_t volume) noexcept {
     const auto from = state.screen;
