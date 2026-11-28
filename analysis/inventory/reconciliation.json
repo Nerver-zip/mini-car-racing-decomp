@@ -274,6 +274,7 @@
   "DR": "analysis/evidence/DATFILE-READER.md",
   "FE": "analysis/evidence/FRONTEND-INVESTIGATION.md",
   "FI": "analysis/evidence/FRONTEND-INTRO-DECODER.md",
+  "FL": "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
   "FM": "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
   "FN": "analysis/evidence/FRONTEND-NETWORK.md",
   "H": "docs/MCR-06-HANDOFF.md",
@@ -9381,15 +9382,17 @@
     {
      "address": "0x0042fda0",
      "evidence_codes": [
-      "FE"
+      "FE",
+      "FL"
      ],
      "evidence_docs": [
-      "analysis/evidence/FRONTEND-INVESTIGATION.md"
+      "analysis/evidence/FRONTEND-INVESTIGATION.md",
+      "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`STATIC_VERIFIED`; single-player cycle and three split-screen skips observed",
+     "fidelity_text": "`STATIC_VERIFIED`; one and four player cycles observed",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "Native callers hold one local player.",
+     "limitations": "Native passes the present players only; a value held by an earlier absent player was reachable in the capture.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/frontend_navigation.cpp",

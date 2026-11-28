@@ -270,5 +270,9 @@ because it is covered elsewhere for the Championship menu.
 | `0x80` sessions, `0x82` lobby, `0x85`/`0x8A` panels | require a working DirectPlay connection |
 | `0x91` not qualified, `0x93` new league | not attempted here; later captured ([post-race evidence](FRONTEND-POSTRACE.md)) |
 
+Local players 1 to 4, the second-player turns and the screen after the last
+`Start` were captured later ([local players](FRONTEND-LOCAL-PLAYERS.md)); the
+`unverified` rows above for them are superseded.
+
 This table is the state of the builtin DirectPlay runs. The owner later
 approved native DirectPlay; see [network evidence](FRONTEND-NETWORK.md).

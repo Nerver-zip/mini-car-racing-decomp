@@ -141,6 +141,24 @@ void AsphaltDuellSaveFile::select_driver(
                                : std::byte{0xff};
 }
 
+std::optional<std::size_t> AsphaltDuellSaveFile::local_player(
+    std::size_t player) const noexcept {
+    if (player == 0U || player > 3U) return std::nullopt;
+    const auto slot =
+        std::to_integer<std::size_t>(bytes_[pilot_offset + player]);
+    if (slot >= asphalt_duell_profile_record_count) return std::nullopt;
+    return slot;
+}
+
+void AsphaltDuellSaveFile::set_local_player(
+    std::size_t player, std::optional<std::size_t> slot) noexcept {
+    if (player == 0U || player > 3U) return;
+    bytes_[pilot_offset + player] =
+        slot && *slot < asphalt_duell_profile_record_count
+            ? static_cast<std::byte>(*slot)
+            : std::byte{0xff};
+}
+
 std::size_t AsphaltDuellSaveFile::driver_count() const noexcept {
     std::size_t count = 0U;
     while (count < asphalt_duell_profile_record_count &&

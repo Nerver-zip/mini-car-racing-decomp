@@ -71,8 +71,9 @@ differs.
 
 ## Native
 
-- `next_frontend_emblem`, `frontend_emblem_art_index` and the setup, split
-  screen and lobby control of player 1 (pointer focus without a mark; keys do not
+- `next_frontend_emblem`, `frontend_emblem_art_index` and the setup and lobby
+  control of player 1 and split-screen controls of players 1 to 4 (collision
+  rule included, see [local players](FRONTEND-LOCAL-PLAYERS.md)) (pointer focus without a mark; keys do not
   activate it); hint toggling every
   600 ms (twelve 50 ms ticks, not timed in the original).
 - The value is read from and written to record byte `+0x7d`; it paints the
@@ -83,11 +84,10 @@ differs.
 
 ## Unverified or not implemented
 
-- Players 2 to 8: native models one local player, so their controls and the
-  collision adjustment on opening are not reachable.
+- Players 5 to 8 (network only) are not modelled.
 - Network requests and synchronisation of emblems.
-- Where New Championship, Versus, Fun and network games store the value; native
-  uses the options `Ok` (inferred from the split-screen Championship case).
+- Where New Championship, Fun and network games store the value; native uses
+  the options `Ok` (observed for split-screen Championship and Versus).
 - The saved-championship source (byte `+0x7e`) is not modelled.
 - Click and hover sounds of the emblem were not captured; native is silent.
 - Garage and game menu were not examined for a use of the paint beyond the car

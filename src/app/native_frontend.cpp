@@ -99,7 +99,14 @@ struct UiControl {
 // The original's emblem takes the pointer's focus (so the previous button loses
 // its highlight) but draws no mark, and keys neither reach nor activate it.
 [[nodiscard]] bool is_pointer_only(const UiControl& control) noexcept {
-    return control.action == FrontendAction::cycle_emblem;
+    return control.action >= FrontendAction::cycle_emblem &&
+           control.action <= FrontendAction::cycle_emblem_4;
+}
+
+// A message box over a screen that stays the same screen.
+[[nodiscard]] bool box_open(const FrontendNavigationState& state) noexcept {
+    return state.funds_dialog_open ||
+           state.multiplayer_error != MultiplayerError::none;
 }
 
 [[nodiscard]] int next_enabled_control(const std::vector<UiControl>& controls,
@@ -386,12 +393,31 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("Controls", 7, 335, 158, 25, A::open_driver_configuration);
         add("Delete", 7, 366, 158, 25, A::open_driver_delete_confirmation);
         add("Done!", 7, 405, 158, 25, A::close_panel);
+    } else if (state.screen == S::multiplayer_entry &&
+               state.multiplayer_error != MultiplayerError::none) {
+        add_rect("Ok", render::message_box_ok, A::dismiss_multiplayer_error);
     } else if (state.screen == S::multiplayer_entry) {
+        // Open list rows first, so they win over what they cover.
+        if (state.open_player_combo < 4U) {
+            const int top = 114 + 42 * state.open_player_combo + 22;
+            const int rows =
+                static_cast<int>(frontend_driver_count(state)) + 1;
+            for (int row = 0; row < rows; ++row)
+                add("", 28, top + 16 * row, 123, 16,
+                    static_cast<A>(static_cast<int>(A::select_player_row_1) +
+                                   row),
+                    K::hidden);
+        }
         if (state.network_combo_open) {
             // First, so the rows win over the buttons they cover.
             add("", 28, 322, 123, 16, A::select_no_network, K::hidden);
             add("", 28, 338, 123, 16, A::select_tcp_ip, K::hidden);
         }
+        for (int player = 0; player < 4; ++player)
+            add("", 7, 114 + 42 * player, 149, 25,
+                static_cast<A>(static_cast<int>(A::toggle_player_combo_1) +
+                               player),
+                K::hidden);
         add("", 7, 300, 149, 25, A::toggle_network_combo, K::hidden);
         add("Cancel", 7, 354, 149, 22, A::close_panel);
         add("Ok", 7, 389, 149, 24, A::confirm_multiplayer_entry);
@@ -427,9 +453,18 @@ load_main_menu_image(const std::filesystem::path& path) {
             true, A::select_fun_mode);
         add("Ok", 388, 437, 112, 24, A::confirm_split_screen);
         add("Cancel", 512, 437, 112, 24, A::close_panel);
-        add("", state.screen == S::network_lobby ? 239 : 256,
-            state.screen == S::network_lobby ? 90 : 77, 60, 44,
-            A::cycle_emblem, K::hidden);
+        if (state.screen == S::network_lobby) {
+            add("", 239, 90, 60, 44, A::cycle_emblem, K::hidden);
+        } else {
+            constexpr std::array<std::pair<int, int>, 4U> emblem{
+                {{256, 77}, {190, 112}, {256, 146}, {190, 181}}};
+            for (int player = 0; player < state.local_player_count; ++player) {
+                const auto [x, y] = emblem[static_cast<std::size_t>(player)];
+                add("", x, y, 60, 44,
+                    static_cast<A>(static_cast<int>(A::cycle_emblem) + player),
+                    K::hidden);
+            }
+        }
     } else if (state.screen == S::versus_options ||
                state.screen == S::fun_options) {
         // Templates 0x7E and 0x79.
@@ -579,7 +614,11 @@ load_main_menu_image(const std::filesystem::path& path) {
     case S::championship_options_menu:
         wanted = A::championship_options_done;
         break;
-    case S::multiplayer_entry: wanted = A::confirm_multiplayer_entry; break;
+    case S::multiplayer_entry:
+        wanted = state.multiplayer_error != MultiplayerError::none
+                     ? A::dismiss_multiplayer_error
+                     : A::confirm_multiplayer_entry;
+        break;
     case S::network_sessions: wanted = A::close_panel; break;
     case S::split_screen:
     case S::network_lobby: wanted = A::confirm_split_screen; break;
@@ -653,9 +692,11 @@ load_main_menu_image(const std::filesystem::path& path) {
     case FrontendScreen::unsupported_mode_notice:
         return true;
     default:
-        return (state.screen == FrontendScreen::championship_garage ||
-                state.screen == FrontendScreen::championship_car_selector) &&
-               state.funds_dialog_open;
+        return ((state.screen == FrontendScreen::championship_garage ||
+                 state.screen == FrontendScreen::championship_car_selector) &&
+                state.funds_dialog_open) ||
+               (state.screen == FrontendScreen::multiplayer_entry &&
+                state.multiplayer_error != MultiplayerError::none);
     }
 }
 
@@ -676,10 +717,11 @@ load_main_menu_image(const std::filesystem::path& path) {
         under.selected_driver_slot = 0xffU;  // No row is highlighted.
         break;
     case FrontendScreen::unsupported_mode_notice:
-        under.screen = FrontendScreen::championship_menu;
+        under.screen = state.notice_return;
         break;
     default:
         under.funds_dialog_open = false;
+        under.multiplayer_error = MultiplayerError::none;
         break;
     }
     return under;
@@ -1710,7 +1752,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             return render::FrontendCanvas::text_width(*decoded_font, name);
         };
         auto draw = [&] {
-            const std::pair view{state.screen, state.funds_dialog_open};
+            const std::pair view{state.screen, box_open(state)};
             if (last_view != view) {
                 const bool was_modal =
                     last_view && (last_view->second ||
@@ -1723,10 +1765,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 // Closing "Not enough money!", or "No" over the car selector,
                 // restores the earlier focus.
                 if (last_view &&
-                    ((last_view->second && !state.funds_dialog_open &&
+                    ((last_view->second && !box_open(state) &&
                       last_view->first == state.screen) ||
                      (last_view->first == FrontendScreen::exit_confirmation &&
-                      state.screen == FrontendScreen::vehicle_selector) ||
+                      (state.screen == FrontendScreen::vehicle_selector ||
+                       // Observed for the Versus course selector.
+                       (state.screen == FrontendScreen::course_selector &&
+                        state.local_mode_session))) ||
                      // "No" keeps Cancel highlighted (observed).
                      (last_view->first ==
                           FrontendScreen::binding_cancel_confirmation &&
@@ -1773,10 +1818,11 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 // Deterministic diagnostic checkpoint, "model:degrees,...".
                 if (const char* fixed = std::getenv("MCR_FRONTEND_VEHICLE_ANGLES")) {
                     angle = fixed_vehicle_angle(fixed, visible.selected_vehicle,
-                                                visible.player_emblem, angle);
+                                                visible.player_emblems[visible.local_turn], angle);
                 }
                 vehicle_pixels = vehicle_preview->frame(
-                    visible.selected_vehicle, visible.player_emblem, angle);
+                    visible.selected_vehicle,
+                    visible.player_emblems[visible.local_turn], angle);
             }
             if ((visible.screen == FrontendScreen::course_selector ||
                  visible.screen == FrontendScreen::championship_menu) &&
@@ -1895,11 +1941,15 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 std::ofstream log(log_path, std::ios::app);
                 if (!log) throw std::runtime_error("could not open frontend state log");
                 log << screen_name(state.screen) << ' '
-                    << static_cast<unsigned>(state.selected_driver_slot) << ' '
+                    << static_cast<unsigned>(
+                           frontend_active_driver_slot(state))
+                    << ' '
                     << static_cast<unsigned>(state.selected_vehicle) << ' '
                     << static_cast<unsigned>(state.selected_course) << ' '
                     << static_cast<unsigned>(state.single_player_choice) << ' '
-                    << static_cast<unsigned>(state.player_emblem) << '\n';
+                    << static_cast<unsigned>(
+                           state.player_emblems[state.local_turn])
+                    << '\n';
                 if (!log) throw std::runtime_error("could not write frontend state log");
             }
             capture_requested = false;
@@ -2213,7 +2263,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             }
             const int race_exit = run_race(
                 dat_path, system_font8_path, course, state.selected_vehicle,
-                state.player_emblem,
+                state.player_emblems[0],
                 frontend_volume_master(state.sound_volume), record);
             if (record.improved && record.best_ticks) {
                 state.course_record_ticks.at(course) = *record.best_ticks;

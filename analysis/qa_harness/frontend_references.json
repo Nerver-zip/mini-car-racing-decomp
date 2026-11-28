@@ -4871,6 +4871,1798 @@
      90
     ]
    }
+  },
+  {
+   "id": "local_run1_mp_default",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_default.png",
+    "sha256": "a727763b23a1c5b279c845ebad5d76f8a3c70c8e85d88cef5e31e173d9133aa8",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_default"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_c1_open",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_c1_open.png",
+    "sha256": "01436e2857fd498c9af5aba9f8e6bcb4649af0491a3b495ceb2edbab53533d84",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_c1_open"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_c1_none",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_c1_none.png",
+    "sha256": "b8e99c7acdbefbf4e293f5f3e1cbee8ac43447abc2b75d7f9902402c8ed523cd",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_c1_none"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_nobody",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_nobody.png",
+    "sha256": "707e01bd2e1664ed734781f865150fdcac58e8b16e7b5bb5c88aa1ea3bf19f8a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_nobody"
+   },
+   "regions": {
+    "box": [
+     94,
+     138,
+     453,
+     204
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_after_box",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_after_box.png",
+    "sha256": "e5be7209f1d3a0d944238a267d307cc727733e056819063505101460a31e84b4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_after_box"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_c2_open",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_c2_open.png",
+    "sha256": "b6a47ac705a4ff040ded0290024b1388ed3c713c0206261046ef296442db26f0",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_c2_open"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_dup",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_dup.png",
+    "sha256": "60b269f60bce75827d0d2bf9b03d83b5c5c40a3d1425531e49584b40122cebfd",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_dup"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_dupbox",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_dupbox.png",
+    "sha256": "4486f3a99c5cc9ae681097b2372d237faf3a29ea34878edecf19169089c411af",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_dupbox"
+   },
+   "regions": {
+    "box": [
+     94,
+     138,
+     453,
+     204
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_after_dup",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_after_dup.png",
+    "sha256": "5064be017a214c988a8126dc3842368619b369d0a85e53d4eb0754621a5714a5",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_after_dup"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_c4_open",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_c4_open.png",
+    "sha256": "7e6765a14d8e5887f8c992d571de2446a6123aea8163175dab13b7aa861130b7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_c4_open"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_gaps",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_gaps.png",
+    "sha256": "74222279dac29063fbf296930baf61446a151a1e03c370859ff35e54e3ab67f2",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_gaps"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_split_gaps",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/split_gaps.png",
+    "sha256": "c91da22a06995ab19fec14bf74f1b16589a79cdfca17d1075005bf7cd8bf350f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "split_gaps"
+   },
+   "regions": {
+    "emblems": [
+     190,
+     77,
+     127,
+     148
+    ],
+    "names": [
+     64,
+     92,
+     96,
+     125
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_after_ok_cancel",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_after_ok_cancel.png",
+    "sha256": "5bed9c2abeaefd3528306c16d50208260ca0121dd5d5c5387dfbb7494e4ecdd5",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_after_ok_cancel"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_mp_four",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/mp_four.png",
+    "sha256": "e31814ec2dc7e243bafebc918babe34125677130da3d79959fd2da5f96c90559",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "mp_four"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_split4",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/split4.png",
+    "sha256": "b559b171a95c07956ce38d5210914ddb01a9c6978d4b89fe28336336bed9ef30",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "split4"
+   },
+   "regions": {
+    "emblems": [
+     190,
+     77,
+     127,
+     148
+    ],
+    "names": [
+     64,
+     92,
+     96,
+     125
+    ]
+   }
+  },
+  {
+   "id": "local_run1_split4_e1",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/split4_e1.png",
+    "sha256": "70d67567194ee781b48fd5c5376e92340cff250100e8498a30d294947d1e8831",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "split4_e1"
+   },
+   "regions": {
+    "emblems": [
+     190,
+     77,
+     127,
+     148
+    ],
+    "names": [
+     64,
+     92,
+     96,
+     125
+    ]
+   }
+  },
+  {
+   "id": "local_run1_split4_e2",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/split4_e2.png",
+    "sha256": "b09151783f01bf4878366771bd72cd01df6ab460368efcab84eab25dc531cd7e",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "split4_e2"
+   },
+   "regions": {
+    "emblems": [
+     190,
+     77,
+     127,
+     148
+    ],
+    "names": [
+     64,
+     92,
+     96,
+     125
+    ]
+   }
+  },
+  {
+   "id": "local_run1_split4_e3",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/split4_e3.png",
+    "sha256": "73fff4eef9432820e7075aa4740ca89aa65d0a07ac2339a5ed8f62ab5fb2d2f2",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "split4_e3"
+   },
+   "regions": {
+    "emblems": [
+     190,
+     77,
+     127,
+     148
+    ],
+    "names": [
+     64,
+     92,
+     96,
+     125
+    ]
+   }
+  },
+  {
+   "id": "local_run1_split4_e4",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/split4_e4.png",
+    "sha256": "ccd4989685115889e8cb88d23a54db0dbbd14cef758a371e8d391d40f26d935f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "split4_e4"
+   },
+   "regions": {
+    "emblems": [
+     190,
+     77,
+     127,
+     148
+    ],
+    "names": [
+     64,
+     92,
+     96,
+     125
+    ]
+   }
+  },
+  {
+   "id": "local_run1_vs_opts",
+   "screen": "versus_options",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/vs_opts.png",
+    "sha256": "e5a3b7545019a558e5bd463d0544e2ecf92d831f72d5b2a6bfa9af92c38d4f32",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "vs_opts"
+   },
+   "regions": {
+    "values": [
+     242,
+     191,
+     99,
+     86
+    ]
+   }
+  },
+  {
+   "id": "local_run1_sel_p1",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/sel_p1.png",
+    "sha256": "77da21e9c2b1018be8a2acf49e13d4fd25f13816e4608322c30a532dcce7a0c5",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "sel_p1"
+   },
+   "regions": {
+    "driver": [
+     466,
+     52,
+     158,
+     27
+    ],
+    "preview": [
+     412,
+     248,
+     171,
+     84
+    ]
+   }
+  },
+  {
+   "id": "local_run1_menu_p1",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/menu_p1.png",
+    "sha256": "518e33bb9b3518370efa132a2abbe8c1359d7446dc3a4104086f3e31c05f1445",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "menu_p1"
+   },
+   "regions": {
+    "driver": [
+     467,
+     47,
+     160,
+     28
+    ],
+    "rows": [
+     67,
+     107,
+     200,
+     90
+    ]
+   }
+  },
+  {
+   "id": "local_run1_after_start_p1",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/after_start_p1.png",
+    "sha256": "bca939ea8c850b3f9af267a26a0377fb7c7c2576113334080d656f9fd42442ce",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "after_start_p1"
+   },
+   "regions": {
+    "driver": [
+     466,
+     52,
+     158,
+     27
+    ],
+    "preview": [
+     412,
+     248,
+     171,
+     84
+    ]
+   }
+  },
+  {
+   "id": "local_run1_p2_cancel",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/p2_cancel.png",
+    "sha256": "e058cca86cad5c09edab116341bcffaddda451c1e51589abb0b59e6118e141c9",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "p2_cancel"
+   },
+   "regions": {
+    "box": [
+     135,
+     138,
+     370,
+     204
+    ]
+   }
+  },
+  {
+   "id": "local_run1_p2_no",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/p2_no.png",
+    "sha256": "98bef93ef7b8f8ba75f847cd21f14cb455f483624e304815a7b8201d6dadcdf6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "p2_no"
+   },
+   "regions": {
+    "driver": [
+     466,
+     52,
+     158,
+     27
+    ],
+    "preview": [
+     412,
+     248,
+     171,
+     84
+    ]
+   }
+  },
+  {
+   "id": "local_run1_menu_p2",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/menu_p2.png",
+    "sha256": "aed989bbf2164dfab59ced7dbade6618925b3e8296e11b4f67053ea5101852ee",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "menu_p2"
+   },
+   "regions": {
+    "driver": [
+     467,
+     47,
+     160,
+     28
+    ],
+    "rows": [
+     67,
+     107,
+     200,
+     90
+    ]
+   }
+  },
+  {
+   "id": "local_run1_p2_controls",
+   "screen": "driver_configuration",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/p2_controls.png",
+    "sha256": "6c3ed7c03492b4adf95a786ca804edbd5c81153a4528b154b923dd052ab21f20",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "p2_controls"
+   },
+   "regions": {
+    "title": [
+     0,
+     91,
+     314,
+     25
+    ]
+   }
+  },
+  {
+   "id": "local_run1_p2_options",
+   "screen": "championship_options_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/p2_options.png",
+    "sha256": "c68b51c0029d70687205d655769d1e714a3e23be7c8503bc1e16800201ed5660",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "p2_options"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     205,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_p2_garage_buy",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/p2_garage_buy.png",
+    "sha256": "58e8a079a907155a7333f9065d1ee88be17d4d7521902571a07b81e1d9fc28f4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "p2_garage_buy"
+   },
+   "regions": {
+    "name": [
+     8,
+     5,
+     136,
+     60
+    ]
+   }
+  },
+  {
+   "id": "local_run1_p2_menu_up",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/p2_menu_up.png",
+    "sha256": "edc79b439202c87aa8a8d8b490b7a7b18842616ef15c80ed5414de2e6ad45f1f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "p2_menu_up"
+   },
+   "regions": {
+    "driver": [
+     467,
+     47,
+     160,
+     28
+    ],
+    "rows": [
+     67,
+     107,
+     200,
+     90
+    ]
+   }
+  },
+  {
+   "id": "local_run1_sel_p3",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/sel_p3.png",
+    "sha256": "102ea0575ccaf1344c1aafc8c17628ac6604a65d416b185fa9b2354ddb157924",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "sel_p3"
+   },
+   "regions": {
+    "driver": [
+     466,
+     52,
+     158,
+     27
+    ],
+    "preview": [
+     412,
+     248,
+     171,
+     84
+    ]
+   }
+  },
+  {
+   "id": "local_run1_menu_p3",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/menu_p3.png",
+    "sha256": "9d863e922bc49373f1135e0c7f614de4b9399a2da7c2ffc42de386204177741a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "menu_p3"
+   },
+   "regions": {
+    "driver": [
+     467,
+     47,
+     160,
+     28
+    ],
+    "rows": [
+     67,
+     107,
+     200,
+     90
+    ]
+   }
+  },
+  {
+   "id": "local_run1_p3_options_t",
+   "screen": "championship_options_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/p3_options_t.png",
+    "sha256": "cae242185d4b595d51b57613d4e7411af57d18a181b3ffe94de8a7276b3cc5c0",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "p3_options_t"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     205,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_sel_p4",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/sel_p4.png",
+    "sha256": "294a20ff0717ebc4554955d57efe504fb1da168cc6fecb2ca9b19e0ce0034e88",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "sel_p4"
+   },
+   "regions": {
+    "driver": [
+     466,
+     52,
+     158,
+     27
+    ],
+    "preview": [
+     412,
+     248,
+     171,
+     84
+    ]
+   }
+  },
+  {
+   "id": "local_run1_menu_p4",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/menu_p4.png",
+    "sha256": "6b157ce95e8108f67953b64b91fc094dde3bc3aeadb623ee40bf28281209f570",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "menu_p4"
+   },
+   "regions": {
+    "driver": [
+     467,
+     47,
+     160,
+     28
+    ],
+    "rows": [
+     67,
+     107,
+     200,
+     90
+    ]
+   }
+  },
+  {
+   "id": "local_run1_p4_options",
+   "screen": "championship_options_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/p4_options.png",
+    "sha256": "961b41e0f58e6d3df3ab49933a4e48a2b191d87c49bff9d9c6169a5daaed537c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "p4_options"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     205,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run1_race_p4",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/race_p4.png",
+    "sha256": "f258c8cc5fee65ac11566d6e1a84a79365fb7b2f7de85d0ce9ff2841ae0e09cc",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "race_p4"
+   },
+   "regions": {
+    "rows": [
+     15,
+     115,
+     270,
+     50
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ]
+   }
+  },
+  {
+   "id": "local_run1_course_cancel",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/course_cancel.png",
+    "sha256": "d5da27d98e88ff08cf3028bbcc3c697c0227ceb225eec1e5a42a6528ec1442ff",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "course_cancel"
+   },
+   "regions": {
+    "box": [
+     135,
+     138,
+     370,
+     204
+    ]
+   }
+  },
+  {
+   "id": "local_run1_course_no",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run1/course_no.png",
+    "sha256": "5c8c1a9ccdd245ff4fe83bba5a5ea6866e3cafb9d1ce639590c6e26b08e4f57a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-players",
+    "capture": "course_no"
+   },
+   "regions": {
+    "rows": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "local_run2_sp_picker",
+   "screen": "driver_picker",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/sp_picker.png",
+    "sha256": "50bf8453c441acfa1c24dc9b01a230eb22c14f748d7bccc25984824d592e3f2a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "sp_picker"
+   },
+   "regions": {
+    "list": [
+     7,
+     123,
+     158,
+     173
+    ]
+   }
+  },
+  {
+   "id": "local_run2_sp_setup_bravo",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/sp_setup_bravo.png",
+    "sha256": "0d393df628fec0b36bec8cfa316d7032588e736e277541723353d98db82de206",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "sp_setup_bravo"
+   },
+   "regions": {
+    "emblem": [
+     40,
+     137,
+     230,
+     44
+    ]
+   }
+  },
+  {
+   "id": "local_run2_mp_after_sp",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/mp_after_sp.png",
+    "sha256": "4b690ff3b86583eb140d16337914b03fea81c5b73a47808763c5a46f6a62839b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "mp_after_sp"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run2_s4_open",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/s4_open.png",
+    "sha256": "2037894eac5d8ad61e7e7dfa1d3cc4b32c97da5169d3bdac19fb8ec52db9f719",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "s4_open"
+   },
+   "regions": {
+    "emblems": [
+     190,
+     77,
+     127,
+     148
+    ],
+    "names": [
+     64,
+     92,
+     96,
+     125
+    ]
+   }
+  },
+  {
+   "id": "local_run2_mp_two",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/mp_two.png",
+    "sha256": "4f934693a8d52b5fc0bbf82d2330941a7578401376fb0244afddba848d1364b5",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "mp_two"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run2_s2_open",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/s2_open.png",
+    "sha256": "f4b18be6b2cd1106fa01b80ccd43a034a8e3a5621959514c307c7643cdbc5751",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "s2_open"
+   },
+   "regions": {
+    "emblems": [
+     190,
+     77,
+     127,
+     148
+    ],
+    "names": [
+     64,
+     92,
+     96,
+     125
+    ]
+   }
+  },
+  {
+   "id": "local_run2_s2_after7",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/s2_after7.png",
+    "sha256": "32e01a68ee7a97cfedfe5e6b9bc24676e44ea2d64077f239789220f9a96b2874",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "s2_after7"
+   },
+   "regions": {
+    "emblems": [
+     190,
+     77,
+     127,
+     148
+    ],
+    "names": [
+     64,
+     92,
+     96,
+     125
+    ]
+   }
+  },
+  {
+   "id": "local_run2_ch_opts",
+   "screen": "championship_options",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/ch_opts.png",
+    "sha256": "1abbb668ef11a06e7e82749e7168e33ecff4b776ad09b10f349ec107939f9663",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "ch_opts"
+   },
+   "regions": {
+    "radios": [
+     257,
+     180,
+     126,
+     81
+    ]
+   }
+  },
+  {
+   "id": "local_run2_ch_sel_p1",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/ch_sel_p1.png",
+    "sha256": "cb277f795d36cc62f1e79b7d270f131d086affcb2e8ac57bf18874a34c5a52cd",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "ch_sel_p1"
+   },
+   "regions": {
+    "driver": [
+     466,
+     52,
+     158,
+     27
+    ],
+    "preview": [
+     412,
+     248,
+     171,
+     84
+    ]
+   }
+  },
+  {
+   "id": "local_run2_ch_menu_p1",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/ch_menu_p1.png",
+    "sha256": "351d8112de69ab997eb108ba3ac0a5fdbe1c044dcae83c3e865d580feb6cf1e6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "ch_menu_p1"
+   },
+   "regions": {
+    "driver": [
+     467,
+     47,
+     160,
+     28
+    ],
+    "rows": [
+     67,
+     107,
+     200,
+     90
+    ]
+   }
+  },
+  {
+   "id": "local_run2_ch_sel_p2",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/ch_sel_p2.png",
+    "sha256": "d48ad6fe6ae47d4f3e28f0d94ddb0fba864add154898fd5ae8742fdd05d4bf5e",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "ch_sel_p2"
+   },
+   "regions": {
+    "driver": [
+     466,
+     52,
+     158,
+     27
+    ],
+    "preview": [
+     412,
+     248,
+     171,
+     84
+    ]
+   }
+  },
+  {
+   "id": "local_run2_ch_menu_p2",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run2/ch_menu_p2.png",
+    "sha256": "b59a50d437b4fafa1e68fa7f5c10feb6ef3aaf39013ee94a348c021c2d8764eb",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-championship",
+    "capture": "ch_menu_p2"
+   },
+   "regions": {
+    "driver": [
+     467,
+     47,
+     160,
+     28
+    ],
+    "rows": [
+     67,
+     107,
+     200,
+     90
+    ]
+   }
+  },
+  {
+   "id": "local_run3_mp",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/mp.png",
+    "sha256": "5fbe27e0de6fcf9b1bf13d0d66e48e3328764eea755f833ed44fbbcce5b84da1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "mp"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run3_split2",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/split2.png",
+    "sha256": "9c99b1eb7084e9779e750f435d73ec009cadf50acdc4cf08bd080b523419e5b7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "split2"
+   },
+   "regions": {
+    "emblems": [
+     190,
+     77,
+     127,
+     148
+    ],
+    "names": [
+     64,
+     92,
+     96,
+     125
+    ]
+   }
+  },
+  {
+   "id": "local_run3_fun_opts",
+   "screen": "fun_options",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/fun_opts.png",
+    "sha256": "cb19c18c60f4b3f0a2b3ad176078ebf481055b79f03e9d0d00e03a91e084aca6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "fun_opts"
+   },
+   "regions": {
+    "values": [
+     263,
+     202,
+     162,
+     66
+    ]
+   }
+  },
+  {
+   "id": "local_run3_fun_sel_p1",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/fun_sel_p1.png",
+    "sha256": "f57cfe3c81a88b6f73b9358a121a9b6d635136659fe10d53432a87998245f553",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "fun_sel_p1"
+   },
+   "regions": {
+    "driver": [
+     466,
+     52,
+     158,
+     27
+    ],
+    "preview": [
+     412,
+     248,
+     171,
+     84
+    ]
+   }
+  },
+  {
+   "id": "local_run3_fun_menu_p1",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/fun_menu_p1.png",
+    "sha256": "e3d16513d2eeed08ee2ad881538e029329e517d2c3fe40442b34d5beeaf90d2f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "fun_menu_p1"
+   },
+   "regions": {
+    "driver": [
+     467,
+     47,
+     160,
+     28
+    ],
+    "rows": [
+     67,
+     107,
+     200,
+     90
+    ]
+   }
+  },
+  {
+   "id": "local_run3_fun_sel_p2",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/fun_sel_p2.png",
+    "sha256": "33c23201bbc7911caf8afd073202d13023e71342de2c1f83a943e43779c76b59",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "fun_sel_p2"
+   },
+   "regions": {
+    "driver": [
+     466,
+     52,
+     158,
+     27
+    ],
+    "preview": [
+     412,
+     248,
+     171,
+     84
+    ]
+   }
+  },
+  {
+   "id": "local_run3_fun_menu_p2",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/fun_menu_p2.png",
+    "sha256": "932b87d6a671b8e7c73b39972d116ba267f4428d1954afb915f137e7fcbbbddc",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "fun_menu_p2"
+   },
+   "regions": {
+    "driver": [
+     467,
+     47,
+     160,
+     28
+    ],
+    "rows": [
+     67,
+     107,
+     200,
+     90
+    ]
+   }
+  },
+  {
+   "id": "local_run3_mp_one",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/mp_one.png",
+    "sha256": "e9e7b8768578e963d432a08174c64d92af1e45721a8374ec01dd15197ebdaca7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "mp_one"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     187,
+     375
+    ]
+   }
+  },
+  {
+   "id": "local_run3_vs1_opts",
+   "screen": "versus_options",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/vs1_opts.png",
+    "sha256": "4f846459530c7beb199381d616c56a2b86f09df1f004478f9e589111a742a854",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "vs1_opts"
+   },
+   "regions": {
+    "values": [
+     242,
+     191,
+     99,
+     86
+    ]
+   }
+  },
+  {
+   "id": "local_run3_vs1_menu",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/vs1_menu.png",
+    "sha256": "090567c044feb2cdb8a5e3653f0d70fe698c58017fa46a62251c73f74a7196c6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "vs1_menu"
+   },
+   "regions": {
+    "driver": [
+     467,
+     47,
+     160,
+     28
+    ],
+    "rows": [
+     67,
+     107,
+     200,
+     90
+    ]
+   }
+  },
+  {
+   "id": "local_run3_vs1_start",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/vs1_start.png",
+    "sha256": "2a8867e612ee81b51f9b513c785544e81fb049dcba34a8c339fac4425a9a767b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "vs1_start"
+   },
+   "regions": {
+    "rows": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
   }
  ]
 }

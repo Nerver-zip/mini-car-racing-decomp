@@ -114,6 +114,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md) | Post-finish run-out, race-again box, record update and pixel-verified widget composition. |
 | [analysis/evidence/FRONTEND-AUDIO.md](../analysis/evidence/FRONTEND-AUDIO.md) | No menu or race music found; pause and finish box silence; looping-sound call sites and null-sink captures. |
 | [analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Multiplayer entry, split screen, Versus and Fun-mode routes, edge table and unreached network dialogs. |
+| [analysis/evidence/FRONTEND-LOCAL-PLAYERS.md](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Local players 1 to 4: combos, refusals, stored slots, emblem collision, turns and the course selector after the last Start. |
 | [analysis/evidence/FRONTEND-GARAGE-ROUTES.md](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Garage items, prices, slots and sale rules for all eight cars, selector previews, game-menu routes and exit-box outcomes. |
 | [analysis/evidence/FRONTEND-ANIMATION.md](../analysis/evidence/FRONTEND-ANIMATION.md) | Garage item and pointer animation rules, Options panel slide-in frames and sequence comparisons. |
 | [analysis/evidence/FRONTEND-NETWORK.md](../analysis/evidence/FRONTEND-NETWORK.md) | Network sessions, lobby, options and in-race panels with native DirectPlay on loopback, and the sandbox option. |

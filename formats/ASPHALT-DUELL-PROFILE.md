@@ -37,7 +37,7 @@ ignored local prefix profile
 | `0x0008` | `1` | Default `1`; meaning **unverified**. |
 | `0x0009` | `1` | Language byte, overwritten from the `/s:` launch argument (`0x44ff96..0x44ffc4`). |
 | `0x000a` | `1` | Sound volume `0..100` (`0x436cc6`); default `100`. |
-| `0x000b` | `4` | Four signed driver slots, `-1` for none. The first is the single-player pilot (**observed** in captures and written at `0x4429a7`); the use of the other three is **inferred**. |
+| `0x000b` | `4` | Four signed driver slots, `-1` for none: local players 1..4 of Multiplayer, the first also the single-player pilot (**observed**; written at VA `0x430b6c..0x430bae` and `0x4429a7`, [local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)). Deleting a driver does not adjust them in `0x40200` (**static**). |
 | `0x000f` | `1` | **Unverified**. |
 | `0x0010` | `0x280` | Forty 16-byte record-holder names, one per course ID (only 35 courses exist). |
 | `0x0290` | `0xa0` | Forty signed tick entries; course `N` is entry `160 + N` of the 200-dword table at `0x10`. Default `-1`. |

@@ -479,7 +479,9 @@ return destination, and retained-selection state remain open.
 stateDiagram-v2
     [*] --> MultiplayerEntry: from MainMenu / Multiplayer
     MultiplayerEntry --> MultiplayerEntry: second Local Players selector, or Network Connection TCP/IP (English observed)
-    MultiplayerEntry --> OtherPlayerSelectorsUnknown: selectors 1, 3 and 4
+    MultiplayerEntry --> MultiplayerEntry: any Local Players selector row
+    MultiplayerEntry --> LocalPlayersRefused: Ok with no driver or a driver twice
+    LocalPlayersRefused --> MultiplayerEntry: Ok
     MultiplayerEntry --> NetworkSessions: Ok with TCP/IP (native DirectPlay, loopback)
     NetworkSessions --> MultiplayerEntry: Cancel, TCP/IP kept
     NetworkSessions --> NetworkLobby: Create
@@ -494,7 +496,7 @@ stateDiagram-v2
     NetworkRacePanel --> NetworkRace: Ok or Ready!
     NetworkRacePanel --> MainMenu: Quit Game, Yes
     NetworkClientLobby --> MainMenu: kicked or host quit, Ok
-    MultiplayerEntry --> SplitScreen: Ok, No network (English observed, one or two local players)
+    MultiplayerEntry --> SplitScreen: Ok, No network (English observed, one to four local players)
     MultiplayerEntry --> MainMenu: Cancel (observed under builtin DirectPlay)
 
     SplitScreen --> SplitScreen: Versus-Mode, Fun-Modes, or an occupied emblem (English observed)
@@ -519,8 +521,13 @@ stateDiagram-v2
     LocalModeSelectorExitPrompt --> LocalModeCarSelector: No, shown car kept (Versus observed)
     LocalModeSelectorExitPrompt --> MainMenu: Yes (Time Trial and Championship observed)
     LocalModeCarSelector --> LocalModeGameMenu: Buy an affordable car (English observed)
-    LocalModeGameMenu --> LocalModeCarSelector: Start, first of two players, opens player 2 selector (Versus observed)
-    LocalModeGameMenu --> LocalModeRaceUnknown: Start, only or last player
+    LocalModeGameMenu --> LocalModeCarSelector: Start, not the last player, opens the next player's selector
+    LocalModeGameMenu --> VersusCourseSelector: Start, only or last player, Versus
+    LocalModeGameMenu --> FunTrackSelector: Start, only or last player, Fun (Deathmatch observed)
+    LocalModeGameMenu --> SplitChampionshipRace: Start, last player, Championship
+    VersusCourseSelector --> LocalModeRace: Ok (observed)
+    VersusCourseSelector --> LocalModeSelectorExitPrompt: Cancel
+    FunTrackSelector --> LocalModeSelectorExitPrompt: Cancel
     LocalModeGameMenu --> ChampionshipGarage: Upgrade (Versus observed)
     LocalModeGameMenu --> ChampionshipMenuCarSelector: Select car (Versus observed)
     LocalModeGameMenu --> LocalModeDriverConfiguration: Controls (Versus observed)
@@ -596,14 +603,15 @@ the session, lobby and network panel routes in
 [network evidence](../analysis/evidence/FRONTEND-NETWORK.md). The address,
 modem and serial dialogs are not run on the observed path.
 
-Native notes: `versus_options` and `fun_options` follow the edges above. Only
-one local player is modelled, so there is no second-player selector or second
-car turn, and Computer defaults to 7. With TCP/IP the native routes open an
+Native notes: `versus_options` and `fun_options` follow the edges above. One to
+four local players take turns at the selector and game menu
+([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)); the Fun-track
+selector is not implemented. With TCP/IP the native routes open an
 always-empty session list and a local-only lobby; no socket is used. The car selector, garage,
 Select car, Controls, Options and Quit work in every local-mode session; the
 Fun and split-screen Championship cases are inferred from the Versus and single
-player observations. Start shows the existing unsupported notice (its text still
-says "Championship"). No Versus or Fun race exists. Keyboard slider input is not
+player observations. The last player's Championship or Fun Start, and Ok of the Versus course
+selector, show the unsupported notice. No Versus or Fun race exists. Keyboard slider input is not
 implemented, and the sliders add no release sound.
 
 The sampled Multiplayer panel has four local-player selectors, `Network

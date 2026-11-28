@@ -35,6 +35,8 @@ def wait_state(path, step, previous_lines, process, timeout=10):
                     ("expect_course" not in step or int(values[3]) == step["expect_course"]) and
                     ("expect_single_player_choice" not in step or
                      int(values[4]) == step["expect_single_player_choice"]) and
+                    ("expect_driver" not in step or
+                     int(values[1]) == step["expect_driver"]) and
                     ("expect_emblem" not in step or
                      int(values[5]) == step["expect_emblem"])):
                 return len(lines)
@@ -57,6 +59,32 @@ def settled_capture(directory, settle_seconds):
     full = max(stat.st_size for stat, _ in frames)
     return max((item for item in frames if item[0].st_size == full),
                key=lambda item: item[0].st_mtime_ns)[1]
+
+
+def seeded_profile(seed):
+    """A synthetic version-2 profile: {"drivers": [[name, emblem]], "players": [..]}.
+
+    Records carry the default bindings; no course record is set.
+    """
+    data = bytearray(0x1a54)
+    data[0:4] = (1).to_bytes(4, "little")      # anti-aliasing
+    data[4:8] = (1).to_bytes(4, "little")      # alpha shadows off
+    data[8] = 1
+    data[0xa] = 100
+    players = (list(seed["players"]) + [-1] * 4)[:4]
+    data[0xb:0xf] = bytes(value & 255 for value in players)
+    data[0x290:0x330] = b"\xff" * 0xa0
+    bindings = (0xcd, 0xc8, 0xcb, 0xd0, 0x1d, 0x2a, 0x3a, 0x39, 0x38)
+    for index, (name, emblem) in enumerate(seed["drivers"]):
+        start = 0x330 + index * 0x2e4
+        data[start:start + 0x11] = name.encode("ascii").ljust(0x11, b"\0")
+        for slot, code in enumerate(bindings):
+            at = start + 0x11 + slot * 12
+            data[at:at + 12] = b"".join(
+                value.to_bytes(4, "little") for value in (4, code, 1))
+        data[start + 0x7d] = emblem
+    data[0x1a50:] = (2).to_bytes(4, "little")
+    return bytes(data)
 
 
 def screen_grab(path, env):
@@ -118,6 +146,9 @@ def main():
                 "capture_size": [640, 480], "backend": "isolated Xvfb",
                 "fixed_preview_phase": env.get("MCR_FRONTEND_PREVIEW_PHASE")}
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
+    if "seed_profile" in scenario:
+        (out / scenario["profile"]).write_bytes(
+            seeded_profile(scenario["seed_profile"]))
     with (out / "process.log").open("wb") as log:
         # A scenario may name a profile file inside its output directory to
         # exercise persistence; otherwise nothing is read or written.
@@ -177,6 +208,16 @@ def main():
                          if log.exists() else [])
                 if heard != scenario["expected_sounds"]:
                     raise RuntimeError(f"menu sound requests differ: {heard}")
+            if "expected_players" in scenario:
+                # Local player slots and driver emblems of the written profile.
+                saved = (out / scenario["profile"]).read_bytes()
+                found = {
+                    "players": [value if value < 128 else value - 256
+                                for value in saved[0xb:0xf]],
+                    "emblems": [saved[0x330 + i * 0x2e4 + 0x7d] for i in
+                                range(len(scenario["expected_players"]["emblems"]))]}
+                if found != scenario["expected_players"]:
+                    raise RuntimeError(f"saved players differ: {found}")
             if "expected_drivers" in scenario:
                 # Driver records of the profile the session wrote.
                 saved = (out / scenario["profile"]).read_bytes()

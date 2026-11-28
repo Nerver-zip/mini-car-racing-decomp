@@ -39,7 +39,7 @@ const std::array<std::uint16_t, 9U>& opening_bindings(
     return state.pending_new_driver
                ? default_driver_bindings
                : state.driver_binding_sets[std::min<std::size_t>(
-                     state.selected_driver_slot,
+                     frontend_active_driver_slot(state),
                      state.driver_binding_sets.size() - 1U)];
 }
 
@@ -57,11 +57,17 @@ FrontendTransitionResult ask_binding_cancel(
     return result_for(from, state, FrontendTransitionStatus::transitioned);
 }
 
+// Computer opponents fill the eight cars (RVA 0x4d800).
+int computer_maximum(const FrontendNavigationState& state) noexcept {
+    return 8 - std::clamp<int>(state.local_player_count, 1, 4);
+}
+
 // Slider maxima set by the original dialog procedures.
-int option_slider_maximum(FrontendSlider slider) noexcept {
+int option_slider_maximum(const FrontendNavigationState& state,
+                          FrontendSlider slider) noexcept {
     switch (slider) {
-    case FrontendSlider::versus_laps:
-    case FrontendSlider::versus_computer: return 7;
+    case FrontendSlider::versus_laps: return 7;
+    case FrontendSlider::versus_computer: return computer_maximum(state);
     case FrontendSlider::fun_limit: return 99;
     case FrontendSlider::versus_money:
     case FrontendSlider::fun_money: return 100;
@@ -69,36 +75,134 @@ int option_slider_maximum(FrontendSlider slider) noexcept {
     return 0;
 }
 
-// RVA 0x2e3cc..0x2e3e7 and 0x2e5df: the setup screens load the stored emblem.
-void load_emblem(FrontendNavigationState& state, bool single_player) noexcept {
-    const auto slot = std::min<std::size_t>(state.selected_driver_slot,
-                                            state.driver_emblems.size() - 1U);
-    const auto stored = state.driver_emblems[slot];
-    state.player_emblem =
-        stored < frontend_emblem_count ? stored : frontend_default_emblem;
-    state.emblem_hint = single_player && stored == 0xffU;
+// RVA 0x2e377..0x2e45a: the setup screens load each player's stored emblem,
+// then players equal to an earlier one are moved on.
+void load_emblems(FrontendNavigationState& state, bool single_player) noexcept {
+    const auto count = std::min<std::size_t>(state.local_player_count,
+                                             frontend_local_player_limit);
+    for (std::size_t player = 0U; player < count; ++player) {
+        const auto slot = std::min<std::size_t>(
+            frontend_player_slot(state, player),
+            state.driver_emblems.size() - 1U);
+        const auto stored = state.driver_emblems[slot];
+        state.player_emblems[player] =
+            stored < frontend_emblem_count ? stored : frontend_default_emblem;
+    }
+    const std::span present{state.player_emblems.data(), count};
+    for (std::size_t first = 0U; first < count; ++first) {
+        for (std::size_t other = 0U; other < count; ++other) {
+            if (other != first &&
+                state.player_emblems[other] == state.player_emblems[first]) {
+                state.player_emblems[other] = next_frontend_emblem(
+                    state.player_emblems[other], present);
+            }
+        }
+    }
+    const auto pilot = std::min<std::size_t>(state.selected_driver_slot,
+                                             state.driver_emblems.size() - 1U);
+    state.emblem_hint = single_player && state.driver_emblems[pilot] == 0xffU;
 }
 
-// RVA 0x2faba..0x2fae6, reached by going on from the setup, not by Cancel.
-void store_emblem(FrontendNavigationState& state) noexcept {
-    if (state.selected_driver_slot < state.driver_emblems.size())
-        state.driver_emblems[state.selected_driver_slot] = state.player_emblem;
+// RVA 0x2faac..0x2faf4, reached by going on from the setup, not by Cancel.
+void store_emblems(FrontendNavigationState& state) noexcept {
+    for (std::size_t player = 0U;
+         player < std::min<std::size_t>(state.local_player_count,
+                                        frontend_local_player_limit);
+         ++player) {
+        const auto slot = frontend_player_slot(state, player);
+        if (slot < state.driver_emblems.size())
+            state.driver_emblems[slot] = state.player_emblems[player];
+    }
 }
 
-void cycle_emblem(FrontendNavigationState& state) noexcept {
-    // One local player is modelled, so only its own value is taken.
-    const std::array<std::uint8_t, 1U> used{state.player_emblem};
-    state.player_emblem = next_frontend_emblem(state.player_emblem, used);
+// Only present players hold a value (observed with two players after four).
+void cycle_emblem(FrontendNavigationState& state, std::size_t player) noexcept {
+    const auto count = std::min<std::size_t>(state.local_player_count,
+                                             frontend_local_player_limit);
+    if (player >= count) return;
+    state.player_emblems[player] = next_frontend_emblem(
+        state.player_emblems[player],
+        std::span{state.player_emblems.data(), count});
     state.emblem_hint = false;
 }
 
-// A new championship or local-mode session starts without a car.
+// A game of one player, or none yet.
+void leave_local_game(FrontendNavigationState& state) noexcept {
+    state.local_player_count = 1U;
+    state.local_turn = 0U;
+}
+
+// A new championship or local-mode session starts without a car, every player
+// with the same money.
 void reset_session(FrontendNavigationState& state, std::int32_t money) noexcept {
     state.selected_vehicle = 0U;
     state.championship_credits = money;
     state.loadout = {};
     state.funds_dialog_open = false;
     state.vehicle_purchase_return = FrontendScreen::championship_menu;
+    state.local_turn = 0U;
+    state.local_players.fill({false, 0U, money, {}});
+}
+
+// Start at the game menu of a player who is not the last hands over to the
+// next one, who first buys a car.
+void next_local_turn(FrontendNavigationState& state) noexcept {
+    state.local_players[state.local_turn] = {true, state.selected_vehicle,
+                                             state.championship_credits,
+                                             state.loadout};
+    ++state.local_turn;
+    const auto& next = state.local_players[state.local_turn];
+    state.selected_vehicle = next.vehicle;
+    state.championship_credits = next.credits;
+    state.loadout = next.loadout;
+    state.funds_dialog_open = false;
+    state.garage_line = {};
+    state.screen = next.owns_car ? FrontendScreen::championship_menu
+                                 : FrontendScreen::vehicle_selector;
+}
+
+// 0x67 opens on the stored players (RVA 0x30760..0x3097f); an index past the
+// drivers shows <No Player>.
+void open_local_players(FrontendNavigationState& state) noexcept {
+    const auto count = frontend_driver_count(state);
+    for (std::size_t player = 0U; player < frontend_local_player_limit;
+         ++player) {
+        const auto slot = frontend_player_slot(state, player);
+        state.player_combos[player] =
+            slot < count ? slot : frontend_no_player;
+    }
+    state.open_player_combo = frontend_no_player;
+    state.multiplayer_error = MultiplayerError::none;
+}
+
+// RVA 0x30a40..0x30bb1: close the gaps, then refuse nobody or a driver twice;
+// otherwise keep the four slots. Cancel keeps nothing.
+bool accept_local_players(FrontendNavigationState& state) noexcept {
+    std::array<std::uint8_t, frontend_local_player_limit> players{
+        frontend_no_player, frontend_no_player, frontend_no_player,
+        frontend_no_player};
+    std::size_t count = 0U;
+    for (const auto slot : state.player_combos) {
+        if (slot != frontend_no_player) players[count++] = slot;
+    }
+    if (count == 0U) {
+        state.multiplayer_error = MultiplayerError::no_driver;
+        return false;
+    }
+    for (std::size_t i = 0U; i < count; ++i) {
+        for (std::size_t j = i + 1U; j < count; ++j) {
+            if (players[i] == players[j]) {
+                state.multiplayer_error = MultiplayerError::duplicate_driver;
+                return false;
+            }
+        }
+    }
+    state.selected_driver_slot = players[0];
+    std::copy(players.begin() + 1, players.end(),
+              state.other_player_slots.begin());
+    state.local_player_count = static_cast<std::uint8_t>(count);
+    state.local_turn = 0U;
+    return true;
 }
 
 // Replace the car for `credits` left over; the new garage is empty.
@@ -176,7 +280,8 @@ FrontendTransitionResult apply_mode_options_exit(
         const auto money = frontend_mode_money(
             from == FrontendScreen::versus_options ? state.versus_money_step
                                                    : state.fun_money_step);
-        store_emblem(state);
+        // Stored for Versus (observed); for Fun modes inferred.
+        store_emblems(state);
         state.local_mode_session = true;
         reset_session(state, money);
         state.screen = FrontendScreen::vehicle_selector;
@@ -191,6 +296,28 @@ FrontendTransitionResult apply_mode_options_exit(
 }
 
 }  // namespace
+
+std::uint8_t frontend_player_slot(const FrontendNavigationState& state,
+                                  std::size_t player) noexcept {
+    if (player == 0U) return state.selected_driver_slot;
+    return player <= state.other_player_slots.size()
+               ? state.other_player_slots[player - 1U]
+               : frontend_no_player;
+}
+
+std::uint8_t frontend_active_driver_slot(
+    const FrontendNavigationState& state) noexcept {
+    return frontend_player_slot(state, state.local_turn);
+}
+
+std::size_t frontend_driver_count(
+    const FrontendNavigationState& state) noexcept {
+    std::size_t count = 0U;
+    while (count < state.driver_names.size() &&
+           !state.driver_names[count].empty())
+        ++count;
+    return count;
+}
 
 std::uint8_t next_frontend_emblem(
     std::uint8_t current, std::span<const std::uint8_t> used) noexcept {
@@ -225,7 +352,7 @@ int frontend_option_slider_position(const FrontendNavigationState& state,
     case FrontendSlider::fun_limit: value = state.fun_limit - 1; break;
     case FrontendSlider::fun_money: value = state.fun_money_step; break;
     }
-    return (width - 48) * value / option_slider_maximum(slider);
+    return (width - 48) * value / option_slider_maximum(state, slider);
 }
 
 FrontendTransitionResult set_frontend_option_slider(
@@ -247,7 +374,7 @@ FrontendTransitionResult set_frontend_option_slider(
     // x87 divide, multiply, truncate.
     const auto value = static_cast<std::uint8_t>(
         static_cast<long double>(position) / travel *
-        option_slider_maximum(slider));
+        option_slider_maximum(state, slider));
     switch (slider) {
     case FrontendSlider::versus_laps:
         state.versus_laps = static_cast<std::uint8_t>(value + 1U);
@@ -269,6 +396,7 @@ FrontendTransitionResult apply_frontend_action(
     switch (state.screen) {
     case FrontendScreen::main_menu:
         state.network_session = false;
+        leave_local_game(state);
         if (action == FrontendAction::open_drivers) {
             state.screen = FrontendScreen::drivers;
             return result_for(from, state,
@@ -292,6 +420,7 @@ FrontendTransitionResult apply_frontend_action(
             // The original starts again from "No network" (observed).
             state.network_tcp_ip = false;
             state.network_combo_open = false;
+            open_local_players(state);
             state.screen = FrontendScreen::multiplayer_entry;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -421,7 +550,46 @@ FrontendTransitionResult apply_frontend_action(
         }
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
-    case FrontendScreen::multiplayer_entry:
+    case FrontendScreen::multiplayer_entry: {
+        if (state.multiplayer_error != MultiplayerError::none) {
+            if (action != FrontendAction::dismiss_multiplayer_error)
+                return result_for(from, state,
+                                  FrontendTransitionStatus::ignored);
+            state.multiplayer_error = MultiplayerError::none;
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
+        const auto index = [action](FrontendAction first) {
+            return static_cast<std::size_t>(static_cast<int>(action) -
+                                            static_cast<int>(first));
+        };
+        if (action >= FrontendAction::toggle_player_combo_1 &&
+            action <= FrontendAction::toggle_player_combo_4) {
+            const auto player = static_cast<std::uint8_t>(
+                index(FrontendAction::toggle_player_combo_1));
+            state.open_player_combo = state.open_player_combo == player
+                                          ? frontend_no_player
+                                          : player;
+            state.network_combo_open = false;
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
+        if (action >= FrontendAction::select_player_row_1 &&
+            action <= FrontendAction::select_player_row_9) {
+            const auto row = index(FrontendAction::select_player_row_1);
+            const auto count = frontend_driver_count(state);
+            if (state.open_player_combo >= frontend_local_player_limit ||
+                row > count)
+                return result_for(from, state,
+                                  FrontendTransitionStatus::ignored);
+            state.player_combos[state.open_player_combo] =
+                row < count ? static_cast<std::uint8_t>(row)
+                            : frontend_no_player;
+            state.open_player_combo = frontend_no_player;
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
+        state.open_player_combo = frontend_no_player;
         if (action == FrontendAction::toggle_network_combo) {
             state.network_combo_open = !state.network_combo_open;
             return result_for(from, state,
@@ -436,13 +604,16 @@ FrontendTransitionResult apply_frontend_action(
         }
         state.network_combo_open = false;
         if (action == FrontendAction::confirm_multiplayer_entry) {
+            if (!accept_local_players(state))
+                return result_for(from, state,
+                                  FrontendTransitionStatus::selection_updated);
             state.split_screen_mode = SplitScreenMode::championship;
             // TCP/IP goes straight to the session list: the original never
             // shows its address dialog 0x6B on this path (observed).
             state.screen = state.network_tcp_ip
                                ? FrontendScreen::network_sessions
                                : FrontendScreen::split_screen;
-            load_emblem(state, false);
+            load_emblems(state, false);
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
@@ -452,6 +623,7 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::transitioned);
         }
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
+    }
 
     case FrontendScreen::network_sessions:
         // No discovery: the list stays empty and Join stays dimmed.
@@ -462,11 +634,15 @@ FrontendTransitionResult apply_frontend_action(
             state.network_session = true;
             state.split_screen_mode = SplitScreenMode::championship;
             state.screen = FrontendScreen::network_lobby;
-            load_emblem(state, false);
+            // Only the host's own player is modelled in a network lobby.
+            leave_local_game(state);
+            load_emblems(state, false);
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
         if (action == FrontendAction::close_panel) {
+            // The slots kept by 0x67 Ok, gaps closed.
+            open_local_players(state);
             state.screen = FrontendScreen::multiplayer_entry;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -486,8 +662,12 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::network_lobby:
     case FrontendScreen::split_screen:
-        if (action == FrontendAction::cycle_emblem) {
-            cycle_emblem(state);
+        if (action >= FrontendAction::cycle_emblem &&
+            action <= FrontendAction::cycle_emblem_4) {
+            cycle_emblem(state, static_cast<std::size_t>(
+                                    static_cast<int>(action) -
+                                    static_cast<int>(
+                                        FrontendAction::cycle_emblem)));
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
@@ -510,7 +690,8 @@ FrontendTransitionResult apply_frontend_action(
             if (state.split_screen_mode == SplitScreenMode::versus) {
                 state.versus_difficulty = ChampionshipDifficulty::medium;
                 state.versus_laps = 4U;
-                state.versus_computer = 7U;
+                state.versus_computer =
+                    static_cast<std::uint8_t>(computer_maximum(state));
                 state.versus_money_step = 0U;
                 state.screen = FrontendScreen::versus_options;
             } else if (state.split_screen_mode == SplitScreenMode::fun) {
@@ -587,7 +768,8 @@ FrontendTransitionResult apply_frontend_action(
             }
             state.screen = FrontendScreen::single_player_setup;
             state.single_player_choice = SinglePlayerChoice::unknown;
-            load_emblem(state, true);
+            leave_local_game(state);
+            load_emblems(state, true);
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
@@ -600,7 +782,7 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::single_player_setup:
         if (action == FrontendAction::cycle_emblem) {
-            cycle_emblem(state);
+            cycle_emblem(state, 0U);
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
@@ -620,7 +802,7 @@ FrontendTransitionResult apply_frontend_action(
         }
         if (action == FrontendAction::confirm_single_player_setup) {
             if (state.single_player_choice == SinglePlayerChoice::time_trial) {
-                store_emblem(state);
+                store_emblems(state);
                 state.vehicle_purchase_return = FrontendScreen::course_selector;
                 state.local_mode_session = false;
                 // Observed to open on the Micro after a Championship; after an
@@ -666,7 +848,7 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::confirm_championship_options) {
-            store_emblem(state);
+            store_emblems(state);
             state.local_mode_session = false;
             reset_session(state, 11500);
             state.screen = FrontendScreen::vehicle_selector;
@@ -779,6 +961,15 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::confirm_selected_course) {
+            if (state.local_mode_session) {
+                // Versus asks for the course after the last player's Start;
+                // there is no Versus race.
+                state.notice_return = FrontendScreen::course_selector;
+                state.screen = FrontendScreen::unsupported_mode_notice;
+                return result_for(
+                    from, state, FrontendTransitionStatus::transitioned,
+                    FrontendEffect::launch_unsupported_championship);
+            }
             state.screen = FrontendScreen::time_trial_race;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned,
@@ -812,6 +1003,18 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::championship_menu:
         if (action == FrontendAction::start_championship) {
+            if (state.local_turn + 1U < state.local_player_count) {
+                next_local_turn(state);
+                return result_for(from, state,
+                                  FrontendTransitionStatus::transitioned);
+            }
+            if (state.local_mode_session && !state.network_session &&
+                state.split_screen_mode == SplitScreenMode::versus) {
+                state.screen = FrontendScreen::course_selector;
+                return result_for(from, state,
+                                  FrontendTransitionStatus::transitioned);
+            }
+            state.notice_return = FrontendScreen::championship_menu;
             state.screen = FrontendScreen::unsupported_mode_notice;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned,
@@ -846,8 +1049,8 @@ FrontendTransitionResult apply_frontend_action(
         }
         if (action == FrontendAction::open_driver_configuration) {
             state.configuration_return = FrontendScreen::championship_menu;
-            state.driver_bindings =
-                state.driver_binding_sets.at(state.selected_driver_slot);
+            state.driver_bindings = state.driver_binding_sets.at(
+                frontend_active_driver_slot(state));
             state.screen = FrontendScreen::driver_configuration;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -1060,11 +1263,11 @@ FrontendTransitionResult apply_frontend_action(
                 state.pending_new_driver = false;
             } else if (action ==
                        FrontendAction::confirm_driver_configuration) {
-                state.driver_binding_sets.at(state.selected_driver_slot) =
-                    state.driver_bindings;
+                state.driver_binding_sets.at(
+                    frontend_active_driver_slot(state)) = state.driver_bindings;
             }
-            state.driver_bindings =
-                state.driver_binding_sets.at(state.selected_driver_slot);
+            state.driver_bindings = state.driver_binding_sets.at(
+                frontend_active_driver_slot(state));
             state.binding_capture_index = 0xffU;
             state.screen = state.configuration_return;
             return result_for(from, state,
@@ -1182,7 +1385,7 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::unsupported_mode_notice:
         if (action == FrontendAction::confirm_unsupported_boundary) {
-            state.screen = FrontendScreen::championship_menu;
+            state.screen = state.notice_return;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }

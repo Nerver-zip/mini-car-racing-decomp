@@ -6195,6 +6195,7 @@
    "entry_va": "0x0042fda0",
    "evidence": [
     "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
     "src/app/frontend_navigation.cpp",
     "tests/frontend_navigation_test.cpp"
    ],

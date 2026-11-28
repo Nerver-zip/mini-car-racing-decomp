@@ -77,7 +77,7 @@ implemented.
 | `0x79` | 640x480 | Fun-mode options | `fun_options` | matched (chat controls hidden locally) |
 | `0x7A` | 640x480 | Course select | `course_selector` | matched |
 | `0x7C` | 640x480 | Race results | `race_results` | matched apart from pointer (diagnostic route only) |
-| `0x7E` | 640x480 | Versus options | `versus_options` | matched (one local player; chat controls hidden locally) |
+| `0x7E` | 640x480 | Versus options | `versus_options` | matched (one and four local players; chat controls hidden locally) |
 | `0x80` | 640x480 | Network sessions | none | none |
 | `0x82` | 640x480 | Network lobby | none | none |
 | `0x85` | 472x382 | In-race network panel | none | none |

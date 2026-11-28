@@ -24,12 +24,18 @@ using S = FrontendScreen;
 constexpr std::uint16_t white = 0xffffU;
 constexpr std::uint16_t black = 0x0000U;
 
+[[nodiscard]] std::string_view slot_name(const FrontendNavigationState& state,
+                                         std::size_t slot,
+                                         std::string_view fallback) noexcept {
+    if (slot < state.driver_names.size() && !state.driver_names[slot].empty())
+        return state.driver_names[slot];
+    return fallback;
+}
+
+// The driver of the player at the current screen.
 [[nodiscard]] std::string_view driver_name(
     const FrontendNavigationState& state) noexcept {
-    if (state.selected_driver_slot < state.driver_names.size() &&
-        !state.driver_names[state.selected_driver_slot].empty())
-        return state.driver_names[state.selected_driver_slot];
-    return "Player";
+    return slot_name(state, frontend_active_driver_slot(state), "Player");
 }
 
 [[nodiscard]] std::string league_name(const FrontendNavigationState& state) {
@@ -266,10 +272,12 @@ void value_box(Canvas& canvas, const formats::SystemFont& font,
 
 // Chat controls 0x579, 0x4E6 and 0x4EF..0x4F4 of a network game. No chat is
 // modelled: the five lines and the field stay empty.
-// The local player's 62x44 emblem at the origin of control 0x439.
+// A local player's 62x44 emblem at the origin of its control.
 void player_emblem(Canvas& canvas, const FrontendComposeAssets& assets,
-                   const FrontendNavigationState& state, int x, int y) {
-    canvas.blit(assets.emblems[frontend_emblem_art_index(state.player_emblem)],
+                   const FrontendNavigationState& state, std::size_t player,
+                   int x, int y) {
+    canvas.blit(assets.emblems[frontend_emblem_art_index(
+                    state.player_emblems[player])],
                 62, 44, x, y);
 }
 
@@ -295,7 +303,7 @@ void compose_network_lobby(Canvas& canvas, const FrontendComposeAssets& assets,
     // Template 0x82 with the host alone. Unused emblem frames are black.
     canvas.label(*assets.font, "Network", {354, 9, 256, 26});
     canvas.label(small(assets), driver_name(state), {75, 104, 96, 18});
-    player_emblem(canvas, assets, state, 239, 90);
+    player_emblem(canvas, assets, state, 0U, 239, 90);
     // Template rectangles 0x43A..0x440, as far as the art leaves them open.
     for (const auto& [x, y] : {std::pair{173, 125}, std::pair{239, 159},
                                std::pair{173, 194}, std::pair{564, 90},
@@ -326,26 +334,33 @@ void compose_network_panel(Canvas& canvas, const FrontendComposeAssets& assets,
     canvas.strip(assets.text_field, {116, 364, 407, 25});
 }
 
+// Template rectangles 0x42B..0x42E.
+[[nodiscard]] constexpr int multiplayer_combo_y(std::size_t player) noexcept {
+    return 114 + 42 * static_cast<int>(player);
+}
+
 void compose_multiplayer(Canvas& canvas, const FrontendComposeAssets& assets,
                          const FrontendNavigationState& state) {
     const auto& font = *assets.font;
     // Template 0x67.
     canvas.label(font, "Local Players:", {7, 86, 147, 18});
     canvas.label(font, "Network Connection:", {7, 275, 151, 18});
-    const std::array<std::pair<int, std::string_view>, 5U> boxes{{
-        {114, driver_name(state)},
-        {156, "<No Player>"},
-        {198, "<No Player>"},
-        {240, "<No Player>"},
-        {300, state.network_tcp_ip ? "TCP/IP" : "No network"}}};
-    for (const auto& [y, value] : boxes) {
+    std::array<std::pair<int, std::string_view>, 5U> boxes{};
+    for (std::size_t player = 0U; player < state.player_combos.size();
+         ++player)
+        boxes[player] = {multiplayer_combo_y(player),
+                         slot_name(state, state.player_combos[player],
+                                   "<No Player>")};
+    boxes[4] = {300, state.network_tcp_ip ? "TCP/IP" : "No network"};
+    for (std::size_t i = 0U; i < boxes.size(); ++i) {
+        const auto& [y, value] = boxes[i];
         text_field(canvas, assets, value, {7, y, 149, 25});
+        const bool open = i == 4U ? state.network_combo_open
+                                  : state.open_player_combo == i;
         if (assets.combo_arrow.size() >= 196U)
             // The second frame marks the open combo.
-            canvas.blit_keyed(
-                assets.combo_arrow.subspan(
-                    y == 300 && state.network_combo_open ? 196U : 0U, 196U),
-                14, 14, 12, y + 5);
+            canvas.blit_keyed(assets.combo_arrow.subspan(open ? 196U : 0U, 196U),
+                              14, 14, 12, y + 5);
     }
 }
 
@@ -354,11 +369,22 @@ void compose_split_screen(Canvas& canvas, const FrontendComposeAssets& assets,
     const auto& font = *assets.font;
     // Template 0x73. Unused player thumbnails are black.
     canvas.label(font, "Multiplayer Splitscreen", {357, 12, 275, 24});
-    canvas.label(font, driver_name(state), {64, 92, 96, 18});
-    player_emblem(canvas, assets, state, 256, 77);
-    for (const Rect slot : {Rect{190, 112, 61, 45}, Rect{256, 146, 61, 45},
-                            Rect{190, 181, 61, 45}})
-        canvas.fill(slot, black);
+    // Controls 0x423..0x426 and 0x439..0x43C.
+    constexpr std::array<int, 4U> name_y{92, 127, 161, 196};
+    constexpr std::array<std::pair<int, int>, 4U> emblem{
+        {{256, 77}, {190, 112}, {256, 146}, {190, 181}}};
+    for (std::size_t player = 0U; player < emblem.size(); ++player) {
+        const auto [x, y] = emblem[player];
+        if (player >= state.local_player_count) {
+            canvas.fill({x, y, 61, 45}, black);
+            continue;
+        }
+        canvas.label(font,
+                     slot_name(state, frontend_player_slot(state, player),
+                               "Player"),
+                     {64, name_y[player], 96, 18});
+        player_emblem(canvas, assets, state, player, x, y);
+    }
 }
 
 void compose_setup(Canvas& canvas, const FrontendComposeAssets& assets,
@@ -369,7 +395,7 @@ void compose_setup(Canvas& canvas, const FrontendComposeAssets& assets,
     canvas.label(font, driver_name(state), {40, 148, 140, 20});
     canvas.label(font, "League", {31, 207, 136, 18});
     canvas.label(font, "Credits", {31, 231, 136, 18});
-    player_emblem(canvas, assets, state, 205, 137);
+    player_emblem(canvas, assets, state, 0U, 205, 137);
     // Red FONT6 hint over the emblem; position read from the capture.
     if (!state.emblem_hint || !assets.emblem_hint_visible) return;
     constexpr std::uint16_t hint_red = 0xf882U;
@@ -701,10 +727,11 @@ void compose_garage(Canvas& canvas, const FrontendComposeAssets& assets,
     const auto& font = *assets.font;
     const auto& loadout = state.loadout;
     const std::size_t model = std::min<std::size_t>(loadout.model, 7U);
-    // Template 0x74. The player name is centred without shadow or bias.
+    // Template 0x74. The player name is centred without shadow; an even
+    // leftover is rounded left (fits the "Player" and "Bravo" captures).
     const auto name = driver_name(state);
     canvas.text(font, name,
-                8 + (136 - Canvas::text_width(font, name)) / 2, 12, white);
+                8 + (135 - Canvas::text_width(font, name)) / 2, 12, white);
     canvas.label(font, std::to_string(state.championship_credits) + " $",
                  {21, 40, 109, 22});
 
@@ -1066,6 +1093,26 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
         canvas.text(font, "No network", 29, 322, white);
         canvas.text(font, "TCP/IP", 29, 338, white);
     }
+    if (state.screen == S::multiplayer_entry &&
+        state.open_player_combo < state.player_combos.size()) {
+        // One row per driver and <No Player>; the selected one is highlighted,
+        // not the one under the pointer (observed).
+        const int top = multiplayer_combo_y(state.open_player_combo) + 22;
+        const auto drivers = frontend_driver_count(state);
+        const int rows = static_cast<int>(drivers) + 1;
+        canvas.fill({28, top, 123, 16 * rows + 2}, 0x7befU);
+        canvas.fill({29, top + 1, 121, 16 * rows}, black);
+        const auto selected = std::min<std::size_t>(
+            state.player_combos[state.open_player_combo], drivers);
+        // The 17-row mark covers the top border on the first row.
+        canvas.fill({29, top + 16 * static_cast<int>(selected), 121, 17},
+                    0xa800U);
+        for (int row = 0; row < rows; ++row)
+            canvas.text(font,
+                        slot_name(state, static_cast<std::size_t>(row),
+                                  "<No Player>"),
+                        29, top + 1 + 16 * row, white);
+    }
 }
 
 void compose_frontend_modal(render::FrontendCanvas& canvas,
@@ -1100,6 +1147,14 @@ void compose_frontend_modal(render::FrontendCanvas& canvas,
     case S::championship_car_selector:
         render::draw_message_box(canvas, assets.widgets, font,
                                  "Not enough money!", ok_focused);
+        break;
+    case S::multiplayer_entry:
+        render::draw_message_box(
+            canvas, assets.widgets, font,
+            state.multiplayer_error == MultiplayerError::no_driver
+                ? "Please select at least one driver!"
+                : "You cannot select a driver twice!",
+            ok_focused);
         break;
     case S::time_trial_pause:
         render::draw_pause_box(canvas, assets.widgets, font,

@@ -637,9 +637,14 @@ void test_versus_and_fun_routes() {
         CHECK(act(A::close_garage).to == S::championship_menu);
         (void)act(A::quit_championship);
         CHECK(act(A::confirm_prompt_no).to == S::championship_menu);
-        const auto start = act(A::start_championship);
+        // Versus asks for a course first; Fun stops at the menu.
+        auto start = act(A::start_championship);
+        if (versus) {
+            CHECK(start.to == S::course_selector);
+            start = act(A::confirm_selected_course);
+        }
         CHECK(start.to == S::unsupported_mode_notice);
-        CHECK(start.effect != FrontendEffect::launch_time_trial);
+        CHECK(start.effect == FrontendEffect::launch_unsupported_championship);
     }
 
     // Original click points relative to the 148-pixel sliders.
@@ -875,20 +880,20 @@ void test_driver_emblem() {
                                     FrontendAction::confirm_selected_driver);
     };
     open_setup();
-    CHECK(state.player_emblem == 8U && state.emblem_hint);
+    CHECK(state.player_emblems[0] == 8U && state.emblem_hint);
     (void)apply_frontend_action(state, FrontendAction::cycle_emblem);
-    CHECK(state.player_emblem == 9U && !state.emblem_hint);
+    CHECK(state.player_emblems[0] == 9U && !state.emblem_hint);
 
     // Cancel discards the choice; No keeps it on the screen.
     (void)apply_frontend_action(state,
                                 FrontendAction::cancel_single_player_setup);
     (void)apply_frontend_action(state, FrontendAction::confirm_prompt_no);
-    CHECK(state.player_emblem == 9U);
+    CHECK(state.player_emblems[0] == 9U);
     (void)apply_frontend_action(state,
                                 FrontendAction::cancel_single_player_setup);
     (void)apply_frontend_action(state, FrontendAction::confirm_prompt_yes);
     open_setup();
-    CHECK(state.player_emblem == 8U && state.emblem_hint);
+    CHECK(state.player_emblems[0] == 8U && state.emblem_hint);
     CHECK(state.driver_emblems[0] == 0xffU);
 
     // Going on stores it.
@@ -898,7 +903,7 @@ void test_driver_emblem() {
                                 FrontendAction::confirm_single_player_setup);
     CHECK(state.driver_emblems[0] == 9U);
     open_setup();
-    CHECK(state.player_emblem == 9U && !state.emblem_hint);
+    CHECK(state.player_emblems[0] == 9U && !state.emblem_hint);
 
     // Split screen shows no hint and stores at the mode options' Ok.
     state.screen = FrontendScreen::multiplayer_entry;
@@ -920,6 +925,141 @@ void test_driver_emblem() {
     (void)apply_frontend_action(state,
                                 FrontendAction::confirm_driver_delete_yes);
     CHECK(state.driver_emblems[0] == 2U && state.driver_emblems[1] == 0xffU);
+}
+
+// Up to four local players (analysis/evidence/FRONTEND-LOCAL-PLAYERS.md).
+void test_local_players() {
+    using A = FrontendAction;
+    using S = FrontendScreen;
+    using mcr::app::MultiplayerError;
+    using mcr::app::frontend_no_player;
+    using mcr::app::frontend_active_driver_slot;
+    FrontendNavigationState state;
+    state.driver_names = {"A", "B", "C", "D"};
+    state.driver_emblems = {0xffU, 0xffU, 3U, 3U,
+                            0xffU, 0xffU, 0xffU, 0xffU};
+    const auto act = [&](A action) {
+        return mcr::app::apply_frontend_action(state, action);
+    };
+    const auto pick = [&](A combo, A row) {
+        (void)act(combo);
+        (void)act(row);
+    };
+
+    // Nobody and a driver twice are refused; the box blocks other input.
+    (void)act(A::open_multiplayer);
+    pick(A::toggle_player_combo_1, A::select_player_row_5);
+    (void)act(A::confirm_multiplayer_entry);
+    CHECK(state.multiplayer_error == MultiplayerError::no_driver);
+    CHECK(act(A::close_panel).status == FrontendTransitionStatus::ignored);
+    (void)act(A::dismiss_multiplayer_error);
+    CHECK(state.screen == S::multiplayer_entry);
+    pick(A::toggle_player_combo_1, A::select_player_row_2);
+    pick(A::toggle_player_combo_2, A::select_player_row_2);
+    (void)act(A::confirm_multiplayer_entry);
+    CHECK(state.multiplayer_error == MultiplayerError::duplicate_driver);
+    (void)act(A::dismiss_multiplayer_error);
+
+    // Gaps close; Cancel on 0x67 keeps nothing, Ok keeps the slots.
+    pick(A::toggle_player_combo_1, A::select_player_row_5);
+    pick(A::toggle_player_combo_4, A::select_player_row_4);
+    (void)act(A::confirm_multiplayer_entry);
+    CHECK(state.screen == S::split_screen && state.local_player_count == 2U);
+    CHECK(state.selected_driver_slot == 1U);
+    CHECK(state.other_player_slots[0] == 3U &&
+          state.other_player_slots[1] == frontend_no_player);
+    CHECK(act(A::cycle_emblem_3).status ==
+          FrontendTransitionStatus::selection_updated);
+    CHECK(state.player_emblems[2] == 8U);  // Absent players do not change.
+    (void)act(A::close_panel);
+    (void)act(A::confirm_prompt_yes);
+    (void)act(A::open_multiplayer);
+    CHECK(state.player_combos[0] == 1U && state.player_combos[1] == 3U);
+    pick(A::toggle_player_combo_1, A::select_player_row_1);
+    (void)act(A::close_panel);
+    (void)act(A::open_multiplayer);
+    CHECK(state.player_combos[0] == 1U);
+
+    // Four players: equal emblems move on, computers fill eight cars.
+    for (const auto& [combo, row] :
+         {std::pair{A::toggle_player_combo_1, A::select_player_row_1},
+          std::pair{A::toggle_player_combo_2, A::select_player_row_2},
+          std::pair{A::toggle_player_combo_3, A::select_player_row_3},
+          std::pair{A::toggle_player_combo_4, A::select_player_row_4}})
+        pick(combo, row);
+    (void)act(A::confirm_multiplayer_entry);
+    CHECK((state.player_emblems ==
+           std::array<std::uint8_t, 4U>{8U, 9U, 3U, 4U}));
+    (void)act(A::cycle_emblem);
+    (void)act(A::cycle_emblem_2);
+    (void)act(A::cycle_emblem_3);
+    (void)act(A::cycle_emblem_4);
+    CHECK((state.player_emblems ==
+           std::array<std::uint8_t, 4U>{10U, 11U, 5U, 6U}));
+    (void)act(A::select_versus_mode);
+    (void)act(A::confirm_split_screen);
+    CHECK(state.versus_computer == 4U);
+    CHECK(mcr::app::frontend_option_slider_position(
+              state, mcr::app::FrontendSlider::versus_computer, 148) == 100);
+    (void)act(A::confirm_mode_options);
+    CHECK(state.driver_emblems[0] == 10U && state.driver_emblems[3] == 6U);
+
+    // Each player buys a car in turn with the full money.
+    for (std::uint8_t player = 0U; player < 4U; ++player) {
+        CHECK(state.screen == S::vehicle_selector);
+        CHECK(state.local_turn == player);
+        CHECK(frontend_active_driver_slot(state) == player);
+        CHECK(state.selected_vehicle == 0U);
+        CHECK(state.championship_credits == 10000);
+        (void)act(A::buy_selected_vehicle);
+        CHECK(state.screen == S::championship_menu);
+        CHECK(state.championship_credits == 200);
+        if (player == 1U) {
+            // Controls edit the player at the menu.
+            (void)act(A::open_driver_configuration);
+            state.driver_bindings[0] = 4U;
+            (void)act(A::confirm_driver_configuration);
+            CHECK(state.driver_binding_sets[1][0] == 4U);
+            CHECK(state.driver_binding_sets[0][0] ==
+                  mcr::app::default_driver_bindings[0]);
+        }
+        (void)act(A::start_championship);
+    }
+    CHECK(state.local_players[1].owns_car);
+    CHECK(state.selected_driver_slot == 0U);  // The pilot is unchanged.
+
+    // Versus asks for a course; Ok stops at the boundary and returns to it.
+    CHECK(state.screen == S::course_selector);
+    const auto start = act(A::confirm_selected_course);
+    CHECK(start.effect == FrontendEffect::launch_unsupported_championship);
+    CHECK(state.screen == S::unsupported_mode_notice);
+    (void)act(A::confirm_unsupported_boundary);
+    CHECK(state.screen == S::course_selector);
+    (void)act(A::cancel_course_selector);
+    (void)act(A::confirm_prompt_yes);
+    CHECK(state.screen == S::main_menu);
+
+    // The main menu ends the local game.
+    (void)act(A::open_drivers);
+    CHECK(state.local_turn == 0U && state.local_player_count == 1U);
+    (void)act(A::close_panel);
+
+    // Split-screen Championship starts from the last player's menu.
+    (void)act(A::open_multiplayer);
+    pick(A::toggle_player_combo_3, A::select_player_row_5);
+    pick(A::toggle_player_combo_4, A::select_player_row_5);
+    (void)act(A::confirm_multiplayer_entry);
+    (void)act(A::confirm_split_screen);
+    (void)act(A::confirm_championship_options);
+    (void)act(A::buy_selected_vehicle);
+    (void)act(A::start_championship);
+    CHECK(state.screen == S::vehicle_selector && state.local_turn == 1U);
+    CHECK(state.championship_credits == 11500);
+    (void)act(A::buy_selected_vehicle);
+    (void)act(A::start_championship);
+    CHECK(state.screen == S::unsupported_mode_notice);
+    (void)act(A::confirm_unsupported_boundary);
+    CHECK(state.screen == S::championship_menu && state.local_turn == 1U);
 }
 
 int main() {
@@ -960,6 +1100,7 @@ int main() {
     test_post_race_routes();
     test_garage_hover_line();
     test_driver_emblem();
+    test_local_players();
     if (g_failures != 0) {
         std::cerr << g_failures << " frontend navigation checks failed\n";
         return EXIT_FAILURE;

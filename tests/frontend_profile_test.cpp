@@ -93,6 +93,17 @@ int main() {
     ok &= check(reloaded.driver_binding_sets[1] ==
                 mcr::app::default_driver_bindings);
 
+    // Local players 2 to 4 are header bytes +0xc..+0xe; an index is kept as
+    // written even past the drivers.
+    reloaded.other_player_slots = {1U, 0xffU, 5U};
+    mcr::app::store_frontend_profile(reloaded, file);
+    ok &= check(file.bytes()[0xcU] == std::byte{1} &&
+                file.bytes()[0xdU] == std::byte{0xff} &&
+                file.bytes()[0xeU] == std::byte{5});
+    FrontendNavigationState players;
+    mcr::app::load_frontend_profile(file, players);
+    ok &= check(players.other_player_slots == reloaded.other_player_slots);
+
     // The emblem is record byte +0x7d and survives the round trip.
     ok &= check(file.emblem(0U) == 0xffU);
     reloaded.driver_emblems[0] = 4U;

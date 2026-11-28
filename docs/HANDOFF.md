@@ -51,11 +51,12 @@ bindings, options and Time Trial records persist in the original
 [profile layout](../formats/ASPHALT-DUELL-PROFILE.md); the Time Trial pause and
 finish boxes return to the course selector. The car picker draws the captured
 geometry and livery; its placement and face lighting now follow the original; the paint
-is the driver emblem ([evidence](../analysis/evidence/FRONTEND-EMBLEM.md)); further
-local players are not modelled. The animated pointer (DAT 139) is drawn. Versus and
-Fun-mode options and their routes to the car selector and game menu are
-implemented for one local player; Start there shows the unsupported notice
-([routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md)). The car
+is the driver emblem ([evidence](../analysis/evidence/FRONTEND-EMBLEM.md)). The
+animated pointer (DAT 139) is drawn. One to four local players take turns at the
+car selector and game menu
+([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)). Versus asks
+for a course after the last Start; no mode but Time Trial runs a race, and the
+Fun-track selector is not implemented. The car
 selector (eight cars, trade-in) and the garage follow the
 [garage routes](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md); the rules live
 in the SDL-free `frontend_garage` module. Item animation, pointer cycle and the
@@ -72,7 +73,7 @@ were captured with the owner-approved native DirectPlay option
 session list, host-only lobby and chat panels without networking, and composes
 the in-race panels only through `MCR_FRONTEND_NETWORK_PANEL`
 ([network evidence](../analysis/evidence/FRONTEND-NETWORK.md)). Next: the gap register's open rows (intro parity, car preview
-lighting and colour, Championship save decoding, second local player).
+lighting and colour, Championship save decoding, Fun-track course selector).
 
 An isolated native UI smoke skips the intro with Escape, then drives Main →
 Player → Time Trial → Micro → course → race, sends Escape, cancels to the

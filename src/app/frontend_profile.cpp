@@ -37,15 +37,6 @@ constexpr std::array<std::pair<std::uint16_t, std::uint8_t>, 100U> key_codes{{
 constexpr std::array<std::size_t, 9U> file_binding_index{1U, 2U, 0U, 3U, 7U,
                                                          8U, 4U, 5U, 6U};
 
-[[nodiscard]] std::size_t state_driver_count(
-    const FrontendNavigationState& state) noexcept {
-    std::size_t count = 0U;
-    while (count < state.driver_names.size() &&
-           !state.driver_names[count].empty())
-        ++count;
-    return count;
-}
-
 // 0..100 in the file, 0..255 in the frontend slider.
 [[nodiscard]] std::uint8_t state_volume(std::uint8_t file) noexcept {
     return static_cast<std::uint8_t>((std::min<unsigned>(file, 100U) * 255U +
@@ -89,6 +80,11 @@ void load_frontend_profile(const formats::AsphaltDuellSaveFile& file,
         static_cast<std::uint8_t>(file.selected_driver().value_or(0U));
     state.driver_bindings =
         state.driver_binding_sets[state.selected_driver_slot];
+    for (std::size_t player = 1U; player < frontend_local_player_limit;
+         ++player) {
+        state.other_player_slots[player - 1U] = static_cast<std::uint8_t>(
+            file.local_player(player).value_or(frontend_no_player));
+    }
     state.sound_volume = state.pending_sound_volume =
         state_volume(file.volume());
     state.car_graphics_quality = state.pending_car_graphics_quality =
@@ -107,7 +103,7 @@ void load_frontend_profile(const formats::AsphaltDuellSaveFile& file,
 
 void store_frontend_profile(const FrontendNavigationState& state,
                             formats::AsphaltDuellSaveFile& file) {
-    const auto count = state_driver_count(state);
+    const auto count = frontend_driver_count(state);
     for (std::size_t slot = 0U; slot < formats::asphalt_duell_profile_record_count;
          ++slot) {
         while (slot < file.driver_count() &&
@@ -132,6 +128,14 @@ void store_frontend_profile(const FrontendNavigationState& state,
     file.select_driver(count == 0U ? std::nullopt
                                    : std::optional<std::size_t>{
                                          state.selected_driver_slot});
+    for (std::size_t player = 1U; player < frontend_local_player_limit;
+         ++player) {
+        const auto slot = state.other_player_slots[player - 1U];
+        file.set_local_player(player,
+                              slot < formats::asphalt_duell_profile_record_count
+                                  ? std::optional<std::size_t>{slot}
+                                  : std::nullopt);
+    }
     if (state_volume(file.volume()) != state.sound_volume)
         file.set_volume(file_volume(state.sound_volume));
     file.set_antialiasing(

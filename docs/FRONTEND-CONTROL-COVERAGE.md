@@ -40,22 +40,22 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | Original observed | 157/212 | 157/207 |
 | Original static only | 10/212 | 10/207 |
 | Original unobserved | 45/212 | 40/207 |
-| Native implemented | 132/212 | 132/207 |
+| Native implemented | 139/212 | 139/207 |
 | Native partial | 18/212 | 18/207 |
-| Native absent | 62/212 | 57/207 |
-| Observed and implemented | 132/212 | 132/207 |
+| Native absent | 55/212 | 50/207 |
+| Observed and implemented | 139/212 | 139/207 |
 
 ## Per template
 
 | Template | Purpose | Controls | Observed | Static | Unobserved | Implemented | Partial | Absent |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `0x65` | Two-button race pause | 2 | 2/2 | 0/2 | 0/2 | 2/2 | 0/2 | 0/2 |
-| `0x67` | Multiplayer entry | 7 | 7/7 | 0/7 | 0/7 | 2/7 | 1/7 | 4/7 |
+| `0x67` | Multiplayer entry | 7 | 7/7 | 0/7 | 0/7 | 6/7 | 1/7 | 0/7 |
 | `0x69` | Drivers | 5 | 5/5 | 0/5 | 0/5 | 5/5 | 0/5 | 0/5 |
 | `0x6B` | TCP/IP address | 3 | 0/3 | 3/3 | 0/3 | 0/3 | 0/3 | 3/3 |
 | `0x6D` | Modem | 4 | 0/4 | 4/4 | 0/4 | 0/4 | 0/4 | 4/4 |
 | `0x71` | Serial port | 3 | 0/3 | 3/3 | 0/3 | 0/3 | 0/3 | 3/3 |
-| `0x73` | Split screen | 9 | 9/9 | 0/9 | 0/9 | 6/9 | 0/9 | 3/9 |
+| `0x73` | Split screen | 9 | 9/9 | 0/9 | 0/9 | 9/9 | 0/9 | 0/9 |
 | `0x74` | Car upgrade / garage | 29 | 29/29 | 0/29 | 0/29 | 28/29 | 1/29 | 0/29 |
 | `0x78` | Car purchase / selector | 4 | 4/4 | 0/4 | 0/4 | 4/4 | 0/4 | 0/4 |
 | `0x79` | Fun-mode options | 10 | 9/10 | 0/10 | 1/10 | 9/10 | 0/10 | 1/10 |

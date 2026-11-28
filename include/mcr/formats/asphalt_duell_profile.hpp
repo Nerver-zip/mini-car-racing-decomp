@@ -109,9 +109,17 @@ public:
     // Header byte +0xa, 0..100.
     [[nodiscard]] std::uint8_t volume() const noexcept;
     void set_volume(std::uint8_t volume) noexcept;
-    // Header byte +0xb: the single-player pilot; -1 means none.
+    // Header byte +0xb: the single-player pilot and local player 1; -1 means
+    // none.
     [[nodiscard]] std::optional<std::size_t> selected_driver() const noexcept;
     void select_driver(std::optional<std::size_t> slot) noexcept;
+    // Header bytes +0xc..+0xe: local players 2..4 as signed record indices
+    // (written at RVA 0x30b6c..0x30bae). `player` is 1..3; -1 reads as none.
+    // The index is not changed when drivers are deleted.
+    [[nodiscard]] std::optional<std::size_t> local_player(
+        std::size_t player) const noexcept;
+    void set_local_player(std::size_t player,
+                          std::optional<std::size_t> slot) noexcept;
 
     // Drivers occupy the leading records; an empty name ends the list.
     [[nodiscard]] std::size_t driver_count() const noexcept;

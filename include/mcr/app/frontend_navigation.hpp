@@ -285,8 +285,27 @@ enum class FrontendAction : std::uint8_t {
     quit_network_panel,
     // Surrender, Ok, Ready! and Kick need a running network race.
     network_panel_unsupported,
-    // Controls 0x439: step the driver's emblem (RVA 0x2ec3d).
+    // Controls 0x439..0x43C: step a player's emblem (RVA 0x2ec3d).
     cycle_emblem,
+    cycle_emblem_2,
+    cycle_emblem_3,
+    cycle_emblem_4,
+    // Combos 0x42B..0x42E of 0x67.
+    toggle_player_combo_1,
+    toggle_player_combo_2,
+    toggle_player_combo_3,
+    toggle_player_combo_4,
+    // Rows of the open list: the drivers, then <No Player>.
+    select_player_row_1,
+    select_player_row_2,
+    select_player_row_3,
+    select_player_row_4,
+    select_player_row_5,
+    select_player_row_6,
+    select_player_row_7,
+    select_player_row_8,
+    select_player_row_9,
+    dismiss_multiplayer_error,
 };
 
 enum class FrontendTransitionStatus : std::uint8_t {
@@ -344,6 +363,25 @@ default_driver_binding_sets() noexcept {
     return sets;
 }
 
+// Original template 0x67 has four local players (profile bytes +0xb..+0xe).
+inline constexpr std::size_t frontend_local_player_limit = 4U;
+inline constexpr std::uint8_t frontend_no_player = 0xffU;
+
+// The two refusals of 0x67 Ok (strings 0x3ed and 0x3ee, RVA 0x30a77..0x30b17).
+enum class MultiplayerError : std::uint8_t {
+    none,
+    no_driver,
+    duplicate_driver,
+};
+
+// Car and money of a local player while another one has the turn.
+struct LocalPlayerSetup {
+    bool owns_car{};
+    std::uint8_t vehicle{};
+    std::int32_t credits{};
+    VehicleLoadout loadout{};
+};
+
 struct FrontendNavigationState {
     // The current milestone begins after the intro at the observed Main menu.
     FrontendScreen screen{FrontendScreen::main_menu};
@@ -356,11 +394,27 @@ struct FrontendNavigationState {
     std::uint8_t selected_driver_slot{};
     std::uint8_t selected_vehicle{};
     // Stored emblem of each driver (record byte +0x7d), and the working value
-    // of the current game (original player record +0x10), which is also the
-    // car paint in the selector and race.
+    // of each player in the current game (original player record +0x10), which
+    // is also the car paint in the selector and race.
     std::array<std::uint8_t, 8U> driver_emblems{
         0xffU, 0xffU, 0xffU, 0xffU, 0xffU, 0xffU, 0xffU, 0xffU};
-    std::uint8_t player_emblem{8U};
+    std::array<std::uint8_t, frontend_local_player_limit> player_emblems{
+        8U, 8U, 8U, 8U};
+    // Players 2..4 as stored; player 1 is the pilot selected_driver_slot.
+    std::array<std::uint8_t, frontend_local_player_limit - 1U>
+        other_player_slots{frontend_no_player, frontend_no_player,
+                           frontend_no_player};
+    // Working selections of 0x67, its open list (player index) and refusal.
+    std::array<std::uint8_t, frontend_local_player_limit> player_combos{
+        0U, frontend_no_player, frontend_no_player, frontend_no_player};
+    std::uint8_t open_player_combo{frontend_no_player};
+    MultiplayerError multiplayer_error{MultiplayerError::none};
+    // Players of the current game and the one at the selector or game menu.
+    std::uint8_t local_player_count{1U};
+    std::uint8_t local_turn{};
+    std::array<LocalPlayerSetup, frontend_local_player_limit> local_players{};
+    // Screen the unsupported-mode notice was opened over.
+    FrontendScreen notice_return{FrontendScreen::championship_menu};
     // Blinking "Click here!" of Single Player setup for a driver who never
     // chose an emblem.
     bool emblem_hint{};
@@ -376,7 +430,7 @@ struct FrontendNavigationState {
     bool local_mode_session{};
     ChampionshipDifficulty versus_difficulty{ChampionshipDifficulty::medium};
     std::uint8_t versus_laps{4U};
-    // The slider maximum is 8 minus the local players; only one is modelled.
+    // The slider maximum is 8 minus the local players.
     std::uint8_t versus_computer{7U};
     // Money sliders keep the slider value; see frontend_mode_money.
     std::uint8_t versus_money_step{};
@@ -439,6 +493,16 @@ struct FrontendTransitionResult {
                                             FrontendScreen to) noexcept;
 // The Yes/No boxes request no sounds at all.
 [[nodiscard]] bool frontend_screen_is_silent(FrontendScreen screen) noexcept;
+
+// Driver record of local player `player` (0..3), or frontend_no_player.
+[[nodiscard]] std::uint8_t frontend_player_slot(
+    const FrontendNavigationState& state, std::size_t player) noexcept;
+// Driver record of the player at the selector, game menu or configuration.
+[[nodiscard]] std::uint8_t frontend_active_driver_slot(
+    const FrontendNavigationState& state) noexcept;
+// Records in use: the leading named ones.
+[[nodiscard]] std::size_t frontend_driver_count(
+    const FrontendNavigationState& state) noexcept;
 
 // Apply an observed action to the portable frontend state. `unresolved` is for
 // a control whose original destination is not known (including the

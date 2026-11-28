@@ -14,7 +14,8 @@
    "controls": "src/app/native_frontend.cpp",
    "nav": "src/app/frontend_navigation.cpp",
     "network": "analysis/evidence/FRONTEND-NETWORK.md",
-    "emblem": "analysis/evidence/FRONTEND-EMBLEM.md"
+    "emblem": "analysis/evidence/FRONTEND-EMBLEM.md",
+    "local": "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md"
  },
  "templates": [
   {"id": "0x65", "title": "Two-button race pause", "controls": [
@@ -22,13 +23,13 @@
    {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "resumes the race; diagnostic route only"}
   ]},
   {"id": "0x67", "title": "Multiplayer entry", "controls": [
-   {"id": "0x42B", "kind": "combo", "label": "Local player 1", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "absent", "evidence": "controls"}},
-   {"id": "0x42C", "kind": "combo", "label": "Local player 2", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
-   {"id": "0x42D", "kind": "combo", "label": "Local player 3", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "absent", "evidence": "controls"}},
-   {"id": "0x42E", "kind": "combo", "label": "Local player 4", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x42B", "kind": "combo", "label": "Local player 1", "original": {"status": "observed", "evidence": "local"}, "native": {"status": "implemented", "evidence": "local"}},
+   {"id": "0x42C", "kind": "combo", "label": "Local player 2", "original": {"status": "observed", "evidence": "local"}, "native": {"status": "implemented", "evidence": "local"}},
+   {"id": "0x42D", "kind": "combo", "label": "Local player 3", "original": {"status": "observed", "evidence": "local"}, "native": {"status": "implemented", "evidence": "local"}},
+   {"id": "0x42E", "kind": "combo", "label": "Local player 4", "original": {"status": "observed", "evidence": "local"}, "native": {"status": "implemented", "evidence": "local"}},
    {"id": "0x434", "kind": "combo", "label": "Network Connection", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "No network and TCP/IP; modem and serial are not offered"},
    {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
-   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "partial", "evidence": "nav"}, "note": "TCP/IP opens an always-empty session list; local players 2 to 4 absent"}
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "local"}, "native": {"status": "partial", "evidence": "local"}, "note": "TCP/IP opens an always-empty session list"}
   ]},
   {"id": "0x69", "title": "Drivers", "controls": [
    {"id": "0x433", "kind": "list", "label": "Driver list", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "multi-driver states are not compared (FE-09)"},
@@ -54,10 +55,10 @@
    {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"}
   ]},
   {"id": "0x73", "title": "Split screen", "controls": [
-   {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "emblem"}},
-   {"id": "0x43A", "kind": "button", "label": "Player 2 emblem", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
-   {"id": "0x43B", "kind": "button", "label": "Player 3 emblem", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "absent", "evidence": "controls"}, "note": "click changes the emblem; native models one local player"},
-   {"id": "0x43C", "kind": "button", "label": "Player 4 emblem", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "absent", "evidence": "controls"}, "note": "click changes the emblem; native models one local player"},
+   {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "observed", "evidence": "local"}, "native": {"status": "implemented", "evidence": "local"}},
+   {"id": "0x43A", "kind": "button", "label": "Player 2 emblem", "original": {"status": "observed", "evidence": "local"}, "native": {"status": "implemented", "evidence": "local"}},
+   {"id": "0x43B", "kind": "button", "label": "Player 3 emblem", "original": {"status": "observed", "evidence": "local"}, "native": {"status": "implemented", "evidence": "local"}},
+   {"id": "0x43C", "kind": "button", "label": "Player 4 emblem", "original": {"status": "observed", "evidence": "local"}, "native": {"status": "implemented", "evidence": "local"}},
    {"id": "0x436", "kind": "check", "label": "Championship", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "default selection"},
    {"id": "0x437", "kind": "check", "label": "Versus-Mode", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x438", "kind": "check", "label": "Fun-Modes", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
