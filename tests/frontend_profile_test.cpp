@@ -87,6 +87,8 @@ int main() {
     reloaded.driver_bindings[0] = 0x28U;
     static_cast<void>(mcr::app::apply_frontend_action(
         reloaded, FrontendAction::cancel_driver_configuration));
+    static_cast<void>(mcr::app::apply_frontend_action(
+        reloaded, FrontendAction::confirm_prompt_yes));  // Cancel changes?
     ok &= check(reloaded.driver_names[1] == "C");
     ok &= check(reloaded.driver_binding_sets[1] ==
                 mcr::app::default_driver_bindings);

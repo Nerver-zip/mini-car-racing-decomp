@@ -177,6 +177,13 @@ def main():
                          if log.exists() else [])
                 if heard != scenario["expected_sounds"]:
                     raise RuntimeError(f"menu sound requests differ: {heard}")
+            if "expected_drivers" in scenario:
+                # Driver records of the profile the session wrote.
+                saved = (out / scenario["profile"]).read_bytes()
+                names = [saved[0x330 + i * 0x2e4:][:0x11].split(b"\0")[0].decode("latin-1")
+                         for i in range(8)]
+                if list(filter(None, names)) != scenario["expected_drivers"]:
+                    raise RuntimeError(f"saved drivers differ: {names}")
             for entry in filter(None, env.get("MCR_QA_RACE_CAPTURE_TICKS", "").split(",")):
                 race, tick = entry.split(":")
                 if not (out / f"race{race}_{tick}.ppm").exists():

@@ -752,6 +752,92 @@ void test_network_routes() {
     CHECK(state.screen == S::split_screen);
 }
 
+// WM_CHAR handler RVA 0x290c0; the widths are those of CGSYSTEMFONT8.
+void test_driver_name_editing() {
+    const auto width = [](const std::string& name) {
+        int total = 0;
+        for (const char c : name) total += c == 'w' ? 13 : c == 'i' ? 3 : 8;
+        return total;
+    };
+    const auto type = [&](std::string& name, unsigned char c, int times) {
+        for (int i = 0; i < times; ++i)
+            (void)mcr::app::edit_frontend_driver_name(name, c, width);
+    };
+    std::string name;
+    type(name, 8U, 1);
+    CHECK(name.empty());
+    // Observed: nine w (117 px), a tenth is refused.
+    type(name, 'w', 11);
+    CHECK(name == "wwwwwwwww");
+    type(name, 8U, 1);
+    type(name, 'i', 7);
+    CHECK(name == "wwwwwwwwiiiii");
+    // Observed: sixteen narrow characters fill the buffer.
+    name.clear();
+    type(name, 'i', 18);
+    CHECK(name.size() == mcr::app::frontend_name_capacity);
+    type(name, 8U, 1);
+    CHECK(name.size() == 15U);
+    type(name, 13U, 1);
+    CHECK(name.size() == 15U);
+}
+
+void test_binding_cancel_asks_only_after_a_change() {
+    using A = FrontendAction;
+    using S = FrontendScreen;
+    for (const auto screen : {S::driver_configuration,
+                              S::first_run_driver_configuration}) {
+        const bool first_run = screen == S::first_run_driver_configuration;
+        const auto left = first_run ? S::main_menu : S::drivers;
+        FrontendNavigationState state;
+        state.screen = screen;
+        if (first_run) {
+            state.driver_names = {};
+            state.pending_new_driver = true;
+        }
+        auto unchanged = state;
+        CHECK(apply_frontend_action(unchanged, A::cancel_driver_configuration)
+                  .to == left);
+        CHECK(unchanged.driver_names[0] == "Player");
+
+        state.driver_bindings[0] = 0x14U;
+        CHECK(apply_frontend_action(state, A::cancel_driver_configuration).to ==
+              S::binding_cancel_confirmation);
+        CHECK(apply_frontend_action(state, A::confirm_prompt_no).to == screen);
+        CHECK(state.driver_bindings[0] == 0x14U);
+        (void)apply_frontend_action(state, A::cancel_driver_configuration);
+        CHECK(apply_frontend_action(state, A::confirm_prompt_yes).to == left);
+        CHECK(state.driver_names[0] == "Player");
+        CHECK(state.driver_binding_sets[0] ==
+              mcr::app::default_driver_bindings);
+        CHECK(state.driver_bindings == mcr::app::default_driver_bindings);
+    }
+}
+
+void test_multiplayer_championship_cancel_and_split_screen_exit() {
+    using A = FrontendAction;
+    using S = FrontendScreen;
+    FrontendNavigationState state;
+    const auto act = [&state](A action) {
+        return apply_frontend_action(state, action);
+    };
+    (void)act(A::open_multiplayer);
+    (void)act(A::confirm_multiplayer_entry);
+    (void)act(A::confirm_split_screen);
+    CHECK(state.screen == S::championship_options);
+    (void)act(A::select_championship_hard);
+    CHECK(act(A::cancel_championship_options).to == S::exit_confirmation);
+    CHECK(act(A::confirm_prompt_no).to == S::championship_options);
+    CHECK(state.championship_difficulty ==
+          mcr::app::ChampionshipDifficulty::hard);
+    (void)act(A::cancel_championship_options);
+    CHECK(act(A::confirm_prompt_yes).to == S::main_menu);
+    (void)act(A::open_multiplayer);
+    (void)act(A::confirm_multiplayer_entry);
+    (void)act(A::close_panel);
+    CHECK(act(A::confirm_prompt_yes).to == S::main_menu);
+}
+
 void test_network_panels_stay_bounded() {
     using A = FrontendAction;
     using S = FrontendScreen;
@@ -841,6 +927,9 @@ int main() {
     test_network_panels_stay_bounded();
     test_first_car_purchase_charges_the_price();
     test_split_screen_championship_buys_a_car();
+    test_driver_name_editing();
+    test_binding_cancel_asks_only_after_a_change();
+    test_multiplayer_championship_cancel_and_split_screen_exit();
     test_game_menu_routes_of_a_versus_session();
     test_not_enough_money_boxes_block_other_input();
     test_time_trial_selector_takes_every_car();

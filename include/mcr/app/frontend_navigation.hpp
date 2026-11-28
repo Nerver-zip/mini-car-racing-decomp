@@ -52,6 +52,8 @@ enum class FrontendScreen : std::uint8_t {
     network_lobby,
     network_race_panel,
     network_status_panel,
+    // "Cancel changes?" box over a configuration screen.
+    binding_cancel_confirmation,
 };
 
 // Players of the in-race (0x85) and waiting (0x8A) network panels. Native has
@@ -306,6 +308,30 @@ enum class FrontendEffect : std::uint8_t {
     open_garage,
 };
 
+// Driver name box (template 0xD6, control 0x40B), WM_CHAR handler RVA 0x290c0:
+// a 0x11-byte buffer, and a character is kept only while the text stays
+// narrower than the control width (150) minus 30 pixels.
+inline constexpr std::size_t frontend_name_capacity = 16U;
+inline constexpr int frontend_name_width_limit = 120;
+
+// Applies one typed character (8 is Backspace) to the name. `text_width`
+// measures a std::string in the system font (RVA 0x3ef30). Returns true when
+// the name changed.
+template <typename TextWidth>
+bool edit_frontend_driver_name(std::string& name, unsigned char character,
+                               TextWidth&& text_width) {
+    if (character == 8U) {
+        if (name.empty()) return false;
+        name.pop_back();
+        return true;
+    }
+    if (character < 32U || name.size() >= frontend_name_capacity) return false;
+    name.push_back(static_cast<char>(character));
+    if (text_width(name) < frontend_name_width_limit) return true;
+    name.pop_back();
+    return false;
+}
+
 // Frontend binding order: up, left, right, down, Space, left Alt, left Ctrl,
 // left Shift, Caps Lock (SDL scancodes).
 inline constexpr std::array<std::uint16_t, 9U> default_driver_bindings{
@@ -323,7 +349,7 @@ struct FrontendNavigationState {
     FrontendScreen screen{FrontendScreen::main_menu};
     // The original Single Player default selection has not been established.
     SinglePlayerChoice single_player_choice{SinglePlayerChoice::unknown};
-    // Used only while Really exit game? is open.
+    // Used only while Really exit game? or Cancel changes? is open.
     FrontendScreen confirmation_return{FrontendScreen::main_menu};
     FrontendScreen vehicle_purchase_return{FrontendScreen::course_selector};
     FrontendScreen configuration_return{FrontendScreen::drivers};
@@ -339,7 +365,6 @@ struct FrontendNavigationState {
     // chose an emblem.
     bool emblem_hint{};
     ChampionshipDifficulty championship_difficulty{ChampionshipDifficulty::unknown};
-    bool multiplayer_championship{};
     // Network Connection of 0x67 and its open list.
     bool network_tcp_ip{};
     bool network_combo_open{};

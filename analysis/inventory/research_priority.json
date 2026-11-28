@@ -965,6 +965,25 @@
    "score": 7
   },
   {
+   "binary_understanding": "uninvestigated",
+   "body_size": 2099,
+   "entry_rva": "0x00027300",
+   "entry_va": "0x00427300",
+   "fidelity": "not_compared",
+   "function_id": "fn_00427300",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 10,
+   "name": "FUN_00427300",
+   "primary_category": "unclassified",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine",
+    "36 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 7
+  },
+  {
    "binary_understanding": "analyzed",
    "body_size": 152,
    "entry_rva": "0x00044260",
@@ -1028,6 +1047,23 @@
    "incoming_code_refs": 6,
    "name": "FUN_00423910",
    "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 62,
+   "entry_rva": "0x0003ef30",
+   "entry_va": "0x0043ef30",
+   "fidelity": "not_compared",
+   "function_id": "fn_0043ef30",
+   "implementation": "partial",
+   "incoming_code_refs": 6,
+   "name": "FUN_0043ef30",
+   "primary_category": "platform_integration",
    "reasons": [
     "FUNCTION_MAP row is partially implemented",
     "adjacent to a verified routine"
@@ -1767,40 +1803,6 @@
    "implementation": "not_implemented",
    "incoming_code_refs": 170,
    "name": "FUN_004452b0",
-   "primary_category": "game_logic",
-   "reasons": [
-    "uninvestigated function with live callers",
-    "adjacent to a verified routine"
-   ],
-   "score": 5
-  },
-  {
-   "binary_understanding": "uninvestigated",
-   "body_size": 78,
-   "entry_rva": "0x00028e00",
-   "entry_va": "0x00428e00",
-   "fidelity": "not_compared",
-   "function_id": "fn_00428e00",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 115,
-   "name": "FUN_00428e00",
-   "primary_category": "game_logic",
-   "reasons": [
-    "uninvestigated function with live callers",
-    "adjacent to a verified routine"
-   ],
-   "score": 5
-  },
-  {
-   "binary_understanding": "uninvestigated",
-   "body_size": 60,
-   "entry_rva": "0x00026c70",
-   "entry_va": "0x00426c70",
-   "fidelity": "not_compared",
-   "function_id": "fn_00426c70",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 109,
-   "name": "FUN_00426c70",
    "primary_category": "game_logic",
    "reasons": [
     "uninvestigated function with live callers",

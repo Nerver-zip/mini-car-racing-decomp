@@ -108,7 +108,7 @@ Controls: four emblem positions, `Championship` (default), `Versus-Mode`,
 - `Ok` (444,449): Versus options or Fun-mode options. (`Championship` + `Ok` is
   in the [investigation note](FRONTEND-INVESTIGATION.md).)
 - `Cancel` (568,449): `Really exit game?` box. `No` returns here with the
-  changed emblem retained. `Yes` not tried from this screen.
+  changed emblem retained. `Yes` was not tried in these runs (see below).
 
 ### Versus options (`0x7E`)
 
@@ -165,6 +165,20 @@ Slider minimums and the Minutes range after moving the slider were not tested.
   driver, a differently coloured car). `Buy car` opens player 2's game menu.
   `Start` from that second menu was not tried.
 
+## Split-screen and Championship-options exits
+
+Run B of the [investigation note](FRONTEND-INVESTIGATION.md)
+(`20261128T192858Z-2668939`), one driver, No network:
+
+- Split screen, Championship, `Ok` opens Championship options (`0x89`). With
+  `Hard` selected, `Cancel` (391,295) shows `Really exit game?`; `No` returns
+  with `Hard` kept; `Cancel` then `Yes` opens the main menu.
+- Split screen `Cancel` then `Yes` opens the main menu (also run g8 of the
+  [garage routes](FRONTEND-GARAGE-ROUTES.md)).
+
+Native: both routes follow this (scenario `frontend-multiplayer-exit`). The
+network-lobby Championship case remains inferred.
+
 ## Options dialog writes and slider arithmetic
 
 Static, from `objdump` of the pinned executable (SHA-256 above); not traced at
@@ -204,7 +218,10 @@ run time.
 | `0x73` | `Ok`, Fun | `0x79` | observed |
 | `0x73` | `Cancel` | exit box | observed |
 | exit box (split) | `No` | `0x73` | observed |
-| exit box (split) | `Yes` | unknown | unverified |
+| exit box (split) | `Yes` | Main menu | observed |
+| `0x73` | `Ok`, Championship | `0x89` | observed |
+| `0x89` (from split) | `Cancel` | exit box | observed |
+| exit box (`0x89`) | `No` / `Yes` | `0x89` / Main menu | observed |
 | `0x73` | Championship radio; emblems 3, 4 | unknown | unverified |
 | `0x7E` | difficulty radios, sliders | `0x7E` | observed (not Medium) |
 | `0x7E` | `Cancel` | exit box | observed |

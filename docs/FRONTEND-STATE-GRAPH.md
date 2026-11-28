@@ -224,7 +224,11 @@ stateDiagram-v2
     DriverConfiguration --> DriverConfiguration: Default restores the original nine bindings (English route observed from Controls)
     DriverConfiguration --> Drivers: Cancel after opening from Controls (English route observed)
     DriverConfiguration --> Drivers: Cancel after New Driver; create selected Player row (English route observed)
-    DriverConfiguration --> FirstDriverConfigCancelUnknown: Cancel in first-driver flow
+    DriverConfiguration --> MainMenu: unchanged Cancel in first-driver flow; driver kept (English route observed)
+    DriverConfiguration --> CancelChangesPrompt: Cancel after a binding change (English route observed)
+    CancelChangesPrompt --> DriverConfiguration: No, edit kept
+    CancelChangesPrompt --> Drivers: Yes, from Controls
+    CancelChangesPrompt --> MainMenu: Yes, in first-driver flow
 
     DriverDeleteConfirmation --> Drivers: No (English route observed; existing Player retained)
     DriverDeleteConfirmation --> FirstRunPrompt: Yes, when deleting the only driver (English route observed)
@@ -247,7 +251,7 @@ stateDiagram-v2
     Drivers --> MainMenu: Done! (English route observed)
     Drivers --> Drivers: select occupied driver row; empty-row effect unresolved
     NewDriverNameEditor --> NewDriverNameEditor: type a character; Player becomes PlayerX (English route observed)
-    NewDriverNameEditor --> NameEditingDeleteUnknown: Backspace; no deletion visible in sampled frame
+    NewDriverNameEditor --> NewDriverNameEditor: Backspace removes the last character (English route observed)
     NewDriverNameEditor --> DriverConfiguration: Done! with current text; default Player and typed PlayerX observed
     NewDriverNameEditor --> Drivers: Cancel (English route observed; Player row unchanged)
 
@@ -264,8 +268,9 @@ name editor with default text `Player`, `Cancel`, and `Done!`. Done opens
 (`RIGHT`), Brake (`DOWN`), Extra (`SPACE`), Rear Weapon (`L ALT`), Front
 Weapon 1 (`LCTRL`), Front Weapon 2 (`LSHIFT`), Front Weapon 3 (`CAPS`), and
 `Ok`, `Default`, `Cancel`. Typing `X` changes the name to `PlayerX`; accepting
-the editor and configuration adds a `PlayerX` row to Drivers. Backspace did
-not visibly remove a character in the sampled frame. Clicking
+the editor and configuration adds a `PlayerX` row to Drivers. Backspace
+removes the last character (a later run; see the
+[investigation](../analysis/evidence/FRONTEND-INVESTIGATION.md)). Clicking
 configuration `Ok` adds another Player row in Drivers; clicking Drivers
 `Done!` returns to Main. This bounded creation flow accepts a duplicate
 `Player` name. Selecting `Controls` opens the same configuration panel.
@@ -284,10 +289,10 @@ Player still present. `Yes` on the only Player removes all occupied rows and
 opens `Please create your first driver!`; its `Ok` opens a name editor with
 `Player` prefilled and `Cancel` disabled. `Done!` opens `Configuration for
 Player`; `Ok` reached Main in the sampled first-driver flow. The transient
-interval between the configuration click and Main was not sampled. Name-editor
-behavior beyond the observed character append remains open; Backspace deletion
-and other editing keys were not established. The first-driver configuration's
-`Default` and `Cancel` behavior also remain open.
+interval between the configuration click and Main was not sampled. The name is
+limited to 16 characters and 120 pixels; other editing keys were not
+established. `Cancel` there behaves as from Controls, returning to Main with
+the driver kept; its `Default` remains open.
 The Options panel shows `Car Graphics` (`Normal`, `Good`,
 `Excellent`), `Realistic car shadow`, `Sound-Volume`,
 `Cancel`, and `Done!`. Both Done and Cancel returned to Main in English. When
@@ -424,7 +429,8 @@ the `Championship Options` panel with Medium selected. Cancel there opens
 `Really exit game?`; No returns to Championship Options, while Yes returns to
 Main and leaves the process running. Cancel on the Single Player setup opens
 the same prompt; No returns to setup and Yes returns to Main. The
-Multiplayer-entry Cancel route on Championship Options remains untested.
+Multiplayer route's Cancel on Championship Options opens the same prompt, with
+the same `No` and `Yes` outcomes.
 Clicking the setup's profile emblem changed its displayed image in the
 immediate capture burst (cycle and meaning:
 [emblem evidence](../analysis/evidence/FRONTEND-EMBLEM.md)). Selecting

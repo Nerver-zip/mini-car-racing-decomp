@@ -80,7 +80,7 @@
    {"id": "0x45E", "kind": "button", "label": "Tire slot 2", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x45F", "kind": "button", "label": "Tire slot 3", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x460", "kind": "button", "label": "Tire slot 4", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}},
-   {"id": "0x466", "kind": "button", "label": "Special slot", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "partial", "evidence": "nav"}, "note": "selling only; a Buy-mode click on this slot was not observed"},
+   {"id": "0x466", "kind": "button", "label": "Special slot", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "Buy-mode click writes the line only; selling observed"},
    {"id": "0x468", "kind": "button", "label": "Extra slot", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "partial", "evidence": "nav"}, "note": "Jumpjet upgrade ladder not observed, so not modelled"},
    {"id": "0x44B", "kind": "check", "label": "Weapons tab", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x44C", "kind": "check", "label": "Defense tab", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
@@ -199,7 +199,7 @@
    {"id": "0x4E0", "kind": "check", "label": "Hard", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "chat input not shown in local play"},
    {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
-   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "unresolved from the multiplayer context"}
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "exit box from Single Player and split screen; the network context is inferred"}
   ]},
   {"id": "0x8A", "title": "Network status panel", "controls": [
    {"id": "0x51E", "kind": "button", "label": "Leave Game", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "partial", "evidence": "nav"}, "note": "composed on the diagnostic route only"},
@@ -253,7 +253,7 @@
   {"id": "0xCF", "title": "Controls", "controls": [
    {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x4", "kind": "button", "label": "Default", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
-   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "unresolved in the first-run flow"},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "asks 'Cancel changes?' only after a binding change, in the first-run, new-driver and Controls routes"},
    {"id": "0xA", "kind": "button", "label": "Brake binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
    {"id": "0xB", "kind": "button", "label": "Left binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
    {"id": "0x9", "kind": "button", "label": "Throttle binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"},
@@ -265,7 +265,7 @@
    {"id": "0x8", "kind": "button", "label": "Rear Weapon binding", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "key capture only; race dispatch is FE-02"}
   ]},
   {"id": "0xD1", "title": "Yes/No box", "controls": [
-   {"id": "0x58F", "kind": "button", "label": "Yes", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "partial", "evidence": "nav"}, "note": "split-screen destination is inferred"},
+   {"id": "0x58F", "kind": "button", "label": "Yes", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "split-screen and Championship-options Yes go to the main menu"},
    {"id": "0x590", "kind": "button", "label": "No", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}}
   ]},
   {"id": "0xD2", "title": "Message box", "controls": [
@@ -277,7 +277,7 @@
    {"id": "0x1", "kind": "button", "label": "Go for it", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
   ]},
   {"id": "0xD6", "title": "Driver name", "controls": [
-   {"id": "0x40B", "kind": "edit", "label": "Name", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "controls"}, "note": "Backspace and length limit not established in the original"},
+   {"id": "0x40B", "kind": "edit", "label": "Name", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "Backspace and the 16-character, 120-pixel limit match; non-ASCII input, field clipping and an empty name are open"},
    {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "controls"}},
    {"id": "0x1", "kind": "button", "label": "Done!", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
   ]},

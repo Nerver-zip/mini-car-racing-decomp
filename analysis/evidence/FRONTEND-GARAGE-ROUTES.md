@@ -157,8 +157,8 @@ the bottom line, also when it cannot be bought.
 - A cell the model cannot mount is dimmed and shows
   `Not available for this car!`. Mean cell brightness in the 24 per-model
   captures matches the static availability table in all 144 cells.
-- Active armor was only clicked with the Special slot already filled, so its
-  purchase and charge are unverified.
+- Active armor was only clicked with the Special slot already filled in these
+  runs; its purchase was observed later (below).
 
 ### Buying, upgrading and limits
 
@@ -184,6 +184,23 @@ the bottom line, also when it cannot be bought.
 
 Motor, armor and tire first-level charges were the same on all eight models.
 Ram-Booster and Jumpjet level ladders were not tested.
+
+### Buy-mode click on the Special slot
+
+Run `20261128T193455Z-2677124` (same executable and runner, `--drive`; Versus
+money 162000, model 2; captures in
+`analysis/raw/qa-harness/frontend-gaps/runC/`):
+
+- A click on the empty slot changes nothing and the line stays blank.
+- With Ram-Booster installed, two clicks leave credits (143700) and the slot
+  unchanged; the line reads `No upgrades possible!`, as on hover.
+- After selling it (145350), Active armor was bought for 4000 (141350). A click
+  on that slot likewise changes nothing and shows the same line.
+
+Native: `garage_upgrade_slot` returns the line without a change (scenario
+`frontend-garage-special-click`, `frontend_garage` tests). Because the pointer
+is over the slot, hover already writes the same line, so a separate write by the
+click is not distinguishable.
 
 ### Selling
 
@@ -248,8 +265,7 @@ Later runs cover several of these; see
 - `Start` from the Versus game menu; a two-player garage.
 - Enabled `Load Championship` (no saved championship in this profile), emblem
   positions of absent players, chat inputs and the hidden options check box.
-- The single swap button of two-slot cars, Active armor purchase, Ram-Booster
-  and Jumpjet ladders.
+- The single swap button of two-slot cars, Ram-Booster and Jumpjet ladders.
 - Hover text, pressed states, animation timing and sounds.
 
 ## Native comparison

@@ -227,8 +227,11 @@ void compose_controls(Canvas& canvas, const FrontendComposeAssets& assets,
                       const FrontendNavigationState& state) {
     const auto& font = *assets.font;
     // Template 0xCF: title and one key name under each binding button.
-    plate_label(canvas, font,
-                "Configuration for " + std::string(driver_name(state)),
+    // A new driver is not in the list yet; the title names the typed text.
+    const auto name = state.pending_new_driver && !state.edited_driver_name.empty()
+                          ? std::string_view(state.edited_driver_name)
+                          : driver_name(state);
+    plate_label(canvas, font, "Configuration for " + std::string(name),
                 {0, 91, 314, 25});
     constexpr std::array<Rect, 9U> fields{{{130, 150, 115, 25},
                                            {20, 205, 115, 25},
@@ -1079,6 +1082,10 @@ void compose_frontend_modal(render::FrontendCanvas& canvas,
     case S::exit_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font,
                                 "Really exit game?", yes_no_focus);
+        break;
+    case S::binding_cancel_confirmation:
+        render::draw_yes_no_box(canvas, assets.widgets, font,
+                                "Cancel changes?", yes_no_focus);
         break;
     case S::driver_delete_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font,

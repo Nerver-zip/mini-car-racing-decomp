@@ -958,6 +958,56 @@ profile file was unchanged. Isolation smoke passed and canonical EXE/DAT
 hashes matched. Raw frames and logs are under
 `analysis/raw/runtime-traces/mcr03/followup/20261127T041943Z-877170/`.
 
+## Driver name box and configuration `Cancel`
+
+Executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, English
+`/s:0`, headless `run-mcr03-wine.sh --drive`, network unshared. Run A
+`20261128T191813Z-2656737` and run B `20261128T192858Z-2668939` each started
+without a profile file; the dedicated prefix profile was restored afterwards
+(SHA-256 `f3e2723dd2c24aef822917d66cbd1c6d00681f4d8e6ca0be746f7cef10bb324e`).
+Local captures and input logs: `analysis/raw/qa-harness/frontend-gaps/`.
+
+Static (`objdump`, not traced at run time):
+
+- RVA `0x403e0` opens template `0xD6` and binds control `0x40B` to a buffer of
+  `0x11` bytes (`0x440411..0x440423`).
+- The `WM_CHAR` handler at RVA `0x290c0` accepts `0x20..0xFF` and 8. Backspace
+  removes the last byte. A character is appended while the length is below 16
+  and is removed again when the string width (RVA `0x3ef30`, font 0, the first
+  registered `CGSYSTEMFONT8`) reaches the control width minus `0x1e`, that is
+  120 pixels (`0x4291a0..0x4291b4`).
+- The configuration `Cancel` handler at RVA `0x2c430` compares four `0x6c`-byte
+  player records with the copies taken when it opened. When they differ it shows
+  box `0xD1` with string `0x68` `Cancel changes?`; `0x590` (No) returns to the
+  configuration and the other answer restores the copies and closes.
+
+Observed:
+
+- Backspace turns `Player` into `Playe` (Win32 `SendInput`). This supersedes the
+  earlier run in which no deletion was seen; its cause was not established.
+  XTEST key events did not reach the editor in run A, and the `SendInput` helper
+  sends scan code 0 for lower-case key names, so keys were named in upper case.
+- After clearing, nine `w` attempts, two more, seven `i`, one Backspace and six
+  `i` left `wwwwwwwwiiiii` (119 pixels), shown in the configuration title and
+  stored in the record. Eighteen `1` keys stored 16 characters (48 pixels).
+- The name field shows only the glyphs that fit it (seven `w`), without the
+  caret.
+- First-run `Cancel` without a change opens the main menu; Drivers then lists
+  the driver.
+- With Throttle changed to `Q`, `Cancel` shows `Cancel changes?` in the
+  first-run flow and from Drivers > `Controls`. `No` returns with `Q` kept.
+  `Yes` leaves (main menu in the first run, Drivers from `Controls`); reopening
+  `Controls` shows `UP`.
+
+Native: `edit_frontend_driver_name`, `binding_cancel_confirmation`, scenarios
+`frontend-name-box` and `frontend-controls-cancel`. The configuration title of
+a new driver now shows the typed name. Unverified: non-ASCII input (native takes
+ASCII only), key repeat, an empty name, Escape on these screens and the box
+sounds (silent natively, **inferred** from the other `0xD1` boxes). Native
+differences left: the name field is not clipped and keeps its caret, and a
+rebound key is labelled by scan code rather than by name.
+
 ## Question and coverage
 
 The complete screen graph, controls, guards, transitions, profile effects, and
@@ -970,7 +1020,7 @@ route. Those observations are leads, not a complete graph. The existing
 | --- | --- | --- |
 | Intro | Partially implemented | Native decoder covers the pinned entry, plays paired PCM, supports input skip and natural Main transition; original timing, masks, pixel parity and English natural-end behavior remain open |
 | Main menu and every submenu | In progress | Native English UI covers mapped menu states; remaining recursive original controls, profile gates, and sound events |
-| Profiles and settings | In progress | Backspace/name-editing details, first-driver config buttons, deletion persistence semantics, actual setting effects, and restart persistence |
+| Profiles and settings | In progress | Non-ASCII name input and empty names, first-driver `Default`, deletion persistence semantics, actual setting effects, and restart persistence |
 | Time Trial race entry and Esc menu | In progress | Native same-process Pause/cancel/re-entry smoke passes; original cancellation interval, retained state, sound, separate Quit wording, and course-selector prompt Yes destination remain open |
 | Multiplayer/Championship mode entry | In progress | Player/network selectors, other modes/difficulties, garage sale/slot routes, game-menu car arrows/purchase, Controls Ok/binding edits, option effects, and remaining controls |
 | Time Trial completion and re-entry | Partially mapped | One English original lap completion is recorded at simulation tick 3228; post-finish panel/return remain open; native cancel and second-session re-entry are verified |

@@ -161,7 +161,12 @@ void test_items_install_upgrade_and_limits() {
     before = credits;
     CHECK(!garage_buy_item(van, credits, C::special, 1U).changed);
     CHECK(credits == before);
-    CHECK(!garage_upgrade_slot(van, credits, S::special).changed);
+    // A Buy-mode click on the filled special slot only writes the line.
+    outcome = garage_upgrade_slot(van, credits, S::special);
+    CHECK(!outcome.changed);
+    CHECK(!outcome.not_enough_money);
+    CHECK(text(outcome) == "No upgrades possible!");
+    CHECK(credits == before);
     // Nitro goes to the extra slot; the line names the next price.
     outcome = garage_buy_item(van, credits, C::special, 3U);
     CHECK(before - credits == 2000);

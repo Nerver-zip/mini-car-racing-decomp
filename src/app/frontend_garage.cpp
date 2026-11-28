@@ -22,7 +22,6 @@ constexpr std::array<std::int32_t, 9U> weapon_prices{
     750, 1200, 1000, 1100, 1200, 3000, 3500, 4000, 3500};
 constexpr std::array<std::int32_t, 5U> defense_prices{1500, 1200, 1200, 2500,
                                                       3500};
-// The Active armor charge is inferred from its displayed price.
 constexpr std::array<std::int32_t, 4U> special_prices{3300, 4000, 1000, 2000};
 
 constexpr std::size_t nitro_cell = 3U;
@@ -248,8 +247,11 @@ GarageOutcome garage_upgrade_slot(VehicleLoadout& loadout,
                 true, false};
     }
     auto& item = *item_in(loadout, slot);
-    // Clicking an empty slot, or the special slot, has no recorded effect.
-    if (item.level == 0U || slot == GarageSlot::special) return {};
+    // Clicking an empty slot shows nothing. A filled special slot has no
+    // upgrades: no charge, only the line (observed for both its items).
+    if (item.level == 0U) return {};
+    if (slot == GarageSlot::special)
+        return line_only({GarageMessage::no_upgrades_possible});
     if (item.level >= garage_maximum_level) return line_only(maximum);
     const auto category = slot_category(slot);
     const auto price = item_price(category, item.cell, item.level);
@@ -304,10 +306,6 @@ GarageLine garage_hover_slot(const VehicleLoadout& loadout, GarageSlot slot,
         static_cast<void>(garage_sell_slot(copy, money, slot));
         return {GarageMessage::sell_offer, GarageCategory::weapons, 0U, money};
     }
-    if (slot == GarageSlot::special)
-        return garage_slot_level(loadout, slot) == 0U
-                   ? GarageLine{}
-                   : GarageLine{GarageMessage::no_upgrades_possible};
     const auto outcome = garage_upgrade_slot(copy, money, slot);
     return outcome.line.value_or(GarageLine{});
 }

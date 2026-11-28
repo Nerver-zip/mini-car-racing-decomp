@@ -128,7 +128,7 @@ The resulting profile (SHA-256
 `c6380cb1acc882881d8e836f0b9d95d79b569a4443e82cd8c3fe955a4a65825b`)
 contains ASCII `PlayerX` at the same record offset `0x614`. The name therefore
 occupies that record's beginning for at least this seven-byte example; the
-record's remaining layout and name-length limits are unresolved.
+record's remaining layout is unresolved.
 
 ## Native implementation
 
@@ -165,6 +165,9 @@ completed a Time Trial setup.
   not interpreted.
 - The mapping from the five non-direction bindings to named controls has not
   been verified against the original's control dispatch.
-- Name length limits enforced by the original name editor are unverified.
+- The name editor keeps at most 16 characters, and only while the name is
+  narrower than 120 pixels in the system font
+  ([investigation](../analysis/evidence/FRONTEND-INVESTIGATION.md)); empty and
+  non-ASCII names were not exercised.
 - Only one populated course entry (A1) exists as captured asset evidence; the
   course-to-entry formula is derived from the pinned instructions.

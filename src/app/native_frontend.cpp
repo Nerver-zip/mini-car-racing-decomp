@@ -86,6 +86,7 @@ struct UiControl {
     MCR_FRONTEND_SCREEN(unsupported_mode_notice); MCR_FRONTEND_SCREEN(time_trial_race);
     MCR_FRONTEND_SCREEN(time_trial_pause); MCR_FRONTEND_SCREEN(versus_options);
     MCR_FRONTEND_SCREEN(fun_options);
+    MCR_FRONTEND_SCREEN(binding_cancel_confirmation);
     MCR_FRONTEND_SCREEN(not_qualified); MCR_FRONTEND_SCREEN(new_league);
     MCR_FRONTEND_SCREEN(network_sessions); MCR_FRONTEND_SCREEN(network_lobby);
     MCR_FRONTEND_SCREEN(network_race_panel);
@@ -359,7 +360,8 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("Random", 426, 260, 116, 22, A::course_random);
         add("Ok", 387, 438, 112, 22, A::confirm_selected_course);
         add("Cancel", 511, 438, 112, 22, A::cancel_course_selector);
-    } else if (state.screen == S::exit_confirmation) {
+    } else if (state.screen == S::exit_confirmation ||
+               state.screen == S::binding_cancel_confirmation) {
         add_rect("Yes", render::yes_no_box_yes, A::confirm_prompt_yes);
         add_rect("No", render::yes_no_box_no, A::confirm_prompt_no);
     } else if (state.screen == S::driver_delete_confirmation) {
@@ -478,7 +480,7 @@ load_main_menu_image(const std::filesystem::path& path) {
         add_bindings();
         add("Ok", 22, 397, 150, 25, A::confirm_first_run_driver_configuration);
         add("Default", 196, 397, 150, 25, A::restore_driver_defaults);
-        add("Cancel", 370, 397, 150, 25, A::unresolved_control);
+        add("Cancel", 370, 397, 150, 25, A::cancel_driver_configuration);
     } else if (state.screen == S::first_run_driver_prompt) {
         add_rect("Ok", render::message_box_ok,
                  A::confirm_first_run_driver_prompt);
@@ -599,7 +601,8 @@ load_main_menu_image(const std::filesystem::path& path) {
     case S::driver_delete_confirmation:
         wanted = A::confirm_driver_delete_no;
         break;
-    case S::exit_confirmation: wanted = A::confirm_prompt_no; break;
+    case S::exit_confirmation:
+    case S::binding_cancel_confirmation: wanted = A::confirm_prompt_no; break;
     case S::first_run_driver_prompt:
         wanted = A::confirm_first_run_driver_prompt;
         break;
@@ -643,6 +646,7 @@ load_main_menu_image(const std::filesystem::path& path) {
 [[nodiscard]] bool is_modal(const FrontendNavigationState& state) noexcept {
     switch (state.screen) {
     case FrontendScreen::exit_confirmation:
+    case FrontendScreen::binding_cancel_confirmation:
     case FrontendScreen::driver_delete_confirmation:
     case FrontendScreen::first_run_driver_prompt:
     case FrontendScreen::time_trial_pause:
@@ -661,6 +665,7 @@ load_main_menu_image(const std::filesystem::path& path) {
     auto under = state;
     switch (state.screen) {
     case FrontendScreen::exit_confirmation:
+    case FrontendScreen::binding_cancel_confirmation:
         under.screen = state.confirmation_return;
         break;
     case FrontendScreen::driver_delete_confirmation:
@@ -689,6 +694,7 @@ load_main_menu_image(const std::filesystem::path& path) {
     case FrontendScreen::driver_name_editor:
     case FrontendScreen::driver_configuration:
     case FrontendScreen::driver_delete_confirmation:
+    case FrontendScreen::binding_cancel_confirmation:
     case FrontendScreen::first_run_driver_prompt:
     case FrontendScreen::first_run_name_editor:
     case FrontendScreen::first_run_driver_configuration:
@@ -1700,6 +1706,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 present_canvas(renderer, canvas_texture.get(), topped,
                                in_capture ? capture : std::nullopt);
             };
+        const auto name_width = [&decoded_font](std::string_view name) {
+            return render::FrontendCanvas::text_width(*decoded_font, name);
+        };
         auto draw = [&] {
             const std::pair view{state.screen, state.funds_dialog_open};
             if (last_view != view) {
@@ -1717,7 +1726,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     ((last_view->second && !state.funds_dialog_open &&
                       last_view->first == state.screen) ||
                      (last_view->first == FrontendScreen::exit_confirmation &&
-                      state.screen == FrontendScreen::vehicle_selector)))
+                      state.screen == FrontendScreen::vehicle_selector) ||
+                     // "No" keeps Cancel highlighted (observed).
+                     (last_view->first ==
+                          FrontendScreen::binding_cancel_confirmation &&
+                      (state.screen == FrontendScreen::driver_configuration ||
+                       state.screen ==
+                           FrontendScreen::first_run_driver_configuration))))
                     focused = underlying_focus;
                 if (state.screen == FrontendScreen::championship_menu &&
                     last_view && menu_focus &&
@@ -1972,10 +1987,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         state.screen == FrontendScreen::first_run_name_editor)) {
                 for (const unsigned char character :
                      std::string_view(event.text.text)) {
-                    if (character >= 32U && character <= 126U &&
-                        state.edited_driver_name.size() < 15U) {
-                        state.edited_driver_name.push_back(
-                            static_cast<char>(character));
+                    // Only ASCII: SDL delivers UTF-8, the original one ANSI byte.
+                    if (character >= 32U && character <= 126U) {
+                        (void)edit_frontend_driver_name(
+                            state.edited_driver_name, character, name_width);
                     }
                 }
                 redraw = true;
@@ -1992,9 +2007,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 } else if ((state.screen == FrontendScreen::driver_name_editor ||
                             state.screen == FrontendScreen::first_run_name_editor) &&
                            event.key.key == SDLK_BACKSPACE) {
-                    if (!state.edited_driver_name.empty()) {
-                        state.edited_driver_name.pop_back();
-                    }
+                    (void)edit_frontend_driver_name(state.edited_driver_name,
+                                                    8U, name_width);
                     redraw = true;
                 } else if (event.key.key == SDLK_ESCAPE) {
                     const auto transition = apply_frontend_action(

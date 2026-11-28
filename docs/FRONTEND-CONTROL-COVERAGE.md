@@ -40,10 +40,10 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | Original observed | 157/212 | 157/207 |
 | Original static only | 10/212 | 10/207 |
 | Original unobserved | 45/212 | 40/207 |
-| Native implemented | 127/212 | 127/207 |
-| Native partial | 23/212 | 23/207 |
+| Native implemented | 132/212 | 132/207 |
+| Native partial | 18/212 | 18/207 |
 | Native absent | 62/212 | 57/207 |
-| Observed and implemented | 127/212 | 127/207 |
+| Observed and implemented | 132/212 | 132/207 |
 
 ## Per template
 
@@ -56,7 +56,7 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0x6D` | Modem | 4 | 0/4 | 4/4 | 0/4 | 0/4 | 0/4 | 4/4 |
 | `0x71` | Serial port | 3 | 0/3 | 3/3 | 0/3 | 0/3 | 0/3 | 3/3 |
 | `0x73` | Split screen | 9 | 9/9 | 0/9 | 0/9 | 6/9 | 0/9 | 3/9 |
-| `0x74` | Car upgrade / garage | 29 | 29/29 | 0/29 | 0/29 | 27/29 | 2/29 | 0/29 |
+| `0x74` | Car upgrade / garage | 29 | 29/29 | 0/29 | 0/29 | 28/29 | 1/29 | 0/29 |
 | `0x78` | Car purchase / selector | 4 | 4/4 | 0/4 | 0/4 | 4/4 | 0/4 | 0/4 |
 | `0x79` | Fun-mode options | 10 | 9/10 | 0/10 | 1/10 | 9/10 | 0/10 | 1/10 |
 | `0x7A` | Course select | 8 | 7/8 | 0/8 | 1/8 | 7/8 | 0/8 | 1/8 |
@@ -66,7 +66,7 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0x82` | Network lobby | 23 | 9/23 | 0/23 | 14/23 | 5/23 | 1/23 | 17/23 |
 | `0x85` | In-race network panel | 20 | 5/20 | 0/20 | 15/20 | 0/20 | 5/20 | 15/20 |
 | `0x87` | Overall rating | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
-| `0x89` | Championship options | 6 | 5/6 | 0/6 | 1/6 | 4/6 | 1/6 | 1/6 |
+| `0x89` | Championship options | 6 | 5/6 | 0/6 | 1/6 | 5/6 | 0/6 | 1/6 |
 | `0x8A` | Network status panel | 10 | 0/10 | 0/10 | 10/10 | 0/10 | 2/10 | 8/10 |
 | `0x8C` | Single-player setup | 6 | 6/6 | 0/6 | 0/6 | 5/6 | 1/6 | 0/6 |
 | `0x8F` | Race pause | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
@@ -75,11 +75,11 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0xC3` | Championship game menu | 7 | 6/7 | 0/7 | 1/7 | 5/7 | 1/7 | 1/7 |
 | `0xC9` | Main menu | 6 | 6/6 | 0/6 | 0/6 | 6/6 | 0/6 | 0/6 |
 | `0xCB` | Empty template | 0 | - | - | - | - | - | - |
-| `0xCF` | Controls | 12 | 12/12 | 0/12 | 0/12 | 11/12 | 1/12 | 0/12 |
-| `0xD1` | Yes/No box | 2 | 2/2 | 0/2 | 0/2 | 1/2 | 1/2 | 0/2 |
+| `0xCF` | Controls | 12 | 12/12 | 0/12 | 0/12 | 12/12 | 0/12 | 0/12 |
+| `0xD1` | Yes/No box | 2 | 2/2 | 0/2 | 0/2 | 2/2 | 0/2 | 0/2 |
 | `0xD2` | Message box | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0xD4` | Driver picker | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
-| `0xD6` | Driver name | 3 | 3/3 | 0/3 | 0/3 | 2/3 | 1/3 | 0/3 |
+| `0xD6` | Driver name | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
 | `0xDB` | Options | 8 | 8/8 | 0/8 | 0/8 | 4/8 | 4/8 | 0/8 |
 | `0xDE` | About | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 

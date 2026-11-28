@@ -32,6 +32,31 @@ FrontendTransitionResult result_for(
     return {status, from, state.screen, effect};
 }
 
+// The bindings the configuration screen opened with: a new driver starts from
+// the defaults.
+const std::array<std::uint16_t, 9U>& opening_bindings(
+    const FrontendNavigationState& state) noexcept {
+    return state.pending_new_driver
+               ? default_driver_bindings
+               : state.driver_binding_sets[std::min<std::size_t>(
+                     state.selected_driver_slot,
+                     state.driver_binding_sets.size() - 1U)];
+}
+
+bool bindings_changed(const FrontendNavigationState& state) noexcept {
+    return state.driver_bindings != opening_bindings(state);
+}
+
+// RVA 0x2c430: Cancel with changed bindings asks "Cancel changes?" first.
+FrontendTransitionResult ask_binding_cancel(
+    FrontendNavigationState& state) noexcept {
+    const auto from = state.screen;
+    state.binding_capture_index = 0xffU;
+    state.confirmation_return = from;
+    state.screen = FrontendScreen::binding_cancel_confirmation;
+    return result_for(from, state, FrontendTransitionStatus::transitioned);
+}
+
 // Slider maxima set by the original dialog procedures.
 int option_slider_maximum(FrontendSlider slider) noexcept {
     switch (slider) {
@@ -153,7 +178,6 @@ FrontendTransitionResult apply_mode_options_exit(
                                                    : state.fun_money_step);
         store_emblem(state);
         state.local_mode_session = true;
-        state.multiplayer_championship = false;
         reset_session(state, money);
         state.screen = FrontendScreen::vehicle_selector;
         return result_for(from, state, FrontendTransitionStatus::transitioned);
@@ -494,7 +518,6 @@ FrontendTransitionResult apply_frontend_action(
                 state.fun_money_step = 0U;
                 state.screen = FrontendScreen::fun_options;
             } else {
-                state.multiplayer_championship = true;
                 state.screen = FrontendScreen::championship_options;
             }
             return result_for(from, state,
@@ -609,7 +632,6 @@ FrontendTransitionResult apply_frontend_action(
             }
             if (state.single_player_choice ==
                 SinglePlayerChoice::new_championship) {
-                state.multiplayer_championship = false;
                 state.championship_difficulty =
                     ChampionshipDifficulty::medium;
                 state.screen = FrontendScreen::championship_options;
@@ -652,11 +674,8 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::transitioned);
         }
         if (action == FrontendAction::cancel_championship_options) {
-            // The network case is inferred from the Versus and Fun boxes.
-            if (state.multiplayer_championship && !state.network_session) {
-                return result_for(from, state,
-                                  FrontendTransitionStatus::unresolved);
-            }
+            // Observed from Single Player and split screen; the network case
+            // is inferred from them.
             state.confirmation_return = FrontendScreen::championship_options;
             state.screen = FrontendScreen::exit_confirmation;
             return result_for(from, state,
@@ -1006,6 +1025,10 @@ FrontendTransitionResult apply_frontend_action(
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::driver_configuration:
+        if (action == FrontendAction::cancel_driver_configuration &&
+            bindings_changed(state)) {
+            return ask_binding_cancel(state);
+        }
         if (action == FrontendAction::restore_driver_defaults) {
             state.driver_bindings = default_driver_bindings;
             return result_for(from, state,
@@ -1086,6 +1109,25 @@ FrontendTransitionResult apply_frontend_action(
         }
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
+    case FrontendScreen::binding_cancel_confirmation:
+        if (action == FrontendAction::confirm_prompt_no) {
+            state.screen = state.confirmation_return;
+            state.confirmation_return = FrontendScreen::main_menu;
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
+        }
+        if (action == FrontendAction::confirm_prompt_yes) {
+            // Yes restores the bindings and leaves as an unchanged Cancel.
+            state.driver_bindings = opening_bindings(state);
+            state.screen = state.confirmation_return;
+            state.confirmation_return = FrontendScreen::main_menu;
+            auto transition = apply_frontend_action(
+                state, FrontendAction::cancel_driver_configuration);
+            transition.from = from;
+            return transition;
+        }
+        return result_for(from, state, FrontendTransitionStatus::not_modelled);
+
     case FrontendScreen::first_run_driver_prompt:
         if (action == FrontendAction::confirm_first_run_driver_prompt) {
             state.screen = FrontendScreen::first_run_name_editor;
@@ -1103,6 +1145,10 @@ FrontendTransitionResult apply_frontend_action(
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::first_run_driver_configuration:
+        if (action == FrontendAction::cancel_driver_configuration &&
+            bindings_changed(state)) {
+            return ask_binding_cancel(state);
+        }
         if (action == FrontendAction::restore_driver_defaults) {
             state.driver_bindings = default_driver_bindings;
             return result_for(from, state,
@@ -1112,7 +1158,9 @@ FrontendTransitionResult apply_frontend_action(
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
-        if (action == FrontendAction::confirm_first_run_driver_configuration) {
+        // An unchanged Cancel leaves like Ok and keeps the driver (observed).
+        if (action == FrontendAction::confirm_first_run_driver_configuration ||
+            action == FrontendAction::cancel_driver_configuration) {
             const auto empty = std::find(state.driver_names.begin(),
                                          state.driver_names.end(), "");
             if (empty != state.driver_names.end()) {
@@ -1280,8 +1328,10 @@ bool frontend_panel_slides_in(FrontendAction action, FrontendScreen from,
 }
 
 bool frontend_screen_is_silent(FrontendScreen screen) noexcept {
+    // The binding box uses the same 0xD1 template; its silence is inferred.
     return screen == FrontendScreen::exit_confirmation ||
-           screen == FrontendScreen::driver_delete_confirmation;
+           screen == FrontendScreen::driver_delete_confirmation ||
+           screen == FrontendScreen::binding_cancel_confirmation;
 }
 
 FrontendTransitionResult set_frontend_sound_volume(
