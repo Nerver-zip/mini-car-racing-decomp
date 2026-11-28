@@ -1,0 +1,141 @@
+{
+  "name": "frontend-time-trial-ghost",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "env": {
+    "MCR_FRONTEND_PREVIEW_PHASE": "52",
+    "MCR_QA_INPUT_RACES": "1",
+    "MCR_QA_RACE_CAPTURE_TICKS": "1:480,2:360,2:420,2:480,2:540,2:3540,2:3960,3:480"
+  },
+  "input_spans_from": "analysis/qa_harness/scenarios/ghost_c0_lap_inputs.json",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "nav_driver_picker_1"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "single_player_setup",
+      "capture": "nav_single_player_setup_2"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "nav_single_player_setup_3",
+      "expect_single_player_choice": 2
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 449,
+      "expect": "vehicle_selector",
+      "capture": "vehicle_micro",
+      "expect_vehicle": 0
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "capture": "nav_vehicle_selector_4",
+      "expect_vehicle": 1
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "capture": "vehicle_streetcruiser",
+      "expect_vehicle": 2
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 431,
+      "expect": "course_selector",
+      "capture": "course_league_a"
+    },
+    {
+      "action": "click",
+      "expect": "time_trial_race",
+      "capture": "race_start",
+      "screen_capture": true,
+      "x": 443,
+      "y": 449,
+      "sleep": 3
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "finish_dialog",
+      "screen_capture": true,
+      "sleep": 45
+    },
+    {
+      "action": "click",
+      "expect": "time_trial_race",
+      "capture": "race_again",
+      "screen_capture": true,
+      "sleep": 45,
+      "x": 228,
+      "y": 298
+    },
+    {
+      "action": "key",
+      "expect": "time_trial_race",
+      "capture": "pause_with_ghost",
+      "screen_capture": true,
+      "sleep": 3,
+      "key": "Escape"
+    },
+    {
+      "action": "click",
+      "expect": "time_trial_race",
+      "capture": "start_again",
+      "screen_capture": true,
+      "sleep": 15,
+      "x": 318,
+      "y": 225
+    },
+    {
+      "action": "key",
+      "expect": "time_trial_race",
+      "capture": "pause_after_restart",
+      "screen_capture": true,
+      "sleep": 3,
+      "key": "Escape"
+    },
+    {
+      "action": "click",
+      "x": 318,
+      "y": 260,
+      "expect": "course_selector",
+      "capture": "course_after_cancel",
+      "expect_course": 0
+    },
+    {
+      "action": "click",
+      "expect": "time_trial_race",
+      "capture": "reentered",
+      "screen_capture": true,
+      "sleep": 15,
+      "x": 443,
+      "y": 449
+    }
+  ],
+  "expected_final_state": "time_trial_race"
+}

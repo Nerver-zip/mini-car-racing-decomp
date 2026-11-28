@@ -733,6 +733,24 @@
   },
   {
    "binary_understanding": "analyzed",
+   "body_size": 669,
+   "entry_rva": "0x0000e6c0",
+   "entry_va": "0x0040e6c0",
+   "fidelity": "known_divergence",
+   "function_id": "fn_0040e6c0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_0040e6c0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "large body (>=500 bytes)",
+    "documented fidelity divergence"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
    "body_size": 896,
    "entry_rva": "0x000156c0",
    "entry_va": "0x004156c0",
@@ -1188,6 +1206,23 @@
     "adjacent to a verified routine",
     "large body (>=500 bytes)",
     "on the mapped single-player race path"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 493,
+   "entry_rva": "0x0000e960",
+   "entry_va": "0x0040e960",
+   "fidelity": "not_compared",
+   "function_id": "fn_0040e960",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_0040e960",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
    ],
    "score": 7
   },
@@ -1766,40 +1801,6 @@
    "implementation": "not_implemented",
    "incoming_code_refs": 109,
    "name": "FUN_00426c70",
-   "primary_category": "game_logic",
-   "reasons": [
-    "uninvestigated function with live callers",
-    "adjacent to a verified routine"
-   ],
-   "score": 5
-  },
-  {
-   "binary_understanding": "analyzed",
-   "body_size": 327,
-   "entry_rva": "0x00042d00",
-   "entry_va": "0x00442d00",
-   "fidelity": "not_compared",
-   "function_id": "fn_00442d00",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 70,
-   "name": "FUN_00442d00",
-   "primary_category": "platform_integration",
-   "reasons": [
-    "2 unresolved indirect call site(s)",
-    "on the mapped single-player race path"
-   ],
-   "score": 5
-  },
-  {
-   "binary_understanding": "uninvestigated",
-   "body_size": 38,
-   "entry_rva": "0x00045280",
-   "entry_va": "0x00445280",
-   "fidelity": "not_compared",
-   "function_id": "fn_00445280",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 52,
-   "name": "FUN_00445280",
    "primary_category": "game_logic",
    "reasons": [
     "uninvestigated function with live callers",

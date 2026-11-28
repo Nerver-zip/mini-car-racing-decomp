@@ -1,6 +1,6 @@
 ---
 title: "Time Trial ghost car"
-summary: "Recording, session-only lifetime, playback and 50 percent drawing of the Time Trial ghost car on the pinned build, with isolated-runner observations and a native plan."
+summary: "Recording, session-only lifetime, playback and 50 percent drawing of the Time Trial ghost car on the pinned build, with isolated-runner observations and the native comparison."
 category: evidence
 status: current
 tags:
@@ -15,8 +15,7 @@ tags:
 Reference executable SHA-256
 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, English
 (`/s:0`). Addresses below are VAs (image base `0x400000`). `[c+X]` is the race
-coordinator, `[car+X]` the first car object (`c+0x234b8`). Nothing is
-implemented natively yet.
+coordinator, `[car+X]` the first car object (`c+0x234b8`).
 
 ## Observed in the original
 
@@ -39,6 +38,20 @@ Captures (ignored): `analysis/raw/qa-harness/frontend-ghost/`
 `restart-prehud-060-120.png`, `reenter-prehud-060-120.png`,
 `race2-ending-sheet.png`, `ghost-zoom-120.png`, `race1-telemetry.bin`). The
 runner profile was restored to its pre-run bytes.
+
+### Run with a destroyed car
+
+Run `20261128T180224Z-2570919` with `ALLOW_FALSE_START=1`: throttle through the
+start line before green (health below zero from race tick 41, restored at 478),
+then a lap steered from telemetry feedback, `00:59:12`, `Yes`, no input.
+Captures are under `analysis/raw/qa-harness/frontend-ghost/falsestart/`.
+
+| Race 2 tick | Observation |
+| --- | --- |
+| 30 | The ghost creeps from the grid. |
+| 60, 90 | No ghost. The two frames are pixel-identical: no explosion, debris, smoke or other effect. |
+| 450 | Still no ghost. |
+| 480, 510, 570 | The ghost reappears above the respawn point, falls and lands. No fade or blink was seen in these sampled frames. |
 
 ## Recovered from the instructions
 
@@ -96,9 +109,10 @@ the last tick of each group of four wins. No write at index 12500 or beyond
 
 ### Drawing (`FUN_00423c50`, `FUN_004137a0`)
 
-- The ghost byte selects span mask 4 instead of 6 at `+0x2a4` and sets `+0x2d1`.
-  The `+0x28 = 0xffff` word skips the item's second per-layer pass
-  (`0x4242cd..0x4242d7`).
+- The span mask is chosen by the record's layer byte like any car's (6 on
+  layer 0, otherwise 4; `neg dl` at `0x4137b0`). The ghost byte only sets
+  `+0x2d1`, which selects the resolve. The `+0x28 = 0xffff` word skips the
+  item's second per-layer pass (`0x4242cd..0x4242d7`).
 - With anti-aliasing on, the downsample is `FUN_00415020` for a ghost and
   `FUN_00414d00` otherwise. For horizontal mode (`+0x174 == 1`), per channel
   with masks `m` at `+0x1c/+0x1e/+0x20`, samples `A, B` and destination `D`
@@ -106,33 +120,80 @@ the last tick of each group of four wins. No write at index 12500 or beyond
 
   `S = (((A & m) + (B & m)) >> 1) & m;  out = ((S + (D & m)) >> 1) & m`
 
-- **Unverified:** pixel check of that formula; the 2x2 path (`0x4151a5`);
-  appearance with anti-aliasing off (no ghost blend was found on that path);
-  meaning of the mask-4 difference; depth sort against the player and scenery
-  (the item shares the car list, so it is **inferred** to sort like a car).
+- **Unverified:** the 2x2 path (`0x4151a5`); appearance with anti-aliasing off
+  (the ghost byte is only read with anti-aliasing on, so it is **inferred** to
+  be opaque); the exact depth-sort key against the player and scenery.
 
-## Native starting point and plan
+### Destroyed car and out of bounds
 
-Existing: `run_native_race_viewer` lives for one stay on the course (finish
-`Yes` and pause `Start again` call `reset_active_session` in
-`src/app/native_original_drive_loop.cpp`; cancel and `No` return), which is the
-original ghost lifetime. `on_step`, `on_finish`, `on_pause` and
-`update_original_scene` are in `src/app/native_race_viewer.cpp`. The renderer
-holds a single race projection, ground shadow and visibility mask, and has no
-ghost blend.
+- Recording runs every tick. With `[car+0x795] == 0` only byte 15 is set to
+  `0xff` (`0x40eb3d..0x40eb44`); the last tick of a group decides.
+- Playback returns at once for such a record (`0x40e700..0x40e702`) and does
+  not interpolate toward one. `FUN_0040e6c0` contains no call, so the ghost
+  requests no explosion, sound, debris or smoke. It reappears at the first
+  group whose last tick had the car alive again, at the recorded respawn pose.
+- Leaving the mesh is not special: the fall is recorded as ordinary positions
+  while the car is alive, and the destruction that follows uses the same flag.
+  **Inferred** from the instructions; a ghost of an out-of-bounds lap was not
+  captured. The destroyed-and-respawned case above was observed with a false
+  start.
 
-1. Portable `mcr::simulation` ghost track (`include/mcr/simulation/ghost_track.hpp`):
-   quantized 16-byte records, `tick / 4` last write wins, capacity, destroyed
-   marker, clamp and interpolation, promotion rule. Unit tests.
-2. Frontend Time Trial only: record each step; promote on finish `Yes`
-   (first run or strictly faster, independent of the profile record); keep on
-   `Start again`; discard on leaving. Verify that native `state.tick` matches
-   `[c+0x16d4]` including the countdown.
-3. Renderer: a second car projection (same model and paint, record angles,
-   including the unamplified steer byte) drawn with the blend above, layer
-   occlusion mask, no shadow, smoke, skid marks, sound, arrow or minimap;
-   order it against the player car by the same queue key.
-4. Differential check: two-lap native run against the captured race-2 frames at
-   ticks 60, 120, 3180 and 3600; then update `docs/FUNCTION_MAP.md`,
-   `manual_review.json`, the audit, `docs/FRONTEND-GAPS.md` and `docs/INDEX.md`
-   (this note is not yet indexed).
+## Native implementation
+
+- `mcr::simulation::GhostTrack` (`include/mcr/simulation/ghost_track.hpp`,
+  test `ghost-track`): 16-byte semantics, 30 Hz, capacity, destroyed marker,
+  position-only interpolation, clamp and the promotion rule. Bytes 13 and 14 are
+  omitted; an index beyond the buffer is clamped.
+- The frontend Time Trial session owns one track for a stay on the course. The
+  race tick counts steps since the race load, countdown included. Standalone
+  runs and replays have no ghost.
+- `NativeRenderer::replace_race_ghost` draws the second car with
+  `native_ghost_rgb565`, without shadow or span counting. It is drawn after the
+  player only when lower on screen (**inferred** order).
+
+## Differential comparison
+
+`frontend-time-trial-ghost` and `frontend-time-trial-ghost-destruction` replay
+the original runs' per-tick input masks (`ghost_c0_lap_inputs.json`,
+`ghost_c0_false_start_inputs.json`) in the live frontend session. Native frames
+at the same race ticks were compared with the original pre-HUD frames in
+RGB565, 640x460, excluding the HUD boxes `(0,0)-(150,110)` and
+`(440,0)-(640,75)`. Race tick = original sim tick + 360 in the first run and
+equals it in the false-start run.
+
+| Run, race tick | Differing pixels (of 294,400) | Of which at the ghost |
+| --- | --- | --- |
+| lap 360 (coincides with player) | 380 | 0 |
+| lap 420 | 444 | 64 |
+| lap 480 | 451 | 71 |
+| lap 540 (ghost off screen) | 380 | 0 |
+| lap 3540 | 24 | 24 |
+| lap 3960 (ghost at rest) | 0 | 0 |
+| false start 30 | 53 | 53 |
+| false start 60, 90 (destroyed) | 0 | 0 |
+| false start 450 | 380 | 0 |
+| false start 480, 510, 570 | 445, 415, 422 | 65, 35, 42 |
+
+The 380 pixels are at the starting lamps and present without a ghost. The
+differing ghost pixels sampled at lap 420, 480 and 3540 are on the wheel hubs:
+telemetry `+0x790` is 6.385 at race tick 420 where native `wheel_spin` is
+3.991 (ratio 1.600, this model), a pre-existing difference in the native wheel
+integration that this change does not alter. Positions matched at the sampled
+ticks. Comparison image: ignored `analysis/raw/pr-evidence/ghost.png`
+(original, native, difference; the HUD is absent from original pre-HUD frames).
+
+`Start again` (the third attempt shows the same race-tick-480 frame as the
+second) was checked natively. Discard on leaving follows from the track's
+scope (one viewer run); the re-entered capture shows no separate ghost.
+
+```sh
+xvfb-run -a -s "-screen 0 640x480x24" python3 \
+  analysis/scripts/mcr-frontend-scenario.py \
+  analysis/qa_harness/scenarios/frontend-time-trial-ghost.json
+```
+
+## Not established
+
+Loss of the ghost across a game restart and replacement by a faster session run
+were not run in the original; sound was not traced at runtime; the meaning of
+record bytes 13 and 14.

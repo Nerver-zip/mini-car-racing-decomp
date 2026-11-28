@@ -47,6 +47,7 @@
 #include "mcr/render/explosion_overlay.hpp"
 #include "mcr/render/time_trial_hud.hpp"
 #include "mcr/render/frontend_canvas.hpp"
+#include "mcr/simulation/ghost_track.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -2329,6 +2330,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
         const simulation::SkidMarkPool* skid_cache_pool{};
         std::uint64_t skid_cache_generation{};
         bool skid_background_uploaded{};
+        // Time Trial ghost of the best run of this stay on the course; only
+        // the frontend session has the finish box that promotes a run.
+        std::optional<simulation::GhostTrack> ghost_track;
+        std::uint64_t ghost_race_steps{};
+        if (options.frontend_session) {
+            ghost_track.emplace();
+            ghost_track->begin_race();
+        }
         // Time Trial starting lamps (FUN_00421170): mask of simulation::kLamp*.
         std::uint8_t hud_lamps{};
         // Time Trial HUD (layout from an original race screenshot; placeholder font).
@@ -2616,6 +2625,59 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             hud_arrow_previous_view_flag = false;
             hud_arrow_alpha = -1;
             hud_arrow_cached_pose = {};
+        };
+        // FUN_0040e6c0: the ghost is only a render item of the player's model.
+        const auto update_ghost_car = [&] {
+            renderer.clear_race_ghost();
+            if (!ghost_track) return;
+            const auto sample = ghost_track->sample(
+                ghost_race_steps == 0U ? 0U : ghost_race_steps - 1U);
+            if (!sample) return;
+            const auto origin = render::project_original_race_camera_anchor(
+                sample->position, original_camera_matrix, course_camera_offsets(),
+                640, 460);
+            if (!origin) return;
+            const std::array<double, 2U> anchor{
+                captured_vehicle_anchor[0] + (*origin)[0] - course.camera[0],
+                captured_vehicle_anchor[1] + (*origin)[1] - course.camera[1]};
+            // Far outside the view; also keeps the offsets representable.
+            if (std::abs(anchor[0]) > 2000.0 || std::abs(anchor[1]) > 2000.0) return;
+            const auto pose_result = render::project_native_race_vehicle_pose(
+                vehicle.payload, *vehicle.mesh.native_wheels,
+                captured_a1_main_matrix(),
+                vehicle.prepared_race_body_source->z_alignment_reference,
+                sample->yaw, sample->steer, sample->spin,
+                captured_a1_face_orientation_matrix(), captured_a1_light,
+                sample->pitch, sample->roll);
+            const auto* pose = std::get_if<render::NativePickerProjection>(&pose_result);
+            if (!pose) return;
+            render::NativeRaceGhost ghost;
+            ghost.projection = *pose;
+            const auto offsets = render::native_drive_projection_centering_offsets(
+                ghost.projection, anchor[0], anchor[1]);
+            if (!offsets || !render::apply_native_main_viewport_mode1(
+                    ghost.projection, static_cast<std::int32_t>(raster_width),
+                    static_cast<std::int32_t>(raster_height),
+                    (*offsets)[0], (*offsets)[1])) {
+                return;
+            }
+            if (course.visibility) {
+                const auto& b = ghost.projection.bounds;
+                auto runs = render::build_native_visibility_runs(
+                    course.visibility->grid(),
+                    {b.x_origin, b.y_origin, b.x_origin + b.width / 2,
+                     b.y_origin + b.height}, course.camera[0], course.camera[1]);
+                if (auto* decoded = std::get_if<render::NativeVisibilityRuns>(&runs)) {
+                    ghost.visibility = std::move(*decoded);
+                    ghost.visibility_top = b.y_origin;
+                    ghost.visibility_mask = sample->layer == 0U ? 0x6U : 0x4U;
+                } else {
+                    return;
+                }
+            }
+            // Draw order by screen height (inferred from the shared car list).
+            ghost.over_player = anchor[1] > captured_vehicle_anchor[1];
+            renderer.replace_race_ghost(std::move(ghost));
         };
         const auto update_original_scene = [&] (
             const simulation::OriginalVehicleState& stepped_state,
@@ -4047,6 +4109,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             } else {
                 renderer.replace_race_smoke_ribbons(std::move(smoke_quads));
             }
+            update_ghost_car();
         };
         legacy_callbacks.update_scene = [&](const simulation::VehicleState& state) {
             current_legacy_drive_state = state;
@@ -4252,11 +4315,21 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 loop_slots = {-1, -1};
                 if (sound_backend) sound_backend->clear();
                 collision_sparks.clear();
+                if (ghost_track) ghost_track->begin_race();
+                ghost_race_steps = 0U;
+                renderer.clear_race_ghost();
             };
             original_callbacks.on_step =
                 [&](const simulation::OriginalVehicleState& state,
                     simulation::SkidMarkPool& marks) {
                     last_stepped_state = state;
+                    // The race tick counts every step since the race load,
+                    // countdown included (`[+0x16d4]`).
+                    if (ghost_track) {
+                        ghost_track->record(
+                            ghost_race_steps++,
+                            simulation::encode_ghost_record(state, original_camera_center));
+                    }
                     update_collision_sparks(state);
                     update_audio_loops(state, orig_params.nominal_speed);
                     if (state.barrier_sound_this_tick)
@@ -4469,6 +4542,20 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     }
                     render_frame(state.tick);
                 };
+            if (const char* directory = std::getenv("MCR_QA_RACE_CAPTURE_DIR")) {
+                original_callbacks.on_qa_capture =
+                    [&, directory = std::filesystem::path(directory)](
+                        const simulation::OriginalVehicleState& state,
+                        std::uint64_t race, std::uint64_t race_tick) {
+                        render_frame(state.tick, false);
+                        int width{};
+                        int height{};
+                        const auto rgba = renderer.read_rgba(width, height);
+                        write_ppm(directory / ("race" + std::to_string(race) + "_" +
+                                               std::to_string(race_tick) + ".ppm"),
+                                  width, height, rgba);
+                    };
+            }
             original_callbacks.on_key_down =
                 [&](SDL_Keycode key, bool context_change_allowed)
                     -> std::optional<app::OriginalVehicleDriveContext> {
@@ -4530,6 +4617,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                                        : "Too slow! Race again?",
                                 focused);
                         }, frontend_widgets->pointer);
+                    // Independent of the stored record: only the runs of this
+                    // stay compete, and only on "Race again".
+                    if (ghost_track && choice && *choice == 0)
+                        (void)ghost_track->promote_on_race_again(total_ticks);
                     app::NativeDriveFinishResult result;
                     result.best_record_ticks = record_ticks;
                     result.choice = !choice

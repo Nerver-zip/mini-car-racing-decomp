@@ -1042,6 +1042,12 @@
   }
  },
  "known_divergences": {
+    "fn_0040e6c0": {
+      "items": [
+        "D-15: ghost wheel phase differs because native wheel_spin differs from +0x790; draw order against the player is inferred."
+      ],
+      "fidelity": "known_divergence"
+    },
   "fn_00417830": {
    "items": [
     "D-10: airborne shadow quad is up to ~14 px taller in the original at mid-flight negative-pitch ticks (e.g. tick 1090); apex and touchdown match."

@@ -61,6 +61,10 @@ struct NativeOriginalDriveLoopCallbacks {
     // every completed step so renderers can mirror lamp/HUD state.
     std::function<void(const simulation::TimeTrialSession&)> on_session;
     std::function<void()> on_reset;
+    // QA only (MCR_QA_RACE_CAPTURE_TICKS, with a scripted input): called with
+    // the scene of the requested race attempt and race tick up to date.
+    std::function<void(const simulation::OriginalVehicleState&, std::uint64_t race,
+                       std::uint64_t race_tick)> on_qa_capture;
     // Interactive Time Trial runs pause in place. The callback owns the
     // frontend pause controls and returns only after Resume, Restart or
     // Cancel race has been selected.

@@ -1585,30 +1585,39 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000e6c0",
    "entry_va": "0x0040e6c0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "src/app/native_race_viewer.cpp"
+   ],
+   "fidelity": "known_divergence",
+   "fidelity_scope": "Ghost playback: clamped record, position-only interpolation, queues a translucent render item without physics, sound or effects.",
    "id": "fn_0040e6c0",
-   "implementation": "not_implemented",
-   "known_divergences": [],
-   "mapped_in_function_map": false,
+   "implementation": "partial",
+   "known_divergences": [
+    "D-15: ghost wheel phase differs because native wheel_spin differs from +0x790; draw order against the player is inferred."
+   ],
+   "mapped_in_function_map": true,
    "name": "FUN_0040e6c0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000e960",
    "entry_va": "0x0040e960",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "src/simulation/ghost_track.cpp",
+    "tests/ghost_track_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Records one 16-byte ghost record per tick at index `tick / 4`; marks byte 15 `0xff` while the car is destroyed.",
    "id": "fn_0040e960",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040e960",
    "primary_category": "game_logic"
   },
@@ -2484,16 +2493,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00015020",
    "entry_va": "0x00415020",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "include/mcr/render/native_ghost_blend.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Anti-aliasing resolve of the ghost: half blend of the sample average with the destination.",
    "id": "fn_00415020",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00415020",
    "primary_category": "game_logic"
   },
@@ -3793,7 +3805,7 @@
     "src/app/native_race_viewer.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Selector-value-3 one-participant initializer. Sets participant/driver counts to 1, participant-to-driver entry 0 and flags dword 1; passes local descriptor 1 to `FUN_0041fce0` at VA `0x4224bd`. After the race loop (`0x42250e..0x4226eb`) it compares total ticks with the course record, shows dialog `0xD1` with `Best time!`/`Too slow!`, and returns zero on `No` or restarts.",
+   "fidelity_scope": "Selector-value-3 one-participant initializer. Sets participant/driver counts to 1, participant-to-driver entry 0 and flags dword 1; passes local descriptor 1 to `FUN_0041fce0` at VA `0x4224bd`. After the race loop (`0x42250e..0x4226eb`) it compares total ticks with the course record, shows dialog `0xD1` with `Best time!`/`Too slow!`, and returns zero on `No` or restarts. Time Trial entry clears the ghost; a non-`No` finish answer copies the recording to the playback buffer when it is the first or strictly faster run.",
    "id": "fn_00422290",
    "implementation": "partial",
    "known_divergences": [],

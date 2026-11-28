@@ -39,6 +39,7 @@ target_compile_features(mcr_core PUBLIC cxx_std_20)
 add_library(mcr_vehicle_simulation STATIC
   src/simulation/original_physics.cpp
   src/simulation/time_trial_session.cpp
+  src/simulation/ghost_track.cpp
   src/simulation/original_vehicle_replay.cpp
   src/simulation/vehicle_attributes.cpp
   src/simulation/vehicle_simulation.cpp
@@ -323,6 +324,10 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME time-trial-session
       COMMAND mcr_time_trial_session_tests)
+
+    add_executable(mcr_ghost_track_tests tests/ghost_track_test.cpp)
+    target_link_libraries(mcr_ghost_track_tests PRIVATE mcr_vehicle_simulation)
+    add_test(NAME ghost-track COMMAND mcr_ghost_track_tests)
 
     add_executable(mcr_original_vehicle_replay_tests
       tests/original_vehicle_replay_test.cpp)

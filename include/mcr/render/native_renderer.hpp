@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -49,6 +50,16 @@ struct NativeFrameOptions {
 // gpu_draw_call_nanoseconds sums asynchronous GL_TIME_ELAPSED query results
 // for completed draw calls only. The completed count lets callers distinguish
 // missing asynchronous samples from measured zero-time work.
+// A second, translucent copy of the loaded car (the Time Trial ghost): same
+// mesh and material, no shadow, no effect on the span counters.
+struct NativeRaceGhost {
+    NativePickerProjection projection;
+    std::optional<NativeVisibilityRuns> visibility;
+    std::int32_t visibility_top{};
+    std::uint16_t visibility_mask{};
+    bool over_player{};
+};
+
 struct NativeRenderProfile {
     std::uint64_t draw_frames{};
     std::uint64_t scanline_frames{};
@@ -115,6 +126,8 @@ public:
                   kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> noise_table);
     void replace_race_smoke_ribbons(std::vector<NativeSmokeRibbonQuad> quads);
     void clear_race_smoke_ribbons();
+    void replace_race_ghost(NativeRaceGhost ghost);
+    void clear_race_ghost();
     void replace_scene(const VehicleMesh& mesh,
                        const DiagnosticMaterial& material);
     void draw(const OrbitCamera& camera,

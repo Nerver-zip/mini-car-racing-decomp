@@ -78,7 +78,8 @@ def main():
         if name not in ("MCR_FRONTEND_PREVIEW_PHASE", "MCR_QA_INPUT_SCRIPT",
                         "MCR_FRONTEND_POINTER_FRAME", "MCR_FRONTEND_VEHICLE_ANGLES",
                         "MCR_FRONTEND_GARAGE_FRAMES", "MCR_FRONTEND_POST_RACE",
-                        "MCR_FRONTEND_NETWORK_PANEL"):
+                        "MCR_FRONTEND_NETWORK_PANEL", "MCR_QA_RACE_CAPTURE_TICKS",
+                        "MCR_QA_INPUT_RACES"):
             raise RuntimeError("unsupported scenario environment: " + name)
         env[name] = value
     spans_source = scenario.get("input_spans_from")
@@ -87,15 +88,20 @@ def main():
     out.mkdir(parents=True)
     if spans_source:
         # Reuse a QA race scenario's tick-indexed inputs in the live session.
-        spans = json.loads((ROOT / spans_source).read_text())["spans"]
+        source = json.loads((ROOT / spans_source).read_text())
+        spans = source["spans"]
         script = out / "input-script.txt"
         # The QA harness counts sim ticks from green, after the 360-tick
         # countdown that the live session also simulates.
-        offset = 360
+        # Sources marked "race_ticks" already count from the race load.
+        offset = 0 if source.get("race_ticks") else 360
         script.write_text("".join(
             f"{span['start_tick'] + offset} {span['end_tick'] + offset} "
             f"{int(span['mask_hex'], 16)}\n" for span in spans))
         env["MCR_QA_INPUT_SCRIPT"] = str(script)
+    if "MCR_QA_RACE_CAPTURE_TICKS" in env:
+        # Race frames the viewer writes itself as race<N>_<tick>.ppm.
+        env["MCR_QA_RACE_CAPTURE_DIR"] = str(out)
     # Steps may fix the garage item counters of their own capture.
     garage_file = None
     if any("garage_frames" in step for step in scenario["steps"]):
@@ -171,6 +177,10 @@ def main():
                          if log.exists() else [])
                 if heard != scenario["expected_sounds"]:
                     raise RuntimeError(f"menu sound requests differ: {heard}")
+            for entry in filter(None, env.get("MCR_QA_RACE_CAPTURE_TICKS", "").split(",")):
+                race, tick = entry.split(":")
+                if not (out / f"race{race}_{tick}.ppm").exists():
+                    raise RuntimeError("missing race frame capture " + entry)
             print("PASS:", scenario["name"], "captures:", out)
         finally:
             if process.poll() is None:

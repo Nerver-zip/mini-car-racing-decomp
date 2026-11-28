@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <sstream>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -88,6 +89,22 @@ struct ScriptedInputSpan {
         throw std::runtime_error("QA input script is malformed");
     }
     return spans;
+}
+
+// QA only: "race:tick,race:tick"; races count from 1, ticks from the race load.
+[[nodiscard]] std::vector<std::array<std::uint64_t, 2U>> load_qa_capture_ticks() {
+    std::vector<std::array<std::uint64_t, 2U>> ticks;
+    const char* text = std::getenv("MCR_QA_RACE_CAPTURE_TICKS");
+    if (text == nullptr || *text == '\0') return ticks;
+    std::istringstream stream(text);
+    std::array<std::uint64_t, 2U> entry{};
+    char separator{};
+    while (stream >> entry[0] >> separator >> entry[1] && separator == ':') {
+        ticks.push_back(entry);
+        if (!(stream >> separator)) return ticks;
+        if (separator != ',') break;
+    }
+    throw std::runtime_error("QA race capture ticks are malformed");
 }
 
 [[nodiscard]] simulation::OriginalVehicleInput scripted_input(
@@ -254,6 +271,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     const auto qa_script = options.time_trial && !options.playback_replay
         ? load_qa_input_script() : std::vector<ScriptedInputSpan>{};
     std::uint64_t qa_script_tick{};
+    std::uint64_t qa_race{1U};
+    const auto qa_captures = qa_script.empty()
+        ? std::vector<std::array<std::uint64_t, 2U>>{} : load_qa_capture_ticks();
+    // QA only: later race attempts than this get no scripted input.
+    const char* qa_input_races_text = std::getenv("MCR_QA_INPUT_RACES");
+    const std::uint64_t qa_input_races = qa_input_races_text != nullptr
+        ? std::strtoull(qa_input_races_text, nullptr, 10) : 0U;
+    bool qa_capture_due = false;
     std::uint64_t scene_updates{};
     std::uint64_t rendered_frames{};
     auto previous_frame = std::chrono::steady_clock::now();
@@ -312,6 +337,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         if (callbacks.on_reset) callbacks.on_reset();
         if (session) session.emplace(*options.time_trial);
         qa_script_tick = 0U;
+        ++qa_race;
         if (options.record_trace_path &&
             (recording.reset_events.empty() ||
              recording.reset_events.back().tick != session_tick)) {
@@ -465,6 +491,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             simulation::OriginalVehicleInput input = input_now;
             if (!qa_script.empty()) {
                 input = scripted_input(qa_script, qa_script_tick++);
+                if (qa_input_races != 0U && qa_race > qa_input_races) input = {};
+                qa_capture_due = std::find(qa_captures.begin(), qa_captures.end(),
+                    std::array<std::uint64_t, 2U>{qa_race, qa_script_tick - 1U}) !=
+                    qa_captures.end();
             }
             if (options.playback_replay) {
                 const auto& transitions = options.playback_replay->input_transitions;
@@ -609,6 +639,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 session->post_finish_elapsed()) {
                 break;
             }
+            if (qa_capture_due) break;
         }
 
         if (scene_changed) {
@@ -643,6 +674,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         }
         callbacks.render(hud_shadow_authoritative ? hud_shadow_state : state,
                          skidmarks);
+        if (qa_capture_due && callbacks.on_qa_capture) {
+            callbacks.on_qa_capture(hud_shadow_authoritative ? hud_shadow_state : state,
+                                    qa_race, qa_script_tick - 1U);
+        }
+        qa_capture_due = false;
         if (session && callbacks.on_finish && !options.playback_replay &&
             session->post_finish_elapsed()) {
             const auto result = callbacks.on_finish(session->driver().total_ticks);
