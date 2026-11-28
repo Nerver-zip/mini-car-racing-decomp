@@ -168,6 +168,10 @@ if(MCR_BUILD_VIEWER)
   target_link_libraries(mini-car-racing
     PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)
   target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
+  add_executable(mcr_frontend_preview_states
+    tools/frontend_preview_states.cpp src/app/native_vehicle_preview.cpp)
+  target_link_libraries(mcr_frontend_preview_states
+    PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)
 else()
   target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=0)
 endif()

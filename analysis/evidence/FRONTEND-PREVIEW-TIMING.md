@@ -129,3 +129,26 @@ opened or changed the screen.
 runtime generator (seeded from the clock; the original seed is **unverified**),
 and the preview restarts on Random and on the league buttons even when the
 course does not change.
+
+## Sequence comparison against native states
+
+`mcr_frontend_preview_states` writes every native state (course: 35 x 256
+reverse/phase images; car: 360 angles per model) and
+`analysis/scripts/mcr_frontend_sequence.py` matches each original frame of the
+two runs above to its closest state. Outputs are in the ignored
+`analysis/raw/qa-harness/frontend-sequence/`.
+
+- **Course preview:** all 44 course-screen frames, including those after Random
+  presses, match a native state with no pixel differing by more than one RGB565
+  level (the display expansion tolerance).
+- **Car rotation:** 17 frames over 15 s, rows 0 and 1. The fitted angles follow
+  `first + 40 degrees/s` to within 1.6 degrees using the capture file times,
+  across the car change. 5.4..24.9% of car pixels differ (median 8.3%).
+
+This verifies frame content and cadence at the sampled times, not every
+consecutive frame, and not the other six car rows as sequences.
+
+```sh
+build/dev/mcr_frontend_preview_states course extracted/asphalt-duell/datfile.dat OUT.565
+python3 analysis/scripts/mcr_frontend_sequence.py --course-states OUT.565 FRAMES...
+```
