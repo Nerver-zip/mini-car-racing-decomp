@@ -83,9 +83,10 @@ void write_pointer(std::ostream& output, std::span<const std::byte> data) {
 int main(int argc, char** argv) try {
     const std::string mode = argc > 1 ? argv[1] : "";
     if (argc < 4 || (mode != "course" && mode != "pointer" &&
-                     !((mode == "car" || mode == "item") && argc == 5))) {
+                     !((mode == "car" || mode == "item") && argc == 5) &&
+                     !(mode == "car" && argc == 6))) {
         std::cerr << "usage: " << argv[0]
-                  << " course DAT OUTPUT | car DAT OUTPUT MODEL |"
+                  << " course DAT OUTPUT | car DAT OUTPUT MODEL [PAINT] |"
                      " item DAT OUTPUT RESOURCE | pointer DAT OUTPUT\n";
         return 2;
     }
@@ -94,8 +95,9 @@ int main(int argc, char** argv) try {
     if (mode == "car") {
         mcr::app::NativeVehiclePreview preview(path);
         const auto model = static_cast<std::size_t>(std::strtoul(argv[4], nullptr, 10));
+        const int paint = argc == 6 ? std::atoi(argv[5]) : 8;
         for (int angle = 0; angle < 360; ++angle) {
-            const auto pixels = preview.frame(model, angle);
+            const auto pixels = preview.frame(model, paint, angle);
             output.write(reinterpret_cast<const char*>(pixels.data()),
                          static_cast<std::streamsize>(pixels.size()));
         }
