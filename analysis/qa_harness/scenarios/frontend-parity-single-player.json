@@ -241,7 +241,8 @@
       "x": 43,
       "y": 395,
       "expect": "championship_garage",
-      "capture": "garage_laser"
+      "capture": "garage_laser",
+      "garage_frames": "12:10"
     },
     {
       "action": "click",

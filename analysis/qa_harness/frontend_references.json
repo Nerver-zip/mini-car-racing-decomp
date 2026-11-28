@@ -2085,7 +2085,7 @@
      19
     ]
    },
-   "notes": "Van, empty; pointer and item animation not reproduced"
+   "notes": "Van, empty; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g2_weap1",
@@ -2130,7 +2130,7 @@
      19
     ]
    },
-   "notes": "Laser raised by its list cell; pointer and item animation not reproduced"
+   "notes": "Laser raised by its list cell; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g2_weap5",
@@ -2175,7 +2175,7 @@
      19
     ]
    },
-   "notes": "unavailable item; pointer and item animation not reproduced"
+   "notes": "unavailable item; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g2_def4",
@@ -2220,7 +2220,7 @@
      19
     ]
    },
-   "notes": "Defense tab, no free slot; pointer and item animation not reproduced"
+   "notes": "Defense tab, no free slot; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g2_spec1",
@@ -2265,7 +2265,7 @@
      19
     ]
    },
-   "notes": "Special slot filled; pointer and item animation not reproduced"
+   "notes": "Special slot filled; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g2_tire1_max",
@@ -2310,7 +2310,7 @@
      19
     ]
    },
-   "notes": "tires at five levels; pointer and item animation not reproduced"
+   "notes": "tires at five levels; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g2_swap1",
@@ -2355,7 +2355,7 @@
      19
     ]
    },
-   "notes": "first swap button; pointer and item animation not reproduced"
+   "notes": "first swap button; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g2_sell_tire",
@@ -2400,7 +2400,7 @@
      19
     ]
    },
-   "notes": "sale offer line; pointer and item animation not reproduced"
+   "notes": "sale offer line; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g2_ok",
@@ -2439,7 +2439,7 @@
      28
     ]
    },
-   "notes": "focus stays on Upgrade; pointer and item animation not reproduced"
+   "notes": "focus stays on Upgrade; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g2_reopen",
@@ -2484,7 +2484,7 @@
      19
     ]
    },
-   "notes": "reopens on Weapons, Buy; pointer and item animation not reproduced"
+   "notes": "reopens on Weapons, Buy; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g9_front2_up4",
@@ -2529,7 +2529,7 @@
      19
     ]
    },
-   "notes": "weapon at five levels; pointer and item animation not reproduced"
+   "notes": "weapon at five levels; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g9_nitro",
@@ -2574,7 +2574,7 @@
      19
     ]
    },
-   "notes": "Nitro first level; pointer and item animation not reproduced"
+   "notes": "Nitro first level; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g9_sell_motor",
@@ -2619,7 +2619,7 @@
      19
     ]
    },
-   "notes": "engine sale; pointer and item animation not reproduced"
+   "notes": "engine sale; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g3_c0_garage",
@@ -2664,7 +2664,7 @@
      19
     ]
    },
-   "notes": "model 0 slots; pointer and item animation not reproduced"
+   "notes": "model 0 slots; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g3_c1_garage",
@@ -2709,7 +2709,7 @@
      19
     ]
    },
-   "notes": "model 1 slots; pointer and item animation not reproduced"
+   "notes": "model 1 slots; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g3_c2_garage",
@@ -2754,7 +2754,7 @@
      19
     ]
    },
-   "notes": "model 2 slots; pointer and item animation not reproduced"
+   "notes": "model 2 slots; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g3_c3_garage",
@@ -2799,7 +2799,7 @@
      19
     ]
    },
-   "notes": "model 3 slots; pointer and item animation not reproduced"
+   "notes": "model 3 slots; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g3_c0_selectcar",
@@ -2850,7 +2850,7 @@
      20
     ]
    },
-   "notes": "owned car, Buy dimmed; one fitted angle; pointer and item animation not reproduced"
+   "notes": "owned car, Buy dimmed; one fitted angle; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g4_c4_garage",
@@ -2895,7 +2895,7 @@
      19
     ]
    },
-   "notes": "model 4 slots; pointer and item animation not reproduced"
+   "notes": "model 4 slots; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g4_c5_garage",
@@ -2940,7 +2940,7 @@
      19
     ]
    },
-   "notes": "model 5 slots; pointer and item animation not reproduced"
+   "notes": "model 5 slots; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g4_c6_garage",
@@ -2985,7 +2985,7 @@
      19
     ]
    },
-   "notes": "model 6 slots; pointer and item animation not reproduced"
+   "notes": "model 6 slots; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g4_c7_garage",
@@ -3030,7 +3030,7 @@
      19
     ]
    },
-   "notes": "model 7 slots; pointer and item animation not reproduced"
+   "notes": "model 7 slots; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g5_poor_item",
@@ -3075,7 +3075,7 @@
      19
     ]
    },
-   "notes": "garage box; pointer and item animation not reproduced"
+   "notes": "garage box; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g5_selectcar_buy_disabled",
@@ -3108,7 +3108,7 @@
      75
     ]
    },
-   "notes": "selector box; pointer and item animation not reproduced"
+   "notes": "selector box; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g6_selectcar_poor_ok",
@@ -3159,7 +3159,7 @@
      20
     ]
    },
-   "notes": "after the selector box; pointer and item animation not reproduced"
+   "notes": "after the selector box; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g6_selectcar_cancel",
@@ -3198,7 +3198,7 @@
      28
     ]
    },
-   "notes": "Cancel without a box; pointer and item animation not reproduced"
+   "notes": "Cancel without a box; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g6_controls",
@@ -3225,7 +3225,7 @@
      376
     ]
    },
-   "notes": "Controls from the game menu; pointer and item animation not reproduced"
+   "notes": "Controls from the game menu; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g6_champ_menu",
@@ -3264,7 +3264,7 @@
      28
     ]
    },
-   "notes": "split-screen Championship menu; pointer and item animation not reproduced"
+   "notes": "split-screen Championship menu; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g7_ch_car2",
@@ -3315,7 +3315,7 @@
      20
     ]
    },
-   "notes": "Championship selector, fitted angle; pointer and item animation not reproduced"
+   "notes": "Championship selector, fitted angle; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g7_ch_car6",
@@ -3366,7 +3366,7 @@
      20
     ]
    },
-   "notes": "Championship selector, fitted angle; pointer and item animation not reproduced"
+   "notes": "Championship selector, fitted angle; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g7_ch_car7",
@@ -3417,7 +3417,7 @@
      20
     ]
    },
-   "notes": "Championship selector, fitted angle; pointer and item animation not reproduced"
+   "notes": "Championship selector, fitted angle; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g7_tt_car3",
@@ -3468,7 +3468,7 @@
      20
     ]
    },
-   "notes": "Time Trial selector, fitted angle; pointer and item animation not reproduced"
+   "notes": "Time Trial selector, fitted angle; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_g7_ch_cancel_no",
@@ -3507,7 +3507,7 @@
      20
     ]
    },
-   "notes": "No keeps the car and focus; pointer and item animation not reproduced"
+   "notes": "No keeps the car and focus; pointer not reproduced; item counters fitted per capture"
   },
   {
    "id": "garage_animation_frozen",

@@ -116,7 +116,22 @@ rules and the native implementation are in
 
 `GarageAnimation` in `frontend_garage` holds the counters (tests in
 `frontend_garage_test`). QA captures keep items at frame 0 unless
-`MCR_FRONTEND_GARAGE_FRAMES` is `control:counter` pairs or `live`.
+`MCR_FRONTEND_GARAGE_FRAMES` is `control:counter` pairs, `@file` (re-read at
+every redraw) or `live`. A scenario step may carry `garage_frames` pairs for
+its own capture; the runner writes them to such a file before the input.
+
+### Counters of the parity references
+
+`mcr_garage_frames.py` fits every animated control of each garage parity
+reference's original crop against all frames of its bank (the bank is the one
+the native capture shows), ignoring only pixels the pointer sprite can cover.
+Every fitted control equals one bank frame in all remaining pixels, with exact
+RGB565 levels and no tie between visibly different frames. `--write` records
+the nonzero counters in the scenario steps. Controls the native frame does not
+show as a bank frame (shaded cells, empty slots, controls under a box) are not
+fitted and are checked by the parity comparison only. The counters are
+observations of one capture each, not a model of when the original advanced
+them.
 
 - `frontend-parity-garage-animation` fixes the four counters and pointer frame
   fitted to original capture `picker-107s`: the full 640x480 frame has no pixel
@@ -125,6 +140,7 @@ rules and the native implementation are in
   sequence fits 49 to 50 ms with zero residual.
 
 ```sh
+python3 analysis/scripts/mcr_garage_frames.py  # after the garage scenarios
 S=analysis/raw/qa-harness/frontend-animation/states; mkdir -p $S
 build/dev/mcr_frontend_preview_states item extracted/asphalt-duell/datfile.dat $S/159.raw 159
 build/dev/mcr_frontend_preview_states pointer extracted/asphalt-duell/datfile.dat $S/pointer.raw

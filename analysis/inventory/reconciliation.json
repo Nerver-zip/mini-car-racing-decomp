@@ -1215,6 +1215,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md"
     ]
    },
@@ -1225,6 +1226,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
     ]
    },
@@ -1235,6 +1237,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
     ]
    },
@@ -1620,6 +1623,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-STAGE-MATRIX.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
@@ -1745,6 +1749,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-STAGE-MATRIX.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
     ]
@@ -1756,6 +1761,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
     ]
    },
@@ -2581,6 +2587,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md",
      "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
@@ -2715,6 +2722,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-STAGE-MATRIX.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",

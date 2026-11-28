@@ -52,6 +52,8 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
   option, session list, lobby and network panels.
 - [Driver emblem and car paint](FRONTEND-EMBLEM.md): click cycle, record byte
   `0x7d`, selector and race paint.
+- [Time Trial ghost car](FRONTEND-GHOST.md): recording, session-only
+  lifetime, playback and half-transparent drawing.
 - [Frontend multiplayer routes](FRONTEND-MULTIPLAYER-ROUTES.md): multiplayer
   entry, split screen, Versus and Fun-mode options, and unreached network
   dialogs.
@@ -74,4 +76,3 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
 Current project state and the MCR-06 milestone record are in
 [HANDOFF.md](../../docs/HANDOFF.md) and
 [MCR-06-HANDOFF.md](../../docs/MCR-06-HANDOFF.md).
-

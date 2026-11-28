@@ -76,7 +76,8 @@
       "x": 54,
       "y": 402,
       "expect": "championship_garage",
-      "capture": "h_cell1"
+      "capture": "h_cell1",
+      "garage_frames": "12:15"
     },
     {
       "action": "move",
@@ -90,7 +91,8 @@
       "x": 186,
       "y": 193,
       "expect": "championship_garage",
-      "capture": "h_motor"
+      "capture": "h_motor",
+      "garage_frames": "6:19,12:6"
     },
     {
       "action": "move",
@@ -118,7 +120,8 @@
       "x": 582,
       "y": 402,
       "expect": "championship_garage",
-      "capture": "h_cell9"
+      "capture": "h_cell9",
+      "garage_frames": "6:29,7:31,8:3,12:6,13:8"
     },
     {
       "action": "click",
@@ -139,7 +142,8 @@
       "x": 113,
       "y": 130,
       "expect": "championship_garage",
-      "capture": "h_front1"
+      "capture": "h_front1",
+      "garage_frames": "0:9,6:24,7:31,8:3,12:13,13:8"
     },
     {
       "action": "click",
@@ -153,7 +157,8 @@
       "x": 113,
       "y": 130,
       "expect": "championship_garage",
-      "capture": "s_front1"
+      "capture": "s_front1",
+      "garage_frames": "0:4,6:24,7:31,8:3,12:3,13:8"
     }
   ]
 }

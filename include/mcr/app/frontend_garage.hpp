@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 // Garage economy of template 0x74 and the car trade-in of template 0x78, free
 // of SDL, graphics and files. Rules and prices are the ones observed in
@@ -148,6 +149,10 @@ inline constexpr std::uint64_t garage_tick_ms = 50U;
 
 using GarageFrames =
     std::array<std::uint32_t, garage_animated_controls.size()>;
+
+// "control:counter,..." as used by QA (MCR_FRONTEND_GARAGE_FRAMES); unlisted
+// controls are zero and parsing stops at the first malformed pair.
+[[nodiscard]] GarageFrames parse_garage_frames(std::string_view list) noexcept;
 
 // The animated control whose origin is (x, y).
 [[nodiscard]] std::optional<std::size_t> garage_animated_control(int x,

@@ -1094,19 +1094,16 @@ struct FrontendArt {
     return widgets;
 }
 
-// "control:counter,..." of MCR_FRONTEND_GARAGE_FRAMES.
-[[nodiscard]] GarageFrames fixed_garage_frames(const char* list) {
-    GarageFrames frames{};
-    while (*list != '\0') {
-        char* end = nullptr;
-        const auto control = std::strtoul(list, &end, 10);
-        if (*end != ':') break;
-        const auto counter = std::strtoul(end + 1, &end, 10);
-        if (control < frames.size())
-            frames[control] = static_cast<std::uint32_t>(counter);
-        list = *end == ',' ? end + 1 : end;
-    }
-    return frames;
+// MCR_FRONTEND_GARAGE_FRAMES: "control:counter,...", or "@path" naming a file
+// with such a list that is read again for every redraw, so that a QA scenario
+// can change the counters between its captures.
+[[nodiscard]] GarageFrames fixed_garage_frames(std::string_view value) {
+    if (!value.starts_with('@')) return parse_garage_frames(value);
+    std::ifstream file{std::string(value.substr(1))};
+    if (!file) throw std::runtime_error("could not open garage frame file");
+    std::string list;
+    std::getline(file, list);
+    return parse_garage_frames(list);
 }
 
 [[nodiscard]] double fixed_vehicle_angle(std::string_view list,
@@ -1656,7 +1653,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             fixed_pointer_frame =
                 static_cast<unsigned>(std::strtoul(pointer_qa, nullptr, 10));
         // QA: captured garage items stay at frame 0 unless "control:counter"
-        // pairs fix them or "live" lets them run.
+        // pairs (or "@file") fix them or "live" lets them run.
         const char* const garage_qa =
             std::getenv("MCR_FRONTEND_GARAGE_FRAMES");
         const bool garage_live =

@@ -142,7 +142,8 @@
       "x": 113,
       "y": 193,
       "expect": "championship_garage",
-      "capture": "g9-front2-up4"
+      "capture": "g9-front2-up4",
+      "garage_frames": "1:3,12:12,13:6,14:29"
     },
     {
       "action": "click",
@@ -282,7 +283,8 @@
       "x": 252,
       "y": 402,
       "expect": "championship_garage",
-      "capture": "g9-nitro"
+      "capture": "g9-nitro",
+      "garage_frames": "1:6,6:12,7:12,13:22,15:7"
     },
     {
       "action": "click",
@@ -338,7 +340,8 @@
       "x": 203,
       "y": 193,
       "expect": "championship_garage",
-      "capture": "g9-sell-motor"
+      "capture": "g9-sell-motor",
+      "garage_frames": "5:16,6:20,7:12,13:22,15:28"
     }
   ],
   "expected_final_state": "championship_garage",

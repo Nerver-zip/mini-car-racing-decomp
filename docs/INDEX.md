@@ -118,6 +118,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/FRONTEND-ANIMATION.md](../analysis/evidence/FRONTEND-ANIMATION.md) | Garage item and pointer animation rules, Options panel slide-in frames and sequence comparisons. |
 | [analysis/evidence/FRONTEND-NETWORK.md](../analysis/evidence/FRONTEND-NETWORK.md) | Network sessions, lobby, options and in-race panels with native DirectPlay on loopback, and the sandbox option. |
 | [analysis/evidence/FRONTEND-EMBLEM.md](../analysis/evidence/FRONTEND-EMBLEM.md) | Driver emblem click handler, cycle, collision rule, persistence and car paint. |
+| [analysis/evidence/FRONTEND-GHOST.md](../analysis/evidence/FRONTEND-GHOST.md) | Time Trial ghost car recording, lifetime, playback and drawing in the original, with the native plan. |
 | [analysis/evidence/FRONTEND-POSTRACE.md](../analysis/evidence/FRONTEND-POSTRACE.md) | Post-race screens, two-button pause, Load Championship, garage hover text and player 3/4 emblems. |
 | [analysis/evidence/FRONTEND-PREVIEW-TIMING.md](../analysis/evidence/FRONTEND-PREVIEW-TIMING.md) | Vehicle rotation, course preview sweep and Random button behaviour. |
 | [analysis/evidence/FRONTEND-INTRO-DECODER.md](../analysis/evidence/FRONTEND-INTRO-DECODER.md) | Original MSD0 decoder evidence, bounded native video/audio implementation, full-entry validation, and unresolved parity. |

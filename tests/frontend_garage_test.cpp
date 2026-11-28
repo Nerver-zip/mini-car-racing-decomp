@@ -272,9 +272,20 @@ void test_item_animation() {
           animation.frames[2] == 0U);
 }
 
+void test_parse_garage_frames() {
+    using mcr::app::parse_garage_frames;
+    const auto frames = parse_garage_frames("0:4,6:31,20:7,21:9");
+    CHECK(frames[0] == 4U && frames[6] == 31U && frames[20] == 7U &&
+          frames[1] == 0U);
+    CHECK(parse_garage_frames("") == mcr::app::GarageFrames{});
+    const auto partial = parse_garage_frames("2:3,bad,4:5");
+    CHECK(partial[2] == 3U && partial[4] == 0U);
+}
+
 }  // namespace
 
 int main() {
+    test_parse_garage_frames();
     test_item_animation();
     test_hover_slot_lines();
     test_slots_per_model();

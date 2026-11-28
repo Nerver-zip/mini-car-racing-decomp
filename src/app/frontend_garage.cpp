@@ -3,6 +3,7 @@
 #include "mcr/app/frontend_vehicle_tables.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <string_view>
 #include <utility>
 
@@ -381,6 +382,26 @@ std::string garage_line_text(const GarageLine& line) {
     case GarageMessage::no_upgrades_possible: return "No upgrades possible!";
     }
     return {};
+}
+
+GarageFrames parse_garage_frames(std::string_view list) noexcept {
+    GarageFrames frames{};
+    const char* at = list.data();
+    const char* const end = at + list.size();
+    while (at != end) {
+        std::size_t control = 0U;
+        std::uint32_t counter = 0U;
+        const auto first = std::from_chars(at, end, control);
+        if (first.ec != std::errc{} || first.ptr == end || *first.ptr != ':')
+            break;
+        const auto second = std::from_chars(first.ptr + 1, end, counter);
+        if (second.ec != std::errc{}) break;
+        if (control < frames.size()) frames[control] = counter;
+        at = second.ptr;
+        if (at == end || *at != ',') break;
+        ++at;
+    }
+    return frames;
 }
 
 std::optional<std::size_t> garage_animated_control(int x, int y) noexcept {

@@ -68,7 +68,8 @@
       "x": 54,
       "y": 402,
       "expect": "championship_garage",
-      "capture": "g5-poor-item"
+      "capture": "g5-poor-item",
+      "garage_frames": "12:4"
     },
     {
       "action": "click",

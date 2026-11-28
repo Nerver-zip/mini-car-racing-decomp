@@ -96,6 +96,14 @@ def main():
             f"{span['start_tick'] + offset} {span['end_tick'] + offset} "
             f"{int(span['mask_hex'], 16)}\n" for span in spans))
         env["MCR_QA_INPUT_SCRIPT"] = str(script)
+    # Steps may fix the garage item counters of their own capture.
+    garage_file = None
+    if any("garage_frames" in step for step in scenario["steps"]):
+        if "MCR_FRONTEND_GARAGE_FRAMES" in env:
+            raise RuntimeError("garage_frames steps conflict with the environment")
+        garage_file = out / "garage-frames.txt"
+        garage_file.write_text("\n")
+        env["MCR_FRONTEND_GARAGE_FRAMES"] = f"@{garage_file}"
     env["MCR_FRONTEND_CAPTURE_SEQUENCE"] = str(out)
     env["MCR_FRONTEND_STATE_LOG"] = str(out / "states.txt")
     env["MCR_FRONTEND_SOUND_LOG"] = str(out / "sounds.txt")
@@ -117,6 +125,9 @@ def main():
             count = 0
             with (out / "actions.jsonl").open("w") as action_log:
                 for step in scenario["steps"]:
+                    if garage_file:
+                        # Written before the input that triggers the redraw.
+                        garage_file.write_text(step.get("garage_frames", "") + "\n")
                     before = time.time_ns()
                     action_log.write(json.dumps({"event": "input", "wall_ns": before,
                                                  "step": step}) + "\n")
