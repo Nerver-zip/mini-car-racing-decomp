@@ -112,6 +112,15 @@ prepare_native_race_body_source_vertices(
     std::int32_t z_alignment_reference,
     bool three_way_y_center_correction = true);
 
+// Original face light levels for the vehicle picker, body faces then wheels.
+// row_major_orientation is the unscaled picker rotation.
+[[nodiscard]] std::optional<std::vector<std::uint8_t>>
+native_picker_face_light_levels(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    std::span<const formats::AsphaltDuellMeshVertex> body_vertices,
+    const NativeWheelAssembly& wheels,
+    std::span<const float, 16U> row_major_orientation);
+
 // Reproduces the mode-2 body/wheel-group-zero portion of FUN_00413a60 for
 // source XYZ copied directly by FUN_00417ae0. Coefficients are the row-major
 // 3x4 signed 8.8 values produced by FUN_00416470/FUN_004255d0. Products and

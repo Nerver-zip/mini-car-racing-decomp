@@ -63,6 +63,10 @@ private:
 [[nodiscard]] std::array<float, 16> native_picker_transform_matrix(
     double angle_degrees) noexcept;
 
+// The same rotation without the projection scale (renderer +0x244), row-major.
+[[nodiscard]] std::array<float, 16> native_picker_orientation_matrix(
+    double angle_degrees) noexcept;
+
 // The exact signed 8.8 coefficients consumed by FUN_00413a60. Coefficients
 // are returned as a row-major 3x4 matrix and use the pinned x87 conversion.
 [[nodiscard]] std::array<std::int32_t, 12>

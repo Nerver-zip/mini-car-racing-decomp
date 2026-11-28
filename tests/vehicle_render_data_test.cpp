@@ -369,6 +369,33 @@ int main() {
                     std::abs(picker_transform[9] - 1.6914463F) < 2.0e-4F &&
                     std::abs(picker_transform[10] - 0.3420206F) < 2.0e-4F,
                 "native picker body matrix keeps mode-2 body ratios when the picker transform flag bypasses half-scale");
+    // The lighting matrix is the same rotation without the (50,45,25) scale
+    // and shares the transform's normalization by 25.
+    const auto picker_orientation =
+        mcr::render::native_picker_orientation_matrix(90.0);
+    bool picker_orientation_matches = true;
+    constexpr std::array<float, 3U> picker_scale{50.0F, 45.0F, 25.0F};
+    for (std::size_t row = 0; row < 3U; ++row) {
+        for (std::size_t column = 0; column < 3U; ++column) {
+            // The transform is OpenGL column-major, the orientation row-major.
+            picker_orientation_matches &= std::abs(
+                picker_orientation[row * 4U + column] * picker_scale[row] /
+                    25.0F - picker_transform[column * 4U + row]) < 2.0e-3F;
+        }
+    }
+    ok &= check(picker_orientation_matches,
+                "picker lighting orientation is the unscaled picker rotation");
+    // Picker light: (58,0,0) rotated by 0.7 radians in 8.8.
+    const std::array<std::int32_t, 12U> unit_8_8{
+        256, 0, 0, 0, 0, 256, 0, 0, 0, 0, 256, 0};
+    constexpr std::array<std::int32_t, 3U> picker_light{58 * 196, 58 * 165, 0};
+    ok &= check(mcr::render::native_face_light_level(
+                    {40, 0, 0}, unit_8_8, picker_light) == 18U &&
+                    mcr::render::native_face_light_level(
+                        {127, 0, 0}, unit_8_8, picker_light) == 31U &&
+                    mcr::render::native_face_light_level(
+                        {-127, 0, 0}, unit_8_8, picker_light) == 5U,
+                "picker light produces clamped original face levels");
     bool picker_coefficients_quantized = true;
     for (const auto index : {0U, 1U, 2U, 4U, 5U, 6U, 8U, 9U, 10U}) {
         const auto coefficient =

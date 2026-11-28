@@ -23,6 +23,9 @@ struct NativeVehiclePreview::Impl {
     render::NativeRenderer renderer;
     render::OrbitCamera camera;
     std::optional<std::size_t> loaded_model;
+    // The loaded payload and prepared geometry, kept for per-angle lighting.
+    std::vector<std::byte> payload_bytes;
+    std::optional<render::VehicleMesh> loaded_mesh;
     std::optional<render::PinnedWheelTexture> wheel_texture;
 
     explicit Impl(const std::filesystem::path& path)
@@ -60,7 +63,9 @@ struct NativeVehiclePreview::Impl {
         if (!extent || extent->length > formats::asphalt_duell_mesh_max_payload_size) {
             throw std::runtime_error("invalid vehicle preview resource extent");
         }
-        std::vector<std::byte> bytes(extent->length);
+        loaded_model.reset();
+        auto& bytes = payload_bytes;
+        bytes.assign(extent->length, std::byte{});
         dat.clear();
         dat.seekg(extent->offset);
         dat.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
@@ -96,6 +101,7 @@ struct NativeVehiclePreview::Impl {
             }
         }
         renderer.replace_scene(*mesh, *material);
+        loaded_mesh = *mesh;
         camera.fit(mesh->display_minimum, mesh->display_maximum);
         loaded_model = model;
     }
@@ -113,6 +119,18 @@ std::vector<std::uint8_t> NativeVehiclePreview::frame(std::size_t model, double 
     options.height = height;
     options.show_texture_atlas = false;
     options.native_scanline_preview = true;
+    const auto decoded =
+        formats::decode_asphalt_duell_mesh_payload(impl_->payload_bytes);
+    const auto* view = std::get_if<formats::AsphaltDuellMeshPayloadView>(&decoded);
+    if (view != nullptr && impl_->loaded_mesh && impl_->loaded_mesh->native_wheels) {
+        const auto orientation = render::native_picker_orientation_matrix(
+            impl_->camera.native_picker_transform_angle_degrees());
+        if (auto levels = render::native_picker_face_light_levels(
+                *view, impl_->loaded_mesh->source_vertices,
+                *impl_->loaded_mesh->native_wheels, orientation)) {
+            options.picker_face_light_levels = std::move(*levels);
+        }
+    }
     impl_->renderer.draw(impl_->camera, options);
     int actual_width = 0, actual_height = 0;
     auto pixels = impl_->renderer.read_rgba(actual_width, actual_height);

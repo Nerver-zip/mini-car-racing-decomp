@@ -4,6 +4,7 @@
   "initial_profile": "native default Player",
   "startup": "skip intro with Escape",
   "env": {
+    "MCR_FRONTEND_VEHICLE_ANGLES": "0:288,2:42",
     "MCR_FRONTEND_PREVIEW_PHASE": "52"
   },
   "steps": [

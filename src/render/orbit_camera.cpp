@@ -227,6 +227,19 @@ std::array<float, 16> native_picker_transform_matrix(
     return opengl_column_major;
 }
 
+std::array<float, 16> native_picker_orientation_matrix(
+    double angle_degrees) noexcept {
+    constexpr float radians_per_degree = 0.017453292F;
+    const auto wrapped = std::fmod(std::fmod(angle_degrees, 360.0) + 360.0, 360.0);
+    auto base = identity_matrix();
+    rotate_game_matrix(base, 2, -0.7853981852531433F);
+    rotate_game_matrix(base, 0, -1.2217299938201904F);
+    auto dynamic = identity_matrix();
+    rotate_game_matrix(dynamic, 2,
+                       static_cast<float>(wrapped) * radians_per_degree);
+    return multiply_native_matrices(dynamic, base);
+}
+
 std::array<std::int32_t, 12> native_picker_transform_coefficients_8_8(
     double angle_degrees) noexcept {
     constexpr float radians_per_degree = 0.017453292F;

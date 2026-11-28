@@ -5122,3 +5122,29 @@ cause (inferred; the live buffers were not compared again).
 
 **Unverified:** the six other rows, lighting, and which player field selects the
 variant for a second local player. Native keeps variant 8.
+
+## Picker face lighting (frontend milestone)
+
+**Observed (static):** `FUN_00413450` builds the renderer light as `(58,0,0)`
+rotated about Z by the camera's `+0x2c` angle, in 8.8
+(`0x4135b0..0x413630`). The picker passes 0.7 radians (`0x401c6b`), giving
+`(58*196, 58*165, 0)`. The same rule with pi/4 gives the previously captured
+race light `(10498,10498,0)`. Face normals are lit with the unscaled picker
+rotation (renderer `+0x244`, `FUN_00416e60`) by the `FUN_00413e40` level rule
+already verified in races.
+
+**Observed (comparison, fitted angle, rows above the price plate):** RGB565
+pixel differences are 55 of 2190 car pixels (Streetcruiser), 169 of 2341
+(Micro) and 188 of 3496 (second Streetcruiser capture); mean absolute error
+0.07..0.16. The earlier viewer-invented light gave a mean absolute error of
+12..15 including the plate rows.
+
+**Unverified:** the cause of the remaining wheel and edge pixels (the wheel
+pivot is still a race-sample approximation), the other six rows, and an
+exact-phase comparison, since the original angle is fitted.
+
+The parity scenarios now pin these fitted angles
+(`MCR_FRONTEND_VEHICLE_ANGLES`). Five car-selector checkpoints then differ in
+0.06..0.14% of full-frame pixels (previously 0.9..1.6% with the angle
+uncontrolled), including a fit of row 1 at 34 degrees. The exit box over the
+selector remains uncontrolled.

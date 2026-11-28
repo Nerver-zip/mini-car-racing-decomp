@@ -1004,7 +1004,8 @@ struct NativeRenderer::Impl {
                                int display_viewport_height,
                                bool backface_culling,
                                bool reverse_scanline_winding,
-                               bool show_native_wheels) {
+                               bool show_native_wheels,
+                               std::span<const std::uint8_t> picker_light_levels) {
         const auto setup_start = profiling_enabled
             ? std::chrono::steady_clock::now()
             : std::chrono::steady_clock::time_point{};
@@ -1044,6 +1045,8 @@ struct NativeRenderer::Impl {
             if (const auto* projection =
                     std::get_if<NativePickerProjection>(&result)) {
                 native_projection = *projection;
+                native_projection->native_face_light_levels.assign(
+                    picker_light_levels.begin(), picker_light_levels.end());
                 // The picker draw routine (0x402303..0x402330) passes half the
                 // control size to FUN_00413700 as the model origin.
                 const auto offset_x = viewport_width / 2;
@@ -2019,7 +2022,8 @@ void NativeRenderer::draw(const OrbitCamera& camera,
                                      viewport_width, viewport_height,
                                      options.backface_culling,
                                      options.reverse_scanline_winding,
-                                     options.show_native_wheels);
+                                     options.show_native_wheels,
+                                     options.picker_face_light_levels);
     } else {
     glUseProgram(impl_->mesh_program);
     glUniformMatrix4fv(glGetUniformLocation(impl_->mesh_program, "uMvp"),

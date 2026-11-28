@@ -25,6 +25,8 @@ struct NativeRendererConfig {
 };
 
 struct NativeFrameOptions {
+    // Original face light levels for the picker view; ignored when empty.
+    std::vector<std::uint8_t> picker_face_light_levels{};
     int width{1280};
     int height{800};
     bool wireframe{};

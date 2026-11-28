@@ -6,6 +6,9 @@
   "expected_final_state": "unsupported_mode_notice",
   "expected_sound_events": "not yet asserted",
   "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_FRONTEND_VEHICLE_ANGLES": "0:288,2:108"
+  },
   "steps": [
     {
       "action": "key",

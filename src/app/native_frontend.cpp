@@ -880,6 +880,24 @@ struct FrontendArt {
     return widgets;
 }
 
+[[nodiscard]] double fixed_vehicle_angle(std::string_view list,
+                                         std::size_t model, double fallback) {
+    while (!list.empty()) {
+        const auto comma = list.find(',');
+        const std::string entry{list.substr(0, comma)};
+        list = comma == std::string_view::npos ? std::string_view{}
+                                               : list.substr(comma + 1);
+        char* end = nullptr;
+        const long row = std::strtol(entry.c_str(), &end, 10);
+        if (row < 0 || *end != ':' || static_cast<std::size_t>(row) != model)
+            continue;
+        const long degrees = std::strtol(end + 1, &end, 10);
+        if (*end == '\0' && degrees >= 0 && degrees < 360)
+            return static_cast<double>(degrees);
+    }
+    return fallback;
+}
+
 void capture_rendered_frame(SDL_Renderer* renderer,
                             const std::filesystem::path& path) {
     SDL_Surface* surface = SDL_RenderReadPixels(renderer, nullptr);
@@ -1444,9 +1462,14 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     std::chrono::duration_cast<std::chrono::milliseconds>(
                         std::chrono::steady_clock::now() - preview_epoch)
                         .count();
+                double angle = 90.0 + 2.0 * static_cast<double>(elapsed / 50);
+                // Deterministic diagnostic checkpoint, "model:degrees,...".
+                if (const char* fixed = std::getenv("MCR_FRONTEND_VEHICLE_ANGLES")) {
+                    angle = fixed_vehicle_angle(fixed, visible.selected_vehicle,
+                                                angle);
+                }
                 vehicle_pixels = vehicle_preview->frame(
-                    visible.selected_vehicle,
-                    90.0 + 2.0 * static_cast<double>(elapsed / 50));
+                    visible.selected_vehicle, angle);
             }
             if ((visible.screen == FrontendScreen::course_selector ||
                  visible.screen == FrontendScreen::championship_menu) &&

@@ -74,7 +74,7 @@ def main():
     env = smoke.private_display_environment()
     for name, value in scenario.get("env", {}).items():
         if name not in ("MCR_FRONTEND_PREVIEW_PHASE", "MCR_QA_INPUT_SCRIPT",
-                        "MCR_FRONTEND_POINTER_FRAME"):
+                        "MCR_FRONTEND_POINTER_FRAME", "MCR_FRONTEND_VEHICLE_ANGLES"):
             raise RuntimeError("unsupported scenario environment: " + name)
         env[name] = value
     spans_source = scenario.get("input_spans_from")

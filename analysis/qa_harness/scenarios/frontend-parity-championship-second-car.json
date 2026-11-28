@@ -3,6 +3,9 @@
   "reference_language": "english",
   "initial_profile": "native default Player",
   "startup": "skip intro with Escape",
+  "env": {
+    "MCR_FRONTEND_VEHICLE_ANGLES": "1:34"
+  },
   "steps": [
     {
       "action": "key",
