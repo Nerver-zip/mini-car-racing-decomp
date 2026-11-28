@@ -703,7 +703,68 @@ void test_garage_hover_line() {
     CHECK(state.championship_credits == 11500);
 }
 
+void test_network_routes() {
+    using A = FrontendAction;
+    using S = FrontendScreen;
+    FrontendNavigationState state;
+    const auto act = [&state](A action) {
+        return apply_frontend_action(state, action);
+    };
+    (void)act(A::open_multiplayer);
+    (void)act(A::toggle_network_combo);
+    CHECK(state.network_combo_open);
+    (void)act(A::select_tcp_ip);
+    CHECK(state.network_tcp_ip);
+    CHECK(!state.network_combo_open);
+    (void)act(A::confirm_multiplayer_entry);
+    CHECK(state.screen == S::network_sessions);
+    // Nothing is discovered, so Join leads nowhere.
+    CHECK(act(A::join_network_session).status ==
+          FrontendTransitionStatus::ignored);
+    CHECK(state.screen == S::network_sessions);
+    (void)act(A::close_panel);
+    CHECK(state.screen == S::multiplayer_entry);
+    CHECK(state.network_tcp_ip);
+    (void)act(A::confirm_multiplayer_entry);
+    (void)act(A::create_network_session);
+    CHECK(state.screen == S::network_lobby);
+    CHECK(state.network_session);
+    (void)act(A::select_versus_mode);
+    (void)act(A::close_panel);
+    CHECK(state.screen == S::exit_confirmation);
+    (void)act(A::confirm_prompt_no);
+    CHECK(state.screen == S::network_lobby);
+    (void)act(A::confirm_split_screen);
+    CHECK(state.screen == S::versus_options);
+    (void)act(A::close_panel);
+    (void)act(A::confirm_prompt_yes);
+    CHECK(state.screen == S::main_menu);
+    (void)act(A::open_multiplayer);
+    CHECK(!state.network_tcp_ip);
+    CHECK(!state.network_session);
+    (void)act(A::confirm_multiplayer_entry);
+    CHECK(state.screen == S::split_screen);
+}
+
+void test_network_panels_stay_bounded() {
+    using A = FrontendAction;
+    using S = FrontendScreen;
+    for (const auto panel : {S::network_race_panel, S::network_status_panel}) {
+        FrontendNavigationState state;
+        state.screen = panel;
+        CHECK(apply_frontend_action(state, A::network_panel_unsupported)
+                  .status == FrontendTransitionStatus::unresolved);
+        CHECK(state.screen == panel);
+        (void)apply_frontend_action(state, A::quit_network_panel);
+        CHECK(state.screen == S::exit_confirmation);
+        (void)apply_frontend_action(state, A::confirm_prompt_no);
+        CHECK(state.screen == panel);
+    }
+}
+
 int main() {
+    test_network_routes();
+    test_network_panels_stay_bounded();
     test_first_car_purchase_charges_the_price();
     test_split_screen_championship_buys_a_car();
     test_game_menu_routes_of_a_versus_session();

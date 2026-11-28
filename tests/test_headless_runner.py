@@ -1,6 +1,7 @@
 """Asset-free safety checks for the Wine runner entry point."""
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -303,6 +304,34 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--qa-shim-config requires a game run", result.stderr)
         self.assertFalse(self.marker.exists())
+
+    def test_native_directplay_rejects_host_launcher_and_qa_shim_before_setup(self):
+        cfg = self.bin / "qa.txt"
+        cfg.write_text("MODE=batch\n", encoding="utf-8")
+        for args, message in (
+            (("--display-mode", "host"), "available only in headless mode"),
+            (("--launcher",), "only for the game entry point"),
+            (("--qa-shim-config", str(cfg)), "cannot be combined with --qa-shim-config"),
+        ):
+            result = self.run_runner("--native-directplay", *args, "/not-a-disc", DISPLAY=":0")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("--native-directplay", result.stderr)
+            self.assertIn(message, result.stderr)
+            self.assertFalse(self.marker.exists())
+
+    def test_native_directplay_is_opt_in_isolated_and_hash_pinned(self):
+        source = RUNNER.read_text(encoding="utf-8")
+        self.assertIn("\nNATIVE_DPLAY=0\n", source)
+        self.assertIn('\nWINE_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03"\n', source)
+        self.assertIn('NATIVE_DPLAY_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03-dplay"', source)
+        self.assertEqual(len(re.findall(r'"dp\w+\.(?:dll|exe):[0-9a-f]{64}"', source)), 4)
+        self.assertIn("NET_ARGS=(--unshare-net)", source)
+        self.assertIn("unshare --user --map-root-user --net --", source)
+        self.assertIn("ip route add default dev lo &&", source)
+        self.assertIn("sandbox network is not loopback-only", source)
+        self.assertIn("--unshare-uts --hostname mcr-sandbox", source)
+        self.assertNotIn("--cap-add", source)
+        self.assertIn("--tmpfs /run/systemd", source)
 
     def test_default_timeout_cap_is_245_without_qa_shim(self):
         result = self.run_runner("/not-a-disc", MCR03_TIMEOUT_SECONDS="246")

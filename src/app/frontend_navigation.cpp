@@ -203,6 +203,7 @@ FrontendTransitionResult apply_frontend_action(
 
     switch (state.screen) {
     case FrontendScreen::main_menu:
+        state.network_session = false;
         if (action == FrontendAction::open_drivers) {
             state.screen = FrontendScreen::drivers;
             return result_for(from, state,
@@ -223,6 +224,9 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::transitioned);
         }
         if (action == FrontendAction::open_multiplayer) {
+            // The original starts again from "No network" (observed).
+            state.network_tcp_ip = false;
+            state.network_combo_open = false;
             state.screen = FrontendScreen::multiplayer_entry;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -353,9 +357,26 @@ FrontendTransitionResult apply_frontend_action(
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::multiplayer_entry:
+        if (action == FrontendAction::toggle_network_combo) {
+            state.network_combo_open = !state.network_combo_open;
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
+        if (action == FrontendAction::select_no_network ||
+            action == FrontendAction::select_tcp_ip) {
+            state.network_tcp_ip = action == FrontendAction::select_tcp_ip;
+            state.network_combo_open = false;
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
+        state.network_combo_open = false;
         if (action == FrontendAction::confirm_multiplayer_entry) {
             state.split_screen_mode = SplitScreenMode::championship;
-            state.screen = FrontendScreen::split_screen;
+            // TCP/IP goes straight to the session list: the original never
+            // shows its address dialog 0x6B on this path (observed).
+            state.screen = state.network_tcp_ip
+                               ? FrontendScreen::network_sessions
+                               : FrontendScreen::split_screen;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
@@ -366,6 +387,37 @@ FrontendTransitionResult apply_frontend_action(
         }
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
+    case FrontendScreen::network_sessions:
+        // No discovery: the list stays empty and Join stays dimmed.
+        if (action == FrontendAction::join_network_session) {
+            return result_for(from, state, FrontendTransitionStatus::ignored);
+        }
+        if (action == FrontendAction::create_network_session) {
+            state.network_session = true;
+            state.split_screen_mode = SplitScreenMode::championship;
+            state.screen = FrontendScreen::network_lobby;
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
+        }
+        if (action == FrontendAction::close_panel) {
+            state.screen = FrontendScreen::multiplayer_entry;
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
+        }
+        return result_for(from, state, FrontendTransitionStatus::not_modelled);
+
+    case FrontendScreen::network_race_panel:
+    case FrontendScreen::network_status_panel:
+        // Only Quit Game / Leave Game is modelled (its box was observed).
+        if (action == FrontendAction::quit_network_panel) {
+            state.confirmation_return = from;
+            state.screen = FrontendScreen::exit_confirmation;
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
+        }
+        return result_for(from, state, FrontendTransitionStatus::unresolved);
+
+    case FrontendScreen::network_lobby:
     case FrontendScreen::split_screen:
         if (action == FrontendAction::select_championship_mode ||
             action == FrontendAction::select_versus_mode ||
@@ -401,7 +453,7 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::transitioned);
         }
         if (action == FrontendAction::close_panel) {
-            state.confirmation_return = FrontendScreen::split_screen;
+            state.confirmation_return = from;
             state.screen = FrontendScreen::exit_confirmation;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -544,7 +596,8 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::transitioned);
         }
         if (action == FrontendAction::cancel_championship_options) {
-            if (state.multiplayer_championship) {
+            // The network case is inferred from the Versus and Fun boxes.
+            if (state.multiplayer_championship && !state.network_session) {
                 return result_for(from, state,
                                   FrontendTransitionStatus::unresolved);
             }

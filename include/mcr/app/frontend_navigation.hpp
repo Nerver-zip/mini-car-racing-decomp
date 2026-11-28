@@ -47,6 +47,24 @@ enum class FrontendScreen : std::uint8_t {
     fun_options,
     not_qualified,
     new_league,
+    network_sessions,
+    network_lobby,
+    network_race_panel,
+    network_status_panel,
+};
+
+// Players of the in-race (0x85) and waiting (0x8A) network panels. Native has
+// no network race, so this stays empty in normal play: only the diagnostic
+// route (MCR_FRONTEND_NETWORK_PANEL) fills it from original captures.
+struct NetworkPanelRow {
+    std::string name;
+    std::string status;
+};
+
+struct NetworkPanelReport {
+    std::vector<NetworkPanelRow> rows;
+    bool client{};
+    bool surrendered{};
 };
 
 // Post-race screens 0x7C, 0x87, 0x91 and 0x93. Native has no Championship race,
@@ -255,6 +273,15 @@ enum class FrontendAction : std::uint8_t {
     confirm_mode_options,
     // Pointer input on a Versus/Fun slider; see set_frontend_option_slider.
     option_slider,
+    toggle_network_combo,
+    select_no_network,
+    select_tcp_ip,
+    create_network_session,
+    // Dimmed: native never lists a session.
+    join_network_session,
+    quit_network_panel,
+    // Surrender, Ok, Ready! and Kick need a running network race.
+    network_panel_unsupported,
 };
 
 enum class FrontendTransitionStatus : std::uint8_t {
@@ -301,6 +328,12 @@ struct FrontendNavigationState {
     std::uint8_t selected_vehicle{};
     ChampionshipDifficulty championship_difficulty{ChampionshipDifficulty::unknown};
     bool multiplayer_championship{};
+    // Network Connection of 0x67 and its open list.
+    bool network_tcp_ip{};
+    bool network_combo_open{};
+    // Inside a hosted network game. It is local only: nothing is sent.
+    bool network_session{};
+    NetworkPanelReport network_panel{};
     SplitScreenMode split_screen_mode{SplitScreenMode::championship};
     // The car selector and game menu were entered from Versus or Fun options.
     bool local_mode_session{};

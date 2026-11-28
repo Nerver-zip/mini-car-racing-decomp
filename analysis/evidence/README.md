@@ -48,6 +48,8 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
   outstanding criteria.
 - [Frontend Time Trial finish](FRONTEND-TIME-TRIAL-FINISH.md): post-finish
   run-out, race-again box, records and dialog composition.
+- [Frontend network screens](FRONTEND-NETWORK.md): native DirectPlay sandbox
+  option, session list, lobby and network panels.
 - [Frontend multiplayer routes](FRONTEND-MULTIPLAYER-ROUTES.md): multiplayer
   entry, split screen, Versus and Fun-mode options, and unreached network
   dialogs.

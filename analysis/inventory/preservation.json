@@ -6470,18 +6470,20 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00031400",
    "entry_va": "0x00431400",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Returns the index of the selected DirectPlay provider GUID (table at RVA `0x5e598`: IPX, TCP/IP, serial, modem).",
    "id": "fn_00431400",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00431400",
-   "primary_category": "platform_integration"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",

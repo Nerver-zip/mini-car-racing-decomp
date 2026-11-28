@@ -6,16 +6,25 @@ readonly ISO_IMAGE="$REPO_ROOT/original/asphalt-duell/Asphalt Duell.iso"
 readonly EXECUTABLE="$REPO_ROOT/original/asphalt-duell/AsphaltDuell.exe"
 readonly EXTRACTED_DAT="$REPO_ROOT/extracted/asphalt-duell/datfile.dat"
 readonly EXTRACTED_LAUNCHER="$REPO_ROOT/extracted/asphalt-duell/StartUp.exe"
-readonly WINE_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03"
+WINE_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03"
 readonly RUN_ROOT="$REPO_ROOT/analysis/raw/runtime-traces/mcr03/followup"
 readonly QA_SHIM_DLL="$REPO_ROOT/analysis/raw/qa-harness/bin/dinput.dll"
 readonly EXPECTED_ISO_SHA256="13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee"
 readonly EXPECTED_EXE_SHA256="75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
 readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
+# --native-directplay only: DirectPlay files shipped on the canonical media,
+# installed into a separate ignored prefix. Never committed or downloaded.
+readonly NATIVE_DPLAY_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03-dplay"
+readonly -a NATIVE_DPLAY_FILES=(
+  "dplayx.dll:230a761372d6974d144aac75f77a01ee4aa970647221e8dd4b2c88d9331f692d"
+  "dplay.dll:7f3978149dd401c33ab0cf34bf776d794005dccf8307cce5006710976c6df545"
+  "dpwsockx.dll:bb0c9be765fe037874514a2c18b39ae56ada288c09eceafac8fb9bac6d081977"
+  "dplaysvr.exe:5b1a5758c65a09ffbb1aa594e56b3e9c72cc904398a4d37cf1147961a3f4154c"
+)
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--drive] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -97,6 +106,7 @@ fi
 DISPLAY_MODE=headless
 ENTRYPOINT=game
 SMOKE_ONLY=0
+NATIVE_DPLAY=0
 SKIP_TRAILER_AFTER=0
 QA_SHIM_CONFIG=""
 QA_IO_DIR=""
@@ -130,6 +140,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --launcher)
       ENTRYPOINT=launcher
+      shift
+      ;;
+    --native-directplay)
+      NATIVE_DPLAY=1
       shift
       ;;
     --smoke-only)
@@ -347,6 +361,13 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ $# -eq 1 && ( "$DISPLAY_MODE" == headless || "$DISPLAY_MODE" == host ) ]] || { usage; exit 2; }
+if [[ "$NATIVE_DPLAY" == 1 ]]; then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--native-directplay is available only in headless mode'
+  [[ -z "$QA_SHIM_CONFIG" ]] || fail '--native-directplay cannot be combined with --qa-shim-config'
+  [[ "$ENTRYPOINT" == game ]] || fail '--native-directplay is available only for the game entry point'
+  WINE_PREFIX="$NATIVE_DPLAY_PREFIX"
+fi
+readonly WINE_PREFIX
 if [[ -n "$QA_IO_DIR" && -z "$QA_SHIM_CONFIG" ]]; then
   fail '--qa-io-dir requires --qa-shim-config'
 fi
@@ -424,6 +445,14 @@ verify_sha256 'repository launcher' "$EXTRACTED_LAUNCHER" "$EXPECTED_LAUNCHER_SH
 verify_sha256 'mounted executable' "$CD_ROOT/AsphaltDuell.exe" "$EXPECTED_EXE_SHA256"
 verify_sha256 'mounted DAT' "$CD_ROOT/datfile.dat" "$EXPECTED_DAT_SHA256"
 verify_sha256 'mounted launcher' "$CD_ROOT/StartUp.exe" "$EXPECTED_LAUNCHER_SHA256"
+if [[ "$NATIVE_DPLAY" == 1 ]]; then
+  for command_name in unshare ip id install; do
+    command -v "$command_name" >/dev/null 2>&1 || fail "--native-directplay dependency not found: $command_name"
+  done
+  for entry in "${NATIVE_DPLAY_FILES[@]}"; do
+    verify_sha256 "mounted DirectX/${entry%%:*}" "$CD_ROOT/DirectX/${entry%%:*}" "${entry#*:}"
+  done
+fi
 
 CAPTURE_SCREEN="${MCR03_CAPTURE_SCREEN:-0}"
 [[ "$CAPTURE_SCREEN" == 0 || "$CAPTURE_SCREEN" == 1 ]] || fail 'MCR03_CAPTURE_SCREEN must be 0 or 1'
@@ -662,9 +691,35 @@ fi
 # prefix and this ignored per-run directory. The game files remain on the
 # caller-supplied, verified read-only ISO9660 mount.
 ln -sfn "$CD_VIEW" "$WINE_PREFIX/dosdevices/y:"
+# Wine adds C: only when it creates dosdevices itself, so a new prefix needs it.
+if [[ ! -e "$WINE_PREFIX/dosdevices/c:" ]]; then
+  mkdir -p "$WINE_PREFIX/drive_c"
+  ln -sfn ../drive_c "$WINE_PREFIX/dosdevices/c:"
+fi
 
 QA_BWRAP_ARGS=()
 QA_ENV_ARGS=()
+# Native DirectPlay runs also hide the host name, which the game can display or
+# send over its (loopback-only) session protocol.
+DPLAY_ENV_ARGS=()
+DPLAY_BIND_ARGS=()
+NET_WRAPPER=()
+NET_ARGS=(--unshare-net)
+if [[ "$NATIVE_DPLAY" == 1 ]]; then
+  # DirectPlay finds sessions by IPv4 broadcast, which a bare loopback cannot
+  # route. Create the private network namespace outside bubblewrap, route it to
+  # loopback only, then return to the unprivileged user without capabilities.
+  NET_WRAPPER=(unshare --user --map-root-user --net --
+    bash -c 'ip link set lo up && ip route add default dev lo && exec "$@"' bash)
+  NET_ARGS=(--unshare-user --uid "$(id -u)" --gid "$(id -g)"
+    --unshare-uts --hostname mcr-sandbox)
+  # DirectPlay resolves its own host name before sending. Answer from a private
+  # hosts file only and hide the host's resolver service sockets.
+  printf '127.0.0.1 localhost mcr-sandbox\n' >"$RUN_DIR/hosts"
+  printf 'passwd: files\ngroup: files\nhosts: files\n' >"$RUN_DIR/nsswitch.conf"
+  DPLAY_BIND_ARGS=(--ro-bind "$RUN_DIR/hosts" /etc/hosts
+    --ro-bind "$RUN_DIR/nsswitch.conf" /etc/nsswitch.conf --tmpfs /run/systemd)
+fi
 AUDIO_BWRAP_ARGS=()
 AUDIO_ENV_ARGS=()
 if [[ -n "$AUDIO_RUNTIME_DIR" ]]; then
@@ -675,10 +730,10 @@ if [[ -n "$AUDIO_RUNTIME_DIR" ]]; then
 fi
 
 run_isolated() {
-  bwrap \
+  "${NET_WRAPPER[@]}" bwrap \
     --die-with-parent \
     --new-session \
-    --unshare-net \
+    "${NET_ARGS[@]}" \
     --ro-bind / / \
     "${HOME_ISOLATION_ARGS[@]}" \
     "${ENV_ARGS[@]}" \
@@ -689,6 +744,7 @@ run_isolated() {
     "${QA_BWRAP_ARGS[@]}" \
     "${X11_BIND_ARGS[@]}" \
     "${AUDIO_BWRAP_ARGS[@]}" \
+    "${DPLAY_BIND_ARGS[@]}" \
     --ro-bind "$CD_ROOT" "$CD_VIEW" \
     --chdir "$CD_VIEW" \
     --setenv WINEPREFIX "$WINE_PREFIX" \
@@ -711,6 +767,7 @@ run_isolated() {
     --setenv MCR09_INPUT_SEQUENCE "$INPUT_MCR09_SEQUENCE" \
     "${QA_ENV_ARGS[@]}" \
     "${AUDIO_ENV_ARGS[@]}" \
+    "${DPLAY_ENV_ARGS[@]}" \
     "$@"
 }
 
@@ -781,6 +838,23 @@ if ! rg -qi '^Y:' "$RUN_DIR/current-directory.txt"; then
   fail 'Wine did not resolve the current directory to Y:; see current-directory.txt'
 fi
 cleanup_prefix
+
+if [[ "$NATIVE_DPLAY" == 1 ]]; then
+  # The sandbox network namespace must expose loopback and nothing else.
+  run_isolated bash -c 'awk -F: "NR>2 {gsub(/ /,\"\",\$1); print \$1}" /proc/net/dev' \
+    >"$RUN_DIR/network-interfaces.txt" 2>&1 || fail 'could not list sandbox network interfaces'
+  [[ "$(<"$RUN_DIR/network-interfaces.txt")" == lo ]] || \
+    fail 'sandbox network is not loopback-only; see network-interfaces.txt'
+  syswow="$WINE_PREFIX/drive_c/windows/syswow64"
+  [[ -d "$syswow" ]] || fail "expected a 32-bit system directory at $syswow"
+  for entry in "${NATIVE_DPLAY_FILES[@]}"; do
+    name="${entry%%:*}"
+    rm -f -- "$syswow/$name"
+    install -m 0644 -- "$CD_ROOT/DirectX/$name" "$syswow/$name"
+    verify_sha256 "installed $name" "$syswow/$name" "${entry#*:}" >>"$RUN_DIR/hash-checks.txt"
+  done
+  DPLAY_ENV_ARGS=(--setenv WINEDLLOVERRIDES 'dplayx,dplay,dpwsockx,dplaysvr.exe=n')
+fi
 
 if [[ -n "$QA_SHIM_CONFIG" ]]; then
   restore_prefix_qa_shim

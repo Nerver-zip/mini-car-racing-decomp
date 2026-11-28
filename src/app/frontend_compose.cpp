@@ -258,6 +258,64 @@ void compose_controls(Canvas& canvas, const FrontendComposeAssets& assets,
     }
 }
 
+void value_box(Canvas& canvas, const formats::SystemFont& font,
+               std::string_view value, Rect area);
+
+// Chat controls 0x579, 0x4E6 and 0x4EF..0x4F4 of a network game. No chat is
+// modelled: the five lines and the field stay empty.
+void chat_panel(Canvas& canvas, const FrontendComposeAssets& assets, Rect box,
+                int line_x, int edit_y) {
+    canvas.tint(box);
+    canvas.frame(assets.widgets, box);
+    for (int line = 0; line < 5; ++line)
+        canvas.fill({line_x, edit_y - 90 + 18 * line, 516, 16}, black);
+    canvas.strip(assets.text_field, {line_x, edit_y, 515, 25});
+}
+
+void compose_network_sessions(Canvas& canvas,
+                              const FrontendComposeAssets& assets) {
+    // Template 0x80.
+    canvas.label(*assets.font, "Sessions:", {61, 120, 125, 19});
+    canvas.fill({62, 150, 299, 210}, black);
+    canvas.frame(assets.widgets, {61, 149, 301, 212});
+}
+
+void compose_network_lobby(Canvas& canvas, const FrontendComposeAssets& assets,
+                           const FrontendNavigationState& state) {
+    // Template 0x82 with the host alone. Unused emblem frames are black.
+    canvas.label(*assets.font, "Network", {354, 9, 256, 26});
+    canvas.label(small(assets), driver_name(state), {75, 104, 96, 18});
+    canvas.blit(assets.car_texture, 62, 44, 238, 90);
+    // Template rectangles 0x43A..0x440, as far as the art leaves them open.
+    for (const auto& [x, y] : {std::pair{173, 125}, std::pair{239, 159},
+                               std::pair{173, 194}, std::pair{564, 90},
+                               std::pair{498, 125}, std::pair{564, 159},
+                               std::pair{498, 194}})
+        canvas.fill({x, y, 60, 44}, black);
+    chat_panel(canvas, assets, {42, 259, 555, 138}, 62, 362);
+}
+
+// Templates 0x85 and 0x8A, centred (472x382 at 84,49). The 16x16 player
+// emblems are not drawn; their source art is not identified.
+void compose_network_panel(Canvas& canvas, const FrontendComposeAssets& assets,
+                           const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    constexpr Rect panel{84, 49, 472, 382};
+    canvas.tint(panel);
+    canvas.frame(assets.widgets, panel);
+    int y = 65;
+    for (const auto& row : state.network_panel.rows) {
+        canvas.fill({231, y, 173, 17}, black);
+        canvas.centered_text(font, row.name, {231, y, 172, 16}, white);
+        canvas.fill({425, y, 105, 17}, black);
+        canvas.centered_text(font, row.status, {425, y, 104, 16}, white);
+        y += 25;
+    }
+    for (int line = 0; line < 5; ++line)
+        canvas.fill({116, 266 + 20 * line, 408, 15}, black);
+    canvas.strip(assets.text_field, {116, 364, 407, 25});
+}
+
 void compose_multiplayer(Canvas& canvas, const FrontendComposeAssets& assets,
                          const FrontendNavigationState& state) {
     const auto& font = *assets.font;
@@ -269,12 +327,15 @@ void compose_multiplayer(Canvas& canvas, const FrontendComposeAssets& assets,
         {156, "<No Player>"},
         {198, "<No Player>"},
         {240, "<No Player>"},
-        {300, "No network"}}};
+        {300, state.network_tcp_ip ? "TCP/IP" : "No network"}}};
     for (const auto& [y, value] : boxes) {
         text_field(canvas, assets, value, {7, y, 149, 25});
         if (assets.combo_arrow.size() >= 196U)
-            canvas.blit_keyed(assets.combo_arrow.first(196U), 14, 14, 12,
-                              y + 5);
+            // The second frame marks the open combo.
+            canvas.blit_keyed(
+                assets.combo_arrow.subspan(
+                    y == 300 && state.network_combo_open ? 196U : 0U, 196U),
+                14, 14, 12, y + 5);
     }
 }
 
@@ -818,6 +879,7 @@ int frontend_panel_width(FrontendScreen screen) noexcept {
     case S::options:
     case S::championship_options_menu: return 205;
     case S::multiplayer_entry: return 187;
+    case S::network_sessions: return 459;
     default: return 0;
     }
 }
@@ -925,6 +987,17 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
     case S::fun_options:
         compose_mode_options(canvas, assets, state, widgets);
         break;
+    case S::network_sessions:
+        canvas.window(assets.window, frontend_panel_width(state.screen));
+        compose_network_sessions(canvas, assets);
+        break;
+    case S::network_lobby:
+        compose_network_lobby(canvas, assets, state);
+        break;
+    case S::network_race_panel:
+    case S::network_status_panel:
+        compose_network_panel(canvas, assets, state);
+        break;
     case S::course_selector:
         compose_course_selector(canvas, assets, state);
         break;
@@ -960,7 +1033,28 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
     default:
         break;
     }
+    if (state.network_session) {
+        if (state.screen == S::championship_options)
+            chat_panel(canvas, assets, {40, 335, 555, 140}, 60, 440);
+        else if (state.screen == S::versus_options)
+            chat_panel(canvas, assets, {40, 337, 555, 138}, 60, 442);
+        else if (state.screen == S::fun_options)
+            chat_panel(canvas, assets, {43, 337, 555, 138}, 63, 440);
+        else if (state.screen == S::championship_menu)
+            chat_panel(canvas, assets, {43, 272, 555, 138}, 63, 375);
+    }
     for (const auto& widget : widgets) draw_widget(canvas, assets, widget);
+    if (state.screen == S::multiplayer_entry && state.network_combo_open) {
+        // The open list covers the buttons below it; box, colours and text
+        // origin read from the original capture.
+        canvas.fill({28, 322, 123, 34}, 0x7befU);
+        canvas.fill({29, 322, 121, 33}, black);
+        canvas.fill({29, state.network_tcp_ip ? 339 : 322, 121,
+                     state.network_tcp_ip ? 16 : 17},
+                    0xa800U);
+        canvas.text(font, "No network", 29, 322, white);
+        canvas.text(font, "TCP/IP", 29, 338, white);
+    }
 }
 
 void compose_frontend_modal(render::FrontendCanvas& canvas,

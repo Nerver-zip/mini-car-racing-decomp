@@ -80,6 +80,7 @@ Evidence codes used in the last column. Search the cited document for the
 | `DF` | [datfile format specification](../formats/DATFILE.md) |
 | `R139` | [resource 139 evidence](../analysis/evidence/RESOURCE-139.md) |
 | `FM` | [multiplayer routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) |
+| `FN` | [frontend network evidence](../analysis/evidence/FRONTEND-NETWORK.md) |
 | `FE` | [frontend investigation](../analysis/evidence/FRONTEND-INVESTIGATION.md) |
 | `FI` | [frontend intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md) |
 | `RC` | [prioritized resource consumers](../analysis/evidence/RESOURCE-CONSUMERS.md) |
@@ -95,6 +96,8 @@ Evidence codes used in the last column. Search the cited document for the
 | --- | --- | --- | --- | --- | --- | --- |
 | `FUN_0042c5f0` (`0x2c5f0`) | Opens `datfile.dat` read-only and loads the 425 little-endian offset/length pairs (3,400 bytes) of the resource index. | `PARTIALLY_IMPLEMENTED` | `include/mcr/formats/datfile_index.hpp`, `src/formats/datfile_index.cpp` (`tests/datfile_index_test.cpp`) | `NONE` | Only the table decode and bounds checks are reproduced. No file opening, seeking or Win32 I/O. Short-read and malformed-file behavior is unverified. | DR, DF, C3 |
 | `FUN_0042c800` / `FUN_0042c870` (`0x2c800`, `0x2c870`) | Selects a resource by numeric ID (sets current length and position from the index) and performs bounded reads that reject reads past the active entry. | `ANALYZED` | none | `NONE` | Pseudocode shows no index-range check in `FUN_0042c800`; not reproduced as a reader. | DR, DF, C2 |
+| `FUN_00431400` (`0x31400`) | Returns the index of the selected DirectPlay provider GUID (table at RVA `0x5e598`: IPX, TCP/IP, serial, modem). | `ANALYZED` | `network_tcp_ip` in `frontend_navigation.cpp` (TCP/IP only) | `NONE` | Static reading; no DirectPlay behaviour is implemented. | FN |
+| `FUN_00450910` (`0x50910`) | Page-open handler of the `0x6B` dialog object; can swap in templates `0x6D` and `0x71` by provider. No run of that object was found on the `0x67` path. | `ANALYZED` | none | `NONE` | Unreachability is inferred from static references. | FN |
 | `FUN_0044e580` (`0x4e580`) | Selects its supplied archive resource and reads its header; startup supplies entry 358 during intro playback. | `PARTIALLY_IMPLEMENTED` | `run_native_frontend`, `load_dat_resource`, `parse_msd_container` | `NONE` | Native bounds and full entry loading are implemented; original object ownership, other callers, and profile-dependent arrival behavior remain unresolved. | FE, FI |
 | `FUN_0044e900` (`0x4e900`) | Schedules media frames, advances by unsigned 16-bit lengths, calls the decoder and displays frames while consuming paired audio records. | `PARTIALLY_IMPLEMENTED` | `play_native_intro` in `src/app/native_frontend.cpp` | `NONE` | Native 20 Hz/one-second record scheduling, key/mouse skip and natural Main transition are implemented; original input/thread timing and audiovisual/pixel parity remain unverified. | FE, FI |
 | `FUN_00402df0` (`0x2df0`) | Loads the shared frontend skin resources, including DAT 111, 112, 113, 114 and 115. | `PARTIALLY_IMPLEMENTED` | `run_native_frontend` loads DAT 111 and 113 | `NONE` | Remaining resources and initialization behavior are not reproduced by this path. | FE |

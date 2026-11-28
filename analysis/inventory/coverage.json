@@ -58,23 +58,23 @@
    "fidelity": {
     "known_divergence": 2,
     "not_applicable": 0,
-    "not_compared": 464,
+    "not_compared": 465,
     "runtime_observational": 14,
     "strong_equivalence": 0,
     "verified_bounded": 84,
     "verified_indirect": 6
    },
-   "functions": 570,
+   "functions": 571,
    "implementation": {
     "implemented": 28,
     "not_applicable": 0,
-    "not_implemented": 419,
+    "not_implemented": 420,
     "outside_scope": 0,
     "partial": 123,
     "replaced": 0
    },
    "understanding": {
-    "analyzed": 191,
+    "analyzed": 192,
     "identified": 1,
     "not_applicable": 0,
     "uninvestigated": 378,
@@ -112,17 +112,17 @@
    "fidelity": {
     "known_divergence": 0,
     "not_applicable": 0,
-    "not_compared": 61,
+    "not_compared": 60,
     "runtime_observational": 0,
     "strong_equivalence": 0,
     "verified_bounded": 3,
     "verified_indirect": 0
    },
-   "functions": 64,
+   "functions": 63,
    "implementation": {
     "implemented": 0,
     "not_applicable": 0,
-    "not_implemented": 47,
+    "not_implemented": 46,
     "outside_scope": 0,
     "partial": 7,
     "replaced": 10
@@ -131,7 +131,7 @@
     "analyzed": 22,
     "identified": 0,
     "not_applicable": 0,
-    "uninvestigated": 42,
+    "uninvestigated": 41,
     "unresolved": 0
    }
   },
@@ -192,19 +192,19 @@
  },
  "denominators": {
   "application_functions": 634,
-  "game_logic_functions": 570,
+  "game_logic_functions": 571,
   "internal_functions": 1259,
-  "mapped_functions": 203,
+  "mapped_functions": 204,
   "race_path_functions": 61,
   "whole_executable": 1359
  },
  "dimension_counts": {
   "application_functions": {
    "binary_understanding": {
-    "analyzed": 213,
+    "analyzed": 214,
     "identified": 1,
     "not_applicable": 0,
-    "uninvestigated": 420,
+    "uninvestigated": 419,
     "unresolved": 0
    },
    "fidelity": {
@@ -227,7 +227,7 @@
   },
   "mapped_functions": {
    "binary_understanding": {
-    "analyzed": 203,
+    "analyzed": 204,
     "identified": 0,
     "not_applicable": 0,
     "uninvestigated": 0,
@@ -236,7 +236,7 @@
    "fidelity": {
     "known_divergence": 2,
     "not_applicable": 0,
-    "not_compared": 97,
+    "not_compared": 98,
     "runtime_observational": 14,
     "strong_equivalence": 0,
     "verified_bounded": 85,
@@ -245,7 +245,7 @@
    "implementation": {
     "implemented": 28,
     "not_applicable": 0,
-    "not_implemented": 44,
+    "not_implemented": 45,
     "outside_scope": 0,
     "partial": 127,
     "replaced": 4
@@ -279,10 +279,10 @@
   },
   "whole_executable": {
    "binary_understanding": {
-    "analyzed": 214,
+    "analyzed": 215,
     "identified": 1,
     "not_applicable": 570,
-    "uninvestigated": 574,
+    "uninvestigated": 573,
     "unresolved": 0
    },
    "fidelity": {
@@ -305,9 +305,9 @@
    "primary_category": {
     "compiler_runtime": 464,
     "external_import": 100,
-    "game_logic": 570,
+    "game_logic": 571,
     "import_thunk": 7,
-    "platform_integration": 64,
+    "platform_integration": 63,
     "third_party_library": 0,
     "unclassified": 154
    }
@@ -366,8 +366,8 @@
     "percent": 26.5
    },
    "investigated": {
-    "count": 214,
-    "percent": 33.8
+    "count": 215,
+    "percent": 33.9
    },
    "verified_any": {
     "count": 107,
@@ -376,7 +376,7 @@
    }
   },
   "game_logic_functions": {
-   "denominator": 570,
+   "denominator": 571,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
      "count": 98,
@@ -401,11 +401,11 @@
    },
    "implemented_any": {
     "count": 151,
-    "percent": 26.5
+    "percent": 26.4
    },
    "investigated": {
-    "count": 192,
-    "percent": 33.7
+    "count": 193,
+    "percent": 33.8
    },
    "verified_any": {
     "count": 104,
@@ -442,8 +442,8 @@
     "percent": 13.4
    },
    "investigated": {
-    "count": 215,
-    "percent": 17.1
+    "count": 216,
+    "percent": 17.2
    },
    "verified_any": {
     "count": 108,
@@ -452,11 +452,11 @@
    }
   },
   "mapped_functions": {
-   "denominator": 203,
+   "denominator": 204,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
      "count": 99,
-     "percent": 48.8
+     "percent": 48.5
     },
     "indirect_only": {
      "count": 5,
@@ -472,21 +472,21 @@
     },
     "verified_any": {
      "count": 104,
-     "percent": 51.2
+     "percent": 51.0
     }
    },
    "implemented_any": {
     "count": 159,
-    "percent": 78.3
+    "percent": 77.9
    },
    "investigated": {
-    "count": 203,
+    "count": 204,
     "percent": 100.0
    },
    "verified_any": {
     "count": 104,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 51.2
+    "percent": 51.0
    }
   },
   "race_path_functions": {
@@ -556,8 +556,8 @@
     "percent": 12.4
    },
    "investigated": {
-    "count": 215,
-    "percent": 15.8
+    "count": 216,
+    "percent": 15.9
    },
    "verified_any": {
     "count": 108,
@@ -582,16 +582,16 @@
   },
   "evidence_note_unique_addresses": 394,
   "evidence_only_addresses": 6,
-  "function_map_rows": 189,
-  "function_map_unique_addresses": 206,
-  "linked_functions": 203,
+  "function_map_rows": 191,
+  "function_map_unique_addresses": 208,
+  "linked_functions": 204,
   "mentioned_only_addresses": 30,
   "merged_addresses": 0,
   "missing_addresses": 0,
   "multi_function_native_paths": 29,
   "native_implementation_paths": 72,
   "resolved_status_conflicts": 4,
-  "unrecognized_addresses": 3,
+  "unrecognized_addresses": 4,
   "unresolved_status_conflicts": 0
  },
  "region_counts": {
@@ -645,7 +645,7 @@
   },
   "networking": {
    "functions": 9,
-   "game_logic": 0,
+   "game_logic": 1,
    "implemented": 0,
    "verified": 0
   },
@@ -722,7 +722,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "4b93a230b5f714a43e249b276593a1aceabc4ad0ed51c7697b19b3c660df19d2",
+    "function_map": "6f170bdd751e96545ee4277b2444985e52837fe58e595c36db10cd2bb296ed2a",
     "manual_review": "cfc08b6ff288e89a5cd0b909e3145e2a6f8aa85be3ae3606c5d14672b141896b"
    },
    "inventory": {

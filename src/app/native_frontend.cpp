@@ -39,6 +39,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -51,9 +52,9 @@ namespace {
 constexpr int logical_width = 640;
 constexpr int logical_height = 480;
 // Index 10 and 12..18 are the garage blueprints, DAT 182..189 by vehicle model.
-constexpr std::array<std::size_t, 21U> scene_resource_ids{
+constexpr std::array<std::size_t, 22U> scene_resource_ids{
     140U, 141U, 142U, 143U, 144U, 145U, 146U, 148U, 149U, 152U, 182U, 151U,
-    183U, 184U, 185U, 186U, 187U, 188U, 189U, 157U, 154U};
+    183U, 184U, 185U, 186U, 187U, 188U, 189U, 157U, 154U, 147U};
 
 struct UiControl {
     std::string label;
@@ -86,6 +87,9 @@ struct UiControl {
     MCR_FRONTEND_SCREEN(time_trial_pause); MCR_FRONTEND_SCREEN(versus_options);
     MCR_FRONTEND_SCREEN(fun_options);
     MCR_FRONTEND_SCREEN(not_qualified); MCR_FRONTEND_SCREEN(new_league);
+    MCR_FRONTEND_SCREEN(network_sessions); MCR_FRONTEND_SCREEN(network_lobby);
+    MCR_FRONTEND_SCREEN(network_race_panel);
+    MCR_FRONTEND_SCREEN(network_status_panel);
 #undef MCR_FRONTEND_SCREEN
     }
     return "unknown";
@@ -373,10 +377,39 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("Delete", 7, 366, 158, 25, A::open_driver_delete_confirmation);
         add("Done!", 7, 405, 158, 25, A::close_panel);
     } else if (state.screen == S::multiplayer_entry) {
+        if (state.network_combo_open) {
+            // First, so the rows win over the buttons they cover.
+            add("", 28, 322, 123, 16, A::select_no_network, K::hidden);
+            add("", 28, 338, 123, 16, A::select_tcp_ip, K::hidden);
+        }
+        add("", 7, 300, 149, 25, A::toggle_network_combo, K::hidden);
         add("Cancel", 7, 354, 149, 22, A::close_panel);
         add("Ok", 7, 389, 149, 24, A::confirm_multiplayer_entry);
-    } else if (state.screen == S::split_screen) {
-        add("Championship", 7, 400, 199, 24, A::unresolved_control, K::radio,
+    } else if (state.screen == S::network_sessions) {
+        add("Cancel", 7, 386, 125, 23, A::close_panel);
+        add("Join", 158, 386, 125, 23, A::join_network_session, K::button,
+            false);
+        add("Create", 309, 386, 125, 23, A::create_network_session);
+    } else if (state.screen == S::network_race_panel ||
+               state.screen == S::network_status_panel) {
+        const bool client = state.network_panel.client;
+        const bool race = state.screen == S::network_race_panel;
+        if (race) {
+            add("Surrender", 91, client ? 90 : 65, 87, 20,
+                A::network_panel_unsupported, K::button,
+                !state.network_panel.surrendered);
+            add(client ? "Ready!" : "Ok", 116, 395, 125, 23,
+                A::network_panel_unsupported);
+        }
+        if (!client && state.network_panel.rows.size() > 1U &&
+            !state.network_panel.rows[1].status.empty())
+            add("Kick", 128, 90, 50, 20, A::network_panel_unsupported);
+        add(client ? "Leave Game" : "Quit Game", race ? 398 : 391, 395, 125,
+            23, A::quit_network_panel);
+    } else if (state.screen == S::split_screen ||
+               state.screen == S::network_lobby) {
+        add("Championship", state.screen == S::network_lobby ? 6 : 7, 400, 199,
+            24, A::unresolved_control, K::radio,
             true, A::select_championship_mode);
         add("Versus-Mode", 220, 400, 199, 24, A::unresolved_control, K::radio,
             true, A::select_versus_mode);
@@ -534,7 +567,9 @@ load_main_menu_image(const std::filesystem::path& path) {
         wanted = A::championship_options_done;
         break;
     case S::multiplayer_entry: wanted = A::confirm_multiplayer_entry; break;
-    case S::split_screen: wanted = A::confirm_split_screen; break;
+    case S::network_sessions: wanted = A::close_panel; break;
+    case S::split_screen:
+    case S::network_lobby: wanted = A::confirm_split_screen; break;
     case S::versus_options:
     case S::fun_options: wanted = A::confirm_mode_options; break;
     case S::single_player_setup:
@@ -570,6 +605,13 @@ load_main_menu_image(const std::filesystem::path& path) {
     case S::championship_garage:
         wanted = state.funds_dialog_open ? A::dismiss_funds_dialog
                                          : A::close_garage;
+        break;
+    case S::network_race_panel:
+        // The host's panel opens with Ok focused; Surrender shares its action.
+        if (!state.network_panel.client && !state.network_panel.surrendered) {
+            for (std::size_t i = 0U; i < controls.size(); ++i)
+                if (controls[i].label == "Ok") return static_cast<int>(i);
+        }
         break;
     default: break;
     }
@@ -647,7 +689,9 @@ load_main_menu_image(const std::filesystem::path& path) {
     case FrontendScreen::versus_options:
     case FrontendScreen::fun_options:
         return 3U;
-    case FrontendScreen::multiplayer_entry: return 4U;
+    case FrontendScreen::multiplayer_entry:
+    case FrontendScreen::network_sessions: return 4U;
+    case FrontendScreen::network_lobby: return 21U;  // DAT 147.
     case FrontendScreen::single_player_setup: return 5U;
     case FrontendScreen::split_screen: return 6U;
     case FrontendScreen::course_selector: return 7U;
@@ -729,6 +773,40 @@ void apply_post_race_diagnostic(const char* spec,
     }
 }
 
+// Diagnostic only: MCR_FRONTEND_NETWORK_PANEL opens template 0x85 or 0x8A
+// with a roster transcribed from an original capture (no network race exists).
+// "screen=race|status;client=0|1;surrendered=0|1;rows=name,status|..."
+void apply_network_panel_diagnostic(const std::string& spec,
+                                    FrontendNavigationState& state) {
+    state.screen = FrontendScreen::network_race_panel;
+    state.network_session = true;
+    std::istringstream fields(spec);
+    for (std::string field; std::getline(fields, field, ';');) {
+        const auto equals = field.find('=');
+        const auto key = field.substr(0U, equals);
+        const auto value = equals == std::string::npos
+                               ? std::string{}
+                               : field.substr(equals + 1U);
+        if (key == "screen" && value == "status") {
+            state.screen = FrontendScreen::network_status_panel;
+        } else if (key == "client") {
+            state.network_panel.client = value == "1";
+        } else if (key == "surrendered") {
+            state.network_panel.surrendered = value == "1";
+        } else if (key == "rows") {
+            std::istringstream rows(value);
+            for (std::string row; std::getline(rows, row, '|');) {
+                const auto comma = row.find(',');
+                if (comma == std::string::npos ||
+                    state.network_panel.rows.size() >= 8U)
+                    throw std::runtime_error("network panel row is invalid");
+                state.network_panel.rows.push_back(
+                    {row.substr(0U, comma), row.substr(comma + 1U)});
+            }
+        }
+    }
+}
+
 [[nodiscard]] bool control_is_selected(
     const FrontendNavigationState& state, const UiControl& control) noexcept {
     const auto action = control.selection_action.value_or(control.action);
@@ -778,7 +856,8 @@ void apply_post_race_diagnostic(const char* spec,
                (state.championship_difficulty == ChampionshipDifficulty::hard &&
                 action == FrontendAction::select_championship_hard);
     }
-    if (state.screen == FrontendScreen::split_screen) {
+    if (state.screen == FrontendScreen::split_screen ||
+        state.screen == FrontendScreen::network_lobby) {
         return action == (state.split_screen_mode == SplitScreenMode::versus
                               ? FrontendAction::select_versus_mode
                           : state.split_screen_mode == SplitScreenMode::fun
@@ -1374,6 +1453,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     }
     if (const char* diagnostic = std::getenv("MCR_FRONTEND_POST_RACE"))
         apply_post_race_diagnostic(diagnostic, state);
+    if (const char* diagnostic = std::getenv("MCR_FRONTEND_NETWORK_PANEL"))
+        apply_network_panel_diagnostic(diagnostic, state);
     // The original writes the profile on driver changes and at exit.
     const auto persist = [&] {
         if (profile_path.empty()) return;

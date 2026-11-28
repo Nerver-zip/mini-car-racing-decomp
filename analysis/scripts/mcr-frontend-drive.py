@@ -4,13 +4,19 @@
 Runs inside the isolated Xvfb session only. Lines appended to
 $MCR03_RUN_DIR/drive.cmd are executed in order:
 
-    click X Y | move X Y | key NAME | gamekey NAME (Win32 SendInput)
+    click X Y | move X Y | key NAME [X Y] | gamekey NAME (Win32 SendInput)
     wait SECONDS | shot NAME | quit
+    spawn DESKTOP | raise DESKTOP     (second loopback-only game instance;
+                                       needs run-mcr03-wine.sh --native-directplay;
+                                       its prefix copy is removed by quit)
     dump NAME | poke ADDRESS VALUE   (state-injected diagnostics only)
 
 Captures are written to $MCR03_RUN_DIR/NAME.png (640x480 game area).
 """
+import ctypes
+import ctypes.util
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -33,6 +39,54 @@ def shot(name):
         image.crop((0, 0, 640, 480)).save(RUN / f"{name}.png")
 
 
+def raise_desktop(name):
+    """Raise the Wine virtual-desktop window of one game instance."""
+    x11 = ctypes.CDLL(ctypes.util.find_library("X11"))
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    display = ctypes.c_void_p(x11.XOpenDisplay(None))
+    root = ctypes.c_ulong(x11.XDefaultRootWindow(display))
+    parent, children = ctypes.c_ulong(), ctypes.POINTER(ctypes.c_ulong)()
+    count = ctypes.c_uint()
+    x11.XQueryTree(display, root, ctypes.byref(ctypes.c_ulong()),
+                   ctypes.byref(parent), ctypes.byref(children), ctypes.byref(count))
+    for index in range(count.value):
+        window = ctypes.c_ulong(children[index])
+        title = ctypes.c_char_p()
+        if x11.XFetchName(display, window, ctypes.byref(title)) and title.value \
+                and title.value.startswith(name.encode() + b" "):
+            x11.XRaiseWindow(display, window)
+            x11.XSetInputFocus(display, window, 1, 0)
+            x11.XSync(display, 0)
+            print(f"raised {name}", flush=True)
+            break
+    else:
+        print(f"no window for desktop {name}", flush=True)
+    x11.XCloseDisplay(display)
+
+
+SPAWNED: dict[str, Path] = {}
+
+
+def spawn(name):
+    """Second game instance. The game allows one per Wine server, so it gets a
+    throwaway copy of the prefix; it shares only the sandbox loopback."""
+    prefix = RUN / f"prefix-{name}"
+    subprocess.run(["cp", "-a", os.environ["WINEPREFIX"], str(prefix)],
+                   check=True, timeout=120)
+    SPAWNED[name] = prefix
+    subprocess.Popen(["wine", "explorer", f"/desktop={name},640x480",
+                      "Y:\\AsphaltDuell.exe", "/s:0"],
+                     env={**os.environ, "WINEPREFIX": str(prefix), "WINEDEBUG": "-all"},
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def discard_spawned():
+    for prefix in SPAWNED.values():
+        subprocess.run(["wineserver", "-k"], check=False, timeout=20,
+                       env={**os.environ, "WINEPREFIX": str(prefix)})
+        shutil.rmtree(prefix, ignore_errors=True)
+
+
 def execute(words):
     verb, args = words[0], words[1:]
     if verb == "click":
@@ -40,7 +94,9 @@ def execute(words):
     elif verb == "move":
         tool("mcr03-x11-click.py", *args, "--move-only")
     elif verb == "key":
-        tool("mcr03-x11-key.py", args[0], "320", "240", "--hold-ms", "80")
+        # The helper moves the pointer before the key; X Y keeps a field focused.
+        tool("mcr03-x11-key.py", args[0], *(args[1:3] or ["320", "240"]),
+             "--hold-ms", "80")
     elif verb == "gamekey":
         tool("mcr03-x11-key.py", args[0], "320", "240", "--hold-ms", "150",
              "--sendinput-helper",
@@ -55,7 +111,12 @@ def execute(words):
         mode = ["dump", str(RUN / args[0])] if verb == "dump" else ["write", *args]
         result = subprocess.run(["wine", helper, *mode], check=False, timeout=90)
         print(f"{verb} status {result.returncode}", flush=True)
+    elif verb == "spawn":
+        spawn(args[0])
+    elif verb == "raise":
+        raise_desktop(args[0])
     elif verb == "quit":
+        discard_spawned()
         subprocess.run(["wineserver", "-k"], check=False, timeout=10)
         raise SystemExit(0)
     else:

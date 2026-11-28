@@ -49,7 +49,13 @@ PY
 case "${1:-}" in
   smoke)
     check_x11
-    timeout --signal=TERM --kill-after=2s 15s wine cmd /c 'echo %DISPLAY%' >"$MCR03_RUN_DIR/wine-display.log" 2>&1
+    wine_limit=15
+    if [[ ! -f "${WINEPREFIX:?}/system.reg" ]]; then
+      # Create a new prefix first; its start-up noise would hide the check below.
+      WINEDLLOVERRIDES='mscoree,mshtml=' timeout --signal=TERM --kill-after=2s 90s wine cmd /c exit >"$MCR03_RUN_DIR/prefix-create.log" 2>&1 || true
+      wine_limit=60
+    fi
+    timeout --signal=TERM --kill-after=2s "${wine_limit}s" wine cmd /c 'echo %DISPLAY%' >"$MCR03_RUN_DIR/wine-display.log" 2>&1
     rg -F -q "$DISPLAY" "$MCR03_RUN_DIR/wine-display.log"
     printf 'private Xvfb %s: 1024x768x24, Xauthority enforced, Wine DISPLAY confirmed\n' "$DISPLAY"
     ;;

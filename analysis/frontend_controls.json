@@ -12,7 +12,8 @@
    "gaps": "docs/FRONTEND-GAPS.md",
    "postrace": "analysis/evidence/FRONTEND-POSTRACE.md",
    "controls": "src/app/native_frontend.cpp",
-   "nav": "src/app/frontend_navigation.cpp"
+   "nav": "src/app/frontend_navigation.cpp",
+    "network": "analysis/evidence/FRONTEND-NETWORK.md"
  },
  "templates": [
   {"id": "0x65", "title": "Two-button race pause", "controls": [
@@ -24,9 +25,9 @@
    {"id": "0x42C", "kind": "combo", "label": "Local player 2", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
    {"id": "0x42D", "kind": "combo", "label": "Local player 3", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "absent", "evidence": "controls"}},
    {"id": "0x42E", "kind": "combo", "label": "Local player 4", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "absent", "evidence": "controls"}},
-   {"id": "0x434", "kind": "combo", "label": "Network Connection", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}, "note": "drawn natively but not a control"},
+   {"id": "0x434", "kind": "combo", "label": "Network Connection", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "No network and TCP/IP; modem and serial are not offered"},
    {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
-   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "partial", "evidence": "nav"}, "note": "one local player and No network only"}
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "partial", "evidence": "nav"}, "note": "TCP/IP opens an always-empty session list; local players 2 to 4 absent"}
   ]},
   {"id": "0x69", "title": "Drivers", "controls": [
    {"id": "0x433", "kind": "list", "label": "Driver list", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "controls"}, "note": "multi-driver states are not compared (FE-09)"},
@@ -36,20 +37,20 @@
    {"id": "0x1", "kind": "button", "label": "Done!", "original": {"status": "observed", "evidence": "graph"}, "native": {"status": "implemented", "evidence": "nav"}}
   ]},
   {"id": "0x6B", "title": "TCP/IP address", "controls": [
-   {"id": "0x431", "kind": "edit", "label": "Address", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+   {"id": "0x431", "kind": "edit", "label": "Address", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"}
   ]},
   {"id": "0x6D", "title": "Modem", "controls": [
-   {"id": "0x431", "kind": "edit", "label": "Phone number", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x432", "kind": "combo", "label": "Modem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+   {"id": "0x431", "kind": "edit", "label": "Phone number", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"},
+   {"id": "0x432", "kind": "combo", "label": "Modem", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"}
   ]},
   {"id": "0x71", "title": "Serial port", "controls": [
-   {"id": "0x432", "kind": "combo", "label": "COM port", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+   {"id": "0x432", "kind": "combo", "label": "COM port", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"}
   ]},
   {"id": "0x73", "title": "Split screen", "controls": [
    {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
@@ -136,13 +137,13 @@
    {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "chat input not shown in local play"}
   ]},
   {"id": "0x80", "title": "Network sessions", "controls": [
-   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x4E2", "kind": "button", "label": "Join", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x4E4", "kind": "button", "label": "Create", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x4E5", "kind": "list", "label": "Session list", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x4E2", "kind": "button", "label": "Join", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "partial", "evidence": "nav"}, "note": "always dimmed natively; no discovery"},
+   {"id": "0x4E4", "kind": "button", "label": "Create", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "local lobby only; nothing is sent"},
+   {"id": "0x4E5", "kind": "list", "label": "Session list", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "partial", "evidence": "nav"}, "note": "one session row seen with a second instance; not clicked; native list stays empty"}
   ]},
   {"id": "0x82", "title": "Network lobby", "controls": [
-   {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "emblem cycles; not implemented natively"},
    {"id": "0x43A", "kind": "button", "label": "Player 2 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x43B", "kind": "button", "label": "Player 3 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x43C", "kind": "button", "label": "Player 4 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
@@ -151,34 +152,34 @@
    {"id": "0x43F", "kind": "button", "label": "Player 7 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x440", "kind": "button", "label": "Player 8 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4E7", "kind": "button", "label": "Kick player 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x4E8", "kind": "button", "label": "Kick player 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E8", "kind": "button", "label": "Kick player 2", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "Kick with a second instance; no peers natively"},
    {"id": "0x4E9", "kind": "button", "label": "Kick player 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4EA", "kind": "button", "label": "Kick player 4", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4EB", "kind": "button", "label": "Kick player 5", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4EC", "kind": "button", "label": "Kick player 6", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4ED", "kind": "button", "label": "Kick player 7", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4EE", "kind": "button", "label": "Kick player 8", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x436", "kind": "check", "label": "Game type 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x437", "kind": "check", "label": "Game type 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x438", "kind": "check", "label": "Game type 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x576", "kind": "button", "label": "Ready", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}}
+   {"id": "0x436", "kind": "check", "label": "Game type 1", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x437", "kind": "check", "label": "Game type 2", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x438", "kind": "check", "label": "Game type 3", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x576", "kind": "button", "label": "Ready", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "client Ready!; no client natively"},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "absent", "evidence": "controls"}, "note": "clicking adds an empty Player> line; typed characters never arrived"}
   ]},
   {"id": "0x85", "title": "In-race network panel", "controls": [
-   {"id": "0x1", "kind": "button", "label": "Continue", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x51E", "kind": "button", "label": "Leave Game", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x1", "kind": "button", "label": "Continue", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "partial", "evidence": "nav"}, "note": "composed on the MCR_FRONTEND_NETWORK_PANEL diagnostic route only; inert"},
+   {"id": "0x51E", "kind": "button", "label": "Leave Game", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "partial", "evidence": "nav"}, "note": "composed on the MCR_FRONTEND_NETWORK_PANEL diagnostic route only"},
    {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}},
    {"id": "0x4E7", "kind": "button", "label": "Kick player 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x4E8", "kind": "button", "label": "Kick player 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E8", "kind": "button", "label": "Kick player 2", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "partial", "evidence": "nav"}, "note": "composed on the MCR_FRONTEND_NETWORK_PANEL diagnostic route only; inert"},
    {"id": "0x4E9", "kind": "button", "label": "Kick player 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4EA", "kind": "button", "label": "Kick player 4", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4EB", "kind": "button", "label": "Kick player 5", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4EC", "kind": "button", "label": "Kick player 6", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4ED", "kind": "button", "label": "Kick player 7", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4EE", "kind": "button", "label": "Kick player 8", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x506", "kind": "button", "label": "Surrender 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x506", "kind": "button", "label": "Surrender 1", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "partial", "evidence": "nav"}, "note": "composed on the MCR_FRONTEND_NETWORK_PANEL diagnostic route only; inert"},
    {"id": "0x509", "kind": "button", "label": "Surrender 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x50C", "kind": "button", "label": "Surrender 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x50F", "kind": "button", "label": "Surrender 4", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
@@ -186,7 +187,7 @@
    {"id": "0x515", "kind": "button", "label": "Surrender 6", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x518", "kind": "button", "label": "Surrender 7", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x51B", "kind": "button", "label": "Surrender 8", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x576", "kind": "button", "label": "Continue (second)", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+   {"id": "0x576", "kind": "button", "label": "Continue (second)", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "partial", "evidence": "nav"}, "note": "composed on the MCR_FRONTEND_NETWORK_PANEL diagnostic route only; inert"}
   ]},
   {"id": "0x87", "title": "Overall rating", "controls": [
    {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "diagnostic route only; menu, not qualified or new league"}
@@ -200,9 +201,9 @@
    {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "unresolved from the multiplayer context"}
   ]},
   {"id": "0x8A", "title": "Network status panel", "controls": [
-   {"id": "0x51E", "kind": "button", "label": "Leave Game", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x51E", "kind": "button", "label": "Leave Game", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "partial", "evidence": "nav"}, "note": "composed on the diagnostic route only"},
    {"id": "0x4E7", "kind": "button", "label": "Kick player 1", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
-   {"id": "0x4E8", "kind": "button", "label": "Kick player 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
+   {"id": "0x4E8", "kind": "button", "label": "Kick player 2", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "partial", "evidence": "nav"}, "note": "composed on the diagnostic route only"},
    {"id": "0x4E9", "kind": "button", "label": "Kick player 3", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4EA", "kind": "button", "label": "Kick player 4", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x4EB", "kind": "button", "label": "Kick player 5", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},

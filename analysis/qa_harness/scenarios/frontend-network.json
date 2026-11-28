@@ -1,0 +1,120 @@
+{
+  "name": "frontend-network",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 154,
+      "expect": "multiplayer_entry",
+      "capture": "multiplayer"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 312,
+      "expect": "multiplayer_entry",
+      "capture": "dropdown"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 347,
+      "expect": "multiplayer_entry",
+      "capture": "tcpip"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 401,
+      "expect": "network_sessions",
+      "capture": "sessions"
+    },
+    {
+      "action": "click",
+      "x": 68,
+      "y": 396,
+      "expect": "multiplayer_entry",
+      "capture": "sessions_cancelled"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 401,
+      "expect": "network_sessions",
+      "capture": "sessions_again"
+    },
+    {
+      "action": "click",
+      "x": 370,
+      "y": 396,
+      "expect": "network_lobby",
+      "capture": "lobby"
+    },
+    {
+      "action": "click",
+      "x": 531,
+      "y": 411,
+      "expect": "network_lobby",
+      "capture": "lobby_fun"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 411,
+      "expect": "network_lobby",
+      "capture": "lobby_versus"
+    },
+    {
+      "action": "click",
+      "x": 565,
+      "y": 448,
+      "expect": "exit_confirmation",
+      "capture": "lobby_exit_box"
+    },
+    {
+      "action": "click",
+      "x": 403,
+      "y": 299,
+      "expect": "network_lobby",
+      "capture": "lobby_kept"
+    },
+    {
+      "action": "click",
+      "x": 441,
+      "y": 448,
+      "expect": "versus_options",
+      "capture": "net_versus_options"
+    },
+    {
+      "action": "click",
+      "x": 393,
+      "y": 300,
+      "expect": "exit_confirmation",
+      "capture": "net_versus_exit"
+    },
+    {
+      "action": "click",
+      "x": 231,
+      "y": 299,
+      "expect": "main_menu",
+      "capture": "main_again"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 154,
+      "expect": "multiplayer_entry",
+      "capture": "multiplayer_reset"
+    }
+  ],
+  "expected_final_state": "multiplayer_entry"
+}

@@ -75,7 +75,8 @@ def main():
     for name, value in scenario.get("env", {}).items():
         if name not in ("MCR_FRONTEND_PREVIEW_PHASE", "MCR_QA_INPUT_SCRIPT",
                         "MCR_FRONTEND_POINTER_FRAME", "MCR_FRONTEND_VEHICLE_ANGLES",
-                        "MCR_FRONTEND_GARAGE_FRAMES", "MCR_FRONTEND_POST_RACE"):
+                        "MCR_FRONTEND_GARAGE_FRAMES", "MCR_FRONTEND_POST_RACE",
+                        "MCR_FRONTEND_NETWORK_PANEL"):
             raise RuntimeError("unsupported scenario environment: " + name)
         env[name] = value
     spans_source = scenario.get("input_spans_from")

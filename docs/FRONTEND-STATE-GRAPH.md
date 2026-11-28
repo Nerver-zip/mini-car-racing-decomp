@@ -473,10 +473,22 @@ stateDiagram-v2
     [*] --> MultiplayerEntry: from MainMenu / Multiplayer
     MultiplayerEntry --> MultiplayerEntry: second Local Players selector, or Network Connection TCP/IP (English observed)
     MultiplayerEntry --> OtherPlayerSelectorsUnknown: selectors 1, 3 and 4
-    MultiplayerEntry --> MultiplayerEntry: Ok with TCP/IP, no visible change (Wine DirectPlay)
-    MultiplayerEntry --> NetworkDialogsUnknown: TCP/IP address and sessions (static lead only)
+    MultiplayerEntry --> NetworkSessions: Ok with TCP/IP (native DirectPlay, loopback)
+    NetworkSessions --> MultiplayerEntry: Cancel, TCP/IP kept
+    NetworkSessions --> NetworkLobby: Create
+    NetworkSessions --> NetworkClientLobby: Join, second instance only
+    NetworkLobby --> NetworkOptions: Ok, Championship, Versus or Fun
+    NetworkLobby --> NetworkLobbyExitPrompt: Cancel
+    NetworkLobbyExitPrompt --> NetworkLobby: No
+    NetworkLobbyExitPrompt --> MainMenu: Yes (inferred from the options box)
+    NetworkOptions --> LocalModeCarSelector: Ok, then game menu with chat panel
+    NetworkOptions --> MainMenu: Cancel, Yes (Versus and Fun)
+    NetworkRace --> NetworkRacePanel: Escape
+    NetworkRacePanel --> NetworkRace: Ok or Ready!
+    NetworkRacePanel --> MainMenu: Quit Game, Yes
+    NetworkClientLobby --> MainMenu: kicked or host quit, Ok
     MultiplayerEntry --> SplitScreen: Ok, No network (English observed, one or two local players)
-    MultiplayerEntry --> MainMenu: Cancel (observed after TCP/IP Ok)
+    MultiplayerEntry --> MainMenu: Cancel (observed under builtin DirectPlay)
 
     SplitScreen --> SplitScreen: Versus-Mode, Fun-Modes, or an occupied emblem (English observed)
     SplitScreen --> ChampionshipOptions: Ok, Championship selected (English route observed)
@@ -571,14 +583,16 @@ Post-race screens, the Load Championship condition and the garage hover texts
 are in [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md). Native
 reaches the post-race screens only through a diagnostic variable.
 
-Versus, Fun-Mode, network-selection and two-player routes, their edge table
-and the unreached network dialogs are recorded in
-[multiplayer routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md).
+Versus, Fun-Mode and two-player routes and their edge table are recorded in
+[multiplayer routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md);
+the session, lobby and network panel routes in
+[network evidence](../analysis/evidence/FRONTEND-NETWORK.md). The address,
+modem and serial dialogs are not run on the observed path.
 
 Native notes: `versus_options` and `fun_options` follow the edges above. Only
 one local player is modelled, so there is no second-player selector or second
-car turn, and Computer defaults to 7. The network combo is drawn but is not a
-control, so the TCP/IP no-op is not reproduced. The car selector, garage,
+car turn, and Computer defaults to 7. With TCP/IP the native routes open an
+always-empty session list and a local-only lobby; no socket is used. The car selector, garage,
 Select car, Controls, Options and Quit work in every local-mode session; the
 Fun and split-screen Championship cases are inferred from the Versus and single
 player observations. Start shows the existing unsupported notice (its text still

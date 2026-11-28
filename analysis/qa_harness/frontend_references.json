@@ -3753,6 +3753,562 @@
      19
     ]
    }
+  },
+  {
+   "id": "net_combo",
+   "screen": "multiplayer_entry",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-explore/multiplayer-network-dropdown.png",
+    "sha256": "b6d295118bb39325638acbf1303b1da50b98713e42b31f461d134a1126b67bf7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network",
+    "capture": "dropdown"
+   },
+   "regions": {
+    "dialog": [
+     0,
+     60,
+     200,
+     420
+    ],
+    "list": [
+     28,
+     321,
+     123,
+     34
+    ]
+   }
+  },
+  {
+   "id": "net_sessions",
+   "screen": "network_sessions",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/sessions_empty.png",
+    "sha256": "ba4e94140ebdaf9c3472f17601369c83651dda4b5f5d50f726d1245c10538e5c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network",
+    "capture": "sessions"
+   },
+   "regions": {
+    "dialog": [
+     0,
+     72,
+     459,
+     375
+    ],
+    "list": [
+     61,
+     149,
+     301,
+     212
+    ]
+   }
+  },
+  {
+   "id": "net_lobby",
+   "screen": "network_lobby",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/lobby_host.png",
+    "sha256": "c64bdf685c8deb5870f66d6d50bba8a5548261750c1935700d6513301fcbab14",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network",
+    "capture": "lobby"
+   },
+   "regions": {
+    "title": [
+     354,
+     0,
+     286,
+     45
+    ],
+    "players": [
+     0,
+     85,
+     640,
+     160
+    ],
+    "chat": [
+     42,
+     259,
+     555,
+     138
+    ],
+    "buttons": [
+     0,
+     398,
+     640,
+     82
+    ]
+   }
+  },
+  {
+   "id": "net_lobby_fun",
+   "screen": "network_lobby",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/lobby_host_fun.png",
+    "sha256": "1826628e501957255b7bc9096d53eee66b8a9a2ff49ee7ddb4d4539723f87775",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network",
+    "capture": "lobby_fun"
+   },
+   "regions": {
+    "chat": [
+     42,
+     259,
+     555,
+     138
+    ],
+    "buttons": [
+     0,
+     398,
+     640,
+     82
+    ]
+   }
+  },
+  {
+   "id": "net_lobby_exit",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/lobby_exit_box.png",
+    "sha256": "24d9942df3548d093318c2d8642b53276488f6de5b185bb394b2027ffbc6a82c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network",
+    "capture": "lobby_exit_box"
+   },
+   "regions": {
+    "dialog": [
+     136,
+     138,
+     369,
+     120
+    ]
+   }
+  },
+  {
+   "id": "net_champ_options",
+   "screen": "championship_options",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/net_champ_options.png",
+    "sha256": "85c3f9e144d08f9f8cb874f1d20557b2b0ea62ba5ee800aa31e58b8f3c4d852e",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network-championship",
+    "capture": "net_champ_options"
+   },
+   "regions": {
+    "dialog": [
+     166,
+     75,
+     308,
+     250
+    ],
+    "chat": [
+     40,
+     335,
+     555,
+     140
+    ]
+   }
+  },
+  {
+   "id": "net_versus_options",
+   "screen": "versus_options",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/net_versus_options.png",
+    "sha256": "76da9970e338a25308095677783d3a228ad033186095a1a6595fd8edafcc0ea6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network",
+    "capture": "net_versus_options"
+   },
+   "regions": {
+    "dialog": [
+     88,
+     5,
+     465,
+     325
+    ],
+    "chat": [
+     40,
+     337,
+     555,
+     138
+    ]
+   }
+  },
+  {
+   "id": "net_fun_options",
+   "screen": "fun_options",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/net_fun_options.png",
+    "sha256": "07e29ca40a6fdfdda3b7b2af3f7a5f173f2b14558bf87ddafbe4a48de3aba23e",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network-fun",
+    "capture": "net_fun_options"
+   },
+   "regions": {
+    "dialog": [
+     53,
+     4,
+     535,
+     325
+    ],
+    "chat": [
+     43,
+     337,
+     555,
+     138
+    ]
+   }
+  },
+  {
+   "id": "net_champ_menu",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/net_champ_menu.png",
+    "sha256": "2e6e396b7284244ab140af0d7f36bc3cac8511a4dfec8a005d2f263ee3cc06b8",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network-championship",
+    "capture": "net_champ_menu"
+   },
+   "regions": {
+    "rows": [
+     60,
+     100,
+     215,
+     100
+    ],
+    "chat": [
+     43,
+     272,
+     555,
+     138
+    ],
+    "buttons": [
+     0,
+     425,
+     640,
+     40
+    ]
+   }
+  },
+  {
+   "id": "net_versus_menu",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/net_versus_menu.png",
+    "sha256": "725f0d991d01ad2743808e215c027bd598a6796b5052eb05befd83bbd46cefca",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network-versus-menu",
+    "capture": "net_versus_menu"
+   },
+   "regions": {
+    "rows": [
+     60,
+     100,
+     215,
+     100
+    ],
+    "chat": [
+     43,
+     272,
+     555,
+     138
+    ],
+    "buttons": [
+     0,
+     425,
+     640,
+     40
+    ]
+   }
+  },
+  {
+   "id": "net_race_panel_host",
+   "screen": "network_race_panel",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/race_panel_host.png",
+    "sha256": "bee9cd69e18edcd2d151d67d29f3a7e1b6335e33046adba7e3fde587835ad4a1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network-panel-race-host",
+    "capture": "panel"
+   },
+   "regions": {
+    "name_1": [
+     231,
+     65,
+     173,
+     16
+    ],
+    "name_3": [
+     231,
+     115,
+     173,
+     16
+    ],
+    "state_1": [
+     425,
+     65,
+     105,
+     16
+    ],
+    "chat_field": [
+     116,
+     364,
+     407,
+     23
+    ],
+    "ok": [
+     116,
+     395,
+     125,
+     19
+    ],
+    "quit": [
+     398,
+     395,
+     125,
+     19
+    ]
+   }
+  },
+  {
+   "id": "net_race_panel_surrendered",
+   "screen": "network_race_panel",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/race_panel_surrendered.png",
+    "sha256": "1a02e67366531d2777df514664a075bd558b849df767b970d51283e44cb132ce",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network-panel-race-surrendered",
+    "capture": "panel"
+   },
+   "regions": {
+    "name_1": [
+     231,
+     65,
+     173,
+     16
+    ],
+    "name_3": [
+     231,
+     115,
+     173,
+     16
+    ],
+    "state_1": [
+     425,
+     65,
+     105,
+     16
+    ],
+    "chat_field": [
+     116,
+     364,
+     407,
+     23
+    ],
+    "ok": [
+     116,
+     395,
+     125,
+     19
+    ],
+    "quit": [
+     398,
+     395,
+     125,
+     19
+    ]
+   }
+  },
+  {
+   "id": "net_race_panel_client",
+   "screen": "network_race_panel",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/race_panel_client.png",
+    "sha256": "dab2fa5a9f2bcfb0e95021d438f150fecfbef8e688ecfcaf19fe1f24ab07df3f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network-panel-race-client",
+    "capture": "panel"
+   },
+   "regions": {
+    "name_1": [
+     231,
+     65,
+     173,
+     16
+    ],
+    "name_3": [
+     231,
+     115,
+     173,
+     16
+    ],
+    "state_1": [
+     425,
+     65,
+     105,
+     16
+    ],
+    "chat_field": [
+     116,
+     364,
+     407,
+     23
+    ],
+    "ready": [
+     116,
+     395,
+     125,
+     19
+    ],
+    "leave": [
+     398,
+     395,
+     125,
+     19
+    ]
+   }
+  },
+  {
+   "id": "net_status_panel",
+   "screen": "network_status_panel",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-network/status_panel_host.png",
+    "sha256": "d4fa3d58daa4cd3b7f1ebe8ab3e14e2a19b5f71f158c840aa92c4da5e4cb70b4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-network-panel-status",
+    "capture": "panel"
+   },
+   "regions": {
+    "name_1": [
+     231,
+     65,
+     173,
+     16
+    ],
+    "name_3": [
+     231,
+     115,
+     173,
+     16
+    ],
+    "state_1": [
+     425,
+     65,
+     105,
+     16
+    ],
+    "chat_field": [
+     116,
+     364,
+     407,
+     23
+    ],
+    "quit": [
+     391,
+     395,
+     125,
+     19
+    ]
+   }
   }
  ]
 }

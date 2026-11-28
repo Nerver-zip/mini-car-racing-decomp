@@ -37,24 +37,24 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 
 | Measure | All template controls | Without local-play chat inputs |
 | --- | --- | --- |
-| Original observed | 140/212 | 140/207 |
-| Original static only | 0/212 | 0/207 |
-| Original unobserved | 72/212 | 67/207 |
-| Native implemented | 116/212 | 116/207 |
-| Native partial | 14/212 | 14/207 |
-| Native absent | 82/212 | 77/207 |
-| Observed and implemented | 116/212 | 116/207 |
+| Original observed | 157/212 | 157/207 |
+| Original static only | 10/212 | 10/207 |
+| Original unobserved | 45/212 | 40/207 |
+| Native implemented | 124/212 | 124/207 |
+| Native partial | 23/212 | 23/207 |
+| Native absent | 65/212 | 60/207 |
+| Observed and implemented | 124/212 | 124/207 |
 
 ## Per template
 
 | Template | Purpose | Controls | Observed | Static | Unobserved | Implemented | Partial | Absent |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `0x65` | Two-button race pause | 2 | 2/2 | 0/2 | 0/2 | 2/2 | 0/2 | 0/2 |
-| `0x67` | Multiplayer entry | 7 | 7/7 | 0/7 | 0/7 | 1/7 | 1/7 | 5/7 |
+| `0x67` | Multiplayer entry | 7 | 7/7 | 0/7 | 0/7 | 2/7 | 1/7 | 4/7 |
 | `0x69` | Drivers | 5 | 5/5 | 0/5 | 0/5 | 5/5 | 0/5 | 0/5 |
-| `0x6B` | TCP/IP address | 3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 | 3/3 |
-| `0x6D` | Modem | 4 | 0/4 | 0/4 | 4/4 | 0/4 | 0/4 | 4/4 |
-| `0x71` | Serial port | 3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 | 3/3 |
+| `0x6B` | TCP/IP address | 3 | 0/3 | 3/3 | 0/3 | 0/3 | 0/3 | 3/3 |
+| `0x6D` | Modem | 4 | 0/4 | 4/4 | 0/4 | 0/4 | 0/4 | 4/4 |
+| `0x71` | Serial port | 3 | 0/3 | 3/3 | 0/3 | 0/3 | 0/3 | 3/3 |
 | `0x73` | Split screen | 9 | 9/9 | 0/9 | 0/9 | 5/9 | 0/9 | 4/9 |
 | `0x74` | Car upgrade / garage | 29 | 29/29 | 0/29 | 0/29 | 27/29 | 2/29 | 0/29 |
 | `0x78` | Car purchase / selector | 4 | 4/4 | 0/4 | 0/4 | 4/4 | 0/4 | 0/4 |
@@ -62,12 +62,12 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0x7A` | Course select | 8 | 7/8 | 0/8 | 1/8 | 7/8 | 0/8 | 1/8 |
 | `0x7C` | Race results | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0x7E` | Versus options | 9 | 8/9 | 0/9 | 1/9 | 8/9 | 0/9 | 1/9 |
-| `0x80` | Network sessions | 4 | 0/4 | 0/4 | 4/4 | 0/4 | 0/4 | 4/4 |
-| `0x82` | Network lobby | 23 | 0/23 | 0/23 | 23/23 | 0/23 | 0/23 | 23/23 |
-| `0x85` | In-race network panel | 20 | 0/20 | 0/20 | 20/20 | 0/20 | 0/20 | 20/20 |
+| `0x80` | Network sessions | 4 | 3/4 | 0/4 | 1/4 | 2/4 | 2/4 | 0/4 |
+| `0x82` | Network lobby | 23 | 9/23 | 0/23 | 14/23 | 5/23 | 0/23 | 18/23 |
+| `0x85` | In-race network panel | 20 | 5/20 | 0/20 | 15/20 | 0/20 | 5/20 | 15/20 |
 | `0x87` | Overall rating | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0x89` | Championship options | 6 | 5/6 | 0/6 | 1/6 | 4/6 | 1/6 | 1/6 |
-| `0x8A` | Network status panel | 10 | 0/10 | 0/10 | 10/10 | 0/10 | 0/10 | 10/10 |
+| `0x8A` | Network status panel | 10 | 0/10 | 0/10 | 10/10 | 0/10 | 2/10 | 8/10 |
 | `0x8C` | Single-player setup | 6 | 6/6 | 0/6 | 0/6 | 4/6 | 1/6 | 1/6 |
 | `0x8F` | Race pause | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
 | `0x91` | Not qualified | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
@@ -85,22 +85,21 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 
 ## Unobserved controls
 
-- `0x6B` TCP/IP address: Address (`0x431`), Cancel (`0x2`), Ok (`0x1`).
-- `0x6D` Modem: Phone number (`0x431`), Modem (`0x432`), Cancel (`0x2`), Ok (`0x1`).
-- `0x71` Serial port: COM port (`0x432`), Cancel (`0x2`), Ok (`0x1`).
 - `0x79` Fun-mode options: Chat input (`0x4E6`).
 - `0x7A` Course select: Chat input (`0x4E6`).
 - `0x7E` Versus options: Chat input (`0x4E6`).
-- `0x80` Network sessions: Cancel (`0x2`), Join (`0x4E2`), Create (`0x4E4`), Session list (`0x4E5`).
-- `0x82` Network lobby: Player 1 emblem (`0x439`), Player 2 emblem (`0x43A`), Player 3 emblem (`0x43B`), Player 4 emblem (`0x43C`), Player 5 emblem (`0x43D`), Player 6 emblem (`0x43E`), Player 7 emblem (`0x43F`), Player 8 emblem (`0x440`), Kick player 1 (`0x4E7`), Kick player 2 (`0x4E8`), Kick player 3 (`0x4E9`), Kick player 4 (`0x4EA`), Kick player 5 (`0x4EB`), Kick player 6 (`0x4EC`), Kick player 7 (`0x4ED`), Kick player 8 (`0x4EE`), Game type 1 (`0x436`), Game type 2 (`0x437`), Game type 3 (`0x438`), Ready (`0x576`), Ok (`0x1`), Cancel (`0x2`), Chat input (`0x4E6`).
-- `0x85` In-race network panel: Continue (`0x1`), Leave Game (`0x51E`), Chat input (`0x4E6`), Kick player 1 (`0x4E7`), Kick player 2 (`0x4E8`), Kick player 3 (`0x4E9`), Kick player 4 (`0x4EA`), Kick player 5 (`0x4EB`), Kick player 6 (`0x4EC`), Kick player 7 (`0x4ED`), Kick player 8 (`0x4EE`), Surrender 1 (`0x506`), Surrender 2 (`0x509`), Surrender 3 (`0x50C`), Surrender 4 (`0x50F`), Surrender 5 (`0x512`), Surrender 6 (`0x515`), Surrender 7 (`0x518`), Surrender 8 (`0x51B`), Continue (second) (`0x576`).
+- `0x80` Network sessions: Session list (`0x4E5`).
+- `0x82` Network lobby: Player 2 emblem (`0x43A`), Player 3 emblem (`0x43B`), Player 4 emblem (`0x43C`), Player 5 emblem (`0x43D`), Player 6 emblem (`0x43E`), Player 7 emblem (`0x43F`), Player 8 emblem (`0x440`), Kick player 1 (`0x4E7`), Kick player 3 (`0x4E9`), Kick player 4 (`0x4EA`), Kick player 5 (`0x4EB`), Kick player 6 (`0x4EC`), Kick player 7 (`0x4ED`), Kick player 8 (`0x4EE`).
+- `0x85` In-race network panel: Chat input (`0x4E6`), Kick player 1 (`0x4E7`), Kick player 3 (`0x4E9`), Kick player 4 (`0x4EA`), Kick player 5 (`0x4EB`), Kick player 6 (`0x4EC`), Kick player 7 (`0x4ED`), Kick player 8 (`0x4EE`), Surrender 2 (`0x509`), Surrender 3 (`0x50C`), Surrender 4 (`0x50F`), Surrender 5 (`0x512`), Surrender 6 (`0x515`), Surrender 7 (`0x518`), Surrender 8 (`0x51B`).
 - `0x89` Championship options: Chat input (`0x4E6`).
 - `0x8A` Network status panel: Leave Game (`0x51E`), Kick player 1 (`0x4E7`), Kick player 2 (`0x4E8`), Kick player 3 (`0x4E9`), Kick player 4 (`0x4EA`), Kick player 5 (`0x4EB`), Kick player 6 (`0x4EC`), Kick player 7 (`0x4ED`), Kick player 8 (`0x4EE`), Chat input (`0x4E6`).
 - `0xC3` Championship game menu: Chat input (`0x4E6`).
 
 ## Static-only controls
 
-None.
+- `0x6B` TCP/IP address: Address (`0x431`), Cancel (`0x2`), Ok (`0x1`).
+- `0x6D` Modem: Phone number (`0x431`), Modem (`0x432`), Cancel (`0x2`), Ok (`0x1`).
+- `0x71` Serial port: COM port (`0x432`), Cancel (`0x2`), Ok (`0x1`).
 
 ## What the denominator excludes
 

@@ -65,9 +65,12 @@ The garage line follows the pointer. The original post-race screens, two-button
 pause and hover texts are recorded in
 [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md); native composes
 them only through the `MCR_FRONTEND_POST_RACE` diagnostic, and Load
-Championship stays dimmed until the saved layout is decoded. Network dialogs
-are blocked by the Wine DirectPlay environment; changing it needs owner
-approval. Next: the gap register's open rows (intro parity, car preview
+Championship stays dimmed until the saved layout is decoded. Network screens
+were captured with the owner-approved native DirectPlay option
+(`run-mcr03-wine.sh --native-directplay`, loopback only); native reproduces the
+session list, host-only lobby and chat panels without networking, and composes
+the in-race panels only through `MCR_FRONTEND_NETWORK_PANEL`
+([network evidence](../analysis/evidence/FRONTEND-NETWORK.md)). Next: the gap register's open rows (intro parity, car preview
 lighting and colour, Championship save decoding, second local player).
 
 An isolated native UI smoke skips the intro with Escape, then drives Main →
