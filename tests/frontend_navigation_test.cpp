@@ -459,6 +459,11 @@ void test_original_volume_and_focus_sound_rules() {
     CHECK(near(mcr::audio::original_stream_gain(50U), 0.31441F));   // -10.05 dB
     CHECK(near(mcr::audio::original_effect_gain(50U), 0.098061F));  // -20.17 dB
     CHECK(near(mcr::audio::original_effect_gain(0U), 0.00001F));
+    // Race: queued one-shots take the master twice, loops once.
+    CHECK(near(mcr::audio::original_race_master_gain(100U, true), 1.0F));
+    CHECK(near(mcr::audio::original_race_master_gain(100U, false), 1.0F));
+    CHECK(near(mcr::audio::original_race_master_gain(50U, true), 0.098061F));
+    CHECK(near(mcr::audio::original_race_master_gain(50U, false), 0.31441F));
 
     // Offset 53 (x=60 on the panel) of the 170 px slider is value 24, not 25.
     CHECK(mcr::app::frontend_volume_master(

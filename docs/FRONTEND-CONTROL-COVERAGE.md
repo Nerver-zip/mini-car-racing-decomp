@@ -40,10 +40,10 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | Original observed | 157/212 | 157/207 |
 | Original static only | 10/212 | 10/207 |
 | Original unobserved | 45/212 | 40/207 |
-| Native implemented | 124/212 | 124/207 |
-| Native partial | 23/212 | 23/207 |
+| Native implemented | 125/212 | 125/207 |
+| Native partial | 22/212 | 22/207 |
 | Native absent | 65/212 | 60/207 |
-| Observed and implemented | 124/212 | 124/207 |
+| Observed and implemented | 125/212 | 125/207 |
 
 ## Per template
 
@@ -80,7 +80,7 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0xD2` | Message box | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0xD4` | Driver picker | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
 | `0xD6` | Driver name | 3 | 3/3 | 0/3 | 0/3 | 2/3 | 1/3 | 0/3 |
-| `0xDB` | Options | 8 | 8/8 | 0/8 | 0/8 | 3/8 | 5/8 | 0/8 |
+| `0xDB` | Options | 8 | 8/8 | 0/8 | 0/8 | 4/8 | 4/8 | 0/8 |
 | `0xDE` | About | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 
 ## Unobserved controls

@@ -26,4 +26,15 @@ namespace mcr::audio {
     master = std::min(master, 100U);
     return original_table_gain(master * 255U / 100U * master / 100U);
 }
+
+// Race voices relative to master 100. The channel scales every voice by the
+// master (0x4431fd, 0x4432de, 0x4433d9); a queued one-shot also stores it
+// (0x443ea5). Loops, and one-shots re-levelled by the volume setter 0x443fc0
+// (barrier 368, 0x409dd5), carry it once. The table is a power law, so the
+// master factor separates from the voice level.
+[[nodiscard]] inline float original_race_master_gain(unsigned master,
+                                                     bool queued_level) noexcept {
+    return queued_level ? original_effect_gain(master)
+                        : original_stream_gain(master);
+}
 }  // namespace mcr::audio

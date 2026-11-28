@@ -286,7 +286,7 @@
    {"id": "0x517", "kind": "check", "label": "Excellent", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stored and persisted; no rendering consumer"},
    {"id": "0x51A", "kind": "check", "label": "Realistic car shadow", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stored and persisted; no rendering consumer"},
    {"id": "0x442", "kind": "check", "label": "Hidden check box", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "inert in the original (hidden and disabled); native has no control"},
-   {"id": "0x42F", "kind": "slider", "label": "Sound-Volume", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "controls"}, "note": "applied to frontend and intro; not passed to the race"},
+   {"id": "0x42F", "kind": "slider", "label": "Sound-Volume", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "audio"}, "note": "applied to frontend, intro and race; race levels not compared as recordings"},
    {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x1", "kind": "button", "label": "Done!", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
   ]},

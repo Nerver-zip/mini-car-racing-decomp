@@ -3,6 +3,7 @@
 #include "mcr/app/native_drive_loop.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/audio/audio_clip.hpp"
+#include "mcr/audio/original_volume.hpp"
 #include "mcr/render/frontend_pointer.hpp"
 #include "mcr/audio/race_audio_controls.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
@@ -144,6 +145,7 @@ struct Options {
     std::int32_t projected_culling_mode{1};
     bool drive_mode{};
     bool no_audio{};
+    unsigned master_volume{100U};  // original 0..100 Sound-Volume
     bool time_trial{};
     std::size_t time_trial_laps{1};  // observed in the original Time Trial: [coord+0x41420] = 1
     std::size_t time_trial_start_stage{0};  // QA: retained green-start replays
@@ -256,7 +258,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << " [--legacy-drive-live-replay PATH.mcrtrace]\n"
         << " [--time-trial] [--time-trial-laps N] [--time-trial-start-stage 0..3]"
         << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
-        << " [--drive-capture-at TICK PATH.ppm]... [--no-audio]\n"
+        << " [--drive-capture-at TICK PATH.ppm]... [--no-audio] [--master-volume 0..100]\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
         << "Default reference: A1 resource 0, vehicle row 2 variant 8 (DAT 261).\n"
         << "Mode-1 vehicles default to the captured A1 matrix projection; exact vertex replay is verified only for the A1 reference.\n"
@@ -306,6 +308,11 @@ void print_usage(std::ostream& out, const char* executable) {
             options.system_font8_path = take("--font8");
         } else if (arg == "--drive") {
             options.drive_mode = true;
+        } else if (arg == "--master-volume") {
+            std::size_t master{};
+            if (!parse_size(take("--master-volume"), master) || master > 100U)
+                throw std::runtime_error("--master-volume must be 0..100");
+            options.master_volume = static_cast<unsigned>(master);
         } else if (arg == "--no-audio") {
             options.no_audio = true;
         } else if (arg == "--time-trial") {
@@ -2062,7 +2069,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             const auto i = static_cast<std::size_t>(found - sound_ids.begin());
             if (sound_clips[i]) {
                 audio::AudioMixer::Parameters parameters;
-                parameters.gain = provisional_mix_gain;
+                parameters.gain = provisional_mix_gain *
+                    audio::original_race_master_gain(
+                        options.master_volume, id != audio::SoundId::barrier);
                 (void)sound_backend->play(*sound_clips[i], parameters);
             }
         }
@@ -2091,9 +2100,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             << (state.contact_state != simulation::GroundContactState::airborne) << '\n';
         if (!sound_backend || !sound_backend->available()) return;
         const std::array<bool, 2U> active{output.engine_active, output.skid_active};
+        const float loop_gain = provisional_mix_gain *
+            audio::original_race_master_gain(options.master_volume, false);
         const std::array<float, 2U> gain{
-            provisional_mix_gain * output.engine_volume / 255.0F,
-            provisional_mix_gain * output.skid_volume / 255.0F};
+            loop_gain * output.engine_volume / 255.0F,
+            loop_gain * output.skid_volume / 255.0F};
         const std::array<float, 2U> pitch{output.engine_frequency / 22050.0F, 1.0F};
         const std::array<std::size_t, 2U> clip_indices{5U, 4U};
         for (std::size_t i = 0; i < loop_slots.size(); ++i) {

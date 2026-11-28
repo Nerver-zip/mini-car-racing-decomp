@@ -341,8 +341,19 @@ control after the keyboard had moved the focus. All three are fixed, with
   (1.7 s for the Win32 key helper) and are not a timing comparison.
 - Slider drag, keyboard slider steps, release outside the slider, and the
   championship Options panel.
-- Race, positional and looping voices under the master volume; native race
-  audio was not changed here.
+- Race audio levels have not been compared as recordings, at any volume.
+
+### Race voices and the master volume
+
+Static: all three race `SetVolume` sites scale the channel byte by
+`master/100` (`0x4431fd`, `0x4432de`, `0x4433d9`). The queued request stores
+`master*255/100` (`0x443ea5`), so a queued one-shot takes the master twice. The
+volume setter `0x443fc0` stores a raw byte, so loops and the barrier sound
+(`0x170`, re-levelled at `0x409dd5` and `0x40e46c`) take it once. Because the
+table is a power law, native applies the factor relative to master 100 without
+changing its existing levels there (`original_race_master_gain`, passed from
+the frontend as `--master-volume`). Inferred: that the other native one-shot
+IDs all use the queued path. Positional attenuation is not modelled.
 
 Reproduce (about 10 minutes; needs `/mnt/asphalt` and numpy):
 

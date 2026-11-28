@@ -1330,13 +1330,14 @@ enum class IntroPlaybackResult { completed, skipped, quit };
 [[nodiscard]] int run_race(const std::filesystem::path& dat_path,
                            const std::filesystem::path& system_font8_path,
                            std::size_t course, std::size_t vehicle,
+                           unsigned master_volume,
                            FrontendRaceRecord& record) {
     std::vector<std::string> arguments{
         "mini-car-racing", "--dat", dat_path.string(), "--font8",
         system_font8_path.string(), "--drive", "--time-trial",
         "--frontend-session", "--size", "640", "480", "--course",
         std::to_string(course), "--model", std::to_string(vehicle),
-        "--variant", "8"};
+        "--variant", "8", "--master-volume", std::to_string(master_volume)};
     std::vector<char*> argv;
     argv.reserve(arguments.size());
     for (auto& argument : arguments) argv.push_back(argument.data());
@@ -2171,9 +2172,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             if (state.course_record_ticks.at(course) > 0) {
                 record.best_ticks = state.course_record_ticks.at(course);
             }
-            const int race_exit = run_race(dat_path, system_font8_path,
-                                           course, state.selected_vehicle,
-                                           record);
+            const int race_exit = run_race(
+                dat_path, system_font8_path, course, state.selected_vehicle,
+                frontend_volume_master(state.sound_volume), record);
             if (record.improved && record.best_ticks) {
                 state.course_record_ticks.at(course) = *record.best_ticks;
                 state.course_record_drivers.at(course) =
