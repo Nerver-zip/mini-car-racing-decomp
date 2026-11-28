@@ -291,6 +291,26 @@ GarageOutcome garage_sell_slot(VehicleLoadout& loadout, std::int32_t& credits,
             true, false};
 }
 
+GarageLine garage_hover_slot(const VehicleLoadout& loadout, GarageSlot slot,
+                             bool sell) noexcept {
+    if (!garage_has_slot(loadout.model, slot)) return {};
+    auto copy = loadout;
+    std::int32_t money = 0;
+    if (sell) {
+        // The refund of the level installed now, not of the one below it.
+        const std::uint8_t level = garage_slot_level(loadout, slot);
+        if (level == 0U) return {};
+        static_cast<void>(garage_sell_slot(copy, money, slot));
+        return {GarageMessage::sell_offer, GarageCategory::weapons, 0U, money};
+    }
+    if (slot == GarageSlot::special)
+        return garage_slot_level(loadout, slot) == 0U
+                   ? GarageLine{}
+                   : GarageLine{GarageMessage::no_upgrades_possible};
+    const auto outcome = garage_upgrade_slot(copy, money, slot);
+    return outcome.line.value_or(GarageLine{});
+}
+
 GarageOutcome garage_swap_front(VehicleLoadout& loadout,
                                 std::size_t button) noexcept {
     // Observed for three front slots; the single button of two-slot cars is
@@ -358,6 +378,7 @@ std::string garage_line_text(const GarageLine& line) {
     case GarageMessage::sell_offer:
         return "You'll get " + credits + " Credits, if you sell it!";
     case GarageMessage::swap: return "Swap weapons!";
+    case GarageMessage::no_upgrades_possible: return "No upgrades possible!";
     }
     return {};
 }

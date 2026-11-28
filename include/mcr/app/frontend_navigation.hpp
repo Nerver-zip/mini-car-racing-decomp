@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace mcr::app {
 
@@ -44,6 +45,35 @@ enum class FrontendScreen : std::uint8_t {
     time_trial_pause,
     versus_options,
     fun_options,
+    not_qualified,
+    new_league,
+};
+
+// Post-race screens 0x7C, 0x87, 0x91 and 0x93. Native has no Championship race,
+// so this report stays empty in normal play: only the diagnostic route
+// (MCR_FRONTEND_POST_RACE) fills it, with values read from original captures.
+enum class PostRaceOutcome : std::uint8_t {
+    none,           // The rating returns to the game menu.
+    not_qualified,  // The rating leads to 0x91.
+    new_league,     // The rating leads to 0x93.
+};
+
+struct PostRaceRow {
+    std::string name;
+    std::int32_t kills{};
+    std::int32_t accidents{};
+    std::int32_t extras{};
+    std::int32_t rank{};
+    std::int32_t total{};
+    std::int32_t points{};
+    std::uint8_t emblem{};  // 0..12 for DAT 125..137.
+};
+
+struct PostRaceReport {
+    std::vector<PostRaceRow> rows;
+    std::uint8_t race{1U};
+    std::uint8_t qualifying_places{};  // Rating rows drawn in green.
+    PostRaceOutcome outcome{PostRaceOutcome::none};
 };
 
 enum class SinglePlayerChoice : std::uint8_t {
@@ -179,6 +209,9 @@ enum class FrontendAction : std::uint8_t {
     championship_pause_cancel_race,
     championship_results_ok,
     overall_rating_ok,
+    championship_pause_resume,
+    not_qualified_ok,
+    new_league_ok,
     open_new_driver,
     open_driver_delete_confirmation,
     save_driver_name,
@@ -287,6 +320,7 @@ struct FrontendNavigationState {
     GarageCategory garage_category{GarageCategory::weapons};
     GarageTransactionMode garage_transaction_mode{GarageTransactionMode::buy};
     GarageLine garage_line{};
+    PostRaceReport post_race{};
     bool funds_dialog_open{};
     bool first_run_configuration{};
     std::uint8_t selected_course{};
@@ -383,5 +417,11 @@ void release_frontend_volume_slider(
 [[nodiscard]] bool frontend_pointer_focus_sounds(bool target_focused,
                                                  bool target_row,
                                                  bool from_row) noexcept;
+
+// The pointer entered `action`'s control (nullopt: no control) in the garage.
+// Writes the description line the original shows on hover; returns whether the
+// line changed.
+bool hover_frontend_garage(FrontendNavigationState& state,
+                           std::optional<FrontendAction> action) noexcept;
 
 }  // namespace mcr::app

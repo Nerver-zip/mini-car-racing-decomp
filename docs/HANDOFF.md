@@ -60,11 +60,15 @@ selector (eight cars, trade-in) and the garage follow the
 in the SDL-free `frontend_garage` module. Item animation, pointer cycle and the
 Options slide-in follow the
 [animation evidence](../analysis/evidence/FRONTEND-ANIMATION.md); the slide's
-step rate, the hover description line, the Ram-Booster and Jumpjet ladders and
-loadout persistence are open (FE-16, FE-17). Network dialogs
+step rate, the Jumpjet ladder and loadout persistence are open (FE-16, FE-17).
+The garage line follows the pointer. The original post-race screens, two-button
+pause and hover texts are recorded in
+[post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md); native composes
+them only through the `MCR_FRONTEND_POST_RACE` diagnostic, and Load
+Championship stays dimmed until the saved layout is decoded. Network dialogs
 are blocked by the Wine DirectPlay environment; changing it needs owner
 approval. Next: the gap register's open rows (intro parity, car preview
-lighting and colour, qualification and new-league screens).
+lighting and colour, Championship save decoding, second local player).
 
 An isolated native UI smoke skips the intro with Escape, then drives Main →
 Player → Time Trial → Micro → course → race, sends Escape, cancels to the

@@ -58,6 +58,9 @@ struct FrontendComposeAssets {
     int vehicle_preview_height{};
     const formats::SystemFont* font{};        // FONT8
     const formats::SystemFont* small_font{};  // FONT6
+    // DAT 125..137 62x44 emblems and the DAT 155 "New League" coverage (0..8).
+    std::array<FrontendPixels, 13U> emblems;
+    std::span<const std::uint8_t> new_league_title;
     // Set by compose_frontend_slide_panel.
     bool panel_arriving{};
 };

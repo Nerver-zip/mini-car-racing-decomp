@@ -9837,7 +9837,7 @@
       "include/mcr/formats/asphalt_duell_hud_sprite.hpp",
       "include/mcr/render/time_trial_hud.hpp"
      ],
-     "responsibility": "Run-coded HUD sprite blitter: per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage `8-alpha`; coverage 8 is a solid source fill and coverage 1..7 use source weight `(8-coverage)/8`.",
+     "responsibility": "Run-coded HUD sprite blitter (the same coding and edge weights reproduce the DAT 155 frontend title, [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md); that caller is not traced): per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage `8-alpha`; coverage 8 is a solid source fill and coverage 1..7 use source weight `(8-coverage)/8`.",
      "row_index": 127,
      "section": "Vehicle rendering (MCR-05/06)"
     }

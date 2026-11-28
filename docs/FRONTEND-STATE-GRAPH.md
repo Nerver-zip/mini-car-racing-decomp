@@ -88,9 +88,13 @@ stateDiagram-v2
     ChampionshipExitPrompt --> MainMenu: Yes; process remains active
     ChampionshipRace --> ChampionshipPause: Esc
     ChampionshipPause --> RaceResults: Cancel race
-    ChampionshipPause --> ChampionshipPauseResumeUnknown: Ok; return behavior not captured
+    ChampionshipPause --> ChampionshipRace: Ok
     RaceResults --> OverallRating: Ok
-    OverallRating --> ChampionshipMenu: Ok
+    OverallRating --> ChampionshipMenu: Ok, races 1 to 9
+    OverallRating --> NotQualified: Ok after race 10 without qualification
+    NotQualified --> MainMenu: Really bad!
+    OverallRating --> NewLeague: Ok after race 10 qualified (state-injected run)
+    NewLeague --> ChampionshipMenu: Ok; next league
 ```
 
 The English Main-menu Quit edge closes the process. Confirmation `Yes`
@@ -552,11 +556,20 @@ stateDiagram-v2
     ChampionshipRace --> ChampionshipPause: Esc scan code delivered by Win32 SendInput (English route observed in both Championship paths)
     ChampionshipRace --> ChampionshipFinishUnknown: normal completion
     ChampionshipPause --> RaceResults: Cancel race; Race results captured afterward in Single Player path (English; transition interval unsampled)
-    ChampionshipPause --> ChampionshipResumeUnknown: Ok
+    ChampionshipPause --> ChampionshipRace: Ok (observed)
     ChampionshipPause --> ChampionshipPauseInputUnknown: Esc or other keyboard input while paused (not captured)
     RaceResults --> OverallRating: Ok after canceled Championship race (English route observed)
     OverallRating --> ChampionshipMenu: Ok; same-process return after canceled Championship race (English route observed)
+    OverallRating --> NotQualified: Ok after race 10 without qualification (observed)
+    NotQualified --> MainMenu: Really bad! (observed)
+    OverallRating --> NewLeague: Ok after race 10 qualified (observed in a state-injected run)
+    NewLeague --> ChampionshipMenu: Ok; League B (observed)
+    SinglePlayerSetup --> ChampionshipMenu: Load Championship, Ok, after a league promotion (observed; native dimmed)
 ```
+
+Post-race screens, the Load Championship condition and the garage hover texts
+are in [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md). Native
+reaches the post-race screens only through a diagnostic variable.
 
 Versus, Fun-Mode, network-selection and two-player routes, their edge table
 and the unreached network dialogs are recorded in

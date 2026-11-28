@@ -1,0 +1,159 @@
+{
+  "name": "frontend-garage-hover",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "description": "description line on hover, replaying original run 1 (FRONTEND-POSTRACE.md)",
+  "expected_final_state": "championship_garage",
+  "expected_sound_events": "not asserted",
+  "env": {},
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "picker"
+    },
+    {
+      "action": "click",
+      "x": 93,
+      "y": 397,
+      "expect": "single_player_setup",
+      "capture": "setup"
+    },
+    {
+      "action": "click",
+      "x": 100,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "new_championship"
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 448,
+      "expect": "championship_options",
+      "capture": "options"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 190,
+      "expect": "championship_options",
+      "capture": "easy"
+    },
+    {
+      "action": "click",
+      "x": 242,
+      "y": 296,
+      "expect": "vehicle_selector",
+      "capture": "selector"
+    },
+    {
+      "action": "click",
+      "x": 439,
+      "y": 432,
+      "expect": "championship_menu",
+      "capture": "menu"
+    },
+    {
+      "action": "click",
+      "x": 170,
+      "y": 441,
+      "expect": "championship_garage",
+      "capture": "garage"
+    },
+    {
+      "action": "move",
+      "x": 54,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "h_cell1"
+    },
+    {
+      "action": "move",
+      "x": 300,
+      "y": 25,
+      "expect": "championship_garage",
+      "capture": "h_blank"
+    },
+    {
+      "action": "move",
+      "x": 186,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "h_motor"
+    },
+    {
+      "action": "move",
+      "x": 330,
+      "y": 97,
+      "expect": "championship_garage",
+      "capture": "h_armor"
+    },
+    {
+      "action": "move",
+      "x": 184,
+      "y": 106,
+      "expect": "championship_garage",
+      "capture": "h_tire"
+    },
+    {
+      "action": "move",
+      "x": 120,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "h_cell2"
+    },
+    {
+      "action": "move",
+      "x": 582,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "h_cell9"
+    },
+    {
+      "action": "click",
+      "x": 38,
+      "y": 342,
+      "expect": "championship_garage",
+      "capture": "buy"
+    },
+    {
+      "action": "click",
+      "x": 54,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "bought"
+    },
+    {
+      "action": "move",
+      "x": 113,
+      "y": 130,
+      "expect": "championship_garage",
+      "capture": "h_front1"
+    },
+    {
+      "action": "click",
+      "x": 103,
+      "y": 342,
+      "expect": "championship_garage",
+      "capture": "sell_mode"
+    },
+    {
+      "action": "move",
+      "x": 113,
+      "y": 130,
+      "expect": "championship_garage",
+      "capture": "s_front1"
+    }
+  ]
+}

@@ -63,6 +63,7 @@ enum class GarageMessage : std::uint8_t {
     no_more_upgrades,
     sell_offer,
     swap,
+    no_upgrades_possible,  // filled Special slot
 };
 
 // The bottom description line.
@@ -111,6 +112,12 @@ struct GarageOutcome {
 // Swap button 0 exchanges front slots 1 and 2, button 1 slots 2 and 3.
 [[nodiscard]] GarageOutcome garage_swap_front(VehicleLoadout& loadout,
                                               std::size_t button) noexcept;
+
+// Description line shown while the pointer is over a slot: the next level in
+// Buy mode, the refund in Sell mode, blank for empty slots and stock parts
+// that cannot be sold. Nothing is changed.
+[[nodiscard]] GarageLine garage_hover_slot(const VehicleLoadout& loadout,
+                                           GarageSlot slot, bool sell) noexcept;
 
 // Credits paid for the installed levels.
 [[nodiscard]] std::int32_t garage_money_spent(

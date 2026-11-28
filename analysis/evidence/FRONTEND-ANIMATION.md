@@ -105,11 +105,12 @@ phase of the counter relative to dialog changes is not matched.
   Whether headings or list contents of other panels travel is unverified;
   native keeps them. Off-screen row wrapping is still not reproduced.
 
-## Related observation, not implemented
+## Related observation
 
 In run `20261128T104610Z-2041807` merely hovering a list cell or the motor wrote
-the garage description line, and moving to blank space cleared it. Native writes
-and clears it on clicks only.
+the garage description line, and moving to blank space cleared it. The full hover
+rules and the native implementation are in
+[post-race evidence](FRONTEND-POSTRACE.md).
 
 ## Native implementation and comparison
 

@@ -65,7 +65,7 @@ implemented.
 
 | Id | Size | Purpose | Native screen | Status |
 | --- | --- | --- | --- | --- |
-| `0x65` | 253x152 | Two-button race pause | `championship_pause` | composed (unreachable) |
+| `0x65` | 253x152 | Two-button race pause | `championship_pause` | composed (diagnostic route only; not compared) |
 | `0x67` | 640x480 | Multiplayer entry | `multiplayer_entry` | matched |
 | `0x69` | 640x480 | Drivers | `drivers` | matched |
 | `0x6B` | 640x480 | TCP/IP address | none | none |
@@ -76,18 +76,18 @@ implemented.
 | `0x78` | 640x480 | Car purchase / selector | `vehicle_selector`, `championship_car_selector` | matched except the 3D preview |
 | `0x79` | 640x480 | Fun-mode options | `fun_options` | matched (chat controls hidden locally) |
 | `0x7A` | 640x480 | Course select | `course_selector` | matched |
-| `0x7C` | 640x480 | Race results | `race_results` | partial (title and Ok; unreachable) |
+| `0x7C` | 640x480 | Race results | `race_results` | matched apart from pointer (diagnostic route only) |
 | `0x7E` | 640x480 | Versus options | `versus_options` | matched (one local player; chat controls hidden locally) |
 | `0x80` | 640x480 | Network sessions | none | none |
 | `0x82` | 640x480 | Network lobby | none | none |
 | `0x85` | 472x382 | In-race network panel | none | none |
-| `0x87` | 640x480 | Overall rating | `overall_rating` | partial (title and Ok; unreachable) |
+| `0x87` | 640x480 | Overall rating | `overall_rating` | matched apart from pointer (diagnostic route only) |
 | `0x89` | 640x480 | Championship options | `championship_options` | matched |
 | `0x8A` | 472x382 | Network status panel | none | none |
 | `0x8C` | 640x480 | Single-player setup | `single_player_setup` | matched (car colour cycling not modelled) |
 | `0x8F` | 253x152 | Race pause | `time_trial_pause`, race viewer | matched |
-| `0x91` | 640x480 | Not qualified | none | none |
-| `0x93` | 640x480 | New league | none | none |
+| `0x91` | 640x480 | Not qualified | `not_qualified` | matched apart from pointer (diagnostic route only) |
+| `0x93` | 640x480 | New league | `new_league` | matched apart from pointer (diagnostic route only) |
 | `0xC3` | 640x480 | Championship game menu | `championship_menu` | matched (race progress not modelled) |
 | `0xC9` | 640x480 | Main menu | `main_menu` | matched |
 | `0xCB` | 640x480 | Empty template | none | none |

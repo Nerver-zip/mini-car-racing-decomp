@@ -1,0 +1,28 @@
+{
+  "name": "frontend-postrace-new-league",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "description": "diagnostic route only; table transcribed from the original capture of FRONTEND-POSTRACE.md run 1; Ok opens the game menu",
+  "expected_final_state": "championship_menu",
+  "expected_sound_events": "not asserted",
+  "env": {
+    "MCR_FRONTEND_POST_RACE": "screen=new_league;outcome=new_league"
+  },
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "new_league",
+      "capture": "new_league"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 445,
+      "expect": "championship_menu",
+      "capture": "menu"
+    }
+  ]
+}

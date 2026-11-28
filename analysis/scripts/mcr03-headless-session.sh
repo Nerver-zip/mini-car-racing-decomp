@@ -256,6 +256,11 @@ case "${1:-}" in
             python3 -u "$(dirname "$0")/mcr10-winedbg-seed-trace.py"
         ) >"$MCR03_RUN_DIR/mcr10-seed-boundary-launch.log" 2>&1 &
         input_pids+=("$!")
+      elif [[ "$action" == drive:* ]]; then
+        (
+          python3 "${action#drive:}"
+        ) >"$MCR03_RUN_DIR/drive.log" 2>&1 &
+        input_pids+=("$!")
       elif [[ "$action" == move:* ]]; then
         IFS=: read -r _ move_after move_x move_y <<<"$action"
         (

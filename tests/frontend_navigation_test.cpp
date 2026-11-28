@@ -659,6 +659,50 @@ void test_versus_and_fun_routes() {
     CHECK(mcr::app::frontend_mode_money(state.fun_money_step) == 160000);
 }
 
+void test_post_race_routes() {
+    using mcr::app::PostRaceOutcome;
+    using S = FrontendScreen;
+    using A = FrontendAction;
+    FrontendNavigationState state;
+    state.screen = S::championship_pause;
+    static_cast<void>(apply_frontend_action(state, A::championship_pause_resume));
+    CHECK(state.screen == S::championship_race);
+    const auto after_rating = [&](PostRaceOutcome outcome) {
+        state.screen = S::overall_rating;
+        state.post_race.outcome = outcome;
+        static_cast<void>(apply_frontend_action(state, A::overall_rating_ok));
+        return state.screen;
+    };
+    CHECK(after_rating(PostRaceOutcome::none) == S::championship_menu);
+    CHECK(after_rating(PostRaceOutcome::not_qualified) == S::not_qualified);
+    static_cast<void>(apply_frontend_action(state, A::not_qualified_ok));
+    CHECK(state.screen == S::main_menu);
+    CHECK(after_rating(PostRaceOutcome::new_league) == S::new_league);
+    static_cast<void>(apply_frontend_action(state, A::new_league_ok));
+    CHECK(state.screen == S::championship_menu);
+    // Nothing in the user flow fills a report.
+    CHECK(FrontendNavigationState{}.post_race.rows.empty());
+}
+
+void test_garage_hover_line() {
+    using A = FrontendAction;
+    FrontendNavigationState state;
+    CHECK(!mcr::app::hover_frontend_garage(state, A::garage_slot_motor));
+    state.screen = FrontendScreen::championship_garage;
+    const auto text = [&] { return mcr::app::garage_line_text(state.garage_line); };
+    CHECK(mcr::app::hover_frontend_garage(state, A::garage_list_cell_1));
+    CHECK(text().find("Laser") == 0U);
+    CHECK(mcr::app::hover_frontend_garage(state, A::garage_slot_motor));
+    CHECK(text() == "Upgrade engine! (5000 Credits)");
+    CHECK(mcr::app::hover_frontend_garage(state, A::close_garage));
+    CHECK(text().empty());
+    CHECK(mcr::app::hover_frontend_garage(state, A::garage_swap_1));
+    CHECK(text() == "Swap weapons!");
+    CHECK(mcr::app::hover_frontend_garage(state, std::nullopt));
+    CHECK(text().empty());
+    CHECK(state.championship_credits == 11500);
+}
+
 int main() {
     test_first_car_purchase_charges_the_price();
     test_split_screen_championship_buys_a_car();
@@ -689,6 +733,8 @@ int main() {
     test_driver_create_bind_and_first_run_recovery();
     test_vehicle_selection_bounds_and_default_mapping();
     test_menu_sound_rules();
+    test_post_race_routes();
+    test_garage_hover_line();
     if (g_failures != 0) {
         std::cerr << g_failures << " frontend navigation checks failed\n";
         return EXIT_FAILURE;

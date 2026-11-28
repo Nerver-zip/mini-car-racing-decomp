@@ -32,6 +32,29 @@ using S = GarageSlot;
     return loadout;
 }
 
+// Hover texts of analysis/evidence/FRONTEND-POSTRACE.md.
+void test_hover_slot_lines() {
+    auto loadout = car(3);  // Pickup: three front mounts.
+    const auto line = [&](S slot, bool sell) {
+        return garage_line_text(garage_hover_slot(loadout, slot, sell));
+    };
+    CHECK(line(S::motor, false) == "Upgrade engine! (5000 Credits)");
+    CHECK(line(S::motor, true).empty());
+    CHECK(line(S::front1, false).empty());
+    loadout.front[0] = {0U, 1U};  // Laser.
+    loadout.special = {0U, 1U};   // Ram-Booster.
+    loadout.motor = garage_maximum_level;
+    const auto before = loadout.motor;
+    CHECK(line(S::front1, false) == "Upgrading for 750 Credits!");
+    CHECK(line(S::front1, true) == "You'll get 375 Credits, if you sell it!");
+    CHECK(line(S::motor, false) == "No more upgrades available!");
+    CHECK(line(S::motor, true) == "You'll get 4500 Credits, if you sell it!");
+    CHECK(line(S::special, false) == "No upgrades possible!");
+    CHECK(line(S::special, true) == "You'll get 1650 Credits, if you sell it!");
+    CHECK(line(S::extra, false).empty());
+    CHECK(loadout.motor == before && loadout.front[0].level == 1U);
+}
+
 void test_slots_per_model() {
     constexpr std::array<int, 8U> front{1, 1, 2, 3, 3, 2, 2, 2};
     for (std::size_t model = 0U; model < front.size(); ++model) {
@@ -253,6 +276,7 @@ void test_item_animation() {
 
 int main() {
     test_item_animation();
+    test_hover_slot_lines();
     test_slots_per_model();
     test_part_ladders();
     test_items_install_upgrade_and_limits();

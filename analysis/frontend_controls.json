@@ -10,13 +10,14 @@
    "spec": "formats/ASPHALT-DUELL-DIALOGS.md",
     "garage": "analysis/evidence/FRONTEND-GARAGE-ROUTES.md",
    "gaps": "docs/FRONTEND-GAPS.md",
+   "postrace": "analysis/evidence/FRONTEND-POSTRACE.md",
    "controls": "src/app/native_frontend.cpp",
    "nav": "src/app/frontend_navigation.cpp"
  },
  "templates": [
   {"id": "0x65", "title": "Two-button race pause", "controls": [
-   {"id": "0x430", "kind": "button", "label": "Cancel race", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "controls"}, "note": "template assignment is inferred; native screen is unreachable"},
-   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "graph"}, "native": {"status": "partial", "evidence": "nav"}, "note": "native Ok is unresolved"}
+   {"id": "0x430", "kind": "button", "label": "Cancel race", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "diagnostic route only; no native Championship race"},
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "resumes the race; diagnostic route only"}
   ]},
   {"id": "0x67", "title": "Multiplayer entry", "controls": [
    {"id": "0x42B", "kind": "combo", "label": "Local player 1", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "absent", "evidence": "controls"}},
@@ -53,8 +54,8 @@
   {"id": "0x73", "title": "Split screen", "controls": [
    {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
    {"id": "0x43A", "kind": "button", "label": "Player 2 emblem", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
-   {"id": "0x43B", "kind": "button", "label": "Player 3 emblem", "original": {"status": "unobserved", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
-   {"id": "0x43C", "kind": "button", "label": "Player 4 emblem", "original": {"status": "unobserved", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x43B", "kind": "button", "label": "Player 3 emblem", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "absent", "evidence": "controls"}, "note": "click changes the emblem; native models one local player"},
+   {"id": "0x43C", "kind": "button", "label": "Player 4 emblem", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "absent", "evidence": "controls"}, "note": "click changes the emblem; native models one local player"},
    {"id": "0x436", "kind": "check", "label": "Championship", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "default selection"},
    {"id": "0x437", "kind": "check", "label": "Versus-Mode", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x438", "kind": "check", "label": "Fun-Modes", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
@@ -121,7 +122,7 @@
    {"id": "0x58D", "kind": "button", "label": "Random", "original": {"status": "observed", "evidence": "preview"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "original RNG seed unverified"}
   ]},
   {"id": "0x7C", "title": "Race results", "controls": [
-   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "native screen is unreachable"}
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "diagnostic route only; no native Championship race"}
   ]},
   {"id": "0x7E", "title": "Versus options", "controls": [
    {"id": "0x4DE", "kind": "check", "label": "Easy", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "nav"}},
@@ -188,7 +189,7 @@
    {"id": "0x576", "kind": "button", "label": "Continue (second)", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
   ]},
   {"id": "0x87", "title": "Overall rating", "controls": [
-   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "native screen is unreachable"}
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "diagnostic route only; menu, not qualified or new league"}
   ]},
   {"id": "0x89", "title": "Championship options", "controls": [
    {"id": "0x4DE", "kind": "check", "label": "Easy", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
@@ -213,7 +214,7 @@
   {"id": "0x8C", "title": "Single-player setup", "controls": [
    {"id": "0x439", "kind": "button", "label": "Player emblem", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "absent", "evidence": "controls"}, "note": "click cycles the emblem image"},
    {"id": "0x436", "kind": "check", "label": "New Championship", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
-   {"id": "0x437", "kind": "check", "label": "Load Championship", "original": {"status": "unobserved", "evidence": "graph"}, "native": {"status": "partial", "evidence": "controls"}, "note": "shown disabled; loading is not modelled"},
+   {"id": "0x437", "kind": "check", "label": "Load Championship", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "partial", "evidence": "nav"}, "note": "enabled by the original only with a saved championship; native stays dimmed, save layout not decoded"},
    {"id": "0x438", "kind": "check", "label": "Time Trial", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
@@ -224,10 +225,10 @@
    {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
   ]},
   {"id": "0x91", "title": "Not qualified", "controls": [
-   {"id": "0x1", "kind": "button", "label": "Acknowledge", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+   {"id": "0x1", "kind": "button", "label": "Acknowledge", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "returns to the main menu; diagnostic route only"}
   ]},
   {"id": "0x93", "title": "New league", "controls": [
-   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}}
+   {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "opens the game menu; diagnostic route only, no league progress"}
   ]},
   {"id": "0xC3", "title": "Championship game menu", "controls": [
    {"id": "0x1", "kind": "button", "label": "Start", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stops at the unsupported-mode notice"},
@@ -283,7 +284,7 @@
    {"id": "0x514", "kind": "check", "label": "Good", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "partial", "evidence": "nav"}, "note": "default selection. stored and persisted; no rendering consumer"},
    {"id": "0x517", "kind": "check", "label": "Excellent", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stored and persisted; no rendering consumer"},
    {"id": "0x51A", "kind": "check", "label": "Realistic car shadow", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stored and persisted; no rendering consumer"},
-   {"id": "0x442", "kind": "check", "label": "Hidden check box", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "template style is hidden and disabled"},
+   {"id": "0x442", "kind": "check", "label": "Hidden check box", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "inert in the original (hidden and disabled); native has no control"},
    {"id": "0x42F", "kind": "slider", "label": "Sound-Volume", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "controls"}, "note": "applied to frontend and intro; not passed to the race"},
    {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x1", "kind": "button", "label": "Done!", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}

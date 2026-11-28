@@ -1041,6 +1041,11 @@ FrontendTransitionResult apply_frontend_action(
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
+        if (action == FrontendAction::championship_pause_resume) {
+            state.screen = FrontendScreen::championship_race;
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
+        }
         return result_for(from, state, FrontendTransitionStatus::unresolved);
 
     case FrontendScreen::race_results:
@@ -1053,6 +1058,30 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::overall_rating:
         if (action == FrontendAction::overall_rating_ok) {
+            state.screen =
+                state.post_race.outcome == PostRaceOutcome::not_qualified
+                    ? FrontendScreen::not_qualified
+                : state.post_race.outcome == PostRaceOutcome::new_league
+                    ? FrontendScreen::new_league
+                    : FrontendScreen::championship_menu;
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
+        }
+        return result_for(from, state, FrontendTransitionStatus::not_modelled);
+
+    case FrontendScreen::not_qualified:
+        // The lost championship returns to the main menu (observed).
+        if (action == FrontendAction::not_qualified_ok) {
+            state.screen = FrontendScreen::main_menu;
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
+        }
+        return result_for(from, state, FrontendTransitionStatus::not_modelled);
+
+    case FrontendScreen::new_league:
+        // The original opens the next league's game menu; native has no
+        // progress to advance.
+        if (action == FrontendAction::new_league_ok) {
             state.screen = FrontendScreen::championship_menu;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -1182,6 +1211,42 @@ std::uint8_t frontend_audible_volume(
 bool frontend_pointer_focus_sounds(bool target_focused, bool target_row,
                                    bool from_row) noexcept {
     return !target_focused && !(target_row && from_row);
+}
+
+bool hover_frontend_garage(FrontendNavigationState& state,
+                           std::optional<FrontendAction> action) noexcept {
+    if (state.screen != FrontendScreen::championship_garage ||
+        state.funds_dialog_open)
+        return false;
+    const auto offset = [&action](FrontendAction first) {
+        return static_cast<std::size_t>(static_cast<int>(*action) -
+                                        static_cast<int>(first));
+    };
+    GarageLine line{};
+    if (action && *action >= FrontendAction::garage_list_cell_1 &&
+        *action <= FrontendAction::garage_list_cell_9) {
+        // The same text in Buy and Sell mode: a purchase on a copy without
+        // money describes the cell.
+        auto copy = state.loadout;
+        std::int32_t money = 0;
+        const auto outcome = garage_buy_item(
+            copy, money, state.garage_category,
+            offset(FrontendAction::garage_list_cell_1));
+        if (outcome.line) line = *outcome.line;
+    } else if (action && *action >= FrontendAction::garage_slot_front_1 &&
+               *action <= FrontendAction::garage_slot_tire) {
+        line = garage_hover_slot(
+            state.loadout,
+            static_cast<GarageSlot>(offset(FrontendAction::garage_slot_front_1)),
+            state.garage_transaction_mode == GarageTransactionMode::sell);
+    } else if (action && (*action == FrontendAction::garage_swap_1 ||
+                          *action == FrontendAction::garage_swap_2)) {
+        line.message = GarageMessage::swap;
+    }
+    const bool changed =
+        garage_line_text(line) != garage_line_text(state.garage_line);
+    state.garage_line = line;
+    return changed;
 }
 
 }  // namespace mcr::app

@@ -1,0 +1,28 @@
+{
+  "name": "frontend-postrace-pause",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "description": "diagnostic route only; two-button pause: Ok resumes, Cancel race leads to the results",
+  "expected_final_state": "championship_race",
+  "expected_sound_events": "not asserted",
+  "env": {
+    "MCR_FRONTEND_POST_RACE": "screen=championship_pause"
+  },
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "championship_pause",
+      "capture": "pause"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 296,
+      "expect": "championship_race",
+      "capture": "resumed"
+    }
+  ]
+}

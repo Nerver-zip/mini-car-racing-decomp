@@ -247,7 +247,7 @@ because it is covered elsewhere for the Championship menu.
 | `0x6B` TCP/IP address | `Ok` with TCP/IP showed nothing under this Wine DirectPlay |
 | `0x6D` modem, `0x71` serial | provider not offered (initialization fails) |
 | `0x80` sessions, `0x82` lobby, `0x85`/`0x8A` panels | require a working DirectPlay connection |
-| `0x91` not qualified, `0x93` new league | require championship results; not attempted |
+| `0x91` not qualified, `0x93` new league | not attempted here; later captured ([post-race evidence](FRONTEND-POSTRACE.md)) |
 
 Reaching the network screens needs a working DirectPlay implementation (for
 example native DirectPlay DLLs, or Windows) with loopback only. That changes the

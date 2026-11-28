@@ -15,7 +15,7 @@ readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a301
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--drive] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -100,6 +100,7 @@ SMOKE_ONLY=0
 SKIP_TRAILER_AFTER=0
 QA_SHIM_CONFIG=""
 QA_IO_DIR=""
+DRIVE_SCRIPT=""
 declare -a CLICK_ACTIONS=()
 declare -a MOVE_ACTIONS=()
 declare -a KEY_HOLD_ACTIONS=()
@@ -149,6 +150,10 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 ]] || { usage; exit 2; }
       QA_IO_DIR="$2"
       shift 2
+      ;;
+    --drive)
+      DRIVE_SCRIPT="$REPO_ROOT/analysis/scripts/mcr-frontend-drive.py"
+      shift
       ;;
     --click-after)
       [[ $# -ge 4 ]] || { usage; exit 2; }
@@ -366,7 +371,7 @@ CAPTURE_DELAY="${MCR03_CAPTURE_DELAY_SECONDS:-6}"
 # The unskipped startup media exceeds the earlier 185-second bound in Wine.
 # Retain a finite default cap while allowing its natural ending to be observed.
 MAX_TIMEOUT_SECONDS=245
-if [[ -n "$QA_SHIM_CONFIG" ]]; then
+if [[ -n "$QA_SHIM_CONFIG" || -n "$DRIVE_SCRIPT" ]]; then
   MAX_TIMEOUT_SECONDS=900
 fi
 [[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail "runtime and capture delay must be at most $MAX_TIMEOUT_SECONDS seconds"
@@ -442,6 +447,9 @@ done
 if [[ "$ENTRYPOINT" == launcher ]]; then
   [[ "$DISPLAY_MODE" == headless ]] || fail 'launcher experiments require headless mode'
   [[ "$QA_SHIM_CONFIG" == "" && "$TRACE_FILE_IO" == 0 ]] || fail 'the launcher cannot use the game QA shim or file-I/O trace'
+fi
+if [[ -n "$DRIVE_SCRIPT" ]]; then
+  [[ "$DISPLAY_MODE" == headless && "$SMOKE_ONLY" == 0 ]] || fail '--drive requires a headless game run'
 fi
 if (( SKIP_TRAILER_AFTER > 0 )); then
   [[ "$DISPLAY_MODE" == headless ]] || fail 'trailer input is available only in headless mode'
@@ -821,6 +829,9 @@ if [[ "$DISPLAY_MODE" == headless ]]; then
   for action in "${CAPTURE_BURST_ACTIONS[@]}"; do
     session_actions+=("capture-burst:$action")
   done
+  if [[ -n "$DRIVE_SCRIPT" ]]; then
+    session_actions+=("drive:$DRIVE_SCRIPT")
+  fi
   run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" "$ENTRYPOINT" "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" "$SKIP_TRAILER_AFTER" "${session_actions[@]}" \
     >"$RUN_DIR/session.log" 2>&1
   RUN_STATUS=$?

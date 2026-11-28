@@ -1858,7 +1858,7 @@
      20
     ]
    },
-   "unreachable_reason": "no native transition enters this screen (Start leads to unsupported_mode_notice)"
+   "unreachable_reason": "no native Championship race (Start leads to unsupported_mode_notice)"
   },
   {
    "id": "championship_pause",
@@ -1900,14 +1900,14 @@
      198
     ]
    },
-   "unreachable_reason": "no native transition enters this screen (Start leads to unsupported_mode_notice)"
+   "unreachable_reason": "no native Championship race; the pause box exists only on the MCR_FRONTEND_POST_RACE diagnostic route without a race frame behind it"
   },
   {
    "id": "race_results",
    "screen": "race_results",
    "original": {
-    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T195014Z-444596/picker-140s.ppm",
-    "sha256": "253514c51fb84a06ebe83ded9f3b065544f176f3a518eeb0566f1bcc16dce1f3",
+    "path": "analysis/raw/qa-harness/frontend-postrace/results-race10.png",
+    "sha256": "2acc5ec525bf67a0ebba77d73d2a204251d9cf7d3c267a9fc4fcec927887f4e8",
     "crop": [
      0,
      0,
@@ -1915,23 +1915,37 @@
      480
     ]
    },
-   "native": null,
-   "regions": {
-    "dialog": [
-     20,
-     30,
-     600,
-     440
-    ]
+   "native": {
+    "scenario": "frontend-postrace-results",
+    "capture": "results"
    },
-   "unreachable_reason": "no native transition enters this screen (Start leads to unsupported_mode_notice)"
+   "regions": {
+    "title": [
+     170,
+     55,
+     300,
+     70
+    ],
+    "table": [
+     20,
+     140,
+     600,
+     200
+    ],
+    "ok": [
+     250,
+     370,
+     140,
+     40
+    ]
+   }
   },
   {
    "id": "overall_rating",
    "screen": "overall_rating",
    "original": {
-    "path": "analysis/raw/runtime-traces/mcr03/followup/20261126T195429Z-451873/picker-150s.ppm",
-    "sha256": "b6d54f2bc61517c7e46a7cd61e006ee967ab258c113122d9f8a1f531bdc340b8",
+    "path": "analysis/raw/qa-harness/frontend-postrace/rating-race10.png",
+    "sha256": "339fa396c05a8558cd7c55a5b81e1672d8e9144b77455bb89c11154ac96a49e4",
     "crop": [
      0,
      0,
@@ -1939,16 +1953,30 @@
      480
     ]
    },
-   "native": null,
-   "regions": {
-    "dialog": [
-     20,
-     30,
-     600,
-     440
-    ]
+   "native": {
+    "scenario": "frontend-postrace-rating",
+    "capture": "rating"
    },
-   "unreachable_reason": "no native transition enters this screen (Start leads to unsupported_mode_notice)"
+   "regions": {
+    "title": [
+     170,
+     50,
+     300,
+     85
+    ],
+    "table": [
+     70,
+     140,
+     520,
+     200
+    ],
+    "ok": [
+     250,
+     370,
+     140,
+     40
+    ]
+   }
   },
   {
    "id": "versus_options",
@@ -3484,10 +3512,247 @@
   {
    "id": "garage_animation_frozen",
    "screen": "championship_garage",
-   "original": {"path": "analysis/raw/runtime-traces/mcr03/followup/20261128T104610Z-2041807/picker-107s.png", "sha256": "03ebd02b0f7989d0ebf87453f8a38c7d575148f975fa9c56c8230dbf2ca19748", "crop": [0, 0, 640, 480]},
-   "native": {"scenario": "frontend-parity-garage-animation", "capture": "g-anim-107"},
-   "regions": {"money": [15, 38, 120, 24], "parts": [75, 70, 491, 260], "list": [22, 378, 594, 48], "line": [15, 448, 538, 19]},
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T104610Z-2041807/picker-107s.png",
+    "sha256": "03ebd02b0f7989d0ebf87453f8a38c7d575148f975fa9c56c8230dbf2ca19748",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-animation",
+    "capture": "g-anim-107"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
    "notes": "front slot, motor and two list cells stopped mid-animation, pointer frame 7; frame numbers fitted"
+  },
+  {
+   "id": "not_qualified",
+   "screen": "not_qualified",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-postrace/not-qualified.png",
+    "sha256": "5b2d9382b05087d68f40b4621908336050acfbc27414c1a40291633e97a926b7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-postrace-rating",
+    "capture": "not_qualified"
+   },
+   "regions": {
+    "captions": [
+     180,
+     330,
+     280,
+     70
+    ],
+    "button": [
+     235,
+     435,
+     170,
+     40
+    ]
+   }
+  },
+  {
+   "id": "new_league",
+   "screen": "new_league",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-postrace/new-league.png",
+    "sha256": "15bd955812427efbadcaff2ef465f00aeb42325e5196f7991eeb3a5556617ba2",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-postrace-new-league",
+    "capture": "new_league"
+   },
+   "regions": {
+    "title": [
+     218,
+     110,
+     205,
+     205
+    ],
+    "captions": [
+     170,
+     335,
+     300,
+     55
+    ],
+    "button": [
+     250,
+     430,
+     140,
+     45
+    ]
+   }
+  },
+  {
+   "id": "garage_hover_cell",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-postrace/hover-cell1.png",
+    "sha256": "035f0eec6e8cc96d3d240b296e680a1b7539b44f61f0302d2a5052f41360145c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-garage-hover",
+    "capture": "h_cell1"
+   },
+   "regions": {
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   }
+  },
+  {
+   "id": "garage_hover_motor",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-postrace/hover-motor.png",
+    "sha256": "17089b26078f3756006b81d17f1eb0aa91130da01ff1c2f23944bf76f35d0b93",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-garage-hover",
+    "capture": "h_motor"
+   },
+   "regions": {
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   }
+  },
+  {
+   "id": "garage_hover_cell9",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-postrace/hover-cell9.png",
+    "sha256": "fce067add3ce5b5567961edea0ed6e25cbc7b704fc10aac99553f039f1d2818d",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-garage-hover",
+    "capture": "h_cell9"
+   },
+   "regions": {
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   }
+  },
+  {
+   "id": "garage_hover_front1",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-postrace/hover-front1.png",
+    "sha256": "727b5566dd007d7f6dca4606fef2b7dd912390701ab4ada1def1caa54063ddda",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-garage-hover",
+    "capture": "h_front1"
+   },
+   "regions": {
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   }
+  },
+  {
+   "id": "garage_hover_sell",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-postrace/sell-front1.png",
+    "sha256": "162f57d5196f5a5ef0906878d048dcdc13006282d3e6e1d3debaedc693ac396c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-garage-hover",
+    "capture": "s_front1"
+   },
+   "regions": {
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   }
   }
  ]
 }

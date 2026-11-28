@@ -12611,6 +12611,7 @@
    "qualified_name": "FUN_0043f760",
    "region": "game_code",
    "subsystem_tags": [
+    "collision",
     "hud",
     "rendering"
    ],
@@ -27921,7 +27922,7 @@
  "subsystem_tag_counts": {
   "audio": 33,
   "camera": 11,
-  "collision": 21,
+  "collision": 22,
   "hud": 27,
   "input": 14,
   "menus": 27,

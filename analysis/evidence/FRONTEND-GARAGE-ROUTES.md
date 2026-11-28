@@ -240,6 +240,9 @@ Ram-Booster and Jumpjet level ladders were not tested.
 
 ## Not reached or unverified
 
+Later runs cover several of these; see
+[post-race evidence](FRONTEND-POSTRACE.md).
+
 - Network dialogs, race results, not-qualified and new-league screens, and the
   two-button race pause.
 - `Start` from the Versus game menu; a two-player garage.

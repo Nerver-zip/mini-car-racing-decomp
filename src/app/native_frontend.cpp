@@ -9,6 +9,7 @@
 #include "mcr/app/native_vehicle_preview.hpp"
 #include "mcr/audio/audio_clip.hpp"
 #include "mcr/audio/original_volume.hpp"
+#include "mcr/formats/asphalt_duell_hud_sprite.hpp"
 #include "mcr/formats/asphalt_duell_frontend_image.hpp"
 #include "mcr/formats/asphalt_duell_msd.hpp"
 #include "mcr/formats/asphalt_duell_msd_decoder.hpp"
@@ -50,9 +51,9 @@ namespace {
 constexpr int logical_width = 640;
 constexpr int logical_height = 480;
 // Index 10 and 12..18 are the garage blueprints, DAT 182..189 by vehicle model.
-constexpr std::array<std::size_t, 19U> scene_resource_ids{
+constexpr std::array<std::size_t, 21U> scene_resource_ids{
     140U, 141U, 142U, 143U, 144U, 145U, 146U, 148U, 149U, 152U, 182U, 151U,
-    183U, 184U, 185U, 186U, 187U, 188U, 189U};
+    183U, 184U, 185U, 186U, 187U, 188U, 189U, 157U, 154U};
 
 struct UiControl {
     std::string label;
@@ -84,6 +85,7 @@ struct UiControl {
     MCR_FRONTEND_SCREEN(unsupported_mode_notice); MCR_FRONTEND_SCREEN(time_trial_race);
     MCR_FRONTEND_SCREEN(time_trial_pause); MCR_FRONTEND_SCREEN(versus_options);
     MCR_FRONTEND_SCREEN(fun_options);
+    MCR_FRONTEND_SCREEN(not_qualified); MCR_FRONTEND_SCREEN(new_league);
 #undef MCR_FRONTEND_SCREEN
     }
     return "unknown";
@@ -501,11 +503,15 @@ load_main_menu_image(const std::filesystem::path& path) {
     } else if (state.screen == S::championship_pause) {
         add("Cancel race", 225, 250, 188, 23,
             A::championship_pause_cancel_race);
-        add("Ok", 225, 285, 188, 23, A::unresolved_control);
+        add("Ok", 225, 285, 188, 23, A::championship_pause_resume);
     } else if (state.screen == S::race_results) {
         add("Ok", 257, 376, 125, 27, A::championship_results_ok);
     } else if (state.screen == S::overall_rating) {
         add("Ok", 258, 375, 125, 27, A::overall_rating_ok);
+    } else if (state.screen == S::not_qualified) {
+        add("Really bad!", 239, 441, 162, 32, A::not_qualified_ok);
+    } else if (state.screen == S::new_league) {
+        add("Ok", 254, 434, 133, 39, A::new_league_ok);
     } else {
         add("Cancel", 48, 406, 140, 26, A::close_panel);
     }
@@ -557,6 +563,10 @@ load_main_menu_image(const std::filesystem::path& path) {
                                          : A::buy_selected_vehicle;
         break;
     case S::championship_menu: wanted = A::start_championship; break;
+    case S::race_results: wanted = A::championship_results_ok; break;
+    case S::overall_rating: wanted = A::overall_rating_ok; break;
+    case S::not_qualified: wanted = A::not_qualified_ok; break;
+    case S::new_league: wanted = A::new_league_ok; break;
     case S::championship_garage:
         wanted = state.funds_dialog_open ? A::dismiss_funds_dialog
                                          : A::close_garage;
@@ -649,9 +659,73 @@ load_main_menu_image(const std::filesystem::path& path) {
         return state.loadout.model == 0U || state.loadout.model > 7U
                    ? 10U
                    : 11U + state.loadout.model;
-    case FrontendScreen::overall_rating: return 11U;
+    case FrontendScreen::race_results:
+    case FrontendScreen::overall_rating: return 11U;  // DAT 151.
+    case FrontendScreen::not_qualified: return 19U;   // DAT 157.
+    case FrontendScreen::new_league: return 20U;      // DAT 154.
     default:
         return 3U;  // Remaining screens have not been matched to a resource.
+    }
+}
+
+// Diagnostic only: MCR_FRONTEND_POST_RACE opens a post-race screen with a
+// table transcribed from an original capture, so its composition can be
+// compared. Normal play cannot reach these screens (no Championship race).
+// "screen=...;race=N;qualifying=N;outcome=...;rows=name,kills,accidents,
+// extras,rank,total,points,emblem|..."
+void apply_post_race_diagnostic(const char* spec,
+                                FrontendNavigationState& state) {
+    const auto split = [](const std::string& text, char separator) {
+        std::vector<std::string> parts;
+        std::size_t begin = 0U;
+        for (std::size_t end; (end = text.find(separator, begin)) !=
+                              std::string::npos;
+             begin = end + 1U)
+            parts.push_back(text.substr(begin, end - begin));
+        parts.push_back(text.substr(begin));
+        return parts;
+    };
+    for (const auto& field : split(spec, ';')) {
+        const auto equals = field.find('=');
+        const auto key = field.substr(0U, equals);
+        const auto value = equals == std::string::npos
+                               ? std::string{}
+                               : field.substr(equals + 1U);
+        if (key == "screen") {
+            if (value == "race_results")
+                state.screen = FrontendScreen::race_results;
+            else if (value == "overall_rating")
+                state.screen = FrontendScreen::overall_rating;
+            else if (value == "not_qualified")
+                state.screen = FrontendScreen::not_qualified;
+            else if (value == "new_league")
+                state.screen = FrontendScreen::new_league;
+            else if (value == "championship_pause")
+                state.screen = FrontendScreen::championship_pause;
+            else
+                throw std::runtime_error("unknown post-race screen");
+        } else if (key == "race") {
+            state.post_race.race = static_cast<std::uint8_t>(std::stoi(value));
+        } else if (key == "qualifying") {
+            state.post_race.qualifying_places =
+                static_cast<std::uint8_t>(std::stoi(value));
+        } else if (key == "outcome") {
+            state.post_race.outcome =
+                value == "not_qualified" ? PostRaceOutcome::not_qualified
+                : value == "new_league"  ? PostRaceOutcome::new_league
+                                         : PostRaceOutcome::none;
+        } else if (key == "rows") {
+            for (const auto& row : split(value, '|')) {
+                const auto cells = split(row, ',');
+                if (cells.size() != 8U)
+                    throw std::runtime_error("post-race row needs 8 cells");
+                state.post_race.rows.push_back(
+                    {cells[0], std::stoi(cells[1]), std::stoi(cells[2]),
+                     std::stoi(cells[3]), std::stoi(cells[4]),
+                     std::stoi(cells[5]), std::stoi(cells[6]),
+                     static_cast<std::uint8_t>(std::stoi(cells[7]))});
+            }
+        }
     }
 }
 
@@ -835,6 +909,8 @@ struct FrontendArt {
         swap_icon;
     std::vector<std::vector<std::uint16_t>> equipment_icons, garage_items,
         garage_levels;
+    std::vector<std::vector<std::uint16_t>> emblems;
+    std::vector<std::uint8_t> new_league_title;
 
     explicit FrontendArt(const std::filesystem::path& dat)
         : button(load_rgb24_art(dat, 111U, 112U, 23U)),
@@ -861,6 +937,14 @@ struct FrontendArt {
                 equipment_icons.push_back(std::move(frame));
             }
         }
+        for (std::size_t id = 125U; id <= 137U; ++id)
+            emblems.push_back(load_art(dat, id, 62U, 44U));
+        // The English title; DAT 156 is the German one.
+        auto title = formats::decode_hud_sprite(
+            load_dat_resource(dat, 155U, 64U * 1024U));
+        if (!title || title->width != 200U || title->height != 199U)
+            throw std::runtime_error("DAT new league title is invalid");
+        new_league_title = std::move(title->coverage);
         for (std::size_t i = 0U; i < frontend_garage_item_count; ++i) {
             auto& joined = garage_items.emplace_back();
             for (const auto& frame :
@@ -886,6 +970,9 @@ struct FrontendArt {
         result.car_texture = car_texture;
         result.garage_slot = garage_slot;
         result.swap_icon = swap_icon;
+        for (std::size_t i = 0U; i < emblems.size(); ++i)
+            result.emblems.at(i) = emblems[i];
+        result.new_league_title = new_league_title;
         for (std::size_t i = 0U; i < equipment_icons.size(); ++i) {
             result.equipment_icons.at(i) = equipment_icons[i];
         }
@@ -1285,6 +1372,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             state.edited_driver_name = "Player";
         }
     }
+    if (const char* diagnostic = std::getenv("MCR_FRONTEND_POST_RACE"))
+        apply_post_race_diagnostic(diagnostic, state);
     // The original writes the profile on driver changes and at exit.
     const auto persist = [&] {
         if (profile_path.empty()) return;
@@ -1346,6 +1435,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         // Control under the last pointer movement; it keeps the focus when the
         // pointer leaves, so returning to it is silent.
         int hovered = -1;
+        int garage_hover = -1;  // Control under the pointer in the garage.
         // Set with the slide sound; the next draw animates the panel in.
         bool slide_pending = false;
         std::optional<std::pair<FrontendScreen, bool>> last_view;
@@ -1554,6 +1644,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 }
                 last_view = view;
                 hovered = -1;
+                garage_hover = -1;
                 persist();
             }
             const auto visible = is_modal(state) ? underlying_state(state)
@@ -1860,6 +1951,29 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         redraw = true;
                     }
                 }
+                if (state.screen == FrontendScreen::championship_garage) {
+                    // The description line follows the pointer (observed);
+                    // moving inside one control keeps the line of a click.
+                    int under = -1;
+                    const SDL_FPoint point{event.motion.x, event.motion.y};
+                    for (std::size_t i = 0; i < controls.size(); ++i) {
+                        if (SDL_PointInRectFloat(&point, &controls[i].bounds)) {
+                            under = static_cast<int>(i);
+                            break;
+                        }
+                    }
+                    if (under != garage_hover) {
+                        garage_hover = under;
+                        if (hover_frontend_garage(
+                                state,
+                                under < 0 ? std::nullopt
+                                          : std::optional<FrontendAction>{
+                                                controls[static_cast<std::size_t>(
+                                                             under)]
+                                                    .action}))
+                            redraw = true;
+                    }
+                }
                 for (std::size_t i = 0; i < controls.size(); ++i) {
                     const auto& control = controls[i];
                     if (!control.enabled || event.motion.x < control.bounds.x ||
@@ -1913,8 +2027,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     redraw = true;
                     break;
                 }
-                // A click on an empty part of the garage left the line blank
-                // in the original (inferred: hover text was not examined).
+                // A click on an empty part of the garage keeps the line blank,
+                // like the pointer entering it.
                 if (state.screen == FrontendScreen::championship_garage &&
                     !state.funds_dialog_open &&
                     std::none_of(controls.begin(), controls.end(),

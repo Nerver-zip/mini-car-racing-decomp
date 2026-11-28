@@ -60,6 +60,11 @@ tick and pre-HUD frame against native `mcr_race_viewer`.
   [reconstruct-subsystem](../.agents/skills/reconstruct-subsystem/SKILL.md),
   mirrored under `.claude/skills/`.
 
+For menu exploration without the shim, `run-mcr03-wine.sh --drive` executes
+click, key and capture lines appended to the run's `drive.cmd`
+([mcr-frontend-drive.py](../analysis/scripts/mcr-frontend-drive.py),
+[post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md)).
+
 ## Quickstart commands
 
 Build the PE32 shim and verify exports:

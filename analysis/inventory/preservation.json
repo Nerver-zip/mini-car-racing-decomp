@@ -9102,7 +9102,7 @@
     "include/mcr/render/time_trial_hud.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Run-coded HUD sprite blitter: per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage `8-alpha`; coverage 8 is a solid source fill and coverage 1..7 use source weight `(8-coverage)/8`.",
+   "fidelity_scope": "Run-coded HUD sprite blitter (the same coding and edge weights reproduce the DAT 155 frontend title, [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md); that caller is not traced): per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage `8-alpha`; coverage 8 is a solid source fill and coverage 1..7 use source weight `(8-coverage)/8`.",
    "id": "fn_0043f760",
    "implementation": "implemented",
    "known_divergences": [],

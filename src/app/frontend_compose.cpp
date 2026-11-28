@@ -8,6 +8,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <tuple>
 
 namespace mcr::app {
 namespace {
@@ -39,6 +40,19 @@ constexpr std::uint16_t black = 0x0000U;
 [[nodiscard]] const formats::SystemFont& small(
     const FrontendComposeAssets& assets) noexcept {
     return assets.small_font != nullptr ? *assets.small_font : *assets.font;
+}
+
+// Blend with `coverage` of 8 parts of `color`, per RGB565 channel.
+[[nodiscard]] std::uint16_t mix_rgb565(std::uint16_t under,
+                                       std::uint16_t color,
+                                       unsigned coverage) noexcept {
+    const auto channel = [&](unsigned shift, unsigned mask) {
+        const unsigned a = (under >> shift) & mask;
+        const unsigned b = (color >> shift) & mask;
+        return ((a * (8U - coverage) + b * coverage) / 8U) << shift;
+    };
+    return static_cast<std::uint16_t>(channel(11U, 31U) | channel(5U, 63U) |
+                                      channel(0U, 31U));
 }
 
 // A caption on a darkened plate (static controls with SS_NOTIFY).
@@ -669,6 +683,127 @@ void compose_garage(Canvas& canvas, const FrontendComposeAssets& assets,
         canvas.label(small(assets), text, {15, 448, 538, 19});
 }
 
+// Templates 0x7C and 0x87.
+void compose_race_results(Canvas& canvas, const FrontendComposeAssets& assets,
+                          const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    constexpr Rect panel{6, 43, 627, 379};
+    canvas.tint(panel);
+    canvas.frame(assets.widgets, panel);
+    plate_label(canvas, font, "Race results", {174, 62, 291, 24});
+    if (state.post_race.rows.empty()) return;
+    canvas.label(font, std::to_string(state.post_race.race) + ". race",
+                 {272, 94, 96, 23});
+    // Header plates as captured: the sixth and ninth template columns have
+    // none and the "Points" plate starts 15 pixels left of its control.
+    for (const Rect plate : {Rect{27, 148, 35, 12}, Rect{83, 148, 73, 12},
+                             Rect{163, 148, 350, 12}, Rect{548, 148, 65, 12}})
+        canvas.plate(plate);
+    for (const auto& [x, caption] :
+         {std::pair{213, "Kills"}, std::pair{263, "Accidents"},
+          std::pair{363, "Extras"}, std::pair{413, "Rank"},
+          std::pair{463, "Total"}, std::pair{563, "Points"}})
+        canvas.label(small(assets), caption, {x, 148, 50, 12});
+    const auto width = [](int x) { return x == 27 ? 35 : x == 83 ? 73 : 50; };
+    for (std::size_t i = 0U; i < state.post_race.rows.size() && i < 9U; ++i) {
+        const auto& row = state.post_race.rows[i];
+        const int y = 178 + 20 * static_cast<int>(i);
+        const auto cell = [&](int x, const std::string& text) {
+            canvas.label(small(assets), text, {x, y, width(x), 12});
+        };
+        cell(27, std::to_string(i + 1U) + ".");
+        // A name that nearly fills its control sits two pixels further left
+        // (captured at 0..5 spare pixels; the exact threshold is inferred).
+        const int spare = 73 - Canvas::text_width(small(assets), row.name);
+        const bool tight = spare >= 0 && spare < 8;
+        canvas.label(small(assets), row.name, {tight ? 81 : 83, y, 73, 12});
+        cell(213, std::to_string(row.kills));
+        cell(263, std::to_string(row.accidents));
+        cell(363, std::to_string(row.extras));
+        cell(413, std::to_string(row.rank));
+        cell(463, std::to_string(row.total));
+        cell(563, std::to_string(row.points));
+    }
+}
+
+void compose_overall_rating(Canvas& canvas,
+                            const FrontendComposeAssets& assets,
+                            const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    constexpr Rect panel{22, 39, 596, 376};
+    constexpr std::uint16_t qualified = 0x2504U;
+    canvas.tint(panel);
+    canvas.frame(assets.widgets, panel);
+    plate_label(canvas, font, "Overall Rating", {174, 52, 291, 23});
+    if (state.post_race.rows.empty()) return;
+    canvas.label(font,
+                 "Ranking after " + std::to_string(state.post_race.race) +
+                     " of 10 races",
+                 {174, 80, 291, 23});
+    canvas.label(font, "League: " + league_name(state), {174, 108, 291, 23});
+    for (std::size_t i = 0U; i < state.post_race.rows.size() && i < 8U; ++i) {
+        const auto& row = state.post_race.rows[i];
+        const int y = 144 + 25 * static_cast<int>(i);
+        const auto color =
+            i < state.post_race.qualifying_places ? qualified : white;
+        canvas.label(font, std::to_string(i + 1U) + ".", {76, y, 60, 16},
+                     color);
+        canvas.label(font, row.name, {241, y, 160, 16}, color);
+        // Six pixels right of the template origin, as captured.
+        canvas.label(font, std::to_string(row.points), {425, y, 160, 16},
+                     color);
+        // The 62x44 emblem is stretched to the 16x16 control.
+        if (row.emblem >= assets.emblems.size()) continue;
+        const auto emblem = assets.emblems[row.emblem];
+        if (emblem.size() < 62U * 44U) continue;
+        for (int dy = 0; dy < 16; ++dy)
+            for (int dx = 0; dx < 16; ++dx)
+                canvas.put(162 + dx, y + dy,
+                           emblem[static_cast<std::size_t>(
+                               (dy * 44 + 22) / 16 * 62 + (dx * 62 + 31) / 16)]);
+    }
+}
+
+// Template 0x91; "GAME OVER" is part of DAT 157.
+void compose_not_qualified(Canvas& canvas, const FrontendComposeAssets& assets,
+                           const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    plate_label(canvas, font, "You haven't qualified!", {184, 334, 273, 27});
+    plate_label(canvas, font, driver_name(state), {184, 367, 273, 27});
+}
+
+// Template 0x93 over DAT 154 with the 200x199 DAT 155 title.
+void compose_new_league(Canvas& canvas, const FrontendComposeAssets& assets,
+                        const FrontendNavigationState& state) {
+    const auto& font = *assets.font;
+    if (assets.new_league_title.size() >= 200U * 199U) {
+        // Black copy at +4 from the white one, which starts 2 pixels above and
+        // left of the control (fitted to the capture).
+        for (const auto& [origin_x, origin_y, color] :
+             {std::tuple{222, 114, black}, std::tuple{218, 110, white}}) {
+            for (int y = 0; y < 199; ++y) {
+                for (int x = 0; x < 200; ++x) {
+                    unsigned coverage = assets.new_league_title
+                        [static_cast<std::size_t>(y * 200 + x)];
+                    if (coverage == 0U) continue;
+                    // As in the HUD blitter (RVA 0x3f760), a partial run has
+                    // source weight 8 - coverage; coverage 8 is solid.
+                    if (coverage < 8U) coverage = 8U - coverage;
+                    const int px = origin_x + x;
+                    const int py = origin_y + y;
+                    canvas.put(px, py,
+                               mix_rgb565(canvas.at(px, py), color, coverage));
+                }
+            }
+        }
+    }
+    plate_label(canvas, font, "Qualified for a new league!",
+                {172, 337, 295, 23});
+    const char next = static_cast<char>('A' + state.selected_course / 5U + 1U);
+    plate_label(canvas, font, std::string("Next league: League ") + next,
+                {218, 368, 204, 22});
+}
+
 }  // namespace
 
 int frontend_panel_width(FrontendScreen screen) noexcept {
@@ -803,11 +938,17 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
     case S::championship_garage:
         compose_garage(canvas, assets, state);
         break;
-    case S::race_results:  // Template 0x7C; table not reconstructed.
-        canvas.label(font, "Race results", {174, 62, 291, 24});
+    case S::race_results:
+        compose_race_results(canvas, assets, state);
         break;
-    case S::overall_rating:  // Template 0x87; table not reconstructed.
-        canvas.label(font, "Overall Rating", {174, 52, 291, 23});
+    case S::overall_rating:
+        compose_overall_rating(canvas, assets, state);
+        break;
+    case S::not_qualified:
+        compose_not_qualified(canvas, assets, state);
+        break;
+    case S::new_league:
+        compose_new_league(canvas, assets, state);
         break;
     case S::championship_pause: {  // Template 0x65.
         canvas.tint(render::pause_box);
