@@ -1,3 +1,4 @@
+#include "mcr/audio/original_volume.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 
 #include <cstdlib>
@@ -448,6 +449,39 @@ void test_options_preview_cancel_and_commit() {
     CHECK(state.pending_sound_volume == 64U);
 }
 
+// Original volume law, slider scale and release order (FRONTEND-AUDIO.md).
+void test_original_volume_and_focus_sound_rules() {
+    const auto near = [](float value, float expected) {
+        return value > expected * 0.999F && value < expected * 1.001F;
+    };
+    CHECK(near(mcr::audio::original_stream_gain(100U), 1.0F));
+    CHECK(near(mcr::audio::original_effect_gain(100U), 1.0F));
+    CHECK(near(mcr::audio::original_stream_gain(50U), 0.31441F));   // -10.05 dB
+    CHECK(near(mcr::audio::original_effect_gain(50U), 0.098061F));  // -20.17 dB
+    CHECK(near(mcr::audio::original_effect_gain(0U), 0.00001F));
+
+    // Offset 53 (x=60 on the panel) of the 170 px slider is value 24, not 25.
+    CHECK(mcr::app::frontend_volume_master(
+              mcr::app::frontend_volume_slider_value(53, 170)) == 24U);
+    CHECK(mcr::app::frontend_volume_slider_value(0, 170) == 0U);
+    CHECK(mcr::app::frontend_volume_slider_value(169, 170) == 255U);
+
+    FrontendNavigationState state;
+    (void)mcr::app::apply_frontend_action(state, FrontendAction::open_options);
+    mcr::app::release_frontend_volume_slider(state, std::uint8_t{61U});
+    CHECK(mcr::app::frontend_audible_volume(state) == 255U);
+    CHECK(state.pending_sound_volume == 61U);
+    mcr::app::release_frontend_volume_slider(state, std::uint8_t{209U});
+    CHECK(mcr::app::frontend_audible_volume(state) == 61U);
+    (void)mcr::app::apply_frontend_action(state, FrontendAction::options_done);
+    CHECK(mcr::app::frontend_audible_volume(state) == 209U);
+
+    // Returning to a control after the keyboard moved the focus sounds again.
+    CHECK(mcr::app::frontend_pointer_focus_sounds(false, false, false));
+    CHECK(!mcr::app::frontend_pointer_focus_sounds(true, false, false));
+    CHECK(!mcr::app::frontend_pointer_focus_sounds(false, true, true));
+}
+
 void test_driver_create_bind_and_first_run_recovery() {
     FrontendNavigationState state;
     (void)mcr::app::apply_frontend_action(state, FrontendAction::open_drivers);
@@ -651,6 +685,7 @@ int main() {
         CHECK(state.selected_course == 7U);
     }
     test_options_preview_cancel_and_commit();
+    test_original_volume_and_focus_sound_rules();
     test_driver_create_bind_and_first_run_recovery();
     test_vehicle_selection_bounds_and_default_mapping();
     test_menu_sound_rules();

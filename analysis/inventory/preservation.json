@@ -8010,32 +8010,32 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00036cb0",
    "entry_va": "0x00436cb0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Options volume slider release (apply previous value, sound 194), Done (save) and Cancel (restore).",
    "id": "fn_00436cb0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00436cb0",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00036d80",
    "entry_va": "0x00436d80",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Options volume slider release (apply previous value, sound 194), Done (save) and Cancel (restore).",
    "id": "fn_00436d80",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00436d80",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -9923,16 +9923,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000429e0",
    "entry_va": "0x004429e0",
    "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Volume table `trunc(1000*log2(i/255))` and 0..100 master; applied once to the video stream, twice to queued effects.",
    "id": "fn_004429e0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004429e0",
    "primary_category": "game_logic"
   },
@@ -10067,16 +10067,16 @@
    "primary_category": "platform_integration"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000435d0",
    "entry_va": "0x004435d0",
    "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Volume table `trunc(1000*log2(i/255))` and 0..100 master; applied once to the video stream, twice to queued effects.",
    "id": "fn_004435d0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004435d0",
    "primary_category": "game_logic"
   },

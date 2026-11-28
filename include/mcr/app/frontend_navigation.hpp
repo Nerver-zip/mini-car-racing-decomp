@@ -2,6 +2,7 @@
 
 #include "mcr/app/frontend_garage.hpp"
 
+#include <optional>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -300,6 +301,9 @@ struct FrontendNavigationState {
     bool pending_realistic_car_shadow{};
     std::uint8_t sound_volume{255U};
     std::uint8_t pending_sound_volume{255U};
+    // Level the Options screen is audible at; it trails the slider by one
+    // button release (FUN_00436df0).
+    std::uint8_t preview_sound_volume{255U};
     std::array<std::string, 8U> driver_names{{"Player"}};
     std::string edited_driver_name{"Player"};
     // Working copy edited by the configuration screens; confirmed copies live
@@ -354,5 +358,30 @@ struct FrontendTransitionResult {
 // Values are normalized to the UI's 0..255 internal range.
 [[nodiscard]] FrontendTransitionResult set_frontend_sound_volume(
     FrontendNavigationState& state, std::uint8_t volume) noexcept;
+
+// Button release on the Options volume slider: the level the slider held
+// becomes audible, and only then does the release point move the slider.
+void release_frontend_volume_slider(
+    FrontendNavigationState& state,
+    std::optional<std::uint8_t> release_volume) noexcept;
+
+// Slider value (internal 0..255) for a pointer offset inside the Options
+// volume slider. The original slider counts 0..100 and truncates.
+[[nodiscard]] std::uint8_t frontend_volume_slider_value(int relative_x,
+                                                        int width) noexcept;
+
+// Original 0..100 master for the internal 0..255 volume, and back.
+[[nodiscard]] unsigned frontend_volume_master(std::uint8_t volume) noexcept;
+
+// Level at which frontend sounds are currently played.
+[[nodiscard]] std::uint8_t frontend_audible_volume(
+    const FrontendNavigationState& state) noexcept;
+
+// Focus sound for pointer motion onto a control: it sounds when the control is
+// not the focused one. List rows do not take the focus, so moving between the
+// rows of a list is silent.
+[[nodiscard]] bool frontend_pointer_focus_sounds(bool target_focused,
+                                                 bool target_row,
+                                                 bool from_row) noexcept;
 
 }  // namespace mcr::app

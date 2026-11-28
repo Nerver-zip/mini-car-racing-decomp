@@ -212,6 +212,7 @@ FrontendTransitionResult apply_frontend_action(
             state.pending_car_graphics_quality = state.car_graphics_quality;
             state.pending_realistic_car_shadow = state.realistic_car_shadow;
             state.pending_sound_volume = state.sound_volume;
+            state.preview_sound_volume = state.sound_volume;
             state.screen = FrontendScreen::options;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -307,6 +308,7 @@ FrontendTransitionResult apply_frontend_action(
                                              ? static_cast<std::uint8_t>(
                                                    state.pending_sound_volume - 16U)
                                              : 0U;
+            state.preview_sound_volume = state.pending_sound_volume;
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
@@ -315,6 +317,7 @@ FrontendTransitionResult apply_frontend_action(
                                              ? static_cast<std::uint8_t>(
                                                    state.pending_sound_volume + 16U)
                                              : 255U;
+            state.preview_sound_volume = state.pending_sound_volume;
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
@@ -708,6 +711,7 @@ FrontendTransitionResult apply_frontend_action(
             state.pending_car_graphics_quality = state.car_graphics_quality;
             state.pending_realistic_car_shadow = state.realistic_car_shadow;
             state.pending_sound_volume = state.sound_volume;
+            state.preview_sound_volume = state.sound_volume;
             state.screen = FrontendScreen::championship_options_menu;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -832,6 +836,7 @@ FrontendTransitionResult apply_frontend_action(
                                              ? static_cast<std::uint8_t>(
                                                    state.pending_sound_volume - 16U)
                                              : 0U;
+            state.preview_sound_volume = state.pending_sound_volume;
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
@@ -840,6 +845,7 @@ FrontendTransitionResult apply_frontend_action(
                                              ? static_cast<std::uint8_t>(
                                                    state.pending_sound_volume + 16U)
                                              : 255U;
+            state.preview_sound_volume = state.pending_sound_volume;
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
@@ -1145,6 +1151,37 @@ FrontendTransitionResult set_frontend_sound_volume(
     }
     state.pending_sound_volume = volume;
     return result_for(from, state, FrontendTransitionStatus::selection_updated);
+}
+
+void release_frontend_volume_slider(
+    FrontendNavigationState& state,
+    std::optional<std::uint8_t> release_volume) noexcept {
+    state.preview_sound_volume = state.pending_sound_volume;
+    if (release_volume) (void)set_frontend_sound_volume(state, *release_volume);
+}
+
+std::uint8_t frontend_volume_slider_value(int relative_x, int width) noexcept {
+    const int travel = std::max(1, width - 48);
+    const int position = std::clamp(relative_x - 23, 0, travel);
+    const int master = position * 100 / travel;
+    return static_cast<std::uint8_t>((master * 255 + 50) / 100);
+}
+
+unsigned frontend_volume_master(std::uint8_t volume) noexcept {
+    return (unsigned{volume} * 100U + 127U) / 255U;
+}
+
+std::uint8_t frontend_audible_volume(
+    const FrontendNavigationState& state) noexcept {
+    return state.screen == FrontendScreen::options ||
+                   state.screen == FrontendScreen::championship_options_menu
+               ? state.preview_sound_volume
+               : state.sound_volume;
+}
+
+bool frontend_pointer_focus_sounds(bool target_focused, bool target_row,
+                                   bool from_row) noexcept {
+    return !target_focused && !(target_row && from_row);
 }
 
 }  // namespace mcr::app

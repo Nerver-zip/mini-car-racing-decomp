@@ -8,6 +8,7 @@
 #include "mcr/app/native_race_viewer.hpp"
 #include "mcr/app/native_vehicle_preview.hpp"
 #include "mcr/audio/audio_clip.hpp"
+#include "mcr/audio/original_volume.hpp"
 #include "mcr/formats/asphalt_duell_frontend_image.hpp"
 #include "mcr/formats/asphalt_duell_msd.hpp"
 #include "mcr/formats/asphalt_duell_msd_decoder.hpp"
@@ -1025,7 +1026,8 @@ enum class IntroPlaybackResult { completed, skipped, quit };
             (void)audio_backend.play(
                 audio_clips[chunk_index],
                 audio::AudioMixer::Parameters{
-                    static_cast<float>(volume) / 255.0F, 0.0F, 1.0F, 32, false});
+                    audio::original_stream_gain(frontend_volume_master(volume)),
+                    0.0F, 1.0F, 32, false});
         }
 
         for (const auto& frame : *frames) {
@@ -1370,10 +1372,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             if (audio_backend && audio_backend->available()) {
                 (void)audio_backend->play(
                     clip, audio::AudioMixer::Parameters{
-                              static_cast<float>((state.screen == FrontendScreen::options ||
-                                                  state.screen == FrontendScreen::championship_options_menu)
-                                  ? state.pending_sound_volume : state.sound_volume) /
-                                  255.0F,
+                              audio::original_effect_gain(frontend_volume_master(
+                                  frontend_audible_volume(state))),
                               0.0F, 1.0F, 8, false});
             }
         };
@@ -1389,18 +1389,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 }
                 return;
             }
-            if (control.action == FrontendAction::options_volume_set) {
-                if (pointer_x) {
-                    const float relative = std::clamp(
-                        (*pointer_x - control.bounds.x - 23.0F) /
-                            std::max(1.0F, control.bounds.w - 48.0F),
-                        0.0F, 1.0F);
-                    const auto volume = static_cast<std::uint8_t>(
-                        std::lround(relative * 255.0F));
-                    (void)set_frontend_sound_volume(state, volume);
-                }
-                return;
-            }
+            // The volume slider moves on drag and on release only.
+            if (control.action == FrontendAction::options_volume_set) return;
             if (control.action == FrontendAction::capture_driver_binding &&
                 control.binding_index && *control.binding_index <
                     state.driver_bindings.size()) {
@@ -1792,13 +1782,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                             return control.action == FrontendAction::options_volume_set;
                         });
                     if (slider != controls.end()) {
-                        const float relative = std::clamp(
-                            (event.motion.x - slider->bounds.x - 23.0F) /
-                                std::max(1.0F, slider->bounds.w - 48.0F),
-                            0.0F, 1.0F);
                         (void)set_frontend_sound_volume(
-                            state, static_cast<std::uint8_t>(
-                                std::lround(relative * 255.0F)));
+                            state, frontend_volume_slider_value(
+                                static_cast<int>(event.motion.x - slider->bounds.x),
+                                static_cast<int>(slider->bounds.w)));
                         redraw = true;
                     }
                 }
@@ -1822,8 +1809,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                                 state,
                                 controls[static_cast<std::size_t>(hovered)]);
                         if (!frontend_screen_is_silent(state.screen) &&
-                            hovered != static_cast<int>(i) &&
-                            !(row && from_row))
+                            frontend_pointer_focus_sounds(false, row, from_row))
                             play_sound(focus_sound);
                         if (!row) {
                             focused = static_cast<int>(i);
@@ -1872,7 +1858,24 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 }
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
                        event.button.button == SDL_BUTTON_LEFT) {
-                if (volume_dragging) play_sound(volume_sound);
+                if (volume_dragging) {
+                    (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
+                    std::optional<std::uint8_t> released;
+                    for (const auto& control : controls_for(state)) {
+                        const SDL_FPoint point{event.button.x, event.button.y};
+                        if (control.action == FrontendAction::options_volume_set &&
+                            SDL_PointInRectFloat(&point, &control.bounds))
+                            released = frontend_volume_slider_value(
+                                static_cast<int>(point.x - control.bounds.x),
+                                static_cast<int>(control.bounds.w));
+                    }
+                    // The new level sounds before the slider takes the
+                    // release point.
+                    state.preview_sound_volume = state.pending_sound_volume;
+                    play_sound(volume_sound);
+                    release_frontend_volume_slider(state, released);
+                    redraw = true;
+                }
                 volume_dragging = false;
                 dragged_slider.reset();
             }

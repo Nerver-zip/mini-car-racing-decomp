@@ -1,0 +1,469 @@
+#!/usr/bin/env python3
+"""Capture original and native frontend output to files and compare it.
+
+Original: the headless Wine runner against a private PipeWire server whose only
+sink is a null sink (no /dev/snd, no host sockets). Native: SDL's disk audio
+driver under xvfb-run. Nothing is played to or recorded from a host device.
+Raw audio stays under the ignored analysis/raw/qa-harness/fa/.
+
+    mcr_frontend_audio_compare.py original --volume 100
+    xvfb-run -a mcr_frontend_audio_compare.py native --volume 100
+    mcr_frontend_audio_compare.py analyze --volume 100 [--volume 50]
+"""
+import argparse
+import contextlib
+import hashlib
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import time
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "analysis/raw/qa-harness/fa"
+DAT = ROOT / "extracted/asphalt-duell/datfile.dat"
+INI = ROOT / "analysis/raw/wine-mcr03/drive_c/windows/AsphaltDuell.ini"
+DAT_SHA256 = "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
+RATE = 48000
+VOLUME_OFFSET = 0x0A  # 0..100, formats/ASPHALT-DUELL-PROFILE.md
+
+# (seconds after launch, action, label, argument); the same plan drives both.
+PLAN = [
+    (22, "click", "skip-intro", (320, 240)),
+    (30, "move", "hover-single", (82, 112)),
+    (34, "move", "hover-options", (82, 241)),
+    (38, "key", "key-down", "Down"),
+    (42, "click", "open-options", (82, 241)),
+    (48, "move", "hover-slider", (60, 316)),
+    (52, "click", "slider-left", (60, 316)),
+    (56, "move", "hover-done", (92, 393)),
+    (60, "move", "hover-slider-2", (60, 316)),
+    (64, "click", "slider-right", (130, 316)),
+    (68, "move", "hover-done-2", (92, 393)),
+]
+RUN_SECONDS = 78
+
+
+def law_gain(volume, applications):
+    """Amplitude of FUN_004429e0's table; volume is the 0..100 master.
+
+    table[i] = trunc(1000*log2(i/255)) hundredths of dB, table[0] = -10000.
+    """
+    index = volume * 255 // 100
+    if applications == 2:
+        index = index * volume // 100
+    hundredths = -10000 if index == 0 else math.trunc(1000 * math.log2(index / 255))
+    return 10 ** (hundredths / 2000)
+
+
+# ---- references ---------------------------------------------------------
+
+def resource(index):
+    with DAT.open("rb") as stream:
+        stream.seek(index * 8)
+        offset, size = struct.unpack("<II", stream.read(8))
+        stream.seek(offset)
+        return stream.read(size)
+
+
+def resample_sinc(samples, rate, taps=32):
+    """Band-limited reference: closer to Wine's DirectSound resampler."""
+    positions = np.arange(int(len(samples) * RATE / rate)) * rate / RATE
+    base = np.floor(positions).astype(int)
+    out = np.zeros((len(positions), samples.shape[1]))
+    for k in range(-taps + 1, taps + 1):
+        index = base + k
+        valid = (index >= 0) & (index < len(samples))
+        distance = positions - index
+        weight = np.sinc(distance) * (0.5 + 0.5 * np.cos(np.pi * distance / taps))
+        out[valid] += samples[index[valid]] * weight[valid, None]
+    return out
+
+
+def resample(samples, rate):
+    positions = np.arange(int(len(samples) * RATE / rate)) * rate / RATE
+    return np.stack([np.interp(positions, np.arange(len(samples)), samples[:, c])
+                     for c in range(samples.shape[1])], axis=1)
+
+
+def effect(index, method=resample):
+    mono = (np.frombuffer(resource(index), np.uint8).astype(float) - 128) / 128
+    return method(np.repeat(mono[:, None], 2, axis=1), 22050)
+
+
+def msd_audio(data):
+    """The audio payload of every MSD0 chunk (formats/ASPHALT-DUELL-MSD.md)."""
+    if data[:4] != b"MSD0":
+        raise ValueError("resource is not an MSD0 container")
+    position, chunks = 40, []
+    while True:
+        first, second = struct.unpack_from("<II", data, position)
+        position += 8
+        if first == 0 and second == 0:
+            return b"".join(chunks)
+        chunks.append(data[position:position + second])
+        position += second + first
+
+
+def intro():
+    pcm = np.frombuffer(msd_audio(resource(358)), "<i2").astype(float) / 32768
+    return resample(pcm.reshape(-1, 2), 22050)
+
+
+# ---- matching -----------------------------------------------------------
+
+def correlate(signal, template):
+    """Normalized correlation of mono template at every start in signal."""
+    n = len(template)
+    size = 1 << (len(signal) + n - 1).bit_length()
+    full = np.fft.irfft(np.fft.rfft(signal, size) *
+                        np.fft.rfft(template[::-1], size), size)
+    dot = full[n - 1:len(signal)]
+    squares = np.r_[0, np.cumsum(signal * signal)]
+    energy = np.maximum(squares[n:] - squares[:-n], 1e-12)
+    score = dot / np.sqrt(energy * np.dot(template, template))
+    score[energy < n * 1e-8] = 0
+    return score
+
+
+def stereo_gains(segment, template):
+    return [float(np.dot(segment[:, c], template[:, c]) /
+                  np.dot(template[:, c], template[:, c])) for c in range(2)]
+
+
+def find_effects(capture, templates, threshold=0.8, limit=40):
+    """Greedy matching pursuit; returns events and the residual capture."""
+    residual = capture.copy()
+    events = []
+    while len(events) < limit:
+        mono = residual.mean(axis=1)
+        best = None
+        for name, template in templates.items():
+            if len(template) > len(mono):
+                continue
+            score = correlate(mono, template.mean(axis=1))
+            start = int(np.argmax(score))
+            # Prefer the match that explains the most energy.
+            segment = mono[start:start + len(template)]
+            explained = float(score[start]) ** 2 * float(np.dot(segment, segment))
+            if score[start] >= threshold and (best is None or explained > best[0]):
+                best = (explained, name, start, float(score[start]))
+        if best is None:
+            break
+        _, name, start, score = best
+        template = templates[name]
+        segment = residual[start:start + len(template)]
+        gains = stereo_gains(segment, template)
+        if max(gains) < 0.003:
+            break
+        segment -= template * gains
+        events.append({"id": name, "time": start / RATE, "score": round(score, 4),
+                       "gain_left": round(gains[0], 4), "gain_right": round(gains[1], 4)})
+    return sorted(events, key=lambda e: e["time"]), residual
+
+
+def find_intro(capture, reference, window=RATE // 2):
+    """Locate the intro in the capture and measure it in half-second pieces."""
+    head = capture.mean(axis=1)
+    # Anchor on the loudest half second of the first six seconds of DAT 358.
+    mono = reference.mean(axis=1)
+    anchors = range(0, min(len(mono), 6 * RATE) - window, window)
+    anchor = max(anchors, key=lambda a: float(np.dot(mono[a:a + window], mono[a:a + window])))
+    score = correlate(head, mono[anchor:anchor + window])
+    start = int(np.argmax(score)) - anchor
+    pieces = []
+    previous = start
+    for offset in range(0, len(reference) - window, window):
+        low = previous + offset - RATE // 4
+        if low < 0 or low + window + RATE // 2 > len(capture):
+            continue
+        template = reference[offset:offset + window]
+        mono_template = template.mean(axis=1)
+        if np.sqrt(np.mean(mono_template ** 2)) < 0.01:
+            continue
+        local = correlate(capture[low:low + window + RATE // 2].mean(axis=1), mono_template)
+        best = int(np.argmax(local))
+        if local[best] < 0.9:
+            if pieces:
+                break  # skipped
+            continue
+        at = low + best
+        gains = stereo_gains(capture[at:at + window], template)
+        previous = at - offset
+        pieces.append({"offset": offset / RATE, "lag": (at - offset - start) / RATE,
+                       "score": float(local[best]), "gain_left": gains[0],
+                       "gain_right": gains[1]})
+    if not pieces:
+        raise RuntimeError("the intro was not found in the capture")
+    median = lambda key: round(float(np.median([p[key] for p in pieces])), 4)
+    return {"start": start / RATE, "heard_seconds": pieces[-1]["offset"] + 0.5,
+            "pieces": len(pieces), "score": median("score"),
+            "gain_left": median("gain_left"), "gain_right": median("gain_right"),
+            "lag_drift_seconds": round(pieces[-1]["lag"] - pieces[0]["lag"], 4)}
+
+
+def load_capture(path, sample_format="s16"):
+    if sample_format == "f32":  # SDL's disk driver keeps the stream's floats
+        data = np.fromfile(path, "<f4").astype(float)
+    else:
+        data = np.fromfile(path, "<i2").astype(float) / 32768
+    return data[:len(data) // 2 * 2].reshape(-1, 2)
+
+
+def analyze_capture(path, sample_format, method):
+    capture = load_capture(path, sample_format)
+    measured = find_intro(capture, intro())
+    # Effects are searched after the skip so intro material cannot match them.
+    begin = measured["start"] + measured["heard_seconds"]
+    events, _ = find_effects(capture[int(begin * RATE):].copy(),
+                             {str(i): effect(i, method) for i in (192, 193, 194)})
+    # Onsets are relative to the first effect, the menu's slide after the skip.
+    origin = events[0]["time"] if events else 0.0
+    for event in events:
+        event["onset"] = round(event.pop("time") - origin, 3)
+    return {"duration": round(len(capture) / RATE, 2), "intro": measured,
+            "events": events}
+
+
+def pair_events(original, native):
+    """Pair events in order; None when the heard sequences differ."""
+    if [e["id"] for e in original] != [e["id"] for e in native]:
+        return None
+    return [{"id": a["id"], "onset_original": a["onset"], "onset_native": b["onset"],
+             "gain_original": a["gain_left"], "gain_native": b["gain_left"],
+             "gain_ratio": round(b["gain_left"] / a["gain_left"], 4),
+             "pan_original": round(a["gain_right"] / a["gain_left"], 4),
+             "pan_native": round(b["gain_right"] / b["gain_left"], 4)}
+            for a, b in zip(original, native)]
+
+
+# ---- original -----------------------------------------------------------
+
+SERVER = r'''
+pipewire >"$R/pipewire.log" 2>&1 &
+pipewire-pulse >"$R/pulse.log" 2>&1 &
+wireplumber >"$R/wireplumber.log" 2>&1 &
+export PULSE_SERVER="unix:$R/pulse/native"
+for i in $(seq 50); do pactl info >/dev/null 2>&1 && break; sleep 0.2; done
+pactl load-module module-null-sink sink_name=mcr_null rate=48000 >/dev/null
+pactl set-default-sink mcr_null
+touch "$R/.mcr-private-null-sink"
+wait
+'''
+
+
+@contextlib.contextmanager
+def private_audio_server():
+    runtime = OUT / "rt"
+    shutil.rmtree(runtime, ignore_errors=True)
+    runtime.mkdir(parents=True, mode=0o700)
+    inside = "/tmp/audio-runtime"
+    server = subprocess.Popen([
+        "bwrap", "--die-with-parent", "--unshare-net", "--unshare-pid", "--unshare-ipc",
+        "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+        "--tmpfs", "/run/user", "--bind", str(runtime), inside, "--clearenv",
+        "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "HOME", "/tmp",
+        "--setenv", "R", inside, "--setenv", "XDG_RUNTIME_DIR", inside,
+        "--setenv", "PIPEWIRE_RUNTIME_DIR", inside,
+        "timeout", "600", "dbus-run-session", "--", "bash", "-c", SERVER])
+    try:
+        deadline = time.monotonic() + 20
+        while not (runtime / ".mcr-private-null-sink").exists():
+            if server.poll() is not None or time.monotonic() > deadline:
+                raise RuntimeError("private audio server did not start")
+            time.sleep(0.2)
+        yield runtime
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+@contextlib.contextmanager
+def recording(runtime, path):
+    env = {"PATH": "/usr/bin:/bin", "XDG_RUNTIME_DIR": str(runtime),
+           "PULSE_SERVER": f"unix:{runtime}/pulse/native", "HOME": str(runtime)}
+    recorder = subprocess.Popen(
+        ["parec", "--device=mcr_null.monitor", "--raw", f"--rate={RATE}",
+         "--format=s16le", "--channels=2", "--latency-msec=50", str(path)], env=env)
+    try:
+        yield env
+    finally:
+        recorder.terminate()
+        recorder.wait(timeout=10)
+
+
+def calibrate(runtime, directory):
+    """Unity check: a half-scale tone through the private sink."""
+    tone = (0.5 * 32767 * np.sin(2 * np.pi * 1000 * np.arange(RATE) / RATE)).astype("<i2")
+    source = directory / "tone.raw"
+    np.repeat(tone, 2).tofile(source)
+    target = directory / "tone-capture.raw"
+    with recording(runtime, target) as env:
+        time.sleep(0.5)
+        subprocess.run(["paplay", "--raw", f"--rate={RATE}", "--format=s16le",
+                        "--channels=2", str(source)], env=env, check=True, timeout=20)
+        time.sleep(0.5)
+    return float(np.abs(load_capture(target)).max() / 0.5)
+
+
+def profile_with_volume(source, volume):
+    data = bytearray(source)
+    data[VOLUME_OFFSET] = volume
+    return bytes(data)
+
+
+def run_original(volume, mount):
+    directory = OUT / f"original-{volume}"
+    shutil.rmtree(directory, ignore_errors=True)
+    directory.mkdir(parents=True)
+    config = directory / "config.txt"
+    config.write_text("MODE=interactive\nPAUSE_AT_START=0\nEXIT_ON_DONE=0\n"
+                      "FRONTEND_AUDIO_TRACE=1\nAUDIO_TRACE=1\n")
+    args = ["--qa-shim-config", str(config), "--qa-io-dir", str(directory / "io")]
+    for at, action, _, value in PLAN:
+        if action == "key":
+            args += ["--win32-key-hold-after", str(at), value, "150"]
+        else:
+            args += [f"--{action}-after", str(at), str(value[0]), str(value[1])]
+    saved = INI.read_bytes()
+    try:
+        INI.write_bytes(profile_with_volume(saved, volume))
+        with private_audio_server() as runtime:
+            unity = calibrate(runtime, directory)
+            env = {**os.environ, "MCR03_AUDIO_RUNTIME_DIR": str(runtime),
+                   "MCR03_GAME_LANGUAGE": "english", "MCR03_CAPTURE_SCREEN": "1",
+                   "MCR03_TIMEOUT_SECONDS": str(RUN_SECONDS),
+                   "MCR03_CAPTURE_DELAY_SECONDS": str(RUN_SECONDS - 4)}
+            with recording(runtime, directory / "capture.raw"):
+                launched = time.time_ns()
+                with (directory / "runner.log").open("wb") as log:
+                    subprocess.run(["bash", str(ROOT / "analysis/scripts/run-mcr03-wine.sh"),
+                                    *args, mount], env=env, stdout=log, stderr=log,
+                                   check=True, timeout=400)
+    finally:
+        INI.write_bytes(saved)
+    # Only intervals between inputs are used, so the common offset is free.
+    inputs = [{"label": label, "wall_ns": launched + at * 10 ** 9}
+              for at, _, label, _ in PLAN]
+    (directory / "meta.json").write_text(json.dumps(
+        {"inputs": inputs, "unity_gain": unity, "volume": volume}, indent=2))
+    print("captured", directory, "unity gain", round(unity, 4))
+
+
+# ---- native -------------------------------------------------------------
+
+def run_native(volume, executable):
+    spec = importlib.util.spec_from_file_location(
+        "mcr_frontend_smoke", ROOT / "analysis/scripts/mcr-native-frontend-smoke.py")
+    smoke = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(smoke)
+    directory = OUT / f"native-{volume}"
+    shutil.rmtree(directory, ignore_errors=True)
+    directory.mkdir(parents=True)
+    profile = directory / "profile.ini"
+    # The original's pinned profile, with only the volume byte changed.
+    profile.write_bytes(profile_with_volume(INI.read_bytes(), volume))
+    env = smoke.private_display_environment()
+    env.update({"SDL_AUDIODRIVER": "disk", "SDL_AUDIO_DRIVER": "disk",
+                "SDL_AUDIO_DISK_OUTPUT_FILE": str(directory / "capture.raw"),
+                "MCR_FRONTEND_SOUND_LOG": str(directory / "sounds.txt")})
+    inputs = []
+    began = time.monotonic()
+    with (directory / "process.log").open("wb") as log:
+        process = subprocess.Popen(
+            [str(executable), "--dat", str(DAT), "--font8",
+             str(ROOT / "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin"),
+             "--profile", str(profile)], cwd=ROOT, env=env, stdout=log, stderr=log)
+        try:
+            for at, action, label, value in PLAN:
+                # The native intro starts at once; the original needs ~8 s.
+                time.sleep(max(0, began + at - 8 - time.monotonic()))
+                if process.poll() is not None:
+                    raise RuntimeError("native frontend exited early")
+                inputs.append({"label": label, "wall_ns": time.time_ns()})
+                if action == "key":
+                    smoke.key(value, 320, 240, env)
+                else:
+                    smoke.send_input(smoke.CLICK_HELPER, str(value[0]), str(value[1]),
+                                     *(["--move-only"] if action == "move" else []),
+                                     environment=env)
+            time.sleep(4)
+        finally:
+            process.terminate()
+            process.wait(timeout=5)
+    (directory / "meta.json").write_text(json.dumps(
+        {"inputs": inputs, "volume": volume,
+         "executable_sha256": hashlib.sha256(executable.read_bytes()).hexdigest()},
+        indent=2))
+    print("captured", directory)
+
+
+# ---- report -------------------------------------------------------------
+
+def report(volumes):
+    with DAT.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != DAT_SHA256:
+            raise SystemExit("DAT SHA-256 mismatch")
+    result = {}
+    for volume in volumes:
+        sides = {}
+        for side in ("original", "native"):
+            directory = OUT / f"{side}-{volume}"
+            meta = json.loads((directory / "meta.json").read_text())
+            sides[side] = analyze_capture(
+                directory / "capture.raw", "f32" if side == "native" else "s16",
+                resample if side == "native" else resample_sinc)
+            sides[side]["unity_gain"] = meta.get("unity_gain")
+        sides["paired"] = pair_events(sides["original"]["events"],
+                                      sides["native"]["events"])
+        sides["intro_gain_ratio"] = round(
+            sides["native"]["intro"]["gain_left"] /
+            sides["original"]["intro"]["gain_left"], 4)
+        sides["law"] = {"intro": round(law_gain(volume, 1), 4),
+                        "effect": round(law_gain(volume, 2), 4)}
+        result[str(volume)] = sides
+    (OUT / "report.json").write_text(json.dumps(result, indent=2) + "\n")
+    for volume, sides in result.items():
+        print(f"== volume {volume}  law {sides['law']}  "
+              f"intro native/original {sides['intro_gain_ratio']}")
+        for side in ("original", "native"):
+            data = sides[side]
+            print(f"-- {side} unity={data['unity_gain']} intro={data['intro']}")
+            print("   heard:", " ".join(e["id"] for e in data["events"]))
+        if sides["paired"] is None:
+            print("-- heard sequences DIFFER")
+            continue
+        print("-- id  onset(orig, native)  gain(orig, native)  ratio  pan(orig, native)")
+        for e in sides["paired"]:
+            print(f"   {e['id']} {e['onset_original']:7.3f} {e['onset_native']:7.3f}  "
+                  f"{e['gain_original']:.4f} {e['gain_native']:.4f}  {e['gain_ratio']:.3f}  "
+                  f"{e['pan_original']:.3f} {e['pan_native']:.3f}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("original", "native", "analyze"))
+    parser.add_argument("--volume", type=int, action="append", choices=range(101),
+                        metavar="0..100")
+    parser.add_argument("--exe", type=Path, default=ROOT / "build/dev/mini-car-racing")
+    parser.add_argument("--mount", default="/mnt/asphalt")
+    args = parser.parse_args()
+    volumes = args.volume or [100]
+    if args.mode == "analyze":
+        report(volumes)
+    elif args.mode == "original":
+        for volume in volumes:
+            run_original(volume, args.mount)
+    else:
+        for volume in volumes:
+            run_native(volume, args.exe.resolve())
+
+
+if __name__ == "__main__":
+    main()

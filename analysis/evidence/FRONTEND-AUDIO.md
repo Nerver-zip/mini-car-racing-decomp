@@ -182,8 +182,8 @@ directly. The only exit confirmation seen came from the single-player screens.
 
 Not covered: message box `0xD2`, first-run driver flow, championship screens,
 modem and serial templates, and any re-appearance of a panel after a finished
-championship or network session. Audible output was not re-checked here; only
-queue requests were traced.
+championship or network session. Only queue requests were traced here; see
+"Audible output comparison" for recorded output.
 
 ### Runs
 
@@ -250,13 +250,13 @@ was restored afterwards.
 ## Native counterpart
 
 The native frontend has no menu music. It follows the per-interaction rules
-above through `frontend_panel_slides_in` and `frontend_screen_is_silent`: ID 193
-when a panel opens, ID 192 on a pointer move to another control and on key
-presses, ID 194 on releasing the volume slider, nothing on Yes/No boxes or on
-closing a panel. `SdlAudioBackend::suspend`/`resume` freeze race voices while
-the native pause box is open; the finish box leaves them running. The
-`frontend-menu-sounds` scenario checks the request sequence. Audible output was
-not recorded for comparison.
+above through `frontend_panel_slides_in`, `frontend_pointer_focus_sounds` and
+`frontend_screen_is_silent`: ID 193 when a panel opens, ID 192 on a pointer
+move to a control that is not focused and on key presses, ID 194 on releasing
+the volume slider, nothing on Yes/No boxes or on closing a panel.
+`SdlAudioBackend::suspend`/`resume` freeze race voices while the native pause
+box is open; the finish box leaves them running. Gains follow the volume law
+below (`include/mcr/audio/original_volume.hpp`).
 
 The same routine, `0x447390`, animates the panel: eleven steps `i = 0..10` at
 position `trunc(i * 0.1 * W)`, each darkening the strip `[previous, position)`
@@ -265,9 +265,100 @@ by `position - W` (`0x4296c0`) before a flip (**observed** in the
 instructions). The native `compose_frontend_slide_frame` follows it at an
 **inferred** 60 Hz.
 
+## Volume law and slider
+
+### Static (observed in the instructions)
+
+- `FUN_004429e0` fills a 256-entry table: `table[i] =
+  trunc(1000*log2(i/255))` for `i = 255..1` (`0x442a1d`..`0x442a69`, constants
+  `0x45c3f0` = 2, `0x45d810` = 0.1, `0x45d808` = 1/255, `0x45d800` = 100,
+  truncating conversion `0x451f30`) and `table[0] = -10000`. The master byte
+  starts at 100 (`0x442a7c`); `FUN_004435d0` rejects values above 100. Entries
+  are passed to `IDirectSoundBuffer::SetVolume` (hundredths of a decibel).
+- Video soundtrack: index `master*255/100`, applied once (`0x443b50`..`0x443b86`).
+- Queued effect: the request stores `master*255/100` (`0x443ea5`..`0x443ecc`)
+  and the channel applies `stored*master/100` (`0x4431fd`..`0x443252`), so the
+  master counts twice. At 50 this is -20.17 dB against -10.05 dB for the video.
+- Options slider `0x42f`: range 100, initial value the master (`0x436bf6`..
+  `0x436c0e`). On button release the dialog calls slot `+0x80` (`0x427920`,
+  `0x436df0`: read slider, set master, queue 194) before it moves the slider to
+  the release point (`0x42795b`, `0x427c80`, `0x4462d0`). `Done` sets and
+  saves the slider value (`0x436cb0`); `Cancel` restores the master it opened
+  with (`0x436d80`).
+
+## Audible output comparison
+
+Tool: `analysis/scripts/mcr_frontend_audio_compare.py`. Original: the headless
+runner with `MCR03_AUDIO_RUNTIME_DIR` (private PipeWire, null sink only, no
+`/dev/snd`), monitor recorded at 48 kHz; a half-scale tone through the same
+path returned gain 0.9999. Native: SDL `disk` audio driver under `xvfb-run`
+(32-bit float, 48 kHz). Both were given the same input plan with the profile
+volume byte at 100 and at 50. Gains are least-squares fits against DAT PCM
+(linear resampling for native, windowed sinc for Wine).
+
+### Observed
+
+| Measure | Volume 100 | Volume 50 |
+| --- | --- | --- |
+| Intro (DAT 358) gain, original / native | 1.0015 / 1.0000 | 0.3141 / 0.3144 |
+| 193 gain, original / native | 0.998 / 1.000 | 0.097 / 0.098 |
+| 194 gain, original / native | 0.999 / 1.000 | 0.097 / 0.098 |
+| 192 gain, original / native | 0.946 / 1.000 | 0.092 / 0.098 |
+| After the second slider click (194, 192) | 0.0079, 0.0075 / 0.0081 | same |
+
+- Both sides produced the same 12 effects in the same order:
+  `193 192 192 192 192 193 192 194 192 192 194 192`.
+- Right/left gain is 1.000 for every effect; the intro is within 1% on both
+  channels. Correlation was at least 0.998 for the intro, 193 and 194.
+- The first slider click (x=60) left the level unchanged; the second (x=130)
+  made value 24 audible, the position of the first click.
+- A click on a control gives 192 from the pointer motion, then 193: 230 ms
+  apart in the original, 192 ms native, both at volume 100.
+- Original queue-trace times and recorded onsets agree within 50 ms.
+- The intro stayed aligned with its start within 0 ms (original) and 51 ms
+  (native) over the 4.5 to 13 s heard.
+
+Before this change native used a linear `volume/255` gain (at 50: effects and
+intro 0.502, so effects were 14 dB too loud), moved the slider on button press
+with a 0..255 rounding scale, and stayed silent when the pointer returned to a
+control after the keyboard had moved the focus. All three are fixed, with
+`test_original_volume_and_focus_sound_rules`.
+
+### Inferred
+
+- 192 is 299 samples long and mostly high frequency; its lower gain and
+  correlation (0.959) in the original are attributed to Wine's resampler.
+- The 2 to 8% differences at 0.008 are near 16-bit quantization.
+- Truncation in the slider's 0..100 value rests on one point (24; rounding
+  would give 25, and the measured level excludes it).
+
+### Unverified
+
+- A real DirectSound device (resampling, mixing, latency).
+- Absolute input-to-sound latency and the delay between intro audio and video.
+  Onsets between separate inputs differ by up to 0.7 s from host scheduling
+  (1.7 s for the Win32 key helper) and are not a timing comparison.
+- Slider drag, keyboard slider steps, release outside the slider, and the
+  championship Options panel.
+- Race, positional and looping voices under the master volume; native race
+  audio was not changed here.
+
+Reproduce (about 10 minutes; needs `/mnt/asphalt` and numpy):
+
+```sh
+S=analysis/scripts/mcr_frontend_audio_compare.py
+python3 $S original --volume 100 --volume 50
+xvfb-run -a python3 $S native --volume 100 --volume 50
+python3 $S analyze --volume 100 --volume 50
+```
+
+Captures and `report.json` stay in `analysis/raw/qa-harness/fa/`. The runner
+was not modified; the dedicated prefix's `AsphaltDuell.ini` is restored after
+each run.
+
 ## Not established
 
-- Behaviour on a real DirectSound device, gain and mixing parity.
+- Behaviour on a real DirectSound device, and mixing of overlapping voices.
 - Audio of DAT 359 and of the 196/197 screens; multiplayer, championship and
   garage screens; the multiplayer pause template 101.
 - Runtime clicks on `Start again`, `Ok` and `Yes`.
