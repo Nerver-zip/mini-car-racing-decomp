@@ -51,6 +51,9 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
 - [Frontend multiplayer routes](FRONTEND-MULTIPLAYER-ROUTES.md): multiplayer
   entry, split screen, Versus and Fun-mode options, and unreached network
   dialogs.
+- [Frontend garage routes](FRONTEND-GARAGE-ROUTES.md): garage for all eight
+  cars, item prices and upgrade rules, selector previews, game-menu routes and
+  exit-box outcomes.
 - [Frontend audio](FRONTEND-AUDIO.md): background-music question, pause and
   finish box sounds, static call sites and private null-sink captures.
 - [Frontend preview timing](FRONTEND-PREVIEW-TIMING.md): vehicle rotation,

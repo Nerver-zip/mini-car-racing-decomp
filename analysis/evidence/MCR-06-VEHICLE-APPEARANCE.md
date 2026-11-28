@@ -5148,3 +5148,10 @@ The parity scenarios now pin these fitted angles
 0.06..0.14% of full-frame pixels (previously 0.9..1.6% with the angle
 uncontrolled), including a fit of row 1 at 34 degrees. The exit box over the
 selector remains uncontrolled.
+
+All eight rows were then compared against the `g7-tt-car*` and `g7-ch-car*`
+captures of the [garage routes note](FRONTEND-GARAGE-ROUTES.md), at angles
+fitted per capture (rows above the price plate, RGB565): 4.1..13.0% of car
+pixels differ in 15 captures; the Time Trial row 0 capture differs in 24.8%
+(cause unverified; its fitted angle may fall between two native steps). Geometry
+and livery agree visually in all 16.
