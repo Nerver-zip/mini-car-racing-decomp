@@ -40,10 +40,10 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | Original observed | 133/212 | 133/207 |
 | Original static only | 0/212 | 0/207 |
 | Original unobserved | 79/212 | 74/207 |
-| Native implemented | 79/212 | 79/207 |
-| Native partial | 28/212 | 28/207 |
-| Native absent | 105/212 | 100/207 |
-| Observed and implemented | 79/212 | 79/207 |
+| Native implemented | 109/212 | 109/207 |
+| Native partial | 18/212 | 18/207 |
+| Native absent | 85/212 | 80/207 |
+| Observed and implemented | 109/212 | 109/207 |
 
 ## Per template
 
@@ -56,8 +56,8 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0x6D` | Modem | 4 | 0/4 | 0/4 | 4/4 | 0/4 | 0/4 | 4/4 |
 | `0x71` | Serial port | 3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 | 3/3 |
 | `0x73` | Split screen | 9 | 7/9 | 0/9 | 2/9 | 5/9 | 0/9 | 4/9 |
-| `0x74` | Car upgrade / garage | 29 | 29/29 | 0/29 | 0/29 | 4/29 | 5/29 | 20/29 |
-| `0x78` | Car purchase / selector | 4 | 4/4 | 0/4 | 0/4 | 0/4 | 4/4 | 0/4 |
+| `0x74` | Car upgrade / garage | 29 | 29/29 | 0/29 | 0/29 | 27/29 | 2/29 | 0/29 |
+| `0x78` | Car purchase / selector | 4 | 4/4 | 0/4 | 0/4 | 4/4 | 0/4 | 0/4 |
 | `0x79` | Fun-mode options | 10 | 9/10 | 0/10 | 1/10 | 9/10 | 0/10 | 1/10 |
 | `0x7A` | Course select | 8 | 7/8 | 0/8 | 1/8 | 7/8 | 0/8 | 1/8 |
 | `0x7C` | Race results | 1 | 1/1 | 0/1 | 0/1 | 0/1 | 1/1 | 0/1 |
@@ -72,7 +72,7 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0x8F` | Race pause | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
 | `0x91` | Not qualified | 1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 | 1/1 |
 | `0x93` | New league | 1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 | 1/1 |
-| `0xC3` | Championship game menu | 7 | 6/7 | 0/7 | 1/7 | 2/7 | 4/7 | 1/7 |
+| `0xC3` | Championship game menu | 7 | 6/7 | 0/7 | 1/7 | 5/7 | 1/7 | 1/7 |
 | `0xC9` | Main menu | 6 | 6/6 | 0/6 | 0/6 | 6/6 | 0/6 | 0/6 |
 | `0xCB` | Empty template | 0 | - | - | - | - | - | - |
 | `0xCF` | Controls | 12 | 12/12 | 0/12 | 0/12 | 11/12 | 1/12 | 0/12 |

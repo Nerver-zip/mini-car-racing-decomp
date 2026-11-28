@@ -248,3 +248,24 @@ Ram-Booster and Jumpjet level ladders were not tested.
 - The single swap button of two-slot cars, Active armor purchase, Ram-Booster
   and Jumpjet ladders.
 - Hover text, pressed states, animation timing and sounds.
+
+## Native comparison
+
+The scenarios `frontend-parity-garage*` replay the click sequences of runs g2,
+g3, g4, g5, g6, g7 and g9 (g5 up to the selector box). In a replay of those
+sequences the garage money box and description line matched the originals
+except where the pointer covered the line (and `g7-ch-poor-ok`, which led to
+the blank-click rule below). Comparing frames also showed (observed from the
+captures, no routine traced):
+
+- Swap buttons are DAT 124 (16x20), every non-black pixel matching at (59,153)
+  and (59,217).
+- The Special slot has no level bar; the Extra slot has one.
+- The game menu keeps the opening button focused after the garage, a cancelled
+  selector, Options and Controls; the selector keeps `Cancel` focused after
+  `No`.
+- A Time Trial selector opened after a Championship shows the Micro.
+- The description line was blank after a click on empty garage space (the
+  clearing event is **inferred**).
+
+Remaining differences are item animation, the pointer and rotating previews.

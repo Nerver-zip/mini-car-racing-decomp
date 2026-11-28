@@ -47,6 +47,7 @@ struct FrontendComposeAssets {
     std::array<FrontendPixels, frontend_garage_item_count> garage_items;
     std::array<FrontendPixels, frontend_garage_level_count> garage_levels;
     FrontendPixels garage_slot;       // DAT 181, 68x52
+    FrontendPixels swap_icon;         // DAT 124, 16x20
     // 256x128 course landscape with its animated overlay already applied.
     FrontendPixels course_preview;
     // RGBA8 rotating vehicle model, drawn where alpha is set.

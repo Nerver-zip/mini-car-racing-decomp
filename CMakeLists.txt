@@ -11,6 +11,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(mcr_core STATIC
   src/app/frontend_navigation.cpp
+  src/app/frontend_garage.cpp
   src/app/frontend_profile.cpp
   src/audio/audio_clip.cpp
   src/audio/audio_mixer.cpp
@@ -353,6 +354,10 @@ if(MCR_BUILD_TESTS)
       tests/frontend_navigation_test.cpp)
     target_link_libraries(mcr_frontend_navigation_tests PRIVATE mcr_core)
     add_test(NAME frontend-navigation COMMAND mcr_frontend_navigation_tests)
+
+    add_executable(mcr_frontend_garage_tests tests/frontend_garage_test.cpp)
+    target_link_libraries(mcr_frontend_garage_tests PRIVATE mcr_core)
+    add_test(NAME frontend-garage COMMAND mcr_frontend_garage_tests)
 
     add_executable(mcr_frontend_skin_tests tests/frontend_skin_test.cpp)
     target_link_libraries(mcr_frontend_skin_tests PRIVATE mcr_core)

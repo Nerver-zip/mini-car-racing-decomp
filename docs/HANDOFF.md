@@ -54,7 +54,11 @@ geometry and livery; its placement and face lighting now follow the original; th
 choice for other players is unverified. The animated pointer (DAT 139) is drawn. Versus and
 Fun-mode options and their routes to the car selector and game menu are
 implemented for one local player; Start there shows the unsupported notice
-([routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md)). Network dialogs
+([routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md)). The car
+selector (eight cars, trade-in) and the garage follow the
+[garage routes](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md); the rules live
+in the SDL-free `frontend_garage` module. Item animation, the Ram-Booster and
+Jumpjet ladders and loadout persistence are open (FE-17). Network dialogs
 are blocked by the Wine DirectPlay environment; changing it needs owner
 approval. Next: the gap register's open rows (intro parity, car preview
 lighting and colour, qualification and new-league screens).
@@ -86,9 +90,9 @@ covers intro key-skip and the two-session Time Trial return path. A separate
 no-input run reaches Main after the complete intro. SDL's dummy device does
 not establish audible output or gain/timing parity.
 
-Latest required local validation passed: `dev` 69 tests and `core` 63, each
+Latest required local validation passed: `dev` 70 tests and `core` 64, each
 skipping only `native-race-projection-local-capture` because that private
-fixture is absent; 173 Python tests (2 skipped), the documentation check and the
+fixture is absent; 179 Python tests (2 skipped), the documentation check and the
 preservation audit check also pass.
 
 The English original intro was captured, and static analysis traces its

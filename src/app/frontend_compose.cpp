@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <string>
 
 namespace mcr::app {
@@ -472,16 +473,18 @@ void compose_vehicle_selector(Canvas& canvas,
     // Template 0x78.
     canvas.label(font, "Choose your car", {312, 27, 320, 22});
     canvas.label(font, driver_name(state), {466, 52, 158, 27});
+    // Time Trial shows no money; every championship or local-mode selector
+    // does (split-screen Championship rows are inferred).
+    const bool owned_car = state.screen == S::championship_car_selector;
     const bool championship =
-        state.screen == S::championship_car_selector ||
-        state.local_mode_session ||
-        (state.vehicle_purchase_return == S::championship_menu &&
-         !state.multiplayer_championship);
+        owned_car || state.vehicle_purchase_return == S::championship_menu;
     if (championship) {
+        const std::int32_t trade_in =
+            owned_car ? garage_trade_in_value(state.loadout) : 0;
         const std::array<std::pair<std::string_view, std::int32_t>, 3U> rows{{
-            {"Old car", state.championship_old_car_value},
+            {"Old car", trade_in},
             {"Money", state.championship_credits},
-            {"Total money", state.championship_total_money}}};
+            {"Total money", state.championship_credits + trade_in}}};
         constexpr std::array<int, 3U> label_y{120, 144, 166};
         constexpr std::array<int, 3U> value_y{120, 144, 168};
         for (std::size_t i = 0U; i < rows.size(); ++i) {
@@ -578,19 +581,30 @@ void garage_item(Canvas& canvas, const FrontendComposeAssets& assets,
 }
 
 void garage_slot(Canvas& canvas, const FrontendComposeAssets& assets, int x,
-                 int y, std::uint16_t bank, std::size_t level) {
+                 int y, std::uint16_t bank,
+                 std::optional<std::size_t> level) {
     canvas.blit(assets.garage_slot, 68, 52, x - 2, y - 2);
     canvas.fill({x, y, 64, 48}, black);
     if (bank != 0U) garage_item(canvas, assets, bank, x, y);
-    canvas.blit(assets.garage_levels[level], 65, 7, x, y + 50);
+    if (level)
+        canvas.blit(assets.garage_levels[std::min<std::size_t>(
+                        *level, frontend_garage_level_count - 1U)],
+                    65, 7, x, y + 50);
+}
+
+[[nodiscard]] std::uint16_t garage_bank(GarageCategory category,
+                                        std::size_t cell) noexcept {
+    return category == GarageCategory::weapons ? frontend_weapon_banks[cell]
+           : category == GarageCategory::defense
+               ? frontend_defense_banks[cell]
+               : frontend_special_banks[cell];
 }
 
 void compose_garage(Canvas& canvas, const FrontendComposeAssets& assets,
-                    const FrontendNavigationState& state,
-                    std::span<const FrontendWidget> widgets) {
+                    const FrontendNavigationState& state) {
     const auto& font = *assets.font;
-    const std::size_t model =
-        std::min<std::size_t>(state.selected_vehicle, 7U);
+    const auto& loadout = state.loadout;
+    const std::size_t model = std::min<std::size_t>(loadout.model, 7U);
     // Template 0x74. The player name is centred without shadow or bias.
     const auto name = driver_name(state);
     canvas.text(font, name,
@@ -600,49 +614,46 @@ void compose_garage(Canvas& canvas, const FrontendComposeAssets& assets,
 
     for (const auto& [x, y] : {std::pair{152, 82}, std::pair{428, 82},
                                std::pair{152, 263}, std::pair{428, 263}})
-        garage_slot(canvas, assets, x, y, frontend_tire_bank, 0U);
-    garage_slot(canvas, assets, 298, 73, frontend_armor_bank, 0U);
-    garage_slot(canvas, assets, 171, 169, frontend_motor_bank, 0U);
-    const std::size_t mounts = frontend_vehicle_front_mounts[model];
-    constexpr std::array<int, 3U> mount_y{106, 169, 234};
-    for (std::size_t i = 0U; i < mounts && i < mount_y.size(); ++i) {
-        const bool laser = i == 0U && state.garage_laser_installed;
-        garage_slot(canvas, assets, 81, mount_y[i],
-                    laser ? frontend_weapon_banks[0U] : std::uint16_t{0U},
-                    laser ? 1U : 0U);
-    }
-    // Rear and extra mounts as shown for the captured car; the special
-    // mount (template 0x466) was never visible and is not drawn.
-    garage_slot(canvas, assets, 498, 170, 0U, 0U);
-    garage_slot(canvas, assets, 334, 273, 0U, 0U);
+        garage_slot(canvas, assets, x, y, frontend_tire_bank, loadout.tires);
+    garage_slot(canvas, assets, 298, 73, frontend_armor_bank, loadout.armor);
+    garage_slot(canvas, assets, 171, 169, frontend_motor_bank, loadout.motor);
 
-    const auto category = static_cast<std::size_t>(state.garage_category);
-    const std::size_t count = category == 0U ? 9U : category == 1U ? 5U : 4U;
-    for (std::size_t i = 0U; i < 9U; ++i) {
+    // Item slots in GarageSlot order (templates 0x452..0x468).
+    constexpr std::array<std::pair<int, int>, 6U> positions{
+        {{81, 106}, {81, 169}, {81, 234}, {498, 170}, {260, 273}, {334, 273}}};
+    for (std::size_t i = 0U; i < positions.size(); ++i) {
+        const auto slot = static_cast<GarageSlot>(i);
+        if (!garage_has_slot(model, slot)) continue;
+        const auto category = slot == GarageSlot::back ? GarageCategory::defense
+                              : i >= 4U ? GarageCategory::special
+                                        : GarageCategory::weapons;
+        const auto item = garage_slot_item(loadout, slot);
+        std::optional<std::size_t> level;
+        if (slot != GarageSlot::special)
+            level = garage_slot_level(loadout, slot);
+        garage_slot(canvas, assets, positions[i].first, positions[i].second,
+                    item ? garage_bank(category, item->cell)
+                         : std::uint16_t{0U},
+                    level);
+    }
+    // Swap buttons (templates 0x44F and 0x450), DAT 124 keyed on black.
+    for (std::size_t i = 0U; i + 1U < frontend_vehicle_front_mounts[model]; ++i)
+        canvas.blit_keyed(assets.swap_icon, 16, 20, 59,
+                          153 + 64 * static_cast<int>(i));
+
+    const auto category = state.garage_category;
+    const std::size_t count = garage_item_count(category);
+    for (std::size_t i = 0U; i < garage_list_cells; ++i) {
         const int x = 22 + 66 * static_cast<int>(i);
         canvas.fill({x, 378, 64, 48}, black);
         if (i >= count) continue;
-        const std::uint16_t bank =
-            category == 0U   ? frontend_weapon_banks[i]
-            : category == 1U ? frontend_defense_banks[i]
-                             : frontend_special_banks[i];
-        const std::size_t id = category == 0U ? frontend_weapon_order[i] : i;
-        garage_item(canvas, assets, bank, x, 378);
-        if (frontend_vehicle_equipment[model][category][id] != '1')
+        garage_item(canvas, assets, garage_bank(category, i), x, 378);
+        if (!garage_item_available(model, category, i))
             canvas.darken({x, 378, 64, 48}, 1U, 2U, 2U);
     }
 
-    // Only the two captured descriptions are shown.
-    std::string_view description;
-    for (const auto& widget : widgets) {
-        if (!widget.focused) continue;
-        if (widget.label == "Laser")
-            description = "Laser, cheap weapon with big hit zone! (750 Credits)";
-        else if (widget.label == "Tire")
-            description = "Upgrade tires! (2500 Credits)";
-    }
-    if (!description.empty())
-        canvas.label(small(assets), description, {15, 448, 538, 19});
+    if (const auto text = garage_line_text(state.garage_line); !text.empty())
+        canvas.label(small(assets), text, {15, 448, 538, 19});
 }
 
 }  // namespace
@@ -760,7 +771,7 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
         compose_championship_menu(canvas, assets, state);
         break;
     case S::championship_garage:
-        compose_garage(canvas, assets, state, widgets);
+        compose_garage(canvas, assets, state);
         break;
     case S::race_results:  // Template 0x7C; table not reconstructed.
         canvas.label(font, "Race results", {174, 62, 291, 24});
@@ -806,6 +817,7 @@ void compose_frontend_modal(render::FrontendCanvas& canvas,
                                  ok_focused);
         break;
     case S::championship_garage:
+    case S::championship_car_selector:
         render::draw_message_box(canvas, assets.widgets, font,
                                  "Not enough money!", ok_focused);
         break;

@@ -295,10 +295,6 @@ load_main_menu_image(const std::filesystem::path& path) {
             buy_enabled);
         add("Cancel", 505, 421, 112, 23, cancel);
     };
-    const bool affordable =
-        state.championship_credits >=
-        frontend_vehicle_prices[std::min<std::size_t>(state.selected_vehicle,
-                                                      7U)];
     if (state.screen == S::main_menu) {
         add("Single Player", 7, 100, 150, 25, A::open_single_player);
         add("Multiplayer", 7, 143, 150, 25, A::open_multiplayer);
@@ -324,7 +320,13 @@ load_main_menu_image(const std::filesystem::path& path) {
         // the money (15000 with 11500).
         add_vehicle_selector(true, A::cancel_vehicle_selector);
     } else if (state.screen == S::championship_car_selector) {
-        add_vehicle_selector(affordable, A::close_championship_car_selector);
+        if (state.funds_dialog_open) {
+            add_rect("Ok", render::message_box_ok, A::dismiss_funds_dialog);
+        } else {
+            add_vehicle_selector(
+                state.selected_vehicle != state.loadout.model,
+                A::close_championship_car_selector);
+        }
     } else if (state.screen == S::championship_options) {
         add("Easy", 257, 180, 126, 21, A::unresolved_control, K::radio, true,
             A::select_championship_easy);
@@ -442,19 +444,47 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("Controls", 453, 430, 112, 24, A::open_driver_configuration);
         add("Quit", 577, 430, 57, 31, A::quit_championship, K::special_small);
     } else if (state.screen == S::championship_garage) {
-        if (state.garage_funds_dialog_open) {
-            add_rect("Ok", render::message_box_ok,
-                     A::garage_dismiss_funds_dialog);
+        if (state.funds_dialog_open) {
+            add_rect("Ok", render::message_box_ok, A::dismiss_funds_dialog);
         } else {
             // Template 0x74.
-            add("Tire", 152, 82, 64, 48, A::garage_select_tire, K::hidden);
-            if (state.garage_laser_installed) {
-                add("Laser", 81, 106, 64, 48, A::garage_select_installed_laser,
+            const auto garage_action = [](A first, std::size_t index) {
+                return static_cast<A>(static_cast<int>(first) +
+                                      static_cast<int>(index));
+            };
+            struct Part {
+                int x, y;
+                GarageSlot slot;
+            };
+            constexpr std::array<Part, 12U> parts{{
+                {81, 106, GarageSlot::front1},
+                {81, 169, GarageSlot::front2},
+                {81, 234, GarageSlot::front3},
+                {498, 170, GarageSlot::back},
+                {260, 273, GarageSlot::special},
+                {334, 273, GarageSlot::extra},
+                {171, 169, GarageSlot::motor},
+                {298, 73, GarageSlot::armor},
+                {152, 82, GarageSlot::tires},
+                {428, 82, GarageSlot::tires},
+                {428, 263, GarageSlot::tires},
+                {152, 263, GarageSlot::tires}}};
+            for (const auto& part : parts) {
+                if (!garage_has_slot(state.loadout.model, part.slot)) continue;
+                add("", part.x, part.y, 64, 48,
+                    garage_action(A::garage_slot_front_1,
+                                  static_cast<std::size_t>(part.slot)),
                     K::hidden);
             }
-            if (state.garage_category == GarageCategory::weapons) {
-                add("Laser", 22, 378, 64, 48, A::garage_select_laser,
-                    K::hidden);
+            for (std::size_t i = 0U;
+                 i + 1U < frontend_vehicle_front_mounts.at(state.loadout.model);
+                 ++i) {
+                add("", 59, 153 + 64 * static_cast<int>(i), 18, 22,
+                    garage_action(A::garage_swap_1, i), K::hidden);
+            }
+            for (std::size_t i = 0U; i < garage_list_cells; ++i) {
+                add("", 22 + 66 * static_cast<int>(i), 378, 64, 48,
+                    garage_action(A::garage_list_cell_1, i), K::hidden);
             }
             add("Buy", 10, 327, 57, 31, A::garage_begin_buy, K::special_small);
             add("Sell", 75, 327, 57, 31, A::garage_begin_sell,
@@ -520,13 +550,15 @@ load_main_menu_image(const std::filesystem::path& path) {
     case S::first_run_driver_prompt:
         wanted = A::confirm_first_run_driver_prompt;
         break;
-    case S::vehicle_selector:
-    case S::championship_car_selector: wanted = A::buy_selected_vehicle; break;
+    case S::vehicle_selector: wanted = A::buy_selected_vehicle; break;
+    case S::championship_car_selector:
+        wanted = state.funds_dialog_open ? A::dismiss_funds_dialog
+                                         : A::buy_selected_vehicle;
+        break;
     case S::championship_menu: wanted = A::start_championship; break;
     case S::championship_garage:
-        wanted = state.garage_funds_dialog_open
-                     ? A::garage_dismiss_funds_dialog
-                     : A::close_garage;
+        wanted = state.funds_dialog_open ? A::dismiss_funds_dialog
+                                         : A::close_garage;
         break;
     default: break;
     }
@@ -553,8 +585,9 @@ load_main_menu_image(const std::filesystem::path& path) {
     case FrontendScreen::unsupported_mode_notice:
         return true;
     default:
-        return state.screen == FrontendScreen::championship_garage &&
-               state.garage_funds_dialog_open;
+        return (state.screen == FrontendScreen::championship_garage ||
+                state.screen == FrontendScreen::championship_car_selector) &&
+               state.funds_dialog_open;
     }
 }
 
@@ -577,7 +610,7 @@ load_main_menu_image(const std::filesystem::path& path) {
         under.screen = FrontendScreen::championship_menu;
         break;
     default:
-        under.garage_funds_dialog_open = false;
+        under.funds_dialog_open = false;
         break;
     }
     return under;
@@ -612,9 +645,9 @@ load_main_menu_image(const std::filesystem::path& path) {
     case FrontendScreen::championship_car_selector:
         return 9U;
     case FrontendScreen::championship_garage:
-        return state.selected_vehicle == 0U || state.selected_vehicle > 7U
+        return state.loadout.model == 0U || state.loadout.model > 7U
                    ? 10U
-                   : 11U + state.selected_vehicle;
+                   : 11U + state.loadout.model;
     case FrontendScreen::overall_rating: return 11U;
     default:
         return 3U;  // Remaining screens have not been matched to a resource.
@@ -699,7 +732,7 @@ load_main_menu_image(const std::filesystem::path& path) {
     if (state.screen == FrontendScreen::championship_garage) {
         // Buy is shown pressed unless the Sell mode is active.
         if (action == FrontendAction::garage_begin_buy)
-            return state.garage_transaction_mode != GarageTransactionMode::sell;
+            return state.garage_transaction_mode == GarageTransactionMode::buy;
         if (action == FrontendAction::garage_begin_sell)
             return state.garage_transaction_mode == GarageTransactionMode::sell;
         return (state.garage_category == GarageCategory::weapons &&
@@ -796,7 +829,8 @@ load_main_menu_image(const std::filesystem::path& path) {
 struct FrontendArt {
     std::vector<std::uint16_t> button, button_focused, list_frame, window,
         text_field, slider_track, slider_thumb, checkbox, combo_arrow, special,
-        special_selected, tab, tab_selected, car_texture, garage_slot;
+        special_selected, tab, tab_selected, car_texture, garage_slot,
+        swap_icon;
     std::vector<std::vector<std::uint16_t>> equipment_icons, garage_items,
         garage_levels;
 
@@ -816,6 +850,7 @@ struct FrontendArt {
           tab_selected(load_art(dat, 123U, 112U, 23U)),
           car_texture(load_art(dat, 133U, 62U, 44U)),
           garage_slot(load_art(dat, 181U, 68U, 52U)),
+          swap_icon(load_art(dat, 124U, 16U, 20U)),
           garage_levels(load_bank_art(dat, 180U, frontend_garage_level_count,
                                       65U, 7U)) {
         for (const auto& [id, count] :
@@ -847,6 +882,7 @@ struct FrontendArt {
         result.tab_selected = tab_selected;
         result.car_texture = car_texture;
         result.garage_slot = garage_slot;
+        result.swap_icon = swap_icon;
         for (std::size_t i = 0U; i < equipment_icons.size(); ++i) {
             result.equipment_icons.at(i) = equipment_icons[i];
         }
@@ -1285,6 +1321,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         bool quit_process = false;
         int focused = -1;
         int underlying_focus = -1;
+        // Game-menu button that opened the current child screen; the original
+        // keeps it focused on return.
+        std::optional<FrontendAction> menu_focus;
         // Control under the last pointer movement; it keeps the focus when the
         // pointer leaves, so returning to it is silent.
         int hovered = -1;
@@ -1368,6 +1407,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 state.binding_capture_index = static_cast<std::uint8_t>(
                     *control.binding_index);
             }
+            if (state.screen == FrontendScreen::championship_menu)
+                menu_focus = control.action;
             FrontendTransitionResult transition;
             if (control.selection_action) {
                 transition = apply_frontend_action(state,
@@ -1377,13 +1418,19 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 launch_race = transition.effect == FrontendEffect::launch_time_trial;
                 quit_process = transition.effect == FrontendEffect::quit_application;
             }
+            // After a purchase the menu opens with its default focus.
+            if (control.action == FrontendAction::buy_selected_vehicle &&
+                transition.to == FrontendScreen::championship_menu)
+                menu_focus.reset();
             // Keep focus on the same control when the list of controls
-            // changes under it (garage categories).
+            // changes under it (garage). The four tires share an action.
             if (state.screen == FrontendScreen::championship_garage &&
-                !state.garage_funds_dialog_open) {
+                !state.funds_dialog_open) {
                 const auto updated = controls_for(state);
                 for (std::size_t i = 0U; i < updated.size(); ++i) {
-                    if (updated[i].action == control.action) {
+                    if (updated[i].action == control.action &&
+                        updated[i].bounds.x == control.bounds.x &&
+                        updated[i].bounds.y == control.bounds.y) {
                         focused = static_cast<int>(i);
                         break;
                     }
@@ -1429,10 +1476,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                                in_capture ? capture : std::nullopt);
             };
         auto draw = [&] {
-            const std::pair view{state.screen,
-                                 state.screen ==
-                                         FrontendScreen::championship_garage &&
-                                     state.garage_funds_dialog_open};
+            const std::pair view{state.screen, state.funds_dialog_open};
             if (last_view != view) {
                 const bool was_modal =
                     last_view && (last_view->second ||
@@ -1440,7 +1484,29 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                                       FrontendScreen::driver_delete_confirmation);
                 // A box keeps the focus of the screen it was opened over.
                 if (is_modal(state) && !was_modal) underlying_focus = focused;
-                focused = default_focus(state, controls_for(state));
+                const auto controls = controls_for(state);
+                focused = default_focus(state, controls);
+                // Closing "Not enough money!", or "No" over the car selector,
+                // restores the earlier focus.
+                if (last_view &&
+                    ((last_view->second && !state.funds_dialog_open &&
+                      last_view->first == state.screen) ||
+                     (last_view->first == FrontendScreen::exit_confirmation &&
+                      state.screen == FrontendScreen::vehicle_selector)))
+                    focused = underlying_focus;
+                if (state.screen == FrontendScreen::championship_menu &&
+                    last_view && menu_focus &&
+                    (last_view->first == FrontendScreen::championship_garage ||
+                     last_view->first ==
+                         FrontendScreen::championship_car_selector ||
+                     last_view->first ==
+                         FrontendScreen::championship_options_menu ||
+                     last_view->first == FrontendScreen::driver_configuration)) {
+                    for (std::size_t i = 0U; i < controls.size(); ++i) {
+                        if (controls[i].action == *menu_focus)
+                            focused = static_cast<int>(i);
+                    }
+                }
                 if (!last_view || last_view->first != state.screen) {
                     preview_epoch = std::chrono::steady_clock::now();
                 }
@@ -1789,6 +1855,20 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     activate_control(control, event.button.x);
                     redraw = true;
                     break;
+                }
+                // A click on an empty part of the garage left the line blank
+                // in the original (inferred: hover text was not examined).
+                if (state.screen == FrontendScreen::championship_garage &&
+                    !state.funds_dialog_open &&
+                    std::none_of(controls.begin(), controls.end(),
+                                 [&event](const UiControl& control) {
+                                     const SDL_FPoint point{event.button.x,
+                                                            event.button.y};
+                                     return SDL_PointInRectFloat(
+                                         &point, &control.bounds);
+                                 })) {
+                    state.garage_line = {};
+                    redraw = true;
                 }
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
                        event.button.button == SDL_BUTTON_LEFT) {

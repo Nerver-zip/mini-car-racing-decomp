@@ -480,7 +480,7 @@ stateDiagram-v2
     SplitScreen --> FunModeOptions: Ok, Fun-Modes selected (English observed)
     SplitScreen --> SplitScreenExitPrompt: Cancel (English observed)
     SplitScreenExitPrompt --> SplitScreen: No (English observed)
-    SplitScreenExitPrompt --> SplitScreenExitYesUnknown: Yes
+    SplitScreenExitPrompt --> MainMenu: Yes (English observed)
 
     VersusOptions --> VersusOptions: Easy, Hard, Laps, Computer, Money (English observed)
     VersusOptions --> OptionsExitPrompt: Cancel (English observed)
@@ -491,16 +491,22 @@ stateDiagram-v2
     OptionsExitPrompt --> MainMenu: Yes (English observed from both)
     VersusOptions --> LocalModeCarSelector: Ok (English observed)
     FunModeOptions --> LocalModeCarSelector: Ok (English observed)
-    LocalModeCarSelector --> LocalModeCarSelectorOtherUnknown: arrows or Cancel
-    LocalModeCarSelector --> LocalModeGameMenu: Buy car (English observed)
+    LocalModeCarSelector --> LocalModeCarSelector: arrows wrap over eight cars (Versus observed)
+    LocalModeCarSelector --> LocalModeSelectorExitPrompt: Cancel (Versus observed)
+    LocalModeSelectorExitPrompt --> LocalModeCarSelector: No, shown car kept (Versus observed)
+    LocalModeSelectorExitPrompt --> MainMenu: Yes (Time Trial and Championship observed)
+    LocalModeCarSelector --> LocalModeGameMenu: Buy an affordable car (English observed)
     LocalModeGameMenu --> LocalModeCarSelector: Start, first of two players, opens player 2 selector (Versus observed)
     LocalModeGameMenu --> LocalModeRaceUnknown: Start, only or last player
+    LocalModeGameMenu --> ChampionshipGarage: Upgrade (Versus observed)
+    LocalModeGameMenu --> ChampionshipMenuCarSelector: Select car (Versus observed)
+    LocalModeGameMenu --> LocalModeDriverConfiguration: Controls (Versus observed)
+    LocalModeDriverConfiguration --> LocalModeGameMenu: Cancel or Ok, no binding changed
     LocalModeGameMenu --> LocalModeGameOptions: Options (English observed)
+    LocalModeGameOptions --> LocalModeGameMenu: Done! or Cancel (Versus observed)
     LocalModeGameMenu --> LocalModeExitPrompt: Quit (English observed)
     LocalModeExitPrompt --> LocalModeGameMenu: No (English observed)
-    LocalModeExitPrompt --> LocalModeExitYesUnknown: Yes
-    LocalModeGameMenu --> LocalModeMenuOtherUnknown: Upgrade, Select car, Controls
-    LocalModeGameOptions --> LocalModeGameOptionsUnknown: any control
+    LocalModeExitPrompt --> MainMenu: Yes (Versus observed)
 
     ChampionshipOptions --> MultiplayerVehicleSelector: Ok, Medium selected (English route observed in Multiplayer path)
     ChampionshipOptions --> EasyChampionshipUnknown: Ok, Easy selected in Multiplayer context
@@ -517,22 +523,24 @@ stateDiagram-v2
     ChampionshipMenu --> ChampionshipGameOptions: Options (English route observed)
     ChampionshipMenu --> DriverConfiguration: Controls; opens Configuration for Player (English route observed)
     DriverConfiguration --> ChampionshipMenu: Cancel from game-menu Controls (English route observed)
-    DriverConfiguration --> ChampionshipControlsOkUnknown: Ok from game-menu Controls
 
-    ChampionshipMenuCarSelector --> ChampionshipMenuCarSelectorNavigationUnknown: vehicle arrows
-    ChampionshipMenuCarSelector --> ChampionshipMenuCarSelectorBuyUnknown: Buy car; disabled with 1500 money and 10000 price
-    ChampionshipMenuCarSelector --> ChampionshipMenu: Cancel (English route observed)
+    DriverConfiguration --> ChampionshipMenu: Ok from game-menu Controls (observed, no binding changed)
 
-    ChampionshipGarage --> ChampionshipGarage: Weapons, Defense, or Special tab (all three observed)
-    ChampionshipGarage --> GarageSlotUnknown: select other component slots
-    ChampionshipGarage --> GarageFundsDialog: select tire slot, 2500-credit upgrade with 1700 dollars (English route observed)
-    GarageFundsDialog --> ChampionshipGarage: Ok (English return observed)
-    ChampionshipGarage --> ChampionshipGarage: click Buy (no visible panel change)
-    ChampionshipGarage --> ChampionshipGarage: select first Weapons item after Buy, install Laser for 750 credits (English route observed)
-    ChampionshipGarage --> ChampionshipGarage: click Sell (no visible panel change before slot selection)
-    ChampionshipGarage --> ChampionshipGarage: after Sell, select installed Laser slot, remove it and refund 375 credits (English route observed)
-    ChampionshipGarage --> GarageOtherSellUnknown: sell other installed components
-    ChampionshipGarage --> ChampionshipMenu: Ok (English route observed)
+    ChampionshipMenuCarSelector --> ChampionshipMenuCarSelector: arrows, owned car shown first with Buy car dimmed
+    ChampionshipMenuCarSelector --> SelectorFundsDialog: Buy a car above Total money
+    SelectorFundsDialog --> ChampionshipMenuCarSelector: Ok
+    ChampionshipMenuCarSelector --> ChampionshipMenu: Buy another car; its garage is empty
+    ChampionshipMenuCarSelector --> ChampionshipMenu: Cancel, no exit box
+
+    ChampionshipGarage --> ChampionshipGarage: Weapons, Defense, or Special tab
+    ChampionshipGarage --> ChampionshipGarage: list cell installs or raises an item, or shows its text
+    ChampionshipGarage --> ChampionshipGarage: Buy mode, motor, armor, tire or filled slot gains a level
+    ChampionshipGarage --> ChampionshipGarage: Sell mode, filled slot loses a level for half its price
+    ChampionshipGarage --> ChampionshipGarage: swap buttons exchange front slots
+    ChampionshipGarage --> GarageFundsDialog: unaffordable item or upgrade
+    GarageFundsDialog --> ChampionshipGarage: Ok
+    ChampionshipGarage --> GarageUntestedUnknown: Ram-Booster or Jumpjet upgrade, Active armor purchase
+    ChampionshipGarage --> ChampionshipMenu: Ok
 
     ChampionshipGameOptions --> ChampionshipGameOptions: adjust Car Graphics, Realistic car shadow, or Sound-Volume
     ChampionshipGameOptions --> ChampionshipMenu: Cancel (English route observed)
@@ -554,16 +562,14 @@ Versus, Fun-Mode, network-selection and two-player routes, their edge table
 and the unreached network dialogs are recorded in
 [multiplayer routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md).
 
-Native notes: `versus_options` and `fun_options` follow the edges above, and
-both exit boxes (split screen and options) lead to Main on Yes; for split screen
-that destination is a native choice, not an observation. Only one local player
-is modelled, so there is no second-player selector or second car turn, and
-Computer defaults to 7. The network combo is drawn but is not a control, so the
-TCP/IP no-op is not reproduced. In the car selector after these screens only
-Buy of the Micro works; arrows and Cancel stay unresolved. In the game menu
-Options and Quit work, Upgrade, Select car and Controls stay unresolved, and
-Start shows the existing unsupported notice (its text still says
-"Championship"). No Versus or Fun race exists. Keyboard slider input is not
+Native notes: `versus_options` and `fun_options` follow the edges above. Only
+one local player is modelled, so there is no second-player selector or second
+car turn, and Computer defaults to 7. The network combo is drawn but is not a
+control, so the TCP/IP no-op is not reproduced. The car selector, garage,
+Select car, Controls, Options and Quit work in every local-mode session; the
+Fun and split-screen Championship cases are inferred from the Versus and single
+player observations. Start shows the existing unsupported notice (its text still
+says "Championship"). No Versus or Fun race exists. Keyboard slider input is not
 implemented, and the sliders add no release sound.
 
 The sampled Multiplayer panel has four local-player selectors, `Network
@@ -584,25 +590,13 @@ change and restart persistence remain unverified. The results table showed
 Player in 8th place. The immediate interval after Cancel race remains
 unsampled, so a transient confirmation is not ruled out.
 
-`Upgrade` opens a garage with Player, `1700 $`, component slots, `Buy`,
-`Sell`, `Weapons`, `Defense`, `Special`, and `Ok`. The three tabs display
-different item strips. `Ok` returns to `Gamemenü`. Other slot destinations and
-transaction effects remain unresolved. Clicking the tire slot attempts an
-upgrade labelled `Upgrade tires! (2500 Credits)`; with `1700 $`, it opens
-`Not enough money!`. `Ok` dismisses that dialog back to the garage. Clicking
-`Buy` with the dialog closed produced no visible screen change; selecting the
-first Weapons item afterward installed the Laser, labelled `Laser, cheap
-weapon with big hit zone! (750 Credits)`, and changed credits from `1700 $` to
-`950 $`. Clicking `Sell` produced no immediate visible change. Selecting the
-installed Laser slot then removed it and changed credits from `950 $` to
-`1325 $`. Other garage sale routes remain open. In `Gamemenü`, `Controls`
-opens `Configuration for Player`; its Cancel returns to `Gamemenü`. `Select
-car` opens `Choose your car` with Old car 0, 1500 money, and the 10000 car
-selected; its Buy car control is disabled, and Cancel returns to `Gamemenü`.
-The chooser's arrow and purchase routes, Controls `Ok` and binding edits,
-game-menu option effects, other Championship difficulties, and Versus/Fun
-races remain unresolved. The Championship result and rating panels were
-observed after cancellation; normal Championship completion was not.
+Garage, car-selector and game-menu behaviour (all eight cars, items, prices,
+level ladders, sales, swaps, money boxes and the local-mode routes) is recorded
+in the [garage routes note](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md); the
+native frontend implements those edges. `Controls` was left without changing a
+binding. Versus/Fun races, network dialogs and normal Championship completion
+remain unresolved. The Championship result and rating panels were observed after
+cancellation only.
 
 ## Route coverage rules
 

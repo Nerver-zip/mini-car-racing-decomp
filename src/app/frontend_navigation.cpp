@@ -1,5 +1,7 @@
 #include "mcr/app/frontend_navigation.hpp"
 
+#include "mcr/app/frontend_vehicle_tables.hpp"
+
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -42,6 +44,82 @@ int option_slider_maximum(FrontendSlider slider) noexcept {
     return 0;
 }
 
+// A new championship or local-mode session starts without a car.
+void reset_session(FrontendNavigationState& state, std::int32_t money) noexcept {
+    state.selected_vehicle = 0U;
+    state.championship_credits = money;
+    state.loadout = {};
+    state.funds_dialog_open = false;
+    state.vehicle_purchase_return = FrontendScreen::championship_menu;
+}
+
+// Replace the car for `credits` left over; the new garage is empty.
+void take_car(FrontendNavigationState& state, std::int32_t credits) noexcept {
+    state.championship_credits = credits;
+    state.loadout = VehicleLoadout{};
+    state.loadout.model = state.selected_vehicle;
+    state.screen = FrontendScreen::championship_menu;
+}
+
+// Picker callback 0x401ea0 wraps its eight rows at either end.
+void step_vehicle(FrontendNavigationState& state, FrontendAction action) noexcept {
+    state.selected_vehicle = static_cast<std::uint8_t>(
+        (state.selected_vehicle +
+         (action == FrontendAction::vehicle_previous ? 7U : 1U)) %
+        8U);
+}
+
+// Clicks on the garage list, slots and swap buttons.
+FrontendTransitionResult apply_garage_part(FrontendNavigationState& state,
+                                           FrontendAction action) noexcept {
+    const auto from = state.screen;
+    const auto offset = [action](FrontendAction first) {
+        return static_cast<std::size_t>(static_cast<int>(action) -
+                                        static_cast<int>(first));
+    };
+    const bool sell =
+        state.garage_transaction_mode == GarageTransactionMode::sell;
+    GarageOutcome outcome;
+    if (action >= FrontendAction::garage_list_cell_1 &&
+        action <= FrontendAction::garage_list_cell_9) {
+        const auto cell = offset(FrontendAction::garage_list_cell_1);
+        if (sell) {
+            // A list click in Sell mode was not observed: describe only, by
+            // evaluating the purchase on a copy without money.
+            auto copy = state.loadout;
+            std::int32_t money = 0;
+            outcome = garage_buy_item(copy, money, state.garage_category, cell);
+            outcome.not_enough_money = false;
+        } else {
+            outcome = garage_buy_item(state.loadout, state.championship_credits,
+                                      state.garage_category, cell);
+        }
+    } else if (action >= FrontendAction::garage_slot_front_1 &&
+               action <= FrontendAction::garage_slot_tire) {
+        const auto slot = static_cast<GarageSlot>(
+            offset(FrontendAction::garage_slot_front_1));
+        outcome = sell ? garage_sell_slot(state.loadout,
+                                          state.championship_credits, slot)
+                       : garage_upgrade_slot(state.loadout,
+                                             state.championship_credits, slot);
+    } else if (action == FrontendAction::garage_swap_1 ||
+               action == FrontendAction::garage_swap_2) {
+        outcome = garage_swap_front(state.loadout,
+                                    offset(FrontendAction::garage_swap_1));
+    } else {
+        return result_for(from, state, FrontendTransitionStatus::not_modelled);
+    }
+    if (outcome.line) state.garage_line = *outcome.line;
+    if (outcome.not_enough_money) {
+        state.funds_dialog_open = true;
+        return result_for(from, state, FrontendTransitionStatus::transitioned);
+    }
+    return result_for(from, state,
+                      outcome.line || outcome.changed
+                          ? FrontendTransitionStatus::selection_updated
+                          : FrontendTransitionStatus::ignored);
+}
+
 // Versus and Fun options share Ok (to the car selector) and Cancel.
 FrontendTransitionResult apply_mode_options_exit(
     FrontendNavigationState& state, FrontendAction action) noexcept {
@@ -52,11 +130,7 @@ FrontendTransitionResult apply_mode_options_exit(
                                                    : state.fun_money_step);
         state.local_mode_session = true;
         state.multiplayer_championship = false;
-        state.vehicle_purchase_return = FrontendScreen::championship_menu;
-        state.selected_vehicle = 0U;
-        state.championship_credits = money;
-        state.championship_old_car_value = 0;
-        state.championship_total_money = money;
+        reset_session(state, money);
         state.screen = FrontendScreen::vehicle_selector;
         return result_for(from, state, FrontendTransitionStatus::transitioned);
     }
@@ -416,6 +490,9 @@ FrontendTransitionResult apply_frontend_action(
             if (state.single_player_choice == SinglePlayerChoice::time_trial) {
                 state.vehicle_purchase_return = FrontendScreen::course_selector;
                 state.local_mode_session = false;
+                // Observed to open on the Micro after a Championship; after an
+                // earlier Time Trial this is assumed, not observed.
+                state.selected_vehicle = 0U;
                 state.screen = FrontendScreen::vehicle_selector;
                 return result_for(from, state,
                                   FrontendTransitionStatus::transitioned);
@@ -457,15 +534,8 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::confirm_championship_options) {
-            state.vehicle_purchase_return = FrontendScreen::championship_menu;
             state.local_mode_session = false;
-            state.championship_credits = 11500;
-            state.championship_old_car_value = 0;
-            state.championship_total_money = 11500;
-            state.garage_category = GarageCategory::weapons;
-            state.garage_transaction_mode = GarageTransactionMode::browse;
-            state.garage_laser_installed = false;
-            state.garage_funds_dialog_open = false;
+            reset_session(state, 11500);
             state.screen = FrontendScreen::vehicle_selector;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -485,82 +555,36 @@ FrontendTransitionResult apply_frontend_action(
     case FrontendScreen::vehicle_selector:
         if (action == FrontendAction::vehicle_previous ||
             action == FrontendAction::vehicle_next) {
-            if ((state.vehicle_purchase_return != FrontendScreen::championship_menu &&
-                 state.vehicle_purchase_return != FrontendScreen::course_selector) ||
-                state.multiplayer_championship || state.local_mode_session) {
-                return result_for(from, state,
-                                  FrontendTransitionStatus::unresolved);
-            }
-            const auto current = state.selected_vehicle;
-            // Picker callback 0x401ea0 wraps its eight rows at either end.
-            state.selected_vehicle = action == FrontendAction::vehicle_previous
-                ? static_cast<std::uint8_t>((current + 7U) % 8U)
-                : static_cast<std::uint8_t>((current + 1U) % 8U);
-            if (state.selected_vehicle == current) {
-                return result_for(from, state, FrontendTransitionStatus::ignored);
-            }
+            step_vehicle(state, action);
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::buy_selected_vehicle) {
-            if (state.local_mode_session) {
-                // Only the Micro purchase (9800, 200 left) was observed.
-                if (state.selected_vehicle != 0U ||
-                    state.championship_credits < 9800) {
-                    return result_for(from, state,
-                                      FrontendTransitionStatus::unresolved);
-                }
-                state.championship_credits -= 9800;
-            } else if (state.vehicle_purchase_return ==
-                       FrontendScreen::championship_menu) {
-                if (state.multiplayer_championship) {
-                    if (state.selected_vehicle != 0U) {
-                        return result_for(from, state,
-                                          FrontendTransitionStatus::unresolved);
-                    }
-                    state.screen = state.vehicle_purchase_return;
-                    return result_for(from, state,
-                                      FrontendTransitionStatus::transitioned);
-                }
-                // Only the first three prices were captured in the selected
-                // English flow. Do not invent prices for the remaining cars.
-                constexpr std::array<std::int32_t, 3U> prices{9800, 10000, 15000};
-                if (state.selected_vehicle >= prices.size() ||
-                    state.championship_credits < prices[state.selected_vehicle]) {
-                    return result_for(from, state, FrontendTransitionStatus::ignored);
-                }
-                state.championship_credits -= prices[state.selected_vehicle];
-                if (state.selected_vehicle == 1U) {
-                    // The captured 10000-credit purchase returned with Old car
-                    // 7500, Money 1500, and Total money 9000 on Select car.
-                    state.championship_old_car_value = 7500;
-                    state.championship_total_money = 9000;
-                }
-            } else if (state.vehicle_purchase_return ==
-                       FrontendScreen::course_selector) {
-                if (state.selected_vehicle != 0U && state.selected_vehicle != 2U) {
-                    return result_for(from, state,
-                                      FrontendTransitionStatus::unresolved);
-                }
-            } else {
+            if (state.vehicle_purchase_return ==
+                FrontendScreen::course_selector) {
+                // Time Trial takes any car without money.
+                state.screen = FrontendScreen::course_selector;
                 return result_for(from, state,
-                                  FrontendTransitionStatus::unresolved);
+                                  FrontendTransitionStatus::transitioned);
             }
-            state.screen = state.vehicle_purchase_return;
+            // Championship (single or split screen), Versus and Fun. Buying
+            // an unaffordable first car was not observed, so nothing happens.
+            const auto price = frontend_vehicle_prices.at(state.selected_vehicle);
+            if (state.championship_credits < price) {
+                return result_for(from, state,
+                                  FrontendTransitionStatus::ignored);
+            }
+            take_car(state, state.championship_credits - price);
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
         if (action == FrontendAction::cancel_vehicle_selector) {
-            if ((state.vehicle_purchase_return == FrontendScreen::championship_menu &&
-                 !state.multiplayer_championship && !state.local_mode_session) ||
-                state.vehicle_purchase_return == FrontendScreen::course_selector) {
-                state.confirmation_return = FrontendScreen::vehicle_selector;
-                state.screen = FrontendScreen::exit_confirmation;
-                return result_for(from, state,
-                                  FrontendTransitionStatus::transitioned);
-            }
+            // Observed for single-player Championship, Time Trial and Versus;
+            // inferred for Fun and split-screen Championship.
+            state.confirmation_return = FrontendScreen::vehicle_selector;
+            state.screen = FrontendScreen::exit_confirmation;
             return result_for(from, state,
-                              FrontendTransitionStatus::unresolved);
+                              FrontendTransitionStatus::transitioned);
         }
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
@@ -656,14 +680,6 @@ FrontendTransitionResult apply_frontend_action(
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::championship_menu:
-        // Local-mode Upgrade, Select car and Controls were not explored.
-        if (state.local_mode_session &&
-            (action == FrontendAction::open_championship_garage ||
-             action == FrontendAction::open_championship_car_selector ||
-             action == FrontendAction::open_driver_configuration)) {
-            return result_for(from, state,
-                              FrontendTransitionStatus::unresolved);
-        }
         if (action == FrontendAction::start_championship) {
             state.screen = FrontendScreen::unsupported_mode_notice;
             return result_for(from, state,
@@ -671,12 +687,19 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendEffect::launch_unsupported_championship);
         }
         if (action == FrontendAction::open_championship_garage) {
+            // The garage reopens on Weapons in Buy mode with an empty line.
+            state.garage_category = GarageCategory::weapons;
+            state.garage_transaction_mode = GarageTransactionMode::buy;
+            state.garage_line = {};
+            state.funds_dialog_open = false;
             state.screen = FrontendScreen::championship_garage;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned,
                               FrontendEffect::open_garage);
         }
         if (action == FrontendAction::open_championship_car_selector) {
+            state.selected_vehicle = state.loadout.model;
+            state.funds_dialog_open = false;
             state.screen = FrontendScreen::championship_car_selector;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -706,96 +729,81 @@ FrontendTransitionResult apply_frontend_action(
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::championship_garage:
-        if (action == FrontendAction::garage_dismiss_funds_dialog &&
-            state.garage_funds_dialog_open) {
-            state.garage_funds_dialog_open = false;
+        if (state.funds_dialog_open) {
+            if (action != FrontendAction::dismiss_funds_dialog)
+                return result_for(from, state,
+                                  FrontendTransitionStatus::ignored);
+            state.funds_dialog_open = false;
+            state.garage_line = {};
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
-        if (state.garage_funds_dialog_open) {
-            return result_for(from, state, FrontendTransitionStatus::ignored);
-        }
         if (action == FrontendAction::close_garage) {
-            state.garage_transaction_mode = GarageTransactionMode::browse;
             state.screen = FrontendScreen::championship_menu;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
-        if (action == FrontendAction::garage_weapons) {
-            state.garage_category = GarageCategory::weapons;
+        if (action == FrontendAction::garage_weapons ||
+            action == FrontendAction::garage_defense ||
+            action == FrontendAction::garage_special ||
+            action == FrontendAction::garage_begin_buy ||
+            action == FrontendAction::garage_begin_sell) {
+            if (action == FrontendAction::garage_weapons)
+                state.garage_category = GarageCategory::weapons;
+            else if (action == FrontendAction::garage_defense)
+                state.garage_category = GarageCategory::defense;
+            else if (action == FrontendAction::garage_special)
+                state.garage_category = GarageCategory::special;
+            else
+                state.garage_transaction_mode =
+                    action == FrontendAction::garage_begin_sell
+                        ? GarageTransactionMode::sell
+                        : GarageTransactionMode::buy;
+            state.garage_line = {};
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
-        if (action == FrontendAction::garage_defense) {
-            state.garage_category = GarageCategory::defense;
+        return apply_garage_part(state, action);
+
+    case FrontendScreen::championship_car_selector:
+        if (state.funds_dialog_open) {
+            if (action != FrontendAction::dismiss_funds_dialog)
+                return result_for(from, state,
+                                  FrontendTransitionStatus::ignored);
+            state.funds_dialog_open = false;
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
-        if (action == FrontendAction::garage_special) {
-            state.garage_category = GarageCategory::special;
+        if (action == FrontendAction::vehicle_previous ||
+            action == FrontendAction::vehicle_next) {
+            step_vehicle(state, action);
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
-        if (action == FrontendAction::garage_begin_buy) {
-            state.garage_transaction_mode = GarageTransactionMode::buy;
-            return result_for(from, state,
-                              FrontendTransitionStatus::selection_updated);
-        }
-        if (action == FrontendAction::garage_begin_sell) {
-            state.garage_transaction_mode = GarageTransactionMode::sell;
-            return result_for(from, state,
-                              FrontendTransitionStatus::selection_updated);
-        }
-        if (action == FrontendAction::garage_select_tire) {
-            if (state.championship_credits < 2500) {
-                state.garage_funds_dialog_open = true;
+        if (action == FrontendAction::buy_selected_vehicle) {
+            // Buy is dimmed for the owned car.
+            if (state.selected_vehicle == state.loadout.model)
+                return result_for(from, state,
+                                  FrontendTransitionStatus::ignored);
+            const auto total = state.championship_credits +
+                               garage_trade_in_value(state.loadout);
+            const auto price = frontend_vehicle_prices.at(state.selected_vehicle);
+            if (total < price) {
+                state.funds_dialog_open = true;
                 return result_for(from, state,
                                   FrontendTransitionStatus::transitioned);
             }
-            return result_for(from, state, FrontendTransitionStatus::unresolved);
-        }
-        if (action == FrontendAction::garage_select_laser) {
-            if (state.garage_category != GarageCategory::weapons) {
-                return result_for(from, state, FrontendTransitionStatus::unresolved);
-            }
-            if (state.garage_transaction_mode == GarageTransactionMode::buy &&
-                !state.garage_laser_installed && state.championship_credits >= 750) {
-                state.championship_credits -= 750;
-                state.garage_laser_installed = true;
-                state.garage_transaction_mode = GarageTransactionMode::browse;
-                return result_for(from, state,
-                                  FrontendTransitionStatus::selection_updated);
-            }
-            return result_for(from, state, FrontendTransitionStatus::unresolved);
-        }
-        if (action == FrontendAction::garage_select_installed_laser) {
-            if (state.garage_category != GarageCategory::weapons ||
-                !state.garage_laser_installed) {
-                return result_for(from, state, FrontendTransitionStatus::unresolved);
-            }
-            if (state.garage_transaction_mode == GarageTransactionMode::sell) {
-                state.championship_credits += 375;
-                state.garage_laser_installed = false;
-                state.garage_transaction_mode = GarageTransactionMode::browse;
-                return result_for(from, state,
-                                  FrontendTransitionStatus::selection_updated);
-            }
-            return result_for(from, state, FrontendTransitionStatus::unresolved);
-        }
-        return result_for(from, state, FrontendTransitionStatus::not_modelled);
-
-    case FrontendScreen::championship_car_selector:
-        if (action == FrontendAction::vehicle_previous ||
-            action == FrontendAction::vehicle_next ||
-            action == FrontendAction::buy_selected_vehicle) {
-            return result_for(from, state, FrontendTransitionStatus::unresolved);
+            take_car(state, total - price);
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
         }
         if (action == FrontendAction::close_championship_car_selector) {
+            state.selected_vehicle = state.loadout.model;
             state.screen = FrontendScreen::championship_menu;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
-        return result_for(from, state, FrontendTransitionStatus::unresolved);
+        return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::championship_options_menu:
         if (action == FrontendAction::options_normal) {

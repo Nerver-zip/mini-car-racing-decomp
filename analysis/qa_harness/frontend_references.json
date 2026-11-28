@@ -2013,6 +2013,1473 @@
      325
     ]
    }
+  },
+  {
+   "id": "garage_g2_garage_initial",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g2-garage-initial.png",
+    "sha256": "fe9f47e2d5b89c879834d794cdb5d0eef474345fd6d4277cbb1a130cf0d01b32",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage",
+    "capture": "g2-garage-initial"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "Van, empty; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g2_weap1",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g2-weap1.png",
+    "sha256": "70b3dfeee374e9e3031cdd5a55d373f19a800216d9e92972cb820d2845eaa44b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage",
+    "capture": "g2-weap1"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "Laser raised by its list cell; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g2_weap5",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g2-weap5.png",
+    "sha256": "5bb691335b727601e049a3186f282e92c834c1bb0f93d11f6e4d940145013e3a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage",
+    "capture": "g2-weap5"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "unavailable item; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g2_def4",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g2-def4.png",
+    "sha256": "42f9d5bb4ee9774aab0208c6d77286c3322a093d7dad0deb9cbc05c25f9c8d0f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage",
+    "capture": "g2-def4"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "Defense tab, no free slot; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g2_spec1",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g2-spec1.png",
+    "sha256": "b129a06de7eee0b74379a1037257d7ebb3eb31b6207ce059a62f75afb979182d",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage",
+    "capture": "g2-spec1"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "Special slot filled; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g2_tire1_max",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g2-tire1-max.png",
+    "sha256": "1af59e5c93193b0627ddffce54f7978becc9a3fc7154dc499ec23f728909f0b2",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage",
+    "capture": "g2-tire1-max"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "tires at five levels; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g2_swap1",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g2-swap1.png",
+    "sha256": "aebd2e56c73bcad09b7b3300f786ae934233e7d5c04ed34ba9df107e7e590248",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage",
+    "capture": "g2-swap1"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "first swap button; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g2_sell_tire",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g2-sell-tire.png",
+    "sha256": "19b8921164530bb8b45cbbc33db380d2409779923951eed3410146d4a29a8a76",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage",
+    "capture": "g2-sell-tire"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "sale offer line; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g2_ok",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g2-ok.png",
+    "sha256": "f2d118a285739dd6c950b2a5ef9f3f6efc4063fb0867d3b9bc84ea018f10f84c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage",
+    "capture": "g2-ok"
+   },
+   "regions": {
+    "stats": [
+     55,
+     100,
+     215,
+     100
+    ],
+    "preview": [
+     325,
+     88,
+     270,
+     140
+    ],
+    "buttons": [
+     0,
+     428,
+     640,
+     28
+    ]
+   },
+   "notes": "focus stays on Upgrade; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g2_reopen",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g2-reopen.png",
+    "sha256": "077ed09e33c6782585d0974c6c7855c6b64716c08a4b88313730c7e4482d7553",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage",
+    "capture": "g2-reopen"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "reopens on Weapons, Buy; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g9_front2_up4",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g9-front2-up4.png",
+    "sha256": "9de4c04487a1fe987880336fbd0532b15445591702e0a15ebb9c79aae5326c8c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-ladders",
+    "capture": "g9-front2-up4"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "weapon at five levels; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g9_nitro",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g9-nitro.png",
+    "sha256": "ee2cdf011519c7b8775b667e551097547e4359eabf25e56e2ac53b5c41c05ac4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-ladders",
+    "capture": "g9-nitro"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "Nitro first level; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g9_sell_motor",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g9-sell-motor.png",
+    "sha256": "0bb8b7fa85200c465715d87bd166f16ae2484a00d994e0166591851ba28ee2c6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-ladders",
+    "capture": "g9-sell-motor"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "engine sale; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g3_c0_garage",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g3-c0-garage.png",
+    "sha256": "2aa3716721ce4749a6fdc3b1c507f2ec6249199e2d316d2404c2ae416a3c6e58",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-models",
+    "capture": "g3-c0-garage"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "model 0 slots; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g3_c1_garage",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g3-c1-garage.png",
+    "sha256": "52fbb715994645c318058385743d1d841772d97ade0e8e192aeec65dd8cd3298",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-models",
+    "capture": "g3-c1-garage"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "model 1 slots; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g3_c2_garage",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g3-c2-garage.png",
+    "sha256": "f958058d12ae2a4b43ed264c2a27eadaf58af1c8d0704819b5dbf67a5f917518",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-models",
+    "capture": "g3-c2-garage"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "model 2 slots; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g3_c3_garage",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g3-c3-garage.png",
+    "sha256": "133f553c1f63d34da559ebad2d1b5482bd7c7b99aa1a2485f45ceabfddaa3569",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-models",
+    "capture": "g3-c3-garage"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "model 3 slots; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g3_c0_selectcar",
+   "screen": "championship_car_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g3-c0-selectcar.png",
+    "sha256": "b2857080b3be7646087e2a57a49a502fc4b3c82bee425e9710ff28a3ad2bbfc1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-models",
+    "capture": "g3-c0-selectcar"
+   },
+   "regions": {
+    "money": [
+     415,
+     115,
+     185,
+     75
+    ],
+    "stats": [
+     30,
+     300,
+     365,
+     120
+    ],
+    "car": [
+     412,
+     238,
+     171,
+     93
+    ],
+    "buttons": [
+     380,
+     355,
+     240,
+     92
+    ],
+    "description": [
+     7,
+     448,
+     626,
+     20
+    ]
+   },
+   "notes": "owned car, Buy dimmed; one fitted angle; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g4_c4_garage",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g4-c4-garage.png",
+    "sha256": "554a6cb2a9f4acc32f99cc0e54a86741cd401eed81c5c9d6e57bb0393d30a08c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-models-high",
+    "capture": "g4-c4-garage"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "model 4 slots; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g4_c5_garage",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g4-c5-garage.png",
+    "sha256": "277b405fb3791fb4ecbb93709cc790f25569b2080b23051b55760f4d15812cbb",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-models-high",
+    "capture": "g4-c5-garage"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "model 5 slots; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g4_c6_garage",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g4-c6-garage.png",
+    "sha256": "dcce8a1d8966c5cf771293913ad5c352af5af214c063bfb1b20f8039e46bd898",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-models-high",
+    "capture": "g4-c6-garage"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "model 6 slots; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g4_c7_garage",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g4-c7-garage.png",
+    "sha256": "7ab0160bace94b47f10ca22f625f7f6ee0a138295a952c374fe30325b40219b7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-models-high",
+    "capture": "g4-c7-garage"
+   },
+   "regions": {
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "parts": [
+     75,
+     70,
+     491,
+     260
+    ],
+    "list": [
+     22,
+     378,
+     594,
+     48
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "model 7 slots; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g5_poor_item",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g5-poor-item.png",
+    "sha256": "fd4e12ff3877944e19b65080c4bb79e676aba0f9dc6fcb6ad93df6a8aa1baedc",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-money",
+    "capture": "g5-poor-item"
+   },
+   "regions": {
+    "box": [
+     94,
+     138,
+     452,
+     204
+    ],
+    "description": [
+     7,
+     448,
+     626,
+     20
+    ],
+    "money": [
+     15,
+     38,
+     120,
+     24
+    ],
+    "line": [
+     15,
+     448,
+     538,
+     19
+    ]
+   },
+   "notes": "garage box; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g5_selectcar_buy_disabled",
+   "screen": "championship_car_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g5-selectcar-buy-disabled.png",
+    "sha256": "7dae5cc85a14bc460d82b185b42f70d1b2cd5b9560f1a671de9dbe03d1068934",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-money",
+    "capture": "g5-selectcar-buy-disabled"
+   },
+   "regions": {
+    "box": [
+     94,
+     138,
+     452,
+     204
+    ],
+    "money": [
+     415,
+     115,
+     185,
+     75
+    ]
+   },
+   "notes": "selector box; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g6_selectcar_poor_ok",
+   "screen": "championship_car_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g6-selectcar-poor-ok.png",
+    "sha256": "9b9cf3eeba7f516dc6f8794bf01a31d854f5f24ffc465886188d44ccc457be76",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-menu",
+    "capture": "g6-selectcar-poor-ok"
+   },
+   "regions": {
+    "money": [
+     415,
+     115,
+     185,
+     75
+    ],
+    "stats": [
+     30,
+     300,
+     365,
+     120
+    ],
+    "car": [
+     412,
+     238,
+     171,
+     93
+    ],
+    "buttons": [
+     380,
+     355,
+     240,
+     92
+    ],
+    "description": [
+     7,
+     448,
+     626,
+     20
+    ]
+   },
+   "notes": "after the selector box; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g6_selectcar_cancel",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g6-selectcar-cancel.png",
+    "sha256": "8c047fcf5fb4f1296e8df4f7b2fe4c48c435f2e357752891b37ffedcecd93677",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-menu",
+    "capture": "g6-selectcar-cancel"
+   },
+   "regions": {
+    "stats": [
+     55,
+     100,
+     215,
+     100
+    ],
+    "preview": [
+     325,
+     88,
+     270,
+     140
+    ],
+    "buttons": [
+     0,
+     428,
+     640,
+     28
+    ]
+   },
+   "notes": "Cancel without a box; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g6_controls",
+   "screen": "driver_configuration",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g6-controls.png",
+    "sha256": "14b315d3e6701dba452770634ca84e24597d24a9e1deef9914448200486b14e5",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-menu",
+    "capture": "g6-controls"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     551,
+     376
+    ]
+   },
+   "notes": "Controls from the game menu; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g6_champ_menu",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g6-champ-menu.png",
+    "sha256": "458d3da3d5ba4a70655411da2f4e0cfabf0de2e3437d2edc32d110eac740598d",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-menu",
+    "capture": "g6-champ-menu"
+   },
+   "regions": {
+    "stats": [
+     55,
+     100,
+     215,
+     100
+    ],
+    "preview": [
+     325,
+     88,
+     270,
+     140
+    ],
+    "buttons": [
+     0,
+     428,
+     640,
+     28
+    ]
+   },
+   "notes": "split-screen Championship menu; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g7_ch_car2",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g7-ch-car2.png",
+    "sha256": "9018566e184d80dc97e9318357e4d0cb43a8d2db740fa2e8a8c08640a5e0810c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-selector",
+    "capture": "g7-ch-car2"
+   },
+   "regions": {
+    "money": [
+     415,
+     115,
+     185,
+     75
+    ],
+    "stats": [
+     30,
+     300,
+     365,
+     120
+    ],
+    "car": [
+     412,
+     238,
+     171,
+     93
+    ],
+    "buttons": [
+     380,
+     355,
+     240,
+     92
+    ],
+    "description": [
+     7,
+     448,
+     626,
+     20
+    ]
+   },
+   "notes": "Championship selector, fitted angle; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g7_ch_car6",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g7-ch-car6.png",
+    "sha256": "f18b235058c8142ade42f1bbc67dbeea0e9eb1f800b6449a4f34a47bf4892b02",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-selector",
+    "capture": "g7-ch-car6"
+   },
+   "regions": {
+    "money": [
+     415,
+     115,
+     185,
+     75
+    ],
+    "stats": [
+     30,
+     300,
+     365,
+     120
+    ],
+    "car": [
+     412,
+     238,
+     171,
+     93
+    ],
+    "buttons": [
+     380,
+     355,
+     240,
+     92
+    ],
+    "description": [
+     7,
+     448,
+     626,
+     20
+    ]
+   },
+   "notes": "Championship selector, fitted angle; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g7_ch_car7",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g7-ch-car7.png",
+    "sha256": "2d4c4c85d6e00bdb929dd325bd1b9f681f10c00a136b4c15f1b642a3d446bded",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-selector",
+    "capture": "g7-ch-car7"
+   },
+   "regions": {
+    "money": [
+     415,
+     115,
+     185,
+     75
+    ],
+    "stats": [
+     30,
+     300,
+     365,
+     120
+    ],
+    "car": [
+     412,
+     238,
+     171,
+     93
+    ],
+    "buttons": [
+     380,
+     355,
+     240,
+     92
+    ],
+    "description": [
+     7,
+     448,
+     626,
+     20
+    ]
+   },
+   "notes": "Championship selector, fitted angle; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g7_tt_car3",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g7-tt-car3.png",
+    "sha256": "432ee89595d6662e61f46750ce59b36dcd26b5ce40474fefed7d017915165a50",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-selector",
+    "capture": "g7-tt-car3"
+   },
+   "regions": {
+    "money": [
+     415,
+     115,
+     185,
+     75
+    ],
+    "stats": [
+     30,
+     300,
+     365,
+     120
+    ],
+    "car": [
+     412,
+     238,
+     171,
+     93
+    ],
+    "buttons": [
+     380,
+     355,
+     240,
+     92
+    ],
+    "description": [
+     7,
+     448,
+     626,
+     20
+    ]
+   },
+   "notes": "Time Trial selector, fitted angle; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_g7_ch_cancel_no",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-garage/g7-ch-cancel-no.png",
+    "sha256": "3bff4c751dbc3ff90a6dc53caf7797908f7cab7e1b43db2cd09d70eb6dd73d59",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-garage-selector",
+    "capture": "g7-ch-cancel-no"
+   },
+   "regions": {
+    "money": [
+     415,
+     115,
+     185,
+     75
+    ],
+    "buttons": [
+     380,
+     355,
+     240,
+     92
+    ],
+    "description": [
+     7,
+     448,
+     626,
+     20
+    ]
+   },
+   "notes": "No keeps the car and focus; pointer and item animation not reproduced"
   }
  ]
 }

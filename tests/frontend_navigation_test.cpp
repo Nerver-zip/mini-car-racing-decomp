@@ -116,142 +116,152 @@ void test_vehicle_selection_bounds_and_default_mapping() {
     CHECK(state.selected_vehicle == 1U);
 }
 
-void test_championship_car_purchase_uses_only_observed_prices() {
+void test_first_car_purchase_charges_the_price() {
     FrontendNavigationState state;
     state.screen = FrontendScreen::vehicle_selector;
     state.vehicle_purchase_return = FrontendScreen::championship_menu;
     state.championship_credits = 11500;
+    state.selected_vehicle = 2U;
+
+    // 15000 with 11500: nothing observed, nothing happens.
+    auto transition = mcr::app::apply_frontend_action(
+        state, FrontendAction::buy_selected_vehicle);
+    CHECK(transition.status == FrontendTransitionStatus::ignored);
+    CHECK(state.championship_credits == 11500);
+
     state.selected_vehicle = 1U;
-
-    auto transition = mcr::app::apply_frontend_action(
+    transition = mcr::app::apply_frontend_action(
         state, FrontendAction::buy_selected_vehicle);
     CHECK(transition.to == FrontendScreen::championship_menu);
     CHECK(state.championship_credits == 1500);
-
-    state.screen = FrontendScreen::vehicle_selector;
-    state.selected_vehicle = 2U;
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::buy_selected_vehicle);
-    CHECK(transition.status == FrontendTransitionStatus::ignored);
-    CHECK(state.screen == FrontendScreen::vehicle_selector);
-    CHECK(state.championship_credits == 1500);
+    CHECK(state.loadout.model == 1U);
 }
 
-void test_observed_garage_tabs_funds_dialog_and_laser_transaction() {
+void test_split_screen_championship_buys_a_car() {
     FrontendNavigationState state;
-    state.screen = FrontendScreen::championship_garage;
-    state.championship_credits = 1700;
-
-    auto transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::garage_defense);
-    CHECK(transition.status == FrontendTransitionStatus::selection_updated);
-    CHECK(state.garage_category == mcr::app::GarageCategory::defense);
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::garage_special);
-    CHECK(transition.status == FrontendTransitionStatus::selection_updated);
-    CHECK(state.garage_category == mcr::app::GarageCategory::special);
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::garage_weapons);
-
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::garage_select_tire);
-    CHECK(transition.status == FrontendTransitionStatus::transitioned);
-    CHECK(state.garage_funds_dialog_open);
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::garage_begin_buy);
-    CHECK(transition.status == FrontendTransitionStatus::ignored);
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::garage_dismiss_funds_dialog);
-    CHECK(transition.status == FrontendTransitionStatus::selection_updated);
-    CHECK(!state.garage_funds_dialog_open);
-
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::garage_begin_buy);
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::garage_select_laser);
-    CHECK(transition.status == FrontendTransitionStatus::selection_updated);
-    CHECK(state.championship_credits == 950);
-    CHECK(state.garage_laser_installed);
-
-    (void)mcr::app::apply_frontend_action(state, FrontendAction::garage_begin_sell);
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::garage_select_installed_laser);
-    CHECK(transition.status == FrontendTransitionStatus::selection_updated);
-    CHECK(state.championship_credits == 1325);
-    CHECK(!state.garage_laser_installed);
-    CHECK(state.garage_transaction_mode == mcr::app::GarageTransactionMode::browse);
-
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::close_garage);
-    CHECK(transition.to == FrontendScreen::championship_menu);
+    const auto act = [&state](FrontendAction action) {
+        return mcr::app::apply_frontend_action(state, action);
+    };
+    (void)act(FrontendAction::open_multiplayer);
+    (void)act(FrontendAction::confirm_multiplayer_entry);
+    (void)act(FrontendAction::confirm_split_screen);
+    (void)act(FrontendAction::confirm_championship_options);
+    CHECK(act(FrontendAction::buy_selected_vehicle).to ==
+          FrontendScreen::championship_menu);
+    // 11500 less the Micro gives the 1700 of the original game menu.
+    CHECK(state.championship_credits == 1700);
 }
 
-void test_game_menu_car_selector_keeps_unobserved_controls_explicit() {
+void test_game_menu_routes_of_a_versus_session() {
+    using A = FrontendAction;
+    using S = FrontendScreen;
     FrontendNavigationState state;
-    state.screen = FrontendScreen::championship_car_selector;
-    state.selected_vehicle = 0U;
+    const auto act = [&state](A action) {
+        return mcr::app::apply_frontend_action(state, action);
+    };
+    state.screen = S::versus_options;
+    state.versus_money_step = 100U;
+    (void)mcr::app::set_frontend_option_slider(
+        state, mcr::app::FrontendSlider::versus_money, 124, 148);
+    (void)act(A::confirm_mode_options);
+    CHECK(state.championship_credits == 162000);
+    for (int i = 0; i < 4; ++i) (void)act(A::vehicle_next);
+    CHECK(act(A::buy_selected_vehicle).to == S::championship_menu);
+    CHECK(state.championship_credits == 135000);
 
-    auto transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::vehicle_next);
-    CHECK(transition.status == FrontendTransitionStatus::unresolved);
-    CHECK(state.selected_vehicle == 0U);
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::buy_selected_vehicle);
-    CHECK(transition.status == FrontendTransitionStatus::unresolved);
-    CHECK(state.screen == FrontendScreen::championship_car_selector);
+    // Garage: Laser, a second click raises it, then the Van's other slots.
+    CHECK(act(A::open_championship_garage).to == S::championship_garage);
+    (void)act(A::garage_list_cell_1);
+    (void)act(A::garage_list_cell_1);
+    CHECK(state.championship_credits == 133500);
+    CHECK(state.loadout.front[0U].level == 2U);
+    CHECK(state.loadout.front[1U].level == 0U);
+    (void)act(A::garage_special);
+    CHECK(state.garage_line.message == mcr::app::GarageMessage::none);
+    (void)act(A::garage_begin_sell);
+    (void)act(A::garage_slot_front_1);
+    CHECK(state.championship_credits == 133875);
+    // Sell mode stays; a list click only describes.
+    (void)act(A::garage_weapons);
+    (void)act(A::garage_list_cell_2);
+    CHECK(state.championship_credits == 133875);
+    CHECK(state.loadout.front[1U].level == 0U);
+    CHECK(act(A::close_garage).to == S::championship_menu);
+    (void)act(A::open_championship_garage);
+    CHECK(state.garage_category == mcr::app::GarageCategory::weapons);
+    CHECK(state.garage_transaction_mode ==
+          mcr::app::GarageTransactionMode::buy);
+    CHECK(state.loadout.front[0U].level == 1U);
+    (void)act(A::close_garage);
 
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::close_championship_car_selector);
-    CHECK(transition.status == FrontendTransitionStatus::transitioned);
-    CHECK(state.screen == FrontendScreen::championship_menu);
+    // Select car: opens on the owned car, Cancel returns without a box.
+    CHECK(act(A::open_championship_car_selector).to ==
+          S::championship_car_selector);
+    CHECK(state.selected_vehicle == 4U);
+    CHECK(act(A::buy_selected_vehicle).status ==
+          FrontendTransitionStatus::ignored);
+    (void)act(A::vehicle_next);
+    CHECK(act(A::close_championship_car_selector).to == S::championship_menu);
+    CHECK(state.selected_vehicle == 4U);
+    // Another car trades the old one in and empties the garage.
+    (void)act(A::open_championship_car_selector);
+    (void)act(A::vehicle_previous);
+    CHECK(act(A::buy_selected_vehicle).to == S::championship_menu);
+    CHECK(state.championship_credits == 133875 + 20625 - 20000);
+    CHECK(state.loadout.model == 3U);
+    CHECK(state.loadout.front[0U].level == 0U);
+
+    CHECK(act(A::open_driver_configuration).to == S::driver_configuration);
+    CHECK(act(A::cancel_driver_configuration).to == S::championship_menu);
+    (void)act(A::open_driver_configuration);
+    CHECK(act(A::confirm_driver_configuration).to == S::championship_menu);
+    (void)act(A::quit_championship);
+    CHECK(act(A::confirm_prompt_yes).to == S::main_menu);
 }
 
-void test_time_trial_vehicle_selector_only_confirms_observed_micro() {
+void test_not_enough_money_boxes_block_other_input() {
+    using A = FrontendAction;
+    using S = FrontendScreen;
     FrontendNavigationState state;
-    state.screen = FrontendScreen::vehicle_selector;
-    state.vehicle_purchase_return = FrontendScreen::course_selector;
+    const auto act = [&state](A action) {
+        return mcr::app::apply_frontend_action(state, action);
+    };
+    state.screen = S::championship_menu;
+    state.championship_credits = 200;
+    (void)act(A::open_championship_garage);
+    CHECK(act(A::garage_slot_tire).to == S::championship_garage);
+    CHECK(state.funds_dialog_open);
+    CHECK(act(A::garage_begin_sell).status ==
+          FrontendTransitionStatus::ignored);
+    (void)act(A::dismiss_funds_dialog);
+    CHECK(!state.funds_dialog_open);
+    CHECK(state.championship_credits == 200);
+    (void)act(A::close_garage);
 
-    auto transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::vehicle_next);
-    CHECK(transition.status == FrontendTransitionStatus::selection_updated);
+    (void)act(A::open_championship_car_selector);
+    (void)act(A::vehicle_next);
+    CHECK(act(A::buy_selected_vehicle).to == S::championship_car_selector);
+    CHECK(state.funds_dialog_open);
+    CHECK(act(A::close_championship_car_selector).status ==
+          FrontendTransitionStatus::ignored);
+    (void)act(A::dismiss_funds_dialog);
+    CHECK(!state.funds_dialog_open);
     CHECK(state.selected_vehicle == 1U);
-
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::buy_selected_vehicle);
-    CHECK(transition.status == FrontendTransitionStatus::unresolved);
-    CHECK(state.screen == FrontendScreen::vehicle_selector);
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::vehicle_previous);
-    CHECK(state.selected_vehicle == 0U);
-
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::buy_selected_vehicle);
-    CHECK(transition.status == FrontendTransitionStatus::transitioned);
-    CHECK(state.screen == FrontendScreen::course_selector);
-
-    state.screen = FrontendScreen::vehicle_selector;
-    state.selected_vehicle = 2U;
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::buy_selected_vehicle);
-    CHECK(transition.status == FrontendTransitionStatus::transitioned);
-    CHECK(state.screen == FrontendScreen::course_selector);
-    CHECK(state.selected_vehicle == 2U);
 }
 
-void test_new_championship_selector_tracks_observed_purchase_summary() {
-    FrontendNavigationState state;
-    state.screen = FrontendScreen::vehicle_selector;
-    state.vehicle_purchase_return = FrontendScreen::championship_menu;
-    state.championship_credits = 11500;
-
-    auto transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::vehicle_next);
-    CHECK(transition.status == FrontendTransitionStatus::selection_updated);
-    CHECK(state.selected_vehicle == 1U);
-    transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::buy_selected_vehicle);
-    CHECK(transition.status == FrontendTransitionStatus::transitioned);
-    CHECK(state.championship_credits == 1500);
-    CHECK(state.championship_old_car_value == 7500);
-    CHECK(state.championship_total_money == 9000);
+void test_time_trial_selector_takes_every_car() {
+    for (std::uint8_t model = 0U; model < 8U; ++model) {
+        FrontendNavigationState state;
+        state.screen = FrontendScreen::vehicle_selector;
+        state.vehicle_purchase_return = FrontendScreen::course_selector;
+        for (std::uint8_t i = 0U; i < model; ++i)
+            (void)mcr::app::apply_frontend_action(state,
+                                                  FrontendAction::vehicle_next);
+        const auto transition = mcr::app::apply_frontend_action(
+            state, FrontendAction::buy_selected_vehicle);
+        CHECK(transition.to == FrontendScreen::course_selector);
+        CHECK(state.selected_vehicle == model);
+    }
 }
 
 void test_course_cancel_dialog_destinations() {
@@ -579,14 +589,12 @@ void test_versus_and_fun_routes() {
         (void)act(A::confirm_split_screen);
         CHECK(act(A::confirm_mode_options).to == S::vehicle_selector);
         CHECK(state.championship_credits == 10000);
-        CHECK(act(A::vehicle_next).status ==
-              FrontendTransitionStatus::unresolved);
-        CHECK(act(A::cancel_vehicle_selector).status ==
-              FrontendTransitionStatus::unresolved);
+        CHECK(act(A::cancel_vehicle_selector).to == S::exit_confirmation);
+        CHECK(act(A::confirm_prompt_no).to == S::vehicle_selector);
         CHECK(act(A::buy_selected_vehicle).to == S::championship_menu);
         CHECK(state.championship_credits == 200);
-        CHECK(act(A::open_championship_garage).status ==
-              FrontendTransitionStatus::unresolved);
+        CHECK(act(A::open_championship_garage).to == S::championship_garage);
+        CHECK(act(A::close_garage).to == S::championship_menu);
         (void)act(A::quit_championship);
         CHECK(act(A::confirm_prompt_no).to == S::championship_menu);
         const auto start = act(A::start_championship);
@@ -618,6 +626,11 @@ void test_versus_and_fun_routes() {
 }
 
 int main() {
+    test_first_car_purchase_charges_the_price();
+    test_split_screen_championship_buys_a_car();
+    test_game_menu_routes_of_a_versus_session();
+    test_not_enough_money_boxes_block_other_input();
+    test_time_trial_selector_takes_every_car();
     test_versus_and_fun_routes();
     test_main_menu_routes();
     test_observed_single_player_time_trial_entry();
@@ -640,11 +653,6 @@ int main() {
     test_options_preview_cancel_and_commit();
     test_driver_create_bind_and_first_run_recovery();
     test_vehicle_selection_bounds_and_default_mapping();
-    test_championship_car_purchase_uses_only_observed_prices();
-    test_observed_garage_tabs_funds_dialog_and_laser_transaction();
-    test_game_menu_car_selector_keeps_unobserved_controls_explicit();
-    test_time_trial_vehicle_selector_only_confirms_observed_micro();
-    test_new_championship_selector_tracks_observed_purchase_summary();
     test_menu_sound_rules();
     if (g_failures != 0) {
         std::cerr << g_failures << " frontend navigation checks failed\n";

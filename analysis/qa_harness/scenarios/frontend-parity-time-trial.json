@@ -212,14 +212,16 @@
       "x": 440,
       "y": 449,
       "expect": "vehicle_selector",
-      "capture": "nav_vehicle_selector_19"
+      "capture": "nav_vehicle_selector_19",
+      "expect_vehicle": 0
     },
     {
       "action": "click",
-      "x": 466,
+      "x": 530,
       "y": 373,
       "expect": "vehicle_selector",
-      "capture": "nav_vehicle_selector_20"
+      "capture": "nav_vehicle_selector_20",
+      "expect_vehicle": 1
     },
     {
       "action": "click",

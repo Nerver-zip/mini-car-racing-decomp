@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/app/frontend_garage.hpp"
+
 #include <array>
 #include <cstdint>
 #include <string>
@@ -84,14 +86,7 @@ enum class CarGraphicsQuality : std::uint8_t {
     excellent,
 };
 
-enum class GarageCategory : std::uint8_t {
-    weapons,
-    defense,
-    special,
-};
-
 enum class GarageTransactionMode : std::uint8_t {
-    browse,
     buy,
     sell,
 };
@@ -150,10 +145,30 @@ enum class FrontendAction : std::uint8_t {
     garage_special,
     garage_begin_buy,
     garage_begin_sell,
-    garage_select_tire,
-    garage_select_laser,
-    garage_select_installed_laser,
-    garage_dismiss_funds_dialog,
+    // The nine list cells, left to right.
+    garage_list_cell_1,
+    garage_list_cell_2,
+    garage_list_cell_3,
+    garage_list_cell_4,
+    garage_list_cell_5,
+    garage_list_cell_6,
+    garage_list_cell_7,
+    garage_list_cell_8,
+    garage_list_cell_9,
+    // Slots in GarageSlot order; the four tires share one action.
+    garage_slot_front_1,
+    garage_slot_front_2,
+    garage_slot_front_3,
+    garage_slot_back,
+    garage_slot_special,
+    garage_slot_extra,
+    garage_slot_motor,
+    garage_slot_armor,
+    garage_slot_tire,
+    garage_swap_1,
+    garage_swap_2,
+    // "Ok" on the "Not enough money!" box of the garage or car selector.
+    dismiss_funds_dialog,
     quit_championship,
     confirm_unsupported_boundary,
     close_garage,
@@ -266,12 +281,12 @@ struct FrontendNavigationState {
     std::uint8_t fun_limit{10U};
     std::uint8_t fun_money_step{};
     std::int32_t championship_credits{11500};
-    std::int32_t championship_old_car_value{};
-    std::int32_t championship_total_money{11500};
+    // The owned car and its garage; selected_vehicle is the car shown.
+    VehicleLoadout loadout{};
     GarageCategory garage_category{GarageCategory::weapons};
-    GarageTransactionMode garage_transaction_mode{GarageTransactionMode::browse};
-    bool garage_laser_installed{};
-    bool garage_funds_dialog_open{};
+    GarageTransactionMode garage_transaction_mode{GarageTransactionMode::buy};
+    GarageLine garage_line{};
+    bool funds_dialog_open{};
     bool first_run_configuration{};
     std::uint8_t selected_course{};
     // Random draws use the C runtime generator; the platform seeds it. The

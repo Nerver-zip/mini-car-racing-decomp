@@ -1,0 +1,181 @@
+{
+  "name": "frontend-parity-garage-money",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "description": "not-enough-money boxes in garage and selector; click sequence of original run g5 (FRONTEND-GARAGE-ROUTES.md)",
+  "env": {
+    "MCR_FRONTEND_VEHICLE_ANGLES": "0:200"
+  },
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 155,
+      "expect": "multiplayer_entry",
+      "capture": "nav_0"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 401,
+      "expect": "split_screen",
+      "capture": "nav_1"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 412,
+      "expect": "split_screen",
+      "capture": "nav_2"
+    },
+    {
+      "action": "click",
+      "x": 444,
+      "y": 449,
+      "expect": "versus_options",
+      "capture": "nav_3"
+    },
+    {
+      "action": "click",
+      "x": 231,
+      "y": 300,
+      "expect": "vehicle_selector",
+      "capture": "g5-car"
+    },
+    {
+      "action": "click",
+      "x": 439,
+      "y": 432,
+      "expect": "championship_menu",
+      "capture": "g5-menu"
+    },
+    {
+      "action": "click",
+      "x": 170,
+      "y": 441,
+      "expect": "championship_garage",
+      "capture": "g5-garage"
+    },
+    {
+      "action": "click",
+      "x": 54,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "g5-poor-item"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 294,
+      "expect": "championship_garage",
+      "capture": "g5-poor-item-ok"
+    },
+    {
+      "action": "click",
+      "x": 203,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g5-poor-motor"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 294,
+      "expect": "championship_garage",
+      "capture": "nav_10"
+    },
+    {
+      "action": "click",
+      "x": 330,
+      "y": 97,
+      "expect": "championship_garage",
+      "capture": "g5-poor-armor"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 294,
+      "expect": "championship_garage",
+      "capture": "nav_12"
+    },
+    {
+      "action": "click",
+      "x": 184,
+      "y": 106,
+      "expect": "championship_garage",
+      "capture": "g5-poor-tire"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 294,
+      "expect": "championship_garage",
+      "capture": "nav_14"
+    },
+    {
+      "action": "click",
+      "x": 102,
+      "y": 342,
+      "expect": "championship_garage",
+      "capture": "g5-sellmode"
+    },
+    {
+      "action": "click",
+      "x": 184,
+      "y": 106,
+      "expect": "championship_garage",
+      "capture": "g5-sell-stock-tire"
+    },
+    {
+      "action": "click",
+      "x": 203,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g5-sell-stock-motor"
+    },
+    {
+      "action": "click",
+      "x": 113,
+      "y": 130,
+      "expect": "championship_garage",
+      "capture": "g5-sell-empty-slot"
+    },
+    {
+      "action": "click",
+      "x": 596,
+      "y": 456,
+      "expect": "championship_menu",
+      "capture": "g5-garage-ok"
+    },
+    {
+      "action": "click",
+      "x": 270,
+      "y": 441,
+      "expect": "championship_car_selector",
+      "capture": "g5-selectcar"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "championship_car_selector",
+      "capture": "g5-selectcar-next"
+    },
+    {
+      "action": "click",
+      "x": 439,
+      "y": 432,
+      "expect": "championship_car_selector",
+      "capture": "g5-selectcar-buy-disabled"
+    }
+  ],
+  "expected_final_state": "championship_car_selector",
+  "cleanup": "terminate native process and private Xvfb session"
+}
