@@ -79,7 +79,8 @@ re-entry path, not Time Trial physics or presentation fidelity.
 The native frontend plays DAT resources 192 (focus and key press), 193 (slide-in
 of a left-hand panel; not a button click) and 194 (volume slider) following the
 [per-interaction trace](../analysis/evidence/FRONTEND-AUDIO.md). The original
-has no menu music. The native intro decodes and plays the 183 paired 22,050 Hz stereo
+has no menu music. The native intro output is identical to the original decoder routines for all
+3,650 frames; timing and audio are not compared. It decodes and plays the 183 paired 22,050 Hz stereo
 PCM chunks; keyboard or mouse-button input skips to Main. Private-Xvfb smoke
 covers intro key-skip and the two-session Time Trial return path. A separate
 no-input run reaches Main after the complete intro. SDL's dummy device does

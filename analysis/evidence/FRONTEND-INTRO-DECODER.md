@@ -1,6 +1,6 @@
 ---
 title: "Intro frame decoder call path and output conversion"
-summary: "Static observations of the pinned intro decoder plus a bounded native port and full-entry decode validation; exact pixel and audiovisual parity remain open."
+summary: "Intro decoder call path and native port, verified bit-exact against the original routines for every frame; audiovisual timing remains open."
 category: evidence
 status: in-progress
 tags:
@@ -17,6 +17,39 @@ tags:
 - Tool: REA with Ghidra 12.2.
 - Relevant RVAs: `FUN_0044e900` (`0x4e900`), `FUN_0044e580` (`0x4e580`), `FUN_004061e0` (`0x61e0`), `FUN_00405e80` (`0x5e80`), `FUN_004068d0` (`0x68d0`), `FUN_004062e0` (`0x62e0`), `FUN_00406190` (`0x6190`), `FUN_00405db0` (`0x5db0`), `FUN_00406000` (`0x6000`), `FUN_00406150` (`0x6150`), `FUN_004061b0` (`0x61b0`), and `FUN_00406550` (`0x6550`).
 - Classification: original call-path and instruction facts are static; the native frame layout, plane ordering, and color interpretation are reconstructed hypotheses validated against the pinned entry but not proven pixel-identical.
+
+## Decoder parity (supersedes the open decoder items below)
+
+**Observed (differential).** `analysis/scripts/mcr_msd_oracle.py` maps the
+pinned executable in a 32-bit Linux process and calls the original constructor
+(`0x405c30`), setup (`0x4061e0`, 320x168, masks `0xf800/0x07e0/0x001f`, 16 bpp),
+decode (`0x406190`) and convert (`0x4061b0`, pitch in pixels) routines on all
+3,650 frames of entry 358. After two corrections the native decoder's output is
+identical in all 196,224,000 pixels (FNV-1a `b03e2ba4bf06a977`, asserted by
+`msd-local-asset`).
+
+- The scan order was wrong. The constructor stores the zigzag whose natural
+  positions are `0,1,4,8,5,2,3,6,9,12,7,10,13,11,14,15`
+  (`0x405c30..0x405cf7`); it indexes both the weights and the basis tables.
+- An AC coefficient equal to zero is skipped (`0x406072..0x406085`); the
+  basis table's zero level holds a truncation residue that native had added.
+
+The earlier native output was badly wrong (scrambled blocks and speckles); the
+earlier visual check did not detect it.
+
+**Observed (against a capture).** The original output for frame 410 matches the
+30-second English-media capture
+`analysis/raw/runtime-traces/mcr03/followup/20261126T152354Z-300500/picker-30s.ppm`
+(window 160,156..480,324) within one RGB565 level in red and green and, for
+99.87% of pixels, in blue.
+
+**Observed (static).** The player centres the 320x168 picture in a 320x240
+surface (`0x44ea6c..0x44ea9e`), at row 36. Native draws it at twice the size,
+640x336 from row 72. The headless capture shows the small mode centred and
+unscaled in the 640x480 virtual desktop; how a physical display scales it is
+not observed.
+
+The masks above are the headless display's; other pixel formats are unverified.
 
 ## Question
 

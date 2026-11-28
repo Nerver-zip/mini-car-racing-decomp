@@ -419,16 +419,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00005c30",
    "entry_va": "0x00405c30",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Decoder constructor; stores the zigzag scan table used for weights and basis tables and the default output format fields.",
    "id": "fn_00405c30",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00405c30",
    "primary_category": "game_logic"
   },
@@ -453,7 +455,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-INTRO-DECODER.md"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Unpacks signed coefficient fields and a four-bit run count into an intermediate buffer.",
    "id": "fn_00405db0",
    "implementation": "partial",
@@ -469,7 +471,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-INTRO-DECODER.md"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Builds a decoder lookup table using x87 angle, square-root and cosine operations.",
    "id": "fn_00405e80",
    "implementation": "partial",
@@ -485,7 +487,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-INTRO-DECODER.md"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Combines coefficients with table lookups into eight output lanes and processes tail update commands.",
    "id": "fn_00406000",
    "implementation": "partial",
@@ -501,7 +503,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-INTRO-DECODER.md"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Writes 16 short quantizer-weight entries from decoder state and the frame parameter.",
    "id": "fn_00406150",
    "implementation": "partial",
@@ -517,7 +519,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-INTRO-DECODER.md"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Calls coefficient unpacking and table-based frame reconstruction.",
    "id": "fn_00406190",
    "implementation": "partial",
@@ -565,7 +567,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-INTRO-DECODER.md"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Builds a 16-bit output lookup from dimensions and mask-derived values.",
    "id": "fn_004062e0",
    "implementation": "partial",
@@ -581,7 +583,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-INTRO-DECODER.md"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Converts block-shaped internal bytes through a lookup table to 16- or 32-bit destination values.",
    "id": "fn_00406550",
    "implementation": "partial",

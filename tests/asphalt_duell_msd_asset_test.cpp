@@ -41,6 +41,9 @@ int main(int argc, char** argv) {
             0U, 100U, 300U, 600U, 1200U};
         std::array<bool, frames_to_inspect.size()> inspected_samples{};
         std::size_t decoded_frames = 0U;
+        // FNV-1a of every output word, little-endian. The expected value comes
+        // from the original routines (analysis/scripts/mcr_msd_oracle.py).
+        std::uint64_t fingerprint = 0xcbf29ce484222325ULL;
         for (const auto& chunk : container->chunks) {
             if (chunk.second_size != 88'200) return 1;
             if (id == 358U) {
@@ -76,6 +79,10 @@ int main(int argc, char** argv) {
                         return 1;
                     }
                     ++decoded_frames;
+                    for (const auto word : image->rgb565) {
+                        fingerprint = (fingerprint ^ (word & 0xffU)) * 0x100000001b3ULL;
+                        fingerprint = (fingerprint ^ (word >> 8U)) * 0x100000001b3ULL;
+                    }
                     for (std::size_t sample = 0U;
                          sample < frames_to_inspect.size(); ++sample) {
                         if (total_frames != frames_to_inspect[sample]) continue;
@@ -95,6 +102,10 @@ int main(int argc, char** argv) {
         if (total_frames != (id == 358 ? 3650U : 2079U)) return 1;
         if (id == 358) {
             if (decoded_frames != total_frames) return 1;
+            if (fingerprint != 0xb03e2ba4bf06a977ULL) {
+                std::cerr << "entry 358 output differs from the original decoder\n";
+                return 1;
+            }
             for (std::size_t sample = 0U; sample < inspected_samples.size(); ++sample) {
                 if (!inspected_samples[sample]) return 1;
             }

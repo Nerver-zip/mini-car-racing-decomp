@@ -29,9 +29,11 @@ constexpr std::size_t transform_table_size =
     16U * coefficient_levels * samples_per_block;
 constexpr std::size_t color_table_size = 64U * 64U * 128U;
 
+// Natural (row * 4 + column) position of each scan index, from the decoder
+// constructor's table at VA 0x405c30..0x405cf7.
 constexpr std::array<std::uint32_t, 16U> scan_to_natural{
-    0U, 4U, 1U, 8U, 5U, 2U, 12U, 9U,
-    6U, 3U, 13U, 10U, 7U, 14U, 11U, 15U};
+    0U, 1U, 4U, 8U, 5U, 2U, 3U, 6U,
+    9U, 12U, 7U, 10U, 13U, 11U, 14U, 15U};
 
 [[nodiscard]] std::uint16_t read_u16(std::span<const std::byte> bytes,
                                      std::size_t offset) noexcept {
@@ -107,15 +109,11 @@ using TransformTable = std::array<std::uint16_t, transform_table_size>;
     static const TransformTable table = [] {
         TransformTable result{};
         const long double pi = std::atan(1.0L) * 4.0L;
-        std::array<std::size_t, 16U> natural_to_scan{};
-        for (std::size_t scan = 0U; scan < scan_to_natural.size(); ++scan) {
-            natural_to_scan[scan_to_natural[scan]] = scan;
-        }
-
+        // Tables are indexed by scan order, the order coefficients arrive in.
         for (std::size_t coefficient = 0U; coefficient < 16U; ++coefficient) {
-            const auto scan = natural_to_scan[coefficient];
-            const auto frequency_x = scan % 4U;
-            const auto frequency_y = scan / 4U;
+            const auto natural = scan_to_natural[coefficient];
+            const auto frequency_x = natural % 4U;
+            const auto frequency_y = natural / 4U;
             const long double alpha_x = frequency_x == 0U
                                             ? 1.0L / std::sqrt(2.0L)
                                             : 1.0L;
@@ -313,11 +311,11 @@ MsdFrameDecodeResult decode_msd_intro_frame(std::span<const std::byte> frame) {
     const auto quantizer = signed_u16(read_u16(frame, 2U));
     std::array<std::int16_t, 16U> weights{};
     for (std::size_t scan = 0U; scan < scan_to_natural.size(); ++scan) {
-        const auto row = scan / 4U;
-        const auto column = scan % 4U;
+        const auto row = scan_to_natural[scan] / 4U;
+        const auto column = scan_to_natural[scan] % 4U;
         const auto value = static_cast<std::int16_t>(
             static_cast<std::int32_t>((row + 1U + column) * quantizer) + 0x20);
-        weights[scan_to_natural[scan]] = value;
+        weights[scan] = value;
     }
 
     const auto& lookup = transform_table();
@@ -353,6 +351,9 @@ MsdFrameDecodeResult decode_msd_intro_frame(std::span<const std::byte> frame) {
         accumulators.fill(0x40804080U);
         for (std::size_t coefficient = 0U;
              coefficient <= coefficient_count; ++coefficient) {
+            // A zero AC value adds nothing (0x406082), although the table's
+            // zero level holds a truncation residue.
+            if (coefficient != 0U && coefficients[coefficient] == 0) continue;
             const auto weighted = static_cast<std::int32_t>(weights[coefficient]) *
                                   coefficients[coefficient];
             const auto effective = arithmetic_shift_right(weighted, 4U);

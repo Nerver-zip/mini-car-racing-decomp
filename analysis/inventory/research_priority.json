@@ -1104,14 +1104,31 @@
   },
   {
    "binary_understanding": "analyzed",
-   "body_size": 380,
-   "entry_rva": "0x00005e80",
-   "entry_va": "0x00405e80",
+   "body_size": 33,
+   "entry_rva": "0x000061b0",
+   "entry_va": "0x004061b0",
    "fidelity": "not_compared",
-   "function_id": "fn_00405e80",
+   "function_id": "fn_004061b0",
    "implementation": "partial",
    "incoming_code_refs": 1,
-   "name": "FUN_00405e80",
+   "name": "FUN_004061b0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 251,
+   "entry_rva": "0x000061e0",
+   "entry_va": "0x004061e0",
+   "fidelity": "not_compared",
+   "function_id": "fn_004061e0",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_004061e0",
    "primary_category": "game_logic",
    "reasons": [
     "FUNCTION_MAP row is partially implemented",
@@ -1528,40 +1545,6 @@
   },
   {
    "binary_understanding": "analyzed",
-   "body_size": 614,
-   "entry_rva": "0x000062e0",
-   "entry_va": "0x004062e0",
-   "fidelity": "not_compared",
-   "function_id": "fn_004062e0",
-   "implementation": "partial",
-   "incoming_code_refs": 1,
-   "name": "FUN_004062e0",
-   "primary_category": "game_logic",
-   "reasons": [
-    "FUNCTION_MAP row is partially implemented",
-    "large body (>=500 bytes)"
-   ],
-   "score": 6
-  },
-  {
-   "binary_understanding": "analyzed",
-   "body_size": 895,
-   "entry_rva": "0x00006550",
-   "entry_va": "0x00406550",
-   "fidelity": "not_compared",
-   "function_id": "fn_00406550",
-   "implementation": "partial",
-   "incoming_code_refs": 1,
-   "name": "FUN_00406550",
-   "primary_category": "game_logic",
-   "reasons": [
-    "FUNCTION_MAP row is partially implemented",
-    "large body (>=500 bytes)"
-   ],
-   "score": 6
-  },
-  {
-   "binary_understanding": "analyzed",
    "body_size": 890,
    "entry_rva": "0x00021f10",
    "entry_va": "0x00421f10",
@@ -1800,6 +1783,23 @@
    "primary_category": "game_logic",
    "reasons": [
     "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 80,
+   "entry_rva": "0x0003f710",
+   "entry_va": "0x0043f710",
+   "fidelity": "not_compared",
+   "function_id": "fn_0043f710",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 32,
+   "name": "FUN_0043f710",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
     "adjacent to a verified routine"
    ],
    "score": 5
