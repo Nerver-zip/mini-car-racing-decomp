@@ -1,6 +1,7 @@
 #include "mcr/audio/original_volume.hpp"
 #include "mcr/app/frontend_navigation.hpp"
 
+#include <array>
 #include <cstdlib>
 #include <iostream>
 #include <utility>
@@ -767,6 +768,74 @@ void test_network_panels_stay_bounded() {
     }
 }
 
+void test_driver_emblem() {
+    using mcr::app::next_frontend_emblem;
+    // A click always moves on, wraps after twelve and skips taken values.
+    const std::array<std::uint8_t, 1U> own{12U};
+    CHECK(next_frontend_emblem(12U, own) == 0U);
+    const std::array<std::uint8_t, 4U> players{8U, 9U, 3U, 4U};
+    CHECK(next_frontend_emblem(8U, players) == 10U);
+    CHECK(next_frontend_emblem(3U, players) == 5U);
+    CHECK(mcr::app::frontend_emblem_art_index(1U) == 3U);
+    CHECK(mcr::app::frontend_emblem_art_index(3U) == 1U);
+    CHECK(mcr::app::frontend_emblem_art_index(8U) == 8U);
+
+    FrontendNavigationState state;
+    state.driver_names[0] = "Player";
+    state.screen = FrontendScreen::driver_picker;
+    const auto open_setup = [&] {
+        state.screen = FrontendScreen::driver_picker;
+        (void)apply_frontend_action(state,
+                                    FrontendAction::confirm_selected_driver);
+    };
+    open_setup();
+    CHECK(state.player_emblem == 8U && state.emblem_hint);
+    (void)apply_frontend_action(state, FrontendAction::cycle_emblem);
+    CHECK(state.player_emblem == 9U && !state.emblem_hint);
+
+    // Cancel discards the choice; No keeps it on the screen.
+    (void)apply_frontend_action(state,
+                                FrontendAction::cancel_single_player_setup);
+    (void)apply_frontend_action(state, FrontendAction::confirm_prompt_no);
+    CHECK(state.player_emblem == 9U);
+    (void)apply_frontend_action(state,
+                                FrontendAction::cancel_single_player_setup);
+    (void)apply_frontend_action(state, FrontendAction::confirm_prompt_yes);
+    open_setup();
+    CHECK(state.player_emblem == 8U && state.emblem_hint);
+    CHECK(state.driver_emblems[0] == 0xffU);
+
+    // Going on stores it.
+    (void)apply_frontend_action(state, FrontendAction::cycle_emblem);
+    (void)apply_frontend_action(state, FrontendAction::select_time_trial);
+    (void)apply_frontend_action(state,
+                                FrontendAction::confirm_single_player_setup);
+    CHECK(state.driver_emblems[0] == 9U);
+    open_setup();
+    CHECK(state.player_emblem == 9U && !state.emblem_hint);
+
+    // Split screen shows no hint and stores at the mode options' Ok.
+    state.screen = FrontendScreen::multiplayer_entry;
+    (void)apply_frontend_action(state,
+                                FrontendAction::confirm_multiplayer_entry);
+    CHECK(state.screen == FrontendScreen::split_screen && !state.emblem_hint);
+    (void)apply_frontend_action(state, FrontendAction::cycle_emblem);
+    (void)apply_frontend_action(state, FrontendAction::confirm_split_screen);
+    CHECK(state.driver_emblems[0] == 9U);
+    (void)apply_frontend_action(state,
+                                FrontendAction::confirm_championship_options);
+    CHECK(state.driver_emblems[0] == 10U);
+
+    // Records move with their drivers.
+    state.driver_names[1] = "Other";
+    state.driver_emblems[1] = 2U;
+    state.deleted_driver_slot = 0U;
+    state.screen = FrontendScreen::driver_delete_confirmation;
+    (void)apply_frontend_action(state,
+                                FrontendAction::confirm_driver_delete_yes);
+    CHECK(state.driver_emblems[0] == 2U && state.driver_emblems[1] == 0xffU);
+}
+
 int main() {
     test_network_routes();
     test_network_panels_stay_bounded();
@@ -801,6 +870,7 @@ int main() {
     test_menu_sound_rules();
     test_post_race_routes();
     test_garage_hover_line();
+    test_driver_emblem();
     if (g_failures != 0) {
         std::cerr << g_failures << " frontend navigation checks failed\n";
         return EXIT_FAILURE;

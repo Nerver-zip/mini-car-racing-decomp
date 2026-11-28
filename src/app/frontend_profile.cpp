@@ -75,6 +75,7 @@ void load_frontend_profile(const formats::AsphaltDuellSaveFile& file,
                            FrontendNavigationState& state) {
     for (std::size_t slot = 0U; slot < state.driver_names.size(); ++slot) {
         state.driver_names[slot] = file.driver_name(slot);
+        state.driver_emblems[slot] = file.emblem(slot);
         auto& keys = state.driver_binding_sets[slot];
         keys = default_driver_bindings;
         if (const auto codes = file.bindings(slot)) {
@@ -126,6 +127,7 @@ void store_frontend_profile(const FrontendNavigationState& state,
                     state.driver_binding_sets[slot][i]))
                 updated[file_binding_index[i]] = *code;
         if (updated != codes) file.set_bindings(slot, updated);
+        file.set_emblem(slot, state.driver_emblems[slot]);
     }
     file.select_driver(count == 0U ? std::nullopt
                                    : std::optional<std::size_t>{

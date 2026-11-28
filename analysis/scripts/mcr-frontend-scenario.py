@@ -34,7 +34,9 @@ def wait_state(path, step, previous_lines, process, timeout=10):
                     ("expect_vehicle" not in step or int(values[2]) == step["expect_vehicle"]) and
                     ("expect_course" not in step or int(values[3]) == step["expect_course"]) and
                     ("expect_single_player_choice" not in step or
-                     int(values[4]) == step["expect_single_player_choice"])):
+                     int(values[4]) == step["expect_single_player_choice"]) and
+                    ("expect_emblem" not in step or
+                     int(values[5]) == step["expect_emblem"])):
                 return len(lines)
         time.sleep(0.05)
     raise RuntimeError("native frontend did not reach checkpoint " + expected)

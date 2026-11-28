@@ -127,12 +127,13 @@ network Versus course selector is therefore not reached).
 
 Not implemented: client views of lobby and options, session rows, join, ready,
 kick, chat, the kick, host-quit and connection-failure boxes, lobby emblem
-cycling and the slide into `0x80`.
+synchronisation and the slide into `0x80`.
 
 Parity (`mcr_frontend_parity.py`, `net_*` rows, regions in the manifest):
 
 - Sessions, network options and game menus differ in at most 0.4% of the frame.
-- Lobby 1.2%: the original shows a persisted emblem other than the default.
+- Lobby 1.2%: the original shows a persisted emblem other than the default
+  ([emblem evidence](FRONTEND-EMBLEM.md)).
 - Panels differ in about two thirds of the frame because the original lies over
   a race frame; the compared name plates, buttons and chat field differ in at
   most 0.3% of their region.

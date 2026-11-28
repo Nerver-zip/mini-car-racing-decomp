@@ -6176,16 +6176,20 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0002fda0",
    "entry_va": "0x0042fda0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "src/app/frontend_navigation.cpp",
+    "tests/frontend_navigation_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Next emblem: wraps after 12 and skips values held by any of the eight player records.",
    "id": "fn_0042fda0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0042fda0",
    "primary_category": "game_logic"
   },

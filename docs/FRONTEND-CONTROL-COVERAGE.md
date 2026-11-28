@@ -40,10 +40,10 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | Original observed | 157/212 | 157/207 |
 | Original static only | 10/212 | 10/207 |
 | Original unobserved | 45/212 | 40/207 |
-| Native implemented | 125/212 | 125/207 |
-| Native partial | 22/212 | 22/207 |
-| Native absent | 65/212 | 60/207 |
-| Observed and implemented | 125/212 | 125/207 |
+| Native implemented | 127/212 | 127/207 |
+| Native partial | 23/212 | 23/207 |
+| Native absent | 62/212 | 57/207 |
+| Observed and implemented | 127/212 | 127/207 |
 
 ## Per template
 
@@ -55,7 +55,7 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0x6B` | TCP/IP address | 3 | 0/3 | 3/3 | 0/3 | 0/3 | 0/3 | 3/3 |
 | `0x6D` | Modem | 4 | 0/4 | 4/4 | 0/4 | 0/4 | 0/4 | 4/4 |
 | `0x71` | Serial port | 3 | 0/3 | 3/3 | 0/3 | 0/3 | 0/3 | 3/3 |
-| `0x73` | Split screen | 9 | 9/9 | 0/9 | 0/9 | 5/9 | 0/9 | 4/9 |
+| `0x73` | Split screen | 9 | 9/9 | 0/9 | 0/9 | 6/9 | 0/9 | 3/9 |
 | `0x74` | Car upgrade / garage | 29 | 29/29 | 0/29 | 0/29 | 27/29 | 2/29 | 0/29 |
 | `0x78` | Car purchase / selector | 4 | 4/4 | 0/4 | 0/4 | 4/4 | 0/4 | 0/4 |
 | `0x79` | Fun-mode options | 10 | 9/10 | 0/10 | 1/10 | 9/10 | 0/10 | 1/10 |
@@ -63,12 +63,12 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0x7C` | Race results | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0x7E` | Versus options | 9 | 8/9 | 0/9 | 1/9 | 8/9 | 0/9 | 1/9 |
 | `0x80` | Network sessions | 4 | 3/4 | 0/4 | 1/4 | 2/4 | 2/4 | 0/4 |
-| `0x82` | Network lobby | 23 | 9/23 | 0/23 | 14/23 | 5/23 | 0/23 | 18/23 |
+| `0x82` | Network lobby | 23 | 9/23 | 0/23 | 14/23 | 5/23 | 1/23 | 17/23 |
 | `0x85` | In-race network panel | 20 | 5/20 | 0/20 | 15/20 | 0/20 | 5/20 | 15/20 |
 | `0x87` | Overall rating | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0x89` | Championship options | 6 | 5/6 | 0/6 | 1/6 | 4/6 | 1/6 | 1/6 |
 | `0x8A` | Network status panel | 10 | 0/10 | 0/10 | 10/10 | 0/10 | 2/10 | 8/10 |
-| `0x8C` | Single-player setup | 6 | 6/6 | 0/6 | 0/6 | 4/6 | 1/6 | 1/6 |
+| `0x8C` | Single-player setup | 6 | 6/6 | 0/6 | 0/6 | 5/6 | 1/6 | 0/6 |
 | `0x8F` | Race pause | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
 | `0x91` | Not qualified | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0x93` | New league | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |

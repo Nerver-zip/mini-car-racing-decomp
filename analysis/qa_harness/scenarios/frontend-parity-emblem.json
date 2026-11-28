@@ -1,0 +1,430 @@
+{
+  "name": "frontend-parity-emblem",
+  "reference_language": "english",
+  "initial_profile": "native default Player (emblem never chosen)",
+  "startup": "skip intro with Escape",
+  "expected_final_state": "main_menu",
+  "expected_sound_events": "not yet asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_FRONTEND_VEHICLE_ANGLES": "0/10:284,0/0:284,0/4:286"
+  },
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 153,
+      "expect": "multiplayer_entry",
+      "capture": "nav_mp"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 399,
+      "expect": "split_screen",
+      "expect_emblem": 8,
+      "capture": "split"
+    },
+    {
+      "action": "click",
+      "x": 286,
+      "y": 99,
+      "expect": "split_screen",
+      "expect_emblem": 9,
+      "capture": "split_next"
+    },
+    {
+      "action": "click",
+      "x": 566,
+      "y": 448,
+      "expect": "exit_confirmation",
+      "capture": "nav_sx"
+    },
+    {
+      "action": "click",
+      "x": 230,
+      "y": 299,
+      "expect": "main_menu",
+      "capture": "nav_sy"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "nav1"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 136,
+      "expect": "driver_picker",
+      "capture": "nav2"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "single_player_setup",
+      "expect_emblem": 8,
+      "capture": "default"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 9,
+      "capture": "click1"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 10,
+      "capture": "click2"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 11,
+      "capture": "click3"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 12,
+      "capture": "click4"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 0,
+      "capture": "click5"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 1,
+      "capture": "click6"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 2,
+      "capture": "click7"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 3,
+      "capture": "click8"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 4,
+      "capture": "click9"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 5,
+      "capture": "click10"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 6,
+      "capture": "click11"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 7,
+      "capture": "click12"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 8,
+      "capture": "click13"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 9,
+      "capture": "click14"
+    },
+    {
+      "action": "click",
+      "x": 566,
+      "y": 448,
+      "expect": "exit_confirmation",
+      "capture": "nav18"
+    },
+    {
+      "action": "click",
+      "x": 230,
+      "y": 299,
+      "expect": "main_menu",
+      "capture": "nav19"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "nav20"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 136,
+      "expect": "driver_picker",
+      "capture": "nav21"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "single_player_setup",
+      "expect_emblem": 8,
+      "capture": "reopen_default"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 9,
+      "capture": "nav23"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 10,
+      "capture": "nav24"
+    },
+    {
+      "action": "click",
+      "x": 534,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "nav25"
+    },
+    {
+      "action": "click",
+      "x": 444,
+      "y": 449,
+      "expect": "vehicle_selector",
+      "expect_emblem": 10,
+      "capture": "selector10"
+    },
+    {
+      "action": "click",
+      "x": 558,
+      "y": 431,
+      "expect": "exit_confirmation",
+      "capture": "nav27"
+    },
+    {
+      "action": "click",
+      "x": 230,
+      "y": 299,
+      "expect": "main_menu",
+      "capture": "nav28"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "nav29"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 136,
+      "expect": "driver_picker",
+      "capture": "nav30"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "single_player_setup",
+      "expect_emblem": 10,
+      "capture": "saved10"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 11,
+      "capture": "nav32"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 12,
+      "capture": "nav33"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 0,
+      "capture": "emblem0"
+    },
+    {
+      "action": "click",
+      "x": 534,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "nav35"
+    },
+    {
+      "action": "click",
+      "x": 444,
+      "y": 449,
+      "expect": "vehicle_selector",
+      "expect_emblem": 0,
+      "capture": "selector0"
+    },
+    {
+      "action": "click",
+      "x": 558,
+      "y": 431,
+      "expect": "exit_confirmation",
+      "capture": "nav37"
+    },
+    {
+      "action": "click",
+      "x": 230,
+      "y": 299,
+      "expect": "main_menu",
+      "capture": "nav38"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "nav39"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 136,
+      "expect": "driver_picker",
+      "capture": "nav40"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "single_player_setup",
+      "expect_emblem": 0,
+      "capture": "nav41"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 1,
+      "capture": "nav42"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 2,
+      "capture": "nav43"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 3,
+      "capture": "nav44"
+    },
+    {
+      "action": "click",
+      "x": 236,
+      "y": 159,
+      "expect": "single_player_setup",
+      "expect_emblem": 4,
+      "capture": "emblem4"
+    },
+    {
+      "action": "click",
+      "x": 534,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "nav46"
+    },
+    {
+      "action": "click",
+      "x": 444,
+      "y": 449,
+      "expect": "vehicle_selector",
+      "expect_emblem": 4,
+      "capture": "selector4"
+    },
+    {
+      "action": "click",
+      "x": 558,
+      "y": 431,
+      "expect": "exit_confirmation",
+      "capture": "nav48"
+    },
+    {
+      "action": "click",
+      "x": 230,
+      "y": 299,
+      "expect": "main_menu",
+      "capture": "nav49"
+    }
+  ]
+}

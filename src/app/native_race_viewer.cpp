@@ -1041,8 +1041,8 @@ void recenter_destruction_mesh(
 build_canonical_destruction_geometry(
     const DestructionMeshArray& executable_meshes,
     const LoadedVehicle& vehicle) {
+    // Paint variants of a model share vertices, faces and component groups.
     if (vehicle.model != canonical_vehicle_model ||
-        vehicle.variant != canonical_vehicle_variant ||
         !vehicle.prepared_race_body_source) {
         return std::nullopt;
     }
@@ -1716,8 +1716,7 @@ build_canonical_destruction_geometry(
     if (mesh == nullptr) throw std::runtime_error("vehicle geometry preparation rejected the resource");
     std::optional<PreparedRaceBodySource> prepared_race_body_source;
     std::optional<render::NativePickerProjection> race_projection;
-    const bool canonical_a1_vehicle = model == canonical_vehicle_model &&
-                                     variant == canonical_vehicle_variant;
+    const bool canonical_a1_vehicle = model == canonical_vehicle_model;
     if (payload->mode == 1U && mesh->native_wheels) {
         // Renderer +0x2e0 is the sixth stack argument of the mode-1 loader
         // FUN_00417ae0 (stored at VA 0x417af9). Its callers pass 0 (0x424d3b) or a
@@ -1989,8 +1988,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
                                 options.initial_variant, wheel_texture);
     std::optional<CanonicalDestructionGeometry> destruction_geometry;
-    if (destruction_assets && vehicle.model == canonical_vehicle_model &&
-        vehicle.variant == canonical_vehicle_variant) {
+    if (destruction_assets && vehicle.model == canonical_vehicle_model) {
         destruction_geometry = build_canonical_destruction_geometry(
             destruction_assets->meshes, vehicle);
         if (!destruction_geometry) {
@@ -2451,7 +2449,6 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     "vehicle bounds cannot be centered safely");
             }
             if (vehicle.model == canonical_vehicle_model &&
-                vehicle.variant == canonical_vehicle_variant &&
                 *initial_vehicle_offsets !=
                     std::array<std::int32_t, 2>{
                         captured_a1_viewport_offset_x,
@@ -2769,8 +2766,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                         canonical_destruction_active && destruction_geometry &&
                         destruction_assets.has_value() &&
                         course.resource_id == canonical_course_resource &&
-                        vehicle.model == canonical_vehicle_model &&
-                        vehicle.variant == canonical_vehicle_variant) {
+                        vehicle.model == canonical_vehicle_model) {
                         const auto destruction_main_matrix =
                             captured_a1_main_matrix();
                         const auto destruction_face_orientation =
@@ -4310,8 +4306,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     }
                     const bool canonical_a1_destruction =
                         course.resource_id == canonical_course_resource &&
-                        vehicle.model == canonical_vehicle_model &&
-                        vehicle.variant == canonical_vehicle_variant;
+                        vehicle.model == canonical_vehicle_model;
                     if (session.driver().explosion_age == 0 &&
                         canonical_a1_destruction &&
                         !canonical_destruction_active) {

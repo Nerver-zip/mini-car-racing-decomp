@@ -121,6 +121,10 @@ public:
     [[nodiscard]] std::optional<std::size_t> add_driver(
         std::string_view name) noexcept;
     bool rename_driver(std::size_t slot, std::string_view name) noexcept;
+    // Record byte +0x7d: the driver's emblem / car paint 0..12, 0xff when never
+    // chosen (written at RVA 0x2faba..0x2fae6, read at 0x2e3cc).
+    [[nodiscard]] std::uint8_t emblem(std::size_t slot) const noexcept;
+    bool set_emblem(std::size_t slot, std::uint8_t value) noexcept;
     // Removes a record and moves later records down (FUN_00440200/00440230).
     // Keeping the pilot selection on the same driver is a native choice; the
     // original's behaviour for the selection byte is unverified.

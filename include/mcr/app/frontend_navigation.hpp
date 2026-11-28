@@ -5,6 +5,7 @@
 #include <optional>
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -282,6 +283,8 @@ enum class FrontendAction : std::uint8_t {
     quit_network_panel,
     // Surrender, Ok, Ready! and Kick need a running network race.
     network_panel_unsupported,
+    // Controls 0x439: step the driver's emblem (RVA 0x2ec3d).
+    cycle_emblem,
 };
 
 enum class FrontendTransitionStatus : std::uint8_t {
@@ -326,6 +329,15 @@ struct FrontendNavigationState {
     FrontendScreen configuration_return{FrontendScreen::drivers};
     std::uint8_t selected_driver_slot{};
     std::uint8_t selected_vehicle{};
+    // Stored emblem of each driver (record byte +0x7d), and the working value
+    // of the current game (original player record +0x10), which is also the
+    // car paint in the selector and race.
+    std::array<std::uint8_t, 8U> driver_emblems{
+        0xffU, 0xffU, 0xffU, 0xffU, 0xffU, 0xffU, 0xffU, 0xffU};
+    std::uint8_t player_emblem{8U};
+    // Blinking "Click here!" of Single Player setup for a driver who never
+    // chose an emblem.
+    bool emblem_hint{};
     ChampionshipDifficulty championship_difficulty{ChampionshipDifficulty::unknown};
     bool multiplayer_championship{};
     // Network Connection of 0x67 and its open list.
@@ -436,6 +448,19 @@ void release_frontend_volume_slider(
 // volume slider. The original slider counts 0..100 and truncates.
 [[nodiscard]] std::uint8_t frontend_volume_slider_value(int relative_x,
                                                         int width) noexcept;
+
+// Thirteen emblems / car paints; a never-chosen record takes the ninth.
+inline constexpr std::uint8_t frontend_emblem_count = 13U;
+inline constexpr std::uint8_t frontend_default_emblem = 8U;
+
+// RVA 0x2fda0: the first value at or after `current`, wrapping after the last,
+// that no player holds. `used` includes the clicking player, so a click always
+// moves on.
+[[nodiscard]] std::uint8_t next_frontend_emblem(
+    std::uint8_t current, std::span<const std::uint8_t> used) noexcept;
+
+// Offset from DAT 125 of an emblem's art (table VA 0x46cb64).
+[[nodiscard]] std::size_t frontend_emblem_art_index(std::uint8_t emblem) noexcept;
 
 // Original 0..100 master for the internal 0..255 volume, and back.
 [[nodiscard]] unsigned frontend_volume_master(std::uint8_t volume) noexcept;

@@ -13,7 +13,8 @@
    "postrace": "analysis/evidence/FRONTEND-POSTRACE.md",
    "controls": "src/app/native_frontend.cpp",
    "nav": "src/app/frontend_navigation.cpp",
-    "network": "analysis/evidence/FRONTEND-NETWORK.md"
+    "network": "analysis/evidence/FRONTEND-NETWORK.md",
+    "emblem": "analysis/evidence/FRONTEND-EMBLEM.md"
  },
  "templates": [
   {"id": "0x65", "title": "Two-button race pause", "controls": [
@@ -53,7 +54,7 @@
    {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "static", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "dialog object is constructed but never run on the observed path"}
   ]},
   {"id": "0x73", "title": "Split screen", "controls": [
-   {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
+   {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "implemented", "evidence": "emblem"}},
    {"id": "0x43A", "kind": "button", "label": "Player 2 emblem", "original": {"status": "observed", "evidence": "multi"}, "native": {"status": "absent", "evidence": "controls"}},
    {"id": "0x43B", "kind": "button", "label": "Player 3 emblem", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "absent", "evidence": "controls"}, "note": "click changes the emblem; native models one local player"},
    {"id": "0x43C", "kind": "button", "label": "Player 4 emblem", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "absent", "evidence": "controls"}, "note": "click changes the emblem; native models one local player"},
@@ -143,7 +144,7 @@
    {"id": "0x4E5", "kind": "list", "label": "Session list", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "partial", "evidence": "nav"}, "note": "one session row seen with a second instance; not clicked; native list stays empty"}
   ]},
   {"id": "0x82", "title": "Network lobby", "controls": [
-   {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "absent", "evidence": "spec"}, "note": "emblem cycles; not implemented natively"},
+   {"id": "0x439", "kind": "button", "label": "Player 1 emblem", "original": {"status": "observed", "evidence": "network"}, "native": {"status": "partial", "evidence": "emblem"}, "note": "cycles and paints locally; no network synchronisation"},
    {"id": "0x43A", "kind": "button", "label": "Player 2 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x43B", "kind": "button", "label": "Player 3 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
    {"id": "0x43C", "kind": "button", "label": "Player 4 emblem", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "spec"}},
@@ -213,7 +214,7 @@
    {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}}
   ]},
   {"id": "0x8C", "title": "Single-player setup", "controls": [
-   {"id": "0x439", "kind": "button", "label": "Player emblem", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "absent", "evidence": "controls"}, "note": "click cycles the emblem image"},
+   {"id": "0x439", "kind": "button", "label": "Player emblem", "original": {"status": "observed", "evidence": "emblem"}, "native": {"status": "implemented", "evidence": "emblem"}},
    {"id": "0x436", "kind": "check", "label": "New Championship", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x437", "kind": "check", "label": "Load Championship", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "partial", "evidence": "nav"}, "note": "enabled by the original only with a saved championship; native stays dimmed, save layout not decoded"},
    {"id": "0x438", "kind": "check", "label": "Time Trial", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},

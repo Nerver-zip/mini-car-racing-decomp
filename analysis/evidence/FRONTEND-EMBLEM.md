@@ -1,0 +1,94 @@
+---
+title: "Driver emblem and car paint"
+summary: "Emblem click handler, cycle order, collision rule, persistence in record byte 0x7d, and its use as car paint in the selector and race."
+category: evidence
+status: current
+tags:
+  - frontend
+  - emblem
+  - profile
+  - vehicle
+  - evidence
+---
+
+# Driver emblem (controls `0x439`..`0x440`)
+
+## Provenance
+
+- Executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+  DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`,
+  English. Addresses below are RVAs (image base `0x400000`), read with
+  `objdump -d -M intel`.
+- Headless runner (`run-mcr03-wine.sh --drive`), disposable profile restored
+  afterwards. Runs `20261128T155411Z-2434361` (single driver, emblem byte reset
+  to `0xff`) and `20261128T155918Z-2439556` (four drivers `Player`..`Player4`
+  with bytes `ff ff 03 03`).
+
+## Static reading
+
+The value is the player record dword `+0x10` (stride `0x6c`), range `0..12`.
+
+| RVA | Behaviour |
+| --- | --- |
+| `0x2ec3d` (table `0x2f004`) | Click on `0x439 + p`: locally `value = next(value)`, stop the hint, redraw. In a network game a non-host sends a request instead (`0x365f0`). |
+| `0x2fda0` | `next(v)`: `13` wraps to `0`; while any of the eight records holds `v` (the clicking one included) increment and wrap. No backwards step. |
+| `0x2e377..0x2e3ee` | On opening a setup, a record with a driver takes profile byte `+0x7d`, or `8` when it is `0xff`. |
+| `0x2e3f6..0x2e45a` | Present players holding an equal value are then moved with `next`. |
+| `0x2e4c9..0x2e5df` | Single Player: the "Click here" flag is set exactly when byte `+0x7d` is `0xff`. When record byte `+0x7e` is not zero the value comes from the saved championship instead. Multiplayer setups clear the flag (`0x2e4bd`). |
+| `0x304a0`, `0x30045` | The hint (string `0x166`) toggles every twelfth dialog tick and is drawn over the 62x44 image at the control origin. |
+| `0x2e675..0x2e6c0` | Loads thirteen images through table VA `0x46cb64`: DAT 125, 128, 127, 126, 129, 130, ..., 137. |
+| `0x2faac..0x2faf4` | Writes `value` to byte `+0x7d` of every player's driver and saves the record (`0x40350`). |
+| `0x1d34..0x1d5f` | The car picker passes the value as variant to `FUN_0044ee10(model, variant)`. |
+| `0x220b1`, `0x223aa`, `0x227c4`, `0x22b14` | Race setup passes player `+0xc` (model) and `+0x10` to `FUN_00407ce0`, which resolves the mesh with `FUN_0044ee10` (`0x8075`). |
+
+So the emblem is the car paint: DAT mesh `ids[model][value]`. The eight times
+thirteen meshes share vertices, face indices, corner counts and component
+groups within each model (checked with the native decoder); only paint data
+differs.
+
+## Observed
+
+- A never-chosen driver shows DAT 133 (value 8, yellow) with a blinking red
+  `Click here!`. The first click shows value 9 and ends the hint.
+- Thirteen clicks give `9, 10, 11, 12, 0, 1, 2, 3, 4, 5, 6, 7, 8`; the
+  fourteenth gives `9`. All thirteen images equal the table above except for
+  the pointer.
+- `Tab`, `Space` and `Right` changed nothing and no focus mark appeared.
+- After a click the previously highlighted `Ok` is no longer highlighted
+  (`emblem_click01`): the pointer moved the focus to the emblem.
+- `Cancel` then `Yes` leaves byte `+0x7d` unchanged; reopening shows the old
+  value and, if it was `0xff`, the hint.
+- Time Trial `Ok` stores the value (read back from the profile); reopening shows
+  it without hint.
+- Selector previews with values 0, 4 and 10 show tan, red and green-flame
+  paint. A Time Trial race on course 0 with value 4 shows the red Micro.
+- Split screen with stored bytes `ff ff 03 03` opens as `8, 9, 3, 4`. Player 1
+  clicked: `10` (9 is taken); player 2: `11`; player 1: `12`. No hint. The
+  profile was unchanged on the Championship options box and held `12 11 03 04`
+  after its `Ok`.
+- An earlier lobby run kept the host's chosen emblem across sessions
+  ([network note](FRONTEND-NETWORK.md)).
+
+## Native
+
+- `next_frontend_emblem`, `frontend_emblem_art_index` and the setup, split
+  screen and lobby control of player 1 (pointer focus without a mark; keys do not
+  activate it); hint toggling every
+  600 ms (twelve 50 ms ticks, not timed in the original).
+- The value is read from and written to record byte `+0x7d`; it paints the
+  picker preview and the Time Trial car. The race viewer's destruction and A1
+  checks now depend on the model only, not on the paint.
+- Parity rows `emblem_*`; scenarios `frontend-parity-emblem` and
+  `frontend-emblem-race`.
+
+## Unverified or not implemented
+
+- Players 2 to 8: native models one local player, so their controls and the
+  collision adjustment on opening are not reachable.
+- Network requests and synchronisation of emblems.
+- Where New Championship, Versus, Fun and network games store the value; native
+  uses the options `Ok` (inferred from the split-screen Championship case).
+- The saved-championship source (byte `+0x7e`) is not modelled.
+- Click and hover sounds of the emblem were not captured; native is silent.
+- Garage and game menu were not examined for a use of the paint beyond the car
+  selector; race paint was observed for one model and value only.

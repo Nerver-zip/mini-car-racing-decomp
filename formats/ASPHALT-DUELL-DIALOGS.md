@@ -84,7 +84,7 @@ implemented.
 | `0x87` | 640x480 | Overall rating | `overall_rating` | matched apart from pointer (diagnostic route only) |
 | `0x89` | 640x480 | Championship options | `championship_options` | matched |
 | `0x8A` | 472x382 | Network status panel | none | none |
-| `0x8C` | 640x480 | Single-player setup | `single_player_setup` | matched (car colour cycling not modelled) |
+| `0x8C` | 640x480 | Single-player setup | `single_player_setup` | matched (emblem cycling per [evidence](../analysis/evidence/FRONTEND-EMBLEM.md)) |
 | `0x8F` | 253x152 | Race pause | `time_trial_pause`, race viewer | matched |
 | `0x91` | 640x480 | Not qualified | `not_qualified` | matched apart from pointer (diagnostic route only) |
 | `0x93` | 640x480 | New league | `new_league` | matched apart from pointer (diagnostic route only) |

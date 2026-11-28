@@ -375,7 +375,7 @@ stateDiagram-v2
     SinglePlayerSetup --> ChampionshipOptions: Ok, New Championship selected (English route observed)
     SinglePlayerSetup --> LoadChampionshipUnknown: Ok, Load Championship selected (disabled in sampled profile)
     SinglePlayerSetup --> ReallyExitGame: Cancel (English route observed)
-    SinglePlayerSetup --> SinglePlayerSetup: click profile graphic; displayed emblem changes (English route observed; meaning open)
+    SinglePlayerSetup --> SinglePlayerSetup: click profile graphic; next emblem / car paint (English route observed)
     ChampionshipOptions --> ReallyExitGame: Cancel after Single Player / New Championship (English route observed)
     ReallyExitGame --> ChampionshipOptions: No after Championship Options Cancel (English route observed)
     ReallyExitGame --> SinglePlayerSetup: No after setup Cancel (English route observed)
@@ -426,7 +426,8 @@ Main and leaves the process running. Cancel on the Single Player setup opens
 the same prompt; No returns to setup and Yes returns to Main. The
 Multiplayer-entry Cancel route on Championship Options remains untested.
 Clicking the setup's profile emblem changed its displayed image in the
-immediate capture burst, but its meaning and full cycle are open. Selecting
+immediate capture burst (cycle and meaning:
+[emblem evidence](../analysis/evidence/FRONTEND-EMBLEM.md)). Selecting
 Easy and pressing `Ok` opens a Championship `Choose your car` panel for
 Player; the capture shows Old car 0, Money 11500, Total money 11500, and the
 initial Micro priced at 9800. The right arrow advanced to another car priced

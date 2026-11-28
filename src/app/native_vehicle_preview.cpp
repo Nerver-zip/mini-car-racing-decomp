@@ -23,6 +23,7 @@ struct NativeVehiclePreview::Impl {
     render::NativeRenderer renderer;
     render::OrbitCamera camera;
     std::optional<std::size_t> loaded_model;
+    std::int32_t loaded_paint{};
     // The loaded payload and prepared geometry, kept for per-angle lighting.
     std::vector<std::byte> payload_bytes;
     std::optional<render::VehicleMesh> loaded_mesh;
@@ -54,10 +55,10 @@ struct NativeVehiclePreview::Impl {
         renderer.replace_background_rgb565(width, height, black);
     }
 
-    void load(std::size_t model) {
-        // Variant 8 is the documented bounded picker candidate, not a claim
-        // that the runtime selector's live variant is proven for every row.
-        const auto id = formats::asphalt_duell_vehicle_model_resource_id(model, 8);
+    void load(std::size_t model, std::int32_t paint) {
+        // The picker reads the player's emblem as paint (VA 0x401d59).
+        const auto id =
+            formats::asphalt_duell_vehicle_model_resource_id(model, paint);
         if (!id) throw std::runtime_error("vehicle preview model is out of range");
         const auto extent = index.entry(*id);
         if (!extent || extent->length > formats::asphalt_duell_mesh_max_payload_size) {
@@ -104,6 +105,7 @@ struct NativeVehiclePreview::Impl {
         loaded_mesh = *mesh;
         camera.fit(mesh->display_minimum, mesh->display_maximum);
         loaded_model = model;
+        loaded_paint = paint;
     }
 };
 
@@ -111,8 +113,12 @@ NativeVehiclePreview::NativeVehiclePreview(const std::filesystem::path& path)
     : impl_(std::make_unique<Impl>(path)) {}
 NativeVehiclePreview::~NativeVehiclePreview() = default;
 
-std::vector<std::uint8_t> NativeVehiclePreview::frame(std::size_t model, double degrees) {
-    if (!impl_->loaded_model || *impl_->loaded_model != model) impl_->load(model);
+std::vector<std::uint8_t> NativeVehiclePreview::frame(std::size_t model,
+                                                      std::int32_t paint,
+                                                      double degrees) {
+    if (!impl_->loaded_model || *impl_->loaded_model != model ||
+        impl_->loaded_paint != paint)
+        impl_->load(model, paint);
     impl_->camera.set_native_picker_angle_degrees(degrees);
     render::NativeFrameOptions options;
     options.width = width;

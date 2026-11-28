@@ -44,6 +44,29 @@ int option_slider_maximum(FrontendSlider slider) noexcept {
     return 0;
 }
 
+// RVA 0x2e3cc..0x2e3e7 and 0x2e5df: the setup screens load the stored emblem.
+void load_emblem(FrontendNavigationState& state, bool single_player) noexcept {
+    const auto slot = std::min<std::size_t>(state.selected_driver_slot,
+                                            state.driver_emblems.size() - 1U);
+    const auto stored = state.driver_emblems[slot];
+    state.player_emblem =
+        stored < frontend_emblem_count ? stored : frontend_default_emblem;
+    state.emblem_hint = single_player && stored == 0xffU;
+}
+
+// RVA 0x2faba..0x2fae6, reached by going on from the setup, not by Cancel.
+void store_emblem(FrontendNavigationState& state) noexcept {
+    if (state.selected_driver_slot < state.driver_emblems.size())
+        state.driver_emblems[state.selected_driver_slot] = state.player_emblem;
+}
+
+void cycle_emblem(FrontendNavigationState& state) noexcept {
+    // One local player is modelled, so only its own value is taken.
+    const std::array<std::uint8_t, 1U> used{state.player_emblem};
+    state.player_emblem = next_frontend_emblem(state.player_emblem, used);
+    state.emblem_hint = false;
+}
+
 // A new championship or local-mode session starts without a car.
 void reset_session(FrontendNavigationState& state, std::int32_t money) noexcept {
     state.selected_vehicle = 0U;
@@ -128,6 +151,7 @@ FrontendTransitionResult apply_mode_options_exit(
         const auto money = frontend_mode_money(
             from == FrontendScreen::versus_options ? state.versus_money_step
                                                    : state.fun_money_step);
+        store_emblem(state);
         state.local_mode_session = true;
         state.multiplayer_championship = false;
         reset_session(state, money);
@@ -143,6 +167,23 @@ FrontendTransitionResult apply_mode_options_exit(
 }
 
 }  // namespace
+
+std::uint8_t next_frontend_emblem(
+    std::uint8_t current, std::span<const std::uint8_t> used) noexcept {
+    auto value = current;
+    for (unsigned tries = 0U; tries <= frontend_emblem_count; ++tries) {
+        if (value >= frontend_emblem_count) value = 0U;
+        if (std::find(used.begin(), used.end(), value) == used.end()) break;
+        ++value;
+    }
+    return value;
+}
+
+std::size_t frontend_emblem_art_index(std::uint8_t emblem) noexcept {
+    constexpr std::array<std::uint8_t, frontend_emblem_count> art{
+        0U, 3U, 2U, 1U, 4U, 5U, 6U, 7U, 8U, 9U, 10U, 11U, 12U};
+    return art[emblem < art.size() ? emblem : frontend_default_emblem];
+}
 
 std::int32_t frontend_mode_money(std::uint8_t step) noexcept {
     const std::int32_t value = step;
@@ -377,6 +418,7 @@ FrontendTransitionResult apply_frontend_action(
             state.screen = state.network_tcp_ip
                                ? FrontendScreen::network_sessions
                                : FrontendScreen::split_screen;
+            load_emblem(state, false);
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
@@ -396,6 +438,7 @@ FrontendTransitionResult apply_frontend_action(
             state.network_session = true;
             state.split_screen_mode = SplitScreenMode::championship;
             state.screen = FrontendScreen::network_lobby;
+            load_emblem(state, false);
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
@@ -419,6 +462,11 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::network_lobby:
     case FrontendScreen::split_screen:
+        if (action == FrontendAction::cycle_emblem) {
+            cycle_emblem(state);
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
         if (action == FrontendAction::select_championship_mode ||
             action == FrontendAction::select_versus_mode ||
             action == FrontendAction::select_fun_mode) {
@@ -516,6 +564,7 @@ FrontendTransitionResult apply_frontend_action(
             }
             state.screen = FrontendScreen::single_player_setup;
             state.single_player_choice = SinglePlayerChoice::unknown;
+            load_emblem(state, true);
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
@@ -527,6 +576,11 @@ FrontendTransitionResult apply_frontend_action(
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::single_player_setup:
+        if (action == FrontendAction::cycle_emblem) {
+            cycle_emblem(state);
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
         if (action == FrontendAction::select_time_trial) {
             state.single_player_choice = SinglePlayerChoice::time_trial;
             return result_for(from, state,
@@ -543,6 +597,7 @@ FrontendTransitionResult apply_frontend_action(
         }
         if (action == FrontendAction::confirm_single_player_setup) {
             if (state.single_player_choice == SinglePlayerChoice::time_trial) {
+                store_emblem(state);
                 state.vehicle_purchase_return = FrontendScreen::course_selector;
                 state.local_mode_session = false;
                 // Observed to open on the Micro after a Championship; after an
@@ -589,6 +644,7 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::confirm_championship_options) {
+            store_emblem(state);
             state.local_mode_session = false;
             reset_session(state, 11500);
             state.screen = FrontendScreen::vehicle_selector;
@@ -970,6 +1026,7 @@ FrontendTransitionResult apply_frontend_action(
                                  : state.edited_driver_name;
                     state.selected_driver_slot = static_cast<std::uint8_t>(
                         std::distance(state.driver_names.begin(), empty));
+                    state.driver_emblems[state.selected_driver_slot] = 0xffU;
                     // A new driver is kept even after Cancel (observed), with
                     // the default controls in that case.
                     state.driver_binding_sets[state.selected_driver_slot] =
@@ -1007,9 +1064,11 @@ FrontendTransitionResult apply_frontend_action(
                 state.driver_names[i] = std::move(state.driver_names[i + 1U]);
                 state.driver_binding_sets[i] =
                     state.driver_binding_sets[i + 1U];
+                state.driver_emblems[i] = state.driver_emblems[i + 1U];
             }
             state.driver_names.back().clear();
             state.driver_binding_sets.back() = default_driver_bindings;
+            state.driver_emblems.back() = 0xffU;
             const bool any_driver = std::any_of(
                 state.driver_names.begin(), state.driver_names.end(),
                 [](const std::string& name) { return !name.empty(); });
@@ -1064,6 +1123,7 @@ FrontendTransitionResult apply_frontend_action(
                     std::distance(state.driver_names.begin(), empty));
                 state.driver_binding_sets[state.selected_driver_slot] =
                     state.driver_bindings;
+                state.driver_emblems[state.selected_driver_slot] = 0xffU;
             }
             state.pending_new_driver = false;
             state.screen = FrontendScreen::main_menu;

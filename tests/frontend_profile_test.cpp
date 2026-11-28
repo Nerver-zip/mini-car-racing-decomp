@@ -91,6 +91,15 @@ int main() {
     ok &= check(reloaded.driver_binding_sets[1] ==
                 mcr::app::default_driver_bindings);
 
+    // The emblem is record byte +0x7d and survives the round trip.
+    ok &= check(file.emblem(0U) == 0xffU);
+    reloaded.driver_emblems[0] = 4U;
+    mcr::app::store_frontend_profile(reloaded, file);
+    ok &= check(file.bytes()[0x330U + 0x7dU] == std::byte{4});
+    mcr::app::FrontendNavigationState emblem_state;
+    mcr::app::load_frontend_profile(file, emblem_state);
+    ok &= check(emblem_state.driver_emblems[0] == 4U);
+
     const auto directory = std::filesystem::temp_directory_path() /
                            "mcr-frontend-profile-test";
     std::filesystem::remove_all(directory);

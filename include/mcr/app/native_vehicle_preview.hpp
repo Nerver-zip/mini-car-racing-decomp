@@ -16,7 +16,9 @@ public:
     ~NativeVehiclePreview();
     NativeVehiclePreview(const NativeVehiclePreview&) = delete;
     NativeVehiclePreview& operator=(const NativeVehiclePreview&) = delete;
-    [[nodiscard]] std::vector<std::uint8_t> frame(std::size_t model, double degrees);
+    [[nodiscard]] std::vector<std::uint8_t> frame(std::size_t model,
+                                                  std::int32_t paint,
+                                                  double degrees);
     static constexpr int width = 171;
     static constexpr int height = 93;
 private:

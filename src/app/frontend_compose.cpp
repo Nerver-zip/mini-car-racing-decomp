@@ -263,6 +263,13 @@ void value_box(Canvas& canvas, const formats::SystemFont& font,
 
 // Chat controls 0x579, 0x4E6 and 0x4EF..0x4F4 of a network game. No chat is
 // modelled: the five lines and the field stay empty.
+// The local player's 62x44 emblem at the origin of control 0x439.
+void player_emblem(Canvas& canvas, const FrontendComposeAssets& assets,
+                   const FrontendNavigationState& state, int x, int y) {
+    canvas.blit(assets.emblems[frontend_emblem_art_index(state.player_emblem)],
+                62, 44, x, y);
+}
+
 void chat_panel(Canvas& canvas, const FrontendComposeAssets& assets, Rect box,
                 int line_x, int edit_y) {
     canvas.tint(box);
@@ -285,7 +292,7 @@ void compose_network_lobby(Canvas& canvas, const FrontendComposeAssets& assets,
     // Template 0x82 with the host alone. Unused emblem frames are black.
     canvas.label(*assets.font, "Network", {354, 9, 256, 26});
     canvas.label(small(assets), driver_name(state), {75, 104, 96, 18});
-    canvas.blit(assets.car_texture, 62, 44, 238, 90);
+    player_emblem(canvas, assets, state, 239, 90);
     // Template rectangles 0x43A..0x440, as far as the art leaves them open.
     for (const auto& [x, y] : {std::pair{173, 125}, std::pair{239, 159},
                                std::pair{173, 194}, std::pair{564, 90},
@@ -345,7 +352,7 @@ void compose_split_screen(Canvas& canvas, const FrontendComposeAssets& assets,
     // Template 0x73. Unused player thumbnails are black.
     canvas.label(font, "Multiplayer Splitscreen", {357, 12, 275, 24});
     canvas.label(font, driver_name(state), {64, 92, 96, 18});
-    canvas.blit(assets.car_texture, 62, 44, 256, 77);
+    player_emblem(canvas, assets, state, 256, 77);
     for (const Rect slot : {Rect{190, 112, 61, 45}, Rect{256, 146, 61, 45},
                             Rect{190, 181, 61, 45}})
         canvas.fill(slot, black);
@@ -359,8 +366,9 @@ void compose_setup(Canvas& canvas, const FrontendComposeAssets& assets,
     canvas.label(font, driver_name(state), {40, 148, 140, 20});
     canvas.label(font, "League", {31, 207, 136, 18});
     canvas.label(font, "Credits", {31, 231, 136, 18});
-    canvas.blit(assets.car_texture, 62, 44, 205, 137);
-    // Red FONT6 hint over the thumbnail; position read from the capture.
+    player_emblem(canvas, assets, state, 205, 137);
+    // Red FONT6 hint over the emblem; position read from the capture.
+    if (!state.emblem_hint || !assets.emblem_hint_visible) return;
     constexpr std::uint16_t hint_red = 0xf882U;
     canvas.text(small(assets), "Click here!", 211, 154, black);
     canvas.text(small(assets), "Click here!", 210, 153, hint_red);

@@ -40,7 +40,6 @@ struct FrontendComposeAssets {
     FrontendPixels special_selected;  // DAT 121, 57x31
     FrontendPixels tab;               // DAT 122, 112x23
     FrontendPixels tab_selected;      // DAT 123, 112x23
-    FrontendPixels car_texture;       // DAT 133, 62x44
     // 16x16 frames of DAT 230 (9), 231 (5) and 232 (4), in that order.
     std::array<FrontendPixels, frontend_equipment_icon_count> equipment_icons;
     // All 64x48 frames of each garage item bank DAT 158..178, concatenated.
@@ -61,6 +60,8 @@ struct FrontendComposeAssets {
     // DAT 125..137 62x44 emblems and the DAT 155 "New League" coverage (0..8).
     std::array<FrontendPixels, 13U> emblems;
     std::span<const std::uint8_t> new_league_title;
+    // Phase of the blinking "Click here!" hint.
+    bool emblem_hint_visible{true};
     // Set by compose_frontend_slide_panel.
     bool panel_arriving{};
 };

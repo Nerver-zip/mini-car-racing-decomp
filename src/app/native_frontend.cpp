@@ -95,6 +95,12 @@ struct UiControl {
     return "unknown";
 }
 
+// The original's emblem takes the pointer's focus (so the previous button loses
+// its highlight) but draws no mark, and keys neither reach nor activate it.
+[[nodiscard]] bool is_pointer_only(const UiControl& control) noexcept {
+    return control.action == FrontendAction::cycle_emblem;
+}
+
 [[nodiscard]] int next_enabled_control(const std::vector<UiControl>& controls,
                                        int focused, int direction) noexcept {
     if (controls.empty()) return -1;
@@ -104,7 +110,8 @@ struct UiControl {
                     : (direction > 0 ? count - 1 : 0);
     for (int i = 0; i < count; ++i) {
         index = (index + direction + count) % count;
-        if (controls[static_cast<std::size_t>(index)].enabled) return index;
+        const auto& control = controls[static_cast<std::size_t>(index)];
+        if (control.enabled && !is_pointer_only(control)) return index;
     }
     return -1;
 }
@@ -322,6 +329,7 @@ load_main_menu_image(const std::filesystem::path& path) {
             true, A::select_time_trial);
         add("Ok", 388, 437, 112, 24, A::confirm_single_player_setup);
         add("Cancel", 512, 437, 112, 24, A::cancel_single_player_setup);
+        add("", 205, 137, 60, 44, A::cycle_emblem, K::hidden);
     } else if (state.screen == S::vehicle_selector) {
         // The original shows Buy enabled here even when the price exceeds
         // the money (15000 with 11500).
@@ -417,6 +425,9 @@ load_main_menu_image(const std::filesystem::path& path) {
             true, A::select_fun_mode);
         add("Ok", 388, 437, 112, 24, A::confirm_split_screen);
         add("Cancel", 512, 437, 112, 24, A::close_panel);
+        add("", state.screen == S::network_lobby ? 239 : 256,
+            state.screen == S::network_lobby ? 90 : 77, 60, 44,
+            A::cycle_emblem, K::hidden);
     } else if (state.screen == S::versus_options ||
                state.screen == S::fun_options) {
         // Templates 0x7E and 0x79.
@@ -984,7 +995,7 @@ void apply_network_panel_diagnostic(const std::string& spec,
 struct FrontendArt {
     std::vector<std::uint16_t> button, button_focused, list_frame, window,
         text_field, slider_track, slider_thumb, checkbox, combo_arrow, special,
-        special_selected, tab, tab_selected, car_texture, garage_slot,
+        special_selected, tab, tab_selected, garage_slot,
         swap_icon;
     std::vector<std::vector<std::uint16_t>> equipment_icons, garage_items,
         garage_levels;
@@ -1005,7 +1016,6 @@ struct FrontendArt {
           special_selected(load_art(dat, 121U, 57U, 31U)),
           tab(load_art(dat, 122U, 112U, 23U)),
           tab_selected(load_art(dat, 123U, 112U, 23U)),
-          car_texture(load_art(dat, 133U, 62U, 44U)),
           garage_slot(load_art(dat, 181U, 68U, 52U)),
           swap_icon(load_art(dat, 124U, 16U, 20U)),
           garage_levels(load_bank_art(dat, 180U, frontend_garage_level_count,
@@ -1046,7 +1056,6 @@ struct FrontendArt {
         result.special_selected = special_selected;
         result.tab = tab;
         result.tab_selected = tab_selected;
-        result.car_texture = car_texture;
         result.garage_slot = garage_slot;
         result.swap_icon = swap_icon;
         for (std::size_t i = 0U; i < emblems.size(); ++i)
@@ -1101,7 +1110,8 @@ struct FrontendArt {
 }
 
 [[nodiscard]] double fixed_vehicle_angle(std::string_view list,
-                                         std::size_t model, double fallback) {
+                                         std::size_t model,
+                                         unsigned paint, double fallback) {
     while (!list.empty()) {
         const auto comma = list.find(',');
         const std::string entry{list.substr(0, comma)};
@@ -1109,8 +1119,12 @@ struct FrontendArt {
                                                : list.substr(comma + 1);
         char* end = nullptr;
         const long row = std::strtol(entry.c_str(), &end, 10);
-        if (row < 0 || *end != ':' || static_cast<std::size_t>(row) != model)
+        if (row < 0 || static_cast<std::size_t>(row) != model) continue;
+        // "model/paint:degrees" applies to one paint only.
+        if (*end == '/' &&
+            std::strtol(end + 1, &end, 10) != static_cast<long>(paint))
             continue;
+        if (*end != ':') continue;
         const long degrees = std::strtol(end + 1, &end, 10);
         if (*end == '\0' && degrees >= 0 && degrees < 360)
             return static_cast<double>(degrees);
@@ -1330,14 +1344,14 @@ enum class IntroPlaybackResult { completed, skipped, quit };
 [[nodiscard]] int run_race(const std::filesystem::path& dat_path,
                            const std::filesystem::path& system_font8_path,
                            std::size_t course, std::size_t vehicle,
-                           unsigned master_volume,
+                           std::size_t paint, unsigned master_volume,
                            FrontendRaceRecord& record) {
     std::vector<std::string> arguments{
         "mini-car-racing", "--dat", dat_path.string(), "--font8",
         system_font8_path.string(), "--drive", "--time-trial",
         "--frontend-session", "--size", "640", "480", "--course",
         std::to_string(course), "--model", std::to_string(vehicle),
-        "--variant", "8", "--master-volume", std::to_string(master_volume)};
+        "--variant", std::to_string(paint), "--master-volume", std::to_string(master_volume)};
     std::vector<char*> argv;
     argv.reserve(arguments.size());
     for (auto& argument : arguments) argv.push_back(argument.data());
@@ -1747,10 +1761,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 // Deterministic diagnostic checkpoint, "model:degrees,...".
                 if (const char* fixed = std::getenv("MCR_FRONTEND_VEHICLE_ANGLES")) {
                     angle = fixed_vehicle_angle(fixed, visible.selected_vehicle,
-                                                angle);
+                                                visible.player_emblem, angle);
                 }
                 vehicle_pixels = vehicle_preview->frame(
-                    visible.selected_vehicle, angle);
+                    visible.selected_vehicle, visible.player_emblem, angle);
             }
             if ((visible.screen == FrontendScreen::course_selector ||
                  visible.screen == FrontendScreen::championship_menu) &&
@@ -1811,6 +1825,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             }
             assets.font = &*decoded_font;
             assets.small_font = small_font ? &*small_font : &*decoded_font;
+            // The hint toggles every twelfth 50 ms tick (VA 0x4304a0).
+            // Captures keep it visible.
+            if (!capture_sequence && !capture_requested)
+                assets.emblem_hint_visible = (SDL_GetTicks() / 600U) % 2U != 0U;
             if (garage_live)
                 assets.garage_frames = garage_animation.frames;
             else if (garage_qa)
@@ -1868,7 +1886,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     << static_cast<unsigned>(state.selected_driver_slot) << ' '
                     << static_cast<unsigned>(state.selected_vehicle) << ' '
                     << static_cast<unsigned>(state.selected_course) << ' '
-                    << static_cast<unsigned>(state.single_player_choice) << '\n';
+                    << static_cast<unsigned>(state.single_player_choice) << ' '
+                    << static_cast<unsigned>(state.player_emblem) << '\n';
                 if (!log) throw std::runtime_error("could not write frontend state log");
             }
             capture_requested = false;
@@ -1913,7 +1932,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 shown == FrontendScreen::vehicle_selector ||
                 shown == FrontendScreen::championship_car_selector ||
                 shown == FrontendScreen::course_selector ||
-                shown == FrontendScreen::championship_menu;
+                shown == FrontendScreen::championship_menu ||
+                (shown == FrontendScreen::single_player_setup &&
+                 state.emblem_hint);
             const bool received = SDL_WaitEventTimeout(
                 &event, showing_preview || mouse ||
                                 shown == FrontendScreen::championship_garage
@@ -2007,7 +2028,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         !controls[static_cast<std::size_t>(focused)].enabled) {
                         focused = next_enabled_control(controls, -1, 1);
                     }
-                    if (focused >= 0) {
+                    if (focused >= 0 &&
+                        !is_pointer_only(
+                            controls[static_cast<std::size_t>(focused)])) {
                         const auto& control = controls[static_cast<std::size_t>(focused)];
                         activate_control(control, std::nullopt);
                         redraw = true;
@@ -2064,7 +2087,12 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         event.motion.y >= control.bounds.y + control.bounds.h) {
                         continue;
                     }
-                    if (focused != static_cast<int>(i)) {
+                    if (is_pointer_only(control)) {
+                        if (focused != static_cast<int>(i)) {
+                            focused = static_cast<int>(i);
+                            redraw = true;
+                        }
+                    } else if (focused != static_cast<int>(i)) {
                         // A list counts as one control: moving between its
                         // rows is silent, and rows do not take the focus.
                         const bool row = is_list_row(state, control);
@@ -2174,6 +2202,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             }
             const int race_exit = run_race(
                 dat_path, system_font8_path, course, state.selected_vehicle,
+                state.player_emblem,
                 frontend_volume_master(state.sound_volume), record);
             if (record.improved && record.best_ticks) {
                 state.course_record_ticks.at(course) = *record.best_ticks;

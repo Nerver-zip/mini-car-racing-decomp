@@ -51,7 +51,8 @@ bindings, options and Time Trial records persist in the original
 [profile layout](../formats/ASPHALT-DUELL-PROFILE.md); the Time Trial pause and
 finish boxes return to the course selector. The car picker draws the captured
 geometry and livery; its placement and face lighting now follow the original; the paint
-choice for other players is unverified. The animated pointer (DAT 139) is drawn. Versus and
+is the driver emblem ([evidence](../analysis/evidence/FRONTEND-EMBLEM.md)); further
+local players are not modelled. The animated pointer (DAT 139) is drawn. Versus and
 Fun-mode options and their routes to the car selector and game menu are
 implemented for one local player; Start there shows the unsupported notice
 ([routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md)). The car

@@ -4309,6 +4309,568 @@
      19
     ]
    }
+  },
+  {
+   "id": "emblem_default",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/setup1.png",
+    "sha256": "d1fa274132f35d317ecd1a400c67267a04f317166b1c2583472463128f740ce4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "default"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ],
+    "profile": [
+     30,
+     130,
+     350,
+     75
+    ],
+    "buttons": [
+     0,
+     390,
+     640,
+     90
+    ]
+   }
+  },
+  {
+   "id": "emblem_click01",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c1.png",
+    "sha256": "d9a8fb0850c5c664fd63a759fdc9de451f46fd5739e4c02b76c8cc7ed1ff2b97",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click1"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click02",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c2.png",
+    "sha256": "37b83a91d4d7d8fbfc150affe4f7c714415cb4a1f7856bf2aa7b4c11936626cf",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click2"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click03",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c3.png",
+    "sha256": "d4bb5894286410c76c5d222ab5e788ef807652b600f092d5cbff619e9f8be882",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click3"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click04",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c4.png",
+    "sha256": "5ad0aa34d5e8df6ce57d7c3b4ee89e48734ac4eb284b02e8fd4122a32d640b2d",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click4"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click05",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c5.png",
+    "sha256": "9d544e18e3b28d76cb95e096a5cd34ecd1a2892cb3e30946fae8e07478db26ce",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click5"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click06",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c6.png",
+    "sha256": "422f0f76259df8dbf2ff2de06696e4cff0bfdce5dba2c832d20c35ec8114be27",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click6"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click07",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c7.png",
+    "sha256": "986e608d1a45ba146983dda0fd35af419a53ea56c8880b32cf053e920bd06109",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click7"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click08",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c8.png",
+    "sha256": "11de11f54c4d5c2feffd117535b9c1f01ff040822e5360c52d89000680d66f63",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click8"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click09",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c9.png",
+    "sha256": "c1fe3424021765b710766f5a88ed0db5df3343ab163ca200684a3283eeda8531",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click9"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click10",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c10.png",
+    "sha256": "fb1ca4c3da87b0d38d9950dd54080ad40dcd1b189b04200b6f2ba3898a3fdf4a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click10"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click11",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c11.png",
+    "sha256": "5691a84f7aecffbb55cbeb2c091bb3451755f40e414aa6cf80c8b67eae63204c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click11"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click12",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c12.png",
+    "sha256": "27bca7f6a12de7bae6de8b62b26910270d69c59468c289074c73cf916e4c4e6b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click12"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_click13",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/c13.png",
+    "sha256": "a197b075fb6347a8ad49efd57c7895533cc2e3e8c218b723b958623ef6fccf92",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "click13"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ]
+   }
+  },
+  {
+   "id": "emblem_reopen_default",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/reopen2.png",
+    "sha256": "ecd5007bded8bbae06a2c87a2d4d85a3af696a7b6ca7fc3e5c0a706734b9be58",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "reopen_default"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ],
+    "profile": [
+     30,
+     130,
+     350,
+     75
+    ],
+    "buttons": [
+     0,
+     390,
+     640,
+     90
+    ]
+   }
+  },
+  {
+   "id": "emblem_saved",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/saved10a.png",
+    "sha256": "981d01ab31f486103f51e6690a70a5ace2a554a74e3c3c6c22671e08add263f7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "saved10"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     62,
+     44
+    ],
+    "profile": [
+     30,
+     130,
+     350,
+     75
+    ],
+    "buttons": [
+     0,
+     390,
+     640,
+     90
+    ]
+   }
+  },
+  {
+   "id": "emblem_selector_0",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/sel0.png",
+    "sha256": "e9a7c1592c3e6bb525aaa180c404dc77d01b30e013a7a902c169b982f12e51cf",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "selector0"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   }
+  },
+  {
+   "id": "emblem_selector_4",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/sel4.png",
+    "sha256": "355e78cc9ec8e5e7f4ef5d404646187201447074d3e4510d165518baed389b74",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "selector4"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   }
+  },
+  {
+   "id": "emblem_selector_10",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155411Z-2434361/sel10a.png",
+    "sha256": "3dade9b78e4908ba6cf51c7247b64a66c2afa175063465ffad67d09cd35ec89b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "selector10"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   }
+  },
+  {
+   "id": "emblem_split_player1",
+   "screen": "split_screen",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261128T155918Z-2439556/sp0.png",
+    "sha256": "f3d250aecf2d49f197450cd32520e07cd8643ffc777579e83821a2a52c1bc4f0",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-emblem",
+    "capture": "split"
+   },
+   "regions": {
+    "emblem": [
+     256,
+     77,
+     62,
+     44
+    ],
+    "buttons": [
+     0,
+     390,
+     640,
+     90
+    ]
+   }
   }
  ]
 }

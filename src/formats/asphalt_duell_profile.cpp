@@ -30,7 +30,7 @@ constexpr std::size_t volume_offset = 0x0aU;
 constexpr std::size_t pilot_offset = 0x0bU;
 constexpr std::size_t binding_offset = 0x11U;
 constexpr std::size_t binding_stride = 12U;
-constexpr std::size_t record_choice_offset = 0x7dU;
+constexpr std::size_t record_emblem_offset = 0x7dU;
 
 [[nodiscard]] constexpr std::size_t record_start(std::size_t slot) noexcept {
     return asphalt_duell_profile_record_offset +
@@ -85,7 +85,7 @@ AsphaltDuellSaveFile AsphaltDuellSaveFile::defaults(
                      0xffffffffU);
     for (std::size_t slot = 0U; slot < asphalt_duell_profile_record_count;
          ++slot)
-        bytes[record_start(slot) + record_choice_offset] = std::byte{0xff};
+        bytes[record_start(slot) + record_emblem_offset] = std::byte{0xff};
     write_u32_le(bytes, asphalt_duell_profile_version_offset,
                  asphalt_duell_profile_version);
     return file;
@@ -155,6 +155,20 @@ std::string AsphaltDuellSaveFile::driver_name(std::size_t slot) const {
         record_start(slot), asphalt_duell_profile_name_capacity));
 }
 
+std::uint8_t AsphaltDuellSaveFile::emblem(std::size_t slot) const noexcept {
+    if (slot >= driver_count()) return 0xffU;
+    return std::to_integer<std::uint8_t>(
+        bytes_[record_start(slot) + record_emblem_offset]);
+}
+
+bool AsphaltDuellSaveFile::set_emblem(std::size_t slot,
+                                      std::uint8_t value) noexcept {
+    if (slot >= driver_count()) return false;
+    bytes_[record_start(slot) + record_emblem_offset] =
+        static_cast<std::byte>(value);
+    return true;
+}
+
 std::optional<std::size_t> AsphaltDuellSaveFile::add_driver(
     std::string_view name) noexcept {
     const auto slot = driver_count();
@@ -165,7 +179,7 @@ std::optional<std::size_t> AsphaltDuellSaveFile::add_driver(
         record_start(slot), asphalt_duell_profile_record_size);
     std::fill(record.begin(), record.end(), std::byte{0});
     write_name(record.first(asphalt_duell_profile_name_capacity), name);
-    record[record_choice_offset] = std::byte{0xff};
+    record[record_emblem_offset] = std::byte{0xff};
     set_bindings(slot, asphalt_duell_default_bindings);
     return slot;
 }
@@ -193,7 +207,7 @@ bool AsphaltDuellSaveFile::delete_driver(std::size_t slot) noexcept {
     const auto last = record_start(count - 1U);
     std::fill(at(last), at(last + asphalt_duell_profile_record_size),
               std::byte{0});
-    bytes_[last + record_choice_offset] = std::byte{0xff};
+    bytes_[last + record_emblem_offset] = std::byte{0xff};
     if (selected) {
         if (*selected == slot)
             select_driver(std::nullopt);

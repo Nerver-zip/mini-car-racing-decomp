@@ -50,8 +50,8 @@ ignored local prefix profile
 | --- | --- |
 | `0x00` | NUL-terminated name, `0x11` bytes. An empty name marks the end of the list. |
 | `0x11` | Nine 12-byte bindings `{4, DirectInput scan code, 1}`. A new record holds right, up, left, down, left Ctrl, left Shift, Caps Lock, Space, left Alt (`0xcd c8 cb d0 1d 2a 3a 39 38`). The constant `4` is **inferred** to select the keyboard. |
-| `0x7d` | `0xff` in a new record (`0x44030d`); `8` after a captured Time Trial setup. Meaning **unverified**. |
-| `0x7e` | Remainder zero in every captured record; **unverified**. |
+| `0x7d` | Driver emblem and car paint `0..12`; `0xff` (new record, `0x44030d`) means never chosen and loads as `8`. Written after a setup is confirmed ([emblem evidence](../analysis/evidence/FRONTEND-EMBLEM.md)). |
+| `0x7e` | Nonzero makes Single Player setup take the emblem from a saved championship (**static**, RVA `0x2e4f0`). Remainder zero in every captured record; **unverified**. |
 
 Adding a driver takes the first empty record (`FUN_004402b0`) and the file is
 rewritten when the record is saved (`0x440350`). Deleting zeroes the record and
@@ -161,7 +161,7 @@ completed a Time Trial setup.
 
 ## Limitations
 
-- Header bytes `+0x8` and `+0xf` and record bytes from `0x7d` are preserved but
+- Header bytes `+0x8` and `+0xf` and record bytes from `0x7e` are preserved but
   not interpreted.
 - The mapping from the five non-direction bindings to named controls has not
   been verified against the original's control dispatch.

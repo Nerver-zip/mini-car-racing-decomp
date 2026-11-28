@@ -50,6 +50,8 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
   run-out, race-again box, records and dialog composition.
 - [Frontend network screens](FRONTEND-NETWORK.md): native DirectPlay sandbox
   option, session list, lobby and network panels.
+- [Driver emblem and car paint](FRONTEND-EMBLEM.md): click cycle, record byte
+  `0x7d`, selector and race paint.
 - [Frontend multiplayer routes](FRONTEND-MULTIPLAYER-ROUTES.md): multiplayer
   entry, split screen, Versus and Fun-mode options, and unreached network
   dialogs.
