@@ -61,20 +61,6 @@
     },
     {
       "action": "click",
-      "x": 531,
-      "y": 411,
-      "expect": "network_lobby",
-      "capture": "lobby_fun"
-    },
-    {
-      "action": "click",
-      "x": 319,
-      "y": 411,
-      "expect": "network_lobby",
-      "capture": "lobby_versus"
-    },
-    {
-      "action": "click",
       "x": 565,
       "y": 448,
       "expect": "exit_confirmation",
@@ -86,6 +72,20 @@
       "y": 299,
       "expect": "network_lobby",
       "capture": "lobby_kept"
+    },
+    {
+      "action": "click",
+      "x": 531,
+      "y": 411,
+      "expect": "network_lobby",
+      "capture": "lobby_fun"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 411,
+      "expect": "network_lobby",
+      "capture": "lobby_versus"
     },
     {
       "action": "click",
