@@ -362,4 +362,28 @@ std::string garage_line_text(const GarageLine& line) {
     return {};
 }
 
+std::optional<std::size_t> garage_animated_control(int x, int y) noexcept {
+    for (std::size_t i = 0U; i < garage_animated_controls.size(); ++i) {
+        if (garage_animated_controls[i].x == x &&
+            garage_animated_controls[i].y == y)
+            return i;
+    }
+    return std::nullopt;
+}
+
+bool GarageAnimation::advance(std::optional<std::size_t> focused,
+                              std::uint64_t now) noexcept {
+    const std::uint64_t elapsed = now > tick ? now - tick : 0U;
+    tick = now;
+    if (elapsed == 0U || !focused || *focused >= frames.size()) return false;
+    frames[*focused] += static_cast<std::uint32_t>(elapsed);
+    return true;
+}
+
+void GarageAnimation::swap_front(std::size_t button) noexcept {
+    if (button > 1U) return;
+    frames[button] = 0U;
+    frames[button + 1U] = 0U;
+}
+
 }  // namespace mcr::app

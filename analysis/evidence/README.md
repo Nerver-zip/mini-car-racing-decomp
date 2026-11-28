@@ -54,6 +54,8 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
 - [Frontend garage routes](FRONTEND-GARAGE-ROUTES.md): garage for all eight
   cars, item prices and upgrade rules, selector previews, game-menu routes and
   exit-box outcomes.
+- [Frontend animation](FRONTEND-ANIMATION.md): garage item counters, pointer
+  cycle, panel slide-in and sequence comparisons.
 - [Frontend audio](FRONTEND-AUDIO.md): background-music question, pause and
   finish box sounds, static call sites and private null-sink captures.
 - [Frontend preview timing](FRONTEND-PREVIEW-TIMING.md): vehicle rotation,

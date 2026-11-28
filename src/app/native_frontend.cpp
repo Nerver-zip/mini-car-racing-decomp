@@ -792,7 +792,7 @@ load_main_menu_image(const std::filesystem::path& path) {
                       width, height);
 }
 
-// The first `count` frames of an `AR` bank (see
+// The first `count` frames, or all of them for zero, of an `AR` bank (see
 // asphalt_duell_texture_bank.hpp for the layout).
 [[nodiscard]] std::vector<std::vector<std::uint16_t>> load_bank_art(
     const std::filesystem::path& path, std::size_t resource_id,
@@ -810,6 +810,7 @@ load_main_menu_image(const std::filesystem::path& path) {
         bytes[1] != std::byte{'R'} || word(4U) < count) {
         throw std::runtime_error("DAT image bank has unexpected header");
     }
+    if (count == 0U) count = word(4U);
     std::size_t offset = 8U + static_cast<std::size_t>(word(4U)) * 4U;
     std::vector<std::vector<std::uint16_t>> frames;
     for (std::size_t i = 0U; i < count; ++i) {
@@ -861,10 +862,11 @@ struct FrontendArt {
             }
         }
         for (std::size_t i = 0U; i < frontend_garage_item_count; ++i) {
-            garage_items.push_back(std::move(
-                load_bank_art(dat, frontend_first_garage_bank + i, 1U, 64U,
-                              48U)
-                    .front()));
+            auto& joined = garage_items.emplace_back();
+            for (const auto& frame :
+                 load_bank_art(dat, frontend_first_garage_bank + i, 0U, 64U,
+                               48U))
+                joined.insert(joined.end(), frame.begin(), frame.end());
         }
     }
 
@@ -915,6 +917,21 @@ struct FrontendArt {
                            control.slider});
     }
     return widgets;
+}
+
+// "control:counter,..." of MCR_FRONTEND_GARAGE_FRAMES.
+[[nodiscard]] GarageFrames fixed_garage_frames(const char* list) {
+    GarageFrames frames{};
+    while (*list != '\0') {
+        char* end = nullptr;
+        const auto control = std::strtoul(list, &end, 10);
+        if (*end != ':') break;
+        const auto counter = std::strtoul(end + 1, &end, 10);
+        if (control < frames.size())
+            frames[control] = static_cast<std::uint32_t>(counter);
+        list = *end == ',' ? end + 1 : end;
+    }
+    return frames;
 }
 
 [[nodiscard]] double fixed_vehicle_angle(std::string_view list,
@@ -1377,6 +1394,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                               0.0F, 1.0F, 8, false});
             }
         };
+        // Kept for the whole session: reopening the garage does not restart
+        // the original's counters.
+        GarageAnimation garage_animation;
         const auto activate_control = [&](const UiControl& control,
                                           std::optional<float> pointer_x) {
             if (!control.enabled) return;
@@ -1399,6 +1419,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             }
             if (state.screen == FrontendScreen::championship_menu)
                 menu_focus = control.action;
+            if (control.action == FrontendAction::garage_swap_1 ||
+                control.action == FrontendAction::garage_swap_2)
+                garage_animation.swap_front(
+                    control.action == FrontendAction::garage_swap_2 ? 1U : 0U);
             FrontendTransitionResult transition;
             if (control.selection_action) {
                 transition = apply_frontend_action(state,
@@ -1438,17 +1462,45 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         // screen. Captures leave it out unless a QA frame is fixed.
         (void)SDL_HideCursor();
         std::optional<std::pair<int, int>> mouse;
+        // QA: captures take the pointer only with a frame number or "live".
+        const char* const pointer_qa =
+            std::getenv("MCR_FRONTEND_POINTER_FRAME");
         std::optional<unsigned> fixed_pointer_frame;
-        if (const char* value = std::getenv("MCR_FRONTEND_POINTER_FRAME"))
+        if (pointer_qa && std::string_view(pointer_qa) != "live")
             fixed_pointer_frame =
-                static_cast<unsigned>(std::strtoul(value, nullptr, 10));
+                static_cast<unsigned>(std::strtoul(pointer_qa, nullptr, 10));
+        // QA: captured garage items stay at frame 0 unless "control:counter"
+        // pairs fix them or "live" lets them run.
+        const char* const garage_qa =
+            std::getenv("MCR_FRONTEND_GARAGE_FRAMES");
+        const bool garage_live =
+            garage_qa ? std::string_view(garage_qa) == "live"
+                      : !capture_sequence && !capture_requested;
+        // Credits elapsed ticks to the control focused until now.
+        const auto advance_garage = [&] {
+            std::optional<std::size_t> control;
+            if (state.screen == FrontendScreen::championship_garage &&
+                !state.funds_dialog_open && focused >= 0) {
+                const auto controls = controls_for(state);
+                if (static_cast<std::size_t>(focused) < controls.size()) {
+                    const auto& bounds =
+                        controls[static_cast<std::size_t>(focused)].bounds;
+                    control = garage_animated_control(
+                        static_cast<int>(bounds.x),
+                        static_cast<int>(bounds.y));
+                }
+            }
+            return garage_animation.advance(
+                       control, SDL_GetTicks() / garage_tick_ms) &&
+                   garage_live;
+        };
         const auto pointer_frame = [&] {
             return fixed_pointer_frame.value_or(static_cast<unsigned>(
                 SDL_GetTicks() / render::frontend_pointer_frame_ms));
         };
         const auto present_with_pointer =
             [&](const std::optional<std::filesystem::path>& capture) {
-                const bool in_capture = fixed_pointer_frame.has_value();
+                const bool in_capture = pointer_qa != nullptr;
                 if (capture && !in_capture)
                     present_canvas(renderer, canvas_texture.get(), canvas,
                                    capture);
@@ -1586,6 +1638,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             }
             assets.font = &*decoded_font;
             assets.small_font = small_font ? &*small_font : &*decoded_font;
+            if (garage_live)
+                assets.garage_frames = garage_animation.frames;
+            else if (garage_qa)
+                assets.garage_frames = fixed_garage_frames(garage_qa);
             if (state.screen == FrontendScreen::time_trial_pause) {
                 compose_frontend_screen(canvas, assets, visible, {});
             } else {
@@ -1608,13 +1664,24 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 slide_pending = false;
                 if (const int width = frontend_panel_width(state.screen)) {
                     render::FrontendCanvas frame;
+                    render::FrontendCanvas panel;
+                    compose_frontend_slide_panel(
+                        panel, assets, state,
+                        widgets_for(state, controls, focused));
                     for (int step = 0; step <= 10; ++step) {
-                        compose_frontend_slide_frame(frame, canvas,
+                        compose_frontend_slide_frame(frame, panel,
                                                      assets.scene, width, step);
+                        // QA: "<screen>-<step>.bmp" per slide frame.
+                        std::optional<std::filesystem::path> step_path;
+                        if (const char* dir =
+                                std::getenv("MCR_FRONTEND_SLIDE_DIR"))
+                            step_path = std::filesystem::path(dir) /
+                                (std::string(screen_name(state.screen)) + "-" +
+                                 std::to_string(step) + ".bmp");
                         present_canvas(renderer, canvas_texture.get(), frame,
-                                       std::nullopt);
-                        // Inferred 60 Hz pacing; the original flips once per
-                        // step and its rate has not been measured.
+                                       step_path);
+                        // Inferred 60 Hz pacing: the original has no timer here
+                        // and waits for one DirectDraw flip per step.
                         SDL_Delay(16);
                     }
                 }
@@ -1674,14 +1741,18 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 shown == FrontendScreen::championship_car_selector ||
                 shown == FrontendScreen::course_selector ||
                 shown == FrontendScreen::championship_menu;
-            if (!SDL_WaitEventTimeout(&event, showing_preview || mouse
-                                                  ? 50
-                                                  : 250)) {
-                if (showing_preview) draw();
+            const bool received = SDL_WaitEventTimeout(
+                &event, showing_preview || mouse ||
+                                shown == FrontendScreen::championship_garage
+                            ? 50
+                            : 250);
+            const bool garage_moved = advance_garage();
+            if (!received) {
+                if (showing_preview || garage_moved) draw();
                 else if (mouse) present_with_pointer(std::nullopt);
                 continue;
             }
-            bool redraw = false;
+            bool redraw = garage_moved;
             bool pointer_moved = false;
             if (event.type == SDL_EVENT_MOUSE_MOTION ||
                 event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {

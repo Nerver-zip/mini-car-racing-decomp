@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 622,
+  "high": 623,
   "low": 154,
-  "medium": 583
+  "medium": 582
  },
  "functions": [
   {
@@ -7069,7 +7069,6 @@
    "region": "game_code",
    "subsystem_tags": [
     "hud",
-    "menus",
     "rendering"
    ],
    "unresolved_indirect_sites": 0
@@ -12543,7 +12542,6 @@
    "region": "game_code",
    "subsystem_tags": [
     "hud",
-    "menus",
     "rendering",
     "resources"
    ],
@@ -12568,7 +12566,6 @@
    "region": "game_code",
    "subsystem_tags": [
     "hud",
-    "menus",
     "rendering"
    ],
    "unresolved_indirect_sites": 0
@@ -12667,21 +12664,24 @@
   {
    "body_size": 45,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0003fda0",
    "entry_va": "0x0043fda0",
    "id": "fn_0043fda0",
    "incoming_code_refs": 22,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043fda0",
    "outgoing_code_refs": 2,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0043fda0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "hud",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -27916,21 +27916,21 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 202,
+ "mapped_function_count": 203,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 33,
   "camera": 11,
   "collision": 21,
-  "hud": 26,
+  "hud": 27,
   "input": 14,
-  "menus": 30,
+  "menus": 27,
   "networking": 9,
   "particles": 16,
   "persistence": 31,
   "physics": 28,
   "race_lifecycle": 14,
-  "rendering": 90,
+  "rendering": 91,
   "resources": 49,
   "startup": 44,
   "timing": 6,

@@ -1,0 +1,143 @@
+---
+title: "Frontend garage, panel slide-in and pointer animation"
+summary: "Which garage controls animate and when, the 50 ms counters behind items and pointer, the Options panel slide-in frames, and original/native sequence comparisons."
+category: evidence
+status: current
+tags:
+  - frontend
+  - animation
+  - garage
+  - evidence
+---
+
+# Frontend animation
+
+## Provenance and method
+
+- Executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+  DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`,
+  English, read-only media. Static reading with `objdump`; RVAs are VA minus
+  `0x400000`.
+- Headless `run-mcr03-wine.sh` runs with `--capture-burst-after`. The profile
+  `AsphaltDuell.ini` was restored afterwards (SHA-256 `f3e2723d...`).
+
+| Run id | Subject |
+| --- | --- |
+| `20261128T104610Z-2041807` | Versus garage: hover bursts on cells, a slot and the motor |
+| `20261128T105029Z-2046263` | Options opened repeatedly with a burst at each click |
+| `20261128T105544Z-2053997` | Drivers, picker and About openings (no usable mid-slide frame) |
+
+Captures are local, ignored PNG crops (640x480) of the runner's root captures,
+in the run directories under `analysis/raw/runtime-traces/mcr03/followup/`. The
+disk filled during the second run: one frame was truncated and the last
+openings were not captured.
+
+## Garage items and slots
+
+### Observed in the instructions
+
+- `SetTimer` 50 ms (VA `0x42695a`); `WM_TIMER` posts message `0x469`
+  (`0x4263c9`). Its handler (`0x427ab1`) increments the global counter
+  `0x46f18c`, then calls dialog slots `+0x9c` (pointer) and `+0xa0`.
+- Garage slot `+0xa0` (`0x44b9f0`) increments field `+0x14` of the focused
+  control (`dialog+0x169c`) and redraws that control only.
+- Mouse movement moves the focus to an enabled control under the pointer while
+  no button is held (`0x427886`..`0x4278db`); leaving every control keeps it.
+  Button down also moves it (`0x427a23`..`0x427a7b`). A loaded dialog focuses
+  control 1 (`Ok`) (`0x428022`..`0x4280ad`).
+- Drawing (`0x449a60`) passes field `+0x14` to `0x43fda0`, which takes the bank
+  frame `counter % count` (DAT 158..178, counts 4 to 42). Each of the four tire
+  controls, motor, armor, six item slots and nine list cells has its own
+  counter. An unavailable list cell is drawn from frame 0 and shaded; level
+  bars, slot frames, empty slots and blank cells do not animate.
+- The only other writes to the counters are construction (`0x4270a7`) and a
+  weapon swap, which zeroes both exchanged front slots (`0x448f34`,
+  `0x448f68`). The dialog loader does not reset them.
+
+### Observed in captures
+
+- Before any hover every item shows frame 0.
+- A hovered cell or slot steps through its bank; fitted periods are 49.5 to
+  50.5 ms with zero residual in whole ticks (20 samples per burst, about 97 ms
+  apart).
+- With the pointer moved to blank space the last control keeps running (cell
+  and motor). When another control takes the focus the previous one stops on
+  its current frame (cell 1 held frame 8 through 20 captures).
+
+### Inferred or unverified
+
+- Counters surviving a garage close and reopen is inferred from the loader; not
+  captured. The swap restart and keyboard focus were not captured.
+
+## Pointer
+
+DAT 139 frame = `0x46f18c % 16` (`0x43f3d9`). Observed in four bursts: frames
+advance in order with fitted periods 49.5 to 50.0 ms. A few captures miss the
+pointer (taken between restore and redraw) and are excluded. Native uses
+`SDL_GetTicks() / 50`; its own captured sequence fits 49.0 to 49.5 ms. The
+phase of the counter relative to dialog changes is not matched.
+
+## Left-panel slide-in
+
+### Observed
+
+- `0x447390` flips eleven times, `i = 0..10`, without a timer or sleep; each
+  flip is `IDirectDrawSurface::Flip` with `DDFLIP_WAIT` (`0x441650`).
+- The position is `trunc(i * 0.1f * W)` with `W = m + m % 20 + 10`, `m` the
+  rightmost control edge, capped at the template width (`0x447500`..`0x447576`).
+  `W` is one less than the native window width for every left panel checked
+  from templates (Options 204 and 205). Native used 205 as travel and was off by
+  one pixel; corrected.
+- Options mid-slide captures show no headings, no check marks, the volume thumb
+  at zero and no focused button; these appear after the slide.
+- Native frames (`MCR_FRONTEND_SLIDE_DIR`) against original captures at steps
+  0, 1, 5, 6, 7 and 10 differ in 5 to 40 pixels of the panel columns (before
+  the correction 3,000 to 7,700). One capture torn during a flip matched no
+  step and is ignored.
+
+### Inferred or unverified
+
+- **Step rate is not established.** It follows the display's flip rate. Under
+  Xvfb nothing is vsynced (one burst saw steps 1 and 10 in consecutive frames,
+  about 70 ms apart), which says nothing about original hardware. Native keeps
+  16 ms per step.
+- Omitting focus and check marks on panels other than Options is inferred.
+  Whether headings or list contents of other panels travel is unverified;
+  native keeps them. Off-screen row wrapping is still not reproduced.
+
+## Related observation, not implemented
+
+In run `20261128T104610Z-2041807` merely hovering a list cell or the motor wrote
+the garage description line, and moving to blank space cleared it. Native writes
+and clears it on clicks only.
+
+## Native implementation and comparison
+
+`GarageAnimation` in `frontend_garage` holds the counters (tests in
+`frontend_garage_test`). QA captures keep items at frame 0 unless
+`MCR_FRONTEND_GARAGE_FRAMES` is `control:counter` pairs or `live`.
+
+- `frontend-parity-garage-animation` fixes the four counters and pointer frame
+  fitted to original capture `picker-107s`: the full 640x480 frame has no pixel
+  differing by more than one RGB565 level.
+- `frontend-garage-animation-live` captures every native redraw; the item
+  sequence fits 49 to 50 ms with zero residual.
+
+```sh
+S=analysis/raw/qa-harness/frontend-animation/states; mkdir -p $S
+build/dev/mcr_frontend_preview_states item extracted/asphalt-duell/datfile.dat $S/159.raw 159
+build/dev/mcr_frontend_preview_states pointer extracted/asphalt-duell/datfile.dat $S/pointer.raw
+R=analysis/raw/runtime-traces/mcr03/followup/20261128T104610Z-2041807
+python3 analysis/scripts/mcr_frontend_sequence.py --item-states $S/159.raw \
+  --item-origin 22 378 --pointer-states $S/pointer.raw --mouse 54 402 \
+  --burst-logs $R/capture-burst-input-*.log -- $R/picker-78s-burst-*.png
+MCR_FRONTEND_SLIDE_DIR=$PWD/analysis/raw/qa-harness/frontend-animation/native-slide \
+  xvfb-run -a python3 analysis/scripts/mcr-frontend-scenario.py \
+  analysis/qa_harness/scenarios/frontend-main-panels.json
+R=analysis/raw/runtime-traces/mcr03/followup/20261128T105029Z-2046263
+python3 analysis/scripts/mcr_frontend_sequence.py \
+  --slide-dir analysis/raw/qa-harness/frontend-animation/native-slide \
+  -- $R/picker-48s-burst-04.png $R/picker-60s-burst-04.png
+```
+
+The slide directory must exist before the run.

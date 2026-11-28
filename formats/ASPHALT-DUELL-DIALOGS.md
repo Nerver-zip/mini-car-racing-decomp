@@ -51,7 +51,7 @@ all rules are observations unless a routine is named).
 | Equipment icons | 16x16 `AR` frames DAT 230/231/232; weapon order bytes `4,0,3,2,8,6,5,1,7`; unavailable cells shifted `>> 3`. |
 | Car gauges | `FUN_00440080` (`0x40080`): filled width `value / max * w + 0.5`; red-yellow-green by `(value - min) / (max - min)`. |
 | Equipment table | `FUN_0044f380` (`0x4f380`): `[8 models][3 categories][9]` bytes. Prices `FUN_0044f770`, front mounts `FUN_0044f730`. |
-| Garage | Blueprint DAT 182 + model, slot frame DAT 181 at (-2,-2), level bar DAT 180 at (0,+50), items are frame 0 of DAT 158..178; unavailable list items shifted R1 G2 B2. |
+| Garage | Blueprint DAT 182 + model, slot frame DAT 181 at (-2,-2), level bar DAT 180 at (0,+50), items are frames of DAT 158..178 (focused-control counter modulo frame count, frame 0 until focused; [animation](../analysis/evidence/FRONTEND-ANIMATION.md)); unavailable list items shifted R1 G2 B2. |
 | Garage slots | Front slots by mount count; back and Extra (`0x468`) always; Special (`0x466`) only when the car can mount Ram-Booster or Active armor, drawn without a level bar. |
 | Swap buttons | DAT 124 (16x20), black transparent, drawn at the control origin (59,153) and (59,217); one fewer than the front mounts. |
 | Game-menu focus | Returning from the garage, a cancelled selector, Options or Controls keeps the opening button focused. |
@@ -72,7 +72,7 @@ implemented.
 | `0x6D` | 640x480 | Modem | none | none |
 | `0x71` | 640x480 | Serial port | none | none |
 | `0x73` | 640x480 | Split screen | `split_screen` | matched (default state) |
-| `0x74` | 640x480 | Car upgrade / garage | `championship_garage` | matched except item animation (untested upgrade ladders not modelled) |
+| `0x74` | 640x480 | Car upgrade / garage | `championship_garage` | matched; items animate (untested upgrade ladders not modelled) |
 | `0x78` | 640x480 | Car purchase / selector | `vehicle_selector`, `championship_car_selector` | matched except the 3D preview |
 | `0x79` | 640x480 | Fun-mode options | `fun_options` | matched (chat controls hidden locally) |
 | `0x7A` | 640x480 | Course select | `course_selector` | matched |
@@ -109,10 +109,15 @@ draws it at the mouse position and a 50 ms window timer advances the frame.
 Five English captures match one frame each with no differing pixel at the click
 position.
 
+The frame is the 50 ms window-timer counter modulo 16, shared with the garage
+item timer. The left-panel slide-in moves `m + m % 20 + 10` pixels (`m` the
+rightmost control edge) in eleven flips; see
+[animation evidence](../analysis/evidence/FRONTEND-ANIMATION.md).
+
 ## Not established
 
-- Garage item animation (list cells and slots play their `AR` banks around
-  pointer activity); native draws frame 0.
+- Garage description line on hover (observed to follow the pointer; native
+  writes it on clicks).
 - Upgrade ladders of Ram-Booster and Jumpjets, and the Active armor charge.
 - Which event clears the garage description line: native clears it on tab and
   mode changes, box dismissal and clicks on empty space (inferred).

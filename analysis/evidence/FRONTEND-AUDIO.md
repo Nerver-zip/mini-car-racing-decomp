@@ -262,7 +262,8 @@ The same routine, `0x447390`, animates the panel: eleven steps `i = 0..10` at
 position `trunc(i * 0.1 * W)`, each darkening the strip `[previous, position)`
 of rows `75..442` (`0x43f9a0`, mode 4) and drawing the panel's span list offset
 by `position - W` (`0x4296c0`) before a flip (**observed** in the
-instructions). The native `compose_frontend_slide_frame` follows it at an
+instructions). `W` and the compared frames are in the
+[animation note](FRONTEND-ANIMATION.md). The native `compose_frontend_slide_frame` follows it at an
 **inferred** 60 Hz.
 
 ## Volume law and slider

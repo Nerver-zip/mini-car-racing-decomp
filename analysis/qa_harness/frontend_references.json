@@ -3480,6 +3480,14 @@
     ]
    },
    "notes": "No keeps the car and focus; pointer and item animation not reproduced"
+  },
+  {
+   "id": "garage_animation_frozen",
+   "screen": "championship_garage",
+   "original": {"path": "analysis/raw/runtime-traces/mcr03/followup/20261128T104610Z-2041807/picker-107s.png", "sha256": "03ebd02b0f7989d0ebf87453f8a38c7d575148f975fa9c56c8230dbf2ca19748", "crop": [0, 0, 640, 480]},
+   "native": {"scenario": "frontend-parity-garage-animation", "capture": "g-anim-107"},
+   "regions": {"money": [15, 38, 120, 24], "parts": [75, 70, 491, 260], "list": [22, 378, 594, 48], "line": [15, 448, 538, 19]},
+   "notes": "front slot, motor and two list cells stopped mid-animation, pointer frame 7; frame numbers fitted"
   }
  ]
 }

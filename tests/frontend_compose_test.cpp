@@ -56,8 +56,9 @@ int main() {
         CHECK(frame.at(0, 200) == 0xffffU && frame.at(150, 200) == 0xffffU);
         app::compose_frontend_slide_frame(frame, done, back, 200, 5);
         CHECK(frame.at(50, 200) == 0x1111U);
-        CHECK(frame.at(99, 200) == render::frontend_panel_tint_rgb565(0xffffU));
-        CHECK(frame.at(100, 200) == 0xffffU);
+        // A 200-pixel window travels 199: step 5 stops at column 99.
+        CHECK(frame.at(98, 200) == render::frontend_panel_tint_rgb565(0xffffU));
+        CHECK(frame.at(99, 200) == 0xffffU);
         app::compose_frontend_slide_frame(frame, done, back, 200, 10);
         CHECK(frame.at(150, 200) == 0x1111U);
         CHECK(app::frontend_panel_width(app::FrontendScreen::main_menu) == 185);

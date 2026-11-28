@@ -268,4 +268,6 @@ captures, no routine traced):
 - The description line was blank after a click on empty garage space (the
   clearing event is **inferred**).
 
-Remaining differences are item animation, the pointer and rotating previews.
+Remaining differences in those replays are item animation (captures hold items
+at frame 0; see [animation](FRONTEND-ANIMATION.md)), the pointer and rotating
+previews.

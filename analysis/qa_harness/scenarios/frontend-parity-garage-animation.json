@@ -1,0 +1,119 @@
+{
+  "name": "frontend-parity-garage-animation",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "description": "Frozen item frames and pointer frame fitted to original capture picker-107s (FRONTEND-ANIMATION.md)",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 155,
+      "expect": "multiplayer_entry",
+      "capture": "nav_0"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 401,
+      "expect": "split_screen",
+      "capture": "nav_1"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 412,
+      "expect": "split_screen",
+      "capture": "nav_2"
+    },
+    {
+      "action": "click",
+      "x": 444,
+      "y": 449,
+      "expect": "versus_options",
+      "capture": "nav_3"
+    },
+    {
+      "action": "click",
+      "x": 486,
+      "y": 267,
+      "expect": "versus_options",
+      "capture": "nav_4"
+    },
+    {
+      "action": "click",
+      "x": 231,
+      "y": 300,
+      "expect": "vehicle_selector",
+      "capture": "nav_5"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "nav_6"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "nav_7"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "nav_8"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "nav_9"
+    },
+    {
+      "action": "click",
+      "x": 439,
+      "y": 432,
+      "expect": "championship_menu",
+      "capture": "nav_10"
+    },
+    {
+      "action": "click",
+      "x": 170,
+      "y": 441,
+      "expect": "championship_garage",
+      "capture": "g2-garage-initial"
+    },
+    {
+      "action": "click",
+      "x": 54,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "laser"
+    },
+    {
+      "action": "click",
+      "x": 200,
+      "y": 320,
+      "expect": "championship_garage",
+      "capture": "g-anim-107"
+    }
+  ],
+  "expected_final_state": "championship_garage",
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_FRONTEND_GARAGE_FRAMES": "0:4,6:31,12:4,13:10",
+    "MCR_FRONTEND_POINTER_FRAME": "7"
+  }
+}

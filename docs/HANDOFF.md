@@ -57,8 +57,11 @@ implemented for one local player; Start there shows the unsupported notice
 ([routes](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md)). The car
 selector (eight cars, trade-in) and the garage follow the
 [garage routes](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md); the rules live
-in the SDL-free `frontend_garage` module. Item animation, the Ram-Booster and
-Jumpjet ladders and loadout persistence are open (FE-17). Network dialogs
+in the SDL-free `frontend_garage` module. Item animation, pointer cycle and the
+Options slide-in follow the
+[animation evidence](../analysis/evidence/FRONTEND-ANIMATION.md); the slide's
+step rate, the hover description line, the Ram-Booster and Jumpjet ladders and
+loadout persistence are open (FE-16, FE-17). Network dialogs
 are blocked by the Wine DirectPlay environment; changing it needs owner
 approval. Next: the gap register's open rows (intro parity, car preview
 lighting and colour, qualification and new-league screens).

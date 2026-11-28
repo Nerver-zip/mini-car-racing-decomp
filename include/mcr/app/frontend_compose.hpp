@@ -43,8 +43,10 @@ struct FrontendComposeAssets {
     FrontendPixels car_texture;       // DAT 133, 62x44
     // 16x16 frames of DAT 230 (9), 231 (5) and 232 (4), in that order.
     std::array<FrontendPixels, frontend_equipment_icon_count> equipment_icons;
-    // First frame of each garage item bank DAT 158..178.
+    // All 64x48 frames of each garage item bank DAT 158..178, concatenated.
     std::array<FrontendPixels, frontend_garage_item_count> garage_items;
+    // Frame counters of the animated garage controls.
+    GarageFrames garage_frames{};
     std::array<FrontendPixels, frontend_garage_level_count> garage_levels;
     FrontendPixels garage_slot;       // DAT 181, 68x52
     FrontendPixels swap_icon;         // DAT 124, 16x20
@@ -56,6 +58,8 @@ struct FrontendComposeAssets {
     int vehicle_preview_height{};
     const formats::SystemFont* font{};        // FONT8
     const formats::SystemFont* small_font{};  // FONT6
+    // Set by compose_frontend_slide_panel.
+    bool panel_arriving{};
 };
 
 enum class FrontendWidgetKind : std::uint8_t {
@@ -90,9 +94,18 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
 // Width of the left-hand DAT 110 window of a screen, zero when it has none.
 [[nodiscard]] int frontend_panel_width(FrontendScreen screen) noexcept;
 
+// The panel as it travels during the slide-in: built before the dialog applies
+// its state, so no focus or check marks, the volume thumb at zero and (Options,
+// the only captured panel) no headings.
+void compose_frontend_slide_panel(render::FrontendCanvas& canvas,
+                                  FrontendComposeAssets assets,
+                                  FrontendNavigationState state,
+                                  std::span<const FrontendWidget> widgets);
+
 // Frame `step` (0..10) of the panel slide-in (original RVA 0x47390): the panel
-// strip darkens from the left while its border and controls move in. `final` is
-// the finished screen and `scene` its background. The original also wraps
+// strip darkens from the left while its border and controls move in. `width` is
+// the panel width in pixels; it travels one column less. `final` is the arriving
+// panel over its scene and `scene` the background alone. The original also wraps
 // controls that are still off screen onto the previous row; not reproduced.
 void compose_frontend_slide_frame(render::FrontendCanvas& frame,
                                   const render::FrontendCanvas& final,

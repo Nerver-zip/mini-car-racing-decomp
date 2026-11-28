@@ -226,9 +226,33 @@ void test_trade_in_inferred_formula() {
     CHECK(garage_trade_in_value(stallion) == 55100);
 }
 
+void test_item_animation() {
+    using mcr::app::garage_animated_control;
+    CHECK(garage_animated_control(81, 106) == std::size_t{0});
+    CHECK(garage_animated_control(22, 378) ==
+          mcr::app::garage_first_list_control);
+    CHECK(!garage_animated_control(571, 440));  // Ok draws no bank
+    mcr::app::GarageAnimation animation;
+    // On entry Ok holds the focus: time passes, nothing moves.
+    CHECK(!animation.advance(std::nullopt, 100U));
+    CHECK(animation.advance(std::size_t{12}, 103U));
+    CHECK(animation.frames[12] == 3U);
+    CHECK(!animation.advance(std::size_t{12}, 103U));  // same tick
+    // Another control takes the focus; the first keeps its frame.
+    CHECK(animation.advance(std::size_t{13}, 108U));
+    CHECK(animation.frames[12] == 3U && animation.frames[13] == 5U);
+    CHECK(animation.advance(std::size_t{1}, 110U));
+    CHECK(animation.advance(std::size_t{2}, 111U));
+    CHECK(animation.advance(std::size_t{0}, 115U));
+    animation.swap_front(1U);
+    CHECK(animation.frames[0] == 4U && animation.frames[1] == 0U &&
+          animation.frames[2] == 0U);
+}
+
 }  // namespace
 
 int main() {
+    test_item_animation();
     test_slots_per_model();
     test_part_ladders();
     test_items_install_upgrade_and_limits();

@@ -74,7 +74,8 @@ def main():
     env = smoke.private_display_environment()
     for name, value in scenario.get("env", {}).items():
         if name not in ("MCR_FRONTEND_PREVIEW_PHASE", "MCR_QA_INPUT_SCRIPT",
-                        "MCR_FRONTEND_POINTER_FRAME", "MCR_FRONTEND_VEHICLE_ANGLES"):
+                        "MCR_FRONTEND_POINTER_FRAME", "MCR_FRONTEND_VEHICLE_ANGLES",
+                        "MCR_FRONTEND_GARAGE_FRAMES"):
             raise RuntimeError("unsupported scenario environment: " + name)
         env[name] = value
     spans_source = scenario.get("input_spans_from")
@@ -122,6 +123,9 @@ def main():
                     elif step["action"] == "click":
                         smoke.send_input(smoke.CLICK_HELPER, str(step["x"]), str(step["y"]),
                                          environment=env)
+                    elif step["action"] == "move":
+                        smoke.send_input(smoke.CLICK_HELPER, str(step["x"]), str(step["y"]),
+                                         "--move-only", environment=env)
                     elif step["action"] != "wait":
                         raise RuntimeError("unsupported scenario action: " + step["action"])
                     time.sleep(step.get("sleep", 0))

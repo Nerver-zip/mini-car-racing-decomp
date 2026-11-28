@@ -121,4 +121,41 @@ struct GarageOutcome {
 [[nodiscard]] std::int32_t garage_trade_in_value(
     const VehicleLoadout& loadout) noexcept;
 
+// Item animation of template 0x74 (analysis/evidence/FRONTEND-ANIMATION.md):
+// every control keeps its own frame counter, and the 50 ms window timer
+// advances the one of the focused control only (RVA 0x4b9f0). Controls draw
+// their bank at counter modulo frame count.
+struct GaragePoint {
+    int x;
+    int y;
+};
+// Template origins of the 64x48 controls that draw a bank: front 1..3, back,
+// Special, Extra, motor, armor, four tires, then the nine list cells.
+inline constexpr std::array<GaragePoint, 21U> garage_animated_controls{
+    {{81, 106},  {81, 169},  {81, 234},  {498, 170}, {260, 273}, {334, 273},
+     {171, 169}, {298, 73},  {152, 82},  {428, 82},  {428, 263}, {152, 263},
+     {22, 378},  {88, 378},  {154, 378}, {220, 378}, {286, 378}, {352, 378},
+     {418, 378}, {484, 378}, {550, 378}}};
+inline constexpr std::size_t garage_first_list_control = 12U;
+inline constexpr std::uint64_t garage_tick_ms = 50U;
+
+using GarageFrames =
+    std::array<std::uint32_t, garage_animated_controls.size()>;
+
+// The animated control whose origin is (x, y).
+[[nodiscard]] std::optional<std::size_t> garage_animated_control(int x,
+                                                                 int y) noexcept;
+
+struct GarageAnimation {
+    GarageFrames frames{};
+    std::uint64_t tick{};
+
+    // Credits the timer ticks up to `now` to the focused control, if any.
+    // Returns whether a counter changed.
+    bool advance(std::optional<std::size_t> focused,
+                 std::uint64_t now) noexcept;
+    // Swap button 0 or 1 restarts the two front slots it exchanges.
+    void swap_front(std::size_t button) noexcept;
+};
+
 }  // namespace mcr::app

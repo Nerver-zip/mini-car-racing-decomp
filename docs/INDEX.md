@@ -115,6 +115,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/FRONTEND-AUDIO.md](../analysis/evidence/FRONTEND-AUDIO.md) | No menu or race music found; pause and finish box silence; looping-sound call sites and null-sink captures. |
 | [analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Multiplayer entry, split screen, Versus and Fun-mode routes, edge table and unreached network dialogs. |
 | [analysis/evidence/FRONTEND-GARAGE-ROUTES.md](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Garage items, prices, slots and sale rules for all eight cars, selector previews, game-menu routes and exit-box outcomes. |
+| [analysis/evidence/FRONTEND-ANIMATION.md](../analysis/evidence/FRONTEND-ANIMATION.md) | Garage item and pointer animation rules, Options panel slide-in frames and sequence comparisons. |
 | [analysis/evidence/FRONTEND-PREVIEW-TIMING.md](../analysis/evidence/FRONTEND-PREVIEW-TIMING.md) | Vehicle rotation, course preview sweep and Random button behaviour. |
 | [analysis/evidence/FRONTEND-INTRO-DECODER.md](../analysis/evidence/FRONTEND-INTRO-DECODER.md) | Original MSD0 decoder evidence, bounded native video/audio implementation, full-entry validation, and unresolved parity. |
 | [FRONTEND-STATE-GRAPH.md](FRONTEND-STATE-GRAPH.md) | Working UML state and transition map, including unexplored frontend branches. |

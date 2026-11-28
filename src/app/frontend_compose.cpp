@@ -190,8 +190,10 @@ void compose_options(Canvas& canvas, const FrontendComposeAssets& assets,
                      std::span<const FrontendWidget> widgets) {
     const auto& font = *assets.font;
     // Template 0xDB.
-    canvas.label(font, "Car Graphics", {7, 85, 170, 25});
-    canvas.label(font, "Sound-Volume", {7, 278, 170, 25});
+    if (!assets.panel_arriving) {
+        canvas.label(font, "Car Graphics", {7, 85, 170, 25});
+        canvas.label(font, "Sound-Volume", {7, 278, 170, 25});
+    }
     for (const auto& widget : widgets) {
         if (widget.kind != FrontendWidgetKind::slider) continue;
         const auto& rect = widget.rect;
@@ -573,11 +575,19 @@ void compose_championship_menu(Canvas& canvas,
 }
 
 void garage_item(Canvas& canvas, const FrontendComposeAssets& assets,
-                 std::uint16_t bank, int x, int y) {
+                 std::uint16_t bank, int x, int y, bool animated = true) {
     const auto index =
         static_cast<std::size_t>(bank - frontend_first_garage_bank);
-    if (index < assets.garage_items.size())
-        canvas.blit(assets.garage_items[index], 64, 48, x, y);
+    if (index >= assets.garage_items.size()) return;
+    constexpr std::size_t pixels = 64U * 48U;
+    const auto bank_frames = assets.garage_items[index];
+    const std::size_t count = bank_frames.size() / pixels;
+    if (count == 0U) return;
+    const auto control = animated ? garage_animated_control(x, y)
+                                  : std::nullopt;
+    const std::size_t counter = control ? assets.garage_frames[*control] : 0U;
+    canvas.blit(bank_frames.subspan(counter % count * pixels, pixels), 64, 48,
+                x, y);
 }
 
 void garage_slot(Canvas& canvas, const FrontendComposeAssets& assets, int x,
@@ -647,8 +657,11 @@ void compose_garage(Canvas& canvas, const FrontendComposeAssets& assets,
         const int x = 22 + 66 * static_cast<int>(i);
         canvas.fill({x, 378, 64, 48}, black);
         if (i >= count) continue;
-        garage_item(canvas, assets, garage_bank(category, i), x, 378);
-        if (!garage_item_available(model, category, i))
+        // An unavailable item is drawn from frame 0 and shaded.
+        const bool available = garage_item_available(model, category, i);
+        garage_item(canvas, assets, garage_bank(category, i), x, 378,
+                    available);
+        if (!available)
             canvas.darken({x, 378, 64, 48}, 1U, 2U, 2U);
     }
 
@@ -683,20 +696,37 @@ void compose_frontend_slide_frame(render::FrontendCanvas& frame,
     if (width < 14 || width > w ||
         scene.size() < static_cast<std::size_t>(w) * h)
         return;
-    // Position is trunc(step * 0.1f * width) over eleven frames.
+    // Position is trunc(step * 0.1f * travel) over eleven frames. The travel
+    // (RVA 0x47500: m + m % 20 + 10 over the rightmost control edge m) is one
+    // less than the width of the window drawn with it.
+    const int travel = width - 1;
     const int position =
         static_cast<int>(static_cast<double>(std::clamp(step, 0, 10)) *
-                         static_cast<double>(0.1F) * width);
+                         static_cast<double>(0.1F) * travel);
     frame.blit(scene, w, h, 0, 0);
     frame.tint({0, 75, position, 368});
     render::FrontendCanvas background;
     background.blit(scene, w, h, 0, 0);
     background.tint({0, 86, width - 14, 347});
-    const int offset = position - width;
+    const int offset = position - travel;
     for (int y = 0; y < h; ++y)
         for (int x = std::max(0, -offset); x < width; ++x)
             if (final.at(x, y) != background.at(x, y))
                 frame.put(x + offset, y, final.at(x, y));
+}
+
+void compose_frontend_slide_panel(render::FrontendCanvas& canvas,
+                                  FrontendComposeAssets assets,
+                                  FrontendNavigationState state,
+                                  std::span<const FrontendWidget> widgets) {
+    std::vector<FrontendWidget> arriving(widgets.begin(), widgets.end());
+    for (auto& widget : arriving) {
+        widget.focused = false;
+        widget.selected = false;
+    }
+    assets.panel_arriving = true;
+    state.pending_sound_volume = 0;
+    compose_frontend_screen(canvas, assets, state, arriving);
 }
 
 void compose_frontend_screen(render::FrontendCanvas& canvas,
