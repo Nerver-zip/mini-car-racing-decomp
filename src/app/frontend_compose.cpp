@@ -154,6 +154,8 @@ void draw_widget(Canvas& canvas, const FrontendComposeAssets& assets,
         break;
     case FrontendWidgetKind::slider:
     case FrontendWidgetKind::hidden:
+    case FrontendWidgetKind::edit:
+    case FrontendWidgetKind::list:
         break;
     }
 }
@@ -168,12 +170,17 @@ void text_field(Canvas& canvas, const FrontendComposeAssets& assets,
 // Driver list box (templates 0x69 and 0xD4).
 void driver_list(Canvas& canvas, const FrontendComposeAssets& assets,
                  const FrontendNavigationState& state, Rect area,
-                 int selected) {
+                 int selected, std::span<const FrontendWidget> widgets) {
+    // The mark is brighter while the list has the focus (observed).
+    const bool focused = std::any_of(
+        widgets.begin(), widgets.end(), [](const FrontendWidget& widget) {
+            return widget.kind == FrontendWidgetKind::list && widget.focused;
+        });
     canvas.fill({area.x + 1, area.y + 1, area.width - 2, area.height - 2},
                 black);
     canvas.frame(assets.widgets, area);
     constexpr int row_height = 16;
-    constexpr std::uint16_t highlight = 0xa000U;
+    const std::uint16_t highlight = focused ? 0xf800U : 0xa000U;
     constexpr std::uint16_t separator = 0x4208U;
     const int top = area.y + 5;
     if (selected >= 0 && selected < 8)
@@ -1007,19 +1014,28 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
         canvas.window(assets.window, frontend_panel_width(state.screen));
         canvas.label(font, "Drivers:", {7, 89, 158, 19});
         driver_list(canvas, assets, state, {7, 110, 158, 187},
-                    state.selected_driver_slot);
+                    state.selected_driver_slot, widgets);
         break;
     case S::driver_picker:
         canvas.window(assets.window, frontend_panel_width(state.screen));
         canvas.label(font, "Choose driver:", {7, 97, 166, 19});
         driver_list(canvas, assets, state, {7, 123, 158, 173},
-                    state.selected_driver_slot);
+                    state.selected_driver_slot, widgets);
         break;
     case S::driver_name_editor:
     case S::first_run_name_editor:
         canvas.window(assets.window, frontend_panel_width(state.screen));
         canvas.label(font, "Driver's name:", {7, 96, 150, 25});
-        text_field(canvas, assets, state.edited_driver_name + "|",
+        // The caret leaves with the focus (observed).
+        text_field(canvas, assets,
+                   std::any_of(widgets.begin(), widgets.end(),
+                               [](const FrontendWidget& widget) {
+                                   return widget.kind ==
+                                              FrontendWidgetKind::edit &&
+                                          !widget.focused;
+                               })
+                       ? state.edited_driver_name
+                       : state.edited_driver_name + "|",
                    {7, 126, 150, 25});
         break;
     case S::driver_configuration:
@@ -1111,9 +1127,10 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
         // origin read from the original capture.
         canvas.fill({28, 322, 123, 34}, 0x7befU);
         canvas.fill({29, 322, 121, 33}, black);
-        canvas.fill({29, state.network_tcp_ip ? 339 : 322, 121,
-                     state.network_tcp_ip ? 16 : 17},
-                    0xa800U);
+        const bool tcp = state.combo_highlight
+                             ? *state.combo_highlight == 1U
+                             : state.network_tcp_ip;
+        canvas.fill({29, tcp ? 339 : 322, 121, tcp ? 16 : 17}, 0xa800U);
         canvas.text(font, "No network", 29, 322, white);
         canvas.text(font, "TCP/IP", 29, 338, white);
     }
@@ -1127,7 +1144,10 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
         canvas.fill({28, top, 123, 16 * rows + 2}, 0x7befU);
         canvas.fill({29, top + 1, 121, 16 * rows}, black);
         const auto selected = std::min<std::size_t>(
-            state.player_combos[state.open_player_combo], drivers);
+            state.combo_highlight
+                ? *state.combo_highlight
+                : state.player_combos[state.open_player_combo],
+            drivers);
         // The 17-row mark covers the top border on the first row.
         canvas.fill({29, top + 16 * static_cast<int>(selected), 121, 17},
                     0xa800U);

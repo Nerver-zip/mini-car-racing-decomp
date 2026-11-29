@@ -73,8 +73,8 @@ differs.
 
 - `next_frontend_emblem`, `frontend_emblem_art_index` and the setup and lobby
   control of player 1 and split-screen controls of players 1 to 4 (collision
-  rule included, see [local players](FRONTEND-LOCAL-PLAYERS.md)) (pointer focus without a mark; keys do not
-  activate it); hint toggling every
+  rule included, see [local players](FRONTEND-LOCAL-PLAYERS.md)) (focus without a mark; keys reach and
+  activate it too, see [keyboard](FRONTEND-KEYBOARD.md)); hint toggling every
   600 ms (twelve 50 ms ticks, not timed in the original).
 - The value is read from and written to record byte `+0x7d`; it paints the
   picker preview and the Time Trial car. The race viewer's destruction and A1

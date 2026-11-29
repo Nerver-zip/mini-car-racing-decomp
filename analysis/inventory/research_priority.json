@@ -965,25 +965,6 @@
    "score": 7
   },
   {
-   "binary_understanding": "uninvestigated",
-   "body_size": 2099,
-   "entry_rva": "0x00027300",
-   "entry_va": "0x00427300",
-   "fidelity": "not_compared",
-   "function_id": "fn_00427300",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 10,
-   "name": "FUN_00427300",
-   "primary_category": "unclassified",
-   "reasons": [
-    "uninvestigated function with live callers",
-    "adjacent to a verified routine",
-    "36 unresolved indirect call site(s)",
-    "large body (>=500 bytes)"
-   ],
-   "score": 7
-  },
-  {
    "binary_understanding": "analyzed",
    "body_size": 152,
    "entry_rva": "0x00044260",
@@ -1454,6 +1435,25 @@
     "FUNCTION_MAP row is analyzed but not implemented",
     "adjacent to a verified routine",
     "1 unresolved indirect call site(s)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 2099,
+   "entry_rva": "0x00027300",
+   "entry_va": "0x00427300",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00427300",
+   "implementation": "partial",
+   "incoming_code_refs": 10,
+   "name": "FUN_00427300",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "36 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
    ],
    "score": 6
   },

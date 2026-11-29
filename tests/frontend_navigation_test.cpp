@@ -1192,6 +1192,65 @@ void test_local_players() {
     CHECK(state.screen == S::championship_menu && state.local_turn == 1U);
 }
 
+// Evidence: analysis/evidence/FRONTEND-KEYBOARD.md.
+void test_keyboard_rules() {
+    using namespace mcr::app;
+    using K = FrontendKey;
+    using S = FrontendScreen;
+    using A = FrontendAction;
+    CHECK(frontend_focus_direction(K::up) == -1);
+    CHECK(frontend_focus_direction(K::left) == -1);
+    CHECK(frontend_focus_direction(K::down) == 1);
+    CHECK(frontend_focus_direction(K::right) == 1);
+    CHECK(frontend_focus_direction(K::tab) == 1);
+    CHECK(frontend_focus_direction(K::enter) == 0);
+    CHECK(frontend_focus_direction(K::other) == 0);
+    // No wrap; disabled controls and extra hit areas are skipped.
+    constexpr std::array<std::uint8_t, 5U> focusable{1U, 0U, 1U, 1U, 0U};
+    CHECK(frontend_step_focus(focusable, 0, 1) == 2);
+    CHECK(frontend_step_focus(focusable, 2, -1) == 0);
+    CHECK(frontend_step_focus(focusable, 0, -1) == 0);
+    CHECK(frontend_step_focus(focusable, 3, 1) == 3);
+    CHECK(frontend_step_focus(focusable, -1, 1) == 0);
+    CHECK(frontend_step_focus(focusable, -1, -1) == 3);
+    CHECK(frontend_step_focus({}, -1, 1) == -1);
+
+    FrontendNavigationState state;
+    CHECK(frontend_escape_action(state) == A::quit_main_menu);
+    state.screen = S::options;
+    CHECK(frontend_escape_action(state) == A::options_cancel);
+    state.screen = S::course_selector;
+    CHECK(frontend_escape_action(state) == A::cancel_course_selector);
+    for (const S screen : {S::drivers, S::about, S::exit_confirmation,
+                           S::driver_delete_confirmation,
+                           S::first_run_name_editor, S::championship_garage}) {
+        state.screen = screen;
+        CHECK(!frontend_escape_action(state));
+    }
+    state.screen = S::multiplayer_entry;
+    CHECK(frontend_escape_action(state) == A::close_panel);
+    state.multiplayer_error = MultiplayerError::no_driver;
+    CHECK(!frontend_escape_action(state));
+
+    int row = 0;
+    CHECK(frontend_combo_key(K::up, 2, row) == FrontendComboResult::move);
+    CHECK(row == 0);
+    CHECK(frontend_combo_key(K::down, 2, row) == FrontendComboResult::move);
+    CHECK(frontend_combo_key(K::down, 2, row) == FrontendComboResult::move);
+    CHECK(row == 1);
+    (void)frontend_combo_key(K::right, 2, row);
+    CHECK(row == 0);
+    (void)frontend_combo_key(K::left, 2, row);
+    CHECK(row == 1);
+    CHECK(frontend_combo_key(K::enter, 2, row) == FrontendComboResult::accept);
+    CHECK(frontend_combo_key(K::escape, 2, row) == FrontendComboResult::cancel);
+    CHECK(frontend_combo_key(K::tab, 2, row) == FrontendComboResult::cancel);
+
+    CHECK(frontend_restores_focus(S::main_menu, S::about));
+    CHECK(frontend_restores_focus(S::drivers, S::driver_name_editor));
+    CHECK(!frontend_restores_focus(S::drivers, S::main_menu));
+}
+
 int main() {
     test_network_routes();
     test_network_panels_stay_bounded();
@@ -1233,6 +1292,7 @@ int main() {
     test_garage_hover_line();
     test_driver_emblem();
     test_local_players();
+    test_keyboard_rules();
     if (g_failures != 0) {
         std::cerr << g_failures << " frontend navigation checks failed\n";
         return EXIT_FAILURE;

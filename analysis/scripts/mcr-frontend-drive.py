@@ -4,7 +4,7 @@
 Runs inside the isolated Xvfb session only. Lines appended to
 $MCR03_RUN_DIR/drive.cmd are executed in order:
 
-    click X Y | move X Y | key NAME [X Y] | gamekey NAME (Win32 SendInput)
+    click X Y | move X Y | key NAME [X Y] | gamekey NAME [HOLD_MS] (Win32 SendInput)
     wait SECONDS | shot NAME | quit
     spawn DESKTOP | raise DESKTOP     (second loopback-only game instance;
                                        needs run-mcr03-wine.sh --native-directplay;
@@ -98,7 +98,8 @@ def execute(words):
         tool("mcr03-x11-key.py", args[0], *(args[1:3] or ["320", "240"]),
              "--hold-ms", "80")
     elif verb == "gamekey":
-        tool("mcr03-x11-key.py", args[0], "320", "240", "--hold-ms", "150",
+        tool("mcr03-x11-key.py", args[0], "320", "240", "--hold-ms",
+             args[1] if len(args) > 1 else "150",
              "--sendinput-helper",
              str(SCRIPTS.parent / "raw/mcr03-win32-sendinput.exe.so"))
     elif verb == "wait":

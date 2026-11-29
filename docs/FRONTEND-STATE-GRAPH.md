@@ -157,7 +157,11 @@ that it reaches Main without input. The MSD asset test decodes all 3,650 entry-
 audible parity. The native frontend plays DAT 192 on focus changes and key
 presses, 193 when a left-hand panel opens and 194 after the volume slider;
 original queue evidence and limitations are in the
-[audio note](../analysis/evidence/FRONTEND-AUDIO.md).
+[audio note](../analysis/evidence/FRONTEND-AUDIO.md). Keys move the focus in
+template order without wrapping, Enter activates on release and Escape clicks
+the screen's control 2 or does nothing
+([keyboard note](../analysis/evidence/FRONTEND-KEYBOARD.md)); the route
+diagrams do not repeat these edges.
 
 ## Route index
 
@@ -619,8 +623,9 @@ always-empty session list and a local-only lobby; no socket is used. The car sel
 Select car, Controls, Options and Quit work in every local-mode session; the
 Fun and split-screen Championship cases are inferred from the Versus and single
 player observations. The last player's Championship Start, and Ok of the Versus and Fun course
-selectors, show the unsupported notice. No Versus or Fun race exists. Keyboard slider input is not
-implemented, and the sliders add no release sound.
+selectors, show the unsupported notice. No Versus or Fun race exists. Keyboard input follows the
+[keyboard note](../analysis/evidence/FRONTEND-KEYBOARD.md) (Enter moves a slider
+to its minimum; arrows only move the focus); the sliders add no release sound.
 
 The sampled Multiplayer panel has four local-player selectors, `Network
 Connection` set to `No network`, `Cancel`, and `Ok`. Its default `Ok` opens
@@ -656,8 +661,9 @@ cancellation only.
 - A route is only marked observed when the destination was captured. A later
   screenshot does not rule out an unsampled confirmation or intermediate
   state.
-- The diagrams show mouse actions where those were used. Keyboard navigation,
-  focus movement, held inputs, exact hitboxes, repeat behavior, sound events,
+- The diagrams show mouse actions where those were used. For screens outside
+  the [keyboard note](../analysis/evidence/FRONTEND-KEYBOARD.md), keyboard
+  navigation, focus movement, held inputs, exact hitboxes, repeat behavior, sound events,
   profile writes, and persistence must be mapped per control before coverage
   can be claimed.
 - The routes currently captured are a partial subset of the complete frontend.

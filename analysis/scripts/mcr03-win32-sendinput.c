@@ -170,7 +170,10 @@ int main(int argc, char **argv)
 {
     WORD virtual_key = 0;
     int extended = 0;
-    if (argc != 3 || !resolve_key(argv[1], &virtual_key, &extended)) {
+    /* "ShiftTab" holds Shift around Tab. */
+    int shifted = argc == 3 && strcmp(argv[1], "ShiftTab") == 0;
+    if (argc != 3 ||
+        !resolve_key(shifted ? "Tab" : argv[1], &virtual_key, &extended)) {
         write_result("usage: mcr03-win32-sendinput.exe KEY MILLISECONDS\n");
         return 2;
     }
@@ -215,6 +218,11 @@ int main(int argc, char **argv)
     input.ki.wVk = 0;
     input.ki.wScan = (WORD)MapVirtualKeyA(virtual_key, MAPVK_VK_TO_VSC);
     input.ki.dwFlags = KEYEVENTF_SCANCODE | (extended ? KEYEVENTF_EXTENDEDKEY : 0);
+    INPUT shift = input;
+    shift.ki.wScan = (WORD)MapVirtualKeyA(VK_SHIFT, MAPVK_VK_TO_VSC);
+    shift.ki.dwFlags = KEYEVENTF_SCANCODE;
+    if (shifted && SendInput(1, &shift, sizeof(shift)) != 1)
+        return 1;
     SetLastError(0);
     UINT key_down_count = SendInput(1, &input, sizeof(input));
     DWORD key_down_error = GetLastError();
@@ -234,6 +242,9 @@ int main(int argc, char **argv)
     SetLastError(0);
     UINT key_up_count = SendInput(1, &input, sizeof(input));
     DWORD key_up_error = GetLastError();
+    shift.ki.dwFlags |= KEYEVENTF_KEYUP;
+    if (shifted && SendInput(1, &shift, sizeof(shift)) != 1)
+        return 1;
     write_result(
         "SendInput %s scan-code=0x%02x extended=%d hold requested=%lu ms key-down=%u key-up=%u "
         "key-up-error=%lu foreground=%p class=%s title=%s\n",

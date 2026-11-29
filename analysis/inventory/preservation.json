@@ -4882,18 +4882,22 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00027300",
    "entry_va": "0x00427300",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-KEYBOARD.md",
+    "src/app/native_frontend.cpp",
+    "tests/frontend_navigation_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Dialog key handling: Tab/arrows move along template-order links without wrap, Enter activates on release, Escape clicks control 2; sound 192 through the `+0xb0` filter.",
    "id": "fn_00427300",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00427300",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",

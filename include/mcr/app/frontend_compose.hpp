@@ -75,6 +75,8 @@ enum class FrontendWidgetKind : std::uint8_t {
     tab,            // 112x23 garage category tab
     slider,         // volume slider
     hidden,         // hit area only; drawn with the screen contents
+    edit,           // name field: its focus shows the caret
+    list,           // driver list hit area: its focus brightens the mark
 };
 
 struct FrontendWidget {

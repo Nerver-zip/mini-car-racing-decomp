@@ -69,6 +69,8 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
   reader, layout, Load Championship and the lost-save box.
 - [Frontend audio](FRONTEND-AUDIO.md): background-music question, pause and
   finish box sounds, static call sites and private null-sink captures.
+- [Frontend keyboard](FRONTEND-KEYBOARD.md): focus order, Enter and Escape,
+  initial focus, combo lists, name field and key sounds.
 - [Frontend preview timing](FRONTEND-PREVIEW-TIMING.md): vehicle rotation,
   course sweep and Random button, with implementation formulas.
 - [Frontend intro decoder](FRONTEND-INTRO-DECODER.md): static original MSD0

@@ -441,6 +441,8 @@ struct FrontendNavigationState {
     // Network Connection of 0x67 and its open list.
     bool network_tcp_ip{};
     bool network_combo_open{};
+    // Row marked by the keyboard in the open combo; unset: the stored value.
+    std::optional<std::uint8_t> combo_highlight{};
     // Inside a hosted network game. It is local only: nothing is sent.
     bool network_session{};
     NetworkPanelReport network_panel{};
@@ -607,6 +609,38 @@ inline constexpr std::uint8_t frontend_default_emblem = 8U;
 [[nodiscard]] bool frontend_pointer_focus_sounds(bool target_focused,
                                                  bool target_row,
                                                  bool from_row) noexcept;
+
+// Keyboard rules of the dialog class (evidence FRONTEND-KEYBOARD.md). Space,
+// letters and Shift have no navigation meaning; Shift+Tab moves like Tab.
+enum class FrontendKey : std::uint8_t {
+    up, down, left, right, tab, enter, escape, other
+};
+
+// -1 for Up/Left, +1 for Down/Right/Tab, 0 for every other key.
+[[nodiscard]] int frontend_focus_direction(FrontendKey key) noexcept;
+
+// Next focusable control in template order. The ends do not wrap: without one
+// in that direction the focus stays. From no focus (-1) the first or last
+// focusable control is taken.
+[[nodiscard]] int frontend_step_focus(std::span<const std::uint8_t> focusable,
+                                      int focused, int direction) noexcept;
+
+// Action of the screen's template control 2, which Escape clicks. nullopt: the
+// template has none (or it is disabled) and Escape does nothing. Pause, network
+// panel and race screens keep close_panel (not examined).
+[[nodiscard]] std::optional<FrontendAction> frontend_escape_action(
+    const FrontendNavigationState& state) noexcept;
+
+enum class FrontendComboResult : std::uint8_t { move, accept, cancel };
+
+// A key in an open combo list: Down/Left move down, Up/Right move up (clamped),
+// Enter accepts and every other key closes it unchanged.
+[[nodiscard]] FrontendComboResult frontend_combo_key(FrontendKey key, int rows,
+                                                     int& highlight) noexcept;
+
+// Whether `parent` shows its earlier focus again when `child` closes.
+[[nodiscard]] bool frontend_restores_focus(FrontendScreen parent,
+                                           FrontendScreen child) noexcept;
 
 // The pointer entered `action`'s control (nullopt: no control) in the garage.
 // Writes the description line the original shows on hover; returns whether the

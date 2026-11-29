@@ -35,6 +35,7 @@
 #include <ctime>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -65,6 +66,8 @@ struct UiControl {
     std::optional<std::size_t> binding_index;
     FrontendWidgetKind kind{FrontendWidgetKind::button};
     std::optional<FrontendSlider> slider{};
+    // False for the extra hit areas of one control (list and combo rows).
+    bool tab_stop{true};
 };
 
 [[nodiscard]] std::string_view screen_name(FrontendScreen screen) noexcept {
@@ -98,7 +101,7 @@ struct UiControl {
 }
 
 // The original's emblem takes the pointer's focus (so the previous button loses
-// its highlight) but draws no mark, and keys neither reach nor activate it.
+// its highlight) but draws no mark; the keys reach and activate it as well.
 [[nodiscard]] bool is_pointer_only(const UiControl& control) noexcept {
     return control.action >= FrontendAction::cycle_emblem &&
            control.action <= FrontendAction::cycle_emblem_4;
@@ -110,19 +113,27 @@ struct UiControl {
            state.multiplayer_error != MultiplayerError::none;
 }
 
-[[nodiscard]] int next_enabled_control(const std::vector<UiControl>& controls,
-                                       int focused, int direction) noexcept {
-    if (controls.empty()) return -1;
-    const int count = static_cast<int>(controls.size());
-    int index = focused >= 0 && focused < count
-                    ? focused
-                    : (direction > 0 ? count - 1 : 0);
-    for (int i = 0; i < count; ++i) {
-        index = (index + direction + count) % count;
-        const auto& control = controls[static_cast<std::size_t>(index)];
-        if (control.enabled && !is_pointer_only(control)) return index;
+[[nodiscard]] int step_focus(const std::vector<UiControl>& controls,
+                             int focused, int direction) {
+    std::vector<std::uint8_t> focusable;
+    focusable.reserve(controls.size());
+    for (const auto& control : controls)
+        focusable.push_back(control.enabled && control.tab_stop ? 1U : 0U);
+    return frontend_step_focus(focusable, focused, direction);
+}
+
+[[nodiscard]] FrontendKey frontend_key(SDL_Keycode key) noexcept {
+    switch (key) {
+    case SDLK_UP: return FrontendKey::up;
+    case SDLK_DOWN: return FrontendKey::down;
+    case SDLK_LEFT: return FrontendKey::left;
+    case SDLK_RIGHT: return FrontendKey::right;
+    case SDLK_TAB: return FrontendKey::tab;
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER: return FrontendKey::enter;
+    case SDLK_ESCAPE: return FrontendKey::escape;
+    default: return FrontendKey::other;
     }
-    return -1;
 }
 
 [[nodiscard]] std::vector<std::byte> read_file(const std::filesystem::path& path,
@@ -278,10 +289,11 @@ load_main_menu_image(const std::filesystem::path& path) {
             add(name.empty() ? "<Empty>" : name, 12, top + 16 * i, 148, 16,
                 i == 0 ? A::select_existing_driver
                        : empty_driver_actions[static_cast<std::size_t>(i - 1)],
-                K::hidden);
+                i == 0 ? K::list : K::hidden);
+            controls.back().tab_stop = i == 0;
         }
     };
-    // Template 0xCF; binding order follows the nine driver bindings.
+    // Template 0xCF; `index` is the driver binding, rows are in template order.
     const auto add_bindings = [&] {
         struct Binding {
             const char* name;
@@ -294,7 +306,9 @@ load_main_menu_image(const std::filesystem::path& path) {
             {"Front Weapon 1", 402, 122, 128},
             {"Front Weapon 2", 402, 184, 128},
             {"Front Weapon 3", 402, 244, 128}}};
-        for (std::size_t i = 0U; i < bindings.size(); ++i) {
+        constexpr std::array<std::size_t, 9U> order{3U, 1U, 0U, 2U, 6U,
+                                                    7U, 8U, 4U, 5U};
+        for (const std::size_t i : order) {
             const auto& binding = bindings[i];
             add(binding.name, binding.x, binding.y, binding.width, 25,
                 A::capture_driver_binding, K::button, true, std::nullopt, i);
@@ -330,6 +344,7 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("Cancel", 7, 342, 179, 29, A::cancel_driver_picker);
         add("Ok", 7, 388, 179, 31, A::confirm_selected_driver);
     } else if (state.screen == S::single_player_setup) {
+        add("", 205, 137, 60, 44, A::cycle_emblem, K::hidden);
         add("New Championship", 5, 399, 199, 24, A::select_new_championship,
             K::radio, true, A::select_new_championship);
         add("Load Championship", 218, 399, 199, 24,
@@ -340,7 +355,6 @@ load_main_menu_image(const std::filesystem::path& path) {
             true, A::select_time_trial);
         add("Ok", 388, 437, 112, 24, A::confirm_single_player_setup);
         add("Cancel", 512, 437, 112, 24, A::cancel_single_player_setup);
-        add("", 205, 137, 60, 44, A::cycle_emblem, K::hidden);
     } else if (state.screen == S::vehicle_selector) {
         // The original shows Buy enabled here even when the price exceeds
         // the money (15000 with 11500).
@@ -370,9 +384,9 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("<", 426, 224, 57, 31, A::course_previous_stage, K::arrow);
         add(">", 485, 224, 57, 31, A::course_next_stage, K::arrow);
         add(">>", 554, 224, 57, 31, A::course_next_league, K::arrow, leagues);
-        add("Random", 426, 260, 116, 22, A::course_random);
         add("Ok", 387, 438, 112, 22, A::confirm_selected_course);
         add("Cancel", 511, 438, 112, 22, A::cancel_course_selector);
+        add("Random", 426, 260, 116, 22, A::course_random);
     } else if (state.screen == S::exit_confirmation ||
                state.screen == S::savegame_lost_confirmation ||
                state.screen == S::binding_cancel_confirmation) {
@@ -414,11 +428,16 @@ load_main_menu_image(const std::filesystem::path& path) {
                     static_cast<A>(static_cast<int>(A::select_player_row_1) +
                                    row),
                     K::hidden);
+            for (int row = 0; row < rows; ++row)
+                controls[controls.size() - 1U - static_cast<std::size_t>(row)]
+                    .tab_stop = false;
         }
         if (state.network_combo_open) {
             // First, so the rows win over the buttons they cover.
             add("", 28, 322, 123, 16, A::select_no_network, K::hidden);
+            controls.back().tab_stop = false;
             add("", 28, 338, 123, 16, A::select_tcp_ip, K::hidden);
+            controls.back().tab_stop = false;
         }
         for (int player = 0; player < 4; ++player)
             add("", 7, 114 + 42 * player, 149, 25,
@@ -451,17 +470,21 @@ load_main_menu_image(const std::filesystem::path& path) {
             23, A::quit_network_panel);
     } else if (state.screen == S::split_screen ||
                state.screen == S::network_lobby) {
-        add("Championship", state.screen == S::network_lobby ? 6 : 7, 400, 199,
-            24, A::unresolved_control, K::radio,
-            true, A::select_championship_mode);
-        add("Versus-Mode", 220, 400, 199, 24, A::unresolved_control, K::radio,
-            true, A::select_versus_mode);
-        add("Fun-Modes", 435, 400, 199, 24, A::unresolved_control, K::radio,
-            true, A::select_fun_mode);
-        add("Ok", 388, 437, 112, 24, A::confirm_split_screen);
-        add("Cancel", 512, 437, 112, 24, A::close_panel);
-        if (state.screen == S::network_lobby) {
+        // Templates 0x82 and 0x73: the emblems come first; 0x73 puts Ok and
+        // Cancel before the game types.
+        const bool lobby = state.screen == S::network_lobby;
+        const auto game_types = [&] {
+            add("Championship", lobby ? 6 : 7, 400, 199, 24,
+                A::unresolved_control, K::radio, true,
+                A::select_championship_mode);
+            add("Versus-Mode", 220, 400, 199, 24, A::unresolved_control,
+                K::radio, true, A::select_versus_mode);
+            add("Fun-Modes", 435, 400, 199, 24, A::unresolved_control,
+                K::radio, true, A::select_fun_mode);
+        };
+        if (lobby) {
             add("", 239, 90, 60, 44, A::cycle_emblem, K::hidden);
+            game_types();
         } else {
             constexpr std::array<std::pair<int, int>, 4U> emblem{
                 {{256, 77}, {190, 112}, {256, 146}, {190, 181}}};
@@ -472,6 +495,9 @@ load_main_menu_image(const std::filesystem::path& path) {
                     K::hidden);
             }
         }
+        add("Ok", 388, 437, 112, 24, A::confirm_split_screen);
+        add("Cancel", 512, 437, 112, 24, A::close_panel);
+        if (!lobby) game_types();
     } else if (state.screen == S::versus_options ||
                state.screen == S::fun_options) {
         // Templates 0x7E and 0x79.
@@ -508,21 +534,23 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("Cancel", versus ? 332 : 331, versus ? 289 : 287, 125, 31,
             A::close_panel);
     } else if (state.screen == S::driver_name_editor) {
+        add("", 7, 126, 150, 25, A::save_driver_name, K::edit);
         add("Cancel", 7, 367, 150, 25, A::cancel_driver_name);
         add("Done!", 7, 401, 150, 25, A::save_driver_name);
     } else if (state.screen == S::first_run_name_editor) {
+        add("", 7, 126, 150, 25, A::complete_first_run_name, K::edit);
         add("Cancel", 7, 367, 150, 25, A::unresolved_control, K::button, false);
         add("Done!", 7, 401, 150, 25, A::complete_first_run_name);
     } else if (state.screen == S::driver_configuration) {
-        add_bindings();
         add("Ok", 22, 397, 150, 25, A::confirm_driver_configuration);
         add("Default", 196, 397, 150, 25, A::restore_driver_defaults);
         add("Cancel", 370, 397, 150, 25, A::cancel_driver_configuration);
-    } else if (state.screen == S::first_run_driver_configuration) {
         add_bindings();
+    } else if (state.screen == S::first_run_driver_configuration) {
         add("Ok", 22, 397, 150, 25, A::confirm_first_run_driver_configuration);
         add("Default", 196, 397, 150, 25, A::restore_driver_defaults);
         add("Cancel", 370, 397, 150, 25, A::cancel_driver_configuration);
+        add_bindings();
     } else if (state.screen == S::first_run_driver_prompt) {
         add_rect("Ok", render::message_box_ok,
                  A::confirm_first_run_driver_prompt);
@@ -637,6 +665,8 @@ load_main_menu_image(const std::filesystem::path& path) {
     case S::championship_options:
         wanted = A::confirm_championship_options;
         break;
+    case S::driver_name_editor: wanted = A::save_driver_name; break;
+    case S::first_run_name_editor: wanted = A::complete_first_run_name; break;
     case S::course_selector: wanted = A::confirm_selected_course; break;
     case S::driver_configuration:
         wanted = A::confirm_driver_configuration;
@@ -685,7 +715,8 @@ load_main_menu_image(const std::filesystem::path& path) {
 // Driver list rows are selected without taking the focus from Ok/Done.
 [[nodiscard]] bool is_list_row(const FrontendNavigationState& state,
                                const UiControl& control) noexcept {
-    return control.kind == FrontendWidgetKind::hidden &&
+    return (control.kind == FrontendWidgetKind::hidden ||
+            control.kind == FrontendWidgetKind::list) &&
            (state.screen == FrontendScreen::drivers ||
             state.screen == FrontendScreen::driver_picker);
 }
@@ -1386,21 +1417,6 @@ enum class IntroPlaybackResult { completed, skipped, quit };
     return IntroPlaybackResult::completed;
 }
 
-[[nodiscard]] FrontendAction escape_action(FrontendScreen screen) noexcept {
-    switch (screen) {
-    // Escape on the main menu ends the game without a box (observed).
-    case FrontendScreen::main_menu: return FrontendAction::quit_main_menu;
-    case FrontendScreen::driver_picker: return FrontendAction::cancel_driver_picker;
-    case FrontendScreen::single_player_setup:
-        return FrontendAction::cancel_single_player_setup;
-    case FrontendScreen::driver_name_editor:
-        return FrontendAction::cancel_driver_name;
-    case FrontendScreen::course_selector:
-        return FrontendAction::cancel_course_selector;
-    default: return FrontendAction::close_panel;
-    }
-}
-
 [[nodiscard]] int run_race(const std::filesystem::path& dat_path,
                            const std::filesystem::path& system_font8_path,
                            std::size_t course, std::size_t vehicle,
@@ -1580,6 +1596,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         bool quit_process = false;
         int focused = -1;
         int underlying_focus = -1;
+        // Focus a parent panel had when it opened a child (main, Drivers).
+        std::map<FrontendScreen, int> parent_focus;
+        // Control Enter went down on; it is activated on release.
+        int enter_pressed = -1;
         // Game-menu button that opened the current child screen; the original
         // keeps it focused on return.
         std::optional<FrontendAction> menu_focus;
@@ -1641,6 +1661,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         const auto activate_control = [&](const UiControl& control,
                                           std::optional<float> pointer_x) {
             if (!control.enabled) return;
+            // A click in the name field only focuses it.
+            if (control.kind == FrontendWidgetKind::edit && pointer_x) return;
             if (control.slider) {
                 if (pointer_x) {
                     (void)set_frontend_option_slider(
@@ -1764,6 +1786,12 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         auto draw = [&] {
             const std::pair view{state.screen, box_open(state)};
             if (last_view != view) {
+                enter_pressed = -1;
+                state.combo_highlight.reset();
+                if (last_view && last_view->first != state.screen &&
+                    (last_view->first == FrontendScreen::main_menu ||
+                     last_view->first == FrontendScreen::drivers))
+                    parent_focus[last_view->first] = focused;
                 const bool was_modal =
                     last_view && (last_view->second ||
                                   last_view->first ==
@@ -1779,9 +1807,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                       last_view->first == state.screen) ||
                      (last_view->first == FrontendScreen::exit_confirmation &&
                       (state.screen == FrontendScreen::vehicle_selector ||
-                       // Observed for the Versus course selector.
-                       (state.screen == FrontendScreen::course_selector &&
-                        state.local_mode_session))) ||
+                       state.screen == FrontendScreen::course_selector)) ||
                      // "No" keeps Cancel highlighted (observed).
                      (last_view->first ==
                           FrontendScreen::binding_cancel_confirmation &&
@@ -1789,6 +1815,10 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                        state.screen ==
                            FrontendScreen::first_run_driver_configuration))))
                     focused = underlying_focus;
+                if (last_view &&
+                    frontend_restores_focus(state.screen, last_view->first) &&
+                    parent_focus.contains(state.screen))
+                    focused = parent_focus.at(state.screen);
                 if (state.screen == FrontendScreen::championship_menu &&
                     last_view && menu_focus &&
                     (last_view->first == FrontendScreen::championship_garage ||
@@ -2070,7 +2100,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 redraw = true;
             } else if (event.type == SDL_EVENT_TEXT_INPUT &&
                        (state.screen == FrontendScreen::driver_name_editor ||
-                        state.screen == FrontendScreen::first_run_name_editor)) {
+                        state.screen == FrontendScreen::first_run_name_editor) &&
+                       focused == 0) {
+                // Control 0 of both name editors is the field.
                 for (const unsigned char character :
                      std::string_view(event.text.text)) {
                     // Only ASCII: SDL delivers UTF-8, the original one ANSI byte.
@@ -2080,58 +2112,146 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     }
                 }
                 redraw = true;
-            } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+            } else if (event.type == SDL_EVENT_KEY_DOWN) {
+                // Repeats count: the dialog does not test the repeat bit.
                 const auto controls = controls_for(state);
-                // Every key press sounds, whether or not focus moves.
-                if (!frontend_screen_is_silent(state.screen))
+                const FrontendKey key = frontend_key(event.key.key);
+                const bool combo = state.network_combo_open ||
+                                   state.open_player_combo < 4U;
+                const bool capturing =
+                    state.binding_capture_index < state.driver_bindings.size();
+                // Every key press sounds, whether or not focus moves; message
+                // boxes, open combo lists and a binding capture are silent.
+                if (!combo && !capturing &&
+                    !frontend_screen_is_silent(state.screen))
                     play_sound(focus_sound);
-                if (state.binding_capture_index < state.driver_bindings.size()) {
-                    state.driver_bindings[state.binding_capture_index] =
-                        static_cast<std::uint16_t>(event.key.scancode);
-                    state.binding_capture_index = 0xffU;
-                    redraw = true;
-                } else if ((state.screen == FrontendScreen::driver_name_editor ||
-                            state.screen == FrontendScreen::first_run_name_editor) &&
+                const bool name_editor =
+                    state.screen == FrontendScreen::driver_name_editor ||
+                    state.screen == FrontendScreen::first_run_name_editor;
+                const bool on_control =
+                    focused >= 0 &&
+                    static_cast<std::size_t>(focused) < controls.size() &&
+                    controls[static_cast<std::size_t>(focused)].enabled;
+                redraw = true;
+                if (capturing) {
+                    if (!event.key.repeat) {
+                        state.driver_bindings[state.binding_capture_index] =
+                            static_cast<std::uint16_t>(event.key.scancode);
+                        state.binding_capture_index = 0xffU;
+                    }
+                } else if (combo) {
+                    const bool network = state.network_combo_open;
+                    const int player = state.open_player_combo;
+                    const int rows =
+                        network
+                            ? 2
+                            : static_cast<int>(frontend_driver_count(state)) +
+                                  1;
+                    int highlight = std::min<int>(
+                        state.combo_highlight
+                            ? *state.combo_highlight
+                            : network ? (state.network_tcp_ip ? 1 : 0)
+                                      : state.player_combos[
+                                            static_cast<std::size_t>(player)],
+                        rows - 1);
+                    const auto result =
+                        frontend_combo_key(key, rows, highlight);
+                    if (result == FrontendComboResult::move) {
+                        state.combo_highlight =
+                            static_cast<std::uint8_t>(highlight);
+                    } else {
+                        state.combo_highlight.reset();
+                        const auto first =
+                            network ? FrontendAction::select_no_network
+                                    : FrontendAction::select_player_row_1;
+                        const auto toggle =
+                            network ? static_cast<int>(
+                                          FrontendAction::toggle_network_combo)
+                                    : static_cast<int>(
+                                          FrontendAction::toggle_player_combo_1) +
+                                          player;
+                        const int chosen =
+                            result == FrontendComboResult::accept
+                                ? static_cast<int>(first) +
+                                      (network && highlight == 1
+                                           ? static_cast<int>(
+                                                 FrontendAction::select_tcp_ip) -
+                                                 static_cast<int>(first)
+                                           : highlight)
+                                : toggle;
+                        (void)apply_frontend_action(
+                            state, static_cast<FrontendAction>(chosen));
+                        // The rows left the control list; stay on the combo.
+                        const auto updated = controls_for(state);
+                        for (std::size_t i = 0U; i < updated.size(); ++i) {
+                            if (updated[i].action ==
+                                static_cast<FrontendAction>(toggle))
+                                focused = static_cast<int>(i);
+                        }
+                    }
+                } else if (name_editor && focused == 0 &&
                            event.key.key == SDLK_BACKSPACE) {
                     (void)edit_frontend_driver_name(state.edited_driver_name,
                                                     8U, name_width);
-                    redraw = true;
-                } else if (event.key.key == SDLK_ESCAPE) {
-                    const auto transition = apply_frontend_action(
-                        state, escape_action(state.screen));
-                    quit_process = transition.effect == FrontendEffect::quit_application;
-                    redraw = true;
-                } else if (event.key.key == SDLK_UP && !controls.empty()) {
-                    focused = next_enabled_control(controls, focused, -1);
-                    redraw = true;
-                } else if (event.key.key == SDLK_DOWN && !controls.empty()) {
-                    focused = next_enabled_control(controls, focused, 1);
-                    redraw = true;
-                } else if ((event.key.key == SDLK_LEFT ||
-                            event.key.key == SDLK_RIGHT) &&
-                           focused >= 0 &&
-                           static_cast<std::size_t>(focused) < controls.size() &&
-                           controls[static_cast<std::size_t>(focused)].action ==
+                } else if (name_editor && focused == 0 &&
+                           key == FrontendKey::enter) {
+                    // Enter in the name field is Done at once, on the press.
+                    if (!event.key.repeat)
+                        activate_control(controls[0], std::nullopt);
+                } else if (key == FrontendKey::escape) {
+                    // Escape clicks the screen's control 2, if it has one.
+                    if (const auto action = frontend_escape_action(state)) {
+                        const auto found = std::find_if(
+                            controls.begin(), controls.end(),
+                            [&](const UiControl& control) {
+                                return control.action == *action;
+                            });
+                        if (found != controls.end()) {
+                            activate_control(*found, std::nullopt);
+                        } else {
+                            const auto transition =
+                                apply_frontend_action(state, *action);
+                            quit_process = transition.effect ==
+                                           FrontendEffect::quit_application;
+                        }
+                    }
+                } else if (const int direction = frontend_focus_direction(key);
+                           direction != 0) {
+                    focused = step_focus(controls, focused, direction);
+                } else if (key == FrontendKey::enter && on_control) {
+                    enter_pressed = focused;
+                }
+            } else if (event.type == SDL_EVENT_KEY_UP &&
+                       frontend_key(event.key.key) == FrontendKey::enter) {
+                const auto controls = controls_for(state);
+                const int pressed = std::exchange(enter_pressed, -1);
+                if (pressed >= 0 && pressed == focused &&
+                    static_cast<std::size_t>(pressed) < controls.size()) {
+                    const auto control =
+                        controls[static_cast<std::size_t>(pressed)];
+                    if (control.slider) {
+                        // The click lands at the left end: minimum value.
+                        activate_control(control, control.bounds.x);
+                    } else if (control.action ==
                                FrontendAction::options_volume_set) {
-                    (void)apply_frontend_action(
-                        state, event.key.key == SDLK_LEFT
-                                   ? FrontendAction::options_volume_lower
-                                   : FrontendAction::options_volume_raise);
-                    redraw = true;
-                } else if ((event.key.key == SDLK_RETURN ||
-                            event.key.key == SDLK_KP_ENTER ||
-                            event.key.key == SDLK_SPACE) && !controls.empty()) {
-                    if (focused < 0 ||
-                        !controls[static_cast<std::size_t>(focused)].enabled) {
-                        focused = next_enabled_control(controls, -1, 1);
-                    }
-                    if (focused >= 0 &&
-                        !is_pointer_only(
-                            controls[static_cast<std::size_t>(focused)])) {
-                        const auto& control = controls[static_cast<std::size_t>(focused)];
+                        (void)set_frontend_sound_volume(
+                            state, frontend_volume_slider_value(
+                                       0, static_cast<int>(control.bounds.w)));
+                    } else if (control.kind != FrontendWidgetKind::list) {
+                        // A list ignores the click that Enter sends.
                         activate_control(control, std::nullopt);
-                        redraw = true;
                     }
+                    // Opening a combo inserts its rows before the buttons.
+                    if (state.screen == FrontendScreen::multiplayer_entry) {
+                        const auto updated = controls_for(state);
+                        for (std::size_t i = 0U; i < updated.size(); ++i) {
+                            if (updated[i].tab_stop &&
+                                updated[i].action == control.action &&
+                                updated[i].bounds.y == control.bounds.y)
+                                focused = static_cast<int>(i);
+                        }
+                    }
+                    redraw = true;
                 }
             } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
                 (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
