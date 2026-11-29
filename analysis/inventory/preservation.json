@@ -10408,16 +10408,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000440d0",
    "entry_va": "0x004440d0",
    "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Per-record volume: unchanged without coordinates; otherwise linear distance falloff to radius `0x38000` from up to four listeners, then `master/100`.",
    "id": "fn_004440d0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004440d0",
    "primary_category": "game_logic"
   },

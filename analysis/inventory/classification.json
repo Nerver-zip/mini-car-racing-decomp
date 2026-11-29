@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 640,
+  "high": 641,
   "low": 150,
-  "medium": 569
+  "medium": 568
  },
  "functions": [
   {
@@ -14457,15 +14457,15 @@
   {
    "body_size": 386,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x000440d0",
    "entry_va": "0x004440d0",
    "id": "fn_004440d0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004440d0",
    "outgoing_code_refs": 16,
    "primary_category": "game_logic",
@@ -27946,7 +27946,7 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 221,
+ "mapped_function_count": 222,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 38,

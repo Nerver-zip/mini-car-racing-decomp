@@ -27,14 +27,25 @@ namespace mcr::audio {
     return original_table_gain(master * 255U / 100U * master / 100U);
 }
 
-// Race voices relative to master 100. The channel scales every voice by the
-// master (0x4431fd, 0x4432de, 0x4433d9); a queued one-shot also stores it
-// (0x443ea5). Loops, and one-shots re-levelled by the volume setter 0x443fc0
-// (barrier 368, 0x409dd5), carry it once. The table is a power law, so the
-// master factor separates from the voice level.
-[[nodiscard]] inline float original_race_master_gain(unsigned master,
-                                                     bool queued_level) noexcept {
-    return queued_level ? original_effect_gain(master)
-                        : original_stream_gain(master);
+// Race voices. The mixer update (0x444260) first runs every record through
+// 0x4440d0, then the channel scales the result by master/100 and indexes the
+// table with it (0x4431fd, 0x4432de, 0x4433d9). For a positional voice (one
+// with world coordinates) 0x4440d0 also applies master/100, after distance
+// attenuation, which is not modelled here: a source at a listener (the local
+// player's car) is unattenuated. `level` is the record's volume byte: the
+// SetVolume (0x443fc0) byte for loops and the barrier sound, or
+// original_queued_level for other one-shots. There is no further mix trim.
+[[nodiscard]] inline float original_race_voice_gain(unsigned level,
+                                                    unsigned master,
+                                                    bool positional) noexcept {
+    level = std::min(level, 255U);
+    master = std::min(master, 100U);
+    if (positional) level = level * master / 100U;
+    return original_table_gain(level * master / 100U);
+}
+
+// Volume byte stored by a queued one-shot (0x443ea5..0x443ecc).
+[[nodiscard]] inline unsigned original_queued_level(unsigned master) noexcept {
+    return std::min(master, 100U) * 255U / 100U;
 }
 }  // namespace mcr::audio

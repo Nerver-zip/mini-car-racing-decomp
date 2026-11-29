@@ -2075,9 +2075,6 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
     constexpr std::array<std::size_t, 10U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U};
-    // Provisional listening level: the earlier 0.02 trim was too quiet in
-    // interactive use. This is not the recovered DirectSound volume curve.
-    constexpr float provisional_mix_gain = 0.10F;
     std::array<std::optional<audio::AudioClip>, 10U> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
@@ -2103,7 +2100,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
         if (!sound_log) std::cerr << "could not open audio event log\n";
         else sound_log << "tick,id,resource\n";
     }
-    const auto play_sound = [&](audio::SoundId id, std::uint64_t tick) {
+    // `level` overrides the queued volume byte (the barrier sound only).
+    const auto play_sound = [&](audio::SoundId id, std::uint64_t tick,
+                                std::optional<unsigned> level = std::nullopt) {
         const auto key = static_cast<std::size_t>(id);
         if (sound_log) sound_log << tick << ',' << key << ',' << key << '\n';
         const auto found = std::find(sound_ids.begin(), sound_ids.end(), key);
@@ -2111,9 +2110,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             const auto i = static_cast<std::size_t>(found - sound_ids.begin());
             if (sound_clips[i]) {
                 audio::AudioMixer::Parameters parameters;
-                parameters.gain = provisional_mix_gain *
-                    audio::original_race_master_gain(
-                        options.master_volume, id != audio::SoundId::barrier);
+                // Countdown, green and finish requests carry no coordinates.
+                const bool positional = id == audio::SoundId::barrier ||
+                    id == audio::SoundId::destruction ||
+                    id == audio::SoundId::oil || id == audio::SoundId::glue;
+                parameters.gain = audio::original_race_voice_gain(
+                    level.value_or(audio::original_queued_level(options.master_volume)),
+                    options.master_volume, positional);
                 (void)sound_backend->play(*sound_clips[i], parameters);
             }
         }
@@ -2142,11 +2145,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             << (state.contact_state != simulation::GroundContactState::airborne) << '\n';
         if (!sound_backend || !sound_backend->available()) return;
         const std::array<bool, 2U> active{output.engine_active, output.skid_active};
-        const float loop_gain = provisional_mix_gain *
-            audio::original_race_master_gain(options.master_volume, false);
         const std::array<float, 2U> gain{
-            loop_gain * output.engine_volume / 255.0F,
-            loop_gain * output.skid_volume / 255.0F};
+            audio::original_race_voice_gain(output.engine_volume,
+                                            options.master_volume, true),
+            audio::original_race_voice_gain(output.skid_volume,
+                                            options.master_volume, true)};
         const std::array<float, 2U> pitch{output.engine_frequency / 22050.0F, 1.0F};
         const std::array<std::size_t, 2U> clip_indices{5U, 4U};
         for (std::size_t i = 0; i < loop_slots.size(); ++i) {
@@ -4389,7 +4392,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     update_collision_sparks(state);
                     update_audio_loops(state, orig_params.nominal_speed);
                     if (state.barrier_sound_this_tick)
-                        play_sound(audio::SoundId::barrier, state.tick ? state.tick - 1U : 0U);
+                        play_sound(audio::SoundId::barrier, state.tick ? state.tick - 1U : 0U,
+                                   state.barrier_sound_level);
                     for (std::size_t i = 0; i < state.hazard_sound_count; ++i)
                         play_sound(state.hazard_sounds_this_tick[i], state.tick ? state.tick - 1U : 0U);
                     ingest_skid_emissions(state, marks, true);

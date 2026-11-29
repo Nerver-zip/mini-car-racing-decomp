@@ -612,10 +612,18 @@ void test_original_volume_and_focus_sound_rules() {
     CHECK(near(mcr::audio::original_effect_gain(50U), 0.098061F));  // -20.17 dB
     CHECK(near(mcr::audio::original_effect_gain(0U), 0.00001F));
     // Race: queued one-shots take the master twice, loops once.
-    CHECK(near(mcr::audio::original_race_master_gain(100U, true), 1.0F));
-    CHECK(near(mcr::audio::original_race_master_gain(100U, false), 1.0F));
-    CHECK(near(mcr::audio::original_race_master_gain(50U, true), 0.098061F));
-    CHECK(near(mcr::audio::original_race_master_gain(50U, false), 0.31441F));
+    using mcr::audio::original_queued_level;
+    using mcr::audio::original_race_voice_gain;
+    // Countdown (no coordinates) and an idle engine loop byte of 104; the
+    // original recording measured 1.00 and 0.2247 at master 100.
+    CHECK(near(original_race_voice_gain(original_queued_level(100U), 100U, false), 1.0F));
+    CHECK(near(original_race_voice_gain(104U, 100U, true), 0.22568F));
+    CHECK(near(original_race_voice_gain(original_queued_level(50U), 50U, false), 0.098061F));
+    // At master 50 a positional loop is scaled twice before the table: 26.
+    CHECK(original_race_voice_gain(104U, 50U, true) ==
+          mcr::audio::original_table_gain(26U));
+    CHECK(original_race_voice_gain(104U, 100U, false) >
+          original_race_voice_gain(104U, 100U, true) * 0.999F);
 
     // Offset 53 (x=60 on the panel) of the 170 px slider is value 24, not 25.
     CHECK(mcr::app::frontend_volume_master(

@@ -433,6 +433,7 @@ struct OriginalVehicleState {
     // Telemetry / diagnostics
     bool barrier_collided_this_tick{};
     bool barrier_sound_this_tick{};
+    std::uint8_t barrier_sound_level{}; // volume byte, 0x409db2..0x409dd5
     std::int32_t barrier_sound_cooldown{}; // +0xab8, decremented before collision
     std::array<audio::SoundId, 8U> hazard_sounds_this_tick{};
     std::size_t hazard_sound_count{};

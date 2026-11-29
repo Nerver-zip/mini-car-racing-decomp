@@ -69,7 +69,7 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 
 | Where | Difference | Cause |
 | --- | --- | --- |
-| Race audio (FE-13) | Native mix about 15 dB quieter | Found: a provisional 0.10 trim and linear volume bytes (D-14); the original uses its volume table with no trim. A fix waits for the owner's approval |
+| Race audio (FE-13) | Crash, destruction and skid levels not recorded; no distance fading | Countdown and idle engine now match; the earlier 15 dB gap was a native trim and linear volume bytes |
 | Pause at matched race ticks (FE-13) | 835 and 669 of 307,200 pixels over one level, measured before the health-bar fix | The health-bar part was the native fill formula, now fixed; the rest is unverified; not re-measured |
 | Time Trial ghost (FE-20) | Up to 13 pixels | Unverified |
 | Finish box (FE-06) | 78 pixels | See the finish evidence |
@@ -83,7 +83,7 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 | --- | --- |
 | Verified | FE-06, FE-19, FE-22 (pointer, owner report) |
 | Verified with bounded residuals | FE-01, FE-02, FE-04, FE-05, FE-08, FE-09, FE-17 |
-| Needs the owner | FE-07 (also hardware), FE-13 (race level decision), FE-23 |
+| Verified by owner report | FE-07 (bounded residuals), FE-23 |
 | Needs network play (in part) | FE-03, FE-10, FE-15, FE-18, FE-21 |
 | Needs championship or Versus racing (in part) | FE-03, FE-10, FE-14 |
 | Needs physical hardware (in part) | FE-07, FE-11 (DirectSound device), FE-16 (step rate) |
@@ -101,30 +101,18 @@ the original.
 
 Each row of the register carries the detail and the next step.
 
-## Blocked on the owner
+## Owner decisions (2026-11-29)
 
-| Item | Missing evidence | Tried | Impact | Next step |
-| --- | --- | --- | --- | --- |
-| Pause box response on the owner's compositor (FE-23) | A check on that desktop | A resized window on a private X display places both correctly | Mouse smoothness unconfirmed | Owner pauses a race |
-| Intro audio/video offset (FE-07) | A recording of a real screen and speakers | Headless timing and recorded soundtrack; recorder start latency varies | Sync unmeasured | Owner listens, or records both |
-| Race loudness (FE-13) | A decision: matching the original raises race volume that was earlier tuned by ear (one-shots about 20 dB, idle engine 15 dB) | Recovered the law from the instructions; with it an idle race records within 0.1 dB of the original. Kept on the unpushed local branch `mcr-race-volume` | Race stays much quieter than the original | Owner listens and decides; distance attenuation and non-idle levels are still unmeasured |
-
-Network client screens (session join, client lobby, ready, kick, chat, message
-boxes) are also blocked, by scope:
-
-- Missing: native screens and transitions that the original reaches only after
-  finding or joining a peer.
-- Tried: the original's screens were captured headlessly with native
-  DirectPlay; native has the session list and host-only lobby, which need no
-  peer.
-- Failure: reaching the rest natively needs working network play or a
-  simulated peer. The goal forbids implementing multiplayer and forbids
-  "fake multiplayer".
-- Impact: most of the unobserved or missing edges and several absent controls.
-- Next step: the owner decides whether network play comes into scope, or
-  allows a clearly labelled diagnostic route like the post-race screens.
-
-Everything else open is unfinished work, not a blocker.
+- Race audio uses the original volume law with no trim. Countdown and idle
+  engine are measured against the original; crash, destruction and skid levels
+  follow the instructions only, and distance fading is not implemented.
+- The pause menu on the owner's compositor and the intro sound timing were
+  reported as fine (by ear and eye, not instrument-measured).
+- **Out of this pull request:** network play, Championship and the other racing
+  modes, with the screens and transitions only they reach (network join, client
+  lobby, ready, kick, chat and message boxes; post-race flow; turns after a
+  race; championship saving). Rows FE-03, FE-10, FE-14, and parts of FE-15,
+  FE-17, FE-18 and FE-21 carry these to later pull requests.
 
 ## Test results
 

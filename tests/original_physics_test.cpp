@@ -1082,6 +1082,13 @@ void test_offroad_themes_and_fatal_abyss() {
                wall_car.collision_spark_cooldown < 40);
         assert(std::isfinite(wall_car.collision_spark_position[0]));
         assert(wall_car.current_health < 80 && wall_car.current_health >= 70);
+        // Sound byte and damage share the strength s: damage = ftol(10s + .5),
+        // byte = ftol((0.9s + 0.1) * 255).
+        const int damage = 80 - wall_car.current_health;
+        assert(wall_car.barrier_sound_level >=
+               static_cast<int>(((damage - 0.5) * 0.09 + 0.1) * 255.0) - 1);
+        assert(wall_car.barrier_sound_level <=
+               static_cast<int>(((damage + 0.5) * 0.09 + 0.1) * 255.0) + 1);
         auto cooldown_car = wall_car;
         cooldown_car.pos_x = 0.05;
         cooldown_car.vel_x = -2.0;

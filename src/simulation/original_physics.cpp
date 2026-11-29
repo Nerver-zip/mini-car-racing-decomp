@@ -1880,6 +1880,13 @@ bool step_original_vehicle(
                 // cooldown is nonpositive and damage strength is positive.
                 state.barrier_sound_this_tick =
                     state.barrier_sound_cooldown <= 0 && scale > 0.0;
+                // 0x409db2..0x409dd5 sets the voice's volume byte from the
+                // strength: ftol((s * 0.9f + 0.1f) * 255.0f).
+                if (state.barrier_sound_this_tick)
+                    state.barrier_sound_level = static_cast<std::uint8_t>(
+                        (static_cast<double>(static_cast<float>(scale)) *
+                             static_cast<double>(0.9F) +
+                         static_cast<double>(0.1F)) * 255.0);
                 state.barrier_sound_cooldown = 20; // 120 / 6
                 state.current_health -=
                     static_cast<std::int32_t>(scale * 10.0 + 0.5);

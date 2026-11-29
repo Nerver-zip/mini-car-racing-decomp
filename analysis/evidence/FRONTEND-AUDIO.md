@@ -282,13 +282,15 @@ and 193 measure gain 0.95..1.00 on both, so the two chains agree. Observed:
 | Resume to second pause | sound, 10.8 s | sound, 7.2 s |
 | Each of the three pause windows sampled, selector included | digital zero | digital zero |
 | Re-entry to third pause | sound, 15.8 s | sound, 12.6 s |
-| Race level (RMS) | -17.0..-18.5 dBFS | -33.3..-33.4 dBFS |
+| Race level (RMS), before the race voice law | -17.0..-18.5 dBFS | -33.3..-33.4 dBFS |
+| Race level (RMS), with the race voice law | -18.5..-18.6 dBFS | -18.4..-18.6 dBFS |
 
 So both stop while paused, resume on `Ok`, stay silent after `Cancel race` and
 start again on re-entry. Durations differ because the original's `Escape`
-helper sends about 3.7 s after its scheduled time. The race mix is about 15 dB
-quieter natively; the cause is **unverified** and was not changed. The sources
-in the mix were not separated or aligned, and nothing was compared by ear.
+helper sends about 3.7 s after its scheduled time. The earlier 15 dB difference
+came from the native 0.10 mix trim and linear volume bytes (see
+[race voice level](#race-voice-level)). The second native row is a new native
+recording against the same original recording. Nothing was compared by ear.
 
 ## Volume law and slider
 
@@ -414,19 +416,52 @@ control after the keyboard had moved the focus. All three are fixed, with
 - Slider drag, keyboard slider steps, release outside the slider, and the
   championship Options panel.
 - Race audio was compared as recordings only for an idle car at volume 100
-  (above); the level difference is unexplained.
+  (above).
 
-### Race voices and the master volume
+### Race voice level
 
-Static: all three race `SetVolume` sites scale the channel byte by
-`master/100` (`0x4431fd`, `0x4432de`, `0x4433d9`). The queued request stores
-`master*255/100` (`0x443ea5`), so a queued one-shot takes the master twice. The
-volume setter `0x443fc0` stores a raw byte, so loops and the barrier sound
-(`0x170`, re-levelled at `0x409dd5` and `0x40e46c`) take it once. Because the
-table is a power law, native applies the factor relative to master 100 without
-changing its existing levels there (`original_race_master_gain`, passed from
-the frontend as `--master-volume`). Inferred: that the other native one-shot
-IDs all use the queued path. Positional attenuation is not modelled.
+Static (observed in the instructions):
+
+- The mixer update `0x444260` runs `0x444300` (which calls `0x4440d0` for each
+  record) before channel assignment (`0x4444a0`) and `0x443170`.
+- `0x4440d0` returns the record's volume byte unchanged when the record has no
+  coordinates. With coordinates it returns `byte * master / 100` at a listener,
+  `((R - d) * byte / R) * master / 100` within radius `R` (`0x38000`, stored at
+  `0x42000a`) and 0 beyond it.
+- The channel then indexes the table with `byte * master / 100` (`0x4431fd`,
+  `0x4432de`, `0x4433d9`). No other scale was found on this path; pan is 0 in
+  the traced records.
+- Listeners are the positions of the drivers listed at coordinator `+0x41000`
+  (`0x41f25c..0x41f316`). **Inferred:** these are the local players, so the own
+  car's loops and barrier sound are unattenuated.
+- A queued request stores `master * 255 / 100` (`0x443ea5`). The loops set
+  their byte through `0x443fc0` (`0x40c4bb`, `0x40c7a5`), and the barrier sound
+  sets `ftol((s * 0.9 + 0.1) * 255)` (`0x409db2..0x409dd5`), where `s` is the
+  collision damage strength.
+
+So at master 100 an unattenuated voice plays at `table[byte]`. This replaces the
+earlier statement that loops take the master once: positional voices pass
+through `master / 100` in both `0x4440d0` and the channel (not measured at
+another volume).
+
+Observed in the recordings of run `race-original-100`, least squares against the
+DAT PCM:
+
+| Source | Byte | Predicted gain | Original | Native before | Native now |
+| --- | --- | --- | --- | --- | --- |
+| Countdown 360 (no coordinates) | 255 | 1.000 | 0.993..1.007 | 0.098..0.100 | 0.996..1.001 |
+| Engine 370 at idle, 13,913 Hz | 104 | 0.2257 | 0.2247 | not fitted | not fitted |
+
+The idle engine alone predicts -18.5 dBFS RMS (observed -18.5); the previous
+native law predicts -33.3 dBFS (observed -33.3). The byte and rate come from the
+original loop trace.
+
+Native: `original_race_voice_gain` in `include/mcr/audio/original_volume.hpp`,
+`barrier_sound_level` in the vehicle state, no mix trim.
+
+Not covered: distance attenuation (destruction, oil and glue are treated as
+unattenuated, an upper bound), recorded barrier, destruction, skid and hazard
+levels, other volume settings in a race, and clipping of loud overlaps.
 
 Reproduce (about 10 minutes; needs `/mnt/asphalt` and numpy):
 
@@ -449,6 +484,6 @@ each run.
 - Runtime clicks on `Start again`, `Ok` and `Yes`.
 - Which resource sounds behind the finish box, and whether it would stop by
   itself in a longer wait.
-- The race mix was not separated into sources; the absence of in-race music
+- The race mix was separated only for countdown and idle engine; the absence of in-race music
   rests on the static looping-call-site inventory (the variable course-object id
   at `0x41171e` was not enumerated) and silence once channels are stopped.
