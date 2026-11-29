@@ -41,6 +41,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
 | [FRONTEND-GAPS.md](FRONTEND-GAPS.md) | Active frontend behavior, audiovisual parity, and differential QA remediation queue. |
+| [FRONTEND-REPORT.md](FRONTEND-REPORT.md) | Frontend completion report: what was corrected, measured coverage, remaining differences and blocked items. |
 | [FRONTEND-CONTROL-COVERAGE.md](FRONTEND-CONTROL-COVERAGE.md) | Generated per-control original/native coverage over the 33 dialog templates. |
 | [FRONTEND-TRANSITION-COVERAGE.md](FRONTEND-TRANSITION-COVERAGE.md) | Generated matrix of frontend behaviour edges: original evidence, native unit and scenario checks, missing and unmodelled edges. |
 | [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) | Complete inventory of Ghidra-recognized functions, classification, call-graph metadata, recognition gaps and FUNCTION_MAP reconciliation. |
