@@ -23,7 +23,7 @@ evidence from the original. Only Time Trial launches racing, as required.
 
 - Branch `mcr-frontend-reconstruction`, parent `mcr-11.2-spark-race-audio`
   (`e387112`). The head is the commit that last changed this file or a later
-  one; the code described here is `63d7704`.
+  one; the code described here is `b37fffc`.
 - Draft PR: <https://github.com/Nerver-zip/mini-car-racing-decomp/pull/19>
   (carries the comparison images).
 - Reference: executable SHA-256
@@ -55,8 +55,8 @@ evidence from the original. Only Time Trial launches racing, as required.
 | --- | --- | --- |
 | Reference checkpoints compared | 300 | 302 |
 | Dialog templates composed and matched | 26 | 33 (2 on opaque controls only, 1 composed but not compared, 4 not built) |
-| Behaviour edges observed in the original | 309 | 494 (51 static, 64 inferred, 70 unobserved) |
-| Behaviour edges run by a unit test or scripted replay | 285 | 494 |
+| Behaviour edges observed in the original | 316 | 494 (52 static, 64 inferred, 62 unobserved) |
+| Behaviour edges run by a unit test or scripted replay | 286 | 494 |
 | Template controls exercised in the original | 157 | 212 (10 more static) |
 | Template controls implemented natively | 140 | 212 (17 partial, 55 absent) |
 
@@ -104,17 +104,16 @@ are wanted before that is the owner's call.
 
 ## Test results
 
-At `9931542` (the health-bar commit `63d7704` reran `dev` and `core` `ctest`,
-Python tests and four affected scenarios), local builds with no desktop display available:
+At `b37fffc`, local builds with no desktop display available:
 
 - `dev` `ctest`: 73/73, one local-capture test skipped.
 - `core` `ctest`: 66/66 run, one skipped; the full intro decode is disabled in
   this preset and runs in `dev`.
-- Python tests: 197 run, 2 skipped. Documentation, audit, coverage and diff
-  checks pass.
-- 60 frontend scenarios pass (17 minutes with the parallel runner); parity
+- Python tests: 197 run, 2 skipped. Documentation, audit, coverage, control
+  inventory and diff checks pass.
+- 61 frontend scenarios pass (16 minutes with the parallel runner); parity
   comparison 300 compared, 2 skipped.
-- Native smoke test and both Wine runner smoke tests: pass at `31130cc`.
+- Native smoke test and both Wine runner smoke tests: pass.
 
 Known test problems: two Time Trial scenarios failed once because the virtual X
 server had died (cause unknown, not reproduced). Two ignored captures cited in
