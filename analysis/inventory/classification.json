@@ -2,9 +2,9 @@
  "category_counts": {
   "compiler_runtime": 464,
   "external_import": 100,
-  "game_logic": 573,
+  "game_logic": 574,
   "import_thunk": 7,
-  "platform_integration": 63,
+  "platform_integration": 62,
   "third_party_library": 0,
   "unclassified": 152
  },
@@ -6099,21 +6099,22 @@
   {
    "body_size": 188,
    "classification_basis": [
-    "direct Win32/GDI window API calls: DispatchMessageA, GetMessageA, PeekMessageA, TranslateMessage"
+    "manually curated FUNCTION_MAP evidence"
    ],
    "classification_confidence": "high",
-   "classification_rule": "R-PLATFORM-API",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00026870",
    "entry_va": "0x00426870",
    "id": "fn_00426870",
    "incoming_code_refs": 4,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00426870",
    "outgoing_code_refs": 15,
-   "primary_category": "platform_integration",
+   "primary_category": "game_logic",
    "qualified_name": "FUN_00426870",
    "region": "game_code",
    "subsystem_tags": [
+    "menus",
     "windowing"
    ],
    "unresolved_indirect_sites": 0
@@ -27940,7 +27941,7 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 212,
+ "mapped_function_count": 213,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 37,
@@ -27948,7 +27949,7 @@
   "collision": 22,
   "hud": 29,
   "input": 15,
-  "menus": 29,
+  "menus": 30,
   "networking": 9,
   "particles": 16,
   "persistence": 32,

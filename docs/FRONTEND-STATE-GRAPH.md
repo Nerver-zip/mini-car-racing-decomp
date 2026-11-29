@@ -33,8 +33,8 @@ stateDiagram-v2
     [*] --> Launcher
     Launcher --> EnglishIntro: select English, Start passes /s:0
     EnglishIntro --> MainMenu: pointer skip with existing profile
-    EnglishIntro --> EnglishFreshProfileUnknown: fresh-profile arrival not captured in English
-    EnglishIntro --> MainMenuNaturalEndUnknown: natural completion on launcher path not captured
+    EnglishIntro --> FirstRunPrompt: key skip with empty profile
+    EnglishIntro --> MainMenu: natural end with existing profile
 
     MainMenu --> Drivers: Drivers
     MainMenu --> About: About
@@ -110,11 +110,12 @@ confirmation contexts, and all unresolved transitions are detailed below.
 ## Native frontend and Time Trial process route
 
 The native executable uses the pinned English DAT entry directly; its launcher
-language is fixed to English. Startup now decodes and plays the entry-358 intro
-with its paired PCM records, then proceeds to Main either when a key or mouse
-button skips it or after natural completion. The input skip rule and the
-320x168-to-640x480 presentation are native behavior, not a claim about the
-original's exact timing or pixel output. `NativeRaceWindow` is entered and
+language is fixed to English. Startup plays the entry-358 intro
+with its soundtrack, paced and skipped by the original rule
+([intro evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md#pacing-audio-and-skip-rule)):
+it proceeds to Main, or to the first-driver prompt when the profile has no
+driver, after a key press, a left-button release or the last frame. The
+320x168-to-640x480 presentation is native behavior. `NativeRaceWindow` is entered and
 returned from by a function call in the same process; it is not a child process.
 
 ```mermaid
@@ -122,10 +123,11 @@ stateDiagram-v2
     [*] --> NativeEnglishIntro: launch mini-car-racing; English is fixed
     state NativeEnglishIntro {
         [*] --> IntroFrame
-        IntroFrame --> IntroFrame: next 20 Hz frame; one PCM chunk per record
+        IntroFrame --> IntroFrame: frame n due at n*50 ms; two periods late is dropped
     }
-    NativeEnglishIntro --> NativeMain: key or mouse-button input skips
-    NativeEnglishIntro --> NativeMain: 3650 frames and 183 PCM chunks complete
+    NativeEnglishIntro --> NativeMain: key press or left release skips
+    NativeEnglishIntro --> NativeMain: last frame (3650th) handled
+    NativeEnglishIntro --> NativeFirstDriverPrompt: same events, profile without drivers
     NativeEnglishIntro --> NativeProcessExit: window close
     NativeMain --> NativeDriverPicker: Single Player
     NativeDriverPicker --> NativeSinglePlayerSetup: Player, Ok
@@ -216,11 +218,10 @@ in the [investigation evidence](../analysis/evidence/FRONTEND-INVESTIGATION.md).
 ```mermaid
 stateDiagram-v2
     [*] --> Intro
-    Intro --> MainMenu: natural end, existing profile (German reference only)
-    Intro --> FirstRunPrompt: natural end, no profile (German reference only)
-    Intro --> MainMenu: pointer click, existing profile (English path observed)
-    Intro --> FirstRunPrompt: pointer click, no profile (German reference only)
-    Intro --> IntroInputUnknown: other inputs, phases, and skip timing
+    Intro --> MainMenu: key press or left release, existing profile (English observed for click and key)
+    Intro --> FirstRunPrompt: key press, empty profile (English observed)
+    Intro --> MainMenu: last frame, existing profile (static; German bracket)
+    Intro --> FirstRunPrompt: last frame, no profile (static; German bracket)
 
     FirstRunPrompt --> NameEditor: Ok (German reference only)
     FirstRunPrompt --> FirstRunPromptDismissUnknown: close or other input (no visible Cancel button observed)

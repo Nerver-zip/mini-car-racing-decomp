@@ -1099,6 +1099,7 @@
    "address": "0x426050",
    "role": "Window procedure (WndProc); not a Ghidra-recognized function (inside gap 0x426050..0x42658f)",
    "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/STARTUP-AND-PLATFORM.md"
    ]

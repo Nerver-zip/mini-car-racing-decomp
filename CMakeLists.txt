@@ -393,6 +393,10 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_datfile_index_tests PRIVATE mcr_core)
     add_test(NAME datfile-index COMMAND mcr_datfile_index_tests)
 
+    add_executable(mcr_intro_playback_tests tests/intro_playback_test.cpp)
+    target_link_libraries(mcr_intro_playback_tests PRIVATE mcr_core)
+    add_test(NAME intro-playback COMMAND mcr_intro_playback_tests)
+
     add_executable(mcr_msd_tests tests/asphalt_duell_msd_test.cpp)
     target_link_libraries(mcr_msd_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-msd COMMAND mcr_msd_tests)

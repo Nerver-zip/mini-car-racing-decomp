@@ -4578,18 +4578,20 @@
    "primary_category": "platform_integration"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00026870",
    "entry_va": "0x00426870",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "`WM_KEYDOWN` and `WM_LBUTTONUP` set the video stop byte; the pump returns once per intro frame.",
    "id": "fn_00426870",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00426870",
-   "primary_category": "platform_integration"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -11365,7 +11367,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-INTRO-DECODER.md",
     "analysis/evidence/FRONTEND-INVESTIGATION.md",
-    "src/app/native_frontend.cpp"
+    "include/mcr/app/intro_playback.hpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Schedules media frames, advances by unsigned 16-bit lengths, calls the decoder and displays frames while consuming paired audio records.",

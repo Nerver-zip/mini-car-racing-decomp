@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Check the native intro's skip inputs and pacing under a private Xvfb.
+
+Run with xvfb-run. Default: which inputs skip the intro. --natural: play the
+whole intro (about 183 s) with SDL's disk audio driver and report frame times
+against the original rule and the recorded soundtrack. Output stays under the
+ignored analysis/raw/qa-harness/intro/; nothing reaches a host device.
+"""
+import argparse
+import ctypes
+import ctypes.util
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "analysis/raw/qa-harness/intro"
+DAT = ROOT / "extracted/asphalt-duell/datfile.dat"
+FONT = ROOT / "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin"
+
+
+def load(name, file):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "analysis/scripts" / file)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+smoke = load("mcr_smoke", "mcr-native-frontend-smoke.py")
+
+
+def button(number, press, env):
+    """One XTEST button transition on the private display."""
+    x11 = ctypes.CDLL(ctypes.util.find_library("X11"))
+    xtst = ctypes.CDLL(ctypes.util.find_library("Xtst"))
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    for function in (x11.XSync, x11.XCloseDisplay, xtst.XTestFakeButtonEvent):
+        function.argtypes = None
+    display = ctypes.c_void_p(x11.XOpenDisplay(env["DISPLAY"].encode()))
+    xtst.XTestFakeButtonEvent(display, number, int(press), ctypes.c_ulong(0))
+    x11.XSync(display, 0)
+    x11.XCloseDisplay(display)
+
+
+def read_trace(path):
+    if not path.is_file():
+        return []
+    rows = [line.split() for line in path.read_text().splitlines()]
+    return [(r[0], int(r[1]), int(r[2])) for r in rows if len(r) == 3]
+
+
+class Intro:
+    def __init__(self, executable, name, audio="dummy"):
+        self.directory = OUT / name
+        shutil.rmtree(self.directory, ignore_errors=True)
+        self.directory.mkdir(parents=True)
+        self.trace = self.directory / "trace.txt"
+        self.env = smoke.private_display_environment()
+        self.env.update({"SDL_AUDIODRIVER": audio, "SDL_AUDIO_DRIVER": audio,
+                         "SDL_AUDIO_DISK_OUTPUT_FILE": str(self.directory / "capture.raw"),
+                         "MCR_FRONTEND_INTRO_LOG": str(self.trace)})
+        self.log = (self.directory / "process.log").open("wb")
+        self.process = subprocess.Popen(
+            [str(executable), "--frontend", "--no-profile", "--dat", str(DAT),
+             "--font8", str(FONT)], cwd=ROOT, env=self.env, stdout=self.log,
+            stderr=self.log)
+        self.wait(lambda rows: any(r[0] == "present" for r in rows), 15)
+
+    def wait(self, condition, seconds):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if condition(read_trace(self.trace)):
+                return True
+            if self.process.poll() is not None:
+                raise RuntimeError("native frontend exited early")
+            time.sleep(0.05)
+        return False
+
+    def ended(self, seconds=1.0):
+        return self.wait(lambda rows: any(r[0] in ("interrupted", "completed")
+                                          for r in rows), seconds)
+
+    def close(self):
+        self.process.terminate()
+        self.process.wait(timeout=5)
+        self.log.close()
+
+
+def check_inputs(executable):
+    intro = Intro(executable, "pointer")
+    try:
+        for key in ("Alt_L", "F10"):  # system keys; also focuses the window
+            smoke.key(key, 320, 240, intro.env)
+        assert not intro.ended(), "a system key skipped the intro"
+        for number in (3, 2):
+            button(number, True, intro.env)
+            button(number, False, intro.env)
+        assert not intro.ended(), "a right or middle click skipped the intro"
+        button(1, True, intro.env)
+        assert not intro.ended(), "the left press skipped the intro"
+        button(1, False, intro.env)
+        assert intro.ended(), "the left release did not skip the intro"
+    finally:
+        intro.close()
+    intro = Intro(executable, "key")
+    try:
+        smoke.key("a", 320, 240, intro.env)
+        assert intro.ended(), "a key did not skip the intro"
+    finally:
+        intro.close()
+    print("PASS: Alt, F10, right, middle and left press ignored; "
+          "left release and a key skip")
+
+
+def check_natural(executable):
+    intro = Intro(executable, "natural", "disk")
+    try:
+        if not intro.ended(200):
+            raise RuntimeError("the intro did not end")
+        time.sleep(1)
+    finally:
+        intro.close()
+    rows = read_trace(intro.trace)
+    shown = [(n, t) for kind, n, t in rows if kind == "present"]
+    late = sorted((t - n * 50_000) / 1000 for n, t in shown)
+    audio = load("mcr_audio", "mcr_frontend_audio_compare.py")
+    heard = audio.find_intro(audio.load_capture(intro.directory / "capture.raw", "f32"),
+                             audio.intro())
+    worst = max(shown, key=lambda item: item[1] - item[0] * 50_000)[0]
+    result = {
+        "latest_frame": worst,
+        "presented": len(shown),
+        "dropped": sum(kind == "drop" for kind, _, _ in rows),
+        "last_frame": shown[-1][0],
+        "late_ms": {"min": late[0], "median": late[len(late) // 2],
+                    "p99": late[len(late) * 99 // 100], "max": late[-1]},
+        "audio_start_ms": next(t for k, _, t in rows if k == "audio") / 1000,
+        "end_s": rows[-1][2] / 1e6,
+        "end": rows[-1][0],
+        "soundtrack": heard,
+    }
+    (intro.directory / "report.json").write_text(json.dumps(result, indent=2))
+    (intro.directory / "capture.raw").unlink()
+    print(json.dumps(result, indent=2))
+    # Lateness is measured after SDL's present returns, so a loaded host can
+    # delay single frames; none may be early or dropped by the original rule.
+    assert result["end"] == "completed" and result["dropped"] == 0
+    assert late[0] >= 0 and result["late_ms"]["p99"] < 50
+    assert heard["lag_drift_seconds"] == 0
+    assert abs(result["end_s"] - 182.45) < 0.1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--exe", type=Path, default=ROOT / "build/dev/mini-car-racing")
+    parser.add_argument("--natural", action="store_true")
+    args = parser.parse_args()
+    if not DAT.is_file() or not FONT.is_file():
+        print("SKIP: local game data is missing")
+        return 0
+    (check_natural if args.natural else check_inputs)(args.exe.resolve())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

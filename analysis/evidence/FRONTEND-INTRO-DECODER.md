@@ -1,6 +1,6 @@
 ---
 title: "Intro frame decoder call path and output conversion"
-summary: "Intro decoder call path and native port, verified bit-exact against the original routines for every frame; audiovisual timing remains open."
+summary: "Intro decoder verified bit-exact for every frame, with the recovered pacing, audio start, skip inputs and destination; audio/video offset on devices is unmeasured."
 category: evidence
 status: in-progress
 tags:
@@ -50,6 +50,107 @@ unscaled in the 640x480 virtual desktop; how a physical display scales it is
 not observed.
 
 The masks above are the headless display's; other pixel formats are unverified.
+
+## Pacing, audio and skip rule
+
+**Observed (static, `objdump -d -M intel` of the pinned executable).** This
+section supersedes the open timing, input and endpoint items elsewhere in this
+note.
+
+Setup (`0x44e580`, `0x44e880`):
+
+- The 40-byte header gives frame rate `u16 +0x0A` (20), record count `+0x0C`
+  (183), frames per record `+0x0E` (20), total frames `u32 +0x14` (3650),
+  sample rate `+0x1C` (22,050) and two channels of 16 bits.
+- `0x44e880` and `0x443840` create one DirectSound buffer of four segments of
+  `bytes_per_second * 20 / 20` = 88,200 bytes. Four records are preloaded
+  (`0x44e744..0x44e812`); a loader thread (`0x44e370`) refills a segment after
+  its video record was shown and the play cursor has left it (`0x4439d0`).
+  All 183 audio payloads are 88,200 bytes.
+
+Playback (`0x44e900`):
+
+- The clock is `0x426d30` (milliseconds from `QueryPerformanceCounter`, or
+  `GetTickCount`). It is sampled at `0x44e920`, then `0x443b30(0)` at
+  `0x44e938` sets the play position to segment 0 and plays the buffer looping.
+  Audio therefore starts with the clock, with no programmed offset.
+- Video follows the wall clock only; the audio position is never read for
+  pacing. For global frame `n`, `p = elapsed_ms * 20 / 1000` (32-bit unsigned,
+  `0x44e9e4..0x44e9fb`). While `p < n` the loop calls `Sleep(10)`
+  (`0x44ea04..0x44ea2a`). The frame is decoded and flipped only if
+  `p <= n + 1` and `p <= 3650`; otherwise it is dropped without decoding
+  (`0x44ea2c..0x44ea39`). A drop does not shift the schedule.
+- Input is read once before each frame by `0x426870` (message pump), not
+  during the wait. The loop ends when the stop byte `+0x50` is set or the pump
+  returns 2 or a value with bits `0xC` (`0x44e9c3..0x44e9de`).
+- There is no tail wait. After frame 3649 the buffer is released
+  (`0x44eb5b..0x44eb81`, `0x443930`), so the video ends about 182.45 s after
+  the clock start and the last record's remaining half second is cut.
+
+Skip input (window procedure `0x426050`; the stop byte is its
+`context+0x11a4`):
+
+- `WM_KEYDOWN` (`0x100`) sets it for any key, auto-repeat included
+  (`0x426283..0x4262d6`).
+- `WM_LBUTTONUP` (`0x202`) sets it (`0x426453..0x426465`).
+- `WM_LBUTTONDOWN`, `WM_LBUTTONDBLCLK`, mouse motion, right and middle
+  buttons, `WM_KEYUP` and `WM_SYSKEYDOWN` do not set it. That Windows sends
+  Alt, F10 and Alt+key as `WM_SYSKEYDOWN` is Win32 behaviour (**inferred** for
+  this program).
+- Deactivating the application sets pump state 1 (`0x4265e0`); the pump then
+  blocks and returns 2 on reactivation, which also ends the intro
+  (`0x4268da..0x426920`). Not exercised and not reproduced natively.
+
+Destination: the caller (`0x4502bc..0x45030d`) plays the intro once per
+process and then tests for a first driver (`0x4401b0(0)`); without one it
+opens the first-run flow. The intro's end reason is not consulted.
+
+### Runtime (original, headless Wine)
+
+Method: `run-mcr03-wine.sh` with a private PipeWire null sink,
+`MCR03_TRACE_FILE_IO=1` (strace read timestamps of the DAT) and screen
+captures identified against the natively decoded frames. Host load, strace
+and Wine's trace channels limit precision to about 0.1 s for video; the
+recorder's start latency varied between runs, so **the audio-to-video offset
+cannot be measured here**.
+
+**Observed** (runs under ignored
+`analysis/raw/runtime-traces/mcr03/followup/`; times are relative to the last
+preload read, which immediately precedes the clock sample):
+
+| Run | Input and profile | Result |
+| --- | --- | --- |
+| `20261129T082034Z-3832826` | none; existing profile | Eleven captures from 47.9 s to 175.9 s show frames 958..3518; each capture began 0.017..0.067 s after that frame's `n * 50 ms` due time (one slow capture 0.032), with no accumulating drift. The first read after the intro is at 182.478 s (rule: 182.45 s). Main menu follows. Segment refills are a median 1.0007 s apart. |
+| `20261129T081655Z-3827408` | Win32 `SendInput` Space; profile removed | Frames 13..43 on schedule (0.019..0.055 s after due); the key ends the intro after about 8.5 s and `Please create your first driver!` appears over the Drivers panel. |
+| `20261129T081121Z-3820798` | none; existing profile | Segment refills 1.000..1.001 s apart for about 100 s; later host load stalled the run before the natural end. |
+
+Not exercised on the original: left press without release, right and middle
+buttons, system keys, application deactivation. The earlier X11 key attempts
+that did not skip are consistent with input not reaching Wine (**inferred**).
+
+Profiles were restored byte for byte after each run.
+
+### Native
+
+`include/mcr/app/intro_playback.hpp` holds the portable pacing and skip rules
+(`intro-playback` test); `play_native_intro` supplies SDL. Audio is one
+continuous stream started right after the clock sample. Differences: the
+native wait sleeps 1 ms instead of `Sleep(10)`; system keys are derived from
+SDL modifiers; the application-activation exit is not reproduced; output
+latency of a physical audio device and display is not measured.
+
+**Observed** (private Xvfb, `mcr_frontend_intro_check.py`): Alt, F10, right and
+middle clicks and a held left button do not skip; the left release and a key do.
+
+Natural run (`--natural`, disk audio driver; frame times are taken after
+`SDL_RenderPresent` returns): 3,650 frames presented, none dropped, last frame
+3649; lateness against `n * 50 ms` minimum 6.1, median 12.5, 99th percentile
+34.5, maximum 123.8 ms (frame 0, the first present of the window; 12 frames
+over 50 ms). Playback is requested 0.07 ms after the clock sample. The intro
+ends at 182.457 s. The recorded soundtrack matches DAT 358 over 182 s with
+score 1.0, unit gain and no drift. This measures the software path under Xvfb,
+not device latency. Reproduce with
+`xvfb-run -a python3 analysis/scripts/mcr_frontend_intro_check.py [--natural]`.
 
 ## Question
 
@@ -173,12 +274,9 @@ The `asphalt-duell-msd-decoder` synthetic test checks a neutral image, a
 four-bit AC symbol, and malformed/truncated frame errors. The hash-gated
 `msd-local-asset` test decodes all 3,650 frames from entry 358 and all 183
 paired PCM records from the pinned DAT. On the validation host the final asset
-test took 58.60 seconds in `dev` and 52.04 seconds in `core`. The native
-frontend schedules frames at 20 Hz,
-plays each one-second 22,050 Hz stereo S16LE payload through SDL, and holds
-the final ten-frame image until the paired final audio record reaches its
-one-second boundary. Keyboard or mouse-button input skips to Main; natural
-completion also enters Main. The final local Xvfb skip/re-entry smoke passed
+test took 58.60 seconds in `dev` and 52.04 seconds in `core`. Native pacing and
+input are described under "Pacing, audio and skip rule"; the runs listed here
+predate it. The final local Xvfb skip/re-entry smoke passed
 in PID `1113915`. A no-input Xvfb run played through all entry-358 records and
 reached Main in PID `1107572`; its first-frame and natural-end captures remain
 ignored under `analysis/raw/qa-harness/frontend-native/20261127T133605.899453Z/`.
@@ -189,9 +287,8 @@ The temporary prototype was visually inspected beside the ignored local
 English capture
 `analysis/raw/runtime-traces/mcr03/followup/20261126T152354Z-300500/picker-30s.ppm`.
 The tracked regression does not compare original and native pixel values.
-Exact color masks, floating-point rounding, audiovisual synchronization,
-natural completion on the original English path, and the original's precise
-skip-input handling remain open.
+Exact color masks, floating-point rounding and the measured audiovisual offset
+remain open.
 
 ## Hypothesis / uncertainties
 
@@ -203,8 +300,7 @@ such as JPEG or MPEG. No standard-codec label is assigned.
 Unresolved details include the exact header field meanings, decoder-object
 ownership and cleanup, transform identity and normalization, x87-equivalent
 table values, original channel masks, edge padding, frame-tail command
-semantics, malformed-frame behavior, frame/audio synchronization, and the
-precise intro endpoint/input behavior. The native implementation makes
+semantics, malformed-frame behavior. The native implementation makes
 bounded choices for these open areas and does not establish full original
 behavior.
 
@@ -256,9 +352,7 @@ remain inferences or unresolved questions.
 separate `decode_msd_intro_frame` function and native player implement the
 inferred frame path described above; synthetic and hash-gated asset tests
 cover malformed frames and all pinned English intro frames. Remaining work is
-to compare decoded C++ output quantitatively with an original capture at a
-matched intro phase, recover the original display masks and rounding, and
-verify original audiovisual timing and input behavior.
+the original display masks and a device-level audiovisual comparison.
 
 ## REA evidence
 

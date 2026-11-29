@@ -100,8 +100,10 @@ The native frontend plays DAT resources 192 (focus and key press), 193 (slide-in
 of a left-hand panel; not a button click) and 194 (volume slider) following the
 [per-interaction trace](../analysis/evidence/FRONTEND-AUDIO.md). The original
 has no menu music. The native intro output is identical to the original decoder routines for all
-3,650 frames; timing and audio are not compared. It decodes and plays the 183 paired 22,050 Hz stereo
-PCM chunks; keyboard or mouse-button input skips to Main. Private-Xvfb smoke
+3,650 frames. Intro pacing, audio start, skip inputs (key press or left-button
+release) and the destination follow the original instructions
+([intro evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md#pacing-audio-and-skip-rule),
+`mcr_frontend_intro_check.py`); device audio/video offset is unmeasured. Private-Xvfb smoke
 covers intro key-skip and the two-session Time Trial return path. A separate
 no-input run reaches Main after the complete intro. SDL's dummy device does
 not establish audible output or gain/timing parity.
@@ -113,10 +115,10 @@ preservation audit check also pass.
 
 The English original intro was captured, and static analysis traces its
 length-prefixed frames through `FUN_00405db0` and `FUN_00406000` to the
-DirectDraw display path. The native bounded decoder, PCM playback, input skip,
-and natural transition to Main are implemented and documented with synthetic,
-full-entry and Xvfb checks. Exact transform rounding, original pixel masks,
-pixel parity and original audiovisual timing remain open; see the
+DirectDraw display path. The native decoder, soundtrack, pacing, skip and
+natural transition are implemented and documented with synthetic, full-entry and
+Xvfb checks. Original pixel masks and the audiovisual offset on a device remain
+open; see the
 [intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
 
 Separate English captures cover Main/About, single-player setup, Multiplayer
