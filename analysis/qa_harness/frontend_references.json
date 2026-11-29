@@ -910,7 +910,7 @@
     ]
    },
    "native": {
-    "scenario": "frontend-parity-single-player",
+    "scenario": "frontend-parity-split-championship",
     "capture": "game_menu_1700"
    },
    "regions": {
@@ -8017,6 +8017,332 @@
      224,
      254,
      31
+    ]
+   }
+  },
+  {
+   "id": "load_champ_setup",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-championship-save/run1/setupA.png",
+    "sha256": "a0905a3e9184f3c61c714f60cabd4ecd9c3612cb06a0a1c85d1ddb66bcec9590",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-load-championship",
+    "capture": "setup_load"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     60,
+     44
+    ],
+    "league_credits": [
+     168,
+     207,
+     140,
+     42
+    ],
+    "radios": [
+     0,
+     397,
+     640,
+     28
+    ]
+   }
+  },
+  {
+   "id": "load_champ_menu",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-championship-save/run1/loadmenuA.png",
+    "sha256": "e09ee98caf1b60064145b0b8000d8f0ee8e427c9f5e887d5a3221d5c93f76dfd",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-load-championship",
+    "capture": "load_menu"
+   },
+   "regions": {
+    "rows": [
+     63,
+     105,
+     205,
+     94
+    ],
+    "preview": [
+     332,
+     93,
+     256,
+     128
+    ]
+   }
+  },
+  {
+   "id": "load_champ_garage",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-championship-save/run1/loadgarA.png",
+    "sha256": "5640f01785dfc88e529ce2f57d2ce8db8b6e5b98f8acc8ec7775192a82bec7c1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-load-championship",
+    "capture": "load_garage"
+   },
+   "regions": {
+    "credits": [
+     5,
+     38,
+     130,
+     25
+    ],
+    "slots": [
+     79,
+     70,
+     484,
+     252
+    ]
+   }
+  },
+  {
+   "id": "load_champ_lost_box",
+   "screen": "savegame_lost_confirmation",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-championship-save/run1/lostbox.png",
+    "sha256": "fa929b8f9bdce882896ea4cde4b7367b64056c29388ac538a157b11cb3497591",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-load-championship",
+    "capture": "lost_box"
+   },
+   "regions": {
+    "dialog": [
+     135,
+     138,
+     370,
+     204
+    ]
+   }
+  },
+  {
+   "id": "load_champ_lost_no",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-championship-save/run1/lostno.png",
+    "sha256": "5b8d1b4ccff58cbf15d2f17c35c607f16584e788a475ad31c1c4927ea3a0a608",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-load-championship",
+    "capture": "lost_no"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     60,
+     44
+    ],
+    "league_credits": [
+     168,
+     207,
+     140,
+     42
+    ],
+    "radios": [
+     0,
+     397,
+     640,
+     28
+    ]
+   }
+  },
+  {
+   "id": "load_champ_lost_yes",
+   "screen": "championship_options",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-championship-save/run1/lostyes.png",
+    "sha256": "3de54805ffe9b80d62209d80a2c99985742cd0ede63302019ab64281b8a7d2b7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-load-championship",
+    "capture": "lost_yes"
+   },
+   "regions": {
+    "dialog": [
+     160,
+     70,
+     320,
+     260
+    ]
+   }
+  },
+  {
+   "id": "load_champ_hard_setup",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-championship-save/run2/b_setup.png",
+    "sha256": "82666e402962fadc922e25d55da5baa5b00f10fae6b0db0ed2f78097bc8e3ab7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-load-championship-hard",
+    "capture": "setup_load"
+   },
+   "regions": {
+    "emblem": [
+     205,
+     137,
+     60,
+     44
+    ],
+    "league_credits": [
+     168,
+     207,
+     140,
+     42
+    ],
+    "radios": [
+     0,
+     397,
+     640,
+     28
+    ]
+   }
+  },
+  {
+   "id": "load_champ_hard_menu",
+   "screen": "championship_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-championship-save/run2/b_loadmenu.png",
+    "sha256": "197bfd0c79add4de554d0dbeaa4c98c0be710ce9a534bd94e86d6cfe2b467e6a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-load-championship-hard",
+    "capture": "load_menu"
+   },
+   "regions": {
+    "rows": [
+     63,
+     105,
+     205,
+     94
+    ],
+    "preview": [
+     332,
+     93,
+     256,
+     128
+    ]
+   }
+  },
+  {
+   "id": "load_champ_hard_garage",
+   "screen": "championship_garage",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-championship-save/run2/b_loadgar.png",
+    "sha256": "ddc7d948cd756fefd47a1fdd6212ca45dde44c5d0a19d54c6eb90e8a528a0c01",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-load-championship-hard",
+    "capture": "load_garage"
+   },
+   "regions": {
+    "credits": [
+     5,
+     38,
+     130,
+     25
+    ],
+    "slots": [
+     79,
+     70,
+     484,
+     252
+    ]
+   }
+  },
+  {
+   "id": "load_champ_hard_select_car",
+   "screen": "championship_car_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-championship-save/run2/b_selectcar.png",
+    "sha256": "8d7f086d0c04fab4c54aabcb57c6051be8bb1f3676091a85dd39e52d6315b6ce",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-load-championship-hard",
+    "capture": "select_car"
+   },
+   "regions": {
+    "money": [
+     417,
+     119,
+     180,
+     68
+    ],
+    "preview": [
+     410,
+     235,
+     180,
+     100
     ]
    }
   }

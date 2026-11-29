@@ -1,0 +1,186 @@
+{
+  "name": "frontend-parity-load-championship",
+  "reference_language": "english",
+  "initial_profile": "synthetic driver with a saved championship",
+  "startup": "skip intro with Escape",
+  "profile": "profile.ini",
+  "seed_profile": {
+    "drivers": [
+      [
+        "Alpha",
+        10
+      ]
+    ],
+    "players": [
+      0
+    ],
+    "championships": {
+      "0": {
+        "league": 1,
+        "difficulty": 1,
+        "credits": 29700,
+        "car": [
+          1,
+          10,
+          1,
+          0,
+          3,
+          2,
+          3,
+          3,
+          -1,
+          0,
+          -1,
+          0,
+          1,
+          1,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "expected_final_state": "championship_options",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_FRONTEND_PREVIEW_PHASE": "0"
+  },
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 82,
+      "y": 112,
+      "expect": "driver_picker",
+      "capture": "picker"
+    },
+    {
+      "action": "click",
+      "x": 93,
+      "y": 397,
+      "expect": "single_player_setup",
+      "capture": "setup_load"
+    },
+    {
+      "action": "click",
+      "x": 67,
+      "y": 409,
+      "expect": "single_player_setup",
+      "capture": "select_new"
+    },
+    {
+      "action": "click",
+      "x": 443,
+      "y": 448,
+      "expect": "savegame_lost_confirmation",
+      "capture": "lost_box"
+    },
+    {
+      "action": "click",
+      "x": 403,
+      "y": 299,
+      "expect": "single_player_setup",
+      "capture": "lost_no"
+    },
+    {
+      "action": "click",
+      "x": 318,
+      "y": 409,
+      "expect": "single_player_setup",
+      "capture": "select_load"
+    },
+    {
+      "action": "click",
+      "x": 443,
+      "y": 448,
+      "expect": "championship_menu",
+      "capture": "load_menu"
+    },
+    {
+      "action": "click",
+      "x": 168,
+      "y": 441,
+      "expect": "championship_garage",
+      "capture": "load_garage"
+    },
+    {
+      "action": "click",
+      "x": 596,
+      "y": 454,
+      "expect": "championship_menu",
+      "capture": "garage_ok"
+    },
+    {
+      "action": "click",
+      "x": 55,
+      "y": 440,
+      "expect": "unsupported_mode_notice",
+      "capture": "start"
+    },
+    {
+      "action": "click",
+      "x": 317,
+      "y": 292,
+      "expect": "championship_menu",
+      "capture": "notice_ok"
+    },
+    {
+      "action": "click",
+      "x": 603,
+      "y": 444,
+      "expect": "exit_confirmation",
+      "capture": "quit_box"
+    },
+    {
+      "action": "click",
+      "x": 231,
+      "y": 299,
+      "expect": "main_menu",
+      "capture": "quit_yes"
+    },
+    {
+      "action": "click",
+      "x": 82,
+      "y": 112,
+      "expect": "driver_picker",
+      "capture": "picker2"
+    },
+    {
+      "action": "click",
+      "x": 93,
+      "y": 397,
+      "expect": "single_player_setup",
+      "capture": "setup_again"
+    },
+    {
+      "action": "click",
+      "x": 67,
+      "y": 409,
+      "expect": "single_player_setup",
+      "capture": "select_new2"
+    },
+    {
+      "action": "click",
+      "x": 443,
+      "y": 448,
+      "expect": "savegame_lost_confirmation",
+      "capture": "lost_box2"
+    },
+    {
+      "action": "click",
+      "x": 231,
+      "y": 299,
+      "expect": "championship_options",
+      "capture": "lost_yes"
+    }
+  ],
+  "expected_championship_leagues": [
+    0
+  ]
+}

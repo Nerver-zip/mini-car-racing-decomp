@@ -31,6 +31,35 @@ constexpr std::size_t pilot_offset = 0x0bU;
 constexpr std::size_t binding_offset = 0x11U;
 constexpr std::size_t binding_stride = 12U;
 constexpr std::size_t record_emblem_offset = 0x7dU;
+constexpr std::size_t record_league_offset = 0x7eU;
+constexpr std::size_t record_difficulty_offset = 0x7fU;
+constexpr std::size_t record_next_driver_offset = 0x80U;
+constexpr std::size_t record_money_offset = 0x84U;
+constexpr std::size_t record_driver_id_offset = 0xa4U;
+constexpr std::size_t record_car_offset = 0xc4U;
+constexpr std::size_t record_car_size = 0x40U;
+constexpr std::size_t record_order_offset = 0x2c4U;
+static_assert(record_order_offset + 8U * 4U ==
+              asphalt_duell_profile_record_size);
+
+[[nodiscard]] constexpr bool in_range(std::int32_t value, std::int32_t low,
+                                      std::int32_t high) noexcept {
+    return value >= low && value <= high;
+}
+
+[[nodiscard]] bool valid_item(const AsphaltDuellSavedItem& item,
+                              std::int32_t last_id) noexcept {
+    return in_range(item.id, -1, last_id) && in_range(item.level, 0, 5);
+}
+
+[[nodiscard]] bool valid_car(const AsphaltDuellSavedCar& car) noexcept {
+    return in_range(car.model, 0, 7) && in_range(car.emblem, 0, 12) &&
+           in_range(car.armor, 0, 5) && in_range(car.special, -1, 1) &&
+           in_range(car.tires, 0, 5) && in_range(car.motor, 0, 5) &&
+           std::all_of(car.front.begin(), car.front.end(),
+                       [](const auto& item) { return valid_item(item, 8); }) &&
+           valid_item(car.back, 4) && valid_item(car.extra, 1);
+}
 
 [[nodiscard]] constexpr std::size_t record_start(std::size_t slot) noexcept {
     return asphalt_duell_profile_record_offset +
@@ -184,6 +213,52 @@ bool AsphaltDuellSaveFile::set_emblem(std::size_t slot,
     if (slot >= driver_count()) return false;
     bytes_[record_start(slot) + record_emblem_offset] =
         static_cast<std::byte>(value);
+    return true;
+}
+
+bool AsphaltDuellSaveFile::has_championship(std::size_t slot) const noexcept {
+    return slot < driver_count() &&
+           bytes_[record_start(slot) + record_league_offset] != std::byte{0};
+}
+
+std::optional<AsphaltDuellSavedChampionship>
+AsphaltDuellSaveFile::championship(std::size_t slot) const noexcept {
+    if (!has_championship(slot)) return std::nullopt;
+    const auto record = std::span<const std::byte>{bytes_}.subspan(
+        record_start(slot), asphalt_duell_profile_record_size);
+    AsphaltDuellSavedChampionship save;
+    save.league =
+        std::to_integer<std::uint8_t>(record[record_league_offset]);
+    save.difficulty =
+        std::to_integer<std::uint8_t>(record[record_difficulty_offset]);
+    save.next_driver = read_u32_le(record, record_next_driver_offset);
+    if (save.league > 7U || save.difficulty > 2U || save.next_driver > 64U)
+        return std::nullopt;
+    for (std::size_t i = 0U; i < save.cars.size(); ++i) {
+        save.money[i] = read_i32_le(record, record_money_offset + 4U * i);
+        save.driver_ids[i] =
+            read_i32_le(record, record_driver_id_offset + 4U * i);
+        save.order[i] = read_i32_le(record, record_order_offset + 4U * i);
+        const auto start = record_car_offset + record_car_size * i;
+        const auto word = [&](std::size_t index) {
+            return read_i32_le(record, start + 4U * index);
+        };
+        const auto item = [&](std::size_t index) {
+            return AsphaltDuellSavedItem{word(index), word(index + 1U)};
+        };
+        save.cars[i] = {word(0U), word(1U), word(2U), word(3U), word(4U),
+                        word(5U), {item(6U), item(8U), item(10U)}, item(12U),
+                        item(14U)};
+        if (save.money[i] < 0 || !in_range(save.driver_ids[i], -1, 63) ||
+            !in_range(save.order[i], 0, 7) || !valid_car(save.cars[i]))
+            return std::nullopt;
+    }
+    return save;
+}
+
+bool AsphaltDuellSaveFile::erase_championship(std::size_t slot) noexcept {
+    if (!has_championship(slot)) return false;
+    bytes_[record_start(slot) + record_league_offset] = std::byte{0};
     return true;
 }
 

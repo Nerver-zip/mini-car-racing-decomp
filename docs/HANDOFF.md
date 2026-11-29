@@ -55,8 +55,7 @@ is the driver emblem ([evidence](../analysis/evidence/FRONTEND-EMBLEM.md)). The
 animated pointer (DAT 139) is drawn. One to four local players take turns at the
 car selector and game menu
 ([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)). Versus asks
-for a course after the last Start; no mode but Time Trial runs a race, and the
-Fun-track selector is not implemented. The car
+for a course after the last Start; no mode but Time Trial runs a race. The car
 selector (eight cars, trade-in) and the garage follow the
 [garage routes](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md); the rules live
 in the SDL-free `frontend_garage` module. Item animation, pointer cycle and the
@@ -66,14 +65,17 @@ step rate, the Jumpjet ladder and loadout persistence are open (FE-16, FE-17).
 The garage line follows the pointer. The original post-race screens, two-button
 pause and hover texts are recorded in
 [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md); native composes
-them only through the `MCR_FRONTEND_POST_RACE` diagnostic, and Load
-Championship stays dimmed until the saved layout is decoded. Network screens
+them only through the `MCR_FRONTEND_POST_RACE` diagnostic. Load Championship
+restores a saved championship and New Championship warns before erasing it;
+native never creates one
+([saved championship](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md)).
+Network screens
 were captured with the owner-approved native DirectPlay option
 (`run-mcr03-wine.sh --native-directplay`, loopback only); native reproduces the
 session list, host-only lobby and chat panels without networking, and composes
 the in-race panels only through `MCR_FRONTEND_NETWORK_PANEL`
 ([network evidence](../analysis/evidence/FRONTEND-NETWORK.md)). Next: the gap register's open rows (intro parity, car preview
-lighting and colour, Championship save decoding, Fun-track course selector).
+lighting and colour).
 
 An isolated native UI smoke skips the intro with Escape, then drives Main →
 Player → Time Trial → Micro → course → race, sends Escape, cancels to the

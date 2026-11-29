@@ -1,5 +1,7 @@
 #include "mcr/app/frontend_profile.hpp"
 
+#include "mcr/app/frontend_vehicle_tables.hpp"
+
 #include <algorithm>
 #include <array>
 #include <fstream>
@@ -46,6 +48,63 @@ constexpr std::array<std::size_t, 9U> file_binding_index{1U, 2U, 0U, 3U, 7U,
     return static_cast<std::uint8_t>((unsigned{state} * 100U + 127U) / 255U);
 }
 
+// The human driver's car and money; the computer drivers have no native use.
+[[nodiscard]] SavedChampionship saved_championship(
+    const formats::AsphaltDuellSaveFile& file, std::size_t slot) {
+    SavedChampionship result;
+    result.present = file.has_championship(slot);
+    const auto save = file.championship(slot);
+    if (!save) return result;
+    const auto& car = save->cars[0];
+    result.usable = true;
+    result.league = save->league;
+    result.difficulty = save->difficulty == 0U ? ChampionshipDifficulty::easy
+                        : save->difficulty == 1U
+                            ? ChampionshipDifficulty::medium
+                            : ChampionshipDifficulty::hard;
+    result.credits = save->money[0];
+    result.emblem = static_cast<std::uint8_t>(car.emblem);
+    auto& loadout = result.loadout;
+    const auto level = [](std::int32_t value) {
+        return static_cast<std::uint8_t>(value);
+    };
+    // The file stores item ids; the garage keeps list positions.
+    const auto item = [&](const formats::AsphaltDuellSavedItem& saved,
+                          std::size_t cell) {
+        return saved.id < 0 || saved.level == 0
+                   ? GarageItem{}
+                   : GarageItem{static_cast<std::uint8_t>(cell),
+                                level(saved.level)};
+    };
+    loadout.model = level(car.model);
+    loadout.armor = level(car.armor);
+    loadout.motor = level(car.motor);
+    loadout.tires = level(car.tires);
+    for (std::size_t i = 0U; i < car.front.size(); ++i) {
+        const auto cell = std::find(frontend_weapon_order.begin(),
+                                    frontend_weapon_order.end(),
+                                    car.front[i].id);
+        loadout.front[i] = item(
+            car.front[i], static_cast<std::size_t>(
+                              cell - frontend_weapon_order.begin()));
+    }
+    loadout.back = item(car.back, level(car.back.id));
+    // Special list: Ram-Booster, Active armor, Jumpjets, Nitro.
+    if (car.special >= 0)
+        loadout.special = {level(car.special), 1U};
+    loadout.extra = item(car.extra, level(car.extra.id) + 2U);
+    return result;
+}
+
+[[nodiscard]] bool same_championship(const SavedChampionship& left,
+                                     const SavedChampionship& right) {
+    return left.present == right.present && left.usable == right.usable &&
+           left.league == right.league && left.credits == right.credits &&
+           left.difficulty == right.difficulty &&
+           left.emblem == right.emblem &&
+           left.loadout.model == right.loadout.model;
+}
+
 }  // namespace
 
 std::optional<std::uint32_t> directinput_from_sdl_scancode(
@@ -67,6 +126,7 @@ void load_frontend_profile(const formats::AsphaltDuellSaveFile& file,
     for (std::size_t slot = 0U; slot < state.driver_names.size(); ++slot) {
         state.driver_names[slot] = file.driver_name(slot);
         state.driver_emblems[slot] = file.emblem(slot);
+        state.saved_championships[slot] = saved_championship(file, slot);
         auto& keys = state.driver_binding_sets[slot];
         keys = default_driver_bindings;
         if (const auto codes = file.bindings(slot)) {
@@ -106,11 +166,20 @@ void store_frontend_profile(const FrontendNavigationState& state,
     const auto count = frontend_driver_count(state);
     for (std::size_t slot = 0U; slot < formats::asphalt_duell_profile_record_count;
          ++slot) {
+        // Between two drivers of one name only the saved championship tells
+        // which record was deleted.
+        const auto& saved = state.saved_championships[slot];
+        const auto other_record = [&] {
+            return !saved.erase && slot + 1U < file.driver_count() &&
+                   file.driver_name(slot + 1U) == file.driver_name(slot) &&
+                   !same_championship(saved_championship(file, slot), saved);
+        };
         while (slot < file.driver_count() &&
                (slot >= count ||
                 file.driver_name(slot) !=
                     state.driver_names[slot].substr(
-                        0U, formats::asphalt_duell_profile_name_capacity - 1U)))
+                        0U, formats::asphalt_duell_profile_name_capacity - 1U) ||
+                other_record()))
             file.delete_driver(slot);
         if (slot >= count) continue;
         if (slot >= file.driver_count() &&
@@ -124,6 +193,9 @@ void store_frontend_profile(const FrontendNavigationState& state,
                 updated[file_binding_index[i]] = *code;
         if (updated != codes) file.set_bindings(slot, updated);
         file.set_emblem(slot, state.driver_emblems[slot]);
+        // The only save write native makes: no race produces a new one.
+        if (state.saved_championships[slot].erase)
+            file.erase_championship(slot);
     }
     file.select_driver(count == 0U ? std::nullopt
                                    : std::optional<std::size_t>{

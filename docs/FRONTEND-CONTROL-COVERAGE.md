@@ -40,10 +40,10 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | Original observed | 157/212 | 157/207 |
 | Original static only | 10/212 | 10/207 |
 | Original unobserved | 45/212 | 40/207 |
-| Native implemented | 139/212 | 139/207 |
-| Native partial | 18/212 | 18/207 |
+| Native implemented | 140/212 | 140/207 |
+| Native partial | 17/212 | 17/207 |
 | Native absent | 55/212 | 50/207 |
-| Observed and implemented | 139/212 | 139/207 |
+| Observed and implemented | 140/212 | 140/207 |
 
 ## Per template
 
@@ -68,7 +68,7 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0x87` | Overall rating | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0x89` | Championship options | 6 | 5/6 | 0/6 | 1/6 | 5/6 | 0/6 | 1/6 |
 | `0x8A` | Network status panel | 10 | 0/10 | 0/10 | 10/10 | 0/10 | 2/10 | 8/10 |
-| `0x8C` | Single-player setup | 6 | 6/6 | 0/6 | 0/6 | 5/6 | 1/6 | 0/6 |
+| `0x8C` | Single-player setup | 6 | 6/6 | 0/6 | 0/6 | 6/6 | 0/6 | 0/6 |
 | `0x8F` | Race pause | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
 | `0x91` | Not qualified | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0x93` | New league | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |

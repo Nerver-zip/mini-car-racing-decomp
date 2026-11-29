@@ -108,6 +108,12 @@ void load_emblems(FrontendNavigationState& state, bool single_player) noexcept {
     const auto pilot = std::min<std::size_t>(state.selected_driver_slot,
                                              state.driver_emblems.size() - 1U);
     state.emblem_hint = single_player && state.driver_emblems[pilot] == 0xffU;
+    // RVA 0x2e571..0x2e5c8: a saved championship supplies the emblem shown on
+    // Single Player setup, where Load is also preselected.
+    if (single_player && frontend_can_load_championship(state)) {
+        state.player_emblems[0] = state.saved_championships[pilot].emblem;
+        state.single_player_choice = SinglePlayerChoice::load_championship;
+    }
 }
 
 // RVA 0x2faac..0x2faf4, reached by going on from the setup, not by Cancel.
@@ -151,6 +157,22 @@ void reset_session(FrontendNavigationState& state, std::int32_t money) noexcept 
     state.vehicle_purchase_return = FrontendScreen::championship_menu;
     state.local_turn = 0U;
     state.local_players.fill({false, 0U, money, {}});
+}
+
+// RVA 0x1c220: league, difficulty, money and car of the saved championship.
+// The race counter is not stored, and no championship race exists natively.
+void load_championship(FrontendNavigationState& state) noexcept {
+    const auto& save = state.saved_championships.at(state.selected_driver_slot);
+    state.local_mode_session = false;
+    state.split_championship = false;
+    reset_session(state, save.credits);
+    state.championship_difficulty = save.difficulty;
+    state.championship_league = save.league;
+    state.loadout = save.loadout;
+    state.selected_vehicle = save.loadout.model;
+    state.player_emblems[0] = save.emblem;
+    state.garage_line = {};
+    state.screen = FrontendScreen::championship_menu;
 }
 
 // Start at the game menu of a player who is not the last hands over to the
@@ -708,6 +730,7 @@ FrontendTransitionResult apply_frontend_action(
                 state.fun_money_step = 0U;
                 state.screen = FrontendScreen::fun_options;
             } else {
+                state.split_championship = true;
                 state.screen = FrontendScreen::championship_options;
             }
             return result_for(from, state,
@@ -806,8 +829,13 @@ FrontendTransitionResult apply_frontend_action(
             return result_for(from, state,
                               FrontendTransitionStatus::selection_updated);
         }
-        if (action == FrontendAction::select_disabled_load_championship) {
-            return result_for(from, state, FrontendTransitionStatus::ignored);
+        if (action == FrontendAction::select_load_championship) {
+            if (!frontend_can_load_championship(state))
+                return result_for(from, state,
+                                  FrontendTransitionStatus::ignored);
+            state.single_player_choice = SinglePlayerChoice::load_championship;
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::confirm_single_player_setup) {
             if (state.single_player_choice == SinglePlayerChoice::time_trial) {
@@ -823,9 +851,25 @@ FrontendTransitionResult apply_frontend_action(
             }
             if (state.single_player_choice ==
                 SinglePlayerChoice::new_championship) {
+                // RVA 0x2f8e6..0x2f9ad: starting over a save asks first.
+                state.split_championship = false;
                 state.championship_difficulty =
                     ChampionshipDifficulty::medium;
-                state.screen = FrontendScreen::championship_options;
+                state.screen =
+                    state.saved_championships.at(state.selected_driver_slot)
+                            .present
+                        ? FrontendScreen::savegame_lost_confirmation
+                        : FrontendScreen::championship_options;
+                return result_for(from, state,
+                                  FrontendTransitionStatus::transitioned);
+            }
+            if (state.single_player_choice ==
+                    SinglePlayerChoice::load_championship &&
+                frontend_can_load_championship(state)) {
+                // The setup emblem is stored first; the load then restores the
+                // saved one (RVA 0x2faac, 0x1c220).
+                store_emblems(state);
+                load_championship(state);
                 return result_for(from, state,
                                   FrontendTransitionStatus::transitioned);
             }
@@ -860,6 +904,8 @@ FrontendTransitionResult apply_frontend_action(
             store_emblems(state);
             state.local_mode_session = false;
             reset_session(state, 11500);
+            // A new game starts in the first league (RVA 0x19339).
+            state.championship_league = 0U;
             state.screen = FrontendScreen::vehicle_selector;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -1016,6 +1062,24 @@ FrontendTransitionResult apply_frontend_action(
         if (action == FrontendAction::cancel_course_selector) {
             state.confirmation_return = FrontendScreen::course_selector;
             state.screen = FrontendScreen::exit_confirmation;
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
+        }
+        return result_for(from, state, FrontendTransitionStatus::not_modelled);
+
+    case FrontendScreen::savegame_lost_confirmation:
+        if (action == FrontendAction::confirm_prompt_no) {
+            state.screen = FrontendScreen::single_player_setup;
+            return result_for(from, state,
+                              FrontendTransitionStatus::transitioned);
+        }
+        if (action == FrontendAction::confirm_prompt_yes) {
+            // Lost at once, even if the options are then cancelled.
+            auto& save =
+                state.saved_championships.at(state.selected_driver_slot);
+            save = {};
+            save.erase = true;
+            state.screen = FrontendScreen::championship_options;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
@@ -1291,6 +1355,7 @@ FrontendTransitionResult apply_frontend_action(
                     state.selected_driver_slot = static_cast<std::uint8_t>(
                         std::distance(state.driver_names.begin(), empty));
                     state.driver_emblems[state.selected_driver_slot] = 0xffU;
+                    state.saved_championships[state.selected_driver_slot] = {};
                     // A new driver is kept even after Cancel (observed), with
                     // the default controls in that case.
                     state.driver_binding_sets[state.selected_driver_slot] =
@@ -1329,7 +1394,10 @@ FrontendTransitionResult apply_frontend_action(
                 state.driver_binding_sets[i] =
                     state.driver_binding_sets[i + 1U];
                 state.driver_emblems[i] = state.driver_emblems[i + 1U];
+                state.saved_championships[i] =
+                    state.saved_championships[i + 1U];
             }
+            state.saved_championships.back() = {};
             state.driver_names.back().clear();
             state.driver_binding_sets.back() = default_driver_bindings;
             state.driver_emblems.back() = 0xffU;
@@ -1413,6 +1481,7 @@ FrontendTransitionResult apply_frontend_action(
                 state.driver_binding_sets[state.selected_driver_slot] =
                     state.driver_bindings;
                 state.driver_emblems[state.selected_driver_slot] = 0xffU;
+                state.saved_championships[state.selected_driver_slot] = {};
             }
             state.pending_new_driver = false;
             state.screen = FrontendScreen::main_menu;
@@ -1571,8 +1640,16 @@ bool frontend_panel_slides_in(FrontendAction action, FrontendScreen from,
 bool frontend_screen_is_silent(FrontendScreen screen) noexcept {
     // The binding box uses the same 0xD1 template; its silence is inferred.
     return screen == FrontendScreen::exit_confirmation ||
+           screen == FrontendScreen::savegame_lost_confirmation ||
            screen == FrontendScreen::driver_delete_confirmation ||
            screen == FrontendScreen::binding_cancel_confirmation;
+}
+
+bool frontend_can_load_championship(
+    const FrontendNavigationState& state) noexcept {
+    const auto slot = std::size_t{state.selected_driver_slot};
+    return slot < state.saved_championships.size() &&
+           state.saved_championships[slot].usable;
 }
 
 FrontendTransitionResult set_frontend_sound_volume(

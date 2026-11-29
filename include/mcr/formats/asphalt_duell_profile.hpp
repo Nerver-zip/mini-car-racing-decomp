@@ -84,6 +84,43 @@ using AsphaltDuellBindings =
 inline constexpr AsphaltDuellBindings asphalt_duell_default_bindings{
     0xcdU, 0xc8U, 0xcbU, 0xd0U, 0x1dU, 0x2aU, 0x3aU, 0x39U, 0x38U};
 
+// Saved championship in a driver record, offsets +0x7e..+0x2e3
+// (formats/ASPHALT-DUELL-PROFILE.md; written at RVA 0x1c130, read at 0x1c220).
+inline constexpr std::size_t asphalt_duell_championship_participants = 8U;
+
+// Installed item: id -1 is an empty slot.
+struct AsphaltDuellSavedItem {
+    std::int32_t id{-1};
+    std::int32_t level{};
+};
+
+// One 0x40-byte car block.
+struct AsphaltDuellSavedCar {
+    std::int32_t model{};       // 0..7
+    std::int32_t emblem{};      // 0..12
+    std::int32_t armor{};       // level 0..5
+    std::int32_t special{-1};   // -1, 0 Ram-Booster, 1 Active armor
+    std::int32_t tires{};       // level 0..5
+    std::int32_t motor{};       // level 0..5
+    std::array<AsphaltDuellSavedItem, 3U> front{};  // weapon ids 0..8
+    AsphaltDuellSavedItem back{};   // defense ids 0..4
+    AsphaltDuellSavedItem extra{};  // 0 Jumpjets, 1 Nitro
+};
+
+struct AsphaltDuellSavedChampionship {
+    std::uint8_t league{};      // 1..7; 0 means no saved championship
+    std::uint8_t difficulty{};  // 0 Easy, 1 Medium, 2 Hard
+    std::uint32_t next_driver{};  // cursor into the computer driver names
+    // Participant 0 is the human driver (driver id -1).
+    std::array<std::int32_t, asphalt_duell_championship_participants> money{};
+    std::array<std::int32_t, asphalt_duell_championship_participants>
+        driver_ids{};
+    std::array<AsphaltDuellSavedCar, asphalt_duell_championship_participants>
+        cars{};
+    // Start-slot index per participant (copied to +0x337c).
+    std::array<std::int32_t, asphalt_duell_championship_participants> order{};
+};
+
 // Read-modify-write view of the complete profile file. Bytes whose meaning has
 // not been recovered are preserved exactly.
 class AsphaltDuellSaveFile {
@@ -133,6 +170,16 @@ public:
     // chosen (written at RVA 0x2faba..0x2fae6, read at 0x2e3cc).
     [[nodiscard]] std::uint8_t emblem(std::size_t slot) const noexcept;
     bool set_emblem(std::size_t slot, std::uint8_t value) noexcept;
+    // Record byte +0x7e is nonzero: the original offers Load Championship and
+    // warns before New Championship (RVA 0x2e4f0, 0x2f92b).
+    [[nodiscard]] bool has_championship(std::size_t slot) const noexcept;
+    // The decoded save, or nullopt when there is none or any field is outside
+    // its range.
+    [[nodiscard]] std::optional<AsphaltDuellSavedChampionship> championship(
+        std::size_t slot) const noexcept;
+    // "Yes" on "Savegame will be lost!": only byte +0x7e is cleared
+    // (RVA 0x2f9b8).
+    bool erase_championship(std::size_t slot) noexcept;
     // Removes a record and moves later records down (FUN_00440200/00440230).
     // Keeping the pilot selection on the same driver is a native choice; the
     // original's behaviour for the selection byte is unverified.

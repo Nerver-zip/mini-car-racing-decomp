@@ -113,6 +113,70 @@ int main() {
     mcr::app::load_frontend_profile(file, emblem_state);
     ok &= check(emblem_state.driver_emblems[0] == 4U);
 
+    // A synthetic saved championship maps to the garage's list positions and
+    // is only erased on request.
+    {
+        auto bytes = file.bytes();
+        constexpr std::size_t record = 0x330U;
+        const auto put = [&](std::size_t offset, int value) {
+            for (std::size_t i = 0U; i < 4U; ++i)
+                bytes[record + offset + i] = static_cast<std::byte>(
+                    (static_cast<unsigned>(value) >> (8U * i)) & 0xffU);
+        };
+        bytes[record + 0x7eU] = std::byte{2};
+        bytes[record + 0x7fU] = std::byte{1};
+        put(0x84U, 1234);
+        for (std::size_t i = 0U; i < 8U; ++i) put(0xa4U + 4U * i, -1);
+        // model, emblem, armor, special, tires, motor, front ids 4/3/none,
+        // back 1, extra Nitro.
+        constexpr int car[16]{3, 9, 2, 0, 4, 5, 4, 1, 3, 2, -1, 0, 1, 3, 1, 2};
+        for (std::size_t i = 0U; i < 16U; ++i) put(0xc4U + 4U * i, car[i]);
+        auto saved = *AsphaltDuellSaveFile::load(bytes);
+        FrontendNavigationState loaded;
+        mcr::app::load_frontend_profile(saved, loaded);
+        const auto& entry = loaded.saved_championships[0];
+        ok &= check(entry.present && entry.usable && entry.league == 2U &&
+                    entry.credits == 1234 && entry.emblem == 9U &&
+                    entry.difficulty ==
+                        mcr::app::ChampionshipDifficulty::medium);
+        const auto& loadout = entry.loadout;
+        ok &= check(loadout.model == 3U && loadout.armor == 2U &&
+                    loadout.tires == 4U && loadout.motor == 5U);
+        // Weapon id 4 is list cell 0, id 3 is cell 2.
+        ok &= check(loadout.front[0].cell == 0U && loadout.front[0].level == 1U &&
+                    loadout.front[1].cell == 2U && loadout.front[1].level == 2U &&
+                    loadout.front[2].level == 0U);
+        ok &= check(loadout.back.cell == 1U && loadout.back.level == 3U &&
+                    loadout.special.cell == 0U && loadout.special.level == 1U &&
+                    loadout.extra.cell == 3U && loadout.extra.level == 2U);
+        const auto before = saved.bytes();
+        mcr::app::store_frontend_profile(loaded, saved);
+        auto expected_bytes = before;
+        expected_bytes[0xbU] = saved.bytes()[0xbU];
+        ok &= check(saved.bytes() == expected_bytes);
+        loaded.saved_championships[0] = {};
+        loaded.saved_championships[0].erase = true;
+        mcr::app::store_frontend_profile(loaded, saved);
+        expected_bytes[record + 0x7eU] = std::byte{0};
+        ok &= check(saved.bytes() == expected_bytes);
+    }
+
+    // Deleting the first of two drivers of one name keeps the other's save.
+    {
+        auto twins = AsphaltDuellSaveFile::defaults(0U);
+        ok &= check(twins.add_driver("Same") && twins.add_driver("Same"));
+        auto bytes = twins.bytes();
+        bytes[0x330U + 0x2e4U + 0x7eU] = std::byte{4};
+        auto two = *AsphaltDuellSaveFile::load(bytes);
+        FrontendNavigationState loaded;
+        mcr::app::load_frontend_profile(two, loaded);
+        loaded.driver_names[1].clear();
+        loaded.saved_championships[0] = loaded.saved_championships[1];
+        loaded.saved_championships[1] = {};
+        mcr::app::store_frontend_profile(loaded, two);
+        ok &= check(two.driver_count() == 1U && two.has_championship(0U));
+    }
+
     const auto directory = std::filesystem::temp_directory_path() /
                            "mcr-frontend-profile-test";
     std::filesystem::remove_all(directory);

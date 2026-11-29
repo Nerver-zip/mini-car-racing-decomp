@@ -3263,16 +3263,18 @@
    "primary_category": "compiler_runtime"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0001c130",
    "entry_va": "0x0041c130",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Writes the saved championship into the human driver's record after a promotion: league, difficulty, name cursor, and money, name index, car block and rank of eight participants.",
    "id": "fn_0041c130",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0041c130",
    "primary_category": "game_logic"
   },
@@ -3281,12 +3283,13 @@
    "entry_rva": "0x0001c220",
    "entry_va": "0x0041c220",
    "evidence": [
+    "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Restores the eight coordinator start-slot indices from the selected profile record when the coordinator's state-2 branch runs. It obtains the record index from `+0x33a4`, copies the indexed record, and transfers its `+0x2c0..+0x2dc` dwords to `+0x337c`.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Loads the saved championship when the state-2 branch runs: league, difficulty, name cursor and, for eight participants, money, name index, car block and the start-slot indices (record `+0x2c4..+0x2e3` to `+0x337c`).",
    "id": "fn_0041c220",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0041c220",

@@ -64,7 +64,9 @@ def settled_capture(directory, settle_seconds):
 def seeded_profile(seed):
     """A synthetic version-2 profile: {"drivers": [[name, emblem]], "players": [..]}.
 
-    Records carry the default bindings; no course record is set.
+    Records carry the default bindings; no course record is set. An optional
+    "championships" map gives a driver slot a synthetic saved championship:
+    {"league", "difficulty", "credits", "car": [16 words]}.
     """
     data = bytearray(0x1a54)
     data[0:4] = (1).to_bytes(4, "little")      # anti-aliasing
@@ -83,6 +85,19 @@ def seeded_profile(seed):
             data[at:at + 12] = b"".join(
                 value.to_bytes(4, "little") for value in (4, code, 1))
         data[start + 0x7d] = emblem
+    for key, saved in seed.get("championships", {}).items():
+        start = 0x330 + int(key) * 0x2e4
+        data[start + 0x7e] = saved["league"]
+        data[start + 0x7f] = saved["difficulty"]
+        for i in range(8):
+            # Computer participants are placeholders; native reads car 0.
+            car = saved["car"] if i == 0 else [0, 0, 0, -1, 0, 0] + [-1, 0] * 5
+            for offset, value in ((0x84 + 4 * i, saved["credits"] if i == 0 else 0),
+                                  (0xa4 + 4 * i, i - 1), (0x2c4 + 4 * i, i),
+                                  *((0xc4 + 0x40 * i + 4 * w, v)
+                                    for w, v in enumerate(car))):
+                data[start + offset:start + offset + 4] = value.to_bytes(
+                    4, "little", signed=True)
     data[0x1a50:] = (2).to_bytes(4, "little")
     return bytes(data)
 
@@ -218,6 +233,13 @@ def main():
                                 range(len(scenario["expected_players"]["emblems"]))]}
                 if found != scenario["expected_players"]:
                     raise RuntimeError(f"saved players differ: {found}")
+            if "expected_championship_leagues" in scenario:
+                # Record byte +0x7e of the leading drivers.
+                saved = (out / scenario["profile"]).read_bytes()
+                expected = scenario["expected_championship_leagues"]
+                found = [saved[0x330 + i * 0x2e4 + 0x7e] for i in range(len(expected))]
+                if found != expected:
+                    raise RuntimeError(f"saved championship bytes differ: {found}")
             if "expected_drivers" in scenario:
                 # Driver records of the profile the session wrote.
                 saved = (out / scenario["profile"]).read_bytes()

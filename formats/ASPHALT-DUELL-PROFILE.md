@@ -1,6 +1,6 @@
 ---
 title: "Asphalt Duell profile file and best-time table"
-summary: "Layout of the 0x1a54-byte AsphaltDuell.ini profile buffer: options header, record holders and best times, driver records and bindings, and the record update rule."
+summary: "Layout of the 0x1a54-byte AsphaltDuell.ini profile buffer: options header, record holders and best times, driver records, bindings and saved championship, and the record update rule."
 category: specification
 status: current
 tags:
@@ -51,11 +51,53 @@ ignored local prefix profile
 | `0x00` | NUL-terminated name, `0x11` bytes. An empty name marks the end of the list. |
 | `0x11` | Nine 12-byte bindings `{4, DirectInput scan code, 1}`. A new record holds right, up, left, down, left Ctrl, left Shift, Caps Lock, Space, left Alt (`0xcd c8 cb d0 1d 2a 3a 39 38`). The constant `4` is **inferred** to select the keyboard. |
 | `0x7d` | Driver emblem and car paint `0..12`; `0xff` (new record, `0x44030d`) means never chosen and loads as `8`. Written after a setup is confirmed ([emblem evidence](../analysis/evidence/FRONTEND-EMBLEM.md)). |
-| `0x7e` | Nonzero makes Single Player setup take the emblem from a saved championship (**static**, RVA `0x2e4f0`). Remainder zero in every captured record; **unverified**. |
+| `0x7e` | League of the saved championship, `1..7`; `0` means none (see below). |
+| `0x7f..0x2e3` | Saved championship. |
 
 Adding a driver takes the first empty record (`FUN_004402b0`) and the file is
 rewritten when the record is saved (`0x440350`). Deleting zeroes the record and
 moves later records down (`0x440200`, `0x440230`).
+
+## Saved championship
+
+One per driver record. Evidence: [load-championship note](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md).
+The writer is RVA `0x1c130`, the reader RVA `0x1c220`; they copy the same
+fields of the eight championship participants. Participant 0 is the human
+driver. All values are little-endian.
+
+| Record offset | Type | Contents |
+| --- | --- | --- |
+| `0x7e` | u8 | League `1..7` (`League B`..`League H`; the string of 7 is `Moon`). `0`: no save. |
+| `0x7f` | u8 | Difficulty `0` Easy, `1` Medium, `2` Hard. |
+| `0x80` | u32 | Cursor into the computer driver names, incremented per new opponent and wrapped before use at 64. |
+| `0x84` | i32[8] | Money per participant. |
+| `0xa4` | i32[8] | Computer driver name index; `-1` for the human. |
+| `0xc4` | 8 x `0x40` | Car block per participant. |
+| `0x2c4` | i32[8] | Start-slot index per participant, a permutation of `0..7` in the observed saves (**static** use). |
+
+Car block, as sixteen i32 words:
+
+| Word | Contents |
+| --- | --- |
+| 0 | Car model `0..7`. |
+| 1 | Emblem and paint `0..12`. |
+| 2 | Armor level. |
+| 3 | Special slot: `-1` empty, `0` Ram-Booster, `1` Active armor. |
+| 4 | Tire level. |
+| 5 | Motor level. |
+| 6..11 | Front mounts 1..3 as `{id, level}`. |
+| 12..13 | Rear item `{id, level}`. |
+| 14..15 | Extra `{id, level}`: id `0` Jumpjets, `1` Nitro. |
+
+An empty `{id, level}` slot is `{-1, 0}`. Weapon ids are not list positions:
+list cells `0..8` hold ids `4, 0, 3, 2, 8, 6, 5, 1, 7`. Rear item ids equal
+their cells.
+
+The race number, points and car damage are not stored. Native decodes every
+field and refuses the whole save when one is out of range (a native choice; the
+original tests only byte `0x7e`). The ranges used are league `<= 7`,
+difficulty `<= 2`, cursor `<= 64`, money `>= 0`, name index `-1..63`, start slot
+`0..7`, levels `0..5` and the ids above.
 
 ## Record update
 
@@ -153,7 +195,8 @@ byte-identical to the frame rendered with the expected explicit centisecond
 value (1000, 1400, 1500 and 4400).
 
 `mcr::formats::AsphaltDuellSaveFile` is the read-modify-write view used for
-persistence. It rebuilds the default buffer of `FUN_0044fdf0`, edits the fields
+persistence. `has_championship`, `championship` and `erase_championship` cover
+the saved championship. It rebuilds the default buffer of `FUN_0044fdf0`, edits the fields
 above and preserves every other byte. For each captured one-driver profile,
 default records plus one added driver of the same name reproduce the whole
 driver area (`0x330..0x1a53`) exactly, except byte `0x7d` where the capture had
@@ -161,8 +204,8 @@ completed a Time Trial setup.
 
 ## Limitations
 
-- Header bytes `+0x8` and `+0xf` and record bytes from `0x7e` are preserved but
-  not interpreted.
+- Header bytes `+0x8` and `+0xf` are preserved but not interpreted. Native
+  never creates a saved championship; its only write there clears byte `0x7e`.
 - The mapping from the five non-direction bindings to named controls has not
   been verified against the original's control dispatch.
 - The name editor keeps at most 16 characters, and only while the name is

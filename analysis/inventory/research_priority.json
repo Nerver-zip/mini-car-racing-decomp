@@ -1636,6 +1636,24 @@
   },
   {
    "binary_understanding": "analyzed",
+   "body_size": 2068,
+   "entry_rva": "0x0001b4a0",
+   "entry_va": "0x0041b4a0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0041b4a0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 2,
+   "name": "FUN_0041b4a0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
    "body_size": 82,
    "entry_rva": "0x00043ad0",
    "entry_va": "0x00443ad0",
@@ -1648,6 +1666,24 @@
    "reasons": [
     "FUNCTION_MAP row is partially implemented",
     "1 unresolved indirect call site(s)"
+   ],
+   "score": 6
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 1302,
+   "entry_rva": "0x00019000",
+   "entry_va": "0x00419000",
+   "fidelity": "not_compared",
+   "function_id": "fn_00419000",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_00419000",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "large body (>=500 bytes)"
    ],
    "score": 6
   },
@@ -1775,40 +1811,6 @@
     "large body (>=500 bytes)"
    ],
    "score": 6
-  },
-  {
-   "binary_understanding": "analyzed",
-   "body_size": 228,
-   "entry_rva": "0x00043840",
-   "entry_va": "0x00443840",
-   "fidelity": "not_compared",
-   "function_id": "fn_00443840",
-   "implementation": "partial",
-   "incoming_code_refs": 1,
-   "name": "FUN_00443840",
-   "primary_category": "game_logic",
-   "reasons": [
-    "FUNCTION_MAP row is partially implemented",
-    "2 unresolved indirect call site(s)"
-   ],
-   "score": 6
-  },
-  {
-   "binary_understanding": "uninvestigated",
-   "body_size": 89,
-   "entry_rva": "0x000452b0",
-   "entry_va": "0x004452b0",
-   "fidelity": "not_compared",
-   "function_id": "fn_004452b0",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 170,
-   "name": "FUN_004452b0",
-   "primary_category": "game_logic",
-   "reasons": [
-    "uninvestigated function with live callers",
-    "adjacent to a verified routine"
-   ],
-   "score": 5
   }
  ],
  "generated_by": "mcr_preservation_audit.py",

@@ -99,12 +99,9 @@ Profile bytes written at the normal exit of run 2, driver record 0 (offset
 `14`, the dword at `+0x84` is `3700`, followed by seven more money values and a
 block of per-participant data.
 
-- **Inferred** from one sample: `+0x84` is the player's money; `+0x7e` marks a
-  saved championship; `+0x80` may be the course id (`10 * league + stage`).
-- **Unverified**: difficulty, car, loadout and which event writes the save.
-  Native therefore does not read it and keeps `Load Championship` dimmed. Next
-  step: save a Medium championship with a different car and upgrades the same
-  way and compare the two records.
+- The layout, the writing event and the native behaviour were recovered later:
+  [saved championship](FRONTEND-LOAD-CHAMPIONSHIP.md). `+0x7e` is the league
+  and `+0x80` the computer-name cursor.
 
 ## Garage description line on hover
 

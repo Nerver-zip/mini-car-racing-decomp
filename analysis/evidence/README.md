@@ -65,6 +65,8 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
 - [Frontend post-race screens](FRONTEND-POSTRACE.md): results, rating, not
   qualified, new league, Load Championship, garage hover text and four-player
   emblems.
+- [Saved championship](FRONTEND-LOAD-CHAMPIONSHIP.md): save writer and
+  reader, layout, Load Championship and the lost-save box.
 - [Frontend audio](FRONTEND-AUDIO.md): background-music question, pause and
   finish box sounds, static call sites and private null-sink captures.
 - [Frontend preview timing](FRONTEND-PREVIEW-TIMING.md): vehicle rotation,

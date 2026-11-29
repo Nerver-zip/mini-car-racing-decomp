@@ -15,7 +15,8 @@
    "nav": "src/app/frontend_navigation.cpp",
     "network": "analysis/evidence/FRONTEND-NETWORK.md",
     "emblem": "analysis/evidence/FRONTEND-EMBLEM.md",
-    "local": "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md"
+    "local": "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
+    "loadchamp": "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md"
  },
  "templates": [
   {"id": "0x65", "title": "Two-button race pause", "controls": [
@@ -217,7 +218,7 @@
   {"id": "0x8C", "title": "Single-player setup", "controls": [
    {"id": "0x439", "kind": "button", "label": "Player emblem", "original": {"status": "observed", "evidence": "emblem"}, "native": {"status": "implemented", "evidence": "emblem"}},
    {"id": "0x436", "kind": "check", "label": "New Championship", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
-   {"id": "0x437", "kind": "check", "label": "Load Championship", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "partial", "evidence": "nav"}, "note": "enabled by the original only with a saved championship; native stays dimmed, save layout not decoded"},
+   {"id": "0x437", "kind": "check", "label": "Load Championship", "original": {"status": "observed", "evidence": "loadchamp"}, "native": {"status": "implemented", "evidence": "loadchamp"}, "note": "enabled with a saved championship; native cannot create one"},
    {"id": "0x438", "kind": "check", "label": "Time Trial", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}

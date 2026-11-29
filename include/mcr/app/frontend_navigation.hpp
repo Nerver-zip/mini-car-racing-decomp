@@ -54,6 +54,8 @@ enum class FrontendScreen : std::uint8_t {
     network_status_panel,
     // "Cancel changes?" box over a configuration screen.
     binding_cancel_confirmation,
+    // "Savegame will be lost! Continue?" over Single Player setup.
+    savegame_lost_confirmation,
 };
 
 // Players of the in-race (0x85) and waiting (0x8A) network panels. Native has
@@ -101,6 +103,7 @@ enum class SinglePlayerChoice : std::uint8_t {
     unknown,
     new_championship,
     time_trial,
+    load_championship,
 };
 
 enum class ChampionshipDifficulty : std::uint8_t {
@@ -166,7 +169,8 @@ enum class FrontendAction : std::uint8_t {
     cancel_driver_picker,
     select_new_championship,
     select_time_trial,
-    select_disabled_load_championship,
+    // Load Championship; ignored while the driver has no usable save.
+    select_load_championship,
     confirm_single_player_setup,
     cancel_single_player_setup,
     select_championship_easy,
@@ -374,6 +378,21 @@ enum class MultiplayerError : std::uint8_t {
     duplicate_driver,
 };
 
+// What a driver's saved championship restores. `present` follows record byte
+// +0x7e; `usable` is false when the record could not be decoded, which keeps
+// Load Championship dimmed natively.
+struct SavedChampionship {
+    bool present{};
+    bool usable{};
+    // The player confirmed losing it; the platform clears the byte.
+    bool erase{};
+    std::uint8_t league{};
+    ChampionshipDifficulty difficulty{ChampionshipDifficulty::unknown};
+    std::int32_t credits{};
+    std::uint8_t emblem{};
+    VehicleLoadout loadout{};
+};
+
 // Car and money of a local player while another one has the turn.
 struct LocalPlayerSetup {
     bool owns_car{};
@@ -439,6 +458,13 @@ struct FrontendNavigationState {
     std::uint8_t fun_limit{10U};
     std::uint8_t fun_money_step{};
     std::int32_t championship_credits{11500};
+    // Saved championship of each driver and the league (0..7) of the current
+    // game. Native has no championship race, so it never creates a save.
+    std::array<SavedChampionship, 8U> saved_championships{};
+    std::uint8_t championship_league{};
+    // The championship came from the split screen: its game menu shows the
+    // points needed instead of the rank (RVA 0x1c513).
+    bool split_championship{};
     // The owned car and its garage; selected_vehicle is the car shown.
     VehicleLoadout loadout{};
     GarageCategory garage_category{GarageCategory::weapons};
@@ -511,6 +537,10 @@ struct FrontendTransitionResult {
 // objective's separate Pause Quit action).
 [[nodiscard]] FrontendTransitionResult apply_frontend_action(
     FrontendNavigationState& state, FrontendAction action);
+
+// The pilot's saved championship can be loaded.
+[[nodiscard]] bool frontend_can_load_championship(
+    const FrontendNavigationState& state) noexcept;
 
 // Tracks of the Fun-mode selector, the same for all three Fun games (table VA
 // 0x46cf78 is indexed by the track only).

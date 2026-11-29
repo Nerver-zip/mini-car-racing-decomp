@@ -1711,8 +1711,10 @@ Static evidence on SHA-256
 - `FUN_00440080` draws the gauges; `FUN_0044f730` and `FUN_0044f770` return
   front mounts and prices.
 - VA `0x41c513` selects the game-menu line: mode value 1 formats `Rank`
-  (`%d/%d. race`), otherwise `Needed`. That mode 1 is Easy is inferred from the
-  capture route.
+  (`%d/%d. race`), otherwise `Needed`. The value is the game mode (1 is the
+  single-player championship), not the difficulty
+  ([saved championship](FRONTEND-LOAD-CHAMPIONSHIP.md)); the `Needed` captures
+  came from the split screen.
 
 Reproduce:
 

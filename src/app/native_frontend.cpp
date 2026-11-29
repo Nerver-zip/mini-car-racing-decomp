@@ -87,6 +87,7 @@ struct UiControl {
     MCR_FRONTEND_SCREEN(time_trial_pause); MCR_FRONTEND_SCREEN(versus_options);
     MCR_FRONTEND_SCREEN(fun_options);
     MCR_FRONTEND_SCREEN(binding_cancel_confirmation);
+    MCR_FRONTEND_SCREEN(savegame_lost_confirmation);
     MCR_FRONTEND_SCREEN(not_qualified); MCR_FRONTEND_SCREEN(new_league);
     MCR_FRONTEND_SCREEN(network_sessions); MCR_FRONTEND_SCREEN(network_lobby);
     MCR_FRONTEND_SCREEN(network_race_panel);
@@ -332,7 +333,9 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("New Championship", 5, 399, 199, 24, A::select_new_championship,
             K::radio, true, A::select_new_championship);
         add("Load Championship", 218, 399, 199, 24,
-            A::select_disabled_load_championship, K::radio, false);
+            A::select_load_championship, K::radio,
+            frontend_can_load_championship(state),
+            A::select_load_championship);
         add("Time Trial", 434, 399, 199, 24, A::select_time_trial, K::radio,
             true, A::select_time_trial);
         add("Ok", 388, 437, 112, 24, A::confirm_single_player_setup);
@@ -371,6 +374,7 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("Ok", 387, 438, 112, 22, A::confirm_selected_course);
         add("Cancel", 511, 438, 112, 22, A::cancel_course_selector);
     } else if (state.screen == S::exit_confirmation ||
+               state.screen == S::savegame_lost_confirmation ||
                state.screen == S::binding_cancel_confirmation) {
         add_rect("Yes", render::yes_no_box_yes, A::confirm_prompt_yes);
         add_rect("No", render::yes_no_box_no, A::confirm_prompt_no);
@@ -644,6 +648,7 @@ load_main_menu_image(const std::filesystem::path& path) {
         wanted = A::confirm_driver_delete_no;
         break;
     case S::exit_confirmation:
+    case S::savegame_lost_confirmation:
     case S::binding_cancel_confirmation: wanted = A::confirm_prompt_no; break;
     case S::first_run_driver_prompt:
         wanted = A::confirm_first_run_driver_prompt;
@@ -688,6 +693,7 @@ load_main_menu_image(const std::filesystem::path& path) {
 [[nodiscard]] bool is_modal(const FrontendNavigationState& state) noexcept {
     switch (state.screen) {
     case FrontendScreen::exit_confirmation:
+    case FrontendScreen::savegame_lost_confirmation:
     case FrontendScreen::binding_cancel_confirmation:
     case FrontendScreen::driver_delete_confirmation:
     case FrontendScreen::first_run_driver_prompt:
@@ -711,6 +717,9 @@ load_main_menu_image(const std::filesystem::path& path) {
     case FrontendScreen::exit_confirmation:
     case FrontendScreen::binding_cancel_confirmation:
         under.screen = state.confirmation_return;
+        break;
+    case FrontendScreen::savegame_lost_confirmation:
+        under.screen = FrontendScreen::single_player_setup;
         break;
     case FrontendScreen::driver_delete_confirmation:
         under.screen = FrontendScreen::drivers;
@@ -904,7 +913,10 @@ void apply_network_panel_diagnostic(const std::string& spec,
         return (state.single_player_choice == SinglePlayerChoice::time_trial &&
                 action == FrontendAction::select_time_trial) ||
                (state.single_player_choice == SinglePlayerChoice::new_championship &&
-                action == FrontendAction::select_new_championship);
+                action == FrontendAction::select_new_championship) ||
+               (state.single_player_choice ==
+                    SinglePlayerChoice::load_championship &&
+                action == FrontendAction::select_load_championship);
     }
     if (state.screen == FrontendScreen::championship_options) {
         // Medium is preselected in the original.
@@ -1828,12 +1840,23 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     ? render::frontend_league_course_count +
                           visible.selected_fun_track
                     : visible.selected_course;
+            // The championship menu previews the league's first course. The
+            // eighth league's art is not loaded, so its picture stays empty.
+            const bool championship_menu =
+                visible.screen == FrontendScreen::championship_menu;
+            const std::size_t shown_preview =
+                !championship_menu ? preview_index
+                : visible.championship_league < 7U
+                    ? std::size_t{visible.championship_league} * 5U
+                    : course_sprites.size();
+            if (shown_preview == course_sprites.size())
+                course_preview_pixels.clear();
             if ((visible.screen == FrontendScreen::course_selector ||
-                 visible.screen == FrontendScreen::championship_menu) &&
-                preview_index < course_sprites.size()) {
-                if (preview_course != preview_index ||
+                 championship_menu) &&
+                shown_preview < course_sprites.size()) {
+                if (preview_course != shown_preview ||
                     preview_restarts != visible.course_preview_restarts) {
-                    preview_course = preview_index;
+                    preview_course = shown_preview;
                     preview_restarts = visible.course_preview_restarts;
                     preview_epoch = std::chrono::steady_clock::now();
                 }
@@ -1853,11 +1876,11 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 }
                 auto pixels =
                     course_backgrounds
-                        [render::frontend_course_background_ids[preview_index] -
+                        [render::frontend_course_background_ids[shown_preview] -
                          103U]
                             .rgb565;
                 render::overlay_frontend_course_sprite(
-                    pixels, course_sprites[preview_index], phase, reverse);
+                    pixels, course_sprites[shown_preview], phase, reverse);
                 course_preview_pixels.assign(pixels.begin(), pixels.end());
             }
             const bool needs_text = state.screen == FrontendScreen::driver_name_editor ||

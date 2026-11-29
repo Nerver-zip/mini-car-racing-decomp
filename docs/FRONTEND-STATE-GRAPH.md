@@ -95,6 +95,10 @@ stateDiagram-v2
     NotQualified --> MainMenu: Really bad!
     OverallRating --> NewLeague: Ok after race 10 qualified (state-injected run)
     NewLeague --> ChampionshipMenu: Ok; next league
+    SinglePlayerSetup --> ChampionshipMenu: Load Championship (saved game), then Ok
+    SinglePlayerSetup --> SavegameLostPrompt: New Championship over a saved game, then Ok
+    SavegameLostPrompt --> SinglePlayerSetup: No
+    SavegameLostPrompt --> SinglePlayerChampionshipOptions: Yes; save erased
 ```
 
 The English Main-menu Quit edge closes the process. Confirmation `Yes`
@@ -378,7 +382,10 @@ stateDiagram-v2
     SinglePlayerSetup --> SinglePlayerSetup: select New Championship, Load Championship, or Time Trial
     SinglePlayerSetup --> VehicleSelector: Ok, Time Trial selected (English route observed)
     SinglePlayerSetup --> ChampionshipOptions: Ok, New Championship selected (English route observed)
-    SinglePlayerSetup --> LoadChampionshipUnknown: Ok, Load Championship selected (disabled in sampled profile)
+    SinglePlayerSetup --> ChampionshipMenu: Ok, Load Championship selected (saved game; English route observed)
+    SinglePlayerSetup --> SavegameLostPrompt: Ok, New Championship over a saved game (English route observed)
+    SavegameLostPrompt --> SinglePlayerSetup: No (English route observed)
+    SavegameLostPrompt --> ChampionshipOptions: Yes, save erased (English route observed)
     SinglePlayerSetup --> ReallyExitGame: Cancel (English route observed)
     SinglePlayerSetup --> SinglePlayerSetup: click profile graphic; next emblem / car paint (English route observed)
     ChampionshipOptions --> ReallyExitGame: Cancel after Single Player / New Championship (English route observed)

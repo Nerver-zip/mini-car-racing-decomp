@@ -351,9 +351,79 @@ void test_unverified_default_and_disabled_route_are_not_guessed() {
     CHECK(transition.to == FrontendScreen::single_player_setup);
 
     transition = mcr::app::apply_frontend_action(
-        state, FrontendAction::select_disabled_load_championship);
+        state, FrontendAction::select_load_championship);
     CHECK(transition.status == FrontendTransitionStatus::ignored);
     CHECK(transition.to == FrontendScreen::single_player_setup);
+}
+
+void test_saved_championship_routes() {
+    using mcr::app::ChampionshipDifficulty;
+    const auto act = [](FrontendNavigationState& target,
+                        FrontendAction action) {
+        static_cast<void>(mcr::app::apply_frontend_action(target, action));
+    };
+    FrontendNavigationState state;
+    auto& save = state.saved_championships[0];
+    save.present = save.usable = true;
+    save.league = 2U;
+    save.difficulty = ChampionshipDifficulty::hard;
+    save.credits = 1234;
+    save.emblem = 5U;
+    save.loadout.model = 3U;
+    save.loadout.motor = 2U;
+    state.driver_emblems[0] = 1U;
+    state.screen = FrontendScreen::driver_picker;
+    act(state, FrontendAction::confirm_selected_driver);
+    // Setup shows the saved emblem with Load preselected.
+    CHECK(state.single_player_choice == SinglePlayerChoice::load_championship);
+    CHECK(state.player_emblems[0] == 5U);
+
+    // New Championship asks first; No keeps the save.
+    act(state, FrontendAction::select_new_championship);
+    act(state, FrontendAction::confirm_single_player_setup);
+    CHECK(state.screen == FrontendScreen::savegame_lost_confirmation);
+    act(state, FrontendAction::confirm_prompt_no);
+    CHECK(state.screen == FrontendScreen::single_player_setup);
+    CHECK(state.saved_championships[0].usable);
+    CHECK(state.single_player_choice == SinglePlayerChoice::new_championship);
+
+    act(state, FrontendAction::select_load_championship);
+    act(state, FrontendAction::confirm_single_player_setup);
+    CHECK(state.screen == FrontendScreen::championship_menu);
+    CHECK(state.championship_credits == 1234);
+    CHECK(state.championship_league == 2U);
+    CHECK(state.championship_difficulty == ChampionshipDifficulty::hard);
+    CHECK(state.loadout.model == 3U && state.loadout.motor == 2U);
+    CHECK(state.selected_vehicle == 3U && state.player_emblems[0] == 5U);
+    CHECK(!state.split_championship);
+    CHECK(state.driver_emblems[0] == 5U);
+    // Racing stays unsupported and produces nothing.
+    act(state, FrontendAction::start_championship);
+    CHECK(state.screen == FrontendScreen::unsupported_mode_notice);
+    CHECK(state.saved_championships[0].credits == 1234);
+
+    // Yes loses the save at once, before the options are confirmed.
+    state.screen = FrontendScreen::single_player_setup;
+    state.single_player_choice = SinglePlayerChoice::new_championship;
+    act(state, FrontendAction::confirm_single_player_setup);
+    act(state, FrontendAction::confirm_prompt_yes);
+    CHECK(state.screen == FrontendScreen::championship_options);
+    CHECK(state.saved_championships[0].erase);
+    CHECK(!state.saved_championships[0].present);
+    CHECK(!mcr::app::frontend_can_load_championship(state));
+    act(state, FrontendAction::confirm_championship_options);
+    CHECK(state.championship_league == 0U);
+
+    // An undecodable save stays dimmed but still warns (native choice).
+    FrontendNavigationState broken;
+    broken.screen = FrontendScreen::single_player_setup;
+    broken.saved_championships[0].present = true;
+    CHECK(mcr::app::apply_frontend_action(
+              broken, FrontendAction::select_load_championship)
+              .status == FrontendTransitionStatus::ignored);
+    act(broken, FrontendAction::select_new_championship);
+    act(broken, FrontendAction::confirm_single_player_setup);
+    CHECK(broken.screen == FrontendScreen::savegame_lost_confirmation);
 }
 
 void test_course_selector_controls_and_resource_bounds() {
@@ -1141,6 +1211,7 @@ int main() {
     test_setup_cancel_dialog_destinations();
     test_pause_resume_retry_cancel_and_unresolved_quit();
     test_unverified_default_and_disabled_route_are_not_guessed();
+    test_saved_championship_routes();
     test_course_selector_controls_and_resource_bounds();
     test_driver_selection_and_first_run_recovery();
     {

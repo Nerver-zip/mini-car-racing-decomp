@@ -43,6 +43,13 @@ constexpr std::uint16_t black = 0x0000U;
            static_cast<char>('A' + state.selected_course / 5U);
 }
 
+// Strings 0x146..0x14D, indexed by championship league.
+[[nodiscard]] std::string championship_league_name(std::uint8_t league) {
+    return league >= 7U ? std::string{"Moon"}
+                        : std::string("League ") +
+                              static_cast<char>('A' + league);
+}
+
 [[nodiscard]] const formats::SystemFont& small(
     const FrontendComposeAssets& assets) noexcept {
     return assets.small_font != nullptr ? *assets.small_font : *assets.font;
@@ -399,6 +406,14 @@ void compose_setup(Canvas& canvas, const FrontendComposeAssets& assets,
     canvas.label(font, "League", {31, 207, 136, 18});
     canvas.label(font, "Credits", {31, 231, 136, 18});
     player_emblem(canvas, assets, state, 0U, 205, 137);
+    // League and money of the driver's saved championship (RVA 0x2e547).
+    if (frontend_can_load_championship(state)) {
+        const auto& save =
+            state.saved_championships[state.selected_driver_slot];
+        canvas.label(font, championship_league_name(save.league),
+                     {168, 207, 140, 18});
+        canvas.label(font, std::to_string(save.credits), {168, 231, 140, 18});
+    }
     // Red FONT6 hint over the emblem; position read from the capture.
     if (!state.emblem_hint || !assets.emblem_hint_visible) return;
     constexpr std::uint16_t hint_red = 0xf882U;
@@ -674,15 +689,15 @@ void compose_championship_menu(Canvas& canvas,
     // Template 0xC3.
     canvas.label(font, "Gamemenu", {378, 23, 192, 19});
     canvas.label(font, driver_name(state), {467, 47, 160, 28});
-    // Easy shows the rank line; otherwise the points needed (FUN code at
-    // 0x41c513). Race progress is not modelled, so this is the first race.
-    const bool easy =
-        state.championship_difficulty == ChampionshipDifficulty::easy;
+    // A single-player championship shows the rank line; the split screen shows
+    // the points needed (RVA 0x1c513 tests the game mode, not the difficulty).
+    // Race progress is not modelled, so this is the first race.
+    const bool ranked = !state.split_championship;
     const std::array<std::pair<std::string_view, std::string>, 4U> rows{{
         {"Credits", std::to_string(state.championship_credits) + " $"},
         {"Points", "0"},
-        {easy ? "Rank" : "Needed", easy ? "1/1. race" : "1800"},
-        {"League", league_name(state)}}};
+        {ranked ? "Rank" : "Needed", ranked ? "1/1. race" : "1800"},
+        {"League", championship_league_name(state.championship_league)}}};
     constexpr std::array<int, 4U> row_y{107, 131, 154, 179};
     // After Versus or Fun only Credits is filled (observed); the "?" picture
     // shown there is part of the background art.
@@ -1142,6 +1157,11 @@ void compose_frontend_modal(render::FrontendCanvas& canvas,
     case S::binding_cancel_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font,
                                 "Cancel changes?", yes_no_focus);
+        break;
+    case S::savegame_lost_confirmation:
+        render::draw_yes_no_box(canvas, assets.widgets, font,
+                                "Savegame will be lost! Continue?",
+                                yes_no_focus);
         break;
     case S::driver_delete_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font,
