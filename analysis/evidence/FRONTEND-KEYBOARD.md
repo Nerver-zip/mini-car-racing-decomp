@@ -106,9 +106,9 @@ Inferred: key repeat acts like further presses (from the untested repeat bit;
 
 Not implemented or unverified:
 
-- Garage traversal order (native keeps its own list), network panels and
-  session screens: their keys were not examined; native keeps its earlier
-  Escape there. The race boxes are covered in
+- Network panels and session screens: their keys were not examined; native
+  keeps its earlier Escape there. The garage order and its silent keys are in
+  [local edges](FRONTEND-LOCAL-EDGES.md#garage-keyboard-order-observed). The race boxes are covered in
   [race boxes](FRONTEND-RACE-BOXES.md).
 - Pointer motion over a driver list: native leaves the focus where it was. A
   click gives the list the focus, as observed

@@ -589,7 +589,8 @@ load_main_menu_image(const std::filesystem::path& path) {
         if (state.funds_dialog_open) {
             add_rect("Ok", render::message_box_ok, A::dismiss_funds_dialog);
         } else {
-            // Template 0x74.
+            // Template 0x74. The keyboard order is the template order
+            // (observed): Ok, Buy, Sell, swaps, slots, tabs, list cells.
             const auto garage_action = [](A first, std::size_t index) {
                 return static_cast<A>(static_cast<int>(first) +
                                       static_cast<int>(index));
@@ -603,14 +604,24 @@ load_main_menu_image(const std::filesystem::path& path) {
                 {81, 169, GarageSlot::front2},
                 {81, 234, GarageSlot::front3},
                 {498, 170, GarageSlot::back},
-                {260, 273, GarageSlot::special},
-                {334, 273, GarageSlot::extra},
                 {171, 169, GarageSlot::motor},
                 {298, 73, GarageSlot::armor},
                 {152, 82, GarageSlot::tires},
                 {428, 82, GarageSlot::tires},
                 {428, 263, GarageSlot::tires},
-                {152, 263, GarageSlot::tires}}};
+                {152, 263, GarageSlot::tires},
+                {260, 273, GarageSlot::special},
+                {334, 273, GarageSlot::extra}}};
+            add("Ok", 571, 440, 57, 31, A::close_garage, K::special);
+            add("Buy", 10, 327, 57, 31, A::garage_begin_buy, K::special_small);
+            add("Sell", 75, 327, 57, 31, A::garage_begin_sell,
+                K::special_small);
+            for (std::size_t i = 0U;
+                 i + 1U < frontend_vehicle_front_mounts.at(state.loadout.model);
+                 ++i) {
+                add("", 59, 153 + 64 * static_cast<int>(i), 18, 22,
+                    garage_action(A::garage_swap_1, i), K::hidden);
+            }
             for (const auto& part : parts) {
                 if (!garage_has_slot(state.loadout.model, part.slot)) continue;
                 add("", part.x, part.y, 64, 48,
@@ -618,23 +629,13 @@ load_main_menu_image(const std::filesystem::path& path) {
                                   static_cast<std::size_t>(part.slot)),
                     K::hidden);
             }
-            for (std::size_t i = 0U;
-                 i + 1U < frontend_vehicle_front_mounts.at(state.loadout.model);
-                 ++i) {
-                add("", 59, 153 + 64 * static_cast<int>(i), 18, 22,
-                    garage_action(A::garage_swap_1, i), K::hidden);
-            }
+            add("Weapons", 293, 347, 111, 22, A::garage_weapons, K::tab);
+            add("Defense", 405, 347, 111, 22, A::garage_defense, K::tab);
+            add("Special", 517, 347, 111, 22, A::garage_special, K::tab);
             for (std::size_t i = 0U; i < garage_list_cells; ++i) {
                 add("", 22 + 66 * static_cast<int>(i), 378, 64, 48,
                     garage_action(A::garage_list_cell_1, i), K::hidden);
             }
-            add("Buy", 10, 327, 57, 31, A::garage_begin_buy, K::special_small);
-            add("Sell", 75, 327, 57, 31, A::garage_begin_sell,
-                K::special_small);
-            add("Weapons", 293, 347, 111, 22, A::garage_weapons, K::tab);
-            add("Defense", 405, 347, 111, 22, A::garage_defense, K::tab);
-            add("Special", 517, 347, 111, 22, A::garage_special, K::tab);
-            add("Ok", 571, 440, 57, 31, A::close_garage, K::special);
         }
     } else if (state.screen == S::unsupported_mode_notice) {
         add_rect("Ok", render::message_box_ok,
@@ -1554,6 +1555,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     const auto focus_sound = load_frontend_sound(dat_path, 192U);
     const auto slide_sound = load_frontend_sound(dat_path, 193U);
     const auto volume_sound = load_frontend_sound(dat_path, 194U);
+    const auto sale_sound = load_frontend_sound(dat_path, 195U);
     const auto intro_media = load_dat_resource(dat_path, 358U,
                                                128U * 1024U * 1024U);
     const auto parsed_intro = formats::parse_msd_container(intro_media);
@@ -1693,6 +1695,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             if (const char* log = std::getenv("MCR_FRONTEND_SOUND_LOG")) {
                 const int id = &clip == &focus_sound   ? 192
                                : &clip == &slide_sound ? 193
+                               : &clip == &sale_sound  ? 195
                                                        : 194;
                 std::ofstream(log, std::ios::app) << id << '\n';
             }
@@ -1735,6 +1738,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 control.action == FrontendAction::garage_swap_2)
                 garage_animation.swap_front(
                     control.action == FrontendAction::garage_swap_2 ? 1U : 0U);
+            const bool in_garage =
+                state.screen == FrontendScreen::championship_garage;
+            const auto credits_before = state.championship_credits;
             FrontendTransitionResult transition;
             if (control.selection_action) {
                 transition = apply_frontend_action(state,
@@ -1761,6 +1767,12 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         break;
                     }
                 }
+            }
+            if (in_garage) {
+                const auto id = frontend_garage_sound(
+                    credits_before, state.championship_credits);
+                if (id == 194U) play_sound(volume_sound);
+                if (id == 195U) play_sound(sale_sound);
             }
             if (transition.status == FrontendTransitionStatus::transitioned &&
                 frontend_panel_slides_in(control.selection_action.value_or(

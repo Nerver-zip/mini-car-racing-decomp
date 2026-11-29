@@ -5,7 +5,7 @@
   "startup": "skip intro with Escape",
   "expected_final_state": "main_menu",
   "expected_sound_events": "one focus per key outside boxes and combo lists; slide for each panel opened",
-  "expected_sounds": [193, 192, 192, 192, 192, 192, 193, 192, 192, 192, 192, 192, 192, 193, 192, 192, 192, 192, 192, 192, 192, 192, 193, 192, 192, 192, 192, 192, 192, 192, 192, 192, 193, 192, 192, 192, 192, 192, 192, 192, 193, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192],
+  "expected_sounds": [193, 192, 192, 192, 192, 192, 193, 192, 192, 192, 192, 192, 192, 193, 192, 192, 192, 192, 192, 192, 192, 192, 193, 192, 192, 192, 192, 192, 192, 192, 192, 192, 193, 192, 192, 192, 192, 192, 192, 192, 193, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 193],
   "cleanup": "terminate native process and private Xvfb session",
   "steps": [
     {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "main_quit_focused"},

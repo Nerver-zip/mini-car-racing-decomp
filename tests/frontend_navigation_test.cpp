@@ -764,7 +764,20 @@ void test_menu_sound_rules() {
                FrontendScreen::about) ||
         !mcr::app::frontend_screen_is_silent(
             FrontendScreen::exit_confirmation) ||
-        mcr::app::frontend_screen_is_silent(FrontendScreen::main_menu)) {
+        mcr::app::frontend_screen_is_silent(FrontendScreen::main_menu) ||
+        !mcr::app::frontend_screen_is_silent(
+            FrontendScreen::championship_garage) ||
+        mcr::app::frontend_screen_is_silent(
+            FrontendScreen::championship_menu) ||
+        !slides(FrontendAction::open_championship_options,
+                FrontendScreen::championship_menu,
+                FrontendScreen::championship_options_menu) ||
+        !slides(FrontendAction::confirm_prompt_yes,
+                FrontendScreen::exit_confirmation,
+                FrontendScreen::main_menu) ||
+        mcr::app::frontend_garage_sound(1700, 950) != 194U ||
+        mcr::app::frontend_garage_sound(950, 1325) != 195U ||
+        mcr::app::frontend_garage_sound(950, 950) != 0U) {
         ++g_failures;
         std::cerr << "menu sound rules\n";
     }

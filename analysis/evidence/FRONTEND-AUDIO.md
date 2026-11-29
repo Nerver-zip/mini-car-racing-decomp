@@ -172,10 +172,10 @@ control, its 192 preceded the click and is counted as motion, not as the click.
 | Controls `0xCF` | pointer onto `Default` | 192 | observed |
 | Delete box `0xD1` | pointer onto Yes / No; click Yes / No | none | observed |
 | Exit box `0xD1` (`Really exit game?`) | appears from setup, vehicle or course `Cancel`; pointer onto No; click No | none | observed |
-| Exit box `0xD1` | click Yes | none | static, unverified |
+| Exit box `0xD1` | click Yes (main menu appears) | 193 | observed (local edges) |
 | `0xD1` boxes | keys | none | static (`0x403080`), unverified |
 | TCP/IP `0x6B`, sessions `0x80` | open | 193 | static |
-| Garage `0x74` widgets | buy/sell actions (`0x449755`, `0x44b2f1`..`0x44b8d6`) | 194 / 195 | static, unverified |
+| Garage `0x74`, game menu `0xC3` | see [local edges](FRONTEND-LOCAL-EDGES.md#garage-and-game-menu-sounds) | 194 buy, 195 sale | observed and static |
 
 No Quit Game box was seen on the main menu: `Quit` and Escape ended the process
 directly. The only exit confirmation seen came from the single-player screens.
@@ -253,7 +253,8 @@ The native frontend has no menu music. It follows the per-interaction rules
 above through `frontend_panel_slides_in`, `frontend_pointer_focus_sounds` and
 `frontend_screen_is_silent`: ID 193 when a panel opens, ID 192 on a pointer
 move to a control that is not focused and on key presses, ID 194 on releasing
-the volume slider, nothing on Yes/No boxes or on closing a panel.
+the volume slider or buying in the garage, 195 on a garage sale, nothing in the
+garage on hover or keys, nothing on Yes/No boxes or on closing a panel.
 `SdlAudioBackend::suspend`/`resume` freeze race voices while the native pause
 box is open; the finish box leaves them running. Gains follow the volume law
 below (`include/mcr/audio/original_volume.hpp`).
@@ -395,8 +396,8 @@ each run.
 ## Not established
 
 - Behaviour on a real DirectSound device, and mixing of overlapping voices.
-- Audio of DAT 359 and of the 196/197 screens; multiplayer, championship and
-  garage screens; the multiplayer pause template 101.
+- Audio of DAT 359 and of the 196/197 screens; multiplayer, championship
+  screens; the multiplayer pause template 101.
 - Runtime clicks on `Start again`, `Ok` and `Yes`.
 - Which resource sounds behind the finish box, and whether it would stop by
   itself in a longer wait.

@@ -1389,6 +1389,63 @@
     "vehicle_selector key_escape[box=funds] -> vehicle_selector:ignored",
     "championship_car_selector key_escape[box=funds] -> championship_car_selector:ignored"
    ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Options: `Excellent` then `Good` selected Good",
+   "edges": [
+    "options options_good -> options:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Split-screen Championship Options: `Easy`, `Hard`, `Medium` move the mark",
+   "edges": [
+    "championship_options select_championship_easy[game=split_championship] -> championship_options:selection_updated",
+    "championship_options select_championship_medium[game=split_championship] -> championship_options:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "| Game-menu Options | volume slider click | 194 |",
+   "edges": [
+    "championship_options_menu drag_slider_volume -> championship_options_menu:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Multiplayer: network combo `TCP/IP`, then `No network`",
+   "edges": [
+    "multiplayer_entry select_no_network -> multiplayer_entry:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Escape does nothing and is silent",
+   "edges": [
+    "multiplayer_entry key_escape[box=error] -> multiplayer_entry:ignored"
+   ]
+  },
+  {
+   "status": "static",
+   "evidence": "localedges",
+   "quote": "A Sell-mode list click that cannot be paid: **static**",
+   "edges": [
+    "championship_garage garage_list_cell[transaction=sell] -> championship_garage:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "raceboxes",
+   "quote": "| `Escape`, `Space` | nothing | nothing |",
+   "edges": [
+    "time_trial_pause key_escape -> time_trial_pause:not_modelled"
+   ]
   }
  ],
  "missing": [
@@ -1417,8 +1474,8 @@
   {"id": "O02", "edge": "Intro: natural end -> Main or first-driver prompt", "native_source": ["src/app/native_frontend.cpp:1433", "src/app/native_frontend.cpp:2052"], "original": "observed", "evidence": "graph", "quote": "GermanIntroExistingProfile --> GermanMainMenu: left-click skip or no input; Main visible by 195s", "check": "mcr_frontend_intro_check.py --natural"},
   {"id": "O03", "edge": "Intro or any screen: window close -> exit", "native_source": ["src/app/native_frontend.cpp:1359", "src/app/native_frontend.cpp:2144"], "original": "unobserved"},
   {"id": "O04", "edge": "Startup with a profile without drivers -> first-driver prompt; unreadable profile is copied aside", "native_source": ["src/app/native_frontend.cpp:1557"], "original": "observed", "evidence": "network", "quote": "The prefix started empty, so the only driver is the default `Player`."},
-  {"id": "O05", "edge": "Pointer hit areas: click on a control rectangle -> action (mirrored by the dumper for scripts)", "native_source": ["src/app/native_frontend.cpp:2385"], "original": "unobserved", "check": "scenario scripts"},
-  {"id": "O06", "edge": "Pointer motion moves focus; list rows do not take it", "native_source": ["src/app/native_frontend.cpp:2307"], "original": "unobserved"},
+  {"id": "O05", "edge": "Pointer hit areas: click on a control rectangle -> action (mirrored by the dumper for scripts)", "native_source": ["src/app/native_frontend.cpp:2385"], "original": "observed", "evidence": "localedges", "quote": "slot, tab, `Buy`, `Sell`, `Ok` clicks", "check": "scenario scripts"},
+  {"id": "O06", "edge": "Pointer motion moves focus; list rows do not take it", "native_source": ["src/app/native_frontend.cpp:2307"], "original": "observed", "evidence": "audio", "quote": "| Drivers `0x69` | pointer onto list; another row; off and back | 192; none; none | observed |"},
   {"id": "O07", "edge": "Keyboard focus movement (Up/Down/Left/Right/Tab, no wrap)", "native_source": ["src/app/native_frontend.cpp:2166"], "original": "observed", "evidence": "keyboard", "quote": "Up/Down/Left/Right/Tab/Shift+Tab, no wrap at either end", "check": "test_keyboard_rules (portable helper), frontend-keyboard"},
   {"id": "O08", "edge": "Enter activates the focused control on release", "native_source": ["src/app/native_frontend.cpp:2275"], "original": "observed", "evidence": "keyboard", "quote": "Enter on release was timed", "check": "frontend-keyboard"},
   {"id": "O09", "edge": "Focus restored when a child panel closes; initial focus per screen", "native_source": ["src/app/native_frontend.cpp:639"], "original": "observed", "evidence": "keyboard", "quote": "focus kept after About, Options, Drivers, Multiplayer", "check": "test_keyboard_rules"},
@@ -1432,7 +1489,7 @@
   {"id": "O17", "edge": "Time Trial Escape -> pause box inside the race viewer", "native_source": ["src/app/native_race_viewer.cpp:4624"], "original": "observed", "evidence": "graph", "quote": "TimeTrialRace --> TimeTrialPause: Esc scan code delivered by Win32 SendInput (English route observed)", "check": "time-trial scenarios (screen captures only)"},
   {"id": "O18", "edge": "Pause box Start again / Cancel race / Ok inside the race viewer", "native_source": ["src/app/native_race_viewer.cpp:4630"], "original": "observed", "evidence": "graph", "quote": "TimeTrialPause --> CourseSelector: Cancel race (English route observed; transition interval unsampled)", "check": "time-trial scenarios (screen captures only)"},
   {"id": "O19", "edge": "Finish -> Race again? box; Yes restarts, No -> course selector", "native_source": ["src/app/native_race_viewer.cpp:4665", "src/app/native_frontend.cpp:2500"], "original": "observed", "evidence": "finish", "quote": "| `20261127T152224Z-1203294` | click `Yes` at 228 s | A new countdown starts", "check": "frontend-time-trial-finish"},
-  {"id": "O20", "edge": "Race return codes: cancel, finish, or window close -> frontend screen or exit", "native_source": ["src/app/native_frontend.cpp:2495"], "original": "unobserved"},
+  {"id": "O20", "edge": "Race return codes: cancel, finish, or window close -> frontend screen or exit", "native_source": ["src/app/native_frontend.cpp:2495"], "original": "observed", "evidence": "audio", "quote": "Clicking `No` queued nothing and played no activation sound"},
   {"id": "O21", "edge": "Escape or other keys inside race pause and finish boxes", "native_source": ["src/app/native_race_viewer.cpp:705"], "original": "observed", "evidence": "raceboxes", "quote": "| `Escape`, `Space` | nothing | nothing |", "check": "test_race_box_input, frontend-race-box-input"},
   {"id": "O22", "edge": "Diagnostic variables open post-race screens and network panels", "native_source": ["src/app/native_frontend.cpp:823", "src/app/native_frontend.cpp:882"], "original": "unobserved", "check": "frontend-postrace-*, frontend-network-panel-*"}
  ],

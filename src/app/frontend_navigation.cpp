@@ -1644,7 +1644,13 @@ FrontendTransitionResult apply_frontend_action(
 bool frontend_panel_slides_in(FrontendAction action, FrontendScreen from,
                               FrontendScreen to) noexcept {
     if (from == to) return false;
+    // Leaving a game creates the main menu again, which slides in.
+    if (action == FrontendAction::confirm_prompt_yes)
+        return from == FrontendScreen::exit_confirmation &&
+               to == FrontendScreen::main_menu;
     switch (action) {
+    case FrontendAction::open_championship_options:
+        return to == FrontendScreen::championship_options_menu;
     case FrontendAction::open_single_player:
     case FrontendAction::open_multiplayer:
     case FrontendAction::open_drivers:
@@ -1675,10 +1681,17 @@ bool frontend_panel_slides_in(FrontendAction action, FrontendScreen from,
 
 bool frontend_screen_is_silent(FrontendScreen screen) noexcept {
     // The binding box uses the same 0xD1 template; its silence is inferred.
-    return screen == FrontendScreen::exit_confirmation ||
+    return screen == FrontendScreen::championship_garage ||
+           screen == FrontendScreen::exit_confirmation ||
            screen == FrontendScreen::savegame_lost_confirmation ||
            screen == FrontendScreen::driver_delete_confirmation ||
            screen == FrontendScreen::binding_cancel_confirmation;
+}
+
+std::uint16_t frontend_garage_sound(std::int32_t credits_before,
+                                    std::int32_t credits_after) noexcept {
+    if (credits_after < credits_before) return 194U;
+    return credits_after > credits_before ? 195U : 0U;
 }
 
 bool frontend_can_load_championship(

@@ -528,7 +528,11 @@ struct FrontendTransitionResult {
 [[nodiscard]] bool frontend_panel_slides_in(FrontendAction action,
                                             FrontendScreen from,
                                             FrontendScreen to) noexcept;
-// The Yes/No boxes request no sounds at all.
+// ID for a garage action that changed the money: 194 for a purchase, 195 for a
+// sale, 0 for none (observed). Swaps and refused actions leave it unchanged.
+[[nodiscard]] std::uint16_t frontend_garage_sound(
+    std::int32_t credits_before, std::int32_t credits_after) noexcept;
+// The Yes/No boxes and the garage request no hover or key sounds.
 [[nodiscard]] bool frontend_screen_is_silent(FrontendScreen screen) noexcept;
 
 // Driver record of local player `player` (0..3), or frontend_no_player.

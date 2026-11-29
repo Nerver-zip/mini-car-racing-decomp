@@ -124,3 +124,69 @@ Still different:
 
 - A save native cannot decode keeps Load dimmed and preselects New
   Championship; the original offers and preselects Load (native choice).
+
+## Garage keys, menu sounds and remaining local edges
+
+Run L3 `20261129T215134Z-511239`: same executable and runner, QA shim sound
+trace on a private null sink, one driver, Medium difficulty, first car
+bought for 9800 of 11500. Captures `sNNNN.png`; the profile and registry files
+were restored and hash-checked. Sound IDs are queue requests, not recordings.
+
+### Garage keyboard order (observed)
+
+From the initial focus `Ok`: `Tab` goes to `Buy`, `Sell`, front slot, back
+slot, motor, armor, the four tire boxes in template order, extra slot,
+`Weapons`, `Defense`, `Special`, then all nine list cells, and stops
+(`s0025`..`s0054`; 21 `Up` and 2 `Down` in `s0055`..`s0077` retrace it).
+Focus on empty or dim boxes draws nothing; it was inferred from the step count
+between visible neighbours, which agrees in both directions. This car has one
+front mount (no swap button) and no special slot. Template `0x74` places `Ok`,
+`Buy`, `Sell`, both swaps, three front, back, motor, armor, four tires,
+special, extra, tabs and list cells in that order (**static**).
+
+### Garage and game-menu sounds
+
+| Screen | Input | IDs (observed) |
+| --- | --- | --- |
+| Game menu | open | none |
+| Game menu | pointer onto another button; `Right` | 192 |
+| Game menu | `Options` | 193 |
+| Game-menu Options | volume slider click | 194 |
+| Game menu | `Upgrade`, `Quit` | none beyond the pointer's 192 |
+| Exit box | `Yes` (main menu appears) | 193 |
+| Garage | open; pointer motion; `Tab`, `Up`, `Down`; slot, tab, `Buy`, `Sell`, `Ok` clicks | none |
+| Garage | `Not enough money!` appears and its `Ok` | none |
+| Garage | list purchase (also from Sell mode) | 194 |
+| Garage | sale of a front weapon | 195 |
+| Garage | Sell click on an empty or stock box | none |
+
+**Static**: the functions at `0x449580`..`0x449766` queue `0xC2` (194) only on a
+completed list purchase; the slot handlers at `0x44ad60`..`0x44b8d6` queue 194
+after an upgrade and `0xC3` (195) after a sale; the refusal path `0x44a4a0` and
+the swap buttons have no queue call among these. Slot upgrades were not
+exercised.
+
+### Other edges (observed unless marked)
+
+- Options: `Excellent` then `Good` selected Good (`s0002`, `s0003`).
+- Split-screen Championship Options: `Easy`, `Hard`, `Medium` move the mark
+  (`s0124`..`s0126`).
+- Multiplayer: network combo `TCP/IP`, then `No network` (`s0113`..`s0115`).
+- `You cannot select a driver twice!`: Escape does nothing and is silent
+  (`s0132`, `s0133`).
+- A Sell-mode list click that cannot be paid: **static**, it leaves Sell mode
+  and reaches the same refusal `0x449671` as in Buy mode.
+
+### Native
+
+Native frames after one and two `Tab` presses equal `s0025`, `s0026` in the
+`Buy`, `Sell` and `Ok` rectangles (0 differing pixels), and
+`frontend-garage-sounds` requests the listed IDs for these inputs.
+
+Changed: the garage keyboard order; no hover or key sounds in the garage;
+194 on a purchase and 195 on a sale; 193 for game-menu `Options` and when
+`Yes` returns to the main menu. Still different: native sounds keys on the
+duplicate-driver box. Local edges left unobserved: window close (`O03`); the
+unsupported-notice rows and diagnostic `O22` are native-only screens with no
+original counterpart (**inferred**). Also not observed: slot-upgrade sounds, swap
+and special-slot keys, and the car selector's money box keys.
