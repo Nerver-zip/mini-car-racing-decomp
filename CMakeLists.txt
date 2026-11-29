@@ -689,6 +689,11 @@ if(MCR_BUILD_TESTS)
         course-candidate-local-asset original-differential-local-asset
         destruction-mesh-local-exe bm15-fire-local-dat
         PROPERTIES SKIP_RETURN_CODE 77)
+      # Decoding all 3,650 intro frames takes about a minute and exercises the
+      # same mcr_core code in every preset; the core preset leaves it to dev.
+      if(MCR_SKIP_FULL_INTRO_DECODE)
+        set_tests_properties(msd-local-asset PROPERTIES DISABLED TRUE)
+      endif()
 
       if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)
         add_test(NAME mcr06-canonical-appearance-validation

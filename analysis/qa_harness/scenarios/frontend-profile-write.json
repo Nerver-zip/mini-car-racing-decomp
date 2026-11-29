@@ -16,6 +16,7 @@
   ],
   "cleanup": "terminate native process and private Xvfb session",
   "env": {
+    "MCR_QA_RACE_BOX_LOG": "1",
     "MCR_FRONTEND_PREVIEW_PHASE": "52"
   },
   "input_spans_from": "analysis/qa_harness/scenarios/lap_c0_finish_full.json",
@@ -99,7 +100,7 @@
     {"action": "click", "x": 530, "y": 373, "expect": "vehicle_selector", "capture": "vehicle3", "expect_vehicle": 2},
     {"action": "click", "x": 440, "y": 431, "expect": "course_selector", "capture": "course1"},
     {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "race", "screen_capture": true, "sleep": 3},
-    {"action": "wait", "expect": "time_trial_race", "capture": "finish_dialog", "screen_capture": true, "sleep": 45},
+    {"action": "wait", "expect": "time_trial_race", "capture": "finish_dialog", "screen_capture": true, "await_race_box": 1, "sleep": 1},
     {"action": "click", "x": 406, "y": 298, "expect": "course_selector", "capture": "course_after_finish", "expect_course": 0},
     {"action": "click", "x": 590, "y": 449, "expect": "exit_confirmation", "capture": "exit1"},
     {"action": "click", "x": 230, "y": 299, "expect": "main_menu", "capture": "main4"},

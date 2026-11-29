@@ -44,6 +44,19 @@ def wait_state(path, step, previous_lines, process, timeout=10):
     raise RuntimeError("native frontend did not reach checkpoint " + expected)
 
 
+def wait_race_box(path, number, process, timeout=180):
+    """Wait until the run's number-th race box (from 1) is on screen."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError("native frontend exited before a race box")
+        opened = path.read_text(errors="replace").splitlines().count("race_box_open")
+        if opened >= number:
+            return
+        time.sleep(0.1)
+    raise RuntimeError(f"race box {number} did not open")
+
+
 def sha256(path):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -198,6 +211,10 @@ def main():
                                          f"--{step['action']}-only", environment=env)
                     elif step["action"] != "wait":
                         raise RuntimeError("unsupported scenario action: " + step["action"])
+                    if "await_race_box" in step:
+                        # Needs MCR_QA_RACE_BOX_LOG.
+                        wait_race_box(out / "process.log", step["await_race_box"],
+                                      process)
                     time.sleep(step.get("sleep", 0))
                     if step.get("screen_capture"):
                         # Race frames have no state log; the screen is not

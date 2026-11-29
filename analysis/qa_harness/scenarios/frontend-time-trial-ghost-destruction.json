@@ -4,6 +4,7 @@
   "initial_profile": "native default Player",
   "startup": "skip intro with Escape",
   "env": {
+    "MCR_QA_RACE_BOX_LOG": "1",
     "MCR_FRONTEND_PREVIEW_PHASE": "52",
     "MCR_QA_INPUT_RACES": "1",
     "MCR_QA_RACE_CAPTURE_TICKS": "2:30,2:60,2:90,2:450,2:480,2:510,2:570"
@@ -83,7 +84,8 @@
       "expect": "time_trial_race",
       "capture": "finish_dialog",
       "screen_capture": true,
-      "sleep": 100
+      "await_race_box": 1,
+      "sleep": 1
     },
     {
       "action": "click",

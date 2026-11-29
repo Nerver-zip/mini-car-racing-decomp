@@ -756,6 +756,8 @@ void present_race_canvas(render::NativeRenderer& renderer,
     // Input pressed before the dialog opened must not activate a button.
     SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_MOUSE_WHEEL);
     present();
+    // Input sent from here on reaches the box.
+    if (log) std::cout << "race_box_open" << std::endl;
     while (true) {
         SDL_Event event;
         if (!SDL_WaitEventTimeout(&event, static_cast<Sint32>(

@@ -37,6 +37,7 @@
   ],
   "cleanup": "terminate native process and private Xvfb session",
   "env": {
+    "MCR_QA_RACE_BOX_LOG": "1",
     "MCR_FRONTEND_PREVIEW_PHASE": "52",
     "MCR_QA_RACE_CAPTURE_TICKS": "1:30,1:480"
   },
@@ -62,7 +63,7 @@
     {"action": "click", "x": 319, "y": 261, "expect": "course_selector", "capture": "c5_first_back", "expect_course": 5, "expect_vehicle": 2, "collect_race_frames": "c5_first"},
     {"action": "click", "x": 410, "y": 239, "expect": "course_selector", "capture": "to0", "expect_course": 0},
     {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "c0_finish_race", "screen_capture": true, "sleep": 6},
-    {"action": "wait", "expect": "time_trial_race", "capture": "finish_dialog", "screen_capture": true, "sleep": 42},
+    {"action": "wait", "expect": "time_trial_race", "capture": "finish_dialog", "screen_capture": true, "await_race_box": 4, "sleep": 1},
     {"action": "click", "x": 406, "y": 298, "expect": "course_selector", "capture": "c0_finish_back", "expect_course": 0, "collect_race_frames": "c0_finish"},
     {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "to5b", "expect_course": 5},
     {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "c5_second_race", "screen_capture": true, "sleep": 6},
