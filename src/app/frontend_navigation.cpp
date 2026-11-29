@@ -1749,6 +1749,43 @@ int frontend_step_focus(std::span<const std::uint8_t> focusable, int focused,
     return focused;
 }
 
+void FrontendRaceBox::key_down(FrontendKey key) noexcept {
+    if (key == FrontendKey::enter) {
+        pressed = focused;
+        return;
+    }
+    focused = std::clamp(focused + frontend_focus_direction(key), 0,
+                         std::max(0, count - 1));
+}
+
+std::optional<int> FrontendRaceBox::enter_released() const noexcept {
+    if (pressed < 0 || pressed != focused) return std::nullopt;
+    return pressed;
+}
+
+void FrontendRaceBox::pointer_moved(int hit) noexcept {
+    if (captured >= 0) {
+        pressed = hit == captured ? captured : -1;
+    } else if (hit >= 0) {
+        focused = hit;
+    }
+}
+
+void FrontendRaceBox::button_down(int hit) noexcept {
+    if (hit >= 0) focused = pressed = captured = hit;
+}
+
+std::optional<int> FrontendRaceBox::button_up(int hit) noexcept {
+    std::optional<int> activated;
+    if (pressed >= 0 && hit == pressed) activated = pressed;
+    pressed = captured = -1;
+    return activated;
+}
+
+int FrontendRaceBox::pressed_look() const noexcept {
+    return captured >= 0 && pressed == captured ? captured : -1;
+}
+
 std::optional<FrontendAction> frontend_escape_action(
     const FrontendNavigationState& state) noexcept {
     using S = FrontendScreen;

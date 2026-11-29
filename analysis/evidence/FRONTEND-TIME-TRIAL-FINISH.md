@@ -101,6 +101,7 @@ original, does not cover audio, and finishes only course 0.
 
 ## Not established
 
-Dialog sounds, behaviour of Escape and Enter inside these boxes, record
+Dialog sounds (see [audio](FRONTEND-AUDIO.md); input inside the box is in
+[race boxes](FRONTEND-RACE-BOXES.md)), record
 persistence across restarts, the original pointer in native captures, and the
 `[coord+0x16d8] == 1` mode that uses the longer run-out.

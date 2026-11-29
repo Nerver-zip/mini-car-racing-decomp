@@ -53,7 +53,8 @@ Dialog window procedure, read with `objdump -d -M intel` (RVAs):
 
 ## Unverified or not implemented
 
-- Release activation outside the main menu rests on the shared static handler.
+- Release activation outside the main menu and the
+  [race boxes](FRONTEND-RACE-BOXES.md) rests on the shared static handler.
 - Pressed art: radios inferred from the shared button art; arrows, special
   buttons, tabs (the dialog specification names DAT 121) and message-box
   buttons draw no pressed state natively.

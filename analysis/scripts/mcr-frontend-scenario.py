@@ -122,7 +122,8 @@ def main():
                         "MCR_FRONTEND_POINTER_FRAME", "MCR_FRONTEND_VEHICLE_ANGLES",
                         "MCR_FRONTEND_GARAGE_FRAMES", "MCR_FRONTEND_POST_RACE",
                         "MCR_FRONTEND_NETWORK_PANEL", "MCR_QA_RACE_CAPTURE_TICKS",
-                        "MCR_QA_INPUT_RACES"):
+                        "MCR_QA_INPUT_RACES", "MCR_QA_RACE_PAUSE_TICKS",
+                        "MCR_QA_RACE_BOX_LOG"):
             raise RuntimeError("unsupported scenario environment: " + name)
         env[name] = value
     spans_source = scenario.get("input_spans_from")
@@ -261,6 +262,13 @@ def main():
                     saved[0x290 + 4 * course:][:4], "little", signed=True) > 0]
                 if found != scenario["expected_record_courses"]:
                     raise RuntimeError(f"saved course records differ: {found}")
+            if "expected_race_box_log" in scenario:
+                # Needs MCR_QA_RACE_BOX_LOG; race screens have no state log.
+                found = [line for line in
+                         (out / "process.log").read_text(errors="replace").splitlines()
+                         if line.startswith("race_box ")]
+                if found != scenario["expected_race_box_log"]:
+                    raise RuntimeError(f"race box states differ: {found}")
             collected = [step["collect_race_frames"] for step in scenario["steps"]
                          if "collect_race_frames" in step]
             for entry in filter(None, env.get("MCR_QA_RACE_CAPTURE_TICKS", "").split(",")):

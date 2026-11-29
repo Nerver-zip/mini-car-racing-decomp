@@ -1,3 +1,4 @@
+#include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/course_viewer_navigation.hpp"
 #include "mcr/app/native_race_viewer.hpp"
 #include "mcr/app/native_drive_loop.hpp"
@@ -604,9 +605,10 @@ struct FrontendWidgetPixels {
     std::vector<std::uint16_t> button;
     std::vector<std::uint16_t> button_focused;
     std::vector<std::uint16_t> list_frame;
+    std::vector<std::uint16_t> button_pressed;
 
     [[nodiscard]] render::FrontendWidgetArt art() const noexcept {
-        return {button, button_focused, list_frame};
+        return {button, button_focused, list_frame, button_pressed};
     }
 };
 
@@ -627,7 +629,8 @@ struct FrontendWidgetPixels {
     return {std::move(*pointer),
             load(111U, render::frontend_button_art_pixels),
             load(113U, render::frontend_button_art_pixels),
-            load(114U, render::frontend_list_frame_pixels)};
+            load(114U, render::frontend_list_frame_pixels),
+            load(112U, render::frontend_button_art_pixels)};
 }
 
 // Copy the current race back buffer into a 640x480 RGB565 canvas, sampling the
@@ -683,19 +686,45 @@ void present_race_canvas(render::NativeRenderer& renderer,
     renderer.present();
 }
 
+[[nodiscard]] app::FrontendKey race_box_key(SDL_Keycode key) noexcept {
+    switch (key) {
+    case SDLK_UP: return app::FrontendKey::up;
+    case SDLK_DOWN: return app::FrontendKey::down;
+    case SDLK_LEFT: return app::FrontendKey::left;
+    case SDLK_RIGHT: return app::FrontendKey::right;
+    case SDLK_TAB: return app::FrontendKey::tab;
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER: return app::FrontendKey::enter;
+    default: return app::FrontendKey::other;
+    }
+}
+
 // Run a modal dialog over the frozen race frame. `focused` starts on the
-// original's initial button, follows the pointer and arrow keys, and is
-// returned on activation. Returns nullopt when the window is closed.
+// original's initial button; app::FrontendRaceBox holds the input rules.
+// Returns the activated button, or nullopt when the window is closed.
 [[nodiscard]] std::optional<int> run_race_dialog(
     render::NativeRenderer& renderer, std::span<const render::FrontendRect> buttons,
     int focused, const render::FrontendCanvas& background,
-    const std::function<void(render::FrontendCanvas&, int)>& draw,
+    const std::function<void(render::FrontendCanvas&, int, int)>& draw,
     const render::FrontendPointer& pointer) {
     (void)SDL_HideCursor();
     std::optional<std::pair<int, int>> mouse;
+    app::FrontendRaceBox box{static_cast<int>(buttons.size()), focused};
+    // QA only: one line per state change, for the scripted scenario.
+    const bool log = std::getenv("MCR_QA_RACE_BOX_LOG") != nullptr;
+    std::pair<int, int> logged{-2, -2};
+    const auto log_state = [&] {
+        const std::pair state{box.focused, box.pressed_look()};
+        if (log && state != logged) {
+            std::cout << "race_box focused=" << state.first
+                      << " pressed=" << state.second << std::endl;
+        }
+        logged = state;
+    };
     const auto present = [&] {
         render::FrontendCanvas canvas = background;
-        draw(canvas, focused);
+        log_state();
+        draw(canvas, box.focused, box.pressed_look());
         if (mouse)
             render::draw_frontend_pointer(
                 canvas, pointer, mouse->first, mouse->second,
@@ -724,7 +753,6 @@ void present_race_canvas(render::NativeRenderer& renderer,
         }
         return -1;
     };
-    const int count = static_cast<int>(buttons.size());
     // Input pressed before the dialog opened must not activate a button.
     SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_MOUSE_WHEEL);
     present();
@@ -738,34 +766,39 @@ void present_race_canvas(render::NativeRenderer& renderer,
         // Drain the queue and redraw once: a present waits for the display,
         // so one per motion event falls ever further behind the mouse.
         bool redraw = false;
+        std::optional<int> activated;
         do {
             if (event.type == SDL_EVENT_QUIT) return std::nullopt;
             if (event.type == SDL_EVENT_WINDOW_EXPOSED ||
                 event.type == SDL_EVENT_WINDOW_RESIZED) {
                 redraw = true;
-            } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-                const auto key = event.key.key;
-                if (key == SDLK_UP || key == SDLK_LEFT) {
-                    focused = (focused + count - 1) % count;
-                    redraw = true;
-                } else if (key == SDLK_DOWN || key == SDLK_RIGHT ||
-                           key == SDLK_TAB) {
-                    focused = (focused + 1) % count;
-                    redraw = true;
-                } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER ||
-                           key == SDLK_SPACE) {
-                    return focused;
-                }
+            } else if (event.type == SDL_EVENT_KEY_DOWN) {
+                box.key_down(race_box_key(event.key.key));
+                redraw = true;
+            } else if (event.type == SDL_EVENT_KEY_UP &&
+                       race_box_key(event.key.key) ==
+                           app::FrontendKey::enter) {
+                activated = box.enter_released();
             } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
-                const int hit = hit_test(event.motion.x, event.motion.y);
-                if (hit >= 0) focused = hit;
+                box.pointer_moved(hit_test(event.motion.x, event.motion.y));
                 redraw = true;
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                        event.button.button == SDL_BUTTON_LEFT) {
-                const int hit = hit_test(event.button.x, event.button.y);
-                if (hit >= 0) return hit;
+                box.button_down(hit_test(event.button.x, event.button.y));
+                redraw = true;
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
+                       event.button.button == SDL_BUTTON_LEFT) {
+                activated =
+                    box.button_up(hit_test(event.button.x, event.button.y));
+                redraw = true;
             }
-        } while (SDL_PollEvent(&event));
+            // Later events of the batch belong to the closed box.
+        } while (!activated && SDL_PollEvent(&event));
+        if (activated) {
+            if (log) std::cout << "race_box activated=" << *activated
+                               << std::endl;
+            return activated;
+        }
         if (redraw) present();
     }
 }
@@ -4597,10 +4630,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     const auto choice = run_race_dialog(
                         renderer, render::pause_box_buttons, 2,
                         capture_race_canvas(renderer),
-                        [&](render::FrontendCanvas& canvas, int focused) {
+                        [&](render::FrontendCanvas& canvas, int focused,
+                            int pressed) {
                             render::draw_pause_box(
                                 canvas, frontend_widgets->art(),
-                                *frontend_pause_font, focused);
+                                *frontend_pause_font, focused, pressed);
                         }, frontend_widgets->pointer);
                     if (sound_backend) sound_backend->resume();
                     if (!choice) return app::NativeDrivePauseChoice::window_closed;
@@ -4630,13 +4664,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     // The original opens this box with "No" focused.
                     const auto choice = run_race_dialog(
                         renderer, buttons, 1, frozen,
-                        [&](render::FrontendCanvas& canvas, int focused) {
+                        [&](render::FrontendCanvas& canvas, int focused,
+                            int pressed) {
                             render::draw_yes_no_box(
                                 canvas, frontend_widgets->art(),
                                 *frontend_pause_font,
                                 beaten ? "Best time! Race again?"
                                        : "Too slow! Race again?",
-                                focused);
+                                focused, pressed);
                         }, frontend_widgets->pointer);
                     // Independent of the stored record: only the runs of this
                     // stay compete, and only on "Race again".

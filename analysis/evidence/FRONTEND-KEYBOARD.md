@@ -106,13 +106,14 @@ Inferred: key repeat acts like further presses (from the untested repeat bit;
 
 Not implemented or unverified:
 
-- Garage traversal order (native keeps its own list), pause boxes, network
-  panels and session screens: their keys were not examined; native keeps its
-  earlier Escape there.
+- Garage traversal order (native keeps its own list), network panels and
+  session screens: their keys were not examined; native keeps its earlier
+  Escape there. The race boxes are covered in
+  [race boxes](FRONTEND-RACE-BOXES.md).
 - Pointer motion over a driver list: native leaves the focus where it was. A
   click gives the list the focus, as observed
   ([local edges](FRONTEND-LOCAL-EDGES.md#pixel-comparison)).
 - The pressed look of a button while Enter is held is not drawn.
 - Binding capture: a `Q` sent by `SendInput` was not taken while `Enter` was;
   the capture routine was not analysed.
-- Race and pause keys, the intro, modem and serial dialogs.
+- Keys while driving, the intro, modem and serial dialogs.

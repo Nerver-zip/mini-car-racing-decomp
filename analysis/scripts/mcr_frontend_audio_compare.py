@@ -9,6 +9,9 @@ Raw audio stays under the ignored analysis/raw/qa-harness/fa/.
     mcr_frontend_audio_compare.py original --volume 100
     xvfb-run -a mcr_frontend_audio_compare.py native --volume 100
     mcr_frontend_audio_compare.py analyze --volume 100 [--volume 50]
+
+With --race the three modes drive a Time Trial pause, resume, cancel and
+re-entry instead, and analyze prints the sounding stretches of both sides.
 """
 import argparse
 import contextlib
@@ -48,6 +51,68 @@ PLAN = [
     (68, "move", "hover-done-2", (92, 393)),
 ]
 RUN_SECONDS = 78
+
+# Time Trial pause, resume, cancel and re-entry with an idle car (FE-13).
+RACE_PLAN = [
+    (22, "click", "skip-intro", (320, 240)),
+    (27, "click", "single-player", (82, 110)),
+    (30, "click", "picker", (82, 110)),
+    (33, "click", "picker-ok", (82, 398)),
+    (36, "click", "time-trial", (530, 410)),
+    (39, "click", "setup-ok", (443, 449)),
+    (42, "click", "next-car", (530, 373)),
+    (44, "click", "next-car-2", (530, 373)),
+    (46, "click", "buy", (438, 432)),
+    (50, "click", "race", (443, 449)),
+    (64, "key", "pause", "Escape"),
+    (71, "click", "resume", (320, 295)),
+    (78, "key", "pause-2", "Escape"),
+    (85, "click", "cancel", (320, 261)),
+    (92, "click", "re-enter", (443, 449)),
+    (105, "key", "pause-3", "Escape"),
+    (112, "click", "cancel-2", (320, 261)),
+]
+RACE_RUN_SECONDS = 119  # the runner bounds inputs at 120 s
+
+
+def sounding_segments(capture, floor_db=-70.0, window=RATE // 20):
+    """[start, end, median dBFS] of the non-silent stretches of a capture."""
+    count = len(capture) // window
+    mono = capture[:count * window].reshape(count, window, 2)
+    level = 10 * np.log10(np.maximum((mono ** 2).mean(axis=(1, 2)), 1e-20))
+    segments, start = [], None
+    for index, value in enumerate(np.r_[level, floor_db - 1]):
+        if value > floor_db and start is None:
+            start = index
+        elif value <= floor_db and start is not None:
+            segments.append([round(start * window / RATE, 2),
+                             round(index * window / RATE, 2),
+                             round(float(np.median(level[start:index])), 1)])
+            start = None
+    return segments
+
+
+def race_report(volumes):
+    """Print where each side sounds; short menu effects are left out."""
+    for volume in volumes:
+        for side in ("original", "native"):
+            directory = OUT / f"race-{side}-{volume}"
+            capture = load_capture(directory / "capture.raw",
+                                   "s16")
+            meta = json.loads((directory / "meta.json").read_text())
+            print(f"== {side} volume {volume} seconds {len(capture) / RATE:.1f}")
+            first = meta["inputs"][0]["wall_ns"]
+            print("   inputs", " ".join(
+                f"{i['label']}@{(i['wall_ns'] - first) / 1e9:.1f}"
+                for i in meta["inputs"] if i["label"] in
+                ("race", "pause", "resume", "pause-2", "cancel",
+                 "re-enter", "pause-3", "cancel-2")))
+            for start, end, level in sounding_segments(capture):
+                if end - start >= 1.0:
+                    print(f"   sound {start:7.2f}..{end:7.2f} "
+                          f"({end - start:5.2f} s) median {level} dBFS")
+
+
 
 
 def law_gain(volume, applications):
@@ -318,15 +383,17 @@ def profile_with_volume(source, volume):
     return bytes(data)
 
 
-def run_original(volume, mount):
-    directory = OUT / f"original-{volume}"
+def run_original(volume, mount, race=False):
+    plan = RACE_PLAN if race else PLAN
+    seconds = RACE_RUN_SECONDS if race else RUN_SECONDS
+    directory = OUT / f"{'race-' if race else ''}original-{volume}"
     shutil.rmtree(directory, ignore_errors=True)
     directory.mkdir(parents=True)
     config = directory / "config.txt"
     config.write_text("MODE=interactive\nPAUSE_AT_START=0\nEXIT_ON_DONE=0\n"
                       "FRONTEND_AUDIO_TRACE=1\nAUDIO_TRACE=1\n")
     args = ["--qa-shim-config", str(config), "--qa-io-dir", str(directory / "io")]
-    for at, action, _, value in PLAN:
+    for at, action, _, value in plan:
         if action == "key":
             args += ["--win32-key-hold-after", str(at), value, "150"]
         else:
@@ -338,8 +405,8 @@ def run_original(volume, mount):
             unity = calibrate(runtime, directory)
             env = {**os.environ, "MCR03_AUDIO_RUNTIME_DIR": str(runtime),
                    "MCR03_GAME_LANGUAGE": "english", "MCR03_CAPTURE_SCREEN": "1",
-                   "MCR03_TIMEOUT_SECONDS": str(RUN_SECONDS),
-                   "MCR03_CAPTURE_DELAY_SECONDS": str(RUN_SECONDS - 4)}
+                   "MCR03_TIMEOUT_SECONDS": str(seconds),
+                   "MCR03_CAPTURE_DELAY_SECONDS": str(seconds - 4)}
             with recording(runtime, directory / "capture.raw"):
                 launched = time.time_ns()
                 with (directory / "runner.log").open("wb") as log:
@@ -350,7 +417,7 @@ def run_original(volume, mount):
         INI.write_bytes(saved)
     # Only intervals between inputs are used, so the common offset is free.
     inputs = [{"label": label, "wall_ns": launched + at * 10 ** 9}
-              for at, _, label, _ in PLAN]
+              for at, _, label, _ in plan]
     (directory / "meta.json").write_text(json.dumps(
         {"inputs": inputs, "unity_gain": unity, "volume": volume}, indent=2))
     print("captured", directory, "unity gain", round(unity, 4))
@@ -358,12 +425,13 @@ def run_original(volume, mount):
 
 # ---- native -------------------------------------------------------------
 
-def run_native(volume, executable):
+def run_native(volume, executable, race=False):
+    plan = RACE_PLAN if race else PLAN
     spec = importlib.util.spec_from_file_location(
         "mcr_frontend_smoke", ROOT / "analysis/scripts/mcr-native-frontend-smoke.py")
     smoke = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(smoke)
-    directory = OUT / f"native-{volume}"
+    directory = OUT / f"{'race-' if race else ''}native-{volume}"
     shutil.rmtree(directory, ignore_errors=True)
     directory.mkdir(parents=True)
     profile = directory / "profile.ini"
@@ -374,14 +442,25 @@ def run_native(volume, executable):
                 "SDL_AUDIO_DISK_OUTPUT_FILE": str(directory / "capture.raw"),
                 "MCR_FRONTEND_SOUND_LOG": str(directory / "sounds.txt")})
     inputs = []
-    began = time.monotonic()
-    with (directory / "process.log").open("wb") as log:
+    # The race viewer reopens the audio device and SDL's disk driver truncates
+    # its file on each open, so the race plan records the private null sink.
+    server = private_audio_server() if race else contextlib.nullcontext()
+    with server as runtime, (
+            recording(runtime, directory / "capture.raw") if race
+            else contextlib.nullcontext()), \
+            (directory / "process.log").open("wb") as log:
+        if race:
+            env.update({"SDL_AUDIODRIVER": "pulseaudio",
+                        "SDL_AUDIO_DRIVER": "pulseaudio",
+                        "XDG_RUNTIME_DIR": str(runtime),
+                        "PULSE_SERVER": f"unix:{runtime}/pulse/native"})
+        began = time.monotonic()
         process = subprocess.Popen(
             [str(executable), "--dat", str(DAT), "--font8",
              str(ROOT / "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin"),
              "--profile", str(profile)], cwd=ROOT, env=env, stdout=log, stderr=log)
         try:
-            for at, action, label, value in PLAN:
+            for at, action, label, value in plan:
                 # The native intro starts at once; the original needs ~8 s.
                 time.sleep(max(0, began + at - 8 - time.monotonic()))
                 if process.poll() is not None:
@@ -449,6 +528,8 @@ def report(volumes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("original", "native", "analyze"))
+    parser.add_argument("--race", action="store_true",
+                        help="use the pause/cancel/re-entry race plan")
     parser.add_argument("--volume", type=int, action="append", choices=range(101),
                         metavar="0..100")
     parser.add_argument("--exe", type=Path, default=ROOT / "build/dev/mini-car-racing")
@@ -456,13 +537,13 @@ def main():
     args = parser.parse_args()
     volumes = args.volume or [100]
     if args.mode == "analyze":
-        report(volumes)
+        (race_report if args.race else report)(volumes)
     elif args.mode == "original":
         for volume in volumes:
-            run_original(volume, args.mount)
+            run_original(volume, args.mount, args.race)
     else:
         for volume in volumes:
-            run_native(volume, args.exe.resolve())
+            run_native(volume, args.exe.resolve(), args.race)
 
 
 if __name__ == "__main__":

@@ -641,6 +641,28 @@ enum class FrontendKey : std::uint8_t {
 [[nodiscard]] std::optional<FrontendAction> frontend_escape_action(
     const FrontendNavigationState& state) noexcept;
 
+// Focus and press state of the in-race boxes (Pause, "Race again?"), which use
+// the shared dialog handler (evidence FRONTEND-RACE-BOXES.md). Buttons are
+// numbered in template order; -1 means none. The two calls that can activate a
+// button return it. Escape, Space and other keys do nothing: neither template
+// has a control 2.
+struct FrontendRaceBox {
+    int count{};
+    int focused{};
+    int pressed{-1};   // set by Enter or the left button going down
+    int captured{-1};  // the button the left mouse button went down on
+
+    // Key down, repeats included: movement without wrap, or Enter's press.
+    void key_down(FrontendKey key) noexcept;
+    [[nodiscard]] std::optional<int> enter_released() const noexcept;
+    // `hit` is the button under the pointer.
+    void pointer_moved(int hit) noexcept;
+    void button_down(int hit) noexcept;
+    [[nodiscard]] std::optional<int> button_up(int hit) noexcept;
+    // Button drawn with the pressed art: only a mouse hold shows it.
+    [[nodiscard]] int pressed_look() const noexcept;
+};
+
 enum class FrontendComboResult : std::uint8_t { move, accept, cancel };
 
 // A key in an open combo list: Down/Left move down, Up/Right move up (clamped),

@@ -278,7 +278,8 @@ inline constexpr FrontendRect yes_no_box_no{347, 289, 118, 23};
 inline void draw_yes_no_box(FrontendCanvas& canvas,
                             const FrontendWidgetArt& art,
                             const formats::SystemFont& font,
-                            std::string_view question, int focused) noexcept {
+                            std::string_view question, int focused,
+                            int pressed = -1) noexcept {
     canvas.tint(yes_no_box);
     canvas.frame(art, yes_no_box);
     // The black question panel covers one pixel beyond the template rectangle.
@@ -287,9 +288,9 @@ inline void draw_yes_no_box(FrontendCanvas& canvas,
                  yes_no_box_question.height + 1}, 0x0000U);
     canvas.centered_text(font, question, yes_no_box_question, 0xffffU);
     canvas.button(art, font, "Yes", yes_no_box_yes.x, yes_no_box_yes.y,
-                  yes_no_box_yes.width, focused == 0);
+                  yes_no_box_yes.width, focused == 0, pressed == 0);
     canvas.button(art, font, "No", yes_no_box_no.x, yes_no_box_no.y,
-                  yes_no_box_no.width, focused == 1);
+                  yes_no_box_no.width, focused == 1, pressed == 1);
 }
 
 // Dialog template 0xD2 ("Error", 452x204), centred on the screen: one message
@@ -321,7 +322,7 @@ inline constexpr std::array<FrontendRect, 3U> pause_box_buttons{{
 
 inline void draw_pause_box(FrontendCanvas& canvas, const FrontendWidgetArt& art,
                            const formats::SystemFont& font,
-                           int focused) noexcept {
+                           int focused, int pressed = -1) noexcept {
     constexpr std::array<std::string_view, 3U> labels{"Start again",
                                                       "Cancel race", "Ok"};
     canvas.tint(pause_box);
@@ -331,7 +332,8 @@ inline void draw_pause_box(FrontendCanvas& canvas, const FrontendWidgetArt& art,
     for (std::size_t i = 0U; i < labels.size(); ++i) {
         const auto& button = pause_box_buttons[i];
         canvas.button(art, font, labels[i], button.x, button.y, button.width,
-                      focused == static_cast<int>(i));
+                      focused == static_cast<int>(i),
+                      pressed == static_cast<int>(i));
     }
 }
 

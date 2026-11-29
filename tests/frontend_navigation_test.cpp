@@ -1297,6 +1297,51 @@ void test_local_players() {
     CHECK(state.screen == S::championship_menu && state.local_turn == 1U);
 }
 
+// Evidence: analysis/evidence/FRONTEND-RACE-BOXES.md.
+void test_race_box_input() {
+    using K = mcr::app::FrontendKey;
+    mcr::app::FrontendRaceBox box{3, 2};
+    // Escape and Space (K::other) do nothing; movement does not wrap.
+    for (const K key : {K::escape, K::other, K::down, K::right, K::tab}) {
+        box.key_down(key);
+        CHECK(box.focused == 2 && !box.enter_released());
+    }
+    box.key_down(K::up);
+    box.key_down(K::left);
+    box.key_down(K::up);
+    CHECK(box.focused == 0);
+    box.key_down(K::tab);
+    CHECK(box.focused == 1);
+    // Enter activates on release, without a pressed look, and only if the
+    // focus is still the pressed button.
+    box.key_down(K::enter);
+    CHECK(box.pressed_look() == -1 && box.enter_released() == 1);
+    box.key_down(K::down);
+    CHECK(!box.enter_released());
+    // A release without a press (key held when the box opened) is ignored.
+    mcr::app::FrontendRaceBox fresh{2, 1};
+    CHECK(!fresh.enter_released() && !fresh.button_up(0));
+
+    // Mouse: hover focuses, activation on release over the pressed button.
+    fresh.pointer_moved(0);
+    CHECK(fresh.focused == 0);
+    fresh.pointer_moved(-1);
+    CHECK(fresh.focused == 0);
+    fresh.button_down(1);
+    CHECK(fresh.focused == 1 && fresh.pressed_look() == 1);
+    fresh.pointer_moved(0);
+    CHECK(fresh.focused == 1 && fresh.pressed_look() == -1);
+    fresh.pointer_moved(1);
+    CHECK(fresh.pressed_look() == 1);
+    CHECK(fresh.button_up(1) == 1);
+    fresh.button_down(1);
+    CHECK(!fresh.button_up(0));
+    fresh.button_down(1);
+    CHECK(!fresh.button_up(-1));
+    fresh.button_down(-1);
+    CHECK(!fresh.button_up(0) && fresh.pressed_look() == -1);
+}
+
 // Evidence: analysis/evidence/FRONTEND-KEYBOARD.md.
 void test_keyboard_rules() {
     using namespace mcr::app;
@@ -1401,6 +1446,7 @@ int main() {
     test_driver_emblem();
     test_local_players();
     test_keyboard_rules();
+    test_race_box_input();
     if (g_failures != 0) {
         std::cerr << g_failures << " frontend navigation checks failed\n";
         return EXIT_FAILURE;

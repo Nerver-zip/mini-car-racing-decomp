@@ -92,9 +92,10 @@ struct ScriptedInputSpan {
 }
 
 // QA only: "race:tick,race:tick"; races count from 1, ticks from the race load.
-[[nodiscard]] std::vector<std::array<std::uint64_t, 2U>> load_qa_capture_ticks() {
+[[nodiscard]] std::vector<std::array<std::uint64_t, 2U>> load_qa_race_ticks(
+    const char* variable) {
     std::vector<std::array<std::uint64_t, 2U>> ticks;
-    const char* text = std::getenv("MCR_QA_RACE_CAPTURE_TICKS");
+    const char* text = std::getenv(variable);
     if (text == nullptr || *text == '\0') return ticks;
     std::istringstream stream(text);
     std::array<std::uint64_t, 2U> entry{};
@@ -273,7 +274,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::uint64_t qa_script_tick{};
     std::uint64_t qa_race{1U};
     const auto qa_captures = qa_script.empty()
-        ? std::vector<std::array<std::uint64_t, 2U>>{} : load_qa_capture_ticks();
+        ? std::vector<std::array<std::uint64_t, 2U>>{}
+        : load_qa_race_ticks("MCR_QA_RACE_CAPTURE_TICKS");
+    // QA only: presses Escape after drawing the given race tick, so that a
+    // pause can be phase matched.
+    const auto qa_pauses = qa_script.empty()
+        ? std::vector<std::array<std::uint64_t, 2U>>{}
+        : load_qa_race_ticks("MCR_QA_RACE_PAUSE_TICKS");
+    bool qa_pause_due = false;
     // QA only: later race attempts than this get no scripted input.
     const char* qa_input_races_text = std::getenv("MCR_QA_INPUT_RACES");
     const std::uint64_t qa_input_races = qa_input_races_text != nullptr
@@ -495,6 +503,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 qa_capture_due = std::find(qa_captures.begin(), qa_captures.end(),
                     std::array<std::uint64_t, 2U>{qa_race, qa_script_tick - 1U}) !=
                     qa_captures.end();
+                qa_pause_due = std::find(qa_pauses.begin(), qa_pauses.end(),
+                    std::array<std::uint64_t, 2U>{qa_race, qa_script_tick - 1U}) !=
+                    qa_pauses.end();
             }
             if (options.playback_replay) {
                 const auto& transitions = options.playback_replay->input_transitions;
@@ -639,7 +650,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 session->post_finish_elapsed()) {
                 break;
             }
-            if (qa_capture_due) break;
+            if (qa_capture_due || qa_pause_due) break;
         }
 
         if (scene_changed) {
@@ -679,6 +690,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                     qa_race, qa_script_tick - 1U);
         }
         qa_capture_due = false;
+        if (qa_pause_due) {
+            SDL_Event escape{};
+            escape.type = SDL_EVENT_KEY_DOWN;
+            escape.key.key = SDLK_ESCAPE;
+            (void)SDL_PushEvent(&escape);
+            qa_pause_due = false;
+        }
         if (session && callbacks.on_finish && !options.playback_replay &&
             session->post_finish_elapsed()) {
             const auto result = callbacks.on_finish(session->driver().total_ticks);

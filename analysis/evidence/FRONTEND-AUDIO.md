@@ -266,6 +266,29 @@ instructions). `W` and the compared frames are in the
 [animation note](FRONTEND-ANIMATION.md). The native `compose_frontend_slide_frame` follows it at an
 **inferred** 60 Hz.
 
+## Race pause, cancel and re-entry, recorded
+
+`mcr_frontend_audio_compare.py original|native|analyze --race --volume 100`
+drives Time Trial with an idle car: race, `Escape`, `Ok`, `Escape`,
+`Cancel race`, re-entry, `Escape`, `Cancel race`. Both sides record the private
+null sink (native through SDL's PulseAudio driver, because the disk driver
+truncates its file when the race viewer reopens the device). Menu effects 192
+and 193 measure gain 0.95..1.00 on both, so the two chains agree. Observed:
+
+| Interval | Original | Native |
+| --- | --- | --- |
+| Race to first pause | sound, 17.0 s | sound, 13.4 s |
+| Resume to second pause | sound, 10.8 s | sound, 7.2 s |
+| Each of the three pause windows sampled, selector included | digital zero | digital zero |
+| Re-entry to third pause | sound, 15.8 s | sound, 12.6 s |
+| Race level (RMS) | -17.0..-18.5 dBFS | -33.3..-33.4 dBFS |
+
+So both stop while paused, resume on `Ok`, stay silent after `Cancel race` and
+start again on re-entry. Durations differ because the original's `Escape`
+helper sends about 3.7 s after its scheduled time. The race mix is about 15 dB
+quieter natively; the cause is **unverified** and was not changed. The sources
+in the mix were not separated or aligned, and nothing was compared by ear.
+
 ## Volume law and slider
 
 ### Static (observed in the instructions)
@@ -341,7 +364,8 @@ control after the keyboard had moved the focus. All three are fixed, with
   (1.7 s for the Win32 key helper) and are not a timing comparison.
 - Slider drag, keyboard slider steps, release outside the slider, and the
   championship Options panel.
-- Race audio levels have not been compared as recordings, at any volume.
+- Race audio was compared as recordings only for an idle car at volume 100
+  (above); the level difference is unexplained.
 
 ### Race voices and the master volume
 

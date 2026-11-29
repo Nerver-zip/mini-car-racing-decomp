@@ -114,6 +114,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/FRONTEND-INVESTIGATION.md](../analysis/evidence/FRONTEND-INVESTIGATION.md) | English frontend reference, native route smoke, audio leads and outstanding coverage. |
 | [analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md) | Post-finish run-out, race-again box, record update and pixel-verified widget composition. |
 | [analysis/evidence/FRONTEND-AUDIO.md](../analysis/evidence/FRONTEND-AUDIO.md) | No menu or race music found; pause and finish box silence; looping-sound call sites and null-sink captures. |
+| [analysis/evidence/FRONTEND-RACE-BOXES.md](../analysis/evidence/FRONTEND-RACE-BOXES.md) | In-race Pause and "Race again?" keyboard and mouse rules, phase-matched pause pixels and the native implementation. |
 | [analysis/evidence/FRONTEND-KEYBOARD.md](../analysis/evidence/FRONTEND-KEYBOARD.md) | Menu keyboard rules: focus order, Enter, Escape, initial focus, combo lists, name field and key sounds, with a per-screen table. |
 | [analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Multiplayer entry, split screen, Versus and Fun-mode routes, edge table and unreached network dialogs. |
 | [analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md) | When the original writes, offers, loads and erases a saved championship, its layout and the native boundary. |

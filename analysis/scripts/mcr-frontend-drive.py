@@ -6,6 +6,7 @@ $MCR03_RUN_DIR/drive.cmd are executed in order:
 
     click X Y | move X Y | press X Y | release X Y | key NAME [X Y] | gamekey NAME [HOLD_MS] (Win32 SendInput)
     wait SECONDS | shot NAME | quit
+    keyshot NAME HOLD_MS SHOT         (gamekey held; SHOT is captured mid-hold)
     spawn DESKTOP | raise DESKTOP     (second loopback-only game instance;
                                        needs run-mcr03-wine.sh --native-directplay;
                                        its prefix copy is removed by quit)
@@ -18,6 +19,7 @@ import ctypes.util
 import os
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -104,6 +106,12 @@ def execute(words):
              args[1] if len(args) > 1 else "150",
              "--sendinput-helper",
              str(SCRIPTS.parent / "raw/mcr03-win32-sendinput.exe.so"))
+    elif verb == "keyshot":
+        held = threading.Thread(target=execute, args=(["gamekey", args[0], args[1]],))
+        held.start()
+        time.sleep(int(args[1]) / 2000)
+        shot(args[2])
+        held.join()
     elif verb == "wait":
         time.sleep(float(args[0]))
     elif verb == "shot":

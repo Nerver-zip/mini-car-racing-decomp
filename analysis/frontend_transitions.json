@@ -11,6 +11,7 @@
   "postrace": "analysis/evidence/FRONTEND-POSTRACE.md",
   "loadchamp": "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md",
   "garage": "analysis/evidence/FRONTEND-GARAGE-ROUTES.md",
+  "raceboxes": "analysis/evidence/FRONTEND-RACE-BOXES.md",
   "finish": "analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md",
   "emblem": "analysis/evidence/FRONTEND-EMBLEM.md",
   "preview": "analysis/evidence/FRONTEND-PREVIEW-TIMING.md",
@@ -1428,11 +1429,11 @@
   {"id": "O14", "edge": "Slider drag and release (volume preview, release sound)", "native_source": ["src/app/native_frontend.cpp:2422"], "original": "observed", "evidence": "audio", "quote": "| Options `0xDB` | slider click | 194 | observed |", "check": "frontend-menu-sounds"},
   {"id": "O15", "edge": "Garage description line follows the pointer; click on empty space blanks it", "native_source": ["src/app/native_frontend.cpp:2327"], "original": "observed", "evidence": "postrace", "quote": "Garage description line on hover", "check": "test_garage_hover_line, frontend-garage-hover"},
   {"id": "O16", "edge": "Left panel slide-in on opening", "native_source": ["src/app/native_frontend.cpp:1767"], "original": "observed", "evidence": "audio", "quote": "**193** is the slide-in sound of a left-panel dialog.", "check": "mcr_frontend_sequence.py"},
-  {"id": "O17", "edge": "Time Trial Escape -> pause box inside the race viewer", "native_source": ["src/app/native_race_viewer.cpp:4570"], "original": "observed", "evidence": "graph", "quote": "TimeTrialRace --> TimeTrialPause: Esc scan code delivered by Win32 SendInput (English route observed)", "check": "time-trial scenarios (screen captures only)"},
-  {"id": "O18", "edge": "Pause box Start again / Cancel race / Ok inside the race viewer", "native_source": ["src/app/native_race_viewer.cpp:4590"], "original": "observed", "evidence": "graph", "quote": "TimeTrialPause --> CourseSelector: Cancel race (English route observed; transition interval unsampled)", "check": "time-trial scenarios (screen captures only)"},
-  {"id": "O19", "edge": "Finish -> Race again? box; Yes restarts, No -> course selector", "native_source": ["src/app/native_race_viewer.cpp:4590", "src/app/native_frontend.cpp:2500"], "original": "observed", "evidence": "finish", "quote": "| `20261127T152224Z-1203294` | click `Yes` at 228 s | A new countdown starts", "check": "frontend-time-trial-finish"},
+  {"id": "O17", "edge": "Time Trial Escape -> pause box inside the race viewer", "native_source": ["src/app/native_race_viewer.cpp:4624"], "original": "observed", "evidence": "graph", "quote": "TimeTrialRace --> TimeTrialPause: Esc scan code delivered by Win32 SendInput (English route observed)", "check": "time-trial scenarios (screen captures only)"},
+  {"id": "O18", "edge": "Pause box Start again / Cancel race / Ok inside the race viewer", "native_source": ["src/app/native_race_viewer.cpp:4630"], "original": "observed", "evidence": "graph", "quote": "TimeTrialPause --> CourseSelector: Cancel race (English route observed; transition interval unsampled)", "check": "time-trial scenarios (screen captures only)"},
+  {"id": "O19", "edge": "Finish -> Race again? box; Yes restarts, No -> course selector", "native_source": ["src/app/native_race_viewer.cpp:4665", "src/app/native_frontend.cpp:2500"], "original": "observed", "evidence": "finish", "quote": "| `20261127T152224Z-1203294` | click `Yes` at 228 s | A new countdown starts", "check": "frontend-time-trial-finish"},
   {"id": "O20", "edge": "Race return codes: cancel, finish, or window close -> frontend screen or exit", "native_source": ["src/app/native_frontend.cpp:2495"], "original": "unobserved"},
-  {"id": "O21", "edge": "Escape or other keys inside race pause and finish boxes", "native_source": ["src/app/native_race_viewer.cpp:4570"], "original": "unobserved"},
+  {"id": "O21", "edge": "Escape or other keys inside race pause and finish boxes", "native_source": ["src/app/native_race_viewer.cpp:705"], "original": "observed", "evidence": "raceboxes", "quote": "| `Escape`, `Space` | nothing | nothing |", "check": "test_race_box_input, frontend-race-box-input"},
   {"id": "O22", "edge": "Diagnostic variables open post-race screens and network panels", "native_source": ["src/app/native_frontend.cpp:823", "src/app/native_frontend.cpp:882"], "original": "unobserved", "check": "frontend-postrace-*, frontend-network-panel-*"}
  ],
  "gaps": [
