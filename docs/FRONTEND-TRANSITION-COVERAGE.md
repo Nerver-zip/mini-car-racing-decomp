@@ -64,11 +64,11 @@ Native edges: **494**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 146 | 69 | 44 | 50 | 309 |
+| observed | 147 | 68 | 45 | 49 | 309 |
 | static | 0 | 0 | 5 | 46 | 51 |
 | inferred | 1 | 1 | 6 | 56 | 64 |
 | unobserved | 2 | 4 | 4 | 60 | 70 |
-| Total | 149 | 74 | 59 | 212 | 494 |
+| Total | 150 | 73 | 60 | 211 | 494 |
 
 Outside the 494: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
@@ -87,7 +87,7 @@ known items, not complete denominators.
 | `championship_pause` | 3 | 2 | 0 | 0 | 1 | 1 | 2 |
 | `championship_race` | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
 | `course_selector` | 30 | 24 | 6 | 0 | 0 | 20 | 10 |
-| `driver_configuration` | 21 | 15 | 6 | 0 | 0 | 8 | 13 |
+| `driver_configuration` | 21 | 15 | 6 | 0 | 0 | 9 | 12 |
 | `driver_delete_confirmation` | 6 | 4 | 0 | 2 | 0 | 4 | 2 |
 | `driver_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
 | `driver_picker` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
@@ -123,7 +123,7 @@ known items, not complete denominators.
 2. Network client side, sessions, ready, kick, chat and message boxes are absent (M07 to M17); panel buttons other than Quit do nothing.
 3. Keyboard Escape is mostly static or inferred, and unexamined on pause, network and session screens.
 4. Network and Fun contexts of the game menu, car selector and exit boxes are mostly unobserved or inferred; most of them also lack a unit test and a script.
-5. Native highlights the stored pilot on Drivers (slot 0 after a delete); the original highlights the last driver. A save native cannot decode keeps Load dimmed.
+5. A save native cannot decode keeps Load dimmed; the original still offers it.
 6. No check runs the SDL frontend here: hit areas, focus, name field, race-viewer boxes and return codes are outside the matrix.
 
 ## Original transitions native lacks
@@ -160,7 +160,6 @@ known items, not complete denominators.
 | `championship_menu start_championship[game=network_championship,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship` | Original starts the network race; native shows the unsupported notice. | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
 | `championship_menu start_championship[game=network_versus,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship` | Original opens the course selector with chat; native shows the unsupported notice. | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
 | `network_race_panel network_panel_unsupported[role=host] -> network_race_panel:unresolved` | Original Surrender, Ok and Kick act (chat line, resume, confirmation); native does nothing. | [note](../analysis/evidence/FRONTEND-NETWORK.md) |
-| `driver_delete_confirmation confirm_driver_delete_yes[other_drivers] -> drivers:transitioned` | The original highlights the last driver after the delete; native highlights slot 0 and moves the pilot there. | [note](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) |
 | `single_player_setup select_load_championship[save=unusable] -> single_player_setup:disabled` | A save native cannot decode keeps Load dimmed; the original offers it (native choice). | [note](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) |
 
 ## Edges outside the portable model
@@ -718,7 +717,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | capture_driver_binding | origin=drivers | (same) | selection_updated | observed | 29 | 1 scen. |
 | capture_driver_binding | origin=game_menu | (same) | selection_updated | observed | 258 | neither |
 | capture_driver_binding | origin=new_driver | (same) | selection_updated | observed | 30 | neither |
-| confirm_driver_configuration | origin=drivers | drivers | transitioned | observed | 241 | neither |
+| confirm_driver_configuration | origin=drivers | drivers | transitioned | observed | 241 | unit |
 | confirm_driver_configuration | origin=game_menu | championship_menu | transitioned | observed | 27 | unit, 1 scen. |
 | confirm_driver_configuration | origin=new_driver | drivers | transitioned | observed | 25 | unit |
 | key_escape | origin=drivers | binding_cancel_confirmation | transitioned | observed | 33 | neither |
@@ -768,7 +767,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | close_panel | - | main_menu | transitioned | observed | 15 | unit, 2 scen. |
 | key_escape | - | (same) | ignored | observed | 19 | unit |
 | open_driver_configuration | row=empty | (same) | ignored | observed | 238 | unit |
-| open_driver_configuration | row=occupied | driver_configuration | transitioned | observed | 17 | 2 scen. |
+| open_driver_configuration | row=occupied | driver_configuration | transitioned | observed | 17 | unit, 2 scen. |
 | open_driver_delete_confirmation | row=empty | (same) | ignored | observed | 238 | unit |
 | open_driver_delete_confirmation | row=occupied | driver_delete_confirmation | transitioned | observed | 18 | unit, 1 scen. |
 | open_new_driver | - | driver_name_editor | transitioned | observed | 16 | unit, 2 scen. |

@@ -90,11 +90,15 @@ Changed to match, with tests in `frontend_navigation_test.cpp` and
 - A garage list click in Sell mode returns to Buy and buys. Empty list cells
   keep the mode (**unverified** in the original).
 - Jumpjets can be raised at 1000 per level.
+- The Drivers highlight is separate from the pilot: the panel opens on the
+  last driver, highlights it again after a delete, and neither moves the pilot.
+  A pilot slot emptied by a delete falls back to the first driver (native
+  choice; the original does not adjust the stored slot, **static**).
+
+Unverified: native makes a newly created driver the pilot; the original's
+pilot after creating a driver was not observed.
 
 Still different:
 
-- The original highlights the last driver when Drivers opens and after a
-  delete, and keeps the stored pilot; native highlights and moves the pilot
-  slot (slot 0 after a delete).
 - A save native cannot decode keeps Load dimmed and preselects New
   Championship; the original offers and preselects Load (native choice).

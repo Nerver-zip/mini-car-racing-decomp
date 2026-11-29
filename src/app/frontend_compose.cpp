@@ -1014,7 +1014,7 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
         canvas.window(assets.window, frontend_panel_width(state.screen));
         canvas.label(font, "Drivers:", {7, 89, 158, 19});
         driver_list(canvas, assets, state, {7, 110, 158, 187},
-                    state.selected_driver_slot, widgets);
+                    state.drivers_row, widgets);
         break;
     case S::driver_picker:
         canvas.window(assets.window, frontend_panel_width(state.screen));

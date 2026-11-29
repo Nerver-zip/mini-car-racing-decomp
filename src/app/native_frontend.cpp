@@ -763,7 +763,7 @@ load_main_menu_image(const std::filesystem::path& path) {
         break;
     case FrontendScreen::first_run_driver_prompt:
         under.screen = FrontendScreen::drivers;
-        under.selected_driver_slot = 0xffU;  // No row is highlighted.
+        under.drivers_row = 0xffU;  // No row is highlighted.
         break;
     case FrontendScreen::unsupported_mode_notice:
         under.screen = state.notice_return;
@@ -920,17 +920,20 @@ void apply_network_panel_diagnostic(const std::string& spec,
     const auto action = control.selection_action.value_or(control.action);
     if (state.screen == FrontendScreen::drivers ||
         state.screen == FrontendScreen::driver_picker) {
+        const auto row = state.screen == FrontendScreen::drivers
+                             ? state.drivers_row
+                             : state.selected_driver_slot;
         if (action == FrontendAction::select_existing_driver) {
-            return state.selected_driver_slot == 0U;
+            return row == 0U;
         }
         switch (action) {
-        case FrontendAction::select_empty_driver_1: return state.selected_driver_slot == 1U;
-        case FrontendAction::select_empty_driver_2: return state.selected_driver_slot == 2U;
-        case FrontendAction::select_empty_driver_3: return state.selected_driver_slot == 3U;
-        case FrontendAction::select_empty_driver_4: return state.selected_driver_slot == 4U;
-        case FrontendAction::select_empty_driver_5: return state.selected_driver_slot == 5U;
-        case FrontendAction::select_empty_driver_6: return state.selected_driver_slot == 6U;
-        case FrontendAction::select_empty_driver_7: return state.selected_driver_slot == 7U;
+        case FrontendAction::select_empty_driver_1: return row == 1U;
+        case FrontendAction::select_empty_driver_2: return row == 2U;
+        case FrontendAction::select_empty_driver_3: return row == 3U;
+        case FrontendAction::select_empty_driver_4: return row == 4U;
+        case FrontendAction::select_empty_driver_5: return row == 5U;
+        case FrontendAction::select_empty_driver_6: return row == 6U;
+        case FrontendAction::select_empty_driver_7: return row == 7U;
         default: break;
         }
     }

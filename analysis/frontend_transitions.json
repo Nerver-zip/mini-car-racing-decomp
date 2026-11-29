@@ -1128,8 +1128,7 @@
    "quote": "`Yes` with several drivers removed the row, moved later drivers up and highlighted the last driver.",
    "edges": [
     "driver_delete_confirmation confirm_driver_delete_yes[other_drivers] -> drivers:transitioned"
-   ],
-   "differs": "The original highlights the last driver after the delete; native highlights slot 0 and moves the pilot there."
+   ]
   },
   {
    "status": "observed",
@@ -1441,7 +1440,7 @@
   "Network client side, sessions, ready, kick, chat and message boxes are absent (M07 to M17); panel buttons other than Quit do nothing.",
   "Keyboard Escape is mostly static or inferred, and unexamined on pause, network and session screens.",
   "Network and Fun contexts of the game menu, car selector and exit boxes are mostly unobserved or inferred; most of them also lack a unit test and a script.",
-  "Native highlights the stored pilot on Drivers (slot 0 after a delete); the original highlights the last driver. A save native cannot decode keeps Load dimmed.",
+  "A save native cannot decode keeps Load dimmed; the original still offers it.",
   "No check runs the SDL frontend here: hit areas, focus, name field, race-viewer boxes and return codes are outside the matrix."
  ]
 }

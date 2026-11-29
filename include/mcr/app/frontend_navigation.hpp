@@ -411,6 +411,9 @@ struct FrontendNavigationState {
     FrontendScreen vehicle_purchase_return{FrontendScreen::course_selector};
     FrontendScreen configuration_return{FrontendScreen::drivers};
     std::uint8_t selected_driver_slot{};
+    // Highlighted row of the Drivers panel. It is not the pilot: the original
+    // opens the panel on the last driver and keeps the stored pilot.
+    std::uint8_t drivers_row{};
     std::uint8_t selected_vehicle{};
     // Stored emblem of each driver (record byte +0x7d), and the working value
     // of each player in the current game (original player record +0x10), which

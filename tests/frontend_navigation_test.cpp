@@ -382,6 +382,27 @@ void test_observed_local_edges() {
           FrontendTransitionStatus::ignored);
     CHECK(state.screen == S::drivers);
 
+    // The Drivers highlight opens on the last driver and is not the pilot.
+    (void)act(A::close_panel);
+    state.driver_names[1] = "Bravo";
+    state.driver_names[2] = "Carol";
+    (void)act(A::open_drivers);
+    CHECK(state.drivers_row == 2U && state.selected_driver_slot == 0U);
+    (void)act(A::select_empty_driver_1);
+    CHECK(state.drivers_row == 1U && state.selected_driver_slot == 0U);
+    (void)act(A::open_driver_configuration);
+    state.driver_bindings[0] = 4U;
+    (void)act(A::confirm_driver_configuration);
+    CHECK(state.driver_binding_sets[1][0] == 4U);
+    CHECK(state.driver_binding_sets[0][0] ==
+          mcr::app::default_driver_bindings[0]);
+    (void)act(A::open_driver_delete_confirmation);
+    (void)act(A::confirm_driver_delete_yes);
+    CHECK(state.drivers_row == 1U && state.driver_names[1] == "Carol");
+    CHECK(state.selected_driver_slot == 0U);
+    state.driver_names[1].clear();
+    state.driver_names[2].clear();
+
     // Without a save the setup opens on New Championship.
     (void)act(A::select_existing_driver);
     (void)act(A::close_panel);

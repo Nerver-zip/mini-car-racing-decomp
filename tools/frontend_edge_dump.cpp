@@ -230,7 +230,9 @@ std::string configuration_origin(const FrontendNavigationState& s) {
 std::string guard_of(const FrontendNavigationState& s, A action) {
     const auto row = [&] {
         return std::string(s.driver_names[std::min<std::size_t>(
-                               s.selected_driver_slot, 7U)]
+                               s.screen == S::drivers ? s.drivers_row
+                                                      : s.selected_driver_slot,
+                               7U)]
                                    .empty()
                                ? "row=empty"
                                : "row=occupied");
@@ -778,7 +780,8 @@ void run_volume(FrontendNavigationState& s, std::uint8_t volume) {
 std::string abstract(const FrontendNavigationState& s) {
     std::ostringstream k;
     const auto n = [&k](auto value) { k << static_cast<int>(value) << ','; };
-    const auto slot = std::min<std::size_t>(s.selected_driver_slot, 7U);
+    const auto slot = std::min<std::size_t>(
+        s.screen == S::drivers ? s.drivers_row : s.selected_driver_slot, 7U);
     const auto session = [&] {
         k << mode_name(s) << ',';
         n(s.local_player_count); n(s.local_turn); n(s.funds_dialog_open);
@@ -792,7 +795,7 @@ std::string abstract(const FrontendNavigationState& s) {
     case S::main_menu:
     case S::drivers:
     case S::driver_picker:
-        drivers(); n(s.selected_driver_slot);
+        drivers(); n(s.selected_driver_slot); n(s.drivers_row);
         n(s.saved_championships[slot].present);
         n(s.saved_championships[slot].usable);
         for (const auto other : s.other_player_slots) n(other);
