@@ -2052,8 +2052,21 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             window_open = false;
             running = false;
         }
+        // A pointer reports far more often than the display refreshes, so
+        // input-driven frames are limited to one per refresh and animations
+        // run on their own clock, independent of the event stream.
+        const SDL_DisplayMode* display_mode =
+            SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+        const std::chrono::nanoseconds frame_interval{static_cast<std::int64_t>(
+            1e9 / (display_mode != nullptr && display_mode->refresh_rate > 0.0F
+                       ? display_mode->refresh_rate
+                       : 60.0F))};
+        auto last_frame = std::chrono::steady_clock::now();
+        auto next_tick = last_frame;
+        bool draw_pending = false;
+        bool pointer_pending = false;
         while (window_open) {
-            SDL_Event event;
+            SDL_Event event{};
             const auto shown = is_modal(state) ? underlying_state(state).screen
                                                : state.screen;
             const bool showing_preview =
@@ -2063,19 +2076,35 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 shown == FrontendScreen::championship_menu ||
                 (shown == FrontendScreen::single_player_setup &&
                  state.emblem_hint);
+            const std::chrono::milliseconds period{
+                showing_preview || mouse ||
+                        shown == FrontendScreen::championship_garage
+                    ? 50
+                    : 250};
+            const auto before = std::chrono::steady_clock::now();
+            next_tick = std::min(next_tick, before + period);
+            auto deadline = next_tick;
+            if (draw_pending || pointer_pending)
+                deadline = std::min(deadline, last_frame + frame_interval);
+            const auto wait = std::chrono::ceil<std::chrono::milliseconds>(
+                std::max(deadline - before,
+                         std::chrono::steady_clock::duration::zero()));
             const bool received = SDL_WaitEventTimeout(
-                &event, showing_preview || mouse ||
-                                shown == FrontendScreen::championship_garage
-                            ? 50
-                            : 250);
-            const bool garage_moved = advance_garage();
-            if (!received) {
-                if (showing_preview || garage_moved) draw();
-                else if (mouse) present_with_pointer(std::nullopt);
-                continue;
+                &event, static_cast<Sint32>(wait.count()));
+            if (!received) event = {};
+            const auto now = std::chrono::steady_clock::now();
+            const bool tick = now >= next_tick;
+            if (tick) {
+                // Just after the next animation step, which is counted from
+                // the preview's start.
+                const std::chrono::steady_clock::duration step = period;
+                next_tick =
+                    preview_epoch + ((now - preview_epoch) / step + 1) * step +
+                    std::chrono::milliseconds{1};
             }
-            bool redraw = garage_moved;
-            bool pointer_moved = false;
+            const bool garage_moved = advance_garage();
+            bool redraw = garage_moved || (tick && showing_preview);
+            bool pointer_moved = tick && mouse.has_value();
             if (event.type == SDL_EVENT_MOUSE_MOTION ||
                 event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 SDL_Event logical = event;
@@ -2391,8 +2420,22 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 volume_dragging = false;
                 dragged_slider.reset();
             }
-            if (redraw) draw();
-            else if (pointer_moved) present_with_pointer(std::nullopt);
+            // Pointer motion never changes the screen, so its frames may wait
+            // for the next refresh; every other change is drawn at once.
+            const bool motion = event.type == SDL_EVENT_MOUSE_MOTION;
+            draw_pending = draw_pending || redraw;
+            pointer_pending = pointer_pending || pointer_moved;
+            const bool due =
+                std::chrono::steady_clock::now() - last_frame >= frame_interval;
+            if (draw_pending && (due || (received && !motion))) {
+                draw();
+                draw_pending = pointer_pending = false;
+                last_frame = std::chrono::steady_clock::now();
+            } else if (!draw_pending && pointer_pending && due) {
+                present_with_pointer(std::nullopt);
+                pointer_pending = false;
+                last_frame = std::chrono::steady_clock::now();
+            }
             if (launch_race || quit_process) {
                 window_open = false;
             }
