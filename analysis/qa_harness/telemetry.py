@@ -619,7 +619,7 @@ def compute_original_vehicle_parameters(
     engine_upgrade_level: int = 2,
     tire_upgrade_level: int = 2,
     armor_upgrade_level: int = 0,
-    collision: tuple[float, float] | None = None,
+    collision: tuple[float, float, float] | None = None,
 ) -> dict[str, float]:
     """Compute exact OriginalVehicleParameters matching C++ OriginalVehicleParameters::from_model_index."""
     _ = armor_upgrade_level  # Health lives in max_health; v1 replay params stay 16 scalars.
@@ -664,7 +664,7 @@ def compute_original_vehicle_parameters(
         "mass_scale": mass_scale,
         "gravity_scale": gravity_scale,
         "dt_scale": _f32(1.0),
-        "wheel_radius": _f32(0.03),
+        "wheel_radius": _f32(collision[2] if collision else 0.03),
         "bounding_radius": _f32(collision[0] if collision else 0.135),
         "aspect_scale": _f32(collision[1] if collision else 1.5),
         "barrier_restitution": _f32(0.35),
@@ -764,8 +764,11 @@ def _decode_model_half_extent(mesh_payload: bytes) -> float:
     return _f32(update_scale * bmax - midpoint)
 
 
-def _decode_model_collision_ellipse(mesh_payload: bytes) -> tuple[float, float]:
-    """Barrier radius (+0x7e0) and stretch (+0x7e4) per FUN_00408110 0x408168..0x4081b7."""
+def _decode_model_collision_ellipse(mesh_payload: bytes) -> tuple[float, float, float]:
+    """Barrier radius (+0x7e0), stretch (+0x7e4) and wheel radius (+0x7e8).
+
+    FUN_00408110 0x408168..0x4081b7; FUN_00417950 0x4179a7 and 0x408193..0x40819b.
+    """
     mode = struct.unpack_from("<I", mesh_payload, 0)[0]
     header_words = 10 if mode == 1 else 9
     header_bytes = header_words * 4
@@ -789,7 +792,9 @@ def _decode_model_collision_ellipse(mesh_payload: bytes) -> tuple[float, float]:
     min_y, max_y = _f32(min(ys) * down), _f32(max(ys) * down)
     radius = _f32((max_x - min_x) / 2.0 * update_scale)
     half_length = (max_y - min_y) / 2.0 * update_scale
-    return radius, _f32(radius / half_length)
+    size_a, size_b = struct.unpack_from("<ff", mesh_payload, 6 * 4)
+    wheel_radius = _f32(update_scale * _f32((size_a + size_b) * _f32(0.05)))
+    return radius, _f32(radius / half_length), wheel_radius
 
 
 def original_vehicle_state_digest(
@@ -925,6 +930,7 @@ def compute_original_initial_state_and_digest(
         "half_extent": half_extent,
         "collision_radius": collision[0],
         "collision_aspect": collision[1],
+        "wheel_radius": collision[2],
         "vehicle_resource_id": veh_res,
     }
     return state, digest
@@ -1054,7 +1060,8 @@ def _recontext_original_replay(
         dat_source, course, model, variant
     )
     params = compute_original_vehicle_parameters(
-        model, collision=(state_info["collision_radius"], state_info["collision_aspect"]))
+        model, collision=(state_info["collision_radius"], state_info["collision_aspect"],
+                          state_info["wheel_radius"]))
     return serialize_original_replay(
         course=course,
         vehicle_resource_id=int(state_info["vehicle_resource_id"]),
@@ -1082,7 +1089,8 @@ def telemetry_to_original_replay(
         dat_source, course, model, variant
     )
     params = compute_original_vehicle_parameters(
-        model, collision=(state_info["collision_radius"], state_info["collision_aspect"]))
+        model, collision=(state_info["collision_radius"], state_info["collision_aspect"],
+                          state_info["wheel_radius"]))
     step_count = len(sim_records)
     transitions: list[tuple[int, float, float, int]] = []
     resets: list[int] = []
@@ -1173,7 +1181,8 @@ def mcrtrace_to_original_replay(
         dat_source, course, model, variant
     )
     params = compute_original_vehicle_parameters(
-        model, collision=(state_info["collision_radius"], state_info["collision_aspect"]))
+        model, collision=(state_info["collision_radius"], state_info["collision_aspect"],
+                          state_info["wheel_radius"]))
     return serialize_original_replay(
         course=course,
         vehicle_resource_id=int(state_info["vehicle_resource_id"]),

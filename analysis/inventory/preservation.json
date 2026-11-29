@@ -1599,7 +1599,7 @@
    "id": "fn_0040e6c0",
    "implementation": "partial",
    "known_divergences": [
-    "D-15: ghost wheel phase differs because native wheel_spin differs from +0x790; draw order against the player is inferred."
+    "D-15: draw order against the player is inferred; record bytes 13 and 14 are omitted."
    ],
    "mapped_in_function_map": true,
    "name": "FUN_0040e6c0",

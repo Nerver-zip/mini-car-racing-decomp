@@ -465,6 +465,8 @@ struct OriginalVehicleState {
 // Verified against an original wall hit (course 0, model row 2): hit tick,
 // post-bounce velocity and damage match. The fixed 0.135/1.5 defaults are
 // fallbacks for model-less unit tests only.
+// The same routine sets the wheel-spin radius `+0x7e8` from the model header,
+// so this also sets `wheel_radius` (default 0.03 is the pre-load value).
 bool apply_original_model_collision_ellipse(
     OriginalVehicleParameters& params,
     const formats::AsphaltDuellMeshPayloadView& model) noexcept;

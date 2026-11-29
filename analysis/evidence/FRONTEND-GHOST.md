@@ -151,6 +151,77 @@ the last tick of each group of four wins. No write at index 12500 or beyond
   `native_ghost_rgb565`, without shadow or span counting. It is drawn after the
   player only when lower on screen (**inferred** order).
 
+## Wheel spin and steering (`+0x790`, `+0x778`)
+
+**Recovered from the instructions.**
+
+- `+0x790` is a float in radians, zeroed only by car initialisation
+  (`0x407ec9`). `FUN_00408590` adds to it once per call (`0x4093ec..0x409434`),
+  on both the grip and slide paths:
+  `float(dot(forward +0x750/+0x758, velocity +0x738/+0x740) /
+  (2 * float(+0x8b8 = 120) * +0x7e8))`. It is never wrapped; consumers keep the
+  low byte of `value / (2 pi) * 256` (`0x40bba6`, `0x40eab6`). No other write
+  to it was found.
+- The velocity is the one before `FUN_00408230` and its collision response run
+  in the same tick (`FUN_00408470` `0x40852d`, `0x408534`).
+- `FUN_00408470` calls `FUN_00408590` only while `+0x795 != 0`, so a destroyed
+  car keeps its angle.
+- `+0x7e8` is per model. Car init stores 0.03 (`0x407ecf`); race setup then
+  calls `FUN_00408110` (`0x41fd78`, `0x4228e2`), which stores
+  `(17.6 / 25.6 * 0.88) * ((+0x2c4 + +0x2c8) * 0.05)`
+  (`0x4179a7..0x4179bd`, `0x408193..0x40819b`). `+0x2c4/+0x2c8` are mesh header
+  words 6 and 7 (`FUN_00417ae0` `0x417b5f..0x417b7c`).
+- `+0x778` (steer, written at `0x408b22`) does not use `+0x7e8`; no change was
+  made to it.
+
+| Model | Radius (all 13 variants) | 0.03 / radius |
+| --- | --- | --- |
+| 0 | 0.0166375 | 1.803 |
+| 1, 2 | 0.0187550 | 1.600 |
+| 3 | 0.0229900 | 1.305 |
+| 4, 7 | 0.0211750 | 1.417 |
+| 5 | 0.0190575 | 1.574 |
+| 6 | 0.0199650 | 1.503 |
+
+**Cause.** Native kept the pre-load 0.03 for every model.
+`apply_original_model_collision_ellipse` now also sets `wheel_radius`; the QA
+replay writer derives the same value from the DAT. Original replay files
+recorded with 0.03 for a model-backed car are now rejected as a context
+mismatch (the harness rewrites the ones it is given); their wheel angle, and so
+their state digests, would differ.
+
+**Verified against original telemetry.** Native replays of cached captures
+(model 2 on courses 0, 4 and 23; model 7 on course 3). Wheel spin was read from
+a scratch build that adds that column to the diagnostic trace, every tick,
+`|native - original +0x790|` in radians:
+
+| Capture | Ticks | Max before | Max after |
+| --- | --- | --- | --- |
+| Ghost lap (`race1-telemetry.bin`; forward, reverse, stationary) | 3,474 | 319 | 6.2e-5 |
+| `audio-c0-lap-finish-rng` | 3,468 | 323 | 6.2e-5 |
+| `audio-c4-booster` | 1,398 | 189 | 9.2e-5 |
+| `audio-c3-drift` (model 7) | 1,134 | 118 | 5e-7 |
+| `audio-c0-crash` (wall hit, stationary) | 1,034 | 92 | 5e-7 |
+| `audio-c23-glue` | 624 | 83 | 5e-7 |
+| false start, up to the destruction tick | 36 | 1.04 | 5e-9 |
+
+At race tick 420 of the ghost inputs native changes from 3.9915 to 6.3846,
+the original value. With uninstrumented builds, the native diagnostic traces of
+six captures were byte-identical before and after, so no traced physics channel
+changed. In their frame comparisons the error against the original fell or was
+unchanged, except one already diverged destroyed-car frame (MAE 42.6031 to
+42.6044).
+
+- The radius was checked independently by solving the formula from original
+  telemetry: median 0.0187550 and, for the model 7 capture, 0.0211750.
+- Destroyed car: in the original false-start capture the value stayed at
+  2.92591 for the 436 remaining ticks with health below zero and after respawn.
+  Native skips physics for a destroyed car and its respawn does not touch the
+  value (read from the code; a per-tick native trace across a respawn was not
+  compared).
+- **Unverified:** models 0, 1, 3, 4, 5 and 6 against runtime telemetry; braking
+  was only a small part of one capture.
+
 ## Differential comparison
 
 `frontend-time-trial-ghost` and `frontend-time-trial-ghost-destruction` replay
@@ -161,26 +232,25 @@ RGB565, 640x460, excluding the HUD boxes `(0,0)-(150,110)` and
 `(440,0)-(640,75)`. Race tick = original sim tick + 360 in the first run and
 equals it in the false-start run.
 
-| Run, race tick | Differing pixels (of 294,400) | Of which at the ghost |
+| Run, race tick | Differing pixels (of 294,400), before / after | Of which at the ghost, before / after |
 | --- | --- | --- |
-| lap 360 (coincides with player) | 380 | 0 |
-| lap 420 | 444 | 64 |
-| lap 480 | 451 | 71 |
-| lap 540 (ghost off screen) | 380 | 0 |
-| lap 3540 | 24 | 24 |
-| lap 3960 (ghost at rest) | 0 | 0 |
-| false start 30 | 53 | 53 |
-| false start 60, 90 (destroyed) | 0 | 0 |
-| false start 450 | 380 | 0 |
-| false start 480, 510, 570 | 445, 415, 422 | 65, 35, 42 |
+| lap 360 (coincides with player) | 380 / 380 | 0 / 0 |
+| lap 420 | 444 / 389 | 64 / 9 |
+| lap 480 | 451 / 393 | 71 / 13 |
+| lap 540 (ghost off screen) | 380 / 380 | 0 / 0 |
+| lap 3540 | 24 / 11 | 24 / 11 |
+| lap 3960 (ghost at rest) | 0 / 0 | 0 / 0 |
+| false start 30 | 53 / 6 | 53 / 6 |
+| false start 60, 90 (destroyed) | 0 / 0 | 0 / 0 |
+| false start 450 | 380 / 380 | 0 / 0 |
+| false start 480 | 445 / 391 | 65 / 11 |
+| false start 510 | 415 / 383 | 35 / 3 |
+| false start 570 | 422 / 383 | 42 / 3 |
 
-The 380 pixels are at the starting lamps and present without a ghost. The
-differing ghost pixels sampled at lap 420, 480 and 3540 are on the wheel hubs:
-telemetry `+0x790` is 6.385 at race tick 420 where native `wheel_spin` is
-3.991 (ratio 1.600, this model), a pre-existing difference in the native wheel
-integration that this change does not alter. Positions matched at the sampled
-ticks. Comparison image: ignored `analysis/raw/pr-evidence/ghost.png`
-(original, native, difference; the HUD is absent from original pre-HUD frames).
+"Before" is the native build with the fixed 0.03 wheel radius (next section),
+"after" the per-model radius. The 380 pixels are at the starting lamps and
+present without a ghost. Positions matched at the sampled ticks. The cause of
+the remaining ghost pixels is **unverified**.
 
 `Start again` (the third attempt shows the same race-tick-480 frame as the
 second) was checked natively. Discard on leaving follows from the track's

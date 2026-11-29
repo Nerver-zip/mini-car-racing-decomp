@@ -157,6 +157,41 @@ void test_original_time_trial_start_assignment() {
     assert(!make_original_race_start_state(course, model, unsupported_mode));
 }
 
+// FUN_00417950 (0x4179a7..0x4179bd) and FUN_00408110 (0x408193..0x40819b) set
+// the car's +0x7e8; FUN_00408590 (0x4093ec..0x409434) divides by it.
+void test_original_model_wheel_radius() {
+    std::array<std::byte, 64U> encoded{};
+    auto model = make_model_261_view(encoded);
+    auto params = OriginalVehicleParameters::from_model_index(2U);
+    assert(apply_original_model_collision_ellipse(params, model));
+    assert(params.wheel_radius == 0.018755001947283745F);  // words 0.31, 0.31
+
+    // Unequal words are averaged (shipped model row 0: 0.28 and 0.27).
+    model.header_words[6U] = std::bit_cast<std::uint32_t>(0.28F);
+    model.header_words[7U] = std::bit_cast<std::uint32_t>(0.27F);
+    assert(apply_original_model_collision_ellipse(params, model));
+    assert(params.wheel_radius == 0.01663750223815441F);
+
+    auto state = canonical_a1_initial_state();
+    state.forward_x = 1.0;
+    state.forward_y = 0.0;
+    state.yaw = 0.0;
+    state.vel_x = 1.0;
+    state.wheel_spin = 100.0F;  // beyond 2 pi: the angle is not wrapped
+    const auto world = CourseCollisionWorld::flat_plane();
+    assert(step_original_vehicle(state, {}, params, world));
+    const double forward_speed =
+        state.forward_x * state.vel_x + state.forward_y * state.vel_y;
+    assert(state.wheel_spin ==
+           100.0F + static_cast<float>(
+                        forward_speed /
+                        (240.0 * static_cast<double>(params.wheel_radius))));
+
+    model.header_words[6U] = 0U;
+    model.header_words[7U] = 0U;
+    assert(!apply_original_model_collision_ellipse(params, model));
+}
+
 void test_original_model_contact_anchors() {
     std::array<std::byte, 64U> encoded{};
     const auto model = make_model_261_view(encoded);
@@ -1344,6 +1379,7 @@ int main() {
     test_original_course_start_initializer();
     test_original_time_trial_start_assignment();
     test_original_model_contact_anchors();
+    test_original_model_wheel_radius();
     test_model_parameters_differ();
     test_drift_grip_loss_recovery_and_skid_marks();
     test_skid_pool_capacity_cap();

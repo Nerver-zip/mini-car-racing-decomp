@@ -313,13 +313,15 @@ def _prepare_effective_replay(
             expected_params = compute_original_vehicle_parameters(
                 model,
                 collision=(state_info_cache["collision_radius"],
-                           state_info_cache["collision_aspect"]),
+                           state_info_cache["collision_aspect"],
+                           state_info_cache["wheel_radius"]),
             )
             params_line = next(
                 (ln.split() for ln in text.splitlines() if ln.startswith("params ")), []
             )
             params_current = (
                 len(params_line) == 17
+                and abs(float(params_line[12]) - expected_params["wheel_radius"]) < 1e-7
                 and abs(float(params_line[13]) - expected_params["bounding_radius"]) < 1e-7
                 and abs(float(params_line[14]) - expected_params["aspect_scale"]) < 1e-7
             )

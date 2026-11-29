@@ -1366,6 +1366,8 @@
    "region": "game_code",
    "subsystem_tags": [
     "camera",
+    "input",
+    "physics",
     "vehicle_data"
    ],
    "unresolved_indirect_sites": 0
@@ -3832,6 +3834,7 @@
    "qualified_name": "FUN_00417950",
    "region": "game_code",
    "subsystem_tags": [
+    "physics",
     "startup",
     "vehicle_data"
    ],
@@ -27941,12 +27944,12 @@
   "camera": 11,
   "collision": 22,
   "hud": 28,
-  "input": 14,
+  "input": 15,
   "menus": 29,
   "networking": 9,
   "particles": 16,
   "persistence": 32,
-  "physics": 29,
+  "physics": 31,
   "race_lifecycle": 16,
   "rendering": 92,
   "resources": 49,

@@ -849,8 +849,22 @@ bool apply_original_model_collision_ellipse(
     const float aspect = store_x87_float(
         static_cast<long double>(radius) / half_length);
     if (!std::isfinite(radius) || !std::isfinite(aspect)) return false;
+    // FUN_00417950 0x4179a7..0x4179bd: (+0x2c8 + +0x2c4) * 0.05f; FUN_00408110
+    // 0x408193..0x40819b stores +0x7e8 = scale * that. FUN_00417ae0
+    // (0x417b5f..0x417b7c) loads +0x2c4/+0x2c8 from mode-1 header words 6, 7
+    // (only mode 1 passes the bounds check above).
+    const float field_2c4 = std::bit_cast<float>(model.header_words[6U]);
+    const float field_2c8 = std::bit_cast<float>(model.header_words[7U]);
+    const float size = store_x87_float(
+        (static_cast<long double>(field_2c8) +
+         static_cast<long double>(field_2c4)) *
+        static_cast<long double>(0.05F));
+    const float wheel_radius =
+        store_x87_float(scale * static_cast<long double>(size));
+    if (!std::isfinite(wheel_radius) || !(wheel_radius > 0.0F)) return false;
     params.bounding_radius = radius;
     params.aspect_scale = aspect;
+    params.wheel_radius = wheel_radius;
     return true;
 }
 
@@ -1507,6 +1521,8 @@ bool step_original_vehicle(
         state.forward_x * state.vel_x + state.forward_y * state.vel_y;
     state.signed_speed = static_cast<float>(v_forward);
     state.speed_2d = static_cast<float>(std::hypot(state.vel_x, state.vel_y));
+    // FUN_00408590 0x4093ec..0x409434: +0x790 += float(dot(+0x750, +0x738) /
+    // (2 * +0x8b8 * +0x7e8)); never wrapped.
     state.wheel_spin += static_cast<float>(
         v_forward / (2.0 * static_cast<double>(params.wheel_radius) *
                      static_cast<double>(kOriginalIntegrationDivisor)));

@@ -771,6 +771,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
@@ -788,6 +789,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
@@ -814,6 +816,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
@@ -831,6 +834,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
@@ -2081,6 +2085,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-GHOST.md",
      "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
      "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
@@ -5987,7 +5992,7 @@
      "native_paths": [
       "src/simulation/original_physics.cpp"
      ],
-     "responsibility": "Computes per-driver float32 camera center `+0x7dc` from the midpoint of scaled, recentered model Y bounds; stores the scaled positive half-extent at `+0x80c`.",
+     "responsibility": "Computes per-driver float32 camera center `+0x7dc` from the midpoint of scaled, recentered model Y bounds; stores the scaled positive half-extent at `+0x80c`. Also stores the per-model wheel radius `+0x7e8 = scale * input` (`0x408193..0x40819b`).",
      "row_index": 76,
      "section": "Vehicle resources (MCR-04)"
     }
@@ -6085,7 +6090,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for neutral-steer yaw snap, course-4 ramp+booster jump (MATCH 1398 ticks), `c3_drift_lean` (MATCH 1134 ticks, aligned `pitch`/`roll` <= 5.2e-7 rad, Branch B `lat_accel` lean), `c8_offroad_dust` (MATCH 1737 ticks), `flash2_row0_left_turn` (100% grip), and course 27 / theme 9 volcanic off-road (MATCH 1184 ticks, peak raw pose 6.9e-6; `MCR-10-VOLCANIC-SURFACE.md`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Ports `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_00409ee0`. OPEN: the first full-grip turning tick on `c4_bounce_replay` (tick 823) carries a `-4.17e-4` speed residual (~6% of slope force), plus course-24 reverse-phase drift from tick 223 (`MCR-10-COURSE-4-BOUNCE.md`). Airborne slip now uses the original surface-adjusted `+0x860` denominator; native friction keeps its previous threshold pending independent validation. The theme-9 effect's `+0xb0c/+0xb90/+0xa0c/+0x9ec` HUD/damage bookkeeping fields are not modeled.",
+     "limitations": "Ports `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_00409ee0`. OPEN: the first full-grip turning tick on `c4_bounce_replay` (tick 823) carries a `-4.17e-4` speed residual (~6% of slope force), plus course-24 reverse-phase drift from tick 223 (`MCR-10-COURSE-4-BOUNCE.md`). Airborne slip now uses the original surface-adjusted `+0x860` denominator; native friction keeps its previous threshold pending independent validation. The theme-9 effect's `+0xb0c/+0xb90/+0xa0c/+0x9ec` HUD/damage bookkeeping fields are not modeled. Wheel spin matches original telemetry within 9.2e-5 rad over cached captures once `+0x7e8` is the per-model radius (`FRONTEND-GHOST.md`).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -7912,7 +7917,7 @@
      "native_paths": [
       "src/simulation/original_physics.cpp"
      ],
-     "responsibility": "Converts post-recenter signed model XY bounds to four float32 values using `FILD` and scale `0.000390625f`; called during per-driver start setup at VA `0x41fd57`.",
+     "responsibility": "Converts post-recenter signed model XY bounds to four float32 values using `FILD` and scale `0.000390625f`; called during per-driver start setup at VA `0x41fd57`. Also returns `(+0x2c4 + +0x2c8) * 0.05f` for the wheel radius (`0x4179a7..0x4179bd`).",
      "row_index": 102,
      "section": "Vehicle rendering (MCR-05/06)"
     }
