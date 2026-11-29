@@ -113,8 +113,7 @@ At `9931542`, local builds with no desktop display available:
   checks pass.
 - 60 frontend scenarios pass (17 minutes with the parallel runner); parity
   comparison 300 compared, 2 skipped.
-- Native smoke test and both Wine runner smoke tests: pass at `740a08f`; not
-  rerun after the test-tooling commit.
+- Native smoke test and both Wine runner smoke tests: pass at `31130cc`.
 
 Known test problems: two Time Trial scenarios failed once because the virtual X
 server had died (cause unknown, not reproduced). Two ignored captures cited in
