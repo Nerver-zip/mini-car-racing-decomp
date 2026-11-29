@@ -53,7 +53,7 @@ Native: `unit` means `tests/frontend_navigation_test.cpp` executes the edge
 (not that it asserts every field). `scenario` means a script in
 `analysis/qa_harness/scenarios/` reaches it when its inputs are replayed through the portable
 model and its expected screens match. The SDL frontend is not run by this
-tool. 57 of 61 scripts replay completely; the rest stop at
+tool. 56 of 61 scripts replay completely; the rest stop at
 their first input the model cannot reproduce.
 23 unit-test calls match no enumerated edge (states the test
 builds by hand, or inputs with no native control) and are not counted.
@@ -64,11 +64,11 @@ Native edges: **494**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 159 | 73 | 34 | 50 | 316 |
+| observed | 158 | 73 | 35 | 50 | 316 |
 | static | 0 | 0 | 5 | 47 | 52 |
 | inferred | 1 | 1 | 6 | 56 | 64 |
 | unobserved | 2 | 2 | 3 | 55 | 62 |
-| Total | 162 | 76 | 48 | 208 | 494 |
+| Total | 161 | 76 | 49 | 208 | 494 |
 
 Outside the 494: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
@@ -667,7 +667,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | championship_pause_cancel_race `d` | - | race_results | transitioned | observed | 214 | neither |
-| championship_pause_resume `d` | - | championship_race | transitioned | observed | 215 | unit, 1 scen. |
+| championship_pause_resume `d` | - | championship_race | transitioned | observed | 215 | unit |
 | key_escape `d` | - | (same) | unresolved | unobserved | - | neither |
 
 ### championship_race

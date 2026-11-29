@@ -65,7 +65,7 @@ implemented.
 
 | Id | Size | Purpose | Native screen | Status |
 | --- | --- | --- | --- | --- |
-| `0x65` | 253x152 | Two-button race pause | `championship_pause` | composed (diagnostic route only; not compared) |
+| `0x65` | 253x152 | Two-button race pause | `championship_pause` | matched on opaque controls only (diagnostic route) |
 | `0x67` | 640x480 | Multiplayer entry | `multiplayer_entry` | matched |
 | `0x69` | 640x480 | Drivers | `drivers` | matched |
 | `0x6B` | 640x480 | TCP/IP address | none | none |

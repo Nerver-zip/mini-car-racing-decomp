@@ -9,8 +9,8 @@
 
 // Garage economy of template 0x74 and the car trade-in of template 0x78, free
 // of SDL, graphics and files. Rules and prices are the ones observed in
-// analysis/evidence/FRONTEND-GARAGE-ROUTES.md; anything not observed is marked
-// "inferred" or left unimplemented. No original routine was decompiled.
+// analysis/evidence/FRONTEND-GARAGE-ROUTES.md, which also records the original
+// routines the prices, swap and trade-in were read from.
 namespace mcr::app {
 
 enum class GarageCategory : std::uint8_t {
@@ -123,9 +123,8 @@ struct GarageOutcome {
 // Credits paid for the installed levels.
 [[nodiscard]] std::int32_t garage_money_spent(
     const VehicleLoadout& loadout) noexcept;
-// "Old car" value. Inferred: three quarters of the car price plus half of the
-// money spent on installed upgrades fits every captured value; the original
-// routine has not been located.
+// "Old car" value (RVA 0x2460): three quarters of the car price plus half of
+// the money spent on installed upgrades (RVA 0x4fce0), each truncated.
 [[nodiscard]] std::int32_t garage_trade_in_value(
     const VehicleLoadout& loadout) noexcept;
 

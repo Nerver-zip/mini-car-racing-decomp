@@ -249,8 +249,29 @@ equals it in the false-start run.
 
 "Before" is the native build with the fixed 0.03 wheel radius (next section),
 "after" the per-model radius. The 380 pixels are at the starting lamps and
-present without a ghost. Positions matched at the sampled ticks. The cause of
-the remaining ghost pixels is **unverified**.
+present without a ghost. Positions matched at the sampled ticks.
+
+### Remaining ghost pixels
+
+Rechecked on the lap frames at race ticks 420, 480 and 3540 (9, 13 and 11
+pixels besides the lamps), allowing no RGB565 difference.
+
+- In the enlarged crops, the 480 pixels lie on or beside the two visible
+  wheels and the 3540 pixels form one patch on the partly hidden rear wheel.
+  The 420 crop was not inspected.
+- Playback in the original passes record bytes 11 and 12 to the renderer
+  unchanged (`0x40e92a..0x40e933`), which scales each by `2*pi/256`
+  (`0x423fe5..0x424017`). Native passes the same angles.
+- A temporary build that offset one byte at playback by +1 or -1 (steer, then
+  spin) lowered none of the three counts; spin offsets raised all of them. So
+  the recorded angles are not the evident cause.
+- **Unverified:** the native wheel pose and rasterization
+  (`pose_native_wheel_assembly`, documented there as a diagnostic
+  approximation of `FUN_00416470`) is the remaining suspect. No original
+  vertex capture was compared, so nothing was changed.
+- **Noted, not changed:** the native player car passes the unquantized wheel
+  spin to the projector, while the original quantizes it to a byte
+  (`0x40bba6..0x40bbc3`). This does not affect the ghost.
 
 `Start again` (the third attempt shows the same race-tick-480 frame as the
 second) was checked natively. Discard on leaving follows from the track's

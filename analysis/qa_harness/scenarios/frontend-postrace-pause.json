@@ -3,7 +3,7 @@
   "reference_language": "english",
   "initial_profile": "native default Player",
   "startup": "skip intro with Escape",
-  "description": "diagnostic route only; two-button pause: Ok resumes, Cancel race leads to the results",
+  "description": "diagnostic route only; two-button pause: Enter on the initial focus (Ok) resumes",
   "expected_final_state": "championship_race",
   "expected_sound_events": "not asserted",
   "env": {
@@ -18,9 +18,8 @@
       "capture": "pause"
     },
     {
-      "action": "click",
-      "x": 319,
-      "y": 296,
+      "action": "key",
+      "key": "Return",
       "expect": "championship_race",
       "capture": "resumed"
     }

@@ -189,6 +189,40 @@ void test_items_install_upgrade_and_limits() {
         (void)garage_upgrade_slot(van, credits, S::extra);
         CHECK(before - credits == price);
     }
+    // A full Nitro cell reads as maximum (RVA 0x4a580); nothing is charged.
+    before = credits;
+    outcome = garage_buy_item(van, credits, C::special, 3U);
+    CHECK(!outcome.changed && credits == before);
+    CHECK(text(outcome) == "No more upgrades available!");
+}
+
+// Every level of a weapon or mine costs its first price (RVA 0x4f080 and
+// 0x4f1b0), and a full cell keeps its description.
+void test_flat_ladders() {
+    constexpr std::array<int, 9U> weapons{750,  1200, 1000, 1100, 1200,
+                                          3000, 3500, 4000, 3500};
+    constexpr std::array<int, 5U> mines{1500, 1200, 1200, 2500, 3500};
+    const auto check = [](C category, std::size_t cell, int price) {
+        for (std::uint8_t model = 0U; model < 8U; ++model) {
+            if (!mcr::app::garage_item_available(model, category, cell))
+                continue;
+            auto loadout = car(model);
+            int credits = 100000;
+            for (int level = 1; level <= 5; ++level) {
+                (void)garage_buy_item(loadout, credits, category, cell);
+                CHECK(credits == 100000 - level * price);
+            }
+            const auto full =
+                garage_buy_item(loadout, credits, category, cell);
+            CHECK(!full.changed && credits == 100000 - 5 * price);
+            CHECK(text(full).find("(" + std::to_string(price) + " Credits)") !=
+                  std::string::npos);
+        }
+    };
+    for (std::size_t cell = 0U; cell < weapons.size(); ++cell)
+        check(C::weapons, cell, weapons[cell]);
+    for (std::size_t cell = 0U; cell < mines.size(); ++cell)
+        check(C::defense, cell, mines[cell]);
 }
 
 void test_sales() {
@@ -228,6 +262,14 @@ void test_swaps() {
     CHECK(van.front[0U].cell == 1U && van.front[1U].cell == 0U);
     (void)garage_swap_front(van, 1U);
     CHECK(van.front[1U].cell == 2U && van.front[2U].cell == 0U);
+    // Two-slot cars exchange the same first pair (RVA 0x48e8c).
+    auto streetcruiser = car(2U);
+    (void)garage_buy_item(streetcruiser, credits, C::weapons, 1U);
+    (void)garage_buy_item(streetcruiser, credits, C::weapons, 2U);
+    CHECK(garage_swap_front(streetcruiser, 0U).changed);
+    CHECK(streetcruiser.front[0U].cell == 2U &&
+          streetcruiser.front[1U].cell == 1U);
+    CHECK(!garage_swap_front(streetcruiser, 1U).changed);
     auto micro = car(0U);
     CHECK(!garage_swap_front(micro, 0U).changed);
     CHECK(!garage_upgrade_slot(micro, credits, S::front2).changed);
@@ -247,8 +289,8 @@ void test_not_enough_money() {
     CHECK(credits == 200);
 }
 
-void test_trade_in_inferred_formula() {
-    // Inferred formula, checked against captured "Old car" values.
+void test_trade_in_value() {
+    // RVA 0x2460; the values are also captured "Old car" rows.
     CHECK(garage_trade_in_value(car(0U)) == 7350);
     auto small = car(1U);
     int credits = 100000;
@@ -311,6 +353,7 @@ int main() {
     test_sales();
     test_swaps();
     test_not_enough_money();
-    test_trade_in_inferred_formula();
+    test_flat_ladders();
+    test_trade_in_value();
     return g_failures == 0 ? 0 : 1;
 }

@@ -149,18 +149,18 @@
    "primary_category": "compiler_runtime"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00002460",
    "entry_va": "0x00402460",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Trade-in value: truncated three quarters of the car price plus half of the summed installed prices.",
    "id": "fn_00402460",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00402460",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -10892,18 +10892,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004a580",
    "entry_va": "0x0044a580",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Garage description line under the pointer; read together with the slot upgrade and sale handler at RVA `0x4aae0` (sounds 194/195).",
    "id": "fn_0044a580",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044a580",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -11639,30 +11639,36 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f080",
    "entry_va": "0x0044f080",
-   "evidence": [],
+   "evidence": [
+    "src/app/frontend_garage.cpp",
+    "tests/frontend_garage_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Weapon and mine price per id and level; one price at all five levels.",
    "id": "fn_0044f080",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f080",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f1b0",
    "entry_va": "0x0044f1b0",
-   "evidence": [],
+   "evidence": [
+    "src/app/frontend_garage.cpp",
+    "tests/frontend_garage_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Weapon and mine price per id and level; one price at all five levels.",
    "id": "fn_0044f1b0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f1b0",
    "primary_category": "game_logic"
   },
@@ -11713,14 +11719,13 @@
    "entry_rva": "0x0004f300",
    "entry_va": "0x0044f300",
    "evidence": [
-    "analysis/evidence/FRONTEND-LOCAL-EDGES.md",
     "src/app/frontend_garage.cpp",
     "tests/frontend_garage_test.cpp"
    ],
-   "fidelity": "verified_bounded",
+   "fidelity": "not_compared",
    "fidelity_scope": "Garage prices of the Extra items (Jumpjets 1000 at each of five levels, Nitro 2000..4000) and of the Special items (3300, 4000).",
    "id": "fn_0044f300",
-   "implementation": "partial",
+   "implementation": "implemented",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0044f300",
@@ -11731,14 +11736,13 @@
    "entry_rva": "0x0004f360",
    "entry_va": "0x0044f360",
    "evidence": [
-    "analysis/evidence/FRONTEND-LOCAL-EDGES.md",
     "src/app/frontend_garage.cpp",
     "tests/frontend_garage_test.cpp"
    ],
-   "fidelity": "verified_bounded",
+   "fidelity": "not_compared",
    "fidelity_scope": "Garage prices of the Extra items (Jumpjets 1000 at each of five levels, Nitro 2000..4000) and of the Special items (3300, 4000).",
    "id": "fn_0044f360",
-   "implementation": "partial",
+   "implementation": "implemented",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0044f360",
@@ -11895,16 +11899,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004fce0",
    "entry_va": "0x0044fce0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Trade-in value: truncated three quarters of the car price plus half of the summed installed prices.",
    "id": "fn_0044fce0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044fce0",
    "primary_category": "game_logic"
   },

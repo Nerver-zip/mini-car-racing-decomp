@@ -51,6 +51,16 @@ The screens, texts and transitions that followed are observed.
   `Ok`. `Ok` closes it and the race continues; a second Escape opens it again.
   `Cancel race` shows `Race results` without a confirmation (captured 1.5 s
   later).
+- Compared with that capture (`pause-two-button.png`, run 1) against the native
+  diagnostic composition, in RGB565 allowing one level: the `Ok` face (3,927
+  pixels sampled), the title glyphs and the four inner pixel rings of the frame
+  do not differ; `Cancel race` differs in 94 pixels, all under the pointer. The
+  translucent interior and the area outside were not compared, because native
+  has no Championship race to draw behind the box. The comparison found that
+  native opened the box without focus; the original highlights `Ok` (control 1
+  of template `0x65`), and native now does too (`frontend-postrace-pause`
+  presses `Enter`). No new game run; the box needs no network play. Still
+  missing natively: `Escape` in the diagnostic race does not reopen the box.
 
 ## Race results (`0x7C`) and overall rating (`0x87`)
 

@@ -60,11 +60,10 @@ constexpr std::array<std::string_view, 4U> special_texts{
     return 0;
 }
 
-// Price of the level above `level`, or nothing when that step is not
-// implemented. Weapons and mines charged the same for every level (observed
-// for Laser, machinegun, Missile and Standard mine; inferred for the others).
-// Jumpjets charge 1000 at every level (RVA 0x4f300; one upgrade box observed).
-// Ram-Booster and Active armor have a single price (RVA 0x4f360).
+// Price of the level above `level`, or nothing when there is none. Weapons
+// (RVA 0x4f080) and mines (RVA 0x4f1b0) store the same price at all five
+// levels, as do Jumpjets (RVA 0x4f300). Ram-Booster and Active armor have a
+// single price (RVA 0x4f360).
 [[nodiscard]] std::optional<std::int32_t> item_price(
     GarageCategory category, std::size_t cell, std::uint8_t level) noexcept {
     if (level >= garage_maximum_level) return std::nullopt;
@@ -219,9 +218,12 @@ GarageOutcome garage_buy_item(VehicleLoadout& loadout, std::int32_t& credits,
     if (!slot) return line_only(description(0U));
     auto& item = *item_in(loadout, *slot);
     const std::uint8_t level = item.level;
+    // A full Jumpjet or Nitro cell says so; weapon and mine cells keep their
+    // description (RVA 0x4a580).
+    if (*slot == GarageSlot::extra && level >= garage_maximum_level)
+        return line_only({GarageMessage::no_more_upgrades});
     const auto price = item_price(category, cell, level);
     if (!price) return line_only(description(level));
-    // The box for an unaffordable level of an installed item is inferred.
     if (credits < *price) return {description(level), false, true};
     credits -= *price;
     item = {index, static_cast<std::uint8_t>(level + 1U)};
@@ -313,8 +315,8 @@ GarageLine garage_hover_slot(const VehicleLoadout& loadout, GarageSlot slot,
 
 GarageOutcome garage_swap_front(VehicleLoadout& loadout,
                                 std::size_t button) noexcept {
-    // Observed for three front slots; the single button of two-slot cars is
-    // inferred to behave the same.
+    // One routine serves every car: button 0 exchanges the first two front
+    // slots whenever the model has at least two (RVA 0x48e8c).
     if (loadout.model >= frontend_vehicle_front_mounts.size() ||
         button + 1U >= frontend_vehicle_front_mounts[loadout.model])
         return {};

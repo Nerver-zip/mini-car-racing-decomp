@@ -104,6 +104,7 @@ See [frontend audio](FRONTEND-AUDIO.md#race-pause-cancel-and-re-entry-recorded).
 
 ## Not established
 
-Key repeat; several keys or buttons at once; the two-button `0x65` pause; the
+Key repeat; several keys or buttons at once; input on the two-button `0x65`
+pause beyond `Ok`, `Escape` and `Cancel race` ([composition](FRONTEND-POSTRACE.md#two-button-pause-0x65)); the
 effect of losing the window focus while a button is held; pressed art on a
 physical display.

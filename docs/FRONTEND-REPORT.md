@@ -54,7 +54,7 @@ evidence from the original. Only Time Trial launches racing, as required.
 | Dimension | Covered | Denominator |
 | --- | --- | --- |
 | Reference checkpoints compared | 300 | 302 |
-| Dialog templates composed and matched | 26 | 33 (2 on opaque controls only, 1 composed but not compared, 4 not built) |
+| Dialog templates composed and matched | 26 | 33 (3 on opaque controls only, 4 not built) |
 | Behaviour edges observed in the original | 316 | 494 (52 static, 64 inferred, 62 unobserved) |
 | Behaviour edges run by a unit test or scripted replay | 286 | 494 |
 | Template controls exercised in the original | 157 | 212 (10 more static) |

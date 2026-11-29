@@ -713,6 +713,10 @@ load_main_menu_image(const std::filesystem::path& path) {
                                          : A::buy_selected_vehicle;
         break;
     case S::championship_menu: wanted = A::start_championship; break;
+    // Template 0x65 opens on control 1 (observed).
+    case S::championship_pause:
+        wanted = A::championship_pause_resume;
+        break;
     case S::race_results: wanted = A::championship_results_ok; break;
     case S::overall_rating: wanted = A::overall_rating_ok; break;
     case S::not_qualified: wanted = A::not_qualified_ok; break;

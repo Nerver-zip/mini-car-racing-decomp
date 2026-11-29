@@ -99,8 +99,8 @@ Preview captures (all eight models):
 
 `Old car` values observed fit
 `3/4 * car price + 1/2 * money spent on its installed upgrades` for all eight
-models in g3/g4 and the Micro or model 1 in g5/g7 (**inferred** formula; the
-routine was not located). Examples: 7350 for a bare Micro, 7875 for model 1
+models in g3/g4 and the Micro or model 1 in g5/g7 (inferred from these
+captures; the routine is given [below](#prices-trade-in-swap-and-sounds-from-the-instructions)). Examples: 7350 for a bare Micro, 7875 for model 1
 with one 750 Laser, 55100 for the Stallion with 5000 + 2000 + 2500 + 1200 +
 3500 of upgrades.
 
@@ -183,7 +183,7 @@ the bottom line, also when it cannot be bought.
 | Standard mine | `Upgrading for 1500 Credits!` | 1500 for each of five levels |
 
 Motor, armor and tire first-level charges were the same on all eight models.
-Ram-Booster and Jumpjet level ladders were not tested.
+Ram-Booster and Jumpjet level ladders were not tested at runtime (see below).
 
 ### Buy-mode click on the Special slot
 
@@ -265,8 +265,45 @@ Later runs cover several of these; see
 - `Start` from the Versus game menu; a two-player garage.
 - Enabled `Load Championship` (no saved championship in this profile), emblem
   positions of absent players, chat inputs and the hidden options check box.
-- The single swap button of two-slot cars, Ram-Booster and Jumpjet ladders.
+- Runtime observation of the single swap button of two-slot cars and of the
+  Jumpjet ladder beyond one level (both settled statically above).
 - Hover text, pressed states, animation timing and sounds.
+
+## Prices, trade-in, swap and sounds from the instructions
+
+Static reading of the same executable (`objdump -d -M intel`; VAs, image base
+`0x400000`). No new game run; none of the items marked "static only" below was
+observed.
+
+- **Weapons** `0x44f080(weapon id, level)` and **mines** `0x44f1b0(id, level)`
+  index tables that hold one price at all five levels. By list cell, through
+  the order `4,0,3,2,8,6,5,1,7` (stored at `0x448918..0x448956`), weapons are
+  750, 1200, 1000, 1100, 1200, 3000, 3500, 4000, 3500; mines 1500, 1200, 1200,
+  2500, 3500.
+- Parts and Extra: tires `0x44f240`, motor `0x44f280`, armor `0x44f2c0`,
+  Jumpjets/Nitro `0x44f300`, Special `0x44f360`. They agree with the ladders
+  above; Jumpjets are 1000 at each level (static only).
+- **Trade-in** `0x402460`: `trunc(price(model) * 0.75)` (`0x44f770`, double
+  `0x45c348`) plus `spent / 2` truncated toward zero, where `0x44fce0` sums the
+  price of every installed level of every slot. No car gives 0.
+- **Swap** `0x448e8c..0x448fe4`: returns when the model has fewer than two
+  front slots (`0x44bcf0`), else exchanges the first two (item and level) and
+  restarts both frame counters. No sound is requested. The single button of
+  two-slot cars therefore swaps like the first button of three-slot cars
+  (static only).
+- **Selling** `0x44aae0`: every slot refunds `price(level - 1) / 2` truncated.
+- **Sounds** `0x44aae0` and the list handler: every successful purchase or
+  upgrade requests 194 (`0x44974a`, `0x44b58e`, `0x44b7bf`), every sale 195
+  (`0x44b091`, `0x44b2d0`, `0x44b47f`, `0x44b6be`, `0x44b8cb`). The
+  not-enough-money branch (box `0x3fb`) and the maximum-level branch request
+  neither. Native chooses 194/195 from the sign of the money change, which
+  gives the same requests. Not recorded as audio for slot upgrades.
+- **Description line** `0x44a580`: list cells ignore Buy/Sell mode; slots give
+  the next level (Buy) or the refund (Sell) as native does. A list cell naming
+  the installed Jumpjets or Nitro shows the next level's price and, at level
+  five, `No more upgrades available!`; weapon and mine cells always show the
+  description with the price. Native showed the base-price description for a
+  full Extra cell; corrected (`garage_buy_item`, test).
 
 ## Native comparison
 
